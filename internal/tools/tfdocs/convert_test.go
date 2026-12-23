@@ -48,7 +48,7 @@ func TestR_TFP_002_TheDocumentationsSchemaIsTerraformsForm(t *testing.T) {
 		},
 		{
 			"a write-only attribute", q.Resources["quader_repository"].Block.Attributes["remote_password_wo"],
-			`{"type":"string","description":"The value of /remote/password, write-only (Terraform and OpenTofu 1.11 and later): never in the plan or the state. Sent on create, when remote_password_wo_version changes and when the upstream that receives it changes; otherwise the stored value stays (R-TFP-008).","description_kind":"plain","optional":true,"sensitive":true,"write_only":true}`,
+			`{"type":"string","description":"The value of /remote/password, write-only (Terraform and OpenTofu 1.11 and later): never in the plan or the state. Sent on create, when remote_password_wo_version changes and when what receives it changes; otherwise the stored value stays (R-TFP-008).","description_kind":"plain","optional":true,"sensitive":true,"write_only":true}`,
 		},
 		{
 			"a map", q.Resources["quader_ci_mapping"].Block.Attributes["labels"],

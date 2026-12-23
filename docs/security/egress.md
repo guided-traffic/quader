@@ -195,8 +195,9 @@ same requests already send the credential on the first hop only. Every outbound 
 The token services of the other formats (a container registry's realm) are asked with a `GET`, the credential in a header, and their
 redirects stay as above. The importer sends its credentials in headers only.
 
-No write moves a stored sealed credential to another host: a change of `url`, a new `sendCredentials` host, `forwardAuthOnRedirect`
-turned on or a change of `ansible.authUrl` needs the value again in the same write, whoever writes
+No write moves a stored sealed credential to another host or hands its use to another upstream: a change of `url`, a new
+`sendCredentials` host, `forwardAuthOnRedirect` turned on or a change of `ansible.authUrl` needs the value again in the same write, whoever
+writes, and so does a source key of a Terraform remote whose `url` or reachable hosts change
 ([Q-REPO-503](../spec/repositories-and-proxy.md#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new),
 [data-and-secret-flow.md](data-and-secret-flow.md#upstream-credentials-of-remote-repositories)).
 

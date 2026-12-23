@@ -22202,10 +22202,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-375 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+376 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 375 questions</summary>
+<summary>Q-REPO: 376 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22581,6 +22581,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-735](spec/repositories-and-proxy.md#q-repo-735--a-whole-number-of-a-formats-settings-is-stored-as-a-plain-integer) | A whole number of a format's settings is stored as a plain integer | Decided by the development agent on 2026-12-23 in building package SRF-NUM-1 (SR-048) | (a) The plain form is stored, and a statement reads a value that is no short run of digits as "not set" | — |
 | [Q-REPO-738](spec/repositories-and-proxy.md#q-repo-738--the-routing-of-a-virtual-repository-of-any-format-drops-a-remote-that-refuses-a-claimed-name) | The routing of a virtual repository of any format drops a remote that refuses a claimed name | Decided by the development agent on 2026-12-23 (package SRF-FILES-1, SR-206) | (a) The routing drops the member, reason `refused-claimed` | — |
 | [Q-REPO-739](spec/repositories-and-proxy.md#q-repo-739--the-stored-files-of-a-globally-claimed-name-are-served-to-nobody-and-shown-to-who-manages-the-remote) | The stored files of a globally claimed name are served to nobody and shown to who manages the remote | Decided by the development agent on 2026-12-23 (package SRF-FILES-1, SR-206, SR-281) | (b) Served to nobody; the management item API shows them on the remote itself to a holder of `manage` | — |
+| [Q-REPO-740](spec/repositories-and-proxy.md#q-repo-740--a-changed-address-asks-for-the-keys-of-the-module-sources-again) | A changed address asks for the keys of the module sources again | Decided by the development agent on 2026-12-24 (package SRF-KEEP-1, SR-027, SR-329) | (a) Any change of `url` asks for every stored source key again, as for the password | — |
 | [Q-REPO-741](spec/repositories-and-proxy.md#q-repo-741--the-marker-of-the-stored-password-is-no-new-account-for-another-address) | The marker of the stored password is no new account for another address | Decided by the development agent on 2026-12-24 (package SRF-KEEP-1, SR-257) | (a) The marker is refused when the hosts that receive the account change, by the comparison a missing `account` already gets | — |
 | [Q-REPO-742](spec/repositories-and-proxy.md#q-repo-742--the-smallest-document-limit-applies-and-an-artifacts-stays-the-repositorys) | The smallest document limit applies, and an artifact's stays the repository's | Decided by the development agent on 2026-12-24 | (a) The smallest applies at the fetch; the refusal says which | — |
 | [Q-REPO-743](spec/repositories-and-proxy.md#q-repo-743--what-is-kept-of-an-upstreams-head-is-bounded-in-the-engine) | What is kept of an upstream's head is bounded in the engine | Decided by the development agent on 2026-12-24 | (a), with the bounds of R-REPO-025. | — |
@@ -23417,10 +23418,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-87 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+88 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 87 questions</summary>
+<summary>Q-TF: 88 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23511,6 +23512,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-117](spec/formats/terraform.md#q-tf-117--a-page-the-upstream-does-not-serve-is-kept-as-such-and-never-asked-for-again) | A page the upstream does not serve is kept as such and never asked for again | Decided by the development agent on 2026-12-15 | (a) Keep the keys of the pages not served on the set (`not_served`); a run counts `listed` without those the index still lists and does not ask for them | — |
 | [Q-TF-118](spec/formats/terraform.md#q-tf-118--a-set-whose-fetch-stopped-says-so-and-the-screen-stops-reading-it-again) | A set whose fetch stopped says so, and the screen stops reading it again | Decided by the development agent on 2026-12-15 | (a) The index answers `fetchStopped`; the screen reads no more and says in one sentence that the documentation is incomplete and will not be fetched further | — |
 | [Q-TF-119](spec/formats/terraform.md#q-tf-119--the-well-known-source-hosts-are-offered-as-one-click-further-hosts) | The well-known source hosts are offered as one-click further hosts | Decided by the development agent on 2026-12-16 | (a) A button per well-known source under **Further hosts**, adding exactly the hosts the matcher fetches that source from, without the credential | — |
+| [Q-TF-120](spec/formats/terraform.md#q-tf-120--a-new-further-host-asks-for-the-s3-or-the-google-key-again-only-where-the-key-can-go-to-it) | A new further host asks for the S3 or the Google key again only where the key can go to it | Decided by the development agent on 2026-12-24 (package SRF-KEEP-1, SR-027) | (a), with a matcher that errs towards asking: | — |
 
 </details>
 
@@ -23564,10 +23566,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1278 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1279 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1278 questions</summary>
+<summary>Q-UI: 1279 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24849,6 +24851,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2613](spec/api-and-ui.md#q-ui-2613--the-check-of-a-jpeg-avatar-steps-over-stray-bytes-between-segments-as-the-decoder-does) | The check of a JPEG avatar steps over stray bytes between segments, as the decoder does | Decided by the development agent on 2026-12-23 | (a). | — |
 | [Q-UI-2614](spec/api-and-ui.md#q-ui-2614--the-crop-dialog-is-a-component-of-our-own-on-a-canvas) | The crop dialog is a component of our own on a canvas | Decided by the development agent | (a), with three points the owner's screenshots leave open: | — |
 | [Q-UI-2615](spec/api-and-ui.md#q-ui-2615--an-uploaded-picture-stands-on-one-white-ground-in-both-schemes) | An uploaded picture stands on one white ground in both schemes | Decided by the development agent | (a) One white ground in both schemes, with a hairline border | — |
+| [Q-UI-2624](spec/api-and-ui.md#q-ui-2624--a-stored-source-key-says-in-a-line-of-its-own-that-another-address-asks-for-it-again) | A stored source key says in a line of its own that another address asks for it again | Decided by the development agent on 2026-12-24 (package SRF-KEEP-1) | (a) A line under each stored key while the address differs, the placeholder gone; a new further host is answered by the server at the key's field | — |
 
 </details>
 

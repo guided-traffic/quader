@@ -338,11 +338,16 @@ export function normalizedUrl(url: string): string {
 }
 
 /**
- * Whether the save would have to send the stored sealed password to another address (Q-REPO-503): the server keeps it only while the URL
- * is the stored one, compared as it stores URLs, and asks for it again otherwise. A reference stays bound to its domain and is kept.
+ * Whether the form names another address than the stored one, compared as the server stores URLs. The save then keeps no sealed secret of
+ * the upstream, its password and the keys of its module sources alike, and asks for each again (Q-REPO-503, Q-REPO-740).
  */
+export function addressDiffers(form: UpstreamForm): boolean {
+  return form.storedUrl !== '' && normalizedUrl(form.url.trim()) !== normalizedUrl(form.storedUrl);
+}
+
+/** Whether the save asks for the stored password again: a sealed one with another address; a reference stays bound to its domain. */
 export function passwordAskedAgain(form: UpstreamForm): boolean {
-  return form.passwordStored === 'sealed' && form.storedUrl !== '' && normalizedUrl(form.url.trim()) !== normalizedUrl(form.storedUrl);
+  return form.passwordStored === 'sealed' && addressDiffers(form);
 }
 
 /** The URL the repository would use: the entered one, else the format's default preset, else none. */

@@ -48619,9 +48619,12 @@ components:
             formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107). Every member is returned for a format whose catalog entry fetches
             such sources (Terraform); `null` for every other format, where a value is 422 with the reason `not_for_kind`. Each
             credential is a secret field given as `{"value": …}`, sealed at once and read back as `{"set": true}`; a `secretRef` is
-            refused (422 `secret`). Without a member a source is fetched anonymous; an SSH host without a pinned key is not
-            fetched. `{"set": true}` keeps the SSH key only while `knownHosts` names no new host, and the S3 key only while no extra host
-            with `sendCredentials` is added (422 `secret_value_required`, Q-REPO-503).
+            refused (422 with the reason `value_needed`). Without a member a source is fetched anonymous; an SSH host without a pinned
+            key is not fetched. `{"set": true}` keeps a key only while `url` stays, because the upstream's answers name what the key
+            fetches (Q-REPO-740), and while the hosts it goes to stay: the SSH key while `knownHosts` names no new host, the S3 key
+            while no extra host with `sendCredentials` and none that can match a host of Amazon S3 is added, the service account's key
+            while no extra host that matches `www.googleapis.com` or `storage.googleapis.com` is added (Q-TF-120); otherwise 422
+            `secret_value_required` at the key, for every writer.
           properties:
             ssh:
               type: object

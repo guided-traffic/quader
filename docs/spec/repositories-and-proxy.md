@@ -474,7 +474,7 @@ leaves the operator believing it is in effect.
 | Rule | Rule in `errors[]` (R-API-009) |
 |---|---|
 | Key syntax (R-REPO-002) | `invalid_value`, reason `key`; `out_of_range` for the length |
-| An Owner's `secretRef` other than the stored one (an Owner without `repositories:write-config`), or a stored credential kept while where it goes changes, for every writer (R-REPO-033, Q-REPO-127, Q-REPO-503) | reason `value_needed`, `secret_value_required` at the top |
+| An Owner's `secretRef` other than the stored one (an Owner without `repositories:write-config`), or a stored credential kept while where it goes changes, for every writer (R-REPO-033, Q-REPO-127, Q-REPO-503, Q-REPO-740) | reason `value_needed`, `secret_value_required` at the top |
 | An Owner's `outboundProxy.mode` (an Owner without `repositories:write-config`) other than `default` or `sourceNetwork`, unless stored and kept with the url and the extra hosts (Q-REPO-128) | reason `admin_only`, `outbound_path_restricted` at the top |
 | Key is a reserved name (R-REPO-002) | reason `reserved`, `reserved_name` at the top |
 | Key taken in the project, also by a repository being deleted | `already_exists` (409) |
@@ -4337,20 +4337,27 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
     changed file takes effect on each replica within 10 s of the change, which keeps R-REPO-033's
     bound of 60 s (Q-REPO-89). The file content has its trailing line break removed and holds at most
     8 KiB.
-- **A stored value stays only where it went** ([Q-REPO-503](#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new)).
-  For every writer, a sealed value kept with `{"set": true}` is refused (422 `secret_value_required` at `/remote/password`) when the
-  update changes where it goes:
+- **A stored value stays only where it went** ([Q-REPO-503](#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new)):
+  only while everything that decides where it goes stays. For every writer, a sealed value kept with `{"set": true}` is refused (422
+  `secret_value_required` at the secret, the detail naming what changed) when the update changes that. The upstream's own are the
+  password and the sensitive headers; the keys are those of `remote.sources`
+  ([Q-REPO-740](#q-repo-740--a-changed-address-asks-for-the-keys-of-the-module-sources-again),
+  [Q-TF-120](formats/terraform.md#q-tf-120--a-new-further-host-asks-for-the-s3-or-the-google-key-again-only-where-the-key-can-go-to-it)); every row that applies counts:
 
-  | The update | Kept sealed value |
-  |---|---|
-  | changes `url` (a path on the same origin, or `https` to `http`, included) | refused |
-  | adds an `extraHosts` pattern with `sendCredentials: true` | refused |
-  | turns `forwardAuthOnRedirect` on | refused |
-  | sets, changes or removes `ansible.authUrl` ([Q-REPO-504](#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes)) | refused |
-  | narrows (a host removed, forwarding off) or changes nothing of these | kept |
+  | The update | Password, headers | SSH key | S3 key | Google key |
+  |---|---|---|---|---|
+  | changes `url` (a path on the same origin, or `https` to `http`, included) | refused | refused | refused | refused |
+  | adds an `extraHosts` pattern with `sendCredentials: true` | refused | kept | refused | kept |
+  | adds an `extraHosts` pattern that can match a host of Amazon S3 | kept | kept | refused | kept |
+  | adds an `extraHosts` pattern that matches a host of Google's storage | kept | kept | kept | refused |
+  | pins another host in `sources.ssh.knownHosts` | kept | refused | kept | kept |
+  | turns `forwardAuthOnRedirect` on | refused | kept | kept | kept |
+  | sets, changes or removes `ansible.authUrl` ([Q-REPO-504](#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes)) | refused | kept | kept | kept |
+  | narrows (a host removed, forwarding off) or changes nothing of these | kept | kept | kept | kept |
 
-  The write gives a new value or none. A reference stays bound to its domain instead (Q-REPO-493). The product's writes in the
-  project `upstream` keep the host rule of R-REPO-069.
+  The write gives a new value or none. Where the stored `remote` section does not load, nothing can be compared and every kept value is
+  refused. A reference stays bound to its domain instead (Q-REPO-493). The product's writes in the project `upstream` keep the host rule
+  of R-REPO-069.
 - The write and the unsaved upstream test of an Owner without `repositories:write-config` ([authorization.md](authorization.md)
   R-AUTHZ-026) give a secret as a value: a `secretRef` is refused (422 `secret_value_required`), except the reference the repository
   holds, sent back unchanged, and that reference does not follow the changes of the table above either
@@ -4430,7 +4437,8 @@ Acceptance criteria:
   upstream test sends `own`. Its unsaved test with `{"secretRef": {"file": "partner.example/token"}}` answers
   422 `secret_value_required` and sends nothing.
 - An administrator patching only the `url` of `partner` (a new path on the same host included) gets 422 `secret_value_required` at
-  `/remote/password`; the same patch with a new value saves.
+  `/remote/password`; the same patch with a new value saves. On a Terraform remote with its three source keys stored, the same patch is
+  refused at each of them; adding `*.s3.*.amazonaws.com` is refused at the S3 key alone, and adding `github.com` saves.
 - A `secretRef` file that disappears after the client was built fails the repository's next fetches
   with 502 `upstream_secret_unavailable` and sends no request; it works again within the refresh
   interval after the file is back.
@@ -12824,7 +12832,14 @@ Q-REPO-127's, with the stored section under the row lock. The product's writes i
 address operations of R-REPO-069) keep their own rule, which compares the hosts that receive the account and holds every caller
 already.
 
-**Applied in the spec:** R-REPO-033. Code: `remoteWriteRules` and `checkKeptCredential` in
+Extended on 2026-12-24 to the keys of `remote.sources` ([Q-REPO-740](#q-repo-740--a-changed-address-asks-for-the-keys-of-the-module-sources-again),
+[Q-TF-120](formats/terraform.md#q-tf-120--a-new-further-host-asks-for-the-s3-or-the-google-key-again-only-where-the-key-can-go-to-it)).
+**One credential is excepted:** the key an Ollama remote generated for itself
+([Q-OLL-10](formats/ollama.md#q-oll-10--a-remote-holds-an-ed25519-key-of-its-own-generated-at-its-creation)) stays when the address
+changes. No person gave it, its private half never leaves Quader, and what it signs names the token address of the host that asked, so a
+signature made for a new host is refused at the old one; a new key per address would silently end its registration at the upstream.
+
+**Applied in the spec:** R-REPO-033. Code: `remoteWriteRules`, `movesOf` and `checkKeptCredential` in
 [delegated.go](../../internal/repository/delegated.go).
 
 ### Q-REPO-504 · A change of `ansible.authUrl` is a change of where the credential goes
@@ -15614,6 +15629,27 @@ Context: the `ETag`, the `Content-Type` and the final address of an answer went 
 **Choice:** (a), with the bounds of R-REPO-025. An `ETag` over its bound is dropped and the file is served: a validator saves bytes, and a
 refusal would cost the user the package. The price is one whole fetch per refresh of such a document. **Applied in the spec:** R-REPO-025,
 R-REPO-042.
+
+### Q-REPO-740 · A changed address asks for the keys of the module sources again
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-KEEP-1, SR-027, SR-329) — selected from the options below; it
+stands until the owner objects. Extends [Q-REPO-503](#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new).
+Built: `movesOf` of [delegated.go](../../internal/repository/delegated.go). Test:
+`TestR_TF_017_AKeptSourceKeyThatWouldGoElsewhereIsGivenAgain` (unit, 0.2 s, most of it an RSA key).
+
+Context: a kept SSH, S3 or Google key of a remote stayed when a write changed `url`, because its hosts stay. But the upstream's download
+answer names the repository, bucket or object the key fetches (H-3738 of [terraform.md](../security/terraform.md)), so whoever sets the
+address directs the key: a writer who never reads a key could point the remote at a registry of its own and read everything the key reads.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Any change of `url` asks for every stored source key again, as for the password (chosen) | One rule for every kept secret; another path of the same host can be another tenant's registry | An administrator who corrects a path types up to three keys |
+| (b) Only another origin | Less typing | Two rules side by side, and the line Q-REPO-504 already rejected: the upstream of another path still directs the key |
+| (c) Leave it and document it with H-3738 | No work | The writer, not only a hostile upstream, picks what a key it cannot read fetches |
+
+**Choice:** (a). The cost is the one Q-REPO-503 accepted for the password, and the address of a remote with source keys rarely changes. A
+stored section that does not load compares with nothing and asks for every kept value: "cannot compare" is not "nothing changed".
+**Applied in the spec:** R-REPO-033, [formats/terraform.md](formats/terraform.md) R-TF-017.
 
 ### Q-REPO-741 · The marker of the stored password is no new account for another address
 

@@ -213,8 +213,10 @@ The `remote` section of a remote repository (R-REPO-024) is validated in the sam
   apart, to the prober. The prober is `upstream.Clients` ([proxy.md](proxy.md)).
 - **The upstream rules of a write** (`remoteWriteRules` in [delegated.go](../../internal/repository/delegated.go)). Every writer's
   `{"set": true}` is refused when the update changes where the credential goes: `url`, a new `sendCredentials` host,
-  `forwardAuthOnRedirect` switched on, `ansible.authUrl` (Q-REPO-503, Q-REPO-504); the product's writes in the project `upstream` keep
-  their own host rule. A caller without `repositories:write-config` (R-REPO-033, Q-REPO-127, Q-REPO-128) is held to more, and whether
+  `forwardAuthOnRedirect` switched on, `ansible.authUrl` (Q-REPO-503, Q-REPO-504), for a key of `remote.sources` its `url` and the hosts
+  it reaches (Q-REPO-740, Q-TF-120). `movesOf` answers per credential what moved it; a new secret field gets its member in
+  `credentialMoves` there and its destinations in the provider's `credentialDestinations`. The product's writes in the project `upstream`
+  keep their own host rule (`keptAccountMoves`, Q-REPO-741). A caller without `repositories:write-config` (R-REPO-033, Q-REPO-127, Q-REPO-128) is held to more, and whether
   it is one is the API layer's decision (`Caller.Restricted`). The codes `secret_value_required` and `outbound_path_restricted` are field
   errors and also the top-level code (`isTopLevelCode` in validate.go).
 

@@ -43,6 +43,7 @@ import {
   UpstreamHeader,
   UpstreamHost,
   UpstreamSources,
+  addressDiffers,
   credentialHosts,
   effectiveUrl,
   normalizedUrl,
@@ -929,7 +930,7 @@ export function upstreamAuthLabel(mode: string): string {
           <!-- The access to the sources the upstream's documents name on other hosts, for a format that has it (formats/terraform.md
                R-TF-017, Q-TF-105 to Q-TF-107): an expert's setting, so it stays in the details. -->
           @if (upstream().sources; as sources) {
-            <quader-source-access [sources]="sources" [fieldErrors]="fieldErrors()" (sourcesChange)="setSources($event)" />
+            <quader-source-access [sources]="sources" [addressDiffers]="addressDiffers()" [fieldErrors]="fieldErrors()" (sourcesChange)="setSources($event)" />
           }
 
           @if (edit()) {
@@ -1191,6 +1192,8 @@ export class UpstreamSettings {
   protected readonly upstream = computed(() => this.form().upstream);
   /** The address differs from the stored one, so the save asks for the sealed password again (Q-REPO-503). */
   protected readonly askedAgain = computed(() => passwordAskedAgain(this.upstream()));
+  /** The same of the stored keys of the module sources (Q-REPO-740). */
+  protected readonly addressDiffers = computed(() => addressDiffers(this.upstream()));
   protected readonly proposed = computed(() => upstreamDefaultsOf(this.format(), this.remoteDefaults(), this.own()));
   /** A cache period's field has the focus. */
   protected readonly periodFocused = signal(false);

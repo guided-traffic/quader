@@ -404,7 +404,8 @@ func TestR_TFP_008_TheWriteOnlyPasswordIsSentOnlyWhenItMust(t *testing.T) {
 	fs := repositoryFields()
 	r := &repositoryResource{fields: fs}
 	stored := `{"remote": {"url": "https://registry.example.com/", "extraHosts": [{"pattern": "cdn.example.com"}], "authMode": "basic",
-		"username": "ci", "password": {"set": true}, "connectTimeoutMs": 10000, "forwardAuthOnRedirect": false}}`
+		"username": "ci", "password": {"set": true}, "connectTimeoutMs": 10000, "forwardAuthOnRedirect": false,
+		"sources": {"ssh": {"privateKey": {"set": true}, "knownHosts": "git.example.com ssh-ed25519 AAAA"}}}}`
 	state := valuesOf(fs, decodeDoc(t, stored), nil, "")
 	state["remote_password_wo_version"] = types.Int64Value(1)
 	change := func(edit func(remote map[string]any, top map[string]attr.Value)) map[string]attr.Value {
@@ -443,6 +444,14 @@ func TestR_TFP_008_TheWriteOnlyPasswordIsSentOnlyWhenItMust(t *testing.T) {
 		{
 			"credentials on redirects", given, change(func(r map[string]any, _ map[string]attr.Value) { r["forwardAuthOnRedirect"] = true }), state,
 			`{"remote":{"forwardAuthOnRedirect":true,"password":{"value":"s3cret-of-the-test"}}}`,
+		},
+		{
+			"another SSH host pinned",
+			map[string]attr.Value{"remote_sources_ssh_private_key_wo": types.StringValue("key-of-the-test")},
+			change(func(r map[string]any, _ map[string]attr.Value) {
+				r["sources"].(map[string]any)["ssh"].(map[string]any)["knownHosts"] = "git.example.net ssh-ed25519 AAAA"
+			}), state,
+			`{"remote":{"sources":{"ssh":{"knownHosts":"git.example.net ssh-ed25519 AAAA","privateKey":{"value":"key-of-the-test"}}}}}`,
 		},
 		{
 			"removed in the screen", given, change(func(map[string]any, map[string]attr.Value) {}),

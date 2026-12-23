@@ -1,7 +1,8 @@
 import { Page, expect } from '@playwright/test';
-import { Schema, amend } from './answer';
+import { Schema, amend, problem } from './answer';
 import { locale } from './paths';
 import { ui } from '../texts';
+import { settleAct } from './settle';
 
 /**
  * The screens of the Terraform format (formats/terraform.md R-TF-012, R-TF-013). The profile binds no host to the seeded repository
@@ -290,4 +291,69 @@ export async function* fetchedProviderDocs(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="tfdocs-stopped"]')).toBeVisible();
   yield 'stopped';
   await page.unroute(index);
+}
+
+/**
+ * The settings of a remote that keeps its three source keys (R-TF-017, Q-REPO-740, Q-TF-120), at **Access to module sources**: as they
+ * open; while the URL differs from the stored one, each stored key asked for again; then, with the stored URL and Amazon S3 added to the
+ * further hosts, the save the server refuses at the S3 key. The seed stores no key, so the read of the repository and the refusal are
+ * answered in the browser and nothing is saved.
+ */
+export async function* storedSourceKeys(page: Page): AsyncGenerator<string> {
+  const item = (url: URL): boolean => /^\/api\/v1\/projects\/[^/]+\/repositories\/terraform-registry$/.test(url.pathname);
+  const detail =
+    'the write changes where the stored credential goes (an extra host that can be Amazon S3, *.s3.*.amazonaws.com): give the value again, or remove it';
+  await page.route(item, (route) => {
+    switch (route.request().method()) {
+      case 'GET':
+        return amend<'Repository'>(route, (repo) => ({
+          ...repo,
+          remote: {
+            ...repo.remote!,
+            sources: {
+              ssh: {
+                privateKey: { set: true },
+                knownHosts: 'git.nordwind-logistik.de ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl',
+              },
+              s3: { accessKeyId: 'AKID' + 'EXAMPLE', secretAccessKey: { set: true } },
+              gcs: { serviceAccountKey: { set: true } },
+            },
+          },
+        }));
+      case 'PATCH':
+        return problem(route, {
+          type: '/api/v1/problems/secret_value_required',
+          title: 'Secret value required',
+          status: 422,
+          code: 'secret_value_required',
+          detail,
+          errors: [{ pointer: '/remote/sources/s3/secretAccessKey', code: 'invalid_value', reason: 'value_needed', detail }],
+        });
+      default:
+        return route.fallback();
+    }
+  });
+  await page.reload();
+  const url = page.locator('main #f-remote-url');
+  await expect(url).toBeVisible();
+  await settleAct(page);
+  await page.locator('main quader-upstream-settings quader-disclosure.upstream-details button.inline-toggle').click();
+  const sources = page.locator('main quader-source-access');
+  const asked = sources.locator('[data-testid="source-key-asked"]');
+  await expect(sources).toBeVisible();
+  await settleAct(page);
+  await expect(asked).toHaveCount(0);
+  yield 'source-keys-stored';
+  const before = await url.inputValue();
+  await url.fill('https://terraform.example-company.com/');
+  await expect(asked).toHaveCount(3);
+  await sources.scrollIntoViewIfNeeded();
+  yield 'source-keys-address-changed';
+  await url.fill(before);
+  await expect(asked).toHaveCount(0);
+  await page.locator('main quader-source-hosts').getByRole('button', { name: 'Amazon S3', exact: true }).click();
+  await page.locator('main form').filter({ has: page.locator('quader-upstream-settings') }).locator('button[type="submit"]').click();
+  await expect(sources.locator('.field-error')).toHaveCount(1);
+  yield 'source-keys-refused';
+  await page.unroute(item);
 }

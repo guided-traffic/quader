@@ -155,7 +155,7 @@ func woAttribute(fs []field, s secretMember) schema.Attribute {
 			},
 			Description: fmt.Sprintf("The sensitive elements of %s, value by name, write-only (Terraform and OpenTofu 1.11 and later): "+
 				"never in the plan or the state. Given, it is the whole set of sensitive values: a name it lacks is removed, unless "+
-				"%s names it. A value is sent on create, when %s changes, when the upstream that receives it changes and for a name "+
+				"%s names it. A value is sent on create, when %s changes, when what receives it changes and for a name "+
 				"the server holds no value of; otherwise the stored value stays. Left out, the stored values stay (R-TFP-008, "+
 				"Q-TFP-44).", s.pointer(fs), strings.Join(append(append([]string(nil), s.parents...), s.f.name+suffixSecretRef), "."),
 				s.woVersionName()),
@@ -165,7 +165,7 @@ func woAttribute(fs []field, s secretMember) schema.Attribute {
 		Optional: true, WriteOnly: true, Sensitive: true,
 		Validators: []validator.String{stringvalidator.UTF8LengthBetween(1, max(s.f.maxLength, 1))},
 		Description: fmt.Sprintf("The value of %s, write-only (Terraform and OpenTofu 1.11 and later): never in the plan or the "+
-			"state. Sent on create, when %s changes and when the upstream that receives it changes; otherwise the stored value "+
+			"state. Sent on create, when %s changes and when what receives it changes; otherwise the stored value "+
 			"stays (R-TFP-008).", s.pointer(fs), s.woVersionName()),
 	}
 }

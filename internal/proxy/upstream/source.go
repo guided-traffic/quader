@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -235,7 +236,7 @@ func withSource(ctx context.Context, u *url.URL, apply func(*http.Request)) cont
 // endpoint the administrator trusts with it).
 func (c *Client) s3Host(u *url.URL) bool {
 	h := strings.ToLower(u.Hostname())
-	for _, sfx := range []string{".amazonaws.com", ".amazonaws.com.cn"} {
+	for _, sfx := range repository.S3Domains() {
 		if strings.HasSuffix(h, sfx) && (strings.Contains(h, ".s3.") || strings.Contains(h, ".s3-") || strings.HasPrefix(h, "s3.") || strings.HasPrefix(h, "s3-")) {
 			return true
 		}
@@ -245,8 +246,7 @@ func (c *Client) s3Host(u *url.URL) bool {
 
 // googleStorageHost reports whether h is a host of Google's storage JSON API.
 func googleStorageHost(h string) bool {
-	h = strings.ToLower(h)
-	return h == "www.googleapis.com" || h == "storage.googleapis.com"
+	return slices.Contains(repository.GoogleStorageHosts(), strings.ToLower(h))
 }
 
 // The scope and lifetime of a service account's token (Google's "Using OAuth 2.0 for Server to Server Applications").

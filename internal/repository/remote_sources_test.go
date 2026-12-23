@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -165,31 +166,130 @@ func TestR_TF_017_TheSourcesOfARemote(t *testing.T) {
 	}
 }
 
-// TestR_TF_017_AKeptSourceKeyThatWouldGoElsewhereIsGivenAgain: a write that keeps a stored source credential ({"set": true}) and sends it
-// to a host it did not go to is refused (Q-REPO-503): the SSH key to a newly pinned host, the S3 key to a new extra host with
-// sendCredentials; the service account's tokens go to Google alone and never move. The upstream's own credential is not moved by either.
+// TestR_TF_017_AKeptSourceKeyThatWouldGoElsewhereIsGivenAgain: a write that keeps a stored source key ({"set": true}) is refused when it
+// changes the upstream, whose answers name what the key fetches, or adds a host the key can reach (Q-REPO-503, Q-REPO-740, Q-TF-120):
+// a pinned host for the SSH key, a sendCredentials host or one that can be Amazon S3 for the S3 key, Google's storage hosts for the
+// service account's. A host none of the keys goes to, and a host removed, ask for nothing. The rule is one for every writer.
 func TestR_TF_017_AKeptSourceKeyThatWouldGoElsewhereIsGivenAgain(t *testing.T) {
 	k := newSourceKeys(t)
 	_, hostKey, _ := strings.Cut(k.knownHost, " ")
-	stored := RemoteSettings{
-		Sources:    &RemoteSources{SSH: RemoteSSH{KnownHosts: k.knownHost}},
-		ExtraHosts: []ExtraHost{{Pattern: "s3.example.org", SendCredentials: true}},
+	const (
+		home     = "https://registry.example.org/tf/"
+		password = "/remote/password"
+		ssh      = FieldSourcesSSHKey
+		s3       = FieldSourcesS3Secret
+		gcs      = FieldSourcesGCSKey
+	)
+	base := []ExtraHost{{Pattern: "s3.example.org", SendCredentials: true}, {Pattern: "cdn.example.org"}}
+	plus := func(pattern string, send bool) []ExtraHost {
+		return append(slices.Clone(base), ExtraHost{Pattern: pattern, SendCredentials: send})
 	}
-	more := RemoteSettings{
-		Sources:    &RemoteSources{SSH: RemoteSSH{KnownHosts: k.knownHost + "\ngit.example.net " + hostKey}},
-		ExtraHosts: []ExtraHost{{Pattern: "s3.example.org", SendCredentials: true}, {Pattern: "minio.example.net", SendCredentials: true}},
+	doc := func(t *testing.T, url, knownHosts string, hosts []ExtraHost, more string) (Document, *validation) {
+		t.Helper()
+		h, err := json.Marshal(hosts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := DecodeDocument([]byte(`{"key":"tf-remote","class":"remote","format":"tflike","remote":{"url":"` + url + `","authMode":"bearer",` +
+			`"password":{"set":true},"extraHosts":` + string(h) + more + `,"sources":{"ssh":{"privateKey":{"set":true},"knownHosts":` +
+			strconv.Quote(knownHosts) + `},"s3":{"accessKeyId":"AKID` + `EXAMPLE","secretAccessKey":{"set":true}},"gcs":{"serviceAccountKey":{"set":true}}}}}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, v := validate(sourcesCatalog(), &d, true)
+		if err := v.err(); err != nil {
+			t.Fatal(err)
+		}
+		return d, v
 	}
-	if knownHostsWiden(stored, stored) || sendHostsWiden(stored, stored) {
-		t.Error("the same settings move a credential")
+	type settings struct {
+		url, knownHosts, more string
+		hosts                 []ExtraHost
 	}
-	if !knownHostsWiden(stored, more) || !sendHostsWiden(stored, more) {
-		t.Error("a new pinned host or a new extra host with sendCredentials moves no credential")
+	refused := func(t *testing.T, c Caller, cur *Document, next settings) []string {
+		t.Helper()
+		nd, v := doc(t, next.url, next.knownHosts, next.hosts, next.more)
+		remoteWriteRules(v, c, cur, &nd)
+		var out []string
+		for _, f := range v.fields {
+			if f.Rule() != "value_needed" {
+				t.Errorf("%s: %s", f.Pointer, f.Rule())
+			}
+			out = append(out, f.Pointer)
+		}
+		slices.Sort(out)
+		return out
 	}
-	if knownHostsWiden(more, stored) || sendHostsWiden(more, stored) {
-		t.Error("removing a host moves a credential")
+	stored := settings{url: home, knownHosts: k.knownHost, hosts: base}
+	for _, tc := range []struct {
+		name         string
+		stored, next settings
+		want         []string
+	}{
+		{"the same settings", stored, stored, nil},
+		{"another host in the url", stored, settings{url: "https://evil.example.net/tf/", knownHosts: k.knownHost, hosts: base}, []string{password, gcs, s3, ssh}},
+		{"another path of the same host", stored, settings{url: "https://registry.example.org/other/", knownHosts: k.knownHost, hosts: base}, []string{password, gcs, s3, ssh}},
+		{"a new pinned host", stored, settings{url: home, knownHosts: k.knownHost + "\ngit.example.net " + hostKey, hosts: base}, []string{ssh}},
+		{"a pinned host less", settings{url: home, knownHosts: k.knownHost + "\ngit.example.net " + hostKey, hosts: base}, stored, nil},
+		{"credentials on redirects", stored, settings{url: home, knownHosts: k.knownHost, hosts: base, more: `,"forwardAuthOnRedirect":true`}, []string{password}},
+		{"a new host with sendCredentials", stored, settings{url: home, knownHosts: k.knownHost, hosts: plus("minio.example.net", true)}, []string{password, s3}},
+		{
+			"sendCredentials for a listed host", stored,
+			settings{url: home, knownHosts: k.knownHost, hosts: []ExtraHost{base[0], {Pattern: "cdn.example.org", SendCredentials: true}}},
+			[]string{password, s3},
+		},
+		{"hosts less", settings{url: home, knownHosts: k.knownHost, hosts: plus("*.s3.*.amazonaws.com", false)}, settings{url: home, knownHosts: k.knownHost}, nil},
+	} {
+		for who, c := range map[string]Caller{"administrator": {}, "Owner": {Restricted: true}} {
+			t.Run(tc.name+", "+who, func(t *testing.T) {
+				cur, _ := doc(t, tc.stored.url, tc.stored.knownHosts, tc.stored.hosts, tc.stored.more)
+				if got := refused(t, c, &cur, tc.next); !slices.Equal(got, tc.want) {
+					t.Errorf("asks again for %v, want %v", got, tc.want)
+				}
+			})
+		}
 	}
-	m := credentialMoves{ssh: true, s3: true}
-	if !m.of(FieldSourcesSSHKey) || !m.of(FieldSourcesS3Secret) || m.of(FieldSourcesGCSKey) || m.of("/remote/password") {
-		t.Errorf("%+v moves the wrong fields", m)
+	for pattern, want := range map[string][]string{
+		// The one-click hosts of the screen (Q-TF-119): Amazon S3 and Google ask for their own key, a forge for none.
+		"*.s3.*.amazonaws.com":    {s3},
+		"s3.*.amazonaws.com":      {s3},
+		"*.s3.*.amazonaws.com.cn": {s3},
+		"s3.*.amazonaws.com.cn":   {s3},
+		"www.googleapis.com":      {gcs},
+		"storage.googleapis.com":  {gcs},
+		"github.com":              nil,
+		"codeload.github.com":     nil,
+		"gitlab.com":              nil,
+		"bitbucket.org":           nil,
+		// A pattern that can match one counts, whatever it was meant for.
+		"*":                           {gcs, s3},
+		"*.com":                       {gcs, s3},
+		"modules*":                    {s3},
+		"*aws.com":                    {s3},
+		"*.amazonaws.co?":             {s3},
+		"modules.s3.amazonaws.com":    {s3},
+		"*.googleapis.com":            {gcs},
+		"?torage.googleapis.com":      {gcs},
+		"*.github.com":                nil,
+		"amazonaws.com":               nil,
+		"*.amazonaws.com.example.net": nil,
+		"*.notamazonaws.com":          nil,
+		"oauth2.googleapis.com":       nil,
+	} {
+		t.Run("a new further host "+pattern, func(t *testing.T) {
+			cur, _ := doc(t, home, k.knownHost, base, "")
+			if got := refused(t, Caller{}, &cur, settings{url: home, knownHosts: k.knownHost, hosts: plus(pattern, false)}); !slices.Equal(got, want) {
+				t.Errorf("asks again for %v, want %v", got, want)
+			}
+		})
 	}
+	t.Run("R-REPO-033 a stored section that does not load compares with nothing, so every kept secret is asked for", func(t *testing.T) {
+		cur, _ := doc(t, home, k.knownHost, base, "")
+		cur.Remote = json.RawMessage(`{"url":7}`)
+		for who, c := range map[string]Caller{"administrator": {}, "Owner": {Restricted: true}} {
+			if got := refused(t, c, &cur, stored); !slices.Equal(got, []string{password, gcs, s3, ssh}) {
+				t.Errorf("%s: asks again for %v", who, got)
+			}
+		}
+	})
 }

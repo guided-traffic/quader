@@ -110,18 +110,23 @@ makes that repository's client fail with `502 upstream_secret_unavailable` and l
 and when the client reads it (`SecretRef.Valid`): a domain folder and a file name in it, no other path separator, no `..` and no
 leading dot, so the files of the key ring and Quader's own secrets cannot be routed to an upstream whatever a row says.
 
-A sealed value goes only where it went when it was given. Whoever writes, `{"set": true}` is refused (422 `secret_value_required`)
+A sealed value goes only where it went when it was given, and only where the upstream it was given for directs it. Whoever writes, `{"set": true}` is refused (422 `secret_value_required`)
 when the update changes where the value goes, so a writer who never reads it cannot carry it to a host of its own choice
 ([Q-REPO-503](../spec/repositories-and-proxy.md#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new),
 `remoteWriteRules` in [delegated.go](../../internal/repository/delegated.go)):
 
-| The update | `{"set": true}` |
+| The update | `{"set": true}` is refused for |
 |---|---|
-| another `url`: host, path, or `https` to `http` | refused |
-| a new `extraHosts` pattern with `sendCredentials` | refused |
-| `forwardAuthOnRedirect` switched on | refused |
-| `ansible.authUrl` set, moved or removed: the realm the refresh token goes to ([Q-REPO-504](../spec/repositories-and-proxy.md#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes)) | refused |
-| none of these | kept |
+| another `url`: host, path, or `https` to `http` | every secret: the password, the sensitive headers and the keys of `remote.sources`, whose use the upstream's answers direct ([Q-REPO-740](../spec/repositories-and-proxy.md#q-repo-740--a-changed-address-asks-for-the-keys-of-the-module-sources-again)) |
+| a new `extraHosts` pattern with `sendCredentials` | the password, the headers, the S3 key |
+| a new `extraHosts` pattern that can match a host of Amazon S3, or of Google's storage ([Q-TF-120](../spec/formats/terraform.md#q-tf-120--a-new-further-host-asks-for-the-s3-or-the-google-key-again-only-where-the-key-can-go-to-it)) | the S3 key, or the Google key |
+| another host in `sources.ssh.knownHosts` | the SSH key |
+| `forwardAuthOnRedirect` switched on | the password, the headers |
+| `ansible.authUrl` set, moved or removed: the realm the refresh token goes to ([Q-REPO-504](../spec/repositories-and-proxy.md#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes)) | the password, the headers |
+| none of these | nothing |
+| a stored section that does not load, so nothing compares | every secret |
+
+The key an Ollama remote generated for itself stays at every change: no person gave it, and what it signs names the host that asked.
 
 A reference is bound by its folder instead ([below](#a-reference-goes-only-to-its-domain)); an account of a well-known repository by
 the host rule of its address ([below](#an-account-on-a-well-known-repository)). An Owner of a project without

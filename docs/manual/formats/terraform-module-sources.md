@@ -48,6 +48,15 @@ The remote's own token goes only to the registry's host and to further hosts tha
 3. **Create repository** or **Save changes**. Each key is stored encrypted and never shown again; **Remove the stored …** deletes it.
    Without a key, a source is fetched anonymously.
 
+A stored key is asked for again, in the same save, when the remote changes what it is used for:
+
+| You change | Type again, or remove |
+|---|---|
+| the remote's URL | every stored key |
+| **SSH host keys**: another host | the SSH private key |
+| **Further hosts**: a host of Amazon S3, or one that receives the credential | the S3 secret access key |
+| **Further hosts**: a host of Google Cloud Storage | the Google service account key |
+
 A credential in the module's own address, such as `https://user:password@…` or `?sshkey=`, is used for that one download and stored
 nowhere; the stored answer, the logs and an error name the address without it. A version already stored is served without it.
 SSH goes through no outbound proxy.

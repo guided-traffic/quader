@@ -7,6 +7,8 @@ import (
 	"encoding/pem"
 	"errors"
 	"net"
+	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -63,6 +65,44 @@ const (
 // IsSourceSecret reports whether field is a secret of remote.sources, which is no request header (the upstream test sends none of them).
 func IsSourceSecret(field string) bool {
 	return field == FieldSourcesSSHKey || field == FieldSourcesS3Secret || field == FieldSourcesGCSKey
+}
+
+// S3Domains are the domains of Amazon S3's hosts, to which the S3 key goes without sendCredentials, over https. The client that signs
+// (internal/proxy/upstream) and the rule that asks for a kept key again (Q-TF-120) read them.
+func S3Domains() []string { return []string{".amazonaws.com", ".amazonaws.com.cn"} }
+
+// GoogleStorageHosts are the hosts of Google's storage JSON API, the only ones a service account's token goes to; read as S3Domains.
+func GoogleStorageHosts() []string { return []string{"www.googleapis.com", "storage.googleapis.com"} }
+
+// reachesS3 reports whether an extra host can be a host of Amazon S3: any name in Amazon's domains counts.
+func reachesS3(h ExtraHost) bool {
+	return slices.ContainsFunc(S3Domains(), func(d string) bool { return canEndIn(h.Pattern, d) })
+}
+
+// reachesGoogleStorage reports whether an extra host can be a host of Google's storage.
+func reachesGoogleStorage(h ExtraHost) bool {
+	return slices.ContainsFunc(GoogleStorageHosts(), func(host string) bool {
+		ok, err := path.Match(h.Pattern, host)
+		return ok || err != nil
+	})
+}
+
+// canEndIn reports whether a host pattern matches some name that ends in suffix. It walks both from their ends: up to the pattern's last
+// * every character stands for itself and ? for any one, and a * takes whatever is left of the suffix.
+func canEndIn(pattern, suffix string) bool {
+	for i := 1; i <= len(suffix); i++ {
+		if i > len(pattern) {
+			return false
+		}
+		switch c := pattern[len(pattern)-i]; c {
+		case '*':
+			return true
+		case '?', suffix[len(suffix)-i]:
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 type sourcesInput struct {

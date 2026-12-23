@@ -9,6 +9,12 @@ export const SOURCES_POINTER = '/remote/sources';
 
 type SecretName = 'sshKey' | 's3Secret' | 'gcsKey';
 
+const SECRET_POINTERS: Readonly<Record<SecretName, string>> = {
+  sshKey: '/remote/sources/ssh/privateKey',
+  s3Secret: '/remote/sources/s3/secretAccessKey',
+  gcsKey: '/remote/sources/gcs/serviceAccountKey',
+};
+
 /** A well-known host of module sources: its name, as the product calls itself, and the further hosts a fetch from it goes to. */
 export interface SourceHostChoice {
   readonly name: string;
@@ -117,7 +123,8 @@ export class SourceHosts {
  * The access of a remote to the sources its upstream's documents name on other hosts (formats/terraform.md R-TF-017, Q-TF-105 to
  * Q-TF-107), a detail of Upstream details: the SSH key with the host keys Quader pins, the S3 access key, the Google service account's
  * key. Every key is write-only, as the password is: a stored one is said to be there and is never shown, kept while nothing is typed and
- * removed on request. Without any of them a source is fetched anonymously, and an SSH host without a pinned key is not fetched.
+ * removed on request; with another address of the remote each stored one says that it is asked for again (Q-REPO-740). Without any of
+ * them a source is fetched anonymously, and an SSH host without a pinned key is not fetched.
  */
 @Component({
   selector: 'quader-source-access',
@@ -138,15 +145,18 @@ export class SourceHosts {
           spellcheck="false"
           autocomplete="off"
           translate="no"
-          [placeholder]="sources().sshKey.stored && !sources().sshKey.clear ? storedPlaceholder : ''"
+          [placeholder]="placeholder('sshKey')"
           [value]="sources().sshKey.typed"
           [attr.aria-invalid]="invalid('/remote/sources/ssh/privateKey')"
-          aria-describedby="d-remote-sources-ssh-privateKey"
+          [attr.aria-describedby]="askedAgain('sshKey') ? 'd-remote-sources-ssh-privateKey a-remote-sources-ssh-privateKey' : 'd-remote-sources-ssh-privateKey'"
           (input)="type('sshKey', $any($event.target).value)"
         ></textarea>
         <p id="d-remote-sources-ssh-privateKey" class="hint" i18n="@@upstream.sources.ssh-key.hint">
           A key without a passphrase. It is used only for the hosts below.
         </p>
+        @if (askedAgain('sshKey')) {
+          <p id="a-remote-sources-ssh-privateKey" class="hint" data-testid="source-key-asked">{{ askedAgainText }}</p>
+        }
         @if (sources().sshKey.stored) {
           <label class="check-row" for="f-remote-sources-ssh-privateKey-clear">
             <input
@@ -213,11 +223,15 @@ export class SourceHosts {
             type="password"
             autocomplete="new-password"
             spellcheck="false"
-            [placeholder]="sources().s3Secret.stored && !sources().s3Secret.clear ? storedPlaceholder : ''"
+            [placeholder]="placeholder('s3Secret')"
             [value]="sources().s3Secret.typed"
             [attr.aria-invalid]="invalid('/remote/sources/s3/secretAccessKey')"
+            [attr.aria-describedby]="askedAgain('s3Secret') ? 'a-remote-sources-s3-secretAccessKey' : null"
             (input)="type('s3Secret', $any($event.target).value)"
           />
+          @if (askedAgain('s3Secret')) {
+            <p id="a-remote-sources-s3-secretAccessKey" class="hint" data-testid="source-key-asked">{{ askedAgainText }}</p>
+          }
           @if (sources().s3Secret.stored) {
             <label class="check-row" for="f-remote-sources-s3-secretAccessKey-clear">
               <input
@@ -249,15 +263,18 @@ export class SourceHosts {
           spellcheck="false"
           autocomplete="off"
           translate="no"
-          [placeholder]="sources().gcsKey.stored && !sources().gcsKey.clear ? storedPlaceholder : ''"
+          [placeholder]="placeholder('gcsKey')"
           [value]="sources().gcsKey.typed"
           [attr.aria-invalid]="invalid('/remote/sources/gcs/serviceAccountKey')"
-          aria-describedby="d-remote-sources-gcs-serviceAccountKey"
+          [attr.aria-describedby]="askedAgain('gcsKey') ? 'd-remote-sources-gcs-serviceAccountKey a-remote-sources-gcs-serviceAccountKey' : 'd-remote-sources-gcs-serviceAccountKey'"
           (input)="type('gcsKey', $any($event.target).value)"
         ></textarea>
         <p id="d-remote-sources-gcs-serviceAccountKey" class="hint" i18n="@@upstream.sources.gcs-key.hint">
           The JSON key of a service account that may read the buckets. Its tokens go to Google's storage alone.
         </p>
+        @if (askedAgain('gcsKey')) {
+          <p id="a-remote-sources-gcs-serviceAccountKey" class="hint" data-testid="source-key-asked">{{ askedAgainText }}</p>
+        }
         @if (sources().gcsKey.stored) {
           <label class="check-row" for="f-remote-sources-gcs-serviceAccountKey-clear">
             <input
@@ -307,17 +324,32 @@ export class SourceHosts {
 })
 export class SourceAccess {
   readonly sources = input.required<UpstreamSources>();
+  /** The form names another address than the stored one, for which the save keeps no stored key (`addressDiffers`). */
+  readonly addressDiffers = input(false);
   /** Server field problems by pointer (`ApiError.fieldErrors`). */
   readonly fieldErrors = input<ReadonlyMap<string, FieldProblem>>(new Map());
   /** A change of some members, which the section merges into the form's current remote.sources. */
   readonly sourcesChange = output<Partial<UpstreamSources>>();
 
   protected readonly groupId = controlIdOf(SOURCES_POINTER);
-  protected readonly storedPlaceholder = $localize`:@@upstream.sources.stored:Stored. Leave empty to keep it.`;
+  private readonly storedPlaceholder = $localize`:@@upstream.sources.stored:Stored. Leave empty to keep it.`;
+  protected readonly askedAgainText = $localize`:@@upstream.sources.address-changed:The address differs from the stored one, so the stored key is not kept for it: type it again to save, or remove it.`;
   protected readonly knownHostsPlaceholder = 'git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA…';
 
   /** A problem at remote.sources itself (a format without it answers not_applicable there). */
   protected readonly ownProblems = computed(() => [...this.fieldErrors().entries()].filter(([p]) => p === SOURCES_POINTER).map(([, e]) => e));
+
+  /** The save would not keep the stored key: the hint stays while it is typed or removed, so that nothing below it moves. */
+  protected askedAgain(name: SecretName): boolean {
+    return this.sources()[name].stored && this.addressDiffers();
+  }
+
+  /** Says that an empty field keeps the stored key, only while that is so: not for another address, and not once the server refused it. */
+  protected placeholder(name: SecretName): string {
+    const s = this.sources()[name];
+    const kept = s.stored && !s.clear && !this.addressDiffers() && this.problems(SECRET_POINTERS[name]).length === 0;
+    return kept ? this.storedPlaceholder : '';
+  }
 
   protected set(change: Partial<UpstreamSources>): void {
     this.sourcesChange.emit(change);

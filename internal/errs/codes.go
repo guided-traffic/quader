@@ -243,10 +243,10 @@ const (
 	// CodeRepositoryInUse: a move of a repository that an object of its project still references (a virtual
 	// repository's member list or pin rule, a project policy entry, a CI mapping grant, a deployment target).
 	CodeRepositoryInUse = "repository_in_use"
-	// CodeSecretValueRequired: a project Owner's remote section, or its
-	// unsaved upstream test, names a secret reference other than the stored one, or
-	// keeps a stored credential while it changes where credentials go (url, an extra
-	// host with sendCredentials, forwardAuthOnRedirect) (Q-REPO-127).
+	// CodeSecretValueRequired: a write keeps a stored credential while it changes
+	// where that credential goes (Q-REPO-503, Q-REPO-740), or a project Owner's remote
+	// section or unsaved upstream test names a secret reference other than the stored
+	// one (Q-REPO-127).
 	CodeSecretValueRequired = "secret_value_required"
 	// CodeOutboundPathRestricted: a project Owner's remote section chooses
 	// outboundProxy.mode direct, a sourceNetwork or privateAddresses true, or keeps the
@@ -1604,7 +1604,7 @@ var registry = []CodeInfo{
 	{CodeProjectAccountNotGroupable, Unprocessable, "Project service account cannot join a group", "A service account of a project is no group member: a group's grants would reach the project's account."},
 	{CodeProjectNotEmpty, Conflict, "Project not empty", "The project still has repositories (also ones being deleted), service accounts or CI mappings; unassign the repositories and delete the accounts and the CI mappings first."},
 	{CodeRepositoryInUse, Conflict, "Repository in use", "An object of the project still references the repository: a virtual repository's members, pin rules or deployment target, a project policy, or a CI mapping. Remove the references, then move it."},
-	{CodeSecretValueRequired, Invalid, "Secret value required", "A project Owner gives an upstream secret as a value: a secret reference is the installation's, and a stored credential does not follow a change of url, of an extra host that receives credentials or of forwardAuthOnRedirect."},
+	{CodeSecretValueRequired, Invalid, "Secret value required", "A stored secret stays only while everything that decides where it goes stays: with another address, or a new host that receives it or that it can reach, give it again or remove it. A project Owner gives an upstream secret as a value: a secret reference is the installation's."},
 	{CodeOutboundPathRestricted, Invalid, "Outbound path restricted", "A project Owner's remote repository takes the installation's outbound path: outboundProxy.mode direct, a sourceNetwork and privateAddresses true are an administrator's, and stay only while the url and the extra hosts do."},
 	// <<< M5a projects
 	//

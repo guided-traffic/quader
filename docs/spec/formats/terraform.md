@@ -1023,6 +1023,11 @@ LO-127; the mark of an unencrypted source LO-128).
   | `remote.sources.gcs` | a token it mints, to `www.googleapis.com` and `storage.googleapis.com`, over HTTPS | any other host |
   | the location's user information, its `aws_access_key_*` | the location's own host and port, over HTTPS, on the first hop | a redirect target; over HTTP the location is refused |
   | the remote's password and headers | the upstream's host and the extra hosts with `sendCredentials` | the request of a source that carries its own credential |
+
+  A stored key of `remote.sources` stays only while the remote's `url`, whose answers name what the key fetches, and the hosts the key can
+  reach stay; otherwise the write gives it again or removes it (422 `secret_value_required`, the table of
+  [R-REPO-033](../repositories-and-proxy.md), [Q-REPO-740](../repositories-and-proxy.md#q-repo-740--a-changed-address-asks-for-the-keys-of-the-module-sources-again),
+  [Q-TF-120](#q-tf-120--a-new-further-host-asks-for-the-s3-or-the-google-key-again-only-where-the-key-can-go-to-it)).
 - **The well-known source hosts are one click each** ([Q-TF-119](#q-tf-119--the-well-known-source-hosts-are-offered-as-one-click-further-hosts)):
   under **Further hosts** of a remote, in its details, a button per source adds the hosts Quader fetches that source from, none receiving
   the credential; a host already listed (in any case) is not added again, and a source whose hosts are all listed is marked as added.
@@ -3000,7 +3005,7 @@ wildcards or markers), at most 100 lines. A host and port without a pinned key i
 showing another key is `502 upstream_ssh_host_key_refused` and nothing is sent; the key goes to the hosts `knownHosts` names and to no
 other. A location's own `sshkey` replaces the remote's for that one fetch (Q-TF-108). The connection is dialled as every connection of
 the remote (the egress address policy, the source network) and goes through no outbound proxy, which speaks HTTP. A changed
-`knownHosts` that adds a host asks for the key again (`secret_value_required`, Q-REPO-503).
+`knownHosts` that adds a host, and since 2026-12-24 a changed `url` (Q-REPO-740), asks for the key again (`secret_value_required`).
 
 **Applied in the spec:** R-TF-017. Code: [ssh.go](../../../internal/outbound/ssh.go),
 [remote_sources.go](../../../internal/repository/remote_sources.go), `AllowedSource` and `SourceContext` of
@@ -3021,7 +3026,8 @@ Status: **Decided by the owner on 2026-12-15** ("SSH + S3 + GCS"), with an optio
 `region=` (`us-east-1` without one) on an S3-compatible endpoint; `version=` is `versionId`. A key without an archive type is a folder,
 refused. The remote's `remote.sources.s3` (`accessKeyId` and the secret field `secretAccessKey`) signs a request to an S3 host of AWS
 or to an extra host with `sendCredentials`, over HTTPS; a location's `aws_access_key_*` signs its own; without either the request is
-anonymous. An `aws_profile` is the client machine's and refused.
+anonymous. An `aws_profile` is the client machine's and refused. A changed `url` (Q-REPO-740) and a new further host the key can go to
+(Q-TF-120) ask for the key again.
 
 **Applied in the spec:** R-TF-017. Code: `s3Source` of [module_sources.go](../../../internal/formats/terraform/module_sources.go),
 [sigv4.go](../../../internal/proxy/upstream/sigv4.go).
@@ -3041,7 +3047,8 @@ objects.
 **Choice:** (a). The key of `remote.sources.gcs.serviceAccountKey` (a secret field) is a key of the type `service_account` with an RSA
 key and Google's token endpoint or none; another endpoint is refused, so a key cannot send its assertion elsewhere. The token has the
 scope `devstorage.read_only`, lives at most an hour, is kept in the replica's memory and goes to `www.googleapis.com` and
-`storage.googleapis.com` alone. `#<generation>` is the object's generation.
+`storage.googleapis.com` alone. `#<generation>` is the object's generation. A changed `url` (Q-REPO-740) and one of the two hosts added to
+the further hosts (Q-TF-120) ask for the key again.
 
 **Applied in the spec:** R-TF-017. Code: `gcsSource` of [module_sources.go](../../../internal/formats/terraform/module_sources.go),
 `gcsToken` of [source.go](../../../internal/proxy/upstream/source.go).
@@ -3201,6 +3208,33 @@ repositories"); the sources a module's download names are the same kind of choic
 access; GitHub's is marked as added under either preset. A click adds the hosts not listed yet at the end; a second click adds nothing.
 **Applied in the spec:** R-TF-017. Code: `SOURCE_HOSTS` and `SourceHosts` of
 [source-access.ts](../../../web/src/app/features/repositories/upstream/source-access.ts).
+
+### Q-TF-120 · A new further host asks for the S3 or the Google key again only where the key can go to it
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-KEEP-1, SR-027) — selected from the options below; it stands until
+the owner objects. Built: `reachesS3` and `reachesGoogleStorage` of [remote_sources.go](../../../internal/repository/remote_sources.go).
+Test: `TestR_TF_017_AKeptSourceKeyThatWouldGoElsewhereIsGivenAgain` (unit, 0.2 s, most of it an RSA key).
+
+Context: the remote's S3 key signs for every host of Amazon S3 the remote reaches, and its Google token goes to Google's two storage
+hosts, both without `sendCredentials`. A new further host can thus open a place for a stored key, and no rule counted it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An entry that can match a host the key is sent to (chosen) | A click on **GitHub** (Q-TF-119) asks for no S3 key | A small matcher of patterns |
+| (b) Every new entry | No matcher | Every one-click source host asks for keys it has nothing to do with |
+
+**Choice:** (a), with a matcher that errs towards asking:
+
+| New further host | S3 key | Google key |
+|---|---|---|
+| `*.s3.*.amazonaws.com`, `s3.*.amazonaws.com.cn`, `*.amazonaws.co?`, any pattern that can match a name ending in `.amazonaws.com` or `.amazonaws.com.cn` | asked again | kept |
+| `www.googleapis.com`, `storage.googleapis.com`, `*.googleapis.com` | kept | asked again |
+| `*`, `*.com` | asked again | asked again |
+| `github.com`, `*.github.com`, `gitlab.com`, `bitbucket.org` | kept | kept |
+
+Entries are compared by their text, so a narrower pattern beside a wider stored one asks as well. The hosts stand once (`S3Domains`,
+`GoogleStorageHosts`), read by this rule and by the client that signs. **Applied in the spec:** R-TF-017,
+[R-REPO-033](../repositories-and-proxy.md).
 
 ## What this does not cover
 

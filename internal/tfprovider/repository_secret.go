@@ -13,10 +13,10 @@ import (
 // state, so the provider decides at every write whether to send it.
 
 // credentialDestinations are the members whose change makes the server refuse to keep a stored secret (Q-REPO-503, 422
-// secret_value_required): the upstream URL, the hosts that receive the credentials, the credentials on redirects and Ansible's token
-// endpoint. A change of any of them sends the value again.
+// secret_value_required): the upstream URL, the further hosts, the credentials on redirects, Ansible's token endpoint and the SSH hosts
+// a remote pins (Q-REPO-740, Q-TF-120). A change of any of them sends the value again.
 func credentialDestinations() []string {
-	return []string{"/remote/url", "/remote/extraHosts", "/remote/forwardAuthOnRedirect", "/ansible/authUrl"}
+	return []string{"/remote/url", "/remote/extraHosts", "/remote/forwardAuthOnRedirect", "/remote/sources/ssh/knownHosts", "/ansible/authUrl"}
 }
 
 // secretWrite is what decides whether an update sends a secret's write-only value.

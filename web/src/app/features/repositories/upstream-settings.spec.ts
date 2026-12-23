@@ -1034,6 +1034,52 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(text(reference.r.root.querySelector('#d-remote-password')!)).toContain('A reference to a secret file or variable is stored');
     });
 
+    it('R-TF-017 while the address differs from the stored one every stored source key is asked for again; a key that is not stored is not', async () => {
+      const sources = (stored: boolean) => ({
+        ssh: { privateKey: stored ? { set: true } : null, knownHosts: 'git.example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE' },
+        s3: { accessKeyId: 'AKID' + 'EXAMPLE', secretAccessKey: { set: true } },
+        gcs: { serviceAccountKey: stored ? { set: true } : null },
+      });
+      const ids = ['ssh-privateKey', 's3-secretAccessKey', 'gcs-serviceAccountKey'];
+      const asked = (root: ParentNode) => ids.filter((id) => root.querySelector(`#a-remote-sources-${id}`) !== null);
+      const placeholders = (root: ParentNode) => ids.map((id) => control(root, `f-remote-sources-${id}`).placeholder !== '');
+      const { r } = await open(stored({ sources: sources(true) }));
+      expect(asked(r.root)).toEqual([]);
+      expect(placeholders(r.root)).toEqual([true, true, true]);
+      type(control(r.root, 'f-remote-url'), 'https://npm.other.example/');
+      await settle(r.fixture);
+      expect(asked(r.root)).toEqual(ids);
+      expect(placeholders(r.root)).toEqual([false, false, false]);
+      expect(text(r.root.querySelector('#a-remote-sources-gcs-serviceAccountKey')!)).toContain('The address differs from the stored one');
+      for (const id of ids) {
+        expect(control(r.root, `f-remote-sources-${id}`).getAttribute('aria-describedby')).toContain(`a-remote-sources-${id}`);
+      }
+      await expectAccessible(r.root);
+      type(control(r.root, 'f-remote-url'), 'https://NPM.internal.example:443/');
+      await settle(r.fixture);
+      expect(asked(r.root)).toEqual([]);
+      const one = await open(stored({ sources: sources(false) }));
+      type(control(one.r.root, 'f-remote-url'), 'https://npm.other.example/');
+      await settle(one.r.fixture);
+      expect(asked(one.r.root)).toEqual(['s3-secretAccessKey']);
+      // A new further host is the server's to judge: its refusal stands at the key, whose field no longer says that empty keeps it.
+      const refused = await open(stored({ sources: sources(true) }));
+      refused.fake.patch = async () => {
+        const pointer = '/remote/sources/s3/secretAccessKey';
+        throw new ApiError(
+          422,
+          { code: 'secret_value_required', errors: [{ pointer, code: 'invalid_value', reason: 'value_needed', detail: 'given again' }] },
+          null,
+        );
+      };
+      type(control(refused.r.root, 'f-remote-sources-s3-accessKeyId'), 'AKID' + 'OTHER');
+      await settle(refused.r.fixture);
+      saveButton(refused.r.root).click();
+      await settle(refused.r.fixture);
+      expect(placeholders(refused.r.root)).toEqual([true, false, true]);
+      expect(control(refused.r.root, 'f-remote-sources-s3-secretAccessKey').getAttribute('aria-invalid')).toBe('true');
+    });
+
     it('R-UI-021 R-REPO-033 changing the URL patches the URL only; leaving the password empty keeps it', async () => {
       const { r, fake } = await open();
       type(control(r.root, 'f-remote-url'), 'https://npm.other.example/');

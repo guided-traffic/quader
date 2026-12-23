@@ -66,7 +66,7 @@ const reasonWordsTable = (): Readonly<Record<FieldReason, string>> => ({
   encrypted_key: $localize`:@@field.reason.encrypted-key:Give the key without its password: an encrypted key cannot be read.`,
   secret_material: $localize`:@@field.reason.secret-material:Remove the private key and paste the public part only.`,
   at_least_one: $localize`:@@field.reason.at-least-one:Fill in at least one of these fields.`,
-  value_needed: $localize`:@@field.reason.value-needed:Enter the secret itself: it is not kept for another address, and a reference does not serve here.`,
+  value_needed: $localize`:@@field.reason.value-needed:Enter the secret itself: it is not kept for another address or a new host, and a reference does not serve here.`,
   no_stored_value: $localize`:@@field.reason.no-stored-value:Enter the value: nothing is stored yet that could be kept.`,
   bastion_not_allowed: $localize`:@@field.reason.bastion-not-allowed:The Bastion does not allow this project; an administrator allows it on the Bastion's card.`,
   managed: $localize`:@@field.reason.managed:Quader manages this setting here. Keep the value shown.`,

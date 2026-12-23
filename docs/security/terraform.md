@@ -372,8 +372,10 @@ behind the advanced settings of the remote. Each secret is a value only (a `secr
 ring at the write like the remote's password and shown again only as `{"set": true}` ([remote_sources.go](../../internal/repository/remote_sources.go)).
 The client of the remote opens them when it is built and keeps them in the replica's memory, the minted Google token with them for at
 most an hour; a key that does not open fails the remote as its password would (`502 upstream_secret_unavailable`), never into an
-anonymous request. A write that pins a new SSH host or adds an extra host with `sendCredentials` asks for the kept key again
-(Q-REPO-503). A location's own credential is never stored
+anonymous request. A write with another `url` asks for every kept key again, because the upstream's answers name what a key fetches; a
+new pinned SSH host asks for the SSH key, a new extra host the S3 key or the Google token can go to for that key
+([Q-REPO-740](../spec/repositories-and-proxy.md#q-repo-740--a-changed-address-asks-for-the-keys-of-the-module-sources-again),
+[Q-TF-120](../spec/formats/terraform.md#q-tf-120--a-new-further-host-asks-for-the-s3-or-the-google-key-again-only-where-the-key-can-go-to-it)). A location's own credential is never stored
 ([Q-TF-108](../spec/formats/terraform.md#q-tf-108--a-credential-in-the-location-is-used-for-its-one-fetch-and-never-stored)):
 
 ```mermaid
@@ -609,7 +611,8 @@ bucket or repository is fetched; the remote's SSH key reads any repository its p
 S3 host or an extra host with `sendCredentials`, its service account any object of Google's storage. A hostile or compromised upstream
 can therefore name a private object the key reads, and Quader stores it as a module version and serves it to every reader of the remote,
 provided it passes as a module archive. Give a remote a key that reads only the buckets and repositories of its modules. Quader does not
-narrow a key to a bucket or a path.
+narrow a key to a bucket or a path. Only the upstream the keys were given for can do this: a write that names another one keeps no key
+(Q-REPO-740).
 
 ### H-3739 · An HTTP source without a checksum can be changed on its way, once, for good
 

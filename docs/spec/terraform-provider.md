@@ -345,8 +345,8 @@ A secret the configuration gives is a write-only argument
   receives it changes and for a name the server holds no value of. A name the map drops is removed; without the map, the stored
   values stay.
 - The value is sent on create, when `remote_password_wo_version` changes, when what receives it changes (`remote.url`,
-  `remote.extra_hosts`, `remote.forward_auth_on_redirect`, `ansible.auth_url`: the server refuses to keep a stored value then,
-  `422 secret_value_required`, Q-REPO-503) and when the read shows no stored value; otherwise nothing of it is sent, and the merge
+  `remote.extra_hosts`, `remote.forward_auth_on_redirect`, `remote.sources.ssh.known_hosts`, `ansible.auth_url`: the server refuses to
+  keep a stored value then, `422 secret_value_required`, Q-REPO-503, Q-REPO-740) and when the read shows no stored value; otherwise nothing of it is sent, and the merge
   patch leaves the stored value as it is.
 - The state holds `remote.password_set` as the read shows it (`{"set": true}`); with `remote_password_wo` configured it is planned
   `true`, so a secret removed in the screen shows as drift and the next apply sends it again.

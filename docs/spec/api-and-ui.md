@@ -6390,7 +6390,8 @@ Acceptance criteria:
   and a save of another member does not touch it. While the URL differs from the stored one (compared as the server stores it, so
   the host's case and a default port are no change), the line under the field says instead that the stored password is not kept for
   the new address and is typed again or removed, since such a save keeps no stored value (Q-REPO-503); once the URL is back, it
-  says again that the stored one is kept. "Test connection" posts the unsaved section and shows its stages: each passed, or the one that failed
+  says again that the stored one is kept. A Terraform remote says the same at each stored key of **Access to module sources**
+  ([Q-UI-2624](#q-ui-2624--a-stored-source-key-says-in-a-line-of-its-own-that-another-address-asks-for-it-again)). "Test connection" posts the unsaved section and shows its stages: each passed, or the one that failed
   with its reason (R-UI-288).
 - A remote npm repository in the form shows the Mirror group of **Advanced settings** in mode pull-through; choosing
   mirror shows its members with their defaults, and a create with only `intervalSeconds` changed
@@ -48324,3 +48325,18 @@ which did not name them.
 
 **Applied in the spec:** none; [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
 
+### Q-UI-2624 · A stored source key says in a line of its own that another address asks for it again
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-KEEP-1) — selected from the options below; it stands until the owner
+objects. Built: `addressDiffers` of `upstream-model.ts`, `askedAgain` of `source-access.ts`. Test: `upstream-settings.spec.ts`.
+
+Context: a save with another address keeps no stored key of the module sources (Q-REPO-740), while the field said "Stored. Leave empty to
+keep it."
+
+| Option | For | Against |
+|---|---|---|
+| (a) A line under each stored key while the address differs, the placeholder gone; a new further host is answered by the server at the key's field (chosen) | Said before the save; the line stays while the key is typed or removed, so nothing moves under the pointer; the rule of the hosts stands once, in the server | A refused save for a new host of S3 or Google |
+| (b) The line in place of the field's hint, as at the password | One line less | The hint says which hosts the key goes to, needed while a key is typed |
+| (c) The screen also foresees a new host | No refused save | A second matcher of host patterns in the browser |
+
+**Choice:** (a). **Applied in the spec:** R-UI-021.

@@ -82,7 +82,7 @@ import { attestedFiles, signedFile, signedImage, signedVersions } from './signat
 import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './receipts';
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
-import { boundRepository, boundSetup, ciSnippetTerraform, fetchedProviderDocs, keyRotation, upstreamSignature } from './terraform';
+import { boundRepository, boundSetup, ciSnippetTerraform, fetchedProviderDocs, keyRotation, storedSourceKeys, upstreamSignature } from './terraform';
 import { ollamaCacheRule, ollamaCachePreview } from './ollama-cleanup';
 import { ollamaCached, ollamaCloudModel, ollamaKeysPage, ollamaModel, ollamaRemoteForm, ollamaRemoteKey, ollamaRepos, ollamaSetup } from './ollama';
 import { dataset, datasetCommits, localModel, model, modelCommits } from './models';
@@ -8376,6 +8376,15 @@ export const screens: readonly Screen[] = [
   { id: 'repository-settings-oci-virtual', path: `${O}/repositories/containers/settings`, kinds: admins, walk: allSections },
   { id: 'repository-settings-deb', path: `${O}/repositories/${longDebKey}/settings`, kinds: admins, walk: allSections, de: true },
   { id: 'repository-settings-nuget-remote', path: `${O}/repositories/nuget-org/settings`, kinds: admins, walk: storedPasswordAddress, de: true },
+  // A Terraform remote's stored source keys, asked for again at another address and at a new host of Amazon S3 (Q-REPO-740, Q-TF-120).
+  {
+    id: 'repository-settings-terraform-remote',
+    path: `${O}/repositories/terraform-registry/settings`,
+    kinds: ['admin'],
+    walk: storedSourceKeys,
+    de: true,
+    expected: [{ match: /^PATCH \/api\/v1\/projects\/[^/]+\/repositories\/terraform-registry answered 422$/, why: 'the save the walk refuses at the S3 key' }],
+  },
   // A Go remote's settings (formats/go.md R-GO-012, R-GO-014): its checksum database and its private module paths among the format's.
   { id: 'repository-settings-go-remote', path: `${P}/repositories/${goRepos.cache}/settings`, kinds: admins, walk: remoteSections, de: true },
   // A Debian remote's upstream keys, each by its user ID and created date, and Replace the keys open (Q-UI-2064).
