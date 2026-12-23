@@ -3,6 +3,7 @@ package vsx
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -159,6 +160,9 @@ func TestR_VSX_010_TheParametersOfAQueryAreOpenVSXs(t *testing.T) {
 		{query: "extensionId=kit.core&size=1001", v2: true, code: errs.CodeInvalid},
 		{query: "extensionId=kit.core&size=-1", v2: true, code: errs.CodeInvalid},
 		{query: "extensionId=kit.core&offset=-1", v2: true, code: errs.CodeInvalid},
+		{query: "extensionId=kit.core&offset=2147483647", want: restQuery{all: allFalse, size: querySize, offset: math.MaxInt32}},
+		{query: "extensionId=kit.core&offset=2147483648", v2: true, code: errs.CodeInvalid},
+		{query: "extensionId=kit.core&offset=9223372036854775807", code: errs.CodeInvalid},
 		{query: "extensionId=kit.core&targetPlatform=linux-x65", v2: true, code: errs.CodeVSXInvalidPlatform},
 		{query: "namespaceName=re!d&extensionName=core", v2: true, code: errs.CodeVSXInvalidName},
 	} {
@@ -259,6 +263,11 @@ func TestR_VSX_010_TheDocumentsAndQueriesAnswerFromTheRows(t *testing.T) {
 	if len(p.Extensions[0].AllVersions) != 3 || len(p.Extensions[0].VersionAlias) != 0 {
 		t.Errorf("a version named with every version asked: allVersions %v, versionAlias %v", p.Extensions[0].AllVersions, p.Extensions[0].VersionAlias)
 	}
+	asked("extensionId=kit.core&includeAllVersions=true&size=18&offset=2147483647", 4)
+	if resp := restGet(t, h, "api/v2/-/query?extensionId=kit.core&offset=9223372036854775807"); resp.Code != http.StatusBadRequest ||
+		!strings.Contains(resp.Body.String(), "offset: parameter must not exceed 2147483647") {
+		t.Errorf("an offset near the largest integer answered %d: %s", resp.Code, resp.Body)
+	}
 	var v1 page
 	restDecode(t, h, "api/-/query?extensionId=kit.core", &v1)
 	if v1.TotalSize != 2 || v1.Extensions[0].AllVersions == nil || v1.Extensions[0].URL != "" {
@@ -309,7 +318,10 @@ func TestR_VSX_010_ASearchIsPassedToTheUpstreamAndRenderedFromTheRows(t *testing
 		t.Errorf("a search without parameters asked %s, answered %+v", asked.Encode(), p.Extensions[0])
 	}
 	asked = nil
-	for _, q := range []string{"sortBy=name", "sortOrder=up", "size=-1", "size=1001", "offset=x", "targetPlatform=linux-x65", "includeAllVersions=links"} {
+	for _, q := range []string{
+		"sortBy=name", "sortOrder=up", "size=-1", "size=1001", "offset=x", "offset=2147483648", "offset=9223372036854775807",
+		"targetPlatform=linux-x65", "includeAllVersions=links",
+	} {
 		if resp := restGet(t, h, "api/-/search?"+q); resp.Code != http.StatusBadRequest || asked != nil {
 			t.Errorf("search %s answered %d, asked %v, want 400 and nothing asked", q, resp.Code, asked)
 		}

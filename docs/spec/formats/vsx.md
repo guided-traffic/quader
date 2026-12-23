@@ -435,7 +435,7 @@ flowchart LR
 - `api/v2/-/query` and `api/-/query` with `extensionId` or `namespaceName` and `extensionName` (which `extensionId` must not contradict),
   `extensionUuid` (resolved as R-VSX-009 resolves one), `namespaceUuid`, `extensionVersion`, `targetPlatform`, `includeAllVersions`
   (`true`, `false`, `links` of v2, `links` its default; a boolean of v1, `false` its default), `size` (default 100, at most 1,000, a page
-  of at most 100, Q-VSX-58) and `offset`: one extension's versions (Q-VSX-55), every one newest first where all are asked, else the newest
+  of at most 100, Q-VSX-58) and `offset` (at most 2,147,483,647, as in the search, Q-VSX-119): one extension's versions (Q-VSX-55), every one newest first where all are asked, else the newest
   of each platform, universal first; v2's objects carry their `url` and `allVersions` only for `links`, v1's always `allVersions`.
   `totalSize` counts what the parameters select. An extension the caller may not read, the view hides or the upstream does not have is an
   empty page; a query that names no extension is `400` (Q-VSX-55); a parameter Open VSX refuses is `400` with Open VSX's sentence.
@@ -3110,6 +3110,21 @@ have, under a rule without pre-releases.
 | (b) Leave it to the exposure's package | Nothing now | The leak returns silently with it |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-003.
+
+### Q-VSX-119 · A search and a query take an offset of at most 2,147,483,647
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-VSX-1) — selected from the options below; it stands until the
+owner objects. Built: `maxOffset` of [restquery.go](../../../internal/formats/vsx/restquery.go).
+
+Context: `offset` had no upper bound, and its sum with `size` overflowed near the largest integer: `500` and a stack in the log (SR-199).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `400` "offset: parameter must not exceed 2147483647" (chosen) | The wording and the check `size` has; the bound of the gallery's page number | A number no list reaches is refused instead of answered empty |
+| (b) Cut the sum in both pagers | An empty page for any number | The number still goes to the upstream of a remote |
+
+**Choice:** (a). An offset within the bound and past the end is an empty page with the total.
+**Applied in the spec:** R-VSX-010.
 
 ## What this does not cover
 

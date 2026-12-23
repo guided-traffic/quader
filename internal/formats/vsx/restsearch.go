@@ -74,7 +74,7 @@ func restSearchParams(q url.Values) (params url.Values, tp string, all bool, err
 	if err != nil {
 		return nil, "", false, err
 	}
-	offset, err := bounded(q, "offset", 0, -1)
+	offset, err := bounded(q, "offset", 0, maxOffset)
 	if err != nil {
 		return nil, "", false, err
 	}

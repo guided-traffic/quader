@@ -3,6 +3,7 @@ package vsx
 import (
 	"cmp"
 	"context"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -39,6 +40,7 @@ const (
 	querySize    = 100
 	maxQuerySize = 1000
 	queryPage    = pageSize
+	maxOffset    = math.MaxInt32 // of a query and a search, as the gallery's page number: a page's end, offset and size, stays a number
 )
 
 // handleExtension is GET api/<ns>/<ext>[/<tp>][/<v>]: one version of the extension as Open VSX's ExtensionJson, rendered from the rows
@@ -181,7 +183,7 @@ func parseRESTQuery(q url.Values, v2 bool) (restQuery, error) {
 		return restQuery{}, err
 	}
 	out.size = min(out.size, queryPage)
-	out.offset, err = bounded(q, "offset", 0, -1)
+	out.offset, err = bounded(q, "offset", 0, maxOffset)
 	return out, err
 }
 
@@ -235,7 +237,7 @@ func includeAll(s string, v2 bool) (string, error) {
 	return strconv.FormatBool(b), nil
 }
 
-// bounded reads a parameter that is a number of at least 0 and at most most (none for -1), def where absent.
+// bounded reads a parameter that is a number of at least 0 and at most most, def where absent.
 func bounded(q url.Values, name string, def, most int) (int, error) {
 	s := q.Get(name)
 	if s == "" {
@@ -247,7 +249,7 @@ func bounded(q url.Values, name string, def, most int) (int, error) {
 		return 0, invalidQuery(name + ": parameter must be a number")
 	case n < 0:
 		return 0, invalidQuery(name + ": parameter must not be negative")
-	case most >= 0 && n > most:
+	case n > most:
 		return 0, invalidQuery(name + ": parameter must not exceed " + strconv.Itoa(most))
 	}
 	return n, nil

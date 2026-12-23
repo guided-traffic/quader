@@ -24773,10 +24773,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-105 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+106 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 105 questions</summary>
+<summary>Q-VSX: 106 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24885,6 +24885,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-114](spec/formats/vsx.md#q-vsx-114--open-vsxs-pre-release-flag-makes-a-version-a-pre-release-everywhere) | Open VSX's pre-release flag makes a version a pre-release everywhere | Decided by the development agent on 2026-12-22 in building package PRE-MARK | (a) Either fact makes a pre-release, stored with the version | [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
 | [Q-VSX-115](spec/formats/vsx.md#q-vsx-115--the-vsix-that-creates-a-version-decides-its-flag) | The `.vsix` that creates a version decides its flag | Decided by the development agent on 2026-12-22 in building package PRE-MARK | (a) The `.vsix` that creates the version decides; a later platform joins as it is | [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
 | [Q-VSX-116](spec/formats/vsx.md#q-vsx-116--the-exposures-versions-wait-for-a-decision-point-that-reads-the-stored-flag) | The exposure's versions wait for a decision point that reads the stored flag | Decided by the development agent on 2026-12-22 in building package PRE-MARK | (a) `Register` refuses the flag with `Exposure.Versions` until the decision point reads the stored flag | [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
+| [Q-VSX-119](spec/formats/vsx.md#q-vsx-119--a-search-and-a-query-take-an-offset-of-at-most-2147483647) | A search and a query take an offset of at most 2,147,483,647 | Decided by the development agent on 2026-12-23 (package SRF-VSX-1) | (a) `400` "offset: parameter must not exceed 2147483647" | — |
 
 </details>
 

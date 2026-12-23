@@ -1,6 +1,7 @@
 package vsx
 
 import (
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -41,6 +42,15 @@ func TestR_VSX_030_TheOrderOfASearch(t *testing.T) {
 		}
 		if !slices.Equal(ids, c.want) {
 			t.Errorf("%s: %v, want %v", c.name, ids, c.want)
+		}
+	}
+}
+
+// TestR_VSX_010_ASearchPastItsHitsIsAnEmptyPage answers the largest offset a search takes with no hit and the count of them all.
+func TestR_VSX_010_ASearchPastItsHitsIsAnEmptyPage(t *testing.T) {
+	for _, hits := range [][]rows.Hit{nil, {{Folded: "acme.base"}, {Folded: "acme.go"}, {Folded: "zeta.go"}}} {
+		if got, total := (localSearch{offset: math.MaxInt32, size: searchSize}).page(hits); len(got) != 0 || total != len(hits) {
+			t.Errorf("%d hits: %v of %d, want an empty page of them all", len(hits), got, total)
 		}
 	}
 }
