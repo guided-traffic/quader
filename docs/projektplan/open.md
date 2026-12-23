@@ -21,7 +21,9 @@ changes anything:
 Each lands through the lander's gate; the landing marks its finding in the report. **Planned on 2026-12-23** (the owner: "Lass uns gleich
 die nächsten Finding-fixes planen"): [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49
 packages (about 52 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds.
-Nothing of it is built before he has seen the plan; one question of it waits for him (section 4). Then, in order:
+Its queue runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at
+effort high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work), first SRF-BASTION-1.
+One question of it waits for him (section 4). Then, in order:
 
 - **KEY-LIST** (the owner, 2026-12-23: "KEY-LIST soll in der nächsten Session umgesetzt werden"): a backup asks only for the keys it needs.
   Read in the code on 2026-12-23:
@@ -2627,8 +2629,7 @@ Open since 2026-12-19, told to him the same day:
 
 Open since 2026-12-23:
 
-- **The plan of the Medium findings' fixes** ([plans/security-fixes-plan.md](plans/security-fixes-plan.md)): shown to him on 2026-12-23;
-  its queue starts on his word. For the Low and Info findings no package takes he has said nothing yet.
+- **The Low and Info findings no package of [the plan](plans/security-fixes-plan.md) takes:** he has said nothing yet.
 - **How far a name claim reaches for stored packages** (SR-038, package SRF-CLAIM-1,
   [the plan's question](plans/security-fixes-plan.md#for-the-owner)): to put to him after his word on the plan, one at a time; the
   recommendation is (a), a claim hides a name only where it is in effect. It holds back only that package.

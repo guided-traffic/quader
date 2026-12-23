@@ -1,6 +1,6 @@
 # The fixes of the security review's findings
 
-**State (2026-12-23):** planned, nothing of it is built. The four High findings are in work outside this plan (SR-001, SR-002,
+**State (2026-12-23):** the queue runs since the owner's word of the day ("Option A"): [in work](#in-work). Nothing has landed yet. The four High findings are in work outside this plan (SR-001, SR-002,
 SR-003 and SR-004, [open.md](../open.md)). This plan cuts the 58 Medium findings of [SECURITY_REPORT.md](../SECURITY_REPORT.md) into
 49 packages (10 S, 31 M, 8 L, about 52 builder-days) that also close 39 Low and 11 Info findings lying in the same code. One
 question waits for the owner ([below](#for-the-owner)). The Low and Info findings no package takes are not planned yet.
@@ -8,6 +8,20 @@ question waits for the owner ([below](#for-the-owner)). The Low and Info finding
 By the owner's word of 2026-12-23 ("Lass uns gleich die nächsten Finding-fixes planen") ten planners read the findings in ten
 groups at `089f8c4ae3`, traced each in the code and cut the packages; no code was changed, built or run. A package's frame, its
 decisions with their options, its tests with tier, data and run time, its gate and its documentation stand in its group's file.
+
+## In work
+
+A free slot takes the next package of [the queue](#the-queue); its builder runs at effort high on the model the owner named. A
+package's row leaves this table and the queue at its landing, which also marks its findings in the report. The identifiers reserved
+so far end at `H-4784`.
+
+| Package | Started | Identifiers reserved |
+|---|---|---|
+| SRF-BASTION-1 | 2026-12-23 | `R-BAS-142`, `R-BAS-143`, `Q-BAS-592` to `Q-BAS-597`, `H-4780` to `H-4784` |
+
+The builders of the four High findings hold `Q-AUTHZ-465` to `469`, `Q-AUTH-695` to `699`, `R-AUTHZ-047`, `R-AUTH-051`, `H-4760` to
+`H-4764` (SR-001); `R-BAK-033` to `036`, `Q-BAK-140` to `154`, `H-4765` to `H-4774`, `ADR-918`, `ADR-919` (SR-002); `R-MAL-047`,
+`R-MAL-048`, `Q-MAL-167` to `171`, `H-4775` to `H-4779` (SR-003-004).
 
 ## The second reading
 

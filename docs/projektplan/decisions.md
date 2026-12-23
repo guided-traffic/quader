@@ -14,7 +14,10 @@ one state of the code ([SECURITY_REPORT.md](SECURITY_REPORT.md)). Asked after th
 options the four High now, everything in one run, or later: "Ja, direkt mit den 4 high beginnen.", with builders at effort xhigh
 on the model he named, "Gerne auch als seperate agents wenn passend". One of the four, SR-002, is the hardening #29 he parked on
 2026-12-06 ([H-46](../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated)); the development agent reads his word
-as pulling it, and told him so. For the Medium, Low and Info findings he has said nothing.
+as pulling it, and told him so. "Lass uns gleich die nächsten Finding-fixes planen": the Medium findings are planned
+([plans/security-fixes-plan.md](plans/security-fixes-plan.md)). Asked when its queue starts, with the options now, after the four
+High, or after his reordering: "Option A", every builder of the queue at effort high on the model he named. For the Low and Info
+findings no package takes he has said nothing.
 
 ## 2026-12-22 · A streamed download refused at its end gives its first client no reason
 
