@@ -1,6 +1,6 @@
 # The fixes of the security review's findings
 
-**State (2026-12-23):** the queue runs since the owner's word of the day ("Option A"): [in work](#in-work). Nothing has landed yet. The four High findings are in work outside this plan (SR-001, SR-002,
+**State (2026-12-23):** the queue runs since the owner's word of the day ("Option A"): [in work](#in-work). No package of it has landed yet; of the four High, SR-001, SR-003 and SR-004 have. The four High findings are in work outside this plan (SR-001, SR-002,
 SR-003 and SR-004, [open.md](../open.md)). This plan cuts the 58 Medium findings of [SECURITY_REPORT.md](../SECURITY_REPORT.md) into
 49 packages (10 S, 31 M, 8 L, about 52 builder-days) that also close 39 Low and 11 Info findings lying in the same code. One
 question waits for the owner ([below](#for-the-owner)). The Low and Info findings no package takes are not planned yet.
@@ -19,9 +19,9 @@ so far end at `H-4784`.
 |---|---|---|
 | SRF-BASTION-1 | 2026-12-23 | `R-BAS-142`, `R-BAS-143`, `Q-BAS-592` to `Q-BAS-597`, `H-4780` to `H-4784` |
 
-The builders of the four High findings hold `Q-AUTHZ-465` to `469`, `Q-AUTH-695` to `699`, `R-AUTHZ-047`, `R-AUTH-051`, `H-4760` to
-`H-4764` (SR-001); `R-BAK-033` to `036`, `Q-BAK-140` to `154`, `H-4765` to `H-4774`, `ADR-918`, `ADR-919` (SR-002); `R-MAL-047`,
-`R-MAL-048`, `Q-MAL-167` to `171`, `H-4775` to `H-4779` (SR-003-004).
+The builder of SR-002 holds `R-BAK-033` to `036`, `Q-BAK-140` to `154`, `H-4765` to `H-4774`, `ADR-918`, `ADR-919`. Free again, unused
+by the landed builders: `Q-AUTH-699`, `Q-AUTHZ-466` to `469`, `R-AUTHZ-047`, `R-AUTH-051`, `H-4760` to `H-4764` (SR-001); `R-MAL-048`,
+`Q-MAL-171`, `H-4777` to `H-4779` (SR-003-004).
 
 ## The second reading
 
@@ -80,9 +80,9 @@ and what other packages build on; inside that it follows the planners' orders.
 | 15 | [SRF-ZIP-1](security-fixes/memory-language-and-registry-formats.md) | A zip archive whose table of contents can be read in two ways is refused before it is opened, for every format | SR-040 |  | M |  |
 | 16 | [SRF-FILES-1](security-fixes/gates-on-sibling-paths.md) | The raw files view and the items operations hide what an endpoint's rules, a request's examination and a global name claim hide everywhere else | SR-013 | SR-206, SR-281 | L |  |
 | 17 | [SRF-QUEUE-1](security-fixes/gates-on-sibling-paths.md) | The download queue and the upstream catalogue of a remote show you only the packages you may read | SR-009 | SR-271 | L |  |
-| 18 | [SRF-AUTH-1](security-fixes/auth-and-edge.md) | The local administrator stays signed in with a security key while a replica reads sessions from the database | SR-006 |  | S | SR-001 landed |
-| 19 | [SRF-SCAN-1](security-fixes/scanners.md) | The malware scanner's second read of a zip stays within its memory and within the blob, and a crafted zip always ends with a verdict | SR-034, SR-062 | SR-167, SR-170 (only if the SR-003-004 change left it open) | M | SR-003-004 landed |
-| 20 | [SRF-MALWARE-1](security-fixes/gates-on-sibling-paths.md) | A model file passes without the antivirus engine only when size alone kept the engine from reading it | SR-036 |  | M | SR-003-004 landed |
+| 18 | [SRF-AUTH-1](security-fixes/auth-and-edge.md) | The local administrator stays signed in with a security key while a replica reads sessions from the database | SR-006 |  | S |  |
+| 19 | [SRF-SCAN-1](security-fixes/scanners.md) | The malware scanner's second read of a zip stays within its memory and within the blob, and a crafted zip always ends with a verdict | SR-034, SR-062 | SR-167, SR-170 (only if the SR-003-004 change left it open) | M |  |
+| 20 | [SRF-MALWARE-1](security-fixes/gates-on-sibling-paths.md) | A model file passes without the antivirus engine only when size alone kept the engine from reading it | SR-036 |  | M |  |
 | 21 | [SRF-CI-1](security-fixes/auth-and-edge.md) | After a restore, a provisioning pipeline administers no more than it was last narrowed to | SR-039 |  | S | SR-002 landed |
 | 22 | [SRF-BASTION-2](security-fixes/bastion.md) | The memory of a Bastion no longer grows with the length of the addresses it is asked for | SR-031 | SR-152 | M | SRF-BASTION-1 |
 | 23 | [SRF-BASTION-3](security-fixes/bastion.md) | Reading a Bastion's catalogue costs the main installation no more memory than the answer it sends | SR-033 |  | M |  |
@@ -112,6 +112,26 @@ and what other packages build on; inside that it follows the planners' orders.
 | 47 | [SRF-LFS-1](security-fixes/bounds-and-validation.md) | The list of upload addresses for a large model is written piece by piece and has a bound | SR-010 |  | S |  |
 | 48 | [SRF-CLAIM-1](security-fixes/gates-on-sibling-paths.md) | A team's name claim no longer hides public security findings in repositories it has nothing to do with | SR-038 |  | L | the owner's answer |
 | 49 | [SRF-TEXT-2](security-fixes/bounds-and-validation.md) | A package whose description holds a character the database refuses can be stored, and no such character keeps an event out of the audit trail |  | SR-182, SR-245, SR-247, SR-248 | M | SRF-TEXT-1, SRF-LISTS-1 |
+| 50 | SRF-PANIC-1 | A defect in one item's work ends that item only, in every job of the worker | reported by SR-003-004's builder | | M | SR-002 landed |
+| 51 | SRF-MODEL-2 | A harmless model file with many distinct strings is no longer reported infected, and a failed read inside a model's header is tried again | reported by SR-003-004's builder | | S | |
+| 52 | SRF-MALMEM-1 | The chart's memory check counts the malware queue's checks | H-4775, reported by SR-003-004's builder | | S | |
+| 53 | SRF-GROUPUI-1 | The member picker of a group does not offer the local administrator, and a leftover membership of it can be removed | reported by SR-001's builder | | S | |
+
+## Follow-ups the builders reported
+
+What a builder reports as seen and not changed is reworked (rules.md rule 10); these stand at the end of the queue.
+
+| Package | What its builder gets as the frame |
+|---|---|
+| SRF-PANIC-1 | The job runner recovers only a handler's own goroutine. The goroutines these jobs start go through `internal/panics`, as `internal/malware/job` does since SR-004's fix, and their trees join the architecture test: `internal/vuln/imagescan/service.go:360`, `grype.go:260`; `internal/vuln/sync/records.go:162`, `:175`, `:185`, `states.go:135`; `internal/signatures/job/job.go:408`; `internal/signing/job/job.go:346`; `internal/backup/verify/verify.go:559`, `internal/backup/restore/blobs.go:68`; `internal/blob/verify/verify.go:336`, `internal/blob/scrub/scrub.go:134`, `recheck.go:38`. Each row or item ends with a state of its own that is not retried for ever. |
+| SRF-MODEL-2 | (1) The pickle walk's memo models 2^16 values: a harmless protocol 4 pickle with 70,000 distinct strings ahead of its classes is reported `infected` (`<computed>`), 60,000 is clean; it was so before SR-003's fix. (2) A failed store read inside a safetensors header becomes `malformed` instead of a retry (`jsonError`, `internal/malware/modelcheck/safetensors.go`). |
+| SRF-MALMEM-1 | H-4775: from about six scanner replicas of two slots, many light checks together can still reach a worker of 1 GiB; the chart's memory check (Q-HA-584) counts the queue `malware`. |
+| SRF-GROUPUI-1 | The group member picker still offers the local administrator (the pick answers `409 break_glass_immutable`), and a leftover manual membership still shows **Remove**, which the API now refuses: the picker leaves it out, and a leftover membership has a way out. A UI change: rendered, looked at, and shown to the owner before it lands. |
+
+`SRF-MALWARE-1` also takes H-4776 (ClamAV's `infected` is recorded only once the model check has ended; a burst of crafted xz
+files holds the two turns): `infected` is recorded at once. Left as they are: the avatar removal without the role-holder guard
+(cosmetic, SR-001's builder) and the links and memberships of the local administrator from before the fix, which have no effect
+any more.
 
 ## What the orchestrator settled between the groups
 
@@ -137,8 +157,8 @@ and what other packages build on; inside that it follows the planners' orders.
   `SRF-CRAN-1`), `internal/formats/pypi/index/parse.go` (`SRF-LISTS-1` before `SRF-TEXT-2`), the conda index (`SRF-CONDA-1` before
   `SRF-CONDA-2` and `SRF-ARCHIVE-1`). `api/openapi.yaml`, `internal/errs/bounds.go` and the download words of the UI are touched by
   several packages in separate places: the later landing rebases.
-- **The builders at work.** `SRF-AUTH-1` (SR-006) waits for SR-001, which changes the same `internal/auth/session/store.go`;
-  `SRF-SCAN-1` and `SRF-MALWARE-1` wait for SR-003-004; `SRF-CI-1` lands after SR-002, with which it shares the integration area
+- **The builders at work.** `SRF-AUTH-1` (SR-006) builds on SR-001's fix of `internal/auth/session/store.go`, and
+  `SRF-SCAN-1` and `SRF-MALWARE-1` on SR-003-004's (all three landed on 2026-12-23); `SRF-CI-1` lands after SR-002, with which it shares the integration area
   `backup` and a security page. No package touches the manifest's `secrets.keyIds` (KEY-LIST).
 - **Statements about clients are read, not run.** The two-readers group read the clients' sources (apk-tools, libsolv, dnf5,
   librepo, conda, VS Code, Composer); each of its packages names the run with the real tool its builder makes first and the fixture

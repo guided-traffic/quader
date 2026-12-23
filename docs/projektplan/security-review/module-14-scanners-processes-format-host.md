@@ -49,6 +49,10 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
 - **Status:** Confirmed (the walk, the bound, the wiring and the call from the worker's scan job were read; the
   memory figure is arithmetic, not measured; what the jobs framework does with the row after the worker
   was killed was not traced)
+- **Fixed:** 2026-12-23, by the change "a crafted model file no longer ends the worker that checks it for malware" (R-MAL-044,
+  R-MAL-047, Q-MAL-167 to Q-MAL-170). The builder traced the finding first: it held, and more than the marks was uncounted (the
+  stack capacity a mark kept, the texts, the dict, tuple and dtype objects). Everything the walk keeps counts in bytes against one
+  bound, a walk holds at most 96 MiB, and checks that need much memory take turns.
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/malware/modelcheck/pickle.go:303-311` (`walker.stackOp`, `case opMARK`),
   `pickle.go:26-35` (`maxValues`, `defaultMaxOpcodes`), `pickle.go:1006-1036` (`push`, `pop`, `popMark`);

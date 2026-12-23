@@ -109,6 +109,12 @@ number is never less severe than a higher one.
   judged High, or where the code goes beyond what the gap's text says, a finding names it.
 - **The code moves.** The lines named are those of commit `4cbed434e1`.
 
+## Fixed
+
+A fixed finding keeps its text; its row below says `Fixed` and its text names the change. Fixed on 2026-12-23: SR-001, SR-003 and
+SR-004 (three of the four High; SR-002 is in work). The plan of the Medium findings is
+[plans/security-fixes-plan.md](plans/security-fixes-plan.md).
+
 ## Second readings
 
 The planners of the fixes traced the 58 Medium findings again in the code on 2026-12-23
@@ -122,10 +128,10 @@ what differs. The four High findings are traced by their builders before they ch
 
 | ID | Severity | Status | Title | Module | File |
 |---|---|---|---|---|---|
-| [SR-001](security-review/module-02-authentication.md#sr-001) | High | Confirmed | A holder of identities:write links a login identity to the local administrator and signs in as it | 2 | `internal/auth/principal/manager.go` |
+| [SR-001](security-review/module-02-authentication.md#sr-001) | High | Fixed | A holder of identities:write links a login identity to the local administrator and signs in as it | 2 | `internal/auth/principal/manager.go` |
 | [SR-002](security-review/module-13-backup-import-configuration-logging-cli.md#sr-002) | High | Confirmed | Backup manifests, table files and blob lists carry no signature (documented as H-46) | 13 | `internal/backup/format/manifest.go` |
-| [SR-003](security-review/module-14-scanners-processes-format-host.md#sr-003) | High | Confirmed | The pickle walk does not count MARK opcodes against its value bound, so a small blob exhausts the worker's memory | 14 | `internal/malware/modelcheck/pickle.go` |
-| [SR-004](security-review/sweep-12-caller-number-unchecked.md#sr-004) | High | Confirmed | A tar entry read into memory panics the worker when a zip inside it names an offset outside the entry | sweep 12 | `internal/malware/modelcheck/tar.go` |
+| [SR-003](security-review/module-14-scanners-processes-format-host.md#sr-003) | High | Fixed | The pickle walk does not count MARK opcodes against its value bound, so a small blob exhausts the worker's memory | 14 | `internal/malware/modelcheck/pickle.go` |
+| [SR-004](security-review/sweep-12-caller-number-unchecked.md#sr-004) | High | Fixed | A tar entry read into memory panics the worker when a zip inside it names an offset outside the entry | sweep 12 | `internal/malware/modelcheck/tar.go` |
 | [SR-005](security-review/module-01-http-edge.md#sr-005) | Medium | Confirmed | A path that holds `/-/npm/v1/oidc/` anywhere is classed as ci_exchange and passes stage 7 unlimited | 1 | `internal/httpserver/surface.go` |
 | [SR-006](security-review/module-02-authentication.md#sr-006) | Medium | Confirmed | Shared session lookup drops the security key of a local administrator session | 2 | `internal/auth/session/store.go` |
 | [SR-007](security-review/module-03-authorization-core.md#sr-007) | Medium | Confirmed | Rejected selector texts of a token scope check are kept without a bound in the decision point's cache | 3 | `internal/authz/decide.go` |

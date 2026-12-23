@@ -6,19 +6,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-**Resume here.** Chains 75 to 82 are released (items 1, 2 and 4) and the owner's installation runs v0.396.0, checked. **In work since
-2026-12-23, three builders** on the four High findings of the security review ([SECURITY_REPORT.md](SECURITY_REPORT.md); the owner,
-2026-12-23: "Ja, direkt mit den 4 high beginnen."), each at effort xhigh on his word, each tracing its finding in the code before it
-changes anything:
+**Resume here.** Chains 75 to 82 are released (items 1, 2 and 4) and the owner's installation runs v0.396.0, checked. **The security
+review's four High findings** ([SECURITY_REPORT.md](SECURITY_REPORT.md); the owner, 2026-12-23: "Ja, direkt mit den 4 high beginnen."):
+SR-001, SR-003 and SR-004 landed on 2026-12-23. **In work:**
 
-- **SR-001:** a login provider never signs in the local administrator, and no user operation gives it a login identity.
 - **SR-002:** a backup is signed (Ed25519 and ML-DSA-65, both required; the key in the backup pod only) and a restore loads only a backup
   it can authenticate. This is the parked hardening #29 ([H-46](../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated)),
   pulled by his word above. It leaves the manifest's `secrets.keyIds` to KEY-LIST.
-- **SR-003 and SR-004:** no stored file ends the worker that checks model files (the pickle walk's bound, the zip and tar offsets, a
-  panic contained per row).
 
-Each lands through the lander's gate; the landing marks its finding in the report. **Planned on 2026-12-23** (the owner: "Lass uns gleich
+**To check with the next release, on the owner's installation:** whether `user_identity` holds a row of the local administrator (SR-001's
+builder: a hit would mean the flaw was used or tried; the new trigger refuses new rows only). It needs a query in his database, so it is
+named to him first.
+
+It lands through the lander's gate; the landing marks its finding in the report. **Planned on 2026-12-23** (the owner: "Lass uns gleich
 die nächsten Finding-fixes planen"): [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49
 packages (about 52 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds.
 Its queue runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at

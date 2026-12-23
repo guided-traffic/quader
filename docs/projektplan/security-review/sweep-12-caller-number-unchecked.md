@@ -52,6 +52,10 @@ storage-layer size arithmetic, web/) stands under Not covered.
   the slice expression, the goroutine without `recover`); nothing was run. That the row is taken again after
   the restart follows from `work.one`, which records only after both checks returned; how often and how
   fast the lane hands it out again was not traced.
+- **Fixed:** 2026-12-23, by the change "a crafted model file no longer ends the worker that checks it for malware" (R-MAL-046,
+  R-MAL-047). Every number of a zip or tar is compared with the bytes that exist before it is used, a source of bytes answers
+  every range, a file that names bytes it does not have is `unreadable` at once, and a panic in the work of a row ends that row
+  only (`check_panicked`). The same change closes the model check's part of SR-170 (the overflow of an entry's end).
 - **Module:** Sweep: A number from a cursor, a query, a header or a file is used in arithmetic or as an index
   without a lower and upper bound
 - **Location:** `internal/malware/modelcheck/tar.go:411-414` (`cut.Open`), filled at `tar.go:368-378`

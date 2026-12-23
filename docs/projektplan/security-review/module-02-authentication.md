@@ -43,6 +43,11 @@ own key.
 
 - **Severity / CWE:** High / CWE-269 (with CWE-863)
 - **Status:** Confirmed (whole path traced statically in today's tree; nothing was run)
+- **Fixed:** 2026-12-23, by the change "a sign-in through an identity provider can no longer act as the local administrator"
+  (R-AUTH-014, Q-AUTH-695 to Q-AUTH-698, Q-AUTHZ-465). The builder traced the finding first: it held as written. The local
+  administrator takes no change, identity or group through the user and group operations from any caller
+  (`409 break_glass_immutable`); a trigger on `user_identity` refuses a row for it; the sign-in, the session's write and read
+  and the CI exchange each refuse a link that is there anyway.
 - **Module:** Authentication
 - **Location:** `internal/auth/principal/manager.go:688` (`UpdateUser`, guard at `:712`, identity loop at `:731`,
   `patchIdentity` at `:783`); `internal/auth/principal/guards.go:24` (`guardRoleHolder`);
