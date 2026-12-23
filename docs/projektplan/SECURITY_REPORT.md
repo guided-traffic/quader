@@ -12,13 +12,15 @@ by severity and renumbered and the summary table is filled.
 
 ## Review progress and how to continue
 
-**State (2026-12-23):** modules 1 to 9 were reviewed at commit `49704f74cf` (2026-12-18) and are entered as SEC-001 to
-SEC-049. The second session reviews modules 10 to 18 at commit `4cbed434e1` (2026-12-23), 808 commits later: the line
-numbers of a finding are those of its module's commit. Module 18 was added by the development agent: seven formats were
-built after the first commit and no module's scope named them. The owner lifted "one reviewer at a time" on 2026-12-23
-("Du kannst nun kompllet parallel arbeiten."), and said of the whole review: "Jetzt also erstmal alles Sammeln ohne direkt
-zu fixen." The summary table is still empty and the ids are still provisional: both are the last step. The catalogue of
-[features](../features/security-scanning-and-curation.md) already uses `SEC-<n>`, so the final ids get the prefix `SR-`.
+**State (2026-12-23):** the review starts again from module 1, on the owner's word of 2026-12-23 ("NEIN STOP!!!! Kannst
+von Vorne anfangen."), with every reviewer on the model and effort he named. Every module is reviewed at the code of
+commit `4cbed434e1`, the reviewers run in parallel ("Du kannst nun kompllet parallel arbeiten."), and nothing is fixed
+("Jetzt also erstmal alles Sammeln ohne direkt zu fixen."). What stands below (SEC-001 to SEC-057 and the tables) is the
+earlier run's result: modules 1 to 9 at `49704f74cf` (2026-12-18), module 10 at `4cbed434e1`. The new run reads each of
+those findings again at today's code and replaces this file's findings and tables when it is entered. Modules 18 and 19
+were added by the development agent: seven formats were built after the first commit, and a few shared packages were
+named by no module's scope. The catalogue of [features](../features/security-scanning-and-curation.md) already uses
+`SEC-<n>`, so the final ids get the prefix `SR-`.
 
 A session that continues the review reads this section, takes the first module whose status is not `done`, starts one
 reviewer for it with the common brief and the module's scope and focus below, and enters the result: findings under
@@ -31,24 +33,25 @@ under "Dependencies", fill the summary table, and replace this section's first p
 
 | # | Module | Status | Findings |
 |---|---|---|---|
-| 1 | HTTP edge | done | SEC-001 to SEC-005 |
-| 2 | Authentication | done | SEC-006 to SEC-009 |
-| 3 | Authorization core | done | SEC-010 to SEC-015 |
-| 4 | Management API handlers, files a to m | done | SEC-016 to SEC-021 |
-| 5 | Management API handlers, files n to z | done | SEC-022 to SEC-027 |
-| 6 | Registry formats and uploads (OCI, Ollama, Hugging Face, Helm) | done | SEC-028 to SEC-032 |
-| 7 | Language formats (npm, PyPI, Cargo, Go, Maven, NuGet) | done | SEC-033 to SEC-035 |
-| 8 | OS and infrastructure formats (deb, rpm, apk, conda, Ansible, Terraform, generic) | done | SEC-036 to SEC-042 |
-| 9 | Outbound requests, proxy, mirror, virtual (SSRF) | done | SEC-043 to SEC-049 |
-| 10 | Stored content and file serving | done (at `4cbed434e1`) | SEC-050 to SEC-057 |
-| 11 | Cryptography, repo-wide, and the signing packages | running (at `4cbed434e1`) | |
-| 12 | Bastion | running (at `4cbed434e1`) | |
-| 13 | Backup, import, configuration, logging, CLI | running (at `4cbed434e1`) | |
-| 14 | Scanners, external processes, the format host | running (at `4cbed434e1`) | |
-| 15 | CI federation, the assistant, documentation search | running (at `4cbed434e1`) | |
-| 16 | SQL and coordination, deployment artefacts, secrets in the repository | running (at `4cbed434e1`) | |
-| 17 | Web UI and untrusted markup | running (at `4cbed434e1`) | |
-| 18 | Formats added after the first commit (Composer, Conan, CRAN, Hex, pub, RubyGems, VS Code extensions) | running (at `4cbed434e1`) | |
+| 1 | HTTP edge | open (starts again) | |
+| 2 | Authentication | open (starts again) | |
+| 3 | Authorization core | open (starts again) | |
+| 4 | Management API handlers, files a to m | open (starts again) | |
+| 5 | Management API handlers, files n to z | open (starts again) | |
+| 6 | Registry formats and uploads (OCI, Ollama, Hugging Face, Helm) | open (starts again) | |
+| 7 | Language formats (npm, PyPI, Cargo, Go, Maven, NuGet) | open (starts again) | |
+| 8 | OS and infrastructure formats (deb, rpm, apk, conda, Ansible, Terraform, generic) | open (starts again) | |
+| 9 | Outbound requests, proxy, mirror, virtual (SSRF) | open (starts again) | |
+| 10 | Stored content and file serving | open (starts again) | |
+| 11 | Cryptography, repo-wide, and the signing packages | open (starts again) | |
+| 12 | Bastion | open (starts again) | |
+| 13 | Backup, import, configuration, logging, CLI | open (starts again) | |
+| 14 | Scanners, external processes, the format host | open (starts again) | |
+| 15 | CI federation, the assistant, documentation search | open (starts again) | |
+| 16 | SQL and coordination, deployment artefacts, secrets in the repository | open (starts again) | |
+| 17 | Web UI and untrusted markup | open (starts again) | |
+| 18 | Formats added after the first commit (Composer, Conan, CRAN, Hex, pub, RubyGems, VS Code extensions) | open (starts again) | |
+| 19 | Shared format machinery and packages no module names | open (starts again) | |
 
 <details>
 <summary>The common brief every reviewer gets</summary>
@@ -162,6 +165,9 @@ Focus: Angular sinks (`[innerHTML]`, `bypassSecurityTrust*`, direct DOM writes, 
 
 **18 · Formats added after the first commit.** `internal/formats/{composer,conan,cran,hex,pub,rubygems,vsx}`, the helpers `internal/formats/{indexhold,yamlscan}`, their stores under `internal/formatdata/`, their pages under `docs/spec/formats/`. Up to 15 findings.
 Focus, per format: the focus of modules 7 and 8 (authorization on every write and read route and the client's login routes; the fine-grained decision made unconditionally before the commit; name, version and file-name validation; the publish body bounded and its parts counted; archive, Ruby marshal, YAML, DCF, protobuf and XML parsers on hostile input; field injection into generated indexes; documents read differently by Quader and by the client; costs not bounded by the input; client checksums; remote and virtual modes with upstream signatures, upstream-named URLs and markup; index signing and every MD5, SHA-1 and asymmetric use).
+
+**19 · Shared format machinery and packages no module names.** `internal/formats/{all,indexbuild,versionkey}`, `internal/formatdata/{indexjob,layersweep}`, `internal/{bidi,textfold,servefacts,buildinfo}`, of `internal/tools` and the top-level `tools/` and `perf/` only what production code imports, a release ships or a CI workflow runs; then every directory under `internal/` and `cmd/` that the scope of no module 1 to 18 names (list them and compare).
+Focus: index builds and index jobs (whose authority a background build runs with, input from stored rows treated as trusted, unbounded work per job, panics); the sweep of layers and blobs deleting what is still referenced; version keys and text folding used for identity or ordering (collisions, Unicode confusables, bidirectional control characters shown in the UI or written to logs); facts served about the build; tools a release runs on untrusted input.
 
 </details>
 
