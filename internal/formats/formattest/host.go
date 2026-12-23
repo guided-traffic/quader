@@ -547,8 +547,11 @@ func (h *Host) id() int64 {
 	return h.nextID
 }
 
-// Begin implements formats.Host: the in-memory host keeps no request state to release.
-func (h *Host) Begin(*formats.Request) func() { return func() {} }
+// Begin implements formats.Host: the request gets the state its allowed write decisions are kept in (decided.go); nothing is to release.
+func (h *Host) Begin(rq *formats.Request) func() {
+	rq.Request = rq.WithContext(context.WithValue(rq.Context(), decisionsKey{}, &decisions{}))
+	return func() {}
+}
 
 // Authorize implements formats.Host.
 func (h *Host) Authorize(_ context.Context, rq *formats.Request, t formats.Target) error {
@@ -563,6 +566,9 @@ func (h *Host) Authorize(_ context.Context, rq *formats.Request, t formats.Targe
 		err = h.authorize(t)
 	}
 	h.noteDecision(Decision{Via: "Authorize", Package: t.Package, Version: t.Version, Path: t.Path, Allowed: err == nil})
+	if err == nil {
+		decisionsOf(rq).allow(rq, t)
+	}
 	return err
 }
 
@@ -768,7 +774,7 @@ func (h *Host) FillHeld(ctx context.Context, p formats.Path, mediaType string, d
 		}
 	}
 	var out formats.Committed
-	err := h.Write(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
+	err := h.transact(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
 		mt := tx.(*memTx)
 		h.mu.Lock()
 		old := h.items[p.Path]
@@ -1397,10 +1403,12 @@ func (h *Host) NewRequest(ctx context.Context, method, escapedPath string, body 
 	if err != nil {
 		return nil, err
 	}
-	return &formats.Request{
+	rq := &formats.Request{
 		Request: hr, Repo: h.repo, Route: route, Params: params, Path: clean, Escaped: escapedPath,
 		Subject: h.opts.Subject, Host: h, Log: slog.New(slog.DiscardHandler), Endpoint: h.opts.Endpoint,
-	}, nil
+	}
+	h.Begin(rq)
+	return rq, nil
 }
 
 // bareRequest builds a request for a path whether or not a route matches it, for
@@ -1413,10 +1421,12 @@ func (h *Host) bareRequest(ctx context.Context, method, escapedPath string) *for
 	}
 	hr, _ := http.NewRequestWithContext(ctx, method, h.opts.BaseURL+"/", nil)
 	clean, _ := repository.CleanPath(escapedPath)
-	return &formats.Request{
+	rq = &formats.Request{
 		Request: hr, Repo: h.repo, Route: &formats.Route{Name: "formattest"}, Path: clean, Escaped: escapedPath,
 		Subject: h.opts.Subject, Host: h, Log: slog.New(slog.DiscardHandler), Endpoint: h.opts.Endpoint,
 	}
+	h.Begin(rq)
+	return rq
 }
 
 // Response is what [Host.Serve] returns.
@@ -1444,6 +1454,7 @@ func (h *Host) Serve(ctx context.Context, method, escapedPath string, body io.Re
 // did not set (SetEndpoint).
 func (h *Host) ServeRequest(rq *formats.Request, sameOrigin bool) *Response {
 	h.requestEndpoint(rq)
+	defer h.Begin(rq)()
 	h.mu.Lock()
 	h.routes = append(h.routes, rq.Route.Name)
 	h.reads, h.served, h.servedPaths = nil, false, nil

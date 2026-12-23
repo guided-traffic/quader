@@ -135,7 +135,7 @@ type copyPair struct{ src, dst *itemRec }
 func copyInto(src, dst *Host, closure []formats.ClosureItem, prefix string, sp formats.PackageRow, sv formats.VersionRow, c formats.ItemsCopier) ([]copyPair, error) {
 	var pairs []copyPair
 	caller := dst.bareRequest(context.Background(), "POST", "")
-	err := dst.Write(context.Background(), caller, func(tx formats.Tx, w formats.PackageWriter) error {
+	err := dst.WriteCopy(context.Background(), caller, func(tx formats.Tx, w formats.PackageWriter) error {
 		ev := formats.CopyEvent{
 			Source: src.ref, Target: dst.ref, Package: sp.Ref.Name, Version: sv.Version, TargetPackage: sp.Ref.Name,
 			TargetVersion: sv.Version, SourceVersion: sv, SourcePackage: sp, Packages: w, Data: dst.opts.Data,

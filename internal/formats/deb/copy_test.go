@@ -91,7 +91,7 @@ func copyDeb(t *testing.T, src, dst *formattest.Host, tw *twinStore, version str
 	if err != nil {
 		t.Fatal(err)
 	}
-	return dst.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+	return dst.WriteCopy(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		ev.Packages = w
 		return f.OnItemsCopied(ctx, tx, ev)
 	})

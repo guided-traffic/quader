@@ -1212,7 +1212,9 @@ Priority: **P1** · Covers: ART-003
   reserved namespace), written in the commit transaction to the deployed file (each key named replaces that key's values; an
   overwrite keeps the file's other properties) and named in its `artifact.deployed` (member `properties`). They require `annotate`
   in addition to `deploy`, decided before the body is read: without `annotate` the deploy fails with `403`, nothing is spooled and
-  nothing is stored. A format's upload decides `annotate` on every coordinate the format authorized the write on. An identical
+  nothing is stored. A format's upload decides `annotate` before the body on what the format has authorized by then, the repository where
+  that is nothing, and at the commit on the package and the path stored, which counts ([architecture.md](architecture.md) Q-ARCH-1581):
+  a `403` there stores nothing. An identical
   re-upload writes them and records `artifact.properties_changed` (`deploy: true`). A folder (`PUT …/dir/`) is created without
   properties (`400`). A request that stores no file ignores the header.
 - Matrix parameters in the registry addresses of the formats whose clients cannot send a header (npm, NuGet, OCI, Ansible Galaxy,

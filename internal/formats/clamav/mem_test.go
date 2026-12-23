@@ -3,7 +3,6 @@ package clamav
 import (
 	"bytes"
 	"context"
-	"net/http"
 	"sort"
 	"sync"
 	"time"
@@ -139,20 +138,16 @@ func metadataOf(db string, v int, b []byte) rows.Container {
 }
 
 // commitVersion commits a container and its detached signature through the host's item store with their payloads, as the database
-// task does in process.
+// task does in process: no request, so no decision.
 func commitVersion(ctx context.Context, h *formattest.Host, db string, v int, withSign bool) error {
-	rq, err := h.NewRequest(ctx, http.MethodGet, db+".cvd", nil)
-	if err != nil {
-		return err
-	}
 	b := container(db, v)
-	sp, err := h.Ingest().Spool(ctx, rq, bytes.NewReader(b), formats.IngestOptions{})
+	sp, err := h.Ingest().Spool(ctx, nil, bytes.NewReader(b), formats.IngestOptions{})
 	if err != nil {
 		return err
 	}
 	c := formats.Commit{Path: formats.Path{Path: ContainerPath(db, v, db+".cvd")}, MediaType: "application/octet-stream", MayOverwrite: true, Payload: metadataOf(db, v, b)}
 	if withSign {
-		ss, err := h.Ingest().Spool(ctx, rq, bytes.NewReader(cvdtest.Sign(2)), formats.IngestOptions{})
+		ss, err := h.Ingest().Spool(ctx, nil, bytes.NewReader(cvdtest.Sign(2)), formats.IngestOptions{})
 		if err != nil {
 			return err
 		}
@@ -161,7 +156,7 @@ func commitVersion(ctx context.Context, h *formattest.Host, db string, v int, wi
 			Payload: rows.Signature{DB: db, Version: v, Signatures: 2},
 		}}
 	}
-	_, err = h.Ingest().Commit(ctx, rq, sp, c)
+	_, err = h.Ingest().Commit(ctx, nil, sp, c)
 	return err
 }
 

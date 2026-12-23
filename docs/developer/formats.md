@@ -323,6 +323,13 @@ now as the request's, and decides every remembered write again on a new index
 was arriving refuses the write, the new decisions are the ones recorded, and the request decides on the new index from then on, so
 `Claim` and `AutoClaim` in the transaction see it too.
 
+**Ask before you write.** `Commit`, `Link` and `Finalize` need an allowed `deploy` of the request for the lead and every companion, on the
+stored path or on the package `Classify` gives it (`Host.decided`), and `Host.Write` any allowed write on the repository; else the request
+answers `500` and stores nothing
+([Q-ARCH-1580](../spec/architecture.md#q-arch-1580--a-commit-needs-an-allowed-decision-on-its-path-or-its-package)). The kit's Host does the same
+([formattest/decided.go](../../internal/formats/formattest/decided.go)): a test that commits with a request of `NewRequest` calls
+`h.Authorize` first, one that seeds without a request passes nil, a copy's test uses `h.WriteCopy`.
+
 A link an answer hands a person to a screen of the web interface (npm's `links.npm`, Hugging Face's redirect, NuGet's licence page, a
 delivery refusal's "Ask for it at") is `rq.Host.Links(rq).Page(route)`, never `Base()` and a hand-written path: the screens live below
 `/ui/` on the web interface's origin, which on a further endpoint is its `ui_base_url` (`server.base_url` by default), not the

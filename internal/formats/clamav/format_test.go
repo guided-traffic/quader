@@ -233,7 +233,6 @@ func TestR_CLAMAV_007_TheViewOrdersAsIntegersAndListsTheHistoryLast(t *testing.T
 func TestR_CLAMAV_002_ACommitWithoutItsMetadataIsRefused(t *testing.T) {
 	ctx := context.Background()
 	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: newMem()})
-	rq, _ := h.NewRequest(ctx, http.MethodGet, "daily.cvd", nil)
 	b := container("daily", 5)
 	for name, c := range map[string]formats.Commit{
 		"a path outside the layout": {Path: formats.Path{Path: "daily.cvd"}, Payload: metadataOf("daily", 5, b)},
@@ -242,8 +241,8 @@ func TestR_CLAMAV_002_ACommitWithoutItsMetadataIsRefused(t *testing.T) {
 		"another version":           {Path: formats.Path{Path: ContainerPath("daily", 5, "daily.cvd")}, Payload: metadataOf("daily", 6, b)},
 		"a signature without facts": {Path: formats.Path{Path: SignaturePath("daily", 5)}, Payload: rows.Container{DB: "daily", Version: 5}},
 	} {
-		sp, _ := h.Ingest().Spool(ctx, rq, bytes.NewReader(b), formats.IngestOptions{})
-		if _, err := h.Ingest().Commit(ctx, rq, sp, c); err == nil {
+		sp, _ := h.Ingest().Spool(ctx, nil, bytes.NewReader(b), formats.IngestOptions{})
+		if _, err := h.Ingest().Commit(ctx, nil, sp, c); err == nil {
 			t.Errorf("%s was committed", name)
 		}
 	}
@@ -256,11 +255,10 @@ func TestR_CLAMAV_002_ALocalContainerIsStored(t *testing.T) {
 	ctx := context.Background()
 	mem := newMem()
 	h := formattest.NewHost(Format{}, formattest.HostOptions{Data: mem})
-	rq, _ := h.NewRequest(ctx, http.MethodGet, "daily.cvd", nil)
 	b := cvdtest.Local("daily", 7, cvdtest.Options{Signatures: 1}, false, "", cvdtest.Member{Name: "daily.ndb", Body: []byte("Sig.A:0:*:41\n")})
-	sp, _ := h.Ingest().Spool(ctx, rq, bytes.NewReader(b), formats.IngestOptions{})
+	sp, _ := h.Ingest().Spool(ctx, nil, bytes.NewReader(b), formats.IngestOptions{})
 	c := formats.Commit{Path: formats.Path{Path: ContainerPath("daily", 7, "daily.cld")}, MediaType: "application/octet-stream", Payload: metadataOf("daily", 7, b)}
-	if _, err := h.Ingest().Commit(ctx, rq, sp, c); err != nil {
+	if _, err := h.Ingest().Commit(ctx, nil, sp, c); err != nil {
 		t.Fatal(err)
 	}
 	mem.markInUse("daily", 7)

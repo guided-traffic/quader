@@ -56,7 +56,7 @@ func copyTo(t *testing.T, src, dst *formattest.Host, st *twin, path string) (int
 	if err != nil {
 		t.Fatal(err)
 	}
-	return len(closure), dst.Write(t.Context(), caller, func(tx formats.Tx, w formats.PackageWriter) error {
+	return len(closure), dst.WriteCopy(t.Context(), caller, func(tx formats.Tx, w formats.PackageWriter) error {
 		ev.Packages = w
 		return noting{New()}.OnItemsCopied(t.Context(), tx, ev)
 	})

@@ -13,12 +13,25 @@ import (
 // Properties at deploy through a format's protocol (storage.md R-STOR-009): every format's upload takes the header Quader-Properties,
 // and the matrix parameters of its address where the dispatcher read them (formats.Request.Matrix: /files/, and Maven's own address), in
 // one place, the host's spool and commit, so a format adds nothing for them. They are read once per request, held to the rules
-// of a key and a value and to the reserved namespaces (the format's own included), and `annotate` is decided on every write the
-// request was allowed (the coordinates the format authorized, the package and the path), or on the repository where the format
-// authorized none yet, before the first body is read: a refusal spools nothing. The properties are written to the lead file of each
-// commit of the request, in its transaction. A request that stores no file ignores them.
+// of a key and a value and to the reserved namespaces (the format's own included). `annotate` is decided twice (Q-ARCH-1581): before the
+// first body is read on every write the request was allowed so far, or on the repository where the format authorized none yet, a first
+// refusal that spools nothing; and at each commit on the package and the path stored (annotates), the decision that counts. The
+// properties are written to the lead file of each commit of the request, in its transaction. A request that stores no file ignores them.
 
-// deployProperties returns the request's properties, read and decided at its first call; nil for a request that carries none.
+// annotates decides `annotate` on the file a commit stores with the request's properties, the coordinate its deploy was decided on
+// (requestState.covers), and remembers the decision: the re-check repeats it, and the transaction records it.
+func (h *Host) annotates(ctx context.Context, rq *formats.Request, st *requestState, at authz.Coordinate) error {
+	at.Actions = []authz.Action{authz.Annotate}
+	d := h.o.Decider.DecideOn(ctx, rq.Index, rq.Subject, at)
+	if !d.Allowed() {
+		return d.Err()
+	}
+	st.allow(at, d)
+	return nil
+}
+
+// deployProperties returns the request's properties, read and decided a first time at its first call; nil for a request that carries
+// none.
 func (h *Host) deployProperties(ctx context.Context, rq *formats.Request, st *requestState) (properties.Set, error) {
 	st.mu.Lock()
 	if st.props.done {
@@ -65,7 +78,6 @@ func (h *Host) readProperties(ctx context.Context, rq *formats.Request, st *requ
 		if !d.Allowed() {
 			return nil, d.Err()
 		}
-		st.allow(c, d)
 	}
 	return set, nil
 }

@@ -116,7 +116,7 @@ func (c copyPair) copyWithout(t *testing.T, id, version, skip string) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return c.dst.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+	return c.dst.WriteCopy(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		ev.Packages = w
 		return c.dst.f.OnItemsCopied(ctx, tx, ev)
 	})
@@ -271,7 +271,7 @@ func TestR_NUGET_005_AVersionCopiedWithoutItsNuspecGetsItFromItsPackage(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
-		return c.dst.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+		return c.dst.WriteCopy(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 			return c.dst.f.OnCommit(ctx, tx, formats.CommitEvent{
 				Origin: formats.OriginUpload, Repo: c.dst.Ref(), Item: ref, Path: formats.Path{Path: nuspec}, Payload: p, Packages: w,
 			})

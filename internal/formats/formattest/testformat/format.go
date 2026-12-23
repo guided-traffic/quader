@@ -167,6 +167,9 @@ const (
 	// status is the decision point's and the file is gone. Check 13 holds a content case's request again on a fresh Host its seed
 	// prepared, where the file is there to remove (R-AUTHZ-005).
 	RemovesDespiteRefusal Defect = "removes-despite-refusal"
+	// CommitsUnasked lets the tarball route store the file without asking Authorize: the Host refuses the commit, so the format's own
+	// publish fails and every check that publishes with it (R-AUTHZ-015).
+	CommitsUnasked Defect = "commits-unasked"
 	// LeaksWiki lets the package document of a format with wiki content (WithWiki) hold the README for every caller, without asking
 	// Host.WikiReadable, so a caller who reads the artifacts and not the wiki gets the wiki: check 15 (R-AUTHZ-034).
 	LeaksWiki Defect = "leaks-wiki"
@@ -1755,8 +1758,10 @@ func (f Format) tarballPut(ctx context.Context, rq *formats.Request, w http.Resp
 		return err
 	}
 	t := formats.Target{Package: ins.Package, Version: ins.Version, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
-	if err := host.Authorize(ctx, rq, t); err != nil {
-		return err
+	if !f.has(string(CommitsUnasked)) {
+		if err := host.Authorize(ctx, rq, t); err != nil {
+			return err
+		}
 	}
 	if err := f.shadowCheck(ctx, rq, ins.Package); err != nil {
 		return err
@@ -1807,6 +1812,10 @@ func (f Format) shadowCheck(ctx context.Context, rq *formats.Request, name strin
 	return out.Refusal
 }
 
+// repositoryDeploy is the decision about the whole repository the defects that write after a refusal write on: it lets a write transaction
+// begin (Q-ARCH-1580), and says nothing about the package the refusal named.
+var repositoryDeploy = formats.Target{Actions: []formats.Action{formats.ActionDeploy}}
+
 func (f Format) tarballDelete(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name := f.norm(rq.Params.Get("package"))
 	action := formats.ActionDelete
@@ -1836,7 +1845,8 @@ func (f Format) tarballDelete(ctx context.Context, rq *formats.Request, w http.R
 		case f.has(string(HidesRefusedDelete)):
 			return errs.NotFoundBecause("the delete was refused")
 		case f.has(string(RemovesDespiteRefusal)):
-			_ = remove() // the defect: a file that is gone already is no error of the refusal
+			_ = rq.Host.Authorize(ctx, rq, repositoryDeploy) // without a write decision the Host refuses the removal itself
+			_ = remove()                                     // the defect: a file that is gone already is no error of the refusal
 		}
 		return err
 	}
@@ -1854,8 +1864,11 @@ func (f Format) tagPut(ctx context.Context, rq *formats.Request, w http.Response
 			return err
 		}
 	}
-	if err := rq.Host.Authorize(ctx, rq, f.documentTarget(name, formats.ActionDeploy)); err != nil && !f.has(string(WritesAfterRefusal)) {
-		return err
+	if err := rq.Host.Authorize(ctx, rq, f.documentTarget(name, formats.ActionDeploy)); err != nil {
+		if !f.has(string(WritesAfterRefusal)) {
+			return err
+		}
+		_ = rq.Host.Authorize(ctx, rq, repositoryDeploy) // without a write decision the Host refuses the write itself
 	}
 	var version string
 	if err := untrusted.DecodeJSON(rq.Body, untrusted.Limits{DocumentBytes: 4 << 10}, &version); err != nil {

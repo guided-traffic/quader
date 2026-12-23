@@ -65,6 +65,15 @@ func TestR_ARCH_009_AFormatNamesItsOwnRepositoryOnly(t *testing.T) {
 	}
 }
 
+// TestR_AUTHZ_015_AFormatThatCommitsUnaskedFailsTheKit: the Host stores nothing a format did not ask Authorize for, so the change case
+// that publishes with it fails check 9 (R-AUTHZ-015). Milliseconds.
+func TestR_AUTHZ_015_AFormatThatCommitsUnaskedFailsTheKit(t *testing.T) {
+	rep := formattest.EvaluateChecks(testformat.With(testformat.CommitsUnasked), sharedFixture(), formattest.CheckRevision)
+	if got := strings.Join(rep.Result(formattest.CheckRevision).Failures, "\n"); !strings.Contains(got, "answered 500, want 201") {
+		t.Fatalf("check 9 does not fail the publish:\n%s\n%v", got, rep)
+	}
+}
+
 // TestR_ARCH_010_Defects: each defect fails the check the spec names for it and
 // no other check, which is the acceptance of R-ARCH-010 and R-ARCH-007: routes
 // that are not told apart fail check 1, the tarball route registered as Volatile

@@ -798,7 +798,7 @@ func TestR_COMPOSER_013_ARemotesVersionIsPromotedIntoALocal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := dst.Write(ctx, caller, func(tx formats.Tx, w formats.PackageWriter) error {
+	if err := dst.WriteCopy(ctx, caller, func(tx formats.Tx, w formats.PackageWriter) error {
 		return f.OnItemsCopied(ctx, tx, formats.CopyEvent{
 			Source: src.Ref(), Target: dst.Ref(), Package: kitPackage, Version: kitKept, TargetPackage: kitPackage, TargetVersion: kitKept,
 			SourceVersion: sv, SourcePackage: sp, Packages: w, Data: do.Data,

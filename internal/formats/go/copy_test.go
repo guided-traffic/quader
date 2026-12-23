@@ -74,7 +74,7 @@ func copyModule(t *testing.T, src, dst *formattest.Host, module, v string, zipOn
 	if err != nil {
 		t.Fatal(err)
 	}
-	return dst.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+	return dst.WriteCopy(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		ev.Packages = w
 		return New().OnItemsCopied(ctx, tx, ev)
 	})

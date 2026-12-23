@@ -140,12 +140,15 @@ func TestR_AUTHZ_018_KitCheck27(t *testing.T) {
 					if err != nil {
 						return err
 					}
+					target := formats.Target{Package: "left-pad", Path: "left-pad", Actions: []formats.Action{formats.ActionDeploy}}
+					if err := h.Authorize(ctx, rq, target); err != nil {
+						return err
+					}
 					return h.Write(ctx, rq, func(_ formats.Tx, w formats.PackageWriter) error {
 						pkg, _, err := w.EnsureLocked(ctx, rq.RepoRef(), "left-pad", "left-pad")
 						if err != nil {
 							return err
 						}
-						target := formats.Target{Package: "left-pad", Path: "left-pad", Actions: []formats.Action{formats.ActionDeploy}}
 						if err := w.Claim(ctx, target, formats.OwnershipWrite{}); err != nil && !keep {
 							return err
 						}

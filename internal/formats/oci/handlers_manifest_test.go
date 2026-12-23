@@ -826,6 +826,9 @@ func TestR_OCI_020_CraftedManifestsAreRefusedQuicklyWithoutStoringAnything(t *te
 func TestAManifestOrTagReachingTheRepositoryAnyOtherWayIsRefused(t *testing.T) {
 	fx := newFixture(t, formattest.HostOptions{})
 	rq, _ := fx.h.NewRequest(context.Background(), http.MethodPut, "app/manifests/1", nil)
+	if err := fx.h.Authorize(context.Background(), rq, formats.Target{Package: "app", Path: "app", Actions: []formats.Action{formats.ActionDeploy}}); err != nil {
+		t.Fatal(err)
+	}
 	sp, _ := fx.h.Ingest().Spool(context.Background(), rq, strings.NewReader(`{}`), formats.IngestOptions{})
 	_, err := fx.h.Ingest().Commit(context.Background(), rq, sp, formats.Commit{Path: formats.Path{Path: TagPath("app", "1")}, MediaType: "application/json"})
 	var e *errs.Error

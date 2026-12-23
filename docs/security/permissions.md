@@ -238,6 +238,12 @@ then the grants (Q-AUTH-612, Q-ARCH-208, Q-ARCH-225).
 | Grant removed | the index the replica holds then (R-AUTHZ-028) | 403, or 404 where the caller may no longer read |
 | Token expired, session timed out | — | none: no one withdrew them |
 
+The re-check is also where a format that forgot to ask is stopped: a commit whose path, or whose package, no allowed `deploy` of the request
+names answers `500` and stores nothing, and so does a write transaction of a request that was allowed no write
+([Q-ARCH-1580](../spec/architecture.md#q-arch-1580--a-commit-needs-an-allowed-decision-on-its-path-or-its-package)). A decision on one
+version of a package covers its other versions here; the format's own check holds them apart. Test:
+`TestR_AUTHZ_015_AFormatStoresOnlyWhatItAskedToWrite` (unit).
+
 A refused write commits no item: a spooled body is removed when the request ends, as an aborted upload's is, and the parts of an upload
 session ([upload-sessions.md](upload-sessions.md)) stay staged until the session expires, as an abandoned session's do. The re-check and the
 commit are two steps, so a change in the milliseconds between them does not stop the write; that lies inside the bounds above and

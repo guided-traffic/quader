@@ -159,7 +159,7 @@ func (i ingestor) Stored(ctx context.Context, rq *formats.Request, it formats.It
 // checks it: a live file whose blob the store serves, with no download block of the vulnerability scanning, and readable by the
 // request's subject on a fresh index. Everything else is errs.NotFound, the answer for an item that does not exist, so a name or a
 // path tells a caller nothing about a repository it may not read. The size and the digests are those of the blob row, read with the
-// item. The commit runs as Commit does, on the same state of the request.
+// item. The commit runs as Commit does, on the same state of the request, held to the same decisions.
 func (i ingestor) Link(ctx context.Context, rq *formats.Request, from formats.SourceRef, c formats.Commit) (formats.Committed, error) {
 	st := stateOf(rq)
 	if st == nil {
@@ -168,15 +168,15 @@ func (i ingestor) Link(ctx context.Context, rq *formats.Request, from formats.So
 	if len(c.Companions) > 0 {
 		return formats.Committed{}, errs.E(errs.Internal, errs.CodeInternal, "A linked commit takes no companions.")
 	}
-	props, err := i.h.deployProperties(ctx, rq, st)
-	if err != nil {
+	if _, err := i.h.deployProperties(ctx, rq, st); err != nil {
 		return formats.Committed{}, err
 	}
 	src, err := i.h.linkSource(ctx, rq, from)
 	if err != nil {
 		return formats.Committed{}, err
 	}
-	if err := i.h.recheck(ctx, rq); err != nil {
+	props, err := i.h.decided(ctx, rq, st, c)
+	if err != nil {
 		return formats.Committed{}, err
 	}
 	// A link adds the content's size to the target's gross figure as an upload does (R-STOR-029, R-STOR-008).
@@ -422,14 +422,10 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 	if st == nil {
 		return formats.Committed{}, errs.E(errs.Internal, errs.CodeInternal, "The request was not prepared by the format dispatcher.")
 	}
-	// A request whose body another request spooled (an upload session's last request) reads its properties here.
-	props, err := i.h.deployProperties(ctx, rq, st)
+	// The body has arrived: the commit is held to the request's decisions, and they are decided again on the index of this moment
+	// (R-AUTHZ-015, Q-ARCH-225). A request whose body another request spooled (an upload session's last request) reads its properties here.
+	props, err := i.h.decided(ctx, rq, st, c)
 	if err != nil {
-		return formats.Committed{}, err
-	}
-	// The body has arrived: the write is decided again on the index of this moment
-	// (R-AUTHZ-015, Q-ARCH-225).
-	if err := i.h.recheck(ctx, rq); err != nil {
 		return formats.Committed{}, err
 	}
 	companions := make([]items.Companion, len(c.Companions))

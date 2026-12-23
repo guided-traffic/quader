@@ -159,6 +159,65 @@ func sameCoordinate(a, b authz.Coordinate) bool {
 	return true
 }
 
+// covers returns the allowed deploy decision of the request that covers a commit at path in repo (Q-ARCH-1580), as the coordinate that is
+// stored: the decision on that very path, else one on the same package, as the format's Classify places the path (info), whose coordinate
+// then names the path and its version. ok is false when the request holds neither.
+func (st *requestState) covers(repo qname.Repo, path string, info formats.PathInfo) (authz.Coordinate, bool) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	var same authz.Coordinate
+	found := false
+	for _, a := range st.allowed {
+		switch {
+		case a.c.Repository != repo || !slices.Contains(a.c.Actions, authz.Deploy):
+		case path != "" && a.c.Path == path:
+			return a.c, true
+		case !found && info.Package != "" && a.c.Package == info.Package:
+			same, found = a.c, true
+			same.Path, same.Version = path, info.Version
+		}
+	}
+	return same, found
+}
+
+// decided holds a commit to the decisions of its request, before the transaction opens: every path it writes, the lead's and each
+// companion's, is covered by an allowed deploy decision, else the commit is a defect of the format and answers an internal error
+// (Q-ARCH-1580); the request's properties, which it returns, are allowed on the lead's package and path (Q-ARCH-1581); and each of these
+// decisions holds on the index of this moment (recheck).
+func (h *Host) decided(ctx context.Context, rq *formats.Request, st *requestState, c formats.Commit) (properties.Set, error) {
+	f, known := h.o.lookup(rq.Repo.Format)
+	covered := func(p formats.Path) (authz.Coordinate, error) {
+		var info formats.PathInfo
+		if known {
+			info = f.Classify(p)
+		}
+		at, ok := st.covers(rq.Repo.Name, p.Path, info)
+		if !ok {
+			return at, errs.E(errs.Internal, errs.CodeInternal, "The format commits "+p.Path+" and asked for no permission to write it.")
+		}
+		return at, nil
+	}
+	lead, err := covered(c.Path)
+	if err != nil {
+		return nil, err
+	}
+	for _, cc := range c.Companions {
+		if _, err := covered(cc.Path); err != nil {
+			return nil, err
+		}
+	}
+	props, err := h.deployProperties(ctx, rq, st)
+	if err != nil {
+		return nil, err
+	}
+	if len(props) > 0 {
+		if err := h.annotates(ctx, rq, st, lead); err != nil {
+			return nil, err
+		}
+	}
+	return props, h.recheck(ctx, rq)
+}
+
 func (st *requestState) track(s *spooled) {
 	st.mu.Lock()
 	st.spools = append(st.spools, s)
@@ -176,7 +235,9 @@ func (st *requestState) track(s *spooled) {
 // authenticated again first (Options.Credentials, Q-AUTH-612), and a group left
 // meanwhile, because the request takes the subject with the groups of now. A refusal is the
 // decision's error or the 401 of the credential; the decisions recorded in the
-// transaction are the new ones.
+// transaction are the new ones. A request that holds no allowed write decision on
+// its repository writes nothing (Q-ARCH-1580): the format did not ask, which is an
+// internal error and never a write; annotate alone is no such decision.
 func (h *Host) recheck(ctx context.Context, rq *formats.Request) error {
 	st := stateOf(rq)
 	if st == nil {
@@ -185,8 +246,8 @@ func (h *Host) recheck(ctx context.Context, rq *formats.Request) error {
 	st.mu.Lock()
 	allowed := append([]allowedWrite(nil), st.allowed...)
 	st.mu.Unlock()
-	if len(allowed) == 0 {
-		return nil
+	if !slices.ContainsFunc(allowed, func(a allowedWrite) bool { return a.c.Repository == rq.Repo.Name && writes(a.c.Actions) }) {
+		return errs.E(errs.Internal, errs.CodeInternal, "The format writes to "+rq.Repo.Name.String()+" and asked for no permission to write there.")
 	}
 	if h.o.Credentials != nil {
 		// The request decides on the subject with the groups its principal holds now from here on, the ownership check in the

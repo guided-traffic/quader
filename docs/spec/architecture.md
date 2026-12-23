@@ -10515,7 +10515,8 @@ arrived, and its ownership check in the commit transaction used the same index (
 | (b) Each format calls a re-check | A contract method the format calls after its body | The format chooses the moment | Every format must remember it; npm's publish is one place among several |
 | (c) Re-decide inside the transaction | — | Closest to the commit | A stale index would make the decision wait with the transaction open (R-ARCH-019) |
 
-**Choice:** (a). A request that was allowed no write takes no new index. A refusal is the decision's error, `403` for a removed
+**Choice:** (a). A request that was allowed no write commits nothing
+([Q-ARCH-1580](#q-arch-1580--a-commit-needs-an-allowed-decision-on-its-path-or-its-package)). A refusal is the decision's error, `403` for a removed
 grant.
 
 **Rationale:** the host already holds the request's allowed writes, for the audit row of the transaction; deciding them again where
@@ -20409,6 +20410,44 @@ registry hides ([endpoints.md](endpoints.md) [Q-EP-119](endpoints.md#q-ep-119--a
 
 **Choice:** (a). It is an addition, so `ContractVersion` stays 35 (R-ARCH-025); `internal/formats/testdata/contract.txt` names it.
 **Applied in the spec:** R-ARCH-008; [endpoints.md](endpoints.md) R-EP-014.
+
+### Q-ARCH-1580 · A commit needs an allowed decision on its path or its package
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-HOST-1) — selected from the options below; it stands until the
+owner objects. **Built:** `requestState.covers`, `Host.decided` and `Host.recheck` of
+[state.go](../../internal/formathost/state.go); the kit's `Host.mayCommit` of [decided.go](../../internal/formats/formattest/decided.go).
+
+Context: the host decided the allowed writes of a request again before its transaction (Q-ARCH-225) and let a request pass that held none.
+A format that skipped `Authorize` for one odd file name stored the file (Q-RPM-208). What covers a committed path:
+
+| Option | For | Against |
+|---|---|---|
+| (a) An allowed `deploy` on exactly that path | Strictest | Breaks correct writes: RubyGems' attestations beside a gem, the files of a Hugging Face commit, which is decided on the model |
+| **(b) On that path, or on the package `Classify` gives it (chosen)** | Holds for every format; a commit of a package nobody was asked about is refused | A decision on one version covers another version of the package: the format's own check stays responsible for that |
+| (c) Any allowed write on the repository | Simplest | Refuses the empty list alone, not a decision on another package |
+
+**Choice:** (b) The path or its package, for the lead and every companion of `Commit`, `Link` and an upload session's `Finalize`.
+Anything else is a defect of the format: `500`, nothing stored. `Host.Write` names no path before it runs, so it asks for any allowed
+write on the repository, `annotate` not counted; the packages it changes are held by `Claim` (Q-ARCH-1565). A copy is decided by the
+platform and writes through its own writer. The kit's Host holds a request the same way, so an omission fails a format's own unit tests.
+**Applied in the spec:** [authorization.md](authorization.md) R-AUTHZ-015; Q-ARCH-225 (amended).
+
+### Q-ARCH-1581 · Properties of a format's upload need `annotate` on the package and the path stored
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-HOST-1) — selected from the options below; it stands until the
+owner objects. **Built:** `Host.annotates` and `readProperties` of [properties.go](../../internal/formathost/properties.go).
+
+Context: `annotate` was decided once, at the first spooled body, on what the format had authorized by then. A format that reads its
+package from the body had authorized nothing yet, so `annotate` was decided on the repository, and a grant for the packages `a*` set
+properties on package `b`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) At the commit alone | One decision, on the file stored | A caller without any `annotate` sends the whole body first |
+| **(b) Before the first body as before, and at the commit on the decision that covers the path (chosen)** | The early refusal stays; the file stored is what counts; the re-check repeats it | Two decisions for an upload that carries properties |
+
+**Choice:** (b) Before the body and at the commit. The audit records the decision at the commit. **Applied in the spec:**
+[storage.md](storage.md) R-STOR-009.
 
 ## What this does not cover
 

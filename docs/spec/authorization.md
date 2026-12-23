@@ -1919,7 +1919,9 @@ func MayPopulate(sub Subject, idx *Index, m Repo, mc Coordinate) bool {
   re-check waits for a stale index like any decision; it never holds the commit transaction open
   while it waits (R-ARCH-019). `/files/` decides a deploy again after its body (Q-ARCH-208); a format's
   writes are decided again by the host before their transaction opens, and the ownership check in
-  that transaction decides on the new index ([architecture.md](architecture.md) Q-ARCH-225). A change
+  that transaction decides on the new index ([architecture.md](architecture.md) Q-ARCH-225). A format's commit that no
+  allowed decision of its request covers, on the path or its package, is an internal error and stores nothing
+  ([architecture.md](architecture.md) Q-ARCH-1580). A change
   in the milliseconds between the re-check and the commit does not stop the write; it lies inside
   the bounds of R-AUTHZ-028 and R-AUTH-023.
 - Every request is decided on its own, on whichever replica receives it, and no decision is kept

@@ -171,6 +171,7 @@ func TestR_AUTHZ_015_AFormatsWriteIsDecidedAgainWhenItCommits(t *testing.T) {
 	start := func(revoke bool) (*Host, *recheckDecider, *formats.Request) {
 		d := &recheckDecider{first: new(authz.Index), revoke: revoke}
 		h := newTestHost(t, d)
+		h.o.Formats = func(string) (formats.Format, bool) { return namedFormat{}, true }
 		rq := testRequest(formats.Upload)
 		rq.Index = d.first
 		if err := h.Authorize(ctx, rq, formats.Target{Package: "left-pad", Actions: []formats.Action{formats.ActionDeploy}}); err != nil {
@@ -203,15 +204,6 @@ func TestR_AUTHZ_015_AFormatsWriteIsDecidedAgainWhenItCommits(t *testing.T) {
 		}
 		if got := stateOf(rq).allowed; len(got) != 1 || got[0].d.Outcome != authz.Allow || got[0].c.Package != "left-pad" {
 			t.Fatalf("allowed = %+v", got)
-		}
-	})
-	t.Run("R-AUTHZ-015 a request that was allowed no write takes no new index", func(t *testing.T) {
-		d := &recheckDecider{first: new(authz.Index)}
-		h := newTestHost(t, d)
-		rq := testRequest(formats.Upload)
-		rq.Index = d.first
-		if err := h.recheck(ctx, rq); err != nil || rq.Index != d.first || d.fresh != nil {
-			t.Fatalf("err %v, a new index was taken", err)
 		}
 	})
 	// Q-AUTH-612: the request's credential is authenticated again before the write is decided again.

@@ -42,6 +42,11 @@ func (l *linkItems) CommitLinked(_ context.Context, spec items.CommitSpec, d blo
 	return items.CommitResult{Created: true, Item: items.Item{ID: 99}}, l.err
 }
 
+// mayDeploy gives the request the allowed deploy decision on a path that a format asks for before it links to it.
+func mayDeploy(rq *formats.Request, path string) {
+	stateOf(rq).allow(coordinate(rq, formats.Target{Path: path, Actions: []formats.Action{formats.ActionDeploy}}), authz.Decision{Outcome: authz.Allow})
+}
+
 // linkRepos is the repository reader of a link: it knows the repositories by name.
 type linkRepos struct {
 	repository.Reader
@@ -90,6 +95,7 @@ func TestR_STOR_008_LinkResolvesTheSourceByNameAndChecksIt(t *testing.T) {
 		}
 		rq := testRequest(formats.Upload)
 		defer h.Begin(rq)()
+		mayDeploy(rq, c.Path.Path)
 		out, err := h.Ingest().Link(context.Background(), rq, f, c)
 		return li, d, out, err
 	}
@@ -103,8 +109,8 @@ func TestR_STOR_008_LinkResolvesTheSourceByNameAndChecksIt(t *testing.T) {
 		if li.digests.SHA256[0] != 0xaa || li.digests.Size != 42 || len(li.spec.Path.Path) == 0 || !li.spec.CreateOnly || li.spec.Repo.Name != qr("key") {
 			t.Errorf("spec %+v digests %+v", li.spec, li.digests)
 		}
-		if len(d.got.Actions) != 1 || d.got.Actions[0] != authz.Read || d.got.Repository != qr("other") || d.got.Path != path || d.got.Class != repository.Local {
-			t.Errorf("the read was decided as %+v", d.got)
+		if len(d.read.Actions) != 1 || d.read.Actions[0] != authz.Read || d.read.Repository != qr("other") || d.read.Path != path || d.read.Class != repository.Local {
+			t.Errorf("the read was decided as %+v", d.read)
 		}
 	})
 	t.Run("a virtual source is read through its members in order", func(t *testing.T) {
@@ -116,8 +122,8 @@ func TestR_STOR_008_LinkResolvesTheSourceByNameAndChecksIt(t *testing.T) {
 		if err != nil || li.commits != 1 {
 			t.Fatalf("%v", err)
 		}
-		if d.got.Repository != qr("both") || d.got.Class != repository.Virtual {
-			t.Errorf("the read was decided on %+v: the caller reads the virtual repository", d.got)
+		if d.read.Repository != qr("both") || d.read.Class != repository.Virtual {
+			t.Errorf("the read was decided on %+v: the caller reads the virtual repository", d.read)
 		}
 	})
 	t.Run("a virtual source is linked from a member the caller may read, skipping one it may not", func(t *testing.T) {
@@ -257,6 +263,7 @@ func TestR_STOR_008_ALinkReadsItsSourceWithinTheTokensScope(t *testing.T) {
 		rq := testRequest(formats.Upload)
 		rq.Subject.Scope = sc
 		defer h.Begin(rq)()
+		mayDeploy(rq, "app/_blobs/sha256:aa")
 		_, err = h.Ingest().Link(context.Background(), rq, formats.SourceRef{Repo: qr("other"), Path: path},
 			formats.Commit{Path: formats.Path{Path: "app/_blobs/sha256:aa"}, MediaType: "application/octet-stream", CreateOnly: true})
 		for _, s := range d.subjects {
@@ -349,6 +356,7 @@ func TestR_STOR_008_ALinkTakesOnlyWhatADownloadOfTheSourceServes(t *testing.T) {
 		}
 		rq := testRequest(formats.Upload)
 		defer h.Begin(rq)()
+		mayDeploy(rq, path)
 		_, err = h.Ingest().Link(context.Background(), rq, formats.SourceRef{Repo: source.Name, Path: path},
 			formats.Commit{Path: formats.Path{Path: path}, CreateOnly: true})
 		return li, err
@@ -436,6 +444,7 @@ func TestR_STOR_008_ALinkFindsARemoteMembersOtherSpelling(t *testing.T) {
 		}
 		rq := testRequest(formats.Upload)
 		defer h.Begin(rq)()
+		mayDeploy(rq, "nginx/_blobs/sha256:aa")
 		_, err = h.Ingest().Link(context.Background(), rq, formats.SourceRef{Repo: qr("both"), Path: typed},
 			formats.Commit{Path: formats.Path{Path: "nginx/_blobs/sha256:aa"}, CreateOnly: true})
 		return li, err

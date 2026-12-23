@@ -326,6 +326,10 @@ func commitLocal(ctx context.Context, h *formattest.Host, id, commit, parent, br
 	if err != nil {
 		return err
 	}
+	rq.Route = &formats.Route{Name: "fixture"} // the decision is the fixture's, not the commit route's (check 13)
+	if err := h.Authorize(ctx, rq, formats.Target{Package: id, Path: InfoPath(id), Actions: []formats.Action{formats.ActionDeploy}}); err != nil {
+		return err
+	}
 	_, err = h.Ingest().Commit(ctx, rq, formattest.Spool(lead.data), c)
 	return err
 }

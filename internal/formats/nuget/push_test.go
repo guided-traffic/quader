@@ -409,6 +409,9 @@ func TestR_NUGET_006_AnUploadAroundThePushRouteIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := h.Authorize(context.Background(), rq, formats.Target{Path: acmePath, Actions: []formats.Action{formats.ActionDeploy}}); err != nil {
+		t.Fatal(err)
+	}
 	_, err = h.Ingest().Commit(context.Background(), rq, sp, formats.Commit{Path: formats.Path{Path: acmePath}})
 	var e *errs.Error
 	if !errors.As(err, &e) || e.Kind != errs.NotImplemented {

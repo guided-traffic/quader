@@ -49,7 +49,7 @@ func copyInto(t *testing.T, src *repoFixture, dst *formattest.Host, pkg, version
 	for _, edit := range edits {
 		edit(&ev)
 	}
-	return dst.Write(t.Context(), rq, func(tx formats.Tx, w formats.PackageWriter) error {
+	return dst.WriteCopy(t.Context(), rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		ev.Packages = w
 		return src.f.OnItemsCopied(t.Context(), tx, ev)
 	})

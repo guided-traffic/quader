@@ -147,7 +147,15 @@ func TestR_STOR_008_TheHostLinksFromASourceItNamesByRepository(t *testing.T) {
 			Subject: authz.Subject{Kind: p.Kind, ID: p.ID, Name: p.Name, Groups: p.Groups, Endpoint: "default"},
 		}
 		defer f.host.Begin(rq)()
-		_, err := f.host.Ingest().Link(ctx, rq, formats.SourceRef{Repo: qr(repo), Path: path},
+		var err error
+		if rq.Index, err = f.r.engine.Begin(ctx, rq.Subject, target.Name); err != nil {
+			return err
+		}
+		// The write is decided as a handler decides it; a caller it refuses still asks for the source, whose refusal is the case's.
+		if err := f.host.Authorize(ctx, rq, formats.Target{Package: "left-pad", Path: to, Actions: []formats.Action{formats.ActionDeploy}}); err != nil && user == "writer" {
+			return err
+		}
+		_, err = f.host.Ingest().Link(ctx, rq, formats.SourceRef{Repo: qr(repo), Path: path},
 			formats.Commit{Path: formats.Path{Path: to}, MediaType: "application/octet-stream", MayOverwrite: true})
 		return err
 	}

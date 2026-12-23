@@ -204,7 +204,7 @@ func TestR_OCI_059_ACopiedTagIsAVersionOfTheTargetWithTheSourcesRows(t *testing.
 		t.Fatal(err)
 	}
 	copyIt := func() error {
-		return dst.Write(t.Context(), rq, func(tx formats.Tx, w formats.PackageWriter) error {
+		return dst.WriteCopy(t.Context(), rq, func(tx formats.Tx, w formats.PackageWriter) error {
 			ev.Packages = w
 			return fx.f.OnItemsCopied(t.Context(), tx, ev)
 		})

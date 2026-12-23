@@ -67,7 +67,7 @@ func copyCollection(t *testing.T, src, dst *formattest.Host, st *ansibletest.Sto
 		t.Fatal(err)
 	}
 	f := src.Format().(*Format)
-	return dst.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+	return dst.WriteCopy(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		ev.Packages = w
 		return f.OnItemsCopied(ctx, tx, ev)
 	})

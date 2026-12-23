@@ -141,7 +141,25 @@ func (t *memTx) SetValue(key, v any)  { t.values[key] = v }
 // isolation never shows. Applying a transaction's writes at commit would close that, but the transaction reads its own writes through
 // every writer and item method, so it would need a second layer of overlay maps; the gap is accepted and a test that depends on a
 // reader seeing only committed rows must not rely on this Host.
+//
+// A write of a request needs an allowed write decision of it, as in production (Q-ARCH-1580); one of no request (nil) stands for a
+// fill, a job or a copy.
 func (h *Host) Write(ctx context.Context, rq *formats.Request, fn func(tx formats.Tx, w formats.PackageWriter) error) error {
+	if err := mayWrite(rq); err != nil {
+		return err
+	}
+	return h.transact(ctx, rq, fn)
+}
+
+// WriteCopy is the transaction of a copy into the Host's repository (R-STOR-019), its writer bound to rq as the copy's caller: the platform
+// decided the copy before it began (files.Service), so rq carries no write decision of a format.
+func (h *Host) WriteCopy(ctx context.Context, rq *formats.Request, fn func(tx formats.Tx, w formats.PackageWriter) error) error {
+	return h.transact(ctx, rq, fn)
+}
+
+// transact is Write for the changes of the Host itself, which decides nothing for a request: a commit after its own check, and what the
+// platform does to stored items (Remove, Restore, Purge).
+func (h *Host) transact(ctx context.Context, rq *formats.Request, fn func(tx formats.Tx, w formats.PackageWriter) error) error {
 	h.runInterleaved()
 	h.txMu.Lock()
 	defer h.txMu.Unlock()
@@ -1043,8 +1061,11 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 		return formats.Committed{}, errs.E(errs.Internal, errs.CodeInternal, "The body was not spooled by this host.")
 	}
 	h := i.h
+	if err := h.mayCommit(rq, c); err != nil {
+		return formats.Committed{}, err
+	}
 	var out formats.Committed
-	err := h.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+	err := h.transact(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		mt := tx.(*memTx)
 		h.mu.Lock()
 		old := h.items[c.Path.Path]
@@ -1157,7 +1178,7 @@ func (i ingestor) Link(ctx context.Context, rq *formats.Request, from formats.So
 // Remove removes the items at the paths and runs OnItemsRemoved in the same
 // transaction; reason is "delete", "trash", "move" or "purge".
 func (h *Host) Remove(ctx context.Context, rq *formats.Request, reason string, paths ...string) error {
-	return h.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+	return h.transact(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		if err := h.lockRemovalIn(ctx, tx, w, paths); err != nil {
 			return err
 		}
@@ -1208,7 +1229,7 @@ func (h *Host) Restore(ctx context.Context, rq *formats.Request, paths ...string
 // restore is a restore of the items pick names under the Host's lock. A path a live item holds, or a version published again, is refused, as
 // the platform skips it (storage.md R-STOR-023).
 func (h *Host) restore(ctx context.Context, rq *formats.Request, pick func() []*itemRec) error {
-	return h.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+	return h.transact(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		mt := tx.(*memTx)
 		ev := formats.ItemsEvent{Repo: h.ref, Reason: "restore", Packages: w, Data: h.opts.Data}
 		h.mu.Lock()
@@ -1272,7 +1293,7 @@ func (h *Host) Purge(ctx context.Context, rq *formats.Request, paths ...string) 
 
 // purge is the purge of whole trash operations, in one event.
 func (h *Host) purge(ctx context.Context, rq *formats.Request, ops map[int64]bool) error {
-	return h.Write(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+	return h.transact(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		mt := tx.(*memTx)
 		ev := formats.ItemsEvent{Repo: h.ref, Reason: "purge", Packages: w, Data: h.opts.Data, Held: h.held(0), InTrash: h.inTrash(0)}
 		ev.Cascade = func(context.Context, ...string) error { return nil }

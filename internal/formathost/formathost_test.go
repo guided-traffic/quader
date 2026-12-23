@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -119,6 +120,8 @@ type fakeDecider struct {
 	authz.Decider
 	decision authz.Decision
 	got      authz.Coordinate
+	// read is the last read that was decided.
+	read     authz.Coordinate
 	recorded []authz.Coordinate
 }
 
@@ -128,6 +131,9 @@ func (d *fakeDecider) Begin(context.Context, authz.Subject, ...qname.Repo) (*aut
 
 func (d *fakeDecider) DecideOn(_ context.Context, _ *authz.Index, _ authz.Subject, c authz.Coordinate) authz.Decision {
 	d.got = c
+	if slices.Equal(c.Actions, []authz.Action{authz.Read}) {
+		d.read = c
+	}
 	return d.decision
 }
 

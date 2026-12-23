@@ -17568,10 +17568,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-467 questions on [spec/architecture.md](spec/architecture.md).
+469 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 467 questions</summary>
+<summary>Q-ARCH: 469 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18042,6 +18042,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1573](spec/architecture.md#q-arch-1573--a-zips-central-directory-ends-where-its-end-record-begins) | A zip's central directory ends where its end record begins | Decided by the development agent on 2026-12-23 | (a) The directory has to touch the record that ends it | — |
 | [Q-ARCH-1574](spec/architecture.md#q-arch-1574--a-zip64-record-counts-whenever-its-locator-is-there) | A zip64 record counts whenever its locator is there | Decided by the development agent on 2026-12-23 | (a) Follow a locator that is there; a field of the end record that is not all ones says what the zip64 record says | — |
 | [Q-ARCH-1577](spec/architecture.md#q-arch-1577--the-format-contract-gains-the-question-which-stored-paths-an-endpoint-does-not-expose) | The format contract gains the question which stored paths an endpoint does not expose | Decided by the development agent on 2026-12-23 (package SRF-FILES-1) | (a) An optional interface on the format, `Unexposed(host, question, paths)`, that takes the endpoint's view and fingerprint and answers a page of paths at once | — |
+| [Q-ARCH-1580](spec/architecture.md#q-arch-1580--a-commit-needs-an-allowed-decision-on-its-path-or-its-package) | A commit needs an allowed decision on its path or its package | Decided by the development agent on 2026-12-23 | (b) The path or its package, for the lead and every companion of `Commit`, `Link` and an upload session's `Finalize`. | — |
+| [Q-ARCH-1581](spec/architecture.md#q-arch-1581--properties-of-a-formats-upload-need-annotate-on-the-package-and-the-path-stored) | Properties of a format's upload need `annotate` on the package and the path stored | Decided by the development agent on 2026-12-23 | (b) Before the body and at the commit. | — |
 
 </details>
 

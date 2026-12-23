@@ -18,7 +18,7 @@ PATCH/DELETE …/properties ──► v1/properties_api.go ──► files.Chang
                                                           422 virtual, reserved     write rows, values ≤ bound, updated_at, event
 
 PUT /files/…;k=v (header)  ──► rawfiles: CutPathMatrix, ParseHeader ──► files.Deploy: deploy+annotate before the body ─┐
-format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, annotate on the format's write targets ──────┴─► CommitSpec.Properties
+format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, annotate first and on what is stored ────────┴─► CommitSpec.Properties
   /files/ format deploy;k=v, Maven's address;k=v ──► dispatch: CutPathMatrix ──► Request.Matrix, merged by formathost ──┘
                                                                                                                        written after Extra,
                                                                                                                        named in artifact.deployed

@@ -254,6 +254,62 @@ func TestR_ARCH_009_InMemoryHost(t *testing.T) {
 	})
 }
 
+// mayWrite asks the Host for the write decision a handler asks for before it writes.
+func mayWrite(t *testing.T, h *formattest.Host, rq *formats.Request, tg formats.Target, a formats.Action) {
+	t.Helper()
+	tg.Actions = []formats.Action{a}
+	if err := h.Authorize(context.Background(), rq, tg); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestR_AUTHZ_015_TheHostStoresOnlyWhatARequestWasAllowed: the in-memory Host holds a commit and a write transaction of a request to its
+// allowed decisions as the production Host does, so a format's own unit tests meet an omission. Milliseconds, three bytes.
+func TestR_AUTHZ_015_TheHostStoresOnlyWhatARequestWasAllowed(t *testing.T) {
+	const lead, other = "left-pad/-/left-pad-1.0.0.tgz", "right-pad/-/right-pad-1.0.0.tgz"
+	deploy, del := []formats.Action{formats.ActionDeploy}, []formats.Action{formats.ActionDelete}
+	for _, c := range []struct {
+		name          string
+		allowed       []formats.Target
+		companion     string
+		commit, write bool
+	}{
+		{name: "no decision"},
+		{name: "the path", allowed: []formats.Target{{Path: lead, Actions: deploy}}, commit: true, write: true},
+		{name: "the package", allowed: []formats.Target{{Package: "left-pad", Path: "left-pad", Actions: deploy}}, commit: true, write: true},
+		{name: "another package", allowed: []formats.Target{{Package: "right-pad", Path: other, Actions: deploy}}, write: true},
+		{name: "a delete of the path", allowed: []formats.Target{{Path: lead, Actions: del}}, write: true},
+		{name: "a companion of another package", allowed: []formats.Target{{Path: lead, Actions: deploy}}, companion: other, write: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx, h := context.Background(), newHost(t)
+			rq, err := h.NewRequest(ctx, http.MethodPut, lead, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, tg := range c.allowed {
+				if err := h.Authorize(ctx, rq, tg); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cm := formats.Commit{Path: rq.Path}
+			if c.companion != "" {
+				cm.Companions = []formats.Companion{{Spooled: formattest.Spool([]byte("abc")), Path: formats.Path{Path: c.companion}}}
+			}
+			_, err = h.Ingest().Commit(ctx, rq, formattest.Spool([]byte("abc")), cm)
+			_, stored, _ := h.Items().Stat(ctx, h.Ref(), rq.Path)
+			if stored != c.commit || !c.commit && errs.KindOf(err) != errs.Internal {
+				t.Errorf("commit: %v, stored %v, want %v", err, stored, c.commit)
+			}
+			ran := false
+			err = h.Write(ctx, rq, func(formats.Tx, formats.PackageWriter) error { ran = true; return nil })
+			if ran != c.write || !c.write && errs.KindOf(err) != errs.Internal {
+				t.Errorf("write: %v, ran %v, want %v", err, ran, c.write)
+			}
+		})
+	}
+}
+
 func TestR_ARCH_009_IngestAndItems(t *testing.T) {
 	ctx := context.Background()
 	h := newHost(t)
@@ -279,6 +335,7 @@ func TestR_ARCH_009_IngestAndItems(t *testing.T) {
 		}
 		rq, _ := h.NewRequest(ctx, http.MethodPut, "left-pad/-/left-pad-1.0.0.tgz", nil)
 		sp, _ := h.Ingest().Spool(ctx, rq, bytes.NewReader(testformat.Tarball("left-pad", "1.0.0")), formats.IngestOptions{})
+		mayWrite(t, h, rq, formats.Target{Path: rq.Path.Path}, formats.ActionDeploy)
 		before := h.RevSeq("left-pad")
 		got, err := h.Ingest().Commit(ctx, rq, sp, formats.Commit{Path: rq.Path, CreateOnly: true})
 		if err != nil || !got.Identical || h.RevSeq("left-pad") != before {
@@ -354,6 +411,7 @@ func TestR_ARCH_009_DeleteItemsOfThePackageWriter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	mayWrite(t, h, rq, formats.Target{Path: rq.Path.Path}, formats.ActionDelete)
 	before := h.RevSeq("left-pad")
 	t.Run("a failing function leaves every file", func(t *testing.T) {
 		err := h.Write(ctx, rq, func(_ formats.Tx, w formats.PackageWriter) error {
@@ -526,6 +584,7 @@ func TestR_ARCH_009_InMemoryHostLinkAndUploads(t *testing.T) {
 	}
 	body := testformat.Tarball("left-pad", "1.0.0")
 	rq, _ := h.NewRequest(ctx, http.MethodPut, "left-pad/-/left-pad-1.0.0.tgz", nil)
+	mayWrite(t, h, rq, formats.Target{Package: "left-pad"}, formats.ActionDeploy)
 	from := formats.SourceRef{Repo: h.Ref().Name, Path: "left-pad/-/left-pad-1.0.0.tgz"}
 	t.Run("a live item is linked at another path", func(t *testing.T) {
 		got, err := h.Ingest().Link(ctx, rq, from, formats.Commit{Path: formats.Path{Path: "left-pad/-/copy-1.0.0.tgz"}, CreateOnly: true})
