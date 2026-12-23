@@ -2,8 +2,6 @@ package ciworkflows
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -29,12 +27,11 @@ type renovateRule struct {
 
 // renovateUpdate is one update as the matchers of the package rules see it.
 type renovateUpdate struct {
-	manager, datasource, depType, file, name, updateType string
+	manager, datasource, depType, file, name, updateType, current string
 }
 
 // matches reports whether every matcher of the rule matches the update.
-func (r renovateRule) matches(t *testing.T, u renovateUpdate) bool {
-	t.Helper()
+func (r renovateRule) matches(u renovateUpdate) bool {
 	for _, m := range []struct {
 		patterns []string
 		value    string
@@ -51,18 +48,58 @@ func (r renovateRule) matches(t *testing.T, u renovateUpdate) bool {
 			return false
 		}
 	}
-	if r.MatchCurrentVersion != "" || r.MatchCurrentValue != "" {
-		t.Fatalf("%q matches %s by its current version, which this test does not read", r.Description, u.name)
-	}
-	return true
+	return (r.MatchCurrentVersion == "" || renovatePattern(r.MatchCurrentVersion, u.current)) &&
+		(r.MatchCurrentValue == "" || renovatePattern(r.MatchCurrentValue, u.current))
 }
 
-// renovatePattern matches the two forms of a pattern renovate.json uses: /regular expression/ and the exact text.
+// renovatePattern matches the forms of a pattern renovate.json uses: /regular expression/, the exact text, and either behind an
+// exclamation mark, which matches everything else. renovate.json names no exclamation mark beside another pattern.
 func renovatePattern(pattern, value string) bool {
+	if rest, negated := strings.CutPrefix(pattern, "!"); negated {
+		return !renovatePattern(rest, value)
+	}
 	if len(pattern) > 1 && strings.HasPrefix(pattern, "/") && strings.HasSuffix(pattern, "/") {
 		return regexp.MustCompile(pattern[1 : len(pattern)-1]).MatchString(value)
 	}
 	return pattern == value
+}
+
+// renovateConfig is what these tests read of renovate.json.
+type renovateConfig struct {
+	InternalChecksFilter string         `json:"internalChecksFilter"`
+	PackageRules         []renovateRule `json:"packageRules"`
+	CustomManagers       []struct {
+		ManagerFilePatterns []string `json:"managerFilePatterns"`
+		MatchStrings        []string `json:"matchStrings"`
+		DepNameTemplate     string   `json:"depNameTemplate"`
+		DatasourceTemplate  string   `json:"datasourceTemplate"`
+	} `json:"customManagers"`
+}
+
+func loadRenovateConfig(t *testing.T) renovateConfig {
+	t.Helper()
+	var config renovateConfig
+	if err := json.Unmarshal([]byte(readRepoFile(t, "renovate.json")), &config); err != nil {
+		t.Fatalf("renovate.json: %v", err)
+	}
+	return config
+}
+
+// effective combines the rules that match the update, the later over the earlier, as Renovate does.
+func (c renovateConfig) effective(u renovateUpdate) (automerge, age string) {
+	automerge, age = "false", "null"
+	for _, rule := range c.PackageRules {
+		if !rule.matches(u) {
+			continue
+		}
+		if rule.Automerge != nil {
+			automerge = string(rule.Automerge)
+		}
+		if rule.MinimumReleaseAge != nil {
+			age = string(rule.MinimumReleaseAge)
+		}
+	}
+	return automerge, age
 }
 
 // TestAutomergedGoModulesAndActionsWaitSevenDays holds the owner's waiting time (ADR-130, 2026-12-23): a Go module or a GitHub Action
@@ -70,17 +107,7 @@ func renovatePattern(pattern, value string) bool {
 // every rule that matches an update, the later over the earlier, so the updates are checked against the rules combined: Syft and
 // Grype match the rule of the Go modules too, and are still proposed on the day of their release.
 func TestAutomergedGoModulesAndActionsWaitSevenDays(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(repoRoot, "renovate.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var config struct {
-		InternalChecksFilter string         `json:"internalChecksFilter"`
-		PackageRules         []renovateRule `json:"packageRules"`
-	}
-	if err := json.Unmarshal(raw, &config); err != nil {
-		t.Fatalf("renovate.json: %v", err)
-	}
+	config := loadRenovateConfig(t)
 	if config.InternalChecksFilter != "strict" {
 		t.Errorf("internalChecksFilter is %q, want strict: a version that is too young gets no branch", config.InternalChecksFilter)
 	}
@@ -93,13 +120,13 @@ func TestAutomergedGoModulesAndActionsWaitSevenDays(t *testing.T) {
 
 	const waits, none = `"7 days"`, "null"
 	module := func(depType, name, updateType string) renovateUpdate {
-		return renovateUpdate{"gomod", "go", depType, "go.mod", name, updateType}
+		return renovateUpdate{"gomod", "go", depType, "go.mod", name, updateType, "v1.0.0"}
 	}
 	analyser := func(name, updateType string) renovateUpdate {
-		return renovateUpdate{"gomod", "go", "require", "cmd/quader-grype/go.mod", name, updateType}
+		return renovateUpdate{"gomod", "go", "require", "cmd/quader-grype/go.mod", name, updateType, "v1.0.0"}
 	}
 	action := func(updateType string) renovateUpdate {
-		return renovateUpdate{"github-actions", "github-tags", "action", ".github/workflows/release.yml", "actions/checkout", updateType}
+		return renovateUpdate{"github-actions", "github-tags", "action", ".github/workflows/release.yml", "actions/checkout", updateType, "v7"}
 	}
 	for _, c := range []struct {
 		update         renovateUpdate
@@ -119,22 +146,74 @@ func TestAutomergedGoModulesAndActionsWaitSevenDays(t *testing.T) {
 		{analyser("github.com/anchore/syft", "patch"), "false", none},
 		{analyser("github.com/anchore/grype", "minor"), "false", none},
 		{analyser("github.com/anchore/grype", "patch"), "false", none},
-		{renovateUpdate{"gomod", "golang-version", "golang", "go.mod", "go", "patch"}, "true", none},
 	} {
-		automerge, age := "false", none
-		for _, rule := range config.PackageRules {
-			if !rule.matches(t, c.update) {
-				continue
-			}
-			if rule.Automerge != nil {
-				automerge = string(rule.Automerge)
-			}
-			if rule.MinimumReleaseAge != nil {
-				age = string(rule.MinimumReleaseAge)
-			}
-		}
+		automerge, age := config.effective(c.update)
 		if automerge != c.automerge || age != c.age {
 			t.Errorf("%+v: the rules combine to automerge %s, minimumReleaseAge %s; want %s, %s", c.update, automerge, age, c.automerge, c.age)
+		}
+	}
+}
+
+// TestTheGoVersionAndThePinsWaitSevenDays holds the owner's second answer of the same day: the Go version and every pin of
+// tools/versions.env wait as well. The pins are read with the custom managers of renovate.json, so a new pin is checked as soon as
+// Renovate reads it. The copies of these pins in the chart's values and the Docker Compose setup wait with them, because chart tests
+// refuse a copy that differs; Quader's own image in the Compose setup is no such pin.
+func TestTheGoVersionAndThePinsWaitSevenDays(t *testing.T) {
+	config := loadRenovateConfig(t)
+	updates := []renovateUpdate{{manager: "gomod", datasource: "golang-version", depType: "golang", file: "go.mod", name: "go"}}
+	for _, file := range []string{"go.mod", "tools/versions.env", "deploy/helm/quader/values.yaml", "deploy/compose/compose.yaml"} {
+		text := readRepoFile(t, file)
+		for _, m := range config.CustomManagers {
+			if !slices.ContainsFunc(m.ManagerFilePatterns, func(p string) bool { return renovatePattern(p, file) }) {
+				continue
+			}
+			for _, expression := range m.MatchStrings {
+				re := regexp.MustCompile(expression)
+				for _, match := range re.FindAllStringSubmatch(text, -1) {
+					u := renovateUpdate{manager: "custom.regex", datasource: m.DatasourceTemplate, file: file, name: m.DepNameTemplate}
+					for i, group := range re.SubexpNames() {
+						switch group {
+						case "datasource":
+							u.datasource = match[i]
+						case "depName":
+							u.name = match[i]
+						case "currentValue":
+							u.current = match[i]
+						}
+					}
+					updates = append(updates, u)
+				}
+			}
+		}
+	}
+	composeImage := regexp.MustCompile(`(?m)^\s+image: ([a-z0-9./_-]+):([A-Za-z0-9._-]+)@sha256:`)
+	for _, match := range composeImage.FindAllStringSubmatch(readRepoFile(t, "deploy/compose/compose.yaml"), -1) {
+		updates = append(updates, renovateUpdate{
+			manager: "docker-compose", datasource: "docker", file: "deploy/compose/compose.yaml", name: match[1], current: match[2],
+		})
+	}
+
+	seen := map[string]int{}
+	for _, u := range updates {
+		seen[u.file+" "+u.datasource]++
+		want := `"7 days"`
+		if u.name == "docker.io/guidedtraffic/quader" {
+			want = "null"
+		}
+		for _, updateType := range []string{"major", "minor", "patch", "digest"} {
+			u.updateType = updateType
+			if _, age := config.effective(u); age != want {
+				t.Errorf("%+v: the rules combine to minimumReleaseAge %s, want %s", u, age, want)
+			}
+		}
+	}
+	for _, kind := range []string{
+		"go.mod golang-version", "tools/versions.env docker", "tools/versions.env github-releases", "tools/versions.env go",
+		"tools/versions.env gradle-version", "tools/versions.env helm", "tools/versions.env maven", "tools/versions.env nuget",
+		"tools/versions.env pypi", "deploy/helm/quader/values.yaml docker", "deploy/compose/compose.yaml docker",
+	} {
+		if seen[kind] == 0 {
+			t.Errorf("no pin of the kind %q was read: this test checks nothing for it", kind)
 		}
 	}
 }

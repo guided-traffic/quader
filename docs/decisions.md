@@ -11182,8 +11182,8 @@ AWS account and a CI role exist. The MinIO conformance leg runs in Test and Rele
 - **Actions and Renovate.** Actions are pinned by major version tag, as the organisation's other repositories pin them,
   including the third-party actions that run with the release secrets (decided by the owner on 2026-10-31, below); Renovate
   updates the tags. A moved tag runs in the job that names it, with that job's secrets ([H-325](security/data-and-secret-flow.md#h-325--a-moved-action-tag-runs-in-a-job-that-holds-release-secrets)).
-  Renovate's merges of minor and patch updates are `fix` commits, so each is a patch release. Go modules and actions wait
-  seven days first (decided by the owner on 2026-12-23, below).
+  Renovate's merges of minor and patch updates are `fix` commits, so each is a patch release. Go modules, actions,
+  the Go version and the pins of `tools/versions.env` wait seven days first (decided by the owner on 2026-12-23, below).
 - **Nothing runs nightly.** The end-to-end failover set and the MinIO leg run on every change
   ([Q-ROAD-7](coverage/roadmap.md#q-road-7--which-end-to-end-jobs-run-on-each-push-and-which-nightly),
   [Q-HA-3](spec/ha-and-helm.md#q-ha-3--s3-component-of-the-local-profile-after-minios-archival)). The AWS S3 leg waits for
@@ -11213,7 +11213,8 @@ or the GitHub App's token. Two actions are pinned by a release tag rather than a
 **Choice:** (a). The two release-tag pins stay as they are; they are tag pins and carry the same risk.
 
 **Waiting time of automerged updates (2026-12-23).** Status: **Decided by the owner on 2026-12-23** — option (a), in his words:
-"7 Tage für Go-Module und GitHub Actions".
+"7 Tage für Go-Module und GitHub Actions". Asked the same day whether the Go version and the pins of `tools/versions.env` wait too:
+"Ja, 7 Tage auch für Go-Version und versions.env Pins".
 
 Context: Renovate merges Go modules and actions on green CI, without a review, and each merged module is a patch release. A version
 published from a hijacked account shortly before the Monday run could be merged and released within hours.
@@ -11224,9 +11225,10 @@ published from a hijacked account shortly before the Monday run could be merged 
 | (b) Wait three days | Half the delay | Covers fewer of these cases |
 | (c) No waiting time, the gap written down | No delay | A hijacked version is released before anybody can report it |
 
-**Choice:** (a), for the automerging rules of the managers `gomod` and `github-actions` only. The automerge itself is unchanged. What
-waits and what does not: [releasing.md](developer/releasing.md#the-waiting-time-of-go-modules-and-actions); what stays open:
-[H-4881](security/data-and-secret-flow.md#h-4881--a-bad-version-of-a-go-module-or-an-action-that-nobody-reports-within-seven-days-still-merges).
+**Choice:** (a), for the automerging rules of the managers `gomod` and `github-actions`, the Go version and every pin of
+`tools/versions.env` with its copies. The automerge itself is unchanged. An image whose registry gives no release date no longer moves by
+itself, the release image's base among them. What waits and what does not: [releasing.md](developer/releasing.md#the-waiting-time-of-renovates-updates);
+what stays open: [H-4881](security/data-and-secret-flow.md#h-4881--a-bad-version-that-nobody-reports-within-seven-days-still-merges).
 
 **Rationale:** the owner's decision: the organisation's standard governs the pins, and the owner accepted the risk after it was
 named. The residual risk and the hardening that would mitigate it are [H-325](security/data-and-secret-flow.md#h-325--a-moved-action-tag-runs-in-a-job-that-holds-release-secrets). The development agent records no

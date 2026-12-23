@@ -1146,7 +1146,7 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
 |---|---|---|
 | Branches and pull requests | created and updated (`schedule`) | none changed (`updateNotScheduled: false`); pull requests whose update is gone are closed |
 | Automerge by Renovate | a pull request whose CI is green | none (`updateNotScheduled: false` ends the work on a branch before its automerge) |
-| The release image's base | created, updated, merged on green CI | the same |
+| The release image's base | created once it is ticked in the Dependency Dashboard ([why](#images-without-a-release-date)) | the same |
 | Syft and Grype | created and updated; a new version reviewed, a new digest merged on green CI | the same |
 | Security updates (`vulnerabilityAlerts`, `osvVulnerabilityAlerts`) | created, updated, merged on green CI where a rule automerges them | the same |
 
@@ -1156,7 +1156,7 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
 - Every minor, patch and digest update that no other rule groups is in one pull request, `non-major dependencies`;
   the groups below keep their own. At most three Renovate branches and pull requests exist at a time, at most two
   are opened per hour.
-- The release image's base (`RUNTIME_BASE_IMAGE`) is the group `release base image`: on any day, first, and outside those limits,
+- The release image's base (`RUNTIME_BASE_IMAGE`) is the group `release base image`: once ticked, on any day, first, and outside those limits,
   because the image's system roots are the bundle at that digest
   ([H-4263](../security/transport-encryption.md#h-4263--the-release-images-system-roots-are-its-bases-bundle-at-the-pinned-digest)).
 - A major update gets its branch only after it is ticked in the Dependency Dashboard issue.
@@ -1165,8 +1165,8 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
   hid the npm client matrix of `test/e2e/clients`, and its own list for NuGet would read the NuGet reference again.
 
 - Go modules, the Go version (`go.mod`, grouped with `golang.org/x/*`) and GitHub Actions merge on
-  their own once CI passes; majors wait for approval, and those of Go modules for review as well. Go modules and actions
-  first [wait seven days](#the-waiting-time-of-go-modules-and-actions).
+  their own once CI passes; majors wait for approval, and those of Go modules for review as well. All
+  three first [wait seven days](#the-waiting-time-of-renovates-updates).
 - The pins of [tools/versions.env](../../tools/versions.env) are read by custom managers: a
   `# renovate:` comment directly above a tool or chart pin names its datasource and package; image lines
   are read by their digest, and tag and digest move together. The k6 image and `K6_VERSION` are one
@@ -1198,31 +1198,50 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
   (owner, 2026-12-20): a new analyser reaches its review the day it is released. A new version still waits for review; only a
   new digest of the same Syft image merges on green CI, as it would on Monday.
 
-#### The waiting time of Go modules and actions
+#### The waiting time of Renovate's updates
 
-A version of a Go module or a GitHub Action that merges by itself is at least seven days old (`minimumReleaseAge`; the owner,
-2026-12-23, [ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)): a version published from a hijacked
-account is usually found and withdrawn within days. With the Monday set, an update merges seven to fourteen days after its release.
+Renovate proposes a version only once it is seven days old (`minimumReleaseAge`; the owner, 2026-12-23,
+[ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)): a version published from a hijacked account is usually
+found and withdrawn within days. With the Monday set, an update merges seven to fourteen days after its release.
 
-| Update | Waits | Why |
-|---|---|---|
-| Go modules, direct and indirect: minor, patch, digest | 7 days | merges without a review and is compiled into the release |
-| GitHub Actions: major, minor, patch, digest | 7 days | merges without a review and runs in jobs that hold secrets |
-| A security update (`osvVulnerabilityAlerts`, `vulnerabilityAlerts`) | no | Renovate sets the waiting time of these to null; the fix is urgent |
-| Syft and Grype | no | reviewed by hand on the day of their release; their rule sets `null`, because the Go modules' rule matches them too |
-| Digests of container images | no | most registries give no release date, and Renovate would hold such an update for good |
-| The Go version, Helm charts, the pins of `tools/versions.env` | no | the owner's decision names Go modules and actions |
+| Update | Waits |
+|---|---|
+| Go modules, direct and indirect: minor, patch, digest | 7 days |
+| GitHub Actions: major, minor, patch, digest | 7 days |
+| The Go version of `go.mod` | 7 days |
+| Every pin of `tools/versions.env`, and its copies in the chart's values and `deploy/compose/compose.yaml`, which chart tests hold equal | 7 days; [an image without a release date](#images-without-a-release-date) until a person moves it |
+| Majors of Go modules, and Syft and Grype in `cmd/quader-grype/go.mod` | no, a person reviews them; the rule of the two sets `null`, because the Go modules' rule matches them too |
+| A security update (`osvVulnerabilityAlerts`, `vulnerabilityAlerts`) | no, Renovate sets its waiting time to null |
+| The rest: npm, Node.js in `web/.nvmrc`, Helm charts outside `tools/versions.env` | no |
 
-- A version that is too young gets no branch and no pull request (`internalChecksFilter: strict`). It is listed under "Pending Status
-  Checks" in the Dependency Dashboard, where ticking it takes it at once.
-- One young version does not hold its group: the pull request opens with the members that are old enough. A Go release can
-  therefore merge a week or two before the `golang.org/x/*` versions published with it.
-- A version without a release date waits until it is ticked (`minimumReleaseAgeBehaviour`, Renovate's default since version 42).
-- Renovate asks OSV about no action, and Dependabot alerts are off in this repository (checked on 2026-12-23), so a security fix of
-  an action is an ordinary update and waits.
+- A version that is too young gets no branch and no pull request (`internalChecksFilter: strict`). A pull request whose members are
+  all too young is listed under "Pending Status Checks" in the Dependency Dashboard, where ticking it opens it at once. In a group
+  with an older member the young ones are left out, and the dashboard does not list them.
+- No security update exists for three kinds, so their security fixes wait as well: an action (Renovate asks OSV about none, and
+  Dependabot alerts were off on 2026-12-23), the Go version (Renovate skips the `go` line of `go.mod`) and an image. While a fix of
+  Go waits, `govulncheck` can fail on `main`; the way out is to raise the `go` line by hand.
+- The Syft and Grype pull request opens on the day of the release with the two modules. `SYFT_VERSION` and `SYFT_IMAGE` follow after
+  seven days, and until then `make versions-check` fails in it. The Node.js pull request fails the same way until
+  `E2E_CLIENTS_NODE_IMAGE` follows `web/.nvmrc`.
 
-`TestAutomergedGoModulesAndActionsWaitSevenDays` (`internal/tools/ciworkflows`) holds the rules. What the waiting time does not stop is
-[H-4881](../security/data-and-secret-flow.md#h-4881--a-bad-version-of-a-go-module-or-an-action-that-nobody-reports-within-seven-days-still-merges).
+##### Images without a release date
+
+Renovate holds an update without a release date for good (`minimumReleaseAgeBehaviour: timestamp-required`, its default). Every other
+datasource of the pins gives a date (`go`, `github-releases`, `helm`, `maven`, `gradle-version`, `pypi`, `nuget`, `golang-version`); of
+the container registries only Docker Hub does, and only for a tag that is a version.
+
+| Held images | What a person does |
+|---|---|
+| The release image's base (`gcr.io/distroless/static-debian13:nonroot`) | tick it in the dashboard and merge it |
+| The .NET SDKs (`mcr.microsoft.com`), the Barman Cloud plugin (`ghcr.io`) | the same: every member of these groups is held |
+| cert-manager, HAProxy Ingress (`quay.io`) | raise them by hand with their chart: the chart is old enough after seven days, and its pull request fails `make versions-check` without the images |
+| The images of kube-prometheus-stack (`quay.io`, `registry.k8s.io`) | raise them by hand; the chart's pull request moves the chart alone |
+| CloudNativePG's PostgreSQL (`ghcr.io`) | raise it by hand with `INTEGRATION_POSTGRES_IMAGE`: when that one moves alone, `make versions-check` fails and holds the whole set `non-major dependencies` |
+| CloudNativePG, Keycloak, Podman, cosign, llama.cpp; on Docker Hub silo, binfmt, Envoy and the two OpenWrt images, whose tags are no versions | raise them by hand: the set `non-major dependencies` leaves them out |
+
+`TestAutomergedGoModulesAndActionsWaitSevenDays` and `TestTheGoVersionAndThePinsWaitSevenDays` (`internal/tools/ciworkflows`) hold the
+rules. What the waiting time does not stop, and what it holds back, is
+[H-4881](../security/data-and-secret-flow.md#h-4881--a-bad-version-that-nobody-reports-within-seven-days-still-merges).
 
 ## Release flow
 

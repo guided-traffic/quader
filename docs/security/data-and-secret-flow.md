@@ -740,36 +740,44 @@ Hardening that would mitigate it (none is in place):
 Stage: [renovate.json](../../renovate.json): the preset `:automergeDigest`, and the package rule that automerges `minor`, `patch` and `digest` updates of the Docker images in
 `tools/versions.env` (the runtime base image `RUNTIME_BASE_IMAGE`, `SYFT_IMAGE`, `SBOM_GENERATOR_SHELL_IMAGE`, `SBOM_GENERATOR_REGISTRY_IMAGE`, the integration and dev-profile images).
 
-Live for every digest-pinned image: when the registry's tag is moved to another image, Renovate raises a digest-only update, and it merges when CI is green, without a review (the
-release image's base on any day, the others in the Monday set, [releasing.md](../developer/releasing.md#renovate)). A moved
-upstream tag (a compromised publisher, a rebuilt tag) reaches the pin that way, and from there the release image's base (`RUNTIME_BASE_IMAGE`), the syft that writes both SBOMs (`SYFT_IMAGE`), or the
-containers of the test and release jobs. The pin makes the change visible in the history; it does not stop it. What makes it real is a moved tag of one of these images that passes the tests.
+Live for the images of Docker Hub whose tag is a version, `SYFT_IMAGE` and the two `SBOM_GENERATOR_*` images among them: when the
+registry's tag is moved to another image, Renovate raises a digest-only update, and it merges when CI is green, without a review. Since
+2026-12-23 it waits seven days from the tag's last push ([releasing.md](../developer/releasing.md#the-waiting-time-of-renovates-updates)). A moved
+upstream tag (a compromised publisher, a rebuilt tag) that nobody restores in that time reaches the pin that way, and from there the
+syft that writes both SBOMs or the containers of the test and release jobs. The pin makes the change visible in the history; it does not
+stop it. What makes it real is a moved tag of one of these images that passes the tests. The digests of every other image, the release
+image's base (`RUNTIME_BASE_IMAGE`) included, no longer merge by themselves: their registries give no release date, so a person moves them.
 
-What would close it: excluding digest-only updates from automerge for the images that enter the release (`RUNTIME_BASE_IMAGE`, `SYFT_IMAGE`) and keeping it for the test images. Whether to do that is
-the owner's policy; the automerge policy is unchanged. The seven days that Go modules and actions wait since 2026-12-23
-([releasing.md](../developer/releasing.md#the-waiting-time-of-go-modules-and-actions)) do not hold these digests: most registries give
-no release date for one.
+What would close it: excluding digest-only updates of `SYFT_IMAGE` and the `SBOM_GENERATOR_*` images from automerge. Whether to do that is
+the owner's policy; the automerge policy is unchanged.
 
 *Kept on 2026-12-02 by the development agent (decision #52):* the automerge policy is the owner's organisation standard
 ([ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)): [renovate.json](../../renovate.json) automerges minor,
 patch and digest updates of these images, and even majors of GitHub Actions, on green CI. The pins keep every move in the history.
 
-### H-4881 · A bad version of a Go module or an action that nobody reports within seven days still merges
+### H-4881 · A bad version that nobody reports within seven days still merges
 
-Stage: the rules of [renovate.json](../../renovate.json) that merge updates of Go modules and GitHub Actions on green CI. Subject: the
-release binary, which compiles the modules in, and the jobs that run the actions with their secrets
-([the release pipeline's credentials](#the-release-pipelines-credentials)). Live with every Monday set. Both wait until a version is
-seven days old, without a review after that. Decided by the owner on 2026-12-23: "7 Tage für Go-Module und GitHub Actions"
+Stage: the rules of [renovate.json](../../renovate.json) that merge updates on green CI. Subject: the release binary, which compiles the
+Go modules in with the Go version of `go.mod`; the jobs that run the actions and the tools of `tools/versions.env` with their secrets
+([the release pipeline's credentials](#the-release-pipelines-credentials)). Live with every Monday set. These updates wait until a
+version is seven days old, without a review after that. Decided by the owner on 2026-12-23: "7 Tage für Go-Module und GitHub Actions" and
+"Ja, 7 Tage auch für Go-Version und versions.env Pins"
 ([ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)). The wait does not stop:
 
 - a version whose fault nobody has reported when the seven days end;
-- a version with a backdated tag. Without a GitHub release, Renovate takes the age from the date in the commit or the tag, which its
-  author writes; with one, GitHub's publication time counts when it is later;
+- a backdated version of a module, an action or a Go tool. Without a GitHub release, Renovate takes the age from the date in the commit
+  or the tag, which its author writes; with one, GitHub's publication time counts when it is later. The date of a Helm chart is the
+  `created` field its publisher writes;
 - a moved tag of an action, which Renovate does not see
   ([H-325](#h-325--a-moved-action-tag-runs-in-a-job-that-holds-release-secrets)).
 
-What makes it real: a hijacked account of a module or an action Quader uses, and a bad version that passes the tests. What would close
-it: a review of these updates before they merge.
+What makes it real: a hijacked account of a publisher Quader uses, and a bad version that passes the tests. What would close it: a review
+of these updates before they merge.
+
+The wait also holds fixes back. An image whose registry gives no release date stays at its pin until a person moves it
+([the list](../developer/releasing.md#images-without-a-release-date)). Among them is the base of the release image, whose system roots
+every installation trusts ([H-4263](transport-encryption.md#h-4263--the-release-images-system-roots-are-its-bases-bundle-at-the-pinned-digest)).
+A security fix of Go, of an action or of an image waits like any other update, because Renovate raises no security update for them.
 
 ### H-1940 · Replicas send the old and the new token of a declared account side by side for up to two minutes
 
