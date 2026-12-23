@@ -139,13 +139,14 @@ type Blob struct {
 }
 
 // Cursor is how far a build read a remote member's stored versions: the file's header line (its created_at), the offset up to which its
-// lines were read, and the last line before the offset, which the next run finds there again before it reads on from it; a file that
-// begins otherwise or holds another line there was written anew and is read whole.
+// lines were read, how many version entries they list, and the last line before the offset, which the next run finds there again before it
+// reads on from it; a file that begins otherwise or holds another line there was written anew and is read whole.
 type Cursor struct {
-	Member int64  `json:"member"`
-	Header string `json:"header"`
-	Offset int64  `json:"offset"`
-	Last   string `json:"last"`
+	Member  int64  `json:"member"`
+	Header  string `json:"header"`
+	Offset  int64  `json:"offset"`
+	Entries int    `json:"entries"`
+	Last    string `json:"last"`
 }
 
 // Build is the build of a repository's index (R-GEMS-020): the state it was made from (Fingerprint: the settings, rules and claims, and

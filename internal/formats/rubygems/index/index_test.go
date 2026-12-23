@@ -100,23 +100,14 @@ func TestR_GEMS_005_TheVersionsFileIsReadWrittenAndAddedUp(t *testing.T) {
 	if e := v.Lines[1].Versions[1]; e.Version != "1.19.7" || e.Platform != "x86_64-linux-gnu" {
 		t.Errorf("platform %+v", e)
 	}
-	states := Fold(v.Lines)
-	var got []string
-	for _, s := range states {
-		var vs []string
-		for _, e := range s.Versions {
-			vs = append(vs, e.String())
-		}
-		got = append(got, s.Name+" "+strings.Join(vs, ",")+" "+s.MD5)
-	}
-	want := "rack 1.0.0,2.0.0.rc1,3.0.0-java 9f8e|nokogiri 1.19.7,1.19.7-x86_64-linux-gnu 0a1b|old 0.1 "
-	if strings.Join(got, "|") != want {
-		t.Errorf("added up:\n got %s\nwant %s", strings.Join(got, "|"), want)
+	s := Fold("rack", []VersionsLine{v.Lines[0], v.Lines[2]})
+	if got, want := JoinEntries(s.Versions)+" "+s.MD5, "1.0.0,2.0.0.rc1,3.0.0-java 9f8e"; s.Name != "rack" || got != want {
+		t.Errorf("added up:\n got %s\nwant %s", got, want)
 	}
 	if h := VersionsHeader(time.Date(2026, 12, 18, 10, 30, 0, 0, time.FixedZone("CET", 3600))); h != "created_at: 2026-12-18T09:30:00Z\n---\n" {
 		t.Errorf("header %q", h)
 	}
-	for _, bad := range []string{"no separator\n", "x ---\nrack 1.0 m\n", "---\nrack\n", "---\nrack 1.0,,2.0 m\n"} {
+	for _, bad := range []string{"no separator\n", "x ---\nrack 1.0 m\n", "---\nrack\n", "---\nrack 1.0,,2.0 m\n", "---\nr\xffck 1.0 m\n"} {
 		if _, err := ParseVersions([]byte(bad)); !untrusted.IsRefused(err) {
 			t.Errorf("%q: %v, want a refusal", bad, err)
 		}

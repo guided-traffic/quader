@@ -20046,10 +20046,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-51 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+55 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 51 questions</summary>
+<summary>Q-GEMS: 55 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20104,6 +20104,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-53](spec/formats/rubygems.md#q-gems-53--a-read-asks-for-the-build-where-the-members-state-changed) | A read asks for the build where the members' state changed | Decided by the development agent on 2026-12-19 | (a) A read compares the build's fingerprint with the members' state and asks for the job where they differ; it is served the last build meanwhile | — |
 | [Q-GEMS-54](spec/formats/rubygems.md#q-gems-54--a-virtuals-info-rz-and-gem-come-from-the-first-member-whose-info-answers-the-caller) | A virtual's `info`, `.rz` and `.gem` come from the first member whose `info` answers the caller | Decided by the development agent on 2026-12-19 | (a) The plan's members in order, after claims and pins; the first whose `info/<name>` answers the caller serves it, and its `.rz` and `.gem` alone | — |
 | [Q-GEMS-55](spec/formats/rubygems.md#q-gems-55--a-gem-is-recorded-checked-by-the-check-its-fill-passed-with-a-line-that-names-its-bytes) | A `.gem` is recorded checked by the check its fill passed, with a line that names its bytes | Decided by the development agent on 2026-12-19 | (a) The engine hands the commit the digests it held the fill to (`CommitEvent.Verified`, [Q-ARCH-1381](spec/architecture.md#q-arch-1381--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to)); the mark follows them alone, and the recorded line is the upstream's only where it names the stored SHA-256 | [ADR-783](#adr-783--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to) |
+| [Q-GEMS-56](spec/formats/rubygems.md#q-gems-56--a-gem-of-very-many-versions-takes-several-lines-of-a-build) | A gem of very many versions takes several lines of a build | Decided by the development agent on 2026-12-23 | (a) Several lines per gem, cut at 256 KiB of entries, in the `state` and in the built `versions`; one reader of the state without a bound per line | — |
+| [Q-GEMS-57](spec/formats/rubygems.md#q-gems-57--a-build-reads-at-most-5000000-version-entries-of-one-members-versions) | A build reads at most 5,000,000 version entries of one member's `versions` | Decided by the development agent on 2026-12-23 | (a) 5,000,000 entries beside the 64 MiB, for the file and for its appended tail | — |
+| [Q-GEMS-58](spec/formats/rubygems.md#q-gems-58--a-line-of-an-upstreams-versions-that-does-not-read-is-left-out-never-sent-past-a-view) | A line of an upstream's `versions` that does not read is left out, never sent past a view | Decided by the development agent on 2026-12-23 | (a) Pass an over-long line to its end and read on, with a warning in the job's log that names the member and the gem; leave a line that does not read out for a caller with hidden versions | — |
+| [Q-GEMS-59](spec/formats/rubygems.md#q-gems-59--a-state-that-does-not-read-costs-one-whole-run) | A state that does not read costs one whole run | Decided by the development agent on 2026-12-23 | (a) Content that does not read is no old build: the run goes on as a reindex does, with a warning in the log; a failure of the store or the end of the job ends the run | — |
 
 </details>
 

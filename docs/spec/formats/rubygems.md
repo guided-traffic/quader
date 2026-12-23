@@ -129,7 +129,7 @@ The format `rubygems` is registered in `internal/formats/all` ([all.go](../../..
 | `clients` | `bundler`, `gem` | R-GEMS-022, R-GEMS-023 |
 | `PropertyPrefix` | `gem.` | `gem.name`, `gem.version`, `gem.platform`, `gem.requiredRuby`, `gem.licenses` on every `.gem` |
 | `Ecosystem` | `RubyGems` | OSV's name (R-GEMS-025) |
-| `MaxDocumentBytes` | 64 MiB | an upstream's `versions`, 25 MB on rubygems.org [V-live] and growing |
+| `MaxDocumentBytes` | 64 MiB | an upstream's `versions`, 25 MB on rubygems.org [V-live] and growing; a build reads at most 5,000,000 version entries of it (Q-GEMS-57) |
 | `VersionCanon` | the version as written (R-GEMS-003) | delivery rules and the catalogue |
 | `VersionFetch` | `FetchAnyFile`: a version's `.gem` of any platform | a resolution reads many info files and `.rz` files and no `.gem`: such a read is no fetch; a version holds one `.gem` per platform, each of which a client installs (Q-GEMS-37) |
 | `DownloadUnit` | `DownloadUnitVersion` | one platform's `.gem` of a version, the one a client installs |
@@ -641,6 +641,9 @@ GEMS-6: `versions` named append-only, the periods, the stored `versions` served 
   `info`, which both clients read [V-doc] [I: Bundler's resolution reads `info` alone].
 - **MD5s.** A served `info` with held lines no longer has the MD5 the stored `versions` names; Bundler then asks it on every run and gets
   `304` from its `ETag` [V-doc], which costs one request per such gem and nothing else.
+- **A line that does not read** (Q-GEMS-58): a line of `versions` or `names` longer than 1 MiB is passed, and the lines after it are read,
+  by the build and for a filtered caller; rubygems.org's longest is 357,188 bytes. A caller from whom versions are hidden is not sent a
+  line of `versions` Quader cannot parse. The stored file served whole is the upstream's bytes.
 - R-REPO-079: `info/<name>` names every version of the gem it lists (a remote that stored it: the gem; one it never stored: the gem).
 
 Acceptance criteria:
@@ -775,7 +778,12 @@ Status: **Built** (GEMS-9): the job, [build.go](../../../internal/formats/rubyge
 [config/rubygems.go](../../../internal/config/rubygems.go); unit `TestR_GEMS_020_*` (`rubygems`, `config`), integration `rubygemsvirtual`
 `TestR_GEMS_020_TheVirtualIndex`. The reindex (GEMS-REINDEX): `KeepsIndex` and `Reindex` of
 [formatdata/rubygems/build.go](../../../internal/formatdata/rubygems/build.go), `RunIndex`'s `whole`; unit
-`TestR_GEMS_020_AReindexRewritesTheBuildWhole`, `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed`.
+`TestR_GEMS_020_AReindexRewritesTheBuildWhole`, `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed`. Very many versions and
+damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubygems/build_state.go),
+[upstream_lines.go](../../../internal/formats/rubygems/upstream_lines.go), `Fold` of
+[index.go](../../../internal/formats/rubygems/index/index.go); unit
+[build_bounds_test.go](../../../internal/formats/rubygems/build_bounds_test.go) and
+[fold_test.go](../../../internal/formats/rubygems/index/fold_test.go).
 
 `versions`, `names` and the three specs files of a virtual repository, and of a remote repository with delivery rules, are built by a job
 (an endpoint's exposure filters the build while it is sent, Q-GEMS-52), as a Conda virtual's classic index is (R-CONDA-018; Q-GEMS-24): the files are the size of the upstream's
@@ -789,6 +797,12 @@ Status: **Built** (GEMS-9): the job, [build.go](../../../internal/formats/rubyge
 - **What a build keeps**: the five files, and a sixth, `state`, the lines each name is served with and its member, from which the next
   run appends and a filtered caller is served; per remote member a cursor (the file's header, the offset read up to and the bytes before
   it), from which the next run reads the member's appended tail, or the member whole where its file no longer begins so.
+- **Any number of versions of one gem.** A gem whose entries pass 256 KiB takes several lines, in the `state` and in `versions`, each of
+  `versions` with the gem's MD5; `sorbet-static` of rubygems.org does today (Q-GEMS-56). A run's work is linear in what the members list,
+  and it stops when its job does.
+- **What a build does not take**: a member's `versions` over 64 MiB or 5,000,000 version entries fails the run, and the last build stays
+  served (Q-GEMS-57); a line over 1 MiB is left out with a warning in the log (Q-GEMS-58); a `state` whose content does not read makes
+  the run a whole one (Q-GEMS-59). The job's memory: H-4841.
 - **The build appends.** Each run appends a line per name whose served state changed: its new versions, `-<v>` for each removed, and its
   new MD5; on the first run of a month it writes the file anew, as rubygems.org does [V-doc] (Q-GEMS-24). A Bundler client's `Range`
   request then reads only the appended lines, and the stored build serves `Range`, its `ETag` and `Repr-Digest`.
@@ -808,7 +822,7 @@ Status: **Built** (GEMS-9): the job, [build.go](../../../internal/formats/rubyge
   built: <reason>".
 - **A caller whose names are filtered** (hidden existence, R-AUTHZ-016; `PathInfo.NameFiltered` [V]), or an endpoint that exposes a part
   (R-GEMS-026), gets the build with the names it may not see left out while it is sent, read from the build's `state`, the lines of a
-  version it may not see left out and the name's MD5 then the 32 zeros, without `ETag` or `Repr-Digest` and without `Range`; the specs files
+  version it may not see left out and the name's MD5 then the 32 zeros (as on every line of a gem but its last, Q-GEMS-56), without `ETag` or `Repr-Digest` and without `Range`; the specs files
   answer `404` to it (H-4238, Q-GEMS-52).
 
 ```mermaid
@@ -832,6 +846,9 @@ Acceptance criteria:
   interval; a Bundler-shaped `Range` request returns only that line and its digest checks; a filtered caller's `versions` without the
   hidden name; a reindex answers `202` and the next `versions` is written anew, without the lines of a yanked gem.
 - Unit (`rubygems`): a reindex's run writes the build anew where a run of the same state does nothing.
+- Unit (`rubygems`, `index`): a gem in several pieces reads back whole at the next run and for a filtered caller, whose last line names
+  the MD5 only when nothing was left out; a damaged state costs one whole run and a failing store none; the bounds of Q-GEMS-57 and
+  Q-GEMS-58; the work grows in proportion to a gem's versions.
 
 ### R-GEMS-021 · Virtual: push and yank go to the deploy target
 Priority: **P2** · Covers: PKG-GEMS-006, PKG-GEMS-008, PKG-GEMS-016
@@ -1874,6 +1891,85 @@ contract: `InspectFill` and `CommitEvent` carry the stored digests only.
 
 **Choice:** (a). **Applied in the spec:** R-GEMS-017.
 
+### Q-GEMS-56 · A gem of very many versions takes several lines of a build
+
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner objects.
+Built: SRF-GEMSIDX-1.
+
+Context: the job wrote one state line per gem, of any length, and read it back with a bound: past 1 MiB of entries a gem read back
+without versions, past 2 MiB every later run failed and the index stood still until a reindex, which wrote the same line again. The
+longest line of rubygems.org's `versions` is 357,188 bytes (`sorbet-static`, 13,704 entries; read on 2026-12-23): a real gem takes this
+path today.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Several lines per gem, cut at 256 KiB of entries, in the `state` and in the built `versions`; one reader of the state without a bound per line (chosen) | The writer writes nothing a reader refuses; a filtered request holds one piece, not a gem; several lines per gem are what an appended `versions` is made of | A filtered caller's lines before a gem's last carry the 32 zeros |
+| (b) No bound in the reader, one line per gem | Two lines of code | A filtered request holds a whole gem, up to twice 64 MiB; a Quader remote that reads this repository drops the line |
+| (c) A bound of versions per gem; past it nobody serves the gem | Little memory | `sorbet-static` would leave the index of every virtual over rubygems.org in time |
+| (d) The run fails | Smallest | One gem of one upstream stops the index of the whole repository |
+
+A filtered caller is sent the pieces as they are read. Whether a later piece loses an entry is not known yet, so every piece but the last
+carries the 32 zeros of Q-GEMS-25, and the last the gem's MD5 only when nothing was left out: a client keeps the MD5 of a gem's last line
+[V-doc].
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-020.
+
+### Q-GEMS-57 · A build reads at most 5,000,000 version entries of one member's `versions`
+
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner objects.
+Built: SRF-GEMSIDX-1.
+
+Context: a job charges no work memory, and an entry of `versions` can be two bytes long. rubygems.org's file held 25,382,210 bytes,
+200,486 gems and 1,892,904 entries on 2026-12-23, 13.4 bytes an entry.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 5,000,000 entries beside the 64 MiB, for the file and for its appended tail (chosen) | 2.6 times the real file, the margin 64 MiB has over its bytes: only a file of tiny entries meets it | A second number |
+| (b) The 64 MiB alone | No new number | 64 MiB of the shortest entries are 33 million, over 1 GB before a file is written [computed] |
+
+The cursor counts the entries read before it, so a file that grows by its tail meets the same bound as one read whole. A run past either
+bound fails with "A member's versions is larger than the most a build reads." and the last build stays served. A local repository gets no
+bound of files per gem: its versions are rows a publisher wrote one at a time, the work per gem is linear, and a bound would only refuse
+a publish.
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-001, R-GEMS-020.
+
+### Q-GEMS-58 · A line of an upstream's `versions` that does not read is left out, never sent past a view
+
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner objects.
+Built: SRF-GEMSIDX-1.
+
+Context: a line over 1 MiB ended the build's reading without an error while the cursor moved to the end of the file, so every gem after
+it was missing; a filtered caller's answer was cut there. A line the parser refuses was sent as it came to a caller from whom versions
+are hidden.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Pass an over-long line to its end and read on, with a warning in the job's log that names the member and the gem; leave a line that does not read out for a caller with hidden versions (chosen) | One gem lacks versions instead of all after it; the view fails closed | The gem's versions of that line are missing, said in the log alone |
+| (b) The run fails | Nothing is missing unsaid | One line of an upstream stops the index of the whole repository |
+| (c) Read lines of any length | Nothing is missing | One line of 64 MiB is held per filtered request |
+
+The gem's later lines then carry the 32 zeros for a caller with hidden versions. A line that is no UTF-8 does not read: the state is JSON,
+which would hand it back as another name.
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-015, R-GEMS-016, R-GEMS-020.
+
+### Q-GEMS-59 · A state that does not read costs one whole run
+
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner objects.
+Built: SRF-GEMSIDX-1.
+
+Context: a run reads the last build's `state` first. When its content did not read, every run failed at that point and the index stood
+still until a reindex.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Content that does not read is no old build: the run goes on as a reindex does, with a warning in the log; a failure of the store or the end of the job ends the run (chosen) | The index heals itself at the next run; an outage of the store costs no whole build | Every client fetches `versions` whole once |
+| (b) Every failure of the read is no old build | One rule | A short outage of the store makes every client fetch 25 MB |
+| (c) The run fails | Smallest | An administrator has to find the reason and reindex |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-020.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -1968,3 +2064,12 @@ last build chose; `info/<name>`, the `.rz` and the `.gem` come from the first me
 build lags a push (H-4236), while the first member's upstream fails, or for a caller who cannot read the name in the first member. Bundler
 then holds an `info` whose MD5 differs from the line, asks it again on every run and resolves against that member's lines; a version only
 the line names answers `404`. What makes it real: the first push of an internal gem whose name a remote serves, until the next build.
+
+### H-4841 · A build over a very large upstream takes more memory than a default worker has
+
+Component: the job `rubygems-index` (R-GEMS-020, Q-GEMS-57). Subject: a worker of 1 GiB, the chart's default, that builds the index of a
+virtual repository or a remote with rules. The job holds every version and the three specs files in memory and charges none of it to
+the memory guard. Measured on 2026-12-23 in a unit process: about 0.9 GiB of heap for 1.8 million versions, rubygems.org's size, and 2.1
+to 2.5 GiB for 4.9 million of one gem, most of it the lists the specs files are written from. Live for a remote of rubygems.org as a tight
+fit. What makes it real: an upstream that lists several million versions, by growth or on purpose; the worker is then killed and the job
+tried again, while the last build stays served.

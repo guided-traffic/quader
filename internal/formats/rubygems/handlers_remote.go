@@ -2,10 +2,10 @@ package rubygems
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
@@ -188,15 +188,12 @@ func openStored(ctx context.Context, doc *formats.RemoteDocument, off, n int64) 
 }
 
 // serveFiltered answers versions or names with the lines of the names keep refuses left out while they are sent: every line before the
-// separator, then each line whose first word, the gem's name, keep admits. A line of versions also loses the versions the request's view
-// hides (R-GEMS-026); from such a name's first hidden version on its lines carry zeroMD5, since its info as served is not the upstream's
-// (Q-GEMS-25), and a line left without a version is left out.
+// separator, then what a remoteLines keeps of each. A line too long to read is left out, whoever asks (Q-GEMS-58).
 func serveFiltered(ctx context.Context, w http.ResponseWriter, rq *formats.Request, doc *formats.RemoteDocument, keep func(string) bool) error {
-	view := formats.DocumentView(rq)
-	if rq.Path.Path != pathVersions {
-		view = nil
+	f := remoteLines{keep: keep, tainted: map[string]bool{}}
+	if rq.Path.Path == pathVersions {
+		f.view = formats.DocumentView(rq)
 	}
-	tainted := map[string]bool{}
 	rc, err := doc.Open(ctx)
 	if err != nil {
 		return err
@@ -208,26 +205,23 @@ func serveFiltered(ctx context.Context, w http.ResponseWriter, rq *formats.Reque
 	if rq.Method == http.MethodHead {
 		return nil
 	}
-	sc := bufio.NewScanner(rc)
-	sc.Buffer(make([]byte, 64<<10), index.MaxLineBytes+1)
+	src := newUpstreamLines(rc)
 	out := bufio.NewWriterSize(w, 64<<10)
 	past := false
-	for sc.Scan() {
-		line := sc.Bytes()
-		if past {
-			name, _, _ := bytes.Cut(line, []byte(" "))
-			if len(name) == 0 || !keep(string(name)) {
-				continue
-			}
-			if view != nil {
-				var ok bool
-				if line, ok = viewLine(line, view, tainted); !ok {
-					continue
-				}
-			}
+	for {
+		line, ok, err := src.next()
+		switch {
+		case errors.Is(err, io.EOF):
+			return out.Flush()
+		case err != nil:
+			return err
+		case past:
+			line, ok = f.line(line, ok)
+		default:
+			past = string(line) == index.Separator
 		}
-		if string(line) == index.Separator {
-			past = true
+		if !ok {
+			continue
 		}
 		if _, err := out.Write(line); err != nil {
 			return err
@@ -236,10 +230,32 @@ func serveFiltered(ctx context.Context, w http.ResponseWriter, rq *formats.Reque
 			return err
 		}
 	}
-	if err := sc.Err(); err != nil {
-		return err
+}
+
+// remoteLines filters the lines of an upstream's versions or names for a caller: a line stays when keep admits its first word, the gem's
+// name, and a line of versions loses the versions view hides (R-GEMS-026).
+type remoteLines struct {
+	keep func(string) bool
+	// view is nil for names and where nothing hides a version.
+	view formats.ExposureView
+	// tainted are the names a version was left out of: from there on their lines carry zeroMD5, since their info as served is not the
+	// upstream's (Q-GEMS-25).
+	tainted map[string]bool
+}
+
+// line is what the caller is sent of a line; whole is false for one too long to read, and ok for one the caller is not sent.
+func (f remoteLines) line(line []byte, whole bool) (out []byte, ok bool) {
+	name := lineName(line)
+	switch {
+	case name == "" || !f.keep(name):
+		return nil, false
+	case !whole:
+		f.tainted[name] = true
+		return nil, false
+	case f.view == nil:
+		return line, true
 	}
-	return out.Flush()
+	return viewLine(line, f.view, f.tainted)
 }
 
 // handleRemoteFile is GET and HEAD of a .gem or a .rz on a remote (R-GEMS-015, R-GEMS-017): the file fetched once and kept; the read is
@@ -271,11 +287,13 @@ func (f *Format) handleRemoteFile(ctx context.Context, rq *formats.Request, w ht
 	return nil
 }
 
-// viewLine is a line of versions with the versions the view hides left out; ok is false for a line left without a version.
+// viewLine is a line of versions with the versions the view hides left out; ok is false for a line left without a version, and for one that
+// does not read, to which the view cannot be applied (Q-GEMS-58).
 func viewLine(line []byte, view formats.ExposureView, tainted map[string]bool) ([]byte, bool) {
 	l, err := index.ParseVersionsLine(string(line))
 	if err != nil {
-		return line, true
+		tainted[lineName(line)] = true
+		return nil, false
 	}
 	kept := l.Versions[:0]
 	for _, e := range l.Versions {

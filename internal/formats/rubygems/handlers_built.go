@@ -3,7 +3,6 @@ package rubygems
 import (
 	"bufio"
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"slices"
@@ -250,9 +249,10 @@ func currentBuild(ctx context.Context, rq *formats.Request, refresh []*formats.R
 	}
 }
 
-// serveBuiltFiltered answers versions or names of a build to a caller whose names are filtered (Q-GEMS-52): written from the build's state,
-// one line per name it may see with the entries it may see, while it is sent, without ETag, Repr-Digest and Range. A name with an entry
-// left out carries zeroMD5, since its info as served to the caller is not its member's (Q-GEMS-25).
+// serveBuiltFiltered answers versions or names of a build to a caller whose names are filtered (Q-GEMS-52): written from the build's state
+// while it is sent, a line per piece of a name with the entries the caller may see, without ETag, Repr-Digest and Range. A name with an
+// entry left out carries zeroMD5, since its info as served to the caller is not its member's (Q-GEMS-25): a piece with more to come does so
+// too, before that is known, and a client keeps the MD5 of the name's last line (Q-GEMS-56).
 func serveBuiltFiltered(ctx context.Context, w http.ResponseWriter, rq *formats.Request, st Store, b rows.Build, show shown) error {
 	blob, ok := b.Files[rows.BuildState]
 	if !ok {
@@ -277,33 +277,51 @@ func serveBuiltFiltered(ctx context.Context, w http.ResponseWriter, rq *formats.
 	} else {
 		_, _ = out.WriteString(index.Separator + "\n")
 	}
-	sc := bufio.NewScanner(rc)
-	sc.Buffer(make([]byte, 64<<10), 2*index.MaxLineBytes+1)
-	for sc.Scan() {
-		var l stateLine
-		if err := json.Unmarshal(sc.Bytes(), &l); err != nil {
-			return errs.E(errs.Internal, errs.CodeInternal, "rubygems: the state of a build does not read", errs.WithCause(err))
-		}
-		all := parseEntries(l.Entries)
-		es := show(l.Member, l.Name, all)
-		switch {
-		case len(es) == 0:
-			continue
-		case !versions:
-			_, err = out.WriteString(l.Name + "\n")
-		default:
-			md5 := l.MD5
-			if len(es) < len(all) {
-				md5 = zeroMD5
-			}
-			_, err = out.WriteString(index.VersionsLine{Name: l.Name, Versions: es, MD5: md5}.String() + "\n")
-		}
+	f := builtFilter{show: show, versions: versions}
+	err = walkState(ctx, rc, func(l stateLine) error {
+		line, err := f.line(l)
 		if err != nil {
 			return err
 		}
-	}
-	if err := sc.Err(); err != nil {
+		_, err = out.WriteString(line)
+		return err
+	})
+	if err != nil {
 		return err
 	}
 	return out.Flush()
+}
+
+// builtFilter writes the lines of versions, or of names, of a filtered caller from the pieces of a state in their order.
+type builtFilter struct {
+	show     shown
+	versions bool
+	// Of the name whose pieces are read: cut says that an entry was left out, listed that names has it, more that a piece follows.
+	cut, listed, more bool
+}
+
+// line is what a piece of the state adds to the document, "" for nothing.
+func (f *builtFilter) line(l stateLine) (string, error) {
+	if !f.more {
+		f.cut, f.listed = false, false
+	}
+	f.more = l.More
+	all, err := stateEntries(l.Entries)
+	if err != nil {
+		return "", err
+	}
+	es := f.show(l.Member, l.Name, all)
+	f.cut = f.cut || len(es) < len(all)
+	switch {
+	case len(es) == 0 || !f.versions && f.listed:
+		return "", nil
+	case !f.versions:
+		f.listed = true
+		return l.Name + "\n", nil
+	}
+	md5 := l.MD5
+	if f.cut || l.More {
+		md5 = zeroMD5
+	}
+	return index.VersionsLine{Name: l.Name, Versions: es, MD5: md5}.String() + "\n", nil
 }

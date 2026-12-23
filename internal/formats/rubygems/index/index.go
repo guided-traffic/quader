@@ -14,16 +14,19 @@ import (
 	"crypto/md5" //nolint:gosec // the compact index names its info files by MD5; it identifies, it does not protect
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemfile"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// MaxLineBytes bounds one line read: rubygems.org's longest versions line, of a gem with thousands of versions, is about 60 KB.
+// MaxLineBytes bounds one line read: rubygems.org's longest versions line, sorbet-static's with 13,704 entries, is 357,188 bytes
+// (2026-12-23).
 const MaxLineBytes = 1 << 20
 
 // Separator ends the header of every file of the compact index.
@@ -64,11 +67,7 @@ type VersionsLine struct {
 
 // String writes the line without its "\n", and without an MD5 it lacks.
 func (l VersionsLine) String() string {
-	parts := make([]string, len(l.Versions))
-	for i, e := range l.Versions {
-		parts[i] = e.String()
-	}
-	s := l.Name + " " + strings.Join(parts, ",")
+	s := l.Name + " " + JoinEntries(l.Versions)
 	if l.MD5 != "" {
 		s += " " + l.MD5
 	}
@@ -98,30 +97,56 @@ func (v Versions) Render() []byte {
 }
 
 // ParseVersionsLine reads a line of the versions file, with or without its "\n", as Bundler does: the name, the versions joined by ","
-// each split at its first "-" into version and platform and removed where it begins with "-", and the MD5, which an old line may lack.
+// each split at its first "-" into version and platform and removed where it begins with "-", and the MD5, which an old line may lack. A
+// line that is no UTF-8 is refused: a build's state is JSON, which would read it back as another name or version.
 func ParseVersionsLine(line string) (VersionsLine, error) {
 	line = strings.TrimSuffix(line, "\n")
 	if len(line) > MaxLineBytes {
 		return VersionsLine{}, untrusted.TooLarge(fmt.Sprintf("a line of versions is larger than %d bytes", MaxLineBytes))
 	}
 	fields := strings.SplitN(line, " ", 3)
-	if strings.Contains(line, "\n") || len(fields) < 2 || fields[0] == "" || fields[1] == "" {
+	switch {
+	case strings.Contains(line, "\n") || len(fields) < 2 || fields[0] == "" || fields[1] == "":
 		return VersionsLine{}, refused("versions", line, "is not a name and its versions")
+	case !utf8.ValidString(line):
+		return VersionsLine{}, refused("versions", line, "is not UTF-8")
 	}
-	l := VersionsLine{Name: fields[0]}
+	es, ok := ParseEntries(fields[1])
+	if !ok {
+		return VersionsLine{}, refused("versions", line, "holds an empty version")
+	}
+	l := VersionsLine{Name: fields[0], Versions: es}
 	if len(fields) == 3 {
 		l.MD5 = fields[2]
 	}
-	for _, v := range strings.Split(fields[1], ",") {
+	return l, nil
+}
+
+// JoinEntries writes entries as a versions line lists them, joined by ",".
+func JoinEntries(es []Entry) string {
+	var b strings.Builder
+	for i, e := range es {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(e.String())
+	}
+	return b.String()
+}
+
+// ParseEntries reads what JoinEntries wrote, of any length; ok is false where an entry names no version.
+func ParseEntries(list string) (es []Entry, ok bool) {
+	es = make([]Entry, 0, strings.Count(list, ",")+1)
+	for v := range strings.SplitSeq(list, ",") {
 		e := Entry{}
 		v, e.Removed = strings.CutPrefix(v, "-")
 		e.Version, e.Platform, _ = strings.Cut(v, "-")
 		if e.Version == "" {
-			return VersionsLine{}, refused("versions", line, "holds an empty version")
+			return nil, false
 		}
-		l.Versions = append(l.Versions, e)
+		es = append(es, e)
 	}
-	return l, nil
+	return es, true
 }
 
 // ParseVersions reads the versions file: the header up to "---", of which created_at is kept, then its lines; an empty line is skipped.
@@ -156,37 +181,33 @@ type GemState struct {
 	MD5      string
 }
 
-// Fold adds the lines up per gem as a client does: an entry adds its version, a removal takes it out, the last line's MD5 stands. The
-// gems are in the order of their first line.
-func Fold(lines []VersionsLine) []GemState {
-	var order []string
-	states := map[string]*GemState{}
+// Fold adds the lines of one gem up as a client does: an entry adds its version, a removal takes it out, an entry added again moves to
+// the end, the last line's MD5 stands. Its work is linear in the entries: the place of each version and platform is kept in a map, and
+// what a later entry took out is dropped once at the end.
+func Fold(name string, lines []VersionsLine) GemState {
+	s := GemState{Name: name}
+	n := 0
 	for _, l := range lines {
-		s, ok := states[l.Name]
-		if !ok {
-			s = &GemState{Name: l.Name}
-			states[l.Name] = s
-			order = append(order, l.Name)
-		}
+		n += len(l.Versions)
+	}
+	s.Versions = make([]Entry, 0, n)
+	at := make(map[Entry]int, n)
+	for _, l := range lines {
 		s.MD5 = l.MD5
 		for _, e := range l.Versions {
-			kept := s.Versions[:0]
-			for _, have := range s.Versions {
-				if have.Version != e.Version || have.Platform != e.Platform {
-					kept = append(kept, have)
-				}
+			key := Entry{Version: e.Version, Platform: e.Platform}
+			if i, ok := at[key]; ok {
+				s.Versions[i].Removed = true
+				delete(at, key)
 			}
-			s.Versions = kept
 			if !e.Removed {
-				s.Versions = append(s.Versions, Entry{Version: e.Version, Platform: e.Platform})
+				at[key] = len(s.Versions)
+				s.Versions = append(s.Versions, key)
 			}
 		}
 	}
-	out := make([]GemState, len(order))
-	for i, n := range order {
-		out[i] = *states[n]
-	}
-	return out
+	s.Versions = slices.DeleteFunc(s.Versions, func(e Entry) bool { return e.Removed })
+	return s
 }
 
 // Dependency is a runtime dependency of an info line: a gem's name and its constraints as text, "<op> <version>".
