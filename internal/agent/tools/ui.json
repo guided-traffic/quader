@@ -1983,7 +1983,7 @@
   {
    "id": "removeAvatar",
    "sources": [
-    "web/src/app/features/profile/profile-avatar.ts"
+    "web/src/app/shared/picture/picture-card.ts"
    ]
   },
   {

@@ -419,21 +419,45 @@ export class FakeIdentityApi extends IdentityApi {
     this.userList = this.userList.map((u) => (u.username === username ? { ...u, lockedUntil: null } : u));
   }
 
-  /** The digest the next upload gets; each upload takes a new one, as a new image has a new digest. */
+  /** The digest the next picture gets; each upload and each cut takes a new one, as a new image has a new digest. */
   avatarCounter = 0;
+  /** The stored picture: its record without the address, and the whole of it. */
+  avatarRecord: Omit<Avatar, 'url'> = { cut: { zoom: 2, x: 0.5, y: 0.5 }, width: 640, height: 480 };
+  avatarSource = new Blob([new Uint8Array(8)], { type: 'image/png' });
 
-  override async setAvatar(image: Blob): Promise<Avatar> {
-    this.calls.push(`setAvatar ${image.type} ${image.size}`);
-    if (this.failure) {
-      const e = this.failure;
-      this.failure = null;
-      throw e;
-    }
+  override async ownAvatar(): Promise<Versioned<Avatar>> {
+    this.calls.push('ownAvatar');
+    this.fail();
+    return { value: { url: this.avatarAddress(), ...this.avatarRecord }, etag: `"${this.avatarCounter}"` };
+  }
+
+  override async ownAvatarSource(): Promise<Blob> {
+    this.calls.push('ownAvatarSource');
+    return this.avatarSource;
+  }
+
+  override async setAvatar(image: Blob, cut: Avatar['cut']): Promise<Avatar> {
+    this.calls.push(`setAvatar ${image.type} ${image.size} ${cut.zoom} ${cut.x} ${cut.y}`);
+    return this.newAvatar(cut);
+  }
+
+  override async recutAvatar(cut: Avatar['cut'], etag: string): Promise<Avatar> {
+    this.calls.push(`recutAvatar ${etag} ${cut.zoom} ${cut.x} ${cut.y}`);
+    return this.newAvatar(cut);
+  }
+
+  private avatarAddress(): string {
+    return `/api/v1/avatars/${String(this.avatarCounter).padStart(64, 'a')}`;
+  }
+
+  private newAvatar(cut: Avatar['cut']): Avatar {
+    this.fail();
     this.avatarCounter += 1;
-    const avatarUrl = `/api/v1/avatars/${String(this.avatarCounter).padStart(64, 'a')}`;
+    this.avatarRecord = { ...this.avatarRecord, cut };
+    const avatarUrl = this.avatarAddress();
     const me = this.meResult instanceof ApiError ? sampleUser() : this.meResult;
     this.meResult = { ...me, avatarUrl };
-    return { url: avatarUrl, cut: { zoom: 1, x: 0.5, y: 0.5 }, width: 256, height: 256 };
+    return { url: avatarUrl, ...this.avatarRecord };
   }
 
   override async removeAvatar(): Promise<void> {

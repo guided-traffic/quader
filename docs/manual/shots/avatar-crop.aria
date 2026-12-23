@@ -1,0 +1,15 @@
+- heading "Your avatar" [level=2]
+- application "Picture section"
+- paragraph: Drag the image to move it; the mouse wheel or the slider zooms.
+- paragraph: The arrow keys move it, plus and minus zoom, and 0 fits it.
+- text: Zoom
+- slider "Zoom": "18"
+- button "Fit"
+- status: Zoom 1.5
+- button "Choose image…"
+- list:
+  - listitem: Profile
+  - listitem: Top bar
+- paragraph: Quader keeps the whole picture, so you can change the section later.
+- button "Cancel"
+- button "Save"

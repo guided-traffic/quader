@@ -119,6 +119,11 @@ export class ApiClient {
     });
   }
 
+  /** An answer that is a file's bytes, such as the whole picture behind an avatar (R-API-055); a problem answer is still an `ApiError`. */
+  getBlob(url: string): Promise<ApiResponse<Blob>> {
+    return this.send<Blob>('GET', url, undefined, { responseType: 'blob' });
+  }
+
   /** A list page (R-API-010): `limit` and the opaque `cursor`, plus the caller's filters. */
   page<T>(url: string, params: QueryParams = {}): PageFetcher<T> {
     return async (cursor, limit): Promise<Page<T>> => {
@@ -177,10 +182,10 @@ export class ApiClient {
 
   /**
    * PUT of raw bytes with the media type of the blob and no `ETag`: the image of an avatar replaces the whole
-   * resource and is addressed by its digest (R-API-055). The body is the file itself, not JSON or multipart.
+   * resource and is addressed by its digest (R-API-055). The body is the file itself, not JSON or multipart; `params` as for `patch`.
    */
-  putBlob<T>(url: string, blob: Blob): Promise<ApiResponse<T>> {
-    return this.send<T>('PUT', url, blob, { headers: { 'Content-Type': blob.type } });
+  putBlob<T>(url: string, blob: Blob, params?: QueryParams): Promise<ApiResponse<T>> {
+    return this.send<T>('PUT', url, blob, { params, headers: { 'Content-Type': blob.type } });
   }
 
   /** Delete; `etag` is optional because DELETE honours but does not require `If-Match`. */
@@ -205,7 +210,7 @@ export class ApiClient {
       readonly params?: QueryParams;
       readonly headers?: Record<string, string>;
       readonly idempotencyKey?: string;
-      readonly responseType?: 'json' | 'text';
+      readonly responseType?: 'json' | 'text' | 'blob';
       readonly signal?: AbortSignal;
       readonly noRetry?: boolean;
     },

@@ -186,6 +186,7 @@ import {
 } from './bastions';
 import { auditRows } from './audit-rows';
 import { auditSearch, auditSearchChips } from './audit-search';
+import { avatarCrop } from './avatar';
 import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk, syncEditWalk } from './downloads';
 import { downloadsFailedWalk } from './downloads-failed';
 import { downloadsRunningWalk } from './downloads-running';
@@ -8178,6 +8179,8 @@ export const screens: readonly Screen[] = [
   { id: 'docs-search', path: '/docs/', kinds: ['plain'], walk: docsSearch },
   // The user settings (R-UI-029): a page per entry of their side bar.
   { id: 'profile', path: '/ui/user-settings/profile', kinds: all, de: true },
+  // The avatar (R-UI-051, avatar.ts): the card with a picture, and the crop dialog with a photo (R-UI-301).
+  { id: 'profile-avatar', path: '/ui/user-settings/profile', kinds: ['plain'], walk: avatarCrop, de: true, states: { avatar: { widths: narrowAndWide } } },
   // Where a load stands (R-UI-252, loading.ts): the first screen while the session is read, the Profile page's first load, and its load
   // below the error of a 503, each measured by the check loading-place.
   { id: 'page-loads', path: '/ui/user-settings/profile', kinds: ['plain'], walk: pageLoadWalk, expected: pageLoadExpected, notices: pageLoadNotices, de: true },

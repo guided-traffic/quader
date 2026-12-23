@@ -225,6 +225,76 @@ quader-copy-button.on-line {
   padding: 0 var(--quader-space-2);
 }
 
+// ---- Slider ---------------------------------------------------------------------------------------------
+//
+//   <input class="slider" type="range" min="0" max="100" [value]="share" [style.--share]="share + '%'" [attr.aria-valuetext]="…" />
+//
+// The browser's own slider, so the keyboard and a screen reader have it as they know it, in Quader's colours: a track of 4 px filled up
+// to the handle (`--share`) in the accent, a handle of 16 px in a box of a control's height, which is what a finger hits.
+.slider {
+  appearance: none;
+  block-size: var(--quader-control-height);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+
+  &::-webkit-slider-runnable-track {
+    block-size: 4px;
+    border-radius: var(--quader-radius-full);
+    background: linear-gradient(to right, var(--quader-accent-fill) var(--share, 0%), var(--quader-border-strong) var(--share, 0%));
+  }
+
+  &::-moz-range-track {
+    block-size: 4px;
+    border-radius: var(--quader-radius-full);
+    background: linear-gradient(to right, var(--quader-accent-fill) var(--share, 0%), var(--quader-border-strong) var(--share, 0%));
+  }
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    inline-size: 16px;
+    block-size: 16px;
+    margin-block-start: -6px;
+    border: 0;
+    border-radius: var(--quader-radius-full);
+    background: var(--quader-accent-fill);
+  }
+
+  &::-moz-range-thumb {
+    inline-size: 16px;
+    block-size: 16px;
+    border: 0;
+    border-radius: var(--quader-radius-full);
+    background: var(--quader-accent-fill);
+  }
+
+  &:focus-visible {
+    border-radius: var(--quader-control-radius);
+    outline: var(--quader-focus-ring);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+
+    &::-webkit-slider-runnable-track {
+      background: var(--quader-control-disabled-bg);
+    }
+
+    &::-moz-range-track {
+      background: var(--quader-control-disabled-bg);
+    }
+
+    &::-webkit-slider-thumb {
+      background: var(--quader-control-disabled-fg);
+    }
+
+    &::-moz-range-thumb {
+      background: var(--quader-control-disabled-fg);
+    }
+  }
+}
+
 // ---- Segmented control -----------------------------------------------------------------------------------
 //
 //   <div class="segmented" role="group" aria-labelledby="…">

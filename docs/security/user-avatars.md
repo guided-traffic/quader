@@ -142,12 +142,19 @@ in its transaction, with the icon's digest and no image bytes ([audit](audit.md)
 
 ## What the browser does with it
 
-The UI ([R-UI-051](../spec/api-and-ui.md#r-ui-051--avatar-upload)) checks a chosen file for its type, its size and its pixel size
-before it sends it. That is a courtesy that saves a request for a common mistake; none of the server's checks above depends on
-it, and a client that is not the UI skips it. The UI sends the file as the request body with the session's CSRF header and shows
-the image only as the `src` of an `<img>` with an empty alternative text, from a same-origin URL that the page's CSP admits
-(`img-src 'self' data:`); it puts nothing of the uploaded bytes into the document. The generated robot of a user without an image
-is drawn in the browser from the bundled style and shown as a data URI, with no request to another host (Q-UI-167).
+The UI ([R-UI-051](../spec/api-and-ui.md#r-ui-051--avatar-and-icon-where-a-picture-is-set),
+[R-UI-301](../spec/api-and-ui.md#r-ui-301--the-crop-dialog)) prepares a chosen file before it sends it
+([picture-file.ts](../../web/src/app/shared/picture/picture-file.ts)). None of the server's checks depends on it, and a client that is not
+the UI skips it.
+
+- **What it refuses:** an empty file, a declared type other than the three, a file over 20 MiB, a file it cannot decode, a side under
+  32 pixels. A courtesy that saves a request.
+- **What leaves the browser** is a new image of at most 1,048,576 pixels and 1 MiB, encoded from the upright pixels of a canvas: the file's
+  EXIF block with its place and camera is not sent at all. The dialog says that the whole picture is kept (H-4898).
+- **What it shows:** the chosen file and the stored source are drawn on a canvas, and an icon is only the `src` of an `<img>` with an empty
+  alternative text, from a same-origin URL that the page's CSP admits (`img-src 'self' data:`). Nothing of the bytes goes into the document.
+- **The robot** of a user without a picture is drawn in the browser from the bundled style and shown as a data URI, with no request to
+  another host (Q-UI-167).
 
 ## What this does not cover
 
@@ -187,6 +194,16 @@ believe that it is gone. Through Quader only those who may change the picture re
 project's or a repository's every Owner of the project and the administrators. Whoever reads the bucket or a backup reads it too, as every
 stored object (H-11). The metadata of the photo is not in it. What would make it matter is a photo with something confidential beside the
 face or the logo; the remedy is to upload a picture that is already cut, or to remove the picture.
+
+### H-4904 · A browser that alters what a canvas gives back sends an altered picture
+
+Component: `choosePicture` of [picture-file.ts](../../web/src/app/shared/picture/picture-file.ts). Subject: the picture of whoever uploads
+with such a browser. Live today for browsers with a protection against fingerprinting by canvas.
+
+The browser sends what it reads back from a canvas. Such a protection adds noise to that reading, or returns an empty or striped picture,
+and Quader cannot tell: the server gets a valid image and stores it. The dialog's previews are drawn and not read back, so they look right,
+and the person sees the damage only on the page after saving. Nothing is disclosed and nobody else is affected. What would make it matter is
+an organisation that rolls such a browser out; the remedy is an exception for Quader's address in the browser, or an upload through the API.
 
 ### H-562 · A user who alternates avatars makes an administrator's conditional edit fail
 

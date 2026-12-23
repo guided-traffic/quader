@@ -4852,6 +4852,20 @@ No e2e leg and no client image. With 25 formats nothing grows: a picture does no
 two colours, 0.60 s for eight, 2.15 s for twelve and 0.73 s for sixteen, and 5 to 12 ms at the default level. The icons of real photos and
 drawings are 2 to 6 % larger at the default level, one flat banner 22 % (3,244 to 3,955 bytes).
 
+## 175. What the crop dialog adds (ICON-2, 2026-12-23)
+
+One card and one dialog for every kind of picture (api-and-ui.md R-UI-051, R-UI-301). Measured on the development machine (`darwin/arm64`,
+load 50 to 120 beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `shared/picture/` | the browser's formula against the server's `cut-cases.json`; what a chosen file is refused for and reduced to; the card and the dialog on the profile: 54 tests | under 0.1 s each | files of bytes, a decoder of the test | below 1 s [I]; the 128 lines of the old card's tests are gone |
+| States in Chromium, `picture-dialog.states.spec.ts` | the looks in both schemes and widths; a real pointer, wheel and two fingers; 390 by 700 px; a photo with EXIF orientation 6: 8 tests | 8.7 s, once per language | pictures of at most 640 x 480 pixels drawn in the test | `ui-states`: about 17 s |
+| Renders | the screen `profile-avatar` with two states; the documentation's shot `avatar-crop` | 13 s; 4 s | one drawn picture | the renders: about 17 s |
+| e2e, `15-avatar` | the journey goes through the dialog and changes the cut; no journey more | not measured since the change | one small PNG | `access-long`: a few seconds [I] |
+
+With 25 formats nothing grows: the dialog does not know the format.
+
 ## 176. What the source's gates of a copy add (SRF-COPY-1, 2026-12-23)
 
 A copy or move takes only what the caller could download from the source (storage.md Q-STOR-865, Q-STOR-866). Measured on the

@@ -23515,10 +23515,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1276 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1278 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1276 questions</summary>
+<summary>Q-UI: 1278 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23626,8 +23626,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-167](spec/api-and-ui.md#q-ui-167--the-robot-is-rendered-in-the-browser-from-the-bundled-bottts-style-and-loaded-as-a-lazy-chunk) | The robot is rendered in the browser from the bundled Bottts style and loaded as a lazy chunk | Decided by the development agent | (a) `@dicebear/core` and the style definition of `@dicebear/styles`, rendered in the browser, shown as a data URI in an `<img>`, in a lazy chunk | — |
 | [Q-UI-168](spec/api-and-ui.md#q-ui-168--the-robot-keeps-the-badge-the-letter-had-on-the-themes-surface-fill) | The robot keeps the badge the letter had, on the theme's surface fill | Decided by the development agent | (a) A transparent SVG on `--quader-surface-variant` of the host | — |
 | [Q-UI-169](spec/api-and-ui.md#q-ui-169--the-shell-reads-the-avatar-of-the-signed-in-user-from-the-user-record-in-a-store-of-its-own) | The shell reads the avatar of the signed-in user from the user record, in a store of its own | Decided by the development agent | (a) An `AvatarStore` (`core/avatar-store.ts`): reads `GET /api/v1/users/me` once per signed-in principal, the profile sets it after a change | — |
-| [Q-UI-170](spec/api-and-ui.md#q-ui-170--the-profile-card-sends-the-chosen-file-at-once-and-remove-avatar-asks-first) | The profile card sends the chosen file at once, and "Remove avatar" asks first | Decided by the development agent | (a) The file is sent when chosen; the card shows the result | — |
-| [Q-UI-171](spec/api-and-ui.md#q-ui-171--the-browser-checks-type-size-and-pixel-size-and-leaves-the-animation-check-to-the-server) | The browser checks type, size and pixel size, and leaves the animation check to the server | Decided by the development agent | (a) Not empty, the declared type, the 1 MiB limit and the pixel size by `createImageBitmap`; no animation check | — |
+| [Q-UI-170](spec/api-and-ui.md#q-ui-170--the-profile-card-sends-the-chosen-file-at-once-and-remove-avatar-asks-first) | The profile card sends the chosen file at once, and "Remove avatar" asks first | Superseded by [R-UI-301](spec/api-and-ui.md#r-ui-301--the-crop-dialog) | (a) The file is sent when chosen; the card shows the result | — |
+| [Q-UI-171](spec/api-and-ui.md#q-ui-171--the-browser-checks-type-size-and-pixel-size-and-leaves-the-animation-check-to-the-server) | The browser checks type, size and pixel size, and leaves the animation check to the server | Superseded by [R-UI-051](spec/api-and-ui.md#r-ui-051--avatar-and-icon-where-a-picture-is-set) | (a) Not empty, the declared type, the 1 MiB limit and the pixel size by `createImageBitmap`; no animation check | — |
 | [Q-UI-172](spec/api-and-ui.md#q-ui-172--the-jobs-table-shows-a-jobs-error-code-its-detail-and-the-attempt-it-failed-in-in-the-result-cell) | The jobs table shows a job's error code, its detail and the attempt it failed in, in the result cell | Decided by the development agent | (b) The code, the detail and "Attempt *n* of *m*" in the result cell, the detail wrapping at any character | — |
 | [Q-UI-173](spec/api-and-ui.md#q-ui-173--the-slowest-accepted-avatar-is-measured-against-the-decode-deadline-and-pinned-in-the-performance-run) | The slowest accepted avatar is measured against the decode deadline and pinned in the performance run | Decided by the development agent | (a) Build the slowest accepted inputs in code, measure them without the race detector in a CPU-limited cgroup, and pin the property in the performance run | — |
 | [Q-UI-174](spec/api-and-ui.md#q-ui-174--the-scans-of-a-jpeg-are-bounded-by-block-visits-and-the-decoders-input-is-read-in-short-pieces) | The scans of a JPEG are bounded by block visits, and the decoder's input is read in short pieces | Decided by the development agent | (a) A budget of block visits summed over the scans in `walkJPEG`, AC refinement counted twice, refused before a slot is taken, and reads of the decoder's input cut to 16 bytes | — |
@@ -24798,6 +24798,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2611](spec/api-and-ui.md#q-ui-2611--a-column-that-sorts-by-what-its-list-does-not-take-does-not-compile) | A column that sorts by what its list does not take does not compile | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2612](spec/api-and-ui.md#q-ui-2612--a-press-can-also-be-judged-by-the-answers-of-the-calls-that-were-open-at-it) | A press can also be judged by the answers of the calls that were open at it | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2613](spec/api-and-ui.md#q-ui-2613--the-check-of-a-jpeg-avatar-steps-over-stray-bytes-between-segments-as-the-decoder-does) | The check of a JPEG avatar steps over stray bytes between segments, as the decoder does | Decided by the development agent on 2026-12-23 | (a). | — |
+| [Q-UI-2614](spec/api-and-ui.md#q-ui-2614--the-crop-dialog-is-a-component-of-our-own-on-a-canvas) | The crop dialog is a component of our own on a canvas | Decided by the development agent | (a), with three points the owner's screenshots leave open: | — |
+| [Q-UI-2615](spec/api-and-ui.md#q-ui-2615--an-uploaded-picture-stands-on-one-white-ground-in-both-schemes) | An uploaded picture stands on one white ground in both schemes | Decided by the development agent | (a) One white ground in both schemes, with a hairline border | — |
 
 </details>
 

@@ -103,8 +103,14 @@ export abstract class IdentityApi {
     change: MembershipChange,
   ): Promise<readonly UserGroupMembership[]>;
   abstract unlockUser(username: string): Promise<void>;
-  /** Sets the caller's avatar to the image (R-API-055); answers the picture, whose `url` is the new `avatarUrl` of the user. */
-  abstract setAvatar(image: Blob): Promise<Avatar>;
+  /** The caller's picture with its cut (R-API-055); a 404 without one. */
+  abstract ownAvatar(): Promise<Versioned<Avatar>>;
+  /** The whole picture the avatar is cut from, which only its user reads. */
+  abstract ownAvatarSource(): Promise<Blob>;
+  /** Sets the caller's avatar to a cut of the image; answers the picture, whose `url` is the new `avatarUrl` of the user. */
+  abstract setAvatar(image: Blob, cut: Avatar['cut']): Promise<Avatar>;
+  /** Cuts the avatar anew from the whole picture the server keeps. */
+  abstract recutAvatar(cut: Avatar['cut'], etag: string): Promise<Avatar>;
   /** Removes the caller's avatar; also when there is none. */
   abstract removeAvatar(): Promise<void>;
   /** Removes another user's avatar (moderation, `identities:write`). */
@@ -202,8 +208,20 @@ export class HttpIdentityApi extends IdentityApi {
     await this.client.post(`/api/v1/users/${seg(username)}/unlock`);
   }
 
-  override async setAvatar(image: Blob): Promise<Avatar> {
-    return (await this.client.putBlob<Avatar>('/api/v1/users/me/avatar', image)).body;
+  override async ownAvatar(): Promise<Versioned<Avatar>> {
+    return versioned(await this.client.getJson<Avatar>('/api/v1/users/me/avatar'));
+  }
+
+  override async ownAvatarSource(): Promise<Blob> {
+    return (await this.client.getBlob('/api/v1/users/me/avatar/source')).body;
+  }
+
+  override async setAvatar(image: Blob, { zoom, x, y }: Avatar['cut']): Promise<Avatar> {
+    return (await this.client.putBlob<Avatar>('/api/v1/users/me/avatar', image, { zoom, x, y })).body;
+  }
+
+  override async recutAvatar(cut: Avatar['cut'], etag: string): Promise<Avatar> {
+    return (await this.client.patch<Avatar>('/api/v1/users/me/avatar', { cut }, etag)).body;
   }
 
   override async removeAvatar(): Promise<void> {

@@ -55,4 +55,16 @@ describe('Quader avatar (R-UI-002)', () => {
     await settle(fixture);
     expect(img().getAttribute('src')).toBe(robotDataUri(host.seed()));
   });
+
+  it('R-UI-002 a picture that cannot be loaded gives way to the robot, and a new one is tried', async () => {
+    const { fixture, host, img } = await render();
+    host.imageUrl.set('/api/v1/avatars/gone');
+    await settle(fixture);
+    img().dispatchEvent(new Event('error'));
+    await settle(fixture);
+    expect(img().getAttribute('src')).toBe(robotDataUri(host.seed()));
+    host.imageUrl.set('/api/v1/avatars/new');
+    await settle(fixture);
+    expect(img().getAttribute('src')).toBe('/api/v1/avatars/new');
+  });
 });

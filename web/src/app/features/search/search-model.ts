@@ -38,6 +38,8 @@ export interface SearchEntry {
   readonly upstream?: boolean;
   /** A user's ID, the seed of the avatar. */
   readonly avatar?: string;
+  /** The address of a user's uploaded avatar. */
+  readonly avatarUrl?: string | null;
   /** A disabled user. */
   readonly disabled?: boolean;
   /** A system repository of the project `upstream`, marked **System** among the others (R-UI-193, Q-UI-902). */
@@ -365,6 +367,7 @@ export function liveGroups(input: LiveInput): SearchGroup[] {
         label: shownUserName(u),
         secondary: u.username,
         avatar: u.id,
+        avatarUrl: u.avatarUrl,
         disabled: u.disabled,
         literal: true,
         commands: ['/admin/users', u.username],

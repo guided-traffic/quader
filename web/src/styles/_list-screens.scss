@@ -303,6 +303,22 @@
   }
 }
 
+// An uploaded picture, an avatar or an icon (R-UI-051, Q-UI-2615): one white ground in both schemes, and a hairline over the picture, so
+// that a white logo has an edge on a white page. The place gives the size and the rounding.
+.quader-picture {
+  position: relative;
+  background: var(--quader-avatar-ground);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--quader-avatar-line);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+}
+
 // A project's mark (Q-UI-424): its letter on a stone of Quader's mark. Small beside a name of one line, medium beside a name with a second
 // line and in the project switcher.
 .quader-project-mark {

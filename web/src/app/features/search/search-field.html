@@ -111,7 +111,7 @@
              label-content-name-mismatch). -->
         <span class="search-letter" [class.upstream]="e.upstream" [attr.data-letter]="e.upstream ? null : e.letter"></span>
       } @else if (e.avatar) {
-        <quader-avatar class="search-avatar" [seed]="e.avatar" />
+        <quader-avatar class="search-avatar" [seed]="e.avatar" [imageUrl]="e.avatarUrl" />
       } @else {
         <span class="material-icons">{{ e.icon }}</span>
       }

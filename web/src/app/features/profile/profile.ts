@@ -9,7 +9,9 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { asApiError } from '../../shared/paged-resource';
 import { ErrorNotice } from '../../shared/error-notice';
 import { AvatarStore } from '../../core/avatar-store';
-import { ProfileAvatar } from './profile-avatar';
+import { PictureCard } from '../../shared/picture/picture-card';
+import { PictureAccess, PictureSubject } from '../../shared/picture/picture-subject';
+import { QuaderAvatar } from '../../shared/ui/avatar';
 import { Loading } from '../../shared/ui/loading';
 import { TimePipe } from '../../shared/time-pipe';
 
@@ -22,10 +24,23 @@ import { TimePipe } from '../../shared/time-pipe';
  */
 @Component({
   selector: 'quader-profile',
-  imports: [Loading, TimePipe, Disclosure, ErrorNotice, PageHeader, ProfileAvatar, TextField],
+  imports: [Loading, TimePipe, Disclosure, ErrorNotice, PageHeader, PictureCard, QuaderAvatar, TextField],
   templateUrl: './profile.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
+    .public-avatar {
+      max-inline-size: var(--quader-settings-measure);
+      margin-block-end: var(--quader-space-5);
+      h2 {
+        margin-block: 0 var(--quader-space-2);
+      }
+    }
+    .picture {
+      inline-size: 6rem;
+      block-size: 6rem;
+      border-radius: 50%;
+      background: var(--quader-surface-variant);
+    }
     .settings {
       max-inline-size: var(--quader-settings-measure);
     }
@@ -44,8 +59,17 @@ import { TimePipe } from '../../shared/time-pipe';
 export class Profile {
   protected readonly heading = $localize`:@@profile.heading:Profile`;
   private readonly identity = inject(IdentityApi);
-  private readonly avatars = inject(AvatarStore);
+  protected readonly avatars = inject(AvatarStore);
   protected readonly session = inject(SessionStore);
+
+  protected readonly avatarSubject: PictureSubject = { kind: 'user' };
+  protected readonly avatarAccess: PictureAccess = {
+    read: () => this.identity.ownAvatar(),
+    source: () => this.identity.ownAvatarSource(),
+    set: (image, cut) => this.identity.setAvatar(image, cut),
+    recut: (cut, etag) => this.identity.recutAvatar(cut, etag),
+    remove: () => this.identity.removeAvatar(),
+  };
 
   protected readonly user = signal<User | null>(null);
   /** The local administrator's name in the screen's language (R-AUTH-014). */

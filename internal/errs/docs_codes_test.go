@@ -67,7 +67,7 @@ func TestR_API_009_TheDocumentsNameOnlyCodesTheServerSends(t *testing.T) {
 	for code := range screenProblemCodes(t) {
 		check("web/src/app/core/http/problem-messages*.ts", code, false)
 	}
-	avatar := "../../web/src/app/features/profile/avatar-messages.ts"
+	avatar := "../../web/src/app/shared/picture/picture-messages.ts"
 	src, err := os.ReadFile(avatar)
 	if err != nil {
 		t.Fatal(err)

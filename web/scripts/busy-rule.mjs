@@ -55,11 +55,6 @@ export const allowed = [
     why: 'Import opens the form in place; its submit is the act and carries quaderBusy',
   },
   {
-    file: 'src/app/features/profile/profile-avatar.html',
-    tag: 'chooser.click()',
-    why: "Choose image opens the browser's file picker; the upload that follows is held by the page's notice and Remove's state",
-  },
-  {
     file: 'src/app/features/ci/name-picker.ts',
     tag: 'add(field)',
     why: 'Add is held while the names to choose from load (the field shows the spinner); adding a name sends nothing',

@@ -91,6 +91,18 @@ User menu › **Settings** opens your user settings, a page per entry of their s
 
 ## Your avatar
 
-Until you upload a picture, Quader shows a robot generated for you. **Settings › Profile › Public avatar › Choose file…**
-takes a PNG, JPEG or WebP image of at most 1 MiB and at least 32 by 32 pixels, not animated. Quader shows a centred square of it
-and also keeps the whole picture, without the file's metadata (place, camera). **Remove avatar** brings the robot back; an administrator can remove a picture too.
+Until you upload a picture, Quader shows a robot generated for you. Under **Settings › Profile › Public avatar**, **Choose image…**
+takes a PNG, JPEG or WebP image of at most 20 MiB and at least 32 by 32 pixels and opens a dialog, in which you choose the section to
+show:
+
+![The dialog Your avatar: a photo under a round frame, the zoom below it, and the avatar at the sizes it appears in](../shots/avatar-crop.light.webp)
+
+| To | Do |
+|---|---|
+| Move the picture | Drag it, or use the arrow keys (with Shift in larger steps) |
+| Zoom | The mouse wheel, two fingers, **Zoom**, or `+` and `-` |
+| Start again | **Fit**, or `0` |
+
+**Save** stores it. Your browser makes a large photo smaller before it sends it and leaves out what the file says beside the picture,
+such as where it was taken. Quader keeps the whole picture so that **Change…** can move the section later; only you can open it, and
+everyone else sees the section alone. **Remove avatar** deletes both and brings the robot back; an administrator can remove a picture too.

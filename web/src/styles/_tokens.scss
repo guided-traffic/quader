@@ -169,6 +169,13 @@
   // The plate behind a format logo that has no variant of its own for a dark ground (Debian's swirl is 1.9:1 to 2.3:1 on
   // the dark surfaces), shared/format-icon.ts, Q-UI-226: none in the light scheme, the light text tone in the dark one.
   --quader-logo-plate: light-dark(transparent, #ececef);
+  // The ground of an uploaded picture, an avatar or an icon (R-UI-051, Q-UI-2615): white in both schemes, because a logo with a
+  // transparent ground is mostly made for a white page. The hairline stands on that white, so it is no colour of the scheme either.
+  --quader-avatar-ground: light-dark(#fff, #fff);
+  --quader-avatar-line: light-dark(rgb(0 0 0 / 16%), rgb(0 0 0 / 16%));
+  // The crop dialog's frame and what lies outside it (R-UI-301): over a picture, whose colours no scheme knows.
+  --quader-crop-frame: light-dark(#fff, #fff);
+  --quader-crop-dim: light-dark(rgb(0 0 0 / 55%), rgb(0 0 0 / 55%));
 
   // Controls (_controls.scss, Q-UI-126, Q-UI-128): buttons, text fields, selects and checkboxes of Quader's own, in the
   // reference's measures (32 px, 8 px round, label weight 400) and colours. The default button is white with a grey

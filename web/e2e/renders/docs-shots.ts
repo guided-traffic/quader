@@ -133,6 +133,8 @@ export const docsShots: readonly DocsShot[] = [
     // The link the seed made is random in every run.
     masks: [[/qdr_lnk_[0-9A-Za-z<>]+/g, 'qdr_lnk_<link>']],
   },
+  // Cutting an avatar (docs/manual/get-started/sign-in-and-find-your-way.md): the crop dialog with a chosen photo.
+  { id: 'avatar-crop', screen: 'profile-avatar', kind: 'plain', state: 'crop', region: 'quader-picture-dialog', height: 600 },
   { id: 'tokens-list', screen: 'profile-tokens', kind: 'plain', state: '', region: 'main quader-profile-tokens' },
   { id: 'usage-page', screen: 'profile-usage', kind: 'plain', state: '', region: 'main section[aria-labelledby="own-limits"]', maskNumbers: true },
   // The format pages (docs/manual/formats/): each shows Set up client of one of its repositories as it opens, the client, the token

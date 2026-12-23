@@ -11,7 +11,13 @@
   <quader-loading size="page" i18n="@@profile.loading">Loading your account.</quader-loading>
 } @else {
 @if (user(); as u) {
-  <quader-profile-avatar [seed]="u.id" />
+  <!-- Open at the top of the profile without a card, its heading at a field label's size (ui-style-guide.md, Settings pages; Q-UI-333). -->
+  <section class="public-avatar" aria-labelledby="profile-avatar">
+    <h2 id="profile-avatar" class="field-label" i18n="@@avatar.heading">Public avatar</h2>
+    <quader-picture-card [subject]="avatarSubject" [url]="avatars.url()" [access]="avatarAccess" (changed)="avatars.set($event)">
+      <quader-avatar class="picture" aria-hidden="true" [seed]="u.id" [imageUrl]="avatars.url()" />
+    </quader-picture-card>
+  </section>
 
   <div class="settings">
     <div class="row">

@@ -113,7 +113,7 @@
     <unit id="shell.documentation">
       <notes>
         <note category="location">src/app/app.html:56,57</note>
-        <note category="location">src/app/features/search/search-model.ts:128</note>
+        <note category="location">src/app/features/search/search-model.ts:130</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -398,7 +398,7 @@
       <notes>
         <note category="location">src/app/app.routes.ts:107</note>
         <note category="location">src/app/core/navigation.ts:103</note>
-        <note category="location">src/app/features/search/search-model.ts:116</note>
+        <note category="location">src/app/features/search/search-model.ts:118</note>
       </notes>
       <segment>
         <source>Guides</source>
@@ -3405,7 +3405,7 @@
     <unit id="nav.projects">
       <notes>
         <note category="location">src/app/core/navigation.ts:100</note>
-        <note category="location">src/app/features/search/search-model.ts:113</note>
+        <note category="location">src/app/features/search/search-model.ts:115</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -3416,7 +3416,7 @@
       <notes>
         <note category="location">src/app/core/navigation.ts:102</note>
         <note category="location">src/app/core/navigation.ts:350</note>
-        <note category="location">src/app/features/search/search-model.ts:115</note>
+        <note category="location">src/app/features/search/search-model.ts:117</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -36444,78 +36444,6 @@
         <target>Ein Repository-Selektor trifft noch auf kein Repository zu.</target>
       </segment>
     </unit>
-    <unit id="avatar.err.empty">
-      <notes>
-        <note category="location">src/app/features/profile/avatar-messages.ts:11</note>
-      </notes>
-      <segment>
-        <source>The file is empty.</source>
-        <target>Die Datei ist leer.</target>
-      </segment>
-    </unit>
-    <unit id="avatar.err.type">
-      <notes>
-        <note category="location">src/app/features/profile/avatar-messages.ts:13</note>
-      </notes>
-      <segment>
-        <source>Only PNG, JPEG and WebP images are accepted.</source>
-        <target>Nur Bilder als PNG, JPEG und WebP werden angenommen.</target>
-      </segment>
-    </unit>
-    <unit id="avatar.err.size">
-      <notes>
-        <note category="location">src/app/features/profile/avatar-messages.ts:15</note>
-      </notes>
-      <segment>
-        <source>The image is larger than 1 MiB.</source>
-        <target>Das Bild ist größer als 1 MiB.</target>
-      </segment>
-    </unit>
-    <unit id="avatar.err.animated">
-      <notes>
-        <note category="location">src/app/features/profile/avatar-messages.ts:17</note>
-      </notes>
-      <segment>
-        <source>Animated images are not accepted. Choose an image with a single frame.</source>
-        <target>Animierte Bilder werden nicht angenommen. Wählen Sie ein Bild ohne Animation.</target>
-      </segment>
-    </unit>
-    <unit id="avatar.err.dimensions">
-      <notes>
-        <note category="location">src/app/features/profile/avatar-messages.ts:19</note>
-      </notes>
-      <segment>
-        <source>The image must be at least 32 by 32 pixels and at most 4,194,304 pixels in all.</source>
-        <target>Das Bild muss mindestens 32 mal 32 Pixel groß sein und insgesamt höchstens 4.194.304 Pixel haben.</target>
-      </segment>
-    </unit>
-    <unit id="avatar.err.undecodable">
-      <notes>
-        <note category="location">src/app/features/profile/avatar-messages.ts:21</note>
-      </notes>
-      <segment>
-        <source>The file could not be read as an image. It may be damaged or cut off.</source>
-        <target>Die Datei ließ sich nicht als Bild lesen. Sie ist möglicherweise beschädigt oder abgeschnitten.</target>
-      </segment>
-    </unit>
-    <unit id="avatar.err.complex">
-      <notes>
-        <note category="location">src/app/features/profile/avatar-messages.ts:23</note>
-      </notes>
-      <segment>
-        <source>The image takes too long to process. Choose a simpler or smaller image.</source>
-        <target>Das Bild braucht zu lange zur Verarbeitung. Wählen Sie ein einfacheres oder kleineres Bild.</target>
-      </segment>
-    </unit>
-    <unit id="avatar.err.busy">
-      <notes>
-        <note category="location">src/app/features/profile/avatar-messages.ts:25</note>
-      </notes>
-      <segment>
-        <source>The server is busy processing other images. Try again in a moment.</source>
-        <target>Der Server verarbeitet gerade andere Bilder. Versuchen Sie es gleich noch einmal.</target>
-      </segment>
-    </unit>
     <unit id="ci-accounts.paste.title">
       <notes>
         <note category="location">src/app/features/profile/connected-accounts-dialogs.ts:21,22</note>
@@ -37080,96 +37008,6 @@
         <target>Einstellungen gespeichert.</target>
       </segment>
     </unit>
-    <unit id="avatar.heading">
-      <notes>
-        <note category="location">src/app/features/profile/profile-avatar.html:3,4</note>
-      </notes>
-      <segment>
-        <source>Public avatar</source>
-        <target>Öffentlicher Avatar</target>
-      </segment>
-    </unit>
-    <unit id="avatar.intro">
-      <notes>
-        <note category="location">src/app/features/profile/profile-avatar.html:8,10</note>
-      </notes>
-      <segment>
-        <source> Other users see this image next to your name. Without one, Quader shows a generated robot that is yours alone. </source>
-        <target> Andere Benutzer sehen dieses Bild neben Ihrem Namen. Ohne eigenes Bild zeigt Quader einen erzeugten Roboter, den es nur für Sie gibt. </target>
-      </segment>
-    </unit>
-    <unit id="avatar.choose">
-      <notes>
-        <note category="location">src/app/features/profile/profile-avatar.html:12,14</note>
-      </notes>
-      <segment>
-        <source> Choose file… </source>
-        <target> Datei auswählen… </target>
-      </segment>
-    </unit>
-    <unit id="avatar.remove">
-      <notes>
-        <note category="location">src/app/features/profile/profile-avatar.html:16,17</note>
-      </notes>
-      <segment>
-        <source> Remove avatar </source>
-        <target> Avatar entfernen </target>
-      </segment>
-    </unit>
-    <unit id="avatar.help">
-      <notes>
-        <note category="location">src/app/features/profile/profile-avatar.html:30,31</note>
-      </notes>
-      <segment>
-        <source> PNG, JPEG or WebP, at most 1 MiB, at least 32 by 32 pixels and one frame. The picture is cut to a centred square and stored again as a 256 by 256 pixel PNG, so choose an image whose centre shows what you want. </source>
-        <target> PNG, JPEG oder WebP, höchstens 1 MiB, mindestens 32 mal 32 Pixel, nicht animiert. Das Bild wird auf ein zentriertes Quadrat zugeschnitten und als PNG mit 256 mal 256 Pixeln neu gespeichert. Wählen Sie also ein Bild, dessen Mitte zeigt, was Sie wollen. </target>
-      </segment>
-    </unit>
-    <unit id="avatar.saved">
-      <notes>
-        <note category="location">src/app/features/profile/profile-avatar.ts:64</note>
-      </notes>
-      <segment>
-        <source>Avatar saved.</source>
-        <target>Avatar gespeichert.</target>
-      </segment>
-    </unit>
-    <unit id="avatar.remove-title">
-      <notes>
-        <note category="location">src/app/features/profile/profile-avatar.ts:84</note>
-      </notes>
-      <segment>
-        <source>Remove your avatar?</source>
-        <target>Ihren Avatar entfernen?</target>
-      </segment>
-    </unit>
-    <unit id="avatar.remove-text">
-      <notes>
-        <note category="location">src/app/features/profile/profile-avatar.ts:85</note>
-      </notes>
-      <segment>
-        <source>Your avatar is replaced by the generated one.</source>
-        <target>Ihr Avatar wird durch den erzeugten ersetzt.</target>
-      </segment>
-    </unit>
-    <unit id="avatar.remove-confirm">
-      <notes>
-        <note category="location">src/app/features/profile/profile-avatar.ts:86</note>
-      </notes>
-      <segment>
-        <source>Remove avatar</source>
-        <target>Avatar entfernen</target>
-      </segment>
-    </unit>
-    <unit id="avatar.removed">
-      <notes>
-        <note category="location">src/app/features/profile/profile-avatar.ts:95</note>
-      </notes>
-      <segment>
-        <source>Avatar removed.</source>
-        <target>Avatar entfernt.</target>
-      </segment>
-    </unit>
     <unit id="ollama-key.public-key">
       <notes>
         <note category="location">src/app/features/profile/profile-ollama-keys.ts:39</note>
@@ -37617,9 +37455,18 @@
         <target>Ihr Konto wird geladen.</target>
       </segment>
     </unit>
+    <unit id="avatar.heading">
+      <notes>
+        <note category="location">src/app/features/profile/profile.html:16,17</note>
+      </notes>
+      <segment>
+        <source>Public avatar</source>
+        <target>Öffentlicher Avatar</target>
+      </segment>
+    </unit>
     <unit id="profile.username">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:18</note>
+        <note category="location">src/app/features/profile/profile.html:24</note>
       </notes>
       <segment>
         <source>User name</source>
@@ -37628,7 +37475,7 @@
     </unit>
     <unit id="profile.display-name">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:19</note>
+        <note category="location">src/app/features/profile/profile.html:25</note>
       </notes>
       <segment>
         <source>Display name</source>
@@ -37637,7 +37484,7 @@
     </unit>
     <unit id="profile.email">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:22</note>
+        <note category="location">src/app/features/profile/profile.html:28</note>
       </notes>
       <segment>
         <source>Email</source>
@@ -37646,7 +37493,7 @@
     </unit>
     <unit id="profile.last-login">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:23</note>
+        <note category="location">src/app/features/profile/profile.html:29</note>
       </notes>
       <segment>
         <source>Last sign-in</source>
@@ -37655,7 +37502,7 @@
     </unit>
     <unit id="profile.identity-note">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:27,32</note>
+        <note category="location">src/app/features/profile/profile.html:33,38</note>
       </notes>
       <segment>
         <source> Your name and email come from the identity provider and are replaced at every sign-in. </source>
@@ -37664,7 +37511,7 @@
     </unit>
     <unit id="profile.groups">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:39</note>
+        <note category="location">src/app/features/profile/profile.html:45</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -37673,7 +37520,7 @@
     </unit>
     <unit id="profile.groups-hint">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:40,41</note>
+        <note category="location">src/app/features/profile/profile.html:46,47</note>
       </notes>
       <segment>
         <source>Your group memberships and where each comes from.</source>
@@ -37682,7 +37529,7 @@
     </unit>
     <unit id="profile.claim.absent">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:49,50</note>
+        <note category="location">src/app/features/profile/profile.html:55,56</note>
       </notes>
       <segment>
         <source> Your last sign-in through <ph id="0" equiv="INTERPOLATION" disp="{{ missing.provider }}"/> carried no group claim, so the groups synchronized from it may be missing. Ask an administrator to check the group mapping of that identity provider. </source>
@@ -37691,7 +37538,7 @@
     </unit>
     <unit id="profile.claim.wrong-type">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:54,55</note>
+        <note category="location">src/app/features/profile/profile.html:60,61</note>
       </notes>
       <segment>
         <source> Your last sign-in through <ph id="0" equiv="INTERPOLATION" disp="{{ missing.provider }}"/> carried a group claim of the wrong type, so the groups synchronized from it may be missing. Ask an administrator to check the group mapping of that identity provider. </source>
@@ -37700,7 +37547,7 @@
     </unit>
     <unit id="profile.claim.overage">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:59,60</note>
+        <note category="location">src/app/features/profile/profile.html:65,66</note>
       </notes>
       <segment>
         <source> Your last sign-in through <ph id="0" equiv="INTERPOLATION" disp="{{ missing.provider }}"/> carried too many groups to fit in the token, so the groups synchronized from it may be missing. Ask an administrator to check the group mapping of that identity provider. </source>
@@ -37709,7 +37556,7 @@
     </unit>
     <unit id="profile.no-groups">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:66,68</note>
+        <note category="location">src/app/features/profile/profile.html:72,74</note>
       </notes>
       <segment>
         <source>You are not a member of any group.</source>
@@ -37718,7 +37565,7 @@
     </unit>
     <unit id="profile.groups-caption">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:69,71</note>
+        <note category="location">src/app/features/profile/profile.html:75,77</note>
       </notes>
       <segment>
         <source>Your groups and where each membership comes from</source>
@@ -37727,7 +37574,7 @@
     </unit>
     <unit id="profile.group">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:72,73</note>
+        <note category="location">src/app/features/profile/profile.html:78,79</note>
       </notes>
       <segment>
         <source>Group</source>
@@ -37736,7 +37583,7 @@
     </unit>
     <unit id="profile.source">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:73,75</note>
+        <note category="location">src/app/features/profile/profile.html:79,81</note>
       </notes>
       <segment>
         <source>Source</source>
@@ -37745,7 +37592,7 @@
     </unit>
     <unit id="profile.roles">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:87</note>
+        <note category="location">src/app/features/profile/profile.html:93</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -37754,7 +37601,7 @@
     </unit>
     <unit id="profile.roles-hint">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:87,88</note>
+        <note category="location">src/app/features/profile/profile.html:93,94</note>
       </notes>
       <segment>
         <source>The system roles you hold.</source>
@@ -37763,7 +37610,7 @@
     </unit>
     <unit id="profile.no-roles">
       <notes>
-        <note category="location">src/app/features/profile/profile.html:89,91</note>
+        <note category="location">src/app/features/profile/profile.html:95,97</note>
       </notes>
       <segment>
         <source>You hold no system role.</source>
@@ -37772,7 +37619,7 @@
     </unit>
     <unit id="profile.heading">
       <notes>
-        <note category="location">src/app/features/profile/profile.ts:45</note>
+        <note category="location">src/app/features/profile/profile.ts:60</note>
       </notes>
       <segment>
         <source>Profile</source>
@@ -67659,7 +67506,7 @@
     <unit id="search.group.files">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:318</note>
-        <note category="location">src/app/features/search/search-model.ts:240</note>
+        <note category="location">src/app/features/search/search-model.ts:242</note>
         <note category="location">src/app/features/search/search-results.ts:475</note>
       </notes>
       <segment>
@@ -67811,7 +67658,7 @@
     </unit>
     <unit id="search.place.profile">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:117</note>
+        <note category="location">src/app/features/search/search-model.ts:119</note>
       </notes>
       <segment>
         <source>Profile</source>
@@ -67820,7 +67667,7 @@
     </unit>
     <unit id="search.place.tokens">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:118</note>
+        <note category="location">src/app/features/search/search-model.ts:120</note>
       </notes>
       <segment>
         <source>Personal tokens</source>
@@ -67829,7 +67676,7 @@
     </unit>
     <unit id="search.place.preferences">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:126</note>
+        <note category="location">src/app/features/search/search-model.ts:128</note>
       </notes>
       <segment>
         <source>Preferences</source>
@@ -67838,7 +67685,7 @@
     </unit>
     <unit id="search.place.sessions">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:127</note>
+        <note category="location">src/app/features/search/search-model.ts:129</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -67847,7 +67694,7 @@
     </unit>
     <unit id="search.group.places">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:234</note>
+        <note category="location">src/app/features/search/search-model.ts:236</note>
       </notes>
       <segment>
         <source>Places</source>
@@ -67856,7 +67703,7 @@
     </unit>
     <unit id="search.group.frequent-repositories">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:235</note>
+        <note category="location">src/app/features/search/search-model.ts:237</note>
       </notes>
       <segment>
         <source>Frequently visited repositories</source>
@@ -67865,7 +67712,7 @@
     </unit>
     <unit id="search.group.frequent-projects">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:236</note>
+        <note category="location">src/app/features/search/search-model.ts:238</note>
       </notes>
       <segment>
         <source>Frequently visited projects</source>
@@ -67874,7 +67721,7 @@
     </unit>
     <unit id="search.group.admin-area">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:237</note>
+        <note category="location">src/app/features/search/search-model.ts:239</note>
       </notes>
       <segment>
         <source>Admin area</source>
@@ -67883,7 +67730,7 @@
     </unit>
     <unit id="search.group.repositories">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:238</note>
+        <note category="location">src/app/features/search/search-model.ts:240</note>
         <note category="location">src/app/features/search/search-results.ts:473</note>
       </notes>
       <segment>
@@ -67893,7 +67740,7 @@
     </unit>
     <unit id="search.group.packages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:239</note>
+        <note category="location">src/app/features/search/search-model.ts:241</note>
         <note category="location">src/app/features/search/search-results.ts:474</note>
       </notes>
       <segment>
@@ -67903,7 +67750,7 @@
     </unit>
     <unit id="search.group.projects">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:241</note>
+        <note category="location">src/app/features/search/search-model.ts:243</note>
         <note category="location">src/app/features/search/search-results.ts:476</note>
       </notes>
       <segment>
@@ -67913,7 +67760,7 @@
     </unit>
     <unit id="search.group.documentation">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:242</note>
+        <note category="location">src/app/features/search/search-model.ts:244</note>
         <note category="location">src/app/features/search/search-results.ts:477</note>
       </notes>
       <segment>
@@ -67923,7 +67770,7 @@
     </unit>
     <unit id="search.group.pages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:243</note>
+        <note category="location">src/app/features/search/search-model.ts:245</note>
       </notes>
       <segment>
         <source>Pages</source>
@@ -67932,7 +67779,7 @@
     </unit>
     <unit id="search.group.admin-pages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:244</note>
+        <note category="location">src/app/features/search/search-model.ts:246</note>
       </notes>
       <segment>
         <source>Admin pages</source>
@@ -67941,7 +67788,7 @@
     </unit>
     <unit id="search.group.users">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:245</note>
+        <note category="location">src/app/features/search/search-model.ts:247</note>
       </notes>
       <segment>
         <source>Users</source>
@@ -67950,7 +67797,7 @@
     </unit>
     <unit id="search.group.groups">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:246</note>
+        <note category="location">src/app/features/search/search-model.ts:248</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -67959,7 +67806,7 @@
     </unit>
     <unit id="search.more.repositories">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:253</note>
+        <note category="location">src/app/features/search/search-model.ts:255</note>
       </notes>
       <segment>
         <source>All repositories for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -67968,7 +67815,7 @@
     </unit>
     <unit id="search.more.packages">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:254</note>
+        <note category="location">src/app/features/search/search-model.ts:256</note>
       </notes>
       <segment>
         <source>All packages for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -67977,7 +67824,7 @@
     </unit>
     <unit id="search.more.files">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:255</note>
+        <note category="location">src/app/features/search/search-model.ts:257</note>
       </notes>
       <segment>
         <source>All files for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -67986,7 +67833,7 @@
     </unit>
     <unit id="search.more.documentation">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:256</note>
+        <note category="location">src/app/features/search/search-model.ts:258</note>
       </notes>
       <segment>
         <source>All documentation for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -67995,7 +67842,7 @@
     </unit>
     <unit id="search.more.projects">
       <notes>
-        <note category="location">src/app/features/search/search-model.ts:257</note>
+        <note category="location">src/app/features/search/search-model.ts:259</note>
       </notes>
       <segment>
         <source>All projects for “<ph id="0" equiv="text" disp="q"/>”</source>
@@ -101294,6 +101141,430 @@
       <segment>
         <source>CI job of <ph id="0" equiv="name" disp="name"/></source>
         <target>CI-Job von <ph id="0" equiv="name" disp="name"/></target>
+      </segment>
+    </unit>
+    <unit id="picture.section">
+      <notes>
+        <note category="location">src/app/shared/picture/crop-editor.ts:31,32</note>
+      </notes>
+      <segment>
+        <source>Picture section</source>
+        <target>Bildausschnitt</target>
+      </segment>
+    </unit>
+    <unit id="picture.hint">
+      <notes>
+        <note category="location">src/app/shared/picture/crop-editor.ts:49,50</note>
+      </notes>
+      <segment>
+        <source>Drag the image to move it; the mouse wheel or the slider zooms.</source>
+        <target>Ziehen Sie das Bild, um es zu verschieben; Mausrad oder Regler zoomen.</target>
+      </segment>
+    </unit>
+    <unit id="picture.keys">
+      <notes>
+        <note category="location">src/app/shared/picture/crop-editor.ts:50,51</note>
+      </notes>
+      <segment>
+        <source>The arrow keys move it, plus and minus zoom, and 0 fits it.</source>
+        <target>Die Pfeiltasten verschieben es, Plus und Minus zoomen, und 0 passt es ein.</target>
+      </segment>
+    </unit>
+    <unit id="picture.zoom">
+      <notes>
+        <note category="location">src/app/shared/picture/crop-editor.ts:52,54</note>
+      </notes>
+      <segment>
+        <source>Zoom</source>
+        <target>Zoom</target>
+      </segment>
+    </unit>
+    <unit id="picture.fit">
+      <notes>
+        <note category="location">src/app/shared/picture/crop-editor.ts:65,67</note>
+      </notes>
+      <segment>
+        <source>Fit</source>
+        <target>Einpassen</target>
+      </segment>
+    </unit>
+    <unit id="picture.zoom-said">
+      <notes>
+        <note category="location">src/app/shared/picture/crop-editor.ts:264</note>
+      </notes>
+      <segment>
+        <source>Zoom <ph id="0" equiv="zoom" disp="this.zoomText()"/></source>
+        <target>Zoom <ph id="0" equiv="zoom" disp="this.zoomText()"/></target>
+      </segment>
+    </unit>
+    <unit id="picture.change">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-card.ts:37,38</note>
+      </notes>
+      <segment>
+        <source>Change…</source>
+        <target>Ändern…</target>
+      </segment>
+    </unit>
+    <unit id="picture.choose">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-card.ts:39,41</note>
+        <note category="location">src/app/shared/picture/picture-dialog.ts:55,56</note>
+      </notes>
+      <segment>
+        <source>Choose image…</source>
+        <target>Bild auswählen…</target>
+      </segment>
+    </unit>
+    <unit id="picture.formats">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-card.ts:47,48</note>
+      </notes>
+      <segment>
+        <source>PNG, JPEG or WebP, at most 20 MiB and at least 32 by 32 pixels.</source>
+        <target>PNG, JPEG oder WebP, höchstens 20 MiB und mindestens 32 mal 32 Pixel.</target>
+      </segment>
+    </unit>
+    <unit id="picture.loading">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-dialog.ts:51,52</note>
+      </notes>
+      <segment>
+        <source>Loading the picture.</source>
+        <target>Das Bild wird geladen.</target>
+      </segment>
+    </unit>
+    <unit id="picture.kept.short">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-dialog.ts:73,75</note>
+      </notes>
+      <segment>
+        <source>Quader keeps the whole picture, so you can change the section later.</source>
+        <target>Quader behält das ganze Bild, damit Sie den Ausschnitt später ändern können.</target>
+      </segment>
+    </unit>
+    <unit id="picture.cancel">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-dialog.ts:84,85</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="picture.save">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-dialog.ts:86,88</note>
+      </notes>
+      <segment>
+        <source> Save </source>
+        <target>Speichern</target>
+      </segment>
+    </unit>
+    <unit id="picture.err.empty">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-messages.ts:6</note>
+      </notes>
+      <segment>
+        <source>The file is empty.</source>
+        <target>Die Datei ist leer.</target>
+      </segment>
+    </unit>
+    <unit id="picture.err.type">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-messages.ts:7</note>
+      </notes>
+      <segment>
+        <source>Only PNG, JPEG and WebP images are accepted.</source>
+        <target>Nur Bilder als PNG, JPEG und WebP werden angenommen.</target>
+      </segment>
+    </unit>
+    <unit id="picture.err.file-size">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-messages.ts:8</note>
+      </notes>
+      <segment>
+        <source>The file is larger than 20 MiB.</source>
+        <target>Die Datei ist größer als 20 MiB.</target>
+      </segment>
+    </unit>
+    <unit id="picture.err.too-small">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-messages.ts:9</note>
+      </notes>
+      <segment>
+        <source>The image must be at least 32 by 32 pixels.</source>
+        <target>Das Bild muss mindestens 32 mal 32 Pixel groß sein.</target>
+      </segment>
+    </unit>
+    <unit id="picture.err.undecodable">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-messages.ts:10</note>
+      </notes>
+      <segment>
+        <source>The file could not be read as an image. It may be damaged or cut off.</source>
+        <target>Die Datei ließ sich nicht als Bild lesen. Sie ist möglicherweise beschädigt oder abgeschnitten.</target>
+      </segment>
+    </unit>
+    <unit id="picture.err.size">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-messages.ts:29</note>
+      </notes>
+      <segment>
+        <source>The image is larger than 1 MiB.</source>
+        <target>Das Bild ist größer als 1 MiB.</target>
+      </segment>
+    </unit>
+    <unit id="picture.err.animated">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-messages.ts:31</note>
+      </notes>
+      <segment>
+        <source>Animated images are not accepted. Choose an image with a single frame.</source>
+        <target>Animierte Bilder werden nicht angenommen. Wählen Sie ein Bild ohne Animation.</target>
+      </segment>
+    </unit>
+    <unit id="picture.err.dimensions">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-messages.ts:33</note>
+      </notes>
+      <segment>
+        <source>The image must be at least 32 by 32 pixels and at most 1,048,576 pixels in all.</source>
+        <target>Das Bild muss mindestens 32 mal 32 Pixel groß sein und insgesamt höchstens 1.048.576 Pixel haben.</target>
+      </segment>
+    </unit>
+    <unit id="picture.err.complex">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-messages.ts:37</note>
+      </notes>
+      <segment>
+        <source>The image takes too long to process. Choose a simpler or smaller image.</source>
+        <target>Das Bild braucht zu lange zur Verarbeitung. Wählen Sie ein einfacheres oder kleineres Bild.</target>
+      </segment>
+    </unit>
+    <unit id="picture.err.busy">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-messages.ts:39</note>
+      </notes>
+      <segment>
+        <source>The server is busy processing other images. Try again in a moment.</source>
+        <target>Der Server verarbeitet gerade andere Bilder. Versuchen Sie es gleich noch einmal.</target>
+      </segment>
+    </unit>
+    <unit id="picture.err.changed">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-messages.ts:41</note>
+      </notes>
+      <segment>
+        <source>The picture has been changed meanwhile. Close the dialog and open it again.</source>
+        <target>Das Bild wurde inzwischen geändert. Schließen Sie den Dialog und öffnen Sie ihn erneut.</target>
+      </segment>
+    </unit>
+    <unit id="picture.title.avatar">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:32</note>
+      </notes>
+      <segment>
+        <source>Your avatar</source>
+        <target>Ihr Avatar</target>
+      </segment>
+    </unit>
+    <unit id="picture.title.icon">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:33</note>
+      </notes>
+      <segment>
+        <source>Icon of <ph id="0" equiv="name" disp="subject.name"/></source>
+        <target>Icon von <ph id="0" equiv="name" disp="subject.name"/></target>
+      </segment>
+    </unit>
+    <unit id="picture.place.lists">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:37</note>
+      </notes>
+      <segment>
+        <source>Lists</source>
+        <target>Listen</target>
+      </segment>
+    </unit>
+    <unit id="picture.place.profile">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:40</note>
+      </notes>
+      <segment>
+        <source>Profile</source>
+        <target>Profil</target>
+      </segment>
+    </unit>
+    <unit id="picture.place.top-bar">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:41</note>
+      </notes>
+      <segment>
+        <source>Top bar</source>
+        <target>Kopfzeile</target>
+      </segment>
+    </unit>
+    <unit id="picture.place.side-bar">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:47</note>
+      </notes>
+      <segment>
+        <source>Side bar</source>
+        <target>Seitenleiste</target>
+      </segment>
+    </unit>
+    <unit id="picture.place.repository">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:51</note>
+      </notes>
+      <segment>
+        <source>Repository page</source>
+        <target>Repository-Seite</target>
+      </segment>
+    </unit>
+    <unit id="avatar.intro">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:70</note>
+      </notes>
+      <segment>
+        <source>Other users see this image next to your name. Without one, Quader shows a generated robot that is yours alone.</source>
+        <target>Andere Benutzer sehen dieses Bild neben Ihrem Namen. Ohne eigenes Bild zeigt Quader einen erzeugten Roboter, den es nur für Sie gibt.</target>
+      </segment>
+    </unit>
+    <unit id="picture.kept.avatar">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:71</note>
+      </notes>
+      <segment>
+        <source>Quader keeps the whole picture so that you can change the section later; only you can open it.</source>
+        <target>Quader behält das ganze Bild, damit Sie den Ausschnitt später ändern können; öffnen können es nur Sie.</target>
+      </segment>
+    </unit>
+    <unit id="avatar.remove">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:72</note>
+      </notes>
+      <segment>
+        <source>Remove avatar</source>
+        <target>Avatar entfernen</target>
+      </segment>
+    </unit>
+    <unit id="avatar.saved">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:73</note>
+      </notes>
+      <segment>
+        <source>Avatar saved.</source>
+        <target>Avatar gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="avatar.removed">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:74</note>
+      </notes>
+      <segment>
+        <source>Avatar removed.</source>
+        <target>Avatar entfernt.</target>
+      </segment>
+    </unit>
+    <unit id="avatar.remove-title">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:75</note>
+      </notes>
+      <segment>
+        <source>Remove your avatar?</source>
+        <target>Ihren Avatar entfernen?</target>
+      </segment>
+    </unit>
+    <unit id="avatar.remove-text">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:76</note>
+      </notes>
+      <segment>
+        <source>Your avatar is replaced by the generated one.</source>
+        <target>Ihr Avatar wird durch den erzeugten ersetzt.</target>
+      </segment>
+    </unit>
+    <unit id="picture.purpose.project">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:82</note>
+      </notes>
+      <segment>
+        <source>Shown next to the project&apos;s name. Without one, Quader shows its first letter.</source>
+        <target>Steht neben dem Namen des Projekts. Ohne Icon zeigt Quader den ersten Buchstaben.</target>
+      </segment>
+    </unit>
+    <unit id="picture.purpose.repository">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:83</note>
+      </notes>
+      <segment>
+        <source>Shown next to the repository&apos;s key. Without one, Quader shows the icon of its format.</source>
+        <target>Steht neben dem Namen des Repositorys. Ohne Icon zeigt Quader das Icon des Formats.</target>
+      </segment>
+    </unit>
+    <unit id="picture.kept.icon">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:84</note>
+      </notes>
+      <segment>
+        <source>Quader keeps the whole picture so that the section can be changed later; only those who may change the icon can open it.</source>
+        <target>Quader behält das ganze Bild, damit sich der Ausschnitt später ändern lässt; öffnen kann es nur, wer das Icon ändern darf.</target>
+      </segment>
+    </unit>
+    <unit id="picture.remove">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:85</note>
+      </notes>
+      <segment>
+        <source>Remove icon</source>
+        <target>Icon entfernen</target>
+      </segment>
+    </unit>
+    <unit id="picture.saved">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:86</note>
+      </notes>
+      <segment>
+        <source>Icon saved.</source>
+        <target>Icon gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="picture.removed">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:87</note>
+      </notes>
+      <segment>
+        <source>Icon removed.</source>
+        <target>Icon entfernt.</target>
+      </segment>
+    </unit>
+    <unit id="picture.remove-title">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:88</note>
+      </notes>
+      <segment>
+        <source>Remove the icon?</source>
+        <target>Das Icon entfernen?</target>
+      </segment>
+    </unit>
+    <unit id="picture.remove-text.project">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:90</note>
+      </notes>
+      <segment>
+        <source>The project is shown with its first letter again.</source>
+        <target>Das Projekt wird wieder mit seinem ersten Buchstaben gezeigt.</target>
+      </segment>
+    </unit>
+    <unit id="picture.remove-text.repository">
+      <notes>
+        <note category="location">src/app/shared/picture/picture-subject.ts:91</note>
+      </notes>
+      <segment>
+        <source>The repository is shown with the icon of its format again.</source>
+        <target>Das Repository wird wieder mit dem Icon seines Formats gezeigt.</target>
       </segment>
     </unit>
     <unit id="quota.figure">

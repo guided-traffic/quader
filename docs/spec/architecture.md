@@ -19373,10 +19373,10 @@ Status: **Decided by the development agent on 2026-12-22** in building package C
 until the owner objects. Built: the registry of [codes.go](../../internal/errs/codes.go) with the codes that were sent and not registered
 (the limits' refusals and the rules' and profiles' conflicts, `oci_referenced`, `package_exists`) and without the codes nothing sent
 (`kind_not_available`, `invalid_schedule`, `browser_mismatch`, `flow_expired`); the avatar's texts of
-[avatar-messages.ts](../../web/src/app/features/profile/avatar-messages.ts) read the reason of a refused image. Tests:
+[picture-messages.ts](../../web/src/app/shared/picture/picture-messages.ts) read the reason of a refused image. Tests:
 `TestR_API_009_EveryCodeASiteSendsIsRegistered` of [registry_sites_test.go](../../internal/errs/registry_sites_test.go),
 `TestR_API_009_TheDocumentsNameOnlyCodesTheServerSends` and `TestR_API_009_TheDocumentCheckReadsEachShape` of
-[docs_codes_test.go](../../internal/errs/docs_codes_test.go), the avatar's cases of `profile-avatar.spec.ts`.
+[docs_codes_test.go](../../internal/errs/docs_codes_test.go), the pictures' cases of `picture-file.spec.ts`.
 
 Context: the field codes of R-API-009 (Q-API-136) replaced many codes of single refusals, and pages kept naming the old ones: R-VULN-031
 named `in_past` while the server sent `future`. Read from the code on 2026-12-22: 15 codes were sent and not registered, so their problem

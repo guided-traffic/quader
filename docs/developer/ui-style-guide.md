@@ -457,6 +457,14 @@ content's bottom padding into itself, so nothing shows below it
 Use a dialog for a short, self-contained step that leaves the page behind it in place (adding a member, confirming a deletion). A
 long or repeated form is a page. Open it with `QuaderDialog`: focus, Escape and the return of focus come with it.
 
+**An uploaded picture** (an avatar, an icon) has the class `quader-picture` on the box that gives it its size and rounding: one white
+ground in both schemes and a hairline
+([Q-UI-2615](../spec/api-and-ui.md#q-ui-2615--an-uploaded-picture-stands-on-one-white-ground-in-both-schemes)). A person's picture is
+a circle, a thing's a square with rounded corners. Whoever sets one does it with `<quader-picture-card>` and its crop dialog
+([R-UI-301](../spec/api-and-ui.md#r-ui-301--the-crop-dialog)), never with a file field of the screen's own.
+
+A dialog whose main gesture is a drag sets `disableClose`, so that a stray click beside it loses nothing, and closes itself on Escape.
+
 ## Loads
 
 Every load of remote content shows the spinner the owner picked, the mark's three rows of stones lit one after another in sandstone

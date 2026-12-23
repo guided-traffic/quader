@@ -8299,53 +8299,44 @@ Acceptance criteria:
   backup login of its own; an opened verification shows 20 findings, **Show all** the rest, the unstored ones as a count; the runs'
   operation filter offers no Verify; the list is read again with the status without a reload.
 
-### R-UI-051 · Avatar upload
+### R-UI-051 · Avatar and icon: where a picture is set
 Priority: **MVP** · Covers: quader-only
 
-The owner's decision of 2026-11-07: "Upload jetzt mitbauen: nur PNG/JPEG/WebP, serverseitig neu kodiert, max. 1 MiB, als Blob
-gespeichert, vom api-Pod ausgeliefert; Spec, Security-Seite und Tests dazu." The API is R-API-055; this requirement is the
-screens. The robot that a user without an image gets is R-UI-002. The development agent decided what the owner did not say
-(Q-UI-169 to Q-UI-171).
+The owner's decisions of 2026-11-07 (uploads: "nur PNG/JPEG/WebP, serverseitig neu kodiert, max. 1 MiB, als Blob gespeichert") and of
+2026-12-23 (the crop dialog, [R-UI-301](#r-ui-301--the-crop-dialog), and pictures for projects and repositories). The picture of a user is
+called **Avatar**, that of a project or a repository **Icon**. The API is R-API-055; the robot of a user without an avatar is R-UI-002.
 
-- **Where a user manages their own avatar.** The profile (R-UI-029) opens with a card **Public avatar**, the place the
-  reference puts it: the current avatar at 96 px (the uploaded image, or the robot), a **Choose file…** button, **Remove
-  avatar** while an image is set, and the help text: PNG, JPEG or WebP, at most 1 MiB, at least 32 by 32 pixels, not animated,
-  and that the server cuts the picture to a centred square of 256 by 256 pixels. The card has no cropper yet; the server keeps the
-  whole picture too (R-API-055). Choosing a file sends it at once (`PUT /api/v1/users/me/avatar`; the body is the file, `Content-Type` its type, the
-  CSRF header as for every session write); there is no second save step (Q-UI-170). **Remove avatar** asks first, then
-  sends `DELETE /api/v1/users/me/avatar`. Both give a status message.
-- **Checks before sending.** The browser refuses, with the text of the matching server refusal and without a request, an empty
-  file, a type other than `image/png`, `image/jpeg` and `image/webp`, a file over 1,048,576 bytes, a file the browser cannot
-  decode, and an image under 32 pixels on a side or over 4,194,304 pixels in all (read with `createImageBitmap`). The server
-  repeats every check and decides the format from the bytes; only it can tell an animated image (Q-UI-171).
-- **The answers.** `415 unsupported_media_type`, `413 payload_too_large`, `400 malformed_request`, 422 with
-  the reason `animated_image`, `image_dimensions`, `image_complex` or `image_damaged`, and `503 server_busy` (which the UI does not
-  retry: the user chooses again) each have a sentence in English and German next to the form (R-UI-042, R-UI-045); any other
-  answer, `403` included, is the general error notice with the request ID. A refused upload changes nothing on screen.
-- **The new URL.** The answer of the upload is the record `Avatar`; its `url` replaces the image everywhere in the page. The
-  shell keeps the signed-in user's `avatarUrl` (it reads `GET /api/v1/users/me` once per signed-in principal, because
-  `whoami` does not carry it), so the top bar changes without a reload, and a removal puts the robot back. A principal
-  that is not a user or the local administrator (a service account, a CI token) has no avatar and the shell does not ask. The
-  old URL is `404` after a replacement and is never requested again. The seed of the robot stays the principal's ID.
-- **Moderation.** On the administrator's user screen (R-UI-024) the **Attributes** show the user's avatar (48 px) and, for a
-  holder of `identities:write` while an image is set, **Remove avatar**, which asks for a confirmation that names the user and then
-  sends `DELETE /api/v1/users/{username}/avatar` (R-API-055). An administrator never sets another user's image.
-- **Accessibility and security.** The avatar images are decoration (`alt=""`, hidden from assistive technology): the name is
-  next to them. The file input is hidden and its button carries the name; a refusal is announced as an alert. The images
-  are same-origin URLs, which the CSP (`img-src 'self' data:`) admits; the UI renders nothing from the uploaded bytes but an
-  `<img>`.
+- **One card, three places** (`<quader-picture-card>`): **Settings › Profile** (heading **Public avatar**), a project's settings and a
+  repository's settings (heading **Icon**), there directly after the name and the description and before **Visibility**. It is shown only
+  to who may change the picture, never for the project `upstream` and its repositories, and is no step of a creation flow.
+- **What it shows:** the picture as it is now (a user 96 px, a project and a repository 64 px), or what stands there without one (robot,
+  letter, format's icon); one sentence what it is for; **Choose image…**, or with a picture **Change…** and **Remove avatar** or
+  **Remove icon**. Under the buttons stand the formats and sizes, and that Quader keeps the whole picture and who can open it: a person
+  reads this before choosing a file.
+- **Choose image…** opens the file picker; a good file opens the crop dialog. **Change…** opens the dialog with the stored picture at its
+  cut. **Remove** asks first.
+- **Refusals before sending,** next to the button or in the dialog, without a request: an empty file, a type other than PNG, JPEG and
+  WebP, a file over 20 MiB, a file the browser cannot read as an image, a side under 32 pixels. The server repeats its own checks.
+- **The server's answers** each have a sentence in English and German (R-UI-042, R-UI-045); any other answer is the general error notice.
+- **No reload** (R-UI-213): after a save or a removal the top bar, the side bar, the project switcher and the page show it at once.
+- **Moderation.** The administrator's user screen (R-UI-024) keeps the avatar at 48 px and **Remove avatar** for a holder of
+  `identities:write`.
+- **Lists stay light.** A mark in a list loads its picture with `loading="lazy"` and `decoding="async"` and has a fixed width and
+  height: a list does not jump, and a row far below the view asks for nothing.
+- **Accessibility and security.** Pictures are decoration (`alt=""`): the name stands beside them. All are same-origin addresses that the
+  CSP (`img-src 'self' data:`) admits.
+
+Status: **Built** for the user's avatar. The card and the dialog take a project and a repository too, and the API stores their icons; the
+card **Icon** in their settings and the icons in the lists, the side bar and the switcher are not built yet.
 
 Acceptance criteria:
 
-- A signed-in user without an image sees the robot on the profile and in the top bar. After choosing a valid PNG, the top bar
-  and the profile show the uploaded image without a reload, and a reload keeps it; **Remove avatar** and its confirmation
-  bring the robot back.
-- A GIF, an empty file, a file over 1 MiB and an image of 31 by 400 pixels are each refused with a sentence and no
-  `PUT` leaves the browser; an animated WebP is refused with the sentence for `animated_image` after the server answers `422`.
-- Every refusal code above has an English and a German sentence.
-- An administrator with `identities:write` sees **Remove avatar** on the user screen of a user who has an image, after a
-  confirmation the image is gone and the robot is shown; without the capability the button is not shown.
-- While the profile and the top bar are used, no request leaves Quader's origin.
+- Choosing a PNG on the profile opens the dialog and sends nothing; **Save** sends it, and the profile and the top bar show it without a
+  reload. **Change…** opens at the saved cut. **Remove avatar** brings the robot back.
+- An Owner sets a project's icon in its settings; the list **Projects**, the switcher and the side bar show it without a reload. A
+  Developer of the project sees the icon and no card.
+- A GIF, an empty file, a file over 20 MiB and an image of 31 by 400 pixels are refused with a sentence and no request.
+- The settings of `upstream` and of its repositories have no card **Icon**.
 
 ### R-UI-060 · The Documentation tab of an Ansible collection
 Priority: **P1** · Covers: quader-only
@@ -16447,6 +16438,52 @@ Acceptance criteria:
   once above a stacked list's cards, its name and its sign, also of the row's name; a column without help stays hidden there; no card
   holds a sign.
 
+### R-UI-301 · The crop dialog
+Priority: **MVP** · Covers: quader-only
+
+The owner, 2026-12-23: "Das Tool kann dann verwendet werden um genau den Ausschitt aus einem Bild in das Icon zu übernehmen." One
+dialog (`<quader-picture-dialog>`, [picture-dialog.ts](../../web/src/app/shared/picture/picture-dialog.ts)) serves the avatar and both
+icons (R-UI-051); it is loaded when it is first opened ([Q-UI-2614](#q-ui-2614--the-crop-dialog-is-a-component-of-our-own-on-a-canvas)).
+
+- **Title:** "Your avatar", "Icon of <project's name>", "Icon of <project>/<repository>". A long one wraps.
+- **The editor:** the picture on a ground of 6 to 5 and over it the frame, 0.8 of its height; what is outside the frame is dimmed. The
+  frame shows a circle for a user, a square with rounded corners otherwise. The picture always fills the frame.
+- **Moving and zooming:** dragging moves the picture with the pointer, also when the pointer leaves the editor (it is captured); the
+  wheel zooms at the pointer; two fingers move and zoom; a trackpad's pinch zooms. The slider **Zoom** runs from 1 to the largest zoom
+  in even steps of the ratio; it is off when the picture is too small to zoom. **Fit** stands beside it, fills the frame and centres.
+  The wheel and touch are taken only over the editor.
+- **The keyboard:** the editor takes the focus and is named "Picture section". Arrows move by 2 % of the frame, with Shift 10 %;
+  `+` and `-` zoom; `0` fits. The slider is a native one and says "Zoom 1.5". A polite live text names the zoom after a pause.
+- **The previews** follow at once, at the real sizes and in the real shapes, each with where it appears. User: Profile (96 px), Top bar
+  (32 px). Project: Lists (32 px), Side bar (20 px). Repository: Repository page (40 px), Lists (32 px).
+- **The buttons:** **Choose image…** takes another file. **Save** is off until something changed; while it sends it shows the spinner
+  (R-UI-217) and the dialog cannot be closed. A success closes it with "Avatar saved." or "Icon saved."; a refusal keeps it open with
+  the sentence and the cut. **Cancel** and Escape close it without a question; the focus returns to the button that opened it. A click
+  beside the dialog does not close it.
+- **Opening a stored picture** shows the spinner in the editor's place until the picture is there.
+- **The sentences:** under the editor "Drag the image to move it; the mouse wheel or the slider zooms.", and last, over the buttons, "Quader
+  keeps the whole picture, so you can change the section later.": who cuts something out of a photo reads that it is kept before saving
+  it ([H-4898](../security/user-avatars.md#h-4898--the-part-of-a-picture-that-was-cut-away-stays-on-the-server)).
+- **What is sent:** the browser draws the picture upright, reduces it to at most 1,048,576 pixels and 1 MiB, and sends that with the
+  cut; no metadata of the file leaves the browser. A new cut of the stored picture is sent alone.
+- **Room:** the editor is at most 18.75 rem high and never higher than 40 % of the window, 28 % in a window under 48 rem wide, at least
+  8 rem. In a wide window the previews stand beside it, in a narrow one in a row under it. The dialog fits 390 by 700 px in both
+  languages without a scrollbar, with a title of one line for a user and up to three for a repository. A longer title or a lower
+  window (a phone on its side) scrolls the dialog's body, the one scroll R-UI-215 allows an overlay.
+- **Transparent pictures** stand on one white ground in both schemes, in the editor, the previews and every mark
+  ([Q-UI-2615](#q-ui-2615--an-uploaded-picture-stands-on-one-white-ground-in-both-schemes)).
+
+Acceptance criteria:
+
+- Every case of `cut-cases.json` gives the same square in the browser ([crop.spec.ts](../../web/src/app/shared/picture/crop.spec.ts)) and
+  on the server.
+- A photo of 4,000 by 3,000 pixels and 6 MiB is accepted; at most 1 MiB leaves the browser, and it holds no EXIF block.
+- A photo stored on its side with EXIF orientation 6 stands upright in the editor, and the icon is the square seen in the frame.
+- With the keyboard alone: open, move, zoom, fit, save. No axe finding in both schemes.
+- After **Save** with only the zoom changed, one `PATCH` and no image leaves the browser.
+- A click on the backdrop leaves the dialog and its cut as they are; Escape closes it.
+- At 390 by 700 px, in German, for `release-candidates-for-the-customer-portal-frontend`, nothing in the dialog scrolls.
+
 ## Decisions
 
 Each question below was decided by the development agent from the listed options; the choices stand until the owner objects.
@@ -20557,11 +20594,14 @@ Context: R-UI-051 wants the top bar to change after an upload without a reload. 
 permission.
 **Rationale:** the shell needs one value, and the tab that changes it is the tab that shows it. The development agent would revisit this
 when the avatar is shown on lists (the list items carry their own `avatarUrl`) or when `whoami` is extended for other reasons.
-**Applied:** R-UI-051. Code: `web/src/app/core/avatar-store.ts`, `app.ts`, `app.html`, `features/profile/profile.ts`.
+**Applied:** R-UI-051. Code: `web/src/app/core/avatar-store.ts`, `app.ts`, `app.html`, `features/profile/profile.ts` (the answer of a save carries the new
+address, R-API-055).
 
 ### Q-UI-170 · The profile card sends the chosen file at once, and "Remove avatar" asks first
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Superseded by [R-UI-301](#r-ui-301--the-crop-dialog)** (owner, 2026-12-23): choosing a file opens the crop dialog and **Save**
+sends it, the case this block names for a revisit. **Remove avatar** still asks first. The text below is the record of the superseded
+decision; its code is gone.
 
 Context: the reference's "Public avatar" lets the user choose a file and saves it with the form's "Update profile settings"; the
 profile of Quader has no such form for identity (name and email come from the identity provider, R-UI-029), only the preferences.
@@ -20581,7 +20621,9 @@ revisit this when the owner wants the crop dialog of the reference.
 
 ### Q-UI-171 · The browser checks type, size and pixel size, and leaves the animation check to the server
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Superseded by [R-UI-051](#r-ui-051--avatar-and-icon-where-a-picture-is-set)** (owner, 2026-12-23): the browser takes a file of
+up to 20 MiB, reads its size, and sends a reduced picture of at most 1 MiB. An animated file is therefore sent as its first frame; the
+server still refuses one from another client. The text below is the record of the superseded decision; its code is gone.
 
 Context: the owner asked to mirror what is cheap in the browser; the server decides the format from the bytes and finds an
 animated PNG or WebP only by reading the file (R-API-055).
@@ -20598,6 +20640,51 @@ guess from the file name, and the server checks the bytes against it anyway.
 revisit this when users report animated images as a common mistake.
 **Applied:** R-UI-051. Code: `web/src/app/features/profile/avatar-file.ts`, `avatar-messages.ts`. Tests: `profile-avatar.spec.ts`;
 the browser journey `web/e2e/tests/15-avatar.spec.ts`.
+
+### Q-UI-2614 · The crop dialog is a component of our own on a canvas
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: R-UI-301. The square seen in the frame must be the square the server cuts, to the pixel.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An own component on a canvas (chosen) | `web/src/app/shared/picture/` | Exactly the server's formula; no new dependency; loaded only when opened | More code of our own |
+| (b) A cropper library | Less code | The gestures come with it | A dependency with its own look, its own keyboard and its own rounding |
+
+**Choice:** (a), with three points the owner's screenshots leave open:
+
+- **The picture always fills the frame.** A wide logo cannot be shown whole; its margins belong in the file.
+- **A circle for a user, a square with rounded corners for a project and a repository.** What is stored is always the square; the shape is
+  the style sheet's.
+- **A click beside the dialog does not close it.** Its main gesture is a drag, and a stray click would lose the cut without a word.
+  `disableClose` of `QuaderDialog` stops Escape as well, so the dialog closes itself on Escape, except while it sends.
+
+**Rationale:** the formula is a page of code held to the server's by shared cases. The development agent would revisit this when the
+dialog needs more than a square (a free ratio, a rotation).
+**Applied:** R-UI-301. Code: [crop.ts](../../web/src/app/shared/picture/crop.ts),
+[crop-editor.ts](../../web/src/app/shared/picture/crop-editor.ts),
+[picture-dialog.ts](../../web/src/app/shared/picture/picture-dialog.ts). Tests:
+[crop.spec.ts](../../web/src/app/shared/picture/crop.spec.ts),
+[picture-dialog.states.spec.ts](../../web/src/app/shared/picture/picture-dialog.states.spec.ts).
+
+### Q-UI-2615 · An uploaded picture stands on one white ground in both schemes
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: R-UI-301. A logo is often a PNG with a transparent ground, and Quader has a light and a dark scheme.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One white ground in both schemes, with a hairline border (chosen) | The token `--quader-avatar-ground` | A logo made for a white page looks the same everywhere | A white tile in the dark scheme |
+| (b) The page's ground | The logo floats | No tile | A black logo vanishes in the dark scheme |
+| (c) The stone of a project's mark | Beside letters it fits | One look with the letters | The stone is dark in the light scheme; most logos are made for white |
+
+**Choice:** (a). The stored PNG stays transparent; the ground is the style sheet's (`.quader-picture`), so another choice changes one token.
+**Rationale:** one ground means one check by the person who uploads: what the dialog shows is what everyone sees.
+**Applied:** R-UI-301, R-UI-051. Code: [_tokens.scss](../../web/src/styles/_tokens.scss),
+[_list-screens.scss](../../web/src/styles/_list-screens.scss). Test: "a transparent picture is sent transparent and shown on white" of
+[picture-dialog.states.spec.ts](../../web/src/app/shared/picture/picture-dialog.states.spec.ts).
 
 ### Q-API-205 · The backup block of the system information uses `expectedIntervalSeconds` and has nullable members
 

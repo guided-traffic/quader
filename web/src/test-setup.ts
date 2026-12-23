@@ -87,6 +87,7 @@ function canvasTextOnJsdom(): void {
       // Drawing leaves no trace: getImageData answers every pixel set.
       fillText: (): void => undefined,
       clearRect: (): void => undefined,
+      drawImage: (): void => undefined,
       getImageData(_x: number, _y: number, w: number, h: number): { data: Uint8ClampedArray } {
         return { data: new Uint8ClampedArray(Math.max(1, Math.ceil(w) * Math.ceil(h)) * 4).fill(255) };
       },
