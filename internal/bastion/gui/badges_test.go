@@ -5,12 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/guided-traffic/quader/internal/bastion/catalogue"
 	"github.com/guided-traffic/quader/internal/bastion/guard"
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/statusbadge"
 )
 
@@ -191,6 +194,43 @@ func TestR_API_087_EveryRefusalOfABastionIsTheMainInstallationsNotFound(t *testi
 	for _, bad := range bads {
 		if rec := do(h, http.MethodGet, badgeAt+bad); rec.Code != 400 || problemCode(t, rec) != "malformed_request" {
 			t.Errorf("%s answers %d %s", bad, rec.Code, rec.Body)
+		}
+	}
+}
+
+// TestR_API_087_ABadgeKeepsNoAddressOfItsCallersLength: an address longer than any name the catalogue holds is "not found" without a read
+// and is not kept; one that is kept holds its own bytes and not the request's target, which may be padded to any length. Kilobytes.
+func TestR_API_087_ABadgeKeepsNoAddressOfItsCallersLength(t *testing.T) {
+	r := badgeReader()
+	h := newGUI(t, r, nil)
+	svg := badgeAt + "malware.svg"
+	want := statusbadge.Render(statusbadge.NotFound(statusbadge.CheckMalware)).SVG
+	for name, p := range map[string]string{
+		"a version":    svg + "?package=@acme/ui&version=" + strings.Repeat("1", iface.MaxCatalogueSegmentBytes+1),
+		"a package":    svg + "?package=" + strings.Repeat("a", iface.MaxCataloguePathBytes+1),
+		"a path":       "/ui/data/v1/projects/tools/repositories/downloads/badges/malware.svg?path=" + strings.Repeat("a", iface.MaxCataloguePathBytes+1),
+		"a repository": "/ui/data/v1/projects/acme/repositories/" + strings.Repeat("n", iface.MaxCatalogueSegmentBytes+1) + "/badges/malware.svg?package=@acme/ui",
+		"a project":    "/ui/data/v1/projects/" + strings.Repeat("n", iface.MaxCatalogueSegmentBytes+1) + "/repositories/npm/badges/malware.svg?package=@acme/ui",
+	} {
+		if rec := do(h, http.MethodGet, p); rec.Code != 200 || !bytes.Equal(rec.Body.Bytes(), want) {
+			t.Errorf("%s: %d %.120s", name, rec.Code, rec.Body)
+		}
+	}
+	if n := len(h.badges.states); r.reads != 0 || n != 0 {
+		t.Errorf("addresses the catalogue cannot hold: %d reads, %d addresses kept", r.reads, n)
+	}
+	h.badges.states = nil
+	req := httptest.NewRequest(http.MethodGet, svg+"?"+strings.Repeat("&", 4<<10)+"package=@acme/ui&version=1.0.0", nil)
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	if len(h.badges.states) != 1 {
+		t.Fatalf("%d addresses kept, want the one asked for", len(h.badges.states))
+	}
+	query := req.URL.RawQuery
+	for a := range h.badges.states {
+		for _, v := range []string{a.pkg, a.version} {
+			if at := strings.Index(query, v); at < 0 || unsafe.StringData(v) == unsafe.StringData(query[at:]) {
+				t.Errorf("the kept %q is a part of the request's query of %d bytes", v, len(query))
+			}
 		}
 	}
 }

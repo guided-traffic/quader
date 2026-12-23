@@ -33,7 +33,8 @@ func TestR_BAS_026_AFeedPageOfAThousandEntriesIsAppliedAgainstTwoHundredThousand
 	const answersHeld, tokens, revoked = 200000, 2000, 1000
 	for i := 0; i < answersHeld; i++ {
 		a := answers.Answer{Kind: answers.URL, ObtainedAt: s.clock.now(), TokenID: fmt.Sprintf("tok-%d", i%tokens), Repository: "web/npm-all"}
-		s.e.answers.mem.put(fmt.Sprintf("url|k%d", i), &answerVal{Answer: a, Allowed: true}, 0)
+		v := &answerVal{Answer: a, Allowed: true}
+		s.e.answers.mem.put(fmt.Sprintf("url|k%d", i), v, v.cost())
 	}
 	if got := s.e.answers.mem.len(); got != answersHeld {
 		t.Fatalf("%d answers held, want %d", got, answersHeld)
@@ -49,7 +50,7 @@ func TestR_BAS_026_AFeedPageOfAThousandEntriesIsAppliedAgainstTwoHundredThousand
 
 	pass := medianOf(5, func() {
 		m := newEntryMatcher(entries)
-		s.e.answers.mem.retain(func(_ string, v *answerVal) bool { _ = m.matches(v.Answer); return true })
+		s.e.answers.mem.retain(func(_ lruKey, v *answerVal) bool { _ = m.matches(v.Answer); return true })
 	})
 	start := time.Now()
 	s.tick()

@@ -3294,7 +3294,8 @@ main installation:
 
 - A Bastion serves badges only while its web interface is on ([Q-API-485](#q-api-485--a-bastion-serves-badges-only-while-its-web-interface-is-on)):
   off, not ready, a repository outside the public set, or anything the catalogue does not hold answers the **not found** picture with the
-  main installation's status and headers.
+  main installation's status and headers. An address longer than a name the catalogue can hold (512 bytes for a project, a repository or a
+  version, 4,096 for a package or a path) is not looked up or kept.
 - One picture per state, the wall on both doors ([Q-API-486](#q-api-486--one-picture-per-state-the-wall-on-both-doors)).
 - A replica whose state is stale (R-BAS-111) shows no green it cannot vouch for
   ([Q-API-487](#q-api-487--a-stale-bastion-withholds-the-green-it-cannot-vouch-for)): a clean check of a green class reads **Checked** with
@@ -3347,7 +3348,7 @@ Acceptance criteria:
   `TestR_API_087_ABastionReadsAPinnedVersionAndAFile` (the repository's grade, a class from the version's state, a file; a new set turns a
   check due without a new document), `TestR_API_087_EveryRefusalOfABastionIsTheMainInstallationsNotFound` (off, not ready and five
   addresses the catalogue does not show; the `400`s), `TestR_API_087_AStaleBastionShowsNoGreenItCannotVouchFor`,
-  `TestR_API_087_ABadgeCountsInTheClassOfPages`; ([server/gui_test.go](../../internal/bastion/server/gui_test.go)) a badge answered by the
+  `TestR_API_087_ABadgeKeepsNoAddressOfItsCallersLength`, `TestR_API_087_ABadgeCountsInTheClassOfPages`; ([server/gui_test.go](../../internal/bastion/server/gui_test.go)) a badge answered by the
   whole replica forwards nothing and checks nothing.
 - Unit (`internal/auth`, `TestR_AUTH_037_AnonymousAccess/R-API-087…`): an invalid token, Basic credentials or a forged cookie on the address
   are anonymous; with the endpoint closed every request is `401`.

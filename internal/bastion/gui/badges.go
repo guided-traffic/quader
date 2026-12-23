@@ -29,7 +29,8 @@ import (
 const badgeSegments = 6
 
 // The bounds of what a replica keeps of the badges: the states of the addresses asked for in the current state of the catalogue, and the
-// pictures by state, rendered once each. A bound reached empties its map: the next requests read and render again.
+// pictures by state, rendered once each. A bound reached empties its map: the next requests read and render again. An address is at most
+// as long as a name the catalogue can hold (badgeAddr.holdable), so the addresses have a bound in bytes too.
 const (
 	badgeAddresses = 4096
 	badgePictures  = 1024
@@ -52,6 +53,21 @@ func badgePath(rest string) (repo, file string, ok bool) {
 // badgeAddr is what a badge names besides its repository: a package and a version ("" for the newest) or a generic file's path.
 type badgeAddr struct {
 	repo, pkg, version, path string
+}
+
+// holdable reports whether the catalogue can hold what the address names. A version is one segment of a document's path, a repository
+// two (its project and its key), and a file's path is part of one; a package is named in the index, by a name that comes from a path of
+// its repository: a Maven name of several long group segments passes the bound of a segment.
+func (a badgeAddr) holdable() bool {
+	project, key, _ := strings.Cut(a.repo, "/")
+	return len(project) <= iface.MaxCatalogueSegmentBytes && len(key) <= iface.MaxCatalogueSegmentBytes &&
+		len(a.version) <= iface.MaxCatalogueSegmentBytes && len(a.pkg) <= iface.MaxCataloguePathBytes && len(a.path) <= iface.MaxCataloguePathBytes
+}
+
+// clone is the address in strings of its own: a value of the query is a part of the request's target, which an address kept as it was
+// read would keep whole.
+func (a badgeAddr) clone() badgeAddr {
+	return badgeAddr{repo: strings.Clone(a.repo), pkg: strings.Clone(a.pkg), version: strings.Clone(a.version), path: strings.Clone(a.path)}
 }
 
 // badgeQuery reads the badge's file and query as the main installation does: the check and the form, exactly one of package and path,
@@ -178,9 +194,9 @@ func (h *Handler) picture(s statusbadge.State) statusbadge.Picture {
 }
 
 // badgeStates are the three states of an address as the catalogue's current state holds them, read once per state of the catalogue;
-// none for an address it does not show, and while the web interface is off or holds no state.
+// none for an address it does not show or cannot hold (which is not kept either), and while the web interface is off or holds no state.
 func (h *Handler) badgeStates(ctx context.Context, st catalogue.State, a badgeAddr) ([]statusbadge.State, error) {
-	if !st.Decided || !st.Enabled || !st.Ready {
+	if !st.Decided || !st.Enabled || !st.Ready || !a.holdable() {
 		return nil, nil
 	}
 	k := &h.badges
@@ -206,7 +222,7 @@ func (h *Handler) badgeStates(ctx context.Context, st catalogue.State, a badgeAd
 		if len(k.states) >= badgeAddresses {
 			k.states = map[badgeAddr][]statusbadge.State{}
 		}
-		k.states[a] = states
+		k.states[a.clone()] = states
 	}
 	k.mu.Unlock()
 	return states, nil

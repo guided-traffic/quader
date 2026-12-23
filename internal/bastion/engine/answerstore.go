@@ -2,8 +2,6 @@ package engine
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"sync/atomic"
@@ -72,7 +70,7 @@ func newAnswerStore(e *engine) *answerStore {
 	s := &answerStore{e: e, counts: map[answers.Kind]*atomic.Int64{
 		answers.Credential: {}, answers.Shape: {}, answers.URL: {}, answers.Package: {},
 	}}
-	s.mem = newLRU(e.cfg.Answers.MaxEntries, 0, func(_ string, v *answerVal) { s.count(v.Kind, -1) })
+	s.mem = newLRU(e.cfg.Answers.MaxEntries, keptBytes(e.cfg.Answers.MaxEntries), func(_ lruKey, v *answerVal) { s.count(v.Kind, -1) })
 	return s
 }
 
@@ -95,10 +93,8 @@ func sharedKind(k answers.Kind) shared.AnswerKind {
 	return shared.AnswerURL
 }
 
-func hashKey(s string) string {
-	sum := sha256.Sum256([]byte(s))
-	return hex.EncodeToString(sum[:])
-}
+// hashKey names the shared record of a key: the hash this replica's memory holds of it.
+func hashKey(s string) string { return keyOf(s).hex() }
 
 // sharedEnabled reports whether answers go to the shared store: Valkey is configured and available. The
 // store signs and verifies its records itself (R-BAS-032, R-BAS-034), so the engine never sees a record that
@@ -167,7 +163,7 @@ func (s *answerStore) fromShared(ctx context.Context, kind answers.Kind, mk stri
 		_ = s.e.d.Shared.Answers.Delete(ctx, sharedKind(kind), hashKey(mk))
 		return nil, false
 	}
-	if s.mem.put(mk, &v, 0) {
+	if s.mem.put(mk, &v, v.cost()) {
 		s.count(kind, 1)
 	}
 	return &v, true
@@ -178,7 +174,7 @@ func (s *answerStore) fromShared(ctx context.Context, kind answers.Kind, mk stri
 func (s *answerStore) put(ctx context.Context, kind answers.Kind, key string, v *answerVal) {
 	v.Kind = kind
 	mk := memKey(kind, key)
-	if s.mem.put(mk, v, 0) {
+	if s.mem.put(mk, v, v.cost()) {
 		s.count(kind, 1)
 	}
 	if !s.e.sharedEnabled() {
@@ -333,16 +329,16 @@ func (s *answerStore) dropWhere(drop func(answers.Answer) bool) {
 	}
 	var gone []rec
 	shared := s.e.sharedEnabled()
-	s.mem.retain(func(mk string, v *answerVal) bool {
+	s.mem.retain(func(k lruKey, v *answerVal) bool {
 		if !drop(v.Answer) {
 			return true
 		}
-		if shared { // a SHA-256 and a hex string per deleted answer: only for a record that exists
-			gone = append(gone, rec{sharedKind(v.Kind), hashKey(mk)})
+		if shared { // a string per deleted answer: only for a record that exists
+			gone = append(gone, rec{sharedKind(v.Kind), k.hex()})
 		}
 		return false
 	})
-	s.e.priv.retain(func(_ string, d *privDoc) bool { return !drop(d.Answer) })
+	s.e.priv.retain(func(_ lruKey, d *privDoc) bool { return !drop(d.Answer) })
 	if len(gone) == 0 {
 		return
 	}
@@ -364,7 +360,7 @@ func (s *answerStore) DropAll() { s.dropWhere(func(answers.Answer) bool { return
 // prune drops what no answer can use any more: answers past the period and the grace period.
 func (s *answerStore) prune(now time.Time) {
 	limit := s.e.cfg.Answers.Period + s.e.cfg.Answers.GracePeriod
-	s.mem.retain(func(_ string, v *answerVal) bool { return now.Before(v.ObtainedAt.Add(limit)) })
+	s.mem.retain(func(_ lruKey, v *answerVal) bool { return now.Before(v.ObtainedAt.Add(limit)) })
 }
 
 // negEntry is a 404 marked absent, kept per cache key (R-BAS-024).
@@ -403,7 +399,7 @@ func (e *engine) negFromShared(ctx context.Context, cacheKey string) (*negEntry,
 		_ = e.d.Shared.Answers.Delete(ctx, shared.AnswerNegative, h)
 		return nil, false
 	}
-	e.neg.put(cacheKey, &n, 0)
+	e.neg.put(cacheKey, &n, n.cost())
 	return &n, true
 }
 
@@ -411,7 +407,7 @@ func (e *engine) negPut(ctx context.Context, cacheKey string, n *negEntry) {
 	if e.cfg.Cache.NegativeMaxEntries == 0 {
 		return
 	}
-	e.neg.put(cacheKey, n, 0)
+	e.neg.put(cacheKey, n, n.cost())
 	if !e.sharedEnabled() {
 		return
 	}
@@ -450,7 +446,7 @@ func (e *engine) privPut(credKey, cacheKey string, d *privDoc) {
 	if e.cfg.Cache.PrivateDocumentsMaxBytes == 0 {
 		return
 	}
-	e.priv.put(privKey(credKey, cacheKey), d, int64(len(d.Body)+len(d.ETag)+256))
+	e.priv.put(privKey(credKey, cacheKey), d, d.cost())
 }
 
 func (e *engine) privUsable(d *privDoc) bool {

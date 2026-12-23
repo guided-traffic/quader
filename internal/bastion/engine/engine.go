@@ -247,7 +247,7 @@ func newFlow(d Deps) (*engine, error) {
 		}
 	}
 	e.answers = newAnswerStore(e)
-	e.neg = newLRU[*negEntry](e.cfg.Cache.NegativeMaxEntries, 0, nil)
+	e.neg = newLRU[*negEntry](e.cfg.Cache.NegativeMaxEntries, keptBytes(e.cfg.Cache.NegativeMaxEntries), nil)
 	e.priv = newLRU[*privDoc](0, int64(e.cfg.Cache.PrivateDocumentsMaxBytes), nil)
 	e.vary = newLRU[[]string](varyEntries, 0, nil)
 	e.volatile = newLRU[time.Time](volatileEntries, 0, nil)
@@ -333,10 +333,13 @@ func (e *engine) background(f func()) bool {
 func (e *engine) Ready(ctx context.Context) error { return e.d.Cache.Ready(ctx) }
 
 // janitor drops what no answer can use any more (R-BAS-026): answers past period and grace, the feed entries
-// older than the longest answer, the registries' expired items.
+// older than the longest answer, the negative entries past their period (R-BAS-024), the registries' expired items.
 func (e *engine) janitor() {
 	now := e.now()
 	e.answers.prune(now)
 	e.d.Link.Feed().Prune(answers.PruneCutoff(now, e.cfg.Answers.Period, e.cfg.Answers.GracePeriod))
-	e.volatile.retain(func(_ string, t time.Time) bool { return now.Before(t) })
+	e.neg.retain(func(_ lruKey, n *negEntry) bool { return now.Before(n.StoredAt.Add(e.cfg.Cache.NegativePeriod)) })
+	running := func(_ lruKey, until time.Time) bool { return now.Before(until) }
+	e.volatile.retain(running)
+	e.noOffer.retain(running)
 }

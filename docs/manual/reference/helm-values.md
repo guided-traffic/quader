@@ -1297,7 +1297,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `config.bastion.main.token_reload_interval` | `10s` |
 | `config.bastion.answers.period` | `5m`; 30s to 1h |
 | `config.bastion.answers.grace_period` | `15m`; default (proposed; the owner's proposal); 0 to 24h |
-| `config.bastion.answers.max_entries` | `200000`; per replica |
+| `config.bastion.answers.max_entries` | `200000`; per replica; their memory: 2 KiB per entry together, at least 1 MiB |
 | `config.bastion.feed.poll_interval` | `2s`; 1s to 10s |
 | `config.bastion.cache.backend` | `volume`; volume \| bucket |
 | `config.bastion.cache.max_bytes` | `20GiB`; artifacts get max\_bytes less documents\_max\_bytes less gui.max\_bytes, at least max\_object\_bytes, or the role does not start |
@@ -1308,7 +1308,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `config.bastion.cache.metadata_revalidate_after` | `1m` |
 | `config.bastion.cache.artifact_revalidate_after` | `10m` |
 | `config.bastion.cache.negative_period` | `1m` |
-| `config.bastion.cache.negative_max_entries` | `100000`; per replica |
+| `config.bastion.cache.negative_max_entries` | `100000`; per replica; their memory: 2 KiB per entry together, at least 1 MiB |
 | `config.bastion.cache.sweep_interval` | `5m` |
 | `config.bastion.cache.access_resolution` | `1h` |
 | `config.bastion.cache.fill_wait_max` | `10m`; 30s to 1h; how long a replica waits for another replica's fill of a key (bucket backend with Valkey) |

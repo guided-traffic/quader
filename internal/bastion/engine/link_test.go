@@ -195,17 +195,7 @@ func TestR_BAS_139_ALinkIsServedAndKeptLikeAToken(t *testing.T) {
 		}
 	})
 	t.Run("nothing kept names the link", func(t *testing.T) {
-		for k, rec := range h.cache.entryRecords() {
-			if strings.Contains(k, secret) || strings.Contains(string(rec), secret) {
-				t.Fatalf("the cache entry %s names the link", k)
-			}
-		}
-		h.e.answers.mem.retain(func(k string, v *answerVal) bool {
-			if strings.Contains(k, secret) {
-				t.Errorf("the answer %s names the link", k)
-			}
-			return true
-		})
+		assertNothingKeptNames(t, h, secret)
 	})
 	t.Run("no other caller reaches the entry", func(t *testing.T) {
 		before := h.main.count()

@@ -457,11 +457,7 @@ func TestR_BAS_019_TheCredentialKeyIsTheSHA256AndNoTokenIsKept(t *testing.T) {
 	if s.e.answers.credential(t.Context(), credentialKey(s.full)) == nil {
 		t.Fatal("no credential answer under the SHA-256 of the token")
 	}
-	for k := range s.e.answers.mem.items {
-		if strings.Contains(k, s.full) {
-			t.Fatalf("the token string is part of the key %q", k)
-		}
-	}
+	assertNothingKeptNames(t, s.harness, s.full)
 }
 
 func TestR_BAS_019_TheFailedAuthenticationTimeoutRefusesUnverifiedCredentialsOnly(t *testing.T) {

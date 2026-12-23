@@ -175,7 +175,7 @@ func TestR_BAS_051_TheRegistryRootIsAPathFamilyOfTheBastion(t *testing.T) {
 		if s.cache.entryCount() != 0 || s.cache.objectCount() != 0 {
 			t.Fatal("the token service's answer is in the cache")
 		}
-		s.e.answers.mem.retain(func(_ string, v *answerVal) bool {
+		s.e.answers.mem.retain(func(_ lruKey, v *answerVal) bool {
 			if b, _ := json.Marshal(v); strings.Contains(string(b), "qdr_rgt_issued") {
 				t.Errorf("an answer holds the issued token: %s", b)
 			}

@@ -2,37 +2,50 @@ package engine
 
 import (
 	"container/list"
+	"crypto/sha256"
+	"encoding/hex"
 	"sync"
 )
 
+// lruKey is what a store holds of a key: its SHA-256. A key is built of the request target and of header values, so its length is the
+// caller's to choose, and a bound in entries would say nothing about the bytes the keys take (Q-BAS-595).
+type lruKey [sha256.Size]byte
+
+func keyOf(key string) lruKey { return sha256.Sum256([]byte(key)) }
+
+// hex is the key as the shared store names the same record (hashKey).
+func (k lruKey) hex() string { return hex.EncodeToString(k[:]) }
+
 // lruCache is a least-recently-used map bounded by an entry count, a total cost, or both; a bound of 0 is
 // no bound. It is the one eviction structure of the engine: the answers (R-BAS-020), the negative entries
-// (R-BAS-024), the private document copies (R-BAS-023, bounded by bytes) and the small registries.
+// (R-BAS-024), the private document copies (R-BAS-023, bounded by bytes) and the small registries. It hashes the keys it is given
+// and hands its callbacks the hash: no store holds a caller's string as its key.
 type lruCache[V any] struct {
 	mu       sync.Mutex
 	maxItems int
 	maxCost  int64
 	cost     int64
 	ll       *list.List
-	items    map[string]*list.Element
-	onRemove func(key string, v V)
+	items    map[lruKey]*list.Element
+	onRemove func(key lruKey, v V)
 }
 
 type lruEntry[V any] struct {
-	key  string
+	key  lruKey
 	val  V
 	cost int64
 }
 
-func newLRU[V any](maxItems int, maxCost int64, onRemove func(key string, v V)) *lruCache[V] {
-	return &lruCache[V]{maxItems: maxItems, maxCost: maxCost, ll: list.New(), items: map[string]*list.Element{}, onRemove: onRemove}
+func newLRU[V any](maxItems int, maxCost int64, onRemove func(key lruKey, v V)) *lruCache[V] {
+	return &lruCache[V]{maxItems: maxItems, maxCost: maxCost, ll: list.New(), items: map[lruKey]*list.Element{}, onRemove: onRemove}
 }
 
 // get returns the value and marks it as recently used.
 func (c *lruCache[V]) get(key string) (V, bool) {
+	k := keyOf(key)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if el, ok := c.items[key]; ok {
+	if el, ok := c.items[k]; ok {
 		c.ll.MoveToFront(el)
 		return el.Value.(*lruEntry[V]).val, true
 	}
@@ -43,25 +56,26 @@ func (c *lruCache[V]) get(key string) (V, bool) {
 // put stores a value and evicts from the cold end until the bounds hold. It reports false when the value
 // alone exceeds the cost bound; nothing is stored then.
 func (c *lruCache[V]) put(key string, v V, cost int64) bool {
+	k := keyOf(key)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.maxCost > 0 && cost > c.maxCost {
-		c.removeLocked(key)
+		c.removeLocked(k)
 		return false
 	}
-	if el, ok := c.items[key]; ok {
+	if el, ok := c.items[k]; ok {
 		e := el.Value.(*lruEntry[V])
 		c.cost += cost - e.cost
 		old := e.val
 		e.val, e.cost = v, cost
 		c.ll.MoveToFront(el)
 		if c.onRemove != nil {
-			c.onRemove(key, old)
+			c.onRemove(k, old)
 		}
 		c.shrink()
 		return true
 	}
-	c.items[key] = c.ll.PushFront(&lruEntry[V]{key: key, val: v, cost: cost})
+	c.items[k] = c.ll.PushFront(&lruEntry[V]{key: k, val: v, cost: cost})
 	c.cost += cost
 	c.shrink()
 	return true
@@ -74,7 +88,7 @@ func (c *lruCache[V]) shrink() {
 	}
 }
 
-func (c *lruCache[V]) removeLocked(key string) {
+func (c *lruCache[V]) removeLocked(key lruKey) {
 	el, ok := c.items[key]
 	if !ok {
 		return
@@ -90,9 +104,10 @@ func (c *lruCache[V]) removeLocked(key string) {
 
 // remove deletes a key.
 func (c *lruCache[V]) remove(key string) {
+	k := keyOf(key)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.removeLocked(key)
+	c.removeLocked(k)
 }
 
 // len is the number of entries.
@@ -103,7 +118,7 @@ func (c *lruCache[V]) len() int {
 }
 
 // retain removes every entry for which keep is false.
-func (c *lruCache[V]) retain(keep func(key string, v V) bool) {
+func (c *lruCache[V]) retain(keep func(key lruKey, v V) bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for key, el := range c.items {

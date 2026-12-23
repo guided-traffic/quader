@@ -1430,8 +1430,11 @@ it: a full reader's fetch that replaces the entry says nothing about what the ot
   whether it answers a plain fetch or a conditional request, because it may be a missing name or a hidden one, and replaying it only
   for names the Bastion holds would show a narrowed reader which hidden names are cached
   ([Q-BAS-124](#q-bas-124--a-404-that-is-not-marked-absent-is-never-kept-as-a-url-answer), which replaces [Q-BAS-80](#q-bas-80--a-404-that-answers-a-plain-fetch-is-not-kept-as-the-callers-url-answer)).
-- Answers live in the replica's memory (at most `bastion.answers.max_entries`, least recently used first) and, with Valkey, in
-  Valkey as signed records (R-BAS-034). A replica may refresh an answer that a request uses in the last fifth of its period in
+- Answers live in the replica's memory (at most `bastion.answers.max_entries` and 2 KiB for each of them together, at least 1 MiB; least
+  recently used first) and, with Valkey, in Valkey as signed records (R-BAS-034). Memory holds the SHA-256 of an answer's key, as Valkey
+  does, never the key: its length is the caller's to choose
+  ([Q-BAS-595](#q-bas-595--a-replica-holds-the-hash-of-a-key-and-counts-kept-values-in-bytes),
+  [Q-BAS-596](#q-bas-596--the-bound-in-bytes-follows-from-the-bound-in-entries)). A replica may refresh an answer that a request uses in the last fifth of its period in
   the background, with one collapsed request (the shape answer, through the check; URL answers renew by use, [Q-BAS-84](#q-bas-84--the-background-refresh-renews-shape-and-credential-answers-url-answers-renew-by-use);
   package answers renew by use too, [Q-BAS-248](#q-bas-248--package-answers-renew-by-use)).
 
@@ -1450,6 +1453,10 @@ Acceptance criteria:
 - A token that expires 30 s after its answer was obtained is refused at the Bastion from its expiry on, also while the main
   installation is unreachable.
 - With `period: 5m`, a policy that grants `$NONE` read on `npm-all` reaches the Bastion within 5 minutes and 5 seconds.
+- Unit ([memory_test.go](../../internal/bastion/engine/memory_test.go)): a target of 60 KiB is held as 32 bytes, refusals of 1 KiB stay
+  below the bound in bytes with the least recently used evicted first, and an ordinary entry of every kind costs less than 2 KiB
+  (`TestR_BAS_020_AStoreHoldsNoKeyOfItsCallersLength`, `TestR_BAS_020_TheKeptRefusalsAreBoundedInBytes`,
+  `TestR_BAS_020_AnOrdinaryEntryCostsLessThanItsShare`).
 
 ### R-BAS-021 · Fetching on a miss with the caller's credential
 Priority: **MVP** · Covers: RMT-040, RMT-044
@@ -1652,8 +1659,8 @@ for the metadata period with each caller for whom the main installation confirme
   R-BAS-022's amended rule.
 - **Private document** (`private`, a document filtered for the caller): never shared. It goes to the main installation per
   caller with a conditional request on every use: the Bastion keeps the caller's last copy in memory only, under (credential
-  key, cache key), at most `bastion.cache.private_documents_max_bytes` per replica, and sends its validator; `304` serves the
-  copy. The cache key holds the values of the headers the copy's own `Vary` names (R-BAS-018). A private copy is never written to the cache backend or to Valkey.
+  key, cache key), at most `bastion.cache.private_documents_max_bytes` per replica (a copy counts its body, its headers and a fixed
+  overhead), and sends its validator; `304` serves the copy. The cache key holds the values of the headers the copy's own `Vary` names (R-BAS-018). A private copy is never written to the cache backend or to Valkey.
 - **Search** and every other `pass` answer (`Volatile` routes, `-/whoami`) go to the main installation per caller on every
   request and are never kept ([Q-BAS-41](#q-bas-41--search-results-go-to-the-main-installation-per-caller)).
 - **`HEAD`** (*added on 2026-11-26 by [Q-BAS-475](#q-bas-475--a-head-of-a-document-is-answered-from-what-the-bastion-keeps),
@@ -1686,7 +1693,9 @@ Names the main installation does not have are answered at the Bastion, because a
 (owner, Q-BAS-12):
 
 - A `404` marked `absent` is kept per cache key, with its body and headers, for `bastion.cache.negative_period`, in memory and,
-  with Valkey, signed in Valkey; at most `bastion.cache.negative_max_entries` per replica.
+  with Valkey, signed in Valkey; at most `bastion.cache.negative_max_entries` per replica and 2 KiB for each of them together, at least
+  1 MiB ([Q-BAS-596](#q-bas-596--the-bound-in-bytes-follows-from-the-bound-in-entries)). The replica's memory drops an entry within a
+  minute after its period.
 - It is replayed only to callers with a usable `full` answer for the repository
   ([Q-BAS-42](#q-bas-42--negative-entries-are-served-only-to-full-readers)); every other caller goes to the main installation,
   so the speed of an answer never tells a `partial` caller whether a hidden name exists. A caller with a `none` answer receives
@@ -1720,6 +1729,8 @@ Acceptance criteria:
 - A new credential of a full, a partial and a none reader costs the same requests in the same order for a path with a negative entry as for
   an unknown one, on its first read and its second: the forward first, never a check before it (the negative-entry case of
   `TestR_BAS_022_AFirstReadCostsOneRequestWhetherThePathIsCachedOrNot`, `TestR_BAS_024_ACallerWithoutAnAnswerIsForwardedBeforeANegativeEntryIsReplayed`).
+- Unit: negative entries of 1 KiB stay below the bound in bytes, and one that ran out leaves the memory without being asked for
+  (`TestR_BAS_024_TheNegativeEntriesAreBoundedInBytes`, `TestR_BAS_024_TheJanitorDropsWhatRanOut`).
 - Unit: the defect `AbsentAfterAnotherLookup` (a package document that looks up another package's row, then answers `404`) fails check 25
   and no other check, and a fixture without a `404` fails it (`TestR_BAS_024_KitCheck25`); every format's `TestR_ARCH_010_Conformance`
   runs it, generic skips it with its reason; the refused questions make a `404` `pass` (`TestR_BAS_013_ARefusedQuestionMakesA404MeanLess`).
@@ -3231,7 +3242,7 @@ config:
     answers:
       period: 5m                        # 30s to 1h
       grace_period: 15m                 # default (proposed; the owner's proposal); 0 to 24h
-      max_entries: 200000               # per replica
+      max_entries: 200000               # per replica; their memory: 2 KiB per entry together, at least 1 MiB
     feed:
       poll_interval: 2s                 # 1s to 10s
     cache:
@@ -3244,7 +3255,7 @@ config:
       metadata_revalidate_after: 1m
       artifact_revalidate_after: 10m
       negative_period: 1m
-      negative_max_entries: 100000      # per replica
+      negative_max_entries: 100000      # per replica; their memory: 2 KiB per entry together, at least 1 MiB
       sweep_interval: 5m
       access_resolution: 1h
       fill_wait_max: 10m                # 30s to 1h; how long a replica waits for another replica's fill (R-BAS-054)
@@ -19105,6 +19116,50 @@ for everyone for the metadata period.
 **Choice:** (c). At the Bastion a `pass` answer to a marked request switches collapsing off for the senders of marks alone and leaves the
 callers' kept copy, since it says nothing about either. **Applied in the spec:** R-BAS-013, R-BAS-021,
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025.
+
+### Q-BAS-595 · A replica holds the hash of a key and counts kept values in bytes
+
+Status: **Decided by the development agent** on 2026-12-23 (SRF-BASTION-2) — selected from the options below; it stands until the owner
+objects.
+
+Context: R-BAS-018, R-BAS-020, R-BAS-024. The key of an answer, a negative entry or a mark is the request target with the values of the
+headers its `Vary` names. A listener takes up to `server.max_header_bytes` (64 KiB) of both, and the stores counted entries only: 100,000
+negative entries of 64 KiB targets were 6.4 GiB in a pod of 2 GiB. A kept refusal repeats the path, so the values grow with the request too.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Refuse a long target with `414` | A limit before the engine | Also limits the access log | Leaves the header values and the kept bodies open; a path may have 4,096 decoded bytes, 12,288 percent-encoded, so a limit below that refuses legal requests |
+| (b) Hash the key in the store and bound the values in bytes (chosen) | `lruCache` keeps the SHA-256 of the key it is given; answers and negative entries have a bound in bytes | Closes keys and values, refuses nothing, and a store added later has it too | One SHA-256 per lookup: 0.2 µs for a target of 150 bytes, 39 µs for 64 KiB (measured, Apple M1 Ultra) |
+
+**Choice:** (b). The shared store named the same records by the same hash already. The janitor also drops negative entries and the marks of
+failed handovers that ran out, which stayed until newer ones pushed them out. **Applied in the spec:** R-BAS-020, R-BAS-023, R-BAS-024.
+
+### Q-BAS-596 · The bound in bytes follows from the bound in entries
+
+Status: **Decided by the development agent** on 2026-12-23 (SRF-BASTION-2) — selected from the options below; it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A setting beside each bound in entries | Two more keys | Tunable | Two memory settings nobody asked for |
+| (b) Derived: 2 KiB per entry of the bound, at least 1 MiB (chosen) | An operator who raises the entries raises both | No setting | A Bastion whose kept refusals are unusually large keeps fewer of them |
+| (c) A constant | One figure in the code | Simplest | Contradicts a bound in entries an operator raised |
+
+**Choice:** (b). The figure lies above an ordinary entry of every kind, so the bound in entries is the one that binds. Measured once as heap
+per entry (Go 1.27, arm64, 30,000 to 100,000 entries), with what the store counts for it:
+
+| Entry | Heap | Counted |
+|---|---|---|
+| Credential answer | 711 bytes | 801 |
+| Shape answer, URL answer of an artifact | 631 bytes | 647 |
+| URL answer of a document | 694 bytes | 711 |
+| URL answer with a kept `403` | 1,711 bytes | 1,640 |
+| Negative entry, npm's error body or a problem | 1,287 to 1,297 bytes | 1,508 to 1,516 |
+| Negative entry, a path of 150 bytes and five more headers | 1,484 bytes | 1,785 |
+| Private copy with a body of 1 KiB | 2,133 bytes | 2,226 |
+
+At the defaults the answers hold at most about 400 MiB and the negative entries 200 MiB, beside the 256 MiB of
+`private_documents_max_bytes`, within the chart's memory limit of 2 GiB. **Applied in the spec:** R-BAS-020, R-BAS-024.
 
 ## What this does not cover
 

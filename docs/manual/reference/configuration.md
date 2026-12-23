@@ -1246,7 +1246,7 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 | Key and variable | Type and default | Description |
 |---|---|---|
 | `bastion.answers.grace_period` `QUADER_BASTION_ANSWERS_GRACE_PERIOD` | duration, 0s to 24h; default `15m` | Extension of an answer's period while the main installation is unreachable. |
-| `bastion.answers.max_entries` `QUADER_BASTION_ANSWERS_MAX_ENTRIES` | integer, at least 1000; default `200000` | Answers kept per replica, least recently used first. |
+| `bastion.answers.max_entries` `QUADER_BASTION_ANSWERS_MAX_ENTRIES` | integer, at least 1000; default `200000` | Answers kept per replica, least recently used first. It also bounds their memory: 2 KiB per entry together, at least 1 MiB. |
 | `bastion.answers.period` `QUADER_BASTION_ANSWERS_PERIOD` | duration, 30s to 1h; default `5m` | How long an answer of the main installation is usable. |
 | `bastion.audit.batch_size` `QUADER_BASTION_AUDIT_BATCH_SIZE` | integer, at least 1; default `500` | Events per request to the main installation; at most bastions.downloads.max\_batch there. |
 | `bastion.audit.buffer_events` `QUADER_BASTION_AUDIT_BUFFER_EVENTS` | integer, at least 1; default `100000` | Events held in memory per replica; one that finds the buffer full is dropped and counted. |
@@ -1272,7 +1272,7 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 | `bastion.cache.max_bytes` `QUADER_BASTION_CACHE_MAX_BYTES` | size, at least 1MiB; default `20GiB` | Artifacts, documents and the public catalogue stay below this; a sweep evicts by last access. Less documents\_max\_bytes and bastion.gui.max\_bytes it holds at least one object of max\_object\_bytes: the artifacts' room, or the role does not start. |
 | `bastion.cache.max_object_bytes` `QUADER_BASTION_CACHE_MAX_OBJECT_BYTES` | size, at least 1KiB; default `2GiB` | Larger answers are passed through and not kept. At most max\_bytes less documents\_max\_bytes less bastion.gui.max\_bytes. |
 | `bastion.cache.metadata_revalidate_after` `QUADER_BASTION_CACHE_METADATA_REVALIDATE_AFTER` | duration, 1s to 24h; default `1m` | A shared document is asked about again after this period. |
-| `bastion.cache.negative_max_entries` `QUADER_BASTION_CACHE_NEGATIVE_MAX_ENTRIES` | integer, at least 0; default `100000` | Negative entries per replica. |
+| `bastion.cache.negative_max_entries` `QUADER_BASTION_CACHE_NEGATIVE_MAX_ENTRIES` | integer, at least 0; default `100000` | Negative entries per replica; 0 keeps none. It also bounds their memory: 2 KiB per entry together, at least 1 MiB. |
 | `bastion.cache.negative_period` `QUADER_BASTION_CACHE_NEGATIVE_PERIOD` | duration, 1s to 24h; default `1m` | How long a 404 marked absent is replayed. |
 | `bastion.cache.private_documents_max_bytes` `QUADER_BASTION_CACHE_PRIVATE_DOCUMENTS_MAX_BYTES` | size, at least 0; default `256MiB` | Memory per replica for the callers' private document copies. |
 | `bastion.cache.spool_max_bytes` `QUADER_BASTION_CACHE_SPOOL_MAX_BYTES` | size, at least 1MiB; default `2GiB` | The bytes all fills in progress of a replica may hold in temporary storage together; a fill that would pass it is passed through and not kept. At least max\_object\_bytes. With the bucket backend the chart sizes the pod's tmp volume from it. |

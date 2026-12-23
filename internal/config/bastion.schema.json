@@ -22,7 +22,7 @@
             },
             "max_entries": {
               "default": 200000,
-              "description": "Answers kept per replica, least recently used first.",
+              "description": "Answers kept per replica, least recently used first. It also bounds their memory: 2 KiB per entry together, at least 1 MiB (R-BAS-020).",
               "minimum": 1000,
               "type": "integer",
               "x-quader-env": "QUADER_BASTION_ANSWERS_MAX_ENTRIES"
@@ -255,7 +255,7 @@
             },
             "negative_max_entries": {
               "default": 100000,
-              "description": "Negative entries per replica (R-BAS-024).",
+              "description": "Negative entries per replica; 0 keeps none. It also bounds their memory: 2 KiB per entry together, at least 1 MiB (R-BAS-024).",
               "minimum": 0,
               "type": "integer",
               "x-quader-env": "QUADER_BASTION_CACHE_NEGATIVE_MAX_ENTRIES"

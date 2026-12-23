@@ -98,7 +98,7 @@ type BastionMain struct {
 type BastionAnswers struct {
 	Period      time.Duration `yaml:"period" default:"5m" validate:"min=30s,max=1h" doc:"How long an answer of the main installation is usable (R-BAS-020)."`
 	GracePeriod time.Duration `yaml:"grace_period" default:"15m" validate:"min=0s,max=24h" doc:"Extension of an answer's period while the main installation is unreachable (R-BAS-027)."`
-	MaxEntries  int           `yaml:"max_entries" default:"200000" validate:"min=1000" doc:"Answers kept per replica, least recently used first."`
+	MaxEntries  int           `yaml:"max_entries" default:"200000" validate:"min=1000" doc:"Answers kept per replica, least recently used first. It also bounds their memory: 2 KiB per entry together, at least 1 MiB (R-BAS-020)."`
 }
 
 // BastionFeed configures how the Bastion follows the revocation feed (R-BAS-026).
@@ -117,7 +117,7 @@ type BastionCache struct {
 	MetadataRevalidateAfter  time.Duration      `yaml:"metadata_revalidate_after" default:"1m" validate:"min=1s,max=24h" doc:"A shared document is asked about again after this period (R-BAS-023)."`
 	ArtifactRevalidateAfter  time.Duration      `yaml:"artifact_revalidate_after" default:"10m" validate:"min=1s,max=24h" doc:"A cached artifact is checked again after this period (R-BAS-022)."`
 	NegativePeriod           time.Duration      `yaml:"negative_period" default:"1m" validate:"min=1s,max=24h" doc:"How long a 404 marked absent is replayed (R-BAS-024)."`
-	NegativeMaxEntries       int                `yaml:"negative_max_entries" default:"100000" validate:"min=0" doc:"Negative entries per replica (R-BAS-024)."`
+	NegativeMaxEntries       int                `yaml:"negative_max_entries" default:"100000" validate:"min=0" doc:"Negative entries per replica; 0 keeps none. It also bounds their memory: 2 KiB per entry together, at least 1 MiB (R-BAS-024)."`
 	SweepInterval            time.Duration      `yaml:"sweep_interval" default:"5m" validate:"min=10s,max=24h" doc:"How often the eviction sweep runs (R-BAS-031)."`
 	AccessResolution         time.Duration      `yaml:"access_resolution" default:"1h" validate:"min=1s,max=24h" doc:"A served entry's last access is written at most this often (R-BAS-031)."`
 	FillWaitMax              time.Duration      `yaml:"fill_wait_max" default:"10m" validate:"min=30s,max=1h" doc:"How long a replica waits for another replica's fill of the same cache key while that replica keeps extending its fetch lock, sending nothing, before it fetches itself (R-BAS-054); the bucket backend with Valkey only."`

@@ -711,11 +711,14 @@ body was delivered from the cache, `200` or `206`; a `HEAD` and a `304` are no d
 is filled by a `GET` and answered from it ([headfill.go](../../internal/bastion/engine/headfill.go),
 [below](#a-head-of-a-document-answered-from-the-cache)).
 
-**Answers** ([answerstore.go](../../internal/bastion/engine/answerstore.go)): an LRU in memory (`answers.max_entries`) and, when `Shared.Shared()` is
+**Answers** ([answerstore.go](../../internal/bastion/engine/answerstore.go)): an LRU in memory (`answers.max_entries`, and `keptBytes` of it in bytes) and, when `Shared.Shared()` is
 true, records in `shared.AnswerStore`, which signs and verifies them itself (Q-BAS-93): the engine hands over plain JSON. `answerStore.get` judges every
 answer with `answers.State.Check` (the four rules, through `Link.AnswerState`) at every use, counts `quader_bastion_answers_total`, and drops what fails.
 Four kinds share the LRU: credential, shape, URL and package (R-BAS-084; `answerStore.pkg`, key `packageKey`). A package answer's record carries its
-times, identity, repository and read; the package is only in its hashed key. Private copies are never written anywhere but memory. The entries of a feed page reach the store through `Drop` (the link's `AnswerSink`, R-BAS-026): an `entryMatcher` built
+times, identity, repository and read; the package is only in its hashed key. Private copies are never written anywhere but memory. `lruCache` ([lru.go](../../internal/bastion/engine/lru.go)) hashes every key it is
+given (`lruKey`, SHA-256) and hands its callbacks the hash, so no store holds a caller's string as its key (Q-BAS-595); a store whose values
+a caller can make larger is given a bound in bytes and the cost of each value ([memory.go](../../internal/bastion/engine/memory.go),
+Q-BAS-596). The entries of a feed page reach the store through `Drop` (the link's `AnswerSink`, R-BAS-026): an `entryMatcher` built
 from the page's tokens, principals and repositories selects the answers in one pass (a `grants` entry every shape, package and URL answer; a `content`
 entry the URL answers of its repositories, not their package answers), and they are deleted from memory and, in the background and best effort, from the shared store.
 
@@ -725,7 +728,7 @@ returns `held` with an error and the replica fetches itself. A waiter of the rep
 A key whose last fetch left nothing shareable is marked for a minute and not collapsed (Q-BAS-86): a mark that depends on the caller's rights (a refusal, a private document) is the caller's own
 (`markVolatileFor`, keyed by credential and cache key), a mark that does not (a search, a document too large to keep) is the key's (`markVolatile`, Q-BAS-125).
 
-**Background**: `Start` runs the janitor (every minute: answers past period and grace, the feed entries no answer can depend on, the registries' expired
+**Background**: `Start` runs the janitor (every minute: answers past period and grace, the feed entries no answer can depend on, the negative entries past their period, the registries' expired
 items); a shape answer used in the last fifth of its period is refreshed, and one an answer did not teach is learned (`learnShape`), by one check
 collapsed per credential and repository in a task `Drain` waits for (`checkInBackground`). No check asks a package: package answers come with the
 markings and renew by use, through the conditional request (Q-BAS-544). A request reads its answers before it reaches a collapse, so a check that
@@ -2245,7 +2248,7 @@ W-35's P9, built on 2026-11-26: the Bastion serves a read-only web interface to 
 | [gui/rebase.go](../../internal/bastion/gui/rebase.go) | `rebased`, the reader `New` wraps the catalogue in (R-BAS-135): where the catalogue was rendered on another base URL than `Options.BaseURL` (`Reader.RenderedOn`, the state document's `baseUrl`, which [catalogue/origin.go](../../internal/bastion/catalogue/origin.go) reads once per state document), every document, summary, version, description and documentation hit it hands out carries the replica's own (`replaceOrigin`, whole origins only), with the SHA-256 and gzip of the bytes served; the sitemap's lists pass as they are |
 | [gui/page/](../../internal/bastion/gui/page) | pure: the address grammar of the application's routes (`Parse`, `Route`, `URL`), the texts in both languages (`TextsOf`, the application's words), the `Renderer` of the head, the text and the refusal's page (html/template, JSON-LD through an encoder that escapes `<`) |
 | [gui/data.go](../../internal/bastion/gui/data.go) | the data below `/ui/data/v1/`: `state` (with the configuration's form of a time and theme, `Options.TimeFormat`, `Options.Theme`), `legal`, `projects` (`PublicSet` with the projects' names), `files`, `repositories` (the public set's repositories with format, class and description, R-BAS-129; `404` while hidden) and `repositories/<p>/<r>` (R-BAS-132), `packages` (the reader's `Search`), `packages/lookup` (`Lookup`), `packages/<id>/versions` (`Versions`), every other document by its path in the grammar's one spelling (`canonical`); ETag, `304`, the stored gzip |
-| [gui/badges.go](../../internal/bastion/gui/badges.go) | a status badge below the data root (api-and-ui.md R-API-087), dispatched before the state's `404`: the states from the repository's index entry (`Lookup`, then a `Search` of the one repository), a version's documents or a file's description, kept per address until the next round (`confirmedAt`), the pictures per state; off and not ready answer the "not found" picture; `badgeVouched` withholds green while stale |
+| [gui/badges.go](../../internal/bastion/gui/badges.go) | a status badge below the data root (api-and-ui.md R-API-087), dispatched before the state's `404`: the states from the repository's index entry (`Lookup`, then a `Search` of the one repository), a version's documents or a file's description, kept per address until the next round (`confirmedAt`; an address the catalogue cannot hold, `badgeAddr.holdable`, is "not found" and not kept), the pictures per state; off and not ready answer the "not found" picture; `badgeVouched` withholds green while stale |
 | [gui/dist/](../../internal/bastion/gui/dist) | the committed placeholder `index.html` (with the two slots of R-BAS-121, so a binary without the web build still writes a page's head); `npm run build:embed` adds `en/` and `de/` of the project `bastion-gui` (git ignores them) |
 | [server/server.go](../../internal/bastion/server/server.go) | `newGUI` over the catalogue, the legal pages, the guard, the configuration's flood figures (the class `gui` and the anonymous class, for the RateLimit fields) and its `display` (`timeFormat`, `theme`); `clientHandler`'s dispatcher in front of the engine |
 

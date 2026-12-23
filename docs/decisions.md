@@ -18525,10 +18525,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-496 questions on [spec/bastion.md](spec/bastion.md).
+498 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 496 questions</summary>
+<summary>Q-BAS: 498 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19028,6 +19028,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-591](spec/bastion.md#q-bas-591--the-language-of-a-bastions-pages-is-set-once-at-the-main-installation) | The language of a Bastion's pages is set once, at the main installation | Decided by the development agent on 2026-12-22 (BASTION-MENU) | (a) `config.ui.default_locale` of the main installation alone, sent with the configuration | — |
 | [Q-BAS-592](spec/bastion.md#q-bas-592--a-bastion-forwards-a-list-of-request-headers-and-nothing-else) | A Bastion forwards a list of request headers and nothing else | Decided by the development agent on 2026-12-23 (SRF-BASTION-1) | (b) A list of what is forwarded, held to the formats by the kit | — |
 | [Q-BAS-593](spec/bastion.md#q-bas-593--a-bastion-passes-loop-marks-on-and-an-answer-to-the-installations-own-mark-is-pass) | A Bastion passes loop marks on, and an answer to the installation's own mark is pass | Decided by the development agent on 2026-12-23 (SRF-BASTION-1) | (c) Forward the marks; the main installation marks the answer to its own mark `pass` | — |
+| [Q-BAS-595](spec/bastion.md#q-bas-595--a-replica-holds-the-hash-of-a-key-and-counts-kept-values-in-bytes) | A replica holds the hash of a key and counts kept values in bytes | Decided by the development agent on 2026-12-23 (SRF-BASTION-2) | (b) Hash the key in the store and bound the values in bytes | — |
+| [Q-BAS-596](spec/bastion.md#q-bas-596--the-bound-in-bytes-follows-from-the-bound-in-entries) | The bound in bytes follows from the bound in entries | Decided by the development agent on 2026-12-23 (SRF-BASTION-2) | (b) Derived: 2 KiB per entry of the bound, at least 1 MiB | — |
 
 </details>
 

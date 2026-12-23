@@ -95,7 +95,7 @@ config:
     answers:
       period: 5m                        # 30s to 1h
       grace_period: 15m                 # default (proposed; the owner's proposal); 0 to 24h
-      max_entries: 200000               # per replica
+      max_entries: 200000               # per replica; their memory: 2 KiB per entry together, at least 1 MiB
     feed:
       poll_interval: 2s                 # 1s to 10s
     cache:
@@ -111,7 +111,7 @@ config:
       metadata_revalidate_after: 1m
       artifact_revalidate_after: 10m
       negative_period: 1m
-      negative_max_entries: 100000      # per replica
+      negative_max_entries: 100000      # per replica; their memory: 2 KiB per entry together, at least 1 MiB
       sweep_interval: 5m
       access_resolution: 1h
       fill_wait_max: 10m                # 30s to 1h; how long a replica waits for another replica's fill of a key (bucket backend with Valkey)
