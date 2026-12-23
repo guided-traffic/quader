@@ -1,0 +1,135 @@
+package rpm
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/qname"
+)
+
+// memberFiles holds the files of local members, "<key>/<path>", and allows every package to every member.
+type memberFiles map[string]string
+
+func (f memberFiles) Open(_ context.Context, repo items.RepoRef, path string) (io.ReadCloser, bool, error) {
+	b, ok := f[repo.Name.Key+"/"+path]
+	return io.NopCloser(strings.NewReader(b)), ok, nil
+}
+
+func (memberFiles) Virtual(context.Context, int64) (VirtualRepo, bool, error) {
+	return VirtualRepo{}, false, nil
+}
+
+func (memberFiles) Allowed(context.Context, int64, string) (map[string]bool, error) {
+	return map[string]bool{"os/a": true, "os/b": true}, nil
+}
+
+// virtualOf is the build of a virtual repository os/all over the local members a and b, whose top holds the files given, named by their
+// type in repomd.xml, uncompressed.
+func virtualOf(lim repodata.Limits, files memberFiles) (*virtualBuild, []memberInput) {
+	vb := &virtualBuild{
+		x: &Indexer{Members: files, Virtual: files}, vr: VirtualRepo{Ref: items.RepoRef{ID: 9, Name: qname.Repo{Project: "os", Key: "all"}}},
+		allowed: map[string]map[string]bool{}, lim: lim,
+	}
+	var in []memberInput
+	for i, key := range []string{"a", "b"} {
+		md := &repodata.UpstreamRepoMD{}
+		for _, f := range []struct{ typ, location string }{
+			{"primary", "primary.xml"}, {"filelists", "filelists.xml"}, {"other", "other.xml"}, {"modules", "modules.yaml"},
+		} {
+			if _, ok := files[key+"/"+f.location]; ok {
+				md.Data = append(md.Data, repodata.UpstreamData{Type: f.typ, Location: f.location})
+			}
+		}
+		in = append(in, memberInput{m: VirtualMember{
+			ID: int64(i + 1), Key: key, Name: "os/" + key, Class: "local",
+			Ref: items.RepoRef{ID: int64(i + 1), Name: qname.Repo{Project: "os", Key: key}},
+		}, index: i, md: md})
+	}
+	return vb, in
+}
+
+// onePackage adds the metadata of one package, named and identified by its member's key, to files.
+func onePackage(files memberFiles, key string) {
+	id := strings.Repeat(key, 64)
+	files[key+"/primary.xml"] = `<metadata xmlns="http://linux.duke.edu/metadata/common" packages="1"><package type="rpm"><name>` + key +
+		`</name><arch>noarch</arch><version epoch="0" ver="1" rel="1"/><checksum type="sha256" pkgid="YES">` + id +
+		`</checksum><size package="1"/><location href="p.rpm"/></package></metadata>`
+	files[key+"/filelists.xml"] = `<filelists xmlns="http://linux.duke.edu/metadata/filelists"><package pkgid="` + id + `"/></filelists>`
+	files[key+"/other.xml"] = `<otherdata xmlns="http://linux.duke.edu/metadata/other"><package pkgid="` + id + `"/></otherdata>`
+}
+
+// memberFailure is the member a merge names as the cause, and its message.
+func memberFailure(t *testing.T, err error) (member, message string) {
+	t.Helper()
+	var me *memberError
+	if !errors.As(err, &me) || me.reason != ReasonMemberInvalid {
+		t.Fatalf("%v; want the reason %s", err, ReasonMemberInvalid)
+	}
+	return me.member, me.err.Error()
+}
+
+// TestR_RPM_019_TheMembersOfARootShareTheSumOfTheirRows: two members of one package each merge at the bound of their rows' sum
+// (Q-RPM-209); one byte less, and the root fails under the name of the virtual repository, since no member alone passed the bound; a
+// member that passes it by itself is named. Three files of a few hundred bytes per member, microseconds.
+func TestR_RPM_019_TheMembersOfARootShareTheSumOfTheirRows(t *testing.T) {
+	files := memberFiles{}
+	onePackage(files, "a")
+	onePackage(files, "b")
+	// a, noarch, 0, 1, 1, sha256 and its 64 digits, p.rpm, and 256 beside them
+	const row = 256 + 85
+	lim := repodata.DefaultLimits()
+
+	lim.KeptBytes = 2 * row
+	vb, in := virtualOf(lim, files)
+	merged, _, err := vb.merge(t.Context(), "", in)
+	if err != nil || merged[repodata.Primary].Total != 2 {
+		t.Fatalf("two members at the bound: %v", err)
+	}
+
+	lim.KeptBytes--
+	vb, in = virtualOf(lim, files)
+	_, _, err = vb.merge(t.Context(), "", in)
+	if member, message := memberFailure(t, err); member != "os/all" || !strings.Contains(message, "more than 681 bytes") || !strings.Contains(message, "os/b") {
+		t.Errorf("two members past the bound together name %s: %s; want the virtual repository, the bound and where it was passed", member, message)
+	}
+
+	lim.KeptBytes = row
+	files["b/primary.xml"] = strings.Replace(files["b/primary.xml"], "p.rpm", "longer.rpm", 1)
+	vb, in = virtualOf(lim, files)
+	_, _, err = vb.merge(t.Context(), "", in)
+	if member, message := memberFailure(t, err); member != "os/b" {
+		t.Errorf("a member past the bound by itself names %s: %s; want os/b", member, message)
+	}
+}
+
+// TestR_RPM_020_AMembersDocumentIsReadWhenTheMergeComesToIt: the members' module files merge from their streams, one after the other; a
+// document that does not read names the member that holds it, and a file that is gone its member too, not the virtual repository. Bytes,
+// microseconds.
+func TestR_RPM_020_AMembersDocumentIsReadWhenTheMergeComesToIt(t *testing.T) {
+	files := memberFiles{
+		"a/modules.yaml": "---\ndocument: modulemd\ndata: {name: a}\n...\n",
+		"b/modules.yaml": "---\ndocument: modulemd\ndata: {name: b}\n...\n",
+	}
+	vb, in := virtualOf(repodata.DefaultLimits(), files)
+	out, err := vb.attached(t.Context(), "", in)
+	if err != nil || len(out) != 1 || out[0].Name != repodata.NameModules || !bytes.Equal(out[0].Body, []byte(files["a/modules.yaml"]+files["b/modules.yaml"])) {
+		t.Fatalf("merged %+v, %v", out, err)
+	}
+	files["a/modules.yaml"] = "---\ndocument: modulemd\ndata: {name: [a]}\n"
+	_, err = vb.attached(t.Context(), "", in)
+	if member, message := memberFailure(t, err); member != "os/a" || !strings.Contains(message, "name") {
+		t.Errorf("a's document that does not read names %s: %s", member, message)
+	}
+	files["a/modules.yaml"] = "---\ndocument: modulemd\ndata: {name: a}\n"
+	delete(files, "b/modules.yaml")
+	_, err = vb.attached(t.Context(), "", in)
+	if member, message := memberFailure(t, err); member != "os/b" || !strings.Contains(message, "gone") {
+		t.Errorf("b's file that is gone names %s: %s", member, message)
+	}
+}

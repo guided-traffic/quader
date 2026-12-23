@@ -2,15 +2,12 @@ package repodata
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/xml"
-	"fmt"
 	"io"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // MaxMergedBytes bounds one merged document of a virtual repository (R-RPM-020).
@@ -69,26 +66,40 @@ func (m *Merge) Chosen(member int, pkgid string) bool {
 // Count is the number of packages chosen.
 func (m *Merge) Count() int { return len(m.ids) }
 
-// keyed collects the children of a document by their key and keeps each key's first.
+// Document opens a member's document of one kind, decompressed, when the merge comes to it, so that a merge holds one member's file at
+// a time. Its error ends the merge and is returned as it is.
+type Document func() (io.Reader, error)
+
+// keyed collects the children of a document by their key and keeps each key's first. A key may be as long as what it names, so its
+// SHA-256 is kept.
 type keyed struct {
-	keys  map[string]bool
-	out   bytes.Buffer
-	limit int64
-	file  string
+	keys map[[sha256.Size]byte]struct{}
+	out  bytes.Buffer
+	file string
 }
 
-func (k *keyed) add(key string, raw []byte) error {
-	if k.keys[key] {
+func newKeyed(file string) *keyed { return &keyed{keys: map[[sha256.Size]byte]struct{}{}, file: file} }
+
+// add writes the parts of a child unless its key was added before.
+func (k *keyed) add(key string, parts ...[]byte) error {
+	sum := sha256.Sum256([]byte(key))
+	if _, dup := k.keys[sum]; dup {
 		return nil
 	}
-	k.keys[key] = true
-	if int64(k.out.Len()+len(raw)+1) > k.limit {
-		return invalid(k.file, "the merged document is larger than %d bytes", k.limit)
+	k.keys[sum] = struct{}{}
+	for _, p := range parts {
+		if k.out.Len()+len(p) > MaxMergedBytes {
+			e := invalid(k.file, "the merged document is larger than %d bytes", MaxMergedBytes)
+			e.Together = true
+			return e
+		}
+		k.out.Write(p)
 	}
-	k.out.Write(raw)
-	k.out.WriteByte('\n')
 	return nil
 }
+
+// addLine adds an element of an XML document on a line of its own.
+func (k *keyed) addLine(key string, raw []byte) error { return k.add(key, raw, []byte("\n")) }
 
 // idChild reads the text of a child element <id> of one element, its key.
 type idChild struct {
@@ -124,15 +135,19 @@ func (c *idChild) done(raw []byte) error {
 
 // MergeUpdateinfo merges the members' updateinfo documents in the members' order (R-RPM-020): the union of their update elements, an
 // id two members carry from the first.
-func MergeUpdateinfo(members []io.Reader, lim Limits) ([]byte, error) {
-	k := &keyed{keys: map[string]bool{}, limit: MaxMergedBytes, file: "updateinfo"}
+func MergeUpdateinfo(members []Document, lim Limits) ([]byte, error) {
+	k := newKeyed("updateinfo")
 	k.out.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<updates>\n")
-	for _, r := range members {
-		_, err := stream(r, rootSpec{file: "updateinfo", local: "updates", child: func(t xml.StartElement) element {
+	for _, open := range members {
+		r, err := open()
+		if err != nil {
+			return nil, err
+		}
+		_, err = stream(r, rootSpec{file: "updateinfo", local: "updates", child: func(t xml.StartElement) element {
 			if t.Name.Local != "update" {
 				return nil
 			}
-			return &idChild{name: "update", lim: lim, add: k.add}
+			return &idChild{name: "update", lim: lim, add: k.addLine}
 		}}, lim)
 		if err != nil {
 			return nil, err
@@ -144,17 +159,21 @@ func MergeUpdateinfo(members []io.Reader, lim Limits) ([]byte, error) {
 
 // MergeComps merges the members' group files in the members' order (R-RPM-020, Q-RPM-40): the union of their groups, environments
 // and categories, an id two members carry from the first, whole; of any other element (langpacks) the first member's.
-func MergeComps(members []io.Reader, lim Limits) ([]byte, error) {
-	k := &keyed{keys: map[string]bool{}, limit: MaxMergedBytes, file: "comps"}
+func MergeComps(members []Document, lim Limits) ([]byte, error) {
+	k := newKeyed("comps")
 	k.out.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
 		"<!DOCTYPE comps PUBLIC \"-//Red Hat, Inc.//DTD Comps info//EN\" \"comps.dtd\">\n<comps>\n")
-	for _, r := range members {
-		_, err := stream(r, rootSpec{file: "comps", local: "comps", child: func(t xml.StartElement) element {
+	for _, open := range members {
+		r, err := open()
+		if err != nil {
+			return nil, err
+		}
+		_, err = stream(r, rootSpec{file: "comps", local: "comps", child: func(t xml.StartElement) element {
 			switch t.Name.Local {
 			case "group", "environment", "category":
-				return &idChild{name: t.Name.Local, lim: lim, add: k.add}
+				return &idChild{name: t.Name.Local, lim: lim, add: k.addLine}
 			}
-			return &whole{key: t.Name.Local, add: k.add}
+			return &whole{key: t.Name.Local, add: k.addLine}
 		}}, lim)
 		if err != nil {
 			return nil, err
@@ -172,116 +191,3 @@ type whole struct {
 
 func (w *whole) token(int, xml.Token) error { return nil }
 func (w *whole) done(raw []byte) error      { return w.add("\x01"+w.key, raw) }
-
-// moduleDoc is what the merge reads of one YAML document of a modules file.
-type moduleDoc struct {
-	Document string `yaml:"document"`
-	Data     struct {
-		Name     any `yaml:"name"`
-		Stream   any `yaml:"stream"`
-		Version  any `yaml:"version"`
-		Context  any `yaml:"context"`
-		Arch     any `yaml:"arch"`
-		Module   any `yaml:"module"`
-		Modified any `yaml:"modified"`
-	} `yaml:"data"`
-}
-
-// key is the identity of a document by its kind (Q-RPM-39): a module stream's name, stream, version, context and arch; a default's
-// module; an obsolete's module, stream, context and time; a translation's module, stream and time; any other document its bytes.
-func (d moduleDoc) key(raw []byte) string {
-	s := func(v any) string {
-		if v == nil {
-			return ""
-		}
-		return fmt.Sprint(v)
-	}
-	switch d.Document {
-	case "modulemd":
-		return strings.Join([]string{d.Document, s(d.Data.Name), s(d.Data.Stream), s(d.Data.Version), s(d.Data.Context), s(d.Data.Arch)}, "\x00")
-	case "modulemd-defaults":
-		return d.Document + "\x00" + s(d.Data.Module)
-	case "modulemd-obsoletes":
-		return strings.Join([]string{d.Document, s(d.Data.Module), s(d.Data.Stream), s(d.Data.Context), s(d.Data.Modified)}, "\x00")
-	case "modulemd-translations":
-		return strings.Join([]string{d.Document, s(d.Data.Module), s(d.Data.Stream), s(d.Data.Modified)}, "\x00")
-	}
-	return "\x01" + string(raw)
-}
-
-// MergeModules merges the members' module metadata in the members' order (R-RPM-020, Q-RPM-39): their YAML documents one after
-// another, a document whose identity an earlier member's carries left out. Each member's file is read whole, at most
-// MaxMergedBytes, and is split at
-// its document markers; a document that is not a YAML mapping refuses the merge.
-func MergeModules(members []io.Reader, lim Limits) ([]byte, error) {
-	k := &keyed{keys: map[string]bool{}, limit: MaxMergedBytes, file: "modules"}
-	for _, r := range members {
-		data, err := untrusted.ReadAll(r, min(lim.Bytes, MaxMergedBytes))
-		if err != nil {
-			return nil, err
-		}
-		docs := splitYAML(data)
-		if len(docs) > lim.Elements {
-			return nil, invalid("modules", "more than %d documents", lim.Elements)
-		}
-		for _, raw := range docs {
-			var d moduleDoc
-			if err := yaml.Unmarshal(raw, &d); err != nil {
-				return nil, invalid("modules", "a document is not YAML of module metadata: %v", err)
-			}
-			if err := k.add(d.key(raw), append(append([]byte("---\n"), raw...), "..."...)); err != nil {
-				return nil, err
-			}
-		}
-	}
-	return k.out.Bytes(), nil
-}
-
-// splitYAML cuts a stream of YAML documents at its markers: a line "---" (or "--- " and content) starts a document, a line "..." ends
-// one. Documents of white space and comments alone are dropped.
-func splitYAML(data []byte) [][]byte {
-	var docs [][]byte
-	var cur []byte
-	flush := func() {
-		if len(bytes.TrimSpace(stripComments(cur))) > 0 {
-			docs = append(docs, cur)
-		}
-		cur = nil
-	}
-	for len(data) > 0 {
-		line := data
-		if i := bytes.IndexByte(data, '\n'); i >= 0 {
-			line, data = data[:i+1], data[i+1:]
-		} else {
-			data = nil
-		}
-		trimmed := bytes.TrimRight(line, "\r\n")
-		switch {
-		case bytes.Equal(trimmed, []byte("---")):
-			flush()
-		case bytes.HasPrefix(trimmed, []byte("--- ")):
-			flush()
-			cur = append(cur, trimmed[4:]...)
-			cur = append(cur, '\n')
-		case bytes.Equal(trimmed, []byte("...")):
-			flush()
-		default:
-			cur = append(cur, line...)
-			if !bytes.HasSuffix(line, []byte("\n")) {
-				cur = append(cur, '\n')
-			}
-		}
-	}
-	flush()
-	return docs
-}
-
-func stripComments(b []byte) []byte {
-	var out []byte
-	for line := range bytes.SplitAfterSeq(b, []byte("\n")) {
-		if t := bytes.TrimSpace(line); len(t) > 0 && t[0] != '#' {
-			out = append(out, line...)
-		}
-	}
-	return out
-}

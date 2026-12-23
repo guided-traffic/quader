@@ -20,6 +20,8 @@ var ErrInvalid = errors.New("not valid repository metadata")
 type Error struct {
 	File string
 	Rule string
+	// Together says that no single file broke the rule: the members of a merge pass a bound of the merged document.
+	Together bool
 }
 
 func (e *Error) Error() string { return "repodata: " + e.File + ": " + e.Rule }
@@ -45,12 +47,33 @@ type Limits struct {
 	StringBytes int
 	// Depth bounds the nesting of elements.
 	Depth int
+	// LocationBytes bounds the location of a package in primary.
+	LocationBytes int
+	// KeptBytes bounds what the rows of one primary keep together (PackageRow.KeptBytes, Q-RPM-209).
+	KeptBytes int64
+	// ModuleBytes and ModuleIndicators bound one YAML document of a modules file: its text, and the bytes that may begin a node of its
+	// tree (yamlscan.Indicators, Q-RPM-210).
+	ModuleBytes, ModuleIndicators int
 }
 
-// DefaultLimits are the bounds of R-RPM-016 and R-RPM-020: 2,000,000 packages per root, 4 GiB decompressed, an element of
-// 64 MiB, a token of 256 KiB, a value of 64 KiB, 64 levels.
+// The longest values of a package in primary (Q-RPM-209). An upload is held to them as well (R-RPM-004), so that the metadata Quader
+// writes read back.
+const (
+	MaxArchBytes = 64
+	// MaxVersionBytes bounds the epoch, the version and the release, each.
+	MaxVersionBytes  = 256
+	MaxLocationBytes = 1024
+)
+
+// DefaultLimits are the bounds of R-RPM-016 and R-RPM-020: 2,000,000 elements per file, 4 GiB decompressed, an element of 64 MiB, a
+// token of 256 KiB, a value of 64 KiB, 64 levels; of primary a location of 1,024 bytes and 256 MiB of rows, some 640,000 packages at
+// Fedora's lengths; of a modules file a document of 4 MiB and 100,000 indicators, where the largest of CentOS Stream 8 has 57 KB and
+// 1,700 and of Fedora 38 57 KB and 1,816 [measured 2026-12-23].
 func DefaultLimits() Limits {
-	return Limits{Bytes: 4 << 30, Elements: 2_000_000, ElementBytes: 64 << 20, TokenBytes: 256 << 10, StringBytes: 64 << 10, Depth: 64}
+	return Limits{
+		Bytes: 4 << 30, Elements: 2_000_000, ElementBytes: 64 << 20, TokenBytes: 256 << 10, StringBytes: 64 << 10, Depth: 64,
+		LocationBytes: MaxLocationBytes, KeptBytes: 256 << 20, ModuleBytes: 4 << 20, ModuleIndicators: 100_000,
+	}
 }
 
 // Decompress returns the decompressed stream of a metadata file by the extension of its location: .zst, .xz, .gz, .bz2 or none,

@@ -166,6 +166,7 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 	}
 	vb := &virtualBuild{
 		x: x, vr: vr, published: published, members: members[repo.ref.ID], allowed: map[string]map[string]bool{}, ups: map[int64]discover.Upstream{},
+		lim:  repodata.DefaultLimits(),
 		base: vr.Fingerprint + "|claims:" + claims + "|keys:" + fmt.Sprint(fingerprints(keys)),
 	}
 	for _, d := range todo {
@@ -234,6 +235,8 @@ type virtualBuild struct {
 	// allowed caches the members that may serve a name (VirtualRepos.Allowed); ups the remote members' background upstreams.
 	allowed map[string]map[string]bool
 	ups     map[int64]discover.Upstream
+	// lim bounds the reads of the members' files; the packages of a root's members share lim.KeptBytes (Q-RPM-209).
+	lim repodata.Limits
 }
 
 // root builds one root: it reads the members' repomd.xml, and merges, signs and publishes them when they or the configuration changed
@@ -411,7 +414,7 @@ func (vb *virtualBuild) data(ctx context.Context, root string, in memberInput, d
 		}
 		body = b
 	}
-	r, err := repodata.Decompress(bytes.NewReader(body), d.Location, repodata.DefaultLimits().Bytes)
+	r, err := repodata.Decompress(bytes.NewReader(body), d.Location, vb.lim.Bytes)
 	if err != nil {
 		return nil, bad(err)
 	}
@@ -439,7 +442,7 @@ func (vb *virtualBuild) keeps(ctx context.Context, m VirtualMember, name, versio
 func (vb *virtualBuild) merge(ctx context.Context, root string, inputs []memberInput) (build.Merged, []build.Attached, error) {
 	merged := build.Merged{{}, {}, {}}
 	choice := repodata.NewMerge(nil)
-	lim := repodata.DefaultLimits()
+	var kept int64
 	for _, in := range inputs {
 		d, ok := in.md.Find("primary")
 		if !ok {
@@ -450,7 +453,10 @@ func (vb *virtualBuild) merge(ctx context.Context, root string, inputs []memberI
 			return build.Merged{}, nil, err
 		}
 		var keepErr error
-		_, err = repodata.ReadPrimary(r, lim, func(p repodata.PackageRow) error {
+		_, err = repodata.ReadPrimary(r, vb.lim, func(p repodata.PackageRow) error {
+			if kept += p.KeptBytes(); kept > vb.lim.KeptBytes {
+				return nil // nothing more is kept; the read goes on, so that a member that passes the bound by itself is named
+			}
 			if !in.local() && p.LocationBase != "" {
 				return nil // a remote holds no package below another base (R-RPM-016)
 			}
@@ -471,6 +477,10 @@ func (vb *virtualBuild) merge(ctx context.Context, root string, inputs []memberI
 		if err != nil {
 			return build.Merged{}, nil, &memberError{reason: ReasonMemberInvalid, member: in.m.Name, err: err}
 		}
+		if kept > vb.lim.KeptBytes {
+			return build.Merged{}, nil, vb.together(fmt.Errorf("the packages the members of %s list together hold more than %d bytes, the most Quader merges; %s passed it",
+				rootName(root), vb.lim.KeptBytes, in.m.Name))
+		}
 	}
 	for _, k := range []repodata.Kind{repodata.Filelists, repodata.Other} {
 		if err := vb.follow(ctx, root, inputs, choice, k, merged[k]); err != nil {
@@ -479,8 +489,8 @@ func (vb *virtualBuild) merge(ctx context.Context, root string, inputs []memberI
 	}
 	for _, c := range merged {
 		c.Flush()
-		if c.Bytes > repodata.DefaultLimits().Bytes {
-			return build.Merged{}, nil, fmt.Errorf("rpm: a merged file of %s is larger than %d bytes", rootName(root), repodata.DefaultLimits().Bytes)
+		if c.Bytes > vb.lim.Bytes {
+			return build.Merged{}, nil, fmt.Errorf("rpm: a merged file of %s is larger than %d bytes", rootName(root), vb.lim.Bytes)
 		}
 	}
 	attached, err := vb.attached(ctx, root, inputs)
@@ -500,7 +510,7 @@ func (vb *virtualBuild) follow(ctx context.Context, root string, inputs []member
 		if err != nil {
 			return err
 		}
-		if _, err := repodata.ReadPackageIDs(r, k, repodata.DefaultLimits(), func(id string, raw []byte) error {
+		if _, err := repodata.ReadPackageIDs(r, k, vb.lim, func(id string, raw []byte) error {
 			if choice.Chosen(in.index, id) && !seen[id] {
 				seen[id] = true
 				out.Add(raw)
@@ -511,12 +521,14 @@ func (vb *virtualBuild) follow(ctx context.Context, root string, inputs []member
 		}
 	}
 	if len(seen) != choice.Count() {
-		return &memberError{
-			reason: ReasonMemberInvalid, member: vb.vr.Ref.Name.String(),
-			err: fmt.Errorf("the %s of the members of %s lists %d of the %d packages their primary chose", k.Type(), rootName(root), len(seen), choice.Count()),
-		}
+		return vb.together(fmt.Errorf("the %s of the members of %s lists %d of the %d packages their primary chose", k.Type(), rootName(root), len(seen), choice.Count()))
 	}
 	return nil
+}
+
+// together is a fault of a root's members taken together, which no one of them has alone: it names the virtual repository.
+func (vb *virtualBuild) together(err error) error {
+	return &memberError{reason: ReasonMemberInvalid, member: vb.vr.Ref.Name.String(), err: err}
 }
 
 // attachedTypes are the types of repomd.xml an attached document of the merge is read from, by preference: the group file plain or
@@ -533,47 +545,63 @@ func attachedTypes(name string) []string {
 	return nil
 }
 
-// attached merges the members' advisories, groups and modules of a root (R-RPM-020); a kind no member has is left out.
+// findAttached is the file a member's repomd.xml names for an attached document.
+func findAttached(md *repodata.UpstreamRepoMD, name string) (repodata.UpstreamData, bool) {
+	for _, typ := range attachedTypes(name) {
+		if d, ok := md.Find(typ); ok {
+			return d, true
+		}
+	}
+	return repodata.UpstreamData{}, false
+}
+
+// attached merges the members' advisories, groups and modules of a root (R-RPM-020); a kind no member has is left out. The merge opens one
+// member's file after the other, so one is held at a time.
 func (vb *virtualBuild) attached(ctx context.Context, root string, inputs []memberInput) ([]build.Attached, error) {
 	var out []build.Attached
 	for _, kind := range repodata.AttachedKinds() {
-		var parts []io.Reader
+		var parts []repodata.Document
+		var reading string // the member whose file the merge reads
+		var openErr error
 		for _, in := range inputs {
-			for _, typ := range attachedTypes(kind.Name) {
-				d, ok := in.md.Find(typ)
-				if !ok {
-					continue
-				}
-				r, err := vb.data(ctx, root, in, d)
-				if err != nil {
-					return nil, err
-				}
-				b, err := untrusted.ReadAll(r, repodata.MaxMergedBytes)
-				if err != nil {
-					return nil, &memberError{reason: ReasonMemberInvalid, member: in.m.Name, err: err}
-				}
-				parts = append(parts, bytes.NewReader(b))
-				break
+			d, ok := findAttached(in.md, kind.Name)
+			if !ok {
+				continue
 			}
+			parts = append(parts, func() (io.Reader, error) {
+				reading = in.m.Name
+				var r io.Reader
+				if r, openErr = vb.data(ctx, root, in, d); openErr != nil {
+					return nil, openErr
+				}
+				return untrusted.Limit(r, repodata.MaxMergedBytes), nil
+			})
 		}
 		if len(parts) == 0 {
 			continue
 		}
-		body, err := mergeAttached(kind.Name, parts)
-		if err != nil {
-			return nil, &memberError{reason: ReasonMemberInvalid, member: vb.vr.Ref.Name.String(), err: err}
+		body, err := vb.mergeAttached(ctx, kind.Name, parts)
+		var re *repodata.Error
+		switch {
+		case err == nil:
+			out = append(out, build.Attached{Name: kind.Name, Body: body})
+		case openErr != nil, ctx.Err() != nil:
+			return nil, err
+		case errors.As(err, &re) && re.Together:
+			return nil, vb.together(err)
+		default:
+			return nil, &memberError{reason: ReasonMemberInvalid, member: reading, err: err}
 		}
-		out = append(out, build.Attached{Name: kind.Name, Body: body})
 	}
 	return out, nil
 }
 
-func mergeAttached(name string, parts []io.Reader) ([]byte, error) {
+func (vb *virtualBuild) mergeAttached(ctx context.Context, name string, parts []repodata.Document) ([]byte, error) {
 	switch name {
 	case repodata.NameUpdateinfo:
-		return repodata.MergeUpdateinfo(parts, repodata.DefaultLimits())
+		return repodata.MergeUpdateinfo(parts, vb.lim)
 	case repodata.NameComps:
-		return repodata.MergeComps(parts, repodata.DefaultLimits())
+		return repodata.MergeComps(parts, vb.lim)
 	}
-	return repodata.MergeModules(parts, repodata.DefaultLimits())
+	return repodata.MergeModules(ctx, parts, vb.lim)
 }

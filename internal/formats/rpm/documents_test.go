@@ -1,11 +1,13 @@
 package rpm
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
@@ -35,6 +37,12 @@ func TestR_RPM_011_AttachedDocuments(t *testing.T) {
 
 	modules := []byte("---\ndocument: something-else\nversion: 2\n")
 	mustServe(t, h, http.MethodPut, "el10/x86_64/modules.yaml", modules, http.StatusUnprocessableEntity, "rpm_document_invalid")
+	mustServe(t, h, http.MethodPut, "el10/x86_64/modules.yaml", []byte("document: modulemd\ndata: {name: [a]}\n"), http.StatusUnprocessableEntity, "rpm_document_invalid")
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := checkDocument(ended, "modules.yaml", []byte("document: modulemd\n")); errs.KindOf(err) != errs.Unavailable {
+		t.Errorf("a request that ended while its document was read: %v; want 503, no fault of the file", err)
+	}
 	mustServe(t, h, http.MethodPut, "el10/x86_64/updateinfo.xml", comps, http.StatusUnprocessableEntity, "rpm_document_invalid")
 	mustServe(t, h, http.MethodPut, "el10/comps.xml", comps, http.StatusUnprocessableEntity, "rpm_path_depth")
 	mustServe(t, h, http.MethodPut, "el10/x86_64/sub/comps.xml", comps, http.StatusUnprocessableEntity, "rpm_path_depth")

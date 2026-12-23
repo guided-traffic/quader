@@ -142,4 +142,4 @@ Quader answers a refusal with one line `<code>: <message>`, which `curl` prints;
 | `rpm_nevra_exists` | the same name, version and architecture lie elsewhere in the folder |
 | `rpm_path_depth` | the path lies above the repository's folder depth: upload into a folder at the depth |
 | `rpm_file_name` | the file is not named as `rpmbuild` names it, `<name>-<version>-<release>.<arch>.rpm` |
-| `rpm_name_invalid`, `rpm_malformed` | the package's name or its header cannot be read |
+| `rpm_name_invalid`, `rpm_malformed` | the package's name or header is malformed or overlong |

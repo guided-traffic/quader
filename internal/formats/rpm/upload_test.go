@@ -106,7 +106,8 @@ func TestR_RPM_009_AnUploadStoresThePackageWithItsRowAndFrames(t *testing.T) {
 }
 
 // TestR_RPM_009_WhatAnUploadRefuses: a file that is no RPM, a name rpm refuses, a file name that is not the package's, a package above
-// the folder depth and a write below repodata/; nothing is stored. Milliseconds.
+// the folder depth, a write below repodata/, and an architecture and a version longer than the reader of the root's metadata takes
+// (Q-RPM-209); nothing is stored. Milliseconds.
 func TestR_RPM_009_WhatAnUploadRefuses(t *testing.T) {
 	h := newHost(t, 2)
 	good := pkg("hello", "1.0", "1", "noarch")
@@ -122,6 +123,8 @@ func TestR_RPM_009_WhatAnUploadRefuses(t *testing.T) {
 		{"an architecture that ends in a dot", "el10/x86_64/hello-1.0-1.noarch..rpm", pkg("hello", "1.0", "1", "noarch."), http.StatusUnprocessableEntity, "rpm_malformed"},
 		{"an architecture with a dot inside", "el10/x86_64/hello-1.0-1.no.arch.rpm", pkg("hello", "1.0", "1", "no.arch"), http.StatusUnprocessableEntity, "rpm_malformed"},
 		{"an architecture with a character no path takes", "el10/x86_64/hello-1.0-1.noarch.rpm", pkg("hello", "1.0", "1", "no arch"), http.StatusUnprocessableEntity, "rpm_malformed"},
+		{"an architecture of 65 bytes", "el10/x86_64/a-1-1." + strings.Repeat("a", 65) + ".rpm", pkg("a", "1", "1", strings.Repeat("a", 65)), http.StatusUnprocessableEntity, "rpm_malformed"},
+		{"a version of 257 bytes", "el10/x86_64/a-1-1.noarch.rpm", pkg("a", strings.Repeat("1", 257), "1", "noarch"), http.StatusUnprocessableEntity, "rpm_malformed"},
 		{"another file name", "el10/x86_64/world-1.0-1.noarch.rpm", good, http.StatusUnprocessableEntity, "rpm_file_name"},
 		{"a vendor's file name", "el10/x86_64/hello_current_x86_64.rpm", good, http.StatusUnprocessableEntity, "rpm_file_name"},
 		{"above the depth", "el10/hello-1.0-1.noarch.rpm", good, http.StatusUnprocessableEntity, "rpm_path_depth"},

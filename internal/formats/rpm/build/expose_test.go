@@ -91,6 +91,59 @@ func TestR_RPM_029_AnEndpointsGenerationListsWhatItExposes(t *testing.T) {
 	}
 }
 
+// TestR_RPM_029_MetadataAVirtualPublishedReadBack: a package with the longest values an upload takes, an architecture of 64 bytes at a
+// location of 1,024 (Q-RPM-209), reads through the bounds a member's primary is held to; moved to its member path below the longest
+// repository key, as a virtual repository publishes it, Expose still reads and lists it. One package of 2 KB, microseconds.
+func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
+	data := rpmtest.Build(rpmtest.Spec{Name: "a", Version: "1", Release: "1", Arch: strings.Repeat("a", repodata.MaxArchBytes), Summary: "s"})
+	p, err := rpmfile.Read(t.Context(), bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(data)
+	e, err := repodata.Render(p, repodata.Facts{
+		PkgID: hex.EncodeToString(sum[:]), Size: int64(len(data)), FileTime: 1, Href: strings.Repeat("b", repodata.MaxLocationBytes-len(".rpm")) + ".rpm",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	local, err := build.Render([]build.Frames{e.Compress()}, nil, time.Unix(1, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	merged := build.Merged{{}, {}, {}}
+	body, location, err := sourceOf(t, local)(repodata.Primary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := repodata.Decompress(body, location, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := repodata.ReadPrimary(r, repodata.DefaultLimits(), func(p repodata.PackageRow) error {
+		merged[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+p.Location))
+		return nil
+	}); err != nil || n != 1 {
+		t.Fatalf("a member with the longest values: %d packages, %v", n, err)
+	}
+	merged[repodata.Filelists].Add(e.Filelists)
+	merged[repodata.Other].Add(e.Other)
+	for _, c := range merged {
+		c.Flush()
+	}
+	virtual, err := build.RenderMerged(merged, nil, time.Unix(1, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := build.Expose(sourceOf(t, virtual), func(p repodata.PackageRow) bool { return len(p.Location) == 1024+8+64+1 })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := unzstd(t, files[0].Body); !strings.Contains(text, `packages="1"`) {
+		t.Errorf("the cut of the virtual's metadata does not list the package: %s", text)
+	}
+}
+
 // exposeFrames renders the stored frames of packages of the specs, noarch, under their file names.
 func exposeFrames(t *testing.T, specs ...rpmtest.Spec) []build.Frames {
 	t.Helper()

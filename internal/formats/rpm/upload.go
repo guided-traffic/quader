@@ -250,9 +250,19 @@ func (f *Format) read(ctx context.Context, sp formats.Spooled, rp rpmPath, root,
 
 // checkVersion refuses a version, release or architecture that would make the file name split at another place than the header's
 // (R-RPM-004, Q-RPM-208): empty, starting with a dot, or holding a hyphen or a slash, and an architecture of anything but letters, digits
-// and underscores, since the name's last dot is where its architecture begins.
+// and underscores, since the name's last dot is where its architecture begins. It also refuses one longer than the reader of a primary
+// takes (Q-RPM-209): the root's metadata would not read back.
 func checkVersion(pkg *rpmfile.Package) error {
-	for _, f := range []struct{ tag, v string }{{"VERSION", pkg.Version}, {"RELEASE", pkg.Release}, {"ARCH", pkg.Arch}} {
+	for _, f := range []struct {
+		tag, v string
+		max    int
+	}{
+		{"VERSION", pkg.Version, repodata.MaxVersionBytes}, {"RELEASE", pkg.Release, repodata.MaxVersionBytes}, {"ARCH", pkg.Arch, repodata.MaxArchBytes},
+	} {
+		if len(f.v) > f.max {
+			return errs.E(errs.Unprocessable, errs.CodeRPMMalformed,
+				"The file is not an RPM package Quader reads: rpm package: header: the "+f.tag+" has "+strconv.Itoa(len(f.v))+" bytes, more than "+strconv.Itoa(f.max)+".")
+		}
 		if f.v == "" || strings.ContainsAny(f.v, "-/") || strings.HasPrefix(f.v, ".") {
 			return errs.E(errs.Unprocessable, errs.CodeRPMMalformed,
 				"The file is not an RPM package Quader reads: rpm package: header: the "+f.tag+" "+strconv.Quote(f.v)+" is empty, starts with a dot or holds a hyphen or a slash.")

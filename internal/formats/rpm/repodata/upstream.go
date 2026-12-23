@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"io"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -141,6 +142,15 @@ type PackageRow struct {
 	LocationSpan [2]int
 }
 
+// rowBytes is what a row costs beside its texts: the strings' headers, the checksum and the slots of the lists and maps that keep it.
+const rowBytes = 256
+
+// KeptBytes is what a reader that keeps the row's values holds of it: the texts, and rowBytes.
+func (p PackageRow) KeptBytes() int64 {
+	return rowBytes + int64(len(p.Name)+len(p.Arch)+len(p.EVR.Epoch)+len(p.EVR.Version)+len(p.EVR.Release)+
+		len(p.ChecksumType)+len(p.Checksum)+len(p.Location)+len(p.LocationBase))
+}
+
 // Relocate returns a package element of primary whose location names href instead (R-RPM-019): the start tag of its location becomes
 // one with href alone, an xml:base and any other attribute dropped, and every other byte stays as the member served it (Q-RPM-38).
 func Relocate(raw []byte, span [2]int, href string) []byte {
@@ -163,17 +173,24 @@ func Relocate(raw []byte, span [2]int, href string) []byte {
 }
 
 // ReadPrimary reads an upstream's decompressed primary element by element within lim and calls fn with each package, in the
-// file's order. A package without a valid name, a version, a known checksum or a location inside the root is refused, and so is the
-// whole file: the remote keeps its previous rows (R-RPM-016). It returns the number of packages.
+// file's order. A package without a valid name, a version, a known checksum or a location inside the root is refused, one that names an
+// element twice too, and so is the whole file: the remote keeps its previous rows (R-RPM-016). Whoever keeps the rows holds at most
+// lim.KeptBytes of them: the package that passes it refuses the file (Q-RPM-209). It returns the number of packages.
 func ReadPrimary(r io.Reader, lim Limits, fn func(PackageRow) error) (int, error) {
-	n := 0
+	n, kept := 0, int64(0)
 	_, err := stream(r, rootSpec{
 		file: "primary", space: NSCommon, local: "metadata", prefixes: map[string]string{"rpm": NSRPM}, childSpace: NSCommon,
 		child: func(t xml.StartElement) element {
 			if t.Name.Local != "package" {
 				return nil
 			}
-			return &primaryRow{lim: lim, fn: func(p PackageRow) error { n++; return fn(p) }}
+			return &primaryRow{lim: lim, fn: func(p PackageRow) error {
+				n++
+				if kept += p.KeptBytes(); kept > lim.KeptBytes {
+					return invalid("primary", "the values of its packages hold more than %d bytes", lim.KeptBytes)
+				}
+				return fn(p)
+			}}
 		},
 	}, lim)
 	return n, err
@@ -187,6 +204,25 @@ type primaryRow struct {
 	cur  string
 	text strings.Builder
 	rpm  bool
+	// seen says which of onceElements the package named.
+	seen [len(onceElements)]bool
+}
+
+// onceElements are the elements of a package whose value Quader decides on; a package names each once.
+var onceElements = [...]string{"name", "arch", "version", "checksum", "size", "location"}
+
+// once refuses a second element of onceElements: one reader would take the first and another the last, and Relocate rewrites one
+// location alone.
+func (p *primaryRow) once(name string) error {
+	i := slices.Index(onceElements[:], name)
+	if i < 0 {
+		return nil
+	}
+	if p.seen[i] {
+		return invalid("primary", "a package names its %s twice", name)
+	}
+	p.seen[i] = true
+	return nil
 }
 
 func (p *primaryRow) token(depth int, tok xml.Token) error {
@@ -200,6 +236,9 @@ func (p *primaryRow) token(depth int, tok xml.Token) error {
 		}
 		p.cur = t.Name.Local
 		p.text.Reset()
+		if err := p.once(p.cur); err != nil {
+			return err
+		}
 		switch p.cur {
 		case "version":
 			p.row.EVR = rpmver.EVR{Epoch: attr(t, "epoch"), Version: attr(t, "ver"), Release: attr(t, "rel")}
@@ -253,9 +292,19 @@ func (p *primaryRow) done(raw []byte) error {
 		forbidden(r.EVR.Release) || forbidden(r.EVR.Epoch) {
 		return invalid("primary", "a package without a valid name, arch or version")
 	}
-	for _, s := range []string{r.Arch, r.EVR.Epoch, r.EVR.Version, r.EVR.Release, r.Location, r.LocationBase} {
-		if len(s) > p.lim.StringBytes {
-			return invalid("primary", "a value is longer than %d bytes", p.lim.StringBytes)
+	for _, v := range []struct {
+		what, text string
+		max        int
+	}{
+		{"arch", r.Arch, MaxArchBytes},
+		{"epoch", r.EVR.Epoch, MaxVersionBytes},
+		{"version", r.EVR.Version, MaxVersionBytes},
+		{"release", r.EVR.Release, MaxVersionBytes},
+		{"location", r.Location, p.lim.LocationBytes},
+		{"base of the location", r.LocationBase, p.lim.StringBytes},
+	} {
+		if len(v.text) > v.max {
+			return invalid("primary", "the %s of %s is longer than %d bytes", v.what, r.Name, v.max)
 		}
 	}
 	if !validChecksum(r.ChecksumType, r.Checksum) {

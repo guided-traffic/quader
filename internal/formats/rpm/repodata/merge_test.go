@@ -44,10 +44,10 @@ func TestR_RPM_019_MergeChoosesByNEVRAAndClaims(t *testing.T) {
 	}
 }
 
-func readers(docs ...string) []io.Reader {
-	var rs []io.Reader
+func readers(docs ...string) []repodata.Document {
+	var rs []repodata.Document
 	for _, d := range docs {
-		rs = append(rs, strings.NewReader(d))
+		rs = append(rs, func() (io.Reader, error) { return strings.NewReader(d), nil })
 	}
 	return rs
 }
@@ -142,7 +142,7 @@ document: modulemd-defaults
 version: 1
 data: {module: nodejs, stream: 22}
 `
-	out, err := repodata.MergeModules(readers(a, b), repodata.DefaultLimits())
+	out, err := repodata.MergeModules(t.Context(), readers(a, b), repodata.DefaultLimits())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ data: {module: nodejs, stream: 22}
 	if strings.Join(kinds, " ") != "modulemd:20 modulemd-defaults:20 modulemd:22" {
 		t.Errorf("documents %v:\n%s", kinds, out)
 	}
-	if _, err := repodata.MergeModules(readers("---\n- a list\n"), repodata.DefaultLimits()); !errors.Is(err, repodata.ErrInvalid) {
+	if _, err := repodata.MergeModules(t.Context(), readers("---\n- a list\n"), repodata.DefaultLimits()); !errors.Is(err, repodata.ErrInvalid) {
 		t.Errorf("a document that is no mapping: %v", err)
 	}
 }

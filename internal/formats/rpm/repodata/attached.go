@@ -2,10 +2,9 @@ package repodata
 
 import (
 	"bytes"
+	"context"
 	"encoding/xml"
 	"io"
-
-	"go.yaml.in/yaml/v3"
 
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -45,20 +44,11 @@ func AttachedKindOf(name string) (AttachedKind, bool) {
 	return AttachedKind{}, false
 }
 
-// moduleKind reports whether a document of a modules.yaml is one it may hold: a module stream, its defaults, its obsoletes and its
-// translations, the kinds the merge of a virtual repository keys (Q-RPM-39).
-func moduleKind(document string) bool {
-	switch document {
-	case "modulemd", "modulemd-defaults", "modulemd-obsoletes", "modulemd-translations":
-		return true
-	}
-	return false
-}
-
 // CheckAttached holds an attached document to its kind (R-RPM-011) with the readers the merge of a virtual repository runs over it
 // (R-RPM-020), so every document a local root serves merges: a group file is well-formed XML whose root element is comps, an advisory
-// file one whose root element is updates, a module file YAML documents each of a module kind. data is bounded by the caller.
-func CheckAttached(name string, data []byte, lim Limits) error {
+// file one whose root element is updates, a module file YAML documents each of a module kind. data is bounded by the caller. The end of
+// ctx and the memory guard's refusal pass through.
+func CheckAttached(ctx context.Context, name string, data []byte, lim Limits) error {
 	switch name {
 	case NameComps:
 		_, err := stream(bytes.NewReader(data), rootSpec{file: "comps", local: "comps", child: func(xml.StartElement) element { return nil }}, lim)
@@ -67,23 +57,16 @@ func CheckAttached(name string, data []byte, lim Limits) error {
 		_, err := stream(bytes.NewReader(data), rootSpec{file: "updateinfo", local: "updates", child: func(xml.StartElement) element { return nil }}, lim)
 		return err
 	case NameModules:
-		docs := splitYAML(data)
-		if len(docs) == 0 {
+		n, err := eachModule(ctx, bytes.NewReader(data), lim, func(m module, _ []byte) error {
+			if !m.known {
+				return invalid("modules", "a document of the kind %.64q, not modulemd, modulemd-defaults, modulemd-obsoletes or modulemd-translations", m.kind)
+			}
+			return nil
+		})
+		if err == nil && n == 0 {
 			return invalid("modules", "no YAML document")
 		}
-		if len(docs) > lim.Elements {
-			return invalid("modules", "more than %d documents", lim.Elements)
-		}
-		for _, raw := range docs {
-			var d moduleDoc
-			if err := yaml.Unmarshal(raw, &d); err != nil {
-				return invalid("modules", "a document is not YAML of module metadata: %v", err)
-			}
-			if !moduleKind(d.Document) {
-				return invalid("modules", "a document of the kind %q, not modulemd, modulemd-defaults, modulemd-obsoletes or modulemd-translations", d.Document)
-			}
-		}
-		return nil
+		return err
 	}
 	return invalid(name, "not an attached document of a root")
 }

@@ -114,7 +114,7 @@ func (f *Format) handleDocumentPut(ctx context.Context, rq *formats.Request, w h
 	if err != nil {
 		return refusal(err)
 	}
-	if err := checkDocument(name, body); err != nil {
+	if err := checkDocument(ctx, name, body); err != nil {
 		return err
 	}
 	var created bool
@@ -205,17 +205,13 @@ func sameDepth(ctx context.Context, st Store, tx formats.Tx, repoID int64, depth
 }
 
 // checkDocument holds an attached document to its kind (R-RPM-011): what the merge of a virtual repository reads of it reads.
-func checkDocument(name string, body []byte) error {
-	err := repodata.CheckAttached(name, body, repodata.DefaultLimits())
-	if err == nil {
-		return nil
-	}
-	detail := err.Error()
+func checkDocument(ctx context.Context, name string, body []byte) error {
+	err := repodata.CheckAttached(ctx, name, body, repodata.DefaultLimits())
 	var re *repodata.Error
 	if errors.As(err, &re) {
-		detail = re.Rule
+		return errs.E(errs.Unprocessable, errs.CodeRPMDocumentInvalid, "The file is no "+name+" Quader takes: "+re.Rule+".")
 	}
-	return errs.E(errs.Unprocessable, errs.CodeRPMDocumentInvalid, "The file is no "+name+" Quader takes: "+detail+".")
+	return refusal(err)
 }
 
 // documentDepth refuses an attached document that does not lie directly in a root of the folder depth.

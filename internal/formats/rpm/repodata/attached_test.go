@@ -35,7 +35,7 @@ func TestR_RPM_011_CheckAttached(t *testing.T) {
 		{repodata.NameModules, "", false},
 		{"other.xml", `<comps/>`, false},
 	} {
-		err := repodata.CheckAttached(c.name, []byte(c.doc), lim)
+		err := repodata.CheckAttached(t.Context(), c.name, []byte(c.doc), lim)
 		if c.ok != (err == nil) || (err != nil && !errors.Is(err, repodata.ErrInvalid)) {
 			t.Errorf("CheckAttached(%s, %q) = %v; want ok %v", c.name, c.doc, err, c.ok)
 		}

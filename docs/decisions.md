@@ -22568,10 +22568,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-102 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+104 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 102 questions</summary>
+<summary>Q-RPM: 104 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22677,6 +22677,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-206](spec/formats/rpm.md#q-rpm-206--the-joined-paths-of-a-packages-file-list-have-at-most-64-mib) | The joined paths of a package's file list have at most 64 MiB | Decided by the development agent on 2026-12-23 | (b), refused with `422` `rpm_malformed`. | — |
 | [Q-RPM-207](spec/formats/rpm.md#q-rpm-207--the-reader-of-a-package-charges-its-header-its-lists-and-its-paths-until-the-request-ends) | The reader of a package charges its header, its lists and its paths, until the request ends | Decided by the development agent on 2026-12-23 | (b) As (a), and the lists by the counts of the index before they are read | — |
 | [Q-RPM-208](spec/formats/rpm.md#q-rpm-208--an-uploaded-packages-architecture-is-of-letters-digits-and-underscores) | An uploaded package's architecture is of letters, digits and underscores | Decided by the development agent on 2026-12-23 | (a) Letters, digits and `_`, else `422` `rpm_malformed`. | — |
+| [Q-RPM-209](spec/formats/rpm.md#q-rpm-209--what-the-rows-of-a-primary-keep-is-bounded-by-their-sum) | What the rows of a `primary` keep is bounded by their sum | Decided by the development agent on 2026-12-23 | (a). | — |
+| [Q-RPM-210](spec/formats/rpm.md#q-rpm-210--a-modules-file-is-read-one-bounded-document-at-a-time) | A modules file is read one bounded document at a time | Decided by the development agent on 2026-12-23 | (a). | — |
 
 </details>
 

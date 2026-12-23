@@ -252,6 +252,8 @@ Built (RPM-3): `Compare`, `ParseEVR`, `CompareEVR`, `EVR.String` and `ValidName`
 - **The architecture** is a property of the file (`rpm.arch`), not part of the version: `x86_64`, `aarch64`, `noarch`, `src` and every
   other value the header names. A version's page lists its files per architecture. A published package's architecture is of letters,
   digits and `_` ([Q-RPM-208](#q-rpm-208--an-uploaded-packages-architecture-is-of-letters-digits-and-underscores)).
+- **Lengths.** An architecture has at most 64 bytes, a version and a release at most 256 each, in an upload and in an upstream's `primary`
+  ([Q-RPM-209](#q-rpm-209--what-the-rows-of-a-primary-keep-is-bounded-by-their-sum)).
 
 Acceptance criteria:
 
@@ -422,11 +424,10 @@ sequenceDiagram
 - **The file name is rpm's** (Q-RPM-42): `<name>-<version>-<release>.<arch>.rpm` of the header, `<arch>` `src` for a source package,
   the epoch never part of it, as `rpmbuild` names the files it writes. Any other name answers `422` `rpm_file_name` and names the file
   name the package needs, so the path says which package it holds before its body is read.
-- **What is checked**, each a `422` with its code and nothing stored: the file is an RPM (R-RPM-003, `rpm_malformed`; a version,
-  release or architecture with `-` or `/`, starting with `.` or empty is no RPM either, nor is an architecture of other characters than
-  R-RPM-004's), its name is valid (R-RPM-004,
-  `rpm_name_invalid`), the file name is the header's (`rpm_file_name`), and the path lies at the depth or below (R-RPM-002,
-  `rpm_path_depth`); a path below `repodata/` answers `409` `generated_item`.
+- **What is checked**, each a `422` with its code and nothing stored: the file is an RPM (R-RPM-003, `rpm_malformed`; a version, release or
+  architecture with `-` or `/`, starting with `.` or empty is no RPM either, nor is one longer than R-RPM-004's lengths or an architecture
+  of other characters than its), its name is valid (R-RPM-004, `rpm_name_invalid`), the file name is the header's (`rpm_file_name`), and the
+  path lies at the depth or below (R-RPM-002, `rpm_path_depth`); a path below `repodata/` answers `409` `generated_item`.
 - **Source packages** (`.src.rpm`, arch `src`) are taken and indexed as `createrepo_c` indexes them (Q-RPM-17).
 - **The answer** is `201` with a JSON object of the package: `path`, `root`, `nevra`, `name`, `evr`, `arch`, `sha256`, `size` and
   `changeSeq`, the root's `change_seq` the upload raised; `200` with the same object for a repeat (R-RPM-010). The metadata follow within
@@ -437,8 +438,9 @@ sequenceDiagram
 
 Acceptance criteria:
 
-- Unit (`formats/rpm`): a text file at a package's path answers `422` `rpm_malformed`, a package whose architecture holds a dot too; a package under another name `422`
-  `rpm_file_name` naming its own; `PUT el10/x86_64/repodata/hello-1.0-1.noarch.rpm` answers `409`.
+- Unit (`formats/rpm`): a text file at a package's path answers `422` `rpm_malformed`, a package whose architecture holds a dot or has 65
+  bytes and one whose version has 257 too; a package under another name `422` `rpm_file_name` naming its own;
+  `PUT el10/x86_64/repodata/hello-1.0-1.noarch.rpm` answers `409`.
 - Integration `rpmlocal`: the `PUT` of a package under its own name (the request `curl -T` sends to a URL ending in `/`) answers `201`,
   writes its row with its entries and its properties, and marks its root; a reader without credentials gets `401`, one without
   `deploy` `403`.
@@ -468,7 +470,8 @@ Priority: **P2** · Covers: PKG-RPM-007, PKG-RPM-008
 Built (2026-12-17, package RPM-5): the routes `rpm.document.get`, `rpm.document.put` and `rpm.document.delete` of
 [documents.go](../../../internal/formats/rpm/documents.go), `CheckAttached` of [attached.go](../../../internal/formats/rpm/repodata/attached.go),
 the table `rpm_root_files` (Q-RPM-44); unit `TestR_RPM_011_*`, integration
-`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`.
+`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. Built (2026-12-23, package SRF-RPMMETA-1): the bounds of a module
+document, `eachModule` of [modules.go](../../../internal/formats/rpm/repodata/modules.go).
 
 A root of a local repository may hold one file of each kind beside its packages, uploaded by `PUT` at a fixed name below the root
 (Q-RPM-16):
@@ -476,13 +479,16 @@ A root of a local repository may hold one file of each kind beside its packages,
 | `PUT <repo>/<root>/…` | Type in `repomd.xml` | What it is | Checked |
 |---|---|---|---|
 | `comps.xml` | `group` and `group_zst` | the groups and environments `dnf group install` reads | well-formed XML whose root element is `comps` |
-| `modules.yaml` | `modules` | module streams and defaults (RHEL 8 and 9) | YAML documents, each with `document: modulemd`, `modulemd-defaults`, `modulemd-obsoletes` or `modulemd-translations` (Q-RPM-48) |
+| `modules.yaml` | `modules` | module streams and defaults (RHEL 8 and 9) | YAML documents, each with `document: modulemd`, `modulemd-defaults`, `modulemd-obsoletes` or `modulemd-translations` (Q-RPM-48), within the bounds below |
 | `updateinfo.xml` | `updateinfo` | advisories, read by `dnf updateinfo` and `dnf upgrade --security` | well-formed XML whose root element is `updates` |
 
 - Each at most 16 MiB (`MaxDocumentBytes`); a new upload replaces the root's file (a document, not a package: no "once"), a `DELETE`
   removes it; either rebuilds the root. Quader does not check the file against the packages: a group may name a package the root lacks,
   as `createrepo_c -g` allows. A file that fails its check answers `422` `rpm_document_invalid`; a file at a path above the depth
   `422` `rpm_path_depth`.
+- **A document of `modules.yaml`** has at most 4 MiB and 100,000 YAML indicators, counted before it is parsed and charged to the memory
+  guard, and its kind and identity (Q-RPM-39) are plain values
+  ([Q-RPM-210](#q-rpm-210--a-modules-file-is-read-one-bounded-document-at-a-time)).
 - **Who.** `PUT` needs `deploy` on the repository, `DELETE` `delete`; `GET` and `HEAD` are a reader's, served as uploaded with an
   `ETag` of its SHA-256 and `Cache-Control: private, no-cache`.
 - **The answer** of a `PUT` is `201` for a new file and `200` for a replaced one, with a JSON object: `path`, `root`, `sha256`, `size` and
@@ -491,9 +497,10 @@ A root of a local repository may hold one file of each kind beside its packages,
 
 Acceptance criteria:
 
-- Unit (`rpm/repodata`, `formats/rpm`, `rpm/build`): `CheckAttached` takes each kind and refuses another root element, broken XML, a
-  module document of another kind and an empty module file; the routes answer `201`, `200`, `204` and `422 rpm_document_invalid`; a
-  generation names `group`, `group_zst`, `modules` and `updateinfo` with their checksums.
+- Unit (`rpm/repodata`, `formats/rpm`, `rpm/build`): `CheckAttached` takes each kind and refuses another root element, broken XML, a module
+  document of another kind and an empty module file; a module document of 200,000 list entries is refused before a tree is built or charged,
+  one that names 5,000 artifacts passes, one whose name is a mapping is refused; the routes answer `201`, `200`, `204` and
+  `422 rpm_document_invalid`; a generation names `group`, `group_zst`, `modules` and `updateinfo` with their checksums.
 - Integration `rpmlocal`: after `PUT comps.xml` the root's `repomd.xml` names `group` and `group_zst` and their checksums match;
   `PUT modules.yaml` with a document of another kind answers `422`; a `DELETE` of `updateinfo.xml` removes its `data` element in the
   next generation.
@@ -695,7 +702,7 @@ of a cached package of [remote_fill.go](../../../internal/formats/rpm/remote_fil
 catalogue's roots as levels and Read the index of a root, [read_index.go](../../../internal/formats/rpm/read_index.go) and `ReadRemoteRoot`
 of [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-101); unit `TestR_CUR_007_*` of
 [catalogue_read_test.go](../../../internal/formats/rpm/catalogue_read_test.go), the subtest `R-CUR-007 a first lookup names the root …` of
-`rpmremote`.
+`rpmremote`. Built (2026-12-23, package SRF-RPMMETA-1): the lengths, the sum of the rows and each element once, in `ReadPrimary`.
 
 - **Periods** (Q-RPM-19): `repomd.xml` and its `.asc` are metadata of the remote's period (600 s); a metadata file whose name carries
   its SHA-256 and every package are immutable; any other file (a metadata file of an older upstream without hashes in its name, a key
@@ -704,15 +711,19 @@ of [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-10
   served from it; a metadata file a stored `repomd.xml` names is held to the `checksum` it names, a hashed one also to its name's
   SHA-256, or SHA-512 as openSUSE names its files (`502` `upstream_integrity_mismatch` and nothing stored otherwise, Q-RPM-56,
   Q-RPM-64).
-- **The parse.** When a root's `repomd.xml` changes, a job (`rpm-remote-parse`, keyed `parse:<repository id>`) reads that root's
-  `primary` once, streaming and bounded (R-RPM-003's string bounds; 2,000,000 packages per root, 4 GiB decompressed, a dictionary or
-  window of 64 MiB ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)),
-  a token 256 KiB, a package element 64 MiB; Q-RPM-38), into rows: name, `<EVR>`, arch,
-  `location href`, size and SHA-256 of each package. The rows serve the package lists and pages, the shadowing check, the advisories
-  and the digest check of a package's fill: a package the rows name is held to their checksum (SHA-1, SHA-256 or SHA-512; `502`
+- **The parse.** When a root's `repomd.xml` changes, a job (`rpm-remote-parse`, keyed `parse:<repository id>`) reads that root's `primary`
+  once, streaming and bounded (R-RPM-003's string bounds, R-RPM-004's lengths and a location of 1,024 bytes; 4 GiB decompressed, a
+  dictionary or window of 64 MiB
+  ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), a token 256 KiB,
+  a package element 64 MiB; Q-RPM-38), into rows: name, `<EVR>`, arch, `location href`, size and SHA-256 of each package. The rows of a root
+  hold at most 256 MiB, some 640,000 packages at the lengths of Fedora's
+  ([Q-RPM-209](#q-rpm-209--what-the-rows-of-a-primary-keep-is-bounded-by-their-sum)). A package names its `name`, `arch`, `version`,
+  `checksum`, `size` and `location` once each: of two, a client might take the one Quader did not decide on. A `primary` that breaks a bound
+  or a rule is refused whole and the root keeps its previous rows. The rows serve the package lists and pages, the shadowing check, the
+  advisories and the digest check of a package's fill: a package the rows name is held to their checksum (SHA-1, SHA-256 or SHA-512; `502`
   `upstream_integrity_mismatch` otherwise); one they do not name yet is stored, and the parse that names it removes it when its SHA-256
-  differs (H-4120). The parse fetches `primary` through the remote, so it is held to its name and the snapshot; the rows of a root change
-  in one transaction (Q-RPM-57). `filelists` and `other` are passed through and not parsed.
+  differs (H-4120). The parse fetches `primary` through the remote, so it is held to its name and the snapshot; the rows of a root change in
+  one transaction (Q-RPM-57). `filelists` and `other` are passed through and not parsed.
 - **A cached package is a version** of its package (Q-RPM-59): the `<EVR>` the rows name for its path, else the one its file name says.
 - **Cost** [I]: Fedora 43's `Everything` tree lists 77,664 packages in a `primary` of 191 MB uncompressed, 16 MB as zstd [V-live]; its
   parse reads those 16 MB once per change of the tree and writes 77,664 rows of about 150 bytes.
@@ -729,6 +740,8 @@ Acceptance criteria:
 
 - Unit (`formats/rpm`, `TestR_RPM_016_*`): a hashed metadata file is held to its name and the snapshot, a package to its row; a stored
   package becomes the row's version, and goes with its file.
+- Unit (`rpm/repodata`, `TestR_RPM_016_*`): each length at its bound reads and refuses the file one byte above it; a second of each element
+  and the package that passes the sum refuse it.
 - Integration `rpmremote`: a package whose bytes differ from the SHA-256 `primary` names answers `502` and is not stored; a changed
   `repomd.xml` at the stub is served after the period and parsed once; the remote's package list shows the stub's packages before any
   was fetched.
@@ -911,7 +924,9 @@ flowchart LR
   `404`. At most 256 roots per virtual. A root of `rpm.paths` that no member has publishes an empty generation, and a remote member's
   upstream that lacks it is recorded as lacking it (Q-RPM-70).
 - **The merge.** For each root, the members' packages in the members' order; a `<NEVRA>` comes from the first member that has it, so a
-  local package shadows a remote's of the same `<NEVRA>`; `filelists` and `other` follow `primary`'s choice by `pkgid` (Q-RPM-25).
+  local package shadows a remote's of the same `<NEVRA>`; `filelists` and `other` follow `primary`'s choice by `pkgid` (Q-RPM-25). The
+  members of a root, local ones included, share the 256 MiB of rows of R-RPM-016, some eight repositories of the size of Fedora's
+  `Everything`; past them the root fails with `member_invalid` and keeps its generation (Q-RPM-209).
 - **Member paths.** Every package's `location href` becomes `members/<memberKey>/<the member's href>`, below the root, so a client
   asks `<root>/members/<memberKey>/<href>` (Q-RPM-66); its other bytes stay the member's. Such a path resolves on that member, which must
   be an active member of the virtual (`404` otherwise), with the virtual's patterns, pins and claims, the member's read rule and a remote
@@ -933,11 +948,14 @@ Acceptance criteria:
   `rpm.paths`) serves both roots; a `<NEVRA>` both hold comes from the local; a claimed name hides the remote's; a package read at its
   member path equals the member's bytes; with `cacheFillAction` `deploy`, a reader who may not fill reads metadata that list the local
   package and the remote's cached one, not its uncached one, verify with the virtual's key and name the merged `updateinfo`.
+- Unit (`formatdata/rpm`): two members past the shared bound fail the root under the virtual repository's name, a member past it alone
+  under its own.
 
 ### R-RPM-020 · Virtual: advisories, groups and modules are merged
 Priority: **P2** · Covers: PKG-RPM-015
 
-Built (RPM-3: `MergeUpdateinfo`, `MergeComps` and `MergeModules` of [merge.go](../../../internal/formats/rpm/repodata/merge.go), unit
+Built (RPM-3: `MergeUpdateinfo` and `MergeComps` of [merge.go](../../../internal/formats/rpm/repodata/merge.go), `MergeModules` of
+[modules.go](../../../internal/formats/rpm/repodata/modules.go), unit
 `TestR_RPM_020_*`; 2026-12-17, package RPM-8: the build that runs them, `attached` of
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go)); integration `rpmvirtual`.
 
@@ -952,12 +970,14 @@ Unlike the catalogue's merge (PKG-RPM-015 leaves advisories out), a virtual merg
 
 - Without `modules`, dnf on RHEL 8 and 9 would treat a remote's modular packages as ordinary ones and pick the newest stream's [I];
   merging them keeps the client's stream choice.
-- Each merged file is bounded by the sum of the members' files and 256 MiB. A member's element is copied byte for byte (Q-RPM-38).
+- Each merged file and each member's file has at most 256 MiB. A member's element is copied byte for byte (Q-RPM-38); its files are read
+  one after the other, a modules file within R-RPM-011's bounds of a document (Q-RPM-210).
 
 Acceptance criteria:
 
 - Integration `rpmvirtual`: a virtual over two members with an `updateinfo` each names both members' advisories once; a module
   document of the stub's root is present in the virtual's `modules`.
+- Unit (`rpm/repodata`): `stream: 1.10` and `stream: 1.1` are two streams, `20` and `"20"` one; a document of an unknown kind is kept once.
 
 ### R-RPM-021 · Virtual: its own key, the build and the refresh
 Priority: **P2** · Covers: PKG-RPM-013, PKG-RPM-015
@@ -977,7 +997,8 @@ repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/f
   `Everything`, 1.2 GB uncompressed, takes seconds of CPU [I]).
 - **A member that fails** with a stored copy contributes it; one without fails the build, which keeps the previous generation (Q-DEB-21's
   rule): the root reads `failed` with the reason `member_unavailable` (an upstream that could not be asked, retried) or `member_invalid`
-  (metadata that do not read or do not hold to their checksums, rebuilt by the member's next change). `member_withheld` is a local member
+  (metadata that do not read, do not hold to their checksums or pass a bound together, rebuilt by the member's next change; the log names
+  the member, or the virtual where no member is at fault alone). `member_withheld` is a local member
   whose metadata are withheld after a restore (Q-ARCH-1534): the member's build queues this one again.
 - **Inputs.** A root records the fingerprint of what its merge read: the virtual's configuration and its members', the claims, the
   signing keys and each member's `repomd.xml`. A build whose inputs did not change publishes nothing and records the check (Q-RPM-68), so
@@ -1243,7 +1264,8 @@ flowchart LR
   `other` are cut from the root's published generation at the request, and a `repomd.xml` naming them is signed with the repository's key
   (Q-RPM-93). Each generation the retention keeps (R-RPM-012) is cut the same way, so a client in the middle of an update finds its files.
   The attached documents (`comps`, `updateinfo`, `modules`) and any other file of a tree answer `404` there. A virtual's member path is
-  decided on the member row's `<EVR>`, its epoch included.
+  decided on the member row's `<EVR>`, its epoch included. The cut reads what Quader published: a location of up to 1,097 bytes, a member's
+  1,024 below `members/<memberKey>/`, and up to 2,000,000 packages, of which it keeps the checksums alone (Q-RPM-209).
 - **A member the caller may not fill**, every remote member on an endpoint that does not fill (`cache_fill: false`, the default of a
   further endpoint, R-EP-019). A virtual's cut lists such a member's package only where the member caches the file at its member path,
   with the SHA-256 the package element names, so every package it lists can be downloaded there (R-EP-018, Q-RPM-96, Q-RPM-98); a local
@@ -1965,7 +1987,8 @@ refuses two defaults of one module that name different streams [I].
 | (a) A default by its module, an obsolete by module, stream, context and time, a translation by module, stream and time, each from the first member; any other document kept unless its bytes repeat (chosen) | The first member decides a module's default stream, as it decides a package; no conflict reaches the client | A local member's default overrides the distribution's for every client of the virtual |
 | (b) Every document of every member | Nothing chosen | Two defaults of one module break `dnf module` for the whole virtual |
 
-**Choice:** (a). **Applied in the spec:** R-RPM-020.
+**Choice:** (a). The values are compared as they are written ([Q-RPM-210](#q-rpm-210--a-modules-file-is-read-one-bounded-document-at-a-time)).
+**Applied in the spec:** R-RPM-020.
 
 ### Q-RPM-40 · A group two members define comes whole from the first
 
@@ -3153,6 +3176,74 @@ package was stored; with `no.arch` the name splits elsewhere than the header's f
 **Applied in the spec:** R-RPM-004, R-RPM-009. What the host refuses behind it:
 [Q-ARCH-1580](../architecture.md#q-arch-1580--a-commit-needs-an-allowed-decision-on-its-path-or-its-package).
 
+### Q-RPM-209 · What the rows of a `primary` keep is bounded by their sum
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-RPMMETA-1) — selected from the options below; it stands until the
+owner objects. **Built:** `ReadPrimary`, `KeptBytes` and `done` of [upstream.go](../../../internal/formats/rpm/repodata/upstream.go), `merge`
+of [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `Expose` of
+[expose.go](../../../internal/formats/rpm/build/expose.go), `checkVersion` of [upload.go](../../../internal/formats/rpm/upload.go).
+
+Context: `primary` is streamed, but its rows are kept until the file is read: by the parse of a remote, by the merge of a virtual and by
+the names it asks the rules for. Each value had a bound of 64 KiB and their sum none but the file's 4 GiB, which a compressed file of under
+a megabyte reaches [I].
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A bound on the sum where a package is handed over, 256 MiB of texts and 256 bytes a package, beside the lengths of a package's values (chosen)** | One rule for the three places that keep the values; the parse stays outside the transaction | Up to 256 MiB for one read at the bound; 2,000,000 packages no longer fit |
+| (b) The rows of each batch written inside the one replacing transaction | Constant memory in the parse | The transaction is open while up to 4 GiB are decompressed and parsed; the virtual's maps stay unbounded |
+| (c) Generations of rows, as a Debian remote keeps | Constant memory, short transactions | A second reader of the rows for a size no real repository has |
+
+**Choice:** (a).
+
+| Bound | Value | Fedora 43 `Everything`, 77,664 packages [V, measured 2026-12-23] |
+|---|---|---|
+| A location | 1,024 bytes | 121 at most |
+| An architecture | 64 bytes | 6 at most |
+| The epoch, the version, the release, each | 256 bytes | 61 at most |
+| The sum of the rows | 256 MiB, some 640,000 such packages | 32.6 MB, 163 bytes of text a package; the merge's own maps take 47 MB |
+
+- **The members of a virtual's root share the sum**, some eight members of that size. Past it the refusal names the virtual repository: the
+  member read last may be small and valid. The read of that member goes on without keeping anything, and one that passes the bound by itself
+  is named.
+- **What Quader writes reads back.** An upload is held to the same lengths; before, an architecture of up to 245 bytes passed. The cut
+  for an endpoint (R-RPM-029) reads published files, whose location a virtual lengthens by `members/<memberKey>/`, and keeps one checksum a
+  package: it has a bound of 1,097 bytes for a location and none on the sum. The 2,000,000 elements of a file bound it, and the files whose
+  elements are no packages.
+
+**Applied in the spec:** R-RPM-004, R-RPM-009, R-RPM-016, R-RPM-019, R-RPM-029.
+
+### Q-RPM-210 · A modules file is read one bounded document at a time
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-RPMMETA-1) — selected from the options below; it stands until the
+owner objects. **Built:** `eachModule` and `MergeModules` of [modules.go](../../../internal/formats/rpm/repodata/modules.go), `attached` of
+[virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go).
+
+Context: the YAML module builds the tree of a document before anything of it can be judged. A list of 200,000 entries in 400 KB allocated 49
+MiB [V], so an upload of 16 MiB takes some 2 GiB and a member's file of 256 MiB sixteen times that [I]. Decoding the tree compared every key
+of a mapping with every other: 12 s for 50,000 keys [V, measured 2026-12-23].
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One reader for the upload and the merge: line by line to the next marker, 4 MiB and 100,000 indicators a document, the tree charged and dropped before the next (chosen)** | At most one tree, charged as 81 MiB at the bound; a member's file is never held whole | A document above the bound is refused |
+| (b) A bound on the file alone | No new number | The largest distribution's file has 3.9 MB in 593 documents; one dense document of that size is still a tree of some 480 MiB [I] |
+| (c) A reader of YAML events without a tree | No tree | The YAML module exports none |
+
+**Choice:** (a). The largest documents of real files, read once on 2026-12-23 [V]:
+
+| File | Size | Documents | Largest | Most indicators |
+|---|---|---|---|---|
+| CentOS Stream 8, AppStream | 3.9 MB | 593 | 57 KB | 1,700 |
+| CentOS Stream 9, AppStream | 485 KB | 122 | 11 KB | 395 |
+| Fedora 38, Modular | 309 KB | 95 | 57 KB | 1,816 |
+
+- The kind and the values of the identity are read as they are written, as libmodulemd reads them [I]: `1.10` and `1.1` are two streams, where
+  their numbers were one. A mapping, a list, an alias or a merge key there is refused, and one of them named twice.
+- A document is UTF-8 and holds no second one behind a marker the reader does not take for one (`...` and a space), which would reach the
+  merged file unread.
+- An identity is kept as its SHA-256, so a document of an unknown kind is not held a second time.
+
+**Applied in the spec:** R-RPM-011, R-RPM-020.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -3290,9 +3381,10 @@ an installation that boots hosts from a remote's tree; dnf and zypper themselves
 
 ### H-4137 · A virtual's build holds a member's file and the merged files in memory
 
-Component: the virtual's build (R-RPM-021). Subject: a root of a large remote member. The build reads each member's compressed
-`primary`, `filelists` and `other` whole (at most 256 MiB each) before it streams them, and keeps the merged files compressed in chunks
-of a MiB until it publishes; a root of Fedora's `Everything` holds tens of MB at once [I]. Not measured. Live since RPM-8. What makes it
+Component: the virtual's build (R-RPM-021). Subject: a root of a large remote member. The build reads each file of a member whole as it is
+compressed (at most 256 MiB, one at a time) before it streams it, and keeps the merged `primary`, `filelists` and `other` compressed in
+chunks of a MiB, and the merged attached documents as they are (at most 256 MiB each), until it publishes; a root of Fedora's `Everything`
+holds tens of MB at once [I]. Not measured. Live since RPM-8. What makes it
 real: a virtual over a large root on a replica with a tight memory limit, beside H-4017.
 
 ### H-4120 · A package is held to its row only once a parse names it

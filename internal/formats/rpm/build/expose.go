@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"math"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
@@ -18,6 +19,10 @@ type Keep func(p repodata.PackageRow) bool
 // location says.
 type Source func(k repodata.Kind) (body io.ReadCloser, location string, err error)
 
+// maxPublishedLocation is the longest location of a primary a build of Quader published: a virtual repository's names a member's package
+// at members/<key>/<location>, the key of at most 64 bytes (qname.ValidKey).
+const maxPublishedLocation = repodata.MaxLocationBytes + len("members/") + 64 + 1
+
 // Expose writes the metadata files of a root that an endpoint with exposure rules serves (R-RPM-029, formats/rpm.md Q-RPM-93): the
 // package elements of the published primary that keep admits, and the filelists and other elements of the same pkgids, each byte for
 // byte as the published file holds it, in its order, compressed in chunks as a virtual repository's merge; no attached document, since
@@ -25,7 +30,9 @@ type Source func(k repodata.Kind) (body io.ReadCloser, location string, err erro
 // depend on the published files and on keep alone, so one generation under one view always gives the same names (ExposedRepoMD).
 func Expose(open Source, keep Keep) ([]File, error) {
 	merged := Merged{{}, {}, {}}
+	// Of a package that is kept, Expose holds the checksum alone: the sum of the rows is bounded by nothing but their number (Q-RPM-209).
 	lim := repodata.DefaultLimits()
+	lim.LocationBytes, lim.KeptBytes = maxPublishedLocation, math.MaxInt64
 	kept := map[string]bool{}
 	listed := 0
 	err := read(open, repodata.Primary, func(r io.Reader) error {
