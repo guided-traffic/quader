@@ -24526,7 +24526,7 @@ export interface components {
             engine: string | null;
             /** @description The replica that answered; null for a verdict that names none and in an answer to an anonymous caller (Q-MAL-131). */
             scannerInstance: string | null;
-            /** @description The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict made before it ran. */
+            /** @description The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
             /** @description How current the check is under the set in use (R-MAL-037); null without a verdict and while no set is in use. */
             age: components["schemas"]["MalwareAge"] | null;
@@ -25029,7 +25029,7 @@ export interface components {
             engine: string | null;
             /** @description The replica that answered; null for a verdict that names none and in an answer to an anonymous caller (Q-MAL-131). */
             scannerInstance: string | null;
-            /** @description The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict made before it ran. */
+            /** @description The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
             /** @description How current the check is under the set in use (R-MAL-037); null without a verdict and while no set is in use. */
             age: components["schemas"]["MalwareAge"] | null;
@@ -25098,7 +25098,7 @@ export interface components {
              *     where Quader's model check decided it (R-MAL-036, R-MAL-044); null for a verdict that names none.
              */
             scanner: string | null;
-            /** @description As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict made before it ran. */
+            /** @description As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
         };
         MalwareFindItem: {
@@ -25144,7 +25144,7 @@ export interface components {
              *     where Quader's model check decided it (R-MAL-036, R-MAL-044); null for a verdict that names none.
              */
             scanner: string | null;
-            /** @description As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict made before it ran. */
+            /** @description As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
         };
         MalwareFindPage: {

@@ -50562,7 +50562,7 @@ components:
           type: [string, "null"]
           description: The replica that answered; null for a verdict that names none and in an answer to an anonymous caller (Q-MAL-131).
         modelCheck:
-          description: The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict made before it ran.
+          description: The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended.
           oneOf:
             - $ref: "#/components/schemas/MalwareModelCheck"
             - type: "null"
@@ -51278,7 +51278,7 @@ components:
           type: [string, "null"]
           description: The replica that answered; null for a verdict that names none and in an answer to an anonymous caller (Q-MAL-131).
         modelCheck:
-          description: The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict made before it ran.
+          description: The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended.
           oneOf:
             - $ref: "#/components/schemas/MalwareModelCheck"
             - type: "null"
@@ -51396,7 +51396,7 @@ components:
             As the member `malware`'s (MalwareStatus): the unit that made the verdict, `malware-scanner-clamav` or `malware-model-check`
             where Quader's model check decided it (R-MAL-036, R-MAL-044); null for a verdict that names none.
         modelCheck:
-          description: As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict made before it ran.
+          description: As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended.
           oneOf:
             - $ref: "#/components/schemas/MalwareModelCheck"
             - type: "null"
@@ -51485,7 +51485,7 @@ components:
             As the member `malware`'s (MalwareStatus): the unit that made the verdict, `malware-scanner-clamav` or `malware-model-check`
             where Quader's model check decided it (R-MAL-036, R-MAL-044); null for a verdict that names none.
         modelCheck:
-          description: As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict made before it ran.
+          description: As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended.
           oneOf:
             - $ref: "#/components/schemas/MalwareModelCheck"
             - type: "null"

@@ -22614,7 +22614,7 @@ type MalwareBlob struct {
 	Limit      *MalwareLimit `json:"limit"`
 	LimitValue *int64        `json:"limitValue"`
 
-	// ModelCheck As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict made before it ran.
+	// ModelCheck As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended.
 	ModelCheck *MalwareModelCheck `json:"modelCheck"`
 	Part       *string            `json:"part"`
 	Reason     *string            `json:"reason"`
@@ -22804,7 +22804,7 @@ type MalwareFind struct {
 	Limit      *MalwareLimit `json:"limit"`
 	LimitValue *int64        `json:"limitValue"`
 
-	// ModelCheck As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict made before it ran.
+	// ModelCheck As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended.
 	ModelCheck *MalwareModelCheck `json:"modelCheck"`
 	Part       *string            `json:"part"`
 	Reason     *string            `json:"reason"`
@@ -23139,7 +23139,7 @@ type MalwareStatus struct {
 	// bound the fingerprint does not hold.
 	LimitValue *int64 `json:"limitValue"`
 
-	// ModelCheck The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict made before it ran.
+	// ModelCheck The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended.
 	ModelCheck *MalwareModelCheck `json:"modelCheck"`
 
 	// NextCheckInDays The whole days until the check is due, assuming the signatures in use get about one day newer each day, sooner the more the
@@ -23227,7 +23227,7 @@ type MalwareSummary struct {
 	Limit      *MalwareLimit `json:"limit"`
 	LimitValue *int64        `json:"limitValue"`
 
-	// ModelCheck The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict made before it ran.
+	// ModelCheck The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended.
 	ModelCheck *MalwareModelCheck `json:"modelCheck"`
 
 	// NextCheckInDays The whole days until the check is due, assuming the signatures in use get about one day newer each day, sooner the more the

@@ -5181,8 +5181,8 @@ what its pickle imports when it is loaded, which ClamAV's signatures describe fo
 - An import outside the list of what weights need (what `torch.load(weights_only=True)` allows, and numpy's arrays) is `malicious`
   (superseded by ADR-367: a malicious import is, and the list names the verdict's detail); a model file it cannot read to its end is
   `unreadable`.
-- Its verdict and ClamAV's become one row by a fixed table: either unit's find is `infected`; a model file above ClamAV's limits that the
-  check read whole is `clean`; an unreadable one under ClamAV's `clean` is `unscannable` `model_unreadable`. Its own word is kept in three
+- Its verdict and ClamAV's become one row by a fixed table: either unit's find is `infected`; a model file above ClamAV's sizes that the
+  check found clean and whole is `clean` ([Q-MAL-176](spec/malware-scanning.md#q-mal-176--the-model-check-stands-in-for-clamav-only-at-a-bound-of-size-and-for-a-whole-file)); an unreadable one under ClamAV's `clean` is `unscannable` `model_unreadable`. Its own word is kept in three
   columns beside the verdict and answered as `modelCheck`.
 
 **Consequences.** The switch works for model remotes; a model file is judged by what makes it dangerous. A file that holds an object
@@ -20963,10 +20963,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-143 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+145 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 143 questions</summary>
+<summary>Q-MAL: 145 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21113,6 +21113,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-173](spec/malware-scanning.md#q-mal-173--at-most-eight-tars-are-split-inside-one-another) | At most eight tars are split inside one another | Decided by the development agent on 2026-12-23 in building package SRF-SCAN-1 (SR-167) | (a) A count of its own of the tars open inside one another, at most eight; a ninth is `unpack_depth` | — |
 | [Q-MAL-174](spec/malware-scanning.md#q-mal-174--a-range-outside-the-blob-is-scan_failed-and-is-not-asked) | A range outside the blob is `scan_failed` and is not asked | Decided by the development agent on 2026-12-23 in building package SRF-SCAN-1 (SR-062) | (a) The scanner compares each range with the blob's size before it asks; one outside is `scan_failed` | — |
 | [Q-MAL-175](spec/malware-scanning.md#q-mal-175--a-member-that-states-more-bytes-than-the-blob-has-is-read-to-the-blobs-end) | A member that states more bytes than the blob has is read to the blob's end | Decided by the development agent on 2026-12-23 in building package SRF-SCAN-1 (SR-062) | (b) Read to the blob's end; only a member whose first byte lies outside is passed over | — |
+| [Q-MAL-176](spec/malware-scanning.md#q-mal-176--the-model-check-stands-in-for-clamav-only-at-a-bound-of-size-and-for-a-whole-file) | The model check stands in for ClamAV only at a bound of size and for a whole file | Decided by the development agent on 2026-12-23 in building package SRF-MALWARE-1 | (a) A bound of size, and a file the check accounted for whole | [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav) |
+| [Q-MAL-177](spec/malware-scanning.md#q-mal-177--whether-a-pytorch-archive-is-whole-is-read-from-its-directory-alone) | Whether a PyTorch archive is whole is read from its directory alone | Decided by the development agent on 2026-12-23 in building package SRF-MALWARE-1 | (a) The central directory names nothing but the records `torch.save` writes | — |
 
 </details>
 
