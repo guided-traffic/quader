@@ -1607,6 +1607,10 @@ Acceptance criteria:
   another key is refused.
 - A replica started with the key taken out of the values refuses the key's session and ends it; the session of another declared
   key lives on.
+- A replica judges a session alike from its cache and from the shared read of R-AUTH-023, which serves while the change log is not
+  fresh: a declared key's session is admitted and `whoami` names the key; one of a key no longer declared is refused, also when no
+  key is declared any more
+  ([Q-AUTH-700](#q-auth-700--a-shared-session-read-copies-the-rows-part-of-the-entry-whole)).
 - Without a declared key the local sign-in works with the password alone, the challenge answers 409
   `security_key_not_declared`, and `status.breakGlass.securityKeys` is empty.
 
@@ -8318,6 +8322,23 @@ administer and an empty page for one that does not exist, so the names of accoun
 
 **Choice:** (a). A holder of `tokens:read` still gets an empty page for an account that does not exist. **Applied in the spec:**
 R-AUTH-028.
+
+### Q-AUTH-700 · A shared session read copies the row's part of the entry whole
+
+Status: **Decided by the development agent** on 2026-12-23 (SR-006) — selected from the options below; it stands until the owner
+objects. Built: `entryRow` and `copyForRequest` of [store.go](../../internal/auth/session/store.go).
+
+Context: the requests that share one read of a session row (R-AUTH-023) each get a copy of the entry. The copy listed its fields by hand
+and left out the security key's name, so while the change log was not fresh a declared key's session was refused, and one of a key no
+longer declared was admitted once no key was declared.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Copy the one missing field | One word | The next field is forgotten the same way |
+| (b) Split the entry: what the row says is one struct, copied by value; only the kept `last_seen_at` and its lock stand outside (chosen) | No field of the row can be left out | Touches the lines that build an entry |
+
+**Choice:** (b). Both answer a person the same; (b) removes the cause.
+`TestR_AUTH_023_ASharedLookupKeepsEveryFieldOfTheSession` requires every field to survive the copy. **Applied in the spec:** R-AUTH-048.
 
 ## What this does not cover
 

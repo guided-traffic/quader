@@ -244,6 +244,7 @@ declared, a security key ([breakglass.go](../../internal/auth/oidc/breakglass.go
   a rolling update a replica of the older configuration does not end what the newer one opened. A replica ends such sessions at its start
   (`EndBreakGlassOfUndeclaredKeys` in [end.go](../../internal/auth/session/end.go): under the local administrator principal's row lock,
   withdrawn, `auth.session.ended` with reason `revoked`), so the first replica of the rollout that takes a key out ends what it opened.
+  The check gives the same answer from the session cache and from the row, which serves while the change log is not fresh (Q-AUTH-700).
 - A session is created under the principal row lock only for an `active` principal (`session.ErrPrincipalNotActive`): a login that
   waited for a disable creates none, so no session comes back to life when the user is enabled again (Q-AUTH-172,
   `TestR_AUTH_016_ASessionIsNotCreatedForADisabledUser`).

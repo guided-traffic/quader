@@ -18047,10 +18047,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-153 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+154 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 153 questions</summary>
+<summary>Q-AUTH: 154 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18207,6 +18207,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-697](spec/identity-and-authentication.md#q-auth-697--a-sessions-method-and-its-principal-agree-or-the-session-is-none) | A session's method and its principal agree, or the session is none | Decided by the development agent on 2026-12-23 (SR-001) | (a) The two must agree at every read of the row and when the session is written | — |
 | [Q-AUTH-698](spec/identity-and-authentication.md#q-auth-698--the-local-administrator-bounds-no-ci-job) | The local administrator bounds no CI job | Decided by the development agent on 2026-12-23 (SR-001) | (a) The tier is refused whatever `if_unknown` says, with the detail `triggering_user_local_administrator` | — |
 | [Q-AUTH-699](spec/identity-and-authentication.md#q-auth-699--the-owner-filter-answers-a-missing-account-as-a-foreign-one) | The owner filter answers a missing account as a foreign one | Decided by the development agent on 2026-12-23 (SR-213) | (a) The caller's own tokens for both | — |
+| [Q-AUTH-700](spec/identity-and-authentication.md#q-auth-700--a-shared-session-read-copies-the-rows-part-of-the-entry-whole) | A shared session read copies the row's part of the entry whole | Decided by the development agent on 2026-12-23 (SR-006) | (b) Split the entry: what the row says is one struct, copied by value; only the kept `last_seen_at` and its lock stand outside | — |
 
 </details>
 

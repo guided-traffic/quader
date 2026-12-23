@@ -177,6 +177,15 @@ func New(o Options) (*Store, error) {
 // replica's monotonic clock, derived from the database's ages at the read, so
 // every replica ends a session at the moment the row says (Q-AUTH-13).
 type entry struct {
+	entryRow
+
+	mu       sync.Mutex
+	lastSeen time.Time // the newest last_seen_at read for the session, a lower bound of the row's
+}
+
+// entryRow is what an entry keeps of its row and never changes: [entryFrom]
+// fills it and [entry.copyForRequest] copies it whole (Q-AUTH-700).
+type entryRow struct {
 	id, principalID, principalName, principalStatus, principalKind string
 	breakGlass                                                     bool
 	authMethod, providerID, breakGlassKey                          string
@@ -185,9 +194,6 @@ type entry struct {
 	authLocal                                                      time.Time
 	absDeadline                                                    time.Time
 	idle                                                           time.Duration
-
-	mu       sync.Mutex
-	lastSeen time.Time // the newest last_seen_at read for the session, a lower bound of the row's
 }
 
 func (e *entry) seen() time.Time {
@@ -245,13 +251,15 @@ func entryFrom(r q.SessionBySecretRow, at time.Time) (*entry, error) {
 		return nil, errGone
 	}
 	return &entry{
-		id: r.ID, principalID: r.PrincipalID, principalName: r.PrincipalName, principalStatus: r.PrincipalStatus,
-		principalKind: r.PrincipalKind, breakGlass: r.IsBreakGlass, authMethod: r.AuthMethod, providerID: r.ProviderID,
-		breakGlassKey: r.BreakGlassKey, csrf: r.CsrfSha256, authenticatedAt: r.AuthenticatedAt.Time,
-		authLocal:   at.Add(-seconds(r.AuthenticatedAgoS)),
-		absDeadline: at.Add(seconds(r.AbsoluteLeftS)),
-		idle:        seconds(r.IdleS),
-		lastSeen:    at.Add(-seconds(r.SeenAgoS)),
+		entryRow: entryRow{
+			id: r.ID, principalID: r.PrincipalID, principalName: r.PrincipalName, principalStatus: r.PrincipalStatus,
+			principalKind: r.PrincipalKind, breakGlass: r.IsBreakGlass, authMethod: r.AuthMethod, providerID: r.ProviderID,
+			breakGlassKey: r.BreakGlassKey, csrf: r.CsrfSha256, authenticatedAt: r.AuthenticatedAt.Time,
+			authLocal:   at.Add(-seconds(r.AuthenticatedAgoS)),
+			absDeadline: at.Add(seconds(r.AbsoluteLeftS)),
+			idle:        seconds(r.IdleS),
+		},
+		lastSeen: at.Add(-seconds(r.SeenAgoS)),
 	}, nil
 }
 
@@ -460,13 +468,7 @@ func (s *Store) sharedFill(ctx context.Context, key string, fill func(context.Co
 
 // copyForRequest gives each request of a shared flight its own kept value.
 func (e *entry) copyForRequest() *entry {
-	c := &entry{
-		id: e.id, principalID: e.principalID, principalName: e.principalName, principalStatus: e.principalStatus,
-		principalKind: e.principalKind, breakGlass: e.breakGlass, authMethod: e.authMethod, providerID: e.providerID,
-		csrf: e.csrf, authenticatedAt: e.authenticatedAt, authLocal: e.authLocal, absDeadline: e.absDeadline, idle: e.idle,
-	}
-	c.lastSeen = e.seen()
-	return c
+	return &entry{entryRow: e.entryRow, lastSeen: e.seen()}
 }
 
 // checkDeadlines applies both deadlines (R-AUTH-010, R-AUTH-011). A deadline
