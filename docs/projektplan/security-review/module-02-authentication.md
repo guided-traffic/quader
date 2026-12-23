@@ -109,6 +109,13 @@ own key.
 - **Severity / CWE:** Medium / CWE-665
 - **Status:** Confirmed (read `copyForRequest`, `sharedFill`, `lookup`, `peekLookup`, `keyUndeclared`, `Validate`,
   `entryFrom`; not run; no test of the package names `copyForRequest` or `breakGlassKey` on the shared path)
+- **Fixed:** 2026-12-23, by the change "the local administrator stays signed in with a security key while a replica reads
+  sessions from the database" (package SRF-AUTH-1; R-AUTH-048, R-AUTH-023, Q-AUTH-700). It held in both directions: on the
+  shared read the session of a declared key was refused, and the session of a removed key was admitted once no key was declared.
+  The session's fields live in one struct (`entryRow`, `internal/auth/session/store.go`) that the cache's entry embeds and the
+  shared read copies whole, and a test by reflection fails when a field is left out. A correction of this finding's impact (c):
+  the audit actor names no security key on either path (`audit.Actor` has no field for it); only `whoami` reads the key's name
+  from the session, and the sign-in event `auth.breakglass.login`, which names the key, is not written from the shared read.
 - **Module:** Authentication
 - **Location:** `internal/auth/session/store.go:457` (`copyForRequest`), `:450` (`sharedFill`), `:348` (`lookup`),
   `:336` (`peekLookup`), `:123` (`keyUndeclared`), `:285` (`Validate`)

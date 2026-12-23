@@ -625,6 +625,9 @@ kept one traced to the query and the declaration; take over that on a public rep
 - **Severity / CWE:** Info / CWE-200
 - **Status:** Suspicion (verified: `hides` answers "shown" when the probe's page has a next cursor; not
   verified: which format leaves a folder outside every package with more than 200 withheld files)
+- **Fixed:** 2026-12-23, with SR-013, by the change "the raw files and the file browser hide what an endpoint's rules or a
+  global name claim hide from a package client" (package SRF-FILES-1): a folder that holds only files withheld for an undecided
+  request is no longer listed when it holds more than 200 of them.
 - **Module:** Stored content and file serving
 - **Location:** `internal/files/examined.go:21-23` (`folderProbe`), `:47-78` (`hides`)
 - **Description:** A folder that the format places in no package and that lies above a withheld file is

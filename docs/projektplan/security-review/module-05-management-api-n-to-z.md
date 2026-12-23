@@ -47,6 +47,15 @@ that exists today and that no other module's scope names (list the directory).
   writers of probe and client rows. Not run. Not verified: how often a remote is unlisted or read through a narrowed
   grant in practice.) Round 1 lists "Remote downloads: read decision first" and "Upstream catalogue: read decision
   first" as sound; the decision is taken first, but it is the wrong coordinate for what the answers then show.
+- **Fixed:** 2026-12-23, by the change "the download queue and the upstream catalogue of a remote show you only the packages you
+  may read" (package SRF-QUEUE-1; R-CUR-005, R-CUR-009, R-CUR-010, R-CUR-012, R-CUR-027, R-GENERIC-018, Q-CUR-343). Rows, bulks,
+  syncs and catalogue hits are decided by the read of their name (`internal/api/v1/queue_names.go`): the queue's distinct names
+  are read once, up to 100,000, and the readable ones are handed to the list, the counts, the cursor and "retry all failed"; the
+  catalogue decides a name before the upstream is asked and again on the answer's name; a hidden name reads like a missing one.
+  A reader of an unlisted generic remote by its level alone gets 404 from the lists. H-1722 is narrowed. What stays is H-4859: a
+  manager with a narrowed token can still start or preview a name that token does not read (left, as decided), and in the mode
+  `allExceptBlocked` asking for a version a rule blocks still asks the upstream about a name the caller may not read (the plan's
+  follow-up SRF-REQNAME-1). Not measured: a real queue near 100,000 names.
 - **Module:** Management API handlers, files n to z
 - **Location:**
   - `internal/api/v1/remote_downloads_api.go:94-96` (`downloadReader`), `:202-216` (`downloadSetup`),
@@ -306,6 +315,10 @@ that exists today and that no other module's scope names (list the directory).
   absence of any mapping of the PostgreSQL error on this path (`downloadError` maps the queue's own errors only); it
   was not run. Not verified: what the `VersionProbe` of each of the 25 formats does with a name it does not accept
   once a worker picks the row up (npm, Go, PyPI and Cargo were read and refuse it).
+- **Fixed:** 2026-12-23, with SR-009, by the change "the download queue and the upstream catalogue of a remote show you only the
+  packages you may read" (package SRF-QUEUE-1): one function (`checkDownloadNames`) is called by preview, start and sync before
+  the right to start is asked; a name, version or sub-section no package of the format can have answers 422 at `/name`,
+  `/version` or `/section`.
 - **Module:** Management API handlers, files n to z
 - **Location:** `internal/api/v1/remote_downloads_api.go:308-359` (`parseDownloadRequest`), `:490-515` (`mayStart`),
   `:584` (`StartRemoteDownload`), `:644-667` (`startDownload`); `internal/remotecuration/queue/service.go:125-160`
@@ -393,6 +406,9 @@ that exists today and that no other module's scope names (list the directory).
 - **Status:** Confirmed for the code path (`queue.Service.Add` answers the active row of any origin, the handler
   renders it without `rowHidden`). Suspicion for reach: a caller who is no manager starts a download only of a
   version the rules deliver, and whether a request's examination is ever queued for such a version was not traced.
+- **Fixed:** 2026-12-23, with SR-009, by the change "the download queue and the upstream catalogue of a remote show you only the
+  packages you may read" (package SRF-QUEUE-1): `409 already_queued` shows the row, its ID and its state only to a caller who is
+  shown that row; `409 already_synced` and the preview's `existing` leave out the ID of a hidden sync.
 - **Module:** Management API handlers, files n to z
 - **Location:** `internal/api/v1/remote_downloads_api.go:710-724` (`downloadError`), `:741-768`
   (`downloadView`), `:1403-1405` (`rowHidden`), `internal/remotecuration/queue/service.go:130-133`

@@ -208,6 +208,13 @@ unbounded reads.
 - **Status:** Confirmed by reading the whole road of `/files/` (decision, item lookup, the format's serve-time
   check) against the registry routes. Not verified: a request was not run; the items operations of the management
   API, which R-EP-014 says decide "the same way", were not traced (another module's handlers).
+- **Fixed:** 2026-12-23, by the change "the raw files and the file browser hide what an endpoint's rules or a global name claim
+  hide from a package client" (package SRF-FILES-1; R-EP-014, R-OCI-057, R-REPO-023, R-REPO-005, R-CUR-015, Q-EP-119,
+  Q-REPO-738, Q-REPO-739, Q-ARCH-1577). On an endpoint with exposure rules the manifests and layers of a hidden version answer
+  404 under `/files/` and through the management API, as the registry does (`edge.ExposureOf`, the optional contract interface
+  `PathExposer`, `keptFrom` of `internal/files/kept.go`). Not examined, and the plan's follow-up SRF-FILESDOCS-1: the stored
+  upstream documents of the other formats under `/files/` on an endpoint with rules. A pinned remote's package page holds a
+  file's content back, which fails closed and stays.
 - **Module:** Registry formats and uploads
 - **Location:** `internal/formats/oci/servecheck.go:17` (`ServeCheck`), `internal/formats/oci/paths.go:66`
   (`Classify`), `internal/files/download.go:49` (`Service.Stat`) and `:129`, `internal/files/files.go:288`

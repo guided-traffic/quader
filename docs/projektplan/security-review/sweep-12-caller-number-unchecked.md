@@ -163,6 +163,16 @@ whether that feeds a circuit breaker.
   the scan listener's refusal, the scanner's answer, the job's mapping); nothing was run. Not traced: what
   the download gate does with a blob that stays without a verdict, and whether a lane's order lets such
   rows starve others.
+- **Fixed:** 2026-12-23, by the change "a crafted zip can no longer end the malware scanner, be scanned again for ever or hide a
+  package from it" (package SRF-SCAN-1; R-MAL-005, R-MAL-007, R-CONDA-023, Q-MAL-174, Q-MAL-175, H-4057). Every range is checked
+  by `unpack.InBlob`, which cannot overflow: a member that states more bytes than the blob holds is read to the blob's end, and
+  a range outside the blob is `scan_failed` with no request sent. Found by the builder beyond this finding, by a run: a `.conda`
+  whose zip directory states 2 bytes for `pkg-*.tar.zst` was passed over by the scanner as clean, while Quader's Conda reader
+  accepts the file and `rattler` 0.30.2 unpacks it whole. A member to which the zip gives two sizes is now walked both ways;
+  malware in a cut member is `infected` only if a file inside it is complete before the stream breaks off, otherwise the zip is
+  `unscannable`, never clean. What stays in H-4057: a stored zstd member with a data descriptor that the directory leaves out,
+  which of the readers tried only `bsdtar` extracts from a pipe. The Conda upload still accepts a `.conda` whose directory and
+  local header disagree on a member's size; the plan's follow-up SRF-CONDASIZE-1 refuses it.
 - **Module:** Sweep: A number from a cursor, a query, a header or a file is used in arithmetic or as an index
   without a lower and upper bound
 - **Location:** `internal/malware/unpack/zip.go:127` (`walker.zipMember`: `if m.data+m.size > blob`), the

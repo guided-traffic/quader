@@ -96,6 +96,10 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
 - **Severity / CWE:** Medium / CWE-770
 - **Status:** Confirmed (the walk, its bound and the call from the scanner were read; the byte figures are
   arithmetic, not measured)
+- **Fixed:** 2026-12-23, by the change "a crafted zip can no longer end the malware scanner, be scanned again for ever or hide a
+  package from it" (package SRF-SCAN-1; R-MAL-007, Q-MAL-166, Q-MAL-172). The noted headers of a zip keep numbers only: the
+  name's sum is a seeded hash and a name is read again from the blob when it is needed; 65,536 noted headers take about 7 MiB
+  (measured). `scanZip` no longer keeps every opened range's body until the call ends.
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/malware/unpack/zip.go:390-421` (`zipStream.headers`, line 414 keeps the name),
   `zip.go:40-41` (`zipSeen`), reached from `internal/malware/unpack/unpack.go:178` and
@@ -224,7 +228,11 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
   layer's type (`IsImage`, `internal/formats/oci/signatures_gate.go`); the kind shown follows the recorded column. A manifest
   stored before the fix keeps its flag until it is deleted and stored again. Found beside it and not this finding's: a manifest
   whose layers are `application/vnd.erofs.layer.*`, which containerd 2.4 unpacks (read in its source, not run), is no image to
-  the rule whatever its config says; the plan's package SRF-EROFS-1 takes it.
+  the rule whatever its config says; the package SRF-EROFS-1 landed on 2026-12-23 ("an image whose layers are EROFS file systems
+  enters the vulnerability scan like every other image"; Q-OCI-367): such a manifest is an image and is held until its scan. Its
+  builder found by a run that the scan itself does not hold: an EROFS layer begins with 1,024 zero bytes, a tar's end mark, so
+  the walk reads an empty archive, and Trivy then answers an analysis with no package (H-4851); the plan's package SRF-EROFS-2
+  takes it.
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/formats/oci/signatures_gate.go:133-136` (`IsImage`),
   `internal/formats/oci/manifest/model.go:63-71` (`PackagingOf`: the artifactType alone names a model),
@@ -318,6 +326,9 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
 
 - **Severity / CWE:** Low / CWE-674
 - **Status:** Confirmed for the missing bound (code read); Suspicion for the cost figures (not measured)
+- **Fixed:** 2026-12-23, with SR-034, by the change "a crafted zip can no longer end the malware scanner, be scanned again for
+  ever or hide a package from it" (package SRF-SCAN-1; R-MAL-008, Q-MAL-173): a ninth tar inside eight others ends
+  `unpack_depth`.
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/malware/unpack/unpack.go:383-427` (`walker.tar`, `walker.tarEntries`, line 423
   calls `w.walk` with the same `depth`), `unpack.go:49-50` (`MaxDepth`)
@@ -400,6 +411,8 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
 - **Severity / CWE:** Low / CWE-190
 - **Status:** Confirmed for the arithmetic and the path to the scanner's refusal (Go's `archive/tar` accepts
   a size up to 2^63-1 in base-256 or in a pax record; that source was recalled, not opened)
+- **Fixed:** 2026-12-23, by the change that fixed SR-003 and SR-004 (`walkTar`, `Tar.Split`): the builder of SRF-SCAN-1 read the
+  code after that landing and found the overflow closed; `TestR_MAL_047_ATarsSizeIsNoOffsetPastTheBlob` covers it.
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/malware/modelcheck/tar.go:164` (`walkTar`: `roundBlock(data + h.Size)`),
   `tar.go:215` (`roundBlock`), `tar.go:221-242` (`Tar.Split`: `from = min(e.End, t.Size)`, the sum, no look

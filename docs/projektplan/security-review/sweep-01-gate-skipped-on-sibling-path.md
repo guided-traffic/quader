@@ -55,6 +55,12 @@ exposure matrix beyond the remote handlers, stands under Not covered.
   virtual plan and cache tier without it, the explanation that asks it; the wiring of `/files/` for a remote of a
   name-based format was read in `internal/api/rawfiles/handler.go` and `internal/api/dispatch/files_read.go`. Not
   run.)
+- **Fixed:** 2026-12-23, with SR-013, by the change "the raw files and the file browser hide what an endpoint's rules or a
+  global name claim hide from a package client" (package SRF-FILES-1): files a remote stored of a name a local repository claims
+  for the whole format are no longer served, listed or found by a search, nor through a generic virtual repository; who manages
+  the remote still sees them in the file browser, so that they can be deleted. What stays: the package screens still list such a
+  package to every reader (`internal/packages/view`; the plan's follow-up SRF-CLAIMVIEW-1), and a manager is not told why a
+  listed file answers 404 (SRF-FILEWHY-1).
 - **Module:** Sweep: A read or serve gate is applied on the main route and missing on a sibling path to the same
   bytes or names
 - **Location:**

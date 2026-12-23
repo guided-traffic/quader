@@ -41,6 +41,17 @@ paths in `serve`, where the embedding model's files come from and their integrit
 - **Severity / CWE:** Medium / CWE-281
 - **Status:** Confirmed (comparator, update rule, the write of the replay and the record of the journal entry read;
   the rule compared with R-CI-020 of `docs/spec/ci-federation.md:2365-2393`; no replay run)
+- **Fixed:** 2026-12-23, by the change "after a restore, a pipeline that provisions Quader administers no more than it was last
+  narrowed to" (package SRF-CI-1; R-CI-020, Q-CI-150, Q-CI-151). It held in both directions, at the unit tier and against
+  PostgreSQL: a choice narrowed from everything to a list was reported `already in effect` and left wide, and a list widened to
+  everything beside a removed policy was `applied`. `optionsNarrow` judges what a choice administers as sets of texts
+  (`provisioningNarrows`, `internal/ci/journal_replay.go`): a narrowing is applied, an entry that only widens is skipped, and
+  what cannot be ordered, `team-*` to `team-a` included, suspends the mapping. A test changes every member of both journaled
+  records and fails for one that is neither compared nor on the explicit list of ignored members. Found by the builder beside
+  the finding: an after-state without ordinary grants never counted as narrowing, so every update entry of a provisioning choice
+  that has none (R-CI-040) suspended it at a restore; Q-CI-151 lets it follow the rules of every other choice. Not this
+  finding's, measured by the builder: a second full replay suspends an object that was narrowed twice (R-HA-054's shared update
+  rule; it fails closed); the plan's follow-up SRF-REPLAY-1 takes it.
 - **Module:** CI federation, the assistant, documentation search
 - **Location:** `internal/ci/journal_replay.go:587-590` (`optionsNarrow`), `:571-585` (`mappingNarrower.Narrows`),
   `:382-385` and `:398-410` (`updateMapping`), `:418-423` (`writeMapping` writes `optionsJSON(after.Options)`);

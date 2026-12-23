@@ -2,11 +2,14 @@
 
 **State (2026-12-23):** the queue runs since the owner's word of the day ("Option A"): [in work](#in-work). Landed: the four
 High (SR-001 to SR-004) and the packages SRF-BASTION-1, SRF-SCOPE-1, SRF-DECODE-1, SRF-STREAM-1, SRF-RPMHDR-1, SRF-NUM-1,
-SRF-TEXT-1, SRF-OWN-1, SRF-MEM-1, SRF-EDGE-1, SRF-OCI-1, SRF-IMG-1, SRF-ANSDOC-1 and SRF-GEMSIDX-1. This plan cuts the 58 Medium
-findings of [SECURITY_REPORT.md](../SECURITY_REPORT.md) into 49 packages (10 S, 31 M, 8 L, about 52 builder-days) that also
-close 39 Low and 11 Info findings lying in the same code; the builders' reports added the follow-ups at the end of [the
-queue](#the-queue). The options of every package still in the queue are [decided](#the-decisions), and no question waits for the
-owner ([below](#for-the-owner)). The 154 Low findings no package took were assessed and decided on the same day; their 88 packages stand [below](#the-low-findings). The Info findings no package takes are not planned yet.
+SRF-TEXT-1, SRF-OWN-1, SRF-MEM-1, SRF-EDGE-1, SRF-OCI-1, SRF-IMG-1, SRF-ANSDOC-1, SRF-GEMSIDX-1, SRF-ZIP-1, SRF-EROFS-1,
+SRF-FILES-1, SRF-QUEUE-1, SRF-AUTH-1, SRF-SCAN-1 and SRF-CI-1. This plan cuts the 58 Medium findings of
+[SECURITY_REPORT.md](../SECURITY_REPORT.md) into 49 packages (10 S, 31 M, 8 L, about 52 builder-days) that also close 39 Low and
+11 Info findings lying in the same code; the builders' reports added the follow-ups at the end of [the queue](#the-queue). The
+options of every package still in the queue are [decided](#the-decisions), and no question waits for the owner
+([below](#for-the-owner)). The 154 Low findings no package took were assessed and decided on the same day; their packages stand
+[below](#the-low-findings), and the three questions that reading left for the owner are answered. The Info findings no package
+takes are not planned yet.
 
 By the owner's word of 2026-12-23 ("Lass uns gleich die nächsten Finding-fixes planen") ten planners read the findings in ten
 groups at `089f8c4ae3`, traced each in the code and cut the packages; no code was changed, built or run. A package's frame, its
@@ -16,13 +19,13 @@ decisions with their options, its tests with tier, data and run time, its gate a
 
 A free slot takes the next package of [the queue](#the-queue); its builder runs at effort high on the model the owner named. A
 package's row leaves this table and the queue at its landing, which also marks its findings in the report. The identifiers reserved
-so far end at `H-4858`.
+so far end at `H-4881`.
 
 | Package | Started | Identifiers reserved |
 |---|---|---|
-| SRF-ZIP-1 | 2026-12-23 | `Q-ARCH-1573` to `Q-ARCH-1576`, `H-4846` to `H-4850` |
-| SRF-EROFS-1 | 2026-12-23 | `Q-OCI-367`, `Q-OCI-368`, `H-4851` to `H-4853` |
-| SRF-FILES-1 | 2026-12-23 | `Q-EP-119` to `Q-EP-121`, `Q-OCI-369`, `Q-OCI-370`, `Q-REPO-738`, `Q-REPO-739`, `Q-STOR-865`, `Q-STOR-866`, `Q-ARCH-1577`, `Q-ARCH-1578`, `H-4854` to `H-4858` |
+| SRF-MALWARE-1 | 2026-12-23 | `Q-MAL-176`, `Q-MAL-177`, `H-4871` to `H-4873` |
+| SRF-BASTION-2 | 2026-12-23 | `Q-BAS-595`, `Q-BAS-596`, `H-4877` to `H-4880` |
+| SRL-RENOVATE-1 | 2026-12-23 | `Q-ARCH-1580`, `H-4881` |
 
 Free again, unused by the landed builders: `R-AUTHZ-047`, `R-AUTH-051`, `Q-AUTHZ-469` to `474`, `H-4760` to `H-4764` (SR-001,
 SRF-SCOPE-1); `R-MAL-048`, `Q-MAL-171`, `H-4777` to `H-4779` (SR-003-004); `Q-BAK-149` to `154`, `H-4767` to `H-4774`,
@@ -33,7 +36,10 @@ SRF-SCOPE-1); `R-MAL-048`, `Q-MAL-171`, `H-4777` to `H-4779` (SR-003-004); `Q-BA
 (SRF-OWN-1); `Q-ARCH-1567`, `Q-ARCH-1568`, `H-4816` to `H-4819` (SRF-MEM-1); `Q-ARCH-1569`, `H-4820` (the test fix of the kit's
 check 36); `Q-ARCH-1571`, `Q-ARCH-1572`, `H-4821` to `H-4825` (SRF-EDGE-1); `Q-OCI-365`, `Q-VULN-397`, `Q-VULN-398`, `H-4826` to
 `H-4830` (SRF-OCI-1); `Q-VULN-400`, `Q-VULN-401`, `H-4831` to `H-4835` (SRF-IMG-1); `H-4837` to `H-4840` (SRF-ANSDOC-1);
-`H-4842` to `H-4845` (SRF-GEMSIDX-1).
+`H-4842` to `H-4845` (SRF-GEMSIDX-1); `Q-ARCH-1575`, `Q-ARCH-1576`, `H-4846` to `H-4850` (SRF-ZIP-1); `Q-OCI-368`, `H-4852`,
+`H-4853` (SRF-EROFS-1); `Q-EP-120`, `Q-EP-121`, `Q-OCI-369`, `Q-OCI-370`, `Q-STOR-865`, `Q-STOR-866`, `Q-ARCH-1578`, `H-4854` to
+`H-4858` (SRF-FILES-1); `Q-CUR-344` to `346`, `Q-API-613`, `Q-ARCH-1579`, `H-4860` to `H-4863` (SRF-QUEUE-1); `Q-AUTH-701`,
+`H-4864` to `H-4866` (SRF-AUTH-1); `H-4867` to `H-4870` (SRF-SCAN-1); `H-4874` to `H-4876` (SRF-CI-1).
 
 ## The second reading
 
@@ -75,19 +81,13 @@ and what other packages build on; inside that it follows the planners' orders.
 
 | # | Package | What is fixed | Findings | Riders | Size | After |
 |---|---|---|---|---|---|---|
-| 15 | [SRF-ZIP-1](security-fixes/memory-language-and-registry-formats.md) | A zip archive whose table of contents can be read in two ways is refused before it is opened, for every format | SR-040 |  | M |  |
-| 15a | SRF-EROFS-1 | An image whose layers are EROFS is scanned and held like every other image | found beside SR-037 by the decider of SRF-OCI-1's layer rule | | S |  |
-| 16 | [SRF-FILES-1](security-fixes/gates-on-sibling-paths.md) | The raw files view and the items operations hide what an endpoint's rules, a request's examination and a global name claim hide everywhere else | SR-013 | SR-206, SR-281 | L |  |
-| 17 | [SRF-QUEUE-1](security-fixes/gates-on-sibling-paths.md) | The download queue and the upstream catalogue of a remote show you only the packages you may read | SR-009 | SR-271 | L |  |
-| 18 | [SRF-AUTH-1](security-fixes/auth-and-edge.md) | The local administrator stays signed in with a security key while a replica reads sessions from the database | SR-006 |  | S |  |
-| 19 | [SRF-SCAN-1](security-fixes/scanners.md) | The malware scanner's second read of a zip stays within its memory and within the blob, and a crafted zip always ends with a verdict | SR-034, SR-062 | SR-167, SR-170 (only if the SR-003-004 change left it open) | M |  |
 | 20 | [SRF-MALWARE-1](security-fixes/gates-on-sibling-paths.md) | A model file passes without the antivirus engine only when size alone kept the engine from reading it | SR-036 |  | M |  |
-| 21 | [SRF-CI-1](security-fixes/auth-and-edge.md) | After a restore, a provisioning pipeline administers no more than it was last narrowed to | SR-039 |  | S |  |
+| 20a | SRF-EROFS-2 | An image whose layers the vulnerability scan cannot read the way a container runtime would is held as unreadable instead of passing as scanned with no finding | H-4851, found by SRF-EROFS-1's builder by a run | | S |  |
 | 22 | [SRF-BASTION-2](security-fixes/bastion.md) | The memory of a Bastion no longer grows with the length of the addresses it is asked for | SR-031 | SR-152 | M |  |
 | 23 | [SRF-BASTION-3](security-fixes/bastion.md) | Reading a Bastion's catalogue costs the main installation no more memory than the answer it sends | SR-033 |  | M |  |
 | 24 | [SRF-OLLAMA-1](security-fixes/memory-language-and-registry-formats.md) | Pushing an Ollama model list reads every model it names once, however often the list names it | SR-011 | SR-250 | M |  |
-| 25 | [SRF-VSX-1](security-fixes/two-readers-disagree.md) | A VS Code extension whose archive could unpack to another package.json than the one Quader checked is refused | SR-058 | SR-238 | M | SRF-ZIP-1 |
-| 26 | [SRF-COPY-1](security-fixes/gates-on-sibling-paths.md) | A copy or move carries a file into another repository only when you could download it from where it lies | SR-030 | SR-136, SR-211, SR-212, SR-237 | L | SRF-FILES-1 |
+| 25 | [SRF-VSX-1](security-fixes/two-readers-disagree.md) | A VS Code extension whose archive could unpack to another package.json than the one Quader checked is refused | SR-058 | SR-238 | M |  |
+| 26 | [SRF-COPY-1](security-fixes/gates-on-sibling-paths.md) | A copy or move carries a file into another repository only when you could download it from where it lies | SR-030 | SR-136, SR-211, SR-212, SR-237 | L |  |
 | 27 | [SRF-HOST-1](security-fixes/ownership-on-second-write-paths.md) | A package is stored only after the permission on its own name was decided, whatever its file name looks like | SR-019 | SR-171 | M |  |
 | 28 | [SRF-HF-1](security-fixes/ownership-on-second-write-paths.md) | Tags, branches and file names of a Hugging Face model follow the same rules as every other path, and a model holds at most 10,000 branches and tags | SR-047 | SR-204, SR-321 | M |  |
 | 29 | [SRF-NPM-1](security-fixes/memory-language-and-registry-formats.md) | Unpublishing an npm version checks the caller's permission before it reads the request | SR-014 | SR-217, SR-109 (npm half) | M |  |
@@ -127,6 +127,14 @@ and what other packages build on; inside that it follows the planners' orders.
 | 63 | SRF-OCIKIND-1 | An image under a Helm chart's or an SBOM's artifact type is listed as an image | reported by SRF-OCI-1's builder | | S |  |
 | 64 | SRF-GEMSMEM-1 | Building the index of a RubyGems repository with millions of versions stays within the worker's memory | H-4841, reported by SRF-GEMSIDX-1's builder | | M |  |
 | 65 | SRF-ANSMEM-1 | What the documentation of an Ansible collection takes in memory counts against the replica's memory | H-4836, reported by SRF-ANSDOC-1's builder | | S |  |
+| 66 | SRF-PYPIENTRIES-1 | A wheel with more than 10,000 files can be uploaded and cached | reported by SRF-ZIP-1's builder, from reading only | | S |  |
+| 67 | SRF-CLAIMVIEW-1 | The package screens no longer list a remote's package of a name that a local repository claims for the whole format | SR-206 (the rest), reported by SRF-FILES-1's builder | | S |  |
+| 68 | SRF-FILEWHY-1 | The file browser tells a repository's manager why a listed file is not served | reported by SRF-FILES-1's builder | | S |  |
+| 69 | SRF-FILESDOCS-1 | The stored upstream documents of every format follow an endpoint's exposure rules under the raw files view | reported by SRF-FILES-1's builder, not examined | | M |  |
+| 70 | SRF-QUEUETABS-1 | A reader of an unlisted remote by its level no longer sees the tabs Upstream and Downloads | reported by SRF-QUEUE-1's builder | | S |  |
+| 71 | SRF-REQNAME-1 | Asking for a blocked version no longer asks the upstream about a package you may not read | H-4859, reported by SRF-QUEUE-1's builder | | S |  |
+| 72 | SRF-CONDASIZE-1 | A Conda package whose archive states two sizes for its content is refused at the upload | reported by SRF-SCAN-1's builder, by a run | | S |  |
+| 73 | SRF-REPLAY-1 | Replaying the journal a second time after a restore no longer suspends what the first replay narrowed twice | reported by SRF-CI-1's builder, measured | | S |  |
 
 ## The Low findings
 
@@ -142,7 +150,7 @@ reading.
 | fix | 134 | 88 packages (57 S, 29 M, 2 L) in [the Low queue](#the-low-queue) |
 | document | 11 | No code: the page and the gap each one gets stand in its group's file. SR-064, SR-069, SR-075, SR-256 are written by a package of the queue |
 | ride | 5 | With a queued package, [below](#riders-the-low-findings-add-to-queued-packages) |
-| ask-owner | 3 | SR-145, SR-186, SR-226: put to him one at a time ([open.md](../open.md), section 4) |
+| ask-owner | 3 | Answered by him on 2026-12-23, each a package of its own: SR-226 ("Option b": only the people of the company see who uploaded a file) is SRL-ORIGIN-1, SR-145 ("Option A passt für mich": Quader's own signing identity is ECDSA only) is SRL-SIGNKEY-1, SR-186 ("SR-186: 7 Tage für Go-Module und GitHub Actions") is SRL-RENOVATE-1, in work. The sections of the first two join their groups' files with the next landing |
 | drop | 1 | SR-241 |
 
 ### The groups of the Low findings
@@ -386,9 +394,18 @@ What a builder reports as seen and not changed is reworked (rules.md rule 10); t
 | SRF-COMPANION-1 | H-4810, read and not run: when a copy adds only a companion (PyPI's core metadata or provenance, a gem's attestations) to a file the target already holds, the companion is stored and the held file's row does not name it. PyPI's page does not announce it, and a later copy or removal of the gem leaves the attestations behind. A test shows the state first; then the two copiers write the companion into that row. |
 | SRF-MEM-2 | (1) H-4815: a process without client endpoints has no memory guard, so the charges of mirror and discovery code (for example `internal/formats/hex/mirror.go`, `cran/mirror.go`) count nothing. (2) Helm's `PrepareFill` charges 20 times the index's size. Measured by SRF-MEM-1's builder on `PrepareFill` alone, with a real index of 27.7 MB: at a container limit of 1 to 1.25 GiB the replica refuses new requests for 1.5 to 3 s when the index is read again, 0.6 to 0.9 s of it added by SRF-MEM-1; the meter (`workmem.NewMeter`) charges what the read takes. (3) A refused flight is logged and not counted in `quader_http_requests_shed_total`, which counts requests: left unless an operator misses it. |
 | SRF-BUSYTEXT-1 | A download that found no room in the replica's memory ends `server_busy`, and the download queue shows the generic sentence of a failure inside Quader: one sentence of its own in `web/src/app/features/repositories/downloads/download-words.ts` that says whose it was and that it is tried again (R-UI-299). A UI change: rendered, looked at, and shown to the owner before it lands. |
-| SRF-OCIKIND-1 | (1) An image under a Helm chart's or an SBOM's `artifactType` is scanned and still labelled a chart or an SBOM: the recorded column `oci_manifests.image` decides the kind there too, as for a model since SRF-OCI-1 (`artifactKind`). The label only, not the gate. (2) The empty config and BuildKit's cache config over image layers still skip the scan, on the assumption nobody ran that no runtime starts such a manifest: one run with containerd and Docker Engine, and the fix or an `H-` entry by what it shows. |
+| SRF-OCIKIND-1 | (1) An image under a Helm chart's or an SBOM's `artifactType` is scanned and still labelled a chart or an SBOM: the recorded column `oci_manifests.image` decides the kind there too, as for a model since SRF-OCI-1 (`artifactKind`). The label only, not the gate. (2) The empty config and BuildKit's cache config over image layers still skip the scan, on the assumption nobody ran that no runtime starts such a manifest: one run with containerd and Docker Engine, and the fix or an `H-` entry by what it shows. (3) A scanned image under a config type Quader does not know is listed with the kind "other" (SRF-EROFS-1's builder). (4) The run with containerd and Docker Engine also takes the layer that is a tar and a Zstandard stream at once, which turns "the runtimes unpack it as Zstandard" from read into run (SRF-EROFS-2's deciding agent). |
 | SRF-GEMSMEM-1 | H-4841, measured by SRF-GEMSIDX-1's builder: the index job holds about 0.9 GiB of heap for 1.8 million versions and 2.1 to 2.5 GiB for 4.9 million versions of one gem, the bound; the chart's default worker has 1 GiB. The specs files are written gem by gem, and the job charges what it holds through the meter (`workmem.NewMeter`). Left unless it is seen: a lost or corrupt state object in the store fails every run until a reindex. |
 | SRF-ANSMEM-1 | H-4836, measured by SRF-ANSDOC-1's builder: fragments with thousands of empty options held 417 MiB from 15 MB of source, within the 16 MiB bound of the JSON. The generator's trees and the fragments it keeps are charged to `workmem`, as RubyGems charges; the charge needs a context, which reopens Q-ANS-175. |
+| SRF-EROFS-2 | H-4851, run by SRF-EROFS-1's builder: an EROFS layer begins with 1,024 zero bytes, a tar's end mark, so `walkLayer` of `internal/vuln/imagescan/layout.go` reads a valid empty archive. Grype refuses the layer's media type (`analyser_failed`, tried again, the image stays held); Trivy 0.77.0 answers an analysis with no package, which is recorded as scanned with no finding, so the image passes a repository with `onMissingData: block`. The deciding agent found the flaw wider, by a run: a layer that is a strict tar of one file and also a Zstandard stream of the real files (a skippable frame first) gets no package from Trivy and from Grype, under ordinary layer types and an ordinary config. Its choice: the walk refuses, as a terminal `layer_format`, a layer whose media type is none of the six tar types both tools read, before a blob is pulled, and a layer whose first bytes a runtime would unpack differently from the analysers. A second reader refuted that rule as written, by a run: under the OCI uncompressed tar type a blob that begins as gzip or Zstandard is a real tar to containerd and a decoy to both analysers, and Trivy picks the layers it reads by the config's diff IDs, which nothing in Quader checks. The frame is decided again with both; the builder gets the final frame with its brief. It stands early in the queue because it is a road around a landed gate. |
+| SRF-PYPIENTRIES-1 | The shared zip reader refuses an archive of more than 10,000 entries. Real wheels pass it: `torch-2.0.1+cu118` has 10,092 (read by SRF-ZIP-1's builder in the wheel's directory, not run against Quader). PyPI gets a declared bound of its own for a wheel's entries, with what the read then costs in memory stated. |
+| SRF-CLAIMVIEW-1 | Since SRF-FILES-1 the files a remote stored of a globally claimed name are not served, listed or found. The package screens (`internal/packages/view`) still list the package to every reader of the remote: they follow the same rule (`keptFrom`, `internal/files/kept.go`), and who manages the remote still sees it, so that it can be deleted. |
+| SRF-FILEWHY-1 | A manager of a remote sees in the file browser a file that answers 404 when it is asked for (a name a global claim covers, a version an endpoint's rules hide) and is not told why: one field of the file's row and one sentence in the file view. A UI change: rendered, looked at, and shown to the owner before it lands. |
+| SRF-FILESDOCS-1 | SRF-FILES-1 examined OCI under `/files/` on an endpoint with exposure rules (`edge.ExposureOf`, the optional contract interface `PathExposer`). The stored upstream documents of the other formats under `/files/` were not examined: one check per format that stores such documents, and `PathExposer` where a path names a hidden version. |
+| SRF-QUEUETABS-1 | Since SRF-QUEUE-1 the lists of the queue, bulks, syncs, search and levels answer 404 to a reader of an unlisted generic remote who reads it only by its level. The repository page still shows that reader the tabs Upstream and Downloads. A UI change: rendered, looked at, and shown to the owner before it lands. |
+| SRF-REQNAME-1 | H-4859: in the mode `allExceptBlocked`, asking for an allow of a version a rule blocks still asks the upstream about a name the caller may not read (`requests.Check`). The name's read is decided first, as the catalogue does since SRF-QUEUE-1. Left as decided: a manager with a narrowed token can start or preview a name that token does not read. |
+| SRF-CONDASIZE-1 | Run by SRF-SCAN-1's builder: Quader's Conda reader (`condapkg.Read`) accepts a `.conda` whose zip directory and local header disagree on the size of `pkg-*.tar.zst`, and `rattler` 0.30.2 unpacks it whole. The scanner reads such a member both ways since SRF-SCAN-1; the upload refuses the file. `checkLocal` of `internal/formats/untrusted/zip.go` compares names only (SRF-ZIP-1): the comparison of sizes belongs there if every format gains by it, which the builder reads first. |
+| SRF-REPLAY-1 | Measured by SRF-CI-1's builder with a probe: on a second full replay the first entry's after-state of an object that was narrowed twice is wider than what is stored, so the object is suspended (a provisioning choice and the mapping `gitlab-b/publish` of the fixture alike). It fails closed and comes from the shared update rule of R-HA-054. R-CI-020's sentence "a resumed replay reports them so" holds only for an object's last entry: either a resumed replay skips the entries it already applied, or the sentence is corrected; the builder decides by what a resumed replay is for. |
 
 `SRF-MALWARE-1` also takes H-4776 (ClamAV's `infected` is recorded only once the model check has ended; a burst of crafted xz
 files holds the two turns): `infected` is recorded at once. Left as they are: the avatar removal without the role-holder guard
@@ -404,6 +421,12 @@ What the landed builders leave to packages still in the queue; each goes into th
   one `errs.WithCause`.
 - **SRF-MALWARE-1:** for a stream past the budget of dictionaries the model check's reason says "whose dictionary is larger than
   67108864 bytes"; the verdict is right, the sentence is imprecise: one line.
+- **SRF-VSX-1:** `centralReader.next` of `internal/formats/untrusted/zip.go` keeps a record's flags, method and sizes since
+  SRF-ZIP-1; the package reads the archive's directory through it.
+- **SRF-COPY-1:** what a reader may be handed of a stored file is decided by `keptFrom` (`internal/files/kept.go`, which was
+  `examined.go`), `edge.ExposureOf` and the optional contract interface `PathExposer` since SRF-FILES-1; a copy or move asks the
+  same.
+- **A package that adds a section to `docs/developer/test-cost.md`:** SRF-QUEUE-1 added section 172.
 - **Whatever takes SR-159 (the two backup readers):** it removes their two entries of `DecodersAllowed`
   (`internal/archtest/decoders.go`); they still decode without the 64 MiB bound, and a stale entry fails the check.
 - **SRF-CRAN-1, SRF-RPMMETA-1 and every later package that reads an upstream's document in `PrepareFill`:** it charges through

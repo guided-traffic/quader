@@ -41,6 +41,14 @@ Content-Security-Policy and Trusted Types.
 - **Status:** Confirmed for the code path (read against the Go 1.27.5 source of `archive/zip`); the memory
   factor is estimated from the struct sizes, not measured. Round 1 listed this reader as sound ("central
   directory scanned and bounded before `archive/zip`"); the scan is sound, its binding to `archive/zip` is not.
+- **Fixed:** 2026-12-23, by the change "a zip archive whose table of contents can be read in two ways is refused before it is
+  opened" (package SRF-ZIP-1; R-ARCH-028, R-NUGET-005, Q-ARCH-1573, Q-ARCH-1574, Q-NUGET-89). Measured by the builder: an
+  archive of 47 MB with a million extra headers took 270 MB before it was refused, and is refused now after 74 KB. An archive
+  with bytes between its table of contents and its end record, with a second end record, or with two end records that disagree
+  is refused from its last bytes, in every format that reads zips and in NuGet's own reader; a zip64 record counts whenever its
+  locator is there, so a package between 2 and 4 GiB as Python writes it stays readable. Of 8,873 real archives compared none is
+  newly refused. Seen beside it and not this finding's: the shared bound of 10,000 entries refuses a few real wheels
+  (`torch-2.0.1+cu118` has 10,092; read, not run); the plan's package SRF-PYPIENTRIES-1 takes it.
 - **Module:** Web UI and untrusted markup
 - **Location:** `internal/formats/untrusted/zip.go:132-146` (`openZip`), `:410-440` (`scanCentral`),
   `:445-496` (`endRecord`), `:594-619` (`checkLocal`); the standard library's
