@@ -1,0 +1,125 @@
+package untrusted
+
+import (
+	"fmt"
+	"path"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/unicode/norm"
+)
+
+// Reserved are the names of the members a format finds by name and takes facts from. Each has one spelling in an archive (R-ARCH-028,
+// Q-ARCH-1586): an entry a client could write to the same place under another spelling would replace, on the client's disk, the member
+// Quader read. The other names of an archive may differ in letter case alone: real packages hold Makefile beside makefile.
+type Reserved struct{ patterns [][]reservedSegment }
+
+// reservedSegment is one segment of a reserved name, as written and folded.
+type reservedSegment struct{ exact, folded string }
+
+// Reserve builds the guard of the names given, each a whole name in which * stands for any part of one segment, as path.Match reads
+// it: extension/package.json, */PKG-INFO. A pattern path.Match cannot read is a mistake of the program and panics.
+func Reserve(names ...string) Reserved {
+	var r Reserved
+	for _, name := range names {
+		if _, err := path.Match(name, ""); err != nil {
+			panic(fmt.Sprintf("untrusted: the reserved name %q: %v", name, err))
+		}
+		var p []reservedSegment
+		for _, s := range strings.Split(name, "/") {
+			p = append(p, reservedSegment{exact: s, folded: foldSegment(s)})
+		}
+		r.patterns = append(r.patterns, p)
+	}
+	return r
+}
+
+// reservedSeen is the guard over one archive: the reserved names it has met, each by its folded form.
+type reservedSeen struct {
+	Reserved
+	spelled map[string]string
+}
+
+func (r Reserved) seen() *reservedSeen {
+	return &reservedSeen{Reserved: r, spelled: map[string]string{}}
+}
+
+// check is shown an entry: the name Quader finds it by, cleaned (path.Clean), and those a client may take for it. It refuses an entry
+// one of whose names is a reserved name, or stands in or below a folder of one, only after folding; one that is a reserved name under
+// some of its names alone; and the second spelling of a name a pattern reserves.
+func (s *reservedSeen) check(own string, others ...string) error {
+	for _, name := range append([]string{own}, others...) {
+		segments := strings.Split(strings.TrimLeft(name, "/"), "/")
+		for _, p := range s.patterns {
+			hit, other := match(p, segments)
+			if other || hit && !same(own, others) {
+				return Refused(fmt.Sprintf("entry %q is another spelling of %s", shorten(own), spell(p)))
+			}
+			if !hit {
+				continue
+			}
+			key := foldName(segments)
+			if first, ok := s.spelled[key]; ok && first != name {
+				return Refused(fmt.Sprintf("entry %q is another spelling of %q", shorten(name), shorten(first)))
+			}
+			s.spelled[key] = name
+		}
+	}
+	return nil
+}
+
+// match compares a name with a reserved one segment by segment: hit for the reserved name itself, other for a name whose segments are
+// the reserved ones, or those of a folder above it, only after folding.
+func match(p []reservedSegment, segments []string) (hit, other bool) {
+	for i, want := range p {
+		if i == len(segments) {
+			return false, other
+		}
+		if ok, _ := path.Match(want.exact, segments[i]); ok {
+			continue
+		}
+		if ok, _ := path.Match(want.folded, foldSegment(segments[i])); !ok {
+			return false, other
+		}
+		other = true
+	}
+	return len(segments) == len(p), other
+}
+
+// same reports whether an entry has one name, without a slash in front.
+func same(own string, others []string) bool {
+	return !strings.HasPrefix(own, "/") && !slices.ContainsFunc(others, func(n string) bool { return n != own })
+}
+
+// spell is a reserved name as the format wrote it.
+func spell(p []reservedSegment) string {
+	parts := make([]string, len(p))
+	for i, s := range p {
+		parts[i] = s.exact
+	}
+	return strings.Join(parts, "/")
+}
+
+func foldName(segments []string) string {
+	folded := make([]string, len(segments))
+	for i, s := range segments {
+		folded[i] = foldSegment(s)
+	}
+	return strings.Join(folded, "/")
+}
+
+// foldSegment is what names one file system takes for the same have in common. A Mac's compares by the composed form and by full case
+// folding, so package.jſon (a long s) is package.json there; others compare upper case. Windows drops the dots and spaces a name ends
+// in, and reads what follows a colon as a stream of the file.
+func foldSegment(s string) string {
+	s, _, _ = strings.Cut(s, ":")
+	s = strings.TrimRight(s, ". ")
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			return norm.NFC.String(cases.Fold().String(strings.ToUpper(norm.NFC.String(s))))
+		}
+	}
+	return strings.ToLower(s)
+}

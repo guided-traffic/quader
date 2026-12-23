@@ -88,6 +88,7 @@ container against a stand-in gallery that logged every request: code-server 4.15
 | code-server takes the whole `extensionsGallery` from the JSON of `EXTENSIONS_GALLERY` and sends `Authorization: Bearer <authorizationHeaderToken>` on every gallery request when the member is set; its FAQ calls the use of Microsoft's marketplace "against their Terms of Use" | [V-doc] `marketplace.diff`, FAQ; [V-run] | R-VSX-004, R-VSX-006 |
 | Devin Desktop (formerly Windsurf) reads the user settings `devin.marketplaceExtensionGalleryServiceURL` (default `https://marketplace.windsurf.com/vscode/gallery`) and `devin.marketplaceGalleryItemURL`, after a restart; by default it "downloads extensions from an Open VSX mirror" | [V-live] [Devin's page](https://docs.devin.ai/desktop/advanced); not run | R-VSX-004 |
 | Cursor, renamed Grok Build on 2026-11-30, reads extensions through its own proxy of Open VSX; its documentation names no setting for another gallery, only team controls (a cooldown, an allow list, Open VSX signatures required) | [V-live] [its page](https://docs.grok.com/build/agents-window/help/customization/extensions); not run | R-VSX-004 |
+| Unpacking a `.vsix`: the editor drops the text `extension` from the front of an entry's name, without asking for a slash behind it, writes the rest into the extension's folder and skips every other entry. `yauzl` 3.3.1, its zip reader, reads a backslash as a slash and prefers an Info-ZIP Unicode Path field (0x7075) to the name. An entry behind `extension/package.json` replaced it on disk when it was named `extensionpackage.json`, `extension\package.json`, or by such a field; and, on a volume that ignores case (a folder of a Mac's APFS mounted into the container), `extension/Package.json` or `extension/package.jſon`. `extension/package.json.` stayed a file of its own. `extension.vsixmanifest` becomes `.vsixmanifest`, where a later `extension/.vsixmanifest` replaced it | [V-run] code-server 4.151.0 (Code 1.151.0, `linux-arm64`), `--install-extension` of eight files, 2026-12-23 | R-VSX-014, R-VSX-028 |
 | Theia reads `VSX_REGISTRY_URL` (default `https://open-vsx.org`) and asks Open VSX's REST API: `api/-/search` and `api/v2/-/query?extensionId=<id>&includeAllVersions=true&targetPlatform=<tp>`, then downloads `files.download` of the answer; it sends no credential | [V-doc] | R-VSX-004, R-VSX-010 |
 | The install of a VS Code family editor: `POST <gallery>/extensionquery` with `Accept: application/json;api-version=3.0-preview.1`, one criterion `ExtensionName` (filter type 7), `Target` (8) `Microsoft.VisualStudio.Code` and `ExcludeWithFlags` (12) `4096`, flags `950` (latest version only, files, properties, asset URI) for the newest and `439` (all versions) for a pinned `@<v>`; then `GET <assetUri>/Microsoft.VisualStudio.Code.Manifest` and `GET <assetUri>/Microsoft.VisualStudio.Services.VSIXPackage?redirect=true&targetPlatform=<tp>&install=true`. Headers: `User-Agent: VSCode <version> (<product>)`, `X-Market-Client-Id`, `X-Market-User-Id` | [V-run] code-server, VSCodium | R-VSX-007, R-VSX-008 |
 | An editor that knows an extension's gallery ID (every installed one) asks by `ExtensionId` (4) instead of the name; an editor's search sends `SearchText` (10), `Category` (5), `Tag` (1) or `Featured` (9) with a sort and a page | [V-doc] `extensionGalleryService.ts` | R-VSX-007, R-VSX-009 |
@@ -561,6 +562,8 @@ At a remote's fill of a `.vsix`, before the item is stored (`PrepareFill`, `OnFi
   member count and ratio bounds; the members `extension/package.json` (at most 1 MiB, R-ARCH-028's JSON reader) and `extension.vsixmanifest`
   (at most 1 MiB, its XML reader) read with `ReadEntry`'s bound, under the reader's `Entries`, `Ratio` and `Deadline` of R-ARCH-028 [V];
   nothing is extracted. The bytes stream to storage while their SHA-256 is taken.
+- **One reading** (Q-VSX-118): an archive in which another entry could take the place of either member when an editor unpacks it, and a
+  member that says twice who the extension is, are refused as an archive that does not read. `package.json` is read by exact names.
 - **The identity**: `publisher`, `name` and `version` of `package.json` and `Identity` (`Publisher`, `Id`, `Version`, `TargetPlatform`) of
   `extension.vsixmanifest` equal the requested extension, version and platform; another answer is `502` `upstream_package_mismatch` and
   nothing is stored.
@@ -576,7 +579,9 @@ At a remote's fill of a `.vsix`, before the item is stored (`PrepareFill`, `OnFi
 
 Acceptance criteria:
 
-- Unit `vsx/vsix`: a `.vsix` of under 2 KB built in the test, each mismatch, a member above its bound, a ratio bomb of declared size;
+- Unit `vsx/vsix`: a `.vsix` of under 2 KB built in the test, each mismatch, a member above its bound, a ratio bomb of declared size, each
+  spelling of a member (`TestR_VSX_014_AMemberHasOneSpellingInTheArchive`), an identity named twice or in another case
+  (`TestR_VSX_014_TheIdentityIsReadAsTheEditorReadsIt`);
   integration `vsxremote` (`fill_test.go`): each refusal of a fill from the stub.
 
 ### R-VSX-015 · Open VSX's signature
@@ -841,8 +846,8 @@ integration `vsxlocal` (`publish_test.go`, `delete_test.go`).
 Before the commit, in this order:
 
 - **The archive** is read as at a fill (R-VSX-014): the untrusted zip reader, `extension/package.json` and `extension.vsixmanifest`
-  within their bounds, nothing extracted. A body that is no such zip, or or that lacks either member, is `400` `vsx_invalid_package`; a
-  member past its bound is `413`.
+  within their bounds, nothing extracted. A body that is no such zip, that lacks either member, spells one of them a second way or names
+  the extension twice in one (Q-VSX-118) is `400` `vsx_invalid_package`; a member past its bound is `413`.
 - **The identity**: `publisher`, `name` and `version` of `package.json` equal `Publisher`, `Id` and `Version` of the manifest's
   `Identity`, the names compared without case; the target platform is the `Identity`'s `TargetPlatform`, `universal` without it, and the
   pre-release flag the property `Microsoft.VisualStudio.Code.PreRelease`, as Open VSX reads them [V-doc]. A difference is `400`
@@ -3111,6 +3116,37 @@ have, under a rule without pre-releases.
 
 **Choice:** (a). **Applied in the spec:** R-VSX-003.
 
+### Q-VSX-118 · A `.vsix` unpacks to the `package.json` Quader checked
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-VSX-1) — selected from the options below; it stands until the
+owner objects. Built: `open`, `unpacksAsNamed`, `readPackage` and `readManifest` of [vsix.go](../../../internal/formats/vsx/vsix/vsix.go).
+
+Context: the editor takes who an extension is from the unpacked `package.json`. A later entry under another spelling replaced it there
+(Client behaviour), and `Publisher` after `publisher` won in Quader's reading alone, so a file could pass as one publisher's and run as
+another's (SR-058, SR-238).
+
+| Option | For | Against |
+|---|---|---|
+| (a) No two names of a `.vsix` may differ only in letter case | One rule | Misses the missing slash, the backslash and the Unicode Path field, which need no disk that ignores case; refuses harmless files |
+| (b) The two members have one spelling (Q-ARCH-1586), and an entry lands where its name says (chosen) | Exactly the two files the checks rest on, by the editor's own reading | One rule that is the editor's own |
+| (c) Only the comparison of the editor before an install from a gallery | Nothing to build | None for an install from a file |
+
+**Choice:** (b).
+
+| Refused | Because |
+|---|---|
+| Another spelling of `extension/package.json`, of `extension.vsixmanifest` or of the folder `extension` | Q-ARCH-1586 |
+| A top-level name that begins with `extension` and is neither `extension.vsixmanifest` nor below `extension/` | The editor drops `extension` and keeps the rest |
+| `extension/.vsixmanifest` | The editor writes the manifest there; `vsce` packs no such file |
+| `publisher`, `name`, `version` or `engines` twice in `package.json`; two `Metadata` or two `Identity` elements | Two readers may take different ones |
+
+`package.json` is read by exact names, as the editor reads it: `Publisher` beside `publisher` counts for nothing. A spelling the editor
+was not seen to follow, such as a dot at the end, is refused too. The documents a manifest names (readme, icon) are only shown and are not
+held to one spelling. Run once over 30 popular extensions of open-vsx.org on 2026-12-23 (11 to 4,906 entries): these rules refuse none, and
+the names cost at most 6.4 ms. One of the 30 is refused by the older bound of a member (H-4917).
+
+**Applied in the spec:** R-VSX-014, R-VSX-028.
+
 ### Q-VSX-119 · A search and a query take an offset of at most 2,147,483,647
 
 Status: **Decided by the development agent** on 2026-12-23 (package SRF-VSX-1) — selected from the options below; it stands until the
@@ -3389,3 +3425,10 @@ to everyone, with a token set. **Live**: open-vsx.org answers the search `200` w
 Bearer token [V-live 2026-12-22], so the stage Credential passes a token the registry never reads; the remote's reads work, for they need
 none. A Quader repository that the token may not read answers `404`, as for one that does not exist, so the test fails the stage Format
 with `vsx_registry_absent`, not the stage Credential: the installation names no repository's existence to who may not read it.
+
+### H-4917 · An extension whose `package.json` is larger than 1 MiB is refused
+
+Component: the reads of a `.vsix` (R-VSX-014, R-VSX-028), `MaxMember` of [vsix.go](../../../internal/formats/vsx/vsix/vsix.go). Subject: a
+publish (`413`) and a remote's fill (`502`, nothing stored). **Live**: GitLens 2026.12.230408 of open-vsx.org has a `package.json` of
+1,118,706 bytes, so a remote does not deliver it; it was the one of 30 popular extensions read on 2026-12-23. What would close it: a
+larger bound for the member, 4 MiB for example, and with it R-ARCH-028's 1 MiB per manifest entry for this format.

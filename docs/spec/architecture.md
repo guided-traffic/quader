@@ -7766,7 +7766,8 @@ Priority: **MVP** · Covers: quader-only
 - `internal/formats/untrusted` holds the helpers that enforce these bounds, and formats read
   untrusted bytes through them: `Limit` and `ReadAll` (a byte cap that fails instead of cutting),
   `DecodeJSON` and `DecodeXML` (byte cap, then a scan for depth and values or for declarations, then
-  the decoder), `DecodeMsgpack` and `NewMsgpackReader` (byte cap, then one walk that holds the nesting
+  the decoder), `JSONObject` (the members of an object by exact names, for a decision on bytes a client reads too,
+  [Q-ARCH-1587](#q-arch-1587--a-document-quader-decides-on-is-read-by-exact-names)), `DecodeMsgpack` and `NewMsgpackReader` (byte cap, then one walk that holds the nesting
   and the number of values to the JSON bounds and every declared length to what is left of the
   document, then a cursor; `MsgpackWriter` writes the shortest encodings,
   [formats/conda.md](formats/conda.md) Q-CONDA-29), `NewTarGz` and `NewZip` (entry count, declared and read bytes, ratio, duplicate
@@ -7805,6 +7806,10 @@ Priority: **MVP** · Covers: quader-only
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
   place of a manifest, ZIP central-directory and local-header names that disagree) are rejected by
   the format's `Inspect`; the format pages define the rule per archive type.
+- A member a format finds by name has one spelling in its archive. The format reserves the names (`untrusted.Reserve`), and an entry a
+  client could write to the same place under another spelling refuses the archive: another letter case, a backslash, an Info-ZIP
+  Unicode Path field ([Q-ARCH-1586](#q-arch-1586--a-member-a-format-reads-by-name-has-one-spelling-in-its-archive)). Built for zip archives
+  (`ZipReader.CheckNames`) and used by `.vsix` files.
 - A document held in memory is capped by the smaller of the format's `MaxDocumentBytes` and the
   proxy's metadata size limit ([repositories-and-proxy.md](repositories-and-proxy.md)). A stored remote document a format reads as a
   stream (`RemoteDocument.Open`) is never held whole and is bounded by the metadata size limit its fill held it to.
@@ -7860,6 +7865,9 @@ Acceptance criteria:
   (`TestR_ARCH_028_ADeclaredWindowPastTheBoundIsRefusedBeforeItIsAllocated`,
   `TestR_ARCH_028_TheDictionariesOfAnXZStreamAreBoundedTogether`, unit). The architecture test names a file outside `untrusted` that opens
   an xz, LZMA or Zstandard decoder and is not listed with its reason (`TestR_ARCH_028_DecodersAreOpenedThroughUntrustedAlone`).
+- A zip whose entry spells a reserved name another way is refused, one whose other names differ only in letter case is read
+  (`TestR_ARCH_028_AReservedNameHasOneSpelling`, `TestR_ARCH_028_AUnicodePathOfEitherHeaderIsAName`, unit); `JSONObject` takes names
+  exactly and refuses one used twice (`TestR_ARCH_028_JSONObject`, unit).
 - `storedtext` cleans and refuses exactly what PostgreSQL refuses: a table of texts and documents (unit, microseconds), and the same
   documents cast by the database (`TestR_ARCH_028_StorableIsWhatJsonbTakes`, area `conventions`, about 0.04 s beside its database).
 
@@ -20532,6 +20540,62 @@ coordinate list was compared with its bound after a loop that searched the resul
 
 **Choice:** (a) A reason cut at 512 characters, more than 32 pairs refused as sent. The checks of a request's 64 suites and 32 components are gone, since 32 pairs cannot reach them.
 **Applied in the spec:** [formats/pypi.md](formats/pypi.md) R-PYPI-012; [formats/debian.md](formats/debian.md) R-DEB-009.
+
+### Q-ARCH-1586 · A member a format reads by name has one spelling in its archive
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-VSX-1) — selected from the options below; it stands until the
+owner objects. Built: `Reserve` of [reserved.go](../../internal/formats/untrusted/reserved.go), `ZipReader.CheckNames` and `ZipEntry.Names`
+of [zip.go](../../internal/formats/untrusted/zip.go). Used by `.vsix` files ([formats/vsx.md](formats/vsx.md) Q-VSX-118).
+
+Context: the readers of zip and tar archives refuse a name used twice, compared as written. Two spellings a client writes to one file
+passed: Quader checked the one, the client kept the other (SR-058).
+
+```mermaid
+flowchart LR
+  A[archive] --> P["package.json"] --> Q[what Quader checks]
+  A --> T["Package.json, later"] --> D
+  P --> D["one file on the client's disk: the later entry"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) No two names of an archive may differ only in spelling | One line in two readers | Refuses packages that carry `Makefile` beside `makefile`, and protects files Quader never looks at |
+| (b) Only the members a format reads by name, and the folders above them (chosen) | Exactly the files Quader's checks rest on; other names stay free | Each format names its members |
+| (c) A check in each format | No shared code | Many copies of a rule that is easy to get half right |
+
+**Choice:** (b), the rule npm already has for `package.json` (Q-NPM-18). NuGet and Go keep their fold of the whole archive, which their
+ecosystems demand.
+
+| Same place for a client | How it is compared |
+|---|---|
+| Letter case, composed and decomposed letters | NFC and full case folding: on APFS a long s, the Kelvin sign and the ligatures name the same file as their plain letters (measured on macOS 27.2.1, 2026-12-23) |
+| A backslash; an Info-ZIP Unicode Path field (0x7075) of either header | Read as a slash; every such name counts as a name of the entry, also one whose checksum a client would not accept |
+| Dots and spaces at the end of a name, and `:` with what follows it | Dropped, as Windows does (its documented rules, not run) |
+| A slash in front | Dropped, as unpackers do |
+
+The Unicode Path field alone refuses nothing: `zip` writes it for names outside ASCII. An entry to which such fields give two different
+names is refused in every zip, as one whose two headers name it differently.
+
+**Applied in the spec:** R-ARCH-028; [formats/vsx.md](formats/vsx.md) R-VSX-014, R-VSX-028.
+
+### Q-ARCH-1587 · A document Quader decides on is read by exact names
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-VSX-1) — selected from the options below; it stands until the
+owner objects. Built: `JSONObject` of [json.go](../../internal/formats/untrusted/json.go), on the standard library's `encoding/json/jsontext`.
+Used by `package.json` of a `.vsix` ([formats/vsx.md](formats/vsx.md) Q-VSX-118).
+
+Context: `encoding/json` takes `Publisher` for `publisher` and the last of two members. A client in JavaScript or Python reads exact
+names, so a document could name one thing to Quader and another to the client (SR-238).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `UnmarshalJSON` strict for all of its callers | One place | Refuses documents of upstreams that every client reads; most callers only show what they read |
+| (b) A second reader for a caller that decides an identity, a right or an address (chosen) | Strict where a decision rests on it, with the client's own reading | Each such caller has to be moved |
+| (c) A scan of Quader's own for repeated and folded names | No new import | One more such scan |
+
+**Choice:** (b). A name that differs only in letter case is another name and is not refused: that is what the client reads. A name used
+twice is refused, every one or those the caller lists; hand-written documents repeat others, and there the last counts, as for the client.
+**Applied in the spec:** R-ARCH-028; [formats/vsx.md](formats/vsx.md) R-VSX-014, R-VSX-028.
 
 ## What this does not cover
 

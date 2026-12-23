@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"iter"
 	"math"
 	"os"
 	"path"
@@ -42,7 +43,18 @@ type ZipEntry struct {
 	// Dir is true for a directory.
 	Dir bool
 
-	index int
+	index   int
+	unicode string // the name of its Info-ZIP Unicode Path field, "" where it has none or Name
+}
+
+// Names are the names a client may take for the entry, cleaned (path.Clean) and with a backslash read as a slash: that of its header,
+// then that of its Info-ZIP Unicode Path field, which several readers prefer to the header's.
+func (e ZipEntry) Names() []string {
+	slashed := func(n string) string { return path.Clean(strings.ReplaceAll(n, `\`, "/")) }
+	if e.unicode == "" {
+		return []string{slashed(e.Name)}
+	}
+	return []string{slashed(e.Name), slashed(e.unicode)}
 }
 
 // ZipReader reads a zip archive within the limits of R-ARCH-028. NewZip has
@@ -133,11 +145,12 @@ func newZip(ctx context.Context, ra io.ReaderAt, size int64, l Limits) (*ZipRead
 }
 
 func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipReader, error) {
-	recs, err := scanCentral(ctx, src, size, l)
+	names := &nameBudget{}
+	recs, err := scanCentral(ctx, src, size, l, names)
 	if err != nil {
 		return nil, err
 	}
-	if err := checkLocal(ctx, src, size, recs); err != nil {
+	if err := checkLocal(ctx, src, size, recs, names); err != nil {
 		return nil, err
 	}
 	zr, err := zip.NewReader(src, size)
@@ -162,7 +175,7 @@ func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipRead
 		}
 		e := ZipEntry{
 			Name: f.Name, Size: int64(f.UncompressedSize64), CompressedSize: int64(f.CompressedSize64),
-			Dir: strings.HasSuffix(f.Name, "/"), index: i,
+			Dir: strings.HasSuffix(f.Name, "/"), index: i, unicode: recs[i].unicode,
 		}
 		if !e.Dir {
 			contribution := e.Size
@@ -188,6 +201,18 @@ func sameDirectory(recs []cdRecord, files []*zip.File) bool {
 
 // Entries lists the entries in the order of the central directory.
 func (z *ZipReader) Entries() []ZipEntry { return z.entries }
+
+// CheckNames refuses an archive in which a name of r has another spelling than its own (Reserved). A format calls it before it reads
+// the members it finds by name.
+func (z *ZipReader) CheckNames(r Reserved) error {
+	seen := r.seen()
+	for _, e := range z.entries {
+		if err := seen.check(path.Clean(e.Name), e.Names()...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // CheckEntry reports whether the declaration of e crosses a bound of the entry itself: its size above max
 // (Limits.ManifestEntryBytes when max is not positive) or its compression ratio above Limits.Ratio. It reads nothing.
@@ -408,6 +433,7 @@ func (w *writeErr) Write(p []byte) (int, error) {
 // cdRecord is what the scan of the central directory keeps of one entry.
 type cdRecord struct {
 	name          string
+	unicode       string // the name of the Unicode Path field of either header, "" for none or name
 	flags, method uint16
 	usize, csize  uint64
 	local         int64
@@ -425,7 +451,7 @@ var le = binary.LittleEndian
 // archive/zip ignores the directory's size and reads headers until something else stands there, and it moves every offset by the bytes
 // between the directory and the end record. A directory that ends where its end record begins leaves it nothing more to read and nothing
 // to move (Q-ARCH-1573).
-func scanCentral(ctx context.Context, ra io.ReaderAt, size int64, l Limits) ([]cdRecord, error) {
+func scanCentral(ctx context.Context, ra io.ReaderAt, size int64, l Limits, names *nameBudget) ([]cdRecord, error) {
 	end, err := endRecord(ra, size)
 	if err != nil {
 		return nil, err
@@ -441,7 +467,7 @@ func scanCentral(ctx context.Context, ra io.ReaderAt, size int64, l Limits) ([]c
 		return nil, Refused("the central directory does not end where the end record of the archive begins")
 	}
 	br := bufio.NewReaderSize(io.NewSectionReader(ra, end.off, end.size), 32<<10)
-	cr := &centralReader{br: br, size: size, names: make(map[string]struct{}, end.total)}
+	cr := &centralReader{br: br, size: size, names: make(map[string]struct{}, end.total), budget: names}
 	recs := make([]cdRecord, 0, end.total)
 	for range end.total {
 		if err := ctx.Err(); err != nil {
@@ -551,8 +577,18 @@ type centralReader struct {
 	br       *bufio.Reader
 	size     int64
 	names    map[string]struct{}
-	nameTot  int64
+	budget   *nameBudget
 	consumed int64
+}
+
+// nameBudget bounds the bytes of the names a reader keeps of one archive.
+type nameBudget struct{ total int64 }
+
+func (b *nameBudget) add(n int) error {
+	if b.total += int64(n); b.total > maxNameTotal {
+		return TooLarge("the entry names are larger than " + fmt.Sprint(maxNameTotal) + " bytes")
+	}
+	return nil
 }
 
 func (c *centralReader) next() (cdRecord, error) {
@@ -588,11 +624,54 @@ func (c *centralReader) next() (cdRecord, error) {
 	if _, dup := c.names[key]; dup {
 		return cdRecord{}, Refused(fmt.Sprintf("the name %q is used by two entries", shorten(string(name))))
 	}
-	if c.nameTot += int64(len(key)); c.nameTot > maxNameTotal {
-		return cdRecord{}, TooLarge("the entry names are larger than " + fmt.Sprint(maxNameTotal) + " bytes")
+	if err := c.budget.add(len(key)); err != nil {
+		return cdRecord{}, err
 	}
 	c.names[key] = struct{}{}
-	return cdRecord{name: string(name), flags: le.Uint16(h[8:]), method: le.Uint16(h[10:]), usize: usize, csize: csize, local: local}, nil
+	rec := cdRecord{name: string(name), flags: le.Uint16(h[8:]), method: le.Uint16(h[10:]), usize: usize, csize: csize, local: local}
+	return rec, rec.addUnicode(extra, c.budget)
+}
+
+// addUnicode keeps the name an Info-ZIP Unicode Path field of extra (0x7075: a version, the CRC-32 of the header's name, the name)
+// gives the entry beside its own. A reader takes such a name only for a version and a checksum it knows; here every one counts. Two such
+// names, in one header or in both, are two readings of the entry and refused.
+func (r *cdRecord) addUnicode(extra []byte, budget *nameBudget) error {
+	for id, body := range extraFields(extra) {
+		if id != 0x7075 || len(body) < 6 {
+			continue
+		}
+		name := string(body[5:])
+		if len(name) > MaxNameBytes {
+			return Refused("an entry name is empty or longer than " + fmt.Sprint(MaxNameBytes) + " bytes")
+		}
+		switch r.unicode {
+		case name:
+		case "":
+			if name == r.name {
+				continue
+			}
+			if err := budget.add(len(name)); err != nil {
+				return err
+			}
+			r.unicode = name
+		default:
+			return Refused(fmt.Sprintf("entry %q is given two names by its Unicode Path fields", shorten(r.name)))
+		}
+	}
+	return nil
+}
+
+// extraFields are the fields of an extra field, up to the first that runs past its end.
+func extraFields(extra []byte) iter.Seq2[uint16, []byte] {
+	return func(yield func(uint16, []byte) bool) {
+		for len(extra) >= 4 {
+			id, n := le.Uint16(extra), int(le.Uint16(extra[2:]))
+			if 4+n > len(extra) || !yield(id, extra[4:4+n]) {
+				return
+			}
+			extra = extra[4+n:]
+		}
+	}
 }
 
 // fit converts a 64-bit field to the int64 offsets and sizes the readers use; a
@@ -616,18 +695,14 @@ func zip64Fields(extra []byte, usize, csize, off uint64) (u, c, o uint64, err er
 	}
 	var body []byte
 	found := false
-	for len(extra) >= 4 {
-		id, n := le.Uint16(extra), int(le.Uint16(extra[2:]))
-		if 4+n > len(extra) {
-			break
+	for id, field := range extraFields(extra) {
+		if id != 0x0001 {
+			continue
 		}
-		if id == 0x0001 {
-			if found {
-				return 0, 0, 0, damaged
-			}
-			body, found = extra[4:4+n], true
+		if found {
+			return 0, 0, 0, damaged
 		}
-		extra = extra[4+n:]
+		body, found = field, true
 	}
 	if !found && csize != math.MaxUint32 && off != math.MaxUint32 {
 		return usize, csize, off, nil
@@ -646,10 +721,11 @@ func zip64Fields(extra []byte, usize, csize, off uint64) (u, c, o uint64, err er
 
 // checkLocal compares the name of every local header with the name of its central
 // directory record: a reader that walks the local headers and one that reads the
-// central directory must see the same archive.
-func checkLocal(ctx context.Context, ra io.ReaderAt, size int64, recs []cdRecord) error {
+// central directory must see the same archive. The name of the local header's Unicode Path field joins the record's.
+func checkLocal(ctx context.Context, ra io.ReaderAt, size int64, recs []cdRecord, names *nameBudget) error {
 	var h [localLen]byte
-	for _, r := range recs {
+	for i := range recs {
+		r := &recs[i]
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -663,12 +739,15 @@ func checkLocal(ctx context.Context, ra io.ReaderAt, size int64, recs []cdRecord
 		if n != len(r.name) || r.local+localLen+int64(n) > size {
 			return Refused(fmt.Sprintf("entry %q is named differently in its local header", shorten(r.name)))
 		}
-		name := make([]byte, n)
-		if _, err := ra.ReadAt(name, r.local+localLen); err != nil {
+		buf := make([]byte, n+int(le.Uint16(h[28:])))
+		if _, err := ra.ReadAt(buf, r.local+localLen); err != nil {
 			return Refused("a local header is damaged")
 		}
-		if string(name) != r.name {
+		if string(buf[:n]) != r.name {
 			return Refused(fmt.Sprintf("entry %q is named differently in its local header", shorten(r.name)))
+		}
+		if err := r.addUnicode(buf[n:], names); err != nil {
+			return err
 		}
 	}
 	return nil

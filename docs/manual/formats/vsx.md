@@ -54,7 +54,7 @@ npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://quader.exampl
 |---|---|
 | the same file again | accepted |
 | another file of a published version, or one that lies in the trash can | `409 vsx_version_exists`; `--skip-duplicate` goes on past the first |
-| no `.vsix`, or manifests that name different extensions | `400 vsx_invalid_package` |
+| no `.vsix`, or manifests that name different extensions or can be overwritten when unpacked | `400 vsx_invalid_package` |
 | over 256 MiB | `413 payload_too_large` |
 
 - `ovsx unpublish acme.hello@1.0.0` moves a version to the trash can, without `@1.0.0` the whole extension; it needs **delete**.
@@ -210,11 +210,10 @@ The first request for a `.vsix` fetches it from Open VSX. Before it is stored:
 | Check | Refused with |
 |---|---|
 | The file's SHA-256 is the one Open VSX's `.sha256` states | `upstream_integrity_mismatch` |
-| `extension/package.json` and `extension.vsixmanifest` name the ID, version and platform asked for | `upstream_package_mismatch` |
+| `extension/package.json` and `extension.vsixmanifest` name the ID, version and platform asked for; no other file unpacks over them | `upstream_package_mismatch` |
 | Where Open VSX lists a signature, its `.sigzip` verifies the file by the registry's key | `vsx_upstream_signature_invalid` |
 
-A refused file is not stored. A file without a listed signature shows **No signature**; one whose key is missing **Key unavailable**,
-until the remote has the key.
+A file without a listed signature shows **No signature**; one whose key is missing **Key unavailable**.
 
 ## Signature, advisories and malware
 

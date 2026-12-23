@@ -3,8 +3,11 @@ package untrusted
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -77,4 +80,46 @@ func UnmarshalJSON(data []byte, l Limits, v any) error {
 		return Refused("the document holds data after its first value")
 	}
 	return nil
+}
+
+// JSONObject returns the members of the JSON object data by their names exactly as written, after CheckJSON, for a caller that decides
+// an identity, a right or an address on what it reads while a client reads the same bytes (Q-ARCH-1587). encoding/json, and with it
+// UnmarshalJSON, takes Publisher for publisher and the last of two members; a JavaScript or Python client reads exact names.
+//
+// A name used twice in the object is refused: any name, or, where once names some, only those, and the last of two others counts, as
+// it does to JSON.parse. What stands inside a member is returned as it is, a repeated name there included.
+func JSONObject(data []byte, l Limits, once ...string) (map[string]json.RawMessage, error) {
+	if err := CheckJSON(data, l); err != nil {
+		return nil, err
+	}
+	invalid := func(err error) error {
+		return Refused("the document is not valid JSON of the expected shape", errs.WithCause(err))
+	}
+	dec := jsontext.NewDecoder(bytes.NewReader(data), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+	if tok, err := dec.ReadToken(); err != nil || tok.Kind() != jsontext.KindBeginObject {
+		return nil, invalid(err)
+	}
+	out := map[string]json.RawMessage{}
+	for dec.PeekKind() != jsontext.KindEndObject {
+		tok, err := dec.ReadToken()
+		if err != nil {
+			return nil, invalid(err)
+		}
+		name := tok.String()
+		if _, twice := out[name]; twice && (len(once) == 0 || slices.Contains(once, name)) {
+			return nil, Refused(fmt.Sprintf("the document names %q twice", shorten(name)))
+		}
+		v, err := dec.ReadValue()
+		if err != nil {
+			return nil, invalid(err)
+		}
+		out[name] = v.Clone()
+	}
+	if _, err := dec.ReadToken(); err != nil {
+		return nil, invalid(err)
+	}
+	if _, err := dec.ReadToken(); !errors.Is(err, io.EOF) {
+		return nil, Refused("the document holds data after its first value")
+	}
+	return out, nil
 }

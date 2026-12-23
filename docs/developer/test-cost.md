@@ -4796,3 +4796,17 @@ development machine (`darwin/arm64`) [V] unless marked [I].
 | Integration, `repository` | `TestR_CUR_005_APartialReadersQueueHoldsItsNamesAlone`: the statements narrowed to names | 3.6 s, nearly all of it the stack and the replica | thirteen seeded rows | its shard: about 4 s [I] |
 
 With 25 formats nothing grows: the decision is the listing's, and no case names a format's client.
+
+## 173. What one spelling of a `.vsix`'s members adds (SRF-VSX-1, 2026-12-23)
+
+A `.vsix` unpacks to the `package.json` Quader checked (formats/vsx.md Q-VSX-118, Q-VSX-119; architecture.md Q-ARCH-1586, Q-ARCH-1587).
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_AReservedNameHasOneSpelling`, `TestR_ARCH_028_AUnicodePathOfEitherHeaderIsAName`, `TestR_ARCH_028_JSONObject` | under 0.01 s each | archives of a few hundred bytes, one of 9 KB | none measurable |
+| Unit, `internal/formats/vsx/vsix` | `TestR_VSX_014_AMemberHasOneSpellingInTheArchive`, `TestR_VSX_014_TheIdentityIsReadAsTheEditorReadsIt` | under 0.01 s each | `.vsix` files of about 1 KB | none measurable |
+| Unit, `internal/formats/vsx` | `TestR_VSX_010_ASearchPastItsHitsIsAnEmptyPage`, rows more in three `TestR_VSX_010_*` | under 0.01 s | three rows | none measurable |
+
+The installs with code-server and the read of 30 extensions of open-vsx.org were measurements, run once; nothing of them is kept. With 25
+formats a format adds one row to its own refusal table: the guard is tested once.

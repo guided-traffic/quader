@@ -80,7 +80,7 @@ func TestR_ARCH_028_TheScanAndTheStandardLibraryListTheSameEntries(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	recs, err := scanCentral(t.Context(), bytes.NewReader(data), int64(len(data)), DefaultLimits())
+	recs, err := scanCentral(t.Context(), bytes.NewReader(data), int64(len(data)), DefaultLimits(), &nameBudget{})
 	if err != nil {
 		t.Fatal(err)
 	}

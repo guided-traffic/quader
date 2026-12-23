@@ -4,7 +4,9 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
+	"hash/crc32"
 	"os"
 	"slices"
 	"strings"
@@ -155,6 +157,8 @@ func (e ext) vsix(t testing.TB) []byte {
 
 type entry struct {
 	name, body string
+	// unicodePath, when set, is the name of an Info-ZIP Unicode Path field in both headers.
+	unicodePath string
 	// raw, when set, writes the member undecompressed with these declared sizes and body as its compressed bytes.
 	raw          bool
 	declaredSize uint64
@@ -178,7 +182,14 @@ func pack(t testing.TB, members []entry) []byte {
 			}
 			continue
 		}
-		f, err := w.CreateHeader(&zip.FileHeader{Name: m.name, Method: zip.Deflate})
+		h := &zip.FileHeader{Name: m.name, Method: zip.Deflate}
+		if m.unicodePath != "" {
+			field := binary.LittleEndian.AppendUint32([]byte{1}, crc32.ChecksumIEEE([]byte(m.name)))
+			field = append(field, m.unicodePath...)
+			h.Extra = binary.LittleEndian.AppendUint16([]byte{0x75, 0x70}, uint16(len(field)))
+			h.Extra = append(h.Extra, field...)
+		}
+		f, err := w.CreateHeader(h)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -351,10 +362,10 @@ func TestR_VSX_014_BoundsOfTheUntrustedReader(t *testing.T) {
 		},
 		{name: "no package.json", data: pack(t, []entry{{name: ManifestMember, body: man}}), cause: ErrMissingMember},
 		{name: "no manifest", data: pack(t, []entry{{name: PackageMember, body: pkg}}), cause: ErrMissingMember},
-		{name: "package.json in another case", data: pack(t, []entry{
+		{name: "package.json in another case alone", data: pack(t, []entry{
 			{name: ManifestMember, body: man},
 			{name: "extension/Package.json", body: pkg},
-		}), cause: ErrMissingMember},
+		})},
 		{name: "no zip", data: []byte(pkg)},
 		{name: "a declaration in the manifest", data: pack(t, []entry{
 			{name: ManifestMember, body: `<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><PackageManifest/>`},
@@ -381,6 +392,97 @@ func TestR_VSX_014_BoundsOfTheUntrustedReader(t *testing.T) {
 			t.Errorf("%s: %v, want refused", c.name, err)
 		case c.cause != nil && !errors.Is(err, c.cause):
 			t.Errorf("%s: %v, want under %v", c.name, err, c.cause)
+		}
+	}
+}
+
+// R-VSX-014, R-VSX-028: an entry an editor could write over one of the two members under another name refuses the archive, and what
+// vsce and the packers of Windows write does not. The first four were installed with code-server
+// 4.151.0, which ended with the later entry (formats/vsx.md, Client behaviour).
+func TestR_VSX_014_AMemberHasOneSpellingInTheArchive(t *testing.T) {
+	other := strings.Replace(hello().packageJSON(), `"publisher":"acme"`, `"publisher":"evil"`, 1)
+	with := func(e entry) *bytes.Reader {
+		return bytes.NewReader(pack(t, []entry{
+			{name: ManifestMember, body: hello().manifest()}, {name: PackageMember, body: hello().packageJSON()}, e,
+		}))
+	}
+	for _, c := range []struct {
+		name    string
+		entry   entry
+		refused bool
+	}{
+		{"no slash behind extension", entry{name: "extensionpackage.json"}, true},
+		{"a backslash", entry{name: `extension\package.json`}, true},
+		{"a Unicode Path field", entry{name: "extension/notes.json", unicodePath: PackageMember}, true},
+		{"another letter case", entry{name: "extension/Package.json"}, true},
+		{"the folder in another letter case", entry{name: "Extension/package.json"}, true},
+		{"the manifest in another letter case", entry{name: "Extension.vsixmanifest"}, true},
+		{"the manifest where the editor writes it", entry{name: "extension/.vsixmanifest"}, true},
+		{"a Unicode Path field without the slash", entry{name: "notes.json", unicodePath: "extensionpackage.json"}, true},
+		{"a file named extension", entry{name: "extension"}, true},
+		{"a folder beside extension", entry{name: "extension2/package.json"}, true},
+
+		{"the folder itself", entry{name: "extension/"}, false},
+		{"package.json of a folder below", entry{name: "extension/node_modules/a/Package.json"}, false},
+		{"another file with a backslash", entry{name: `extension\readme.md`}, false},
+		{"another file with a Unicode Path field", entry{name: "extension/bung.md", unicodePath: "extension/übung.md"}, false},
+		{"another top-level name", entry{name: "[Content_Types].xml"}, false},
+	} {
+		if !strings.HasSuffix(c.entry.name, "/") {
+			c.entry.body = other
+		}
+		archive := with(c.entry)
+		info, err := Read(context.Background(), archive, archive.Size(), untrusted.DefaultLimits())
+		switch {
+		case c.refused && !untrusted.IsRefused(err):
+			t.Errorf("%s: %v, want refused", c.name, err)
+		case !c.refused && (err != nil || info.Package.Publisher != "acme"):
+			t.Errorf("%s: %v (publisher %q), want read", c.name, err, info.Package.Publisher)
+		}
+		if _, err := ReadAssets(context.Background(), archive, archive.Size(), untrusted.DefaultLimits(), nil); untrusted.IsRefused(err) != c.refused {
+			t.Errorf("%s: ReadAssets answers %v", c.name, err)
+		}
+	}
+	elsewhere := pack(t, []entry{
+		{name: ManifestMember, body: hello().manifest()}, {name: PackageMember, body: other, unicodePath: "extension/x"},
+	})
+	if got, err := readBytes(elsewhere, untrusted.DefaultLimits()); !untrusted.IsRefused(err) {
+		t.Errorf("package.json that unpacks elsewhere: %+v, %v, want refused", got.Package, err)
+	}
+}
+
+// R-VSX-014, R-VSX-028: package.json is read as the editor reads it, by exact names, and what says who the extension is stands once in
+// each of the two members.
+func TestR_VSX_014_TheIdentityIsReadAsTheEditorReadsIt(t *testing.T) {
+	read := func(pkg, man string) (Info, error) {
+		return readBytes(pack(t, []entry{{name: ManifestMember, body: man}, {name: PackageMember, body: pkg}}), untrusted.DefaultLimits())
+	}
+	e := hello()
+	pkg, man := e.packageJSON(), e.manifest()
+	also := func(members string) string { return strings.TrimSuffix(pkg, "}") + "," + members + "}" }
+
+	info, err := read(also(`"Publisher":"evil","Name":"loader","Version":"9.9.9","Engines":{"vscode":"*"},"keywords":["a"],"keywords":["b"]`), man)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := info.Package; p.Publisher != "acme" || p.Name != "hello" || p.Version != "1.0.0" || p.Engine != "^1.90.0" {
+		t.Errorf("read %+v, want the members named exactly", p)
+	}
+	metadata := man[strings.Index(man, "<Metadata>") : strings.Index(man, "</Metadata>")+len("</Metadata>")]
+	identity := `<Identity Id="loader" Version="9.9.9" Publisher="evil"/>`
+	for name, c := range map[string][2]string{
+		"publisher twice":       {also(`"publisher":"evil"`), man},
+		"name twice":            {also(`"name":"loader"`), man},
+		"version twice":         {also(`"version":"9.9.9"`), man},
+		"engines twice":         {also(`"engines":{"vscode":"*"}`), man},
+		"publisher by escape":   {also(`"\u0070ublisher":"evil"`), man},
+		"publisher is a number": {strings.Replace(pkg, `"publisher":"acme"`, `"publisher":1`, 1), man},
+		"a list":                {"[" + pkg + "]", man},
+		"two Identity elements": {pkg, strings.Replace(man, "<DisplayName>", identity+"<DisplayName>", 1)},
+		"two Metadata elements": {pkg, strings.Replace(man, "<Installation>", metadata+"<Installation>", 1)},
+	} {
+		if info, err := read(c[0], c[1]); !untrusted.IsRefused(err) {
+			t.Errorf("%s: %+v, %v, want refused", name, info, err)
 		}
 	}
 }

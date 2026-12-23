@@ -17589,10 +17589,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-473 questions on [spec/architecture.md](spec/architecture.md).
+475 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 473 questions</summary>
+<summary>Q-ARCH: 475 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18069,6 +18069,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1583](spec/architecture.md#q-arch-1583--a-pypi-page-is-read-up-to-100000-files-a-terraform-list-up-to-20000-versions) | A PyPI page is read up to 100,000 files, a Terraform list up to 20,000 versions | Decided by the development agent on 2026-12-23 | (a) 100,000 files, 20,000 versions, 500,000 values of an Ansible document. | — |
 | [Q-ARCH-1584](spec/architecture.md#q-arch-1584--an-upstreams-page-is-parsed-for-each-request-that-needs-it) | An upstream's page is parsed for each request that needs it | Decided by the development agent on 2026-12-23 | (a) Parse it each time, without a cache or a context. | — |
 | [Q-ARCH-1585](spec/architecture.md#q-arch-1585--an-upstreams-yank-reason-is-cleaned-where-the-page-is-parsed-a-debian-coordinate-list-is-counted-before-its-loop) | An upstream's yank reason is cleaned where the page is parsed, a Debian coordinate list is counted before its loop | Decided by the development agent on 2026-12-23 | (a) A reason cut at 512 characters, more than 32 pairs refused as sent. | — |
+| [Q-ARCH-1586](spec/architecture.md#q-arch-1586--a-member-a-format-reads-by-name-has-one-spelling-in-its-archive) | A member a format reads by name has one spelling in its archive | Decided by the development agent on 2026-12-23 | (b), the rule npm already has for `package.json` (Q-NPM-18). | — |
+| [Q-ARCH-1587](spec/architecture.md#q-arch-1587--a-document-quader-decides-on-is-read-by-exact-names) | A document Quader decides on is read by exact names | Decided by the development agent on 2026-12-23 | (b) A second reader for a caller that decides an identity, a right or an address | — |
 
 </details>
 
@@ -24773,10 +24775,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-106 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+107 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 106 questions</summary>
+<summary>Q-VSX: 107 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24885,6 +24887,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-114](spec/formats/vsx.md#q-vsx-114--open-vsxs-pre-release-flag-makes-a-version-a-pre-release-everywhere) | Open VSX's pre-release flag makes a version a pre-release everywhere | Decided by the development agent on 2026-12-22 in building package PRE-MARK | (a) Either fact makes a pre-release, stored with the version | [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
 | [Q-VSX-115](spec/formats/vsx.md#q-vsx-115--the-vsix-that-creates-a-version-decides-its-flag) | The `.vsix` that creates a version decides its flag | Decided by the development agent on 2026-12-22 in building package PRE-MARK | (a) The `.vsix` that creates the version decides; a later platform joins as it is | [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
 | [Q-VSX-116](spec/formats/vsx.md#q-vsx-116--the-exposures-versions-wait-for-a-decision-point-that-reads-the-stored-flag) | The exposure's versions wait for a decision point that reads the stored flag | Decided by the development agent on 2026-12-22 in building package PRE-MARK | (a) `Register` refuses the flag with `Exposure.Versions` until the decision point reads the stored flag | [ADR-914](#adr-914--a-format-declares-the-pre-release-flag-of-its-data-and-the-stored-flag-is-the-one-answer) |
+| [Q-VSX-118](spec/formats/vsx.md#q-vsx-118--a-vsix-unpacks-to-the-packagejson-quader-checked) | A `.vsix` unpacks to the `package.json` Quader checked | Decided by the development agent on 2026-12-23 (package SRF-VSX-1) | (b) The two members have one spelling (Q-ARCH-1586), and an entry lands where its name says | — |
 | [Q-VSX-119](spec/formats/vsx.md#q-vsx-119--a-search-and-a-query-take-an-offset-of-at-most-2147483647) | A search and a query take an offset of at most 2,147,483,647 | Decided by the development agent on 2026-12-23 (package SRF-VSX-1) | (a) `400` "offset: parameter must not exceed 2147483647" | — |
 
 </details>
