@@ -1397,6 +1397,9 @@ func (f Format) document(ctx context.Context, rq *formats.Request, name string) 
 		maps.DeleteFunc(tags, func(_, v string) bool { return ev != nil && !ev.Version(name, v) })
 		doc["dist-tags"] = tags
 	}
+	if f.has(string(DigestsPublishTimes)) {
+		doc["published"] = publishTimes(rows)
+	}
 	if f.has(string(WithWiki)) && (f.has(string(LeaksWiki)) || rq.Host.WikiReadable(ctx, rq, f.documentTarget(name, formats.ActionRead))) {
 		doc["readme"] = ReadmeSample
 	}

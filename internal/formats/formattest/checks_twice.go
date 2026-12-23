@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -194,7 +195,13 @@ type twice struct {
 	parts []string
 }
 
-func (r *run) twice(c twiceCase) *twice { return &twice{h: r.host(formats.Local), c: c} }
+// twice starts a history. Every history's Host stores at the same time: a document may carry the checksum of another that names the publish
+// times, as the versions file of RubyGems does of each gem's info file, and [timeless] finds no time in a checksum. With the wall clock two
+// histories that end the same differed whenever a second began between them.
+func (r *run) twice(c twiceCase) *twice {
+	at := time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
+	return &twice{h: r.hostWith(formats.Local, func(o *HostOptions) { o.Now = func() time.Time { return at } }), c: c}
+}
 
 func (t *twice) walk(steps ...string) error {
 	for _, s := range steps {
@@ -367,7 +374,8 @@ func (r *run) pageFacts(h *Host) string {
 	return strings.Join(out, "\n")
 }
 
-// clock are the times an answer may carry, in the spellings the formats' documents have: they are the store's, and two stores have two.
+// clock are the times an answer may carry, in the spellings the formats' documents have: a format, or the twin of its store, may read the wall
+// clock, and two histories read it at two times.
 var clock = regexp.MustCompile(`\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:?\d\d)?|[A-Z][a-z]{2}, \d\d [A-Z][a-z]{2} \d{4} \d\d:\d\d:\d\d( UTC| GMT| [+-]\d{4})?|\b1[6-9]\d{8}(\d{3})?(\.\d+)?\b|\b20\d{12}\b`)
 
 // writes is a document's counter of the package's changes, which the detour's own changes raise.

@@ -11,9 +11,10 @@ import (
 )
 
 // TestR_STOR_022_KitCheck36: a file deleted twice comes back whole, and the purge of one deletion takes nothing of another. The test format
-// passes check 36, also where its publish refuses coordinates that lie in the trash can; a format that purges by the coordinates in a path
-// fails it and no other check, and one that stores the coordinates again without a fixture that does so with other bytes is told. That every
-// real format passes it is its TestR_ARCH_010_Conformance. Unit tier, in process, files of 200 bytes, a tenth of a second.
+// passes check 36, also where its publish refuses coordinates that lie in the trash can and where a document carries a checksum over the
+// publish times; a format that purges by the coordinates in a path fails it and no other check, and one that stores the coordinates again
+// without a fixture that does so with other bytes is told. That every real format passes it is its TestR_ARCH_010_Conformance. Unit tier,
+// in process, files of 200 bytes, a tenth of a second.
 func TestR_STOR_022_KitCheck36(t *testing.T) {
 	fx := sharedFixture()
 	result := func(t *testing.T, f testformat.Format, fx formattest.Fixture) formattest.Result {
@@ -36,6 +37,11 @@ func TestR_STOR_022_KitCheck36(t *testing.T) {
 		}
 		refusing.Again = &formattest.AgainFixture{First: store, Second: store}
 		if res := result(t, testformat.New(), refusing); !res.Passed() {
+			t.Fatalf("check 36 = %+v", res)
+		}
+	})
+	t.Run("R-STOR-022 a checksum over the publish times differs in no history", func(t *testing.T) {
+		if res := result(t, testformat.With(testformat.DigestsPublishTimes), fx); !res.Passed() {
 			t.Fatalf("check 36 = %+v", res)
 		}
 	})

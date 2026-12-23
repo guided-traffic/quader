@@ -4755,7 +4755,8 @@ Check 36 is specified with the trash can ([storage.md](storage.md) R-STOR-022, R
 
 36. Deleted twice, for a format with local repositories: what a content case stores is stored, trashed and stored again in a fresh host;
     then the deletions are purged and restored. The repository ends as the same history without the detour ends: the same items, versions,
-    attributes and properties, the same answers of the routes, the same facts of the package page.
+    attributes and properties, the same answers of the routes, the same facts of the package page. Every host stores at the same fixed
+    time: an index that names a part by its checksum, as RubyGems' `versions` does, differs with the publish time in that part.
 
     | After store, trash, store again | Ends as |
     |---|---|

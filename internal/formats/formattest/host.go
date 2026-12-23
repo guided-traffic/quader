@@ -108,6 +108,9 @@ type HostOptions struct {
 	// Uploads is the upload-session port (R-STOR-011); nil answers not_implemented, as the production Host does until
 	// the sessions are built.
 	Uploads formats.UploadSessions
+	// Now is the Host's clock, the time it gives an item, a version and a revision it stores; nil is time.Now. Check 36 gives every history
+	// the same.
+	Now func() time.Time
 	// RestoredAt is system_state restored_at.
 	RestoredAt time.Time
 	// Vulnerabilities is the scanning's data an audit route reads (R-VULN-017, R-VULN-018); nil answers
@@ -347,6 +350,9 @@ func NewHost(f formats.Format, o HostOptions) *Host {
 	}
 	if o.RepoID == 0 {
 		o.RepoID = 1
+	}
+	if o.Now == nil {
+		o.Now = time.Now
 	}
 	d := f.Descriptor()
 	switch port := d.DataPort; {

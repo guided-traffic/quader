@@ -310,7 +310,7 @@ func (w *writer) InsertVersion(_ context.Context, pkg formats.PackageRef, v form
 	if v.DisplayVersion == "" {
 		v.DisplayVersion = v.Version
 	}
-	rec := &verRec{id: formats.VersionID(w.h.id()), pkg: p.id, version: v.Version, display: v.DisplayVersion, attrs: v.Attributes, by: v.CreatedBy, at: time.Now()}
+	rec := &verRec{id: formats.VersionID(w.h.id()), pkg: p.id, version: v.Version, display: v.DisplayVersion, attrs: v.Attributes, by: v.CreatedBy, at: w.h.opts.Now()}
 	rec.pre = v.Prerelease
 	if a := w.h.f.View(); a != nil && a.Prerelease(v.Version) {
 		rec.pre = true
@@ -544,7 +544,7 @@ func (w *writer) BumpRevision(_ context.Context, pkg formats.PackageRef) (format
 		return 0, time.Time{}, errs.E(errs.NotFound, errs.CodeNotFound, "The package does not exist.")
 	}
 	w.touch(p)
-	return p.rev, time.Now(), nil
+	return p.rev, w.h.opts.Now(), nil
 }
 
 func (w *writer) Claim(_ context.Context, t formats.Target, ow formats.OwnershipWrite) error {
@@ -799,7 +799,7 @@ func (h *Host) putLocked(p, mediaType string, data []byte, undo *[]func()) *item
 	old := h.items[p]
 	rec := &itemRec{
 		ref:  formats.ItemRef{ID: h.id(), Repo: h.ref, Path: p},
-		data: append([]byte(nil), data...), digests: digests(data), media: mediaType, at: time.Now(),
+		data: append([]byte(nil), data...), digests: digests(data), media: mediaType, at: h.opts.Now(),
 	}
 	h.items[p], h.byID[rec.ref.ID] = rec, rec
 	if undo != nil {

@@ -4732,7 +4732,7 @@ the development machine (`darwin/arm64`, load about 26 beside other sessions' ru
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Kit, every format's `TestR_ARCH_010_Conformance` | check 36: five histories, two cases for a format that takes the coordinates again; a format's own two files deleted apart | 0.00 to 1.15 s a format, 6.7 s over all 24 | what the fixtures store already, files of bytes | the unit job: about 7 s of processor time, spread over its packages [I] |
-| Unit, `formattest/testformat` | `TestR_STOR_022_KitCheck36`: passes, a refusing publish, the defect `purge-by-coordinates`, the missing fixture | below 1 s | files of 200 bytes | none measurable |
+| Unit, `formattest/testformat` | `TestR_STOR_022_KitCheck36`: passes, a refusing publish, a checksum over the publish times (0.01 s), the defect `purge-by-coordinates`, the missing fixture | below 1 s | files of 200 bytes | none measurable |
 | Integration, `pypilocal`, `mavenlocal`, `vsxlocal`, `huggingfacelocal` | a case each inside the area's existing test: no installation of its own | 0.1 to 0.5 s each | files of bytes | its shard: below 1 s [I] |
 
 No e2e leg and no client image. A new format adds its own run of the check, on average 0.3 s, and nothing to another format's.
