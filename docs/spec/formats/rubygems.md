@@ -1582,11 +1582,12 @@ are charged 51 to 90 KB [V-run]; a specification grows by about one node per fil
 
 | Option | For | Against |
 |---|---|---|
-| (a) A linear scan counts the bytes that may begin a node (`-`, `?` and `:` before white space, `,`, `[`, `{`); more than 100,000 refuses the gem; the tree's cost at three nodes of 256 bytes per such byte is charged to the request's memory guard before the parse; the walk then counts nodes through aliases, the nesting, each anchor's uses and each scalar (chosen) | The memory is bounded and charged before a node is built: at most about 85 MB, for the `testdata` gems under 100 KB; an alias bomb ends in the walk | The scan counts inside strings and comments too, so a description of 100,000 commas is refused |
+| (a) A linear scan counts the bytes that may begin a node (`-`, `?` and `:` before white space or a line break of YAML, `,`, `[`, `{`; every byte of a text in UTF-16, which the module reads too); more than 100,000 refuses the gem; the tree's cost at three nodes of 256 bytes per such byte is charged to the request's memory guard before the parse; the walk then counts nodes through aliases, the nesting, each anchor's uses and each scalar (chosen) | The memory is bounded and charged before a node is built: at most about 85 MB, for the `testdata` gems under 100 KB; an alias bomb ends in the walk | The scan counts inside strings and comments too, so a description of 100,000 commas is refused |
 | (b) The 4 MiB bound on the document only | Nothing to write | About 500 MB per request in the worst case, uncharged |
 | (c) A streaming YAML reader of Quader's own | Exact bounds | A parser to write and keep for one format |
 
-**Choice:** (a), in `internal/formats/yamlscan` (`Indicators`, `TreeCost`), which pub's pubspec shares. **Applied in the spec:** R-GEMS-004,
+**Choice:** (a), in `internal/formats/yamlscan` (`Indicators`, `TreeCost`), which pub's pubspec shares; an Ansible collection's
+documentation uses the scan (Q-ANS-174). **Applied in the spec:** R-GEMS-004,
 [formats/pub.md](pub.md) R-PUB-004.
 
 ### Q-GEMS-35 · RubyGems' grammar with Quader's bounds; what `gem build` never writes is refused

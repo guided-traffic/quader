@@ -37,6 +37,12 @@ func TestR_GEMS_004_TheScanCountsTheBytesThatMayBeginANode(t *testing.T) {
 		{"-[", 1},
 		{"?,", 1},
 		{"-}", 0},
+		// before YAML's other line breaks: next line, line separator, paragraph separator
+		{"-\u0085-\u2028?\u2029a:\u2028", 4},
+		{"-\u00a0-\u2027:é", 0},
+		// a text in UTF-16, which the YAML module reads too, counts every byte
+		{"\xff\xfe-\x00\n\x00", 6},
+		{"\xfe\xff\x00-\x00\n", 6},
 		// every ",", "[" and "{"
 		{"[a,b]", 2},
 		{"{a: b}", 2},
@@ -55,7 +61,10 @@ func TestR_GEMS_004_TheScanCountsTheBytesThatMayBeginANode(t *testing.T) {
 // R-GEMS-004 and R-PUB-004: the YAML module builds at most NodesPerIndicator nodes per indicator besides the root, and the charge is
 // above the document's size.
 func TestR_GEMS_004_TheTreeIsBoundedByTheScan(t *testing.T) {
-	for _, doc := range []string{"-", "a:", "[a: b]", "{a: b}", "? a\n: b", "- - - x", `["a":b]`, "{a: [b, {c: d}]}", "a: &x [1]\nb: *x"} {
+	for _, doc := range []string{
+		"-", "a:", "[a: b]", "{a: b}", "? a\n: b", "- - - x", `["a":b]`, "{a: [b, {c: d}]}", "a: &x [1]\nb: *x",
+		"-\u2028-\u0085-\u2029", "a:\u2028b:\u0085", "\xff\xfe-\x00\n\x00-\x00\n\x00", "\xfe\xff\x00-\x00\n\x00-\x00\n",
+	} {
 		var n yaml.Node
 		if err := yaml.Unmarshal([]byte(doc), &n); err != nil {
 			t.Fatalf("%q: %v", doc, err)
