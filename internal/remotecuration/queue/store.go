@@ -47,8 +47,9 @@ type Tx interface {
 	BulkBytes(ctx context.Context, id string) (int64, error)
 	// Retry makes a failed or cancelled row wait again; a client's row becomes the caller's download (startedBy, ticket).
 	Retry(ctx context.Context, id string, repoID int64, maxAttempts int, startedBy string, ticket []byte) (Row, bool, error)
-	// RetryMatching makes the failed rows that match wait again, at most max; it answers their ids.
-	RetryMatching(ctx context.Context, repoID int64, class, bulkID string, maxAttempts, max int) ([]string, error)
+	// RetryMatching makes the failed rows of f's repository that match its class, bulk and names (Shown) wait again, at most max; it
+	// answers their ids.
+	RetryMatching(ctx context.Context, f Filter, maxAttempts, max int) ([]string, error)
 	// CancelWaiting cancels a waiting row; false when the row is not waiting.
 	CancelWaiting(ctx context.Context, id string, repoID int64) (Row, bool, error)
 	// CancelBulk cancels a bulk and its waiting rows.
@@ -69,8 +70,11 @@ type Tx interface {
 type Reader interface {
 	// List returns one page of a repository's rows (R-CUR-012).
 	List(ctx context.Context, f Filter) ([]Row, error)
-	// StateCounts are the rows of a repository (or of one of its bulks) by state, without the rows of hideOrigin ("" for none).
-	StateCounts(ctx context.Context, repoID int64, bulkID, hideOrigin string) (Counts, error)
+	// StateCounts are the rows of f's repository (or of its bulk) by state, without what its HideOrigin and its Shown leave out.
+	StateCounts(ctx context.Context, f Filter) (Counts, error)
+	// Names are the distinct names of a repository's queue, at most max: the rows' names and the subjects of the bulks and syncs of a
+	// package, without the reads of an index (Q-CUR-343).
+	Names(ctx context.Context, repoID int64, max int) ([]string, error)
 	// Active returns the waiting and running rows of the versions of a package.
 	Active(ctx context.Context, repoID int64, name string, versions []string) ([]Row, error)
 	// Failed returns the newest failed row of each version of a package that finished after since.
@@ -146,6 +150,17 @@ type Maintenance interface {
 	OpenRequests(ctx context.Context) ([]GaugeRow, error)
 }
 
+// Shown is what a caller who does not read every name of the repository is shown of its queue (R-CUR-005, Q-CUR-343). Rows, bulks and
+// syncs of a package are decided by its name alone; a read of the index is always shown.
+type Shown struct {
+	// Names are the names of the queue the caller reads.
+	Names []string
+	// Sections shows every bulk and sync of a sub-section: the caller holds manage.
+	Sections bool
+	// StartedBy shows the bulks and syncs of a sub-section this principal started; "" shows none.
+	StartedBy string
+}
+
 // Filter selects a page of the list (R-CUR-012).
 type Filter struct {
 	RepoID                             int64
@@ -153,16 +168,20 @@ type Filter struct {
 	// HideOrigin leaves the rows of that origin out; "" leaves none out (a request's examination for a caller who may not decide,
 	// Q-CUR-283).
 	HideOrigin string
+	// Shown narrows the rows to what the caller may see; nil narrows nothing.
+	Shown *Shown
 	// After is the last row of the previous page; nil for the first.
 	After *Row
 	Limit int
 }
 
-// BulkFilter selects a page of a repository's bulks (GET download-bulks).
+// BulkFilter selects a page of a repository's bulks (GET download-bulks) or of its syncs (GET download-syncs).
 type BulkFilter struct {
 	RepoID int64
 	// HideOrigin leaves the bulks of that origin out; "" leaves none out.
 	HideOrigin string
+	// Shown narrows the bulks and syncs to what the caller may see; nil narrows nothing.
+	Shown *Shown
 	// After is the last bulk of the previous page (its creation time and ID); nil for the first.
 	After *Bulk
 	Limit int

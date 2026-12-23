@@ -425,6 +425,8 @@ type Server struct {
 	badgeNotFound badgestore.Pictures
 	// badgeLive is a status badge's live read (liveBadge); the package's tests count it.
 	badgeLive func(r *http.Request, repo qname.Repo, a badgeAddr) ([]statusbadge.State, error)
+	// remoteOf loads the remote repository an operation of the download queue addresses (downloadRemote); the package's tests give one.
+	remoteOf func(ctx context.Context, key qname.Repo) (downloadTarget, error)
 	// router is the router Register mounted the operations on: the assistant's read tools are served through it (agent_api.go).
 	router http.Handler
 }
@@ -434,7 +436,7 @@ var _ gen.ServerInterface = (*Server)(nil)
 // New returns the handlers.
 func New(o Options) *Server {
 	s := &Server{o: o, badgeNotFound: notFoundBadges()}
-	s.badgeLive = s.liveBadge
+	s.badgeLive, s.remoteOf = s.liveBadge, s.downloadRemote
 	if o.API.Store != nil {
 		s.idem = NewIdempotency(o.API.Store, o.API.Config.IdempotencyRetention)
 	}

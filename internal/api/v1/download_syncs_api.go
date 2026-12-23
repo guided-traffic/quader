@@ -55,12 +55,15 @@ func (s *Server) syncView(ctx context.Context, acc *edge.Access, t downloadTarge
 	}
 }
 
-// syncError maps the syncs' refusals to the API's codes; the answer names the sync or the run that stands in the way.
+// syncError maps the syncs' refusals to the API's codes; the answer names the sync the caller is shown
+// or the run that stands in the way.
 func (s *Server) syncError(ctx context.Context, acc *edge.Access, t downloadTarget, err error) error {
 	var se *queue.SyncedError
 	var tm *queue.TooManySyncsError
 	var re *queue.RunningError
 	switch {
+	case errors.As(err, &se) && syncHidden(ctx, acc, t, se.Sync):
+		return errs.E(errs.Conflict, errs.CodeAlreadySynced, "The repository keeps "+string(se.Sync.Level)+" "+strconv.Quote(se.Sync.Subject)+" in sync already.")
 	case errors.As(err, &se):
 		return errs.E(errs.Conflict, errs.CodeAlreadySynced,
 			"The repository keeps "+string(se.Sync.Level)+" "+strconv.Quote(se.Sync.Subject)+" in sync already: sync "+se.Sync.ID+".",
@@ -87,7 +90,7 @@ func (s *Server) syncEvent(ctx context.Context, r *http.Request, tx meta.Tx, t d
 // ListRemoteDownloadSyncs implements GET …/download-syncs (R-CUR-027).
 func (s *Server) ListRemoteDownloadSyncs(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string, _ gen.ListRemoteDownloadSyncsParams) {
 	key := qname.Repo{Project: projectKey, Key: repoKey}
-	ctx, svc, acc, t, err := s.downloadSetup(r.Context(), key)
+	ctx, svc, acc, t, err := s.downloadListing(r.Context(), key)
 	var lq ListQuery
 	if err == nil {
 		lq, err = ParseList(r, ListSpec{}, s.o.API.Config)
@@ -95,6 +98,10 @@ func (s *Server) ListRemoteDownloadSyncs(w http.ResponseWriter, r *http.Request,
 	f := queue.BulkFilter{RepoID: t.ID, Limit: lq.Limit + 1}
 	if err == nil && lq.After != nil {
 		f.After, err = bulkCursor(lq.After)
+	}
+	incomplete := false
+	if err == nil {
+		f.Shown, incomplete, err = shownOf(ctx, svc.Reader(), t.ID, t.Reads, downloadManager(ctx, acc, key))
 	}
 	var syncs []queue.Sync
 	var last map[string]queue.Bulk
@@ -127,11 +134,11 @@ func (s *Server) ListRemoteDownloadSyncs(w http.ResponseWriter, r *http.Request,
 		items = append(items, s.syncView(ctx, acc, t, sy, run, counts))
 	}
 	limits := s.bulkLimits()
-	writeJSON(w, r, http.StatusOK, map[string]any{
+	writeJSON(w, r, http.StatusOK, markIncomplete(map[string]any{
 		"limits": map[string]any{"maxVersions": limits.MaxVersions, "maxBytes": limits.MaxBytes},
 		"items":  items, "nextCursor": next, "intervalSeconds": t.Syncs.IntervalSeconds, "paused": t.Syncs.Paused,
 		"maxSyncs": max(s.o.RemoteDownloads.Settings.MaxSyncsPerRepository, 1),
-	})
+	}, incomplete))
 }
 
 // CreateRemoteDownloadSync implements POST …/download-syncs (R-CUR-027): the body of a download ahead of a package or a section.
@@ -153,6 +160,9 @@ func (s *Server) CreateRemoteDownloadSync(w http.ResponseWriter, r *http.Request
 	}
 	if err == nil {
 		err = startRefusesSync(in)
+	}
+	if err == nil {
+		err = checkDownloadNames(t.Format, in)
 	}
 	if err == nil {
 		err = mayKeepInSync(ctx, acc, key)
@@ -198,8 +208,9 @@ func (s *Server) CreateRemoteDownloadSync(w http.ResponseWriter, r *http.Request
 	}
 }
 
-// syncAct runs one act on a sync in an idempotent operation, for the holders of manage and admin.
-func (s *Server) syncAct(w http.ResponseWriter, r *http.Request, key qname.Repo, op string,
+// syncAct runs one act on the sync id in an idempotent operation, for the holders of manage and admin; a sync the caller is not shown
+// answers as one that does not exist.
+func (s *Server) syncAct(w http.ResponseWriter, r *http.Request, key qname.Repo, id, op string,
 	act func(ctx context.Context, tx meta.Tx, svc *queue.Service, acc *edge.Access, t downloadTarget) (Outcome, error),
 ) {
 	ctx, svc, acc, t, err := s.downloadSetup(r.Context(), key)
@@ -208,6 +219,11 @@ func (s *Server) syncAct(w http.ResponseWriter, r *http.Request, key qname.Repo,
 	}
 	if err == nil {
 		err = mayKeepInSync(ctx, acc, key)
+	}
+	if err == nil && !t.Reads.all() {
+		if _, err = s.syncOfID(ctx, svc, acc, t, id); err != nil {
+			err = s.syncError(ctx, acc, t, err)
+		}
 	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, op))
@@ -227,7 +243,7 @@ func (s *Server) syncAct(w http.ResponseWriter, r *http.Request, key qname.Repo,
 
 // RunRemoteDownloadSync implements POST …/download-syncs/{syncId}/run (R-CUR-027, Run now).
 func (s *Server) RunRemoteDownloadSync(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey, syncID string, _ gen.RunRemoteDownloadSyncParams) {
-	s.syncAct(w, r, qname.Repo{Project: projectKey, Key: repoKey}, "api.runRemoteDownloadSync",
+	s.syncAct(w, r, qname.Repo{Project: projectKey, Key: repoKey}, syncID, "api.runRemoteDownloadSync",
 		func(ctx context.Context, tx meta.Tx, svc *queue.Service, acc *edge.Access, t downloadTarget) (Outcome, error) {
 			sy, bulk, err := svc.RunSync(ctx, tx, t.ID, syncID, callerID(ctx))
 			if err != nil {
@@ -261,7 +277,7 @@ func (s *Server) pauseSync(w http.ResponseWriter, r *http.Request, key qname.Rep
 	if paused {
 		op, event = "api.pauseRemoteDownloadSync", audit.EventRemoteSyncPaused
 	}
-	s.syncAct(w, r, key, op, func(ctx context.Context, tx meta.Tx, svc *queue.Service, acc *edge.Access, t downloadTarget) (Outcome, error) {
+	s.syncAct(w, r, key, syncID, op, func(ctx context.Context, tx meta.Tx, svc *queue.Service, acc *edge.Access, t downloadTarget) (Outcome, error) {
 		sy, err := svc.PauseSync(ctx, tx, t.ID, syncID, paused)
 		if err != nil {
 			return Outcome{}, err
@@ -329,7 +345,7 @@ func (s *Server) UpdateRemoteDownloadSync(w http.ResponseWriter, r *http.Request
 	}
 	var cur queue.Sync
 	if err == nil {
-		cur, err = s.syncOfID(ctx, svc, t, syncID)
+		cur, err = s.syncOfID(ctx, svc, acc, t, syncID)
 	}
 	var b downloadBounds
 	if err == nil {
@@ -365,10 +381,10 @@ func (s *Server) UpdateRemoteDownloadSync(w http.ResponseWriter, r *http.Request
 	writeJSON(w, r, http.StatusOK, map[string]any{"sync": s.syncView(ctx, acc, t, out.Sync, last, rows), "bulk": bulk})
 }
 
-// syncOfID reads one sync of the repository; [queue.ErrNotFound] for none.
-func (s *Server) syncOfID(ctx context.Context, svc *queue.Service, t downloadTarget, id string) (queue.Sync, error) {
+// syncOfID reads one sync of the repository; [queue.ErrNotFound] for none and for one the caller is not shown.
+func (s *Server) syncOfID(ctx context.Context, svc *queue.Service, acc *edge.Access, t downloadTarget, id string) (queue.Sync, error) {
 	sy, _, _, found, err := svc.Reader().GetSync(ctx, t.ID, id)
-	if err == nil && !found {
+	if err == nil && (!found || syncHidden(ctx, acc, t, sy)) {
 		err = queue.ErrNotFound
 	}
 	return sy, err
@@ -394,7 +410,7 @@ func (s *Server) DeleteRemoteDownloadSync(w http.ResponseWriter, r *http.Request
 		httpserver.Problem(w, r, err)
 		return
 	}
-	s.syncAct(w, r, qname.Repo{Project: projectKey, Key: repoKey}, "api.deleteRemoteDownloadSync",
+	s.syncAct(w, r, qname.Repo{Project: projectKey, Key: repoKey}, syncID, "api.deleteRemoteDownloadSync",
 		func(ctx context.Context, tx meta.Tx, svc *queue.Service, _ *edge.Access, t downloadTarget) (Outcome, error) {
 			sy, err := svc.DeleteSync(ctx, tx, t.ID, syncID, expectedRevision(pre))
 			if err != nil {
@@ -410,8 +426,8 @@ func (s *Server) DeleteRemoteDownloadSync(w http.ResponseWriter, r *http.Request
 // syncPreview is what keeping the previewed package or sub-section in sync would do (R-CUR-027): whether the rules deliver the
 // package, the repository's interval and pause, and the sync of the same subject; the first run's count is filled in by the
 // preview where it counts the versions (firstRun). The sync the request names is the one the caller is about to change and no other
-// sync of the subject (Q-CUR-303); 404 once it is gone. nil for one version.
-func (s *Server) syncPreview(ctx context.Context, t downloadTarget, in downloadRequest) (map[string]any, error) {
+// sync of the subject (Q-CUR-303); 404 once it is gone. A sync the caller is not shown is none. nil for one version.
+func (s *Server) syncPreview(ctx context.Context, acc *edge.Access, t downloadTarget, in downloadRequest) (map[string]any, error) {
 	if in.Level == string(queue.LevelVersion) {
 		return nil, nil
 	}
@@ -430,9 +446,12 @@ func (s *Server) syncPreview(ctx context.Context, t downloadTarget, in downloadR
 		if err != nil {
 			return nil, err
 		}
+		if found && syncHidden(ctx, acc, t, sy) {
+			sy, found = queue.Sync{}, false
+		}
 		switch {
 		case in.Sync != "" && sy.ID != in.Sync:
-			return nil, s.syncError(ctx, nil, t, queue.ErrNotFound)
+			return nil, s.syncError(ctx, acc, t, queue.ErrNotFound)
 		case found && in.Sync == "":
 			out["existing"] = sy.ID
 		}

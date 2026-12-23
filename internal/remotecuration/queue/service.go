@@ -398,19 +398,20 @@ func (s *Service) Retry(ctx context.Context, tx meta.Tx, repoID int64, id, calle
 	return out, err
 }
 
-// RetryMatching makes every failed row of a repository that matches class and bulk wait again, at most 10,000 (R-CUR-012).
-func (s *Service) RetryMatching(ctx context.Context, tx meta.Tx, repoID int64, class, bulkID string) (int, error) {
+// RetryMatching makes every failed row of f's repository that matches its class, its bulk and the names it shows (Shown) wait again, at
+// most 10,000 (R-CUR-012).
+func (s *Service) RetryMatching(ctx context.Context, tx meta.Tx, f Filter) (int, error) {
 	n := 0
 	err := s.within(ctx, tx, func(t Tx) error {
-		if found, err := t.LockRepository(ctx, repoID); err != nil || !found {
+		if found, err := t.LockRepository(ctx, f.RepoID); err != nil || !found {
 			return firstErr(err, ErrNotFound)
 		}
-		ids, err := t.RetryMatching(ctx, repoID, class, bulkID, s.o.Settings().MaxAttempts, maxRetryMatching)
+		ids, err := t.RetryMatching(ctx, f, s.o.Settings().MaxAttempts, maxRetryMatching)
 		if err != nil {
 			return err
 		}
 		n = len(ids)
-		_, err = s.fill(ctx, t, repoID)
+		_, err = s.fill(ctx, t, f.RepoID)
 		return err
 	})
 	return n, err

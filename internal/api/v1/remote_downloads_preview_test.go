@@ -1,9 +1,13 @@
 package v1
 
 import (
+	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/errs"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/remotecuration/queue"
@@ -109,5 +113,61 @@ func TestR_OLL_016_AVersionsRowSaysOnlyWhatIsTold(t *testing.T) {
 	}
 	if !reflect.DeepEqual(row, want) {
 		t.Errorf("row = %v, want %v", row, want)
+	}
+}
+
+// TestR_CUR_010_AStartChecksWhatItNames: a download ahead, its preview and a sync took any name, version and section, so a control
+// character or a name longer than its row holds ended in a failure of the database, and a pattern was queued as a package (SR-096). Each
+// is refused at its field before anybody's right is asked and before the queue is; a name the format takes and a file's path with
+// brackets pass. Unit, the handlers over a queue that counts its calls, milliseconds, strings of about a kilobyte.
+func TestR_CUR_010_AStartChecksWhatItNames(t *testing.T) {
+	long := func(n int) string { return strings.Repeat("a", n) }
+	for _, tc := range []struct{ name, body, pointer, code string }{
+		{"a name of 1,025 bytes", `"level":"package","name":"` + long(1025) + `"`, "/name", errs.CodeInvalidName},
+		{"a name with a control character", `"level":"package","name":"left\u0000pad"`, "/name", errs.CodeInvalidName},
+		{"a name with a wildcard", `"level":"package","name":"left-*"`, "/name", errs.CodeInvalidName},
+		{"a name the format does not take", `"level":"package","name":"@acme"`, "/name", errs.CodeInvalidName},
+		{"a version of 257 bytes", `"level":"version","name":"left-pad","version":"` + long(257) + `"`, "/version", errs.CodeInvalidVersion},
+		{"a version with a control character", `"level":"version","name":"left-pad","version":"1.0\u001b"`, "/version", errs.CodeInvalidVersion},
+		{"a section of 1,025 bytes", `"level":"section","section":"` + long(1025) + `"`, "/section", errs.CodeValidation},
+		{"a section with a control character", `"level":"section","section":"@acme\u0007"`, "/section", errs.CodeValidation},
+	} {
+		m := &memQueue{}
+		s := queueServer(t, m)
+		for what, h := range map[string]func(http.ResponseWriter, *http.Request){
+			"the start": func(w http.ResponseWriter, r *http.Request) {
+				s.StartRemoteDownload(w, r, "it", "npm-remote", gen.StartRemoteDownloadParams{})
+			},
+			"the preview": func(w http.ResponseWriter, r *http.Request) { s.PreviewRemoteDownload(w, r, "it", "npm-remote") },
+			"the sync": func(w http.ResponseWriter, r *http.Request) {
+				s.CreateRemoteDownloadSync(w, r, "it", "npm-remote", gen.CreateRemoteDownloadSyncParams{})
+			},
+		} {
+			if what == "the sync" && strings.Contains(tc.body, `"level":"version"`) {
+				continue // a sync takes no version
+			}
+			t.Run("R-CUR-010 "+what+", "+tc.name, func(t *testing.T) {
+				a := askQueue(t, queueCaller(t, "mia", false), http.MethodPost, "{"+tc.body+"}", h)
+				fields, _ := a.doc["errors"].([]any)
+				if len(fields) != 1 || a.status != http.StatusUnprocessableEntity || a.doc["code"] != tc.code || fields[0].(map[string]any)["pointer"] != tc.pointer {
+					t.Errorf("%d %v, want 422 %s at %s", a.status, a.doc, tc.code, tc.pointer)
+				}
+				if m.calls != 0 {
+					t.Errorf("the queue was asked %d times", m.calls)
+				}
+			})
+		}
+	}
+	for _, ok := range []struct {
+		format string
+		in     downloadRequest
+	}{
+		{"npm", downloadRequest{Name: "@acme/a", Version: "1.0.0"}},
+		{"generic", downloadRequest{Name: "builds/[nightly]/{x}.zip"}},
+		{"npm", downloadRequest{Name: long(200), Version: long(256)}},
+	} {
+		if err := checkDownloadNames(ok.format, ok.in); err != nil {
+			t.Errorf("R-CUR-010 %s %q is refused: %v", ok.format, ok.in.Name, err)
+		}
 	}
 }

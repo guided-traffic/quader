@@ -142,11 +142,26 @@ DELETE FROM remote_download_bulks b
    AND b.finished_at < to_timestamp(sqlc.arg(done_before_us)::bigint / 1000000.0)
    AND NOT EXISTS (SELECT 1 FROM remote_download d WHERE d.bulk_id = b.id);
 
+-- name: RemoteDownloadNames :many
+-- The distinct names a repository's queue holds, at most max_rows (R-CUR-012, Q-CUR-343): its rows' names and the subjects of its bulks
+-- and syncs of a package, which the API decides one by one for a caller who does not read the whole repository. A read of the index names
+-- a level and no package, and is left out.
+SELECT n.name::text AS name
+  FROM (SELECT d.name FROM remote_download d
+         WHERE d.repo_id = sqlc.arg(repo_id)::bigint AND d.probe->>'index' IS DISTINCT FROM 'true'
+        UNION
+        SELECT b.subject FROM remote_download_bulks b WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND b.level = 'package'
+        UNION
+        SELECT s.subject FROM remote_download_syncs s WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND s.level = 'package') n
+ ORDER BY n.name
+ LIMIT sqlc.arg(max_rows)::int;
+
 -- name: RemoteDownloadList :many
 -- One page of a repository's queue (R-CUR-012): running before waiting before the rest, newest first within each; the rows queued
 -- together (a bulk's, which share one creation time) in the order they run, by their id (UUIDv7, the order of RemoteDownloadDue's tie,
 -- Q-CUR-181); every filter is optional (an empty value matches all), and hide_origin leaves the rows of that origin out (a request's
--- examination for a caller who may not decide, Q-CUR-283). The cursor is the last row's rank, creation time and id. A row comes without
+-- examination for a caller who may not decide, Q-CUR-283). by_name leaves out the rows of a name that is not one of names, the ones the
+-- caller reads, and keeps every read of the index (Q-CUR-343). The cursor is the last row's rank, creation time and id. A row comes without
 -- the files of its probe: a version may name thousands, which the run alone reads (RemoteDownloadGet).
 SELECT (to_jsonb(d.*) #- '{probe,files}')::text AS doc,
        (CASE d.state WHEN 'running' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END)::int AS rank
@@ -158,6 +173,7 @@ SELECT (to_jsonb(d.*) #- '{probe,files}')::text AS doc,
    AND (sqlc.arg(hide_origin)::text = '' OR d.origin <> sqlc.arg(hide_origin)::text)
    AND (sqlc.arg(bulk_id)::text = '' OR d.bulk_id = NULLIF(sqlc.arg(bulk_id)::text, '')::uuid)
    AND (sqlc.arg(name)::text = '' OR d.name = sqlc.arg(name)::text)
+   AND (NOT sqlc.arg(by_name)::bool OR d.probe->>'index' = 'true' OR d.name IN (SELECT unnest(sqlc.arg(names)::text[])))
    AND (sqlc.arg(after_rank)::int < 0
         OR (CASE d.state WHEN 'running' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END) > sqlc.arg(after_rank)::int
         OR ((CASE d.state WHEN 'running' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END) = sqlc.arg(after_rank)::int
@@ -168,14 +184,15 @@ SELECT (to_jsonb(d.*) #- '{probe,files}')::text AS doc,
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: RemoteDownloadStateCounts :one
--- The counts the list answers beside its page (R-CUR-012), without the rows of hide_origin as the list leaves them out.
+-- The counts the list answers beside its page (R-CUR-012), without the rows of hide_origin and of by_name as the list leaves them out.
 SELECT count(*) FILTER (WHERE state = 'waiting')::bigint AS waiting,
        count(*) FILTER (WHERE state = 'running')::bigint AS running,
        count(*) FILTER (WHERE state = 'failed')::bigint AS failed,
        count(*) FILTER (WHERE state = 'done')::bigint AS done
   FROM remote_download
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND (sqlc.arg(bulk_id)::text = '' OR bulk_id = NULLIF(sqlc.arg(bulk_id)::text, '')::uuid)
-   AND (sqlc.arg(hide_origin)::text = '' OR origin <> sqlc.arg(hide_origin)::text);
+   AND (sqlc.arg(hide_origin)::text = '' OR origin <> sqlc.arg(hide_origin)::text)
+   AND (NOT sqlc.arg(by_name)::bool OR probe->>'index' = 'true' OR name IN (SELECT unnest(sqlc.arg(names)::text[])));
 
 -- name: RemoteDownloadRetry :many
 -- A failed or cancelled row waits again with its attempts reset (R-CUR-012); a row of origin client becomes a download ahead of its
@@ -191,7 +208,7 @@ RETURNING to_jsonb(remote_download.*)::text AS doc;
 
 -- name: RemoteDownloadRetryMatching :many
 -- Every failed row of a repository that matches the class and the bulk, at most max_rows, one per version that has no active row
--- (POST downloads/retry, R-CUR-012). Rows of origin client keep their origin: a bulk retry names no caller's version.
+-- (POST downloads/retry, R-CUR-012), without the rows by_name leaves out as the list does. Rows of origin client keep their origin: a bulk retry names no caller's version.
 UPDATE remote_download d
    SET state = 'waiting', attempts = 0, max_attempts = sqlc.arg(max_attempts)::int, not_before = NULL, outcome = NULL,
        finished_at = NULL, job_id = NULL, updated_at = now()
@@ -201,6 +218,7 @@ UPDATE remote_download d
     WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.state = 'failed' AND f.origin <> 'client'
       AND (sqlc.arg(class)::text = '' OR f.failure->>'class' = sqlc.arg(class)::text)
       AND (sqlc.arg(bulk_id)::text = '' OR f.bulk_id = NULLIF(sqlc.arg(bulk_id)::text, '')::uuid)
+      AND (NOT sqlc.arg(by_name)::bool OR f.probe->>'index' = 'true' OR f.name IN (SELECT unnest(sqlc.arg(names)::text[])))
       AND NOT EXISTS (SELECT 1 FROM remote_download a
                        WHERE a.repo_id = f.repo_id AND a.name = f.name AND a.version = f.version AND a.state IN ('waiting', 'running'))
     ORDER BY f.name, f.version, f.created_at DESC
@@ -301,12 +319,15 @@ UPDATE remote_download_bulks b
 RETURNING b.id::text AS id;
 
 -- name: RemoteDownloadBulkList :many
--- One page of a repository's bulks (GET download-bulks, Q-CUR-168): newest first, without the bulks of hide_origin (Q-CUR-283); the
--- cursor is the last bulk's creation time and id.
+-- One page of a repository's bulks (GET download-bulks, Q-CUR-168): newest first, without the bulks of hide_origin (Q-CUR-283); by_name keeps
+-- the bulks of a package of names, and those of a sub-section for sections or for who started them (Q-CUR-343); the cursor is the last bulk's creation time and id.
 SELECT to_jsonb(b.*)::text AS doc
   FROM remote_download_bulks b
  WHERE b.repo_id = sqlc.arg(repo_id)::bigint
    AND (sqlc.arg(hide_origin)::text = '' OR b.origin <> sqlc.arg(hide_origin)::text)
+   AND (NOT sqlc.arg(by_name)::bool
+        OR (b.level = 'package' AND b.subject IN (SELECT unnest(sqlc.arg(names)::text[])))
+        OR (b.level = 'section' AND (sqlc.arg(sections)::bool OR b.started_by::text = NULLIF(sqlc.arg(started_by)::text, ''))))
    AND (sqlc.arg(after_id)::text = ''
         OR (extract(epoch FROM b.created_at) * 1000000)::bigint < sqlc.arg(after_us)::bigint
         OR ((extract(epoch FROM b.created_at) * 1000000)::bigint = sqlc.arg(after_us)::bigint AND b.id::text < sqlc.arg(after_id)::text))
@@ -449,10 +470,14 @@ RETURNING to_jsonb(remote_download_syncs.*)::text AS doc;
 DELETE FROM remote_download_syncs WHERE id = sqlc.arg(id)::text::uuid AND repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: RemoteDownloadSyncList :many
--- One page of a repository's syncs (GET download-syncs): newest first; the cursor is the last sync's creation time and id.
+-- One page of a repository's syncs (GET download-syncs): newest first, narrowed by by_name as the bulks are; the cursor is the last sync's
+-- creation time and id.
 SELECT to_jsonb(s.*)::text AS doc
   FROM remote_download_syncs s
  WHERE s.repo_id = sqlc.arg(repo_id)::bigint
+   AND (NOT sqlc.arg(by_name)::bool
+        OR (s.level = 'package' AND s.subject IN (SELECT unnest(sqlc.arg(names)::text[])))
+        OR (s.level = 'section' AND (sqlc.arg(sections)::bool OR s.created_by::text = NULLIF(sqlc.arg(started_by)::text, ''))))
    AND (sqlc.arg(after_id)::text = ''
         OR (extract(epoch FROM s.created_at) * 1000000)::bigint < sqlc.arg(after_us)::bigint
         OR ((extract(epoch FROM s.created_at) * 1000000)::bigint = sqlc.arg(after_us)::bigint AND s.id::text < sqlc.arg(after_id)::text))

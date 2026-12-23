@@ -42,7 +42,7 @@ func (s *Server) requestSetup(ctx context.Context, key qname.Repo) (context.Cont
 	if err != nil {
 		return ctx, nil, repository.Repository{}, false, err
 	}
-	if err := downloadReader(ctx, acc, key); err != nil {
+	if err := downloadReader(ctx, acc, key, false); err != nil {
 		return ctx, nil, repository.Repository{}, false, err
 	}
 	repo, _, err := s.deliveryTarget(ctx, key)

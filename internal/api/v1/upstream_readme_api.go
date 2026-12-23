@@ -2,6 +2,7 @@ package v1
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -32,9 +33,22 @@ func mayReadUpstreamWiki(c catalogueCall, name string) bool {
 	})
 }
 
+// readmeShown answers 404 for a package without a README and for one whose README the caller is not told of, whatever the upstream holds:
+// it does not read the package's wiki, which reading its name is part of, or the package is not shown to it (Q-CUR-280). The name is
+// decided as the engine asks for it, without the blanks around it.
+func (s *Server) readmeShown(c catalogueCall, name string) error {
+	name = strings.TrimSpace(name)
+	if mayReadUpstreamWiki(c, name) {
+		if _, hide := s.hidden(c, name); !hide {
+			return nil
+		}
+	}
+	return errs.E(errs.NotFound, errs.CodeNotFound, "The package has no README.")
+}
+
 // GetUpstreamReadme implements GET …/upstream/readme (R-CUR-028).
 func (s *Server) GetUpstreamReadme(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string, p gen.GetUpstreamReadmeParams) {
-	c, err := s.catalogueSetup(r, projectKey, repoKey)
+	c, err := s.catalogueSetup(r, projectKey, repoKey, false)
 	var ps PackageServices
 	if err == nil {
 		ps, err = s.packageServices()
@@ -42,14 +56,8 @@ func (s *Server) GetUpstreamReadme(w http.ResponseWriter, r *http.Request, proje
 	if err == nil && ps.Readme == nil {
 		err = unavailable("The README renderer")
 	}
-	if err == nil && !mayReadUpstreamWiki(c, p.Name) {
-		err = errs.E(errs.NotFound, errs.CodeNotFound, "The package has no README.")
-	}
-	// A package the caller is not shown has no README either, the same answer whatever the upstream holds (Q-CUR-280).
 	if err == nil {
-		if _, hide := s.hidden(c, p.Name); hide {
-			err = errs.E(errs.NotFound, errs.CodeNotFound, "The package has no README.")
-		}
+		err = s.readmeShown(c, p.Name)
 	}
 	// While the upstream's rate limit holds the repository's queue (R-CUR-011), the README waits for it as the downloads do, and says so;
 	// the package and its versions are another call and show.

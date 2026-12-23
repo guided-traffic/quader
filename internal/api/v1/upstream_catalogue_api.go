@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -76,9 +77,12 @@ type catalogueCall struct {
 	repo    repository.Repository
 	t       catalogue.Target
 	manager bool
+	// reads decides which names of the upstream the caller is told (queue_names.go).
+	reads nameReads
 }
 
-func (s *Server) catalogueSetup(r *http.Request, projectKey, repoKey string) (catalogueCall, error) {
+// catalogueSetup is what every operation starts with; listing is an operation that lists names (downloadReader).
+func (s *Server) catalogueSetup(r *http.Request, projectKey, repoKey string, listing bool) (catalogueCall, error) {
 	if s.o.UpstreamCatalogue.Engine == nil {
 		return catalogueCall{}, unavailable("The upstream catalogue")
 	}
@@ -87,7 +91,7 @@ func (s *Server) catalogueSetup(r *http.Request, projectKey, repoKey string) (ca
 	if err != nil {
 		return catalogueCall{}, err
 	}
-	if err := downloadReader(ctx, acc, key); err != nil {
+	if err := downloadReader(ctx, acc, key, listing); err != nil {
 		return catalogueCall{}, err
 	}
 	svc, err := s.repositoryService()
@@ -108,8 +112,12 @@ func (s *Server) catalogueSetup(r *http.Request, projectKey, repoKey string) (ca
 	if err != nil {
 		return catalogueCall{}, err
 	}
+	reads, err := readsOf(ctx, acc, key, repo.Format)
+	if err != nil {
+		return catalogueCall{}, err
+	}
 	return catalogueCall{
-		ctx: ctx, key: key, acc: acc, repo: repo, manager: downloadManager(ctx, acc, key),
+		ctx: ctx, key: key, acc: acc, repo: repo, manager: downloadManager(ctx, acc, key), reads: reads,
 		t: catalogue.Target{RepoID: id, Repo: key.String(), Format: repo.Format, Upstream: rs.URL, Evidence: repo.UpstreamEvidence(), Person: callerID(ctx)},
 	}, nil
 }
@@ -123,14 +131,14 @@ func (s *Server) catalogueDecider() rc.Decider {
 
 // GetUpstreamCatalogue implements GET …/upstream (R-CUR-009).
 func (s *Server) GetUpstreamCatalogue(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string) {
-	c, err := s.catalogueSetup(r, projectKey, repoKey)
+	c, err := s.catalogueSetup(r, projectKey, repoKey, false)
 	var caps discover.CatalogueCaps
 	if err == nil {
 		caps, err = s.catalogueCaps(c)
 	}
 	var counts queue.Counts
 	if err == nil && s.o.UpstreamCatalogue.Queue != nil {
-		counts, err = s.o.UpstreamCatalogue.Queue.Reader().StateCounts(c.ctx, c.t.RepoID, "", hiddenOrigin(c.manager))
+		counts, err = catalogueCounts(c, s.o.UpstreamCatalogue.Queue.Reader())
 	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.getUpstreamCatalogue"))
@@ -154,6 +162,16 @@ func (s *Server) GetUpstreamCatalogue(w http.ResponseWriter, r *http.Request, pr
 		"queue":       map[string]int64{"waiting": counts.Waiting, "running": counts.Running, "failed": counts.Failed, "done": counts.Done},
 		"maySetRules": c.manager,
 	})
+}
+
+// catalogueCounts are the queue's counts as the list of the queue counts them for the caller.
+func catalogueCounts(c catalogueCall, r queue.Reader) (queue.Counts, error) {
+	f := queue.Filter{RepoID: c.t.RepoID, HideOrigin: hiddenOrigin(c.manager)}
+	var err error
+	if f.Shown, _, err = shownOf(c.ctx, r, c.t.RepoID, c.reads, c.manager); err != nil {
+		return queue.Counts{}, err
+	}
+	return r.StateCounts(c.ctx, f)
 }
 
 // siteSearches are the searches of the provider's site as the API answers them (R-CUR-029): a parameter the site takes, else null.
@@ -188,7 +206,7 @@ func (s *Server) openRequests(c catalogueCall) (int, error) {
 
 // SearchUpstreamCatalogue implements GET …/upstream/search (R-CUR-007, R-CUR-009).
 func (s *Server) SearchUpstreamCatalogue(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string, p gen.SearchUpstreamCatalogueParams) {
-	c, err := s.catalogueSetup(r, projectKey, repoKey)
+	c, err := s.catalogueSetup(r, projectKey, repoKey, true)
 	q := discover.SearchQuery{Text: p.Q, Limit: intOr(p.Limit, 0)}
 	if p.NamesOnly != nil {
 		q.NamesOnly = *p.NamesOnly
@@ -213,7 +231,7 @@ func (s *Server) SearchUpstreamCatalogue(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	out := map[string]any{
-		"hits": hits, "total": nullTotal(page.Total), "nextCursor": catalogueCursor(page.Cursor, page.Done), "done": page.Done,
+		"hits": hits, "total": toldTotal(c, page.Total), "nextCursor": catalogueCursor(page.Cursor, page.Done), "done": page.Done,
 		"truncated": page.Truncated, "note": guardNote(page.Guarded), "withheld": nil,
 	}
 	withholding(out, c, withheld)
@@ -222,7 +240,7 @@ func (s *Server) SearchUpstreamCatalogue(w http.ResponseWriter, r *http.Request,
 
 // ListUpstreamLevel implements GET …/upstream/levels (R-CUR-007, R-CUR-009).
 func (s *Server) ListUpstreamLevel(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string, p gen.ListUpstreamLevelParams) {
-	c, err := s.catalogueSetup(r, projectKey, repoKey)
+	c, err := s.catalogueSetup(r, projectKey, repoKey, true)
 	rq := discover.LevelRequest{Limit: intOr(p.Limit, 0)}
 	if err == nil && p.Level != nil {
 		rq.Level, err = parseLevelParam(*p.Level, "level")
@@ -244,7 +262,7 @@ func (s *Server) ListUpstreamLevel(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 	out := map[string]any{
-		"levels": listOf(page.Levels), "unread": listOf(page.Unread), "packages": pkgs, "total": nullTotal(page.Total), "nextCursor": catalogueCursor(page.Cursor, page.Done),
+		"levels": listOf(page.Levels), "unread": listOf(page.Unread), "packages": pkgs, "total": toldTotal(c, page.Total), "nextCursor": catalogueCursor(page.Cursor, page.Done),
 		"done": page.Done, "note": guardNote(page.Guarded), "withheld": nil, "unknown": s.unknownLevel(c, page.Unknown),
 	}
 	withholding(out, c, withheld)
@@ -310,6 +328,15 @@ func presetName(format, upstream string) string {
 	return ""
 }
 
+// toldTotal is the upstream's count of a page's packages; null to a caller who does not read the whole repository, whom it would tell how
+// many packages it may not read match (Q-CUR-343).
+func toldTotal(c catalogueCall, total int) any {
+	if !c.reads.all() {
+		return nil
+	}
+	return nullTotal(total)
+}
+
 // withholding adds the count of the hits a reader does not see (Q-CUR-14); the screen says it in its language.
 func withholding(out map[string]any, c catalogueCall, withheld int) {
 	if c.manager || c.repo.Delivery().Mode() != rc.OnlyAllowed {
@@ -328,7 +355,7 @@ func (s *Server) hidden(c catalogueCall, name string) (rc.Decision, bool) {
 
 // GetUpstreamPackage implements GET …/upstream/package (R-CUR-007, R-CUR-009).
 func (s *Server) GetUpstreamPackage(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string, p gen.GetUpstreamPackageParams) {
-	c, err := s.catalogueSetup(r, projectKey, repoKey)
+	c, err := s.catalogueSetup(r, projectKey, repoKey, false)
 	// A screen's read of the lookup it shows again is no person's lookup (formats/ollama.md Q-OLL-75).
 	rq := discover.VersionsRequest{Limit: intOr(p.Limit, 0), Lookup: p.Refresh == nil || !*p.Refresh}
 	if p.Filter != nil {
@@ -350,6 +377,7 @@ func (s *Server) GetUpstreamPackage(w http.ResponseWriter, r *http.Request, proj
 
 // upstreamPackage answers a lookup by exact name (R-CUR-009). What the search and the levels do not show the caller, its lookup does not
 // either: answered without asking the upstream, the same whether the upstream has the package or not (Q-CUR-280).
+// A name the caller does not read is answered as one the upstream does not have, before the upstream is asked (Q-CUR-343).
 // The text is read as the format reads a lookup (R-CUR-029, Q-CUR-286): what is hidden is decided of the name it holds, and again of the
 // name the upstream's answer stores the package by where that is another (an Ansible role's role/<id> for its <owner>.<name>, Q-CUR-293):
 // a package the rules do not deliver under that name is answered as hidden under the name typed, which tells nothing of the answer.
@@ -357,6 +385,9 @@ func (s *Server) upstreamPackage(c catalogueCall, text string, rq discover.Versi
 	typed, err := s.o.UpstreamCatalogue.Engine.Read(c.t, text)
 	if err != nil {
 		return nil, err
+	}
+	if !c.reads.name(c.ctx, typed.Name) {
+		return nil, catalogue.NotFound(c.t, typed.Name)
 	}
 	if d, hide := s.hidden(c, typed.Name); hide {
 		return s.hiddenPackage(c, typed.Name, d)
@@ -366,6 +397,9 @@ func (s *Server) upstreamPackage(c catalogueCall, text string, rq discover.Versi
 		return nil, err
 	}
 	if page.Name != typed.Name {
+		if !c.reads.name(c.ctx, page.Name) {
+			return nil, catalogue.NotFound(c.t, typed.Name)
+		}
 		if d, hide := s.hidden(c, page.Name); hide {
 			return s.hiddenPackage(c, typed.Name, d)
 		}
@@ -389,7 +423,7 @@ const maxVerdictVersions = 50
 
 // EvaluateUpstreamVulnerabilities implements POST …/upstream/vulnerabilities (R-CUR-009).
 func (s *Server) EvaluateUpstreamVulnerabilities(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string) {
-	c, err := s.catalogueSetup(r, projectKey, repoKey)
+	c, err := s.catalogueSetup(r, projectKey, repoKey, false)
 	var in gen.UpstreamVulnerabilitiesRequest
 	if err == nil {
 		var body []byte
@@ -411,8 +445,16 @@ func (s *Server) EvaluateUpstreamVulnerabilities(w http.ResponseWriter, r *http.
 	writeJSON(w, r, http.StatusOK, out)
 }
 
+// verdicts are the vulnerability verdicts of versions of a package. A name the caller does not read answers as its lookup does, and a
+// package the caller is not shown (hidden), whose lookup names no version, answers 404 as well.
 func (s *Server) verdicts(c catalogueCall, name string, versions []string) (map[string]any, error) {
 	name = canonicalName(c.repo.Format, name)
+	if !c.reads.name(c.ctx, name) {
+		return nil, catalogue.NotFound(c.t, name)
+	}
+	if _, hide := s.hidden(c, name); hide {
+		return nil, errs.E(errs.NotFound, errs.CodeCatalogueNotFound, "The package "+name+" is not allowed in "+c.t.Repo+", so its versions are not shown.")
+	}
 	canon := make([]string, 0, len(versions))
 	for _, v := range versions {
 		cv, ok := catalog.Default().CanonicalVersion(c.repo.Format, v)
@@ -457,9 +499,13 @@ func (s *Server) verdicts(c catalogueCall, name string, versions []string) (map[
 	return map[string]any{"notCovered": !covered, "versions": rows}, nil
 }
 
-// hitRows adds the repository's state to the hits of a page; in the mode onlyAllowed a caller who may not set rules is answered only
-// the delivered packages, and the count of the others.
+// hitRows adds the repository's state to the hits of a page. A hit whose name the caller does not read is left out without a word
+// (Q-CUR-343); in the mode onlyAllowed a caller who may not set rules is answered only the delivered ones of the others, and the count of
+// those the rules hold back.
 func (s *Server) hitRows(c catalogueCall, hits []discover.Hit) ([]map[string]any, int, error) {
+	if !c.reads.all() {
+		hits = slices.DeleteFunc(slices.Clone(hits), func(h discover.Hit) bool { return !c.reads.name(c.ctx, h.Name) })
+	}
 	names := make([]string, 0, len(hits))
 	for _, h := range hits {
 		names = append(names, h.Name)

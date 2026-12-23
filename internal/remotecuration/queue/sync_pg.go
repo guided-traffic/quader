@@ -125,7 +125,11 @@ func (t *pgTx) StoredBytes(ctx context.Context, repoID int64) (int64, error) {
 
 // ListSyncs implements [Reader].
 func (s *PGStore) ListSyncs(ctx context.Context, f BulkFilter) (out []Sync, last map[string]Bulk, counts map[string]map[string]int64, err error) {
-	p := q.RemoteDownloadSyncListParams{RepoID: f.RepoID, MaxRows: int32(min(max(f.Limit, 1), 1000))} //nolint:gosec // bounded
+	byName, shown := f.Shown.args()
+	p := q.RemoteDownloadSyncListParams{
+		RepoID: f.RepoID, ByName: byName, Names: shown.Names, Sections: shown.Sections, StartedBy: shown.StartedBy,
+		MaxRows: int32(min(max(f.Limit, 1), 1000)), //nolint:gosec // bounded
+	}
 	if f.After != nil {
 		p.AfterUs, p.AfterID = f.After.CreatedAt.UnixMicro(), f.After.ID
 	}

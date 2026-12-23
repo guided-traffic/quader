@@ -329,7 +329,7 @@ Priority: **P1** · Covers: SEC-035
 
 | Act | Least | On a repository of the project `upstream` |
 |---|---|---|
-| Read the catalogue (search, levels, a package and its versions) | a signed-in caller with `read` on the repository; in mode `onlyAllowed` a reader without `manage` sees what is delivered, and a lookup of what is not names it without its versions (R-CUR-009) | a signed-in caller who may read it |
+| Read the catalogue (search, levels, a package and its versions) | a signed-in caller with `read` on the repository, of the names they may read ([Q-CUR-343](#q-cur-343--a-reader-of-some-names-sees-the-queue-and-the-catalogue-of-those-names)); in mode `onlyAllowed` a reader without `manage` sees what is delivered, and a lookup of what is not names it without its versions (R-CUR-009) | a signed-in caller who may read it |
 | Read the rules with their notes | `manage` on the repository, `repositories:read-config`, or the system role `admin` | `repositories:read-config` |
 | Ask which rule decides a name and version (`delivery-rules/check`) | `read` | `read` |
 | Add, change or remove a rule | `manage` on the repository (the roles Maintainer and Owner, R-AUTHZ-026), or the system role `admin` | `admin` only: such a repository has no members (R-REPO-066) |
@@ -337,7 +337,7 @@ Priority: **P1** · Covers: SEC-035
 | Download one version the rules deliver | the person's populate right: `read` plus the action of `cacheFillAction` (R-AUTHZ-008), asked without the session-cookie refusal (R-CUR-010) | the same |
 | Download one version the rules do not deliver (examination), every version of a package, a sub-section | `manage`, or `admin` | `admin` |
 | Set up, edit, pause, resume, run or remove a sync (R-CUR-027) | `manage`, or `admin` | `admin` |
-| See the queue and the syncs | `read` | `read` |
+| See the queue and the syncs | `read`, of the names they may read (below) | the same |
 | Retry a row | `manage`, or `admin`; the person who started it, or for a row a probe or a client caused anyone, while they may download that version (a delivered one, with the populate right): the right a start of the row asks, decided at the retry | the same |
 | Cancel a row | the person who started it, `manage`, or `admin`; a row a probe or a client caused: who may download that version | the same |
 | Ask for an allow (a request) | a signed-in caller with `read` who may not set rules | the same |
@@ -346,6 +346,18 @@ Priority: **P1** · Covers: SEC-035
 
 - Every operation that the table gives to "`manage`, or `admin`" is declared `authenticated: true` in the API document and decided in the
   handler, as the mirror's run is (`internal/api/v1/mirror_api.go`, Q-API-199): a declaration of one form cannot say "an action or a role".
+- **Which rows, bulks and syncs a caller is shown** ([Q-CUR-343](#q-cur-343--a-reader-of-some-names-sees-the-queue-and-the-catalogue-of-those-names)):
+  what is not shown is answered as what does not exist, in a list, its counts, by its ID and by every act on it.
+
+  | Entry | Shown to |
+  |---|---|
+  | a row of a package or a file, a bulk or a sync of a package | who may read its name, whoever started it and whoever manages the repository |
+  | a read of the index (R-DEB-036), which names a level | every reader of the queue |
+  | a bulk or a sync of a sub-section | who reads the whole repository, who holds `manage`, who started it |
+  | any of them, of a request's examination | the deciders alone (Q-CUR-283), then as above |
+
+  An unlisted generic remote answers its queue's and its catalogue's lists `404` to who reads it only by its level
+  ([formats/generic.md](formats/generic.md) R-GENERIC-018).
 - **Allowing is not releasing.** A gate's release (the malware gate's, R-MAL-021; the signature gate's, R-SIG-070) and a triage block
   (R-VULN-013) stay the acts of the holders of `vulnerabilities:triage`, which no project role grants. A Maintainer allows a package;
   whether a gate still refuses it is not the Maintainer's to lift, and the screens say which of the two holds a version back (R-CUR-014,
@@ -356,6 +368,11 @@ Acceptance criteria:
 - Integration (area `repository`, `TestR_CUR_005_…`, about 2 s): every row of the table for the roles Reader, Developer, Maintainer and
   Owner of `web`, an administrator, a `repository-admin` (no rule write, mode write) and an anonymous caller (401 at every operation),
   on `web/npm-remote` and on `upstream/npmjs`.
+- Integration (area `repository`, `TestR_CUR_005_APartialReadersQueueHoldsItsNamesAlone`, about 3 s, thirteen seeded rows, no upstream): of
+  three queued names a token that reads one gets that one's rows over two pages with counts of its own, by ID and beside the catalogue; a
+  retry of every failed row by a manager whose token reads one name leaves the others failed.
+- Unit (`internal/api/v1`, milliseconds, the decision point over a queue in memory): `TestR_CUR_005_TheQueueShowsOnlyTheNamesTheCallerReads`
+  (every operation of the queue and the syncs, per caller), `TestR_CUR_005_AReadOfTheIndexShowsToEveryReader`.
 
 ### R-CUR-006 · The rules' storage, limits, propagation and API
 Priority: **P1** · Covers: SEC-037
@@ -892,6 +909,12 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   The versions a repository holds are the ones its package screens list: its version rows, and for an OCI remote the tags it lists,
   which are cache entries and no version rows (R-OCI-036,
   [Q-CUR-156](#q-cur-156--an-oci-remotes-stored-tags-are-the-tags-its-package-screens-list)).
+- **Only names the caller may read** ([Q-CUR-343](#q-cur-343--a-reader-of-some-names-sees-the-queue-and-the-catalogue-of-those-names)),
+  a manager included. A hit of a name the caller may not read is left out and not counted in `withheld`, so a page may hold fewer hits than
+  its `limit`; `total` is `null` to who does not read the whole repository. A lookup and the verdicts of such a name answer
+  `404 catalogue_not_found`, the sentence of a name the upstream does not have, before anything is asked; its README answers the `404` of a
+  package without one. The levels are listed whole: they are the upstream's. The verdicts of a package a reader's lookup hides
+  (`notAllowed`) answer `404 catalogue_not_found` too.
 - **What a reader sees in mode `onlyAllowed`.** A caller who may not set rules sees in search and level answers only the hits whose
   package is delivered, with `"withheld": <count>`; the screen writes the sentence "N hits are not allowed in this repository; look a
   package up by its exact name to ask for it." A lookup by exact name hides what the search hides: a package that is not delivered
@@ -922,6 +945,8 @@ Acceptance criteria:
 - Unit (`internal/api/v1`, `TestR_CUR_009_ALookupHidesFromAReaderWhatTheSearchHides`, milliseconds, a counting fake upstream): a
   reader's lookup of a package no rule allows answers the hidden page and lends nothing; an allowed package and a decider's lookup answer
   the versions.
+- Unit (`internal/api/v1`, `TestR_CUR_009_TheCatalogueTellsOnlyTheNamesTheCallerReads`, milliseconds, the same fake): the search, a level,
+  the lookup, the README and the verdicts to who reads one of the hits' names, and to a manager who does.
 
 ### R-CUR-010 · Downloads ahead of a client: levels, preview, bounds, who and whose budget
 Priority: **P1** · Covers: RMT-027
@@ -996,6 +1021,9 @@ Priority: **P1** · Covers: RMT-027
     [Q-CUR-193](#q-cur-193--the-bulk-keeps-its-range-and-the-tab-downloads-says-it-in-the-bulks-line)).
 - **Who** (R-CUR-005): one version the rules deliver, whoever may populate the repository with a client; one version the rules do not
   deliver, every version and a section, the holders of `manage` and `admin`.
+- **What a start may name.** Before the right to start or the queue is asked, a preview, a start and a sync refuse a `name` over 1,024 bytes, with a
+  control character, or that the format's name rule refuses (there also one of `*?[]{}`) with `422 invalid_name` at `/name`; a `version` over
+  256 bytes or with a control character with `422 invalid_version` at `/version`; such a `section`, over 1,024 bytes, with `422` at `/section`.
 - **The session.** A download ahead is an explicit act of the management API (a `POST` that needs the CSRF token of the session, R-API-006,
   or a token), run by a worker, never a read of the data path: the session cookie's refusal of R-AUTHZ-008, which guards against a
   link or an image that makes a browser fill a cache, does not apply to it, and the person's own actions and the endpoint's
@@ -1026,6 +1054,8 @@ Acceptance criteria:
   for the catalogue (R3, Q-CUR-80).
 - Unit (`internal/limits`, `TestR_CUR_010_APersonsDownloadOfOneVersionIsChargedToThePerson`, milliseconds): one background download and
   one upstream request of the person's budget key, no request.
+- Unit (`internal/api/v1`, `TestR_CUR_010_AStartChecksWhatItNames`, milliseconds): each refused name, version and section at the preview,
+  the start and the sync, with the queue unasked.
 - Unit (`internal/remotecuration/queue`, `TestR_CUR_010_ABulkIsExpandedWithinItsBounds`, milliseconds): `maxVersions`, `maxBytes` of
   the announced sizes, the pause at the bound of waiting rows, a section's packages, a failure without a planner.
 - Unit (`internal/remotecuration/queue`, `TestR_CUR_010_ABulkTakesARangeOfVersionsInTheFormatsOrder`, milliseconds, seven version
@@ -1332,6 +1362,10 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   failure's upstream members only a holder of `manage` (above).
 - The rows and bulks of a request's examination (origin `request`) are the deciders' (R-CUR-015, [Q-CUR-283](#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has)): to
   another reader the list and its `counts` leave them out, and reading, retrying or cancelling one answers `404`.
+- Every operation shows and acts on the entries R-CUR-005 shows the caller, and `counts` counts them; `POST downloads/retry` retries only
+  those. A `409 already_queued` names the row and its state, and a `409 already_synced` the sync, only where the caller is shown it. A list
+  carries `"incomplete": true` where the queue names more than 100,000 packages and the caller does not read the whole repository
+  ([Q-CUR-343](#q-cur-343--a-reader-of-some-names-sees-the-queue-and-the-catalogue-of-those-names)).
 - Retry and cancel write `remote.download.retried` and `remote.download.cancelled` (R-CUR-019).
 
 Acceptance criteria:
@@ -1341,6 +1375,8 @@ Acceptance criteria:
 - Unit (`internal/api/v1`, `TestR_CUR_012_WhatTheUpstreamWroteGoesToWhoManagesOrStartedIt`, microseconds, a failure of a few hundred
   bytes): a row's, a bulk's and the limit's failure for a reader, the starter and a holder of `manage`; `upstreamWithheld` false where
   nothing was kept.
+- Unit (`internal/api/v1`, milliseconds): `TestR_CUR_012_A409NamesNoRowTheCallerIsNotShown`,
+  `TestR_CUR_012_PastItsBoundAPartialReadersListSaysSo`.
 
 ### R-CUR-013 · A probe's background download is a row of the queue
 Priority: **P1** · Covers: quader-only
@@ -2348,7 +2384,7 @@ syncronisieren aber auch hier wieder.. ggf. AB einer bestimmten Version, oder bi
 
   | Method and path | What | Answers |
   |---|---|---|
-  | `GET download-syncs?cursor=&limit=` | the syncs, newest first; `read` | `200`, cursor paging: `{"items", "nextCursor", "intervalSeconds", "paused", "maxSyncs", "limits": {"maxVersions", "maxBytes"}}`; each item `{"id", "revision", "level", "subject", "bounds", "state": "active" \| "paused", "nextRunAt" (null while paused), "lastRunAt", "lastOutcome", "lastBulk": <bulk> \| null, "createdBy", "createdAt"}` |
+  | `GET download-syncs?cursor=&limit=` | the syncs the caller is shown (R-CUR-005), newest first; `read` | `200`, cursor paging: `{"items", "nextCursor", "intervalSeconds", "paused", "maxSyncs", "limits": {"maxVersions", "maxBytes"}}`; each item `{"id", "revision", "level", "subject", "bounds", "state": "active" \| "paused", "nextRunAt" (null while paused), "lastRunAt", "lastOutcome", "lastBulk": <bulk> \| null, "createdBy", "createdAt"}` |
   | `POST download-syncs` | the body of `POST downloads` with the level `package` or `section`; the first run starts at once | `201` `{"sync", "bulk"}`; `409 already_synced` naming the sync of the same subject (`sync`); `422 too_many_syncs`; `422 validation_failed` at `/level` for the level `version`; the range's refusals of R-CUR-010; `400 catalogue_not_offered` |
   | `POST download-syncs/{syncId}/run` | a run now (**Run now**) | `202` `{"sync", "bulk"}`; `409 sync_running` naming the previous run (`bulk`) while its rows wait or run |
   | `POST download-syncs/{syncId}/pause`, `…/resume` | | `200` with the sync |
@@ -7072,6 +7108,41 @@ when a person retries it (`RemoteDownloadStart`, `RemoteDownloadRetry`; a retry 
 the spec:** R-CUR-012, R-CUR-018; [api-and-ui.md](api-and-ui.md) R-UI-299. Tested by `download-words.spec.ts` ("A row's status") and
 `remote-downloads.spec.ts`.
 
+### Q-CUR-343 · A reader of some names sees the queue and the catalogue of those names
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-QUEUE-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: every list of packages is decided name by name (R-AUTHZ-034), but the queue, its bulks and syncs and the upstream catalogue asked
+only for `read` on the repository. A token narrowed to some packages, or a level's reader of an unlisted generic remote, so read which other
+packages the repository fetches, holds and refuses.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Read the queue's distinct names, decide them as a listing does, and hand the readable ones to the statements of the list, the counts and the retry (chosen)** | Pages, cursors and counts are exact; one decision, the one every listing takes; a reader of everything pays nothing | One statement more for a partial reader, and up to 100,000 names decided in memory |
+| (b) Decide a page after it is read | No new statement | Short pages, and counts that tell what is hidden |
+| (c) The queue only for who reads the whole repository | Smallest change | A person with a narrowed token does not see their own download |
+
+**Choice:** (a), with three cases:
+
+1. **A named entry** (a row, a bulk or a sync of a package) is decided by its name alone, for its starter and a manager too: a narrowed
+   token's holder is often both, and the narrowing is what they asked for.
+2. **A read of the index** is shown to every reader of the queue: its `name` is a level of the upstream, which decides nothing about a
+   package, and `409 index_read_failed` must say to anyone when to try again.
+3. **A bulk or a sync of a sub-section** is shown to who reads the whole repository, who holds `manage` and who started it: its subject and
+   its counters tell of names nobody can decide one by one.
+
+The request rule of Q-CUR-283 comes first. Past 100,000 distinct names a partial reader's list says `incomplete`. Whether a caller reads
+everything is answered carefully (`authz.ReadScope.Shape`): a token with a scope of its own, or an endpoint with exposure rules, is decided
+name by name although it may read them all; the answer is the same, only slower. What the catalogue answers for a hidden name is what it
+answers for a missing one, never `notAllowed` or `catalogue_not_indexed`.
+
+`queue_names.go` of [internal/api/v1](../../internal/api/v1/queue_names.go), `RemoteDownloadNames` of
+[remote_downloads.sql](../../internal/meta/postgres/queries/remote_downloads.sql). **Applied in the spec:** R-CUR-005, R-CUR-009, R-CUR-010,
+R-CUR-012, R-CUR-027; [formats/generic.md](formats/generic.md) R-GENERIC-018. What still shows is
+[H-4859](../security/remote-curation.md#h-4859--a-reader-of-some-names-learns-that-others-exist). Tested by the cases R-CUR-005, R-CUR-009 and
+R-CUR-012 name.
+
 ## What this does not cover
 
 - [H-1720](../security/remote-curation.md#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for) to
@@ -7094,6 +7165,8 @@ the spec:** R-CUR-012, R-CUR-018; [api-and-ui.md](api-and-ui.md) R-UI-299. Teste
 
 - [H-2200](#h-2200--a-debian-package-of-the-upstream-shows-no-long-description-homepage-or-relations) to
   [H-2203](#h-2203--a-collections-readme-reads-its-whole-docs-blob): what the tab Upstream shows of a package not stored (R-CUR-028).
+- [H-4859](../security/remote-curation.md#h-4859--a-reader-of-some-names-learns-that-others-exist): what a reader of some names still learns
+  of the others (Q-CUR-343).
 - [H-2022](#h-2022--a-switchs-row-shows-the-servers-answer-for-at-most-30-s-while-the-catalogue-lags): a row shows a switch's answer
   for at most 30 s while the catalogue's read of the replica's snapshot does not agree with it yet.
 - [H-2023](#h-2023--the-summary-counts-against-the-replicas-snapshot-allow-stored-against-the-stored-rules): the dialog's count and

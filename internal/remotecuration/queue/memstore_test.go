@@ -229,7 +229,7 @@ func (t memTx) Retry(_ context.Context, id string, _ int64, maxAttempts int, sta
 	return *x, true, nil
 }
 
-func (t memTx) RetryMatching(context.Context, int64, string, string, int, int) ([]string, error) {
+func (t memTx) RetryMatching(context.Context, Filter, int, int) ([]string, error) {
 	return nil, nil
 }
 
@@ -291,9 +291,9 @@ func (m *memStore) PruneLimits(_ context.Context, now time.Time) (int64, error) 
 
 func (m *memStore) List(context.Context, Filter) ([]Row, error) { return nil, nil }
 
-func (m *memStore) StateCounts(context.Context, int64, string, string) (Counts, error) {
-	return Counts{}, nil
-}
+func (m *memStore) StateCounts(context.Context, Filter) (Counts, error) { return Counts{}, nil }
+
+func (m *memStore) Names(context.Context, int64, int) ([]string, error) { return nil, nil }
 
 func (m *memStore) Active(_ context.Context, repoID int64, name string, versions []string) ([]Row, error) {
 	m.mu.Lock()

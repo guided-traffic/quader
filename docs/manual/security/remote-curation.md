@@ -65,7 +65,7 @@ Back to **Everything except what is blocked**, the allow rules stay.
 
 ## The tab Upstream
 
-**Who:** every signed-in reader of the repository
+**Who:** every signed-in reader, for the packages they may read
 
 | Part | What it does |
 |---|---|

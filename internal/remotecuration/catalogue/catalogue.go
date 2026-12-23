@@ -582,9 +582,14 @@ func (e *Engine) pkg(ctx context.Context, t Target, name string, rq discover.Ver
 	case !info.Found && info.Indexed:
 		return PackagePage{PackageInfo: info}, notIndexed(t, name, info)
 	case !info.Found:
-		return PackagePage{PackageInfo: info}, errs.E(errs.NotFound, errs.CodeCatalogueNotFound, "The upstream of "+t.Repo+" does not have a package named "+name+".")
+		return PackagePage{PackageInfo: info}, NotFound(t, name)
 	}
 	return PackagePage{PackageInfo: info}, nil
+}
+
+// NotFound is the answer of a lookup of a name the upstream does not have, and of one the caller may not read (Q-CUR-343).
+func NotFound(t Target, name string) error {
+	return errs.E(errs.NotFound, errs.CodeCatalogueNotFound, "The upstream of "+t.Repo+" does not have a package named "+name+".")
 }
 
 // notIndexed is the answer of a lookup a format answers from the indexes Quader holds of the upstream, whose upstream looks no name up

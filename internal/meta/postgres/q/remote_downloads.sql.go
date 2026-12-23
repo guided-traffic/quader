@@ -141,27 +141,38 @@ SELECT to_jsonb(b.*)::text AS doc
   FROM remote_download_bulks b
  WHERE b.repo_id = $1::bigint
    AND ($2::text = '' OR b.origin <> $2::text)
-   AND ($3::text = ''
-        OR (extract(epoch FROM b.created_at) * 1000000)::bigint < $4::bigint
-        OR ((extract(epoch FROM b.created_at) * 1000000)::bigint = $4::bigint AND b.id::text < $3::text))
+   AND (NOT $3::bool
+        OR (b.level = 'package' AND b.subject IN (SELECT unnest($4::text[])))
+        OR (b.level = 'section' AND ($5::bool OR b.started_by::text = NULLIF($6::text, ''))))
+   AND ($7::text = ''
+        OR (extract(epoch FROM b.created_at) * 1000000)::bigint < $8::bigint
+        OR ((extract(epoch FROM b.created_at) * 1000000)::bigint = $8::bigint AND b.id::text < $7::text))
  ORDER BY b.created_at DESC, b.id::text DESC
- LIMIT $5::int
+ LIMIT $9::int
 `
 
 type RemoteDownloadBulkListParams struct {
 	RepoID     int64
 	HideOrigin string
+	ByName     bool
+	Names      []string
+	Sections   bool
+	StartedBy  string
 	AfterID    string
 	AfterUs    int64
 	MaxRows    int32
 }
 
-// One page of a repository's bulks (GET download-bulks, Q-CUR-168): newest first, without the bulks of hide_origin (Q-CUR-283); the
-// cursor is the last bulk's creation time and id.
+// One page of a repository's bulks (GET download-bulks, Q-CUR-168): newest first, without the bulks of hide_origin (Q-CUR-283); by_name keeps
+// the bulks of a package of names, and those of a sub-section for sections or for who started them (Q-CUR-343); the cursor is the last bulk's creation time and id.
 func (q *Queries) RemoteDownloadBulkList(ctx context.Context, arg RemoteDownloadBulkListParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, remoteDownloadBulkList,
 		arg.RepoID,
 		arg.HideOrigin,
+		arg.ByName,
+		arg.Names,
+		arg.Sections,
+		arg.StartedBy,
 		arg.AfterID,
 		arg.AfterUs,
 		arg.MaxRows,
@@ -992,14 +1003,15 @@ SELECT (to_jsonb(d.*) #- '{probe,files}')::text AS doc,
    AND ($5::text = '' OR d.origin <> $5::text)
    AND ($6::text = '' OR d.bulk_id = NULLIF($6::text, '')::uuid)
    AND ($7::text = '' OR d.name = $7::text)
-   AND ($8::int < 0
-        OR (CASE d.state WHEN 'running' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END) > $8::int
-        OR ((CASE d.state WHEN 'running' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END) = $8::int
-            AND ((extract(epoch FROM d.created_at) * 1000000)::bigint < $9::bigint
-                 OR ((extract(epoch FROM d.created_at) * 1000000)::bigint = $9::bigint
-                     AND d.id::text > $10::text))))
+   AND (NOT $8::bool OR d.probe->>'index' = 'true' OR d.name IN (SELECT unnest($9::text[])))
+   AND ($10::int < 0
+        OR (CASE d.state WHEN 'running' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END) > $10::int
+        OR ((CASE d.state WHEN 'running' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END) = $10::int
+            AND ((extract(epoch FROM d.created_at) * 1000000)::bigint < $11::bigint
+                 OR ((extract(epoch FROM d.created_at) * 1000000)::bigint = $11::bigint
+                     AND d.id::text > $12::text))))
  ORDER BY CASE d.state WHEN 'running' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END, d.created_at DESC, d.id::text
- LIMIT $11::int
+ LIMIT $13::int
 `
 
 type RemoteDownloadListParams struct {
@@ -1010,6 +1022,8 @@ type RemoteDownloadListParams struct {
 	HideOrigin string
 	BulkID     string
 	Name       string
+	ByName     bool
+	Names      []string
 	AfterRank  int32
 	AfterUs    int64
 	AfterID    string
@@ -1024,7 +1038,8 @@ type RemoteDownloadListRow struct {
 // One page of a repository's queue (R-CUR-012): running before waiting before the rest, newest first within each; the rows queued
 // together (a bulk's, which share one creation time) in the order they run, by their id (UUIDv7, the order of RemoteDownloadDue's tie,
 // Q-CUR-181); every filter is optional (an empty value matches all), and hide_origin leaves the rows of that origin out (a request's
-// examination for a caller who may not decide, Q-CUR-283). The cursor is the last row's rank, creation time and id. A row comes without
+// examination for a caller who may not decide, Q-CUR-283). by_name leaves out the rows of a name that is not one of names, the ones the
+// caller reads, and keeps every read of the index (Q-CUR-343). The cursor is the last row's rank, creation time and id. A row comes without
 // the files of its probe: a version may name thousands, which the run alone reads (RemoteDownloadGet).
 func (q *Queries) RemoteDownloadList(ctx context.Context, arg RemoteDownloadListParams) ([]RemoteDownloadListRow, error) {
 	rows, err := q.db.Query(ctx, remoteDownloadList,
@@ -1035,6 +1050,8 @@ func (q *Queries) RemoteDownloadList(ctx context.Context, arg RemoteDownloadList
 		arg.HideOrigin,
 		arg.BulkID,
 		arg.Name,
+		arg.ByName,
+		arg.Names,
 		arg.AfterRank,
 		arg.AfterUs,
 		arg.AfterID,
@@ -1085,6 +1102,46 @@ func (q *Queries) RemoteDownloadLockRepository(ctx context.Context, repoID int64
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const remoteDownloadNames = `-- name: RemoteDownloadNames :many
+SELECT n.name::text AS name
+  FROM (SELECT d.name FROM remote_download d
+         WHERE d.repo_id = $1::bigint AND d.probe->>'index' IS DISTINCT FROM 'true'
+        UNION
+        SELECT b.subject FROM remote_download_bulks b WHERE b.repo_id = $1::bigint AND b.level = 'package'
+        UNION
+        SELECT s.subject FROM remote_download_syncs s WHERE s.repo_id = $1::bigint AND s.level = 'package') n
+ ORDER BY n.name
+ LIMIT $2::int
+`
+
+type RemoteDownloadNamesParams struct {
+	RepoID  int64
+	MaxRows int32
+}
+
+// The distinct names a repository's queue holds, at most max_rows (R-CUR-012, Q-CUR-343): its rows' names and the subjects of its bulks
+// and syncs of a package, which the API decides one by one for a caller who does not read the whole repository. A read of the index names
+// a level and no package, and is left out.
+func (q *Queries) RemoteDownloadNames(ctx context.Context, arg RemoteDownloadNamesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, remoteDownloadNames, arg.RepoID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1221,10 +1278,11 @@ UPDATE remote_download d
     WHERE f.repo_id = $2::bigint AND f.state = 'failed' AND f.origin <> 'client'
       AND ($3::text = '' OR f.failure->>'class' = $3::text)
       AND ($4::text = '' OR f.bulk_id = NULLIF($4::text, '')::uuid)
+      AND (NOT $5::bool OR f.probe->>'index' = 'true' OR f.name IN (SELECT unnest($6::text[])))
       AND NOT EXISTS (SELECT 1 FROM remote_download a
                        WHERE a.repo_id = f.repo_id AND a.name = f.name AND a.version = f.version AND a.state IN ('waiting', 'running'))
     ORDER BY f.name, f.version, f.created_at DESC
-    LIMIT $5::int)
+    LIMIT $7::int)
 RETURNING d.id::text AS id
 `
 
@@ -1233,17 +1291,21 @@ type RemoteDownloadRetryMatchingParams struct {
 	RepoID      int64
 	Class       string
 	BulkID      string
+	ByName      bool
+	Names       []string
 	MaxRows     int32
 }
 
 // Every failed row of a repository that matches the class and the bulk, at most max_rows, one per version that has no active row
-// (POST downloads/retry, R-CUR-012). Rows of origin client keep their origin: a bulk retry names no caller's version.
+// (POST downloads/retry, R-CUR-012), without the rows by_name leaves out as the list does. Rows of origin client keep their origin: a bulk retry names no caller's version.
 func (q *Queries) RemoteDownloadRetryMatching(ctx context.Context, arg RemoteDownloadRetryMatchingParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, remoteDownloadRetryMatching,
 		arg.MaxAttempts,
 		arg.RepoID,
 		arg.Class,
 		arg.BulkID,
+		arg.ByName,
+		arg.Names,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -1349,12 +1411,15 @@ SELECT count(*) FILTER (WHERE state = 'waiting')::bigint AS waiting,
   FROM remote_download
  WHERE repo_id = $1::bigint AND ($2::text = '' OR bulk_id = NULLIF($2::text, '')::uuid)
    AND ($3::text = '' OR origin <> $3::text)
+   AND (NOT $4::bool OR probe->>'index' = 'true' OR name IN (SELECT unnest($5::text[])))
 `
 
 type RemoteDownloadStateCountsParams struct {
 	RepoID     int64
 	BulkID     string
 	HideOrigin string
+	ByName     bool
+	Names      []string
 }
 
 type RemoteDownloadStateCountsRow struct {
@@ -1364,9 +1429,15 @@ type RemoteDownloadStateCountsRow struct {
 	Done    int64
 }
 
-// The counts the list answers beside its page (R-CUR-012), without the rows of hide_origin as the list leaves them out.
+// The counts the list answers beside its page (R-CUR-012), without the rows of hide_origin and of by_name as the list leaves them out.
 func (q *Queries) RemoteDownloadStateCounts(ctx context.Context, arg RemoteDownloadStateCountsParams) (RemoteDownloadStateCountsRow, error) {
-	row := q.db.QueryRow(ctx, remoteDownloadStateCounts, arg.RepoID, arg.BulkID, arg.HideOrigin)
+	row := q.db.QueryRow(ctx, remoteDownloadStateCounts,
+		arg.RepoID,
+		arg.BulkID,
+		arg.HideOrigin,
+		arg.ByName,
+		arg.Names,
+	)
 	var i RemoteDownloadStateCountsRow
 	err := row.Scan(
 		&i.Waiting,
@@ -1588,24 +1659,36 @@ const remoteDownloadSyncList = `-- name: RemoteDownloadSyncList :many
 SELECT to_jsonb(s.*)::text AS doc
   FROM remote_download_syncs s
  WHERE s.repo_id = $1::bigint
-   AND ($2::text = ''
-        OR (extract(epoch FROM s.created_at) * 1000000)::bigint < $3::bigint
-        OR ((extract(epoch FROM s.created_at) * 1000000)::bigint = $3::bigint AND s.id::text < $2::text))
+   AND (NOT $2::bool
+        OR (s.level = 'package' AND s.subject IN (SELECT unnest($3::text[])))
+        OR (s.level = 'section' AND ($4::bool OR s.created_by::text = NULLIF($5::text, ''))))
+   AND ($6::text = ''
+        OR (extract(epoch FROM s.created_at) * 1000000)::bigint < $7::bigint
+        OR ((extract(epoch FROM s.created_at) * 1000000)::bigint = $7::bigint AND s.id::text < $6::text))
  ORDER BY s.created_at DESC, s.id::text DESC
- LIMIT $4::int
+ LIMIT $8::int
 `
 
 type RemoteDownloadSyncListParams struct {
-	RepoID  int64
-	AfterID string
-	AfterUs int64
-	MaxRows int32
+	RepoID    int64
+	ByName    bool
+	Names     []string
+	Sections  bool
+	StartedBy string
+	AfterID   string
+	AfterUs   int64
+	MaxRows   int32
 }
 
-// One page of a repository's syncs (GET download-syncs): newest first; the cursor is the last sync's creation time and id.
+// One page of a repository's syncs (GET download-syncs): newest first, narrowed by by_name as the bulks are; the cursor is the last sync's
+// creation time and id.
 func (q *Queries) RemoteDownloadSyncList(ctx context.Context, arg RemoteDownloadSyncListParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, remoteDownloadSyncList,
 		arg.RepoID,
+		arg.ByName,
+		arg.Names,
+		arg.Sections,
+		arg.StartedBy,
 		arg.AfterID,
 		arg.AfterUs,
 		arg.MaxRows,

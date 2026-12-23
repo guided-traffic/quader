@@ -53,8 +53,18 @@ who can make Quader download how much, and what is kept of content that no clien
   rules keep away (R-CUR-014, Q-CUR-281). A reader's ask tells no more than the reader's lookup: in mode `onlyAllowed` it asks the
   upstream nothing, in either mode nothing for a withheld name, and answers `201` whether the upstream has the name or not; the allow
   checks it (Q-CUR-282). A block of part of a namespace (`acme/internal-*`) protects its names, not the namespace, which stays browsable.
+- The catalogue and the download queue tell a caller only names the caller may read ([Q-CUR-343](../spec/remote-curation.md#q-cur-343--a-reader-of-some-names-sees-the-queue-and-the-catalogue-of-those-names)):
+
+  | Caller | Queue, bulks, syncs of a package | Bulks and syncs of a sub-section | Catalogue |
+  |---|---|---|---|
+  | reads the whole repository | all | all | every hit the rules show |
+  | reads some names (a token's packages, an endpoint's exposure), with or without `manage` | those names; the rest `404` | with `manage`, or the caller's own | those names; a lookup of another is "not found" and asks the upstream nothing |
+  | reads an unlisted generic remote by its level | `404` | `404` | `404` |
+
+  A read of the index names a level, no package, and shows to every reader of the queue. A request's examination stays the deciders'
+  (Q-CUR-283). What still shows: [H-4859](#h-4859--a-reader-of-some-names-learns-that-others-exist).
 - With an upstream credential the catalogue shows what that credential sees: a private registry's packages to every signed-in reader of
-  the repository in mode `allExceptBlocked`, and to its deciders in mode `onlyAllowed`
+  those names in mode `allExceptBlocked`, and to its deciders in mode `onlyAllowed`
   ([H-1722](#h-1722--the-catalogue-shows-what-the-upstream-credential-sees)). In mode `onlyAllowed` a reader's search and levels list
   what is delivered and count the rest, and a reader's lookup hides what the search hides: a package that is not delivered answers its
   name, its state and `note: notAllowed`, with no version, no description and no README, and nothing is asked of the upstream
@@ -351,9 +361,10 @@ internal project's name that no rule protects.
 
 Component: the catalogue (R-CUR-008, R-CUR-009). Subject: every reader of a remote whose upstream credential reads more than the readers
 should see. Live. The catalogue asks with the repository's credential, so its answers are that account's view; in mode
-`allExceptBlocked` every signed-in reader of the repository browses it. A reader could already fetch every one of those packages through
-the remote in that mode, so the catalogue adds the listing, not the access. What makes it real: an account of a hosted registry that sees
-packages of several organisations.
+`allExceptBlocked` every signed-in reader browses the part of it whose names they may read. Each of those packages the reader could already
+fetch through the remote in that mode, so the catalogue adds the listing, not the access; a name the reader may not read is not told
+([Q-CUR-343](../spec/remote-curation.md#q-cur-343--a-reader-of-some-names-sees-the-queue-and-the-catalogue-of-those-names)).
+What makes it real: an account of a hosted registry that sees packages of several organisations.
 
 ### H-1723 · Docker Hub's search is an endpoint its operator does not document
 
@@ -578,3 +589,21 @@ header of its own it echoes back in a debug page. Quader sends its credential on
 the scrub's `Bearer` and `Basic` patterns catch where an upstream echoes them. Since DL-WHY the excerpt is kept also of a success the
 format refused (a document of up to 512 bytes shown), where before only error answers were. What makes it real: an upstream whose error
 or document body carries a live credential of its own.
+
+### H-4859 · A reader of some names learns that others exist
+
+Component: the queue's and the catalogue's answers to a caller who reads only some names of a remote
+([Q-CUR-343](../spec/remote-curation.md#q-cur-343--a-reader-of-some-names-sees-the-queue-and-the-catalogue-of-those-names)).
+Subject: the names such a caller may not read. Live wherever a token or an endpoint narrows the read of a remote. No name, count or state of
+a hidden entry is told, but:
+
+| Where | What shows |
+|---|---|
+| a page of the search or of a level | fewer hits than its `limit` before the end: something was left out, not what |
+| the levels of the upstream | every level's name, such as an npm scope or an image namespace |
+| a start, a retry or a sync that meets a hidden one | `409`: the name typed waits, runs or is kept in sync |
+| a start or a preview by a holder of `manage` whose token does not read the name | the fresh row, the preview's counts: the right to start is the repository's, not the name's |
+| an ask for an allow of a version a rule blocks, in mode `allExceptBlocked` | whether the upstream has the name typed |
+
+Each answers one guess, or a structure the upstream shows anyone. What makes it real: a private registry whose namespaces are confidential
+to some of the remote's readers, or a manager who hands out a narrowed token of their own to hide names from its holder.

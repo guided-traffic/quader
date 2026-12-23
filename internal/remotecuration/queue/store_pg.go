@@ -390,10 +390,23 @@ func (t *pgTx) Retry(ctx context.Context, id string, repoID int64, maxAttempts i
 	}))
 }
 
-func (t *pgTx) RetryMatching(ctx context.Context, repoID int64, class, bulkID string, maxAttempts, n int) ([]string, error) {
+func (t *pgTx) RetryMatching(ctx context.Context, f Filter, maxAttempts, n int) ([]string, error) {
+	byName, shown := f.Shown.args()
 	return t.qs.RemoteDownloadRetryMatching(ctx, q.RemoteDownloadRetryMatchingParams{
-		RepoID: repoID, Class: class, BulkID: bulkID, MaxAttempts: int32(maxAttempts), MaxRows: int32(n), //nolint:gosec // small
+		RepoID: f.RepoID, Class: f.Class, BulkID: f.BulkID, ByName: byName, Names: shown.Names, MaxAttempts: int32(maxAttempts), MaxRows: int32(n), //nolint:gosec // small
 	})
+}
+
+// args are the arguments of the statements a caller's names narrow: whether they narrow, and by what.
+func (s *Shown) args() (bool, Shown) {
+	if s == nil {
+		return false, Shown{Names: []string{}}
+	}
+	out := *s
+	if out.Names == nil {
+		out.Names = []string{} // an empty array, not NULL
+	}
+	return true, out
 }
 
 func (t *pgTx) CancelWaiting(ctx context.Context, id string, repoID int64) (Row, bool, error) {
@@ -413,8 +426,10 @@ func (t *pgTx) CancelBulk(ctx context.Context, b Bulk) error {
 
 // List implements [Reader].
 func (s *PGStore) List(ctx context.Context, f Filter) (out []Row, err error) {
+	byName, shown := f.Shown.args()
 	p := q.RemoteDownloadListParams{
 		RepoID: f.RepoID, State: f.State, Class: f.Class, Origin: f.Origin, HideOrigin: f.HideOrigin, BulkID: f.BulkID, Name: f.Name, AfterRank: -1,
+		ByName: byName, Names: shown.Names,
 		MaxRows: int32(min(max(f.Limit, 1), 1000)), //nolint:gosec // bounded
 	}
 	if f.After != nil {
@@ -436,13 +451,25 @@ func (s *PGStore) List(ctx context.Context, f Filter) (out []Row, err error) {
 }
 
 // StateCounts implements [Reader].
-func (s *PGStore) StateCounts(ctx context.Context, repoID int64, bulkID, hideOrigin string) (c Counts, err error) {
+func (s *PGStore) StateCounts(ctx context.Context, f Filter) (c Counts, err error) {
+	byName, shown := f.Shown.args()
 	err = s.read(ctx, func(qs *q.Queries) error {
-		r, e := qs.RemoteDownloadStateCounts(ctx, q.RemoteDownloadStateCountsParams{RepoID: repoID, BulkID: bulkID, HideOrigin: hideOrigin})
+		r, e := qs.RemoteDownloadStateCounts(ctx, q.RemoteDownloadStateCountsParams{
+			RepoID: f.RepoID, BulkID: f.BulkID, HideOrigin: f.HideOrigin, ByName: byName, Names: shown.Names,
+		})
 		c = Counts{Waiting: r.Waiting, Running: r.Running, Failed: r.Failed, Done: r.Done}
 		return e
 	})
 	return c, err
+}
+
+// Names implements [Reader].
+func (s *PGStore) Names(ctx context.Context, repoID int64, n int) (out []string, err error) {
+	err = s.read(ctx, func(qs *q.Queries) (e error) {
+		out, e = qs.RemoteDownloadNames(ctx, q.RemoteDownloadNamesParams{RepoID: repoID, MaxRows: int32(n)}) //nolint:gosec // the caller's bound
+		return e
+	})
+	return out, err
 }
 
 // Failed implements [Reader].
@@ -512,7 +539,11 @@ func (s *PGStore) GetBulk(ctx context.Context, id string, repoID int64) (b Bulk,
 
 // ListBulks implements [Reader].
 func (s *PGStore) ListBulks(ctx context.Context, f BulkFilter) (out []Bulk, counts map[string]map[string]int64, err error) {
-	p := q.RemoteDownloadBulkListParams{RepoID: f.RepoID, HideOrigin: f.HideOrigin, MaxRows: int32(min(max(f.Limit, 1), 1000))} //nolint:gosec // bounded
+	byName, shown := f.Shown.args()
+	p := q.RemoteDownloadBulkListParams{
+		RepoID: f.RepoID, HideOrigin: f.HideOrigin, ByName: byName, Names: shown.Names, Sections: shown.Sections, StartedBy: shown.StartedBy,
+		MaxRows: int32(min(max(f.Limit, 1), 1000)), //nolint:gosec // bounded
+	}
 	if f.After != nil {
 		p.AfterUs, p.AfterID = f.After.CreatedAt.UnixMicro(), f.After.ID
 	}

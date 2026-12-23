@@ -19600,10 +19600,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-195 questions on [spec/remote-curation.md](spec/remote-curation.md).
+196 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 195 questions</summary>
+<summary>Q-CUR: 196 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19802,6 +19802,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-337](spec/remote-curation.md#q-cur-337--a-running-rows-progress-is-read-from-its-run) | A running row's progress is read from its run | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-CUR-338](spec/remote-curation.md#q-cur-338--a-probes-content-names-every-files-size) | A probe's content names every file's size | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-CUR-339](spec/remote-curation.md#q-cur-339--a-running-rows-kept-failure-is-an-earlier-attempts) | A running row's kept failure is an earlier attempt's | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-CUR-343](spec/remote-curation.md#q-cur-343--a-reader-of-some-names-sees-the-queue-and-the-catalogue-of-those-names) | A reader of some names sees the queue and the catalogue of those names | Decided by the development agent on 2026-12-23 | (a), with three cases: | — |
 
 </details>
 

@@ -2,9 +2,12 @@ package v1
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
@@ -75,7 +78,7 @@ func TestR_CUR_009_ALookupHidesFromAReaderWhatTheSearchHides(t *testing.T) {
 	s := &Server{}
 	s.o.UpstreamCatalogue = UpstreamCatalogueServices{Engine: eng, Decider: setDecider{repo.Delivery()}}
 	call := func(manager bool) catalogueCall {
-		return catalogueCall{ctx: ctx, repo: repo, manager: manager, t: catalogue.Target{RepoID: 7, Repo: "it/npm-remote", Format: "npm", Upstream: "https://registry.example/"}}
+		return catalogueCall{ctx: ctx, repo: repo, reads: everyName, manager: manager, t: catalogue.Target{RepoID: 7, Repo: "it/npm-remote", Format: "npm", Upstream: "https://registry.example/"}}
 	}
 
 	out, err := s.upstreamPackage(call(false), " internal-tool ", discover.VersionsRequest{})
@@ -144,7 +147,7 @@ func TestR_CUR_009_ALookupHidesWhatTheRulesDoNotDeliverUnderTheNameTheAnswerStor
 		}
 		s := &Server{}
 		s.o.UpstreamCatalogue = UpstreamCatalogueServices{Engine: eng, Decider: setDecider{repo.Delivery()}}
-		c := catalogueCall{ctx: ctx, repo: repo, t: catalogue.Target{RepoID: 7, Repo: "it/galaxy", Format: "npm", Upstream: "https://registry.example/"}}
+		c := catalogueCall{ctx: ctx, repo: repo, reads: everyName, t: catalogue.Target{RepoID: 7, Repo: "it/galaxy", Format: "npm", Upstream: "https://registry.example/"}}
 		out, err := s.upstreamPackage(c, "geerlingguy.docker", discover.VersionsRequest{})
 		if err != nil {
 			t.Fatal(err)
@@ -158,5 +161,96 @@ func TestR_CUR_009_ALookupHidesWhatTheRulesDoNotDeliverUnderTheNameTheAnswerStor
 	out = lookup(t, "geerlingguy.docker", "role/10923")
 	if vs, _ := out["versions"].([]map[string]any); out["name"] != "role/10923" || out["displayName"] != "geerlingguy.docker" || len(vs) != 1 {
 		t.Errorf("R-CUR-009 the stored name delivered = %v, want role/10923 named geerlingguy.docker with its version", out)
+	}
+}
+
+// TestR_CUR_009_TheCatalogueTellsOnlyTheNamesTheCallerReads: whoever reads some names of a remote found every name of its upstream in the
+// search, the levels, the lookup and the verdicts (SR-009). A name the caller does not read is left out of the pages without a word, also
+// for a manager, and withheld counts what the rules hold back alone; its lookup, its verdicts and its README answer as a name the upstream
+// does not have, and the upstream is not asked; the name the upstream stores a package under is decided as well. Unit, the decision point
+// of queueSource, a fake format and engine, milliseconds.
+func TestR_CUR_009_TheCatalogueTellsOnlyTheNamesTheCallerReads(t *testing.T) {
+	s := queueServer(t, &memQueue{})
+	base := repository.Repository{ID: "1", Name: queueRemotes[0].Key, Class: repository.Remote, Format: "npm"}
+	repo, err := repository.WithRules(base, rc.OnlyAllowed, []rules.Rule{{Kind: rc.KindPackage, Name: "left-pad", Effect: rc.Allow}}, repository.DeliveryCanon(nil, "npm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cat discover.Catalogue = everyPackage{}
+	l := &countingLender{}
+	eng, err := catalogue.New(catalogue.Options{
+		Catalogues: func(string) (discover.Catalogue, bool) { return cat, true }, Lender: l,
+		Settings: func() catalogue.Settings { return catalogue.Settings{Timeout: time.Second} },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.o.UpstreamCatalogue = UpstreamCatalogueServices{Engine: eng, Decider: setDecider{repo.Delivery()}}
+	hits := []discover.Hit{{Name: "left-pad"}, {Name: "secret-lib"}, {Name: "left-held"}}
+	for _, tc := range []struct {
+		name     string
+		caller   httpcaller.Principal
+		manager  bool
+		pages    string
+		withheld int
+		total    any
+	}{
+		{"a reader of every name", queueCaller(t, "mia", false), false, "left-pad", 2, 3},
+		{"a reader of some names", queueCaller(t, "pia", true), false, "left-pad", 1, nil},
+		{"a manager whose token reads some names", queueCaller(t, "lead", true), true, "left-pad left-held", 0, nil},
+	} {
+		t.Run("R-CUR-009 "+tc.name, func(t *testing.T) {
+			ctx := httpcaller.WithPrincipal(t.Context(), tc.caller)
+			ctx, acc, err := s.downloadAccess(ctx, repo.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			reads, err := readsOf(ctx, acc, repo.Name, "npm")
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := catalogueCall{
+				ctx: ctx, key: repo.Name, acc: acc, repo: repo, manager: tc.manager, reads: reads,
+				t: catalogue.Target{RepoID: 1, Repo: "it/npm-remote", Format: "npm", Upstream: "https://registry.example/"},
+			}
+			rows, withheld, err := s.hitRows(c, hits)
+			names := make([]string, len(rows))
+			for i, r := range rows {
+				names[i], _ = r["name"].(string)
+			}
+			if err != nil || strings.Join(names, " ") != tc.pages || withheld != tc.withheld || toldTotal(c, 3) != tc.total {
+				t.Errorf("the page %v, withheld %d, total %v, %v; want %q, %d, %v", names, withheld, toldTotal(c, 3), err, tc.pages, tc.withheld, tc.total)
+			}
+			if tc.total != nil {
+				return // the reader of every name is told what the rules let it, which the tests above hold
+			}
+			asked := l.lent
+			const missing = "The upstream of it/npm-remote does not have a package named secret-lib."
+			_, err = s.upstreamPackage(c, "secret-lib", discover.VersionsRequest{})
+			if e, ok := errs.As(err); !ok || e.Code != errs.CodeCatalogueNotFound || e.Detail != missing {
+				t.Errorf("the lookup: %v, want 404 catalogue_not_found as for a name the upstream does not have", err)
+			}
+			_, err = s.verdicts(c, "secret-lib", []string{"1.0.0"})
+			if e, ok := errs.As(err); !ok || e.Code != errs.CodeCatalogueNotFound || e.Detail != missing {
+				t.Errorf("the verdicts: %v, want the lookup's 404", err)
+			}
+			if _, err = s.verdicts(c, "left-held", []string{"1.0.0"}); (err == nil) != tc.manager {
+				t.Errorf("the verdicts of a package held back by a rule: %v, want them %v", err, tc.manager)
+			}
+			for name, want := range map[string]bool{"left-pad": true, "secret-lib": false, " secret-lib ": false, "left-held": tc.manager} {
+				if err := s.readmeShown(c, name); (err == nil) != want {
+					t.Errorf("the README of %q: %v, want it %v", name, err, want)
+				}
+			}
+			if l.lent != asked {
+				t.Errorf("the upstream was asked %d times for names the caller does not read", l.lent-asked)
+			}
+			cat = storedAs{}
+			defer func() { cat = everyPackage{} }()
+			_, err = s.upstreamPackage(c, "left-pad", discover.VersionsRequest{})
+			if e, ok := errs.As(err); !ok || e.Code != errs.CodeCatalogueNotFound || strings.Contains(e.Detail, "role/") {
+				t.Errorf("a name stored under one the caller does not read: %v, want 404 under the name typed", err)
+			}
+		})
 	}
 }

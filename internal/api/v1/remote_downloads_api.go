@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -31,6 +32,7 @@ import (
 	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/catalogue"
 	"github.com/guided-traffic/quader/internal/remotecuration/queue"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -76,6 +78,8 @@ type downloadTarget struct {
 	Syncs repository.SyncSettings
 	// PassesThrough: the remote's cache.storeArtifacts is false, so it stores nothing a download ahead or a sync would keep (R-REPO-044).
 	PassesThrough bool
+	// Reads decides which names of the repository the caller is told (queue_names.go).
+	Reads nameReads
 }
 
 // downloadAccess resolves the request's decisions on the repository; 503 without a decision point.
@@ -90,9 +94,11 @@ func (s *Server) downloadAccess(ctx context.Context, key qname.Repo) (context.Co
 	return ctx, acc, nil
 }
 
-// downloadReader is R-CUR-005's "see the queue": read on the repository; a repository hidden from the caller answers 404.
-func downloadReader(ctx context.Context, acc *edge.Access, key qname.Repo) error {
-	return acc.Decide(ctx, authz.Coordinate{Repository: key, Kind: authz.KindMetadata, Actions: []authz.Action{authz.Read}}).Err()
+// downloadReader is R-CUR-005's "see the queue": read on the repository; a repository hidden from the caller answers 404. listing asks
+// it for an operation that lists names, which an unlisted repository refuses who reads it only by its level (formats/generic.md
+// R-GENERIC-018).
+func downloadReader(ctx context.Context, acc *edge.Access, key qname.Repo, listing bool) error {
+	return acc.Decide(ctx, authz.Coordinate{Repository: key, Kind: authz.KindMetadata, Actions: []authz.Action{authz.Read}, Listing: listing}).Err()
 }
 
 // downloadManager reports whether the caller holds manage on the repository (the roles Maintainer and Owner) or the system role
@@ -200,6 +206,15 @@ func (s *Server) downloadDecider() remotecuration.Decider {
 // downloadSetup is what every operation of the queue starts with: the queue, the decisions, read on the repository (R-CUR-005: who
 // sees the queue; a hidden repository answers 404) and the remote repository. A write decides its own right after it.
 func (s *Server) downloadSetup(ctx context.Context, key qname.Repo) (context.Context, *queue.Service, *edge.Access, downloadTarget, error) {
+	return s.downloadSetupAs(ctx, key, false)
+}
+
+// downloadListing is downloadSetup of an operation that lists the queue.
+func (s *Server) downloadListing(ctx context.Context, key qname.Repo) (context.Context, *queue.Service, *edge.Access, downloadTarget, error) {
+	return s.downloadSetupAs(ctx, key, true)
+}
+
+func (s *Server) downloadSetupAs(ctx context.Context, key qname.Repo, listing bool) (context.Context, *queue.Service, *edge.Access, downloadTarget, error) {
 	svc, err := s.downloadsQueue()
 	if err != nil {
 		return ctx, nil, nil, downloadTarget{}, err
@@ -208,10 +223,13 @@ func (s *Server) downloadSetup(ctx context.Context, key qname.Repo) (context.Con
 	if err != nil {
 		return ctx, nil, nil, downloadTarget{}, err
 	}
-	if err := downloadReader(ctx, acc, key); err != nil {
+	if err := downloadReader(ctx, acc, key, listing); err != nil {
 		return ctx, nil, nil, downloadTarget{}, err
 	}
-	t, err := s.downloadRemote(ctx, key)
+	t, err := s.remoteOf(ctx, key)
+	if err == nil {
+		t.Reads, err = readsOf(ctx, acc, key, t.Format)
+	}
 	return ctx, svc, acc, t, err
 }
 
@@ -484,6 +502,37 @@ func downloadRange(format string, b *downloadBounds) error {
 	return nil
 }
 
+// checkDownloadNames checks what a preview, a start or a sync names, before anybody's right is asked (R-CUR-010): the name by the
+// format's rule and without the characters of a pattern, as a request for an allow is checked (422 invalid_name); the version by its
+// length and characters alone, since a tag or a branch is one (422 invalid_version); the section likewise (422 validation_failed). A
+// format without a name rule takes any name, a file's path with brackets too. The name is stored as given.
+func checkDownloadNames(format string, in downloadRequest) error {
+	if in.Name != "" {
+		n, ok := catalog.Default().NormalizeName(format, in.Name)
+		if e, known := catalog.Default().Lookup(format); known && e.Names != nil {
+			ok = ok && !strings.ContainsAny(n, "*?[]{}")
+		}
+		if !ok || len(in.Name) > rules.MaxNameLength || strings.ContainsFunc(in.Name, unicode.IsControl) {
+			return errs.E(errs.Unprocessable, errs.CodeInvalidName, "The name is no package name of the format.",
+				errs.WithFields(errs.InvalidValue("/name", errs.ReasonPackageName, "the name is no package name of the format")))
+		}
+	}
+	if len(in.Version) > rules.MaxVersionLength || strings.ContainsFunc(in.Version, unicode.IsControl) {
+		return errs.E(errs.Unprocessable, errs.CodeInvalidVersion, "A version has at most 256 bytes and no control character.",
+			errs.WithFields(errs.InvalidValue("/version", errs.ReasonVersion, "a version has at most 256 bytes and no control character")))
+	}
+	switch {
+	case len(in.Section) > maxSectionLength:
+		return errs.RefusedField(errs.AtMost("/section", maxSectionLength, errs.UnitBytes))
+	case strings.ContainsFunc(in.Section, unicode.IsControl):
+		return errs.RefusedField(errs.InvalidValue("/section", errs.ReasonPath, "a section holds no control character"))
+	}
+	return nil
+}
+
+// maxSectionLength is the longest section a bulk or a sync holds, in bytes.
+const maxSectionLength = 1024
+
 // mayStart decides who starts a download (R-CUR-005, R-CUR-010): one version the rules deliver, whoever may populate the repository;
 // one version they do not deliver, a package and a section, the holders of manage and the administrator. charged reports a version a
 // person starts by the populate right, which is charged to the person.
@@ -524,6 +573,9 @@ func (s *Server) PreviewRemoteDownload(w http.ResponseWriter, r *http.Request, p
 		in, b, _, err = s.parseDownloadRequest(w, r)
 	}
 	if err == nil {
+		err = checkDownloadNames(t.Format, in)
+	}
+	if err == nil {
 		_, err = s.mayStart(ctx, acc, t, in)
 	}
 	if err == nil {
@@ -538,7 +590,7 @@ func (s *Server) PreviewRemoteDownload(w http.ResponseWriter, r *http.Request, p
 		if d := s.o.RemoteDownloads.Describer; d != nil {
 			ctx = d.Attempt(ctx) // the engine records the preview's exchanges, for its failure (R-CUR-036)
 		}
-		if out, err = s.preview(ctx, t, in, b); err != nil {
+		if out, err = s.preview(ctx, acc, t, in, b); err != nil {
 			err = s.previewFailure(ctx, acc, t, err)
 		}
 	}
@@ -596,6 +648,9 @@ func (s *Server) StartRemoteDownload(w http.ResponseWriter, r *http.Request, pro
 	}
 	if err == nil {
 		err = startRefusesSync(in)
+	}
+	if err == nil {
+		err = checkDownloadNames(t.Format, in)
 	}
 	var charged bool
 	if err == nil {
@@ -706,7 +761,8 @@ func (s *Server) downloadEvent(ctx context.Context, r *http.Request, tx meta.Tx,
 	})
 }
 
-// downloadError maps the queue's refusals to the API's codes.
+// downloadError maps the queue's refusals to the API's codes. The 409 of a version queued already carries its row to who is shown it
+// alone; to another caller it names neither the row nor its state (R-CUR-012).
 func (s *Server) downloadError(ctx context.Context, acc *edge.Access, t downloadTarget, err error) error {
 	var qe *queue.QueuedError
 	var fe *queue.FullError
@@ -718,6 +774,9 @@ func (s *Server) downloadError(ctx context.Context, acc *edge.Access, t download
 				". A read of it starts again after "+ie.Until.UTC().Format(time.RFC3339)+", or at once with again.",
 			errs.WithRetryAfter(max(time.Until(ie.Until).Round(time.Second), time.Second)),
 			errs.WithExtension("download", s.downloadView(ctx, acc, t, ie.Row)), errs.WithExtension("retryAt", ie.Until.UTC()))
+	case errors.As(err, &qe) && s.rowHidden(ctx, acc, t, qe.Row):
+		return errs.E(errs.Conflict, errs.CodeAlreadyQueued,
+			"A download of "+qe.Row.Name+" "+qe.Row.Version+" waits or runs in this repository's queue already.")
 	case errors.As(err, &qe):
 		return errs.E(errs.Conflict, errs.CodeAlreadyQueued,
 			"A download of "+qe.Row.Name+" "+qe.Row.Version+" is "+string(qe.Row.State)+" in this repository's queue: row "+qe.Row.ID+".",
@@ -748,8 +807,8 @@ func (s *Server) downloadView(ctx context.Context, acc *edge.Access, t downloadT
 		"createdAt": r.CreatedAt.UTC(), "startedAt": nullTime(r.StartedAt), "finishedAt": nullTime(r.FinishedAt),
 		"progress": nil,
 	}
-	out["index"] = r.Probe != nil && r.Probe.Index
-	if r.Probe != nil && r.Probe.Index {
+	out["index"] = indexRead(r)
+	if indexRead(r) {
 		// The documents a read of the index stores are no version the rules decide (R-CUR-003): they are served.
 		out["delivery"] = "delivered"
 		return out
@@ -1024,7 +1083,7 @@ func nullTime(t *time.Time) any {
 // ListRemoteDownloads implements GET …/downloads (R-CUR-012).
 func (s *Server) ListRemoteDownloads(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string, _ gen.ListRemoteDownloadsParams) {
 	key := qname.Repo{Project: projectKey, Key: repoKey}
-	ctx, svc, acc, t, err := s.downloadSetup(r.Context(), key)
+	ctx, svc, acc, t, err := s.downloadListing(r.Context(), key)
 	var lq ListQuery
 	var p map[string]string
 	if err == nil {
@@ -1044,13 +1103,17 @@ func (s *Server) ListRemoteDownloads(w http.ResponseWriter, r *http.Request, pro
 			f.After, err = downloadCursor(lq.After)
 		}
 	}
+	incomplete := false
+	if err == nil {
+		f.Shown, incomplete, err = shownOf(ctx, svc.Reader(), t.ID, t.Reads, manager)
+	}
 	var rows []queue.Row
 	if err == nil {
 		rows, err = svc.Reader().List(ctx, f)
 	}
 	var counts queue.Counts
 	if err == nil {
-		counts, err = svc.Reader().StateCounts(ctx, t.ID, f.BulkID, f.HideOrigin)
+		counts, err = svc.Reader().StateCounts(ctx, f)
 	}
 	var limit queue.Limit
 	var limited bool
@@ -1086,11 +1149,11 @@ func (s *Server) ListRemoteDownloads(w http.ResponseWriter, r *http.Request, pro
 		}
 		items = append(items, item)
 	}
-	writeJSON(w, r, http.StatusOK, map[string]any{
+	writeJSON(w, r, http.StatusOK, markIncomplete(map[string]any{
 		"items": items, "nextCursor": next,
 		"counts": map[string]int64{"waiting": counts.Waiting, "running": counts.Running, "failed": counts.Failed, "done": counts.Done},
 		"limit":  limitView(t, limit, limited, s.failureReader(ctx, t, limited && manager), time.Now()),
-	})
+	}, incomplete))
 }
 
 // storedNamesPerRead is the most names one read of the stored versions takes (catalogue.Stored's bound); a page of the default size
@@ -1315,12 +1378,16 @@ func (s *Server) RetryRemoteDownloads(w http.ResponseWriter, r *http.Request, pr
 			err = StrictUnmarshal(body, &in)
 		}
 	}
+	var shown *queue.Shown // a retry of what matches takes the rows the caller's list shows
+	if err == nil {
+		shown, _, err = shownOf(ctx, svc.Reader(), t.ID, t.Reads, true)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.retryRemoteDownloads"))
 		return
 	}
 	err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
-		n, err := svc.RetryMatching(ctx, tx, t.ID, in.Class, in.Bulk)
+		n, err := svc.RetryMatching(ctx, tx, queue.Filter{RepoID: t.ID, Class: in.Class, BulkID: in.Bulk, Shown: shown})
 		if err != nil {
 			return Outcome{}, s.downloadError(ctx, acc, t, err)
 		}
@@ -1347,7 +1414,7 @@ func (s *Server) GetRemoteDownloadBulk(w http.ResponseWriter, r *http.Request, p
 	if err == nil {
 		var found bool
 		b, rows, found, err = svc.Reader().GetBulk(ctx, bulkID, t.ID)
-		if err == nil && (!found || bulkHidden(ctx, acc, key, b)) {
+		if err == nil && (!found || bulkHidden(ctx, acc, t, b)) {
 			err = noBulk()
 		}
 	}
@@ -1362,17 +1429,20 @@ func (s *Server) GetRemoteDownloadBulk(w http.ResponseWriter, r *http.Request, p
 // whose expansion failed before it queued a row is seen.
 func (s *Server) ListRemoteDownloadBulks(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string, _ gen.ListRemoteDownloadBulksParams) {
 	key := qname.Repo{Project: projectKey, Key: repoKey}
-	ctx, svc, acc, t, err := s.downloadSetup(r.Context(), key)
+	ctx, svc, acc, t, err := s.downloadListing(r.Context(), key)
 	var lq ListQuery
 	if err == nil {
 		lq, err = ParseList(r, ListSpec{}, s.o.API.Config)
 	}
 	f := queue.BulkFilter{RepoID: t.ID, Limit: lq.Limit + 1}
-	if err == nil {
-		f.HideOrigin = hiddenOrigin(downloadManager(ctx, acc, key))
-	}
 	if err == nil && lq.After != nil {
 		f.After, err = bulkCursor(lq.After)
+	}
+	incomplete := false
+	if err == nil {
+		manager := downloadManager(ctx, acc, key)
+		f.HideOrigin = hiddenOrigin(manager)
+		f.Shown, incomplete, err = shownOf(ctx, svc.Reader(), t.ID, t.Reads, manager)
 	}
 	var bulks []queue.Bulk
 	var rows map[string]map[string]int64
@@ -1395,18 +1465,7 @@ func (s *Server) ListRemoteDownloadBulks(w http.ResponseWriter, r *http.Request,
 	for _, b := range bulks {
 		items = append(items, s.bulkView(ctx, acc, t, b, rows[b.ID]))
 	}
-	writeJSON(w, r, http.StatusOK, map[string]any{"items": items, "nextCursor": next})
-}
-
-// rowHidden reports whether a row is not shown to the caller: a request's examination, to whoever may not decide (hiddenOrigin), who
-// gets the 404 of a row that does not exist.
-func (s *Server) rowHidden(ctx context.Context, acc *edge.Access, t downloadTarget, row queue.Row) bool {
-	return row.Origin == remotecuration.OriginRequest && !downloadManager(ctx, acc, t.Key)
-}
-
-// bulkHidden is rowHidden of a bulk.
-func bulkHidden(ctx context.Context, acc *edge.Access, key qname.Repo, b queue.Bulk) bool {
-	return b.Origin == remotecuration.OriginRequest && !downloadManager(ctx, acc, key)
+	writeJSON(w, r, http.StatusOK, markIncomplete(map[string]any{"items": items, "nextCursor": next}, incomplete))
 }
 
 func noBulk() error {
@@ -1436,7 +1495,7 @@ func (s *Server) CancelRemoteDownloadBulk(w http.ResponseWriter, r *http.Request
 	if err == nil {
 		var found bool
 		b, _, found, err = svc.Reader().GetBulk(ctx, bulkID, t.ID)
-		if err == nil && (!found || bulkHidden(ctx, acc, key, b)) {
+		if err == nil && (!found || bulkHidden(ctx, acc, t, b)) {
 			err = noBulk()
 		}
 	}
@@ -1526,11 +1585,11 @@ func sectionPreview(out map[string]any, page discover.LevelPage) map[string]any 
 // preview counts what a download ahead would queue (R-CUR-010): one version or a package by one catalogue call (Package) with a page of
 // the bulk's maxVersions, a sub-section by its level's count where the upstream tells it. Without the catalogue a version is one version
 // of unknown size and a package is not counted.
-func (s *Server) preview(ctx context.Context, t downloadTarget, in downloadRequest, b downloadBounds) (map[string]any, error) {
+func (s *Server) preview(ctx context.Context, acc *edge.Access, t downloadTarget, in downloadRequest, b downloadBounds) (map[string]any, error) {
 	out := map[string]any{"bounds": b, "stored": 0, "notDelivered": 0, "sizeUnknown": 0, "notVersions": 0, "prereleases": 0, "note": nil, "sync": nil}
 	repoID := strconv.FormatInt(t.ID, 10)
 	eng := s.o.RemoteDownloads.Catalogue
-	sync, err := s.syncPreview(ctx, t, in)
+	sync, err := s.syncPreview(ctx, acc, t, in)
 	if err != nil {
 		return nil, err
 	}

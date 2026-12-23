@@ -23,7 +23,7 @@ import (
 func TestR_CUR_015_TheExaminationIsTheDecidersAlone(t *testing.T) {
 	const asker, other = "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e11", "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e12"
 	s := New(Options{})
-	target := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "npm-remote"}, Format: "npm"}
+	target := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "npm-remote"}, Format: "npm", Reads: everyName}
 	refused := requests.RefusalBudget
 	reason := "Not for production use."
 	version := "1.0.0"
@@ -83,11 +83,11 @@ func TestR_CUR_015_TheExaminationIsTheDecidersAlone(t *testing.T) {
 			if hidden := s.rowHidden(ctx, acc, target, row); hidden == caller.decides {
 				t.Errorf("a request's row hidden %v, want %v", hidden, !caller.decides)
 			}
-			if hidden := bulkHidden(ctx, acc, target.Key, queue.Bulk{ID: "b", Origin: rc.OriginRequest}); hidden == caller.decides {
+			if hidden := bulkHidden(ctx, acc, target, queue.Bulk{ID: "b", Origin: rc.OriginRequest}); hidden == caller.decides {
 				t.Errorf("a request's bulk hidden %v, want %v", hidden, !caller.decides)
 			}
 			person := queue.Row{ID: "row3", Name: "left-pad", Version: version, Origin: rc.OriginPerson, StartedBy: other}
-			if s.rowHidden(ctx, acc, target, person) || bulkHidden(ctx, acc, target.Key, queue.Bulk{ID: "b2", Origin: rc.OriginBulk}) {
+			if s.rowHidden(ctx, acc, target, person) || bulkHidden(ctx, acc, target, queue.Bulk{ID: "b2", Origin: rc.OriginBulk}) {
 				t.Error("a person's row or bulk is hidden: only a request's examination is the deciders'")
 			}
 			if want := map[bool]string{true: "", false: "request"}[caller.decides]; hiddenOrigin(caller.decides) != want {

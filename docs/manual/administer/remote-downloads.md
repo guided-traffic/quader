@@ -68,8 +68,8 @@ A client that asks about one version without downloading it likely pulls it next
 A request for a whole package or an index (`npm install`, `apt-get update`) starts nothing. The download starts only while the client
 that asked is within its download limits, in the queue with the origin **Probe**. Quader bears it, not the client. It counts in the
 remote's ceiling of the client's kind, anonymous or signed in, so a ceiling set to an upstream's allowance holds the downloads ahead
-too. Untick **Start the download when a version is asked for** for an upstream that counts every request: Docker Hub counts each
-manifest download as a pull. Through a virtual repository, the remote member that serves the version downloads it under its own
+too. Untick **Start the download when a version is asked for** for an upstream that counts requests: Docker Hub counts each
+manifest as a pull. Through a virtual repository, the remote member that serves the version downloads it under its own
 settings.
 
 ## The tab Downloads
@@ -84,6 +84,8 @@ settings.
 | **Kept in sync** | Each sync with its range, last run and next run; **Run now**, **Edit…**, **Pause**, **Remove…** |
 | **Bulk downloads** | A bulk's **Status**: state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**) and what happens or failed; **Start again**, **Cancel** |
 
+The tab shows only packages you may read.
+
 Point at or tap a figure for its meaning. Quader retries only where that can help: not at its bound or a wrong digest. The trace ID
 finds the attempt in the log. The upstream's answer and headers go to Maintainers, Owners and the
 row's starter, its address also to readers of the settings; others read its name, also on the tab **Upstream**.
@@ -91,8 +93,7 @@ row's starter, its address also to readers of the settings; others read its name
 **Retry** and **Cancel** act on your own rows, on the rows of probes and clients for a version you could fetch, and on every row for
 Maintainers, Owners and administrators, who also get **Retry all failed**.
 
-**Edit…** changes a sync's bounds, with the preview. **Save and run** applies them at once; a run in progress ends first, a paused
-sync waits. What is stored stays.
+**Edit…** changes a sync's bounds. **Save and run** applies them after a run in progress; a paused sync waits. What is stored stays.
 
 When an upstream limits requests, a line above the list says who limits and until when; waiting counts as no failed attempt. Where
 an account allows more, it says who can add one. Done and cancelled rows leave after seven days, failed ones after 30

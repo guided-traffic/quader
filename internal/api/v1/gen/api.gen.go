@@ -26275,6 +26275,9 @@ type RemoteDownloadBulkState string
 
 // RemoteDownloadBulkPage defines model for RemoteDownloadBulkPage.
 type RemoteDownloadBulkPage struct {
+	// Incomplete True where the queue names more than 100,000 packages and the caller does not read the whole repository, so that entries they
+	// may read can be missing (Q-CUR-343); absent otherwise.
+	Incomplete *bool                `json:"incomplete,omitempty"`
 	Items      []RemoteDownloadBulk `json:"items"`
 	NextCursor *string              `json:"nextCursor"`
 }
@@ -26468,7 +26471,11 @@ type RemoteDownloadLimit struct {
 // RemoteDownloadPage defines model for RemoteDownloadPage.
 type RemoteDownloadPage struct {
 	Counts RemoteDownloadCounts `json:"counts"`
-	Items  []RemoteDownload     `json:"items"`
+
+	// Incomplete True where the queue names more than 100,000 packages and the caller does not read the whole repository, so that entries they
+	// may read can be missing (Q-CUR-343); absent otherwise.
+	Incomplete *bool            `json:"incomplete,omitempty"`
+	Items      []RemoteDownload `json:"items"`
 
 	// Limit The upstream's rate limit of the repository's queue; null for none (Q-CUR-175).
 	Limit      *RemoteDownloadLimit `json:"limit"`
@@ -26724,6 +26731,10 @@ type RemoteDownloadSyncOutcome string
 
 // RemoteDownloadSyncPage defines model for RemoteDownloadSyncPage.
 type RemoteDownloadSyncPage struct {
+	// Incomplete True where the queue names more than 100,000 packages and the caller does not read the whole repository, so that entries they
+	// may read can be missing (Q-CUR-343); absent otherwise.
+	Incomplete *bool `json:"incomplete,omitempty"`
+
 	// IntervalSeconds The repository's `remote.syncs.intervalSeconds`, the same for every sync of it (Q-CUR-242).
 	IntervalSeconds int                  `json:"intervalSeconds"`
 	Items           []RemoteDownloadSync `json:"items"`
@@ -26748,7 +26759,7 @@ type RemoteDownloadSyncPreview struct {
 	// Delivered Whether the delivery rules deliver the package or a version of it; false means a sync would store nothing.
 	Delivered bool `json:"delivered"`
 
-	// Existing The sync of the same subject the repository has, other than the one the request's `sync` names; null for none.
+	// Existing The sync of the same subject the repository has, other than the one the request's `sync` names; null for none and for one the caller is not shown (Q-CUR-343).
 	Existing *openapi_types.UUID `json:"existing"`
 
 	// IntervalSeconds The repository's `remote.syncs.intervalSeconds`, the time from one run to the next.
@@ -31943,7 +31954,9 @@ type UpstreamLevelPage struct {
 	// `null` for a level the upstream was asked for.
 	Note     *UpstreamLevelPageNote `json:"note"`
 	Packages []UpstreamHit          `json:"packages"`
-	Total    *int                   `json:"total"`
+
+	// Total The level's count; null when the upstream does not say and for a caller who does not read the whole repository (Q-CUR-343).
+	Total *int `json:"total"`
 
 	// Unknown The upstream does not have this level, told apart from a level it has that lists nothing (Q-CUR-165); `null` where the
 	// level lists something or where the upstream does not tell the two apart.
@@ -32475,7 +32488,7 @@ type UpstreamSearchPage struct {
 	// is empty (R-CUR-008); `null` for a search the upstream answered.
 	Note *UpstreamSearchPageNote `json:"note"`
 
-	// Total The upstream's count; null when it does not say.
+	// Total The upstream's count; null when it does not say and for a caller who does not read the whole repository (Q-CUR-343).
 	Total *int `json:"total"`
 
 	// Truncated The upstream's window ends before its total.

@@ -12444,9 +12444,10 @@ export interface paths {
          * @description The rows of the repository's download queue (R-CUR-011, R-CUR-012): running first, then waiting, then the rest, newest first
          *     within each, with `counts` of the waiting, running, failed and done rows. `state`, `class` (a failure's class), `origin`, `bulk`
          *     and `name` (an exact package name) filter. Cursor pagination (R-API-010). Needs `read` on the repository; a repository hidden
-         *     from the caller answers `404`, a local or virtual one `422 not_applicable`. `startedBy` names a person only to those who may
-         *     set rules and to that person. The rows of a request's examination (origin `request`) are listed and counted only for those who
-         *     decide (Q-CUR-283).
+         *     from the caller answers `404`, as does an unlisted one of files whose paths the caller reads by its level alone
+         *     (formats/generic.md R-GENERIC-018), a local or virtual one `422 not_applicable`. Rows and `counts` hold the names the caller may
+         *     read and every read of the index (Q-CUR-343). `startedBy` names a person only to those who may set rules and to that person.
+         *     The rows of a request's examination (origin `request`) are listed and counted only for those who decide (Q-CUR-283).
          */
         get: operations["listRemoteDownloads"];
         put?: never;
@@ -12459,9 +12460,11 @@ export interface paths {
          *     the action of `cacheFillAction`; the session cookie is no refusal here, Q-CUR-27) and is charged to the caller's budget: a
          *     refusal by the limits answers `429` and queues nothing. One version the rules do not deliver, a package and a sub-section need
          *     `manage` on the repository or the system role `admin` and are system work. `409 already_queued` names the row of a version that
-         *     waits or runs; `409 index_read_failed` names the row of a read of the same level's index that failed within the hour, with
-         *     `retryAt` and `Retry-After`, unless the read is started with `again` (remote-curation.md Q-CUR-301); `429 download_queue_full`
-         *     when the repository's waiting rows reach their bound. Writes `remote.download.started`.
+         *     waits or runs, without the row where the caller is not shown it (Q-CUR-343); `409 index_read_failed` names the row of a read of
+         *     the same level's index that failed within the hour, with `retryAt` and `Retry-After`, unless the read is started with `again`
+         *     (remote-curation.md Q-CUR-301); `429 download_queue_full` when the repository's waiting rows reach their bound. `422` with
+         *     `invalid_name` at `/name` or `invalid_version` at `/version` for a text no package or version of the format can have. Writes
+         *     `remote.download.started`.
          */
         post: operations["startRemoteDownload"];
         delete?: never;
@@ -12487,8 +12490,9 @@ export interface paths {
         /**
          * Retry every failed download that matches
          * @description Every failed row of the repository that matches `class` and `bulk` waits again with its attempts reset, at most 10,000, one per
-         *     version that has no waiting or running row (R-CUR-012); rows of clients' failed fetches are not retried by this operation. Needs
-         *     `manage` on the repository or the system role `admin`. Writes `remote.download.retried` with the count.
+         *     version that has no waiting or running row (R-CUR-012); rows of clients' failed fetches are not retried by this operation, nor
+         *     rows the caller's list does not show (Q-CUR-343). Needs `manage` on the repository or the system role `admin`. Writes
+         *     `remote.download.retried` with the count.
          */
         post: operations["retryRemoteDownloads"];
         delete?: never;
@@ -12513,7 +12517,7 @@ export interface paths {
         };
         /**
          * Read one row of the download queue
-         * @description One row with its failure (R-CUR-012). Needs `read` on the repository; a row of a request's examination answers `404` to a caller who does not decide (Q-CUR-283).
+         * @description One row with its failure (R-CUR-012). Needs `read` on the repository; a row whose name the caller may not read (Q-CUR-343) and a row of a request's examination to a caller who does not decide (Q-CUR-283) answer `404`.
          */
         get: operations["getRemoteDownload"];
         put?: never;
@@ -12546,7 +12550,7 @@ export interface paths {
          *     ahead of that file's version by the caller, charged to the caller as one version is. `409 not_retryable` for a row in another
          *     state, `409 already_queued` when the version waits or runs in another row. Needs `manage` or the system role `admin`, or the
          *     right a start of the row asks: the person who started it (for a row a probe or a client caused, anyone) while they may
-         *     download that version. Writes `remote.download.retried`.
+         *     download that version. A row the caller is not shown answers `404` (Q-CUR-343). Writes `remote.download.retried`.
          */
         post: operations["retryRemoteDownload"];
         delete?: never;
@@ -12576,7 +12580,8 @@ export interface paths {
          * @description A waiting row is cancelled at once; a running row stops after the file it stores and ends cancelled (R-CUR-012). A row that
          *     ended is answered as it is. Needs the person who started the row, `manage` or the system role `admin`; a row a probe or a
          *     client caused, who may download that version. A row of a request's examination is the deciders' alone: to anyone else it
-         *     answers `404`, as it does to a retry (Q-CUR-283), and its asker withdraws the request instead. Writes `remote.download.cancelled`.
+         *     answers `404`, as it does to a retry (Q-CUR-283), and its asker withdraws the request instead; so does a row whose name the
+         *     caller may not read (Q-CUR-343). Writes `remote.download.cancelled`.
          */
         post: operations["cancelRemoteDownload"];
         delete?: never;
@@ -12602,8 +12607,9 @@ export interface paths {
          * @description The repository's bulk downloads (R-CUR-010, R-CUR-012), newest first, each with its counters, its failure and the counts of its
          *     rows by state: a bulk whose expansion failed before it queued a row is seen here, where no row names it (Q-CUR-168). Cursor
          *     pagination (R-API-010). Needs `read` on the repository; a repository hidden from the caller answers `404`, a local or virtual one
-         *     `422 not_applicable`. `startedBy` names a person only to those who may set rules and to that person. A bulk of a request's
-         *     examination (origin `request`) is listed only for those who decide (Q-CUR-283).
+         *     `422 not_applicable`. `startedBy` names a person only to those who may set rules and to that person. A package's bulk is listed
+         *     for who may read the package, a sub-section's for who reads the whole repository, may manage it or started the bulk
+         *     (Q-CUR-343); a bulk of a request's examination (origin `request`) only for those who decide (Q-CUR-283).
          */
         get: operations["listRemoteDownloadBulks"];
         put?: never;
@@ -12630,7 +12636,7 @@ export interface paths {
         };
         /**
          * Read a bulk download
-         * @description The bulk with its counters and the counts of its rows by state (R-CUR-012). Needs `read` on the repository; a bulk of a request's examination answers `404` to a caller who does not decide (Q-CUR-283).
+         * @description The bulk with its counters and the counts of its rows by state (R-CUR-012). Needs `read` on the repository; a bulk the caller's list does not show answers `404` (Q-CUR-343, Q-CUR-283).
          */
         get: operations["getRemoteDownloadBulk"];
         put?: never;
@@ -12687,7 +12693,9 @@ export interface paths {
          * @description The repository's syncs (R-CUR-027), newest first, each with its bounds, its state, the time of its next run and its newest run
          *     as a bulk with the counts of its rows by state, beside the repository's interval, its pause and the bound of syncs. Cursor
          *     pagination (R-API-010). Needs `read` on the repository; a repository hidden from the caller answers `404`, a local or virtual one
-         *     `422 not_applicable`. `createdBy` names a person only to those who may set rules and to that person.
+         *     `422 not_applicable`. `createdBy` names a person only to those who may set rules and to that person. A package's sync is listed
+         *     for who may read the package, a sub-section's for who reads the whole repository, may manage it or set the sync up; to anyone
+         *     else every operation on it answers `404` (Q-CUR-343).
          */
         get: operations["listRemoteDownloadSyncs"];
         put?: never;
@@ -12697,8 +12705,9 @@ export interface paths {
          *     again every `remote.syncs.intervalSeconds` of the repository. The first run starts at once as a bulk of the origin `sync`. A run
          *     stores only what the delivery rules deliver, leaves out the versions the repository stores as version rows (an OCI tag is
          *     revalidated and fetched again when it moved) and removes nothing. Needs `manage` on the repository or the system role `admin`.
-         *     `409 already_synced` names the sync of the same subject; `422 too_many_syncs` at `proxy.downloads.max_syncs_per_repository`;
-         *     `422 validation_failed` at `/level` for the level `version`. Writes `remote.sync.created` and the run's `remote.download.started`.
+         *     `409 already_synced` names the sync of the same subject where the caller is shown it; `422 too_many_syncs` at
+         *     `proxy.downloads.max_syncs_per_repository`; `422 validation_failed` at `/level` for the level `version`. Writes
+         *     `remote.sync.created` and the run's `remote.download.started`.
          */
         post: operations["createRemoteDownloadSync"];
         delete?: never;
@@ -12847,9 +12856,10 @@ export interface paths {
          * @description What a person can see of the repository's upstream (remote-curation.md R-CUR-007, R-CUR-009): how it searches (by the upstream,
          *     by Quader over an index it holds, or not, with the code of the hint under the search field), the levels above a package (or why there are none), whether the
          *     upstream tells a version's size, and the hosts besides the upstream's the catalogue reaches (from the preset only, R-CUR-008); with
-         *     the delivery mode, the number of rules, the open requests (to those who may set rules) and the queue's rows by state. A capability
-         *     whose upstream did not answer as expected is `none` with its hint for the cache period. Needs `read` on the repository; a
-         *     repository hidden from the caller answers `404`, a local or virtual one `422 not_applicable`.
+         *     the delivery mode, the number of rules, the open requests (to those who may set rules) and the queue's rows by state, as the
+         *     queue's list counts them for the caller (Q-CUR-343). A capability whose upstream did not answer as expected is `none` with its
+         *     hint for the cache period. Needs `read` on the repository; a repository hidden from the caller answers `404`, a local or virtual
+         *     one `422 not_applicable`.
          */
         get: operations["getUpstreamCatalogue"];
         put?: never;
@@ -12877,7 +12887,8 @@ export interface paths {
          * @description One page of a text query (R-CUR-007, R-CUR-009), answered by the upstream or over an index Quader holds; nothing is stored in the
          *     cache (R-CUR-008). Every hit carries the repository's state beside the upstream's facts: `delivery`, `stored`, `request`. In the
          *     mode `onlyAllowed` a caller who may not set rules sees only the hits whose package is delivered, with their count in `withheld`
-         *     (Q-CUR-14). A search the search guard keeps from the upstream answers an empty page with `note: guarded` (R-CUR-008).
+         *     (Q-CUR-14). A hit whose name the caller may not read is left out and not counted, so a page may hold fewer hits than `limit`
+         *     before `done` (Q-CUR-343). A search the search guard keeps from the upstream answers an empty page with `note: guarded` (R-CUR-008).
          *     `400 catalogue_not_offered` where the repository has no search, `429 catalogue_budget_exhausted` with `Retry-After`
          *     when the catalogue's budget of the repository or of the person is used up or the upstream rate limits Quader, `502
          *     catalogue_answer_too_large` above a bound. Needs `read`; a local or virtual repository answers `422 not_applicable`.
@@ -12910,8 +12921,9 @@ export interface paths {
          *     listable (npm's scopes, Docker Hub's namespaces), the root lists nothing and a level is entered by its name. Debian's levels list
          *     what the release names too, those not read yet in `unread` (Q-CUR-272). A level the upstream
          *     does not have answers `unknown`, with the naming rule its name breaks and a suggestion where there is one (Q-CUR-165). In the mode
-         *     `onlyAllowed` a caller who may not set rules sees only the delivered packages, with `withheld`. `400 catalogue_not_offered` where
-         *     the upstream lists no levels. Needs `read`; a local or virtual repository answers `422 not_applicable`.
+         *     `onlyAllowed` a caller who may not set rules sees only the delivered packages, with `withheld`. A package whose name the caller
+         *     may not read is left out and not counted (Q-CUR-343). `400 catalogue_not_offered` where the upstream lists no levels. Needs
+         *     `read`; a local or virtual repository answers `422 not_applicable`.
          */
         get: operations["listUpstreamLevel"];
         put?: never;
@@ -12948,14 +12960,14 @@ export interface paths {
          *     and as the address of the package's page (Q-CUR-286); the answer's `name` is the one the repository stores, and a version the text
          *     names filters the first page (`askedVersion`, Q-CUR-288). The guard and the mode decide of that name. `422 validation_failed` on
          *     the field `/name` for a name of no shape the format reads, its detail naming the shapes with an example; `404 catalogue_not_found`
-         *     when the upstream does not have a well-formed name; `404 catalogue_not_indexed` with `indexesRead` where the format answers
-         *     from the indexes Quader has read of an upstream that looks no name up (Debian, RPM, apk) and none of them lists it (Q-CUR-287).
-         *     While Quader has read no index of the upstream, the answer's `index` names the level a first read of the index takes (Q-CUR-297,
-         *     Q-CUR-298): Debian's first suite, an RPM repository's root (`.` the top of the tree), an apk directory of an architecture; it is
-         *     absent where the format knows no level of that upstream. The lookup itself reads nothing: a read is a `POST …/downloads` with
-         *     the level `index` and that `section`, which the screen sends for a caller who may populate the repository when the person asked
-         *     the lookup, and offers as a button when it was opened from an address. Needs `read`;
-         *     a local or virtual repository answers `422 not_applicable`.
+         *     when the upstream does not have a well-formed name, or the caller may not read it (Q-CUR-343, without the upstream being asked);
+         *     `404 catalogue_not_indexed` with `indexesRead` where the format answers from the indexes Quader has read of an upstream that looks
+         *     no name up (Debian, RPM, apk) and none of them lists it (Q-CUR-287). While Quader has read no index of the upstream, the answer's
+         *     `index` names the level a first read of the index takes (Q-CUR-297, Q-CUR-298): Debian's first suite, an RPM repository's root
+         *     (`.` the top of the tree), an apk directory of an architecture; it is absent where the format knows no level of that upstream. The
+         *     lookup itself reads nothing: a read is a `POST …/downloads` with the level `index` and that `section`, which the screen sends for
+         *     a caller who may populate the repository when the person asked the lookup, and offers as a button when it was opened from an
+         *     address. Needs `read`; a local or virtual repository answers `422 not_applicable`.
          */
         get: operations["getUpstreamPackage"];
         put?: never;
@@ -12986,9 +12998,9 @@ export interface paths {
          *     the catalogue's budget, kept in the catalogue's cache for its period. Markdown is rendered and sanitized as a stored version's
          *     README is (R-UI-008), an upstream's HTML sanitized as it is (R-ANS-039); an external image is a link. A README the upstream
          *     names on a host the repository does not reach is not asked for: `state: unreachable` with the host. The README is wiki content
-         *     (R-AUTHZ-034): the handler asks the wiki of the repository for the package and answers a caller who may not read it the `404`
-         *     of a package without one. Needs `read`; a format whose packages carry no README (OCI, Debian) and a
-         *     local or virtual repository answer `422 not_applicable`.
+         *     (R-AUTHZ-034): the handler asks the wiki of the repository for the package and answers a caller who may not read it, or not the
+         *     package's name (Q-CUR-343), the `404` of a package without one. Needs `read`; a format whose packages carry no README (OCI,
+         *     Debian) and a local or virtual repository answer `422 not_applicable`.
          */
         get: operations["getUpstreamReadme"];
         put?: never;
@@ -13018,7 +13030,8 @@ export interface paths {
          * @description The vulnerability verdict of each named version that the repository does not hold, computed as the miss gate computes it
          *     (R-VULN-015, `EvaluateMiss`): nothing is fetched and nothing is written (R-CUR-009). A version the repository stores answers
          *     `stored`, whose verdicts are the package API's version view. A format the vulnerability scanning does not cover, or a repository
-         *     whose upstream it does not evaluate, answers `notCovered: true` (R-CUR-014). Needs `read`; a local or virtual repository answers
+         *     whose upstream it does not evaluate, answers `notCovered: true` (R-CUR-014). `404 catalogue_not_found` for a package the caller may
+         *     not read or the delivery rules keep from them (Q-CUR-343). Needs `read`; a local or virtual repository answers
          *     `422 not_applicable`. A question, not a change: it needs no CSRF token beyond the session's and writes no event.
          */
         post: operations["evaluateUpstreamVulnerabilities"];
@@ -30078,6 +30091,11 @@ export interface components {
             counts: components["schemas"]["RemoteDownloadCounts"];
             /** @description The upstream's rate limit of the repository's queue; null for none (Q-CUR-175). */
             limit: components["schemas"]["RemoteDownloadLimit"] | null;
+            /**
+             * @description True where the queue names more than 100,000 packages and the caller does not read the whole repository, so that entries they
+             *     may read can be missing (Q-CUR-343); absent otherwise.
+             */
+            incomplete?: boolean;
         };
         /**
          * @description A download ahead of a client (R-CUR-010): `version` with `name` and `version`; `package` with `name`; `section` with `section`,
@@ -30208,6 +30226,11 @@ export interface components {
         RemoteDownloadBulkPage: {
             items: components["schemas"]["RemoteDownloadBulk"][];
             nextCursor: string | null;
+            /**
+             * @description True where the queue names more than 100,000 packages and the caller does not read the whole repository, so that entries they
+             *     may read can be missing (Q-CUR-343); absent otherwise.
+             */
+            incomplete?: boolean;
         };
         /**
          * @description What a sync of the previewed package or sub-section would do (R-CUR-027): its first run's count, whether the rules deliver the
@@ -30224,7 +30247,7 @@ export interface components {
             paused: boolean;
             /**
              * Format: uuid
-             * @description The sync of the same subject the repository has, other than the one the request's `sync` names; null for none.
+             * @description The sync of the same subject the repository has, other than the one the request's `sync` names; null for none and for one the caller is not shown (Q-CUR-343).
              */
             existing: string | null;
             /** @description Whether the upstream lists the package's versions on a page Quader reads only when a person looks the package up (an Ollama model at ollama.com, formats/ollama.md Q-OLL-75): a run finds the versions the last lookup listed and those the repository holds, and new ones after the next lookup. */
@@ -30307,6 +30330,11 @@ export interface components {
                 /** Format: int64 */
                 maxBytes: number;
             };
+            /**
+             * @description True where the queue names more than 100,000 packages and the caller does not read the whole repository, so that entries they
+             *     may read can be missing (Q-CUR-343); absent otherwise.
+             */
+            incomplete?: boolean;
         };
         /** @description A sync with the run that a set-up or a Run now started (R-CUR-027). */
         RemoteDownloadSyncRun: {
@@ -30484,7 +30512,7 @@ export interface components {
         /** @description One page of a text query (R-CUR-007, R-CUR-009). */
         UpstreamSearchPage: {
             hits: components["schemas"]["UpstreamHit"][];
-            /** @description The upstream's count; null when it does not say. */
+            /** @description The upstream's count; null when it does not say and for a caller who does not read the whole repository (Q-CUR-343). */
             total: number | null;
             nextCursor: string | null;
             done: boolean;
@@ -30513,6 +30541,7 @@ export interface components {
              */
             unread: string[];
             packages: components["schemas"]["UpstreamHit"][];
+            /** @description The level's count; null when the upstream does not say and for a caller who does not read the whole repository (Q-CUR-343). */
             total: number | null;
             nextCursor: string | null;
             done: boolean;

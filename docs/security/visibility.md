@@ -228,6 +228,7 @@ capabilities read as on any repository.
 | The root, a folder with or without its slash, a missing file, as JSON or HTML | `404`, the bytes a repository that holds nothing answers; the same statements | forwarded, the same `404`; a negative entry is never replayed to a partial reader (Q-BAS-42) |
 | `children`, `items`, `stats`, a file's signatures report | `404` before any lookup | the same |
 | A search, a metadata read of a path or a package, the malware verdict of a blob of the repository (`/api/v1/malware/blobs/{sha256}`), a malware find's items | refused, as in a repository it may not read; the file search (`GET /api/v1/search/items`, the suggestions' kind `file`) decides its rows as a listing (`Listing: true`), so it finds none of the repository's files ([search.md](search.md#the-file-search)) | the same; a Bastion has no file search |
+| A remote's download queue, bulks and syncs, the search and the levels of its upstream ([remote-curation.md](remote-curation.md)) | `404`; a row by its ID `404` | the management API is not served |
 | The repository's name, description and addresses | readable, with `unlisted: true`; the files view says it lists no files | not in the public set, the pages or the sitemap |
 | The repository at a Bastion it is distributed through | — | the catalogue leaves it out (R-BAS-101) |
 

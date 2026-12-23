@@ -460,6 +460,7 @@ by the level `public` (anyone) or `internal` (any internal subject) reads:
 | a folder addressed without its slash, a path that holds no file | `404`, the bytes of a missing path, after the one lookup a file's read makes |
 | `children`, `items`, `stats` of any path, the root included | `404`, decided before any lookup |
 | a search, a metadata read of a path or a package, the malware verdict of a blob it holds | refused as for a repository it may not read |
+| a remote's download queue, its bulks and its syncs, the search and the levels of its upstream (built on 2026-12-23, [remote-curation.md](../remote-curation.md) R-CUR-005) | `404` for the lists; a row by its ID `404`; the queue's counts beside the upstream's capabilities count no file |
 
 - **One rule** in the decision point: on an unlisted repository a level reads an artifact and the repository itself, never a listing
   (`authz.Coordinate.Listing`), a metadata read of a path or a package, or a search. The refusal is `deny.unlisted`, a `404` whatever
@@ -487,6 +488,8 @@ Acceptance criteria:
   `TestR_AUTHZ_016_HiddenExistence`).
 - The catalogue's public set leaves the repository out (`TestR_GENERIC_018_TheCatalogueLeavesAnUnlistedRepositoryOut`); only a format
   that declares `Unlistable` takes the member (`TestR_GENERIC_018_OnlyAnUnlistableFormatIsUnlisted`).
+- The queue of an unlisted remote is no listing for its level, and whole for a member
+  (`TestR_GENERIC_018_AnUnlistedRemotesQueueIsNoListingForItsLevel`).
 
 ### R-GENERIC-019 · Checksum files beside a file
 Priority: **P1** · Covers: quader-only

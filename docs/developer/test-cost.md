@@ -4784,3 +4784,15 @@ development machine (`darwin/arm64`, load 15 to 40 beside other sessions' runs) 
 
 A measurement, run once and not kept: signing takes 7.4 µs per entry of 300 bytes (4.8 KB in 26 allocations). No e2e leg and no client image.
 With 25 formats nothing grows: a signature does not know the format.
+
+## 172. What the names of the download queue add (SRF-QUEUE-1, 2026-12-23)
+
+The queue and the upstream catalogue tell a caller only names the caller may read (remote-curation.md Q-CUR-343). Measured on the
+development machine (`darwin/arm64`) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | the queue, the syncs, the `409`s, the index, the unlisted remote, the catalogue and what a start may name | about 0.05 s together | a handful of rows in memory; 100,001 short names for the bound | none measurable |
+| Integration, `repository` | `TestR_CUR_005_APartialReadersQueueHoldsItsNamesAlone`: the statements narrowed to names | 3.6 s, nearly all of it the stack and the replica | thirteen seeded rows | its shard: about 4 s [I] |
+
+With 25 formats nothing grows: the decision is the listing's, and no case names a format's client.

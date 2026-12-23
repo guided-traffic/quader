@@ -105,7 +105,7 @@ by its level then opens a file by its exact address and sees no list of its file
 | A reader by the level asks | Answer |
 |---|---|
 | A file's address, `GET` or `HEAD` | The file |
-| A folder, the root, a missing file, a folder without its `/` | `404 not_found`, the same for an existing and a missing path |
+| A folder, with or without its `/`, the root, a missing file, a remote's **Downloads** | `404 not_found`, the same for any path |
 | The repository's page in the browser | Its name and description, and "This repository lists no files." |
 | The repository at a Bastion | Not shown on its pages or in its sitemap |
 
