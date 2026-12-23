@@ -1,41 +1,35 @@
 # Quader · What is open
 
-Only what is open, as of 2026-12-13. An item that is done is deleted in the commit that closes it, never moved to a "closed"
+Only what is open, as of 2026-12-23. An item that is done is deleted in the commit that closes it, never moved to a "closed"
 list ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). Gaps (`H-…`) live on their spec and security pages; an item here
 names one only when the plan tracks it as work. The open plans are in [plans/](plans/README.md).
 
 ## 1 · Next, in this order
 
-**Resume here.** The session that started on 2026-12-22 at 12:05 works these in order:
+**Resume here.** The session of 2026-12-22 and 23 is closed: chains 75 to 82 are released (items 1, 2 and 4), the owner's installation runs
+v0.396.0, checked, and no builder is at work. The next session works these in order:
 
-- **Chain 75** is released (v0.392.0): every job of its run green, the owner's installation checked on it, its 16 packages' worktrees and
-  branches swept.
-- **Chain 76** is released (v0.392.1: ANSIBLE-TOMB, CODES-SYNC, STATUS-422): every job of its run green, the owner's installation checked on
-  it, its packages' worktrees and branches swept.
-- **Chain 77** is released (v0.392.2: ANSIBLE-JOURNAL, JOURNAL-NPM, RENDER-CHECKS, STATUS-RULES, POLISH-4): every job of its run green, its
-  packages' worktrees and branches swept. Its images and charts came with the second attempt of the run "Release Docker & Helm" (item 2).
-- **Chain 78** is released (v0.393.0: JOURNAL-DEB, CLIENT-KEYS, POLISH-5, INDEX-WAIT, BASTION-MENU): every job of its run green, the
-  owner's installation checked on it, its packages' worktrees and branches swept. The eight sets the nightly run 51018129943 did not check
-  are green in the dispatch 51134052561.
-- **Chain 79** is released (v0.394.0: JOURNAL-OCI, INDEX-WAIT-2, PG-INIT, POLISH-6, RESTORE-FULL, JOURNAL-OLLAMA): the owner's
-  installation checked on it, its packages' worktrees and branches swept, the publishing run green at its first attempt with the tags of
-  `.github/scripts/image-meta.sh`. One job of its run was red, `e2e (oci)`: the check counted a layer's downloads at a remote whose
-  background download the client took over (R-REPO-078 rule 1); FILL-TWICE fixed the check with chain 80 (item 2).
-- **Chain 80** is released (v0.395.0: JOURNAL-NUGET, POLISH-7, SHARED-LAYER, POLISH-8, SYMBOL-PUSH, FILL-TWICE): every job of its run
-  green, `e2e (oci)` included, the publishing run green at its first attempt, the owner's installation checked on it, its packages'
-  worktrees and branches swept. The hourly runs of `oci-sweep` and `ollama-sweep` after
-  v0.396.0 warned of no manifest without its row there; a run looks only at names with something to sweep.
-- **Chain 81** is released (v0.395.1: TRASH-TWICE, TAKEOVER, HELD-WAIT, TRASH-REST): its CI run ended with
-  one red job, `UI layout checks (screens, part 3 of 6)`: a render's walk opened the folds of a signature's technical details one after
-  another without waiting for each to stand still, a fault of the walk and not of the page. Chain 82 mends it at the four places that did
-  so. The owner's installation was checked on it, its packages' worktrees and branches swept.
-- **Chain 82** is released (v0.396.0: POLISH-9, JOURNAL-SIGN, item 4): every job of its run green, the publishing run
-  green at its first attempt, the owner's installation checked on it, its packages' worktrees and branches swept. Not checked:
-  a restore on a cluster with signed entries.
-  A late render of a ring with retired keys showed that the next step of a rotation did not say which key file can go; it names it now.
-  Journal entries written before it carry no signature: a restore reports them and does not replay them, so a restore to a point before the
-  rollout misses the revocations of that time; a new backup after the rollout ends that for every later restore. The owner knows.
-- **No builder is at work.** The next packages are the follow-ups of item 7, KEY-LIST first.
+- **KEY-LIST** (the owner, 2026-12-23: "KEY-LIST soll in der nächsten Session umgesetzt werden"): a backup asks only for the keys it needs.
+  Read in the code on 2026-12-23:
+  - The manifest's `secrets.keyIds` is the keys of the sealed values *and* of every row of `secret_key_canary` (`sealedKeyIDs`,
+    `internal/backup/pgsnapshot.go`). A canary row is never deleted, so a retired key stays in the list for good.
+  - Check 3 of a restore asks twice: for the manifest's list and for the key of each canary row in the backup (`checkKeys`,
+    `internal/backup/restore/checks.go`). Mending the list alone changes nothing.
+  - The start of a replica (`verifyKeyRingCanaries`, `internal/app/wire_api.go`) and the check after the load (`verifyKeys`,
+    `internal/backup/restore/restore.go`) have the right rule already: a key is asked for when sealed values are left under it, and a canary
+    is opened only for a key the ring holds.
+  - To decide with the owner: whether the list also names the active key when nothing is sealed under it. The backup pod holds no key ring
+    (R-BAK-012), and `activated_at` records only a key's first activation, so after a return to an older key the newest `activated_at` is not
+    the active key. The manifest's check refuses an empty list (`internal/backup/format/manifest.go`).
+  - The keys that signed journal entries are asked for by the replay itself (Q-HA-590) and stay as they are.
+  - With it: R-BAK-003, R-BAK-020 check 3 and R-BAK-028 with its criterion, `EscrowWarnings` (it can warn of a retired key only then), and
+    `docs/manual/operate/key-ring.md`, whose table says that a restore asks for every key Quader ever used.
+- **The nightly run** of 2026-12-23 on chain 82: read it per job. The scheduled runs of 2026-12-20, 21 and 22 ended red; the sets that
+  of 2026-12-22 (51018129943) did not check were green in the dispatch 51134052561.
+- **Not checked of chain 82:** a restore on a cluster with signed journal entries. Entries written before v0.396.0 carry no signature: a
+  restore reports them and does not replay them, so a restore to a point before that rollout misses the revocations of that time; a new
+  backup ends that for every later restore. The owner knows.
+- Then the other follow-ups of item 7.
 - **Item 9** starts only on the owner's word.
 - **Free identifiers:** Q-ARCH from 1554, H from 4753, Q-HA from 592, Q-BAK from 140, Q-NUGET from 263, Q-OLL from 82, Q-UI from 2613, Q-STOR from 861, Q-REPO from 735,
   Q-BAS from 592, Q-NPM from 137, Q-ANS from 173, Q-DEB from 305, Q-OCI from 364, Q-RPM from 205, Q-APK from 81, ADR from 918, migrations
@@ -54,8 +48,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    chain 70 (v0.387.0: HEX-6, VSX-9, RED-67, SIG-ROOT-AGE, DL-PROGRESS), chain 71 (v0.388.0: VSX-10, GAP-48 and the long
    downloads of item 8), chain 72 (v0.389.0: VSX-11, VSX-12, HEX-7, HEX-8, HEX-9, HEX-11) , chain 73 (v0.390.0: DOCS-WEBP, VSX-13,
    HEX-10, HEX-REPLACE, ANON-ROUTE, HEX-CACHE, OFFLINE-NAMES, LIST-JUMP, NUM-WHY) chain 74 (v0.391.0: HEX-12, HEX-13, SIGN-PORT,
-   VSX-TRUST, VSX-TOKENURL, FILL-TRUTH, PRE-MARK, SETTING-WORDS, CONAN-12, MIRROR-PRE, POLISH-1, RED-74), chain 75 (v0.392.0) and
-   chain 76 (v0.392.1), both in item 4.
+   VSX-TRUST, VSX-TOKENURL, FILL-TRUTH, PRE-MARK, SETTING-WORDS, CONAN-12, MIRROR-PRE, POLISH-1, RED-74), chain 75 (v0.392.0) to
+   chain 82 (v0.396.0), in item 4.
 2. **Red jobs after a release.** A chain that changes an answer several formats share needs the integration area of every format that
    reads it in its gate. Chain 68 lacked `npm` (fixed by chain 69), chain 69 lacked `nuget` (its test looked for the old words of a
    lost file; fixed by chain 70). Chain 67's red render job had two causes in the tests, fixed by RED-67 with chain 70.
@@ -73,6 +67,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    upstream sees as two requests; the product did what Q-REPO-510 decides, and the check now counts where only clients fetch (Q-OCI-361).
    The logs of the pods that served are in the leg's artifact under `evidence/kept-pod-logs/`, not in the cluster state, whose pods had
    been replaced since.
+   Chain 81's run had one layout job red: a render's walk opened folds one after another without waiting for each to stand still, a
+   fault of the walk; chain 82 mended the four places that did so. A render of a ring with retired keys, added late to chain 82, found
+   that the next step of a rotation did not say which key file can go.
 3. **DL-WHY** ([plans/dl-why-plan.md](plans/dl-why-plan.md), ordered by the owner on 2026-12-20: "Es muss möglich sein, am Fehler zu
    erkennen, was das Problem war … wichtige und hilfreiche technische details zu downloads von Remote-Servern in Browser zu erfahren"):
    DL-WHY-1 to DL-WHY-8 landed (chains 62 to 66); DL-WHY-9 (one sentence for a failure in every place, a bound named by a key of a
@@ -190,8 +187,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    again (H-4742): read `quader_remote_takeover_discarded_bytes_total` of an installation before anything more is built. From chain 81: a failing batch of
    metadata documents still ends its repository's part of `remote-cache-cleanup`, and a failed sweep's result does not say what it removed,
    though comments of the OCI, Maven and Ollama sweeps say so. From chain 82:
-   **KEY-LIST**: a backup lists every key the key ring ever had, since the rows of `secret_key_canary` are never deleted, so check 3 of a
-   restore asks for retired keys for good, against R-BAK-028's criterion; list the active key and those with sealed values. The press check for
+   The press check for
    open calls goes on for good once two or three whole passes with `UI_RENDERS_PRESS_CALLS=1` name nothing (H-4701). The usage overview shows
    no arrow for its default order.
 8. **Long downloads, resumable and beside each other** (the owner, 2026-12-21: "Besonders die langläufer transaktionen müssen so gebaut
