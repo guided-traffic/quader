@@ -19314,10 +19314,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-54 questions on [spec/formats/composer.md](spec/formats/composer.md).
+56 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 54 questions</summary>
+<summary>Q-COMPOSER: 56 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19375,6 +19375,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-53](spec/formats/composer.md#q-composer-53--the-uploads-curl-reads-the-token-from-standard-input) | The upload's `curl` reads the token from standard input | Decided by the development agent on 2026-12-19 (package COMPOSER-9) | (a) `curl --config -` with `user = "quader:${QUADER_TOKEN}"` from a here-document | — |
 | [Q-COMPOSER-54](spec/formats/composer.md#q-composer-54--an-archive-is-recorded-only-with-an-entry-that-names-what-its-fill-was-held-to) | An archive is recorded only with an entry that names what its fill was held to | Decided by the development agent on 2026-12-19 (package HELD-FOLLOW) | (a) Record the stored document's entry only where it names the SHA-1 the archive was held to, else `502` and nothing stored; an archive held to nothing takes its address's entry | — |
 | [Q-COMPOSER-55](spec/formats/composer.md#q-composer-55--two-versions-of-one-upstream-archive-have-an-address-each) | Two versions of one upstream archive have an address each | Decided by the development agent on 2026-12-19 (package COMPOSER-SAMEADDR) | (a) The version's segment in the address, `dist/<name>/<version>/<token>.<type>`: the entry's `version` where it is a token, else its hash | — |
+| [Q-COMPOSER-56](spec/formats/composer.md#q-composer-56--what-a-minified-document-expands-to-is-bounded-as-a-whole-and-charged) | What a minified document expands to is bounded as a whole and charged | Decided by the development agent on 2026-12-23 (package SRF-COMPOSER-1) | (a) A running sum with a bound: 1,000,000 members and 64 MiB of text over all entries as expanded, counted before each entry is built and charged as it grows | — |
+| [Q-COMPOSER-57](spec/formats/composer.md#q-composer-57--the-commit-of-an-archive-reads-its-document-without-a-charge) | The commit of an archive reads its document without a charge | Decided by the development agent on 2026-12-23 (package SRF-COMPOSER-1) | (a) No charge in the commit | — |
 
 </details>
 

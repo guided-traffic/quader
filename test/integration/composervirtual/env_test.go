@@ -201,7 +201,7 @@ func document(t *testing.T, a testenv.Answer, name string) (map[string]dist, map
 	}
 	out := map[string]dist{}
 	err := minify.ReadList(json.NewDecoder(bytes.NewReader(packages[name])), string(top["minified"]) == `"composer/2.0"`,
-		minify.Bounds{Versions: 1000, EntryBytes: 1 << 20, Limits: untrusted.DefaultLimits()}, func(me minify.Entry) error {
+		minify.Bounds{Versions: 1000, EntryBytes: 1 << 20, Members: 1_000_000, Bytes: 64 << 20, Limits: untrusted.DefaultLimits()}, func(me minify.Entry) error {
 			var en struct {
 				Version string `json:"version"`
 				Dist    dist   `json:"dist"`

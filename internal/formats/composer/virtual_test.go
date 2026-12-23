@@ -114,7 +114,7 @@ func servedEntries(doc []byte) []minify.Entry {
 	}
 	var out []minify.Entry
 	_ = minify.ReadList(json.NewDecoder(bytes.NewReader(top.Packages[kitPackage])), top.Minified == minified,
-		minify.Bounds{Versions: 100, EntryBytes: 1 << 20, Limits: untrusted.DefaultLimits()}, func(e minify.Entry) error {
+		minify.Bounds{Versions: 100, EntryBytes: 1 << 20, Members: maxExpandedMembers, Bytes: maxExpandedBytes, Limits: untrusted.DefaultLimits()}, func(e minify.Entry) error {
 			out = append(out, e)
 			return nil
 		})

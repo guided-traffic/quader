@@ -49,7 +49,7 @@ func listOf(t *testing.T, doc []byte, name string) []minify.Entry {
 	}
 	var out []minify.Entry
 	err := minify.ReadList(json.NewDecoder(bytes.NewReader(d.Packages[name])), true,
-		minify.Bounds{Versions: MaxVersions, EntryBytes: 1 << 20, Limits: untrusted.DefaultLimits()},
+		minify.Bounds{Versions: MaxVersions, EntryBytes: 1 << 20, Members: maxExpandedMembers, Bytes: maxExpandedBytes, Limits: untrusted.DefaultLimits()},
 		func(e minify.Entry) error { out = append(out, e); return nil })
 	if err != nil {
 		t.Fatalf("list of %s: %v", doc, err)

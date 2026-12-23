@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/composer.md R-COMPOSER-018): a package is looked up by its
@@ -295,7 +296,9 @@ func (a remoteAdapter) pinnedHit(ctx context.Context, u discover.Upstream, text 
 	if !ok {
 		return discover.Hit{}, false, nil
 	}
-	entries, found, err := a.catalogueEntries(ctx, u, lname)
+	mem := newMeter(ctx)
+	defer mem.Release()
+	entries, found, err := a.catalogueEntries(ctx, mem, u, lname)
 	if err != nil || !found || len(entries) == 0 {
 		return discover.Hit{}, false, err
 	}
@@ -321,7 +324,7 @@ func lookupName(name string) (lname string, ok bool) {
 
 // catalogueEntries reads the entries of the package with the name lookupName gave through u, both documents, filling each when stale;
 // found is false for a package the upstream does not have.
-func (a remoteAdapter) catalogueEntries(ctx context.Context, u discover.Upstream, name string) ([]remoteEntry, bool, error) {
+func (a remoteAdapter) catalogueEntries(ctx context.Context, mem *workmem.Meter, u discover.Upstream, name string) ([]remoteEntry, bool, error) {
 	var out []remoteEntry
 	found := false
 	for _, dev := range []bool{false, true} {
@@ -332,7 +335,7 @@ func (a remoteAdapter) catalogueEntries(ctx context.Context, u discover.Upstream
 		if !ok {
 			continue
 		}
-		up, err := readDocument(doc, name, dev, a.f.limits())
+		up, err := readDocument(ctx, mem, doc, name, dev, a.f.limits())
 		if err != nil {
 			return nil, false, err
 		}
@@ -349,7 +352,9 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 	if !ok {
 		return discover.PackageInfo{}, formats.NameShapeError("A Composer lookup takes a package's name, for example monolog/monolog.")
 	}
-	entries, found, err := a.catalogueEntries(ctx, u, lname)
+	mem := newMeter(ctx)
+	defer mem.Release()
+	entries, found, err := a.catalogueEntries(ctx, mem, u, lname)
 	if err != nil || !found {
 		return discover.PackageInfo{}, err
 	}
@@ -379,7 +384,9 @@ func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, na
 	if err != nil {
 		return formats.Probe{}, false, nil //nolint:nilerr // a string that is no version names no version the upstream has
 	}
-	entries, found, err := a.catalogueEntries(ctx, u, lname)
+	mem := newMeter(ctx)
+	defer mem.Release()
+	entries, found, err := a.catalogueEntries(ctx, mem, u, lname)
 	if err != nil || !found {
 		return formats.Probe{}, false, err
 	}

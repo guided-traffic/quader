@@ -17,6 +17,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -78,11 +79,16 @@ func appendKey(dst []byte, key string) []byte {
 // ordered is a PHP array of an entry's members with an index: "$a[$key] = $value" keeps a held key's place and puts a new key last,
 // unset leaves a hole that the next compaction closes, so that neither costs more than a constant per member.
 type ordered struct {
-	keys []string
-	vals []json.RawMessage
-	dead []bool
-	pos  map[string]int
-	live int
+	slots []slot
+	pos   map[string]int
+	live  int
+	text  int // the live members' keys, colons and values as AppendJSON writes them
+}
+
+type slot struct {
+	Member
+	key  int // the length of the key as JSON text
+	dead bool
 }
 
 func newOrdered(e Entry) *ordered {
@@ -98,37 +104,63 @@ func (o *ordered) get(key string) (json.RawMessage, bool) {
 	if !ok {
 		return nil, false
 	}
-	return o.vals[i], true
+	return o.slots[i].Value, true
 }
 
 func (o *ordered) set(key string, v json.RawMessage) {
 	if i, ok := o.pos[key]; ok {
-		o.vals[i] = v
+		o.text += len(v) - len(o.slots[i].Value)
+		o.slots[i].Value = v
 		return
 	}
-	o.pos[key] = len(o.keys)
-	o.keys, o.vals, o.dead = append(o.keys, key), append(o.vals, v), append(o.dead, false)
+	s := slot{Member: Member{Key: key, Value: v}, key: len(appendKey(nil, key))}
+	o.pos[key] = len(o.slots)
+	o.slots = append(o.slots, s)
 	o.live++
+	o.text += s.size()
 }
 
 func (o *ordered) unset(key string) {
 	if i, ok := o.pos[key]; ok {
-		o.dead[i] = true
+		o.slots[i].dead = true
 		delete(o.pos, key)
 		o.live--
+		o.text -= o.slots[i].size()
 	}
 }
 
-// entry returns the live members in order and closes the holes.
-func (o *ordered) entry() Entry {
-	e := make(Entry, 0, o.live)
-	for i, k := range o.keys {
-		if !o.dead[i] {
-			e = append(e, Member{Key: k, Value: o.vals[i]})
+func (s slot) size() int { return s.key + 1 + len(s.Value) }
+
+// size is Entry.Size of the live members, kept as they change.
+func (o *ordered) size() int {
+	if o.live == 0 {
+		return 2
+	}
+	return o.text + o.live + 1 // the commas between the members and the braces
+}
+
+// compact closes the holes.
+func (o *ordered) compact() {
+	if len(o.slots) == o.live {
+		return
+	}
+	n := 0
+	for _, s := range o.slots {
+		if !s.dead {
+			o.slots[n], o.pos[s.Key] = s, n
+			n++
 		}
 	}
-	if len(o.keys) > o.live {
-		*o = *newOrdered(e)
+	clear(o.slots[n:])
+	o.slots = o.slots[:n]
+}
+
+// entry returns the live members in order.
+func (o *ordered) entry() Entry {
+	o.compact()
+	e := make(Entry, len(o.slots))
+	for i, s := range o.slots {
+		e[i] = s.Member
 	}
 	return e
 }
@@ -157,28 +189,28 @@ func (m *Minifier) Next(e Entry) Entry {
 		}
 	}
 	unset := json.RawMessage(`"` + Unset + `"`)
-	for i, k := range m.last.keys {
-		if !m.last.dead[i] && !present[k] {
-			out = append(out, Member{Key: k, Value: unset})
-			m.last.unset(k)
+	for _, s := range m.last.slots {
+		if !s.dead && !present[s.Key] {
+			out = append(out, Member{Key: s.Key, Value: unset})
+			m.last.unset(s.Key)
 		}
 	}
-	m.last.entry()
+	m.last.compact()
 	return out
 }
 
 // Expander is MetadataMinifier::expand, one entry at a time.
 type Expander struct {
 	cur *ordered
-	max int
+	sum tally
 }
 
-// NewExpander returns an expander whose expanded entries are at most maxBytes long as AppendJSON writes them.
-func NewExpander(maxBytes int) *Expander { return &Expander{max: maxBytes} }
+// NewExpander returns an expander that holds each entry and the sum of the entries it expands to b's bounds.
+func NewExpander(b Bounds) *Expander { return &Expander{sum: tally{b: b}} }
 
 // Next returns the expanded form of d, the next minified entry: the first entry, and an entry after one that holds no member (PHP's
-// "!$expandedVersion"), as it is; any other is the entry before with d's members set and those whose value is Unset removed. An
-// expanded entry longer than the expander's bound is TooLarge.
+// "!$expandedVersion"), as it is; any other is the entry before with d's members set and those whose value is Unset removed. An entry
+// that crosses a bound is TooLarge, refused before it is built.
 func (x *Expander) Next(d Entry) (Entry, error) {
 	if x.cur == nil || x.cur.live == 0 {
 		x.cur = newOrdered(d)
@@ -191,11 +223,35 @@ func (x *Expander) Next(d Entry) (Entry, error) {
 			}
 		}
 	}
-	e := x.cur.entry()
-	if n := e.Size(); n > x.max {
-		return nil, untrusted.TooLarge(fmt.Sprintf("a version's entry expands to more than %d bytes", x.max))
+	if err := x.sum.add(x.cur.live, x.cur.size()); err != nil {
+		return nil, err
 	}
-	return e, nil
+	return x.cur.entry(), nil
+}
+
+// tally sums the entries of a list as expanded and holds each and their sum to the bounds.
+type tally struct {
+	b              Bounds
+	members, bytes int
+}
+
+// add counts an entry of so many members and bytes before it is built.
+func (t *tally) add(members, bytes int) error {
+	if bytes > t.b.EntryBytes {
+		return untrusted.TooLarge(fmt.Sprintf("a version's entry expands to more than %d bytes", t.b.EntryBytes))
+	}
+	t.members, t.bytes = t.members+members, t.bytes+bytes
+	switch {
+	case t.members > t.b.Members:
+		return untrusted.TooLarge(fmt.Sprintf("its versions expand to more than %d members", t.b.Members),
+			errs.WithBound(errs.BoundUpstreamDocumentValues, int64(t.b.Members), int64(t.members)))
+	case t.bytes > t.b.Bytes:
+		return untrusted.TooLarge(fmt.Sprintf("its versions expand to more than %d bytes", t.b.Bytes),
+			errs.WithBound(errs.BoundUpstreamDocumentBytes, int64(t.b.Bytes), int64(t.bytes)))
+	case t.b.Grow != nil:
+		return t.b.Grow(members)
+	}
+	return nil
 }
 
 func isUnset(v json.RawMessage) bool {
@@ -212,23 +268,29 @@ type Bounds struct {
 	Versions int
 	// EntryBytes bounds an entry as read and as expanded.
 	EntryBytes int
+	// Members and Bytes bound the whole list as expanded: the sum of its entries' members and of their lengths as AppendJSON writes them. A
+	// minified entry of a few bytes stands for all the members of the one before.
+	Members, Bytes int
+	// Grow, when set, is told the members of each expanded entry before it is built; its error ends the read and is returned as it is.
+	Grow func(members int) error
 	// Limits bound each entry's JSON (JSONDepth, JSONMembers).
 	Limits untrusted.Limits
 }
 
 // ReadList reads a JSON array of entries from dec, whose next token is the array's "[", and calls visit with each entry, expanded when
-// minified is true, before it reads the next. The reader under dec bounds the document; ReadList bounds the count, each entry and its
-// expansion. An entry is a JSON object, or "[]" for one with no member; a value of any other kind, text that is not UTF-8 and JSON that
+// minified is true, before it reads the next. The reader under dec bounds the document; ReadList bounds the count, each entry, its
+// expansion and the sum of the expansions. A bound of zero refuses every entry. An entry is a JSON object, or "[]" for one with no member; a value of any other kind, text that is not UTF-8 and JSON that
 // does not decode are Refused; a crossed bound is TooLarge. A key the object names twice holds the later value in the earlier place, as
 // json_decode does.
 func ReadList(dec *json.Decoder, minified bool, b Bounds, visit func(Entry) error) error {
 	if err := delim(dec, '['); err != nil {
 		return err
 	}
-	x := NewExpander(b.EntryBytes)
+	x := NewExpander(b)
 	for n := 0; dec.More(); n++ {
 		if n == b.Versions {
-			return untrusted.TooLarge(fmt.Sprintf("the list holds more than %d versions", b.Versions))
+			return untrusted.TooLarge(fmt.Sprintf("the list holds more than %d versions", b.Versions),
+				errs.WithBound(errs.BoundUpstreamListEntries, int64(b.Versions), int64(b.Versions)+1))
 		}
 		var raw json.RawMessage
 		if err := dec.Decode(&raw); err != nil {
@@ -242,9 +304,12 @@ func ReadList(dec *json.Decoder, minified bool, b Bounds, visit func(Entry) erro
 			return err
 		}
 		if minified {
-			if e, err = x.Next(e); err != nil {
-				return err
-			}
+			e, err = x.Next(e)
+		} else {
+			err = x.sum.add(len(e), e.Size())
+		}
+		if err != nil {
+			return err
 		}
 		if err := visit(e); err != nil {
 			return err
@@ -311,7 +376,7 @@ func ParseEntry(raw []byte, l untrusted.Limits) (Entry, error) {
 		if err := json.Compact(&buf, v); err != nil {
 			return nil, refusedJSON(err)
 		}
-		o.set(tok.(string), buf.Bytes())
+		o.set(tok.(string), bytes.Clone(buf.Bytes())) // a Buffer's own array is 64 bytes and more
 	}
 	return o.entry(), trailing(dec, '}')
 }

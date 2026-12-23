@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The virtual class (formats/composer.md R-COMPOSER-019, R-COMPOSER-020, R-COMPOSER-022, Q-COMPOSER-24). The virtual engine plans a
@@ -190,11 +191,14 @@ func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p format
 	slices.SortStableFunc(ordered, func(x, y formats.MemberDocument) int {
 		return cmp.Or(cmp.Compare(x.Tier, y.Tier), cmp.Compare(x.Position, y.Position))
 	})
+	// Each expanded entry becomes text of its own here, which the parts share no more: it is charged until the merge is written.
+	texts := newMeter(ctx)
+	defer texts.Release()
 	var res formats.MergeResult
 	var all []ventry
 	var filters []vfilter
 	for _, d := range ordered {
-		part, err := a.memberPart(ctx, rq, st, name, dev, d)
+		part, err := a.memberPart(ctx, texts, rq, st, name, dev, d)
 		if err != nil {
 			return formats.MergeResult{}, err
 		}
@@ -222,10 +226,16 @@ type part struct {
 	cause   error
 }
 
-// memberPart reads one member's part.
-func (a virtualAdapter) memberPart(ctx context.Context, rq *formats.Request, st Store, name string, dev bool, d formats.MemberDocument) (part, error) {
+// mergeCopies is what a merge holds of the text of its entries: the entry's own, the encoder's buffer and the merged document.
+const mergeCopies = 3
+
+// memberPart reads one member's part, whose entries' text it charges to texts.
+func (a virtualAdapter) memberPart(ctx context.Context, texts *workmem.Meter, rq *formats.Request, st Store, name string, dev bool, d formats.MemberDocument) (part, error) {
 	key := d.Member.Name.String()
 	if d.Tier == formats.TierLocal {
+		if err := texts.Add(mergeCopies * int64(len(d.Doc))); err != nil {
+			return part{}, err
+		}
 		x, err := decodeVirtual(d.Doc)
 		if err != nil {
 			return part{}, err
@@ -236,7 +246,9 @@ func (a virtualAdapter) memberPart(ctx context.Context, rq *formats.Request, st 
 		return part{entries: x.Entries}, nil
 	}
 	lim := a.f.limits()
-	up, err := readDocument(d.Doc, name, dev, lim)
+	mem := newMeter(ctx)
+	defer mem.Release()
+	up, err := readDocument(ctx, mem, d.Doc, name, dev, lim)
 	var cause error
 	switch {
 	case formats.LeavesOut(ctx, d, err):
@@ -244,7 +256,7 @@ func (a virtualAdapter) memberPart(ctx context.Context, rq *formats.Request, st 
 	case err != nil:
 		return part{}, err
 	}
-	entries, stored, sums, err := withHeld(ctx, st, d.Member.ID, name, dev, up.entries, lim)
+	entries, stored, sums, err := withHeld(ctx, mem, st, d.Member.ID, name, dev, up.entries, lim)
 	if err != nil {
 		return part{}, err
 	}
@@ -254,6 +266,7 @@ func (a virtualAdapter) memberPart(ctx context.Context, rq *formats.Request, st 
 	}
 	rules := formats.MemberDelivery(rq, d.Member)
 	out := make([]ventry, 0, len(entries))
+	var text []byte
 	for _, r := range entries {
 		switch {
 		case rules != nil && !rules.Set.Decide(name, r.version).Delivered:
@@ -261,9 +274,13 @@ func (a virtualAdapter) memberPart(ctx context.Context, rq *formats.Request, st 
 		case d.Restricted && !stored[r.normalized]:
 			continue
 		}
+		text = rewriteEntry(r, "", sums[r.path()]).AppendJSON(text[:0])
+		if err := texts.Add(entryCost + mergeCopies*int64(len(text))); err != nil {
+			return part{}, err
+		}
 		out = append(out, ventry{
 			Member: key, Tier: d.Tier, Position: d.Position, Cached: stored[r.normalized], Version: r.version, Normalized: r.normalized,
-			Path: r.path(), Entry: rewriteEntry(r, "", sums[r.path()]).AppendJSON(nil),
+			Path: r.path(), Entry: bytes.Clone(text),
 		})
 	}
 	return part{entries: out, filter: up.filter, cause: cause}, nil
@@ -271,15 +288,15 @@ func (a virtualAdapter) memberPart(ctx context.Context, rq *formats.Request, st 
 
 // withHeld are a remote's entries of a stability with the versions it stored that they do not list appended (R-REPO-079), as the remote's
 // own document lists them (renderWithHeld); stored names the normalized versions it stores, sums the stored archive's SHA-1 by its
-// address.
-func withHeld(ctx context.Context, st Store, repoID int64, name string, dev bool, listedEntries []remoteEntry, lim untrusted.Limits,
+// address. What the appended entries hold is charged to mem after the walk: a wait for memory within it would hold a database connection.
+func withHeld(ctx context.Context, mem *workmem.Meter, st Store, repoID int64, name string, dev bool, listedEntries []remoteEntry, lim untrusted.Limits,
 ) ([]remoteEntry, map[string]bool, map[string]string, error) {
 	listed := make(map[string]bool, len(listedEntries))
 	for _, e := range listedEntries {
 		listed[e.normalized] = true
 	}
 	stored, sums := map[string]bool{}, map[string]string{}
-	entries := listedEntries
+	entries, held := slices.Clip(listedEntries), int64(0)
 	err := st.Entries(ctx, repoID, name, func(v *rows.Version) error {
 		r, ok := heldEntry(v, dev, lim)
 		if !ok {
@@ -288,10 +305,13 @@ func withHeld(ctx context.Context, st Store, repoID int64, name string, dev bool
 		stored[r.normalized], sums[r.path()] = true, hex.EncodeToString(v.SHA1[:])
 		if !listed[r.normalized] {
 			listed[r.normalized] = true
-			entries = append(entries[:len(entries):len(entries)], r)
+			entries, held = append(entries, r), held+entryCost+int64(len(r.entry))*memberCost+int64(len(v.Entry))
 		}
 		return nil
 	})
+	if err == nil {
+		err = mem.Add(held)
+	}
 	return entries, stored, sums, err
 }
 
@@ -325,7 +345,9 @@ func (f *Format) handleVirtualMetadata(ctx context.Context, rq *formats.Request,
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return err
 	}
-	x, status, merged, err := f.virtualDocument(ctx, rq, rq.Path)
+	mem := newMeter(ctx)
+	defer mem.Release()
+	x, status, merged, err := f.virtualDocument(ctx, mem, rq, rq.Path)
 	if err != nil {
 		return err
 	}
@@ -371,10 +393,14 @@ func (f *Format) handleVirtualMetadata(ctx context.Context, rq *formats.Request,
 	return f.writeDoc(ctx, w, rq, body, stampKey(rq, base, variant), &gz)
 }
 
-// virtualDocument is the engine's merge of a package's document p, decoded, with its Cache-Status and its bytes.
-func (f *Format) virtualDocument(ctx context.Context, rq *formats.Request, p formats.Path) (vdoc, string, []byte, error) {
+// virtualDocument is the engine's merge of a package's document p, decoded, with its Cache-Status and its bytes. The decoded entries are
+// text of the request's own, charged to mem.
+func (f *Format) virtualDocument(ctx context.Context, mem *workmem.Meter, rq *formats.Request, p formats.Path) (vdoc, string, []byte, error) {
 	m, err := rq.Host.Resolver().Metadata(ctx, rq, p, f.Classify(p), "")
 	if err != nil {
+		return vdoc{}, "", nil, err
+	}
+	if err := mem.Add(int64(len(m.Bytes))); err != nil {
 		return vdoc{}, "", nil, err
 	}
 	x, err := decodeVirtual(m.Bytes)
@@ -580,7 +606,9 @@ func (f *Format) handleVirtualDist(ctx context.Context, rq *formats.Request, w h
 // virtualEntry is the entry of the virtual's document of name and stability that names the archive at path and that the caller reads; an
 // archive the document does not name for the caller is 404.
 func (f *Format) virtualEntry(ctx context.Context, rq *formats.Request, name string, dev bool, path string) (ventry, error) {
-	x, _, _, err := f.virtualDocument(ctx, rq, formats.Path{Path: documentPath(name, dev)})
+	mem := newMeter(ctx)
+	defer mem.Release()
+	x, _, _, err := f.virtualDocument(ctx, mem, rq, formats.Path{Path: documentPath(name, dev)})
 	switch {
 	case err == nil:
 	case errs.KindOf(err) == errs.NotFound:

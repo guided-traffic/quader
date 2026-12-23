@@ -18,7 +18,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
-	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (formats/composer.md R-COMPOSER-014 to R-COMPOSER-017, R-COMPOSER-022): a remote reads a Composer 2 repository, the
@@ -198,8 +197,8 @@ type docFill struct {
 // PrepareFill reads a fetched document before it is stored (R-COMPOSER-014, R-COMPOSER-015): packages.json must be a Composer 2
 // repository's (parseRoot), a package's document a list of its versions of which an entry the remote cannot serve is left out and
 // counted (readDocument); anything else is 502 upstream_error, and the stored document stays. Each entry's archive address becomes a row
-// of the URL map, the only address its archive is fetched from (R-COMPOSER-016). The parse's work memory is charged to the replica's
-// memory guard first.
+// of the URL map, the only address its archive is fetched from (R-COMPOSER-016). What the reading holds is charged to the replica's
+// memory guard before it is built (Q-COMPOSER-56).
 func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	name, dev, isDoc := documentOf(p)
 	if p.Path != UpstreamDiscoveryPath && !isDoc {
@@ -208,20 +207,23 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 	if size > MaxDocumentBytes {
 		return formats.Prepared{}, documentTooLarge()
 	}
-	release, err := workmem.Charge(ctx, 3*size)
-	if err != nil {
+	mem := newMeter(ctx)
+	defer mem.Release()
+	if err := mem.Add(size); err != nil {
 		return formats.Prepared{}, err
 	}
-	defer release()
 	doc := make([]byte, size)
 	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {
 		return formats.Prepared{}, err
 	}
 	if !isDoc {
+		if err := mem.Add(2 * size); err != nil {
+			return formats.Prepared{}, err
+		}
 		_, err := parseRoot(doc)
 		return formats.Prepared{}, err
 	}
-	up, err := readDocument(doc, name, dev, a.f.limits())
+	up, err := readDocument(ctx, mem, doc, name, dev, a.f.limits())
 	if err != nil {
 		return formats.Prepared{}, err
 	}
@@ -296,12 +298,14 @@ func upstreamAbandoned(raw json.RawMessage) *rows.Abandoned {
 // security-advisories dropped and filter kept. It knows neither the versions the remote stored nor the caller: the document handler
 // appends the held versions, states the stored archives' SHA-1 and applies the rules and grants (handlers_remote.go). packages.json and
 // any other path are returned as stored; they are never served.
-func (a remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p formats.Path, doc []byte, links formats.LinkBuilder) ([]byte, error) {
+func (a remoteAdapter) Rewrite(ctx context.Context, _ formats.RemoteContext, p formats.Path, doc []byte, links formats.LinkBuilder) ([]byte, error) {
 	name, dev, ok := documentOf(p)
 	if !ok {
 		return doc, nil
 	}
-	up, err := readDocument(doc, name, dev, a.f.limits())
+	mem := newMeter(ctx)
+	defer mem.Release()
+	up, err := readDocument(ctx, mem, doc, name, dev, a.f.limits())
 	if err != nil {
 		return nil, err
 	}
@@ -333,7 +337,9 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 	if err != nil {
 		return formats.Digests{}, err
 	}
-	up, err := readDocument(b, addr.name, addr.dev, a.f.limits())
+	mem := newMeter(ctx)
+	defer mem.Release()
+	up, err := readDocument(ctx, mem, b, addr.name, addr.dev, a.f.limits())
 	if err != nil {
 		return formats.Digests{}, err
 	}

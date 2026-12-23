@@ -124,7 +124,7 @@ flowchart LR
 |---|---|
 | [remote.go](../../internal/formats/composer/remote.go) | `remoteFacts` (the presets, the probe path `packages.json`, the periods 600 s, `ChecksumRequireUnsupported`, the probe, the catalogue, the download unit); the adapter: `UpstreamRequest` (the documents at the `metadata-url`), `PrepareFill` (the URL map's rows of a document's archives), `OnFill` (the abandoned mark), `BeforeArtifact` (the entry's `shasum` as the expected SHA-1), `NamingDocument` (the one document an archive's address names, Q-COMPOSER-36), `ListedVersions` and `DeletedStoredVersions` (R-REPO-079), the version canon |
 | [discovery.go](../../internal/formats/composer/discovery.go) | The upstream's `packages.json` as the discovery document at `upstream/packages.json`: `metadata-url` required (a Composer 1 repository is `502`), absolute or host-relative; the filter lists; the `search` template, read leniently |
-| [rewrite.go](../../internal/formats/composer/rewrite.go) | The upstream's document read entry by entry within the bounds, each entry kept or left out by its reason (`name`, `version`, `stability`, `no_dist`, `dist_type`, `dist_url`); an entry rewritten: `dist` on Quader, the stored SHA-1 as `shasum`, `source` and `notification-url` gone; the held versions' entries from their rows |
+| [rewrite.go](../../internal/formats/composer/rewrite.go) | `readDocument`: the upstream's document read entry by entry, bounded as sent and as expanded and charged to the reader's meter (Q-COMPOSER-56, [below](#memory-of-an-upstreams-document)), each entry kept or left out by its reason (`name`, `version`, `stability`, `no_dist`, `dist_type`, `dist_url`); an entry rewritten: `dist` on Quader, the stored SHA-1 as `shasum`, `source` and `notification-url` gone; the held versions' entries from their rows |
 | [handlers_remote.go](../../internal/formats/composer/handlers_remote.go) | A document: read scope, delivery rules, the engine's document, the held rows, the rendition cache for a caller who reads everything; an archive: the version its address names (Q-COMPOSER-55), its entry from the stored item, the stored document or the fetched one, the rules (`403` without an upstream request), the engine's `Artifact`, a `HEAD` a probe |
 | [hooks_remote.go](../../internal/formats/composer/hooks_remote.go) | `OnCommit` of a fill: the version its address names with the archive as its lead, its properties, the row with the upstream's entry and the stored digests; a later archive of the same dev version updates the row. The entry is the stored document's only where it names the SHA-1 the fill was held to (`namesHeld` on `CommitEvent.Verified`, Q-COMPOSER-54), else `502` |
 | [catalogue.go](../../internal/formats/composer/catalogue.go) | The lookup by exact name over both documents, `VersionProbe`; the search through the `search` template, a text shaped as a name read from its documents and named first, `next` followed on the same address up to 100 hits, a cursor of page, skip and offset (Q-COMPOSER-40); the guide `composer` where the upstream has no search; versions named by `semver.Display` (Q-COMPOSER-41) |
@@ -138,6 +138,22 @@ A remote's row is the version's as a local's is: the screens, the cleanup rules 
 upstream's entry as it came (`source` included), so a promotion into a local (`promotedEntry`) and the held entries write what Composer
 needs from it. A remote's delete is permanent (R-STOR-018): the archive's row becomes the tombstone, and the next request fetches and
 stores the archive again, the row live (`ComposerPutRemoteVersion`).
+
+### Memory of an upstream's document
+
+`readDocument` returns the entries of the whole document. Its caller owns the meter (`newMeter`, `defer mem.Release()`) and passes the same one
+to `withHeld`, so the charge lasts as long as the entries are used ([Q-COMPOSER-56](../spec/formats/composer.md#q-composer-56--what-a-minified-document-expands-to-is-bounded-as-a-whole-and-charged)).
+
+| Charged | By | When |
+|---|---|---|
+| three copies of the document's text (the `packages` member, the list, the values) | `readDocument` | before the decode |
+| 512 bytes and 40 per member of each expanded entry | `minify.Bounds.Grow` | before the entry is built |
+| the held versions' entries | `withHeld` | after the walk of the rows: a wait within it would hold a database connection |
+| three times the text of each entry of a merge (the entry, the encoder's buffer, the merged document) | `memberPart` | as each is written |
+| the decoded merge of a request | `virtualDocument` | before the decode |
+
+An error of `readDocument` that is no `502` is the guard's refusal or the end of the request and is returned as it is. The commit of an archive
+charges nothing ([Q-COMPOSER-57](../spec/formats/composer.md#q-composer-57--the-commit-of-an-archive-reads-its-document-without-a-charge)).
 
 ## The view, the dependencies, the runtime and the exposure
 
@@ -191,7 +207,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [virtual.go](../../internal/formats/composer/virtual.go) | `virtualFacts`; the adapter: `Strategy` (`Merge` for a document), `LocalDocument` (a local member's live rows of the stability as entries, each with its path), `Merge` (parts by tier and position, a remote member's stored document with its held rows, `CachedVersions` ranked as the cached tier, a caller who may not fill sees the stored versions only, the first entry of each normalized version, newest first); the routes: the document rendered per caller's reads through the rendition cache, an archive through the resolver, a remote's `dist/` only where the document names it (Q-COMPOSER-48), `writeTarget`; `unionFilters` |
+| [virtual.go](../../internal/formats/composer/virtual.go) | `virtualFacts`; the adapter: `Strategy` (`Merge` for a document), `LocalDocument` (a local member's live rows of the stability as entries, each with its path), `Merge` (parts by tier and position, a remote member's stored document with its held rows, `CachedVersions` ranked as the cached tier, a caller who may not fill sees the stored versions only, the first entry of each normalized version, newest first; the text it writes charged to the memory guard); the routes: the document rendered per caller's reads through the rendition cache, an archive through the resolver, a remote's `dist/` only where the document names it (Q-COMPOSER-48), `writeTarget`; `unionFilters` |
 | [discovery.go](../../internal/formats/composer/discovery.go) | `memberLists`: the virtual's root `filter`, the union of its remote members' stored lists (Q-COMPOSER-49) |
 
 The merged part is the adapter's own JSON (`vdoc`): each entry with its member, tier, position, normalized version, archive path and the

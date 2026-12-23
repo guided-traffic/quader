@@ -8,10 +8,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The answers of a remote (R-COMPOSER-015 to R-COMPOSER-017): a package's documents rendered from the stored upstream document and the
@@ -116,17 +118,21 @@ func (f *Format) renderStored(ctx context.Context, rq *formats.Request, st Store
 	if err != nil {
 		return nil, nil, err
 	}
-	up, err := readDocument(b, name, dev, f.limits())
+	mem := newMeter(ctx)
+	defer mem.Release()
+	up, err := readDocument(ctx, mem, b, name, dev, f.limits())
 	if err != nil {
 		return nil, nil, err
 	}
-	return f.renderWithHeld(ctx, rq, st, name, dev, up, base, all)
+	return f.renderWithHeld(ctx, mem, rq, st, name, dev, up, base, all)
 }
 
 // renderAbsent answers a document the upstream does not have (R-COMPOSER-017): the versions the remote stored of the stability, a list
 // without them where the dev versions' document is asked and the tagged versions' is there, else 404, the package's absence.
 func (f *Format) renderAbsent(ctx context.Context, rq *formats.Request, st Store, name string, dev bool, base string, all bool) ([]byte, error) {
-	body, kept, err := f.renderWithHeld(ctx, rq, st, name, dev, &upstreamDocument{}, base, all)
+	mem := newMeter(ctx)
+	defer mem.Release()
+	body, kept, err := f.renderWithHeld(ctx, mem, rq, st, name, dev, &upstreamDocument{}, base, all)
 	if err != nil || len(kept) > 0 {
 		return body, err
 	}
@@ -144,10 +150,10 @@ func (f *Format) renderAbsent(ctx context.Context, rq *formats.Request, st Store
 
 // renderWithHeld renders the upstream's entries and, after them, the versions of the same stability the remote stored that they do not
 // list (R-REPO-079), each kept only where the caller reads it (keepReadable); a stored archive's entry states its SHA-1 (Q-COMPOSER-21).
-func (f *Format) renderWithHeld(ctx context.Context, rq *formats.Request, st Store, name string, dev bool, up *upstreamDocument,
-	base string, all bool,
+func (f *Format) renderWithHeld(ctx context.Context, mem *workmem.Meter, rq *formats.Request, st Store, name string, dev bool,
+	up *upstreamDocument, base string, all bool,
 ) ([]byte, []string, error) {
-	entries, _, stored, err := withHeld(ctx, st, rq.RepoRef().ID, name, dev, up.entries, f.limits())
+	entries, _, stored, err := withHeld(ctx, mem, st, rq.RepoRef().ID, name, dev, up.entries, f.limits())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -227,8 +233,8 @@ func (f *Format) distVersion(ctx context.Context, rq *formats.Request, p formats
 		return "", "", err
 	}
 	if found {
-		if e, ok := f.entryIn(doc, addr); ok {
-			return e.version, e.normalized, nil
+		if e, ok, err := f.entryIn(ctx, doc, addr); err != nil || ok {
+			return e.version, e.normalized, err
 		}
 	}
 	fetched, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: documentPath(name, addr.dev)}, "")
@@ -240,21 +246,27 @@ func (f *Format) distVersion(ctx context.Context, rq *formats.Request, p formats
 		if err != nil {
 			return "", "", err
 		}
-		if e, ok := f.entryIn(b, addr); ok {
-			return e.version, e.normalized, nil
+		if e, ok, err := f.entryIn(ctx, b, addr); err != nil || ok {
+			return e.version, e.normalized, err
 		}
 	}
 	return "", "", notFound("archive " + p.Path)
 }
 
 // entryIn finds the entry of the version an archive's address names in a document; ok is false where the document does not read or
-// names no such archive.
-func (f *Format) entryIn(doc []byte, addr distAddr) (remoteEntry, bool) {
-	up, err := readDocument(doc, addr.name, addr.dev, f.limits())
-	if err != nil {
-		return remoteEntry{}, false
+// names no such archive. An error is no word on the document: the replica has no room to read it, or the request ended.
+func (f *Format) entryIn(ctx context.Context, doc []byte, addr distAddr) (e remoteEntry, ok bool, err error) {
+	mem := newMeter(ctx)
+	defer mem.Release()
+	up, err := readDocument(ctx, mem, doc, addr.name, addr.dev, f.limits())
+	switch {
+	case errs.KindOf(err) == errs.UpstreamFailed:
+		return remoteEntry{}, false, nil
+	case err != nil:
+		return remoteEntry{}, false, err
 	}
-	return up.archive(addr)
+	e, ok = up.archive(addr)
+	return e, ok, nil
 }
 
 // normalizedOf is a version normalized, the version as written where it does not normalize.

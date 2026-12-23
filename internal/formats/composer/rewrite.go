@@ -2,6 +2,7 @@ package composer
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
 	"encoding/json"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // What a remote makes of its upstream's documents (R-COMPOSER-015, R-COMPOSER-016, Q-COMPOSER-18, Q-COMPOSER-19): the stored document is
@@ -23,6 +25,25 @@ import (
 
 // maxEntryBytes bounds one entry of an upstream document as read and as expanded: the version's row keeps it whole (at most 2 MiB).
 const maxEntryBytes = 1 << 20
+
+// The bounds of an upstream document as expanded (R-COMPOSER-005, Q-COMPOSER-56): a minified version names only what differs from the one
+// before, so a document of kilobytes can stand for gigabytes of entries. The largest read of Packagist expands to 50,803 members
+// (aws/aws-sdk-php) and to 7.48 MB (laravel/framework).
+const (
+	maxExpandedMembers = 1_000_000
+	maxExpandedBytes   = maxDocumentBytes
+)
+
+// What reading an upstream document holds, as it is charged to the replica's memory guard (Q-COMPOSER-56).
+const (
+	meterStep  = 256 << 10
+	entryCost  = 512 // a remoteEntry with its strings and its place in the lists and maps of a document
+	memberCost = 40  // a minify.Member: each expanded entry has its own, over values the entries share
+	textCopies = 3   // of a document: its packages member, the package's list, its entries' values
+)
+
+// newMeter charges what a reader of upstream documents holds; the reader releases it once that is garbage.
+func newMeter(ctx context.Context) *workmem.Meter { return workmem.NewMeter(ctx, meterStep) }
 
 // The reasons an upstream's entry is left out (R-COMPOSER-015): the label reason of quader_composer_remote_entries_left_out_total.
 const (
@@ -147,9 +168,14 @@ type upstreamDocument struct {
 // members. A list of which the remote reads no entry is no document (502); a document that names no list of the name lists none, as
 // Composer reads it, and so does one whose entries are read but none has a dist Quader can serve (Q-COMPOSER-39: Drupal's document
 // of the dev versions, whose branches are Git sources only). The document-level security-advisories is not read: Quader answers advisories itself (R-COMPOSER-021).
-func readDocument(doc []byte, name string, dev bool, lim untrusted.Limits) (*upstreamDocument, error) {
+// What the document unfolds to is bounded, and charged to mem before it is built; a refusal of the guard and the end of ctx are returned
+// as they are, for they say nothing of the document.
+func readDocument(ctx context.Context, mem *workmem.Meter, doc []byte, name string, dev bool, lim untrusted.Limits) (*upstreamDocument, error) {
 	if err := untrusted.CheckJSON(doc, lim); err != nil {
 		return nil, notADocument(name, err)
+	}
+	if err := mem.Add(textCopies * int64(len(doc))); err != nil {
+		return nil, err
 	}
 	var top struct {
 		Minified string          `json:"minified"`
@@ -171,19 +197,30 @@ func readDocument(doc []byte, name string, dev bool, lim untrusted.Limits) (*ups
 		return out, nil
 	}
 	n := 0
-	err = minify.ReadList(json.NewDecoder(bytes.NewReader(list)), top.Minified == minified,
-		minify.Bounds{Versions: MaxVersions, EntryBytes: maxEntryBytes, Limits: lim}, func(e minify.Entry) error {
-			n++
-			r, reason := readEntry(e, name, dev)
-			if reason != "" {
-				out.left[reason]++
-				return nil
+	bounds := minify.Bounds{
+		Versions: MaxVersions, EntryBytes: maxEntryBytes, Members: maxExpandedMembers, Bytes: maxExpandedBytes, Limits: lim,
+		Grow: func(members int) error {
+			if err := ctx.Err(); err != nil {
+				return err
 			}
-			out.entries = append(out.entries, r)
+			return mem.Add(entryCost + int64(members)*memberCost)
+		},
+	}
+	err = minify.ReadList(json.NewDecoder(bytes.NewReader(list)), top.Minified == minified, bounds, func(e minify.Entry) error {
+		n++
+		r, reason := readEntry(e, name, dev)
+		if reason != "" {
+			out.left[reason]++
 			return nil
-		})
-	if err != nil {
+		}
+		out.entries = append(out.entries, r)
+		return nil
+	})
+	switch {
+	case untrusted.IsTooLarge(err), untrusted.IsRefused(err):
 		return nil, notADocument(name, err)
+	case err != nil:
+		return nil, err
 	}
 	if n > 0 && len(out.entries) == 0 && out.left[leftNoDist]+out.left[leftDistType]+out.left[leftDistURL] < n {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
@@ -202,9 +239,13 @@ func compactJSON(raw json.RawMessage) json.RawMessage {
 	return b.Bytes()
 }
 
-// notADocument is the 502 of an upstream document Composer could not read either; the stored one stays.
+// notADocument is the 502 of an upstream document Composer could not read either, or one past a bound of Quader's, which the sentence
+// says (remote-curation.md R-CUR-034); the stored one stays.
 func notADocument(name string, cause error) error {
 	detail := "The upstream's document of " + name + " is no Composer 2 metadata document"
+	if _, over := errs.BoundOf(cause); over {
+		detail = "Quader refused the upstream's document of " + name
+	}
 	if e, ok := errs.As(cause); ok && e.Detail != "" {
 		detail += ": " + strings.TrimSuffix(e.Detail, ".")
 	}

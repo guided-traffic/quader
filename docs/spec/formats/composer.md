@@ -235,7 +235,8 @@ rendered from the rows through the rendition cache, gzip, `Last-Modified` and `3
 documents rendered from the stored upstream document with the held entries last,
 [handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), unit `TestR_COMPOSER_015_*`, integration `composerremote`;
 COMPOSER-8: a virtual's two documents rendered from the merge, [virtual.go](../../../internal/formats/composer/virtual.go), unit
-`TestR_COMPOSER_019_*`, integration `composervirtual`).
+`TestR_COMPOSER_019_*`, integration `composervirtual`; SRF-COMPOSER-1: the bounds and the charge of what an upstream's document expands to,
+unit `TestR_COMPOSER_005_TheVersionsOfAListAreBoundedTogether`, `TestR_COMPOSER_015_WhatADocumentUnfoldsToIsChargedWhereverItIsRead`).
 
 - **Two documents per package**: `p2/<name>.json` lists the versions whose stability is not `dev`, `p2/<name>~dev.json` the `dev`
   ones (`dev-<branch>`, `<n>.x-dev`), each `{"minified": "composer/2.0", "packages": {"<name>": [ … ]}}`, the newest version first, as
@@ -257,15 +258,26 @@ COMPOSER-8: a virtual's two documents rendered from the merge, [virtual.go](../.
   upstream's entry changed as R-COMPOSER-015 says; in every class `name`, `version`, `version_normalized`, `dist` (R-COMPOSER-006),
   `time` and `published-time` (RFC 3339; a local's the second its upload was stored, a remote's the upstream's), and `abandoned` while the
   package is deprecated (R-COMPOSER-012).
-- **Bounds** (R-ARCH-028): a rendered document is streamed, one version's entry in memory at a time; a package of more than 20,000 versions
-  in one document answers `502` on a remote and is refused on an upload [I: `aws/aws-sdk-php` has 2,583 [V-live], the most of the
-  documents read].
+- **Bounds** (R-ARCH-028). A few bytes of a minified document can stand for a whole entry, so an upstream's document is bounded as expanded
+  too (Q-COMPOSER-56); each entry is counted before it is built. A document past a bound answers `502`, and the failed download names
+  Quader's bound (R-CUR-034), except for the bound of one entry, which has no key:
+
+  | Of an upstream's document | Bound | Key | Largest read [V-live] |
+  |---|---|---|---|
+  | its versions | 20,000, on an upload as well | `upstream_list_entries` | 2,588 (`aws/aws-sdk-php`) |
+  | one entry, as read and as expanded | 1 MiB | – | – |
+  | the members of all entries as expanded | 1,000,000 | `upstream_document_values` | 50,803 (`aws/aws-sdk-php`) |
+  | the text of all entries as expanded | 64 MiB | `upstream_document_bytes` | 7.48 MB (`laravel/framework`) |
+
+  A local's document is rendered row by row, one entry in memory at a time. A remote's and a virtual's hold the entries of the whole
+  document, charged to the replica's memory guard before they are built (R-ARCH-005); without room the answer is `503 server_busy`.
 
 Acceptance criteria:
 
 - Unit (`composer`): the renderer over rows: the two documents split by stability, the order, minified output that composer/metadata-minifier's
   expand of a fixture turns back into the entries (vectors from its tests), the date rule (a change within the second is dated a second
-  later, the same bytes keep their date), `304` at and after the date.
+  later, the same bytes keep their date), `304` at and after the date; a small minified document whose versions together pass the bound of
+  members or of text refused at the entry that passes it.
 - Integration (`composerlocal`): an unknown name `404` for both documents; a held name with only tagged versions answers `~dev` with an
   empty list; `Accept-Encoding: gzip` answers gzip; `If-Modified-Since` of the answer's date `304`, after an upload `200` with a later date.
 
@@ -573,11 +585,12 @@ Priority: **P2** · Covers: PKG-COMPOSER-004, PKG-COMPOSER-007, PKG-COMPOSER-011
 Status: **Built** (COMPOSER-4: [rewrite.go](../../../internal/formats/composer/rewrite.go),
 [handlers_remote.go](../../../internal/formats/composer/handlers_remote.go), the counter
 `quader_composer_remote_entries_left_out_total` of [metrics.go](../../../internal/formats/composer/metrics.go); unit
-`TestR_COMPOSER_015_ARemotesDocumentServesEveryArchiveOnQuader`, `TestR_COMPOSER_015_ADocumentWithoutAnEntryQuaderReadsIsNone`, the
+`TestR_COMPOSER_015_ARemotesDocumentServesEveryArchiveOnQuader`, `TestR_COMPOSER_015_ADocumentWithoutAnEntryQuaderReadsIsNone`;
+SRF-COMPOSER-1: `TestR_COMPOSER_015_ASmallDocumentThatUnfoldsPastTheBoundIsRefused`; the
 kit's delivery and held cases, integration `composerremote` with the requests Composer sends).
 
 The remote renders each document from the stored upstream document per request (the `Rewrite` of the remote adapter [V], R-REPO-043),
-streamed version by version, and caches the rendition (R-COMPOSER-005):
+its versions expanded within the bounds of R-COMPOSER-005, and caches the rendition:
 
 - **Expanded, changed, minified again**: the upstream's document is expanded (`composer/2.0`) or read as it is (not minified); for each
   version:
@@ -799,7 +812,9 @@ the kit's merge; integration `TestR_COMPOSER_019_R_COMPOSER_020_AVirtualReposito
   (Q-COMPOSER-50).
 - **The root document** names the virtual (R-COMPOSER-002): its `security-advisories` by its own mode (R-COMPOSER-021), its `filter` the
   union of its remote members' lists (R-COMPOSER-022, Q-COMPOSER-49).
-- A member that cannot answer is left out and the merge goes on, the answer marked partial (R-REPO-020); a caller who may not fill a remote
+- A member that cannot answer, or whose document passes a bound of R-COMPOSER-005, is left out and the merge goes on, the answer marked
+  partial (R-REPO-020). The merge writes every entry as text of its own and charges that to the memory guard too; a guard without room
+  fails the request with `503 server_busy` and leaves no member out. A caller who may not fill a remote
   member sees its stored versions only (R-AUTHZ-008); a name the caller may not read in a member is left out (R-AUTHZ-009).
 
 Acceptance criteria:
@@ -1135,7 +1150,7 @@ runtime over a 7 KB endoflife.date file; R-COMPOSER-025 to R-COMPOSER-027 in `co
 take under a second, three archives of 400 to 600 bytes; COMPOSER-8: the virtual's
 three unit tests and the kit's merge, under 0.1 s, and `composervirtual` over the counting stub and two locals, 4.1 s measured, of which
 2.9 s its six cases, archives of a few hundred bytes and two advisory records; COMPOSER-10: the e2e set `composer`, the leg
-`e2e (composer)` and the nightly's `format-composer`).
+`e2e (composer)` and the nightly's `format-composer`; SRF-COMPOSER-1: four unit tests, 0.1 s measured, documents of 2 to 80 KB).
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1208,7 +1223,8 @@ of PKG-COMPOSER-008 (Q-COMPOSER-20: the metadata names every archive), `search`,
   archive is on the repository's origin, so the credential goes nowhere else (R-COMPOSER-007).
 - **Archives are untrusted input**: read with the untrusted zip reader, never extracted; `composer.json` within R-ARCH-028's bounds
   (R-COMPOSER-010), the README the same way, at most 64 KiB of it, and a `readme` that leaves the package's directory is none
-  (R-COMPOSER-025). The upstream's documents are streamed within bounds (R-COMPOSER-005).
+  (R-COMPOSER-025). An upstream's document is bounded as sent and as expanded, and what it expands to counts against the replica's memory
+  (R-COMPOSER-005).
 - **The README is wiki content** ([authorization.md](../authorization.md) R-AUTHZ-034): a caller who reads the artifacts and not the wiki
   gets no README and no `hasReadme`; the documents carry the description alone.
 - **Advisories leak no internal name**: Composer posts every name of a tree; Quader answers from its own data and sends nothing out
@@ -2052,6 +2068,48 @@ the upstream is asked, the other is served at its own. Each stored version has i
 `shasum` stated from its stored archive; the two items share one blob. The removal of one archive takes the row of the version its address
 names, not the other's of the same SHA-256. **Applied in the spec:** R-COMPOSER-002, R-COMPOSER-006, R-COMPOSER-014, R-COMPOSER-016.
 
+### Q-COMPOSER-56 · What a minified document expands to is bounded as a whole and charged
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-COMPOSER-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a version of a minified document names only what differs from the one before. The number of versions and each entry were
+bounded, their sum was not: 29 KB with 1,500 members in the first of 670 versions were read as a million members, and at the bounds a
+document of about 1.5 MiB stood for some 100 GB [I]. The fill charged three times the bytes fetched, every other reader nothing. Read on
+repo.packagist.org on 2026-12-23 [V-live]:
+
+| Package | Versions | Members as expanded | Text as expanded |
+|---|---|---|---|
+| `laravel/framework` | 1,330 | 29,652 | 7.48 MB |
+| `aws/aws-sdk-php` | 2,588 | 50,803 | 5.31 MB |
+| `symfony/symfony` | – | – | 4.72 MB |
+
+| Option | For | Against |
+|---|---|---|
+| (a) A running sum with a bound: 1,000,000 members and 64 MiB of text over all entries as expanded, counted before each entry is built and charged as it grows (chosen) | One place every reader passes; 20 times the members and 8 times the text of the largest document read; 64 MiB is a rendered document's bound already | A request may hold up to 1,000,000 members, charged |
+| (b) Keep the differences and expand while writing | The memory of one entry | The filter, the merge and the held versions take whole entries: all three rewritten for memory that (a) bounds and charges |
+
+**Choice:** (a). The entries of one document share their values, so a reader is charged each entry's list of members and the copies of the
+document's text; a virtual repository's merge writes the text of every entry and is charged that as well. A refusal of the memory guard
+says nothing of the document: it is the answer (`503 server_busy`), never a `404` of an archive or a member left out. **Applied in the
+spec:** R-COMPOSER-005, R-COMPOSER-015, R-COMPOSER-019.
+
+### Q-COMPOSER-57 · The commit of an archive reads its document without a charge
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-COMPOSER-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the commit of a remote's archive reads the stored document again, inside the transaction that records the version
+(Q-COMPOSER-54). A charge waits up to 30 s for room in a remote's fetch (Q-ARCH-1566).
+
+| Option | For | Against |
+|---|---|---|
+| (a) No charge in the commit (chosen) | No transaction waits for memory | What this one read holds is seen by the heap gate alone (H-4929) |
+| (b) Charge it as every other reader | One rule | The wait holds a database connection, which a request that holds memory may need to finish; at its end a fetched archive is thrown away |
+
+**Choice:** (a). The document passed the bounds of Q-COMPOSER-56 when it was stored, and they hold here too. For the same reason the entries
+of the versions a remote holds are charged after their rows are read, not while. **Applied in the spec:** R-COMPOSER-005.
+
 ## What this does not cover
 
 ### H-4210 · A remote's archive from a version-control host is checked against nothing its publisher stated
@@ -2158,3 +2216,17 @@ Component: the upload dialog (R-COMPOSER-025, Q-COMPOSER-52). Subject: a zip the
 compressed otherwise than stored or deflate) whose `composer.json` names no version. **Dormant**: `composer archive` writes neither. The
 dialog asks no version for an archive it cannot read, and the server refuses an upload whose version it cannot tell; `curl` with the
 version in the address uploads it.
+
+### H-4929 · The commit of a remote's archive reads its document outside the memory guard
+
+Component: the remote's fill (R-COMPOSER-016, Q-COMPOSER-57). Subject: the package's stored document, at most 32 MiB, and the entries it
+expands to within the bounds of R-COMPOSER-005: some 5 MB for the largest of Packagist's, some 140 MiB at the bounds [I]. **Dormant**: the
+heap gate sees the memory one garbage collection late. What makes it real: an upstream that serves a document near the bounds, and many
+of its archives fetched at once.
+
+### H-4930 · A local member's part of a virtual repository's merge has no bound of its own
+
+Component: the virtual repository (R-COMPOSER-019). Subject: `LocalDocument` writes the entry of every version a local member holds of the
+package, each from a `composer.json` of at most 1 MiB, up to 20,000 versions; the merge charges the part once it is written. **Dormant**:
+entries are a few kilobytes. What makes it real: a holder of `deploy` who uploads hundreds of versions of one package with a `composer.json`
+near 1 MiB.

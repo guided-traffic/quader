@@ -89,7 +89,9 @@ func (a remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name
 	if !ok {
 		return plan, nil
 	}
-	entries, found, err := a.catalogueEntries(ctx, u, lname)
+	mem := newMeter(ctx)
+	defer mem.Release()
+	entries, found, err := a.catalogueEntries(ctx, mem, u, lname)
 	if err != nil || !found {
 		return plan, err
 	}

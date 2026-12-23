@@ -3,10 +3,12 @@ package minify
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -52,10 +54,15 @@ var vectors = []struct {
 	},
 }
 
+// bounds are a list's bounds by its versions and an entry's bytes, with room for what these tests expand to.
+func bounds(versions, entryBytes int) Bounds {
+	return Bounds{Versions: versions, EntryBytes: entryBytes, Members: 1_000_000, Bytes: 64 << 20}
+}
+
 func list(t testing.TB, doc string) []Entry {
 	t.Helper()
 	var out []Entry
-	err := ReadList(json.NewDecoder(strings.NewReader(doc)), false, Bounds{Versions: 100, EntryBytes: 1 << 20}, func(e Entry) error {
+	err := ReadList(json.NewDecoder(strings.NewReader(doc)), false, bounds(100, 1<<20), func(e Entry) error {
 		out = append(out, e)
 		return nil
 	})
@@ -86,7 +93,7 @@ func TestR_COMPOSER_005_MinifyAndExpandAsComposersMinifier(t *testing.T) {
 			t.Errorf("%s: minify\n%s\nwant\n%s", v.name, text(got), text(minified))
 		}
 		var expanded []Entry
-		err := ReadList(json.NewDecoder(strings.NewReader(v.minified)), true, Bounds{Versions: 100, EntryBytes: 1 << 20},
+		err := ReadList(json.NewDecoder(strings.NewReader(v.minified)), true, bounds(100, 1<<20),
 			func(e Entry) error { expanded = append(expanded, e); return nil })
 		if err != nil {
 			t.Fatal(err)
@@ -103,7 +110,7 @@ func TestR_COMPOSER_005_MinifyAndExpandAsComposersMinifier(t *testing.T) {
 
 // R-COMPOSER-005: the bounds: the count of versions, an entry as read, an entry as expanded; what is no list of entries is refused.
 func TestR_COMPOSER_005_ReadListIsBounded(t *testing.T) {
-	b := Bounds{Versions: 3, EntryBytes: 64}
+	b := bounds(3, 64)
 	read := func(doc string, minified bool) error {
 		return ReadList(json.NewDecoder(strings.NewReader(doc)), minified, b, func(Entry) error { return nil })
 	}
@@ -125,13 +132,86 @@ func TestR_COMPOSER_005_ReadListIsBounded(t *testing.T) {
 		t.Errorf("an expansion past the bound: %v", err)
 	}
 	deep := `[{"a":` + strings.Repeat("[", 70) + strings.Repeat("]", 70) + `}]`
-	if err := ReadList(json.NewDecoder(strings.NewReader(deep)), false, Bounds{Versions: 3, EntryBytes: 1 << 10}, func(Entry) error { return nil }); !untrusted.IsTooLarge(err) {
+	if err := ReadList(json.NewDecoder(strings.NewReader(deep)), false, bounds(3, 1<<10), func(Entry) error { return nil }); !untrusted.IsTooLarge(err) {
 		t.Errorf("an entry nested 71 deep: %v", err)
 	}
 	for _, doc := range []string{`{}`, `[1]`, `["a"]`, `[[1]]`, `[{"a":1}`, `[{"a":1},]`, "[{\"a\":\"\xff\"}]", `[{"a":1} x]`} {
 		if err := read(doc, true); !untrusted.IsRefused(err) {
 			t.Errorf("%q: %v, want refused", doc, err)
 		}
+	}
+}
+
+// R-COMPOSER-005, Q-COMPOSER-56: the versions of a list are bounded together, by their members and by their text, each counted as expanded
+// and refused before it is built: Grow hears of the entries within the bounds alone, before visit has them. The text counted is the text
+// AppendJSON writes, over keys that are escaped, dropped and set again. Unit, about 10 ms; a list of 40 versions, 2 KB.
+func TestR_COMPOSER_005_TheVersionsOfAListAreBoundedTogether(t *testing.T) {
+	const versions, members = 40, 50
+	var b strings.Builder
+	b.WriteString(`[{"version":"0"`)
+	for i := range members - 1 {
+		fmt.Fprintf(&b, `,"<k%d>\"":%d`, i, i)
+	}
+	b.WriteString("}")
+	for i := 1; i < versions; i++ {
+		if i%2 == 1 {
+			fmt.Fprintf(&b, `,{"version":"%d","<k7>\"":"__unset"}`, i)
+		} else {
+			fmt.Fprintf(&b, `,{"version":"%d","<k7>\"":"back"}`, i)
+		}
+	}
+	doc := b.String() + "]"
+	read := func(minified bool, doc string, b Bounds) (visited, grown, text int, err error) {
+		b.Grow = func(n int) error { grown += n; return nil }
+		err = ReadList(json.NewDecoder(strings.NewReader(doc)), minified, b, func(e Entry) error {
+			visited++
+			text += len(e.AppendJSON(nil))
+			return nil
+		})
+		return visited, grown, text, err
+	}
+	const all = versions*members - versions/2 // every second version lacks a member
+	free := bounds(versions, 1<<20)
+	visited, grown, size, err := read(true, doc, free)
+	if err != nil || visited != versions || grown != all {
+		t.Fatalf("%d versions of %d members, %v; want %d of %d", visited, grown, err, versions, all)
+	}
+	// The same list written whole is held to the same sums.
+	var whole []Entry
+	if err := ReadList(json.NewDecoder(strings.NewReader(doc)), true, free, func(e Entry) error { whole = append(whole, e); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	full := "[" + strings.TrimSuffix(strings.ReplaceAll(text(whole), "\n", ","), ",") + "]"
+	for _, form := range []struct {
+		name     string
+		minified bool
+		doc      string
+	}{{"minified", true, doc}, {"whole", false, full}} {
+		for _, c := range []struct {
+			name           string
+			members, bytes int
+			key            errs.BoundKey
+			visited        int
+		}{
+			{"the bounds just reached", all, size, errs.BoundKey{}, versions},
+			{"a member too many", all - 1, size, errs.BoundUpstreamDocumentValues, versions - 1},
+			{"a byte too many", all, size - 1, errs.BoundUpstreamDocumentBytes, versions - 1},
+			{"a small bound of members", 5*members - 2, size, errs.BoundUpstreamDocumentValues, 5},
+		} {
+			b := free
+			b.Members, b.Bytes = c.members, c.bytes
+			visited, _, _, err := read(form.minified, form.doc, b)
+			got, over := errs.BoundOf(err)
+			if visited != c.visited || over != (c.visited < versions) || got.Key != c.key || over && !untrusted.IsTooLarge(err) {
+				t.Errorf("%s, %s: %d versions, then %v (%s); want %d", form.name, c.name, visited, err, got.Key, c.visited)
+			}
+		}
+	}
+	stop := errors.New("no room")
+	stopped := free
+	stopped.Grow = func(int) error { return stop }
+	if err := ReadList(json.NewDecoder(strings.NewReader(doc)), true, stopped, func(Entry) error { t.Error("an entry past Grow's refusal"); return nil }); err != stop { //nolint:errorlint // returned as it is
+		t.Errorf("Grow's refusal came back as %v", err)
 	}
 }
 
@@ -179,10 +259,10 @@ func FuzzR_COMPOSER_005_ReadList(f *testing.F) {
 	f.Add(`[{"a":"__unset"},[],{"b":{"0":1}}]`, true)
 	f.Fuzz(func(t *testing.T, doc string, minified bool) {
 		var es []Entry
-		err := ReadList(json.NewDecoder(strings.NewReader(doc)), minified, Bounds{Versions: 50, EntryBytes: 4 << 10},
+		err := ReadList(json.NewDecoder(strings.NewReader(doc)), minified, bounds(50, 4<<10),
 			func(e Entry) error {
-				if e.Size() > 4<<10 {
-					t.Fatalf("an entry of %d bytes", e.Size())
+				if e.Size() > 4<<10 || e.Size() != len(e.AppendJSON(nil)) {
+					t.Fatalf("an entry of %d bytes, %d written", e.Size(), len(e.AppendJSON(nil)))
 				}
 				es = append(es, e)
 				return nil
@@ -194,7 +274,7 @@ func FuzzR_COMPOSER_005_ReadList(f *testing.F) {
 			return
 		}
 		var m Minifier
-		x := NewExpander(1 << 20)
+		x := NewExpander(bounds(50, 1<<20))
 		for i, e := range es {
 			if hasUnsetValue(e) {
 				return // the library's own limit: a value "__unset" is removed by the expansion
@@ -238,7 +318,7 @@ func TestR_COMPOSER_005_TheExpanderHoldsOneEntry(t *testing.T) {
 	}
 	doc.WriteString("]")
 	n := 0
-	err := ReadList(json.NewDecoder(&doc), true, Bounds{Versions: 20_000, EntryBytes: 1 << 20}, func(e Entry) error {
+	err := ReadList(json.NewDecoder(&doc), true, bounds(20_000, 1<<20), func(e Entry) error {
 		if v, _ := e.Get("version"); string(v) != fmt.Sprintf(`"0.0.%d"`, n) || len(e) != 4 {
 			t.Fatalf("entry %d: %s", n, e.AppendJSON(nil))
 		}

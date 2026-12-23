@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // What a remote records of an archive it stores (R-COMPOSER-014, R-COMPOSER-016): the version with the archive as its lead file, its
@@ -41,7 +42,10 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	var e remoteEntry
 	if found {
-		e, found = f.entryIn(doc, addr)
+		// No charge here (H-4929): the wait for memory would hold the transaction's connection, which a reader that holds memory may need.
+		if e, found, err = f.entryIn(workmem.With(ctx, nil), doc, addr); err != nil {
+			return err
+		}
 	}
 	switch {
 	case !found:
