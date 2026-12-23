@@ -20917,10 +20917,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-135 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+139 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 135 questions</summary>
+<summary>Q-MAL: 139 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21059,6 +21059,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-164](spec/malware-scanning.md#q-mal-164--the-sweep-keeps-the-verdict-of-a-blob-the-trash-holds) | The sweep keeps the verdict of a blob the trash holds | Decided by the development agent on 2026-12-15 in building package LO-135 | (a) The sweep keeps the row while an item in the trash holds the blob, the holder a repository that holds it live first, else one whose trash holds it; it removes the row once no item holds the blob | — |
 | [Q-MAL-165](spec/malware-scanning.md#q-mal-165--the-scan-listener-reads-a-blob-the-holders-trash-holds) | The scan listener reads a blob the holder's trash holds | Decided by the development agent on 2026-12-15 in building package LO-135 | (a) The route also reads a blob its repository holds in its trash | — |
 | [Q-MAL-166](spec/malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them) | A zip blob's stored zstd members are read again after the zip, as Python's zipfile finds them | Decided by the development agent on 2026-12-17 in building package CONDA-3 | (a) The zip is handed whole as before; on the way the walk notes the local header at every offset its signature stands at and keeps the last 256 KiB; after the digest it reads the directory as `zipfile` does and reads again, by range, each stored unencrypted member that is a zstd stream, and each such member only a local header names | — |
+| [Q-MAL-167](spec/malware-scanning.md#q-mal-167--the-walks-memory-counts-in-bytes-over-everything-it-keeps) | The walk's memory counts in bytes, over everything it keeps | Decided by the development agent on 2026-12-23 in building package SR-003-004 | (a) The values, their texts, what they point at, the marks and the memo's sparse keys count in bytes against one bound of 48 MiB; the stack is one row of values in blocks given back as it shrinks, a mark a place in it | — |
+| [Q-MAL-168](spec/malware-scanning.md#q-mal-168--the-checks-that-hold-much-memory-take-turns) | The checks that hold much memory take turns | Decided by the development agent on 2026-12-23 in building package SR-003-004 | (a) A check takes one of two places of the process before it holds more than about 16 MiB | — |
+| [Q-MAL-169](spec/malware-scanning.md#q-mal-169--a-number-outside-the-file-is-unreadable-at-once-and-a-source-answers-every-range) | A number outside the file is unreadable at once, and a source answers every range | Decided by the development agent on 2026-12-23 in building package SR-003-004 | both ends are closed. | — |
+| [Q-MAL-170](spec/malware-scanning.md#q-mal-170--a-check-that-panicked-ends-its-row-failed-at-once) | A check that panicked ends its row `failed` at once | Decided by the development agent on 2026-12-23 in building package SR-003-004 | (a) The row is `failed` with a reason of its own, `check_panicked`, at once | — |
 
 </details>
 

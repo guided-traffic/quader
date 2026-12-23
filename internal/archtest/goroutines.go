@@ -7,18 +7,20 @@ import (
 	"sort"
 )
 
-// goroutineRule is the requirement the check enforces: a panic in a format's code or in the request path is the request's failure,
-// never the end of the process (architecture.md R-ARCH-028). net/http recovers a handler's goroutine only; a goroutine the handler or
-// the engines start is recovered by nothing unless it is started through internal/panics.
+// goroutineRule is the requirement the check enforces: a panic in a format's code or in the request path is the request's failure, and
+// one in the check of a stored file its row's, never the end of the process (architecture.md R-ARCH-028). net/http recovers a handler's
+// goroutine only, as the job worker does a job's; a goroutine the handler, the engines or the job start is recovered by nothing unless
+// it is started through internal/panics.
 const goroutineRule = "R-ARCH-028"
 
 // GoroutineTrees are the trees whose goroutines run in a request's path or run a format's code: the formats and their host, the remote
 // and virtual engines, the mirror passes, the package views and their renderer, the listeners, the API and the web interface, the
-// authentication and the authorization, the Bastion, and the signature verifiers.
+// authentication and the authorization, the Bastion, and the signature verifiers; and the job that checks stored files for malware,
+// whose parsers read what anyone pushed (malware-scanning.md R-MAL-047).
 var GoroutineTrees = []string{
 	"internal/formats", "internal/formathost", "internal/proxy", "internal/virtual", "internal/mirror", "internal/packages",
 	"internal/httpserver", "internal/api", "internal/webui", "internal/files", "internal/auth", "internal/authz", "internal/bastion",
-	"internal/signatures/scheme",
+	"internal/signatures/scheme", "internal/malware/job",
 }
 
 // GoroutineExempt are trees under GoroutineTrees that are no code of a request: the conformance kit, which runs in the formats' tests.

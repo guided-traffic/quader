@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,098 spec
-requirements: 1,256 cover catalog features, 842 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,099 spec
+requirements: 1,256 cover catalog features, 843 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>842 requirements</summary>
+<summary>843 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3541,6 +3541,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-MAL-008 | Limits | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-038 | The scan controller | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-046 | A model in a tar layer: the model check reads its large entries, ClamAV the rest | P2 | [malware-scanning.md](../spec/malware-scanning.md) |
+| R-MAL-047 | No stored file ends the worker that checks it | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-010 | The updater `malware-updater-freshclam`, and the task `malware-sync-db` that asks it | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-032 | The updater's `quader` container: the seed, the listing and the files | P1 | [malware-scanning.md](../spec/malware-scanning.md) |
 | R-MAL-033 | Verifying a container before it is stored | P1 | [malware-scanning.md](../spec/malware-scanning.md) |

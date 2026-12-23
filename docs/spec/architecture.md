@@ -7770,7 +7770,9 @@ Priority: **MVP** · Covers: quader-only
   cross-replica lock are released as failed; a member slot of a virtual repository's merge, a probe of
   the shadowing check and a member search fail their request the same way; a request of a mirror pass
   is a failed attempt of its item; a rendering of package text answers its plain-text fallback.
-- In the trees that serve requests or run a format's code, a bare `go` statement fails the
+- The job that checks stored files for malware starts its goroutines the same way: a panic there ends the
+  file's row ([malware-scanning.md](malware-scanning.md) R-MAL-047).
+- In the trees that serve requests or run a format's code, and in that job, a bare `go` statement fails the
   architecture test. Left bare, each with its reason in the test's allow-list: a loop of the replica's
   life started once at start-up, which reads no request and runs no format's code (a process that ends
   and is restarted is safer than a replica that runs on without the loop), and a goroutine that only
