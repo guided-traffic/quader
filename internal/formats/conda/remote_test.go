@@ -118,6 +118,8 @@ func TestR_CONDA_014_AFileIsHeldToItsClassicRecord(t *testing.T) {
 		{`{"sha256":"` + hexSum + `"}`, fileRecord{listed: true, sha256: sum, size: -1}},
 		{`{"md5":"00","size":12}`, fileRecord{size: 12}},
 		{`{"sha256":"zz","size":12}`, fileRecord{size: 12}},
+		{`{"sha256":"` + hexSum + `","SHA256":"zz","Size":1}`, fileRecord{listed: true, sha256: sum, size: -1}}, // a client reads sha256
+		{`{"sha256":1,"size":12}`, fileRecord{}},
 		{`not json`, fileRecord{}},
 	} {
 		if got := classicFacts([]byte(c.record)); got != c.want {

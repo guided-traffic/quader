@@ -7772,7 +7772,9 @@ Priority: **MVP** · Covers: quader-only
   untrusted bytes through them: `Limit` and `ReadAll` (a byte cap that fails instead of cutting),
   `DecodeJSON` and `DecodeXML` (byte cap, then a scan for depth and values or for declarations, then
   the decoder), `JSONObject` (the members of an object by exact names, for a decision on bytes a client reads too,
-  [Q-ARCH-1587](#q-arch-1587--a-document-quader-decides-on-is-read-by-exact-names)), `DecodeMsgpack` and `NewMsgpackReader` (byte cap, then one walk that holds the nesting
+  [Q-ARCH-1587](#q-arch-1587--a-document-quader-decides-on-is-read-by-exact-names)), `CompactJSON` (a value Quader writes into a
+  document of its own, refused where two parsers read it differently,
+  [Q-ARCH-1593](#q-arch-1593--a-foreign-json-value-quader-passes-on-is-refused-where-two-parsers-read-it-differently)), `DecodeMsgpack` and `NewMsgpackReader` (byte cap, then one walk that holds the nesting
   and the number of values to the JSON bounds and every declared length to what is left of the
   document, then a cursor; `MsgpackWriter` writes the shortest encodings,
   [formats/conda.md](formats/conda.md) Q-CONDA-29), `NewTarGz` and `NewZip` (entry count, declared and read bytes, ratio, duplicate
@@ -20589,7 +20591,8 @@ names is refused in every zip, as one whose two headers name it differently.
 
 Status: **Decided by the development agent on 2026-12-23** (package SRF-VSX-1) — selected from the options below; it stands until the
 owner objects. Built: `JSONObject` of [json.go](../../internal/formats/untrusted/json.go), on the standard library's `encoding/json/jsontext`.
-Used by `package.json` of a `.vsix` ([formats/vsx.md](formats/vsx.md) Q-VSX-118).
+Used by `package.json` of a `.vsix` ([formats/vsx.md](formats/vsx.md) Q-VSX-118) and by `index.json` and an upstream's record of a conda
+package ([formats/conda.md](formats/conda.md) Q-CONDA-76, Q-CONDA-77).
 
 Context: `encoding/json` takes `Publisher` for `publisher` and the last of two members. A client in JavaScript or Python reads exact
 names, so a document could name one thing to Quader and another to the client (SR-238).
@@ -20663,6 +20666,26 @@ bytes and `swc`'s 10.3 MB, so a remote of crates.io refused `swc_core`.
 **Choice:** (a). The bytes are what is left to hold: the lines are parts of the document and not copies, a fill charges the document and
 what it keeps of it to the replica's memory (Q-ARCH-1566), and a file above the bound is refused with the key `upstream_document_bytes`.
 **Applied in the spec:** [formats/cargo.md](formats/cargo.md) R-CARGO-001.
+
+### Q-ARCH-1593 · A foreign JSON value Quader passes on is refused where two parsers read it differently
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-CONDA-1) — selected from the options below; it stands until the
+owner objects. Built: `CompactJSON` of [json.go](../../internal/formats/untrusted/json.go), on `encoding/json/jsontext`, a part of the
+standard library in Go 1.27.5 without an experiment flag. Used by the records of a conda channel ([formats/conda.md](formats/conda.md)
+Q-CONDA-76, Q-CONDA-77).
+
+Context: some formats write a value of an uploaded or an upstream's document into a document every client of the repository reads.
+`encoding/json` accepts, and `json.Compact` keeps, a text that is no UTF-8, half a surrogate pair and a name used twice; other parsers
+refuse the whole document or take the other of two members (SR-022, SR-194).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A second reader refuses the three at every level and names the place (chosen) | What Quader writes is one document to every reader; the publisher learns the member | A caller has to use it |
+| (b) `UnmarshalJSON` refuses them for all of its callers | One place | Refuses documents of upstreams that every client reads; most callers only show what they read (Q-ARCH-1587) |
+| (c) The value decoded and written again | Nothing is refused | The value changes in silence: U+FFFD for a byte, one of two members gone, a large number rounded |
+
+**Choice:** (a). `UnmarshalJSON` says in its comment what it does not promise and who must not use it.
+**Applied in the spec:** R-ARCH-028; [formats/conda.md](formats/conda.md) R-CONDA-004, R-CONDA-005, R-CONDA-007.
 
 ## What this does not cover
 

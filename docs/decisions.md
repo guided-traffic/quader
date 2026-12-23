@@ -17604,10 +17604,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-478 questions on [spec/architecture.md](spec/architecture.md).
+479 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 478 questions</summary>
+<summary>Q-ARCH: 479 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18089,6 +18089,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1588](spec/architecture.md#q-arch-1588--a-remote-reads-100000-lines-of-a-gems-or-a-crates-index-file-and-50000-versions-of-a-pub-listing) | A remote reads 100,000 lines of a gem's or a crate's index file and 50,000 versions of a pub listing | Decided by the development agent on 2026-12-23 | (a) 100,000 lines and 50,000 versions, constants | — |
 | [Q-ARCH-1589](spec/architecture.md#q-arch-1589--a-packages-parsed-version-list-is-not-kept-between-requests) | A package's parsed version list is not kept between requests | Decided by the development agent on 2026-12-23 | (a) Read it at each request | — |
 | [Q-ARCH-1590](spec/architecture.md#q-arch-1590--a-cargo-remote-reads-an-index-file-of-up-to-64-mib) | A Cargo remote reads an index file of up to 64 MiB | Decided by the development agent on 2026-12-23 | (a) 64 MiB, as a RubyGems remote | — |
+| [Q-ARCH-1593](spec/architecture.md#q-arch-1593--a-foreign-json-value-quader-passes-on-is-refused-where-two-parsers-read-it-differently) | A foreign JSON value Quader passes on is refused where two parsers read it differently | Decided by the development agent on 2026-12-23 | (a) A second reader refuses the three at every level and names the place | — |
 
 </details>
 
@@ -19484,10 +19485,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-71 questions on [spec/formats/conda.md](spec/formats/conda.md).
+73 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 71 questions</summary>
+<summary>Q-CONDA: 73 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19522,7 +19523,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-29](spec/formats/conda.md#q-conda-29--msgpack-is-read-and-written-by-quaders-own-code-in-untrusted) | msgpack is read and written by Quader's own code in `untrusted` | Decided by the development agent on 2026-12-17 | (a) A reader that checks the whole document once (size, nesting, number of values, every declared length against what is left) and then reads it as a cursor, and a writer of the shortest encodings; a JSON value converted with its members in their order and its numbers as Python's `json` reads them; the bounds `Limits.JSONDepth` and `JSONMembers` | — |
 | [Q-CONDA-30](spec/formats/conda.md#q-conda-30--the-built-classic-index-is-merged-in-two-passes-over-each-member) | The built classic index is merged in two passes over each member | Decided by the development agent on 2026-12-17 | (a) Two passes per member in resolution order: names and `.tar.bz2` records, then `.conda` records; the records in the members' order | — |
 | [Q-CONDA-31](spec/formats/conda.md#q-conda-31--quaders-shards-and-shard-index-are-canonical-sorted-keys-removed--the-states-time) | Quader's shards and shard index are canonical: sorted keys, `removed: []`, the state's time | Decided by the development agent on 2026-12-17 | (a) The index's, its info's and the shard's keys sorted, a record's members sorted (R-CONDA-005), records sorted by file name, `packages`, `packages.conda` and `removed: []` always, `created_at` the caller's time of the state, zstd level 3 in one frame | — |
-| [Q-CONDA-32](spec/formats/conda.md#q-conda-32--the-classic-index-is-read-by-a-streaming-scanner-of-quaders-own) | The classic index is read by a streaming scanner of Quader's own | Decided by the development agent on 2026-12-17 | (a) A scanner that finds each value's end within its bound, keeps a record at most 256 KiB, compacts it with the standard library (which checks it) and passes over every other member without keeping it | — |
+| [Q-CONDA-32](spec/formats/conda.md#q-conda-32--the-classic-index-is-read-by-a-streaming-scanner-of-quaders-own) | The classic index is read by a streaming scanner of Quader's own | Decided by the development agent on 2026-12-17 | (a) A scanner that finds each value's end within its bound, keeps a record at most 256 KiB, compacts it with `untrusted.CompactJSON` (which checks it) and passes over every other member without keeping it | — |
 | [Q-CONDA-33](spec/formats/conda.md#q-conda-33--a-version-is-one-name-and-version-each-package-file-of-it-is-a-file-of-the-version) | A version is one name and version; each package file of it is a file of the version | Decided by the development agent on 2026-12-17 | (a) The version is the name and version; each file links to it; `VersionFetch` `FetchAnyFile`; the subdir, build, build number and `noarch` are the file's properties (`FileProperties`) | — |
 | [Q-CONDA-34](spec/formats/conda.md#q-conda-34--a-record-is-the-items-row-shards-and-the-revision-are-the-repositorys) | A record is the item's row; shards and the revision are the repository's | Decided by the development agent on 2026-12-17 | (a) `conda_records` keyed by the item, `ON DELETE CASCADE` from `items`, with a `state` live or trashed; `conda_shards` and `conda_index_revisions` keyed by the repository with a foreign key, and both named in the purge function | — |
 | [Q-CONDA-35](spec/formats/conda.md#q-conda-35--a-local-shard-is-served-from-its-row-as-computed-private-and-immutable) | A local shard is served from its row as `Computed`, private and immutable | Decided by the development agent on 2026-12-17 | (a) `Computed`, the body from the row, `Cache-Control: private, max-age=31536000, immutable`, the strong `ETag` `"<hex>"` and `304` | — |
@@ -19562,6 +19563,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-73](spec/formats/conda.md#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels) | The setup names a preset only while it is on, each name in `custom_channels` | Decided by the development agent on 2026-12-18 (the rework of CONDA-13, at the orchestrator's decision that a snippet points a client at a preset only where the preset is on) | (a) For each of `conda-forge` and `bioconda` whose preset is on: conda's and mamba's `custom_channels` at the project upstream, mamba's `mirrored_channels` of conda-forge, pixi's `[mirrors]`; a preset that is off is named nowhere | [ADR-717](#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name) |
 | [Q-CONDA-74](spec/formats/conda.md#q-conda-74--a-virtual-decides-its-members-for-a-caller-whose-read-depends-on-the-name-anywhere-in-each-member) | A virtual decides its members for a caller whose read depends on the name anywhere in each member | Decided by the development agent on 2026-12-18 (package CONDA-VN) | (a) The format marks the plan; the engine decides a member's read and fill of a path in no package anywhere in it, and the format filters each member's names as the member does | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 | [Q-CONDA-75](spec/formats/conda.md#q-conda-75--the-resolution-explanation-of-an-index-or-a-shard-decides-the-members-as-the-request-does) | The resolution explanation of an index or a shard decides the members as the request does | Decided by the development agent on 2026-12-18 (package CONDA-VN) | (a) `Classify` says it: `PathInfo.NameFiltered`, read where a descriptor is built | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
+| [Q-CONDA-76](spec/formats/conda.md#q-conda-76--a-file-is-refused-when-a-member-of-its-indexjson-would-reach-clients-as-something-they-read-differently) | A file is refused when a member of its `index.json` would reach clients as something they read differently | Decided by the development agent on 2026-12-23 (package SRF-CONDA-1) | (a) A text that is no UTF-8, half a surrogate pair, a member named twice and a member the clients type of another kind refuse the file; `url`, `urls` and `fn` are left out; every other member is kept | — |
+| [Q-CONDA-77](spec/formats/conda.md#q-conda-77--a-record-whose-members-do-not-say-what-its-file-name-says-is-left-out-and-counted) | A record whose members do not say what its file name says is left out and counted | Decided by the development agent on 2026-12-23 (package SRF-CONDA-1) | (a) `name`, `version` and `build`, and `subdir` and `fn` where present, are compared by their exact names; a record that differs is left out and counted | — |
 
 </details>
 

@@ -72,6 +72,6 @@ lists every code.
 | Code | Means |
 |---|---|
 | `credentials_required`, `invalid_token` | no `~/.netrc` line for the host, or a token that is unknown, expired or revoked |
-| `conda_invalid_package` | the file is no conda package, or its `index.json` contradicts its path |
+| `conda_invalid_package` | the file is no conda package, or its `index.json` contradicts its path or holds a member that clients cannot read; the answer names it |
 | `conda_file_exists` | the channel holds this file name with other bytes: publish a new build number |
 | `upstream_integrity_mismatch` | the upstream sent a file whose `sha256` or size is not its record's; nothing was kept |

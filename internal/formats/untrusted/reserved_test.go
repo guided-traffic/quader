@@ -153,3 +153,37 @@ func TestR_ARCH_028_JSONObject(t *testing.T) {
 	_, err := untrusted.JSONObject([]byte(`{"a":[[]]}`), untrusted.Limits{JSONDepth: 2})
 	wantKind(t, err, errs.TooLarge)
 }
+
+// R-ARCH-028: CompactJSON returns a value without white space, its texts and numbers as written, and refuses, at every level, what two
+// parsers read differently; the refusal says where. Unit, documents of bytes.
+func TestR_ARCH_028_CompactJSON(t *testing.T) {
+	for _, c := range []struct{ name, doc, want, says string }{
+		{name: "white space", doc: " { \"b\" : [ 1.50 , -0, 1e999 ] ,\n\"a\" : \"x y\" } ", want: `{"b":[1.50,-0,1e999],"a":"x y"}`},
+		{name: "names in two cases", doc: `{"a":1,"A":2}`, want: `{"a":1,"A":2}`},
+		{name: "a whole surrogate pair and other escapes", doc: `"\ud83d\ude00\u0061<\/"`, want: `"\ud83d\ude00\u0061<\/"`},
+		{name: "UTF-8", doc: `["ü 😀"]`, want: `["ü 😀"]`},
+		{name: "null", doc: ` null`, want: `null`},
+		{name: "a name twice", doc: `{"a":1,"a":1}`, says: `names "/a" twice`},
+		{name: "a name twice below", doc: `{"a":[{"b":1,"c":2,"b":3}]}`, says: `names "/a/0/b" twice`},
+		{name: "a name twice by escape", doc: `{"a":1,"\u0061":1}`, says: `names "/a" twice`},
+		{name: "a byte 0xFF", doc: "{\"a\":{\"b\":\"\xff\"}}", says: `at "/a/b"`},
+		{name: "a byte 0xFF in a name", doc: "{\"\xff\":1}", says: "no UTF-8"},
+		{name: "half a surrogate pair", doc: `["a","\udc00"]`, says: `at "/1"`},
+		{name: "half a surrogate pair before another escape", doc: `"\ud800\u0061"`, says: "half a surrogate pair"},
+		{name: "no JSON", doc: `{"a":tru}`, says: "not valid JSON"},
+		{name: "cut off", doc: `{"a":1`, says: "not valid JSON"},
+		{name: "nothing", doc: ``, says: "not valid JSON"},
+		{name: "data behind it", doc: `{} {}`, says: "not valid JSON"},
+	} {
+		in := []byte(c.doc)
+		got, err := untrusted.CompactJSON(in, untrusted.Limits{})
+		if string(got) != c.want || c.want != "" && err != nil || string(in) != c.doc {
+			t.Errorf("%s: %q, %v, want %q", c.name, got, err, c.want)
+		}
+		if c.want == "" && (!untrusted.IsRefused(err) || !strings.Contains(err.Error(), c.says)) {
+			t.Errorf("%s: %v, want a refusal that says %q", c.name, err, c.says)
+		}
+	}
+	_, err := untrusted.CompactJSON([]byte(`[[[]]]`), untrusted.Limits{JSONDepth: 2})
+	wantKind(t, err, errs.TooLarge)
+}

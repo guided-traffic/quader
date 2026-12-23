@@ -84,6 +84,10 @@ requirement names.
 | conda-forge's `copernicusmarine-extra-2.5.3-pyhd8ed1ab_0.conda` (12,315 bytes) and `django-fsm-log-6.0.0-pyhd8ed1ab_0.tar.bz2` (16,914 bytes) of `noarch`, read by Quader's reader: the records' `name`, `version`, `build`, `build_number`, `depends`, `license`, `noarch`, `subdir`, `timestamp`, `md5`, `sha256` and `size` equal conda-forge's `repodata.json` | [V-live] 2026-12-17 | R-CONDA-004, R-CONDA-005 |
 | conda-index 0.13.0 leaves `arch`, `binstar`, `has_prefix`, `machine`, `mtime`, `operatingsystem`, `platform`, `requires_features`, `target-triplet` and `ucs` of `index.json` out of a record and writes `md5`, `sha256` and `size` itself; conda-forge's noarch `repodata.json` names `arch` and `platform` in 2,936 of its 406,250 records | [V-doc] conda-index `index/cache.py` (`filter_fields`); [V-live] 2026-12-17 | R-CONDA-005 |
 | conda-forge's record of `django-fsm-log-6.0.0-pyhd8ed1ab_0.tar.bz2` names `license_family`, which the file's `index.json` does not hold and conda-index does not write: the channel adds it to its index [I] | [V-live] 2026-12-17 | R-CONDA-005 |
+| A classic index that holds one text that is no UTF-8 is refused whole by conda 26.9.4 (`UnicodeDecodeError`), mamba 2.9.0 and pixi 0.87.0: no package of the subdir can be installed | [V-run] 2026-12-23 | R-CONDA-005, Q-CONDA-76 |
+| pixi 0.87.0 types a record's members: with half a surrogate pair in one, a known member twice, a text for `timestamp`, a time past the year 9999, `null` for a list or another wrong kind it reads no record of that package's name ("failed to extract repodata records"); the channel's other names stay readable, and conda and mamba read all of them | [V-run] 2026-12-23 | R-CONDA-004, Q-CONDA-76, H-4955 |
+| Of a record's `name` used twice, conda 26.9.4 and mamba 2.9.0 take the first, conda with `--solver classic` the last, and pixi 0.87.0 refuses the record; none of them reads `Name` | [V-run] 2026-12-23 | R-CONDA-018, Q-CONDA-77 |
+| conda-forge (`linux-64`, `noarch`), bioconda (`linux-64`, `noarch`) and Anaconda's `main` (`linux-64`, `noarch`, `osx-64`, `win-64`), `r` (`linux-64`, `noarch`) and `msys2` (`win-64`, `noarch`): of 1,901,239 records none holds a name twice, a text that is no UTF-8, a typed member of another kind, `url` or `urls`, or another `name`, `version`, `build`, `subdir` or `fn` than its file name's | [V-live] 2026-12-23 | Q-CONDA-76, Q-CONDA-77 |
 | Python's `tarfile` (3.14.10, under conda-package-handling 2.6.0) writes the second path of one file as a hard link entry after the first. conda-package-handling writes `info/` first, so in a `.tar.bz2` a content file that is one with a file of `info/` is the link, after `info/`; a `.conda`'s two tars hold no link between them; two files of `info/` that are one are a link inside `info/` in both forms. conda-package-handling extracts every such file | [V-run] | R-CONDA-004, H-4053 |
 
 ## The format
@@ -233,7 +237,8 @@ Quader reads a package file it stores (an upload, a remote's fill, a copy) with 
   beside `info/index.json` included), a name outside the package, a hard link and a link out of the package are refused (H-4053).
 - **What it checks**: `index.json` names `name`, `version`, `build`, `build_number` (an integer from 0) and `subdir`, each valid by
   R-CONDA-003; `depends` and `constrains` are lists of strings and `license` a string where present; `noarch` is read as conda's
-  `NoarchType` (`python`, `generic`, `true` as `generic`, `false` or null as none). The file name is `<name>-<version>-<build>` and the
+  `NoarchType` (`python`, `generic`, `true` as `generic`, `false` or null as none). The other members the clients' readers type are of
+  their kind (R-CONDA-005), and no member of `index.json` or `run_exports.json` is one two parsers read differently (Q-CONDA-76). The file name is `<name>-<version>-<build>` and the
   extension of the file; `subdir` is the subdir of the path; a file whose `noarch` is set lies in `noarch`.
 - **A file Quader cannot read** is `400 conda_invalid_package` with the reason at the upload and `502` at a remote's fill; a cancelled
   read and a failure of the store pass through as they are.
@@ -259,7 +264,23 @@ The record of a file is what the indexes list for it (CEP-36): the members of `i
 `build`, `build_number`, `depends`, `constrains`, `license`, `license_family`, `noarch`, `subdir`, `timestamp`, `track_features`,
 `features`, `python_site_packages_path` and every other member) but the ten that conda's indexer leaves out (`arch`, `platform`,
 `has_prefix`, `mtime` and six more, conda-index 0.13.0 [V-doc]), and Quader's own `md5`, `sha256` and `size` of the bytes it stored. A
-member `index.json` names for these three, or for `run_exports`, is replaced (Q-CONDA-27).
+member `index.json` names for these three, or for `run_exports`, is replaced (Q-CONDA-27); `url`, `urls` and `fn`, which would name another
+address or file than Quader's, are left out (Q-CONDA-76).
+
+The record joins an index every client of the channel reads, so a file is refused (`400 conda_invalid_package`, with the member's place)
+when `index.json` or `run_exports.json` holds, at any depth, a text that is no UTF-8, half a surrogate pair or a member named twice, or
+when `index.json` holds one of these optional members in another kind; one of them that is `null` is left out:
+
+| Member | Kind |
+|---|---|
+| `depends`, `constrains`, `purls`, `flags` | a list of strings |
+| `track_features` | a string or a list of strings |
+| `extra_depends` | an object of lists of strings |
+| `license_family`, `features`, `python_site_packages_path` | a string |
+| `timestamp` | an integer from 0, in milliseconds, before the year 9999 |
+| `legacy_bz2_md5`, `legacy_bz2_size` | an MD5 in hex, an integer from 0 |
+
+Any other member is kept, whatever its kind (H-4955).
 
 | Form | `run_exports` (CEP-21) | `md5`, `sha256` | Used by |
 |---|---|---|---|
@@ -280,7 +301,7 @@ Acceptance criteria:
 
 - Unit (`conda/condapkg`): a record from an `index.json` with `md5` set by the file, replaced; `run_exports` in the stored and the shard's
   record and not in the classic one; the same bytes from members in another order; the stored record read back; a record above 64 KiB
-  refused.
+  refused; each of the three faults and each kind above refused with the member named; `url`, `urls`, `fn` and a typed `null` left out.
 
 ### R-CONDA-006 · The sharded index
 Priority: **P2** · Covers: PKG-CONDA-009
@@ -344,7 +365,8 @@ conda before 26.5.0, mamba and pixi with shards switched off, and tools that rea
   record; every `.tar.bz2` record before the first `.conda` one.
 - **Read by a streaming reader** (Q-CONDA-32): a remote's stored index and a member's index in a build are read one record at a time,
   never whole: at most R-ARCH-028's `StreamBytes`, a record at most 256 KiB as written (H-4055), nested no deeper than `JSONDepth`, each
-  record compacted on the way so that only valid JSON leaves the reader; members other than `info`, `packages` and `packages.conda` are
+  record compacted on the way so that only JSON every parser reads alike leaves the reader (Q-ARCH-1593: a document with another record is
+  refused whole); members other than `info`, `packages` and `packages.conda` are
   passed over. conda-forge's noarch `repodata.json` of 2026-12-17 (202,459,665 bytes, 406,250 records, the largest 4,959 bytes compact)
   read in 1.5 s, measured once on one core of the development machine.
 - **Headers**: `Content-Type: application/json` (`application/zstd` for `.zst`), `Cache-Control: private, max-age=0, must-revalidate`, a
@@ -526,7 +548,7 @@ Status: **Built** (CONDA-7): [remote_fill.go](../../../internal/formats/conda/re
 
 - **Against its record** (Q-CONDA-10): before a fill the remote finds the file's record: the name of the file name (R-CONDA-003), that
   name's shard by the hash the stored shard index names (fetched if not stored), the record of the file in it; without a shard index, the
-  record in the stored classic index, read by a streaming scan. The record's `sha256` and `size` are the digests the fill is held to
+  record in the stored classic index, read by a streaming scan. The record's `sha256` and `size`, by these exact names, are the digests the fill is held to
   (`Digests`, `VerifyAnnouncedDigests`, R-REPO-041): a file whose bytes differ answers `502`, is not stored, and is the security event of
   an integrity mismatch.
 - **A file its upstream does not list** (a file conda-forge moved to a label, a lock file's URL of a file since removed) is fetched and
@@ -724,8 +746,9 @@ sequenceDiagram
   `.tar.bz2` records, the second writes its `.conda` records, so both sections are written without holding either. A name is the claiming
   member's, else the first member's whose subdir or `noarch` holds a record of it that the member delivers. The built index lists the
   records in the members' order, each as its member wrote it, compacted, a file name once. A record whose file name is no conda file name
-  (H-4054), or names another package than the record's `name` member, is left out: a client takes a record's name from that member, so
-  such a record would bring a name in from a member it does not come from. The merge holds the names met and a 128-bit hash of each file
+  (H-4054), or whose `name`, `version` or `build`, or `subdir` or `fn` where it has them, is not the file name's and the index's, is left
+  out (Q-CONDA-77): a client takes them from the members of these exact names, so such a record would bring a name in from a member it does
+  not come from, or a version the rules refuse. The merge holds the names met and a 128-bit hash of each file
   name written, never a record, within 500,000 names and 2,000,000 records [I] (conda-forge's noarch: 24,416 and 406,250 [V-live]); a
   merge past either fails, and the old build stays served.
 - **When**: a request reads the remote members' classic indexes through their engines, then the fingerprint of the members' stored
@@ -746,7 +769,8 @@ Acceptance criteria:
 - Integration (`condavirtual`): two first requests wait for one build and answer its bytes; the built index holds a name's records from
   one member; after a publish the old build is served while the next waits for the interval; after the interval a request builds again;
   the remote's classic index under a rule is its build. Unit (`conda/repodata`): the streaming merge over three members of a few records,
-  a name in `noarch` of the first, a claim, a member's rule, a file name twice, a record Quader cannot read. Unit (`conda`): the build's
+  a name in `noarch` of the first, a claim, a member's rule, a file name twice, a record Quader cannot read; a record with `name` twice,
+  `Name` beside `name`, another `version`, `build`, `subdir` or `fn`. Unit (`conda`): the build's
   choice over a local and a remote member's stored indexes; a local repository's reindex.
 
 ### R-CONDA-019 · Virtual: uploads go to the deploy target
@@ -1020,6 +1044,9 @@ list of what a version declares and R-SIG-044's row (CONDA-11, made).
   is never unpacked by the format.
 - **Credentials stay out of URLs**: the setup writes `.netrc` and pixi's credential store; conda's `/t/<token>/` path is no route, so a
   token never lands in an access log or a shell history through it (Q-CONDA-16).
+- **One document to every reader.** What an upload or an upstream writes into an index Quader builds is refused where two parsers would
+  read it differently (Q-CONDA-76, Q-CONDA-77): one package can neither make the channel's index unreadable for the others nor pass for
+  another name or version than the one the claims, the rules and the caller's read were asked about.
 - **Upstream bases are not followed blindly**: an upstream index that names files on another host gets them fetched only from a host the
   remote's `extraHosts` names (R-CONDA-012).
 
@@ -1372,7 +1399,7 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 | Option | For | Against |
 |---|---|---|
-| (a) Every member of `index.json` but the ten conda-index leaves out, compacted, keys sorted; `md5`, `sha256`, `size` and `run_exports` Quader's own; the members Quader uses checked by their kind (chosen) | Members a client reads that Quader does not know (`python_site_packages_path`, a later CEP's) reach it; the same record gives the same bytes on every replica | A member of the wrong kind that Quader does not check reaches the client as the file holds it |
+| (a) Every member of `index.json` but the ten conda-index leaves out, compacted, keys sorted; `md5`, `sha256`, `size` and `run_exports` Quader's own; the members Quader uses checked by their kind (chosen) | Members a client reads that Quader does not know (`python_site_packages_path`, a later CEP's) reach it; the same record gives the same bytes on every replica | A member of the wrong kind that Quader does not check reaches the client as the file holds it (narrowed by Q-CONDA-76; H-4955) |
 | (b) CEP-36's members alone, each checked | A schema Quader controls | A member a client needs is lost until Quader learns it |
 
 **Choice:** (a). A record of a real conda-forge file of each form equals conda-forge's in every member both name [V-live]; the members
@@ -1417,7 +1444,7 @@ linux-64 `repodata.json` is 483,915,216 bytes [V-live]; the merge must hold no m
 
 | Option | For | Against |
 |---|---|---|
-| (a) Two passes per member in resolution order: names and `.tar.bz2` records, then `.conda` records; the records in the members' order (chosen) | Nothing but names and hashes of file names held; no spool; one member at a time | Each member's index decompressed and read twice: conda-forge's noarch as the one member took 5.1 s of one core, measured once |
+| (a) Two passes per member in resolution order: names and `.tar.bz2` records, then `.conda` records; the records in the members' order (chosen) | Nothing but names and hashes of file names held; no spool; one member at a time | Each member's index decompressed and read twice: conda-forge's noarch as the one member took 5.1 s of one core, measured once; with Q-CONDA-77's reading 6.1 s against 4.6 s without it, `linux-64` 14.3 s against 10.4 s, measured in one run on 2026-12-23 |
 | (b) One pass per member, the `.conda` records spooled to a temporary file | One read per member | A spool of up to hundreds of MB per build, and a place to keep it |
 | (c) Every member open at once, a merge sorted by file name | A sorted index | A name's member is known only after every member was read: a pass for the names first anyway |
 
@@ -1443,14 +1470,14 @@ RFC 3339 [V-live]; a shard's name is the hash of its bytes, and a local's shard 
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
-Context: Go's `encoding/json` decoder holds a whole value before it decodes it, and `encoding/json/jsontext` needs `GOEXPERIMENT=jsonv2`
-in Go 1.27.5 [V]; a remote's stored classic index decompresses to half a gigabyte (R-CONDA-013).
+Context: Go's `encoding/json` decoder holds a whole value before it decodes it; `encoding/json/jsontext` is part of the standard library
+in Go 1.27.5 without an experiment flag [V], and its `ReadValue` buffers a value of any size too; a remote's stored classic index decompresses to half a gigabyte (R-CONDA-013).
 
 | Option | For | Against |
 |---|---|---|
-| (a) A scanner that finds each value's end within its bound, keeps a record at most 256 KiB, compacts it with the standard library (which checks it) and passes over every other member without keeping it (chosen) | Nothing past a record is held; a value is bounded before it is buffered | A scanner Quader keeps |
+| (a) A scanner that finds each value's end within its bound, keeps a record at most 256 KiB, compacts it with `untrusted.CompactJSON` (which checks it) and passes over every other member without keeping it (chosen) | Nothing past a record is held; a value is bounded before it is buffered | A scanner Quader keeps |
 | (b) `json.Decoder.Token` and `Decode` per record | The standard library alone | A record or a member passed over is buffered whole, whatever its size |
-| (c) The `jsontext` package under the experiment flag | A tested streaming decoder | A build flag for one package, on an API that may still change |
+| (c) The decoder of `jsontext` | A tested streaming decoder | A record is buffered before its bound can refuse it |
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-007.
 
@@ -2099,6 +2126,44 @@ called both members of an index unreadable while the request used them.
 [authorization.md](../authorization.md) R-AUTHZ-009 rule 2, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-019's
 resolution explanation.
 
+### Q-CONDA-76 · A file is refused when a member of its `index.json` would reach clients as something they read differently
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-CONDA-1) — selected from the options below; it stands until the
+owner objects. It narrows Q-CONDA-27's accepted cost. Built: `ParseIndex` and `checkKinds` of
+[record.go](../../../internal/formats/conda/condapkg/record.go), on `untrusted.CompactJSON` (Q-ARCH-1593).
+
+Context: a member Quader did not know went byte for byte into the subdir's `repodata.json`, so whoever may deploy one name could make the
+index unreadable for all of them (SR-022): with one byte that is no UTF-8 in one record, conda, mamba and pixi install nothing from the
+channel [V-run]. A typed member of the wrong kind takes that package's name from pixi alone [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) A text that is no UTF-8, half a surrogate pair, a member named twice and a member the clients type of another kind refuse the file; `url`, `urls` and `fn` are left out; every other member is kept (chosen) | The index stays readable; the publisher learns the member; a member of a later CEP still reaches the client | An unknown member that a later client types is not checked (H-4955) |
+| (b) The members decoded and written again | Every upload passes | A changed value reaches the clients in silence, and a wrong kind still does |
+| (c) Only the members Quader knows | A schema Quader controls | Q-CONDA-27's (b): a member a client needs is lost until Quader learns it |
+
+**Choice:** (a). The kinds are those pixi 0.87.0 refused [V-run]: the eight members first planned, the elements of `depends` and `constrains`,
+and `legacy_bz2_md5` and `legacy_bz2_size`. `null` for a list, which it refuses as well, says nothing and is left out. No record of the
+five preset channels is refused by it [V-live]. **Applied in the spec:** R-CONDA-004, R-CONDA-005.
+
+### Q-CONDA-77 · A record whose members do not say what its file name says is left out and counted
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-CONDA-1) — selected from the options below; it stands until the
+owner objects. Built: `recordIdentity` of [merge.go](../../../internal/formats/conda/repodata/merge.go).
+
+Context: which member a name comes from, a remote's rules and a caller's read are decided on a record's file name, and a client reads the
+record's members. The merge compared the name alone and read it without regard to letter case, the last of two (SR-023): a record with
+`"name":"a","Name":"b"` under a file name of `b` passed and was `a` to every client [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `name`, `version` and `build`, and `subdir` and `fn` where present, are compared by their exact names; a record that differs is left out and counted (chosen) | H-4054's rule, widened; one bad record costs itself | Only the count shows it |
+| (b) The member's index is refused | Loud | One bad record of an upstream takes a whole channel away |
+
+**Choice:** (a). `Name` beside `name` is another member and is not refused: no client reads it. A record that names a member twice refuses the
+document (Q-ARCH-1593), since conda's two solvers take different ones [V-run]. A shard is held to its name whole (Q-CONDA-42), because its
+bytes cannot be changed. **Applied in the spec:** R-CONDA-018; H-4054.
+
 ## What this does not cover
 
 
@@ -2228,7 +2293,7 @@ tool that links files of `info/` to each other, or one that writes `info/` last.
 ### H-4054 · A record whose file name Quader cannot read is left out of a built index
 
 Component: the merge of R-CONDA-018 (Q-CONDA-30). Subject: a remote member whose upstream lists a file name outside CEP-26, or one whose
-record names another package. Live with CONDA-9. The record is counted and left out, so a client of the virtual does
+record names another package, version, build, subdir or file (Q-CONDA-77). Live with CONDA-9. The record is counted and left out, so a client of the virtual does
 not see the file. What makes it real: a channel older than CEP-26 (H-4052); conda-forge's noarch has no such file name [V-live].
 
 ### H-4055 · One record past 256 KiB fails the build of a classic index
@@ -2339,3 +2404,11 @@ Component: the version's attributes (R-CONDA-023, Q-CONDA-62). Subject: a versio
 The commit of a file with facts writes them over the version's; removing that file leaves them, and restoring an older one does not bring
 its own back. What makes it real: builds of one version whose summaries or licences differ; the next publish of the version writes them
 again.
+
+### H-4955 · A member Quader does not check can keep pixi from a package
+
+Component: the record of a file (R-CONDA-005, Q-CONDA-76). Subject: an uploaded `index.json` with a member of the right kind whose content a
+client refuses (a `purls` entry that is no package URL, a spec of `extra_depends` or `constrains` that is none, `noarch` as `Python`), or
+with an unknown member that a later client types. Live. pixi 0.87.0 then reads no record of that package's name [V-run]; the channel's other
+names, conda and mamba are not affected. What makes it real: a hand-written `index.json`, or a client that learns a member before Quader
+does.

@@ -4882,3 +4882,17 @@ A measurement, run once and not kept: a dry run of 2001 files in one request too
 off, and 25 to 36 s in a busier minute; the same dry run before the change took 19 to 39 s. The gates are 2.1 to 3.0 ms of each file with
 the malware protection on, about a sixth of the copy; the rest is the savepoint and the statements of each unit, as before. No e2e leg and
 no client image. With 25 formats nothing grows: the gates are the platform's, and one format's test shows a delivery rule.
+
+## 177. What one reading of a conda record adds (SRF-CONDA-1, 2026-12-23)
+
+A record of a conda channel is one document to every client (formats/conda.md Q-CONDA-76, Q-CONDA-77; architecture.md Q-ARCH-1593).
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_CompactJSON` | under 0.01 s | documents of a few bytes | none measurable |
+| Unit, `internal/formats/conda/condapkg` | `TestR_CONDA_005_WhatTwoReadersReadDifferentlyIsRefused`, `TestR_CONDA_005_WhatARecordKeepsAndLeavesOut` | under 0.01 s each | `index.json` files of about 100 bytes, one `.conda` of 1 KB | none measurable |
+| Unit, `internal/formats/conda/repodata` | `TestR_CONDA_018_ARecordIsHeldToItsFileName` | under 0.01 s | 15 indexes of about 100 bytes | none measurable |
+
+The runs with conda, mamba and pixi and the read of twelve public indexes were measurements, run once; nothing of them is kept. With 25
+formats nothing grows: `CompactJSON` is tested once, and a format that uses it adds a row to its own refusal table.

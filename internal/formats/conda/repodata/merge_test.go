@@ -45,7 +45,7 @@ func TestR_CONDA_018_TheMergeOfMembersByName(t *testing.T) {
 		entry{"tool-1.0-0.conda", rec("tool", "1.0")},   // the third member claims tool
 		entry{"blocked-1.0-0.conda", rec("blocked", "1.0")},
 		entry{"Not_A_File.conda", rec("x", "1")},
-		entry{"zlib-1.3-0.tar.bz2.conda", rec("zlib", "1.3")}, // a file name whose build holds a dot: a .conda
+		entry{"zlib-1.3-0.tar.bz2.conda", `{"build":"0.tar.bz2","name":"zlib","version":"1.3"}`}, // a file name whose build holds a dot: a .conda
 	)}
 	bio := &opener{doc: classic(t, "linux-64",
 		entry{"numpy-1.0-0.conda", rec("numpy", "1.0")}, // the second member has numpy
@@ -105,4 +105,39 @@ func TestR_CONDA_018_TheMergeOfMembersByName(t *testing.T) {
 			t.Fatalf("a cancelled merge: %v", err)
 		}
 	})
+}
+
+// TestR_CONDA_018_ARecordIsHeldToItsFileName: a client takes a record's name, version and build from its members, by their exact names,
+// so a merge takes a record only where these say what the file name says, and subdir and fn where the record has them; another is left
+// out and counted. A record that two readers read differently refuses the member's index: of a name used twice conda and mamba take the
+// first, conda's classic solver the last [V-run]. Unit tier, documents of about 200 bytes, microseconds.
+func TestR_CONDA_018_ARecordIsHeldToItsFileName(t *testing.T) {
+	for _, c := range []struct {
+		name, record        string
+		written, unreadable int
+		refused             bool
+	}{
+		{name: "the file name's", record: `{"name":"a","version":"1","build":"0"}`, written: 1},
+		{name: "with subdir and fn", record: `{"name":"a","version":"1","build":"0","subdir":"noarch","fn":"a-1-0.conda"}`, written: 1},
+		{name: "another Name beside it", record: `{"name":"a","Name":"b","version":"1","build":"0"}`, written: 1},
+		{name: "Name alone", record: `{"Name":"a","version":"1","build":"0"}`, unreadable: 1},
+		{name: "another name with the file name's Name", record: `{"name":"b","Name":"a","version":"1","build":"0"}`, unreadable: 1},
+		{name: "another version", record: `{"name":"a","version":"9","build":"0"}`, unreadable: 1},
+		{name: "no version", record: `{"name":"a","build":"0"}`, unreadable: 1},
+		{name: "another build", record: `{"name":"a","version":"1","build":"9"}`, unreadable: 1},
+		{name: "another subdir", record: `{"name":"a","version":"1","build":"0","subdir":"linux-64"}`, unreadable: 1},
+		{name: "another fn", record: `{"name":"a","version":"1","build":"0","fn":"b-1-0.conda"}`, unreadable: 1},
+		{name: "a name that is no text", record: `{"name":["a"],"version":"1","build":"0"}`, unreadable: 1},
+		{name: "name twice, the last the file name's", record: `{"name":"b","name":"a","version":"1","build":"0"}`, refused: true},
+		{name: "name twice, the first the file name's", record: `{"name":"a","\u006eame":"b","version":"1","build":"0"}`, refused: true},
+		{name: "a byte that is no UTF-8", record: "{\"name\":\"a\",\"version\":\"1\",\"build\":\"0\",\"x\":\"\xff\"}", refused: true},
+		{name: "half a surrogate pair", record: `{"name":"a","version":"1","build":"0","x":{"y":"\udc00"}}`, refused: true},
+	} {
+		doc := &opener{doc: []byte(`{"packages.conda":{"a-1-0.conda":` + c.record + `}}`)}
+		w := repodata.NewWriter(io.Discard, "noarch")
+		stats, err := repodata.Merge(context.Background(), w, []repodata.Member{{Open: doc.open}}, nil, untrusted.Limits{})
+		if c.refused != untrusted.IsRefused(err) || !c.refused && err != nil || stats != (repodata.MergeStats{Written: c.written, Unreadable: c.unreadable}) {
+			t.Errorf("%s: %+v, %v", c.name, stats, err)
+		}
+	}
 }

@@ -42,7 +42,7 @@ type MergeStats struct {
 	// Written is the records written.
 	Written int
 	// Unreadable is the records left out because their file name is no conda file name, names the other section's type, or another
-	// name than the record's name member.
+	// package file than the record's members (recordIdentity).
 	Unreadable int
 	// Duplicate is the records left out because the index already lists their file name.
 	Duplicate int
@@ -51,7 +51,7 @@ type MergeStats struct {
 // Merge writes the classic index of a virtual, or of a remote with rules, from its members' classic indexes (R-CONDA-018, Q-CONDA-30).
 // Each name comes whole from one member: the member claimed(name) names, when it names one, else the first member, in order, whose
 // subdir or noarch holds a record of the name it keeps. A member's records are written as its index holds them, compacted; a file
-// name the index already lists is written once, the first time.
+// name the index already lists is written once, the first time, and a record that is not of its file (recordIdentity) not at all.
 //
 // The merge streams: the first pass over each member, in order, learns its names and writes its .tar.bz2 records, the second writes
 // its .conda records, so a member's index is read twice and never held; what the merge holds is a name's first member and the hashes
@@ -139,7 +139,7 @@ func (m *merge) entry(i int, t condapkg.Type, learn bool, e Entry) error {
 	if e.Type != t || m.owner(f.Name) != i {
 		return nil
 	}
-	if recordName(e.Record) != f.Name {
+	if !recordIdentity(e, f, m.w.subdir) {
 		m.stats.Unreadable++
 		return nil
 	}
@@ -169,14 +169,28 @@ func (m *merge) meet(name string, i int) error {
 	return nil
 }
 
-// recordName is the name member of a record, "" when it names none. A client reads a record's name from this member, not from its file
-// name, so a record whose two names differ would bring a name into the index from a member the name does not come from.
-func recordName(record []byte) string {
-	var r struct {
-		Name string `json:"name"`
+// recordIdentity is whether a record is of the file it stands under: its name, version and build are the file name's, and its subdir and
+// fn, where it has them, the index's and the file's. A client takes these from the members of these exact names, not from the file name,
+// and every decision about a record (the member its name comes from, the rules, a caller's read) is taken on the file name (Q-CONDA-77).
+func recordIdentity(e Entry, f condapkg.FileName, subdir string) bool {
+	members, err := untrusted.JSONObject(e.Record, untrusted.Limits{})
+	if err != nil {
+		return false
 	}
-	_ = json.Unmarshal(record, &r) // the reader compacted the record, so it is JSON; a name of another kind is no name
-	return r.Name
+	for _, m := range []struct {
+		name, want string
+		required   bool
+	}{{"name", f.Name, true}, {"version", f.Version, true}, {"build", f.Build, true}, {"subdir", subdir, false}, {"fn", e.File, false}} {
+		raw, present := members[m.name]
+		if !present && !m.required {
+			continue
+		}
+		var got *string
+		if json.Unmarshal(raw, &got) != nil || got == nil || *got != m.want {
+			return false
+		}
+	}
+	return true
 }
 
 // owner is the member a name comes from: the claiming member, else the first that holds it.

@@ -103,8 +103,14 @@ type infoFiles struct {
 	index, runExports, about []byte
 }
 
-// keep takes the content of an info file the reader found, checked as a JSON object within l.
+// keep takes the content of an info file the reader found, checked as a JSON object within l; run_exports.json, which goes into the
+// shard every client reads, as one two parsers read alike.
 func (fs *infoFiles) keep(name string, data []byte, l untrusted.Limits) error {
+	if name == runExportsJSON {
+		doc, err := compactObject(name, data, l)
+		fs.runExports = doc
+		return err
+	}
 	var obj map[string]json.RawMessage
 	if err := untrusted.UnmarshalJSON(data, l, &obj); err != nil || obj == nil {
 		return invalid("%s is not a JSON object", name)
@@ -112,8 +118,6 @@ func (fs *infoFiles) keep(name string, data []byte, l untrusted.Limits) error {
 	switch name {
 	case indexJSON:
 		fs.index = data
-	case runExportsJSON:
-		fs.runExports = compact(data)
 	case aboutJSON:
 		fs.about = data
 	}

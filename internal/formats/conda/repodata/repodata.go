@@ -30,6 +30,7 @@ const (
 // adds its rows sorted by file name).
 type Writer struct {
 	w       io.Writer
+	subdir  string
 	section condapkg.Type
 	empty   bool
 	closed  bool
@@ -38,7 +39,7 @@ type Writer struct {
 
 // NewWriter starts a classic index of subdir on w.
 func NewWriter(w io.Writer, subdir string) *Writer {
-	cw := &Writer{w: w, section: condapkg.TarBz2, empty: true}
+	cw := &Writer{w: w, subdir: subdir, section: condapkg.TarBz2, empty: true}
 	cw.write(`{"info":{"subdir":`, jsonString(subdir), `},"packages":{`)
 	return cw
 }
@@ -111,9 +112,9 @@ type Info struct {
 // Reader reads a classic repodata.json as a stream (R-CONDA-007, Q-CONDA-32): one record at a time, never the document. It reads at
 // most l.StreamBytes of the stream; a member's name is at most 1 KiB, the info at most 64 KiB, a record at most MaxRawRecordBytes as
 // written and nested no deeper than l.JSONDepth. Members other than info, packages and packages.conda are passed over without being
-// kept. A record is a JSON object, compacted on the way, so a record that is no valid JSON never leaves the reader. A document that is
-// not such JSON, or names info, packages or packages.conda twice, is Refused; a bound crossed is TooLarge; a failure of the stream
-// passes through.
+// kept. A record is a JSON object, compacted on the way (untrusted.CompactJSON), so a record that is no valid JSON, or that two parsers
+// read differently, never leaves the reader. A document that is not such JSON, or names info, packages or packages.conda twice, is
+// Refused; a bound crossed is TooLarge; a failure of the stream passes through.
 type Reader struct {
 	br      *bufio.Reader
 	lim     untrusted.Limits
@@ -235,11 +236,17 @@ func (r *Reader) record() (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-	var b bytes.Buffer
-	if json.Compact(&b, raw) != nil || b.Len() == 0 || b.Bytes()[0] != '{' {
+	rec, err := untrusted.CompactJSON(raw, r.lim)
+	if err != nil {
+		if e, ok := errs.As(err); ok && untrusted.IsRefused(err) {
+			return Entry{}, untrusted.Refused(fmt.Sprintf("the record of %q in the classic index: %s", file, e.Detail), errs.WithCause(err))
+		}
+		return Entry{}, err
+	}
+	if rec[0] != '{' {
 		return Entry{}, untrusted.Refused(fmt.Sprintf("the record of %q in the classic index is not a JSON object", file))
 	}
-	return Entry{Type: r.section, File: file, Record: b.Bytes()}, nil
+	return Entry{Type: r.section, File: file, Record: rec}, nil
 }
 
 // end reads past the document's '}': only white space may follow.

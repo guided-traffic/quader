@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -778,14 +779,21 @@ func classicRecord(ctx context.Context, rq *formats.Request, cp condaPath) (file
 	}
 }
 
-// classicFacts reads a classic record's sha256 and size; a record without a sha256 of 64 hex digits leaves the file unlisted.
+// classicFacts reads a classic record's sha256 and size from the members a client reads (their exact names); a record without a sha256 of
+// 64 hex digits leaves the file unlisted.
 func classicFacts(record []byte) fileRecord {
-	var m struct {
-		SHA256 string `json:"sha256"`
-		Size   *int64 `json:"size"`
-	}
-	if untrusted.UnmarshalJSON(record, untrusted.DefaultLimits(), &m) != nil {
+	members, err := untrusted.JSONObject(record, untrusted.DefaultLimits())
+	if err != nil {
 		return fileRecord{}
+	}
+	var m struct {
+		SHA256 string
+		Size   *int64
+	}
+	for name, to := range map[string]any{"sha256": &m.SHA256, "size": &m.Size} {
+		if raw, ok := members[name]; ok && json.Unmarshal(raw, to) != nil {
+			return fileRecord{}
+		}
 	}
 	out := fileRecord{size: -1}
 	if m.Size != nil {

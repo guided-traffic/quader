@@ -149,6 +149,85 @@ func TestR_CONDA_005_TheIndexMembers(t *testing.T) {
 	wantRefused(t, err, "more than 65536")
 }
 
+// indexWith is an index.json of the five required members and member, written as given.
+func indexWith(member string) []byte {
+	return []byte(`{"name":"a","version":"1.0","build":"0","build_number":0,"subdir":"noarch",` + member + `}`)
+}
+
+// R-CONDA-005: what an index.json carries into the index every client of the channel reads is one thing to all of them. A text that is
+// no UTF-8, half a surrogate pair and a member named twice refuse the file at any level, in run_exports.json too, and the refusal names
+// the member; so does a member the clients' readers type that is of another kind. Microseconds; strings.
+func TestR_CONDA_005_WhatTwoReadersReadDifferentlyIsRefused(t *testing.T) {
+	for _, c := range []struct{ name, member, what string }{
+		{"a byte that is no UTF-8", "\"license_family\":\"M\xffT\"", `"/license_family"`},
+		{"a byte that is no UTF-8, below", "\"note\":{\"a\":[\"\xff\"]}", `"/note/a/0"`},
+		{"a name that is no UTF-8", "\"no\xffte\":1", "UTF-8"},
+		{"half a surrogate pair", `"license_family":"\ud800"`, `"/license_family"`},
+		{"half a surrogate pair in a name", `"\ud800":1`, "surrogate"},
+		{"a member twice", `"license":"MIT","license":"BSD"`, `"/license" twice`},
+		{"a member twice by escape", `"note":1,"\u006eote":2`, `"/note" twice`},
+		{"a member twice, below", `"note":{"a":1,"a":2}`, `"/note/a" twice`},
+
+		{"depends of a null", `"depends":[null]`, "depends"},
+		{"timestamp a text", `"timestamp":"1765929600000"`, "timestamp"},
+		{"timestamp a fraction", `"timestamp":1.5`, "timestamp"},
+		{"timestamp below zero", `"timestamp":-1`, "timestamp"},
+		{"timestamp of the year 9999", `"timestamp":253370764800000`, "timestamp"},
+		{"license_family a number", `"license_family":1`, "license_family"},
+		{"features a list", `"features":["a"]`, "features"},
+		{"python_site_packages_path a number", `"python_site_packages_path":1`, "python_site_packages_path"},
+		{"track_features a number", `"track_features":1`, "track_features"},
+		{"track_features of numbers", `"track_features":[1]`, "track_features"},
+		{"purls a text", `"purls":"pkg:pypi/a"`, "purls"},
+		{"flags of numbers", `"flags":[1]`, "flags"},
+		{"extra_depends a list", `"extra_depends":["a"]`, "extra_depends"},
+		{"extra_depends of texts", `"extra_depends":{"x":"a"}`, "extra_depends"},
+		{"legacy_bz2_md5 no digest", `"legacy_bz2_md5":"x"`, "legacy_bz2_md5"},
+		{"legacy_bz2_size a text", `"legacy_bz2_size":"1"`, "legacy_bz2_size"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := condapkg.ParseIndex(indexWith(c.member), untrusted.Limits{})
+			wantRefused(t, err, c.what)
+		})
+	}
+	info := infoOf(indexHello)
+	info[1].body = "{\"weak\":[\"\xff\"]}"
+	_, err := read(t, condaOf(t, "acme-hello-1.0.0-py_0", info), helloConda, "noarch")
+	wantRefused(t, err, `run_exports.json`)
+	wantRefused(t, err, `"/weak/0"`)
+}
+
+// R-CONDA-005: a record names no address and no file name of the uploader's (url, urls, fn), and a typed member that is null, which
+// pixi's reader refuses, is left out; every other member is kept, whatever its kind. Each such record is one document to every reader.
+// Microseconds; strings.
+func TestR_CONDA_005_WhatARecordKeepsAndLeavesOut(t *testing.T) {
+	digests := `"build_number":0,"md5":"9dd4e461268c8034f5c8564e155c67a6"`
+	for _, c := range []struct{ name, member, want string }{
+		{"another address and file name", `"url":"https://example.org/x.conda","urls":["https://example.org/x.conda"],"fn":"x.conda"`, digests},
+		{"null", `"depends":null,"constrains":null,"track_features":null,"purls":null,"flags":null,"extra_depends":null,"timestamp":null`, digests},
+		{
+			"the typed members", `"track_features":["a","b"], "timestamp":253370764799999, "purls":["pkg:pypi/a"], "flags":[], "extra_depends":{"x":["b >=1"]}`,
+			`"build_number":0,"extra_depends":{"x":["b >=1"]},"flags":[],"md5":"9dd4e461268c8034f5c8564e155c67a6"`,
+		},
+		{"other members", "\"b_note\":{\"a\": [1e999, \"\\ud83d\\ude00 \u00fc\"]},\"build_a\":null", "\"b_note\":{\"a\":[1e999,\"\\ud83d\\ude00 \u00fc\"]}"},
+	} {
+		ix, err := condapkg.ParseIndex(indexWith(c.member), untrusted.Limits{})
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		r, err := condapkg.Package{Index: ix}.NewRecord(digestsOf([]byte("x")))
+		if err != nil || !strings.Contains(string(r.ClassicJSON()), c.want) {
+			t.Errorf("%s: %s, %v, want %s in it", c.name, r.ClassicJSON(), err, c.want)
+		}
+		for _, form := range [][]byte{r.JSON(), r.ClassicJSON()} {
+			if _, err := untrusted.CompactJSON(form, untrusted.Limits{}); err != nil {
+				t.Errorf("%s: %v", c.name, err)
+			}
+		}
+	}
+}
+
 // FuzzR_CONDA_005_ParseRecord: whatever the bytes, a record that reads back writes the same bytes again.
 func FuzzR_CONDA_005_ParseRecord(f *testing.F) {
 	ix, _ := condapkg.ParseIndex([]byte(indexHello), untrusted.Limits{})

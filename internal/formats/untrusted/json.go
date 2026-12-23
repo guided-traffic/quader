@@ -67,7 +67,9 @@ func DecodeJSON(r io.Reader, l Limits, v any) error {
 	return UnmarshalJSON(data, l, v)
 }
 
-// UnmarshalJSON is DecodeJSON over bytes the caller already holds.
+// UnmarshalJSON is DecodeJSON over bytes the caller already holds. It reads as encoding/json does: a struct's field from a member of any
+// letter case, the last of two members of a name, U+FFFD for what is no UTF-8. A caller that decides an identity, a right or an address
+// on the result while a client reads the same bytes uses JSONObject and CompactJSON instead.
 func UnmarshalJSON(data []byte, l Limits, v any) error {
 	if err := CheckJSON(data, l); err != nil {
 		return err
@@ -122,4 +124,32 @@ func JSONObject(data []byte, l Limits, once ...string) (map[string]json.RawMessa
 		return nil, Refused("the document holds data after its first value")
 	}
 	return out, nil
+}
+
+// CompactJSON returns the JSON value data without white space, its texts and numbers as written, after CheckJSON, for a caller that
+// passes a foreign value on in a document of its own or decides on it (Q-ARCH-1593). It refuses, at every level, what two parsers read
+// differently: a text that is no UTF-8 or holds half a surrogate pair, and a name used twice. The refusal names the place.
+func CompactJSON(data []byte, l Limits) (json.RawMessage, error) {
+	if err := CheckJSON(data, l); err != nil {
+		return nil, err
+	}
+	// Compact allows what is refused here unless told otherwise.
+	v := jsontext.Value(data).Clone()
+	err := v.Compact(jsontext.AllowDuplicateNames(false), jsontext.AllowInvalidUTF8(false))
+	if err == nil {
+		return v, nil
+	}
+	at := ""
+	if se, ok := errors.AsType[*jsontext.SyntacticError](err); ok && se.JSONPointer != "" {
+		at = shorten(string(se.JSONPointer))
+	}
+	switch {
+	case !json.Valid(data): // encoding/json reads all that is refused below
+		return nil, Refused("the document is not valid JSON of the expected shape", errs.WithCause(err))
+	case errors.Is(err, jsontext.ErrDuplicateName):
+		return nil, Refused(fmt.Sprintf("the document names %q twice", at))
+	case at == "":
+		return nil, Refused("the document holds a text that is no UTF-8 or half a surrogate pair")
+	}
+	return nil, Refused(fmt.Sprintf("the document holds a text that is no UTF-8 or half a surrogate pair at %q", at))
 }
