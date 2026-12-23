@@ -1222,6 +1222,8 @@ The archive a client uploads, an upstream's archive that a fill inspects and the
 | Discovery document | 64 KiB | `ParseDiscovery` |
 | Documentation: a `DOCUMENTATION`/`EXAMPLES`/`RETURN` literal / a Python source read for it | 512 KiB / 2 MiB | `Inspect` (R-ANS-034) |
 | Documentation: YAML nodes / nesting / anchors, aliases, tags, merge keys | 20,000 / 24 / refused | `Inspect` (R-ANS-034) |
+| Documentation: YAML indicators of a text before its tree is built | twice its node bound: 40,000, of a changelog.yaml 200,000 ([Q-ANS-174](#q-ans-174--a-documentation-text-far-denser-in-yaml-than-its-node-bound-is-refused-before-its-tree-is-built)) | `Inspect` (R-ANS-034), `InspectFill` (R-ANS-053) |
+| Documentation: the fragments merged into one entry / into the entries of a version, as JSON | 1 MiB / 16 MiB | `Inspect` (R-ANS-051) |
 | Documentation: one stored entry / entries per version / stored bytes per version | 1 MiB / 5,000 / 16 MiB | publish, remote fill (R-ANS-033, R-ANS-035) |
 | Documentation: a README or Markdown file / files below `docs/` | 512 KiB / 64 | publish (R-ANS-034) |
 | Documentation: the stored `docs-blob/` document of a remote | 16 MiB (`MaxDocumentBytes`) | remote fill (R-ANS-035) |
@@ -1408,7 +1410,8 @@ decoded under bounds ([Q-ANS-58](#q-ans-58--the-generator-scans-the-python-sourc
   ([H-891](#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry)).
 - **Decoding.** The text of `DOCUMENTATION` and `RETURN` is YAML decoded into a node tree and walked, never into Go values, with the walker and the
   refusals of `meta/runtime.yml` (Q-ANS-30): an anchor, an alias, a tag or a merge key, more than 20,000 nodes or a nesting deeper than 24 makes
-  the entry `has_docs` false with the warning `docs_yaml_refused`. `EXAMPLES` stays a text. The result is shaped like the Galaxy's
+  the entry `has_docs` false with the warning `docs_yaml_refused`. A text with more than 40,000 YAML indicators is refused the same way
+  before its tree is built (Q-ANS-174). `EXAMPLES` stays a text. The result is shaped like the Galaxy's
   `doc_strings` (below): `doc.options` and `return` become lists of named objects, with `suboptions` and `contains` nested; keys not in the list of
   R-ANS-035 are dropped; scalar values keep their type (a default `1000` stays a number, `true` a boolean, a string a string).
 - **Short description.** `doc.short_description` as text, at most 300 characters, control characters removed; an entry without one has an empty
@@ -2102,7 +2105,12 @@ ansible-core 2.15.8, read; [Q-ANS-96](#q-ans-96--a-fragment-of-the-collection-is
   to the statements of the class body; an attribute built by an expression is not read. Its YAML is decoded under the same refusals.
 - **How it merges.** An option of both keeps the entry's place and the entry's members, with the members of the fragment's option it
   lacks; an option of the fragment alone is appended, in the fragment's order; attributes merge the same way; notes and see-also are
-  appended; requirements become the sorted union. Several fragments merge in the order named. The search finds a merged option.
+  appended; requirements become the sorted union. Several fragments merge in the order named, each once however often and in whichever
+  spelling the entry names it. The search finds a merged option.
+- **Bounds.** The merge stops before the fragment with which those of the entry pass 1 MiB of JSON, or those of all entries of the version
+  16 MiB, the bounds of what is stored (R-ANS-031); that fragment and those after it stay listed, and one warning `docs_fragment_not_read`
+  names the bound. A merge takes time in proportion to the fragments merged
+  ([Q-ANS-173](#q-ans-173--a-fragment-is-merged-once-per-entry-and-a-merge-past-the-bounds-of-the-entry-or-the-version-is-not-made)).
 - **What stays listed.** A fragment of `ansible.builtin` (by its full or its short name), of another collection, or one of the collection
   that cannot be read stays in `extends_documentation_fragment`, the list `extendsFragments` of R-ANS-036, which now means "not merged"
   only for these ([H-891](#h-891--fragments-of-ansiblebuiltin-and-of-other-collections-are-not-merged-into-a-generated-entry)). A fragment
@@ -2117,7 +2125,9 @@ Acceptance criteria:
   extends two fragments of its collection (one by an attribute) and `ansible.builtin.files` has the options, notes, requirements, see-also
   and attributes that `ansible-doc --json` of ansible-core 2.15.8 made of the same files (`ansible-doc-module.json`), without the options of
   `ansible.builtin.files`, which stays listed.
-- `TestR_ANS_051_AFragmentThatCannotBeReadStaysListed` and `TestR_ANS_051_OneFragmentServesManyEntries` (unit).
+- `TestR_ANS_051_AFragmentThatCannotBeReadStaysListed`, `TestR_ANS_051_OneFragmentServesManyEntries`,
+  `TestR_ANS_051_AFragmentNamedAgainIsMergedOnce`, `TestR_ANS_051_FragmentsPastTheBoundOfAnEntryOrAVersionStayListed` and
+  `TestR_ANS_051_ManyFragmentsOfOneEntryMergeInLinearTime` (unit).
 - `ansiblelocal` (integration): the operation answers the merged option and `extendsFragments` `[ansible.builtin.files]`.
 - Measured once, 2026-11-26, not a test: the generator over the 108 collections of the community package 8.7.0 merged every literal
   fragment its modules name; 96 references stayed unmerged because their attribute is computed (`amazon.aws.boto3`, `amazon.aws.tags.modules`)
@@ -2171,7 +2181,7 @@ the tree's group Documentation ([Q-ANS-98](#q-ans-98--the-changelog-is-read-from
   antsibull-changelog leaves out; Quader loses nothing), and the plugins (by type), modules and other objects (roles, playbooks) a release
   added, by their full names; `trivial_section_name` (`trivial`) is left out. At most 64 KiB of `changelogs/config.yaml` are read; one
   that cannot be read gives the defaults. Nothing is translated: the titles are in the language the collection's configuration writes
-  them, the page around them in the reader's (R-UI-008); `docgen.Version` 6 renders the stored changelogs again; else `CHANGELOG.md` at the root or in `docs/`, Markdown as it
+  them, the page around them in the reader's (R-UI-008); a raised `docgen.Version` renders the stored changelogs again; else `CHANGELOG.md` at the root or in `docs/`, Markdown as it
   is; else `CHANGELOG.rst` at the root or in `docs/`, shown as text and not rendered (R-ANS-039). These are the places Galaxy's importer
   looks for a changelog (`_check_collection_changelog` of galaxy-importer, read on 2026-11-26); the names are matched without regard to
   case, and of two of one kind the root's is read ([Q-ANS-144](#q-ans-144--a-changelog-in-docs-is-a-changelog-and-the-generator-version-is-4)).
@@ -2180,10 +2190,11 @@ the tree's group Documentation ([Q-ANS-98](#q-ans-98--the-changelog-is-read-from
 - **Untrusted.** An entry of changelog.yaml is escaped character by character, its reStructuredText literals become code spans and its
   `http`/`https` links links; the Markdown reaches the browser only through the README renderer and its sanitizer, the text in an escaped
   `pre` element.
-- **Bounds.** At most 4 MiB of a member are read and 100,000 YAML nodes decoded; the stored body is at most 512 KiB, cut after the last
+- **Bounds.** At most 4 MiB of a member are read and 100,000 YAML nodes decoded, and a text with more than 200,000 YAML indicators is
+  refused before its tree is built (Q-ANS-174); the stored body is at most 512 KiB, cut after the last
   whole version (or line) that fits, and `truncated` is set. A changelog.yaml beyond the read bound or refused is a warning, and the next
-  source is used. A changelog is never a reason to refuse a publish. The conversion is linear in the nodes: 20,000 categories of one
-  release convert in about 30 ms (a lookup per category took 71 s for 48,000).
+  source is used. A changelog is never a reason to refuse a publish. The conversion is linear in the bytes: 20,000 categories of one
+  release convert in about 30 ms, one URL of 4 MiB in about 110 ms.
 - **When it is read.** At a local publish (the generator) and at the fill of a remote's archive (`InspectFill`, the same pass under the
   bounds of R-ANS-031); the upstream's `docs-blob/` holds none. It is stored per version in `ansible_changelogs`, with a row of format
   `none` for an archive that has none; the reindex reads it again for a row of an older generator, for a remote from the cached archive
@@ -2198,7 +2209,8 @@ the tree's group Documentation ([Q-ANS-98](#q-ans-98--the-changelog-is-read-from
 Acceptance criteria:
 
 - `TestR_ANS_053_TheChangelogIsRenderedByVersionAndCategory`, `TestR_ANS_053_AChangelogIsRenderedWithTheTitlesItsConfigurationWrites`,
-  `TestR_ANS_053_TheChangelogsSourcesAndBounds`,
+  `TestR_ANS_053_TheChangelogsSourcesAndBounds`, `TestR_ANS_053_AURLWithTrailingParenthesesConvertsInLinearTime`,
+  `TestR_ANS_053_ACutChangelogKeepsItsValidPrefixInLinearTime`,
   `TestR_ANS_053_AChangelogReaderAloneReadsTheChangelogOfAnArchive` (unit, the generator); `TestR_ANS_053_APublishStoresTheChangelog…`,
   `TestR_ANS_053_TheFillOfARemotesArchiveReadsItsChangelog` (unit, the format); `TestR_ANS_053_AChangelogInReStructuredTextIsTextInAPreElement`
   (unit, the operation).
@@ -5008,6 +5020,56 @@ tombstone held, so an entry from before the backup clears no later tombstone. Th
 below the tombstone of a later deletion. **Measured** after the change on 28 sequences with the trash can on and 11 with it off, with a
 replay margin of 1 s and of 10 min: every version shows what the source showed, except those whose bytes the backup does not hold (two and
 four), whose numbers are free. Tests: R-ANS-029.
+
+### Q-ANS-173 · A fragment is merged once per entry, and a merge past the bounds of the entry or the version is not made
+
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the owner objects.
+**Built:** `mergeFragments`, `mergeFits` and `merging` of [fragments.go](../../../internal/formats/ansible/docgen/fragments.go). R-ANS-051.
+
+Context: notes and see-also were appended once per time a fragment was named, and the 1 MiB of an entry was compared after the merge. A
+module of a few KB that names one fragment thousands of times cost gigabytes (computed). Thousands of different small fragments cost time in the
+square of their number, since each merge copied what the entry held: 4,000 took 1.6 s.
+
+| How a repeated fragment reads | For | Against |
+|---|---|---|
+| **(a) Merged once per entry, by the fragment its name resolves to (chosen)** | Notes and see-also behave as options, attributes and requirements do; no reader wants a note twice | ansible-doc appends the notes of a name written twice, twice (from memory of its source, not run) |
+| (b) Merged each time, only bounded | As ansible-doc | Repetitions fill the entry's 1 MiB, and real fragments then stay out |
+| (c) The entry refused | Simplest | A slip of the author costs the page |
+
+**Choice:** (a), with each merge measured before it is made. The measure is the sum of the fragments' JSON, compared with the bounds of
+what is stored (R-ANS-031), so no bound is new. The sum overstates what a merge adds where the entry or an earlier fragment holds the same
+option, so an entry can lose a fragment with which it would still have fitted 1 MiB; the largest real entry is 59 KB. A fragment refused
+counts for the version as well, since it was read and is kept.
+
+### Q-ANS-174 · A documentation text far denser in YAML than its node bound is refused before its tree is built
+
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the owner objects.
+**Built:** `parseTree` of [shape.go](../../../internal/formats/ansible/docgen/shape.go) over
+[yamlscan.go](../../../internal/formats/yamlscan/yamlscan.go). R-ANS-034, R-ANS-052, R-ANS-053.
+
+Context: the nodes were counted in the finished tree, so 4 MiB of changelog could become more than a million nodes, some hundred
+megabytes, before it was refused. The scan of [Q-GEMS-34](rubygems.md#q-gems-34--the-specifications-yaml-tree-is-bounded-before-it-is-built)
+counts the bytes that may begin a node, those of prose too.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Refuse above twice the node bound (chosen)** | Room for the commas and colons of prose; the tree stays below about 30 MB for a plugin's text and 150 MB for a changelog (computed) | A second number |
+| (b) Refuse above the node bound, as RubyGems does | One number | An entry of a changelog has about three indicators per node, so a real one near its bound would be refused |
+| (c) The bound on the bytes only | Nothing to do | The tree of 4 MiB stays unbounded |
+
+**Choice:** (a). A refusal is the warning `docs_yaml_refused`: the entry is listed without documentation, a changelog.yaml gives way to the
+next source, and no publish is refused.
+
+### Q-ANS-175 · The generator takes no context
+
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. R-ANS-034.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `Build` takes no context (chosen)** | Its work is in proportion to bytes that R-ANS-031 bounds, so a deadline would stop nothing that a bound does not stop first | A new loop that is not linear would run to its end: the growth tests of `docgen` guard that |
+| (b) `Build(ctx, …)`, asked in every loop | Ends with its request | A parameter through a leaf package for work of at most seconds |
+
+**Choice:** (a).
 
 ## What this does not cover
 

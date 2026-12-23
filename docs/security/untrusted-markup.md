@@ -71,7 +71,7 @@ relative links go through a caller's rule is cached only when the caller names t
 | Converter before the renderer | Runs | Cost |
 |---|---|---|
 | The Ansible markup (`docgen.RenderMarkup`, `PlainText`) | at every read of an entry, at a publish for the search text | Linear, a few ms at its 64 KiB bound (R-ANS-039) |
-| A changelog.yaml to Markdown (`docgen/changelog.go`) | at a publish and at the fill of a remote's archive | Linear in its nodes, about 70 ms at the 100,000-node bound (R-ANS-053) |
+| A changelog.yaml to Markdown (`docgen/changelog.go`) | at a publish and at the fill of a remote's archive | Linear in its bytes, about 70 ms at the 100,000-node bound and 110 ms for one URL of 4 MiB (R-ANS-053) |
 
 ## What this does not cover
 

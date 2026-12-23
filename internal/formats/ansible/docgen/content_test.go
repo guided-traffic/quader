@@ -191,6 +191,67 @@ func TestR_ANS_051_OneFragmentServesManyEntries(t *testing.T) {
 	}
 }
 
+// TestR_ANS_051_AFragmentNamedAgainIsMergedOnce: a fragment of 50 notes that a module names 200 times, in both spellings of its name, gives 50
+// notes and one see-also, and no spelling of it stays listed; a foreign fragment named twice stays as written. Unit, under 10 KiB.
+func TestR_ANS_051_AFragmentNamedAgainIsMergedOnce(t *testing.T) {
+	names := strings.Repeat("acme.tools.conn, acme.tools.conn.documentation, ", 100)
+	set := build(t, docgen.DefaultLimits(), "", map[string]string{
+		"plugins/doc_fragments/conn.py": "class ModuleDocFragment:\n    DOCUMENTATION = r'''\noptions: {}\nnotes: [" + strings.Repeat("a note, ", 50) + "]\nseealso: [{module: x.y.z}]\n'''\n",
+		"plugins/modules/m.py":          "DOCUMENTATION = '''\nmodule: m\nextends_documentation_fragment: [files, " + names + "files]\n'''\n",
+	})
+	doc := docOf(t, entry(t, set, "module", "m"))
+	if notes, also := len(strs(doc["notes"])), len(doc["seealso"].([]any)); notes != 50 || also != 1 {
+		t.Errorf("%d notes and %d see-also, want 50 and 1", notes, also)
+	}
+	if got := strs(doc["extends_documentation_fragment"]); !reflect.DeepEqual(got, []string{"files", "files"}) || len(set.Warnings) != 0 {
+		t.Errorf("not merged = %v, warnings %v", got, set.Warnings)
+	}
+}
+
+// TestR_ANS_051_FragmentsPastTheBoundOfAnEntryOrAVersionStayListed: the fragments of an entry are merged in the order named until their sum
+// passes the bound of an entry, those of a version until it passes the bound of a version; the rest stays listed with one warning that
+// names the bound, and the entry keeps its documentation. Unit, under 25 KiB.
+func TestR_ANS_051_FragmentsPastTheBoundOfAnEntryOrAVersionStayListed(t *testing.T) {
+	frag := func(opt string, size int) string {
+		return "class ModuleDocFragment:\n    DOCUMENTATION = '''\noptions: {" + opt + ": {description: " + strings.Repeat("x", size) + "}}\n'''\n"
+	}
+	mod := func(names string) string {
+		return "DOCUMENTATION = '''\nmodule: m\nextends_documentation_fragment: [" + names + "]\n'''\n"
+	}
+	members := map[string]string{
+		"plugins/doc_fragments/one.py": frag("one", 2500), "plugins/doc_fragments/two.py": frag("two", 2500), "plugins/doc_fragments/tiny.py": frag("tiny", 1),
+		"plugins/modules/a.py": mod("acme.tools.one, acme.tools.two, acme.tools.one, acme.tools.tiny"),
+	}
+	check := func(set rows.DocSet, name string, options int, listed []string) {
+		t.Helper()
+		doc := docOf(t, entry(t, set, "module", name))
+		if got := strs(doc["extends_documentation_fragment"]); !reflect.DeepEqual(got, listed) || len(named(doc["options"])) != options {
+			t.Errorf("%s: not merged %v, %d options, want %v and %d", name, got, len(named(doc["options"])), listed, options)
+		}
+	}
+	warned := func(set rows.DocSet, path, bound string) {
+		t.Helper()
+		if len(set.Warnings) != 1 || set.Warnings[0].Code != docgen.CodeFragmentNotRead || set.Warnings[0].Path != path || !strings.Contains(set.Warnings[0].Message, bound) {
+			t.Errorf("warnings = %+v, want one of %q that names %q", set.Warnings, path, bound)
+		}
+	}
+	lim := docgen.DefaultLimits()
+	lim.Entry = 4 << 10
+	set := build(t, lim, "", members)
+	check(set, "a", 1, []string{"acme.tools.two", "acme.tools.tiny"})
+	warned(set, "plugins/modules/a.py", "bound of an entry")
+
+	lim = docgen.DefaultLimits()
+	lim.BytesPerVersion = 11 << 10
+	members["plugins/doc_fragments/two.py"] = frag("two", 8000)
+	members["plugins/modules/a.py"], members["plugins/modules/b.py"], members["plugins/modules/c.py"] = mod("acme.tools.one"), mod("acme.tools.one, acme.tools.two"), mod("acme.tools.tiny")
+	set = build(t, lim, "", members)
+	check(set, "a", 1, nil)
+	check(set, "b", 1, []string{"acme.tools.two"})
+	check(set, "c", 0, []string{"acme.tools.tiny"})
+	warned(set, "plugins/modules/b.py", "bound of a version")
+}
+
 // TestR_ANS_052_ARolesArgumentSpecsAreItsEntryPoints: the role's entry points are those ansible-doc reads, with their short description,
 // description and options, nested options included; the role's short description is main's; the search finds an entry point's option.
 // Unit, about a millisecond.

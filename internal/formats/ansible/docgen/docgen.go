@@ -9,7 +9,7 @@
 // three literals at once and dropped, so the memory held is the literals and the Markdown, not the sources. The Ansible markup of the prose is
 // converted by [RenderMarkup] when an answer is made; nothing stored is HTML.
 //
-// The package is a leaf: it imports the standard library, the rows leaf and the YAML module.
+// The package is a leaf: it imports the standard library, the leaves rows and yamlscan and the YAML module.
 package docgen
 
 import (
@@ -29,8 +29,9 @@ import (
 // of an option, version_added_collection and positional (R-ANS-049, R-ANS-050); 3 merges the collection's fragments, reads a role's
 // argument specs and the changelog (R-ANS-051 to R-ANS-053); 4 reads a changelog in docs/ as well (R-ANS-053, R-ANS-062); 5 warns of a
 // documentation string assigned a value it does not read (docs_not_read, Q-ANS-150); 6 renders changelog.yaml with the titles and the
-// order of changelogs/config.yaml (R-ANS-053, Q-ANS-98).
-const Version = 6
+// order of changelogs/config.yaml (R-ANS-053, Q-ANS-98); 7 merges a fragment once per entry and within the bounds of an entry and a version
+// (R-ANS-051, Q-ANS-173).
+const Version = 7
 
 // Limits are the bounds the generator reads under (R-ANS-031). A bound crossed drops that part, sets Truncated and adds a warning; it
 // never fails a publish (R-ANS-034).
@@ -127,7 +128,10 @@ type Generator struct {
 	cutPaths map[string]bool
 	// collection is the full name of the collection, known at Build; fragments are the collection's fragments read so far (R-ANS-051).
 	collection string
-	fragments  map[string]fragment
+	fragments  map[fragmentKey]fragment
+	// merged is the size of the fragments the entries asked for so far; mergesFull says it passed Limits.BytesPerVersion.
+	merged     int64
+	mergesFull bool
 	// roleSpecs are the files below a role's meta/ that can hold its argument specs (R-ANS-052).
 	roleSpecs map[string]map[string][]byte
 	changelog *ChangelogReader
@@ -138,7 +142,7 @@ func NewGenerator(lim Limits) *Generator {
 	return &Generator{
 		lim: lim, items: map[string]*item{}, sidecars: map[string][]byte{}, markdown: map[string][]byte{},
 		roles: map[string]bool{}, roleDocs: map[string][]byte{}, cutPaths: map[string]bool{},
-		fragments: map[string]fragment{}, roleSpecs: map[string]map[string][]byte{}, changelog: newChangelogReader(math.MaxInt64),
+		fragments: map[fragmentKey]fragment{}, roleSpecs: map[string]map[string][]byte{}, changelog: newChangelogReader(math.MaxInt64),
 	}
 }
 
@@ -425,7 +429,7 @@ func (g *Generator) entry(it *item) (e rows.DocEntry) {
 	if doc == nil {
 		return e
 	}
-	g.mergeFragments(doc, &w)
+	g.mergeFragments(doc, it.path+".py", &w)
 	e.ShortDescription = short
 	var ret any
 	if l := returnList(retNode, &w, 0); l != nil {

@@ -197,8 +197,12 @@ func (c *ChangelogReader) one(p, kind, collection string) *rows.DocChangelog {
 
 // validPrefix is the longest prefix of b that is valid UTF-8 (a cut member may end inside a character).
 func validPrefix(b []byte) string {
-	for !utf8.Valid(b) && len(b) > 0 {
-		b = b[:len(b)-1]
+	for i := 0; i < len(b); {
+		r, size := utf8.DecodeRune(b[i:])
+		if r == utf8.RuneError && size == 1 {
+			return string(b[:i])
+		}
+		i += size
 	}
 	return string(b)
 }
@@ -537,13 +541,17 @@ func bareURL(s string) string {
 		end = len(s)
 	}
 	u := s[:end]
+	// The parentheses are counted once: counting them again per character stripped was quadratic.
+	opened, closed := strings.Count(u, "("), strings.Count(u, ")")
 	for len(u) > 0 {
 		last := u[len(u)-1]
-		if strings.IndexByte(".,;:!?'\"", last) >= 0 || last == ')' && strings.Count(u, "(") < strings.Count(u, ")") {
-			u = u[:len(u)-1]
-			continue
+		switch {
+		case last == ')' && opened < closed:
+			closed--
+		case strings.IndexByte(".,;:!?'\"", last) < 0:
+			return u
 		}
-		break
+		u = u[:len(u)-1]
 	}
 	return u
 }

@@ -7,16 +7,22 @@ import (
 	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/guided-traffic/quader/internal/formats/yamlscan"
 )
 
 // The decoding of DOCUMENTATION and RETURN (R-ANS-034, Q-ANS-58): the text is parsed into a YAML node tree and walked, never decoded into Go
 // values by the parser, so the parser's expansion rules are not relied on. The refusals are those of meta/runtime.yml: an anchor, an alias, a tag
 // or a merge key, more than maxYAMLNodes nodes or a nesting deeper than maxYAMLDepth. The result is shaped like the Galaxy's doc_strings
-// (R-ANS-035): the options and the return values become lists of named objects, and only the keys of the contract are kept.
+// (R-ANS-035): the options and the return values become lists of named objects, and only the keys of the contract are kept. A text denser in
+// YAML's indicators than its bound of nodes allows is refused before the parser builds its tree (parseTree, Q-ANS-174).
 
 const (
 	maxYAMLNodes = 20000
 	maxYAMLDepth = 24
+	// indicatorsPerNode is how many indicators (yamlscan.Indicators) a text may hold per node of its bound before it is refused unparsed.
+	// The structure of a text holds about one per node at most; the rest is room for the commas and colons of prose, which the scan counts too.
+	indicatorsPerNode = 2
 	// maxShortDescription is the longest short description kept, in characters.
 	maxShortDescription = 300
 )
@@ -32,14 +38,27 @@ const (
 
 var errYAMLRefused = errors.New("the YAML uses an anchor, an alias, a tag or a merge key, or is too large or too deep")
 
+// parseTree builds the node tree of text for a caller that admits maxNodes nodes and counts them. A text whose indicators are more than
+// indicatorsPerNode times that is refused here, before a tree of it is built.
+func parseTree(text string, maxNodes int) (root yaml.Node, err error) {
+	doc := []byte(text)
+	if yamlscan.Indicators(doc) > indicatorsPerNode*maxNodes {
+		return root, errYAMLRefused
+	}
+	if err := yaml.Unmarshal(doc, &root); err != nil {
+		return root, errors.New("the text is not valid YAML")
+	}
+	return root, nil
+}
+
 // parseYAML parses text and checks the tree against the refusals. An empty document is a nil node.
 func parseYAML(text string) (*yaml.Node, error) { return parseYAMLWithin(text, maxYAMLNodes) }
 
 // parseYAMLWithin is parseYAML with another bound of nodes: a changelog holds more nodes than a plugin's documentation (R-ANS-053).
 func parseYAMLWithin(text string, maxNodes int) (*yaml.Node, error) {
-	var root yaml.Node
-	if err := yaml.Unmarshal([]byte(text), &root); err != nil {
-		return nil, errors.New("the text is not valid YAML")
+	root, err := parseTree(text, maxNodes)
+	if err != nil {
+		return nil, err
 	}
 	if root.Kind == 0 {
 		return nil, nil
@@ -77,9 +96,9 @@ func parseYAMLWithin(text string, maxNodes int) (*yaml.Node, error) {
 // maxYAMLNodes and its depth against maxYAMLDepth, so an alias bomb is refused by the copies it would make. A tag and a merge key stay
 // refused. Only the argument specs are read this way, as ansible-doc reads them; DOCUMENTATION, RETURN and a changelog keep the refusals.
 func parseYAMLExpanded(text string) (*yaml.Node, error) {
-	var root yaml.Node
-	if err := yaml.Unmarshal([]byte(text), &root); err != nil {
-		return nil, errors.New("the text is not valid YAML")
+	root, err := parseTree(text, maxYAMLNodes)
+	if err != nil {
+		return nil, err
 	}
 	if root.Kind == 0 {
 		return nil, nil

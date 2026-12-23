@@ -17080,10 +17080,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-133 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+136 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 133 questions</summary>
+<summary>Q-ANS: 136 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17220,6 +17220,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-170](spec/formats/ansible.md#q-ans-170--the-replay-of-a-restores-clearing-lifts-the-withholding-of-the-bytes-it-names) | The replay of a restore's clearing lifts the withholding of the bytes it names | Superseded on 2026-12-22 by [Q-ANS-172](spec/formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers) | — | — |
 | [Q-ANS-171](spec/formats/ansible.md#q-ans-171--the-replay-of-an-administrators-clearing-keeps-the-deleted-bytes-withheld) | The replay of an administrator's clearing keeps the deleted bytes withheld | Superseded on 2026-12-22 by [Q-ANS-172](spec/formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers) | — | — |
 | [Q-ANS-172](spec/formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers) | The archives of a deletion follow the platform's journal, and Ansible's events mirror the numbers | Decided by the development agent on 2026-12-22 | (a). | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself), [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file) |
+| [Q-ANS-173](spec/formats/ansible.md#q-ans-173--a-fragment-is-merged-once-per-entry-and-a-merge-past-the-bounds-of-the-entry-or-the-version-is-not-made) | A fragment is merged once per entry, and a merge past the bounds of the entry or the version is not made | Decided by the development agent on 2026-12-23 | (a), with each merge measured before it is made. | — |
+| [Q-ANS-174](spec/formats/ansible.md#q-ans-174--a-documentation-text-far-denser-in-yaml-than-its-node-bound-is-refused-before-its-tree-is-built) | A documentation text far denser in YAML than its node bound is refused before its tree is built | Decided by the development agent on 2026-12-23 | (a). | — |
+| [Q-ANS-175](spec/formats/ansible.md#q-ans-175--the-generator-takes-no-context) | The generator takes no context | Decided by the development agent on 2026-12-23 | (a). | — |
 
 </details>
 
@@ -20083,7 +20086,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-31](spec/formats/rubygems.md#q-gems-31--no-wrapper-and-no-seeded-gem) | No wrapper and no seeded gem | Decided by the development agent on 2026-12-18 | (a) No wrapper: the setup's snippets and the clients; a new local repository starts empty | — |
 | [Q-GEMS-32](spec/formats/rubygems.md#q-gems-32--rubygemsorgs-json-api-and-dependency-api-are-not-served) | rubygems.org's JSON API and dependency API are not served | Decided by the development agent on 2026-12-18 | (a) Push, yank, signin and owners only; the JSON documents and the dependency API `404` | — |
 | [Q-GEMS-33](spec/formats/rubygems.md#q-gems-33--one-e2e-set-of-two-cases-in-the-official-ruby-image) | One e2e set of two cases in the official Ruby image | Decided by the development agent on 2026-12-18 | (a) The set `rubygems`: one case of push, Bundler through the virtual, `gem install`, yank and a locked install; one of a revoked token; `ruby:4.0.10-slim-trixie` by digest, nothing installed | — |
-| [Q-GEMS-34](spec/formats/rubygems.md#q-gems-34--the-specifications-yaml-tree-is-bounded-before-it-is-built) | The specification's YAML tree is bounded before it is built | Decided by the development agent on 2026-12-18 | (a), in `internal/formats/yamlscan` (`Indicators`, `TreeCost`), which pub's pubspec shares. | — |
+| [Q-GEMS-34](spec/formats/rubygems.md#q-gems-34--the-specifications-yaml-tree-is-bounded-before-it-is-built) | The specification's YAML tree is bounded before it is built | Decided by the development agent on 2026-12-18 | (a), in `internal/formats/yamlscan` (`Indicators`, `TreeCost`), which pub's pubspec shares; an Ansible collection's documentation uses the scan (Q-ANS-174). | — |
 | [Q-GEMS-35](spec/formats/rubygems.md#q-gems-35--rubygems-grammar-with-quaders-bounds-what-gem-build-never-writes-is-refused) | RubyGems' grammar with Quader's bounds; what `gem build` never writes is refused | Decided by the development agent on 2026-12-18 | (a) RubyGems' grammar and matching; a version of at most 128 characters, a platform of 64, a requirement of 32 constraints; a blank version, white space around one, one that is invalid once `-` is `.pre.`, the platform `current`, a day before 1900 or off the calendar, and a checksum algorithm other than SHA1, SHA256 and SHA512 refused | — |
 | [Q-GEMS-36](spec/formats/rubygems.md#q-gems-36--the-rz-of-an-older-specification-is-written-in-rubygems-4s-shape) | The `.rz` of an older specification is written in RubyGems 4's shape | Decided by the development agent on 2026-12-18 | (a) The writer writes from the kept fields, in the shape RubyGems 4 gives a specification it wrote | — |
 | [Q-GEMS-37](spec/formats/rubygems.md#q-gems-37--a-version-is-fetched-by-the-download-of-any-of-its-platforms-gem) | A version is fetched by the download of any of its platforms' `.gem` | Decided by the development agent on 2026-12-18 | (a) `FetchAnyFile` | — |

@@ -1,7 +1,10 @@
 package docgen
 
 import (
-	"sort"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -13,43 +16,56 @@ import (
 // or the attribute an entry names after a last dot, upper-cased ("ns.coll.files.validate" reads VALIDATE of ns.coll.files); the attribute
 // is read as the literal it is, never evaluated. A fragment of ansible.builtin, of another collection or one that cannot be read stays in
 // extends_documentation_fragment, the list of fragments that were not merged (H-891).
+//
+// Unlike ansible-doc, a fragment is merged once per entry however often the entry names it, and a merge is refused before it is made when the
+// fragments of the entry together pass Limits.Entry, or those of the version Limits.BytesPerVersion (Q-ANS-173). The merge itself takes time
+// in proportion to the fragments merged (merging).
 
 // CodeFragmentNotRead is the warning for a fragment of the collection that an entry names and that could not be merged: its attribute is
-// missing or is no literal, its YAML is refused, or it holds neither options nor attributes, which ansible-doc refuses too.
+// missing or is no literal, its YAML is refused, it holds neither options nor attributes, which ansible-doc refuses too, or it passes a
+// bound.
 const CodeFragmentNotRead = "docs_fragment_not_read"
 
-// fragment is a shaped fragment: the members merge reads, and the words it adds to an entry's search text.
+// fragmentKey is what a name of extends_documentation_fragment resolves to: "ns.coll.name" and "ns.coll.name.documentation" have one key.
+type fragmentKey struct {
+	it   *item
+	attr string
+}
+
+// fragment is a shaped fragment: the members merge reads, the words it adds to an entry's search text, and the length of its JSON.
 type fragment struct {
 	doc   map[string]any
 	words []string
+	size  int64
 	ok    bool
 }
 
 // fragmentOf resolves an entry of extends_documentation_fragment against the collection's fragments; ok is false for a fragment that is
-// not the collection's or that cannot be read (a warning says why, once per fragment).
-func (g *Generator) fragmentOf(slug string) (map[string]any, []string, bool) {
+// not the collection's.
+func (g *Generator) fragmentOf(slug string) (key fragmentKey, ok bool) {
 	rest, own := strings.CutPrefix(slug, g.collection+".")
 	if g.collection == "" || !own {
-		return nil, nil, false
+		return fragmentKey{}, false
 	}
-	name, attr := rest, "DOCUMENTATION"
-	it, found := g.items["doc_fragments\x00"+name]
-	if !found {
-		if i := strings.LastIndexByte(rest, '.'); i > 0 {
-			name, attr = rest[:i], strings.ToUpper(rest[i+1:])
-			it, found = g.items["doc_fragments\x00"+name]
+	if it, found := g.items["doc_fragments\x00"+rest]; found {
+		return fragmentKey{it, "DOCUMENTATION"}, true
+	}
+	if i := strings.LastIndexByte(rest, '.'); i > 0 {
+		if it, found := g.items["doc_fragments\x00"+rest[:i]]; found {
+			return fragmentKey{it, strings.ToUpper(rest[i+1:])}, true
 		}
 	}
-	if !found {
-		return nil, nil, false
+	return fragmentKey{}, false
+}
+
+// fragment reads the fragment of a key once; ok is false in one that cannot be read (a warning says why, once per fragment).
+func (g *Generator) fragment(key fragmentKey) fragment {
+	f, done := g.fragments[key]
+	if !done {
+		f = g.readFragment(key.it, key.attr)
+		g.fragments[key] = f
 	}
-	key := name + "\x00" + attr
-	if f, done := g.fragments[key]; done {
-		return f.doc, f.words, f.ok
-	}
-	f := g.readFragment(it, attr)
-	g.fragments[key] = f
-	return f.doc, f.words, f.ok
+	return f
 }
 
 func (g *Generator) readFragment(it *item, attr string) fragment {
@@ -98,25 +114,42 @@ func (g *Generator) readFragment(it *item, attr string) fragment {
 	if s := seeAlso(member(n, "seealso")); s != nil {
 		doc["seealso"] = s
 	}
-	return fragment{doc: doc, words: w.parts, ok: true}
+	blob, err := json.Marshal(doc)
+	if err != nil {
+		g.warns.add(p, CodeFragmentNotRead, attr+" cannot be written as JSON, so it is not merged")
+		return fragment{}
+	}
+	return fragment{doc: doc, words: w.parts, size: int64(len(blob)), ok: true}
 }
 
-// mergeFragments merges the collection's fragments an entry names into its shaped documentation, in the order named, and leaves the names
-// that were not merged in extends_documentation_fragment.
-func (g *Generator) mergeFragments(doc map[string]any, w *searchWords) {
+// mergeFragments merges the collection's fragments an entry names into its shaped documentation, in the order named, each once, and leaves
+// the names that were not merged in extends_documentation_fragment. It stops at the first fragment that passes a bound: p is the entry's
+// source, which the warning names.
+func (g *Generator) mergeFragments(doc map[string]any, p string, w *searchWords) {
 	names, _ := doc["extends_documentation_fragment"].([]string)
 	var rest []string
+	m, done, size, full := merging{doc: doc}, map[fragmentKey]bool{}, int64(0), false
 	for _, slug := range names {
-		frag, words, ok := g.fragmentOf(slug)
-		if !ok {
+		key, own := g.fragmentOf(slug)
+		if done[key] {
+			continue
+		}
+		if !own || full || g.mergesFull {
 			rest = append(rest, slug)
 			continue
 		}
-		mergeFragment(doc, frag)
-		for _, x := range words {
-			w.add(x)
+		f := g.fragment(key)
+		size += f.size
+		full = f.ok && !g.mergeFits(slug, p, f.size, size)
+		if !f.ok || full {
+			rest = append(rest, slug)
+			continue
 		}
+		done[key] = true
+		m.add(f.doc)
+		w.parts = append(w.parts, f.words...)
 	}
+	m.finish()
 	if rest == nil {
 		delete(doc, "extends_documentation_fragment")
 	} else {
@@ -124,87 +157,132 @@ func (g *Generator) mergeFragments(doc map[string]any, w *searchWords) {
 	}
 }
 
-// mergeFragment merges one shaped fragment into doc; nothing of frag is changed, since one fragment serves many entries.
-func mergeFragment(doc, frag map[string]any) {
-	if o, ok := frag["options"].([]any); ok {
-		doc["options"] = mergeNamed(asList(doc["options"]), o)
+// mergeFits charges a fragment of n bytes, with which an entry's fragments come to entry bytes, to the version and says whether it is
+// merged. A fragment refused is charged too: it was read and is kept for the next entry that names it.
+func (g *Generator) mergeFits(slug, p string, n, entry int64) bool {
+	g.merged += n
+	switch {
+	case g.merged > g.lim.BytesPerVersion:
+		g.mergesFull = true
+		g.warns.add(p, CodeFragmentNotRead, fmt.Sprintf("the fragments the entries of this version merge are together larger than the bound of a version "+
+			"(%d bytes), so %s and every fragment after it is not merged", g.lim.BytesPerVersion, quote(slug)))
+		return false
+	case entry > g.lim.Entry:
+		g.warns.add(p, CodeFragmentNotRead, fmt.Sprintf("the fragments this entry names are together larger than the bound of an entry (%d bytes), so %s "+
+			"and those named after it are not merged", g.lim.Entry, quote(slug)))
+		return false
 	}
-	if a, ok := frag["attributes"].(map[string]any); ok {
-		doc["attributes"] = mergeMap(asMap(doc["attributes"]), a)
+	return true
+}
+
+// merging merges fragments into the documentation of one entry. It writes into doc, which the entry owns, and changes nothing of a fragment,
+// since one fragment serves many entries. What it needs of doc it looks up once, not once per fragment: a merge costs what the fragment
+// holds, whatever was merged before it.
+type merging struct {
+	doc map[string]any
+	// at is the place of each option of doc by name; requirements is the set of doc's, nil until two lists were merged.
+	at           map[string]int
+	requirements map[string]bool
+}
+
+// add merges one shaped fragment.
+func (m *merging) add(frag map[string]any) {
+	m.options(asList(frag["options"]))
+	if a := asMap(frag["attributes"]); a != nil {
+		m.attributes(a)
 	}
 	if v, ok := frag["notes"].([]string); ok {
-		own, _ := doc["notes"].([]string)
-		doc["notes"] = append(append([]string(nil), own...), v...)
+		own, _ := m.doc["notes"].([]string)
+		m.doc["notes"] = append(own, v...)
 	}
-	if v, ok := frag["seealso"].([]any); ok {
-		doc["seealso"] = append(append([]any(nil), asList(doc["seealso"])...), v...)
+	if v := asList(frag["seealso"]); v != nil {
+		m.doc["seealso"] = append(asList(m.doc["seealso"]), v...)
 	}
 	if v, ok := frag["requirements"].([]string); ok {
-		own, had := doc["requirements"].([]string)
-		if !had {
-			doc["requirements"] = append([]string(nil), v...)
-		} else {
-			doc["requirements"] = sortedUnion(own, v)
-		}
+		m.require(v)
 	}
 }
 
-// mergeNamed merges a fragment's list of named options into the entry's: an option of both keeps the entry's place and its members, with
-// the fragment's members it lacks; an option of the fragment alone is appended.
-func mergeNamed(own, frag []any) []any {
-	out := append([]any(nil), own...)
-	at := map[string]int{}
-	for i, x := range out {
-		if o, ok := x.(map[string]any); ok {
-			if n, ok := o["name"].(string); ok {
-				at[n] = i
-			}
+// options merges a fragment's options: an option of both keeps the entry's place and its members, with the fragment's members it lacks; an
+// option of the fragment alone is appended.
+func (m *merging) options(frag []any) {
+	if len(frag) == 0 {
+		return
+	}
+	own := asList(m.doc["options"])
+	if m.at == nil {
+		m.at = make(map[string]int, len(own))
+		for i, x := range own {
+			n, _ := asMap(x)["name"].(string)
+			m.at[n] = i
 		}
 	}
 	for _, x := range frag {
-		f, ok := x.(map[string]any)
-		if !ok {
-			continue
-		}
+		f := asMap(x)
 		n, _ := f["name"].(string)
-		if i, both := at[n]; both {
-			out[i] = overlay(f, out[i].(map[string]any))
+		if i, both := m.at[n]; both {
+			fill(asMap(own[i]), f)
 			continue
 		}
-		at[n] = len(out)
-		out = append(out, overlay(f, nil))
+		m.at[n] = len(own)
+		own = append(own, maps.Clone(f))
 	}
-	return out
+	m.doc["options"] = own
 }
 
-// mergeMap merges a fragment's attributes into the entry's: an attribute of both is the fragment's members overlaid by the entry's.
-func mergeMap(own, frag map[string]any) map[string]any {
-	out := make(map[string]any, len(own)+len(frag))
-	for k, v := range frag {
-		out[k] = v
+// attributes merges a fragment's attributes: an attribute of both keeps the entry's members, with the fragment's members it lacks.
+func (m *merging) attributes(frag map[string]any) {
+	own := asMap(m.doc["attributes"])
+	if own == nil {
+		own = make(map[string]any, len(frag))
+		m.doc["attributes"] = own
 	}
-	for k, v := range own {
-		f, fm := out[k].(map[string]any)
-		o, om := v.(map[string]any)
-		if fm && om {
-			out[k] = overlay(f, o)
-		} else {
-			out[k] = v
+	for k, v := range frag {
+		f, isMap := v.(map[string]any)
+		o, both := own[k]
+		switch {
+		case !both && isMap:
+			own[k] = maps.Clone(f)
+		case !both:
+			own[k] = v
+		case isMap && asMap(o) != nil:
+			fill(asMap(o), f)
 		}
 	}
-	return out
 }
 
-// overlay is a copy of base with the members of top written over it.
-func overlay(base, top map[string]any) map[string]any {
-	out := make(map[string]any, len(base)+len(top))
-	for k, v := range base {
-		out[k] = v
+// require merges a fragment's requirements: the first list stands as written, two or more become their sorted union (finish).
+func (m *merging) require(frag []string) {
+	own, had := m.doc["requirements"].([]string)
+	if !had {
+		m.doc["requirements"] = append([]string{}, frag...)
+		return
 	}
-	for k, v := range top {
-		out[k] = v
+	if m.requirements == nil {
+		m.requirements = make(map[string]bool, len(own)+len(frag))
+		for _, s := range own {
+			m.requirements[s] = true
+		}
 	}
-	return out
+	for _, s := range frag {
+		m.requirements[s] = true
+	}
+}
+
+// finish writes what add only collected.
+func (m *merging) finish() {
+	if m.requirements != nil {
+		m.doc["requirements"] = slices.Sorted(maps.Keys(m.requirements))
+	}
+}
+
+// fill writes the members of from that to lacks into to.
+func fill(to, from map[string]any) {
+	for k, v := range from {
+		if _, has := to[k]; !has {
+			to[k] = v
+		}
+	}
 }
 
 func asList(v any) []any {
@@ -215,18 +293,4 @@ func asList(v any) []any {
 func asMap(v any) map[string]any {
 	m, _ := v.(map[string]any)
 	return m
-}
-
-// sortedUnion is the sorted set of both lists: what ansible-doc makes of a list the entry and the fragment both hold.
-func sortedUnion(a, b []string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, s := range append(append([]string(nil), a...), b...) {
-		if !seen[s] {
-			seen[s] = true
-			out = append(out, s)
-		}
-	}
-	sort.Strings(out)
-	return out
 }
