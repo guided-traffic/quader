@@ -32,6 +32,7 @@
   "branchConcurrentLimit": 3,
   "rebaseWhen": "auto",
   "osvVulnerabilityAlerts": true,
+  "internalChecksFilter": "strict",
   "postUpdateOptions": [
     "gomodTidy",
     "gomodUpdateImportPaths"
@@ -104,7 +105,7 @@
       "enabled": true
     },
     {
-      "description": "Go modules: automerge minor and patch updates after CI passes",
+      "description": "Go modules: automerge minor and patch updates after CI passes, seven days after the version's release (owner, 2026-12-23): a hijacked version is usually found and withdrawn within days",
       "matchManagers": [
         "gomod"
       ],
@@ -117,7 +118,8 @@
         "patch",
         "digest"
       ],
-      "automerge": true
+      "automerge": true,
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Go modules: require manual review for major updates on direct requires",
@@ -207,7 +209,7 @@
       "enabled": false
     },
     {
-      "description": "GitHub Actions: automerge minor and patch updates",
+      "description": "GitHub Actions: automerge minor and patch updates, seven days after the version's release (owner, 2026-12-23): a hijacked version is usually found and withdrawn within days",
       "matchManagers": [
         "github-actions"
       ],
@@ -216,17 +218,19 @@
         "patch",
         "digest"
       ],
-      "automerge": true
+      "automerge": true,
+      "minimumReleaseAge": "7 days"
     },
     {
-      "description": "GitHub Actions: automerge major updates after CI passes",
+      "description": "GitHub Actions: automerge major updates after CI passes, seven days after the version's release (owner, 2026-12-23): a hijacked version is usually found and withdrawn within days",
       "matchManagers": [
         "github-actions"
       ],
       "matchUpdateTypes": [
         "major"
       ],
-      "automerge": true
+      "automerge": true,
+      "minimumReleaseAge": "7 days"
     },
     {
       "description": "Helm charts: automerge minor and patch updates",
@@ -356,12 +360,13 @@
       "prHourlyLimit": 0
     },
     {
-      "description": "Syft and Grype: a new version of the image scanning's analyser is reviewed by hand, as Trivy's is (Q-HA-381): it makes the scanners analyse every stored image again, and a Grype that reads another database schema than v6 needs the task's and the loader's change",
+      "description": "Syft and Grype: a new version of the image scanning's analyser is reviewed by hand, as Trivy's is (Q-HA-381): it makes the scanners analyse every stored image again, and a Grype that reads another database schema than v6 needs the task's and the loader's change. No waiting time: the rule of the Go modules above matches both modules, and null takes its seven days back",
       "matchDepNames": [
         "github.com/anchore/syft",
         "github.com/anchore/grype"
       ],
       "automerge": false,
+      "minimumReleaseAge": null,
       "labels": [
         "dependencies",
         "grype-version"

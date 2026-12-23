@@ -1165,7 +1165,8 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
   hid the npm client matrix of `test/e2e/clients`, and its own list for NuGet would read the NuGet reference again.
 
 - Go modules, the Go version (`go.mod`, grouped with `golang.org/x/*`) and GitHub Actions merge on
-  their own once CI passes; majors wait for approval and review.
+  their own once CI passes; majors wait for approval, and those of Go modules for review as well. Go modules and actions
+  first [wait seven days](#the-waiting-time-of-go-modules-and-actions).
 - The pins of [tools/versions.env](../../tools/versions.env) are read by custom managers: a
   `# renovate:` comment directly above a tool or chart pin names its datasource and package; image lines
   are read by their digest, and tag and digest move together. The k6 image and `K6_VERSION` are one
@@ -1196,6 +1197,32 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
   The group is proposed on any day, after the release image's base and outside the limits of branches and pull requests
   (owner, 2026-12-20): a new analyser reaches its review the day it is released. A new version still waits for review; only a
   new digest of the same Syft image merges on green CI, as it would on Monday.
+
+#### The waiting time of Go modules and actions
+
+A version of a Go module or a GitHub Action that merges by itself is at least seven days old (`minimumReleaseAge`; the owner,
+2026-12-23, [ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)): a version published from a hijacked
+account is usually found and withdrawn within days. With the Monday set, an update merges seven to fourteen days after its release.
+
+| Update | Waits | Why |
+|---|---|---|
+| Go modules, direct and indirect: minor, patch, digest | 7 days | merges without a review and is compiled into the release |
+| GitHub Actions: major, minor, patch, digest | 7 days | merges without a review and runs in jobs that hold secrets |
+| A security update (`osvVulnerabilityAlerts`, `vulnerabilityAlerts`) | no | Renovate sets the waiting time of these to null; the fix is urgent |
+| Syft and Grype | no | reviewed by hand on the day of their release; their rule sets `null`, because the Go modules' rule matches them too |
+| Digests of container images | no | most registries give no release date, and Renovate would hold such an update for good |
+| The Go version, Helm charts, the pins of `tools/versions.env` | no | the owner's decision names Go modules and actions |
+
+- A version that is too young gets no branch and no pull request (`internalChecksFilter: strict`). It is listed under "Pending Status
+  Checks" in the Dependency Dashboard, where ticking it takes it at once.
+- One young version does not hold its group: the pull request opens with the members that are old enough. A Go release can
+  therefore merge a week or two before the `golang.org/x/*` versions published with it.
+- A version without a release date waits until it is ticked (`minimumReleaseAgeBehaviour`, Renovate's default since version 42).
+- Renovate asks OSV about no action, and Dependabot alerts are off in this repository (checked on 2026-12-23), so a security fix of
+  an action is an ordinary update and waits.
+
+`TestAutomergedGoModulesAndActionsWaitSevenDays` (`internal/tools/ciworkflows`) holds the rules. What the waiting time does not stop is
+[H-4881](../security/data-and-secret-flow.md#h-4881--a-bad-version-of-a-go-module-or-an-action-that-nobody-reports-within-seven-days-still-merges).
 
 ## Release flow
 

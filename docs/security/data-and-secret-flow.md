@@ -746,11 +746,30 @@ upstream tag (a compromised publisher, a rebuilt tag) reaches the pin that way, 
 containers of the test and release jobs. The pin makes the change visible in the history; it does not stop it. What makes it real is a moved tag of one of these images that passes the tests.
 
 What would close it: excluding digest-only updates from automerge for the images that enter the release (`RUNTIME_BASE_IMAGE`, `SYFT_IMAGE`) and keeping it for the test images. Whether to do that is
-the owner's policy; the automerge policy is unchanged.
+the owner's policy; the automerge policy is unchanged. The seven days that Go modules and actions wait since 2026-12-23
+([releasing.md](../developer/releasing.md#the-waiting-time-of-go-modules-and-actions)) do not hold these digests: most registries give
+no release date for one.
 
 *Kept on 2026-12-02 by the development agent (decision #52):* the automerge policy is the owner's organisation standard
 ([ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)): [renovate.json](../../renovate.json) automerges minor,
 patch and digest updates of these images, and even majors of GitHub Actions, on green CI. The pins keep every move in the history.
+
+### H-4881 · A bad version of a Go module or an action that nobody reports within seven days still merges
+
+Stage: the rules of [renovate.json](../../renovate.json) that merge updates of Go modules and GitHub Actions on green CI. Subject: the
+release binary, which compiles the modules in, and the jobs that run the actions with their secrets
+([the release pipeline's credentials](#the-release-pipelines-credentials)). Live with every Monday set. Both wait until a version is
+seven days old, without a review after that. Decided by the owner on 2026-12-23: "7 Tage für Go-Module und GitHub Actions"
+([ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)). The wait does not stop:
+
+- a version whose fault nobody has reported when the seven days end;
+- a version with a backdated tag. Without a GitHub release, Renovate takes the age from the date in the commit or the tag, which its
+  author writes; with one, GitHub's publication time counts when it is later;
+- a moved tag of an action, which Renovate does not see
+  ([H-325](#h-325--a-moved-action-tag-runs-in-a-job-that-holds-release-secrets)).
+
+What makes it real: a hijacked account of a module or an action Quader uses, and a bad version that passes the tests. What would close
+it: a review of these updates before they merge.
 
 ### H-1940 · Replicas send the old and the new token of a declared account side by side for up to two minutes
 
