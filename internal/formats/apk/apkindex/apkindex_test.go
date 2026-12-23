@@ -237,6 +237,23 @@ func memberOf(text string, sparse map[string]string) []byte {
 	return buf.Bytes()
 }
 
+// TestR_APK_007_AListGoesOnOnAFurtherLine: the lines of a list's letter are one list, as Alpine's community writes the provides of
+// ocaml-compiler-libs; every other letter stands once. Unit tier, an entry of 100 bytes.
+func TestR_APK_007_AListGoesOnOnAFurtherLine(t *testing.T) {
+	const head = "C:Q1AAAAAAAAAAAAAAAAAAAAAAAAAAA=\nP:a\nV:1.0-r0\nA:x86_64\n"
+	ix, err := read(memberOf(head+"D:b\np:c=1 d\ni:f\nD:g>2\np:e\ni:h\n\n", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := ix.Packages[0]
+	if got := joined(p.Depends) + "|" + joined(p.Provides) + "|" + joined(p.InstallIf); got != "b g>2|c=1 d e|f h" {
+		t.Errorf("the lists read %q", got)
+	}
+	if _, err := read(memberOf(head+"V:1.0-r1\n\n", nil)); err == nil || !strings.Contains(err.Error(), "the field V: stands twice") {
+		t.Errorf("a version twice: %v", err)
+	}
+}
+
 // TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory: an APKINDEX of 200,000 line feeds, which holds no package, is opened and decoded with
 // less memory than it has bytes; what an entry builds is spent from the budget, one long line included, and more than the budget is 413
 // with the bound's key; a sparse APKINDEX, whose holes no bound counts, is refused (SR-054). Unit tier, 200 KB of line feeds.

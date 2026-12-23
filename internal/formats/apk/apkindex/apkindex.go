@@ -278,8 +278,12 @@ func (e *entryReader) line() error {
 	}
 }
 
+// lists are the letters whose value is a list. Alpine's community index goes on with a list of more than 32 KiB on a further line of the
+// same letter (ocaml-compiler-libs, rocq), and apk 3.0.12 reads the lines as one list (observed on 2026-12-23).
+const lists = "Dpi"
+
 // entry reads one entry, spending what it builds. Letters Quader does not read are ignored, as apk ignores them; a letter twice is
-// refused.
+// refused, but for the lists.
 func entry(text []byte, b *apkfile.Budget) (apkfile.Info, error) {
 	var i apkfile.Info
 	if err := b.Spend(int64(len(text)) + apkfile.InfoBytes); err != nil {
@@ -291,7 +295,7 @@ func entry(text []byte, b *apkfile.Budget) (apkfile.Info, error) {
 			return i, fmt.Errorf("the line %q is not <letter>:<value>", short(line))
 		}
 		k, v := line[0], line[2:]
-		if seen[k] {
+		if seen[k] && strings.IndexByte(lists, k) < 0 {
 			return i, fmt.Errorf("the field %c: stands twice", k)
 		}
 		seen[k] = true
@@ -337,11 +341,11 @@ func set(i *apkfile.Info, k byte, v string, b *apkfile.Budget) error {
 	case 'k':
 		i.ProviderPriority, err = count(v)
 	case 'D':
-		i.Depends, err = deps(v, b)
+		i.Depends, err = deps(i.Depends, v, b)
 	case 'p':
-		i.Provides, err = deps(v, b)
+		i.Provides, err = deps(i.Provides, v, b)
 	case 'i':
-		i.InstallIf, err = deps(v, b)
+		i.InstallIf, err = deps(i.InstallIf, v, b)
 	}
 	return err
 }
@@ -354,8 +358,8 @@ func count(s string) (int64, error) {
 	return n, nil
 }
 
-func deps(v string, b *apkfile.Budget) ([]version.Dependency, error) {
-	var out []version.Dependency
+// deps appends the dependencies of v to out.
+func deps(out []version.Dependency, v string, b *apkfile.Budget) ([]version.Dependency, error) {
 	for f := range strings.FieldsSeq(v) {
 		if err := b.Spend(apkfile.DependencyBytes); err != nil {
 			return nil, err

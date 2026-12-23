@@ -316,7 +316,8 @@ route; the description is always `<project>/<repository> <path>`, never the repo
   architecture** (also for a `noarch` package, as Alpine writes it, so apk 2.14 and 3.0 fetch it from the directory, R-APK-002), `S:` file
   size, `I:` installed size, `T:`
   description, `U:` URL, `L:` license, `o:` origin, `m:` maintainer, `t:` build time, `c:` commit, `k:` provider priority, `D:` dependencies,
-  `p:` provides, `i:` install-if, each list space-separated; an empty line ends each entry.
+  `p:` provides, `i:` install-if, each list space-separated; an empty line ends each entry. The reader takes a list that goes on at a further
+  line of its letter, as Alpine's own indexes write a long one (Q-APK-24).
 - **The signature member** ahead of it: a gzip member of one tar entry `.SIGN.RSA256.<keyfile>` (R-APK-011) holding the RSA PKCS#1 v1.5
   signature over SHA-256 of the index member's bytes, the tar cut after the entry's data as `abuild-sign` cuts it; during a key rotation
   one such member per signing key, the active key's first (R-APK-012).
@@ -1459,7 +1460,10 @@ Context: Alpine's v3.25 index uses only the 17 letters of R-APK-007 [V-live]; an
 | (b) Unknown letters refused | Strict | A remote stops at the first new field |
 | (c) Unknown letters kept | Nothing lost | Nothing reads them |
 
-**Choice:** (a). **Applied in the spec:** R-APK-007.
+**Choice:** (a). **Applied in the spec:** R-APK-007. *Amended on 2026-12-23 (package SRF-APKIDX-1): the letters of a list, `D:`, `p:` and
+`i:`, may stand on several lines, which are one list.* Alpine's v3.25 `community/x86_64` splits a list of more than 32 KiB that way (`p:` of
+`ocaml-compiler-libs` on two lines, of `rocq` on three), and apk 3.0.12 lists all 532 and 1,184 provides of the two [V-docker]. Until then a
+remote refused that whole index.
 
 ### Q-APK-25 · A package's row reaches its repository through its item
 
@@ -2389,3 +2393,11 @@ replicas behind one address. Live with APK-5, for the cuts since APK-EP.
 Each replica dates the merges it makes; a client whose last answer came from a replica whose merge is dated at or after the date another
 replica gives a changed merge gets `304` from that replica and keeps its old index until the next change. What makes it real: a change
 within the same second on two replicas, or clocks that differ by more than the time between two changes.
+
+### H-4937 · A package with a list or a description of more than 128 KiB makes its directory's v2 index unreadable for apk
+
+Component: the v2 index Quader writes (R-APK-007): a local repository's, and a virtual's merge. Subject: every client of the directory. Live
+since APK-3. Quader writes each field on one line, and a package's `.PKGINFO` may hold 1 MiB, so whoever may upload to a directory can write
+such a line. apk reads no line past 128 KiB (127 KiB read, 129 KiB not, run on 2026-12-23) [V-docker]: 3.0.12 refuses the whole index
+("v2 database format error"), 2.14.13 drops the package and what follows it. What makes it real: a package with some thousand provides, or
+a hostile upload. Alpine's longest list, the provides of `rocq`, is 82 KB.
