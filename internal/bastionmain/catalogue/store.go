@@ -118,6 +118,10 @@ type Reader interface {
 	Changes(ctx context.Context, id string, after int64, limit int) (iface.CatalogueChanges, error)
 	// Documents answers the live documents of the paths that the catalogue holds.
 	Documents(ctx context.Context, id string, paths []string) (map[string]Stored, error)
+	// Batch answers the documents of the leading paths in their order, the zero Stored for a path the catalogue does not hold. It ends
+	// before the first document that would take the compressed bytes above maxBytes, but never before the first document; the bytes of
+	// what it leaves out are not read.
+	Batch(ctx context.Context, id string, paths []string, maxBytes int64) ([]Stored, error)
 	// Public answers the public set of the registration's catalogue, empty before its first build.
 	Public(ctx context.Context, id string) (iface.CataloguePublic, error)
 }
@@ -419,6 +423,31 @@ func (s *DB) Documents(ctx context.Context, id string, paths []string) (map[stri
 			out[r.Path] = Stored{SHA256: hex.EncodeToString(r.Sha256), Size: int64(r.Size), Gzip: r.Gzip}
 		}
 		return err
+	})
+	return out, err
+}
+
+// Batch implements [Reader].
+func (s *DB) Batch(ctx context.Context, id string, paths []string, maxBytes int64) ([]Stored, error) {
+	var out []Stored
+	if len(paths) == 0 {
+		return out, nil
+	}
+	err := s.read(ctx, func(qs *q.Queries) error {
+		out = make([]Stored, len(paths))
+		rows, err := qs.BastionCatalogueBatch(ctx, q.BastionCatalogueBatchParams{BastionID: id, Paths: paths, MaxBytes: maxBytes})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			i := int(r.Place) - 1
+			if r.Gzip == nil { // past the bound
+				out = out[:i]
+				break
+			}
+			out[i] = Stored{SHA256: hex.EncodeToString(r.Sha256), Size: int64(r.Size), Gzip: r.Gzip}
+		}
+		return nil
 	})
 	return out, err
 }

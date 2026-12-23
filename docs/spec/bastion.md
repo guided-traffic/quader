@@ -6992,7 +6992,13 @@ The priority is the one of R-BAS-100, the other requirement of W-35's web interf
   answer holds one frame per path in the request's order: a line of JSON (`path`, `sha256`, `size`, `gzipSize`, `missing`) and the
   document's `gzipSize` compressed bytes; a path the catalogue does not hold, or a documentation path while `docs` is off, is a frame
   with `missing: true` and no bytes. The main installation stops before the frame that would take the answer's compressed bytes above
-  `cataloguebounds.BatchMaxBytes`, and answers at least one frame; the Bastion asks again for the paths the answer did not reach.
+  `cataloguebounds.BatchMaxBytes`, but never before the first document; the Bastion asks again for the paths the answer did not reach.
+  The frames are written as they are made, so the answer names no `Content-Length`.
+- **What a read costs the main installation** ([Q-BAS-597](#q-bas-597--a-read-of-documents-takes-from-the-database-what-it-answers-and-is-charged-to-the-memory-guard)). The database hands over the compressed bytes of the documents an answer sends and of
+  no other, and is not asked for a documentation path while `docs` is off. Before a replica reads them, it charges the read to its memory
+  guard (R-ARCH-005 step 4): five times the declared length of a batch's body, and 16 MiB for the documents of a batch or of the
+  single read. A read that finds no room within 2 s answers `503 server_busy` with `Retry-After: 1`; the Bastion's round ends and
+  runs again at its next poll.
 - **The feed** ([Q-BAS-349](#q-bas-349--a-catalogue-entry-of-the-feed-names-no-registration-and-neither-does-a-configuration-change)). A change of the catalogue writes a feed entry of the kind `catalogue` (R-BAS-015), which names no
   registration: every Bastion whose web interface is on reads its change list at once instead of at its next poll. A change of `gui`,
   `docs` or `hideRepositories` is a change of the configuration and travels as `settings` (R-BAS-093).
@@ -7007,7 +7013,9 @@ and the four operations of the OpenAPI tag `bastion`. *Built on 2026-11-26 (W-35
 SHA-256 of its raw bytes as its `ETag`, the batch's frames up to the bound, and the public set of the last build. *Built on 2026-11-26
 (W-35's P7):* the reads of the change list, the public set and the batch at the Bastion, paced in the throughput's class `catalogue`
 ([catalogue.go](../../internal/bastion/mainclient/catalogue.go), R-BAS-109), and what a Bastion does with an entry of the kind `catalogue`
-(R-BAS-112). *Not built:* the writer of the feed kind `catalogue` at the main installation
+(R-BAS-112). *Built on 2026-12-23 (SRF-BASTION-3):* the batch read's cut in the database (`BastionCatalogueBatch` of
+[bastion_catalogue.sql](../../internal/meta/postgres/queries/bastion_catalogue.sql)) and the charges. *Not built:* the writer of the feed
+kind `catalogue` at the main installation
 ([Q-BAS-369](#q-bas-369--the-builder-writes-no-feed-entry-yet-a-bastion-learns-a-change-at-its-poll), kept by
 [Q-BAS-378](#q-bas-378--no-feed-entry-of-the-kind-catalogue-the-follow-up-round-after-the-builders-debounce-carries-a-change)).
 
@@ -7017,7 +7025,10 @@ Acceptance criteria:
   one to the bound of paths (`TestR_BAS_101_TheCatalogueChangeListHoldsItsOrder`, `TestR_BAS_101_TheBatchReadIsFramed`).
 - Unit (`internal/api/v1`): the four routes answer by the switches and as the grammar says
   (`TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches`), and serve the kept documents (`TestR_BAS_101_TheCatalogueRoutesServeTheKeptDocuments`,
-  `TestR_BAS_101_TheBatchStopsAtItsBound`).
+  `TestR_BAS_101_TheBatchStopsAtItsBound`); a batch reads no more than it answers (`TestR_BAS_101_TheBatchReadsNoMoreThanItAnswers`), and a
+  read is charged before it reads (`TestR_BAS_101_AReadOfDocumentsIsChargedBeforeItReads`).
+- Integration (area `bastion`): the batch's statement hands over the bytes of the leading documents within the bound alone
+  (`TestR_BAS_101_TheBatchReadCutsInTheDatabase`).
 
 ### R-BAS-102 · The switches gui and docs
 Priority: **P1** · Covers: quader-only
@@ -14882,6 +14893,28 @@ bytes cost.
 | (c) multipart/mixed | A standard | Tools | Boundaries to scan for in compressed bytes; headers per part for three facts |
 
 **Choice:** (a); the single read stays for one document. **Applied in the spec:** R-BAS-101.
+
+### Q-BAS-597 · A read of documents takes from the database what it answers and is charged to the memory guard
+
+Status: **Decided by the development agent** on 2026-12-23 (SRF-BASTION-3) — selected from the options below; it stands until the owner
+objects.
+
+Context: R-BAS-101, R-ARCH-005 step 4. A batch names up to 5,000 paths, and every document it named was read before the answer was cut at
+8 MiB, so the bound held for the answer and not for the replica. With the cut in the database one read holds at most 8 MiB, or one
+document of up to 16 MiB; the question left is what bounds several at the same time.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The token's read budget alone ([H-438](#h-438--the-interface-calls-of-a-bastion-share-the-read-budget-of-its-token)) | 50 a second, burst 200 | No code | 200 reads of 16 MiB are 3 GiB |
+| (b) One read at a time per token | A count per replica | Fits a Bastion, which sends one batch at a time | A state and a refusal of its own; several registrations add up |
+| (c) The memory guard's work charge (chosen) | `workmem.Charge` before the read ([architecture.md](architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts) Q-ARCH-1080) | Exists, covers the whole replica, waits up to 2 s, refuses as the edge does at the door | A Bastion's round can fail while the replica is full, and runs again at its next poll |
+
+**Choice:** (c). A read alone on a replica always gets its charge, so one Bastion's round is never starved; a `503` ends the round and does
+not make the main installation count as unreachable. The body is charged five times its declared length, because its strict decoding was
+measured at 4 to 5 times (bodies of 0.6 and 2.4 MB, 5,000 paths); one without a length is charged the bound. Measured once on PostgreSQL, a
+batch of 5,000 paths over 67 MiB of compressed documents: 72 MiB allocated in 1.0 s before the cut, 11 MiB in 0.13 s after. What stays:
+[H-4886](../security/bastion.md#h-4886--a-bastion-token-can-hold-a-replicas-work-memory-with-slow-reads-of-its-catalogue). **Applied in the
+spec:** R-BAS-101.
 
 ### Q-BAS-348 · A document path is canonical segment by segment and names packages by their catalogue ID
 

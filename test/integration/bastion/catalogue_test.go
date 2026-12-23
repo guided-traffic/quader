@@ -18,6 +18,10 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/bastionmain/catalogue"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -403,5 +407,86 @@ func TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch(t *testing.T) 
 	}
 	if c := w.changes(cursor); !c.Reset {
 		t.Fatalf("the cursor %d of the dropped catalogue does not answer reset: %+v", cursor, c)
+	}
+}
+
+// TestR_BAS_101_TheBatchReadCutsInTheDatabase: the statement of the batch read answers the documents in the order of the paths, each with
+// its SHA-256 and size, and the compressed bytes only of the leading ones within the bound, the first document always; the store ends
+// its answer before the first document past the bound and tells it from a path the catalogue does not hold. The store alone, no replica;
+// five documents of some hundred bytes.
+func TestR_BAS_101_TheBatchReadCutsInTheDatabase(t *testing.T) {
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "bastbatch"})
+	db, err := postgres.Open(t.Context(), st.DatabaseConfig(), "bastbatch", meta.RoleWeb, testenv.Quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	const id = "0192f1c4-0000-7000-8000-0000000000b1"
+	st.Exec(`INSERT INTO principal (id, kind, name) VALUES ($1::uuid, 'bastion', 'partners')`, id)
+	st.Exec(`INSERT INTO bastion (principal_id) VALUES ($1::uuid)`, id)
+	store := catalogue.NewDB(db)
+	if err := store.Begin(t.Context(), id, 1); err != nil {
+		t.Fatal(err)
+	}
+	var put []catalogue.Doc
+	for i, n := range []int{500, 200, 200, 200, 200} { // the compressed bytes, which the store does not look into
+		put = append(put, catalogue.Doc{Path: "packages/p" + strconv.Itoa(i), SHA256: sha256.Sum256([]byte{byte(i)}), Size: 1000 + i, Gzip: bytes.Repeat([]byte{byte(i)}, n)})
+	}
+	if err := store.Write(t.Context(), id, "", put, []string{"packages/deleted"}, &catalogue.Unit{Fingerprint: []byte{1}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name  string
+		bound int64
+		paths string
+		want  string // the documents answered, "-" for a path not held
+		rows  int    // the live documents among the paths
+	}{
+		{"the order of the paths, cut after two", 450, "p3 deleted p1 gone p4 p2 p0", "p3 - p1 -", 5},
+		{"a sum of exactly the bound", 400, "p3 p1 p2", "p3 p1", 3},
+		{"the first document above the bound", 450, "gone p0 p1", "- p0", 2},
+		{"all within the bound", 5000, "p0 p1 gone", "p0 p1 -", 2},
+		{"none held", 450, "gone deleted", "- -", 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var paths []string
+			for _, p := range strings.Fields(c.paths) {
+				paths = append(paths, "packages/"+p)
+			}
+			docs, err := store.Batch(t.Context(), id, paths, c.bound)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			sent := 0
+			for i, d := range docs {
+				if d.SHA256 == "" {
+					got = append(got, "-")
+					continue
+				}
+				n, _ := strconv.Atoi(paths[i][len("packages/p"):])
+				if w := put[n]; d.SHA256 != hex.EncodeToString(w.SHA256[:]) || d.Size != int64(w.Size) || !bytes.Equal(d.Gzip, w.Gzip) {
+					t.Errorf("%s: %s, %d, %d compressed bytes", paths[i], d.SHA256, d.Size, len(d.Gzip))
+				}
+				got, sent = append(got, paths[i][len("packages/"):]), sent+1
+			}
+			if strings.Join(got, " ") != c.want {
+				t.Errorf("answered %v, want %s", got, c.want)
+			}
+			if err := db.Read(t.Context(), func(d q.DBTX) error {
+				rows, err := q.New(d).BastionCatalogueBatch(t.Context(), q.BastionCatalogueBatchParams{BastionID: id, Paths: paths, MaxBytes: c.bound})
+				if err == nil && len(rows) != c.rows {
+					t.Errorf("%d rows, want one for each of the %d live documents", len(rows), c.rows)
+				}
+				for i, r := range rows {
+					if (r.Gzip != nil) != (i < sent) || len(r.Sha256) != 32 || r.Size < 1000 {
+						t.Errorf("row %d of %d answered: %d compressed bytes, the size %d", i, sent, len(r.Gzip), r.Size)
+					}
+				}
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

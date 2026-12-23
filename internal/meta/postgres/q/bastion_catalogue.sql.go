@@ -12,6 +12,58 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const bastionCatalogueBatch = `-- name: BastionCatalogueBatch :many
+SELECT b.place::integer AS place, b.sha256, b.size,
+       (CASE WHEN b.bytes_through <= $1::bigint OR b.bytes_through = octet_length(b.gzip) THEN b.gzip END)::bytea AS gzip
+  FROM (SELECT p.place, c.sha256, d.size, d.gzip,
+               sum(octet_length(d.gzip)) OVER (ORDER BY p.place) AS bytes_through
+          FROM unnest($2::text[]) WITH ORDINALITY AS p(path, place)
+          JOIN bastion_catalogue c ON c.bastion_id = $3::text::uuid AND c.path = p.path
+          JOIN bastion_catalogue_document d ON d.sha256 = c.sha256) b
+ ORDER BY b.place
+`
+
+type BastionCatalogueBatchParams struct {
+	MaxBytes  int64
+	Paths     []string
+	BastionID string
+}
+
+type BastionCatalogueBatchRow struct {
+	Place  int32
+	Sha256 []byte
+	Size   int32
+	Gzip   []byte
+}
+
+// The live documents of a batch in the order of its paths, each by its place in it (from 1), with the compressed bytes of the leading
+// ones alone: up to max_bytes in sum, and always the first's. A later one's gzip is NULL, so that it differs from a path that is not
+// held, which has no row. The sum reads a stored value's size and not the value.
+func (q *Queries) BastionCatalogueBatch(ctx context.Context, arg BastionCatalogueBatchParams) ([]BastionCatalogueBatchRow, error) {
+	rows, err := q.db.Query(ctx, bastionCatalogueBatch, arg.MaxBytes, arg.Paths, arg.BastionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BastionCatalogueBatchRow{}
+	for rows.Next() {
+		var i BastionCatalogueBatchRow
+		if err := rows.Scan(
+			&i.Place,
+			&i.Sha256,
+			&i.Size,
+			&i.Gzip,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const bastionCatalogueChanges = `-- name: BastionCatalogueChanges :many
 SELECT path, sha256, COALESCE(size, 0)::integer AS size, seq FROM bastion_catalogue
  WHERE bastion_id = $1::text::uuid AND seq > $2::bigint
@@ -156,7 +208,7 @@ type BastionCatalogueDocumentsRow struct {
 	Gzip   []byte
 }
 
-// The live documents of the named paths with their compressed bytes, for the single and the batch read.
+// The live documents of the named paths with their compressed bytes, for the single read and for the builder's own.
 func (q *Queries) BastionCatalogueDocuments(ctx context.Context, arg BastionCatalogueDocumentsParams) ([]BastionCatalogueDocumentsRow, error) {
 	rows, err := q.db.Query(ctx, bastionCatalogueDocuments, arg.BastionID, arg.Paths)
 	if err != nil {

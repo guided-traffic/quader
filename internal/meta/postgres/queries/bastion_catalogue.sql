@@ -107,10 +107,23 @@ SELECT path, sha256, COALESCE(size, 0)::integer AS size, seq FROM bastion_catalo
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: BastionCatalogueDocuments :many
--- The live documents of the named paths with their compressed bytes, for the single and the batch read.
+-- The live documents of the named paths with their compressed bytes, for the single read and for the builder's own.
 SELECT c.path, c.sha256, d.size, d.gzip
   FROM bastion_catalogue c JOIN bastion_catalogue_document d ON d.sha256 = c.sha256
  WHERE c.bastion_id = sqlc.arg(bastion_id)::text::uuid AND c.path = ANY(sqlc.arg(paths)::text[]);
+
+-- name: BastionCatalogueBatch :many
+-- The live documents of a batch in the order of its paths, each by its place in it (from 1), with the compressed bytes of the leading
+-- ones alone: up to max_bytes in sum, and always the first's. A later one's gzip is NULL, so that it differs from a path that is not
+-- held, which has no row. The sum reads a stored value's size and not the value.
+SELECT b.place::integer AS place, b.sha256, b.size,
+       (CASE WHEN b.bytes_through <= sqlc.arg(max_bytes)::bigint OR b.bytes_through = octet_length(b.gzip) THEN b.gzip END)::bytea AS gzip
+  FROM (SELECT p.place, c.sha256, d.size, d.gzip,
+               sum(octet_length(d.gzip)) OVER (ORDER BY p.place) AS bytes_through
+          FROM unnest(sqlc.arg(paths)::text[]) WITH ORDINALITY AS p(path, place)
+          JOIN bastion_catalogue c ON c.bastion_id = sqlc.arg(bastion_id)::text::uuid AND c.path = p.path
+          JOIN bastion_catalogue_document d ON d.sha256 = c.sha256) b
+ ORDER BY b.place;
 
 -- name: BastionCataloguePackageFacts :many
 -- The fingerprint of every package by its format and name, over every repository that holds it (R-BAS-105): what changes a document

@@ -1,7 +1,7 @@
 package v1
 
 import (
-	"bytes"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain/catalogue"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The catalogue routes of the Bastion interface (R-BAS-101 to R-BAS-103). The Bastion token was checked by the recognition stage;
@@ -19,6 +20,28 @@ import (
 // reads them. They answer by the registration's switches: 404 not_found while gui is off, and no documentation path while docs is
 // off. What they serve is the catalogue the builder keeps (R-BAS-104 to R-BAS-108, internal/bastionmain/catalogue): a read renders
 // nothing, it reads the change list and the compressed documents the builder wrote.
+//
+// What a read of documents holds is charged to the replica's memory guard before it is read (Q-BAS-597): the body of a batch, and
+// documentsCharge for the documents, which covers a batch's bound as well as one document of the largest size.
+
+const (
+	// documentsCharge is what a read of documents is charged.
+	documentsCharge = cataloguebounds.DocumentMaxBytes
+	// batchBodyMax bounds the body of a batch read.
+	batchBodyMax = cataloguebounds.BatchMaxPaths*(iface.MaxCataloguePathBytes+8) + 1<<10
+	// batchBodyCost is what a batch's body is charged per byte: the body, its strict decoding and the paths, measured at 4 to 5
+	// times its length.
+	batchBodyCost = 5
+)
+
+// chargeBatchBody charges what reading the body of a batch holds, by its declared length; one that declares none is charged the bound.
+func chargeBatchBody(r *http.Request) (release func(), err error) {
+	n := r.ContentLength
+	if n < 0 || n > batchBodyMax {
+		n = batchBodyMax
+	}
+	return workmem.Charge(r.Context(), batchBodyCost*n)
+}
 
 // catalogueSwitches answers the recognized registration and its switches, or writes the refusal and reports false: 503 without the
 // interface's services or the catalogue's reader, the configuration's error, and 404 not_found while the web interface is off.
@@ -82,6 +105,12 @@ func (s *Server) BastionCatalogueDocument(w http.ResponseWriter, r *http.Request
 		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "The documentation of this Bastion's web interface is off."))
 		return
 	}
+	release, err := workmem.Charge(r.Context(), documentsCharge)
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.BastionCatalogueDocument"))
+		return
+	}
+	defer release()
 	docs, err := s.o.Bastion.Catalogue.Documents(r.Context(), rec.BastionID, []string{path.String()})
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.BastionCatalogueDocument"))
@@ -103,10 +132,17 @@ func (s *Server) BastionCatalogueDocument(w http.ResponseWriter, r *http.Request
 }
 
 // BastionCatalogueDocuments implements POST /api/v1/bastion/catalogue/documents (R-BAS-101): the batch read, one frame per path in
-// the request's order (iface.WriteCatalogueFrame), up to the bound of compressed bytes and at least one frame. A documentation path
-// while docs is off, and a path the catalogue does not hold, is a missing frame.
+// the request's order (iface.WriteCatalogueFrame), up to the bound of compressed bytes and never less than the first document. A
+// documentation path while docs is off, and a path the catalogue does not hold, is a missing frame. The frames are written as they
+// are made, so the answer has no Content-Length.
 func (s *Server) BastionCatalogueDocuments(w http.ResponseWriter, r *http.Request, _ gen.BastionCatalogueDocumentsParams) {
-	body, err := ReadBody(w, r, MediaJSON, int64(cataloguebounds.BatchMaxPaths)*(iface.MaxCataloguePathBytes+8)+(1<<10))
+	releaseBody, err := chargeBatchBody(r)
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.BastionCatalogueDocuments"))
+		return
+	}
+	defer releaseBody()
+	body, err := ReadBody(w, r, MediaJSON, batchBodyMax)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -126,12 +162,14 @@ func (s *Server) BastionCatalogueDocuments(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	docs, err := s.o.Bastion.Catalogue.Documents(r.Context(), rec.BastionID, req.Paths)
+	releaseDocs, err := workmem.Charge(r.Context(), documentsCharge)
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.BastionCatalogueDocuments"))
 		return
 	}
-	out, err := catalogueFrames(req.Paths, docs, sw.Docs, cataloguebounds.BatchMaxBytes)
+	defer releaseDocs()
+	asked := batchPaths(req.Paths, sw.Docs)
+	docs, err := s.o.Bastion.Catalogue.Batch(r.Context(), rec.BastionID, asked, cataloguebounds.BatchMaxBytes)
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.BastionCatalogueDocuments"))
 		return
@@ -140,39 +178,44 @@ func (s *Server) BastionCatalogueDocuments(w http.ResponseWriter, r *http.Reques
 	h.Set("Content-Type", iface.CatalogueBatchMediaType)
 	h.Set("Cache-Control", "no-store")
 	h.Set(iface.HeaderInterface, strconv.Itoa(iface.InterfaceVersion))
-	h.Set("Content-Length", strconv.Itoa(out.Len()))
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(out.Bytes())
+	_ = writeCatalogueFrames(w, req.Paths, asked, docs)
 }
 
-// catalogueFrames writes the frames of a batch: one per path in order, a missing frame for a path not held or a documentation
-// path while docs is off, stopping before the frame that would take the compressed bytes above maxBytes, but never before the
-// first.
-func catalogueFrames(paths []string, docs map[string]catalogue.Stored, docsOn bool, maxBytes int) (*bytes.Buffer, error) {
-	var out bytes.Buffer
-	sum := 0
-	for i, p := range paths {
-		d, found := docs[p]
-		if found && !docsOn {
-			if path, err := iface.ParseCataloguePath(p); err == nil && path.Documentation() {
-				found = false
-			}
-		}
-		if !found {
-			if err := iface.WriteCatalogueFrame(&out, iface.CatalogueFrame{Path: p, Missing: true}, nil); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		if i > 0 && sum+len(d.Gzip) > maxBytes {
-			break
-		}
-		sum += len(d.Gzip)
-		if err := iface.WriteCatalogueFrame(&out, iface.CatalogueFrame{Path: p, SHA256: d.SHA256, Size: d.Size}, d.Gzip); err != nil {
-			return nil, err
+// batchPaths answers the paths of a batch the store is asked for: every one, without the documentation paths while docs is off, which
+// are missing frames as a path the catalogue does not hold is.
+func batchPaths(paths []string, docsOn bool) []string {
+	if docsOn {
+		return paths
+	}
+	asked := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if path, err := iface.ParseCataloguePath(p); err == nil && !path.Documentation() {
+			asked = append(asked, p)
 		}
 	}
-	return &out, nil
+	return asked
+}
+
+// writeCatalogueFrames writes the frames of a batch in the order of paths: docs are the documents the store answered for asked, a
+// subsequence of paths, and a path that was not asked is a missing frame. It ends before the first asked path docs does not reach.
+func writeCatalogueFrames(w io.Writer, paths, asked []string, docs []catalogue.Stored) error {
+	n := 0
+	for _, p := range paths {
+		var d catalogue.Stored
+		if n < len(asked) && asked[n] == p {
+			if n == len(docs) {
+				return nil
+			}
+			d = docs[n]
+			n++
+		}
+		f := iface.CatalogueFrame{Path: p, SHA256: d.SHA256, Size: d.Size, Missing: d.SHA256 == ""}
+		if err := iface.WriteCatalogueFrame(w, f, d.Gzip); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // BastionCataloguePublic implements GET /api/v1/bastion/catalogue/public (R-BAS-101): the public set of the catalogue's last build,

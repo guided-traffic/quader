@@ -18525,10 +18525,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-498 questions on [spec/bastion.md](spec/bastion.md).
+499 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 498 questions</summary>
+<summary>Q-BAS: 499 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19030,6 +19030,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-593](spec/bastion.md#q-bas-593--a-bastion-passes-loop-marks-on-and-an-answer-to-the-installations-own-mark-is-pass) | A Bastion passes loop marks on, and an answer to the installation's own mark is pass | Decided by the development agent on 2026-12-23 (SRF-BASTION-1) | (c) Forward the marks; the main installation marks the answer to its own mark `pass` | — |
 | [Q-BAS-595](spec/bastion.md#q-bas-595--a-replica-holds-the-hash-of-a-key-and-counts-kept-values-in-bytes) | A replica holds the hash of a key and counts kept values in bytes | Decided by the development agent on 2026-12-23 (SRF-BASTION-2) | (b) Hash the key in the store and bound the values in bytes | — |
 | [Q-BAS-596](spec/bastion.md#q-bas-596--the-bound-in-bytes-follows-from-the-bound-in-entries) | The bound in bytes follows from the bound in entries | Decided by the development agent on 2026-12-23 (SRF-BASTION-2) | (b) Derived: 2 KiB per entry of the bound, at least 1 MiB | — |
+| [Q-BAS-597](spec/bastion.md#q-bas-597--a-read-of-documents-takes-from-the-database-what-it-answers-and-is-charged-to-the-memory-guard) | A read of documents takes from the database what it answers and is charged to the memory guard | Decided by the development agent on 2026-12-23 (SRF-BASTION-3) | (c) The memory guard's work charge | — |
 
 </details>
 

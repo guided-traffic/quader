@@ -322,6 +322,25 @@ func (m *Memory) Documents(_ context.Context, id string, paths []string) (map[st
 	return out, nil
 }
 
+// Batch implements catalogue.Reader with the cut of the PostgreSQL store.
+func (m *Memory) Batch(ctx context.Context, id string, paths []string, maxBytes int64) ([]catalogue.Stored, error) {
+	docs, err := m.Documents(ctx, id, paths)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]catalogue.Stored, 0, len(paths))
+	var sum int64
+	for _, p := range paths {
+		n := int64(len(docs[p].Gzip))
+		if sum > 0 && n > 0 && sum+n > maxBytes {
+			break
+		}
+		sum += n
+		out = append(out, docs[p])
+	}
+	return out, nil
+}
+
 // Public implements catalogue.Reader.
 func (m *Memory) Public(_ context.Context, id string) (iface.CataloguePublic, error) {
 	m.mu.Lock()

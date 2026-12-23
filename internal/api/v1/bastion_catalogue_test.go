@@ -2,6 +2,7 @@ package v1
 
 import (
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -10,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -260,21 +262,19 @@ func TestR_BAS_101_TheCatalogueRoutesServeTheKeptDocuments(t *testing.T) {
 }
 
 // TestR_BAS_101_TheBatchStopsAtItsBound: the frames stop before the one that would pass the bound of compressed bytes, but the first
-// frame is always answered.
+// document is always answered, also behind a missing one.
 func TestR_BAS_101_TheBatchStopsAtItsBound(t *testing.T) {
-	docs := map[string]catalogue.Stored{
-		"packages/a": {SHA256: strings.Repeat("a", 64), Size: 9, Gzip: make([]byte, 6)},
-		"packages/b": {SHA256: strings.Repeat("b", 64), Size: 9, Gzip: make([]byte, 6)},
-	}
-	out, err := catalogueFrames([]string{"packages/a", "packages/b"}, docs, true, 4)
+	store := newAskedStore(t, 4)
+	paths := []string{"packages/gone", "packages/a", "packages/b"}
+	docs, err := store.Batch(t.Context(), partnersID, paths, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := bufio.NewReader(out)
-	if f, _, err := iface.ReadCatalogueFrame(r, 1<<20); err != nil || f.Path != "packages/a" {
-		t.Fatalf("the first frame: %+v %v", f, err)
+	var out bytes.Buffer
+	if err := writeCatalogueFrames(&out, paths, paths, docs); err != nil {
+		t.Fatal(err)
 	}
-	if _, _, err := iface.ReadCatalogueFrame(r, 1<<20); !errors.Is(err, io.EOF) {
-		t.Fatalf("a second frame beyond the bound: %v", err)
+	if got := frameNames(t, &out); !slices.Equal(got, []string{"-packages/gone", "packages/a"}) {
+		t.Fatalf("the frames %v", got)
 	}
 }

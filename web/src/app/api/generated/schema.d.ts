@@ -8794,7 +8794,8 @@ export interface paths {
          *     (`application/gzip`), with the SHA-256 of its raw bytes as the `ETag`. A path outside the grammar of R-BAS-103 answers
          *     `422 validation_failed`; while the
          *     registration's switch `gui` is off, for a documentation path while `docs` is off, and for a path the builder's last run did
-         *     not keep (R-BAS-104), the answer is `404 not_found`.
+         *     not keep (R-BAS-104), the answer is `404 not_found`. A replica without the memory for the read answers `503 server_busy`
+         *     with `Retry-After` (Q-BAS-597).
          */
         get: operations["bastionCatalogueDocument"];
         put?: never;
@@ -8820,10 +8821,11 @@ export interface paths {
          *     catalogue in one answer of frames (`application/vnd.quader.catalogue-batch`), one per path in the request's order: a line
          *     of JSON (`path`, `sha256` and `size` of the raw document, `gzipSize`, `missing`) and the document's `gzipSize`
          *     compressed bytes. The answer stops before the frame that would take its compressed bytes above the main installation's
-         *     bound and holds at least one frame; a path it does not reach is asked for again. A path outside the grammar, a path
+         *     bound, but never before the first document; a path it does not reach is asked for again. A path outside the grammar, a path
          *     twice or more paths than the bound answer `422 validation_failed`; while the registration's switch `gui` is off the
          *     answer is `404 not_found`; a document the catalogue does not hold, and a documentation path while `docs` is off, is a
-         *     frame with `missing: true`; the catalogue holds what the builder kept at its last run (R-BAS-104).
+         *     frame with `missing: true`; the catalogue holds what the builder kept at its last run (R-BAS-104). A replica without the
+         *     memory for the read answers `503 server_busy` with `Retry-After` (Q-BAS-597).
          */
         post: operations["bastionCatalogueDocuments"];
         delete?: never;
