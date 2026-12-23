@@ -23455,10 +23455,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1275 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1276 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1275 questions</summary>
+<summary>Q-UI: 1276 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24737,6 +24737,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2610](spec/api-and-ui.md#q-ui-2610--the-users-are-in-the-order-of-the-names-the-list-shows) | The users are in the order of the names the list shows | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2611](spec/api-and-ui.md#q-ui-2611--a-column-that-sorts-by-what-its-list-does-not-take-does-not-compile) | A column that sorts by what its list does not take does not compile | Decided by the development agent on 2026-12-22 | (a). | — |
 | [Q-UI-2612](spec/api-and-ui.md#q-ui-2612--a-press-can-also-be-judged-by-the-answers-of-the-calls-that-were-open-at-it) | A press can also be judged by the answers of the calls that were open at it | Decided by the development agent on 2026-12-22 | (a). | — |
+| [Q-UI-2613](spec/api-and-ui.md#q-ui-2613--the-check-of-a-jpeg-avatar-steps-over-stray-bytes-between-segments-as-the-decoder-does) | The check of a JPEG avatar steps over stray bytes between segments, as the decoder does | Decided by the development agent on 2026-12-23 | (a). | — |
 
 </details>
 

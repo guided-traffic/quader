@@ -372,8 +372,10 @@ type jpegShape struct {
 
 // walkJPEG reads the markers of a JPEG, stepping over the entropy-coded data of every scan, and returns whether the frame is
 // progressive, its number of components, its number of scans and the block visits they add up to. More than MaxScans scans, or
-// more than MaxBlockVisits visits, is ErrComplex. A file that is
-// malformed past what was seen is left to the decoder to refuse.
+// more than MaxBlockVisits visits, is ErrComplex. It follows image/jpeg (decode in reader.go) from marker to marker: a byte that is
+// not 0xFF where a marker is expected is skipped as the decoder skips it, so no scan behind it goes uncounted (Q-UI-2613). It ends
+// where the decoder ends: at the EOI and at a segment that is cut short, which is left to the decoder to refuse. A second frame
+// header, which the decoder refuses, replaces what the first one said (H-4895).
 func walkJPEG(data []byte) (jpegShape, error) {
 	var (
 		sh     jpegShape
@@ -381,7 +383,8 @@ func walkJPEG(data []byte) (jpegShape, error) {
 	)
 	for off := 2; off+2 <= len(data); {
 		if data[off] != 0xFF {
-			return sh, nil
+			off++
+			continue
 		}
 		m := data[off+1]
 		switch {

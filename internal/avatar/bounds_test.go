@@ -6,6 +6,7 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"slices"
 	"testing"
 	"time"
 )
@@ -66,6 +67,62 @@ func TestR_API_055_RefusesAJPEGWithManyScans(t *testing.T) {
 		full := jpegFrame(0xC2, 64, 64, 3, 3)
 		for i := range full {
 			_, _ = walkJPEG(full[:i])
+		}
+	})
+}
+
+// strayBefore puts one zero byte before the n-th (from 0) segment of a marker: a byte between two segments, which image/jpeg
+// skips.
+func strayBefore(t *testing.T, jpg []byte, marker byte, n int) []byte {
+	t.Helper()
+	at := 0
+	for range n + 1 {
+		i := bytes.Index(jpg[at:], []byte{0xFF, marker})
+		if i < 0 {
+			t.Fatalf("the JPEG has no segment %d of marker %#x", n, marker)
+		}
+		at += i + 2
+	}
+	return slices.Insert(slices.Clone(jpg), at-2, 0)
+}
+
+func TestR_API_055_CountsWhatFollowsAStrayByteInAJPEG(t *testing.T) {
+	t.Run("R-API-055 a byte before a scan does not hide the scans after it", func(t *testing.T) {
+		// Between the frame header and the first scan; right after a scan the byte would belong to that scan's data.
+		in := strayBefore(t, jpegFrame(0xC2, 1024, 1024, 3, MaxScans+1), 0xDA, 0)
+		if _, err := proc().Process(context.Background(), "image/jpeg", in); !errors.Is(err, ErrComplex) {
+			t.Fatalf("err = %v, want ErrComplex", err)
+		}
+	})
+	t.Run("R-API-055 a byte after a segment between two scans does not hide the next scan", func(t *testing.T) {
+		in := jpegFrame(0xC2, 1024, 1024, 3, MaxScans+1)
+		last := bytes.LastIndex(in, []byte{0xFF, 0xDA})
+		in = slices.Insert(in, last, segment(0xFE, []byte("x"))...)
+		if _, err := walkJPEG(strayBefore(t, in, 0xDA, MaxScans)); !errors.Is(err, ErrComplex) {
+			t.Fatalf("err = %v, want ErrComplex", err)
+		}
+	})
+	t.Run("R-API-055 a byte before the frame header does not hide it from the memory estimate", func(t *testing.T) {
+		// A comment stands first: the sniffer wants 0xFF right after the SOI.
+		in := slices.Insert(jpegFrame(0xC2, 2048, 2048, 4, 10), 2, segment(0xFE, []byte("x"))...)
+		in = strayBefore(t, in, 0xC2, 0)
+		sh, err := walkJPEG(in)
+		if err != nil || !sh.progressive || sh.components != 4 || sh.scans != 10 {
+			t.Errorf("shape %+v, err %v", sh, err)
+		}
+		if _, err := proc().Process(context.Background(), "image/jpeg", in); !errors.Is(err, ErrDimensions) {
+			t.Errorf("err = %v, want ErrDimensions", err)
+		}
+	})
+	t.Run("R-API-055 the decoder skips the byte, so the picture is the same with it", func(t *testing.T) {
+		clean := encodeJPEG(t, quadrant(64, 64))
+		want, err := proc().Process(context.Background(), "image/jpeg", clean)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := proc().Process(context.Background(), "image/jpeg", strayBefore(t, clean, 0xC0, 0))
+		if err != nil || !bytes.Equal(got, want) {
+			t.Fatalf("err = %v, the same picture: %v", err, bytes.Equal(got, want))
 		}
 	})
 }

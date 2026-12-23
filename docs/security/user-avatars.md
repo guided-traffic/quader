@@ -31,7 +31,9 @@ answers.
    4,194,304 pixels in all, the product taken in 64 bits, else 422 with the reason `image_dimensions`. A PNG that declares 100,000 x 100,000 pixels in a few dozen
    bytes, a JPEG frame header of 65,535 x 65,535 and a WebP canvas of 16,000 x 16,000 are refused here, and the tests assert the
    refusal is the size and not a failed decode.
-6. **The work and the memory, from the header.** A JPEG is walked marker by marker, stepping over the entropy-coded data, and one
+6. **The work and the memory, from the header.** A JPEG is walked marker by marker, stepping over the entropy-coded data and, as the
+   decoder does, over stray bytes between segments
+   ([Q-UI-2613](../spec/api-and-ui.md#q-ui-2613--the-check-of-a-jpeg-avatar-steps-over-stray-bytes-between-segments-as-the-decoder-does)), and one
    with more than 64 scans is 422 with the reason `image_complex`: the decoder walks every block of the image once per scan, so a progressive
    file of 2048 x 2048 pixels with tens of thousands of tiny scans would cost minutes of CPU for under 1 MiB of upload. The number
    of scans is not the whole bound: a scan of a four-component image costs four times one of a gray image, and a scan can be a few
@@ -111,7 +113,8 @@ upload records nothing.
 
 ## What it costs a replica
 
-- One upload holds the body (1 MiB at most), the decoded image and the scaler's buffer (48 MiB at most by the estimate of step 6)
+- One upload holds the body (1 MiB at most), the decoded image and the scaler's buffer (48 MiB at most by the estimate of step 6,
+  except H-4895)
   and the 256 x 256 result; at most two uploads decode at once on a replica. The slowest image the checks accept costs about
   0.5 s of CPU for the whole of `Process`, decode, scale and encode, measured without the race detector
   ([Q-UI-173](../spec/api-and-ui.md#q-ui-173--the-slowest-accepted-avatar-is-measured-against-the-decode-deadline-and-pinned-in-the-performance-run), [Q-UI-174](../spec/api-and-ui.md#q-ui-174--the-scans-of-a-jpeg-are-bounded-by-block-visits-and-the-decoders-input-is-read-in-short-pieces)).
@@ -159,6 +162,17 @@ the decode (the decoders stop at their next read, so a long stretch of work betw
 uploads from many accounts is bounded only by the per-caller rate limits (R-API-016, H-43) and the slot wait of 2 s. Moving the decode to a separate, resource
 limited process was considered and not done (Q-API-208, option (e)). What would make it matter is a published defect in one of
 the decoders; the dependency is pinned in `go.mod` and covered by `govulncheck`.
+
+### H-4895 · A second frame header makes a JPEG's memory estimate too low
+
+Component: `walkJPEG` and `decodeCost` of [process.go](../../internal/avatar/process.go). Subject: the memory of the replica that
+decodes. Live today for every user who can upload, bounded.
+
+A JPEG has one frame header. The walk takes the components and the progressive mode from the last one it meets; the decoder allocates by
+the first and refuses the file only when it reaches the second. A progressive file of 2048 x 2048 pixels with four components and, after
+its first scan, a second header with one component is estimated at 20 MiB and allocates 80 MiB before it is refused as damaged
+(measured, a file of 33 KB). Two at a time hold 160 MiB while the memory guard counts 40 MiB. The scans are still counted, so the bound
+on the CPU holds. What would make it matter is a replica whose free memory is smaller than the difference.
 
 ### H-562 · A user who alternates avatars makes an administrator's conditional edit fail
 

@@ -20794,10 +20794,29 @@ Context: the review of Q-UI-173 found two things that the number of scans (`MaxS
 | (d) A visit budget weighted by the band width of a refinement scan | Closer to the cost | More exact | A header field more to parse and calibrate for a difference of less than two |
 | (e) Leave it | — | — | The deadline and the scan count are not the bounds the security page claims |
 
-**Choice:** (a). A scan visits every block of every component it carries, taken at the full resolution of the frame (an upper bound for a subsampled one); an AC refinement scan counts twice; more than 3,145,728 visits in all is `422` `too_complex`, like more than 64 scans. The reads of the decoder's input return at most 16 bytes: about 65,000 reads for a 1 MiB upload, each a context check. Measured at the limit (table in Q-UI-173) the costliest file is 0.47 s of CPU; a typical progressive photo of ten scans visits about a fifth of the allowance (655,360 for a 2048 x 2048 gray one). `TestR_API_055_RefusesAJPEGWhoseScansAddUpToTooMuchWork` refuses the inputs above (and the plans that spend the allowance exactly are accepted, one scan more is not) before a slot is taken; `TestR_API_055_StopsAScanHeavyDecodeAtItsDeadline` decodes the 8,760-byte refinement file at the limit with a deadline of 5 ms and 20 ms and requires `too_complex`, and fails with reads of a megabyte.
+**Choice:** (a). A scan visits every block of every component it carries, taken at the full resolution of the frame (an upper bound for a subsampled one); an AC refinement scan counts twice; more than 3,145,728 visits in all is `422` `too_complex`, like more than 64 scans. A byte between two segments is stepped over, as the decoder does ([Q-UI-2613](#q-ui-2613--the-check-of-a-jpeg-avatar-steps-over-stray-bytes-between-segments-as-the-decoder-does)). The reads of the decoder's input return at most 16 bytes: about 65,000 reads for a 1 MiB upload, each a context check. Measured at the limit (table in Q-UI-173) the costliest file is 0.47 s of CPU; a typical progressive photo of ten scans visits about a fifth of the allowance (655,360 for a 2048 x 2048 gray one). `TestR_API_055_RefusesAJPEGWhoseScansAddUpToTooMuchWork` refuses the inputs above (and the plans that spend the allowance exactly are accepted, one scan more is not) before a slot is taken; `TestR_API_055_StopsAScanHeavyDecodeAtItsDeadline` decodes the 8,760-byte refinement file at the limit with a deadline of 5 ms and 20 ms and requires `too_complex`, and fails with reads of a megabyte.
 
 **Rationale:** the cost of a progressive JPEG is the area times the scans times the work of a scan, and only the header says the first two, so the budget is what the header can prove; the deadline stays as the bound for what the header cannot (H-640). The development agent revisits the constant when ordinary progressive photos are refused (the allowance is five times a typical photo's), when the floor of the file that spends it exceeds 1 s, or when the standard decoder gets a cheaper scan.
 **Applied:** R-API-055 (the size and cost bullet, Bounded cost); [user-avatars.md](../security/user-avatars.md) (steps 6 and 8, the cost section, H-640); `internal/avatar/process.go` (`MaxBlockVisits`, `walkJPEG`, `scanVisits`, `readChunk`, `ctxReader`); `internal/avatar/budget_test.go`, `bounds_test.go`.
+
+### Q-UI-2613 · The check of a JPEG avatar steps over stray bytes between segments, as the decoder does
+
+Status: **Decided by the development agent on 2026-12-23** (package SRL-AVATAR-1) — selected from the options below; it stands until the
+owner objects. Built: `walkJPEG` of [process.go](../../internal/avatar/process.go). Test:
+`TestR_API_055_CountsWhatFollowsAStrayByteInAJPEG`.
+
+Context: `walkJPEG` ended at a byte that is not `0xFF` where a marker is expected, and `image/jpeg` skips such a byte and reads on. One
+byte before the frame header or between two segments hid every scan after it from the bounds of
+[Q-UI-174](#q-ui-174--the-scans-of-a-jpeg-are-bounded-by-block-visits-and-the-decoders-input-is-read-in-short-pieces), and the components
+and the progressive mode from the memory estimate (SR-063).
+
+| Option | Effect | For | Against |
+|---|---|---|---|
+| **(a) The walk steps over the byte as the decoder does (chosen)** | Every later frame header and scan is counted; a crafted file gets the existing `422` before a slot is taken | One line; no picture the decoder accepts is refused | The walk depends on how Go's decoder behaves; a test pins it |
+| (b) A stray byte is a damaged image | A photo with such bytes is refused | Stricter, also one line | Refuses files that encoders and cameras write, for no extra safety |
+
+**Choice:** (a). One line closes the bound on the CPU and the memory estimate at once; libjpeg and Go accept such files on purpose.
+**Applied:** Q-UI-174; [user-avatars.md](../security/user-avatars.md) (step 6, H-4895).
 
 ### Q-UI-177 · The facts of an OCI tag and the platforms of an index sit in the Metadata tab of the package page
 
