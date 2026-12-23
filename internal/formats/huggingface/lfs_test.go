@@ -7,8 +7,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"sync"
@@ -300,6 +302,141 @@ func TestR_HF_027_TheBatchAnswersEachObject(t *testing.T) {
 		if resp := send(t, h, http.MethodPost, c.path, c.body); resp.Code != c.want {
 			t.Errorf("%s: %d %s, want %d", name, resp.Code, resp.Body.String(), c.want)
 		}
+	}
+}
+
+// countedGrants signs every URL as "u" and counts them; the call after refuseAfter of them fails, when it is set.
+type countedGrants struct{ signed, refuseAfter int }
+
+func (g *countedGrants) URL(*formats.Request, string) (string, time.Time, error) {
+	if g.refuseAfter > 0 && g.signed == g.refuseAfter {
+		return "", time.Time{}, errs.E(errs.Internal, errs.CodeInternal, "The key ring is gone.")
+	}
+	g.signed++
+	return "u", time.Time{}, nil
+}
+
+// batchWriter keeps an answer and, over its writes, the most URLs signed since the write before and whether each was charged.
+type batchWriter struct {
+	*httptest.ResponseRecorder
+	grants    *countedGrants
+	work      *formattest.WorkLedger
+	seen      int
+	most      int
+	uncharged bool
+	// gone makes every write after an object's first URLs were signed fail, as a client's that closed its connection does.
+	gone bool
+}
+
+func (w *batchWriter) Write(p []byte) (int, error) {
+	w.most, w.seen = max(w.most, w.grants.signed-w.seen), w.grants.signed
+	w.uncharged = w.uncharged || w.work.Held <= 0
+	if w.gone {
+		return 0, errors.New("the connection is closed")
+	}
+	return w.ResponseRecorder.Write(p)
+}
+
+// TestR_HF_027_ABatchIsBoundedInItsPartsAndWrittenByObject: a batch gets the addresses of 100,000 parts and no more, an object past
+// them its own 413 that names both ways out while a smaller one after it still fits; an object named twice with one size has actions
+// once, a refused one is refused again; the answer is written object by object, never more than one object's URLs signed ahead of a
+// write, under a charge of the replica's work memory that is given back; without room for it the batch is 503 and signs nothing; a
+// signer that fails before the first byte is 500, after it the connection is cut, and nothing is signed for a client that is gone. Unit tier, about 0.1 s; sizes are declared, no object
+// byte is sent, an answer of about 2 MiB.
+func TestR_HF_027_ABatchIsBoundedInItsPartsAndWrittenByObject(t *testing.T) {
+	const part, most = int64(5 << 20), 10_000 // the smallest part size, the most parts of a session
+	oid := func(i int) string { return fmt.Sprintf("%064x", i+1) }
+	object := func(i int, parts int64) string { return fmt.Sprintf(`{"oid":"%s","size":%d}`, oid(i), parts*part) }
+	serve := func(w *batchWriter, objects ...string) (cut bool) {
+		t.Helper()
+		h := formattest.NewHost(Format{}, formattest.HostOptions{
+			Class: formats.Local, Data: &memStore{}, Uploads: newMemUploads(part, most*part), UploadGrants: w.grants, Resolver: proceedResolver{},
+		})
+		if err := seedLocal(testModel, keptCommit)(h); err != nil {
+			t.Fatal(err)
+		}
+		body := `{"operation":"upload","hash_algo":"sha256","objects":[` + strings.Join(objects, ",") + `]}`
+		rq, err := h.NewRequest(w.work.In(t.Context()), http.MethodPost, testModel+gitSuffix+"/"+lfsObjects+"/"+lfsBatch, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if r := recover(); r != nil {
+				if err, ok := r.(error); !ok || !errors.Is(err, http.ErrAbortHandler) {
+					panic(r)
+				}
+				cut = true
+			}
+		}()
+		formats.ServeRoute(Format{}, w, rq, false)
+		return false
+	}
+	writer := func(g *countedGrants, l *formattest.WorkLedger) *batchWriter {
+		return &batchWriter{ResponseRecorder: httptest.NewRecorder(), grants: g, work: l}
+	}
+
+	var ask []string
+	for i := range 9 {
+		ask = append(ask, object(i, most))
+	}
+	ask = append(ask,
+		object(9, most-1), // 99,999 parts
+		object(10, most),  // past the sum
+		object(0, most),   // named before
+		object(10, most),  // refused before
+		object(11, 1),     // the 100,000th part
+		object(12, 1),     // past the sum
+		object(11, 1),     // named before
+	)
+	g, l := &countedGrants{}, &formattest.WorkLedger{}
+	w := writer(g, l)
+	cut := serve(w, ask...)
+	var got batchAnswer
+	if err := json.Unmarshal(w.Body.Bytes(), &got); cut || w.Code != http.StatusOK || err != nil || len(got.Objects) != len(ask) || got.Transfer != "multipart" {
+		t.Fatalf("the batch: %d, cut %v, %v, %d objects, transfer %q", w.Code, cut, err, len(got.Objects), got.Transfer)
+	}
+	for i, e := range got.Objects {
+		want := map[int]string{10: "error", 11: "none", 12: "error", 14: "error", 15: "none"}[i]
+		switch {
+		case want == "error":
+			if e.Actions != nil || e.Error == nil || e.Error.Code != http.StatusRequestEntityTooLarge ||
+				!strings.Contains(e.Error.Message, "fewer files in one commit") || !strings.Contains(e.Error.Message, "storage.uploads.part_size") {
+				t.Errorf("object %d, past the batch's parts: %+v", i, e.Error)
+			}
+		case want == "none":
+			if e.Actions != nil || e.Error != nil {
+				t.Errorf("object %d, named before, has actions or an error: %+v", i, e.Error)
+			}
+		case e.Error != nil || e.Actions == nil || e.Actions.Upload == nil:
+			t.Errorf("object %d within the batch's parts: %+v", i, e.Error)
+		}
+	}
+	if want := 9*most + most - 1 + 11; g.signed != want { // each part of a multipart object, and each object's own URL
+		t.Errorf("the batch signed %d URLs, want %d", g.signed, want)
+	}
+	if w.most > most+1 {
+		t.Errorf("%d URLs were signed ahead of a write, want one object's at most, %d", w.most, most+1)
+	}
+	if w.uncharged || l.Charged <= 0 || l.Held != 0 {
+		t.Errorf("work memory: charged %d, %d not given back, a write without a charge: %v", l.Charged, l.Held, w.uncharged)
+	}
+
+	w = writer(&countedGrants{}, &formattest.WorkLedger{Refuse: true})
+	if serve(w, object(0, 2)); w.Code != http.StatusServiceUnavailable || w.grants.signed != 0 {
+		t.Errorf("without room for the work: %d, %d URLs signed, want 503 and none", w.Code, w.grants.signed)
+	}
+	w = writer(&countedGrants{refuseAfter: 1}, &formattest.WorkLedger{})
+	if cut := serve(w, object(0, 2)); cut || w.Code != http.StatusInternalServerError {
+		t.Errorf("a signer that fails before the first byte: %d, cut %v, want 500", w.Code, cut)
+	}
+	w = writer(&countedGrants{refuseAfter: 4}, &formattest.WorkLedger{})
+	if cut := serve(w, object(0, 2), object(1, 2)); !cut || json.Valid(w.Body.Bytes()) || w.work.Held != 0 {
+		t.Errorf("a signer that fails after the first object: cut %v, body %s, want a cut answer that does not parse", cut, w.Body.String())
+	}
+	w = writer(&countedGrants{}, &formattest.WorkLedger{})
+	w.gone = true
+	if cut := serve(w, object(0, 2), object(1, 2)); !cut || w.grants.signed != 3 || w.work.Held != 0 {
+		t.Errorf("a client that is gone: cut %v, %d URLs signed, want the first object's 3 alone", cut, w.grants.signed)
 	}
 }
 

@@ -20785,10 +20785,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-116 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+117 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 116 questions</summary>
+<summary>Q-HF: 117 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20908,6 +20908,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-184](spec/formats/huggingface.md#q-hf-184--a-name-that-comes-in-a-body-keeps-the-rules-of-a-name-in-a-url-an-upstreams-listing-does-not-have-to) | A name that comes in a body keeps the rules of a name in a URL; an upstream's listing does not have to | Decided by the development agent on 2026-12-23 | (a), the line `fillPath` of [mirror_host.go](../internal/formathost/mirror_host.go) takes: it refuses the one file and the pass goes on. | — |
 | [Q-HF-185](spec/formats/huggingface.md#q-hf-185--a-new-name-past-10000-branches-and-tags-is-refused-and-so-is-a-restore) | A new name past 10,000 branches and tags is refused, and so is a restore | Decided by the development agent on 2026-12-23 | (a) The write is refused at the bound the readers have, 422 with the bound in the sentence; a restore from the trash past it is refused whole | — |
 | [Q-HF-186](spec/formats/huggingface.md#q-hf-186--a-tags-message-has-at-most-4-kib-and-the-three-texts-hold-no-control-characters) | A tag's message has at most 4 KiB, and the three texts hold no control characters | Decided by the development agent on 2026-12-23 | (a), and the refs read no longer loads the messages. | — |
+| [Q-HF-187](spec/formats/huggingface.md#q-hf-187--a-batch-gets-the-addresses-of-100000-parts-and-is-written-object-by-object) | A batch gets the addresses of 100,000 parts and is written object by object | Decided by the development agent on 2026-12-23 | (a), a constant: `storage.uploads.part_size` is the setting that raises what a batch may carry. | — |
 
 </details>
 

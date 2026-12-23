@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The LFS write path of a local model (R-HF-027, R-HF-028): huggingface_hub asks the batch how each file that preupload sent by LFS
@@ -25,14 +26,20 @@ import (
 
 // The bounds and the waits of the LFS routes (R-HF-038, Q-HF-71).
 const (
-	maxBatchBody      = 1 << 20
-	maxBatchObjects   = 1_000
+	maxBatchBody    = 1 << 20
+	maxBatchObjects = 1_000
+	// maxBatchParts is the most parts one batch gets addresses for, all its objects together (Q-HF-187).
+	maxBatchParts     = 100_000
 	maxCompletionBody = 1 << 20
 	// mediaLFS is the media type of the batch's question and answer.
 	mediaLFS = "application/vnd.git-lfs+json"
 	// partPollFirst and partPollMax pace a part that waits for its predecessor.
 	partPollFirst = 50 * time.Millisecond
 	partPollMax   = time.Second
+	// grantRoom is about what a part's number and an upload grant add to a URL, and addressCopies how often an entry's addresses are in
+	// memory while it is encoded: signed, in the encoder's buffer and in the ones that buffer grew from.
+	grantRoom     = 160
+	addressCopies = 4
 )
 
 // partWait is how long a part that arrives before its predecessor waits for its turn (Q-HF-71); a test shortens it.
@@ -85,12 +92,15 @@ func partETag(oid string, n int64) string { return `"` + oid + "-" + strconv.For
 
 // lfsBatchAsk is the question of a batch.
 type lfsBatchAsk struct {
-	Operation string `json:"operation"`
-	HashAlgo  string `json:"hash_algo"`
-	Objects   []struct {
-		OID  string `json:"oid"`
-		Size *int64 `json:"size"`
-	} `json:"objects"`
+	Operation string     `json:"operation"`
+	HashAlgo  string     `json:"hash_algo"`
+	Objects   []lfsAsked `json:"objects"`
+}
+
+// lfsAsked is an object a batch asks for.
+type lfsAsked struct {
+	OID  string `json:"oid"`
+	Size *int64 `json:"size"`
 }
 
 // lfsEntry is an object of a batch's answer.
@@ -150,7 +160,8 @@ func readBatch(r io.Reader) (lfsBatchAsk, error) {
 }
 
 // lfsBatch is POST {org}/{name}.git/info/lfs/objects/batch (R-HF-027): per object, in its order, no action for what the model stores or
-// the caller holds, the object's URL for one part, the parts' URLs and the completion's for more, or the error that refuses it.
+// the caller holds, the object's URL for one part, the parts' URLs and the completion's for more, or the error that refuses it. Every
+// object is decided before the first byte; then each is signed and written in its turn, so the answer's memory is one object's (Q-HF-187).
 func (f Format) lfsBatch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if err := refusePullRequest(rq); err != nil {
 		return err
@@ -184,26 +195,11 @@ func (f Format) lfsBatch(ctx context.Context, rq *formats.Request, w http.Respon
 	if b.held, err = b.lookup(ctx, sums); err != nil {
 		return err
 	}
-	out := make([]lfsEntry, len(ask.Objects))
-	transfer := "basic"
-	for i, o := range ask.Objects {
-		if out[i], err = b.entry(ctx, o.OID, o.Size); err != nil {
-			return err
-		}
-		if a := out[i].Actions; a != nil && a.Upload != nil && a.Upload.Header != nil {
-			transfer = "multipart"
-		}
-	}
-	body, err := json.Marshal(map[string]any{"transfer": transfer, "objects": out, "hash_algo": hashSHA256})
+	plan, err := b.plan(ctx, ask.Objects)
 	if err != nil {
-		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: an LFS batch does not encode", errs.WithCause(err))
+		return err
 	}
-	h := w.Header()
-	h.Set("Content-Type", mediaLFS)
-	h.Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(body)
-	return nil
+	return b.write(ctx, w, plan)
 }
 
 // batch answers the objects of one batch.
@@ -268,52 +264,133 @@ func (b batch) lookup(ctx context.Context, sums [][32]byte) (held, error) {
 	return held{sessions: sessions, stored: stored}, nil
 }
 
-// entry is the answer for one object of the batch.
-func (b batch) entry(ctx context.Context, oid string, sizeOf *int64) (lfsEntry, error) {
-	e := lfsEntry{OID: oid}
-	if sizeOf != nil {
-		e.Size = *sizeOf
+// plannedEntry is an object of the batch as it was decided: its entry, still without the addresses of an upload, and the parts the
+// upload is cut into, 0 for an object that gets none.
+type plannedEntry struct {
+	lfsEntry
+	chunk, parts int64
+}
+
+// plan decides every object of the batch, in its order, and signs nothing. An object the batch named before with the same size is left
+// to that mention, and one that does not fit into what the objects before it left of maxBatchParts is refused.
+func (b batch) plan(ctx context.Context, objects []lfsAsked) ([]plannedEntry, error) {
+	type object struct {
+		sum  [32]byte
+		size int64
 	}
-	sum, ok := objectSum(oid, sizeOf)
-	if !ok {
-		e.Error = &lfsError{
-			Code: http.StatusUnprocessableEntity, Message: "An LFS object needs an oid of 64 lower-case hexadecimal characters and a size of zero or more.",
+	out, uploaded, left := make([]plannedEntry, len(objects)), map[object]bool{}, int64(maxBatchParts)
+	for i, o := range objects {
+		e := &out[i]
+		e.OID = o.OID
+		if o.Size != nil {
+			e.Size = *o.Size
 		}
-		return e, nil
+		sum, ok := objectSum(o.OID, o.Size)
+		if !ok {
+			e.Error = &lfsError{
+				Code: http.StatusUnprocessableEntity, Message: "An LFS object needs an oid of 64 lower-case hexadecimal characters and a size of zero or more.",
+			}
+			continue
+		}
+		if b.held.known(sum, e.Size) || uploaded[object{sum, e.Size}] {
+			continue
+		}
+		chunk, err := b.rq.Host.Uploads().PartSize(ctx, b.rq, b.rq.RepoRef(), e.Size)
+		if errs.KindOf(err) == errs.TooLarge {
+			e.Error = &lfsError{Code: http.StatusRequestEntityTooLarge, Message: detailOf(err)}
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		parts := partCount(e.Size, chunk)
+		if parts > left {
+			e.Error = &lfsError{Code: http.StatusRequestEntityTooLarge, Message: tooManyParts(chunk)}
+			continue
+		}
+		left -= parts
+		e.chunk, e.parts, uploaded[object{sum, e.Size}] = chunk, parts, true
 	}
-	if b.held.known(sum, e.Size) {
-		return e, nil
+	return out, nil
+}
+
+// tooManyParts is the refusal of an object past maxBatchParts. It begins with the whole commit: huggingface_hub and huggingface.js end
+// the commit at the first object's error and show its text alone.
+func tooManyParts(chunk int64) string {
+	return fmt.Sprintf("The whole commit fails with this file: its files need more than %d upload addresses in one request, one for each part of %d bytes. "+
+		"Upload fewer files in one commit, or an operator raises storage.uploads.part_size.", maxBatchParts, chunk)
+}
+
+// write answers the planned objects one by one, each signed when its turn comes and charged to the replica's work memory by the largest
+// of them. An error before the first object is written is the request's; a later one cuts the connection (formats.ServeRoute), so that
+// no half answer is taken for a whole one.
+func (b batch) write(ctx context.Context, w http.ResponseWriter, plan []plannedEntry) error {
+	var most int64
+	transfer := "basic"
+	for _, e := range plan {
+		most = max(most, e.parts*addressCopies*int64(len(b.base+objectPath(b.id, e.OID, e.Size))+grantRoom))
+		if e.parts > 1 {
+			transfer = "multipart"
+		}
 	}
-	chunk, err := b.rq.Host.Uploads().PartSize(ctx, b.rq, b.rq.RepoRef(), e.Size)
-	if errs.KindOf(err) == errs.TooLarge {
-		e.Error = &lfsError{Code: http.StatusRequestEntityTooLarge, Message: detailOf(err)}
-		return e, nil
-	}
+	release, err := workmem.Charge(ctx, most)
 	if err != nil {
-		return e, err
+		return err
 	}
-	object := objectPath(b.id, oid, e.Size)
-	href, exp, err := b.rq.Host.UploadGrants().URL(b.rq, b.base+object)
+	defer release()
+	h := w.Header()
+	h.Set("Content-Type", mediaLFS)
+	h.Set("Cache-Control", "no-store")
+	before, enc := `{"hash_algo":"`+hashSHA256+`","objects":[`, json.NewEncoder(w)
+	for i := range plan {
+		if err := b.sign(&plan[i]); err != nil {
+			return err
+		}
+		_, err := io.WriteString(w, before)
+		if err == nil {
+			err = enc.Encode(plan[i].lfsEntry)
+		}
+		if err != nil {
+			panic(http.ErrAbortHandler) // the client is gone: no further object is signed for it
+		}
+		plan[i].Actions, before = nil, ","
+	}
+	if len(plan) > 0 {
+		before = ""
+	}
+	_, _ = io.WriteString(w, before+`],"transfer":"`+transfer+`"}`)
+	return nil
+}
+
+// sign gives an object that is uploaded its addresses.
+func (b batch) sign(e *plannedEntry) error {
+	if e.parts == 0 {
+		return nil
+	}
+	object := b.base + objectPath(b.id, e.OID, e.Size)
+	grants := b.rq.Host.UploadGrants()
+	href, exp, err := grants.URL(b.rq, object)
 	if err != nil {
-		return e, err
+		return err
 	}
 	var expiresIn int64
 	if !exp.IsZero() {
 		expiresIn = max(int64(time.Until(exp).Seconds()), 1)
 	}
 	upload := &lfsAction{Href: href, ExpiresIn: expiresIn}
-	if n := partCount(e.Size, chunk); e.Size > chunk {
-		upload.Header = map[string]string{"chunk_size": strconv.FormatInt(chunk, 10)}
-		for i := int64(1); i <= n; i++ {
-			part, _, err := b.rq.Host.UploadGrants().URL(b.rq, b.base+object+"/"+strconv.FormatInt(i, 10))
+	if e.parts > 1 {
+		upload.Header = make(map[string]string, e.parts+1)
+		upload.Header["chunk_size"] = strconv.FormatInt(e.chunk, 10)
+		for i := int64(1); i <= e.parts; i++ {
+			part, _, err := grants.URL(b.rq, object+"/"+strconv.FormatInt(i, 10))
 			if err != nil {
-				return e, err
+				return err
 			}
 			upload.Header[fmt.Sprintf("%05d", i)] = part
 		}
 	}
-	e.Actions = &lfsActions{Upload: upload, Verify: &lfsAction{Href: b.base + object + "/" + lfsVerify, ExpiresIn: expiresIn}}
-	return e, nil
+	e.Actions = &lfsActions{Upload: upload, Verify: &lfsAction{Href: object + "/" + lfsVerify, ExpiresIn: expiresIn}}
+	return nil
 }
 
 // detailOf is the text of an error the caller may read.

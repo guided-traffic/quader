@@ -125,6 +125,9 @@ caller's own uploads. A caller with `deploy` in one place cannot test by hash wh
   as the bytes arrive, and the request that completes the object (the basic `PUT` or the completion) compares it with the `oid` and ends
   the session on a mismatch, as a body of another length than its part does
   ([Q-HF-102](../spec/formats/huggingface.md#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256)).
+- **The LFS batch** signs one address per part: at most 100,000 for one request, whatever sizes it declares, written object by object
+  under a charge of the replica's work memory
+  ([Q-HF-187](../spec/formats/huggingface.md#q-hf-187--a-batch-gets-the-addresses-of-100000-parts-and-is-written-object-by-object)).
 - **Xet:** each xorb is read by the xorb reader before it is kept; the shard's files are reassembled from the session's own xorbs alone,
   and each file's SHA-256 is compared with the shard's metadata extension, which a file must carry (Q-HF-107), and then with the commit's
   `oid`. A shard reads its xorbs at most twice each and eight more (H-3637), so a few bytes of shard cannot make the reassembly read

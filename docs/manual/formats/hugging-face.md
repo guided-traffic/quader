@@ -122,7 +122,7 @@ A model's page lists its commits newest first by their date (**Committed**), nam
 | Upload files, and the date | a commit of a local repository no branch or tag names any more: its summary and its date |
 | Commit from and the date, or "today 10:15" | a client fetched it by its hash; the date is the Hub's |
 
-The hash of a commit is a detail: the commit's **Details** tab shows it with a copy button.
+A commit's **Details** tab shows its hash with a copy button.
 
 A commit's **Files** tab lists the first 1,000 files with their size and whether Quader stores them; the fingerprint button opens a file's digest. A stored file's path is its download; a client that asks for a file not stored makes Quader fetch it.
 
@@ -138,21 +138,22 @@ A model's card is the `README.md` of a commit. Quader fetches it with the files 
 | A commit's page | the tab **Model card**, and on the facts line the card's licence, **Base model** and **Task** |
 | The tab **Upstream** of the repository, for a model Quader does not hold | the card the Hub serves for the model's default branch, read when you open it and not kept |
 
-Quader shows the card's text, not its header of facts (the YAML between the two `---` lines). A picture from another site is a link; a picture stored in the model itself is left out. A commit without a card shows none.
+Quader shows the card's text, not its header of facts (the YAML between the two `---` lines). A picture from another site is a link; one stored in the model is left out. A commit without a card shows none.
 
 The card's text is the repository's wiki: only a reader of the wiki sees it ([Visibility](../administer/repositories.md#visibility)). The
 facts line shows to every reader, and `README.md` downloads with the model's files.
 
 ## Limits
 
-- A file larger than the repository's **Largest file in bytes** is refused before a byte of it is fetched.
+- A file larger than the repository's **Largest file in bytes** is refused before a byte is fetched.
 - `huggingface_hub` reads a file larger than 50 GB (the server setting `huggingface.xet_read_threshold`) by Xet, which Quader answers
-  from the file it keeps. For a file a remote does not keep yet, the first Xet download starts the fetch and waits up to six minutes.
+  from the file it keeps. The first Xet download of a file a remote does not keep waits up to six minutes.
   A Bastion keeps a file read by Xet only up to its largest object (`bastion.cache.max_object_bytes`, 2 GiB by default) and reads a
   larger one from the main installation for every reader.
 - A file uploaded by Xet counts up to twice its size toward its uploader's staged bytes (the server setting
   `storage.uploads.max_staged_bytes`, 256 GiB by default) until its commit: upload a larger file with `HF_HUB_DISABLE_XET=1`, by LFS.
+- One LFS request covers about 1.5 TiB by default: commit fewer files, or raise the server setting `storage.uploads.part_size`.
 - A model's organisation and name have up to 96 characters each.
 - A local model or dataset holds at most 10,000 branches and tags, also after a restore; a tag's message at most 4 KiB.
 - Spaces are not served.
-- Desktop apps that take no endpoint variable (LM Studio, Jan, GPT4All) cannot use the repository, only load a file downloaded through it.
+- Desktop apps without an endpoint variable (LM Studio, Jan, GPT4All) can only load a file downloaded through the repository.

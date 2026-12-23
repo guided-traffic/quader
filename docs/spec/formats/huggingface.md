@@ -125,7 +125,7 @@ Sources: `huggingface_hub` 2.7.0 (tag `v2.7.0`, commit b91bdbd, the version of t
 | `create_repo` posts `api/repos/create` with `name`, `organization` (none for a one-segment ID), `type`, and `visibility` only when asked; the answer's `url` is parsed below the endpoint as `<namespace>/<name>`, a single segment refused; a 409 with `exist_ok` passes; a 409 whose text names "another conflicting operation" is sent again without end | [V-code] `hf_api.py` `create_repo`, `RepoUrl` | R-HF-022 |
 | A commit that adds `README.md` first posts `api/validate-yaml` with `{content, repoType}` and reads the answer as JSON before its status | [V-code] `hf_api.py` `create_commit`, `_validate_yaml` | R-HF-025 |
 | Preupload: `POST api/models/{id}/preupload/{rev}` with `files: [{path, sample, size}]` (`sample` the base64 of the first 512 bytes), 256 files a request; reads `path`, `uploadMode` (`lfs` or `regular`, checked), `shouldIgnore` (required) and an optional `oid`, compared with the SHA-256 (lfs) or the git blob SHA-1 (regular) to leave an unchanged file out; an empty file is sent `regular` | [V-code] `_commit_api.py` `_fetch_upload_modes`, `_local_oid` | R-HF-024 |
-| With `hf_xet` importable and `HF_HUB_DISABLE_XET` unset, every `lfs` file is uploaded by Xet and the LFS batch is not asked; otherwise the LFS batch with `transfers: ["basic", "multipart"]`, 256 objects a request | [V-code] `_commit_api.py` `_upload_files` | R-HF-027, R-HF-030 |
+| With `hf_xet` importable and `HF_HUB_DISABLE_XET` unset, every `lfs` file is uploaded by Xet and the LFS batch is not asked; otherwise the LFS batch with `transfers: ["basic", "multipart"]`, 256 objects a request, every batch asked before the first byte is sent: one object's `error` ends the commit as `LFS batch API returned errors` with each `message`, and an object without `actions` is left out by its entry, a repeated one too | [V-code] `_commit_api.py` `_upload_files`, `_upload_lfs_files` | R-HF-027, R-HF-030 |
 | The commit: NDJSON to `POST api/models/{id}/commit/{rev}` (`application/x-ndjson`): `header` `{summary, description, parentCommit?}`, `file` `{content, path, encoding}`, `lfsFile` `{path, algo, oid, size}` (an in-repository copy sends no `size`), `deletedFile`, `deletedFolder` `{path}`; the answer must carry `commitUrl` and `commitOid`, and `commitUrl` is cut at `/commit/` and parsed as the repository's URL; `parent_commit` matches 5 to 40 hexadecimal characters; a leading `/` is dropped, `..` and the folders `.git` and `.cache` are refused; a commit left empty is not sent | [V-code] `_commit_api.py` `_prepare_commit_payload`, `hf_api.py` `create_commit`, `CommitInfo`, `constants.py` `REGEX_COMMIT_OID` | R-HF-025 |
 | A copy from another repository asks `api/{type}s/{repo}/lfs-files/duplicate` | [V-code] `hf_api.py` `_duplicate_lfs_files` | R-HF-021 |
 | Branches and tags: `POST`/`DELETE api/models/{id}/branch/{branch}` (`{startingPoint?}`), `POST api/models/{id}/tag/{revision}` (`{tag, message?}`), `DELETE …/tag/{tag}`; a 409 with `exist_ok` passes; `main` cannot be deleted (docstring); `refs` reads `branches`, `converts`, `tags` | [V-code] `hf_api.py` | R-HF-026, R-HF-020 |
@@ -133,7 +133,7 @@ Sources: `huggingface_hub` 2.7.0 (tag `v2.7.0`, commit b91bdbd, the version of t
 | A repository ID is `[namespace/]name`, each segment 1 to 96 of `A-Z a-z 0-9 _ . -` that starts and ends with a letter, a digit or `_`; `--`, `..` and a trailing `.git` are refused | [V-code] `utils/_validators.py` `validate_repo_id`, `REPO_ID_REGEX` | R-HF-002 |
 | `ModelInfo` requires `id` alone; `foo.git` is no valid repository ID | [V-code] `hf_api.py`, `utils/_validators.py` | R-HF-020 |
 | LFS batch: `POST {id}.git/info/lfs/objects/batch`, `application/vnd.git-lfs+json`, `{operation, transfers, objects: [{oid, size}], hash_algo: "sha256", ref?}`; per object `oid` and `size` required, no `actions` means stored and skipped, `error {code, message}`; multipart when `actions.upload.header.chunk_size` is set: the header's digit keys are the part URLs, as many as ⌈size / chunk_size⌉; each part a `PUT` without credential, one after another, whose `ETag` is required; the completion a `POST` of `{oid, parts: [{partNumber, etag}]}` without credential; basic a `PUT` without credential; `verify` a `POST` of `{oid, size}` with the token | [V-code] `lfs.py` | R-HF-027, R-HF-028 |
-| huggingface.js asks `transfers` `basic`, `multipart` and optionally `xet`, `hash_algo: "sha_256"`, uses Xet only when the batch answers `transfer: "xet"`, sends five parts at once without a retry, and verifies nothing | [V-code] `packages/hub/src/lib/commit.ts` | R-HF-027, R-HF-028 |
+| huggingface.js asks `transfers` `basic`, `multipart` and optionally `xet`, `hash_algo: "sha_256"`, uses Xet only when the batch answers `transfer: "xet"`, asks 100 files a batch and sends them before the next batch, sends five parts at once without a retry, ends the commit at the first object's `error` with its `message`, and verifies nothing | [V-code] `packages/hub/src/lib/commit.ts` | R-HF-027, R-HF-028 |
 | git-lfs: `transfers`, `hash_algo`, `expires_in` and `expires_at` of an action; multipart is no git-lfs adapter | [V-doc] git-lfs `docs/api/batch.md` | R-HF-027 |
 | hf_xet asks the write token at `{endpoint}/api/models/{id}/xet-write-token/{rev}` (`/None?create_pr=1` for a pull request) with the client's token and reads JSON `{accessToken, exp, casUrl}`; with no endpoint it takes the first answer's `casUrl` for the whole upload and ignores a refresh's; CAS requests carry the Xet token, never the client's | [V-code] `_commit_api.py` `_upload_xet_files`, `utils/_xet.py`; xet-core `cas_client/auth.rs`, `hub_client/types.rs`, `xet_pkg/src/xet_session/common.rs` | R-HF-029, R-HF-030 |
 | `casUrl` is a prefix: every route is `{casUrl}/v1/…` or `{casUrl}/v2/…` | [V-code] xet-core `cas_client/remote_client.rs` | R-HF-030, R-HF-034 |
@@ -1187,7 +1187,8 @@ Status: **Built** (FC-13): `lfsBatch` of [lfs.go](../../../internal/formats/hugg
 session through `UploadSessions.PartSize` (R-STOR-117), the URLs' grants through `Host.UploadGrants`; unit
 `TestR_HF_027_TheBatchAnswersEachObject`; integration `TestR_HF_028_ObjectsAreUploadedByLFSAndCommitted`. One lookup of each kind per
 batch (FC-44): `UploadSessions.FindMany` (`UploadFindDeclaredMany`) and `HuggingFaceLocalFilesBySHA256`, which joins each file's live item;
-integration `TestR_HF_027_ABatchLooksItsObjectsUpOnce`.
+integration `TestR_HF_027_ABatchLooksItsObjectsUpOnce`. The bound of a batch's parts and the answer written object by object (SRF-LFS-1):
+`batch.plan` and `batch.write`; unit `TestR_HF_027_ABatchIsBoundedInItsPartsAndWrittenByObject`.
 
 `POST {org}/{name}.git/info/lfs/objects/batch` (`application/vnd.git-lfs+json`) with `{"operation", "transfers", "objects": [{"oid",
 "size"}], "hash_algo", "ref"}` answers in that media type `{"transfer", "objects", "hash_algo": "sha256"}`:
@@ -1202,6 +1203,8 @@ integration `TestR_HF_027_ABatchLooksItsObjectsUpOnce`.
   | at most `storage.uploads.part_size` | `actions.upload.href`: the object's URL (R-HF-028); `actions.verify` |
   | larger | `actions.upload.header`: `chunk_size` = `storage.uploads.part_size` and the keys `00001` to the last part, ⌈size / chunk_size⌉, each the part's URL; `href` the completion's URL; `actions.verify` |
   | above the session's bound (R-STOR-117) | `error: {"code": 413, "message"}` naming the key that raises it |
+  | an object this batch named before with the same `size`, which got its actions there | `{"oid", "size"}` without `actions`: the first mention carries the upload |
+  | past the 100,000 parts one batch gets addresses for, all its objects together, an object of one part counted as one; a smaller object after it may still fit | `error: {"code": 413, "message"}`: fewer files in one commit, or a larger `storage.uploads.part_size` ([Q-HF-187](#q-hf-187--a-batch-gets-the-addresses-of-100000-parts-and-is-written-object-by-object)) |
   | an `oid` that is no 64 lower-case hexadecimal characters, a negative `size` | `error: {"code": 422, "message"}` |
 
 - **Nothing stored elsewhere is ever "already stored"**
@@ -1209,6 +1212,9 @@ integration `TestR_HF_027_ABatchLooksItsObjectsUpOnce`.
   caller's own uploads skip.
 - `transfer` is `multipart` when an entry is, else `basic`; never `xet`, so huggingface.js uploads by LFS
   ([Q-HF-63](#q-hf-63--both-write-paths-and-huggingfacejs-stays-on-lfs)). Each action carries `expires_in`, its grant's remaining life.
+- Every object is decided before the first byte. The answer is then written object by object, each signed in its turn, with the work
+  memory of the batch's largest object charged first: a replica without room answers 503 `server_busy`. A failure after the first object
+  cuts the connection, so no half answer reads as a whole one.
 
 Acceptance criteria: unit: each row of the table, both spellings of `hash_algo`; the integration case is R-HF-028's.
 
@@ -1217,7 +1223,7 @@ model's files of those no assembled session holds, each with its live item, one 
 
 ```mermaid
 flowchart LR
-  B[batch of n objects] --> S["UploadFindDeclaredMany<br/>sessions by SHA-256"] --> F["HuggingFaceLocalFilesBySHA256<br/>files and their live items"] --> P["PathsAllowed<br/>cached grants"] --> A[n entries]
+  B[batch of n objects] --> S["UploadFindDeclaredMany<br/>sessions by SHA-256"] --> F["HuggingFaceLocalFilesBySHA256<br/>files and their live items"] --> P["PathsAllowed<br/>cached grants"] --> D["plan<br/>at most 100,000 parts"] --> A["n entries<br/>signed and written one by one"]
 ```
 
 Measured once on a batch of 1,000 objects, three rounds each, before and after (the integration stack, 2026-12-14, Apple M1 Ultra with 20
@@ -1711,9 +1717,9 @@ Status: **Built** (FC-12, FC-13, FC-15): the rows of the bodies of `create_repo`
 and the commit, in [commit.go](../../../internal/formats/huggingface/commit.go), [preupload.go](../../../internal/formats/huggingface/preupload.go)
 and [refs_write.go](../../../internal/formats/huggingface/refs_write.go); unit `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`,
 `TestR_HF_024_PreuploadAnswersModesAndTheHeadsOIDs`, `FuzzR_HF_038_CommitReader`; the LFS rows (FC-13) in
-[lfs.go](../../../internal/formats/huggingface/lfs.go), unit `TestR_HF_027_TheBatchAnswersEachObject` and
-`TestR_HF_028_ObjectsTravelIntoUploadSessions`; the Xet rows (FC-15) in [xet_write.go](../../../internal/formats/huggingface/xet_write.go),
-unit `TestR_HF_030_EachCASRouteAnswers`, `TestR_HF_031_AShardThatDoesNotReadBackIsRefused`.
+[lfs.go](../../../internal/formats/huggingface/lfs.go), unit `TestR_HF_027_TheBatchAnswersEachObject`,
+`TestR_HF_027_ABatchIsBoundedInItsPartsAndWrittenByObject` and `TestR_HF_028_ObjectsTravelIntoUploadSessions`; the Xet rows (FC-15) in
+[xet_write.go](../../../internal/formats/huggingface/xet_write.go), unit `TestR_HF_030_EachCASRouteAnswers`, `TestR_HF_031_AShardThatDoesNotReadBackIsRefused`.
 
 Every upload is untrusted input (R-ARCH-028):
 
@@ -1730,6 +1736,7 @@ Every upload is untrusted input (R-ARCH-028):
 | branches and tags of a model | 10,000 ([Q-HF-185](#q-hf-185--a-new-name-past-10000-branches-and-tags-is-refused-and-so-is-a-restore)) | 422 |
 | commit: the listing it makes | R-HF-016's 100,000 entries | 400 |
 | LFS batch | 1,000 objects, 1 MiB of body | 400 |
+| LFS batch: the parts of all its objects | 100,000 (Q-HF-187) | 413 in the entry of each object past them |
 | an LFS object, a reassembled file | the session's bound (R-STOR-117) | 413 |
 | a xorb, a shard | 65 MiB, 128 MiB | 413 |
 | a shard's reads of its xorbs | twice each and eight more | 400 |
@@ -4110,6 +4117,37 @@ and written into one commit's attributes by the trash. Quader stores the message
 **Choice:** (a), and the refs read no longer loads the messages. A commit's summary and description and a tag's message are the caller's own
 input, so a control character other than tab, line feed and carriage return is refused with 400 where their length is checked, not
 replaced: U+0000 failed the statement in the database after the files were taken. **Applied in the spec:** R-HF-025, R-HF-038.
+
+### Q-HF-187 · A batch gets the addresses of 100,000 parts and is written object by object
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-LFS-1) — selected from the options below; it stands until the
+owner objects. Code: `batch.plan`, `batch.write` and `maxBatchParts` of [lfs.go](../../../internal/formats/huggingface/lfs.go). Test:
+`TestR_HF_027_ABatchIsBoundedInItsPartsAndWrittenByObject`.
+
+Context: each part of an object is one signed address, a session has up to 10,000 parts, and nothing summed a batch's objects: a request
+of about 100 KB from anyone who may `deploy` one model made up to 9.6 million addresses at the default limits, all in memory before the
+first byte.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each object signed and written in its turn, at most 100,000 parts a batch (chosen)** | 256 files of 5 GB, a real batch of `huggingface_hub`, are about 76,500 parts of 16 MiB and pass; the memory is one object's | More than about 1.5 TiB in one batch needs a larger part size |
+| (b) At most 20,000 parts | A smaller answer | Refuses the uploads the protocol is for |
+| (c) Written in turn, no sum | Refuses nothing | One small request still costs 9.6 million signatures |
+| (d) A part size that grows with the object | At most 1,000 parts an object | Moves the session's part positions and the wait of an early part (Q-HF-71), for a case nobody has shown |
+
+**Choice:** (a), a constant: `storage.uploads.part_size` is the setting that raises what a batch may carry. Only uploads by LFS ask a
+batch; `huggingface_hub` with `hf_xet` does not. The clients end the whole commit at the first refused object and show its `message`
+alone, so the message begins with that.
+
+Measured once with the production signer (Apple M1 Ultra, shared, load average about 30; objects of 150 GiB, 9,600 parts each; addresses of
+about 300 bytes):
+
+| Batch | Before: time, answer, heap | After: time, answer, heap |
+|---|---|---|
+| 10 objects | 0.33 s, 27 MiB, 117 MiB | 0.43 s, 27 MiB, 12 MiB, of which 11.4 MiB are charged |
+| 100 objects | 2.7 s, 274 MiB, 1,105 MiB | 0.38 s, 27 MiB, 9 MiB; 90 objects refused |
+
+**Applied in the spec:** R-HF-027, R-HF-038.
 
 ### Q-HF-151 · A search page asks each kind for half of it
 
