@@ -6,18 +6,32 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"path"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// ErrNotAPage is the cause of every refusal of Parse: the body is no project page of a simple index in either form, or one of an API
-// version above 1 (formats/pypi.md R-PYPI-013).
+// ErrNotAPage is the cause of a refusal of Parse: the body is no project page of a simple index in either form, or one of an API
+// version above 1 (formats/pypi.md R-PYPI-013). A page of more files than Quader reads is refused with the bound's mark instead
+// (errs.BoundOf).
 var ErrNotAPage = errors.New("not a project page of a simple index")
+
+// maxFiles bounds the files of a project page, counted while the page is read (Q-ARCH-1583): the largest page found on pypi.org on
+// 2026-12-23, ddtrace's, lists 47,691. A variable, so that a test lowers it.
+var maxFiles = 100_000
+
+// maxYankReason is the most characters of a yank reason that are kept, those the column of a yank takes (R-PYPI-012).
+const maxYankReason = 512
 
 // Parse reads a project page of an upstream index in the form it came in (R-PYPI-013, Q-PYPI-11): PEP 691's JSON when the body starts
 // with "{", PEP 503's HTML otherwise. Each file keeps its URL as the upstream wrote it, without its fragment, for the caller to resolve
@@ -47,14 +61,6 @@ func refused(format string, args ...any) error {
 	return fmt.Errorf("%w: "+format, append([]any{ErrNotAPage}, args...)...)
 }
 
-type upstreamJSON struct {
-	Meta *struct {
-		APIVersion string `json:"api-version"`
-	} `json:"meta"`
-	Name  string              `json:"name"`
-	Files *[]upstreamJSONFile `json:"files"`
-}
-
 type upstreamJSONFile struct {
 	Filename       string            `json:"filename"`
 	URL            string            `json:"url"`
@@ -68,40 +74,75 @@ type upstreamJSONFile struct {
 	Provenance     *string           `json:"provenance"`
 }
 
+// parseJSON walks the top-level object of PEP 691's page: `meta` and `name` are read, `files` file by file, each into the page's model as it
+// comes, and the one past maxFiles refuses the page before it is built; every other member is passed over.
 func parseJSON(body []byte) (Page, error) {
-	var doc upstreamJSON
-	if err := json.Unmarshal(body, &doc); err != nil {
-		return Page{}, refused("the JSON does not parse: %v", err)
+	var meta *struct {
+		APIVersion string `json:"api-version"`
+	}
+	var p Page
+	dec := json.NewDecoder(bytes.NewReader(body))
+	err := untrusted.WalkObject(dec, maxFiles, func(key string) error {
+		switch key {
+		case "meta":
+			return dec.Decode(&meta)
+		case "name":
+			return dec.Decode(&p.Name)
+		case "files":
+			p.Files = []File{}
+			return untrusted.WalkArray(dec, maxFiles, func() error {
+				var jf upstreamJSONFile
+				if err := dec.Decode(&jf); err != nil {
+					return err
+				}
+				if jf.Filename == "" || jf.URL == "" {
+					return refused("a file without a filename or a url")
+				}
+				p.Files = append(p.Files, jf.file())
+				return nil
+			})
+		}
+		return nil
+	})
+	if err == nil {
+		if _, end := dec.Token(); end != io.EOF {
+			err = refused("the JSON holds data after the page")
+		}
 	}
 	switch {
-	case doc.Meta == nil || doc.Files == nil:
+	case errors.Is(err, ErrNotAPage) || untrusted.IsTooLarge(err):
+		return Page{}, err
+	case err != nil:
+		if e, ok := errs.As(err); ok {
+			return Page{}, refused("%s", e.Detail)
+		}
+		return Page{}, refused("the JSON does not parse: %v", err)
+	case meta == nil || p.Files == nil:
 		return Page{}, refused("the JSON has no meta or no files")
-	case !apiMajorOK(doc.Meta.APIVersion):
-		return Page{}, refused("api-version %q is above 1", doc.Meta.APIVersion)
-	}
-	p := Page{Name: doc.Name, Files: make([]File, 0, len(*doc.Files))}
-	for _, jf := range *doc.Files {
-		if jf.Filename == "" || jf.URL == "" {
-			return Page{}, refused("a file without a filename or a url")
-		}
-		f := File{Filename: jf.Filename, URL: stripFragment(jf.URL), SHA256: hexDigest(jf.Hashes["sha256"]), Size: max(jf.Size, 0)}
-		if jf.RequiresPython != nil {
-			f.RequiresPython = *jf.RequiresPython
-		}
-		if t, err := time.Parse(time.RFC3339Nano, jf.UploadTime); err == nil {
-			f.UploadTime = t.UTC()
-		}
-		f.Yanked, f.YankReason = jsonYank(jf.Yanked)
-		f.CoreMetadata = jsonCoreMetadata(jf.CoreMetadata)
-		if f.CoreMetadata == "" {
-			f.CoreMetadata = jsonCoreMetadata(jf.DistInfo)
-		}
-		if jf.Provenance != nil {
-			f.Provenance = strings.TrimSpace(*jf.Provenance)
-		}
-		p.Files = append(p.Files, f)
+	case !apiMajorOK(meta.APIVersion):
+		return Page{}, refused("api-version %q is above 1", meta.APIVersion)
 	}
 	return p, nil
+}
+
+// file is the page's model of an entry.
+func (jf upstreamJSONFile) file() File {
+	f := File{Filename: jf.Filename, URL: stripFragment(jf.URL), SHA256: hexDigest(jf.Hashes["sha256"]), Size: max(jf.Size, 0)}
+	if jf.RequiresPython != nil {
+		f.RequiresPython = *jf.RequiresPython
+	}
+	if t, err := time.Parse(time.RFC3339Nano, jf.UploadTime); err == nil {
+		f.UploadTime = t.UTC()
+	}
+	f.Yanked, f.YankReason = jsonYank(jf.Yanked)
+	f.CoreMetadata = jsonCoreMetadata(jf.CoreMetadata)
+	if f.CoreMetadata == "" {
+		f.CoreMetadata = jsonCoreMetadata(jf.DistInfo)
+	}
+	if jf.Provenance != nil {
+		f.Provenance = strings.TrimSpace(*jf.Provenance)
+	}
+	return f
 }
 
 // jsonYank reads PEP 691's yanked: false, true, or the reason.
@@ -112,9 +153,31 @@ func jsonYank(raw json.RawMessage) (bool, string) {
 	}
 	var s string
 	if json.Unmarshal(raw, &s) == nil {
-		return true, s
+		return true, yankReason(s)
 	}
 	return false, ""
+}
+
+// yankReason is an upstream's yank reason as Quader stores and serves it: valid UTF-8, a line break or a tab as a space, no other control
+// character, at most maxYankReason characters. The field is free text of the project's maintainer (R-PYPI-012, Q-ARCH-1585).
+func yankReason(s string) string {
+	s = strings.TrimSpace(strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n' || r == '\t':
+			return ' '
+		case unicode.IsControl(r):
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(s, string(utf8.RuneError))))
+	n := 0
+	for i := range s {
+		if n == maxYankReason {
+			return s[:i]
+		}
+		n++
+	}
+	return s
 }
 
 // jsonCoreMetadata reads PEP 714's core-metadata: false, true without a digest (which names none Quader can check), or the hashes.
@@ -129,7 +192,7 @@ func jsonCoreMetadata(raw json.RawMessage) string {
 func parseHTML(body []byte) (Page, error) {
 	z := html.NewTokenizer(bytes.NewReader(body))
 	p := Page{Files: []File{}}
-	sawHTML := false
+	sawHTML, anchors := false, 0
 	for {
 		switch z.Next() {
 		case html.ErrorToken:
@@ -156,6 +219,10 @@ func parseHTML(body []byte) (Page, error) {
 				}
 			case atom.A:
 				sawHTML = true
+				if anchors++; anchors > maxFiles {
+					return Page{}, untrusted.TooLarge(fmt.Sprintf("the page has more than %d links", maxFiles),
+						errs.WithBound(errs.BoundUpstreamListEntries, int64(maxFiles), int64(anchors)))
+				}
 				if f, ok := htmlFile(attrs); ok {
 					p.Files = append(p.Files, f)
 				}
@@ -184,7 +251,7 @@ func htmlFile(attrs map[string]string) (File, bool) {
 		f.SHA256 = hexDigest(sum)
 	}
 	if reason, ok := attrs["data-yanked"]; ok {
-		f.Yanked, f.YankReason = true, reason
+		f.Yanked, f.YankReason = true, yankReason(reason)
 	}
 	meta, ok := attrs["data-core-metadata"]
 	if !ok {

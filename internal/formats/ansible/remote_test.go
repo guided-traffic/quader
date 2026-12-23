@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 func TestR_ANS_016_TheApiRootIsParsedIntoRelativePrefixes(t *testing.T) {
@@ -440,5 +441,42 @@ func TestR_ANS_017_TheRenderingOfAStoredDocumentIsDeterministic(t *testing.T) {
 	}
 	if out := galaxydoc.RenderVersion(v, galaxydoc.Addr{Repo: "https://t/api/ansible/p/r/"}); strings.Contains(string(out), "galaxy.example") {
 		t.Errorf("an upstream address is left: %s", out)
+	}
+}
+
+// TestR_ANS_020_AnUpstreamsDocumentIsCountedBeforeItIsBuilt: a role lookup, a role's version list and a collection document of more
+// values than a remote reads are 502 before anything of them is built, with the mark of Quader's bound a failed download names
+// (remote-curation.md R-CUR-034); at the bound each is read. The bound is lowered to 10. Unit, bytes.
+func TestR_ANS_020_AnUpstreamsDocumentIsCountedBeforeItIsBuilt(t *testing.T) {
+	defer func(l untrusted.Limits) { documentLimits = l }(documentLimits)
+	documentLimits.JSONMembers = 10
+	empties := func(n int) string { return strings.Repeat("{},", n-1) + "{}" }
+	for _, c := range []struct {
+		what, before, after string
+		empties             int // elements with which the document holds 10 values
+		read                func(doc []byte) error
+	}{
+		{"a role lookup", `{"results":[`, `]}`, 4, func(doc []byte) error {
+			_, err := renderRoleLookup(doc, "https://t/", "a", "b", keepEveryRole, false)
+			return err
+		}},
+		{"a role's version list", `{"results":[`, `]}`, 4, func(doc []byte) error {
+			_, err := parseRoleVersions(doc, func(string) bool { return true })
+			return err
+		}},
+		{"a collection document", `{"namespace":"a","name":"b","x":[`, `]}`, 3, func(doc []byte) error {
+			_, err := parseUpstreamCollection(doc)
+			return err
+		}},
+	} {
+		if err := c.read([]byte(c.before + empties(c.empties) + c.after)); err != nil {
+			t.Errorf("%s at the bound: %v", c.what, err)
+		}
+		err := c.read([]byte(c.before + empties(c.empties+1) + c.after))
+		e, _ := errs.As(err)
+		b, ok := errs.BoundOf(err)
+		if e == nil || e.Kind != errs.UpstreamFailed || e.Code != errs.CodeUpstreamFailed || !ok || b.Key != errs.BoundUpstreamDocumentValues || b.Limit != 10 {
+			t.Errorf("%s past the bound: %v, the bound %+v (%t)", c.what, err, b, ok)
+		}
 	}
 }

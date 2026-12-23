@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/hex"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -63,19 +62,31 @@ func remotePage(ctx context.Context, rq *formats.Request, st Store, project stri
 // withHeld adds the files the remote holds that the upstream's page does not list (Q-REPO-494): a cached file is served whatever the
 // upstream deleted since, so a lock file that names it installs. Their entries carry what the remote recorded of them: hash and size.
 func withHeld(pg index.Page, project string, held []rows.File) index.Page {
+	if len(held) == 0 {
+		return pg
+	}
+	files, versions := make(map[string]bool, len(pg.Files)), make(map[string]bool, len(pg.Versions))
+	for _, f := range pg.Files {
+		files[f.Filename] = true
+	}
+	for _, v := range pg.Versions {
+		versions[v] = true
+	}
 	for _, r := range held {
-		if slices.ContainsFunc(pg.Files, func(f index.File) bool { return f.Filename == r.Filename }) {
+		if files[r.Filename] {
 			continue
 		}
 		d, err := dist.ParseFor(r.Filename, project)
 		if err != nil {
 			continue
 		}
+		files[r.Filename] = true
 		pg.Files = append(pg.Files, index.File{
 			Filename: r.Filename, URL: index.FileURL(project, r.Filename), SHA256: hex.EncodeToString(r.SHA256[:]), Size: r.Size,
 			UploadTime: r.UploadedAt,
 		})
-		if v := d.Version.String(); !slices.Contains(pg.Versions, v) {
+		if v := d.Version.String(); !versions[v] {
+			versions[v] = true
 			pg.Versions = append(pg.Versions, v)
 		}
 	}

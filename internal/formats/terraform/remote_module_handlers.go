@@ -54,8 +54,13 @@ func (f Format) remoteModuleVersions(ctx context.Context, rq *formats.Request, w
 // member's part (remoteEntries), so the two never differ.
 func remoteList(pkg string, entries []listEntry, set *rules.Set) []listEntry {
 	out := make([]listEntry, 0, len(entries))
+	seen := make(map[string]bool, len(entries))
 	for _, e := range entries {
-		if !slices.ContainsFunc(out, func(o listEntry) bool { return o.version == e.version }) && (set == nil || set.Decide(pkg, e.version).Delivered) {
+		if seen[e.version] {
+			continue
+		}
+		seen[e.version] = true
+		if set == nil || set.Decide(pkg, e.version).Delivered {
 			out = append(out, e)
 		}
 	}

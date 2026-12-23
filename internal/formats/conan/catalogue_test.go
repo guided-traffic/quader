@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -119,5 +120,35 @@ func TestR_CONAN_020_TheShadowingCheckReadsTheSearchOfTheName(t *testing.T) {
 		if got := (remoteAdapter{}).ReadShadowProbe(rc, probe, c.status, c.body, c.cut); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// planAsks records the documents a plan reads; the upstream has none.
+type planAsks struct {
+	*cannedUpstream
+	docs []string
+}
+
+func (u *planAsks) Document(_ context.Context, path, _ string) ([]byte, bool, error) {
+	u.docs = append(u.docs, path)
+	return nil, false, nil
+}
+
+// TestR_CONAN_019_AMirrorPlanReadsEachVersionOnce: a version the upstream's search answers more than once is planned once, newest first,
+// and the references of another name are left out. Unit, a fake upstream, bytes.
+func TestR_CONAN_019_AMirrorPlanReadsEachVersionOnce(t *testing.T) {
+	base, _ := url.Parse("https://conan.example.com/")
+	u := &planAsks{cannedUpstream: &cannedUpstream{base: base, answers: map[string]*discover.Response{
+		"https://conan.example.com/v2/conans/search?q=zlib%2F%2A": {
+			Status: http.StatusOK, Header: http.Header{"Content-Type": {mediaJSON}},
+			Body: conantest.ResultsJSON("zlib/1.2.13", "zlib/1.3.1", "zlib-ng/2.2.4", "zlib/1.2.13", "zlib/1.3.1"),
+		},
+	}}}
+	plan, err := (remoteAdapter{}).MirrorPlan(context.Background(), u, "zlib")
+	if err != nil || len(plan.Items) != 0 {
+		t.Fatalf("%+v %v", plan, err)
+	}
+	if len(u.docs) != 2 || !strings.Contains(u.docs[0], "/1.3.1/") || !strings.Contains(u.docs[1], "/1.2.13/") {
+		t.Errorf("read %v, want the latest revision of 1.3.1 and of 1.2.13, once each", u.docs)
 	}
 }

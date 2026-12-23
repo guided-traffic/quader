@@ -17589,10 +17589,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-469 questions on [spec/architecture.md](spec/architecture.md).
+473 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 469 questions</summary>
+<summary>Q-ARCH: 473 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18065,6 +18065,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1577](spec/architecture.md#q-arch-1577--the-format-contract-gains-the-question-which-stored-paths-an-endpoint-does-not-expose) | The format contract gains the question which stored paths an endpoint does not expose | Decided by the development agent on 2026-12-23 (package SRF-FILES-1) | (a) An optional interface on the format, `Unexposed(host, question, paths)`, that takes the endpoint's view and fingerprint and answers a page of paths at once | — |
 | [Q-ARCH-1580](spec/architecture.md#q-arch-1580--a-commit-needs-an-allowed-decision-on-its-path-or-its-package) | A commit needs an allowed decision on its path or its package | Decided by the development agent on 2026-12-23 | (b) The path or its package, for the lead and every companion of `Commit`, `Link` and an upload session's `Finalize`. | — |
 | [Q-ARCH-1581](spec/architecture.md#q-arch-1581--properties-of-a-formats-upload-need-annotate-on-the-package-and-the-path-stored) | Properties of a format's upload need `annotate` on the package and the path stored | Decided by the development agent on 2026-12-23 | (b) Before the body and at the commit. | — |
+| [Q-ARCH-1582](spec/architecture.md#q-arch-1582--an-entry-of-a-foreign-list-is-found-again-in-a-map-at-each-place-that-looks) | An entry of a foreign list is found again in a map, at each place that looks | Decided by the development agent on 2026-12-23 | (a) A map of what was seen, at each place. | — |
+| [Q-ARCH-1583](spec/architecture.md#q-arch-1583--a-pypi-page-is-read-up-to-100000-files-a-terraform-list-up-to-20000-versions) | A PyPI page is read up to 100,000 files, a Terraform list up to 20,000 versions | Decided by the development agent on 2026-12-23 | (a) 100,000 files, 20,000 versions, 500,000 values of an Ansible document. | — |
+| [Q-ARCH-1584](spec/architecture.md#q-arch-1584--an-upstreams-page-is-parsed-for-each-request-that-needs-it) | An upstream's page is parsed for each request that needs it | Decided by the development agent on 2026-12-23 | (a) Parse it each time, without a cache or a context. | — |
+| [Q-ARCH-1585](spec/architecture.md#q-arch-1585--an-upstreams-yank-reason-is-cleaned-where-the-page-is-parsed-a-debian-coordinate-list-is-counted-before-its-loop) | An upstream's yank reason is cleaned where the page is parsed, a Debian coordinate list is counted before its loop | Decided by the development agent on 2026-12-23 | (a) A reason cut at 512 characters, more than 32 pairs refused as sent. | — |
 
 </details>
 

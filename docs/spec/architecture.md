@@ -7789,7 +7789,9 @@ Priority: **MVP** · Covers: quader-only
     says something else than that record ([Q-ARCH-1574](#q-arch-1574--a-zip64-record-counts-whenever-its-locator-is-there)).
 - A count is compared before anything is allocated per counted thing
   ([Q-ARCH-1555](#q-arch-1555--a-foreign-documents-parts-are-counted-first-and-read-one-at-a-time)): the lines of a text before it is
-  taken apart, an entry of a JSON list before it is decoded. `strings.Split` or `bytes.Split` of a whole text at its line feeds in a
+  taken apart, an entry of a JSON list before it is decoded. A list keeps each entry once by a map of what it has seen, never by searching
+  what it built ([Q-ARCH-1582](#q-arch-1582--an-entry-of-a-foreign-list-is-found-again-in-a-map-at-each-place-that-looks)); the numbers are
+  those of [Q-ARCH-1583](#q-arch-1583--a-pypi-page-is-read-up-to-100000-files-a-terraform-list-up-to-20000-versions). `strings.Split` or `bytes.Split` of a whole text at its line feeds in a
   format's code fails the architecture test, outside a list with a reason per entry
   ([Q-ARCH-1556](#q-arch-1556--an-architecture-test-keeps-a-whole-text-from-being-split-before-it-is-counted)).
 - These limits bind entries whose content is read into memory. A format MAY add a streaming pass
@@ -20448,6 +20450,88 @@ properties on package `b`.
 
 **Choice:** (b) Before the body and at the commit. The audit records the decision at the commit. **Applied in the spec:**
 [storage.md](storage.md) R-STOR-009.
+
+### Q-ARCH-1582 · An entry of a foreign list is found again in a map, at each place that looks
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-LISTS-1) — selected from the options below; it stands until the
+owner objects. **Built:** `remoteList`, `mirrorIndex` and `virtualMirrorIndex` of Terraform, `upstreamPage` and `withHeld` of PyPI, `listed` and
+`withHeld` of Go, the `MirrorPlan` of Conan and of CRAN. R-ARCH-028.
+
+Context: these functions kept each version once by searching their own result for every entry, so the work grew with the square of the
+list. Measured on 2026-12-23: collecting 60,000 versions of a Terraform module took 3.3 s per request, 90,000 versions of a Go module
+(1 MB) 7.9 s.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A map of what was seen, at each place (chosen)** | The upstream's order stays; the functions beside them already do it | A few lines in each place |
+| (b) A package for ordered sets | One implementation | A package for two lines |
+| (c) Sort and compact | No map | Loses the upstream's order, which a page and a list promise |
+
+**Choice:** (a) A map of what was seen, at each place. The same work takes 3 ms and 42 ms. **Applied in the spec:** R-ARCH-028; [formats/go.md](formats/go.md) R-GO-011.
+
+### Q-ARCH-1583 · A PyPI page is read up to 100,000 files, a Terraform list up to 20,000 versions
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-LISTS-1) — selected from the options below; it stands until the
+owner objects. **Built:** `maxFiles` of [parse.go](../../internal/formats/pypi/index/parse.go), `maxUpstreamVersions` of
+[upstream_list.go](../../internal/formats/terraform/upstream_list.go), `documentLimits` of
+[remote_docs.go](../../internal/formats/ansible/remote_docs.go). R-ARCH-028.
+
+Context: these documents were bounded in bytes alone and built whole: 15 MB of empty entries became 1.8 GB. The largest real ones found on
+2026-12-23, a value being what `CheckJSON` counts:
+
+| Document | Bytes | Entries | Values |
+|---|---|---|---|
+| pypi.org, ddtrace | 31,287,078 | 47,691 files of 877 versions | 666,812 |
+| registry.terraform.io, module aztfmod/caf/azurerm | 4,512,694 | 108 versions | 315,043 |
+| registry.terraform.io, module terraform-aws-modules/iam/aws | 447,603 | 216 versions | 30,568 |
+| registry.terraform.io, provider hashicorp/aws | 227,579 | 518 versions | 22,351 |
+| galaxy.ansible.com, a page of roles | 1,028,638 | 1,000 roles, Galaxy's most | 40,391 |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) 100,000 files; 20,000 versions; 500,000 values of an Ansible document, the default of Q-ARCH-217 for Terraform's (chosen)** | Twice the largest page, 38 times the longest version list, 12 times the largest role page | Three constants |
+| (b) 32,768 entries, as NuGet's versions | One number | Refuses `pip install ddtrace` |
+| (c) 500,000 values for Terraform too | One number of values | The module caf would pass it after about 30 more releases |
+
+**Choice:** (a) 100,000 files, 20,000 versions, 500,000 values of an Ansible document. The entries are counted while the document is read, and the one past the bound is never built. A module's list describes
+the root module and every submodule of each version; that part is passed over. A PyPI page has 656 bytes a file in JSON, so its count and
+its 64 MiB meet at about the same page: raise them together. A virtual reads a member's Terraform list with the default bounds alone,
+since a local member's list is Quader's own. The refusal is Quader's bound in the failed download (`upstream_list_entries`,
+`upstream_document_values`, `upstream_document_bytes`) and is not tried again.
+**Applied in the spec:** R-ARCH-028; [formats/pypi.md](formats/pypi.md) R-PYPI-013; [formats/terraform.md](formats/terraform.md) R-TF-016,
+R-TF-017; [formats/ansible.md](formats/ansible.md) R-ANS-020, R-ANS-031; [remote-curation.md](remote-curation.md) R-CUR-034.
+
+### Q-ARCH-1584 · An upstream's page is parsed for each request that needs it
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-LISTS-1) — selected from the options below; it stands until the
+owner objects. **Built:** nothing was added.
+
+Context: a PyPI page or a Terraform list is parsed at every request for it; ddtrace's page takes about a quarter of a second.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Parse it each time (chosen)** | Every read is linear in a document that is bounded in bytes, entries and values; nothing is held between requests | The largest page costs its quarter of a second again |
+| (b) A cache of parsed pages | A repeated request is cheap | Memory no request is charged for |
+| (c) A context in these functions, checked in their loops | A client that left ends the work | A parameter through every reader, for work that ends within a second |
+
+**Choice:** (a) Parse it each time, without a cache or a context. **Applied in the spec:** none; it records what was not added.
+
+### Q-ARCH-1585 · An upstream's yank reason is cleaned where the page is parsed, a Debian coordinate list is counted before its loop
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-LISTS-1) — selected from the options below; it stands until the
+owner objects. **Built:** `yankReason` of [parse.go](../../internal/formats/pypi/index/parse.go), `CoordinateList` of
+[coordinates.go](../../internal/formats/deb/coordinates.go).
+
+Context: the column of a yank takes 512 characters, so a longer reason on pypi.org failed the page's fill at every attempt. A Debian
+coordinate list was compared with its bound after a loop that searched the result for each pair.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The reason as valid UTF-8 without control characters, cut at 512 characters; more than 32 pairs refused as sent (chosen)** | The package stays installable; the API's `maxItems: 32` holds | The end of a long reason is lost; a repeated pair counts |
+| (b) A longer column; repeated pairs dropped before the count | Nothing is cut or refused | Unbounded text of a stranger on every page; the loop stays |
+
+**Choice:** (a) A reason cut at 512 characters, more than 32 pairs refused as sent. The checks of a request's 64 suites and 32 components are gone, since 32 pairs cannot reach them.
+**Applied in the spec:** [formats/pypi.md](formats/pypi.md) R-PYPI-012; [formats/debian.md](formats/debian.md) R-DEB-009.
 
 ## What this does not cover
 

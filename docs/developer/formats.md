@@ -989,6 +989,13 @@ walk, or `SplitSeq` where a bound on the count is not needed. `CheckWholeSplits`
 ([wholesplit.go](../../internal/archtest/wholesplit.go)) refuses `strings.Split(text, "\n")` in a format's code; an exception enters
 `WholeSplitAllowed` with its reason and leaves it with the code.
 
+**Each once, by a map.** A list from outside is read with `WalkArray` and a bound on its entries, and an entry seen before is found in a map,
+never with `slices.Contains` over the result: 90,000 versions in 1 MB took 7.9 s that way
+([Q-ARCH-1582](../spec/architecture.md#q-arch-1582--an-entry-of-a-foreign-list-is-found-again-in-a-map-at-each-place-that-looks)). Models:
+`parseJSON` of [parse.go](../../internal/formats/pypi/index/parse.go), `listReader` of
+[upstream_list.go](../../internal/formats/terraform/upstream_list.go). `null` is no list to `WalkArray`, and `UnmarshalJSON` hides a bound that
+an `UnmarshalJSON` method inside it raises: walk instead. `cputime.Linear` holds a reader to its growth.
+
 **A bound of a remote's download carries a key.** A format that refuses what an upstream sent because it crossed a bound of Quader's
 marks the error with `errs.WithBound(errs.BoundX, limit, value)` ([R-CUR-034](../spec/remote-curation.md#r-cur-034--a-failure-says-whose-it-is-and-whether-another-attempt-can-change-it)),
 so the queue's failure is class `bound` with `{"key", "limit", "value"}`. The key is a value of [bounds.go](../../internal/errs/bounds.go)

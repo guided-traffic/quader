@@ -136,7 +136,7 @@ func (u mirrorUpstream) Artifact(context.Context, string, int64) ([]byte, bool, 
 // TestR_CRAN_019_TheMirrorFetchesTheNamedSourcePackages: a pass offers names alone; its names are the include's literal package names the
 // scope admits, sorted, a page at a time, and never a pattern with a wildcard; a name's plan is each source package the index lists of it,
 // newest first, from PACKAGES where PACKAGES.gz is missing, and empty for a name it does not list (R-CRAN-019, R-REPO-051, Q-CRAN-26).
-// Milliseconds; an index of three entries.
+// Milliseconds; an index of four entries, one of them twice.
 func TestR_CRAN_019_TheMirrorFetchesTheNamedSourcePackages(t *testing.T) {
 	ctx := context.Background()
 	ra := New().Remote().(remoteAdapter)
@@ -169,7 +169,7 @@ func TestR_CRAN_019_TheMirrorFetchesTheNamedSourcePackages(t *testing.T) {
 
 	newer, older, other := crantest.Source(kitPackage, kitKept), crantest.Source(kitPackage, kitRefused), crantest.Source(kitOther, "2.0.0")
 	doc := crantest.Index(crantest.Entry(older, crantest.Build(older), ""), crantest.Entry(other, crantest.Build(other), ""),
-		crantest.Entry(newer, crantest.Build(newer), ""))
+		crantest.Entry(newer, crantest.Build(newer), ""), crantest.Entry(older, crantest.Build(older), "")) // older twice: planned once
 	u := mirrorUpstream{docs: map[string][]byte{dirSources + "/" + FilePackages: doc}}
 	plan, err := ra.MirrorPlan(ctx, u, kitPackage)
 	if err != nil {

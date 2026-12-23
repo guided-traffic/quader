@@ -7,22 +7,18 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 )
 
-// The bounds of one replacement of coordinates (R-DEB-009).
-const (
-	maxRequestSuites     = 64
-	maxRequestComponents = 32
-)
-
 // CoordinateList validates the list of a replacement of coordinates (R-DEB-009): not empty (a file without coordinates is deleted
-// instead), every suite and component inside the grammar, duplicates dropped, at most 64 suites, 32 components and 32 coordinates.
-// The pairs are suite and component.
+// instead), at most 32 pairs of suite and component as the request sends them, counted before the first is looked at, every suite and
+// component inside the grammar; a repeated pair is dropped.
 func CoordinateList(pairs [][2]string) ([]rows.Coordinate, error) {
 	if len(pairs) == 0 {
 		return nil, errs.E(errs.Invalid, errs.CodeValidation, "A file is listed in at least one suite; delete the file instead.",
 			errs.WithFields(errs.Required("/coordinates", "must name at least one coordinate")))
 	}
+	if len(pairs) > maxCoordinates {
+		return nil, OutOfRange("/coordinates", maxCoordinates, "A file has at most 32 coordinates.")
+	}
 	var out []rows.Coordinate
-	var suites, comps []string
 	for _, p := range pairs {
 		for _, v := range p {
 			if !ValidSuite(v) {
@@ -30,25 +26,9 @@ func CoordinateList(pairs [][2]string) ([]rows.Coordinate, error) {
 					"The distribution or component "+quote(v)+" is outside the grammar ^[a-z0-9][a-z0-9._+-]{0,63}$.")
 			}
 		}
-		c := rows.Coordinate{Suite: p[0], Component: p[1]}
-		if slices.Contains(out, c) {
-			continue
+		if c := (rows.Coordinate{Suite: p[0], Component: p[1]}); !slices.Contains(out, c) {
+			out = append(out, c)
 		}
-		out = append(out, c)
-		if !slices.Contains(suites, c.Suite) {
-			suites = append(suites, c.Suite)
-		}
-		if !slices.Contains(comps, c.Component) {
-			comps = append(comps, c.Component)
-		}
-	}
-	switch {
-	case len(out) > maxCoordinates:
-		return nil, OutOfRange("/coordinates", 32, "A file has at most 32 coordinates.")
-	case len(suites) > maxRequestSuites:
-		return nil, OutOfRange("/coordinates", 64, "A request names at most 64 suites.")
-	case len(comps) > maxRequestComponents:
-		return nil, OutOfRange("/coordinates", 32, "A request names at most 32 components.")
 	}
 	return out, nil
 }

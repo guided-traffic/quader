@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -199,29 +198,19 @@ func parseLocation(doc []byte) (string, bool, error) {
 	return d.Location, d.Credentials, nil
 }
 
-// moduleVersionsJSON is the module protocol's version list.
-type moduleVersionsJSON struct {
-	Modules []struct {
-		Versions []struct {
-			Version string `json:"version"`
-		} `json:"versions"`
-	} `json:"modules"`
-}
-
 // parseModuleVersions reads the upstream's GET v1/modules/<ns>/<name>/<system>/versions: the versions of its first module. A version
 // outside the grammar of R-TF-003 is left out, as Quader could neither store nor serve it; each version once.
 func parseModuleVersions(doc []byte) ([]string, error) {
-	var d moduleVersionsJSON
-	if len(doc) > maxUpstreamDocument || json.Unmarshal(doc, &d) != nil || d.Modules == nil {
-		return nil, upstreamBroken(`a module's version list ({"modules":[{"versions":[…]}]})`)
+	entries, listed, err := readModuleVersions(doc)
+	if err != nil || !listed {
+		return nil, documentRefused("a module's version list", `{"modules":[{"versions":[…]}]}`, err)
 	}
-	var out []string
-	if len(d.Modules) == 0 {
-		return out, nil
-	}
-	for _, v := range d.Modules[0].Versions {
-		ver := strings.TrimPrefix(v.Version, "v")
-		if version.Valid(ver) && !slices.Contains(out, ver) {
+	out := make([]string, 0, len(entries))
+	seen := make(map[string]bool, len(entries))
+	for _, v := range entries {
+		ver := strings.TrimPrefix(v, "v")
+		if version.Valid(ver) && !seen[ver] {
+			seen[ver] = true
 			out = append(out, ver)
 		}
 	}

@@ -885,7 +885,9 @@ Priority: **P2** · Covers: PKG-TF-011
 Status: **Built** (TF-6; the signature of the role `registry` FC-25).
 
 - Version list: the upstream's `GET v1/providers/<ns>/<type>/versions`, stored and refreshed like every stored document of a remote
-  (R-REPO-024); versions the remote holds stay listed after the upstream dropped them (held versions).
+  (R-REPO-024); versions the remote holds stay listed after the upstream dropped them (held versions). A list of more than 20,000
+  versions or 16 MiB is refused with `502` in Quader's name
+  ([Q-ARCH-1583](../architecture.md#q-arch-1583--a-pypi-page-is-read-up-to-100000-files-a-terraform-list-up-to-20000-versions)).
 - One fill per version and platform: the upstream's download answer, its `SHA256SUMS`, its signature and the zip. Quader verifies the
   signature over `SHA256SUMS` with the keys the upstream returned and the zip's SHA-256 against its line and `shasum`, as the client would
   have; a failure stores nothing and answers `502` with the reason
@@ -953,7 +955,7 @@ LO-127; the mark of an unencrypted source LO-128).
   discovery document names `modules.v1` alone (its providers go through the network mirror, R-TF-015).
 - **Version list:** the upstream's `GET <modules.v1><ns>/<name>/<system>/versions`, stored and revalidated as every document of a remote
   (R-REPO-024), together with the versions whose archive the remote holds, newest first; the versions the delivery rules refuse are left
-  out (R-TF-019). `404` when none is left.
+  out (R-TF-019). `404` when none is left. The bounds are those of a provider's list (R-TF-016).
 - **Download answer:** the upstream's `GET …/<version>/download`, whether `204` with `X-Terraform-Get` (registry.terraform.io) or `200`
   with a JSON `location` (registry.opentofu.org), is stored as `modules/<ns>/<name>/<system>/<version>/location`, the document
   `{"location":"<the upstream's location>"}`; a location starting with `/`, `./` or `../` is resolved against the download URL, as the

@@ -11,12 +11,26 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The upstream documents a remote stores as they came, and their rendering for a client (R-ANS-017, R-ANS-020).
 
-func invalidDocument(what, why string) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent "+what+" that Quader cannot use: "+why+".")
+// documentLimits bounds the values of a role lookup, a role's version list and a collection document, checked before anything of them is
+// built (Q-ARCH-1583): the largest role page, 1,000 roles, held 40,391 on 2026-12-23. A variable, so that a test lowers it.
+var documentLimits = untrusted.Limits{JSONMembers: 500_000}
+
+func invalidDocument(what, why string, opts ...errs.Option) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent "+what+" that Quader cannot use: "+why+".", opts...)
+}
+
+// unreadDocument is invalidDocument for the error a decoding within documentLimits ended with: the crossed bound with its mark, which a
+// failed download reads (remote-curation.md R-CUR-034), else why.
+func unreadDocument(what, why string, err error) error {
+	if e, ok := errs.As(err); ok && untrusted.IsTooLarge(err) {
+		return invalidDocument(what, e.Detail, errs.WithCause(err))
+	}
+	return invalidDocument(what, why)
 }
 
 // upstreamCollection is the part of a collection document of the public Galaxy that quader reads.
@@ -38,8 +52,8 @@ func parseUpstreamCollection(doc []byte) (rows.CollectionSummary, error) {
 		return rows.CollectionSummary{}, invalidDocument("a collection document", "it is larger than the limit of documents held in memory")
 	}
 	var u upstreamCollection
-	if err := json.Unmarshal(doc, &u); err != nil || u.Namespace == "" || u.Name == "" {
-		return rows.CollectionSummary{}, invalidDocument("a collection document", "it has no namespace and name")
+	if err := untrusted.UnmarshalJSON(doc, documentLimits, &u); err != nil || u.Namespace == "" || u.Name == "" {
+		return rows.CollectionSummary{}, unreadDocument("a collection document", "it has no namespace and name", err)
 	}
 	s := rows.CollectionSummary{
 		Namespace: strings.ToLower(u.Namespace), Name: strings.ToLower(u.Name), CreatedAt: parseTime(u.CreatedAt), UpdatedAt: parseTime(u.UpdatedAt),
@@ -149,8 +163,11 @@ type roleEntry struct {
 // version name, whose download_url is not allowed, or which has none, is dropped (R-ANS-020).
 func parseRoleVersions(doc []byte, allowed func(string) bool) (roleVersionsPage, error) {
 	var page roleVersionsPage
-	if len(doc) > MaxDocumentBytes || json.Unmarshal(doc, &page.doc) != nil || page.doc == nil {
-		return page, invalidDocument("a role's version list", "it is not a JSON object")
+	if len(doc) > MaxDocumentBytes {
+		return page, invalidDocument("a role's version list", "it is larger than the limit of documents held in memory")
+	}
+	if err := untrusted.UnmarshalJSON(doc, documentLimits, &page.doc); err != nil || page.doc == nil {
+		return page, unreadDocument("a role's version list", "it is not a JSON object", err)
 	}
 	var results []map[string]json.RawMessage
 	if raw, ok := page.doc["results"]; ok {
@@ -260,8 +277,11 @@ func renderRolePage(doc map[string]json.RawMessage, results []map[string]json.Ra
 // Q-ANS-36). For a narrow caller, whose read depends on the role, the page counts only what it lists (ownPage, Q-ANS-168).
 func renderRoleLookup(doc []byte, repo string, owner, name string, keep func(pkg string) bool, narrow bool) ([]byte, error) {
 	var page map[string]json.RawMessage
-	if len(doc) > MaxDocumentBytes || json.Unmarshal(doc, &page) != nil || page == nil {
-		return nil, invalidDocument("a role lookup", "it is not a JSON object")
+	if len(doc) > MaxDocumentBytes {
+		return nil, invalidDocument("a role lookup", "it is larger than the limit of documents held in memory")
+	}
+	if err := untrusted.UnmarshalJSON(doc, documentLimits, &page); err != nil || page == nil {
+		return nil, unreadDocument("a role lookup", "it is not a JSON object", err)
 	}
 	var results []map[string]json.RawMessage
 	if raw, ok := page["results"]; ok {

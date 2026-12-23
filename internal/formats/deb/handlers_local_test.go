@@ -220,13 +220,15 @@ func TestR_DEB_009_CoordinateList(t *testing.T) {
 		if e == nil || len(e.Fields) != 1 || e.Fields[0].Rule() != "out_of_range" {
 			t.Errorf("33 coordinates: %v", err)
 		}
-		many = many[:0]
-		for i := 0; i < 65; i++ {
-			many = append(many, pair("s"+string(rune('a'+i%26))+string(rune('a'+i/26)), "main"))
+		if got, err := CoordinateList(many[:32]); err != nil || len(got) != 32 {
+			t.Errorf("32 coordinates: %d %v", len(got), err)
 		}
-		_, err = CoordinateList(many)
-		if e, _ := errs.As(err); e == nil || len(e.Fields) != 1 {
-			t.Errorf("65 coordinates: %v", err)
+		// The count is the request's, before a pair is looked at: one pair 33 times is refused as 33 are, and so is a pair outside the grammar.
+		for _, p := range [][2]string{pair("stable", "main"), pair("stable", "Main")} {
+			_, err = CoordinateList(slices.Repeat([][2]string{p}, 33))
+			if e, _ := errs.As(err); e == nil || len(e.Fields) != 1 || e.Fields[0].Rule() != "out_of_range" {
+				t.Errorf("33 times %v: %v", p, err)
+			}
 		}
 	})
 }

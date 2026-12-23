@@ -100,11 +100,16 @@ func (a remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name
 		file string
 	}
 	var all []planned
+	seen := map[string]bool{}
 	for _, e := range x.entries {
-		v, err := version.Parse(e.version)
-		if e.name != name || e.file == "" || err != nil || slices.ContainsFunc(all, func(p planned) bool { return p.file == e.file }) {
+		if e.name != name || e.file == "" || seen[e.file] {
 			continue
 		}
+		v, err := version.Parse(e.version)
+		if err != nil {
+			continue
+		}
+		seen[e.file] = true
 		all = append(all, planned{v: v, file: e.file})
 	}
 	slices.SortStableFunc(all, func(p, q planned) int { return version.Compare(q.v, p.v) })

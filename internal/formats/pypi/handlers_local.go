@@ -155,7 +155,7 @@ func projectPage(ctx context.Context, rq *formats.Request, st Store, project str
 		if v == "" {
 			v = r.Version
 		}
-		if !slices.Contains(p.Versions, v) {
+		if n := len(p.Versions); n == 0 || p.Versions[n-1] != v { // the files are sorted by version
 			p.Versions = append(p.Versions, v)
 		}
 	}

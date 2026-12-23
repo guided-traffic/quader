@@ -864,7 +864,8 @@ serves the three role operations of the client, in the `v1` shape:
   `quader_ansible_role_versions_dropped_total`. A served entry carries no `source`, and a role of a lookup no `github_user` or
   `github_repo`, the two addresses the client falls back to for a version the list lacks
   ([Q-ANS-165](#q-ans-165--a-role-answer-names-no-github-repository)): a client downloads a role from this repository or not at all. A role
-  document's other fields pass unchanged (`github_branch`, `summary_fields`, …).
+  document's other fields pass unchanged (`github_branch`, `summary_fields`, …). A document above 500,000 JSON values is refused before it
+  is built; Galaxy's largest page, 1,000 roles, holds 40,391 (R-ANS-031).
 - **Archive.** The first request for a role archive path fetches the upstream URL that the versions document recorded for exactly that
   path (the URL map of R-REPO-043, same rule: the path is built from the document's own role id and version name, a document cannot
   map another role's path), through the engine, with the redirect from `github.com` to `codeload.github.com` followed under the host
@@ -1217,6 +1218,7 @@ The archive a client uploads, an upstream's archive that a fill inspects and the
 | Dependencies in a manifest | 256 | `Inspect` |
 | README text read for a screen | 64 KiB | the view |
 | Stored upstream document (`MaxDocumentBytes`) | 16 MiB | remote fill |
+| JSON values of a role lookup, a role's version list or a collection document | 500,000 ([Q-ARCH-1583](../architecture.md#q-arch-1583--a-pypi-page-is-read-up-to-100000-files-a-terraform-list-up-to-20000-versions)) | remote answer |
 | Pages / versions read for one list | 512 / 51,200 | remote list |
 | Role archive (`ansible.role_archive_max_bytes`) | 256 MiB | role fetch |
 | Discovery document | 64 KiB | `ParseDiscovery` |

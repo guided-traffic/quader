@@ -523,8 +523,9 @@ Priority: **P2** · Covers: PKG-DEB-005, PKG-DEB-006
 - **A change is journaled** ([Q-DEB-302](#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)): `deb.coordinates.changed` carries every coordinate the file has after it, whether the
   API, a second upload of the bytes or a copy onto them changed it, and a restore of an older backup sets them again (R-DEB-032).
 - **Bounds.** 64 suites per repository, 32 components per suite, 32 coordinates per file; more answers 422 `validation_failed` with the
-  field error `out_of_range` at `/coordinates` (Q-DEB-49). A request names at most 64 suites, 32 components and 32 coordinates; the
-  bounds of the repository and of a suite are checked in the transaction after the rows are written, so a crossing rolls the change back.
+  field error `out_of_range` at `/coordinates` (Q-DEB-49). A request's coordinates are counted as sent, a repeated one included, before
+  they are read ([Q-ARCH-1585](../architecture.md#q-arch-1585--an-upstreams-yank-reason-is-cleaned-where-the-page-is-parsed-a-debian-coordinate-list-is-counted-before-its-loop));
+  the bounds of the repository and of a suite are checked in the transaction after the rows are written, so a crossing rolls the change back.
 - A suite stays while a file is listed in it; a suite without files keeps its last generation with empty indexes until a
   reindex drops it (R-DEB-014).
 

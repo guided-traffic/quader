@@ -150,7 +150,7 @@ const maxSignatureBytes = 64 << 10
 // its zip, SHA256SUMS and signature in the URL map (R-REPO-043), so that each is fetched from where the upstream said.
 func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	if size > maxUpstreamDocument {
-		return formats.Prepared{}, upstreamBroken("a document of at most 16 MiB")
+		return formats.Prepared{}, documentRefused("a document", "at most 16 MiB", documentTooLarge(size))
 	}
 	doc := make([]byte, size)
 	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {

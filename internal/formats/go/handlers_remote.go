@@ -201,19 +201,14 @@ func remoteListed(ctx context.Context, rq *formats.Request, module string) ([]st
 		}
 		vs = listed(b, module)
 	}
-	held, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), module)
+	held, err := heldVersions(ctx, rq, rq.RepoRef(), module)
 	if err != nil {
 		return nil, "", err
 	}
 	if doc.Status.Negative && len(held) == 0 {
 		return nil, "", errs.NotFoundBecause("the upstream has no module "+module, errs.WithHeader("Cache-Status", doc.Status.Header))
 	}
-	for _, h := range held {
-		if !slices.Contains(vs, h.Version) {
-			vs = append(vs, h.Version)
-		}
-	}
-	if vs, err = readableVersions(ctx, rq, module, vs); err != nil {
+	if vs, err = readableVersions(ctx, rq, module, withHeld(vs, held)); err != nil {
 		return nil, "", err
 	}
 	slices.SortFunc(vs, version.Compare)
@@ -224,14 +219,33 @@ func remoteListed(ctx context.Context, rq *formats.Request, module string) ([]st
 // once.
 func listed(doc []byte, module string) []string {
 	var out []string
+	seen := map[string]bool{}
 	for line := range strings.SplitSeq(string(doc), "\n") {
 		f := strings.Fields(line)
-		if len(f) == 0 || version.Check(module, f[0]) != nil || slices.Contains(out, f[0]) {
+		if len(f) == 0 || seen[f[0]] || version.Check(module, f[0]) != nil {
 			continue
 		}
+		seen[f[0]] = true
 		out = append(out, f[0])
 	}
 	return out
+}
+
+// withHeld adds to the versions of an upstream's list those the remote holds that it does not name (Q-REPO-494).
+func withHeld(vs, held []string) []string {
+	if len(held) == 0 {
+		return vs
+	}
+	named := make(map[string]bool, len(vs))
+	for _, v := range vs {
+		named[v] = true
+	}
+	for _, h := range held {
+		if !named[h] {
+			vs = append(vs, h)
+		}
+	}
+	return vs
 }
 
 // readableVersion reports whether a remote answers a version the upstream named: the request's view lets it through (the delivery rules,

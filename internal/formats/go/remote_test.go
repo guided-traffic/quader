@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -214,4 +215,16 @@ func TestR_API_086_ARemotesFillWritesTheRowsOfWhoItDependsOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	requires("zip")
+}
+
+// TestR_GO_011_AnUpstreamsListHasEachVersionOnce: a version the upstream's list repeats, and a held one it names too, stands once, in the
+// list's order with the held ones after it. Unit, bytes.
+func TestR_GO_011_AnUpstreamsListHasEachVersionOnce(t *testing.T) {
+	vs := listed([]byte("v1.2.0\nv1.0.0 2024-01-01T00:00:00Z\n\nv1.2.0\nnot one\nv1.0.0\nv1.1.0"), "example.com/a")
+	if want := []string{"v1.2.0", "v1.0.0", "v1.1.0"}; !slices.Equal(vs, want) {
+		t.Fatalf("the list reads %v, want %v", vs, want)
+	}
+	if got, want := withHeld(vs, []string{"v1.0.0", "v0.9.0"}), []string{"v1.2.0", "v1.0.0", "v1.1.0", "v0.9.0"}; !slices.Equal(got, want) {
+		t.Errorf("with the held versions %v, want %v", got, want)
+	}
 }

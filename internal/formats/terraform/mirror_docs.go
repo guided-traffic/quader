@@ -19,10 +19,6 @@ import (
 // two documents of the network mirror protocol it answers. The upstream's documents are untrusted input: each is bounded, its versions
 // and platforms are held to the grammars of R-TF-003, and a field the protocol does not define is ignored.
 
-// maxUpstreamDocument bounds an upstream document Quader reads: the version list of hashicorp/aws, the largest provider of
-// registry.terraform.io, held about 0.6 MB on 2026-12-10 (about 400 versions of 14 platforms).
-const maxUpstreamDocument = 16 << 20
-
 // maxUpstreamPlatforms bounds the platforms of one version, and maxSumsLines the lines of a SHA256SUMS.
 const (
 	maxUpstreamPlatforms = 256
@@ -39,13 +35,13 @@ type upstreamVersion struct {
 // parseUpstreamVersions reads the upstream's GET v1/providers/<ns>/<type>/versions. A version or a platform outside the grammars of
 // R-TF-003 is left out: Quader could neither store nor serve it. Versions are unique; the first entry of a version wins.
 func parseUpstreamVersions(doc []byte) ([]upstreamVersion, error) {
-	var d providerVersionsJSON
-	if len(doc) > maxUpstreamDocument || json.Unmarshal(doc, &d) != nil || d.Versions == nil {
-		return nil, upstreamBroken("a provider version list (a JSON object with versions)")
+	entries, listed, err := readProviderVersions(doc)
+	if err != nil || !listed {
+		return nil, documentRefused("a provider version list", "a JSON object with versions", err)
 	}
-	out := make([]upstreamVersion, 0, len(d.Versions))
-	seen := map[string]bool{}
-	for _, v := range d.Versions {
+	out := make([]upstreamVersion, 0, len(entries))
+	seen := make(map[string]bool, len(entries))
+	for _, v := range entries {
 		ver := strings.TrimPrefix(v.Version, "v")
 		if !version.Valid(ver) || seen[ver] {
 			continue
@@ -117,8 +113,12 @@ type upstreamDownloadJSON struct {
 // for is the file the upstream signed.
 func parseUpstreamDownload(doc []byte, base *url.URL, rel providerRelease, osName, arch string) (upstreamDownload, error) {
 	var d upstreamDownloadJSON
-	if len(doc) > maxUpstreamDocument || json.Unmarshal(doc, &d) != nil {
-		return upstreamDownload{}, upstreamBroken("a provider download answer (a JSON object with download_url and shasum)")
+	err := checkUpstream(doc)
+	if err == nil {
+		err = json.Unmarshal(doc, &d)
+	}
+	if err != nil {
+		return upstreamDownload{}, documentRefused("a provider download answer", "a JSON object with download_url and shasum", err)
 	}
 	out := upstreamDownload{Protocols: protocolsOf(d.Protocols), OS: d.OS, Arch: d.Arch, Filename: d.Filename}
 	if d.OS != osName || d.Arch != arch {

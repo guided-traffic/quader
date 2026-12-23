@@ -495,7 +495,9 @@ the banner's word is the platform's (Q-UI-2148).
 - **A remote's yank is its upstream's** ([Q-PYPI-63](#q-pypi-63--a-remote-records-its-upstreams-yank-at-each-fill)): each fill of a
   project's page records it on the versions the remote holds, in the row a local yank takes, without an audit event; a version is yanked
   when a file of it the remote holds is listed yanked, with the first reason such a file names, and loses the yank when the upstream
-  lifts it. A version a file's fill creates takes the yank the stored page lists for that file. A virtual shows its members'. The
+  lifts it. The reason is kept without control characters and cut at 512 characters
+  ([Q-ARCH-1585](../architecture.md#q-arch-1585--an-upstreams-yank-reason-is-cleaned-where-the-page-is-parsed-a-debian-coordinate-list-is-counted-before-its-loop)).
+  A version a file's fill creates takes the yank the stored page lists for that file. A virtual shows its members'. The
   operation answers `422 not_applicable` on both. The page a client reads carries the upstream's `data-yanked` as it is stored. The
   remote's package and version screens renew a page past its period themselves (Q-PYPI-70).
 - A yanked version is marked **Yanked**, with its reason, in every place R-API-085 marks a deprecated one; a remote's version page says
@@ -578,7 +580,9 @@ sequenceDiagram
 - **Asking the upstream** (Q-PYPI-11): `Accept: application/vnd.pypi.simple.v1+json, application/vnd.pypi.simple.v1+html;q=0.2,
   text/html;q=0.01`. The page is stored as it came (R-REPO-043), JSON or HTML, and served in the form the client asks (R-PYPI-006). An
   answer of another type, or one that does not parse as a page, answers `502 upstream_error` and stores nothing. A major `api-version`
-  above 1 is refused alike; a higher minor version is read.
+  above 1 is refused alike; a higher minor version is read. A page above 64 MiB or 100,000 files (links, in HTML) is refused in Quader's
+  name, the files counted while they are read
+  ([Q-ARCH-1583](../architecture.md#q-arch-1583--a-pypi-page-is-read-up-to-100000-files-a-terraform-list-up-to-20000-versions)).
 - **The files are Quader's addresses** (R-REPO-043): each file's URL, resolved against the page's URL, is recorded for
   `packages/<project>/<file>`; a URL on a host that is neither the upstream's nor in `extraHosts` answers `502 foreign_host_denied` when
   the file is asked for. The preset carries `files.pythonhosted.org`, which receives no credential. A file whose name does not parse as

@@ -8,7 +8,6 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -42,8 +41,9 @@ const pageAccept = index.MediaJSON + ", " + index.MediaHTML + ";q=0.2, text/html
 // maxProvenanceBytes bounds an upstream's provenance (R-PYPI-029): the bound of an upload's attestations field (R-PYPI-026).
 const maxProvenanceBytes = 256 << 10
 
-// MaxDocumentBytes bounds an upstream page held in memory: the page of a project of many releases and platform wheels is a few MB
-// (boto3's, the largest the plan read, is about 20 MB of JSON [I]).
+// MaxDocumentBytes bounds an upstream page held in memory. The largest page found on pypi.org on 2026-12-23, ddtrace's, is 31.3 MB of
+// JSON for 47,691 files: at its 656 bytes a file the bound holds about the 100,000 files a page may list (index.Parse, Q-ARCH-1583), so
+// the two are raised together.
 const MaxDocumentBytes = 64 << 20
 
 // Remote returns the format's remote adapter.
@@ -183,7 +183,8 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "pypi: a remote fills project pages and provenances only")
 	}
 	if size > MaxDocumentBytes {
-		return formats.Prepared{}, notAPage(project, "it is larger than 64 MiB")
+		return formats.Prepared{}, pageRefused(project, untrusted.TooLarge("it is larger than 64 MiB",
+			errs.WithBound(errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, size)))
 	}
 	doc := make([]byte, size)
 	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {
@@ -191,7 +192,7 @@ func (remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, p 
 	}
 	pg, _, err := index.Parse(doc)
 	if err != nil {
-		return formats.Prepared{}, notAPage(project, err.Error())
+		return formats.Prepared{}, pageRefused(project, err)
 	}
 	var base *url.URL
 	if rc.Upstream != nil {
@@ -265,9 +266,13 @@ func prepareProvenance(path string, body io.ReaderAt, size int64) error {
 	return nil
 }
 
-// notAPage is the 502 of an upstream's answer that is no project page.
-func notAPage(project, why string) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's page of "+project+" is no page of a simple index: "+why+".")
+// pageRefused is the 502 of an upstream's page that err refuses: in Quader's name for a page past a bound, whose mark a failed download
+// reads (remote-curation.md R-CUR-034), else that of an answer that is no project page.
+func pageRefused(project string, err error) error {
+	if e, ok := errs.As(err); ok && untrusted.IsTooLarge(err) {
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "Quader does not read the upstream's page of "+project+": "+e.Detail+".", errs.WithCause(err))
+	}
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's page of "+project+" is no page of a simple index: "+err.Error()+".")
 }
 
 // OnFill keeps the engine's order of fetches, records the page's yanks on the versions the remote holds (recordPageYanks, Q-PYPI-63)
@@ -314,10 +319,10 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p forma
 func upstreamPage(doc []byte, project string, links formats.LinkBuilder) (index.Page, index.Form, error) {
 	up, form, err := index.Parse(doc)
 	if err != nil {
-		return index.Page{}, 0, notAPage(project, err.Error())
+		return index.Page{}, 0, pageRefused(project, err)
 	}
 	pg := index.Page{Name: project, Files: make([]index.File, 0, len(up.Files))}
-	seen := map[string]bool{}
+	seen, versions := make(map[string]bool, len(up.Files)), map[string]bool{}
 	for _, f := range up.Files {
 		d, err := dist.ParseFor(f.Filename, project)
 		if err != nil || strings.Contains(f.Filename, "/") || seen[f.Filename] {
@@ -333,7 +338,8 @@ func upstreamPage(doc []byte, project string, links formats.LinkBuilder) (index.
 			f.Provenance = ProvenancePath(project, f.Filename)
 		}
 		pg.Files = append(pg.Files, f)
-		if v := d.Version.String(); !slices.Contains(pg.Versions, v) {
+		if v := d.Version.String(); !versions[v] {
+			versions[v] = true
 			pg.Versions = append(pg.Versions, v)
 		}
 	}

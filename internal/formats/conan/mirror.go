@@ -93,9 +93,11 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 		return plan, err
 	}
 	var versions []string
+	seen := map[string]bool{}
 	for _, r := range found {
-		if r.Name == name && !slices.Contains(versions, r.VersionText()) {
-			versions = append(versions, r.VersionText())
+		if v := r.VersionText(); r.Name == name && !seen[v] {
+			seen[v] = true
+			versions = append(versions, v)
 		}
 	}
 	slices.SortFunc(versions, func(a, b string) int { return refs.CompareVersionTexts(b, a) })

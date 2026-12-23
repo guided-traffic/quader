@@ -493,7 +493,7 @@ Status: **Built** (GO-4): [remote.go](../../../internal/formats/go/remote.go),
 kit's remote, delivery and catalogue checks (`TestR_GO_001_R_GO_022_Conformance`).
 
 - **Periods** (Q-GO-10): `@v/list`, `@latest` and a canonical `.info` are fresh for `cache.metadataTtlSeconds` (`600`) and revalidated
-  after it (Q-GO-27); an answer of `404` or `410` is remembered `cache.notFoundTtlSeconds` (`600`), so that the go command's prefix probes
+  after it (Q-GO-27); a list names each version once, however often the upstream does; an answer of `404` or `410` is remembered `cache.notFoundTtlSeconds` (`600`), so that the go command's prefix probes
   (R-GO-015) stay cheap.
 - **Immutables**: a `.zip` and a `.mod` never change; a stored one is never fetched again (R-REPO-041, "immutable stays immutable").
 - **A non-canonical `.info`** (`master.info`) is passed through as a `Volatile` query, kept per replica for the metadata period

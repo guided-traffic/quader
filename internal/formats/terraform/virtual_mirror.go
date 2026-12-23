@@ -82,8 +82,10 @@ func (f Format) virtualMirrorIndex(ctx context.Context, rq *formats.Request, w h
 		return err
 	}
 	var list []string
+	seen := map[string]bool{}
 	add := func(v string) {
-		if !slices.Contains(list, v) {
+		if !seen[v] {
+			seen[v] = true
 			list = append(list, v)
 		}
 	}

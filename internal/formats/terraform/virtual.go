@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
 	"github.com/guided-traffic/quader/internal/formats/terraform/version"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
@@ -141,14 +142,15 @@ type listEntry struct {
 
 // parseList reads the entries of a version list in the protocol's shape: {"modules":[{"versions":[…]}]} for a module,
 // {"versions":[…]} for a provider. A document of another shape, or an entry that is no object with a version string, is a document the
-// registry cannot read; an entry whose version is outside the grammar is passed over.
+// registry cannot read; an entry whose version is outside the grammar is passed over. The document is checked for its depth and its number
+// of values before anything is built (Q-ARCH-1583); its versions are not counted, as a local member's list is one Quader rendered.
 func parseList(doc []byte, provider bool) ([]listEntry, error) {
 	var raws []json.RawMessage
 	if provider {
 		var d struct {
 			Versions []json.RawMessage `json:"versions"`
 		}
-		if err := json.Unmarshal(doc, &d); err != nil {
+		if err := untrusted.UnmarshalJSON(doc, untrusted.Limits{}, &d); err != nil {
 			return nil, unreadableList(err)
 		}
 		raws = d.Versions
@@ -158,7 +160,7 @@ func parseList(doc []byte, provider bool) ([]listEntry, error) {
 				Versions []json.RawMessage `json:"versions"`
 			} `json:"modules"`
 		}
-		if err := json.Unmarshal(doc, &d); err != nil {
+		if err := untrusted.UnmarshalJSON(doc, untrusted.Limits{}, &d); err != nil {
 			return nil, unreadableList(err)
 		}
 		for _, m := range d.Modules {

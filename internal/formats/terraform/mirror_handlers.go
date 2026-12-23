@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -173,8 +172,13 @@ func (f Format) mirrorIndex(ctx context.Context, rq *formats.Request, w http.Res
 	}
 	set := formats.Delivery(rq)
 	var list []string
+	seen := make(map[string]bool, len(up)+len(held))
 	add := func(v string) {
-		if !slices.Contains(list, v) && (set == nil || set.Decide(pkg, v).Delivered) {
+		if seen[v] {
+			return
+		}
+		seen[v] = true
+		if set == nil || set.Decide(pkg, v).Delivered {
 			list = append(list, v)
 		}
 	}

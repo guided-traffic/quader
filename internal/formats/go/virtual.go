@@ -170,15 +170,10 @@ func memberVersions(ctx context.Context, rq *formats.Request, module string, d f
 	if err != nil {
 		return nil, err
 	}
-	for _, h := range held {
-		if !slices.Contains(vs, h) {
-			vs = append(vs, h)
-		}
-	}
-	return vs, nil
+	return withHeld(vs, held), nil
 }
 
-// heldVersions are the versions a remote member holds of a module, by their version rows.
+// heldVersions are the versions a remote holds of a module, by their version rows.
 func heldVersions(ctx context.Context, rq *formats.Request, member formats.RepoRef, module string) ([]string, error) {
 	rs, _, err := rq.Host.Packages().Versions(ctx, member, module)
 	if err != nil {
