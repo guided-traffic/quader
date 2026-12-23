@@ -11214,7 +11214,9 @@ or the GitHub App's token. Two actions are pinned by a release tag rather than a
 
 **Waiting time of automerged updates (2026-12-23).** Status: **Decided by the owner on 2026-12-23** — option (a), in his words:
 "7 Tage für Go-Module und GitHub Actions". Asked the same day whether the Go version and the pins of `tools/versions.env` wait too:
-"Ja, 7 Tage auch für Go-Version und versions.env Pins".
+"Ja, 7 Tage auch für Go-Version und versions.env Pins". Asked about the pins whose registry gives no release date: "Option A", which
+read: pins with a readable release date wait seven days, pins without one move as before, and the two PostgreSQL images get a group of
+their own.
 
 Context: Renovate merges Go modules and actions on green CI, without a review, and each merged module is a patch release. A version
 published from a hijacked account shortly before the Monday run could be merged and released within hours.
@@ -11226,8 +11228,8 @@ published from a hijacked account shortly before the Monday run could be merged 
 | (c) No waiting time, the gap written down | No delay | A hijacked version is released before anybody can report it |
 
 **Choice:** (a), for the automerging rules of the managers `gomod` and `github-actions`, the Go version and every pin of
-`tools/versions.env` with its copies. The automerge itself is unchanged. An image whose registry gives no release date no longer moves by
-itself, the release image's base among them. What waits and what does not: [releasing.md](developer/releasing.md#the-waiting-time-of-renovates-updates);
+`tools/versions.env` with its copies. The automerge itself is unchanged. A pin without a readable release
+date does not wait, the release image's base among them; a module, an action or a Go version without one is held. What waits and what does not: [releasing.md](developer/releasing.md#the-waiting-time-of-renovates-updates);
 what stays open: [H-4881](security/data-and-secret-flow.md#h-4881--a-bad-version-that-nobody-reports-within-seven-days-still-merges).
 
 **Rationale:** the owner's decision: the organisation's standard governs the pins, and the owner accepted the risk after it was

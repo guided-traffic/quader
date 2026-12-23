@@ -336,13 +336,13 @@ bundle that holds both CAs during the change avoids it.
 Stage: every client of the release image that trusts the system roots ([Client connections](#client-connections)).
 
 Live on every installation. The roots are the bundle of the base image at the digest `RUNTIME_BASE_IMAGE` pins in
-[versions.env](../../tools/versions.env); they change only when a commit moves that digest. Renovate lists a new digest in the
-Dependency Dashboard and opens its pull request only once a person ticks it, because the registry gives no release date
-([releasing.md](../developer/releasing.md#images-without-a-release-date)). A root that the bundle's maintainers
+[versions.env](../../tools/versions.env); they change only when a commit moves that digest. Renovate's daily run proposes a new digest in a
+pull request of its own and merges it on green CI ([releasing.md](../developer/releasing.md#renovate)); the seven days of other pins do
+not hold it, because its registry gives no release date. A root that the bundle's maintainers
 add or distrust reaches Quader with the first release built on a newer digest: until then an upstream under a new root answers
 `502 tls_untrusted`, and a distrusted root still verifies. Subject: which servers the outbound clients, PostgreSQL without
 `ssl_root_cert_file`, Valkey without `ca_file` and the span export trust.
 
-What makes it real: a root added or distrusted upstream before the publisher's new digest is ticked, merged and released; nothing reminds a
-person beyond the dashboard's entry. For the outbound clients `use_system_roots: false` with the administrator's own
+What makes it real: a root added or distrusted upstream before the publisher's new digest has passed Renovate, CI and a release (a few days
+when CI is green; longer when it is red or a run fails). For the outbound clients `use_system_roots: false` with the administrator's own
 bundle in `ca_files` (or the chart's `trustedCA`) replaces the set.

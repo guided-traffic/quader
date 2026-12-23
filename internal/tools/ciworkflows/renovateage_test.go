@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// renovateRule is what this test reads of one package rule of renovate.json. The two settings stay raw: a rule that does not name
+// renovateRule is what this test reads of one package rule of renovate.json. The settings stay raw: a rule that does not name
 // one leaves the value of the rules before it, and a rule that sets null takes that value back.
 type renovateRule struct {
 	Description         string          `json:"description"`
@@ -23,6 +23,8 @@ type renovateRule struct {
 	MatchCurrentValue   string          `json:"matchCurrentValue"`
 	Automerge           json.RawMessage `json:"automerge"`
 	MinimumReleaseAge   json.RawMessage `json:"minimumReleaseAge"`
+	Undated             json.RawMessage `json:"minimumReleaseAgeBehaviour"`
+	GroupName           json.RawMessage `json:"groupName"`
 }
 
 // renovateUpdate is one update as the matchers of the package rules see it.
@@ -67,6 +69,7 @@ func renovatePattern(pattern, value string) bool {
 // renovateConfig is what these tests read of renovate.json.
 type renovateConfig struct {
 	InternalChecksFilter string         `json:"internalChecksFilter"`
+	Undated              string         `json:"minimumReleaseAgeBehaviour"`
 	PackageRules         []renovateRule `json:"packageRules"`
 	CustomManagers       []struct {
 		ManagerFilePatterns []string `json:"managerFilePatterns"`
@@ -85,21 +88,34 @@ func loadRenovateConfig(t *testing.T) renovateConfig {
 	return config
 }
 
-// effective combines the rules that match the update, the later over the earlier, as Renovate does.
-func (c renovateConfig) effective(u renovateUpdate) (automerge, age string) {
-	automerge, age = "false", "null"
+// renovateSettings is what the rules that match an update combine to.
+type renovateSettings struct {
+	automerge, age, undated, group string
+}
+
+// effective combines the rules that match the update, the later over the earlier, as Renovate does. An undated version waits for good
+// unless a rule says otherwise: timestamp-required is Renovate's default.
+func (c renovateConfig) effective(u renovateUpdate) renovateSettings {
+	s := renovateSettings{automerge: "false", age: "null", undated: `"timestamp-required"`, group: "null"}
 	for _, rule := range c.PackageRules {
 		if !rule.matches(u) {
 			continue
 		}
-		if rule.Automerge != nil {
-			automerge = string(rule.Automerge)
-		}
-		if rule.MinimumReleaseAge != nil {
-			age = string(rule.MinimumReleaseAge)
+		for _, setting := range []struct {
+			value    json.RawMessage
+			combined *string
+		}{
+			{rule.Automerge, &s.automerge},
+			{rule.MinimumReleaseAge, &s.age},
+			{rule.Undated, &s.undated},
+			{rule.GroupName, &s.group},
+		} {
+			if setting.value != nil {
+				*setting.combined = string(setting.value)
+			}
 		}
 	}
-	return automerge, age
+	return s
 }
 
 // TestAutomergedGoModulesAndActionsWaitSevenDays holds the owner's waiting time (ADR-130, 2026-12-23): a Go module or a GitHub Action
@@ -147,9 +163,12 @@ func TestAutomergedGoModulesAndActionsWaitSevenDays(t *testing.T) {
 		{analyser("github.com/anchore/grype", "minor"), "false", none},
 		{analyser("github.com/anchore/grype", "patch"), "false", none},
 	} {
-		automerge, age := config.effective(c.update)
-		if automerge != c.automerge || age != c.age {
-			t.Errorf("%+v: the rules combine to automerge %s, minimumReleaseAge %s; want %s, %s", c.update, automerge, age, c.automerge, c.age)
+		got := config.effective(c.update)
+		if got.automerge != c.automerge || got.age != c.age {
+			t.Errorf("%+v: the rules combine to automerge %s, minimumReleaseAge %s; want %s, %s", c.update, got.automerge, got.age, c.automerge, c.age)
+		}
+		if got.undated != `"timestamp-required"` {
+			t.Errorf("%+v: the rules combine to minimumReleaseAgeBehaviour %s: an undated version has to wait", c.update, got.undated)
 		}
 	}
 }
@@ -157,7 +176,9 @@ func TestAutomergedGoModulesAndActionsWaitSevenDays(t *testing.T) {
 // TestTheGoVersionAndThePinsWaitSevenDays holds the owner's second answer of the same day: the Go version and every pin of
 // tools/versions.env wait as well. The pins are read with the custom managers of renovate.json, so a new pin is checked as soon as
 // Renovate reads it. The copies of these pins in the chart's values and the Docker Compose setup wait with them, because chart tests
-// refuse a copy that differs; Quader's own image in the Compose setup is no such pin.
+// refuse a copy that differs; Quader's own image in the Compose setup is no such pin. A pin without a release date moves at once (his
+// third answer), a Go version without one waits. The two PostgreSQL images, which make versions-check holds to one version, are one
+// group, so that an update of one never holds the other pins back.
 func TestTheGoVersionAndThePinsWaitSevenDays(t *testing.T) {
 	config := loadRenovateConfig(t)
 	updates := []renovateUpdate{{manager: "gomod", datasource: "golang-version", depType: "golang", file: "go.mod", name: "go"}}
@@ -193,17 +214,41 @@ func TestTheGoVersionAndThePinsWaitSevenDays(t *testing.T) {
 		})
 	}
 
+	if config.Undated != "" {
+		t.Errorf("minimumReleaseAgeBehaviour is %q for the whole file; only the rule of the pins sets it", config.Undated)
+	}
+	naming := 0
+	for _, rule := range config.PackageRules {
+		if rule.Undated != nil {
+			naming++
+		}
+	}
+	if naming != 1 {
+		t.Errorf("%d rules set minimumReleaseAgeBehaviour, want the rule of the pins alone", naming)
+	}
+
 	seen := map[string]int{}
 	for _, u := range updates {
 		seen[u.file+" "+u.datasource]++
-		want := `"7 days"`
+		age, undated := `"7 days"`, `"timestamp-optional"`
 		if u.name == "docker.io/guidedtraffic/quader" {
-			want = "null"
+			age, undated = "null", `"timestamp-required"`
+		}
+		if u.datasource == "golang-version" {
+			undated = `"timestamp-required"`
+		}
+		postgres := u.name == "docker.io/library/postgres" || u.name == "ghcr.io/cloudnative-pg/postgresql"
+		if postgres {
+			seen[u.file+" "+u.name]++
 		}
 		for _, updateType := range []string{"major", "minor", "patch", "digest"} {
 			u.updateType = updateType
-			if _, age := config.effective(u); age != want {
-				t.Errorf("%+v: the rules combine to minimumReleaseAge %s, want %s", u, age, want)
+			got := config.effective(u)
+			if got.age != age || got.undated != undated {
+				t.Errorf("%+v: the rules combine to minimumReleaseAge %s, minimumReleaseAgeBehaviour %s; want %s, %s", u, got.age, got.undated, age, undated)
+			}
+			if (got.group == `"PostgreSQL"`) != postgres {
+				t.Errorf("%+v: the rules combine to the group %s; the group PostgreSQL is the two PostgreSQL images and nothing else", u, got.group)
 			}
 		}
 	}
@@ -211,6 +256,8 @@ func TestTheGoVersionAndThePinsWaitSevenDays(t *testing.T) {
 		"go.mod golang-version", "tools/versions.env docker", "tools/versions.env github-releases", "tools/versions.env go",
 		"tools/versions.env gradle-version", "tools/versions.env helm", "tools/versions.env maven", "tools/versions.env nuget",
 		"tools/versions.env pypi", "deploy/helm/quader/values.yaml docker", "deploy/compose/compose.yaml docker",
+		"tools/versions.env docker.io/library/postgres", "tools/versions.env ghcr.io/cloudnative-pg/postgresql",
+		"deploy/compose/compose.yaml docker.io/library/postgres",
 	} {
 		if seen[kind] == 0 {
 			t.Errorf("no pin of the kind %q was read: this test checks nothing for it", kind)

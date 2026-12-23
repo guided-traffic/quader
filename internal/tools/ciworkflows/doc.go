@@ -28,7 +28,7 @@
 // Docker's own matcher to git ls-files (R-ARCH-003, docs/developer/releasing.md).
 //
 // Renovate waits until a version is seven days old before it proposes a Go module, a GitHub Action, the Go version or a pin of
-// tools/versions.env, and proposes the modules of Syft and Grype on the day of their release (ADR-130,
+// tools/versions.env that has a release date, and proposes the modules of Syft and Grype on the day of their release (ADR-130,
 // docs/developer/releasing.md#the-waiting-time-of-renovates-updates).
 //
 // No file under .github calls the GitHub CLI, which the runners' image does not have; the API is called with curl
