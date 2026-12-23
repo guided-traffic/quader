@@ -6,6 +6,7 @@ import { collectAll } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
 import { ProjectsApi } from '../../api/projects-api';
 import { Notifier } from '../../core/notifier';
+import { ProjectContext } from '../../core/project-context';
 import { SessionStore } from '../../core/session-store';
 import { upstreamFirst } from '../../core/upstream-project';
 import { Confirm } from '../../shared/confirm-dialog';
@@ -65,7 +66,7 @@ export function maximumText(row: ProjectLimitsRow, profiles: readonly LimitProfi
         <tr>
           <th scope="row">
             <span class="icon-name">
-              <quader-project-mark [key]="r.project" [name]="r.displayName" size="medium" />
+              <quader-project-mark [key]="r.project" [name]="r.displayName" [imageUrl]="context.pictureOf(r.project)" size="medium" />
               <span class="icon-name-text">
                 <a [routerLink]="['/projects', r.project, 'settings']">{{ r.displayName || r.project }}</a>
                 <span class="secondary" translate="no">{{ r.project }}</span>
@@ -122,6 +123,8 @@ export function maximumText(row: ProjectLimitsRow, profiles: readonly LimitProfi
   `,
 })
 export class LimitsProjectsTab {
+  /** The projects' own icons, for their marks (R-UI-051). */
+  protected readonly context = inject(ProjectContext);
   private readonly api = inject(LimitsApi);
   private readonly projectsApi = inject(ProjectsApi);
   private readonly session = inject(SessionStore);

@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { FormatName, perFormat } from './per-format';
+import { shownPicture } from './ui/own-picture';
 import { Tooltip } from './ui/tooltip';
 
 /**
@@ -212,13 +213,18 @@ export function formatIconTip(format: string, name: string): string {
  * name is not written beside it: the icon is an image named by it (`role="img"`, `aria-label`), its tooltip says it under the pointer and
  * on the keyboard's focus (a stop of its own, as a class with a tooltip has), and for a format whose original logo may not be used yet
  * the tooltip adds that sentence.
+ *
+ * A repository with an icon of its own (`imageUrl`, R-UI-051) shows that at the same size, and the format's icon as a badge on its lower
+ * right corner (Q-UI-2620); the name, the tooltip and the stop stay the format's, over the whole mark.
  */
 @Component({
   selector: 'quader-format-mark',
   imports: [FormatIconView, Tooltip],
   template: `<span class="mark" role="img" tabindex="0" [attr.aria-label]="name()" [quaderTooltip]="tip()"
-    ><quader-format-icon [format]="format()"
-  /></span>`,
+    >@if (picture.src(); as src) {<span class="quader-picture"
+        ><img loading="lazy" decoding="async" alt="" width="32" height="32" draggable="false" [src]="src" (error)="picture.failed()" /></span
+      ><quader-format-icon class="format-on-picture" [format]="format()" />} @else {<quader-format-icon [format]="format()" />}</span
+  >`,
   host: { class: 'quader-format-mark' },
   styles: `
     :host {
@@ -227,9 +233,16 @@ export function formatIconTip(format: string, name: string): string {
     }
     .mark {
       display: inline-flex;
+      position: relative;
+      isolation: isolate;
       font-size: 2rem;
       color: var(--quader-text-muted);
       border-radius: var(--quader-radius-s);
+    }
+    .quader-picture {
+      inline-size: 1em;
+      block-size: 1em;
+      border-radius: var(--quader-radius-m);
     }
   `,
 })
@@ -238,6 +251,9 @@ export class FormatMark {
   readonly format = input.required<string>();
   /** The format's name as the screen shows it (`OCI (Docker)`): the icon's accessible name and its tooltip. */
   readonly name = input.required<string>();
+  /** The address of the repository's own icon; null or absent for the format's alone. */
+  readonly imageUrl = input<string | null | undefined>(null);
 
+  protected readonly picture = shownPicture(this.imageUrl);
   protected readonly tip = computed(() => formatIconTip(this.format(), this.name()));
 }

@@ -47,6 +47,7 @@ import { setupCommands } from '../../core/project-links';
 import { systemRowsClosed } from '../../core/system-clients';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
+import { ProjectContext } from '../../core/project-context';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
 import { GradeLabel } from '../../shared/vulnerability/grade';
 import { gradesShown } from '../../shared/vulnerability/grade-words';
@@ -139,7 +140,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
               <tr>
                 <th scope="row">
                   <span class="icon-name">
-                    <quader-format-mark [format]="row.format" [name]="formatLabel(row.format)" />
+                    <quader-format-mark [format]="row.format" [name]="formatLabel(row.format)" [imageUrl]="row.avatarUrl" />
                     <span class="icon-name-text">
                       <a [routerLink]="['/projects', row.project, 'repositories', row.key]" translate="no">{{ row.key }}</a>
                       <quader-distribution-mark [bastions]="row.bastions" />
@@ -293,7 +294,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
               <tr>
                 <th scope="row">
                   <span class="icon-name">
-                    <quader-project-mark [key]="p.key" [name]="p.displayName" size="medium" />
+                    <quader-project-mark [key]="p.key" [name]="p.displayName" [imageUrl]="context.pictureOf(p.key)" size="medium" />
                     <span class="icon-name-text">
                       <a [routerLink]="['/projects', p.key]">{{ p.displayName || p.key }}</a>
                       <!-- The product's project, as the start page shows it (R-UI-190): its badge, no role and no members. -->
@@ -384,6 +385,8 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
   `,
 })
 export class SearchResults {
+  /** The projects' own icons, for their marks (R-UI-051). */
+  protected readonly context = inject(ProjectContext);
   private readonly router = inject(Router);
   private readonly repositoriesApi = inject(RepositoriesApi);
   private readonly packagesApi = inject(PackagesApi);

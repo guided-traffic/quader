@@ -10,6 +10,7 @@ Give a team a project of its own: its members and their roles, its repositories,
 |---|---|
 | **Key** | 2 to 32 lower-case letters, digits and hyphens, starting with a letter; fixed once created |
 | **Display name**, **Description** | 1 to 128 characters; at most 1,024 |
+| **Icon** | A picture, set like [your avatar](../get-started/sign-in-and-find-your-way.md#your-avatar); else the first letter |
 | Repositories | Every repository belongs to exactly one project; its key is unique within the project only |
 | **Visibility** | **Private**, **Internal** or **Public**, set by an administrator ([Visibility levels](permissions.md#visibility-levels)) |
 | **Size** | The files of the repositories you can read (administrators: of all), each counted in full even where the store keeps the content once |
@@ -69,7 +70,7 @@ creating a project, needs a recent sign-in.
 | Permission policies | Grant any action to users, groups, the project's service accounts and CI mappings |
 | Service accounts | Create and manage them, issue their technical tokens unless [external](sign-in-and-identity.md#internal-and-external-users) ([Tokens](tokens.md#tokens-of-users-and-service-accounts)) |
 | CI mappings | Manage the project's mappings, write none while external, test them, read their issuances ([CI pipelines](../use/ci-pipelines.md)) |
-| **Settings** | Change the display name and description; **Visibility** is shown read-only |
+| **Settings** | Change the display name, description and icon; **Visibility** is shown read-only |
 
 An Owner creates no project, binds no system role and sees no global policy. The system roles act in every project as elsewhere:
 `admin` and `repository-admin` change every project's repositories; `security-admin` and `auditor` read every project.
@@ -133,8 +134,7 @@ The project's side bar holds **Repositories**, **Packages**, **Vulnerabilities**
 **Service accounts**, **Usage**, **CI identity**) and **Settings**, each as your role allows; a Reader sees neither **Members** nor
 **Settings**.
 
-The management API is in the reference ([projects](../reference/api.md#projects)); every code with its meaning in
-[Error codes](../reference/error-codes.md).
+Reference: [API](../reference/api.md#projects), [error codes](../reference/error-codes.md).
 
 ## Limits
 

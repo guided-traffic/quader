@@ -32,6 +32,11 @@ import { SessionStore } from '../../core/session-store';
 import { isSystemRepository, isUpstreamProject, mayServeClients, repositoryDescription, wordedByProduct } from '../../core/upstream-project';
 import { SelectField, SelectOption } from '../../shared/access/fields';
 import { Confirm } from '../../shared/confirm-dialog';
+import { PicturesApi } from '../../api/pictures-api';
+import { FormatIconView } from '../../shared/format-icon';
+import { PictureCard } from '../../shared/picture/picture-card';
+import { PictureSubject } from '../../shared/picture/picture-subject';
+import { OwnPicture } from '../../shared/ui/own-picture';
 import { ManagedByNote } from '../../shared/ui/managed-by-note';
 import { managedConfirmLine, visibilityLowered } from '../../shared/managed-by';
 import { repositoryConflictFields } from './conflict-fields';
@@ -175,7 +180,10 @@ const OTHER_SECTION: Readonly<Record<string, string>> = {
     MirrorSettings,
     MirrorStatusPanel,
     NgTemplateOutlet,
+    FormatIconView,
+    OwnPicture,
     PageHeader,
+    PictureCard,
     RepositoryFields,
     RepositoryServiceAccounts,
     RepositoryDownloadLinksSection,
@@ -249,6 +257,13 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly canWrite = computed(() => this.session.canWriteRepositories(this.stored()?.project));
   /** The caller may change it and it is not being deleted: the sections save, else they are read-only (R-UI-087). */
   protected readonly canChange = computed(() => this.canWrite() && this.stored()?.lifecycle !== 'deleting');
+  private readonly pictures = inject(PicturesApi);
+  protected readonly iconSubject = computed<PictureSubject>(() => ({ kind: 'repository', name: this.ref(), format: this.stored()?.format ?? '' }));
+  protected readonly iconAccess = computed(() => this.pictures.repository(this.ref()));
+  /** The new icon on the page; the loaded `ETag` stays good, because a picture is no new version of the document (Q-API-623). */
+  protected iconChanged(avatarUrl: string | null): void {
+    this.stored.update((r) => (r ? { ...r, avatarUrl } : r));
+  }
   /** The section **Download limits** after Access details: for an Owner and the holders of `limits:read` (R-UI-180). */
   protected readonly limitsShown = computed(() => this.session.has('limits:read') || this.session.isOwnerOf(this.project()));
   protected readonly format = computed(

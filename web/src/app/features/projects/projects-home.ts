@@ -78,7 +78,7 @@ const OWNERS_ID = 'projects.owners';
           <!-- The project's mark before its name, its key under it: the first column of every list of projects (Q-UI-424). -->
           <th scope="row">
             <span class="icon-name">
-              <quader-project-mark [key]="p.key" [name]="p.displayName" size="medium" />
+              <quader-project-mark [key]="p.key" [name]="p.displayName" [imageUrl]="context.pictureOf(p.key)" size="medium" />
               <span class="icon-name-text">
                 <a [routerLink]="['/projects', p.key]">{{ p.displayName || p.key }}</a>
                 <!-- The product's project, no team's (R-UI-190, Q-UI-835): its badge after the name; it has no role and no members. -->

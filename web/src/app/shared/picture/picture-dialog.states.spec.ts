@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cdp, page } from 'vitest/browser';
 import { Avatar } from '../../api/identity-api';
+import type { PictureAccess } from '../../api/pictures-api';
 import { problem } from '../../api/testing/access-fakes';
 import { click, expectState, openDialog, serverFailure, stable, until } from '../../testing/states';
 import { Cut } from './crop';
 import { PictureDialog, PictureDialogData } from './picture-dialog';
 import { ChosenPicture, PICTURE_MAX_BYTES, PICTURE_TOOLS, choosePicture, openPicture } from './picture-file';
-import { PictureAccess, PictureSubject } from './picture-subject';
+import { PictureSubject } from './picture-subject';
 import { TestBed } from '@angular/core/testing';
 
 type Paint = (ctx: CanvasRenderingContext2D, width: number, height: number) => void;

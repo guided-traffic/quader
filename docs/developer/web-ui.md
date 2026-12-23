@@ -3057,8 +3057,8 @@ The package page asks for no README unless `hasReadme` is true for the caller, a
 
 ## Pictures: the card and the crop dialog (R-UI-051, R-UI-301)
 
-[shared/picture/](../../web/src/app/shared/picture) sets the picture of a user, a project or a repository. Projects and repositories do
-not use it yet.
+[shared/picture/](../../web/src/app/shared/picture) sets the picture of a user, a project or a repository: on the profile, in
+`project-settings.ts` and in `repository-detail.html`.
 
 ```mermaid
 flowchart LR
@@ -3075,14 +3075,32 @@ flowchart LR
 | [crop.ts](../../web/src/app/shared/picture/crop.ts) | The cut as pure functions: `place`, the server's formula, held to it by [cut-cases.json](../../internal/avatar/testdata/cut-cases.json), which both tests read; `move` for a drag, the wheel and a key, `pinch` for two fingers. A gesture's cut is not rounded, so slow drags add up; `place` rounds what is previewed and sent |
 | [picture-file.ts](../../web/src/app/shared/picture/picture-file.ts) | `choosePicture`: the refusals before sending, then the reduction to at most 1,048,576 pixels and 1 MiB. What stands on the canvas is what is sent. The decoder and the canvas are `PICTURE_TOOLS`, which a unit test replaces (`fakeTools` of `testing.ts`) |
 | [picture-messages.ts](../../web/src/app/shared/picture/picture-messages.ts) | A sentence per refusal, the browser's own and the server's; `docs_codes_test.go` holds the server's codes. Any other answer is the general error notice |
-| [picture-subject.ts](../../web/src/app/shared/picture/picture-subject.ts) | The three kinds: their words, the places of the previews, and `PictureAccess`, the five calls a page gives the card |
+| [picture-subject.ts](../../web/src/app/shared/picture/picture-subject.ts) | The three kinds: their words, the places of the previews, of each kind |
 | [picture-input.ts](../../web/src/app/shared/picture/picture-input.ts) | The browser's file picker without a look of its own |
 | [crop-editor.ts](../../web/src/app/shared/picture/crop-editor.ts) | The picture under the frame, **Zoom** and **Fit**. The canvas is an element of the page and only its box changes, so nothing is drawn while it moves. The wheel is taken by a listener that is not passive, the pointer is captured |
 | [picture-dialog.ts](../../web/src/app/shared/picture/picture-dialog.ts) | The dialog. It gives the editor its height (`--crop-height`), closes itself on Escape and never on a click beside it |
 | [picture-card.ts](../../web/src/app/shared/picture/picture-card.ts) | The card; the page projects the picture as it is now and writes the heading |
+| [pictures-api.ts](../../web/src/app/api/pictures-api.ts) | `PictureAccess`, the five calls a page gives the card; `PicturesApi` makes them for a project and a repository, `profile.ts` for the user |
 
-Tests: `crop.spec.ts`, `picture-file.spec.ts`, `picture-card.spec.ts` (the profile with its dialog), and `picture-dialog.states.spec.ts` in
-a browser.
+**Where an icon is shown** (R-UI-102, R-UI-020, Q-UI-2620). Each mark takes the address as an input and asks no one for it, so the Bastion's
+bundle uses the same marks without it.
+
+| Mark | Without a picture | The address comes from |
+|---|---|---|
+| `<quader-project-mark [imageUrl]>` ([project-mark.ts](../../web/src/app/shared/ui/project-mark.ts)) | The letter | `ProjectContext.pictureOf(key)`, wherever the row is not the project itself |
+| `<quader-format-mark [imageUrl]>` ([format-icon.ts](../../web/src/app/shared/format-icon.ts)), the format's icon as its badge | The format's icon alone | `avatarUrl` of the repository's summary |
+| `<quader-own-picture [url] size>` ([own-picture.ts](../../web/src/app/shared/ui/own-picture.ts)): 40 px in a page's head, 64 px on the card | What is projected into it, else no room taken | `avatarUrl` of the repository |
+
+- `shownPicture` (`own-picture.ts`) is the one rule for a broken picture: it gives way until another address comes. The avatar uses it too.
+- After a save the project's settings call `ProjectContext.setPicture`, and every mark of the project follows. A repository's lists
+  read the new address when they open. The loaded `ETag` of the settings stays valid, because a picture is no new version
+  ([Q-API-623](../spec/api-and-ui.md#q-api-623--a-repositorys-tag-follows-its-picture-its-revision-does-not)).
+- **What a list loads.** The icon of a photo is about 105 KB (estimated), at most about 262 KB. A page of 50 repositories with photos
+  loads about 5 MB on the first visit and nothing for a year after; marks load lazily, so a row far below the view asks for nothing.
+
+Tests: `crop.spec.ts`, `picture-file.spec.ts`, `picture-card.spec.ts` (the profile with its dialog), `icon-cards.spec.ts` (both settings
+pages), `own-picture.spec.ts` (the marks), and `picture-dialog.states.spec.ts` in a browser. The render seed gives the project
+`web-frontend` and its repository `npm-internal` an icon ([icons.ts](../../web/e2e/renders/icons.ts)).
 
 ## The Ansible documentation screens
 

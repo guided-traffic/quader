@@ -30,7 +30,7 @@ const SHOWN = 20;
       aria-controls="project-switcher-panel"
       (click)="toggle()"
     >
-      <quader-project-mark [key]="current() ?? ''" [name]="label()" size="medium" />
+      <quader-project-mark [key]="current() ?? ''" [name]="label()" [imageUrl]="context.pictureOf(current() ?? '')" size="medium" />
       <span class="switcher-text">
         <!-- A name longer than the side bar is cut with an ellipsis; the title offers it whole (R-UI-171). On the name, not the button:
              the button's title would be its accessible description and repeat the name its content gives. -->
@@ -64,7 +64,7 @@ const SHOWN = 20;
             @for (p of recent(); track p.key) {
               <li>
                 <a class="switcher-item" [routerLink]="['/projects', p.key]" (click)="close(false)">
-                  <quader-project-mark size="medium" [key]="p.key" [name]="p.displayName" />
+                  <quader-project-mark size="medium" [key]="p.key" [name]="p.displayName" [imageUrl]="context.pictureOf(p.key)" />
                   <span class="switcher-name" translate="no" [attr.title]="p.displayName">{{ p.displayName }}</span>
                   <span class="switcher-key" translate="no" [attr.title]="p.key">{{ p.key }}</span>
                 </a>
@@ -97,7 +97,7 @@ const SHOWN = 20;
                   [attr.aria-current]="p.key === current() ? 'true' : null"
                   (click)="close(false)"
                 >
-                  <quader-project-mark size="medium" [key]="p.key" [name]="p.displayName" />
+                  <quader-project-mark size="medium" [key]="p.key" [name]="p.displayName" [imageUrl]="context.pictureOf(p.key)" />
                   <span class="switcher-name" translate="no" [attr.title]="p.displayName">{{ p.displayName }}</span>
                   <span class="switcher-key" translate="no" [attr.title]="p.key">{{ p.key }}</span>
                 </a>
@@ -117,7 +117,7 @@ export class ProjectSwitcher {
   /** The name shown in the button: the project's display name, else its key. */
   readonly label = input.required<string>();
 
-  private readonly context = inject(ProjectContext);
+  protected readonly context = inject(ProjectContext);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');

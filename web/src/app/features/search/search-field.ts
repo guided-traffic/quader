@@ -24,6 +24,7 @@ import { AuthzEpoch } from '../../core/authz-epoch';
 import { FrequentPlaces } from '../../core/frequent-places';
 import { Navigation } from '../../core/navigation';
 import { PreferencesStore } from '../../core/preferences-store';
+import { ProjectMark } from '../../shared/ui/project-mark';
 import { ProjectContext } from '../../core/project-context';
 import { SessionStore } from '../../core/session-store';
 import { systemBadge } from '../../core/upstream-project';
@@ -88,7 +89,7 @@ interface IndexedGroup {
  */
 @Component({
   selector: 'quader-search-field',
-  imports: [Loading, NgTemplateOutlet, CdkMenu, CdkMenuItemRadio, CdkMenuTrigger, CdkTrapFocus, DeprecationMark, FormatIconView, QuaderAvatar],
+  imports: [Loading, NgTemplateOutlet, CdkMenu, CdkMenuItemRadio, CdkMenuTrigger, CdkTrapFocus, DeprecationMark, FormatIconView, ProjectMark, QuaderAvatar],
   templateUrl: './search-field.html',
   host: { '[class.narrow]': 'layout.narrow()' },
 })
@@ -99,7 +100,7 @@ export class SearchField {
   protected readonly session = inject(SessionStore);
   private readonly preferences = inject(PreferencesStore);
   private readonly navigation = inject(Navigation);
-  private readonly context = inject(ProjectContext);
+  protected readonly context = inject(ProjectContext);
   private readonly frequent = inject(FrequentPlaces);
   private readonly epoch = inject(AuthzEpoch);
   private readonly injector = inject(Injector);

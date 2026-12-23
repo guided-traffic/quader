@@ -6,6 +6,7 @@ import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
+import { ProjectContext } from '../../core/project-context';
 import { SessionStore } from '../../core/session-store';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -99,7 +100,7 @@ export function distributedNote(repositories: number): string {
             <tr>
               <th scope="row">
                 <span class="icon-name">
-                  <quader-project-mark [key]="p.project" [name]="p.displayName" size="medium" />
+                  <quader-project-mark [key]="p.project" [name]="p.displayName" [imageUrl]="context.pictureOf(p.project)" size="medium" />
                   <span class="icon-name-text">
                     <a [routerLink]="['/projects', p.project]" translate="no">{{ p.displayName || p.project }}</a>
                     <span class="secondary" translate="no">{{ p.project }}</span>
@@ -212,6 +213,8 @@ export function distributedNote(repositories: number): string {
   `,
 })
 export class BastionProjects {
+  /** The projects' own icons, for their marks (R-UI-051). */
+  protected readonly context = inject(ProjectContext);
   private readonly api = inject(BastionsApi);
   private readonly session = inject(SessionStore);
   private readonly confirmer = inject(Confirm);

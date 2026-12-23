@@ -9,11 +9,12 @@ import { asApiError } from '../paged-resource';
 import { Busy } from '../ui/busy';
 import { QuaderDialog } from '../ui/dialog';
 import type { Avatar } from '../../api/identity-api';
+import type { PictureAccess } from '../../api/pictures-api';
 import type { PictureDialog, PictureDialogData } from './picture-dialog';
 import { ChosenPicture, FileRefusal } from './picture-file';
 import { PictureInput } from './picture-input';
 import { fileRefusalText, pictureErrorText } from './picture-messages';
-import { PictureAccess, PictureSubject, cardTexts } from './picture-subject';
+import { PictureSubject, cardTexts } from './picture-subject';
 
 /**
  * The card of a picture (R-UI-051): the picture as it is now, projected by the page, which knows what stands there without one; what it

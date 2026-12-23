@@ -151,7 +151,7 @@
            its own (ui-style-guide.md, Lists; Q-UI-302, Q-UI-330). -->
       <th scope="row">
         <span class="icon-name">
-          <quader-format-mark [format]="row.format" [name]="formatLabel(row.format)" />
+          <quader-format-mark [format]="row.format" [name]="formatLabel(row.format)" [imageUrl]="row.avatarUrl" />
           <span class="icon-name-text">
             <a
               [routerLink]="['/projects', row.project, 'repositories', row.key]"

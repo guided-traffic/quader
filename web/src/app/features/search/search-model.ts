@@ -2,8 +2,7 @@ import { NavArea, NavItem, areaEntries, areaItems } from '../../core/navigation'
 import { DOCS_BASE } from '../../core/help-topics';
 import { SearchSuggestions, SuggestionKind } from '../../api/search-api';
 import { packageCommands } from '../packages/package-links';
-import { letterOf } from '../../shared/ui/project-mark';
-import { isSystemRepository, isUpstreamProject } from '../../core/upstream-project';
+import { isSystemRepository } from '../../core/upstream-project';
 import { termsOf } from './highlight';
 import { shownUserName } from '../../shared/access/local-administrator';
 import { filesCommands } from '../../core/project-links';
@@ -32,10 +31,8 @@ export interface SearchEntry {
   readonly icon?: string;
   /** A format whose icon the entry shows (repositories, packages). */
   readonly format?: string;
-  /** A project's letter mark. */
-  readonly letter?: string;
-  /** The mark is the built-in project `upstream`'s arrow instead of the letter (Q-UI-837). */
-  readonly upstream?: boolean;
+  /** A project's key, whose mark the entry shows (R-UI-102). */
+  readonly project?: string;
   /** A user's ID, the seed of the avatar. */
   readonly avatar?: string;
   /** The address of a user's uploaded avatar. */
@@ -223,8 +220,7 @@ export function projectEntry(key: string, displayName: string | null | undefined
     kind: 'project',
     label: displayName || key,
     secondary: key,
-    letter: letterOf(displayName, key),
-    ...(isUpstreamProject(key) ? { upstream: true } : {}),
+    project: key,
     literal: true,
     commands: ['/projects', key],
   };

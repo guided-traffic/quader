@@ -67,7 +67,7 @@ import { formatRepositoriesHeading } from '../../core/format-names';
           <tr>
             <th scope="row">
               <span class="icon-name">
-                <quader-format-mark [format]="r.format" [name]="d.displayName ?? d.name" />
+                <quader-format-mark [format]="r.format" [name]="d.displayName ?? d.name" [imageUrl]="r.avatarUrl" />
                 <span class="icon-name-text">
                   <a [routerLink]="repositoryLink(r)" translate="no">{{ r.key }}</a>
                   <quader-distribution-mark [bastions]="r.bastions" />

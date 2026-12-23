@@ -70,6 +70,18 @@ describe('Repository list', () => {
     await expectAccessible(root);
   });
 
+  it('R-UI-020 R-UI-051 a repository with an icon of its own shows it with its format\'s on the corner, its neighbour the format\'s alone', async () => {
+    const { root } = await renderScreen(RepositoryList, {
+      setup: (get) => {
+        const api = get(RepositoriesApi) as FakeRepositoriesApi;
+        api.repositories = api.repositories.map((r) => (r.key === 'generic-local' ? { ...r, avatarUrl: '/api/v1/avatars/a1' } : r));
+      },
+    });
+    const badges = [...root.querySelectorAll('tbody quader-format-mark')].map((m) => m.querySelectorAll('.quader-picture + .format-on-picture').length);
+    expect(badges.sort()).toEqual([0, 1]);
+    await expectAccessible(root);
+  });
+
   it('R-UI-145 R-UI-292 the columns of the list of every project take their widths from their content: the repository and the project wrap and share the room at 10 rem least, the rest is as wide as its values', async () => {
     const { root } = await renderScreen(RepositoryList);
     const heads = [...root.querySelectorAll<HTMLElement>('thead th')];

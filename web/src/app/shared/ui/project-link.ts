@@ -13,14 +13,14 @@ import { ProjectMark } from './project-mark';
   selector: 'quader-project-link',
   imports: [ProjectMark, RouterLink],
   template: `<span class="icon-name"
-    ><quader-project-mark [key]="key()" [name]="shown()" /><a [routerLink]="['/projects', key()]" translate="no" [attr.title]="title()">{{
+    ><quader-project-mark [key]="key()" [name]="shown()" [imageUrl]="context.pictureOf(key())" /><a [routerLink]="['/projects', key()]" translate="no" [attr.title]="title()">{{
       shown()
     }}</a></span
   >`,
   host: { class: 'quader-project-link' },
 })
 export class ProjectLink {
-  private readonly context = inject(ProjectContext);
+  protected readonly context = inject(ProjectContext);
 
   readonly key = input.required<string>();
 

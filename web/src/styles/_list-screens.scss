@@ -317,6 +317,28 @@
     border-radius: inherit;
     pointer-events: none;
   }
+
+  > img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+  }
+}
+
+// The format's icon on the lower right corner of a repository's own picture of 32 px (Q-UI-2620): 16 px on a patch of the page's ground, so
+// that it reads on any picture.
+quader-format-icon.format-on-picture {
+  position: absolute;
+  inset: auto -0.25rem -0.25rem auto;
+  z-index: 1;
+  box-sizing: content-box;
+  padding: 0.0625rem;
+  border-radius: var(--quader-radius-s);
+  background: var(--quader-surface);
+  color: var(--quader-text-muted);
+  font-size: 1rem;
 }
 
 // A project's mark (Q-UI-424): its letter on a stone of Quader's mark. Small beside a name of one line, medium beside a name with a second
@@ -368,6 +390,28 @@
   &.medium.upstream::before {
     font-size: 1.125rem;
   }
+
+  // On the card that sets a project's icon (R-UI-051), the corners in the proportion of the medium mark.
+  &.large {
+    inline-size: 4rem;
+    block-size: 4rem;
+    margin-block: 0;
+    border-radius: 18.75%;
+  }
+
+  &.large::before {
+    font-size: 1.75rem;
+  }
+
+  // The project's own icon in the letter's place.
+  &.quader-picture {
+    background: var(--quader-avatar-ground);
+    transition: box-shadow var(--quader-motion-duration) var(--quader-motion-easing);
+
+    &::before {
+      content: none;
+    }
+  }
 }
 
 // A project's mark lights up as the coloured stone of Quader's mark (Q-UI-424) where the pointer or the keyboard is on what
@@ -378,6 +422,12 @@
 [role='option'][aria-selected='true'] .quader-project-mark,
 .quader-project-link:hover .quader-project-mark {
   background: var(--quader-mark-accent);
+
+  // A picture keeps its ground and gets a ring in that colour.
+  &.quader-picture {
+    background: var(--quader-avatar-ground);
+    box-shadow: 0 0 0 2px var(--quader-mark-accent);
+  }
 }
 
 // A class is its icon and its name (Q-UI-330), a column of its own in the repository lists and the search results, never broken (a

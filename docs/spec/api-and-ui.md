@@ -3713,7 +3713,7 @@ How each kind is read ([Q-API-273](#q-api-273--repositories-are-matched-over-the
 | project | one statement over `project`, as the project list | none | every project |
 | package | statement A: names that start with `q` in the repositories the caller reads whole or in part, as the range `low <= p.name_fold < high`, where `low` is the folded `q` and `high` the least string above every string that starts with `q`, ordered by the same expression, at most 200 rows; statement B, only when A found fewer than `limit + 1` readable packages: names or display names whose words begin with the words of `q` (`p.name_words @@ to_tsquery('simple', 'w1:* & w2:*')`), without A's rows, at most 200 rows. Every row needs a live, served version: `EXISTS` over `package_version_listing` (`package_versions_live`), without the withheld versions of the formats, read as `GET /api/v1/packages` reads them, a check per candidate row (`OFFSET 0` keeps the planner from turning it into a join over every version; measured on 2026-11-28, [packages.md](../developer/packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured)). Statement C, only when A and B found fewer than `limit + 1` readable packages and `q` holds 3 characters or more: names or display names that hold `q` (`LIKE`, a part) or, with 4 characters or more, hold a similar word of the vocabulary as a whole word (`SearchSimilarWords` over `search_words`, then `name_fold ~` the words), without A's and B's rows, the parts first, then the most similar, at most 200 rows. All run in one transaction after `SET LOCAL plan_cache_mode = force_custom_plan`. Rung D, only when A to C found fewer than `limit + 1` readable packages: each format with a wiki finder names at most 200 versions whose wiki text matches `q`, and one statement reads their repositories and names (`PackageViewVersionsByID`); a version counts while the caller may read its wiki (Q-API-569) | A: `packages_name_fold`; B: `packages_name_words`; C: `packages_name_trgm`; D: the format's (Terraform: `tf_doc_pages_names`) | 600 candidate rows, one served-version check each; D 200 versions per format with a wiki finder |
 | file | the file search of R-API-028 with `limit` rows: the similar words of the vocabulary, then one statement per rung, in order, until `limit + 1` readable files are found; a checksum one statement; beside `package` only repositories of formats without package names by name (Q-API-501) | `search_words_trgm`, `items_name_fold`, `items_name_trgm`, `items_blob`, `blobs_sha1`, `blobs_md5`, `blobs_sha512` | 10,000 rows read while files the caller may not list are skipped |
-| user, group, service account | one statement each over `principal` with `app_user` (and `user_avatars` for the avatar), `user_group` or `service_account`, `kind` fixed: a name (no capital letter by its rule) by `strpos` of the folded terms, a user's display name by `textfold.Pattern` of each term (Q-HA-511), ranked in the statement and cut at `limit + 1` | none (`principal` is unique on `kind, name`) | every user, group or service account |
+| user, group, service account | one statement each over `principal` with `app_user` (and `avatars`, its part `icon`, for the avatar), `user_group` or `service_account`, `kind` fixed: a name (no capital letter by its rule) by `strpos` of the folded terms, a user's display name by `textfold.Pattern` of each term (Q-HA-511), ranked in the statement and cut at `limit + 1` | none (`principal` is unique on `kind, name`) | every user, group or service account |
 
 - The words of a tsquery are the folded words of `q` (letters, marks and digits, `textfold.Words`), so no operator of the tsquery
   syntax reaches the database; the name prefix is two bound values, not a pattern, and a display name's pattern writes every code
@@ -6226,6 +6226,10 @@ Priority: **MVP** · Covers: UI-030, REPO-007
   padding. It names no format in text: it is an image named by the format's display name,
   a stop of the keyboard, and its tooltip is that name; for a format whose original logo may not be used yet the tooltip adds "We cannot
   use the original icon yet; we are working on it." (Q-UI-225). The column **Format** is gone; the drawer still filters by format.
+  A repository with an icon of its own (R-UI-051) shows it there at 32 px, with the format's icon as a badge of 16 px on its lower right
+  corner (the owner, 2026-12-23: "Bild groß mit Format-Abzeichen", [Q-UI-2620](#q-ui-2620--a-repositorys-own-icon-leads-its-row-with-its-formats-icon-as-a-badge));
+  the mark's name, its tooltip and its keyboard stop stay the format's. A repository without one is shown as before, and so is one whose
+  icon cannot be loaded. The head of the repository's page and of its settings shows the icon at 40 px, and nothing without one.
   **Visibility** follows the repository (and its project) as the level's icon and word (Private, Internal, Public), its help saying
   what each level means. The lists:
 
@@ -8329,8 +8333,10 @@ called **Avatar**, that of a project or a repository **Icon**. The API is R-API-
 - **Accessibility and security.** Pictures are decoration (`alt=""`): the name stands beside them. All are same-origin addresses that the
   CSP (`img-src 'self' data:`) admits.
 
-Status: **Built** for the user's avatar. The card and the dialog take a project and a repository too, and the API stores their icons; the
-card **Icon** in their settings and the icons in the lists, the side bar and the switcher are not built yet.
+Status: **Built** for the avatar and both icons. Where an icon stands: R-UI-102 for a project, R-UI-020 for a repository
+([Q-UI-2620](#q-ui-2620--a-repositorys-own-icon-leads-its-row-with-its-formats-icon-as-a-badge)). Code:
+[shared/picture/](../../web/src/app/shared/picture), [own-picture.ts](../../web/src/app/shared/ui/own-picture.ts),
+[pictures-api.ts](../../web/src/app/api/pictures-api.ts). Tests: `icon-cards.spec.ts`, `own-picture.spec.ts`, `picture-card.spec.ts`.
 
 Acceptance criteria:
 
@@ -8820,11 +8826,13 @@ The settings page follows the style guide's settings pages: one column of at mos
 ([Q-UI-351](#q-ui-351--the-repository-settings-page-is-one-column-of-sections)). In this order, where they apply:
 
 1. At the top, without a title: **Key** (a read-only field) and **Description (optional)**, with **Save changes**.
-2. **Visibility**, open: the block of R-UI-055 with its own save: the one level, and for a format with wiki content the fold
+2. **Icon**, open: the card of R-UI-051, for who may change the repository; not on a repository of `upstream`. It saves by itself and
+   leaves an unsaved change of another section as it is. The project's settings have the same card in the same place.
+3. **Visibility**, open: the block of R-UI-055 with its own save: the one level, and for a format with wiki content the fold
    **Wiki visibility**, closed while the wiki has the repository's level.
-3. **Upstream** (remote), open: R-UI-082 with its **Upstream details** region, which holds **Offline** here.
-4. **Members** (virtual), open: the editor of R-UI-022 with its own save.
-5. Closed: **Mirror** (status above the settings, R-UI-021, and the format's `mirror` member), **<Display name> settings**, **Access
+4. **Upstream** (remote), open: R-UI-082 with its **Upstream details** region, which holds **Offline** here.
+5. **Members** (virtual), open: the editor of R-UI-022 with its own save.
+6. Closed: **Mirror** (status above the settings, R-UI-021, and the format's `mirror` member), **<Display name> settings**, **Access
    details** (include and exclude patterns, Hide existence; of a remote only Hide existence, R-CUR-002, and none on a well-known remote,
    whose Hide existence is the product's), **Names** (a local repository of a format with claims: its manual claims and their
    reservations, below), **Administrator notes**, **Malware scan** (R-MAL-020), **Vulnerability scanning** (a local or remote
@@ -8849,7 +8857,7 @@ The settings page follows the style guide's settings pages: one column of at mos
 - Each section's **Save changes** sends only its members as a merge patch with `If-Match`; a `412` opens the conflict dialog of
   R-UI-042 for that section; the other sections keep their unsaved edits.
 - A closed section that holds an unsaved change says "Unsaved changes" after its title; leaving the page with one asks first.
-- The open sections (Visibility, Upstream, Members) have a heading and no toggle. A closed section whose content is read from
+- The open sections (Icon, Visibility, Upstream, Members) have a heading and no toggle. A closed section whose content is read from
   the server (Signing keys, Indexes, Import tasks, Tombstones) reads it when it is first opened, after the one read of Indexes that
   decides whether it stands (R-UI-291); the mirror's status is
   read only while the section Mirror is open. **Package metadata** reads the newest reindex as the page opens and, closed, says
@@ -9534,6 +9542,10 @@ line.
   **Projects** tab, the project switcher's lists, at 32 px beside a name with its key under it) and
   wherever a row names its project (the list of every project's repositories, the search's repositories and packages, the permission
   policies, the audit log, at 20 px), there as `<quader-project-link>`: the mark and the project's display name, linked to it.
+- **A project's icon.** A project with an icon (R-UI-051) shows it in the mark's place and size, on a white ground with a hairline
+  border; where the letter's stone turns amber, the picture gets an amber ring. A picture that cannot be loaded gives way to the letter.
+  The suggestions of the search and the switcher show the same mark. Every mark takes the address by the project's key from one place
+  (`ProjectContext.pictureOf`), so a new icon shows everywhere without a reload. `upstream` has none.
 - **The mark that leads a row** (the 32 px project mark of a list of projects, the format's icon of a list of repositories, R-UI-020)
   stands flush with the top of the name's first line (the owner, 2026-12-02: "Format-Icons bitte bündig TOP"), never centred on the
   name's lines; the 20 px mark of a row's project is no leading mark and stays on its line.
@@ -9546,6 +9558,7 @@ Acceptance criteria:
 
 - Unit tests: the search's repository rows and a project's repository rows hold the format's icon (R-UI-020) and the key as the two
   columns of `.icon-name`; the search's project cell holds the mark; the start page's project rows hold the mark.
+- Unit tests: a project with an icon shows the picture and no letter, with a broken one the letter (`own-picture.spec.ts`).
 - Rendered: `repositories-long-keys`, `repositories` and `all-repositories` with `release-candidates-for-the-customer-portal-frontend`
   and the project **Customer portal release engineering and delivery** show the icon and the start of the name on one line.
 
@@ -14761,8 +14774,8 @@ the catalogue of the project view ([bastion.md](bastion.md) R-BAS-130, its data 
   (R-UI-272's words for the built-in project) and, while the repositories are shown, **Repositories**, the count of the project's public
   repositories; the project Upstream first (Q-UI-837). No visibility, role or members. A project's link is its own address; with one
   project the start is that project (Q-UI-1438); with none it says "Nothing is shown here yet." ("Hier wird noch nichts gezeigt."), what a
-  Bastion shows until its projects are allowed (W-41). A Bastion shows the letter and the format's icon; the picture of a project or a
-  repository is not part of its public set ([Q-API-624](bastion.md#q-api-624--a-bastion-shows-no-pictures-of-projects-and-repositories)).
+  Bastion shows until its projects are allowed (W-41). A Bastion shows the letter and the format's icon: its marks are
+  the main installation's without a picture's address, because the picture of a project or a repository is not part of its public set ([Q-API-624](bastion.md#q-api-624--a-bastion-shows-no-pictures-of-projects-and-repositories)).
 - **A project** ([Q-UI-1646](#q-ui-1646--a-bastions-project-opens-on-its-repositories-its-packages-the-second-tab)). `/projects/<project>`
   leads to its repositories; under the project's head (display name, description) the tabs **Repositories** | **Packages**, two links with
   `aria-current`, the pattern of a repository's tabs (the Bastion has no side bar). The view Packages is the flat list of R-UI-229, its
@@ -16458,7 +16471,8 @@ icons (R-UI-051); it is loaded when it is first opened ([Q-UI-2614](#q-ui-2614--
 - **The keyboard:** the editor takes the focus and is named "Picture section". Arrows move by 2 % of the frame, with Shift 10 %;
   `+` and `-` zoom; `0` fits. The slider is a native one and says "Zoom 1.5". A polite live text names the zoom after a pause.
 - **The previews** follow at once, at the real sizes and in the real shapes, each with where it appears. User: Profile (96 px), Top bar
-  (32 px). Project: Lists (32 px), Side bar (20 px). Repository: Repository page (40 px), Lists (32 px).
+  (32 px). Project: Lists (32 px), Side bar (20 px). Repository: Repository page (40 px), Lists (32 px,
+  with the format's icon as a badge).
 - **The buttons:** **Choose image…** takes another file. **Save** is off until something changed; while it sends it shows the spinner
   (R-UI-217) and the dialog cannot be closed. A success closes it with "Avatar saved." or "Icon saved."; a refusal keeps it open with
   the sentence and the cut. **Cancel** and Escape close it without a question; the focus returns to the button that opened it. A click
@@ -20689,6 +20703,38 @@ Context: R-UI-301. A logo is often a PNG with a transparent ground, and Quader h
 [_list-screens.scss](../../web/src/styles/_list-screens.scss). Test: "a transparent picture is sent transparent and shown on white" of
 [picture-dialog.states.spec.ts](../../web/src/app/shared/picture/picture-dialog.states.spec.ts).
 
+### Q-UI-2620 · A repository's own icon leads its row, with its format's icon as a badge
+
+Status: **Decided by the owner (2026-12-23)** for the lists of repositories ("Bild groß mit Format-Abzeichen", from pictures of the three
+options); the other places are decided by the development agent; they stand until the owner objects.
+
+Context: R-UI-051. The format's icon leads a repository's row by the owner's rule of 2026-12-02 (R-UI-020), and a repository can have an
+icon of its own.
+
+| Option for a repository's row | What it means | For | Against |
+|---|---|---|---|
+| (a) The picture at 32 px, the format's icon as a badge of 16 px on its lower right corner (chosen) | One mark | The picture is seen, the format stays readable, no column more | The format's icon is small in rows with a picture |
+| (b) Rows keep the format's icon; the picture stands on the repository's page only | Nothing changes in lists | The rule of 2026-12-02 untouched | The picture is hardly ever seen |
+| (c) Both at 32 px | Nothing is lost | Both are large | 40 px less for the key in every row, or names that do not line up |
+
+**Choice:** (a). The other places:
+
+| Place | What stands there |
+|---|---|
+| Every mark of a project (R-UI-102) | The picture in the letter's place and size, with an amber ring where the letter's stone turns amber |
+| The head of a repository's page and of its settings | The picture at 40 px; nothing without one, since the format stands in a badge below |
+| Suggestions of repositories, the member picker, usage and finding tables | The format's icon alone, as before (R-UI-020) |
+| A picture that cannot be loaded | What stands there without one |
+| A Bastion | No pictures ([Q-API-624](bastion.md#q-api-624--a-bastion-shows-no-pictures-of-projects-and-repositories)) |
+
+**Rationale:** the format decides which client a reader needs, so it stays in every row and keeps its name and tooltip. The development
+agent would revisit the size of the badge if readers mix up formats in rows with a picture.
+**Applied:** R-UI-020, R-UI-051, R-UI-087, R-UI-102, R-UI-273. Code: [project-mark.ts](../../web/src/app/shared/ui/project-mark.ts),
+[format-icon.ts](../../web/src/app/shared/format-icon.ts), [own-picture.ts](../../web/src/app/shared/ui/own-picture.ts),
+[_list-screens.scss](../../web/src/styles/_list-screens.scss). Tests:
+[own-picture.spec.ts](../../web/src/app/shared/ui/own-picture.spec.ts),
+[icon-cards.spec.ts](../../web/src/app/shared/picture/icon-cards.spec.ts).
+
 ### Q-API-205 · The backup block of the system information uses `expectedIntervalSeconds` and has nullable members
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -23900,6 +23946,9 @@ row, the link, the button or the option that holds it, or the keyboard's focus i
 development agent: in the light scheme the stone is the mark's dark stone, not white, because a white tile does not stand out
 from a white page; the letter is the other scheme's stone and holds 3:1 on both grounds (`palette.spec.ts`). The accent fill
 it had before made every list of projects a column of blue tiles beside blue links.
+
+**A project's own icon (decided by the development agent, 2026-12-23):** it stands in the letter's place, and an amber ring of 2 px takes
+the part of the coloured stone, which the picture would hide (Q-UI-2620).
 
 **Applied in the spec:** R-UI-102. Code: [project-mark.ts](../../web/src/app/shared/ui/project-mark.ts).
 

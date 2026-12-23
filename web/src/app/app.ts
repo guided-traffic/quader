@@ -36,6 +36,7 @@ import { helpFor } from './core/help-topics';
 import { Layout } from './core/layout';
 import { NavGroup, NavSection, Navigation, USER_SETTINGS_HOME, YOUR_WORK_SECTION } from './core/navigation';
 import { NavState } from './core/nav-state';
+import { ProjectContext } from './core/project-context';
 import { RecentRepositories } from './core/recent-repositories';
 import { ProjectMark } from './shared/ui/project-mark';
 import { PreferencesStore } from './core/preferences-store';
@@ -128,6 +129,8 @@ export class App {
   protected readonly navState = inject(NavState);
   protected readonly breadcrumbs = inject(Breadcrumbs);
   protected readonly recent = inject(RecentRepositories);
+  /** The projects' own icons, for their marks (R-UI-051). */
+  protected readonly context = inject(ProjectContext);
   /** The block of the home side bar that ends with **Recently opened**, and the group's id in the stored layout (R-UI-167). */
   protected readonly yourWork = YOUR_WORK_SECTION;
   protected readonly recentGroup = 'recent';

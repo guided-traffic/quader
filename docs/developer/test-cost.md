@@ -5025,3 +5025,18 @@ nine walks over an uncompressed archive:
 
 With 25 formats nothing grows: the rule is tested once, and a format that reads through `TarReader` adds nothing. A format with a tar reader of
 its own adds one table of rows.
+
+## 186. What the icons of projects and repositories add (ICON-3, 2026-12-23)
+
+The marks, the two cards and the seed's two icons (api-and-ui.md R-UI-051, R-UI-020, R-UI-102). Measured on the development machine
+(`darwin/arm64`, beside other sessions' runs) [V] unless marked [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `own-picture.spec.ts`, `pictures-api.spec.ts` | the marks with, without and with a broken picture; the addresses of the calls: 4 tests | 0.2 s | addresses, no picture | below 0.1 s [I] |
+| Web unit, `icon-cards.spec.ts` | the card in both settings pages: who sees it, what follows a save and a removal, none on `upstream`: 4 tests, each a whole page with its accessibility check | 4.9 s with the first load of the pages | a file of 8 bytes | below 2 s [I] |
+| Web unit, two cases in `repository-list.spec.ts` and `search-field.spec.ts` | the badge in a list; the mark of a suggestion | 0.3 s each | none | below 0.1 s [I] |
+| Render seed | two icons of 128 x 128 pixels, drawn in [icons.ts](../../web/e2e/renders/icons.ts) | below 1 s | two PNGs of a few kilobytes | each leg of `ui-layout`: below 1 s [I] |
+
+No render, integration or e2e test more: the screens that show the icons existed. With 25 formats nothing grows: the badge is one component
+whatever the icon.

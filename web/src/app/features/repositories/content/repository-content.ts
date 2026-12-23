@@ -83,6 +83,7 @@ import { CondaUploadData, CondaUploadDialog } from './conda-upload-dialog';
 import { CranUploadData, CranUploadDialog } from './cran-upload-dialog';
 import { VsxUploadData, VsxUploadDialog } from './vsx-upload-dialog';
 import { CopyDialog, CopyDialogData, CopyDialogResult } from './copy-dialog';
+import { OwnPicture } from '../../../shared/ui/own-picture';
 import { TrashApi, TrashSettings } from '../../../api/trash-api';
 import { conanAlsoDeleted, deleteFate, trashApplies } from '../trash/trash-model';
 import { OllamaRemoteKeyBlock } from '../ollama-remote-key';
@@ -141,6 +142,7 @@ export const TYPE_TO_CONFIRM_ABOVE = 100;
     NoAccess,
     AddressField,
     JobProgress,
+    OwnPicture,
     PageHeader,
     RepositoryFile,
     RepositoryFiles,

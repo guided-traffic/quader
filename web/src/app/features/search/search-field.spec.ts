@@ -3,11 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ApiError } from '../../api/problem';
+import { ProjectsApi } from '../../api/projects-api';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { SearchApi } from '../../api/search-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
+import { FakeProjectsApi, sampleProject } from '../../api/testing/fakes-projects';
 import { FakeSearchApi, fileHit } from '../../api/testing/fakes-search';
 import { BrowserStorage } from '../../core/storage';
 import { spokenText } from '../../testing/axe';
@@ -258,6 +260,18 @@ describe('What the opened field offers (R-UI-096)', () => {
 });
 
 describe('Live suggestions (R-UI-097)', () => {
+  it('R-UI-051 R-UI-102 a suggested project shows its own icon, a suggested repository the icon of its format alone', async () => {
+    const { root, fixture } = await render('sam', {
+      setup: (get) => ((get(ProjectsApi) as FakeProjectsApi).projects = [sampleProject({ avatarUrl: '/api/v1/avatars/a1' })]),
+    });
+    await open(fixture, root);
+    typeText(root, 'web');
+    await answered(fixture, root);
+    const icons = options(root).map((o) => ({ said: spokenText(o), src: o.querySelector('.quader-picture img')?.getAttribute('src') ?? null }));
+    expect(icons.filter((i) => i.src)).toEqual([{ said: expect.stringMatching(/^Web/), src: '/api/v1/avatars/a1' }]);
+    expect(options(root).some((o) => o.querySelector('quader-format-icon'))).toBe(true);
+  });
+
   it('R-UI-097 one request 250 ms after the last key, with the kinds of the filter; a superseded text sends nothing', async () => {
     const { root, fixture, search } = await render('sam');
     await open(fixture, root);

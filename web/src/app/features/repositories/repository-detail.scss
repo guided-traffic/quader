@@ -55,9 +55,9 @@
   }
 }
 
-// A well-known repository's upstream stands where a remote's Upstream section stands and reads like it and like Visibility above it:
-// their headings are the document's own h2, not the small heading of the page's other open sections.
-.open-section.managed > h2 {
+// A well-known repository's upstream stands where a remote's Upstream section stands and reads like it and like Visibility above it, and
+// the repository's icon stands before Visibility: their headings are the document's own h2, not the small heading of the page's other open sections.
+.open-section:is(.managed, .own-icon) > h2 {
   font: revert;
   margin: revert;
 }

@@ -1,4 +1,5 @@
 <quader-page-header i18n-heading="@@repo.settings.heading" heading="Settings">
+  <quader-own-picture picture size="head" [url]="(stored() ?? consumer())?.avatarUrl" />
   <p meta class="subject" translate="no">
     @if (artifactsLevel(); as level) {
       <quader-visibility-icon [level]="level" [project]="project()" />
@@ -254,6 +255,16 @@
         </div>
         <ng-container *ngTemplateOutlet="save; context: { $implicit: 'general', suffix: '' }" />
       </form>
+
+      <!-- The repository's own icon (R-UI-051); a repository of upstream has none (R-REPO-069). -->
+      @if (canChange() && !managed()) {
+        <section class="open-section own-icon" aria-labelledby="repo-icon">
+          <h2 id="repo-icon" i18n="@@picture.heading.icon">Icon</h2>
+          <quader-picture-card [subject]="iconSubject()" [url]="repo.avatarUrl ?? null" [access]="iconAccess()" (changed)="iconChanged($event)">
+            <quader-own-picture size="card" [url]="repo.avatarUrl"><quader-format-icon [format]="repo.format" /></quader-own-picture>
+          </quader-picture-card>
+        </section>
+      }
 
       @if (systemRepository()) {
         <!-- A system repository's level is the product's and its project has no members: one statement, not a group of levels (R-UI-190). -->

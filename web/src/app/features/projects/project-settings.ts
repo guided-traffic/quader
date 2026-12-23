@@ -19,6 +19,11 @@ import {
 import { Notifier } from '../../core/notifier';
 import { ProjectContext } from '../../core/project-context';
 import { SessionStore } from '../../core/session-store';
+import { PicturesApi } from '../../api/pictures-api';
+import { isUpstreamProject } from '../../core/upstream-project';
+import { PictureCard } from '../../shared/picture/picture-card';
+import { PictureSubject } from '../../shared/picture/picture-subject';
+import { ProjectMark } from '../../shared/ui/project-mark';
 import { Needs } from '../../shared/access/needs';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -58,6 +63,8 @@ import { agentFill, oneOf } from '../../shared/agent-fill-map';
     Loading,
     Busy,
     PageHeader,
+    PictureCard,
+    ProjectMark,
     TimePipe,
     ErrorNotice,
     Needs,
@@ -118,6 +125,16 @@ import { agentFill, oneOf } from '../../shared/agent-fill-map';
             <quader-needs capability="projects:write" [project]="p.key" />
           }
         </form>
+
+        <!-- The project's own icon (R-UI-051); upstream has none (R-AUTHZ-041). -->
+        @if (canSetIcon()) {
+          <section class="icon" aria-labelledby="project-icon">
+            <h2 id="project-icon" i18n="@@picture.heading.icon">Icon</h2>
+            <quader-picture-card [subject]="iconSubject()" [url]="p.avatarUrl" [access]="iconAccess()" (changed)="iconChanged($event)">
+              <quader-project-mark size="large" [key]="p.key" [name]="p.displayName" [imageUrl]="p.avatarUrl" />
+            </quader-picture-card>
+          </section>
+        }
 
         <quader-disclosure
           i18n-heading="@@project.visibility"
@@ -300,6 +317,16 @@ import { agentFill, oneOf } from '../../shared/agent-fill-map';
         grid-template-columns: minmax(0, 1fr);
       }
     }
+    /* An open section among the closed ones: their line above it, their heading. */
+    .icon {
+      padding-block: var(--quader-space-3) var(--quader-space-5);
+      border-block-start: 1px solid var(--quader-border);
+      h2 {
+        margin-block: 0 var(--quader-space-3);
+        font-size: var(--quader-text-size);
+        font-weight: 600;
+      }
+    }
     .plain {
       margin: 0;
       padding: 0;
@@ -390,6 +417,17 @@ export class ProjectSettings {
   protected readonly canWrite = computed(() => this.session.has('projects:write'));
   /** Changing the display name and the description: `projects:write`, or the Owner role of the project (R-AUTHZ-026). */
   protected readonly canEdit = computed(() => this.canWrite() || this.session.isOwnerOf(this.project()));
+
+  private readonly pictures = inject(PicturesApi);
+  /** Whoever changes the name and the description sets the icon (R-AUTHZ-026); the project upstream takes none. */
+  protected readonly canSetIcon = computed(() => this.canEdit() && !isUpstreamProject(this.project()));
+  protected readonly iconSubject = computed<PictureSubject>(() => ({ kind: 'project', name: this.record()?.displayName || this.project() }));
+  protected readonly iconAccess = computed(() => this.pictures.project(this.project()));
+  /** The new icon on the page and on every mark of the project; the loaded `ETag` stays good, as a picture is no new version (Q-API-623). */
+  protected iconChanged(avatarUrl: string | null): void {
+    this.versioned.update((v) => (v ? { ...v, value: { ...v.value, avatarUrl } } : v));
+    this.context.setPicture(this.project(), avatarUrl);
+  }
 
   /** The assistant's fill of the name and the description (R-AGENT-011); the key is fixed, and the person saves (R-AGENT-004). */
   protected readonly marks = agentFill(

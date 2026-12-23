@@ -78,6 +78,14 @@ export class ProjectContext {
     const key = this.key();
     return key === null ? null : (this._projects().find((p) => p.key === key) ?? null);
   });
+  private readonly pictures = computed(() => new Map(this._projects().map((p) => [p.key, p.avatarUrl])));
+  /**
+   * The address of a project's own icon (R-UI-051), null without one: the one place the marks of the main installation take it from,
+   * by the key, so that a new icon shows in every list, the switcher and the side bar with the next read of the projects.
+   */
+  pictureOf(key: string): string | null {
+    return this.pictures().get(key) ?? null;
+  }
   /** The keys of the recently visited projects, newest first. */
   readonly recent = computed(() =>
     this.frequent
@@ -133,6 +141,11 @@ export class ProjectContext {
     } finally {
       this._loaded.set(true);
     }
+  }
+
+  /** A project's icon was set or removed (R-UI-051): every mark of the project follows at once. */
+  setPicture(key: string, avatarUrl: string | null): void {
+    this._projects.update((all) => all.map((p) => (p.key === key ? { ...p, avatarUrl } : p)));
   }
 
   /** Forgets a project that no longer exists. */

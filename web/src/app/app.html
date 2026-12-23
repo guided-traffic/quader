@@ -261,7 +261,7 @@
                               [attr.aria-label]="r.name"
                               (click)="closeDrawer()"
                             >
-                              <quader-project-mark [key]="r.project" [name]="r.projectName" />
+                              <quader-project-mark [key]="r.project" [name]="r.projectName" [imageUrl]="context.pictureOf(r.project)" />
                               <span class="nav-label recent-key" translate="no">{{ r.key }}</span>
                             </a>
                           </li>

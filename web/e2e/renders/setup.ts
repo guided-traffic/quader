@@ -50,6 +50,7 @@ import { seedOutboundProxies } from './outbound-proxies';
 import { seedAssistant } from './assistant';
 import { seedTrash } from './trash';
 import { clearStorageQuotas, seedStorageQuotas } from './quotas';
+import { seedIcons } from './icons';
 import { seedNames } from './names';
 import { seedOwners } from './owners';
 import { seedExplain } from './explain';
@@ -76,6 +77,7 @@ export default async function setup(): Promise<void> {
   await seedTheme(admin);
   await seedAuditMode(admin);
   await seedProjectsAndRepositories(admin);
+  await seedIcons(admin);
   // Before any upload: a quota a run before reached refuses the uploads of this one (quotas.ts).
   await clearStorageQuotas(admin);
   // The roles the remote galaxy read, written as its fills would have (R-ANS-056): the profile reaches no Galaxy.

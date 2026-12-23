@@ -197,6 +197,7 @@ export function layoutFindings(): LayoutFinding[] {
     'quader-project-mark',
     'quader-format-mark',
     'quader-format-icon',
+    'quader-own-picture',
     'quader-visibility-icon',
     'quader-copy-button',
     'quader-grade-shield',
@@ -209,8 +210,8 @@ export function layoutFindings(): LayoutFinding[] {
    * help sign explains the name before it (R-UI-267): alone on a line it explains nothing.
    */
   const ATTACHED =
-    '.material-icons, quader-format-icon, quader-format-mark, quader-visibility-icon, quader-project-mark, quader-avatar, quader-copy-button, quader-grade-shield, .picture, input[type="checkbox"], input[type="radio"], .help-sign';
-  const PICTURE = 'quader-avatar, quader-project-mark, quader-format-mark, quader-grade-shield, .picture';
+    '.material-icons, quader-format-icon, quader-format-mark, quader-visibility-icon, quader-project-mark, quader-own-picture, quader-avatar, quader-copy-button, quader-grade-shield, .picture, input[type="checkbox"], input[type="radio"], .help-sign';
+  const PICTURE = 'quader-avatar, quader-project-mark, quader-own-picture, quader-format-mark, quader-grade-shield, .picture';
   /** The marks that lead a list's row, flush with the top of their name (R-UI-020, R-UI-102). */
   const TOP_FLUSH = '.icon-name > :is(quader-format-mark, quader-project-mark.medium)';
   const range = document.createRange();

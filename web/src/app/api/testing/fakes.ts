@@ -58,6 +58,7 @@ import { provideCatalogFakes } from './fakes-catalog';
 import { providePackageFakes } from './fakes-packages';
 import { provideGuideFakes } from './fakes-guides';
 // <<< M2 ui-packages
+import { providePictureFakes } from './fakes-pictures';
 import { provideProjectFakes } from './fakes-projects';
 // >>> M4 ci
 import { provideCiFakes } from './fakes-ci';
@@ -732,6 +733,7 @@ export function provideFakeApis(): Provider[] {
     ...provideGuideFakes(),
     // <<< M2 ui-packages
     ...provideProjectFakes(),
+    ...providePictureFakes(),
     // >>> M4 ci
     ...provideCiFakes(),
     // <<< M4 ci

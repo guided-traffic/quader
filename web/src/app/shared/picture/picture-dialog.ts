@@ -2,6 +2,7 @@ import { Component, ElementRef, computed, effect, inject, signal, untracked, vie
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, scan } from 'rxjs';
 import { Avatar } from '../../api/identity-api';
+import type { PictureAccess } from '../../api/pictures-api';
 import { ApiError } from '../../api/problem';
 import { ErrorNotice } from '../error-notice';
 import { FormatIconView } from '../format-icon';
@@ -14,7 +15,7 @@ import { Cut, FIT, place } from './crop';
 import { ChosenPicture, FileRefusal, PICTURE_TOOLS, openPicture } from './picture-file';
 import { PictureInput } from './picture-input';
 import { fileRefusalText, pictureErrorText } from './picture-messages';
-import { PictureAccess, PictureSubject, dialogTitle, placesOf } from './picture-subject';
+import { PictureSubject, dialogTitle, placesOf } from './picture-subject';
 
 export interface PictureDialogData {
   readonly subject: PictureSubject;
@@ -62,7 +63,7 @@ const ICON_SIDE = 256;
               <span class="preview" [class.quader-picture]="opened()" [class.round]="round" [style.inline-size.px]="p.side" [style.block-size.px]="p.side">
                 <canvas #preview [attr.width]="iconSide" [attr.height]="iconSide" aria-hidden="true"></canvas>
                 @if (p.badge) {
-                  <quader-format-icon class="badge" aria-hidden="true" [format]="format" />
+                  <quader-format-icon class="format-on-picture" aria-hidden="true" [format]="format" />
                 }
               </span>
               {{ p.name }}
@@ -138,12 +139,6 @@ const ICON_SIDE = 256;
         block-size: 100%;
         border-radius: inherit;
       }
-    }
-    .badge {
-      position: absolute;
-      inset: auto -4px -4px auto;
-      z-index: 1;
-      font-size: 1rem;
     }
     .kept {
       margin-block-start: var(--quader-space-3);

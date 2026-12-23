@@ -25,6 +25,7 @@ import { ActiveOption, heldEnter, optionDomId } from './active-option';
 import { QuaderAvatar } from './avatar';
 import { Help } from './help';
 import { Loading } from './loading';
+import { ProjectContext } from '../../core/project-context';
 import { ProjectMark } from './project-mark';
 import { localAdministratorName } from '../access/local-administrator';
 import { principalIcon, principalPrimary, principalSecondary } from './principal-words';
@@ -211,7 +212,7 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
               @for (c of chosen(); track c.ref) {
                 <li class="chip">
                   @if (c.kind === 'project') {
-                    <quader-project-mark [key]="c.name" [name]="c.displayName" />
+                    <quader-project-mark [key]="c.name" [name]="c.displayName" [imageUrl]="context.pictureOf(c.name)" />
                   } @else {
                     <span class="mark picture" aria-hidden="true">
                       @if (c.kind === 'user') {
@@ -278,7 +279,7 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
                 >
                   @if (m.kind === 'project') {
                     <!-- A project's mark, as in every list of projects (Q-UI-424). -->
-                    <quader-project-mark [key]="m.name" [name]="m.displayName" size="medium" />
+                    <quader-project-mark [key]="m.name" [name]="m.displayName" [imageUrl]="context.pictureOf(m.name)" size="medium" />
                   } @else {
                     <span class="mark picture" aria-hidden="true">
                       @if (m.kind === 'user') {
@@ -523,6 +524,8 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
   `,
 })
 export class PrincipalField {
+  /** The projects' own icons, for their marks (R-UI-051). */
+  protected readonly context = inject(ProjectContext);
   private readonly projectsApi = inject(ProjectsApi);
   private readonly limitsApi = inject(LimitsApi);
   private readonly ciApi = inject(CiApi);

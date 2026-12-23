@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { isUpstreamProject } from '../../core/upstream-project';
+import { shownPicture } from './own-picture';
 import { VisibilityIcon, VisibilityLevel, levelName } from './visibility-icon';
 
 /** The first letter of a project's display name, or of its key: the letter of the project's mark. */
@@ -17,25 +18,34 @@ export function letterOf(displayName: string | null | undefined, key: string): s
  * The built-in project `upstream` carries an arrow pointing up where every other project carries its initial (the owner's
  * Q-UI-837): the icon font's `arrow_upward`, drawn the same way, in the letter's colour, on the same stone and with the same change.
  *
+ * A project with an icon of its own (`imageUrl`, R-UI-051) shows it in the letter's place; where the letter's stone lights up, the
+ * picture gets a ring in that colour. The mark takes the address and asks no one for it, so the Bastion's application, which shows no
+ * pictures (R-UI-273), draws the same mark without it; the main installation's places read it by the key (`ProjectContext.pictureOf`).
+ *
  * `size`: `small`, 20 px, beside a name of one line (a row's project, a suggestion); `medium`, 32 px, beside a name with a second
- * line (the first column of a list of projects, the switcher).
+ * line (the first column of a list of projects, the switcher); `large`, 64 px, on the card that sets the icon.
  */
 @Component({
   selector: 'quader-project-mark',
-  template: '',
+  template: `@if (picture.src(); as src) {<img loading="lazy" decoding="async" alt="" width="32" height="32" draggable="false" [src]="src" (error)="picture.failed()" />}`,
   host: {
     class: 'quader-project-mark',
+    '[class.quader-picture]': 'picture.src() !== null',
     '[class.medium]': "size() === 'medium'",
+    '[class.large]': "size() === 'large'",
     '[class.upstream]': 'upstream()',
-    '[attr.data-letter]': 'upstream() ? null : letter()',
+    '[attr.data-letter]': 'upstream() || picture.src() ? null : letter()',
     'aria-hidden': 'true',
   },
 })
 export class ProjectMark {
   readonly key = input.required<string>();
   readonly name = input<string | null | undefined>(null);
-  readonly size = input<'small' | 'medium'>('small');
+  readonly size = input<'small' | 'medium' | 'large'>('small');
+  /** The address of the project's own icon; null or absent for its letter. */
+  readonly imageUrl = input<string | null | undefined>(null);
 
+  protected readonly picture = shownPicture(this.imageUrl);
   protected readonly letter = computed(() => letterOf(this.name(), this.key()));
   protected readonly upstream = computed(() => isUpstreamProject(this.key()));
 }

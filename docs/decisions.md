@@ -23566,10 +23566,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1279 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1280 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1279 questions</summary>
+<summary>Q-UI: 1280 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24851,6 +24851,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2613](spec/api-and-ui.md#q-ui-2613--the-check-of-a-jpeg-avatar-steps-over-stray-bytes-between-segments-as-the-decoder-does) | The check of a JPEG avatar steps over stray bytes between segments, as the decoder does | Decided by the development agent on 2026-12-23 | (a). | — |
 | [Q-UI-2614](spec/api-and-ui.md#q-ui-2614--the-crop-dialog-is-a-component-of-our-own-on-a-canvas) | The crop dialog is a component of our own on a canvas | Decided by the development agent | (a), with three points the owner's screenshots leave open: | — |
 | [Q-UI-2615](spec/api-and-ui.md#q-ui-2615--an-uploaded-picture-stands-on-one-white-ground-in-both-schemes) | An uploaded picture stands on one white ground in both schemes | Decided by the development agent | (a) One white ground in both schemes, with a hairline border | — |
+| [Q-UI-2620](spec/api-and-ui.md#q-ui-2620--a-repositorys-own-icon-leads-its-row-with-its-formats-icon-as-a-badge) | A repository's own icon leads its row, with its format's icon as a badge | Decided by the owner (2026-12-23) for the lists of repositories ("Bild groß mit Format-Abzeichen", from pictures of the three options) | (a) The picture at 32 px, the format's icon as a badge of 16 px on its lower right corner | — |
 | [Q-UI-2624](spec/api-and-ui.md#q-ui-2624--a-stored-source-key-says-in-a-line-of-its-own-that-another-address-asks-for-it-again) | A stored source key says in a line of its own that another address asks for it again | Decided by the development agent on 2026-12-24 (package SRF-KEEP-1) | (a) A line under each stored key while the address differs, the placeholder gone; a new further host is answered by the server at the key's field | — |
 
 </details>

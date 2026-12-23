@@ -1,23 +1,9 @@
-import { Avatar } from '../../api/identity-api';
-import { Versioned } from '../../api/repositories-api';
-import { Cut } from './crop';
-
 /** Whose picture the card and the dialog are about (R-UI-051): a user's avatar, or the icon of a project or a repository. */
 export type PictureSubject =
   | { readonly kind: 'user' }
   | { readonly kind: 'project'; readonly name: string }
   /** `name` is `<project>/<repository>`, `format` the key of its format, whose icon stands on the picture in lists. */
   | { readonly kind: 'repository'; readonly name: string; readonly format: string };
-
-/** The calls of one subject's picture (R-API-055). */
-export interface PictureAccess {
-  read(): Promise<Versioned<Avatar>>;
-  /** The whole picture, as it was sent. */
-  source(): Promise<Blob>;
-  set(image: Blob, cut: Cut): Promise<Avatar>;
-  recut(cut: Cut, etag: string): Promise<Avatar>;
-  remove(): Promise<void>;
-}
 
 /** A place a picture appears in: its name and its side there in pixels, as the dialog previews it. */
 export interface PicturePlace {

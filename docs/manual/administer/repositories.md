@@ -1,6 +1,6 @@
 # Managing repositories
 
-Create a repository in its project, set what every repository shares, order a virtual repository's members, and edit or delete one.
+Create a repository, set what all share, order a virtual one's members, edit or delete one.
 
 ## Where repositories are
 
@@ -33,6 +33,7 @@ are reserved.
 | Setting | Default | What it does |
 |---|---|---|
 | **Description** | empty | Shown to every reader, at most 2,000 characters |
+| **Icon** | the format's icon | A picture, set like [your avatar](../get-started/sign-in-and-find-your-way.md#your-avatar); lists show the format on its corner |
 | **Administrator notes** | empty | Shown only to the project's Owner and holders of `repositories:read-config`, at most 8,000 characters |
 | **Include patterns**, **Exclude patterns** | empty: everything | What a local or virtual repository admits; an exclude wins. Up to 100 each; **Pattern syntax** explains `*`, `**`, `?` and `\` |
 | **Hide existence from callers without access** | the installation's setting | `404` instead of `403` to a refused read |
@@ -53,7 +54,7 @@ Where the format has a README or documentation, **Wiki visibility** gives it a l
 
 ### Format settings
 
-Formats with settings of their own, under **Advanced settings**: [npm](../formats/npm.md#settings), [NuGet](../formats/nuget.md#settings), [OCI](../formats/container-images.md#settings),
+Own settings, under **Advanced settings**: [npm](../formats/npm.md#settings), [NuGet](../formats/nuget.md#settings), [OCI](../formats/container-images.md#settings),
 [Debian](../formats/apt-packages.md#settings), [Ansible](../formats/ansible-collections.md#settings),
 [Alpine](../formats/apk-packages.md#the-repositorys-settings), [Generic](../formats/files.md#settings), [Go](../formats/go-modules.md),
 [Maven](../formats/maven.md), [RPM](../formats/rpm.md), [Composer](../formats/composer.md), [Hugging Face](../formats/hugging-face.md).
@@ -67,7 +68,7 @@ member's members stand in its place, under its rules.
 **Deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows each member's answer to a path and the document it reads.
 
 A member may also be a registry of the project Upstream that is switched on, written `upstream/<key>`.
-One switched off later stays in the list as a placeholder and is skipped:
+One switched off later stays listed as a placeholder and is skipped:
 
 | Badge | What to do |
 |---|---|
@@ -79,7 +80,7 @@ own level ([Upstream registries](upstream-registries.md#who-reads-a-registry)).
 
 ## Protection against dependency confusion
 
-In a virtual repository with a local and a remote member, a public package could stand in for an internal one of the same name.
+In a virtual repository with local and remote members, a public package could stand in for an internal one of the same name.
 
 | Defence | What it does |
 |---|---|
@@ -114,7 +115,7 @@ Pin rules, package ownership and these members have no field. The closed section
 A restore returns repositories to the restore point, then re-applies what narrowed them since: patterns, pin rules, members taken
 out, claims, and stricter ownership, security, delivery and download-link settings.
 How a repository talks to its upstream is not re-applied ([Known limitations](../operate/limitations.md#backup-and-restore)). A
-repository that could otherwise serve more than before is disabled and listed as `suspended`: correct it and enable it again
+repository that could otherwise serve more than before is disabled and listed as `suspended`: correct and re-enable it
 ([Backup and restore](../operate/backup-and-restore.md)).
 
 ## Edit, disable or delete
@@ -125,9 +126,9 @@ opened it** offers **Copy my changes**, **Reload (discard mine)** and **Overwrit
 **Advanced**, last, holds **Disable repository**, **Move to another project** ([Projects](projects.md)) and **Delete repository**.
 A disabled remote keeps its cache: **Delete cache** there empties it in a background job and needs `delete`
 ([Permissions](permissions.md#actions)); without the right to change the settings, **Advanced** shows it alone, as on a well-known registry.
-Deleting asks for the key and a recent sign-in, and is final. A member or target of a virtual repository is refused; **Delete** in
+Deleting is final and asks for the key and a recent sign-in. A member or target of a virtual repository is refused; **Delete** in
 the list's row menu then offers **Also remove it from the virtual repositories that include it**. A local or remote repository's
-content goes in a background job; the key is free again when it ends.
+content goes in a background job; then the key is free.
 
 ## File operations
 

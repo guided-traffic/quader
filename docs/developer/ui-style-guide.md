@@ -128,7 +128,8 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   ([Q-UI-2356](../spec/api-and-ui.md#q-ui-2356--a-label-and-its-count-never-part-a-no-break-space-after-the-colon)).
 - **A package format is its icon and its name**, never the icon alone: `<quader-format-icon [format]>` beside the display name,
   sized by the place's `font-size` (20 px in a list, 16 px in a badge, 32 px on a tile). The one exception leads a repository's row:
-  `<quader-format-mark [format] [name]>`, 32 px before the key, an image named by the format with the name as its tooltip (R-UI-020). The icon is the format owner's logo
+  `<quader-format-mark [format] [name]>`, 32 px before the key, an image named by the format with the name as its tooltip (R-UI-020); a repository's own icon stands
+  there with the format's as a badge on its corner (`[imageUrl]`, [Q-UI-2620](../spec/api-and-ui.md#q-ui-2620--a-repositorys-own-icon-leads-its-row-with-its-formats-icon-as-a-badge)). The icon is the format owner's logo
   where the owner's terms allow it, else Quader's own format icon (a box with the format's letter, R-UI-020)
   ([Q-UI-225](../spec/api-and-ui.md#q-ui-225--a-format-shows-its-owners-logo-where-the-owners-terms-allow-it-else-the-neutral-glyph)).
   A logo is never redrawn, recoloured or cropped; on the dark scheme it shows the owner's light variant or stands on the plate
@@ -275,7 +276,8 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   row's head ([Q-UI-2587](../spec/api-and-ui.md#q-ui-2587--a-rows-name-and-its-marks-share-one-line-with-one-gap-held-by-the-lint)).
 - **A project is its mark and its name** ([Q-UI-424](../spec/api-and-ui.md#q-ui-424--a-projects-mark-is-one-component-before-its-name-wherever-a-project-is-listed)):
   in a list of projects `<quader-project-mark size="medium">` before the display name with the key under it; in a row that names
-  its project `<quader-project-link [key]>`, the small mark and the display name, linked. Never the key alone. The built-in project
+  its project `<quader-project-link [key]>`, the small mark and the display name, linked. Never the key alone. A mark in the app gets
+  `[imageUrl]` from `ProjectContext.pictureOf`, so a project with an icon shows it in the letter's place. The built-in project
   `upstream` carries an arrow pointing up where every other project carries its initial, has the badge **Built-in** after its name,
   and stands first in every list of projects the app builds, whatever the sort (the owner's
   [Q-UI-837](../spec/api-and-ui.md#q-ui-837--the-project-upstream-stands-first-in-a-list-of-projects-and-its-mark-is-an-arrow-pointing-up)):
