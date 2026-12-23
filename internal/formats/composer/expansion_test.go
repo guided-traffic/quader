@@ -13,23 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
-	"github.com/guided-traffic/quader/internal/workmem"
 )
-
-// workCharges stands in for a request's ticket of the memory guard: what was charged, what of it was not given back, and a refusal as the
-// guard's.
-type workCharges struct {
-	charged, held int64
-	refuse        bool
-}
-
-func (w *workCharges) ChargeWork(_ context.Context, n int64) (func(), error) {
-	if w.refuse {
-		return nil, errs.E(errs.Unavailable, errs.CodeServerBusy, "The replica is at the limit of what its memory holds; retry.")
-	}
-	w.charged, w.held = w.charged+n, w.held+n
-	return func() { w.held -= n }, nil
-}
 
 // unfolding is an upstream's document of the kit's package whose first entry has members of its own and each further one names its
 // version alone, so that every version has them all; text pads the first entry.
@@ -156,14 +140,14 @@ func TestR_COMPOSER_015_WhatADocumentUnfoldsToIsChargedWhereverItIsRead(t *testi
 			return err
 		}},
 	} {
-		w := &workCharges{}
-		if err := c.read(workmem.With(t.Context(), w)); err != nil {
+		w := &formattest.WorkLedger{}
+		if err := c.read(w.In(t.Context())); err != nil {
 			t.Errorf("%s: %v", c.name, err)
 		}
-		if w.charged < c.least || w.held != 0 {
-			t.Errorf("%s of %d bytes charged %d bytes and gave back all but %d, want at least %d and all back", c.name, len(doc), w.charged, w.held, c.least)
+		if w.Charged < c.least || w.Held != 0 {
+			t.Errorf("%s of %d bytes charged %d bytes and gave back all but %d, want at least %d and all back", c.name, len(doc), w.Charged, w.Held, c.least)
 		}
-		err := c.read(workmem.With(t.Context(), &workCharges{refuse: true}))
+		err := c.read((&formattest.WorkLedger{Refuse: true}).In(t.Context()))
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeServerBusy {
 			t.Errorf("%s without room: %v, want server_busy", c.name, err)
 		}
