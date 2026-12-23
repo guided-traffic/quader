@@ -78,8 +78,11 @@ v0.396.0, checked, and no builder is at work. The next session works these in or
    a remote fetches it again) and BLOB-WHY-2 (what it left: a small file damaged at the same length
    answers in the same request, amending Q-STOR-232 by the development agent's decision; the web's sentence; the storage page's word;
    a mirror pass names the damage) landed with chain 69.
-4. **Chains 74 and after.** The owner's security review report [SECURITY_REPORT.md](SECURITY_REPORT.md) is on main unedited on his
-   word: it is worked in a run of its own later, not by the builders of this plan. **Chain 75:** MAVEN-STREAM (a Maven remote's first client receives a main JAR while it arrives), CAT-PRE
+4. **Chains 74 and after.** The security review ([SECURITY_REPORT.md](SECURITY_REPORT.md) with
+   [security-review/](security-review/)) ended 2026-12-23: 329 findings at the code of `4cbed434e1` (4 High, 58 Medium, 196 Low,
+   71 Info), collected and not fixed on his word ("Jetzt also erstmal alles Sammeln ohne direkt zu fixen."). No finding was checked a
+   second time and five modules have parts unread (6, 8, 14, 16, 18). Fixing them is a run of its own that he starts, not work of
+   the builders of this plan. **Chain 75:** MAVEN-STREAM (a Maven remote's first client receives a main JAR while it arrives), CAT-PRE
    (the upstream catalogue and a download decide a pre-release by the mirror's rule), CONAN-13 (a Conan remote marks each revision its
    upstream no longer lists; H-4696), POLISH-2 (dialogs wide enough for a German request ID, a column's help in the card layout, the
    render seed's key times), VSX-CRED (the stage Credential of a VS Code extension remote's test reads the search; H-4674), TIDY-1 (six
@@ -176,7 +179,7 @@ v0.396.0, checked, and no builder is at work. The next session works these in or
    DebRemoteHoldsName and RpmRemoteHoldsName are tested offline only; the manual's page of upstream registries does not name the two
    figures (at its word limit); from chain 74:
    a streamed fill's cut answer is not checked per real client, nor behind a Bastion; the plan's rest of a suite whose release expired
-   (with H-744). From chain 75: the SEC- identifiers of `SECURITY_REPORT.md` collide with the catalogue's (for the review's own run); the
+   (with H-744). From chain 75: the
    dialog-width lint rule reads the source only. From chain 77:
    the press check judges animations only (H-4701, one measured pass over every screen first); a token rotation's and the
    download preview's refusals stand in the general notice, left so.
@@ -2607,6 +2610,12 @@ Open since 2026-12-19, told to him the same day:
   named tags first there too is a decision of its own.
 - **Q-TF-19's option (d)** stays as a decision record after DOCS-DROP removed the Terraform state backend from the documentation;
   it is removed too if he says so.
+
+Open since 2026-12-23:
+
+- **When the security review's findings are fixed** ([SECURITY_REPORT.md](SECURITY_REPORT.md)): he asked for collecting only. Four
+  findings are High: SR-001 (a holder of `identities:write` signs in as the local administrator), SR-002 (backup files carry no
+  signature, documented as H-46), SR-003 and SR-004 (a small model file exhausts or stops the malware worker).
 
 Acts only he can do:
 
