@@ -23,7 +23,7 @@ the final name is:
 | SR-223 | The description of a file and the origin of its signatures show the upstream address the settings withhold | holds differently | fix | SRL-UPSTREAMADDR-1 |
 | SR-224 | The signing key list of a repository names who created, promoted and retired each key to every reader | holds as reported | fix | SRL-ACTORNAMES-1 |
 | SR-225 | The malware member and the release lists name who released an artifact to every reader and to anonymous | holds as reported | fix | SRL-ACTORNAMES-1 |
-| SR-226 | The description of a file and the origin of its signatures name the uploader to every reader | holds differently | ask-owner | a question for the owner |
+| SR-226 | The description of a file and the origin of its signatures name the uploader to every reader | holds differently | fix | SRL-ORIGIN-1, SRL-ORIGIN-2 |
 | SR-227 | The profiles of the download limits show a project Owner installation-wide use counts and administrators | holds as reported | fix | SRL-LIMITVIEW-1 |
 | SR-228 | The limits explanation resolves the path of any CI project for a project Owner | holds as reported | fix | SRL-LIMITVIEW-1 |
 | SR-229 | The cursors of the malware finds and of the signature findings carry the position of a hidden entry | holds as reported | fix | SRL-CURSOR-1 |
@@ -52,7 +52,7 @@ the final name is:
 - **Docs:** docs/spec/api-and-ui.md R-API-089; docs/spec/malware-scanning.md R-MAL-021, R-MAL-022, R-MAL-039 and a decision block beside Q-MAL-131; docs/spec/signatures.md at the gate's release and refusal lists; docs/security/visibility.md ("Who reads what": the one rule for these names), docs/security/malware-scanning.md, docs/security/artifact-signatures.md, docs/security/repository-signing-keys.md; docs/developer/malware.md, docs/developer/repokeys.md, docs/developer/signatures.md; the manual's page on malware scanning where it says who sees a release.
 - **Depends on / collides with, by its decider:** Shares no Go file with SRL-ADDR-1 and can run beside it. SRF-MALWARE-1 and SRF-SCAN-1 change internal/malware, not these files. api/openapi.yaml, the generated types and the web's words are touched by several packages of the queue in other places: the later landing rebases. The packages other groups cut for SR-079, SR-086, SR-141 and SR-313 enforce the same rule and should use `internalCaller` as this one does.
 - **What a user or administrator notices:** Anonymous visitors, external users, public CI tokens and requests through a Bastion no longer read who created or rotated a signing key, who released a blocked file, or the written reason of a release. Internal users see no change.
-- **Shares files with** (not built side by side): SRL-REPOFILTER-1, SRL-LISTTEXT-1, SRL-FINDS-1, SRL-CURSOR-1
+- **Shares files with** (not built side by side): SRL-REPOFILTER-1, SRL-LISTTEXT-1, SRL-FINDS-1, SRL-CURSOR-1, SRL-ORIGIN-1
 - **Settled across the groups (this holds where it differs from the points above):** No merge. Its audience stands under the rule settled for the class (one rule per kind of data): who created, rotated or released something every reader of the content can see is named to an internal caller at the main installation's own door (internalCaller); null for everyone else. It is not the rule for configuration a plain reader is not shown (SRL-CLAIMOWNERS-1, the profiles of SRL-LIMITVIEW-1) nor for who downloaded (SRL-FILEDETAIL-1); SRL-PROJECTREAD-1 uses the same helper for a project's Owners and authors.
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
@@ -125,7 +125,7 @@ the final name is:
 - **Docs:** docs/spec/storage.md R-STOR-016; docs/spec/signatures.md R-SIG-010, R-SIG-035, R-SIG-051 (a fill's origin); docs/spec/remote-curation.md: a decision block of the development agent beside Q-CUR-325 (the places added and the preset exception with its options), linked from Q-CUR-325's "Applied"; docs/spec/bastion.md R-BAS-106 (one sentence: the main installation already withholds a custom upstream's address); docs/security/visibility.md ("Who reads what"), docs/security/remote-curation.md, docs/security/artifact-signatures.md (what a receipt states); docs/developer/remote-curation.md, docs/developer/signatures.md, docs/developer/files.md; docs/manual/administer/remote-repositories.md (who sees where a file came from).
 - **Depends on / collides with, by its decider:** No package of the queue changes these functions by the files their plans name. SRF-TEXT-1 is in work on signatures and its file list was not read: if it changes internal/api/v1/signatures_views.go, the later landing rebases. The package that follows the owner's answer on SR-226 changes the same functions and lands after this one. api/openapi.yaml: the later landing rebases.
 - **What a user or administrator notices:** A reader without access to a remote repository's settings reads "Fetched from the remote's upstream" where the upstream is not a well-known public registry, and a receipt for such a file no longer states the address. Managers, readers of the configuration and remotes of the presets see no change.
-- **Shares files with** (not built side by side): SRF-QUEUE-1, SRL-FILEDETAIL-1, SRL-CURSOR-1
+- **Shares files with** (not built side by side): SRL-FILEDETAIL-1, SRL-CURSOR-1
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-223** (holds differently): The description of a file and the origin of its signatures show the upstream address the settings withhold
@@ -163,6 +163,467 @@ the final name is:
   (`originWords`, signature-words.ts:594) and has the sentence for a missing one.
 
 
+### SRL-ORIGIN-1: Who uploaded a file is shown only to people of the company, npm's own publisher fields apart, and Quader's signed receipt names only the kind of account that uploaded it
+
+- **Findings:** SR-226
+- **Size:** M (up to a day; at its upper edge, the documentation is the larger part)
+- **Wave:** 1
+- **What is built:**
+  - Rule: the name of the account that uploaded a file, and a CI job's claims (project path, branch, commit, workflow, the login
+    of who started it), are answered to an internal caller at the main installation's own door and to nobody else. Every other
+    caller reads that it was an upload and when. The signed receipt is one document for every reader, so it states only the kind
+    of account. npm's publisher is not covered yet: SRL-ORIGIN-2 (point 13).
+  1. The one audience test. `edge.InternalCaller(ctx)` is new in internal/api/edge/subject.go and holds the body of v1's
+     `internalCaller` unchanged: `SubjectOf(ctx).Internal()` and no `bastionmain.RecognitionFrom(ctx)`. v1's `internalCaller`
+     (internal/api/v1/malware_controller_api.go) keeps its name, which the six packages of point 4 of the plan page's settled
+     rules call, and returns `edge.InternalCaller(ctx)`. Reason for the move: internal/api/rawfiles answers a deploy and cannot
+     call into v1. No second rule is written anywhere.
+  2. A file's description. `edge.DescribeItem` (internal/api/edge/links.go) takes the audience as a struct
+     `edge.ItemAudience{Address, Names bool}`, so no call passes two bare booleans; a bare bool that SRL-UPSTREAMADDR-1 added
+     for the address becomes its member `Address`. Without `Names`, `created.by` and `modified.by` are null; `created.at` and
+     `modified.at` stay. `GetItem` (internal/api/v1/items_api.go) passes `internalCaller(ctx)`. The three deploy answers pass
+     `edge.InternalCaller(r.Context())`: `deploy`'s answer and `deployed` (internal/api/rawfiles/handler.go), `writeSidecar`
+     (sidecar.go).
+  3. The origin in the signatures answers. `signatureOrigin` (internal/api/v1/signatures_views.go) takes the same
+     `edge.ItemAudience`. Without `Names` an upload answers `kind: uploaded` and `at`, and `principalKind`, `principalName` and
+     `ci` are null. This holds for both upload branches: the recorded row of `artifact_origins` and the fallback from
+     `it.CreatedBy`. `repositorySignatures` (a version's signatures) and `fileSignatureReport` (a file's) pass
+     `internalCaller(ctx)` as `Names`. What a fetched origin says stays as SRL-UPSTREAMADDR-1 built it.
+  4. The API document. In `SignatureOrigin`, `principalKind`, `principalName` and `ci` become nullable and required, `ci` as a
+     `oneOf` of the reference and null: the generator writes an optional member with omitempty, and a required one of that form
+     as a pointer without it. If SRL-UPSTREAMADDR-1 left `upstreamUrl` optional in `SignatureOrigin`, this package makes it
+     required and nullable with the other three, so one object has one reading of a withheld member. The descriptions of the
+     three members and of `Stamp.by` say: null for a caller who is not internal. `make generate` for Go and the web types.
+  5. The receipt's predicate (internal/signing/statement/statement.go). An upload's origin is `{"kind": "upload",
+     "principalKind": "<kind>"}`. No `principal` object, no name, no `ci`. `principalKind` is `omitempty`: an upload whose kind
+     was not recorded says `{"kind": "upload"}`. `statement.Origin` loses `PrincipalName` and `CI`; the wire struct `principal`
+     and `withoutEmail` go; `Build` and `Read` follow. The predicate type stays `…#receipt-attestation-v1`.
+  6. The kind's values. A new function `accountKind` in internal/signing/attest/attest.go, called by `originOf`, answers `user`,
+     `service_account`, `ci` and `anonymous` for these recorded kinds, `user` for `break_glass`, and nothing for an empty kind
+     and for every other kind. `anonymous` is stated only where an upload recorded it, as `RecordOrigin` does for an upload
+     without a principal kind. An item without a row in `artifact_origins` has no kind to state: a file copied from one local
+     repository to another is one (`InsertCopiedFile` writes `created_by` and no origin row), and a signed-in user may have
+     copied it. Not verified: whether the restore replay's commit records a row of the kind `system`; the receipt states no such
+     kind either way. The statement `SigningAttestItem` (internal/meta/postgres/queries/signing_attest.sql) no longer selects
+     `principal_name` and `ci`; the job reads only what it signs.
+  7. The decoded receipt in the signatures answers. `receiptOrigin` (internal/api/v1/signatures_receipt.go) answers, for every
+     caller, `principalKind` from the statement (null where it states none) and `principalName` and `ci` null; for an upload it
+     writes `upstreamUrl` null where point 4 made that member required.
+  8. What is stored does not change. `artifact_origins`, `RecordOrigin` and `items.created_by` stay as they are. No migration,
+     no re-signing.
+  9. A version's metadata. `formats.ViewData` gains `OutsideMetadata map[string]any`: the members of `Metadata` as a caller
+     reads them who is not shown who uploaded; each replaces the member of the same name. `view.Data` carries it
+     (internal/formathost/view.go copies it). `view.ScopeRequest` gains `Uploaders bool`, `view.Scope` keeps it, and
+     `readableMetadata` (internal/packages/view/service.go) applies the replacement when it is false. The zero value is the
+     outside caller, so a scope built elsewhere (status badges, a Bastion's renderer) fails closed. `packageScopes`
+     (internal/api/v1/packages_api.go) sets `req.Uploaders = internalCaller(ctx)` beside `req.Decides`. Maven is the one user:
+     `earlierBuilds` (internal/formats/maven/view.go) sets `OutsideMetadata[earlierBuilds]` to the same list without `uploader`.
+  10. Ansible's import tasks. `ansibleTaskRep` (internal/api/v1/ansible_tasks.go) takes `names bool`; `ListAnsibleImportTasks`
+      and `GetAnsibleImportTask` (ansible_upload.go) pass `internalCaller(ctx)`. `createdBy` of `AnsibleImportTask` becomes
+      required and nullable: the principal's id for an internal caller, null otherwise and for none.
+  11. The Bastion's strip (internal/bastionmain/catalogue/prepare.go). `stripOrigin` sets the three members to null and no
+      longer deletes them, so a document keeps the main installation's shape; a withheld `upstreamUrl` is null in the same way
+      where point 4 made it required. `stripObject` also deletes a member `uploader`. The strip stays generic, with no special
+      case for the receipt: it runs on every object under a key `origin`, so also on the decoded receipt (`attestation.origin`
+      of a signature's entry), whose kind it nulls. Both are a second hold: the anonymous render carries no name already after
+      points 3 and 9.
+  12. The screens. `originWords` (web/src/app/views/signatures/signature-words.ts) gets sentences for a kind without a name,
+      which only a receipt's details show: "Uploaded by a user", "Uploaded by a service account", "Uploaded by a CI job", and
+      the existing "Uploaded without signing in". No kind stays "Uploaded". The VS Code extension block
+      (web/src/app/views/packages/vsx-extension.ts) prints the same words for its line **Origin**, so its text changes for an
+      outside caller without a change of its own. `maven-builds.ts` leaves the column "Deployed by" out when no listed build
+      names anyone. `file-view.ts` already hides a null `by`. The fakes of receipts carry a kind only. `make web-i18n` and `make
+      web-i18n-check`.
+  13. Left as it is, on purpose. A signature's `certificateCi` and `publisher` members and the receipt's `signatures[].identity`
+      and `issuer` stay for every reader. PyPI's `publisher` statement is Quader's own writing, from the uploading CI job's
+      token (internal/formathost/signature_gate.go, internal/formats/pypi/attestations.go); it stays because an upload passes
+      only when its attestation's certificate, which the pipeline signed, names the same publisher (R-SIG-080, R-SIG-081), so it
+      states nothing the signed certificate does not. A Hugging Face model or dataset created without an organization is named
+      `<caller's name>/<name>` (internal/formats/huggingface/repos.go), and `author` of its info document is that first segment:
+      the name is the package's name and stays; who wants no account name in it creates it under an organization. An upstream's
+      own statements stay: VSX's `publishedBy`, a package's `authors`. npm's publisher (`_npmUser` in the package document,
+      `maintainers`, the search's `publisher`, `publisher` in the version's metadata, `publishedBy` of `getNpmVersion`) is one
+      fact in five places and goes into SRL-ORIGIN-2; this package writes its gap into docs/security/npm.md.
+- **Where:**
+  - Go: internal/api/edge/subject.go (`InternalCaller`), internal/api/edge/links.go (`DescribeItem`, `ItemAudience`);
+    internal/api/v1/malware_controller_api.go (`internalCaller` becomes the call), items_api.go (`GetItem`), signatures_views.go
+    (`signatureOrigin`, `repositorySignatures`, `fileSignatureReport`), signatures_receipt.go (`receiptOrigin`), packages_api.go
+    (`packageScopes`), ansible_tasks.go (`ansibleTaskRep`, `ListAnsibleImportTasks`), ansible_upload.go
+    (`GetAnsibleImportTask`); internal/api/rawfiles/handler.go and sidecar.go; internal/signing/statement/statement.go with its
+    golden files under testdata; internal/signing/attest/attest.go (`originOf`, `accountKind`);
+    internal/signing/bundle/bundle_test.go (it builds a `statement.Origin` with `PrincipalName`);
+    internal/meta/postgres/queries/signing_attest.sql with the generated internal/meta/postgres/q; internal/formats/view.go
+    (`ViewData.OutsideMetadata`), internal/formathost/view.go, internal/packages/view/model.go and service.go (`ScopeRequest`,
+    `Scope`, `readableMetadata`); internal/formats/maven/view.go (`earlierBuilds`); internal/bastionmain/catalogue/prepare.go
+    (`stripOrigin`, `stripObject`).
+  - API: api/openapi.yaml (`SignatureOrigin`, `Stamp`, `AnsibleImportTask`, the examples that show a name) with
+    internal/api/v1/gen and web/src/app/api/generated.
+  - Web: web/src/app/views/signatures/signature-words.ts, web/src/app/views/packages/maven-builds.ts,
+    web/src/app/api/testing/fakes-signatures.ts and the Maven fakes, web/e2e/renders/receipts.ts (its receipt origin holds a
+    `principalName`), web/src/locale/messages.xlf and messages.de.xlf.
+  - Not touched: internal/signatures/store (`RecordOrigin`, `Origin`), internal/formathost/signatures.go (`recordOrigin`), every
+    npm file.
+- **Tests:**
+  - All new tests are unit tests with no payload beyond a few hundred bytes. Run times are expectations; nothing was run.
+  - Unit, Go, milliseconds each:
+  1. internal/api/edge: `InternalCaller` over four contexts: an internal user, the same user with a Bastion recognition in the
+     context, an external user, anonymous. `Subject.Internal()` itself is tested in internal/authz and is not repeated.
+  2. internal/api/edge/links_test.go (`TestDescribeItem` extended, named for R-STOR-016): without `Names` both `by` are null and
+     both `at` stay; with it they name the principal.
+  3. internal/api/v1/signatures_views_test.go: one table over `signatureOrigin`: an upload by a user, an upload by a CI job with
+     claims, an item with only `CreatedBy`; each for an internal and an outside caller. Outside: `kind` and `at` stay, the three
+     members are null. The existing tests call with `context.Background()`, which is the anonymous caller: the calls behind the
+     assertions at lines 137 (`versionSignatureReport`) and 390 (`fileSignatureReport`) get `caller.WithPrincipal(ctx, <an
+     internal user>)`, and those assertions stay. One new case through `fileSignatureReport` keeps `context.Background()` and
+     shows the wiring for the outside caller; the answer validates against the API document (`specDocument`).
+  4. internal/signing/statement: the five golden files are written again; `upload-with-ci-claims.json` becomes
+     `upload-by-a-ci-job.json`. One golden file is added: an upload without a kind, as a copied file has it. The existing check
+     that no statement carries a trust state or an e-mail also asserts no `name` and no `ci`.
+     `TestR_SIG_055_AStatementReadsBackAsItsFacts` loses its claims branch.
+  5. internal/signing/attest/attest_test.go: `TestR_SIG_051_AnUploadNamesItsPrincipalAndAFillItsUpstream` becomes a table with a
+     name that covers both halves: an upload's kind and a fill's upstream. The rows of the kinds: `user`, `service_account`,
+     `ci`, `break_glass` to `user`, `anonymous` from a recorded `anonymous`, an empty kind and `system` with no member. The fill
+     rows SRL-UPSTREAMADDR-1 added (a preset remote states the address, a custom one states none) stay.
+  6. internal/api/v1/signatures_receipt_test.go (`TestR_SIG_055_QuadersReceiptInTheSignaturesAnswers`, adapted): the decoded
+     origin has the kind, `principalName` and `ci` are null. It needs no new signing; the bundle of about 2.5 KiB is the one the
+     test builds today.
+  7. internal/packages/view: `readableMetadata` with `OutsideMetadata`: replaced without `Uploaders`, kept with it.
+  8. internal/formats/maven (view test): `earlierBuilds` sets the outside list, equal but for `uploader`.
+  9. internal/api/v1: `ansibleTaskRep` with and without names.
+  10. internal/bastionmain/catalogue (`TestR_BAS_106_NoDocumentNamesAnInternalIdentityOrTheMainInstallation`, adapted): the
+      three origin members are null, a member `uploader` is gone, and a document that carries a decoded receipt goes in with a
+      kind in `attestation.origin` and comes out with null. The list of forbidden words of
+      `TestR_BAS_104_ASignedGenericFileGetsItsReportOfSignatures` (builder_test.go, line 609) loses the key `principalKind` and
+      keeps the names.
+  - Unit, web, milliseconds: signatures.spec.ts: `originWords` for the four kinds without a name and for no kind; a spec of
+    `maven-builds` with builds that name nobody (no column) and that name someone.
+  - Integration, existing tests adapted, no new set:
+  - Area `transfer`, test/integration/transfer/files_test.go: one subtest added to the test that already deploys the file: a
+    caller who is not internal reads the file's description and both `by` are null. A few bytes, about 0.1 s. The assertions at
+    lines 125 and 384 stay green if their callers `ci` and `maint` are internal (no external flag was found in the area's files;
+    not run).
+  - Area `signing`, test/integration/signing/attest_test.go: the statement it already reads is also checked for `principalKind`
+    and for not containing the uploader's name. No added time.
+  - Area `mavenlocal`, test/integration/mavenlocal/sweep_test.go: the helper `earlierBuilds` also decodes `uploader`, and the
+    existing case asserts that its reader carol reads the deployer's name. It shows the wiring of point 9 (`req.Uploaders` in
+    `packageScopes`), which no unit test shows. The builder confirms first that carol is internal. No new test, no added time.
+  - Renders, looked at by the builder and not committed (hard rule 11), in English and German, light and dark, wide and narrow:
+    the Signatures section of a version and of a file as an internal and as an external user; a receipt's technical details with
+    the new sentence; a file's Details as an external user; a Maven snapshot's earlier builds as both; a local VSX version's
+    block as both. The owner is shown a preview before the change lands
+    ([rules.md](../../rules.md#5--decisions-and-the-owners-answers)).
+  - Cost: under one second for the unit legs, about 0.1 s for `transfer`, nothing for a format's e2e leg. Nothing grows with the
+    number of formats.
+- **Gate:**
+  - Integration areas: api, conventions, postgres, transfer, files, search, genericvirtual, signatures, signing, bastion,
+    packages, mavenlocal, ansiblelocal.
+  - Always: build, go vet, make lint, make cyclo, make generate-check, make versions-check, the coverage checks, make test, the
+    white-label scan.
+  - Web: make web-test, make web-i18n-check, make ui-layout-test; make ui-renders for the signature report, the file detail, the
+    Maven version page and the VSX version's block; `make docs-shots GREP=signatures-version`, because that shot shows an origin
+    line ("Uploaded by priya"; as which user it is taken, and so whether the picture changes, is not verified).
+  - Before the push: grep test/integration and web/e2e for `principalName`, `principalKind`, `"by"`, `uploader`, `createdBy` and
+    `upload-with-ci-claims`.
+- **Docs:** the identifiers for the new blocks and for npm's gap are reserved when the package starts and come from its brief.
+  - Decision blocks: docs/spec/signatures.md gets a new block "Who is shown who uploaded a file", status "Decided by the owner
+    on 2026-12-23: "Option b"", with the three options of the question as put to him, and its row in docs/decisions.md. Q-SIG-11
+    and Q-SIG-12 get one line each, "Narrowed by the owner on 2026-12-23", linked to the new block: the origin a receipt states
+    is the kind of account (Q-SIG-11), the recorded origin is shown to internal callers (Q-SIG-12). Each decision of the
+    deciding agent below becomes a block of its own. Q-SIG-40 and Q-SIG-61 get a sentence each: the row still feeds the pages,
+    the statement takes only the kind.
+  - docs/spec/signatures.md: R-SIG-010 (for whom), R-SIG-035 (the Origin bullet and the sentences for a kind without a name),
+    R-SIG-051 (the example; the table row `origin`; the kind is stated where an upload recorded it; "Left out" gains the
+    account's name and the pipeline's claims; the bound on CI claims goes; the sentence on the predicate version; "Built"; the
+    golden files' names), R-SIG-055 (the decoded predicate and the test's description), R-SIG-056 if it words the receipt's
+    origin.
+  - docs/spec/storage.md: R-STOR-016 and R-STOR-007 (`by` is null for a caller who is not internal). docs/spec/api-and-ui.md:
+    Q-UI-1452 (the main installation's outside callers too), the block near line 31010 on how a file's page names a person,
+    R-API-058 (the third class of metadata members).
+  - docs/spec/bastion.md: R-BAS-106 (the origin row says null; the row `uploader`; the anonymous answer carries no name already;
+    a decoded receipt's kind is nulled too, so a Bastion's receipt details read "Uploaded" while the receipt's bytes state the
+    kind).
+  - docs/spec/formats/maven.md R-MVN-009 and R-MVN-021; docs/spec/formats/ansible.md R-ANS-009; docs/spec/formats/vsx.md line
+    865, and one sentence each on for whom at R-VSX-034, Q-VSX-29 and Q-VSX-103. docs/spec/authorization.md R-AUTHZ-030 only if
+    SRL-ACTORNAMES-1 added there a list of what an internal subject is shown.
+  - Security pages: docs/security/visibility.md, "Who reads what": who uploaded, beside the rule SRL-ACTORNAMES-1 writes, and
+    one sentence on the name of a Hugging Face model created without an organization; docs/security/huggingface.md: the same
+    sentence; docs/security/artifact-signatures.md: the section on Quader's own signature (lines 162, 163, 179) and H-1187 (line
+    418), a receipt states the kind of account, not the uploader or a pipeline's claims; docs/security/bastion.md: what the
+    strip removes, and that a receipt's details there read "Uploaded" while its bytes state the kind; docs/security/npm.md: a
+    new gap in "What this does not cover", a local npm repository's package document names the publishing account to every
+    reader.
+  - Developer pages: docs/developer/signatures.md (line 42 and the receipt), http-api.md (line 271, the origin; the item
+    description), files.md, maven.md, formats.md (the new field of `ViewData`), database.md if it describes `SigningAttestItem`.
+  - Manual: docs/manual/security/signatures.md (line 25 on the origin, line 72 "when and from whom"), docs/manual/formats/vsx.md
+    line 64, docs/manual/formats/maven.md line 119, docs/manual/administer/sign-in-and-identity.md near line 202 (one sentence:
+    an external user is not shown who uploaded), docs/manual/reference/api.md if it names these members.
+  - The commit's body and the report to the owner say in one sentence that npm's publisher is still shown and follows in
+    SRL-ORIGIN-2.
+- **Depends on / collides with, by its decider:** SRL-UPSTREAMADDR-1 changes the same functions and lands first: `DescribeItem`
+  (internal/api/edge/links.go), `signatureOrigin`, `repositorySignatures`, `fileSignatureReport`
+  (internal/api/v1/signatures_views.go), `GetItem` (items_api.go), the three deploy answers (internal/api/rawfiles/handler.go,
+  sidecar.go), `originOf` (internal/signing/attest/attest.go), signing_attest.sql, api/openapi.yaml. How it will have changed
+  their signatures and the schema is not verified. Not side by side with SRL-ACTORNAMES-1
+  (internal/api/v1/malware_controller_api.go where `internalCaller` lives, the signature screens, api/openapi.yaml),
+  SRL-FILEDETAIL-1 (items_api.go, the file detail's fakes) and SRL-CURSOR-1 (`ListAnsibleImportTasks`). SRL-ORIGIN-2 follows it
+  and closes the gap this package writes into docs/security/npm.md.
+- **What a user or administrator notices:**
+  - Anonymous visitors, external users, tokens of a public CI and requests through a Bastion read "Uploaded" and the time where
+    a version's or a file's Signatures section, or a VS Code extension's page, said "Uploaded by …". A file's Details show when
+    it was created and last changed, without a name. A Maven snapshot's earlier builds show no column "Deployed by". Signed-in
+    internal users, service accounts and private CI see these pages as before.
+  - At the main installation the details of Quader's receipt say for every reader "Uploaded by a user", "Uploaded by a service
+    account" or "Uploaded by a CI job", and "Uploaded" where no kind was recorded. At a Bastion they read "Uploaded". A
+    downloaded receipt states the kind of account wherever it is fetched, and no longer the account's name or the pipeline's
+    project, branch, commit, workflow and login.
+  - A local npm repository still names the publishing account to every reader until SRL-ORIGIN-2 lands.
+- **Lands after:** SRL-UPSTREAMADDR-1
+- **Shares files with** (not built side by side): SRL-ACTORNAMES-1, SRL-FILEDETAIL-1, SRL-CURSOR-1
+- **Decisions** (the first is the owner's; the others were made by the deciding agent and checked by a second reader; each
+  becomes a decision block of the specification):
+
+  **SR-226** (holds differently): The description of a file and the origin of its signatures name the uploader to every reader
+
+  | Option | What | Effect | For | Against |
+  |---|---|---|---|---|
+  | (a) Every reader of the file, as today | Nothing changes; the documentation says it plainly. | Anonymous visitors of a public repository read account names and pipeline paths. | No work. A customer who verifies a receipt reads which pipeline built the artifact. | Account names and pipeline paths go to anonymous visitors of a public repository, while a Bastion's pages already leave them out. |
+  | (b) Only people of the company (recommended) | Signed-in internal users, service accounts and private CI see "Uploaded by …"; anonymous visitors, external users, public CI and requests through a Bastion see "Uploaded" and the time. | The receipt says for every reader only that it was an upload, by which kind of account, and when, because one signed document cannot differ per reader. | Matches what a Bastion's pages do and what the malware and key answers will do. A publisher who wants to show provenance to the outside signs in CI. | Changes what the signed receipt states and so narrows Q-SIG-11 and Q-SIG-12. |
+  | (c) Hide on the pages and in the API, leave the receipt | Outside callers lose the names on the pages and in the API; the receipt stays as it is. | Whoever fetches the receipt still reads the names. | Cheapest. | Whoever fetches the receipt still reads the names. |
+
+  **Decided by the owner on 2026-12-23:** "Option b". Only the people of the company see who uploaded a file. It narrows two
+  decisions of his of 2026-11-21: Q-SIG-11 (a signed receipt per artifact states the origin; now by the kind of account) and
+  Q-SIG-12 (Quader records who uploaded and shows it as origin; now to internal callers).
+
+  **Checked in the code by the decider and a second reader** (at `00334fb3c6`; nothing was built or run): `internalCaller` has
+  one caller today and none of the six packages of the settled point 4 has landed. `DescribeItem` has four callers, each with
+  the request at hand; `Stamp.by` is required and nullable already. `artifact_origins` is read in two places, `signatureOrigin`
+  and `SigningAttestItem`. The recorded kind is the audit actor's (`edge.ActorFrom`, `caller.PrincipalKind`). A receipt reaches
+  a reader four ways: `GetAttestation`, `GetSignatureObject`, an image's referrer, and a Bastion (R-SIG-054, R-BAS-053). Places
+  that name no uploader: the folder listing (`Child`), the file search, package and version lists (`arrivedBy` is a word), the
+  Terraform and NuGet rows (`PublishedBy` is stored and not served), the Galaxy protocol's own task document, hex, pub, cargo
+  and RubyGems documents. The audit views need `audit:read`, the usage views `usage:read` or the project Owner role.
+
+  **Not verified:** that a declaration `action: read` admits an anonymous caller on a public repository (taken from the
+  declarations); that a Maven version's document with `earlierBuilds` is part of a Bastion's catalogue; whether an item can lack
+  its origin row because the signature service is not configured; whether `ErrTooLarge` of the statement can still occur without
+  the CI claims. Webhook deliveries, e-mails, the support bundle and the command line were not traced for the uploader's name.
+  Line numbers under docs/ may move with earlier landings.
+
+  **A service account counts as a person of the company**
+
+  | Option | For | Against |
+  |---|---|---|
+  | Yes, as every internal subject | The option's own words name service accounts. `Subject.Internal()` already counts a technical token of the instance, a project or a repository (R-AUTHZ-030). | A technical token reads the names of every repository it can read (the known breadth of H-1052). |
+  | Only users | Tighter. | Against the words of the option the owner chose, and a second audience rule. |
+
+  **Chosen:** Yes, as every internal subject. It stands in the option the owner chose on 2026-12-23, so it is his.
+
+  **Why:** The code's existing rule says the same.
+
+  **What private CI and public CI mean in the code**
+
+  | Option | For | Against |
+  |---|---|---|
+  | The CI rule of `Subject.Internal()` | The existing rule: a token of an issuer that is not public, with a contribution whose writer is internal and that is unbound or bound to an active internal user (`ciInternal`, Q-AUTHZ-268, Q-AUTHZ-423). | A job on a private issuer that an external user started is outside, which the short word "private CI" does not say. |
+  | The issuer's public flag alone | Easy to explain. | A second rule beside the one the levels use, and it would name people to a job an external user started. |
+
+  **Chosen:** The CI rule of `Subject.Internal()`.
+
+  **Why:** The settled point 4 asks for the one existing test. Public CI is a token whose bundle has `PublicIssuer` set. A
+  private issuer's token bound only to an external user counts as outside.
+
+  **The audience test and where it lives**
+
+  | Option | For | Against |
+  |---|---|---|
+  | `edge.InternalCaller`, with v1's `internalCaller` calling it | One body, reachable from internal/api/rawfiles. The six packages of point 4 keep the name they call. | One function moves. |
+  | Copy the two lines into rawfiles | No move. | A second helper, which the plan forbids. |
+  | A method on `authz.Subject` using `Subject.Bastion` | Reachable from format code too. | `Subject.Bastion` and the recognition in the context differ in two cases, so it would change what Q-MAL-131 built. |
+
+  **Chosen:** `edge.InternalCaller`, with v1's `internalCaller` calling it.
+
+  **Why:** The same rule and the same body for every caller in this package. Format code does not need it here, because npm is a
+  package of its own.
+
+  **What a request through a Bastion gets**
+
+  | Option | For | Against |
+  |---|---|---|
+  | Never a name | `internalCaller` is false for a recognized forward whoever the caller is. The catalogue is rendered as anonymous and the strip holds it a second time. The receipt a Bastion passes on states the kind only. | An internal user who signs in at a Bastion reads less than at the main installation. |
+  | Names to an internal user also through a Bastion | The same person reads the same everywhere. | Against the owner's rule that a Bastion reveals nothing internal, and against the option he chose. |
+
+  **Chosen:** Never a name.
+
+  **Why:** It is in the option he chose and it is what the existing test does.
+
+  **A withheld member: null or absent**
+
+  | Option | For | Against |
+  |---|---|---|
+  | Null and required | The settled point 4. The generator writes an optional member with omitempty, so only a required member can be null. One reading for a client: null means none or not shown. | `SignatureOrigin` gains required members; the web fakes and the Bastion's strip follow. |
+  | Absent | No schema change; the Bastion's strip does this today. | Against point 4, which corrected two groups that had chosen it. |
+
+  **Chosen:** Null and required, for `upstreamUrl` of the same object too.
+
+  **Why:** One convention across the six packages and this one. `Stamp.by` is that already. In a version's format metadata a
+  replaced member stays in the metadata's own convention: a member that does not apply is absent.
+
+  **The kind of account in the receipt: its values and the predicate's shape**
+
+  | Option | For | Against |
+  |---|---|---|
+  | `origin.principalKind` with user, service_account, ci, anonymous, left out where no kind was recorded | The same word as the API's member. A closed set a verifier's policy can test. `break_glass` is written as `user`, so the receipt does not tell that the emergency administrator uploaded. | The object `principal` goes, a change of shape. |
+  | Keep `origin.principal` with `kind` only | Smallest change. | An object named for an identity that holds none; it reads as if a name were missing. |
+  | The recorded kind as it is | No mapping. | Publishes `break_glass`, a fact about how the installation is run. |
+
+  **Chosen:** `origin.principalKind` with user, service_account, ci, anonymous, left out where no kind was recorded.
+
+  **Why:** The words of the option the owner chose are "by which kind of account". The values are the kinds that can upload: the
+  certificate, link, system and Bastion subjects of `caller.PrincipalKind` only read. A receipt is signed, so it states no kind
+  that nobody recorded: `anonymous` for a file a signed-in user copied would be a false statement.
+
+  **The predicate type after the change**
+
+  | Option | For | Against |
+  |---|---|---|
+  | Stays receipt v1 | No installation is in use and nothing was released as stable. A v2 would be a version switch only older receipts need (the stage rule, Q-ARCH-340). | R-SIG-051 says a removed field is v2; that sentence is amended to count from the first stable release. |
+  | Becomes v2 | Follows R-SIG-051's own rule. | The verify command of the client setup, the referrer's annotation and the stored rows change for nobody's benefit. |
+
+  **Chosen:** Stays receipt v1.
+
+  **Why:** Pre-alpha: the format changes in place, and the spec, the docs and the tests change with it.
+
+  **Receipts that are already signed and stored**
+
+  | Option | For | Against |
+  |---|---|---|
+  | Left as they are | No migration of stored data (the stage rule). SRL-UPSTREAMADDR-1 decided the same for the address. The decoded member in the API shows no name even for an old receipt, because `Read` no longer knows the members. | The bytes of an old receipt still state the name and the claims to who fetches it, until it is made again (a changed malware state, a new identity, an overwrite). |
+  | Re-sign all by discovery | No old receipt stays. | Needs a column for the predicate's revision and a discovery rule: a migration path only old data needs. |
+  | Stop serving old receipts | No name leaves. | The job cannot tell an old receipt without the same column. |
+
+  **Chosen:** Left as they are.
+
+  **Why:** No installation is in use. A verifier of an old receipt sees it verify as before with its old content. An operator
+  who wants none left changes the signing identity, which makes every receipt again (R-SIG-053). No gap entry and no test is
+  written for it: both would describe only an older version. The owner is told in the report that receipts his installation
+  issued before keep the names until they are made again.
+
+  **Whether an outside caller's page shows the kind of account**
+
+  | Option | For | Against |
+  |---|---|---|
+  | No: `principalKind` is null in the origin of the signatures answers | The words of the option the owner chose: outside callers see "Uploaded" and the time. The screen has this sentence already. | The receipt's details on the same page say the kind. |
+  | Yes, as the receipt does | One statement on the page. | More than the option he chose, and an installation that signs no receipts would publish the kind for no reason. |
+
+  **Chosen:** No: `principalKind` is null in the origin of the signatures answers.
+
+  **Why:** His rule is built as written. The receipt's own details show what the receipt says, to everyone at the main
+  installation.
+
+  **The answer of a deploy**
+
+  | Option | For | Against |
+  |---|---|---|
+  | The same rule as the description | One document, one rule. Internal deployers see no change. | An external deployer reads `by: null` for its own upload. |
+  | Always null | No audience needed in rawfiles. | The same internal caller would read two different descriptions of one file. |
+  | Always named | A deployer knows who it is. | An overwrite by an external user would answer the first uploader's name in `created.by`. |
+
+  **Chosen:** The same rule as the description.
+
+  **Why:** No exception for a caller's own name either: one rule is easier to hold than a comparison of names in every answer.
+
+  **Format metadata that names who uploaded (Maven's earlier builds)**
+
+  | Option | For | Against |
+  |---|---|---|
+  | `ViewData.OutsideMetadata`: the format gives the member as an outside caller reads it, the view service picks | Typed, a few lines, beside the two existing classes (wiki and content members). The zero value of the scope is the outside caller. | A third class of metadata members to know. |
+  | Tell the format's adapter who asks | No second copy of the member. | The audience would enter every format's view code; the adapters know no caller today. |
+  | Drop `uploader` for everyone | Simplest. | Internal users lose "Deployed by", which the owner's option keeps for them. |
+
+  **Chosen:** `ViewData.OutsideMetadata`: the format gives the member as an outside caller reads it, the view service picks.
+
+  **Why:** The decision stays in the view service, where the caller's other reads are decided. No kit check is added: one format
+  uses it, and its unit test holds it.
+
+  **`createdBy` of an Ansible import task**
+
+  | Option | For | Against |
+  |---|---|---|
+  | Null unless the caller is internal | It says who published, by the principal's id; the same fact under the same rule. The review named it with this finding. | An id names nobody by itself. |
+  | Remove the member | No screen reads it. | An internal script loses who published. |
+  | Leave it | No work. | An id still links every upload of one account for an outside reader. |
+
+  **Chosen:** Null unless the caller is internal.
+
+  **Why:** One rule for who uploaded, also where it is an id.
+
+  **npm's publisher (`_npmUser`)**
+
+  | Option | For | Against |
+  |---|---|---|
+  | A package of its own, SRL-ORIGIN-2, with the gap written down now | It is one fact in five places (the package document, `maintainers`, the search, the version's metadata, `getNpmVersion`). Hiding two of them while the client's document still names the account would be the option (c) the owner declined. The document is a client's wire format with its own cache key, a virtual merge and an upstream's `_npmUser` that must stay for pnpm's trust policy. | After this package a local npm repository still names the publishing account to every reader. |
+  | Build it here | One landing. | The package grows past a day, and format code needs the audience test in a place this package does not create. |
+  | Leave npm as specified | The ecosystem shows a publisher. | A decision at one format holds for every format (rules.md, section 5). |
+
+  **Chosen:** A package of its own, SRL-ORIGIN-2, with the gap written down now.
+
+  **Why:** npm is the only format that writes the account's name into a client's document as its publisher (`Principal:
+  principalName(rq)` in internal/formats/npm/publish.go). The README of the same document already differs per caller through the
+  rendition key (`#wiki=` in `serveRendering`), which gives SRL-ORIGIN-2 its pattern. This replaces the note of the group's
+  decider that the member belongs in the same package.
+
+  **What stays for every reader**
+
+  | Option | For | Against |
+  |---|---|---|
+  | What a publisher signed, what an upstream states, and a package's own name | A signature's certificate identity travels with the artifact and is what the owner's option points to: who wants to show provenance signs in CI. PyPI's `publisher` statement repeats only what the signed certificate names. VSX's `publishedBy` and a package's authors are the upstream's or the package's own words. A Hugging Face name of the form `<account>/<name>` is the address clients use. | A provenance signature's identity can name a pipeline path, also in the receipt's list of signatures. A model created without an organization names its creator's account. |
+  | Withhold those too | No pipeline path and no account name anywhere. | A reader could no longer verify a publisher's signature, and the fact is in the signature every client fetches; a model could not be fetched by its name. |
+
+  **Chosen:** What a publisher signed, what an upstream states, and a package's own name.
+
+  **Why:** This package withholds what Quader recorded about its own accounts, not what a publisher chose to publish or how a
+  package is called.
+
+  **The Bastion's strip after the change**
+
+  | Option | For | Against |
+  |---|---|---|
+  | Keep it as a second hold: null the three origin members, add `uploader` | A later member of the same name cannot reach a Bastion. Null keeps the document in the main installation's shape now that the members are required. | Two places know the member names. The strip also nulls the kind of a decoded receipt, whose bytes state it. |
+  | Remove the origin rule from the strip | Less code. | The strip is the Bastion's own guarantee (R-BAS-106). |
+
+  **Chosen:** Keep it as a second hold: null the three origin members, add `uploader`.
+
+  **Why:** The strip's own comment gives this reason for members the anonymous answer no longer carries. A special case for the
+  receipt would make the guarantee depend on where an origin stands.
+
+### SRL-ORIGIN-2: The account that published a version of a local npm repository is shown only to people of the company
+
+- **Findings:** SR-226 (the rest: npm's publisher)
+- **Size:** not estimated; it comes with the frame
+- **Wave:** 1
+- **State:** the follow-up of SRL-ORIGIN-1. Its frame (what is built, tests, gate, documentation, decisions) is written after
+  SRL-ORIGIN-1 has landed, because it builds on that package's audience test. Until it lands, a gap in docs/security/npm.md says
+  that a local npm repository's package document names the publishing account to every reader; this package closes it.
+- **Why it is needed:** the owner's answer of 2026-12-23 on SR-226, "Option b" (only the people of the company see who uploaded
+  a file), holds for every format (rules.md, section 5), and npm is the one format that writes the account's name into a
+  client's document as its publisher.
+- **What is known** (read in the code at `00334fb3c6`, nothing run):
+  - The name stands in five places: `_npmUser` and `maintainers` of the package document, the `publisher` of npm's search,
+    `publisher` in the version's metadata, and `publishedBy` of `getNpmVersion`. It is written by `Principal: principalName(rq)`
+    in internal/formats/npm/publish.go.
+  - The full document's README already differs per caller, through the rendition key and the validator (`#wiki=` in
+    `serveRendering`, `membersWiki` for a virtual repository). That is the pattern for a document that differs by audience.
+  - A remote's `_npmUser` is the upstream's and must stay (R-NPM-027). A copy keeps the source's publisher.
+  - Format code has `rq.Subject` but not `edge.InternalCaller`, and `Subject.Bastion` is not the same test as the recognition in
+    the context: the frame decides how the audience reaches the format.
+  - A user's bare name as npm's publisher passes the Bastion's strip today, because `principalRE` matches only values with the
+    prefix `user:`, `sa:`, `ci:` or `bastion:` and `principalName` writes a user's name without one (read, not run). This
+    package closes it at the source.
+- **What the frame states first:** whether npm's client and pnpm's trust policy work without `_npmUser`. pnpm's `trustPolicy`
+  reads `_npmUser.trustedPublisher` and `_npmUser.approver` (R-NPM-027); how it reads a version without the member is not
+  verified. If one of them does not work without it, that goes to the owner as a question of its own.
+- **Lands after:** SRL-ORIGIN-1
+
 ### SRL-COPYREAD-1: A package the remote could not read, and a chart signature that belongs to another chart, can no longer be promoted into a local repository
 
 - **Findings:** SR-235, SR-236
@@ -182,8 +643,8 @@ the final name is:
 - **Docs:** docs/spec/formats/debian.md R-DEB-037, Q-DEB-158 and H-2093 (such a file is not copied into a local); docs/spec/formats/pub.md R-PUB-013, Q-PUB-44 and H-4327; docs/spec/formats/helm.md R-HELM-012 and R-HELM-023; docs/spec/formats/composer.md R-COMPOSER-013, its security notes and the new gap; docs/spec/storage.md Q-STOR-741 (the formats that now hold it, Composer's exception); docs/security/file-transfer.md and docs/security/deb-remote.md; docs/developer/deb.md, pub.md, helm.md, composer.md, properties.md (the new property); the manual's pages on copying and promoting where they list refusals.
 - **Depends on / collides with, by its decider:** After SRF-OWN-1 (internal/formats/helm/upload_prov.go, internal/formathost/copy.go and the kit's check 27, which decide the same copies). Not beside SRF-MEM-1 if it charges the fill's reads in internal/formats/deb/remote_fill.go (its file list was not read). SRF-COPY-1 changes internal/files/copy.go and no copier: no collision. The packages other groups cut for SR-102 (internal/formats/helm/remote_fill.go, copy.go) and SR-114 change the same copiers: not side by side. SRF-ZIP-1 and SRF-COMPOSER-1 are not needed, since Composer gets no code.
 - **What a user or administrator notices:** Promoting a Debian package or a pub archive that Quader could not read, or a chart whose provenance file belongs to another chart, is refused with a sentence that says why. The remotes keep serving these files, and Composer promotion is unchanged.
-- **Lands after:** SRF-OWN-1, SRL-COPYMARK-1, SRL-HELMFILL-1
-- **Shares files with** (not built side by side): SRF-MEM-1, SRL-FORMS-1
+- **Lands after:** SRL-COPYMARK-1, SRL-HELMFILL-1
+- **Shares files with** (not built side by side): SRL-FORMS-1
 - **Settled across the groups (this holds where it differs from the points above):** No merge. Settled between groups: it builds on SRL-COPYMARK-1's mark and refusal. Debian's fill sets deb.unread and pub keeps pub.unread (the settled mark); the refusal is the host's copy hook with the one new copy code, not 422 copy_not_supported per format, so pub's and Debian's OnItemsCopied need no check of their own. Debian's VersionClosure still gives the refusal where the plan or a dry run would otherwise not say it, with the same code. Helm's .prov check stays this package's (it reads bytes at the copy) and answers the same code; it changes storeCopied and completeCopied after SRL-HELMFILL-1 reworked the hook. Composer: the gap only.
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
@@ -248,48 +709,9 @@ Parts of this group that are built in a package of another group's file:
 - `sweeps-scope/SRL-LIMITS-1`: [SRL-LIMITVIEW-1](low-api-n-z.md)
 - `sweeps-scope/SRL-CURSOR-1`: [SRL-CURSOR-1](low-api-n-z.md)
 
-## Not fixed by a change of its own
-
-### SR-226: ask-owner
-
-The description of a file and the origin of its signatures name the uploader to every reader (holds differently).
-
-**Chosen:** No package until the answer. With (b) a package SRL-ORIGIN-1 follows SRL-ADDR-1 in the same functions
-(`DescribeItem`, `signatureOrigin`, `originOf`, the receipt's predicate and R-SIG-051). With (a) the finding closes with one
-sentence in docs/security/visibility.md ("Who reads what") and at R-STOR-016 and R-SIG-010: who uploaded a file is shown to
-every reader of the file.
-
-**Why:** Two of the owner's own lines meet here: the origin is shown and signed (Q-SIG-11, Q-SIG-12), and nothing internal
-leaves through a Bastion. A real fix changes what the signed receipt says, which narrows a decision he made; a fix of the
-screens alone would only look like one.
-
-**The question for the owner:** Who may see who uploaded a file? Today everyone who can read a file sees the uploader's account
-name, and for an upload by a CI pipeline the pipeline's project path, branch, commit, workflow and the login of the person who
-started it. On a public repository that includes visitors who are not signed in. Where the installation signs receipts, the same
-facts stand in the signed receipt that every reader can fetch, also through a Bastion, while the Bastion's own pages already
-leave them out. (a) Everyone who may read the file, as today. Nothing changes; the documentation says it plainly. A customer who
-verifies a receipt reads which pipeline built the artifact. (b) Only people of the company: signed-in internal users, service
-accounts and private CI see "Uploaded by ..."; anonymous visitors, external users, public CI and requests through a Bastion see
-"Uploaded" and the time. The receipt then says only that it was an upload, by which kind of account, and when, for every reader,
-because one signed document cannot differ per reader. (c) Hide it on the pages and in the API for outside callers and leave the
-receipt as it is: cheapest, but whoever fetches the receipt still reads the names. Recommended: (b). It matches what a Bastion's
-pages do and what the malware and key answers will do; account names and pipeline paths are the map of who publishes what, and a
-publisher who wants to show provenance to the outside signs in CI.
-
-**Checked in the code by the decider:** The code is as reported: `DescribeItem` fills `created.by` and `modified.by`
-(links.go:138-139), `signatureOrigin` fills `principalKind`, `principalName` and `ci` (signatures_views.go:274-287,
-`originCIRep` with actor login, workflow, repository path, commit, ref) for every reader. What the report and the pre-assessment
-did not see: the same facts are published on purpose. By the owner's Q-SIG-12 of 2026-11-21 Quader "records who uploaded, for CI
-the verified claims of the pipeline, and shows it as origin", and by his Q-SIG-11 a signed receipt per artifact states the
-origin (R-SIG-051: `origin.principal` with kind and name, `origin.ci` with the claims; `originOf`,
-internal/signing/attest/attest.go:487-494). The receipt is served to every reader of the artifact, as an API object and as an
-OCI referrer, and a Bastion passes it on (docs/spec/bastion.md:3876-3879). So hiding the names in the JSON answers alone leaves
-them one fetch away on an installation that signs, and taking them out of the receipt narrows Q-SIG-11. On the other side stand
-the Bastion strip (R-BAS-106, which removes exactly these members from a Bastion's pages) and the owner's rule that a Bastion
-reveals nothing internal. The UI copes with a missing name (file-view.ts:91, `originWords`). npm's packument names the publisher
-as `_npmUser` by docs/spec/formats/npm.md:596; not part of this finding.
-
 ## Notes
+
+The question named below was answered by the owner on 2026-12-23; the package's section holds the answer.
 
 The decider: Read at 49a4e7d59a in the landing-sr worktree; nothing was built, run or written, so run times are expectations.
 Verdicts: nine findings are fixed in five packages (SRL-ADDR-1, SRL-NAMES-1, SRL-LIMITS-1, SRL-CURSOR-1, SRL-COPY-1; four M, one

@@ -253,7 +253,6 @@ the final name is:
 - **Docs:** docs/spec/signatures.md R-SIG-031 (decided as deploy or delete on the version's archive and the collection's ownership) and the API table row of the two operations, with a decision entry for 'in the store's transaction, claiming nothing'; docs/security/ansible.md ('What the management API adds'); docs/manual/formats/ansible-collections.md (who may add or remove a signature); api/openapi.yaml. For SR-082: docs/spec/formats/ansible.md R-ANS-009 and a gap entry there, the paragraph on import tasks and 'What this does not cover' of docs/security/ansible.md.
 - **Depends on / collides with, by its decider:** Best after SRF-OWN-1 (queued), which states the same rule for commits and copies; no shared file (SRF-OWN-1: internal/formathost/copy.go, the formats' hooks and copy files, formattest). SRF-TEXT-1 (in work) changes internal/signatures/scheme, not the Ansible store.
 - **What a user or administrator notices:** A person or CI token that may deploy or delete in an Ansible repository but does not own the collection can no longer add or remove a version's signature (403). A separate signing account needs manage or ownership of the collection.
-- **Lands after:** SRF-OWN-1
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-081** (holds as reported): Posting or removing an Ansible version's signature skips the package ownership rule

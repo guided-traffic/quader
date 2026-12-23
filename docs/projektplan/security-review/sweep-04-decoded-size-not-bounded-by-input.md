@@ -377,6 +377,11 @@ The duplicate check's note: Both rest on the one missing count bound of `version
 
 - **Severity / CWE:** Low / CWE-770
 - **Status:** Confirmed (read: `readAuditBody`, the slot comment, H-301; the sizes are computed, not measured)
+- **Fixed:** 2026-12-23, with SR-014, by the change "unpublishing an npm version checks the caller's permission before it reads
+  the request" (package SRF-NPM-1; R-NPM-017): the names and versions of an audit body are counted while it is read (100,000
+  names, 500,000 versions, 64 KiB for one text). Measured by the builder, a body of 17 KB compressed: 259 MiB of heap before, 43
+  MiB after. The four slots together hold about 150 MiB at the default and 900 MiB at the setting's ceiling (derived); H-301
+  states both, and that forwarding an audit also holds the text that is sent on.
 - **Module:** Sweep: What a foreign document decodes to is not bounded by, or charged for, more than its byte size
 - **Location:** `internal/formats/npm/handlers_audit.go:361` (`readAuditBody`: the decode into
   `map[string][]string` at line 398, `auditMaxNames` compared at line 404), `:136` (the slots' figure)

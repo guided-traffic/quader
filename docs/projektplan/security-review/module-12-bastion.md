@@ -47,6 +47,12 @@ secrets on the bastion's disk.
   verified: the memory a replica really uses (nothing was measured), the request-line limit of an ingress in
   front of the Bastion (the Bastion's own listener accepts `server.max_header_bytes`, default 65536), and that
   every format's route on the main installation marks a `404` with a long query as `absent`.
+- **Fixed:** 2026-12-23, by the change "the memory of a Bastion no longer grows with the length of the addresses it is asked
+  for" (package SRF-BASTION-2; R-BAS-020, R-BAS-023, R-BAS-024, R-API-087, Q-BAS-595, Q-BAS-596). All six stores of the Bastion
+  keep the SHA-256 of a key, the forwarded header values in it included, and each store is bounded in bytes as well: 2 KiB for
+  each entry it may hold, which is what the builder measured (the plan said 1 KiB), and at least 1 MiB. An expired "not found"
+  leaves the memory within a minute. Found beside it: a kept address was a piece of the request line and kept the whole line in
+  memory; it is copied now. Not measured: a whole replica under a flood of such requests.
 - **Module:** Bastion
 - **Location:** `internal/bastion/engine/request.go:245` (`newRq`, `q.target = r.RequestURI`),
   `internal/bastion/engine/entries.go:17` (`computeKey`), `internal/bastion/engine/answerstore.go:382`
@@ -146,6 +152,13 @@ secrets on the bastion's disk.
 
 - **Severity / CWE:** Medium / CWE-770 (allocation of resources without limits)
 - **Status:** Confirmed
+- **Fixed:** 2026-12-23, by the change "reading a Bastion's public catalogue costs the main installation no more memory than the
+  answer it sends" (package SRF-BASTION-3; R-BAS-101, Q-BAS-597). The sizes are read first, and only the documents that fit the
+  answer are loaded; the first is always sent. Measured once by the builder, a batch of 5,000 paths over 67 MiB of documents: 72
+  MiB and 1.0 s before, 11 MiB and 0.13 s after. The request's body is charged at five times its length (measured: 4.6 to 5.9
+  times), and a replica without room answers `503 server_busy` after 2 s. What stays is H-4886: with a stolen Bastion token,
+  about forty large answers that are read slowly hold the work memory of a replica of 1 GiB (derived, not run); the plan's
+  follow-up SRF-CATSLOW-1 takes it.
 - **Module:** Bastion
 - **Location:** `internal/api/v1/bastion_catalogue_api.go:108-134` (`BastionCatalogueDocuments`),
   `internal/bastionmain/catalogue/store.go:414-424` (`(*DB).Documents`),
@@ -299,6 +312,9 @@ secrets on the bastion's disk.
 
 - **Severity / CWE:** Low / CWE-770 (allocation of resources without limits)
 - **Status:** Confirmed
+- **Fixed:** 2026-12-23, with SR-031, by the change "the memory of a Bastion no longer grows with the length of the addresses it
+  is asked for" (package SRF-BASTION-2): a badge address longer than a catalogue path may be (4,096 bytes) is answered "not
+  found" without a read of the catalogue and is not kept; before, five such requests cost eleven reads.
 - **Module:** Bastion
 - **Location:** `internal/bastion/gui/badges.go:34` (`badgeAddresses = 4096`), `:182-213` (`badgeStates`)
 - **Description:** `badgeStates` keeps the states of a badge's address in `k.states[badgeAddr{...}]`, a map

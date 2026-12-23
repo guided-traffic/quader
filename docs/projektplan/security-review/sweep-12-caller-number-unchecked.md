@@ -263,6 +263,9 @@ whether that feeds a circuit breaker.
 - **Status:** Confirmed by reading for the sum and for the path of a remote's fill into the column.
   Suspicion for the effect: how the failed insert is answered to the client, and whether the fill is
   tried again on every request, was not traced.
+- **Fixed:** 2026-12-23, with SR-011, by the change "pushing a model list reads every model it names once, however often the
+  list names it" (package SRF-OLLAMA-1): the sums stop at the largest number, as the OCI manifest's do. Found beside it: the
+  statement that adds up a model's versions could overflow in the database (`OllamaVersionSizes`); it is mended with it.
 - **Module:** Sweep: A number from a cursor, a query, a header or a file is used in arithmetic or as an index
   without a lower and upper bound
 - **Location:** `internal/formats/ollama/manifest.go:86-95` (`Manifest.ContentSize`), `manifest.go:372-385`

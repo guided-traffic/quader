@@ -174,6 +174,16 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
   the unpacking, the answer, the worker's mapping, the model check of a zip, the combination, the gate).
   Suspicion for clamd's own bounds (`MaxFiles`, `MaxRecursion`): the mapping of its heuristics was read,
   clamd was not run
+- **Fixed:** 2026-12-23, by the change "a model file the malware scanner could not read counts as checked only when its size was
+  the only reason" (package SRF-MALWARE-1; R-MAL-008, R-MAL-044, R-MAL-046, Q-MAL-176, Q-MAL-177). The model check stands in for
+  ClamAV only when the engine stopped at a bound of size (`too_large`, or `limits_exceeded` at `max_file_size`, `max_scan_size`
+  or `max_stream_length`) and only for a file that is a model from its first byte to its last (`Limit.ofSize`,
+  `ModelCheck.Whole`, `torchRecord`); every other bound keeps the file `unscannable`. The builder read the source of 27 PyTorch
+  releases, 1.4.1 to 2.16.0, and ran real files of 2.10 and 2.15. A large entry of a split tar is judged the same way. H-4776 is
+  narrowed: `infected` is recorded at once, `clean` and `unscannable` still wait for the model check. What stays: H-4871 (a
+  large checkpoint that a tool zipped again, one of more than 10,000 storages below 1 GiB, and a record a future PyTorch adds
+  are held until a release) and H-3060 (68 crafted bytes reach `max_scan_size`, and such a file is judged by its structure
+  alone).
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/malware/malware.go:269-270` (`Combine`), `internal/malware/job/job.go:737-741`
   (`work.verdict`: every reason but `encrypted` becomes `limits_exceeded`), `job.go:684-692` (`one`),
@@ -446,6 +456,9 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
   other formats whose first `Spool` stands before their first `Authorize` by a line comparison only
   (`pypi/upload.go`, `go/upload.go`, `composer/upload.go`, `rubygems/push.go`, `conan/upload.go`,
   `huggingface/commit.go`, `npm/deploy.go`, `helm/upload.go`, `helm/upload_prov.go`).
+- **Fixed:** 2026-12-23, with SR-019, by the changes "a package is stored only after the permission on its own name was decided"
+  and "an RPM package whose architecture would hide its name from the permission check is refused" (package SRF-HOST-1):
+  properties sent with an upload are decided on the package and path that are stored, before anything is written.
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/formathost/properties.go:36-70` (`readProperties`, the fallback at line 60-62);
   `internal/formathost/ingest.go:85-90` (`ingestor.Spool` decides the properties before the body);

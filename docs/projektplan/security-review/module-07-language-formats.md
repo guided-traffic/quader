@@ -40,6 +40,9 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
 - **Severity / CWE:** Medium / CWE-770 (with CWE-407)
 - **Status:** Confirmed (static trace from the route to the loop; the heap figure is an estimate, not measured;
   whether a central admission or rate limit bounds parallel requests of this route was not verified)
+- **Fixed:** 2026-12-23, by the change "unpublishing an npm version checks the caller's permission before it reads the request"
+  (package SRF-NPM-1; R-NPM-026, R-NPM-038, R-NPM-044, Q-NPM-137, Q-NPM-138, Q-NPM-139). The permission, the revision and the
+  package are decided before the body is read; the body is read version by version, holds at most 100,000 and none twice (400).
 - **Module:** Language formats
 - **Location:** `internal/formats/npm/handlers_unpublish.go:226` (`versionsOfBody`),
   `internal/formats/npm/handlers_unpublish.go:38` (`handleUnpublishPut`, the `pick` closure),
@@ -218,6 +221,10 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
   entry, one row per npm version, one audit event per version a later document no longer lists. Not verified:
   the figures (estimated from the smallest entry, not measured), whether a statement timeout, the memory guard
   of R-ARCH-005 or a quota ends such a fill first, and how many fills of different packages run at once
+- **Partly fixed:** 2026-12-23, its npm half, by the change "unpublishing an npm version checks the caller's permission before
+  it reads the request" (package SRF-NPM-1; R-NPM-024): a remote refuses a package document of more than 50,000 versions, and
+  versions a later document no longer lists are recorded as one audit event when there are more than a hundred. Left: the PyPI
+  half, which the plan's package SRF-LISTS-1 takes.
 - **Module:** Language formats
 - **Location:** `internal/formats/npm/remote/check.go:182` (`readVersions`: no bound on the entries),
   `internal/formats/npm/remote.go:122` (`PrepareFill`: one mapping per version),

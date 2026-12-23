@@ -166,6 +166,9 @@ credential readable through the API; mass assignment in PATCH; check and act apa
 - **Severity / CWE:** Low / CWE-204
 - **Status:** Confirmed (static trace: stage `noCredential`, declaration `public: true`, handler order; the
   text of the two answers was read, the HTTP answers were not produced)
+- **Fixed:** 2026-12-23, by the change "without signing in, nobody can find out which project keys exist or read the names of a
+  public project's Owners" (package SRL-PROJECTREAD-1; R-AUTHZ-026, R-API-047, Q-AUTHZ-469). While nothing is public an
+  anonymous caller is answered 401 before the project is looked up, for the project and for its storage quota.
 - **Module:** Authorization core
 - **Location:** `internal/api/v1/projects_api.go:526-541` (`GetProject`: `svc.Get` at 530, `anonymousGate` at 534),
   `internal/api/v1/repositories_api.go:81-90` (`anonymousGate`), `internal/app/wire_authz.go:97-107`
@@ -542,6 +545,11 @@ from the other module; take over the `quotaProject` -> `svc.Get` trace of the qu
 
 - **Severity / CWE:** Low / CWE-200 (exposure of information), CWE-203 (enumeration of valid account names)
 - **Status:** Confirmed
+- **Fixed:** 2026-12-23, with SR-071, by the change "without signing in, nobody can find out which project keys exist or read
+  the names of a public project's Owners" (package SRL-PROJECTREAD-1; R-AUTHZ-026, R-AUTHZ-035, R-UI-020, R-TFP-013,
+  Q-AUTHZ-469, Q-AUTHZ-470, Q-UI-323). The Owners, the creator and the last editor are shown to people of the company at the
+  main installation's own door, to the project's members and to a holder of `projects:read`; everyone else gets `null`. The
+  owner released the change of the screen on 2026-12-23 ("Vorschau Projektnamen freigeben").
 - **Module:** Authorization core
 - **Location:** `internal/api/v1/projects_api.go:50-62` (`toProject`), `:98-157` (`ListProjects`),
   `:526-561` (`GetProject`), `:195-206` (`levelAdmits`), `:220-228` (`projectSight.listed`);

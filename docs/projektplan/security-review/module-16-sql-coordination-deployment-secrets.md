@@ -508,6 +508,15 @@ R-AUTHZ-016 and the note that round 1 of module 10 listed the trash routes' deci
 - **Status:** Confirmed for the configuration as it is written. Not verified: how Renovate treats a group
   branch that holds both automerging and non-automerging updates (the group "non-major dependencies" may
   hold npm updates); the group "Go version" holds only automerging rules.
+- **Fixed:** 2026-12-23, by the changes "an update of a Go module or a GitHub Action is merged only once the version is seven
+  days old", "a new Go version and a new tool or container image of the build are taken only once they are seven days old" and
+  "images without a release date, the base of the release image among them, keep being updated without a wait" (package
+  SRL-RENOVATE-1; ADR-130, H-578, H-4263). By the owner's three answers of 2026-12-23: "SR-186: 7 Tage für Go-Module und GitHub
+  Actions"; "Ja, 7 Tage auch für Go-Version und versions.env Pins"; and "Option A" for the pins without a release date, which
+  move as before. Of the 71 images, 30 have a date Renovate can read and wait seven days; 41 have none, the release image's base
+  among them (counted by the builder). The two PostgreSQL images are updated together in a pull request of their own. Two unit
+  tests hold the rules (`internal/tools/ciworkflows/renovateage_test.go`). What stays is H-4881: a bad version nobody reports
+  within seven days, a backdated one, the 41 images, and security fixes of an action or of Go, which wait as well.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:**
   - `renovate.json` (rule "Go modules: automerge minor and patch updates after CI passes":

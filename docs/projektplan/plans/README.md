@@ -6,7 +6,8 @@ record of what was built is in the git history of the former `promt.md` and in t
 
 | File | What is open |
 |---|---|
-| [security-fixes-plan.md](security-fixes-plan.md), [security-fixes/](security-fixes/) | The fixes of the security review's 58 Medium findings: planned on 2026-12-23 by ten planners that traced each finding in the code, 49 packages, about 52 builder-days, with 50 Low and Info findings as riders; nothing built; one question for the owner (SR-038, a name claim's reach) |
+| [security-fixes-plan.md](security-fixes-plan.md), [security-fixes/](security-fixes/) | The fixes of the security review: the 58 Medium findings in 49 packages with 50 Low and Info findings as riders, the 154 Low findings no package took (137 fixed in 92 packages), and the follow-ups the builders reported; the queues run since 2026-12-23, 30 packages have landed; no question for the owner |
+| [icon-plan.md](icon-plan.md) | Pictures for users, projects and repositories, with a crop tool in the browser: planned on 2026-12-23 by the owner's order of that day, three packages ICON-1 to ICON-3; ICON-1 in work; one question for the owner before ICON-3 (where a repository's picture stands in the lists) |
 | [w42-plan.md](w42-plan.md) | Microsoft updates for isolated Windows Servers, parked until the owner's go |
 | [decisions-queue.md](decisions-queue.md) | The decision queue of the class B gaps; its decided positions are built |
 | [decisions-13-plus.md](decisions-13-plus.md) | The screen of positions #13 to #53: ten parked features |

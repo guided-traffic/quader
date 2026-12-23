@@ -182,7 +182,7 @@ the final name is:
 - **Docs:** docs/spec/backup-and-restore.md (R-BAK-027 with the decision block, H-48), docs/spec/ha-and-helm.md (R-HA-060 where it shows a recipient), docs/security/backup-and-restore.md, docs/manual/operate/protect-backups.md (age-keygen -pq, the needed age release, the new example), docs/manual/reference/configuration.md and helm-values.md (generated), docs/developer/backup.md.
 - **Depends on / collides with, by its decider:** After SRL-BACKUP-1 (the same pages docs/security/backup-and-restore.md and docs/spec/backup-and-restore.md, the same integration area). Not side by side with SRF-BAK-2 for the same reason.
 - **What a user or administrator notices:** Whoever sets backup recipients makes the key with age-keygen -pq (age 1.3 or newer) and enters a public key of about 2,000 characters. An X25519 recipient or identity is refused at start with a sentence that says what to do.
-- **Shares files with** (not built side by side): SRL-BAKTABLE-1, SRF-BAK-2, SRL-STORE-1, SRL-TERMINAL-1, SRL-CHARTKEYS-1, SRL-ANALYSIS-1
+- **Shares files with** (not built side by side): SRL-BAKTABLE-1, SRF-BAK-2, SRL-STORE-1, SRL-TERMINAL-1, SRL-CHARTKEYS-1, SRL-ANALYSIS-1, SRL-SIGNKEY-1
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-161** (holds as reported): Backup encryption accepts only classical X25519 age recipients although the linked age release has a hybrid one
@@ -232,7 +232,7 @@ the final name is:
 - **Docs:** docs/security/backup-and-restore.md (What a restore trusts: the row on a changed table file says where the read stops), docs/spec/backup-and-restore.md (R-BAK-003 or R-BAK-020: a file is read up to the manifest's size; R-BAK-006 'Existing objects'; H-558: the existence check by size; H-46: the size of an unsigned backup is the forger's), docs/developer/backup.md, docs/spec/architecture.md where R-ARCH-028 lists the exceptions.
 - **Depends on / collides with, by its decider:** SRF-BAK-2 (create/preflight.go, restore/restore.go) and SRF-PANIC-1 (backup/verify/verify.go, restore/blobs.go) work in the same tree and area in other files: not side by side with them, the later landing rebases the shared pages. SRF-IMG-1 removes its own line of internal/archtest/decoders.go: the later landing rebases.
 - **What a user or administrator notices:** A restore, or a key check before it, stops at an inflated table file at once and names the file. Nothing changes for a genuine backup.
-- **Shares files with** (not built side by side): SRF-BAK-2, SRF-PANIC-1, SRF-IMG-1, SRL-BAKENC-1
+- **Shares files with** (not built side by side): SRF-BAK-2, SRF-PANIC-1, SRL-BAKENC-1
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-159** (holds differently): A restore decompresses table files from the backup target without a bound on the decompressed size

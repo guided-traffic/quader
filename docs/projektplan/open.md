@@ -17,18 +17,22 @@ then on.
 builder: a hit would mean the flaw was used or tried; the new trigger refuses new rows only). It needs a query in his database,
 so it is named to him first.
 
-**Planned on 2026-12-23** (the owner: "Lass uns gleich
-die nächsten Finding-fixes planen"): [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49
-packages (about 52 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds.
-Its queue runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at
-effort high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); twenty-one packages have landed, three are in
-work. Their options are decided before a builder starts, by his word of the same day ("Versuche die richtige Option für unsere
-Software selbstständig zu finden, wenn es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on the model he
-named for deciding, built by one on the model he named for building ([the decisions](plans/security-fixes-plan.md#the-decisions)); no
-question of the Medium findings waits for him. **The 154 Low findings no package took** were assessed by one agent and decided by a
-second on 2026-12-23, by his word of that day: 134 are fixed, in 88 packages of [the plan](plans/security-fixes-plan.md#the-low-findings),
-built as slots come free; 11 are documented, 5 ride with a queued package, 1 falls (SR-241), and 3 were questions for him, which
-he answered the same day (SRL-ORIGIN-1, SRL-SIGNKEY-1, SRL-RENOVATE-1).
+**Planned on 2026-12-23** (the owner: "Lass uns gleich die nächsten Finding-fixes planen"):
+[plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49 packages (about 52
+builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds. Its queue
+runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at effort
+high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); thirty packages have
+landed, two are in work. Their options are decided before a builder starts, by his word of the same day ("Versuche die richtige
+Option für unsere Software selbstständig zu finden, wenn es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an
+agent on the model he named for deciding, built by one on the model he named for building ([the
+decisions](plans/security-fixes-plan.md#the-decisions)); no question of the Medium findings waits for him. **The 154 Low
+findings no package took** were assessed by one agent and decided by a second on 2026-12-23, by his word of that day: 137 are
+fixed, in 92 packages of [the plan](plans/security-fixes-plan.md#the-low-findings), built as slots come free, three of them
+landed; 11 are documented, 5 ride with a queued package and 1 falls (SR-241). No question of them is open; his answers of
+2026-12-23: SR-226 "Option b" (SRL-ORIGIN-1, SRL-ORIGIN-2), SR-145 "Option A passt für mich" (SRL-SIGNKEY-1), SR-186 "7 Tage für
+Go-Module und GitHub Actions", "Ja, 7 Tage auch für Go-Version und versions.env Pins" and "Option A" for the pins without a
+release date (SRL-RENOVATE-1, landed); he released SRL-PROJECTREAD-1's screens with "Vorschau Projektnamen freigeben". npm's
+publisher is still shown after SRL-ORIGIN-1 until SRL-ORIGIN-2 lands, whose frame is written then.
 Then, in order:
 
 - **KEY-LIST** (the owner, 2026-12-23: "KEY-LIST soll in der nächsten Session umgesetzt werden"): a backup asks only for the keys it needs.
@@ -58,6 +62,9 @@ Then, in order:
   from 00351; unused below those:
   Q-ARCH-1520, 1521, 1525 and 1527, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712,
   H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4743, H-4745, H-4746, H-4748, H-4741, H-4752, Q-OCI-363, Q-ARCH-1552, Q-ARCH-1553, Q-ARCH-1547, Q-ARCH-1538, Q-ARCH-1540, Q-DEB-304, Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
+  What the security fixes and the pictures' plan took or left free since stands in
+  [security-fixes-plan.md](plans/security-fixes-plan.md#in-work) and [icon-plan.md](plans/icon-plan.md); the next free `H-` is
+  H-4917.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -229,6 +236,14 @@ Then, in order:
    kann es abgeschaltet werden. Default ist natütlich ein"). The owner raised his workers' limit to 1Gi for it. **Left:** the memory
    of a `mirror` slot is measured on an npm pass alone, and a Debian pass now parses an index while it stores packages (to measure);
    image scanning's 512 MiB in a worker is not in the check; a run on a cluster with a real rollout.
+
+9. **Pictures for projects and repositories, and a crop tool** ([plans/icon-plan.md](plans/icon-plan.md), ordered by the owner
+   on 2026-12-23: "Mir fällt gerade auf, das wir aktuell nur für User einen Foto-Upload haben. Das soll in Zukunft aber auch für
+   Projekte und Repositories möglich sein … Diese Freiheit das noch nach dem Upload im Browser zu tun finde ich super
+   hilfreich."): one dialog to choose, move and zoom a picture for a user, a project and a repository, and the cut can be
+   changed later. Three packages; ICON-1 (the server) is in work since 2026-12-23. ICON-2 (the dialog and the user's avatar)
+   starts from ICON-1's first commit and is pushed with it; ICON-3 (projects and repositories in the UI) waits for his answer
+   (section 4).
 
 **The session before.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
 wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; v0.371.0). In this order:
@@ -2638,10 +2653,21 @@ Open since 2026-12-23:
 - **Before SRL-SIGNKEY-1 lands** (his answer to SR-145 on 2026-12-23, "Option A passt für mich": Quader's own signing identity
   is ECDSA P-256 or P-384 only): whether his installation holds an RSA signing identity. A stored RSA identity is not migrated
   and signs nothing afterwards; his values name none, and one made in the UI stands in the database, which only he reads.
+- **The preview of one label** (SRF-EROFS-2): a scan that fails because a layer's bytes differ from what the image names says "A
+  layer's bytes are not the ones the image names"; it lands on his word.
+- **The preview of the crop dialog** (ICON-2), which lands on his word, and with it one question: where a repository's own
+  picture stands in the lists, with renders of the three options ([plans/icon-plan.md](plans/icon-plan.md#for-the-owner));
+  recommended: the picture at 32 px with the format's icon as a badge on its corner.
+- **Whether a dated pin waits that `make versions-check` ties to an undated image** (asked on 2026-12-23; `SYFT_VERSION` with
+  `SYFT_IMAGE`, the cert-manager and HAProxy Ingress charts with their images): today such a pull request fails that check for
+  about a week, until the dated half follows ([releasing.md](../developer/releasing.md#renovate)).
 - **The Info findings no package of [the plan](plans/security-fixes-plan.md) takes:** he has said nothing yet.
 
 Acts only he can do:
 
+- **Turning on Dependabot alerts** for the repository on GitHub (off on 2026-12-23): Renovate raises a security update of a
+  GitHub Action from them only, so a security fix of an action waits seven days like every other update (H-4881 of
+  [data-and-secret-flow.md](../security/data-and-secret-flow.md#what-this-does-not-cover)).
 - **Once, if he wants it at once: "Scan everything again"** in the administration of his installation. A model file that the model
   check's earlier list marked `infected` is corrected by its next scan, at the latest after `rescan_cycle` (30 days); MAL-MC2 adds no
   migration of stored verdicts, by the pre-alpha rule.

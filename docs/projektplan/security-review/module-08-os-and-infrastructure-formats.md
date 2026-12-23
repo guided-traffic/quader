@@ -260,6 +260,13 @@ regression case in internal/formats/cran/rds and the dependencies H-4500 and R-C
 - **Severity / CWE:** Medium / CWE-863
 - **Status:** Confirmed (read: `publish`, `checkVersion`, `fileName`, `fileForm`, `parsePath`, `Classify`, the
   host's `recheck` and `commit`, the dispatcher's coarse check; not run)
+- **Fixed:** 2026-12-23, by the changes "a package is stored only after the permission on its own name was decided" and "an RPM
+  package whose architecture would hide its name from the permission check is refused" (package SRF-HOST-1; R-AUTHZ-015,
+  R-STOR-009, R-ARCH-009, R-RPM-004, R-RPM-009, Q-RPM-208, Q-ARCH-1580, Q-ARCH-1581). The format host refuses a commit whose
+  package or path no allowed decision covers, for every format at once, and the formats' contract test holds each format to it.
+  An RPM whose architecture holds a dot is refused; that also refuses the four old PA-RISC names `hppa1.0`, `hppa1.1`, `hppa1.2`
+  and `hppa2.0`. What stays by decision (Q-ARCH-1580): the host takes a decision on one version of a package for its other
+  versions too; the format's own check tells them apart.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/rpm/upload.go:163` (`publish`: `named := info.Package != ""`, `Authorize` only
   inside `if named`, line 165; the comment of line 192), `internal/formats/rpm/upload.go:261` (`checkVersion`),

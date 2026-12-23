@@ -27,7 +27,7 @@ the final name is:
 | SR-183 | The release build of the Terraform provider compiles from a module cache restored without verification | holds as reported | fix | SRL-RELEASEJOBS-1 |
 | SR-184 | The SCIM connector can be named in a permission policy, and no guard refuses it | holds differently | fix | SRL-SCIM-1 |
 | SR-185 | A trash can restore or removal by entry id tells any signed-in caller the name of a repository it cannot see | holds differently | fix | SRL-FILEJOBS-1 |
-| SR-186 | Go module updates are merged and released on green CI without review or a waiting time | holds as reported | ask-owner | a question for the owner |
+| SR-186 | Go module updates are merged and released on green CI without review or a waiting time | holds as reported | fix | SRL-RENOVATE-1 |
 | SR-187 | The release job publishes files of a downloaded artifact without refusing symbolic links | holds as reported | fix | SRL-RELEASEJOBS-1 |
 | SR-188 | A job's end and the upstream downloads list go to jsonb with U+0000 kept, and a refused write is repeated | holds differently | ride | rides with a queued package |
 
@@ -60,7 +60,7 @@ the final name is:
 - **Docs:** docs/spec/storage.md R-STOR-018, R-STOR-019, R-STOR-023 (a queued request answers the running job only for the same request by the same caller) and Q-STOR-768 (the id and operation selections and the listing by name hide a repository); docs/security/file-transfer.md (the trash can's paragraph, the copy's target); docs/developer page of files and items (the key helper); docs/manual where it describes a queued copy or restore.
 - **Depends on / collides with, by its decider:** After SRF-COPY-1 (queued; internal/files/copy.go with prepareCopy and decideUnits, deploy_checksum.go), which itself follows SRF-FILES-1 (internal/files), as gates-on-sibling-paths.md already notes for SR-177; and after SRF-OWN-1 (in work; the copy and upload paths of internal/files). It is never built side by side with one of the three. If it is pulled ahead while none of them is in work, they rebase a few lines of enqueueCopy and prepareCopy.
 - **What a user or administrator notices:** A queued copy, move, restore or delete with other options or by another person gets a job of its own. A hidden repository answers like a missing one in the trash can and as a copy's target.
-- **Lands after:** SRF-FILES-1, SRF-COPY-1, SRF-OWN-1
+- **Lands after:** SRF-COPY-1
 - **Settled across the groups (this holds where it differs from the points above):** No merge. Points 7 and 8 (the helper in internal/files, TrashRepo, the target of prepareCopy) are point 6 of SRF-COPY-1 (SR-211, SR-212), which lands first: they are not built again. Point 9 (planTrash, SR-185) asks SRF-COPY-1's helper. If that helper does not count a caller who holds deploy or manage on the path as seeing the repository (Q-STOR-768), this package adds that one condition to it and builds no second helper.
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
@@ -362,6 +362,16 @@ the final name is:
   known behaviour) and that an artifact with one can be uploaded.
 
 
+### SRL-RENOVATE-1: An update of a Go module, a GitHub Action, the Go version or a pinned tool waits seven days before it merges by itself
+
+- **Findings:** SR-186
+- **Landed:** 2026-12-23, by the owner's three answers of that day: "SR-186: 7 Tage für Go-Module und GitHub Actions"; "Ja, 7
+  Tage auch für Go-Version und versions.env Pins"; and "Option A", the pins without a readable release date move as before and
+  the two PostgreSQL images get a group of their own. The options stand at
+  [ADR-130](../../../decisions.md#adr-130--the-organisations-ci-and-release-standard), what waits in
+  [releasing.md](../../../developer/releasing.md#renovate), what stays open in H-4881 of
+  [data-and-secret-flow.md](../../../security/data-and-secret-flow.md#what-this-does-not-cover).
+
 ## Not fixed by a change of its own
 
 ### SR-178: document
@@ -391,38 +401,6 @@ facts are right. Where I differ: its option A is not small. The charts have no p
 to learn chart archives, plus four plugin digests and post-upgrade tasks for four Renovate groups; and the existing chart
 digests (HAProxy, Envoy) are edited by hand.
 
-### SR-186: ask-owner
-
-Go module updates are merged and released on green CI without review or a waiting time (holds as reported).
-
-**Chosen:** Nothing is built before the answer. On (a): renovate.json gets minimumReleaseAge '7 days' on the automerging rules
-for gomod and github-actions (Syft and Grype stay reviewed by hand, container digests carry no date and stay out), a unit test
-in internal/tools/ciworkflows holds it, and releasing.md, ADR-130 and the section beside H-578 say so; size S, with SRL-PINS-1
-if that has not landed. On (c): a gap H-<n> beside H-578 in docs/security/data-and-secret-flow.md naming compiled-in Go modules
-merged and released without a person or a waiting time.
-
-**Why:** The automerge policy is the owner's organisation standard (ADR-130), and the note of 2026-12-02 at H-578 keeps changes
-to it as his. The control is cheap and standard, so it is worth his one answer.
-
-**The question for the owner:** Renovate merges an update of a Go module or a GitHub Action as soon as CI is green, and each
-merge goes out as a patch release, with no person looking. If somebody takes over one of these projects and publishes a bad
-version shortly before the weekly run, it is built into a release. Such versions are usually found and withdrawn within days.
-Should an update wait before it merges by itself? (a) Wait 7 days for Go modules and GitHub Actions; automerge stays as it is. A
-hijacked version that is noticed within a week never reaches a release. An ordinary dependency fix arrives up to a week later;
-updates Renovate raises for a known vulnerability are not held (the builder confirms this in Renovate's documentation first).
-(b) Wait 3 days: half the delay, and it covers fewer of these cases. (c) Keep it as it is; the gap is written down beside H-578.
-For a person using Quader nothing changes except when a dependency's fix arrives. Recommended: (a), because it is one line per
-rule, needs no manual work, and leaves your automerge standard otherwise untouched.
-
-**Checked in the code by the decider:** Parsed renovate.json: no minimumReleaseAge anywhere; the rule 'Go modules: automerge
-minor and patch updates after CI passes' (require and indirect; minor, patch, digest), platformAutomerge true, and the rule that
-commits these updates as 'fix', which Semantic Release turns into a patch release; the same for the Go version, GitHub Actions
-(majors included) and most pins; schedule Mondays. Read ADR-130 (owner constraint: the organisation's CI and release standard,
-with Renovate) and H-578 with its note of 2026-12-02 ('Whether to do that is the owner's policy; the automerge policy is
-unchanged'). The pre-assessment's facts are right. I differ on who decides: a waiting time changes how the owner's standard
-behaves, and the earlier note leaves that policy to him, so telling him afterwards is not enough. From knowledge, not checked:
-Renovate does not hold its vulnerability updates by the waiting time.
-
 ### SR-188: ride
 
 A job's end and the upstream downloads list go to jsonb with U+0000 kept, and a refused write is repeated (holds differently).
@@ -444,6 +422,8 @@ Not enumerated by anyone: the error texts of every job handler, which can wrap t
 hazard for a job's end stays open. internal/storedtext does not exist in the checkout yet (SRF-TEXT-1 is in work).
 
 ## Notes
+
+The question named below was answered by the owner on 2026-12-23; the package's section holds the answer.
 
 The decider: Everything is from reading the checkout at 49a4e7d59a and the Go 1.27.5 source on this machine. Nothing was built,
 run or measured. From knowledge only, for the builders to confirm: unzip restores a link entry; Renovate does not hold

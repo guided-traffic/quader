@@ -83,6 +83,10 @@ the final name is:
 - **Findings:** SR-071, SR-079
 - **Size:** M (up to a day)
 - **Wave:** 1
+- **Landed:** 2026-12-23 (Q-AUTHZ-469, Q-AUTHZ-470), released by the owner with "Vorschau Projektnamen freigeben". What was
+  built is the rule settled across the groups: `owners`, `createdBy` and `updatedBy` are shown to an internal caller at the main
+  installation's own door, to a member and to a holder of `projects:read`; `managedBy` to the last two only. Withheld members
+  are `null` and stay required.
 - **What is built:**
   1. Gate before lookup (SR-071): GetProject and GetProjectStorageQuota call anonymousGate before the project is read (in the quota handler before quotaProject). Reason: the order of every other handler; a stored and a missing key then answer the same 401 and cost no database read.
   2. Names by who asks (SR-079), in toProject, the one place every Project answer is rendered: projectReads gets whether the caller is signed in (from the request's principal). owners is set only for a signed-in caller; createdBy and updatedBy only where rd.members(key) holds (member or projects:read); GetProject and the write answers attach managedBy under the same condition and skip the marker read otherwise. Absent, never empty or "".
@@ -162,8 +166,7 @@ the final name is:
 - **Docs:** docs/security/visibility.md (the paragraph on the README: the NuGet route decides the wiki at the package and at each member; the sentence that the dispatcher alone refuses goes), docs/spec/authorization.md R-AUTHZ-034 and one sentence at R-AUTHZ-035 rule 5 (a virtual repository's own wiki level decides nothing; content is decided on the member), docs/spec/architecture.md R-ARCH-010 check 15, docs/spec/formats/nuget.md R-NUGET-024, docs/developer page on the format kit's checks.
 - **Depends on / collides with, by its decider:** Collides with SRF-OWN-1 (in work) and SRF-HOST-1 (queued) on internal/formats/formattest/host.go and formattest/testformat/format.go, and with SRF-BASKIT-1 on the kit in another file: land after SRF-OWN-1, the later landing rebases. No shared file with SRF-NUGET-1 (nuget/remote, handlers_remote.go).
 - **What a user or administrator notices:** The README of a NuGet package answers 404 through the protocol for a caller who may read the package and not the wiki; through a virtual repository the README of the next member with an open wiki is served. Nothing changes where the wiki level equals the artifacts level.
-- **Lands after:** SRF-OWN-1
-- **Shares files with** (not built side by side): SRF-HOST-1, SRL-SEARCHGUARD-1
+- **Shares files with** (not built side by side): SRL-SEARCHGUARD-1
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-074** (holds differently): A wiki read addressed to a virtual repository is admitted by the artifacts gate alone

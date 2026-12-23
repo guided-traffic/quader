@@ -288,6 +288,7 @@ the final name is:
   2. npm: `readVersions` reads an entry (`name`, `version`, `dist`, `repository`, `_npmUser`) and its `dist` (`tarball`, `integrity`, `shasum`) through `JSONObject`, in the form SRF-NPM-1 leaves the function in. `Check` and `Parse` refuse a top-level member named twice, a second `versions` included. The refusal is the existing `502 npm_invalid_upstream_document`; the stored document stays.
   3. No rule on look-alike spellings: `Name`, `Integrity` and the like pass on as unknown members.
   4. The builder reads Cargo's `IndexPackage` (cargo-util-schemas, `src/index.rs`) once to confirm exact names and the refusal of a repeated field, and notes it in `cargo.md` as read, not run.
+  5. npm: `remote.Check` (`internal/formats/npm/remote/check.go`) decodes `time`, `dist-tags`, `maintainers` and `keywords` whole, bounded by the document's bytes only: each gets a bound on its count, read entry by entry, as `versions` has since SRF-NPM-1 (reported by that package's builder).
   - Decision: the same reading as the client, not serving Quader's own encoding of a line (which would drop members a newer Cargo adds).
 - **Where:** `internal/formats/cargo/index/line.go` (`ParseLine`); `internal/formats/npm/remote/check.go` (`readVersions`, `Check`), `internal/formats/npm/remote/document.go` (`Parse`).
 - **Tests:** Unit only, bytes, microseconds. `internal/formats/cargo`: two rows in the table of `readIndex`: a line with `vers` twice is left out and the next line is kept; a line with `vers` 2.0.0 and `Vers` 1.0.0 is read as 2.0.0. `internal/formats/npm/remote`: rows in the table of `Check`: `name` of another package beside a correct `Name` is refused as naming another package; `dist` twice and `versions` twice are refused; `Integrity` beside `integrity` records the exact one. No integration test added; the existing cases of the areas below run unchanged.
@@ -295,7 +296,7 @@ the final name is:
 - **Docs:** `docs/spec/formats/cargo.md` R-CARGO-016 with Q-CARGO-49 (a line that names a member twice is an unreadable line); `docs/spec/formats/npm.md` R-NPM-024 (exact names, a repeated member refused); `docs/developer/cargo.md` and `docs/developer/npm.md` where they describe the two readers.
 - **Depends on / collides with, by its decider:** After SRF-CONDA-1 (`internal/formats/untrusted/json.go`, which brings `JSONObject`), SRF-NPM-1 (`internal/formats/npm/remote/check.go`, the new form of `readVersions`) and SRF-DECODE-2 (`internal/formats/cargo/remote_index.go`, `readIndex`).
 - **What a user or administrator notices:** None for real registries. A Cargo index line or an npm document made to be read in two ways is left out or refused.
-- **Lands after:** SRF-CONDA-1, SRF-NPM-1, SRF-DECODE-2, SRL-NPMVER-1
+- **Lands after:** SRF-CONDA-1, SRF-DECODE-2, SRL-NPMVER-1
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-239** (holds as reported): A Cargo remote serves an upstream's index lines as they came and decides each by a case-insensitive reading

@@ -1,9 +1,9 @@
 # Quader · Security review report
 
 Defensive review of the whole source tree at the code of commit `4cbed434e1`, ended 2026-12-23. Static review only: no code was
-changed, nothing was built, run or sent to a running system. **Nothing is fixed yet**: the findings are collected here so that a
-later session can hand them to several builders in parallel. Each finding has its place, its trigger, its fix and its test, and
-names the findings it depends on.
+changed, nothing was built, run or sent to a running system. The review itself fixed nothing: the findings are collected here so
+that a later session can hand them to several builders in parallel; [what was fixed since](#fixed) is marked. Each finding has
+its place, its trigger, its fix and its test, and names the findings it depends on.
 
 The report is this page and the directory [security-review/](security-review/): this page holds how the review ran, its limits
 and the list of every finding; one file per module and per sweep holds the findings in full, the documented gaps met again, what
@@ -112,12 +112,13 @@ number is never less severe than a higher one.
 ## Fixed
 
 A fixed finding keeps its text; its row below says `Fixed` and its text names the change. A row that says `Partly fixed` names
-in its text what is left and the package that takes it. Fixed on 2026-12-23: the four High (SR-001 to SR-004), and of the plan's
-queue SR-005, SR-006, SR-007, SR-008, SR-009, SR-013, SR-016, SR-018, SR-025, SR-026, SR-032, SR-034, SR-035, SR-037, SR-039,
-SR-040, SR-044, SR-045, SR-046, SR-048, SR-053, SR-056, SR-061 and SR-062 with the Low and Info findings SR-096, SR-098, SR-122,
-SR-150, SR-151, SR-153, SR-154, SR-156, SR-162, SR-164, SR-167, SR-168, SR-170, SR-206, SR-213, SR-216, SR-265, SR-271, SR-281,
-SR-304 and SR-311. Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not), SR-041 (a fill's charge counts,
-two formats and the mirrors do not charge yet) and SR-166. The plan of the fixes is
+in its text what is left and the package that takes it. Fixed on 2026-12-23: the four High (SR-001 to SR-004), 30 Medium
+(SR-005, SR-006, SR-007, SR-008, SR-009, SR-011, SR-013, SR-014, SR-016, SR-018, SR-019, SR-025, SR-026, SR-031, SR-032, SR-033,
+SR-034, SR-035, SR-036, SR-037, SR-039, SR-040, SR-044, SR-045, SR-046, SR-048, SR-053, SR-056, SR-061 and SR-062) and 29 Low
+and Info (SR-063, SR-071, SR-079, SR-096, SR-098, SR-122, SR-150, SR-151, SR-152, SR-153, SR-154, SR-156, SR-162, SR-164,
+SR-167, SR-168, SR-170, SR-171, SR-186, SR-206, SR-213, SR-216, SR-217, SR-250, SR-265, SR-271, SR-281, SR-304 and SR-311).
+Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not), SR-041 (a fill's charge counts, two formats and the
+mirrors do not charge yet), SR-109 (npm is bounded, PyPI is not) and SR-166. The plan of the fixes is
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md).
 
 ## Second readings
@@ -131,8 +132,8 @@ what differs. The four High findings are traced by their builders before they ch
 
 The 154 Low findings no package of the Medium plan took were read again on 2026-12-23 by two agents, one after the other
 ([plans/security-fixes-plan.md](plans/security-fixes-plan.md#the-low-findings)): 120 hold as reported, 32 hold differently, 2 do
-not hold. 134 are fixed in 88 packages, the others are documented, ride with a package, wait for the owner's answer or fall; the
-plan's group files name each.
+not hold. 137 are fixed in 92 packages, the others are documented, ride with a package or fall; the plan's
+group files name each.
 
 ## Summary
 
@@ -148,15 +149,15 @@ plan's group files name each.
 | [SR-008](security-review/module-03-authorization-core.md#sr-008) | Medium | Fixed | The refusal of a token scope's path pattern names a repository the caller may not read | 3 | `internal/api/v1/tokens_api.go` |
 | [SR-009](security-review/module-05-management-api-n-to-z.md#sr-009) | Medium | Fixed | The download queue and the upstream catalogue of a remote decide read for the whole repository, never per name | 5 | `internal/api/v1/remote_downloads_api.go` |
 | [SR-010](security-review/module-06-registry-formats-and-uploads.md#sr-010) | Medium | Confirmed | LFS batch mints one signed URL per part with no bound on the parts of a whole batch | 6 | `internal/formats/huggingface/lfs.go` |
-| [SR-011](security-review/module-06-registry-formats-and-uploads.md#sr-011) | Medium | Confirmed | An Ollama model list is read, parsed and kept once per child entry, with no bound on repeats or on the closure | 6 | `internal/formats/ollama/handlers_manifest.go` |
+| [SR-011](security-review/module-06-registry-formats-and-uploads.md#sr-011) | Medium | Fixed | An Ollama model list is read, parsed and kept once per child entry, with no bound on repeats or on the closure | 6 | `internal/formats/ollama/handlers_manifest.go` |
 | [SR-012](security-review/module-06-registry-formats-and-uploads.md#sr-012) | Medium | Confirmed | A Hub upstream's documents are bounded in bytes only and decoded whole, the model info again on every read | 6 | `internal/formats/huggingface/handlers.go` |
 | [SR-013](security-review/module-06-registry-formats-and-uploads.md#sr-013) | Medium | Fixed | The raw files view serves an OCI manifest or blob by digest that the endpoint's exposure rules hide | 6 | `internal/formats/oci/servecheck.go` |
-| [SR-014](security-review/module-07-language-formats.md#sr-014) | Medium | Confirmed | npm unpublish PUT keeps every key of a 128 MiB body in memory and compares them under the package lock | 7 | `internal/formats/npm/handlers_unpublish.go` |
+| [SR-014](security-review/module-07-language-formats.md#sr-014) | Medium | Fixed | npm unpublish PUT keeps every key of a 128 MiB body in memory and compares them under the package lock | 7 | `internal/formats/npm/handlers_unpublish.go` |
 | [SR-015](security-review/module-08-os-and-infrastructure-formats.md#sr-015) | Medium | Partly fixed | An RPM header's file list expands to gigabytes of path strings | 8 | `internal/formats/rpm/rpmfile/rpmfile.go` |
 | [SR-016](security-review/module-08-os-and-infrastructure-formats.md#sr-016) | Medium | Fixed | An RPM header's string arrays are walked once per index entry before overlaps are refused | 8 | `internal/formats/rpm/rpmfile/header.go` |
 | [SR-017](security-review/module-08-os-and-infrastructure-formats.md#sr-017) | Medium | Confirmed | A v3 apk index makes its reader allocate by the declared count and copy one blob per entry | 8 | `internal/formats/apk/adb/decode.go` |
 | [SR-018](security-review/module-08-os-and-infrastructure-formats.md#sr-018) | Medium | Fixed | xz streams of uploads and upstream answers are decoded with the dictionary their header declares | 8 | `internal/formats/deb/debfile/debfile.go` |
-| [SR-019](security-review/module-08-os-and-infrastructure-formats.md#sr-019) | Medium | Confirmed | An RPM whose header ARCH ends in a dot is stored without a decision on its package, version or path | 8 | `internal/formats/rpm/upload.go` |
+| [SR-019](security-review/module-08-os-and-infrastructure-formats.md#sr-019) | Medium | Fixed | An RPM whose header ARCH ends in a dot is stored without a decision on its package, version or path | 8 | `internal/formats/rpm/upload.go` |
 | [SR-020](security-review/module-08-os-and-infrastructure-formats.md#sr-020) | Medium | Confirmed | A module metadata file is parsed into a whole YAML node tree, an upload's and a virtual's remote member's | 8 | `internal/formats/rpm/repodata/attached.go` |
 | [SR-021](security-review/module-08-os-and-infrastructure-formats.md#sr-021) | Medium | Confirmed | The rows of an upstream's primary are collected in memory up to the 4 GiB the file may decompress to | 8 | `internal/formatdata/rpm/remote_parse.go` |
 | [SR-022](security-review/module-08-os-and-infrastructure-formats.md#sr-022) | Medium | Confirmed | Members of an uploaded conda index.json reach the shared repodata.json byte for byte | 8 | `internal/formats/conda/condapkg/record.go` |
@@ -168,12 +169,12 @@ plan's group files name each.
 | [SR-028](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-028) | Medium | Confirmed | A remote's `limits.maxMetadataBytes` and `limits.maxArtifactBytes` have no ceiling and replace the system value | 9 | `internal/repository/validate_remote.go` |
 | [SR-029](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-029) | Medium | Confirmed | Upstream response headers are stored without a length bound (`ETag`, `Content-Type`, the answered address) | 9 | `internal/outbound/factory.go` |
 | [SR-030](security-review/module-10-stored-content-and-file-serving.md#sr-030) | Medium | Confirmed | A copy or move carries a file past the download gates of its source | 10 | `internal/files/copy.go` |
-| [SR-031](security-review/module-12-bastion.md#sr-031) | Medium | Confirmed | Request target of any length is the key of the Bastion's in-memory stores, which count entries only | 12 | `internal/bastion/engine/request.go` |
+| [SR-031](security-review/module-12-bastion.md#sr-031) | Medium | Fixed | Request target of any length is the key of the Bastion's in-memory stores, which count entries only | 12 | `internal/bastion/engine/request.go` |
 | [SR-032](security-review/module-12-bastion.md#sr-032) | Medium | Fixed | A caller's only-if-cached request header pins a remote's stale document in the Bastion for every caller | 12 | `internal/bastion/engine/forward.go` |
-| [SR-033](security-review/module-12-bastion.md#sr-033) | Medium | Confirmed | The catalogue batch read loads every named document before it applies its byte bound | 12 | `internal/api/v1/bastion_catalogue_api.go` |
+| [SR-033](security-review/module-12-bastion.md#sr-033) | Medium | Fixed | The catalogue batch read loads every named document before it applies its byte bound | 12 | `internal/api/v1/bastion_catalogue_api.go` |
 | [SR-034](security-review/module-14-scanners-processes-format-host.md#sr-034) | Medium | Fixed | The zip walk of the malware scanner keeps a name of up to 64 KiB for each of 65,536 noted local headers | 14 | `internal/malware/unpack/zip.go` |
 | [SR-035](security-review/module-14-scanners-processes-format-host.md#sr-035) | Medium | Fixed | The image layout sums layer sizes without an overflow check, so max_image_size and the spool hold can be passed | 14 | `internal/vuln/imagescan/layout.go` |
-| [SR-036](security-review/module-14-scanners-processes-format-host.md#sr-036) | Medium | Confirmed | A blob that passes any bound of ClamAV or of the unpacking is recorded clean when the model check reads it clean | 14 | `internal/malware/malware.go` |
+| [SR-036](security-review/module-14-scanners-processes-format-host.md#sr-036) | Medium | Fixed | A blob that passes any bound of ClamAV or of the unpacking is recorded clean when the model check reads it clean | 14 | `internal/malware/malware.go` |
 | [SR-037](security-review/module-14-scanners-processes-format-host.md#sr-037) | Medium | Fixed | An image manifest with a model's artifactType is never scanned and passes the pull gate | 14 | `internal/formats/oci/signatures_gate.go` |
 | [SR-038](security-review/module-14-scanners-processes-format-host.md#sr-038) | Medium | Confirmed | A namespace claim of any local repository makes a name internal in every other local repository | 14 | `internal/vuln/evaluate/scope.go` |
 | [SR-039](security-review/module-15-ci-federation-assistant-docs-search.md#sr-039) | Medium | Fixed | The journal replay does not compare what a provisioning choice administers | 15 | `internal/ci/journal_replay.go` |
@@ -200,7 +201,7 @@ plan's group files name each.
 | [SR-060](security-review/sweep-09-two-readers-disagree.md#sr-060) | Medium | Suspicion | An upstream's v3 apk index keeps its pkgname-spec, on a remote and as the first holder of a virtual's merge | sweep 9 | `internal/formats/apk/remote.go` |
 | [SR-061](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-061) | Medium | Fixed | The signature check job stops at a signature whose statement or certificate text PostgreSQL refuses | sweep 11 | `internal/signatures/scheme/sigstore/bundle.go` |
 | [SR-062](security-review/sweep-12-caller-number-unchecked.md#sr-062) | Medium | Fixed | The zip walk of the scanner adds a member's declared size to its offset before comparing with the blob's size | sweep 12 | `internal/malware/unpack/zip.go` |
-| [SR-063](security-review/module-01-http-edge.md#sr-063) | Low | Confirmed | The scan walk of a JPEG avatar stops at a byte the decoder skips, so the scan and visit bounds do not hold | 1 | `internal/avatar/process.go` |
+| [SR-063](security-review/module-01-http-edge.md#sr-063) | Low | Fixed | The scan walk of a JPEG avatar stops at a byte the decoder skips, so the scan and visit bounds do not hold | 1 | `internal/avatar/process.go` |
 | [SR-064](security-review/module-01-http-edge.md#sr-064) | Low | Confirmed | The listeners accept RSA certificates and offer RSA-authenticated TLS 1.2 suites, and TLS 1.2 is the default | 1 | `internal/httpserver/tls.go` |
 | [SR-065](security-review/module-01-http-edge.md#sr-065) | Low | Confirmed | The connect start changes state on a GET and refuses only two values of Sec-Fetch-Site | 1 | `internal/api/login/connect.go` |
 | [SR-066](security-review/module-02-authentication.md#sr-066) | Low | Confirmed | The failed-credential throttle counts an IPv6 client per address, not per /64 | 2 | `internal/auth/stage.go` |
@@ -208,7 +209,7 @@ plan's group files name each.
 | [SR-068](security-review/module-02-authentication.md#sr-068) | Low | Confirmed | An approved command-line login still mints its token after the approver's sessions ended and tokens were revoked | 2 | `internal/auth/clilogin/service.go` |
 | [SR-069](security-review/module-02-authentication.md#sr-069) | Low | Confirmed | RSA (RS256) is accepted for the local administrator's security key | 2 | `internal/auth/oidc/securitykey.go` |
 | [SR-070](security-review/module-02-authentication.md#sr-070) | Low | Confirmed | A group that marks its members external takes a role holder without roles:write | 2 | `internal/auth/principal/groups.go` |
-| [SR-071](security-review/module-03-authorization-core.md#sr-071) | Low | Confirmed | An anonymous caller tells an existing project key from a missing one by GET /projects/{key} | 3 | `internal/api/v1/projects_api.go` |
+| [SR-071](security-review/module-03-authorization-core.md#sr-071) | Low | Fixed | An anonymous caller tells an existing project key from a missing one by GET /projects/{key} | 3 | `internal/api/v1/projects_api.go` |
 | [SR-072](security-review/module-03-authorization-core.md#sr-072) | Low | Confirmed | An Owner's policy write and validation tell another project's service account from a missing principal | 3 | `internal/authz/validate.go` |
 | [SR-073](security-review/module-03-authorization-core.md#sr-073) | Low | Suspicion | The explanation of a caller's own access is decided without the exposure of the endpoint it arrives on | 3 | `internal/authz/explain_service.go` |
 | [SR-074](security-review/module-03-authorization-core.md#sr-074) | Low | Suspicion | A wiki read addressed to a virtual repository is admitted by the artifacts gate alone | 3 | `internal/authz/decide.go` |
@@ -216,7 +217,7 @@ plan's group files name each.
 | [SR-076](security-review/module-03-authorization-core.md#sr-076) | Low | Confirmed | A stored default level public is given to new projects and repositories while public is unavailable | 3 | `internal/project/visibility.go` |
 | [SR-077](security-review/module-03-authorization-core.md#sr-077) | Low | Confirmed | An Owner's remote write tells the names of client certificates and outbound proxies, and a certificate's hosts | 3 | `internal/repository/outbound_proxy.go` |
 | [SR-078](security-review/module-03-authorization-core.md#sr-078) | Low | Confirmed | An Ansible name pattern with an upper-case letter is not folded and matches no name | 3 | `internal/formats/ansible/names.go` |
-| [SR-079](security-review/module-03-authorization-core.md#sr-079) | Low | Confirmed | An anonymous caller reads the Owner references and the creator of every public project | 3 | `internal/api/v1/projects_api.go` |
+| [SR-079](security-review/module-03-authorization-core.md#sr-079) | Low | Fixed | An anonymous caller reads the Owner references and the creator of every public project | 3 | `internal/api/v1/projects_api.go` |
 | [SR-080](security-review/module-04-management-api-a-to-m.md#sr-080) | Low | Confirmed | The cleanup run report (CSV) is written without formula protection | 4 | `internal/api/v1/cleanup_api.go` |
 | [SR-081](security-review/module-04-management-api-a-to-m.md#sr-081) | Low | Confirmed | Posting or removing an Ansible version's signature skips the package ownership rule | 4 | `internal/api/v1/ansible_signatures.go` |
 | [SR-082](security-review/module-04-management-api-a-to-m.md#sr-082) | Low | Confirmed | One Ansible import task of a virtual repository's deployment target is read without a read decision on the target | 4 | `internal/api/v1/ansible_upload.go` |
@@ -246,7 +247,7 @@ plan's group files name each.
 | [SR-106](security-review/module-07-language-formats.md#sr-106) | Low | Confirmed | A NuGet remote addressed directly serves and fetches symbol files without the decision point | 7 | `internal/formats/nuget/handlers_symbols_serve.go` |
 | [SR-107](security-review/module-07-language-formats.md#sr-107) | Low | Confirmed | The PyPI upload form has no bound on the whole body: repeated fields, empty parts and part headers cost nothing | 7 | `internal/formats/pypi/upload.go` |
 | [SR-108](security-review/module-07-language-formats.md#sr-108) | Low | Confirmed | npm remote: a version key of an upstream document is not held to SemVer and goes unescaped into served URLs | 7 | `internal/formats/npm/remote/check.go` |
-| [SR-109](security-review/module-07-language-formats.md#sr-109) | Low | Suspicion | npm and PyPI remotes: one upstream document yields an unbounded number of rows, URL-map statements and audit events | 7 | `internal/formats/npm/remote/check.go` |
+| [SR-109](security-review/module-07-language-formats.md#sr-109) | Low | Partly fixed | npm and PyPI remotes: one upstream document yields an unbounded number of rows, URL-map statements and audit events | 7 | `internal/formats/npm/remote/check.go` |
 | [SR-110](security-review/module-07-language-formats.md#sr-110) | Low | Confirmed | A Cargo search is passed to the upstream with the caller's words also when they name a claimed crate | 7 | `internal/formats/cargo/search.go` |
 | [SR-111](security-review/module-07-language-formats.md#sr-111) | Low | Confirmed | NuGet remote: the address rule for an upstream's unknown catalog-entry members sees only http(s) and exact-case keys | 7 | `internal/formats/nuget/remote/catalog.go` |
 | [SR-112](security-review/module-07-language-formats.md#sr-112) | Low | Confirmed | A copy into a local Maven repository ignores the target's maven.versionPolicy | 7 | `internal/formats/maven/copy.go` |
@@ -289,7 +290,7 @@ plan's group files name each.
 | [SR-149](security-review/module-12-bastion.md#sr-149) | Low | Confirmed | A limits-only caller clears a Bastion registration's description with a null | 12 | `internal/api/v1/bastion_registrations_api.go` |
 | [SR-150](security-review/module-12-bastion.md#sr-150) | Low | Fixed | A download grant's fill and a Xet source file are also stored under the plain path's cache key | 12 | `internal/bastion/engine/entries.go` |
 | [SR-151](security-review/module-12-bastion.md#sr-151) | Low | Fixed | The /files/ folder listing varies by Accept without Vary, so the Bastion serves one form to all callers | 12 | `internal/api/rawfiles/index.go` |
-| [SR-152](security-review/module-12-bastion.md#sr-152) | Low | Confirmed | The Bastion's badge state cache keys on request strings of any length, also for unknown addresses | 12 | `internal/bastion/gui/badges.go` |
+| [SR-152](security-review/module-12-bastion.md#sr-152) | Low | Fixed | The Bastion's badge state cache keys on request strings of any length, also for unknown addresses | 12 | `internal/bastion/gui/badges.go` |
 | [SR-153](security-review/module-12-bastion.md#sr-153) | Low | Fixed | A kept copy of a private-class document ignores the answer's Vary | 12 | `internal/bastion/engine/forward.go` |
 | [SR-154](security-review/module-12-bastion.md#sr-154) | Low | Fixed | The anonymous URL answer for a document is not bound to the bytes it confirmed | 12 | `internal/bastion/engine/forward.go` |
 | [SR-155](security-review/module-12-bastion.md#sr-155) | Low | Confirmed | Read routes with a body are forwarded outside the subject's budgets | 12 | `internal/bastion/engine/request.go` |
@@ -308,7 +309,7 @@ plan's group files name each.
 | [SR-168](security-review/module-14-scanners-processes-format-host.md#sr-168) | Low | Fixed | The image layer check does not count the holes of sparse tar entries | 14 | `internal/vuln/imagescan/layout.go` |
 | [SR-169](security-review/module-14-scanners-processes-format-host.md#sr-169) | Low | Suspicion | The worker holds a scanner's whole analysis in memory, 256 MiB per run and two runs at a time | 14 | `internal/vuln/imagescan/client.go` |
 | [SR-170](security-review/module-14-scanners-processes-format-host.md#sr-170) | Low | Fixed | The split of a large tar computes an entry's end without an overflow check and plans ranges outside the blob | 14 | `internal/malware/modelcheck/tar.go` |
-| [SR-171](security-review/module-14-scanners-processes-format-host.md#sr-171) | Low | Confirmed | Properties sent with a format upload that reads its body first are admitted by a repository-level annotate decision | 14 | `internal/formathost/properties.go` |
+| [SR-171](security-review/module-14-scanners-processes-format-host.md#sr-171) | Low | Fixed | Properties sent with a format upload that reads its body first are admitted by a repository-level annotate decision | 14 | `internal/formathost/properties.go` |
 | [SR-172](security-review/module-14-scanners-processes-format-host.md#sr-172) | Low | Confirmed | A remote RPM repository passes any other upstream file through a Metadata route, past the malware gate | 14 | `internal/formats/rpm/routes.go` |
 | [SR-173](security-review/module-15-ci-federation-assistant-docs-search.md#sr-173) | Low | Confirmed | A repositories template counts the slash between project and key as its anchor | 15 | `internal/ci/claims/template.go` |
 | [SR-174](security-review/module-15-ci-federation-assistant-docs-search.md#sr-174) | Low | Confirmed | One address can hold the docs search's request slots with slow request bodies | 15 | `internal/docssearch/endpoint.go` |
@@ -323,7 +324,7 @@ plan's group files name each.
 | [SR-183](security-review/module-16-sql-coordination-deployment-secrets.md#sr-183) | Low | Suspicion | The release build of the Terraform provider compiles from a module cache restored without verification | 16 | `.github/workflows/build.yml` |
 | [SR-184](security-review/module-16-sql-coordination-deployment-secrets.md#sr-184) | Low | Confirmed | The SCIM connector can be named in a permission policy, and no guard refuses it | 16 | `internal/meta/postgres/migrations/00215_scim_connector.sql` |
 | [SR-185](security-review/module-16-sql-coordination-deployment-secrets.md#sr-185) | Low | Confirmed | A trash can restore or removal by entry id tells any signed-in caller the name of a repository it cannot see | 16 | `internal/api/v1/openapi.yaml` |
-| [SR-186](security-review/module-16-sql-coordination-deployment-secrets.md#sr-186) | Low | Confirmed | Go module updates are merged and released on green CI without review or a waiting time | 16 | `renovate.json` |
+| [SR-186](security-review/module-16-sql-coordination-deployment-secrets.md#sr-186) | Low | Fixed | Go module updates are merged and released on green CI without review or a waiting time | 16 | `renovate.json` |
 | [SR-187](security-review/module-16-sql-coordination-deployment-secrets.md#sr-187) | Low | Suspicion | The release job publishes files of a downloaded artifact without refusing symbolic links | 16 | `tools/publish-coverage-record.sh` |
 | [SR-188](security-review/module-16-sql-coordination-deployment-secrets.md#sr-188) | Low | Suspicion | A job's end and the upstream downloads list go to jsonb with U+0000 kept, and a refused write is repeated | 16 | `internal/jobs/worker.go` |
 | [SR-189](security-review/module-17-web-ui-and-untrusted-markup.md#sr-189) | Low | Confirmed | Client setup quotes a value as a bare shell word although the template places it inside a quoted string | 17 | `internal/api/v1/setup_snippets.go` |
@@ -354,7 +355,7 @@ plan's group files name each.
 | [SR-214](security-review/sweep-03-existence-oracle-before-decision.md#sr-214) | Low | Confirmed | The policy list of a project never sets the Owner's hiding, so its principal filter is an oracle | sweep 3 | `internal/api/v1/project_policies_api.go` |
 | [SR-215](security-review/sweep-03-existence-oracle-before-decision.md#sr-215) | Low | Confirmed | Routes that pass the coarse check for an anonymous caller tell which keys name a repository | sweep 3 | `internal/api/dispatch/dispatcher.go` |
 | [SR-216](security-review/sweep-04-decoded-size-not-bounded-by-input.md#sr-216) | Low | Fixed | The image layer check decodes a zstd layer with the window its frame declares | sweep 4 | `internal/vuln/imagescan/layout.go` |
-| [SR-217](security-review/sweep-04-decoded-size-not-bounded-by-input.md#sr-217) | Low | Confirmed | The decoded form of an npm audit body is outside H-301's figure: names are counted after the decode | sweep 4 | `internal/formats/npm/handlers_audit.go` |
+| [SR-217](security-review/sweep-04-decoded-size-not-bounded-by-input.md#sr-217) | Low | Fixed | The decoded form of an npm audit body is outside H-301's figure: names are counted after the decode | sweep 4 | `internal/formats/npm/handlers_audit.go` |
 | [SR-218](security-review/sweep-04-decoded-size-not-bounded-by-input.md#sr-218) | Low | Confirmed | Terraform and Ansible upstream documents are decoded by plain json.Unmarshal, with no bound on their values | sweep 4 | `internal/formats/terraform/mirror_docs.go` |
 | [SR-219](security-review/sweep-05-superlinear-work-no-context.md#sr-219) | Low | Confirmed | A Go upstream's version list is deduplicated by a linear search per line, at every request | sweep 5 | `internal/formats/go/handlers_remote.go` |
 | [SR-220](security-review/sweep-05-superlinear-work-no-context.md#sr-220) | Low | Confirmed | Mirror plans of Conan and CRAN deduplicate an upstream's entries by a linear search and ignore their context | sweep 5 | `internal/formats/conan/mirror.go` |
@@ -387,7 +388,7 @@ plan's group files name each.
 | [SR-247](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-247) | Low | Confirmed | Version facts and properties of PyPI, Cargo and RubyGems reach jsonb with U+0000 kept | sweep 11 | `internal/packages/writer.go` |
 | [SR-248](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-248) | Low | Confirmed | The shared dependency rows are cleaned for length only, so a NUL or a non-UTF-8 byte fails the write | sweep 11 | `internal/packages/dependents/dependents.go` |
 | [SR-249](security-review/sweep-12-caller-number-unchecked.md#sr-249) | Low | Confirmed | A SCIM list narrows startIndex to 32 bits without an upper bound | sweep 12 | `internal/scim/service.go` |
-| [SR-250](security-review/sweep-12-caller-number-unchecked.md#sr-250) | Low | Confirmed | The Ollama manifest sums declared sizes without saturating, unlike the OCI manifest | sweep 12 | `internal/formats/ollama/manifest.go` |
+| [SR-250](security-review/sweep-12-caller-number-unchecked.md#sr-250) | Low | Fixed | The Ollama manifest sums declared sizes without saturating, unlike the OCI manifest | sweep 12 | `internal/formats/ollama/manifest.go` |
 | [SR-251](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-251) | Low | Confirmed | A repository write moves a remote's upstream, weakens its gates or adds a Bastion without a recent sign-in | sweep 13 | `api/openapi.yaml` |
 | [SR-252](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-252) | Low | Confirmed | The malware switch, link addresses, the assistant's endpoint and a Bastion's projects need no recent sign-in | sweep 13 | `api/openapi.yaml` |
 | [SR-253](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-253) | Low | Confirmed | Deleting a group that marks its members external makes them internal without a recent sign-in or roles:write | sweep 13 | `api/openapi.yaml` |

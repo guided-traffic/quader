@@ -21,8 +21,8 @@ the final name is:
 | Finding | What it is | Reading | Verdict | Where it goes |
 |---|---|---|---|---|
 | SR-144 | A Sigstore bundle is known to a trust root without a log entry and without a certificate-transparency check | holds as reported | fix | SRL-SIGSTORE-1 |
-| SR-145 | Quader makes and accepts RSA keys for its own signing identity | holds as reported | ask-owner | a question for the owner |
-| SR-146 | The chart offers RSA from 2048 bits for Quader's own TLS and signing certificates | holds differently | fix | SRL-CHARTKEYS-1 |
+| SR-145 | Quader makes and accepts RSA keys for its own signing identity | holds as reported | fix | SRL-SIGNKEY-1 |
+| SR-146 | The chart offers RSA from 2048 bits for Quader's own TLS and signing certificates | holds differently | fix | SRL-CHARTKEYS-1, SRL-SIGNKEY-1 |
 | SR-147 | A DSA key of any size passes as an upstream archive key | holds as reported | fix | SRL-PGP-1 |
 | SR-148 | The refresh of the public trust root starts at the embedded TUF root each time and keeps no trusted metadata | holds as reported | fix | SRL-TUF-1 |
 | SR-169 | The worker holds a scanner's whole analysis in memory, 256 MiB per run and two runs at a time | holds as reported | fix | SRL-ANALYSIS-1 |
@@ -51,7 +51,7 @@ the final name is:
 - **Docs:** docs/spec/vulnerability-scanning.md (R-VULN-043: the bounds and where each applies, the token bound; R-VULN-041: the answer is gzip; one new Q-VULN block); docs/decisions.md; docs/developer/vulnerabilities.md; docs/security/image-scanning.md where it says what the worker does with the scanner's answer; docs/manual/reference/helm-values.md if the worker's memory comment is rendered there.
 - **Depends on / collides with, by its decider:** SRF-IMG-1 (queued) changes internal/vuln/imagescan/layout.go, another file of the same package and the same area vulnimage: not side by side, the later landing rebases. SRF-PANIC-1 (queued) changes service.go around line 360, another function: the later landing rebases. SRF-MALMEM-1 (queued) lands after this one, so that the chart's memory check counts this figure and rebases the values comment.
 - **What a user or administrator notices:** Nothing for real images; a worker is no longer killed by two oversized analyses arriving together.
-- **Shares files with** (not built side by side): SRF-IMG-1, SRF-PANIC-1, SRL-CHARTKEYS-1, SRL-BAKENC-1
+- **Shares files with** (not built side by side): SRF-PANIC-1, SRL-CHARTKEYS-1, SRL-BAKENC-1, SRL-SIGNKEY-1
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-169** (holds as reported): The worker holds a scanner's whole analysis in memory, 256 MiB per run and two runs at a time
@@ -326,7 +326,6 @@ the final name is:
 - **Docs:** docs/spec/formats/rpm.md (R-RPM-014's row 'any other path', R-RPM-015 or R-RPM-016 where the document fill is described, Q-RPM-34 amended by a new Q-RPM block, Q-RPM-54, Q-RPM-71, H-4019 removed); docs/decisions.md; docs/security/malware-scanning.md (what a remote serves without a scan: metadata Quader parses, keys it reads as keys, the two text files; the reference beside H-3610); docs/security/remote-repositories.md where it lists what an RPM remote passes; docs/developer/rpm.md; docs/manual/formats/rpm.md (one sentence: other files of a distribution tree come through a generic remote).
 - **Depends on / collides with, by its decider:** SRF-RPMBASE-1 (queued, after SRF-RPMMETA-1) changes PrepareFill of internal/formats/rpm/remote.go and adds fill inspection there: the same function, so not side by side, and the one that lands second rebases its hunk. SRF-MEM-1 (queued) changes how a fill's PrepareFill is charged (internal/proxy/metadata.go, formats.RemoteContext): if it is in work when this starts, this package lands after it. SRF-PROXY-1 (queued, internal/proxy/fetch.go) bounds documents in the engine: no shared file.
 - **What a user or administrator notices:** A path of an RPM remote, or of a virtual repository over one, that is no package, metadata, key file, .treeinfo or .discinfo answers 404 with a sentence that names the generic remote. dnf and zypper notice nothing.
-- **Lands after:** SRF-MEM-1
 - **Shares files with** (not built side by side): SRF-RPMBASE-1
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
@@ -369,6 +368,396 @@ the final name is:
   merely has such a name. By the route templates RPM is the only format with a bare '/{path...}' of kind Metadata; the vsx asset
   and unpkg routes with a path tail were not traced.
 
+
+### SRL-SIGNKEY-1: Quader's own signing identity takes an ECDSA P-256 or P-384 key only; an RSA key is refused, and the message names the accepted types
+
+- **Findings:** SR-145, SR-146 (the signing half: `signing.identity.certManager.privateKey`; the TLS half is SRL-CHARTKEYS-1)
+- **Size:** M (up to a day)
+- **Wave:** 3
+- **What is built:**
+  1. Rule: the key of Quader's own signing identity is ECDSA P-256 or P-384. One list holds it: `signing.KeyTypes()` in
+     internal/signing/keytype.go. The constants `KeyRSA2048`, `KeyRSA3072` and `KeyRSA4096`, their cases in `KeyType.Algorithm`
+     and the function `RequestKeyTypes` go; `ParseKeyType` ranges over `KeyTypes`. The CA is not restricted: `Chain.Check` and
+     `buildPath` (material.go) keep building the path with crypto/x509, so an intermediate or root with an RSA key passes.
+  2. The one check. `signing.KeyTypeOf` refuses an RSA public key with the check `CheckKeyType` ("key_type"). Its `case
+     *rsa.PublicKey` is reduced to the nil check and the refusal with the key's bits; crypto/rsa stays imported in keytype.go
+     for that case only, and `keyName` (material.go) is unchanged. Two constants hold the words: `acceptedText`, "an identity's
+     key is ECDSA P-256 or P-384", which every refusal of a key type ends with, and a second one with the clause on the CA,
+     appended only where the key is RSA (this case and the PKCS#1 block of point 4). An RSA key reads: "the key is RSA of 3072
+     bits; an identity's key is ECDSA P-256 or P-384, and only this key: the CA that issues its certificate may have an RSA
+     key". An Ed25519 or P-521 key reads the first part alone. Every door below goes through `KeyTypeOf`, so no door has a rule
+     of its own.
+  3. The key request (POST /api/v1/signing/identity/key). `KeyRequest.Normalized` (request.go) refuses keyType "rsa-3072" (and
+     any other value) with 422 `validation_failed`, field /keyType, code `not_one_of`, allowed ["ecdsa-p256","ecdsa-p384"],
+     detail `must be one of "ecdsa-p256", "ecdsa-p384"`. `signing.NewKey` loses the `rsa.GenerateKey` case; Quader generates no
+     RSA key anywhere in internal/signing. `Store.CreateKey` (store/store.go) is unchanged.
+  4. The import (POST /api/v1/signing/identity/import). `signing.ParseKey` (importkey.go): a PKCS#8 RSA key is refused by
+     `KeyTypeOf`. A PEM block "RSA PRIVATE KEY" (PKCS#1, an RSA-only form) is refused by its block type with `CheckKeyType`,
+     without being parsed (`x509.ParsePKCS1PrivateKey` goes): "the key is RSA (a PKCS#1 block); " and the two constants. That
+     refusal stands before the check for OpenSSL's legacy encryption (the `Proc-Type` header), so an RSA key in PKCS#1 answers
+     key_type whether it is encrypted or not, and nobody is told to convert a key that is refused afterwards. The list of
+     accepted blocks in the last refusal loses "RSA PRIVATE KEY"; the size refusal no longer names an RSA key ("the private key
+     is larger than 16 KiB; an ECDSA key in PEM is a few hundred bytes"). The bound `maxKeyPEM` stays 16 KiB. The API answers
+     422 `validation_failed`, field /key, reason `signing_key_type`, detail "<sentence> (key_type)" (`Store.Import`,
+     `invalid()`).
+  5. The uploaded certificate (PUT /api/v1/signing/identity/certificate). Unchanged code. `Chain.Check` checks the pending key's
+     type first, then the pair: a leaf whose key is RSA while the pending key is ECDSA answers 422 `signing_key_mismatch` as
+     today ("The certificate is not for the pending key ..."). A chain under an RSA CA is taken.
+  6. The key file and Secret of the Helm values. `key.ReadFile` (internal/signing/key/key.go) reads through `ParseKey`, so an
+     RSA tls.key (PKCS#1, as cert-manager wrote it, or PKCS#8) is refused. The worker's `Watcher.files` (job/watcher.go) records
+     it as today: check key_type, the admin page's refusal with the sentence, the audit event `signing.identity.refused` once
+     per content, a warning in the log. The worker starts and runs its other jobs. internal/config/signing.go: the doc text of
+     `signing.identity.key_file` names "ECDSA P-256 or P-384, unencrypted PKCS#8 or SEC 1".
+  7. The chart's own certificate request. deploy/helm/quader: `signing.identity.certManager.privateKey` loses the member
+     `algorithm`; `size` stays, 256 (the value in the field) or 384. values.schema.json: the block allows `size` with enum [256,
+     384] and nothing else (`additionalProperties` false stays, the `allOf` pairing goes), so a leftover `algorithm: RSA` or
+     `size: 3072` fails helm template, install and upgrade with the schema's message naming the member.
+     templates/signing-certificate.yaml writes `algorithm: ECDSA` and the size; `rotationPolicy` stays Always. The comment of
+     `signing.identity.existingSecret` and its schema description name "tls.key: ECDSA P-256 or P-384; the CA's own key may be
+     RSA". Same shape as SRL-CHARTKEYS-1 gives `tls.certManager.privateKey`.
+  8. Signing per scheme. The receipt attestation (`bundle.Sign`, internal/signing/bundle) had its RSA branch only through
+     `KeyTypeOf` and `KeyType.Hash` (PKCS#1 v1.5 over SHA-256 by `crypto.Signer`); with `KeyTypeOf` refusing RSA it signs with
+     P-256 over SHA-256 or P-384 over SHA-384 and nothing else. npm's registry signature (`signing.SignNPM`, `NPMKeyID`,
+     npmsign) never had an RSA branch: P-256 alone. `KeyType.SignsNPM`, `Identity.SignsNPM`, `NPMKeys`, `NPMServed` and
+     `npmCurrent` stay as they are: a P-384 identity still signs no npm package (Q-SIG-429; H-2886 shrinks to P-384). Only
+     comments change in bundle.go, request.go (`CertificateRequest`), signing.go and key.go.
+  9. Verification of Quader's own signatures. Quader verifies none of them: `RecordIssued` (internal/signatures/store/issued.go)
+     writes them valid and never due. Clients verify with trusted-root.json and chain.pem (`signing.TrustedRoot`, `ChainPEM`),
+     which go by the identity's state and carry CA certificates of any key type. Nothing changes there.
+  10. Rotation, retiring, re-signing. `Store.placement`, `SwitchDue`, `Remove`, `Retire`, `RegisterFiles`, `bringBack`, the
+      discovery and `SigningWakeRetired` statements and `key.Reseal` hold no key-type code and are not changed. A renewal by
+      cert-manager brings a new ECDSA key and is announced as today.
+  11. A stored RSA identity is not migrated and signs nothing afterwards: no migration, no new state, no code for it. What such
+      an installation sees is in the decision "A stored RSA identity after the update". `identityOf` (store.go) keeps reading
+      the type from `public_key` through `KeyTypeOfDER`, which answers "" for an RSA row.
+  12. The API description. api/openapi.yaml: `SigningKeyType` enum [ecdsa-p256, ecdsa-p384] with its description;
+      `SigningKeyRequest.keyType` enum [ecdsa-p256, ecdsa-p384], default ecdsa-p256 (kept inline; one list in Go); the
+      description of `SigningIdentityImport.key` names an ECDSA P-256 or P-384 key. `make generate` writes
+      internal/api/v1/openapi.yaml, internal/api/v1/gen/api.gen.go and web/src/app/api/generated/schema.d.ts. The audit events'
+      schema (internal/audit/events_signing.go) narrows `keyType` to the two values.
+  13. The screens (web/src/app). shared/signatures/signing-words.ts: `SIGNING_REQUEST_KEY_TYPES` is ['ecdsa-p256',
+      'ecdsa-p384'], `signingKeyTypeText` loses the three RSA cases. features/settings/signing-dialogs.ts: the select **Key
+      type** under **More options** has two entries, "ECDSA P-256" in the field, its hint unchanged; the import dialog's hint
+      under **Private key** starts "An ECDSA P-256 or P-384 key as PKCS#8 or SEC 1, encrypted or not." shared/field-words.ts:
+      `signing.check.key_type` reads "The key is of another type: a signing key is ECDSA P-256 or P-384. Your CA's own key may
+      be RSA." The fact **Key** of signing-identity.html is unchanged. `make web-i18n` and `make web-i18n-check` at the end; the
+      German targets proposed are "Der Schlüssel hat einen anderen Typ: ein Signaturschlüssel ist ECDSA P-256 oder P-384. Der
+      eigene Schlüssel Ihrer CA darf RSA sein." and "Ein ECDSA-P-256- oder -P-384-Schlüssel als PKCS#8 oder SEC 1, verschlüsselt
+      oder nicht. …".
+  14. The Terraform provider carries no signing identity and no key-type enum (internal/tfprovider holds only the generated
+      field reasons): nothing to change; `make generate` shows it.
+  15. Before it lands the owner is asked whether his installation holds an RSA signing identity: one that is current, announced
+      or pending with an RSA key type, as GET /api/v1/signing/identity shows it (read only). His Helm values name no signing
+      identity; whether one was uploaded is not verified. If there is one, it is replaced or removed on his word before the
+      push, so the state of point 11 never appears unannounced.
+- **Where:**
+  - Go: internal/signing/keytype.go (`KeyTypes`, `KeyTypeOf`, `ParseKeyType`, `NewKey`, `Algorithm`, `acceptedText` and the CA
+    clause; `RequestKeyTypes` removed), importkey.go (`ParseKey`), request.go (`Normalized`, comments), material.go, signing.go,
+    bundle/bundle.go and key/key.go (comments only), signingtest/signingtest.go with testdata/rsa-1024.pem deleted;
+    internal/config/signing.go (doc text); internal/audit/events_signing.go; internal/api/v1/signing_api.go (no logic change;
+    its test).
+  - API: api/openapi.yaml and the generated internal/api/v1/openapi.yaml, internal/api/v1/gen/api.gen.go,
+    web/src/app/api/generated/schema.d.ts.
+  - Web: web/src/app/shared/signatures/signing-words.ts, web/src/app/features/settings/signing-dialogs.ts (with its doc comment
+    at line 57), web/src/app/shared/field-words.ts, web/src/locale/messages*.xlf,
+    web/src/app/features/settings/signing-identity.spec.ts, settings.agent.spec.ts, signing.states.spec.ts,
+    web/e2e/renders/signing.ts, web/e2e/renders/screens.ts (line 5649, the walk's doc comment, comment only).
+  - Chart: deploy/helm/quader/values.yaml (the signing block), values.schema.json (the same block),
+    templates/signing-certificate.yaml (with its comment at line 5 that cites Q-SIG-428); the copy of the values in
+    docs/developer/helm-chart.md and docs/spec/ha-and-helm.md.
+  - Tests: internal/signing/{keytype,material,npm,states}_test.go, bundle/bundle_test.go, key/key_test.go, job/job_test.go,
+    internal/api/v1/signing_api_test.go, test/chart/signing_test.go, test/integration/signing/signing_test.go and
+    helpers_test.go.
+  - No migration, no change under internal/signatures, internal/repokeys, internal/openpgp, internal/tfprovider, deploy/compose.
+    Left alone because the key is another's or a client forces its type: the schemes that verify others' signatures
+    (internal/signatures/scheme and anchors), the repository keys of apk, Terraform, Hex, Debian and RPM, the listener
+    certificates (SRL-CHARTKEYS-1), internal/config/login.go, internal/auth, and migration 00223, whose comment names RSA and
+    whose nullable npm key ID P-384 still needs.
+- **Tests:**
+  - Nothing was run; times are the specification's recorded ones (R-SIG-058) or estimates.
+  - Unit, internal/signing, with the fixtures of signingtest/testdata, no key generated except the helper's P-256, each about
+    0.01 s:
+  1. keytype_test: P-256 and P-384 are read as their types with their hash; RSA of 2048 and 4096 bits (a modulus without a key),
+     RSA 3072 (the fixture), P-521, Ed25519 and no key are refused with key_type; the RSA detail holds "RSA of 3072 bits",
+     "ECDSA P-256 or P-384" and "the CA that issues its certificate may have an RSA key", and the Ed25519 detail does not hold
+     the clause on the CA. `KeyTypes()` is exactly the two. `ParseKeyType("rsa-3072")` is refused. `NewKey("rsa-3072")` errors
+     without generating.
+  2. material_test: `ParseKey` of the RSA fixture in PKCS#8 answers key_type; a block "RSA PRIVATE KEY" with 8 bytes of filler
+     answers key_type (it is not parsed), and the same block with a `Proc-Type` header answers key_type too, not malformed; no
+     refusal holds key material. `Normalized` with keyType rsa-3072 answers the field error /keyType, not_one_of, two allowed
+     values. `Chain.Check`: an ECDSA P-256 leaf under a CA whose root and intermediate keys are the RSA 3072 fixture passes
+     (`signingtest.NewCA` gets an option for the CA's key); about 0.02 s for three RSA signatures. Not verified: that one
+     fixture for both CA keys builds a path in crypto/x509; if it does not, the intermediate alone gets the RSA key.
+  3. npm_test, states_test: the cases "an RSA identity" become "a P-384 identity"; nothing added.
+  - Unit, internal/signing/key, milliseconds: `ReadFile` of the RSA fixture as PKCS#1 answers key_type and names the check,
+    never the key; `Open` of the RSA fixture sealed under the test ring answers an error that names the identity and the type
+    (what a stored RSA identity's key does after the update).
+  - Unit, internal/signing/bundle, about 0.05 s as today: the table is P-256, P-384 and a P-256 leaf under the RSA CA, each
+    verified with sigstore-go against the trusted root Quader builds; `Sign` with the RSA fixture signs nothing. It replaces the
+    RSA 3072 case. That sigstore-go verifies the leaf under the RSA CA is expected and not verified; this test shows it.
+  - Unit, internal/signing/job, 0.3 s as today: the watcher's refused pair uses the RSA 3072 fixture in place of RSA 1024.
+  - Unit, internal/api/v1, milliseconds: the key request carries ecdsa-p384 to the store; the fake's previous identity is P-384.
+  - Unit, internal/audit, under a second, existing: the events' schemas.
+  - Chart, test/chart/signing_test.go, no cluster, about 0.3 s: `privateKey.algorithm=RSA` fails the render naming "algorithm";
+    `size=3072` fails naming "size"; `size=384` renders ECDSA 384; the default renders ECDSA 256. It replaces today's subtest of
+    three renders. The exact text of Helm's schema messages is not verified.
+  - Integration, area signing, `TestR_SIG_046`, about 8 s as today, certificates of a kilobyte: the refused pair is the RSA 3072
+    fixture in PKCS#1 (key_type, one signing.identity.refused, the old pair keeps signing); the pair that becomes current
+    without an npm key ID is P-384. No test added.
+  - Web unit, signing-identity.spec.ts, milliseconds: the select's options are exactly "ECDSA P-256" and "ECDSA P-384", P-256 in
+    the field, P-384 is sent; the fact **Key** of a P-384 identity. settings.agent.spec.ts fills ecdsa-p384.
+    signing.states.spec.ts: the import's key refused with signing_key_type.
+  - CI: no leg, no set and no fixture growth; rsa-1024.pem (916 bytes) goes. Every leg gains 0 s within measuring noise. With 25
+    formats the cost is the same: nothing here is per format.
+- **Gate:**
+  - Integration areas: signing, signatures, api, conventions, postgres. No -run filter in signing.
+  - Chart: make chart-test and make chart-lint; the lander renders the chart against the owner's values of his deployment
+    repository (they name no `signing.identity`).
+  - Web: make web-test, make web-i18n then make web-i18n-check, make ui-layout-test, make ui-states (the dialogs of the signing
+    identity, English and German).
+  - Renders, looked at by the builder, never committed, and shown to the owner as a preview before the change lands
+    ([rules.md](../../rules.md#5--decisions-and-the-owners-answers)): `make ui-renders GREP=admin-settings-signing`, English and
+    German, light and dark, 1440 and 390 px, as the administrator: the states "create" (**More options** open, **Key type**
+    "ECDSA P-256"), "helm" (a P-384 identity with the line that npm packages are not signed) and "helm-refused" (its reason
+    changed to the key_type refusal with the new sentence). From ui-states with pictures: "Import key and certificate, as it
+    opens" (the new hint) and "its key refused" (the new sentence under the field). A native select's open list is not in a
+    screenshot; the web unit test holds the two entries. No docs shot shows these screens.
+  - Always: build, go vet, make lint, make cyclo, make generate-check, make versions-check, coverage -check and -links, make
+    test, the white-label scan.
+  - Before the gate: grep test/integration and web/e2e for "rsa-", "RSA 3072", "KeyRSA" and "privateKey.algorithm", and docs/
+    for the anchors of Q-SIG-53 and Q-SIG-425 after they are renamed.
+- **Docs:** two new Q-SIG numbers come from the package's brief; no new H, no R and no migration number.
+  - docs/spec/signatures.md, Q-SIG-53: status "Decided by the owner on 2026-12-23: "Option A passt für mich"", with the
+    question's three options and his remark of 2026-12-09 kept as context; the heading becomes "The signing key is ECDSA P-256
+    or P-384; npm signs with P-256 only" and every link to its anchor follows (docs/decisions.md, docs/developer/database.md,
+    docs/security/artifact-signatures.md, signatures.md).
+  - The blocks beside it: Q-SIG-425 is amended (P-256 in the field and P-384 to choose; heading and links follow; its "400 at
+    /keyType" is corrected to 422 validation_failed, which the code answers). Q-SIG-426 and Q-SIG-428 get the status "Superseded
+    by the owner's decision of 2026-12-23 (Q-SIG-53)" and keep their headings as records. Q-SIG-427: the sentence and the PKCS#1
+    block's refusal. Two new blocks: "A stored identity with an RSA key is not carried over" and "An RSA key from the Helm
+    values: the chart's member fails the render, a Secret's key is refused by the worker".
+  - Requirements there: R-SIG-045 (the Key row, the acceptance criteria), R-SIG-046 (RSA 3072 refused, P-384 current), R-SIG-047
+    (step 1, the import, the unit criteria), R-SIG-052 (line 2749), R-SIG-056 (unchanged text checked), R-SIG-058 (the testdata
+    sentence at line 3184 and the measured paragraph at line 3226; the dated measurement at line 3208 stays as a record and the
+    new one is written beside it), H-1176 if it names RSA.
+  - docs/spec/api-and-ui.md: Q-UI-1867 (two entries), Q-UI-1868 (the example "RSA 3072" becomes "ECDSA P-384"), the import hint
+    if Q-UI-2557's table lists it. docs/spec/ha-and-helm.md: R-HA-071 (lines 881 to 910), the copy of the values (5648 to 5661),
+    Q-HA-385 (13540 to 13546, amended).
+  - docs/decisions.md: the rows of Q-SIG-53, 425, 426, 427, 428, of the two new blocks and of Q-UI-1867 and Q-UI-1868 come with
+    `make generate`; the amendment paragraph of the ADR at line 1976 gets a line for 2026-12-23 by hand.
+  - docs/security/artifact-signatures.md, section "Quader's own signature (stage 2)": the key is ECDSA P-256 or P-384, the CA's
+    own key may be RSA; and "An identity whose stored key is of another type signs nothing; what it signed stays served until it
+    is replaced or retired." The page says it in the present tense, without a date or a version; what an installation sees after
+    the update stands in the new Q-SIG block and in the commit's body only. H-2886 shrinks to P-384.
+    docs/security/transport-encryption.md is SRL-CHARTKEYS-1's.
+  - Manual: docs/manual/security/signatures.md, section "Signing identity": "Key type under More options offers P-384; only the
+    default P-256 signs npm packages", and "The key is ECDSA P-256 or P-384; your CA's own key may be RSA." No "no longer" text.
+    Generated and committed with `make generate`: docs/manual/reference/helm-values.md (rows 845, 856, 857),
+    docs/manual/reference/configuration.md (row 955), the configuration schema.
+  - Developer pages: docs/developer/signatures.md (lines 555, 596, 677, 681), helm-chart.md (290, the values copy at 1323 to
+    1335), configuration.md (513), http-api.md (318), database.md (the link at 1195).
+  - The commit's subject for the release notes: "fix: Quader's own signing identity takes an ECDSA P-256 or P-384 key only; an
+    RSA key is refused with the accepted types named". Its body says that a CA with an RSA key can still issue the certificate,
+    that the Helm value `signing.identity.certManager.privateKey.algorithm` is gone, and what an installation with an RSA
+    identity sees.
+- **Depends on / collides with, by its decider:** After SRL-CHARTKEYS-1: both change deploy/helm/quader/values.yaml and
+  values.schema.json (different blocks), docs/spec/ha-and-helm.md, docs/developer/helm-chart.md,
+  docs/manual/reference/helm-values.md and test/chart. SRF-MALMEM-1, SRL-BAKENC-1 and SRL-ANALYSIS-1 change the same two chart
+  files: the later landing rebases. SRL-SIGSTORE-1, SRL-TUF-1 and SRL-PGP-1 share only documentation pages
+  (docs/spec/signatures.md, docs/security/artifact-signatures.md, docs/decisions.md). Every package that touches
+  api/openapi.yaml or the two locale files regenerates once on the top. SRL-TFKEY-1 shares the RSA policy and documentation
+  pages but no code.
+- **What a user or administrator notices:**
+  - Admin area, Settings, Signatures: **Key type** under **More options** of "Create signing key" offers ECDSA P-256 (in the
+    field) and ECDSA P-384; RSA 3072 is gone. An imported RSA key is refused under the key field: "The key is of another type: a
+    signing key is ECDSA P-256 or P-384. Your CA's own key may be RSA." The import's hint names the accepted key. A certificate
+    from a CA whose own key is RSA is still taken.
+  - API: keyType "rsa-3072" answers 422 validation_failed at /keyType with the two allowed values; an RSA key at the import
+    answers 422 at /key with the reason signing_key_type.
+  - Helm: `signing.identity.certManager.privateKey.algorithm` is gone; a values file that sets it, or a size other than 256 or
+    384, fails helm template with the schema's message. An existing Secret with an RSA tls.key is refused by the worker; the
+    admin page shows the refusal with the sentence, and Quader signs nothing from it.
+  - An installation that already holds an RSA identity: it stays listed, signs nothing more, and is replaced by hand.
+- **Lands after:** SRL-CHARTKEYS-1
+- **Shares files with** (not built side by side): SRF-MALMEM-1, SRL-BAKENC-1, SRL-ANALYSIS-1
+- **Decisions** (the first is the owner's; the others were made by the deciding agent and checked by a second reader; each
+  becomes a decision block of the specification):
+
+  **SR-145** (holds as reported): Quader makes and accepts RSA keys for its own signing identity
+
+  | Option | What | Effect | For | Against |
+  |---|---|---|---|---|
+  | (a) ECDSA P-256 or P-384 only (recommended) | The key type choice under **More options** has two entries; an RSA key is refused at the request, the import and from the Helm values, with a sentence that names the accepted types. | A company CA can still issue the certificate, also a CA whose own key is RSA: only Quader's key has to be ECDSA. | Follows his policy of no RSA where no client forces it; removes code and a second behaviour to explain; restricts only Quader's key, not the company's CA. | A CA team whose code-signing profile allows RSA keys only must add an ECDSA profile, or that installation signs nothing. Reverses the RSA part of the decision of 2026-12-09. |
+  | (b) Quader makes ECDSA only, a brought RSA key of 3072 or 4096 bits is taken | Quader makes no RSA key itself; an import or an existing Secret may hold one. | An installation with an RSA-only CA profile imports its own key. | Nobody is locked out. | All RSA code stays for a rare case; such a key passes through a browser or a disk. |
+  | (c) Keep the decision of 2026-12-09 as an accepted exception | RSA for the identity is recorded as an accepted exception on the security page. | Nothing changes. | No work. | An exception no client forces, down to 2048 bits. |
+
+  **Decided by the owner on 2026-12-23:** "Option A passt für mich". RSA is refused at the request, at the import and from the
+  Helm values. It reverses the RSA part of the decision of 2026-12-09 (Q-SIG-53, part (b)), which had followed his remark that
+  other companies may issue internal certificates. His words are recorded verbatim in Q-SIG-53. The policy is written for the
+  signing identity (Q-SIG-53 and the security page), not as a general rule.
+
+  **Checked in the code by the decider and a second reader** (at `00334fb3c6`; nothing was built or run): every use of the RSA
+  constants, `RequestKeyTypes`, `KeyTypes`, `KeyTypeOf`, `ParseKeyType`, `NewKey` and `acceptedText` lies in a file named above.
+  The key reaches Quader only through `CreateKey`, `Import`, `UploadCertificate` and the watcher's key file; no CLI command,
+  compose file or dev profile gives a signing identity. `bundle.Sign` has no RSA code of its own. The key type is no column of
+  the database. No other chart, value set or test sets `signing.identity.certManager.privateKey`. Q-SIG-53, Q-SIG-425 to 428,
+  Q-HA-385 and Q-UI-1867 to 1869 were the development agent's and stood until the owner objects.
+
+  **Not verified:** that cert-manager issues a new key when a Certificate's `privateKey` changes from RSA to ECDSA (known of
+  cert-manager, not read); how the generator treats a schema reference with a default beside it (hence the inline enum stays);
+  whether a stored audit event is checked against its schema when it is read; whether the web tests hold rules for the wording
+  of field words that the new sentence would break. Line numbers under docs/ may move with earlier landings.
+
+  **The error code and the sentence of the refusal**
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) The existing check key_type everywhere, the accepted types from one constant, the clause on the CA from a second one where the key is RSA | One check for the import, the pending key, the key file and the Secret (Q-SIG-427 stays true). Codes that exist: 422 validation_failed with reason signing_key_type at /key or /chain; the files' refusal "... (key_type)" with signing.identity.refused; 422 validation_failed, not_one_of at /keyType for the request. The sentence names what it got and the accepted types, and for an RSA key that the CA may have one. | The request's refusal is the generic list sentence, without the remark on the CA. |
+  | (b) A new top-level code such as signing_key_rsa | A client can tell RSA from another wrong type by the code. | A second code for one rule; a new entry in the error reference, the web's words and the Terraform client for a case the list already explains. |
+  | (c) The accepted types only, no remark on the CA | Shorter. | The option the owner chose says a company CA with an RSA key can still issue; an administrator who reads "no RSA" would think the CA must change. |
+
+  **Chosen:** (a).
+
+  **Why:** It reuses what exists and answers the question the refusal raises. An Ed25519 key does not raise the question of the
+  CA, so its refusal does not answer it. The page has one reason and so one sentence for every wrong type
+  (`signing.check.key_type`).
+
+  **A stored RSA identity after the update**
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) Nothing is built for it; the existing rules decide what happens | No code and no migration for data only an older version wrote (the stage rule; the sibling packages of this plan decide the same way). Every effect is one an existing block already defines (Q-SIG-522, Q-SIG-523, R-SIG-046, R-SIG-057). | The row keeps the state current while it signs nothing, against the spirit of the owner's rule of 2026-12-18 on what is removed (rules.md, section 5); accepted because no installation is known to hold one. Its **Key** fact is empty and the API answers keyType "" for it, outside the enum; the job's runs fail until the administrator replaces the identity. |
+  | (b) A migration retires every stored RSA identity and deletes a pending RSA key | A clean state at once: the page shows no identity, nothing an RSA key signed is served, and the next identity signs everything again. | A migration of stored data, which the stage rule excludes; it matches RSA by bytes of the DER in SQL; receipts vanish until a new identity is installed. |
+  | (c) A read-side rule: an identity whose key is of no accepted type is shown as unusable | The screen says why nothing is signed. | A new value in the API and a new state on the screen that exist only for old rows: the tombstone the owner's rule of 2026-12-18 forbids. |
+
+  **Chosen:** (a). The owner is asked before the landing (point 15).
+
+  **Why:** Quader is pre-alpha without installations in use, and the owner's Helm values name no signing identity. What such an
+  installation sees:
+
+  - An uploaded RSA identity stays current. `key.Open` refuses its key with the key_type sentence, so the job `signing` fails
+    its run, signs nothing, work queues up, the job page shows a failed `signing` job with the sentence after each wake, and
+    QuaderSigningIdentityNotLoaded fires after 15 minutes. The signatures page shows the identity as current with subject and
+    validity, an empty **Key** value and the line that npm packages are not signed, and offers **Replace** and **Remove** as
+    always. The administrator creates a new key; the new identity is announced, switches, and the RSA one becomes previous,
+    which he may retire.
+  - An RSA identity of the Helm values stays current, every worker refuses the files with the sentence on the page
+    (signing.identity.refused once), and no worker holds the key. An ECDSA pair in the Secret is announced and switched without
+    a restart.
+  - A pending RSA key answers 422 at /chain with signing_key_type when its certificate is uploaded; **Discard** and a new key
+    follow.
+
+  **Signatures an RSA identity made earlier**
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) They stay as stored and served while their identity is current or previous | No code. They still verify for a client: cosign and sigstore-go take an RSA leaf, the trusted root keeps listing that chain by the identity's state, and Quader checks no signature it made itself. They are made again by the next current identity through discovery, and **Retire** withdraws them at once. | Until the administrator replaces or retires the identity, Quader serves receipts signed with an RSA key. |
+  | (b) Stop serving them with the update | Nothing RSA-signed of Quader's is served from the first minute. | The serving statements go by state; the key type is not a column, so this needs a migration or a new column for old rows only. Files lose their receipt until a new identity exists. |
+
+  **Chosen:** (a).
+
+  **Why:** The finding is policy, not a break: an RSA signature of 2048 bits or more is not forged today. The existing rotation
+  already replaces them, and the administrator has **Retire** for the moment he wants them gone. Said in the same new Q-SIG
+  block and on docs/security/artifact-signatures.md.
+
+  **An RSA key in the chart's values: render or start**
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) The chart's own member fails the render; a key inside an existing Secret is refused by the worker's look and shown on the admin page | The schema stops what the values themselves say (algorithm, size) before anything is installed. A Secret's content is not readable at render time, and the worker's refusal already exists with the page, the audit event and the alert. The worker keeps running its other jobs. | With an existing Secret the operator learns it after the rollout, on the admin page or from the alert, not from helm. |
+  | (b) The worker refuses to start with an RSA key file | Loud: the rollout stops. | A signing misconfiguration would stop scans, cleanups and every other job of the worker, and a Secret that cert-manager swaps later would crash running workers. |
+  | (c) A hook Job reads the Secret before the upgrade and fails the release | Found at helm upgrade. | A new Job with the right to read the Secret, for a check the worker makes anyway; nothing under helm template. |
+
+  **Chosen:** (a).
+
+  **Why:** Each kind of input is refused at the earliest point that can see it, with means that exist. The sentence that names
+  the accepted types reaches the operator on the admin page and in the audit event; the schema's message names the member, and
+  the values comment and the reference name the types.
+
+  **The shape of `signing.identity.certManager.privateKey`**
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) The member algorithm goes; size stays with 256 (in the field) or 384 | The same shape SRL-CHARTKEYS-1 gives the TLS block; a value that can only be ECDSA is no value. P-384 stays possible for a CA profile that asks for it. | A values file that says algorithm: ECDSA fails the render too and must drop the line. |
+  | (b) Keep algorithm with the one value ECDSA | Old values with ECDSA keep rendering. | A setting with one legal value; keeping it for old values files is the compatibility the stage rule forbids. |
+  | (c) Fix ECDSA 256, no member at all | Nothing to set. | Takes P-384 away from the chart although the identity accepts it. |
+
+  **Chosen:** (a).
+
+  **Why:** One shape for both certificate blocks of the chart, and the schema refuses RSA by construction.
+
+  **The default key type in the field**
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) ECDSA P-256 in the field, ECDSA P-384 to choose | The only type that also signs npm packages; unchanged from today; a default is a value in the field. | None found. |
+  | (b) ECDSA P-384 in the field | The larger curve. | Local npm packages would be unsigned by default (H-2886). |
+  | (c) No field: always P-256, P-384 only by import or the Helm values | One field fewer behind **More options**. | The option the owner chose names a choice with two entries; a CA profile that asks for P-384 would force the key through a browser. |
+
+  **Chosen:** (a).
+
+  **Why:** The option he chose says the choice has two entries; P-256 is the type every verifier and npm take. The API's default
+  stays ecdsa-p256.
+
+  **One list of key types or two**
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) One list, `KeyTypes`; `RequestKeyTypes` goes | The two lists are equal now; a second function with the same content invites them to drift. | Q-SIG-425's distinction between what a request makes and what is accepted disappears from the code. |
+  | (b) Keep both functions with the same two values | Smaller diff; follows the first assessment's wording. | Dead distinction. |
+
+  **Chosen:** (a).
+
+  **Why:** What a request makes and what is accepted are the same set after the owner's choice. The API's request keeps its own
+  inline enum with the default.
+
+  **A PKCS#1 block ("RSA PRIVATE KEY") at the import and in the key file**
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) Refused by its block type as key_type, without parsing, before the check for legacy encryption | The form holds RSA keys only, so the type is known from the header; the administrator reads the same sentence as for a PKCS#8 RSA key; no RSA parser stays in the path. cert-manager wrote RSA keys in this form. | The sentence cannot name the key's size. |
+  | (b) Refused as malformed: "the PEM block is RSA PRIVATE KEY; give ..." | No special case. | Says the form is wrong where the key type is; the reader would convert it to PKCS#8 and be refused again. |
+  | (c) Parse it, then refuse through `KeyTypeOf` | Names the bits. | Keeps `x509.ParsePKCS1PrivateKey` for a key that is always refused. |
+
+  **Chosen:** (a).
+
+  **Why:** One refusal per cause, and the least RSA code that still tells the reader what to ask the CA for.
+
+  **The import dialog names the accepted key before a refusal**
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) The hint under **Private key** starts with "An ECDSA P-256 or P-384 key as PKCS#8 or SEC 1, encrypted or not." | The administrator learns the type before sending a key; one clause in a hint that exists. | A slightly longer hint; a UI text change to render. |
+  | (b) Leave the hint; the refusal says it | No UI change beyond the select and the sentence. | The first thing an administrator with an RSA pair sees is a refusal. |
+
+  **Chosen:** (a).
+
+  **Why:** The import is where a company's RSA pair would arrive; saying the type where the key is pasted is the plain path.
+  Rendered and shown to the owner with the rest.
+
+  **How the reversed decision blocks are kept**
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) Q-SIG-53 becomes the owner's decision with a true heading; Q-SIG-425 and 427 are amended; Q-SIG-426 and 428 are marked Superseded and keep their headings | The record shows what was decided and when it was reversed, as other superseded blocks of the specification do; no heading claims RSA is accepted. | Two anchors change and their links must follow (four files). |
+  | (b) Delete Q-SIG-426 and Q-SIG-428 | Nothing about RSA left in the decisions. | The history of why the chart's value existed is lost; rows of docs/decisions.md and links break. |
+  | (c) Amendment notes only, headings unchanged | No link changes. | The heading of Q-SIG-53 would still say "or RSA". |
+
+  **Chosen:** (a).
+
+  **Why:** Follows the specification's own convention for a superseded decision and the rule that the owner's words stand
+  verbatim in the block they decide.
+
+  **The tests of a key that is not P-256 and of a refused pair**
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) The integration test's non-P-256 pair becomes P-384, its refused pair the RSA 3072 fixture; one RSA fixture is left, rsa-1024.pem goes | The behaviours that stay (no npm key ID, no npm work, discovery signs later) keep their one integration proof at the same 8 s; the refusal is shown with the key size Quader used to make itself. | None in run time. |
+  | (b) Drop the non-P-256 leg from the integration test | About 2 s less in the area signing. | Q-SIG-429 and the empty keys document under a P-384 identity would have no test against the stack. |
+
+  **Chosen:** (a).
+
+  **Why:** Each behaviour stays tested once at the tier that shows it, with no added time and less data.
 
 ### SRL-SIGSTORE-1: A keyless signature counts as verified only with the public log entry and certificate proof its trust root asks for.
 
@@ -481,50 +870,9 @@ the final name is:
   pre-assessment is right. The attack itself was not run by anyone.
 
 
-## Not fixed by a change of its own
-
-### SR-145: ask-owner
-
-Quader makes and accepts RSA keys for its own signing identity (holds as reported).
-
-**Chosen:** No package until he answers; then SRL-SIGNKEY-1 (M) is cut. On (a): KeyTypes and RequestKeyTypes hold the two ECDSA
-types, the RSA cases of internal/signing go, KeyTypeOf refuses RSA at the request, the import, the uploaded certificate and the
-key file with a sentence that names the accepted types and says a CA with an RSA key of its own can still sign an ECDSA key; the
-API enum, the key-type choice under More options (rendered and looked at) and Q-SIG-53, 425, 426, 428 change, and the chart's
-signing certificate asks for ECDSA only (the signing half of SR-146). On (b): RequestKeyTypes loses rsa-3072, KeyTypes loses
-rsa-2048, import and existing Secret keep 3072 and 4096, and the chart's signing certificate asks for ECDSA only. On (c): one
-sentence on docs/security/artifact-signatures.md that records RSA for the identity as an accepted exception, no code.
-
-**Why:** Two statements of the owner point in different directions and neither settles this case: his crypto policy for the
-review (no RSA where no client forces it) and his remark of 2026-12-09 that other companies may issue internal certificates,
-from which the RSA support was derived. Removing RSA takes away something an administrator can do today (use a company CA whose
-profile issues RSA keys only), and a reasonable owner could choose either way.
-
-**The question for the owner:** Quader's own signing identity (the key that signs Quader's receipts and attestations) may be an
-RSA key today: Quader makes one of 3072 bits on request, and takes an RSA key of 2048, 3072 or 4096 bits that is imported or
-comes from the Helm values. This was decided on 2026-12-09 after your remark that other companies may issue internal
-certificates, for a company CA whose code-signing profile issues RSA keys only. Your crypto policy for the review says no RSA
-where no client forces it, and none does here: every verifier takes ECDSA, and npm takes P-256 alone, so an RSA identity already
-leaves local npm packages unsigned. Which should hold? (a) ECDSA P-256 or P-384 only (recommended). The key type choice under
-More options has two entries; an RSA key is refused at the request, the import and from the Helm values, with a sentence that
-names the accepted types. A company CA can still issue the certificate, also a CA whose own key is RSA: only Quader's key has to
-be ECDSA. A CA team whose profile allows RSA keys only must add an ECDSA profile, or that installation signs nothing. (b) Quader
-makes ECDSA keys only, but takes an RSA key of 3072 or 4096 bits the company brings (import or an existing Secret). Nobody is
-locked out; the RSA code stays for a rare case, and such a key passes through a browser or a disk. (c) Keep it as decided on
-2026-12-09 and record RSA for the identity as an accepted exception on the security page. Recommendation: (a). It follows your
-policy, removes code and a second behaviour to explain (an RSA identity signs no npm package), and restricts only the key Quader
-holds, not the company's CA.
-
-**Checked in the code by the decider:** Read internal/signing/keytype.go: KeyTypes lists rsa-2048, rsa-3072, rsa-4096 (29-31),
-RequestKeyTypes offers rsa-3072 (34-36), KeyTypeOf accepts the three sizes (96-106), NewKey calls rsa.GenerateKey(3072) (152).
-api/openapi.yaml 52669 and 52680 and web/src/app/shared/signatures/signing-words.ts:24 offer them. Read the decision blocks in
-docs/spec/signatures.md: Q-SIG-53 (5375) is 'Decided by the development agent on 2026-12-09 after the owner's answer' and quotes
-the owner; Q-SIG-425 to 428 follow it, each 'stands until the owner objects'. The owner's quoted sentence says companies may
-issue internal certificates; it does not name RSA. The RSA reading is the agent's inference ('a CA that issues RSA only ... is
-the normal one'). The 'no RSA' policy stands only in the review's brief (SECURITY_REPORT.md:579) and the review files; I found
-it in no rule or decision page (grep over docs/projektplan, docs/decisions.md, CLAUDE.md). The pre-assessment is right.
-
 ## Notes
+
+The question named below was answered by the owner on 2026-12-23; the package's section holds the answer.
 
 The decider: Read only: nothing was built, run, generated or written in the checkout; no git command that changes state; no
 secret value was met. One question for the owner, SR-145. Its package (SRL-SIGNKEY-1, about M) is cut after his answer and

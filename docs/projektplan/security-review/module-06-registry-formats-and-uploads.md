@@ -93,6 +93,13 @@ unbounded reads.
 - **Status:** Confirmed (the route, the parser's bounds, the read of the children, the reference check before and
   inside the transaction, the rows written and the virtual push's link were read); the sizes are derived from the
   bounds, the memory a replica really reaches and the deadline that ends such a request were not measured
+- **Fixed:** 2026-12-23, by the change "pushing a model list reads every model it names once, however often the list names it"
+  (package SRF-OLLAMA-1; R-OLL-004, R-OLL-009, Q-OLL-82, Q-OLL-83, Q-OLL-84). A list names at most 4,095 different models, and
+  its models at most 100,000 files (400 `MANIFEST_INVALID`) and 64 MiB of manifests (413); one digest with two sizes is refused
+  with 400, and a replica without room answers 503 after 2 s. The tests run with lowered bounds; no Ollama client was run with a
+  list that repeats a model. What stays, each a follow-up of the plan: H-4882, one push still writes about 600,000 rows in one
+  transaction (derived; SRF-OLLREFS-1), and H-4883, a document of very many small values takes more memory than it is charged
+  (SRF-PARSECHARGE-1).
 - **Module:** Registry formats and uploads
 - **Location:** `internal/formats/ollama/handlers_manifest.go:389` (`readChildren`),
   `internal/formats/ollama/handlers_manifest.go:425` (`checkReferences`),

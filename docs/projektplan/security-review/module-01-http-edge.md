@@ -102,6 +102,14 @@ upload and processing; headers and content types of raw file serving; the login 
 - **Severity / CWE:** Low / CWE-436 (CWE-400)
 - **Status:** Confirmed for the difference of the two parsers (both read: `walkJPEG` and Go 1.27.5
   `image/jpeg/reader.go:542`); the CPU cost is reasoned from the code and the documented figures, not measured
+- **Fixed:** 2026-12-23, by the change "a crafted JPEG avatar can no longer hide its scans from the check that bounds decoding
+  time and memory" (package SRL-AVATAR-1; R-API-055, Q-UI-174, Q-UI-2613). The walk steps over a byte between two segments as
+  Go's decoder does, so it counts every scan the decoder reads. The regression test proposed below does not show the finding: a
+  zero byte directly before a second scan still belongs to the first scan's data. The builder's tests put the byte before the
+  first scan and after a segment between two scans. What stays is H-4895, found by the builder: a second frame header replaces
+  the shape the estimate is made of; a file of 33 KB was estimated at 20 MiB and allocated 80 MiB before the decoder refused it
+  (measured). It is decided that the walk refuses a second frame header; [ICON-1](../plans/icon-plan.md#added-after-the-plan)
+  builds it.
 - **Module:** HTTP edge
 - **Location:** `internal/avatar/process.go:377` (`walkJPEG`, the return at `:383`), `internal/avatar/process.go:158`
   (`Process`), `internal/avatar/process.go:267` (`decode`)

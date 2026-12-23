@@ -50,7 +50,6 @@ the final name is:
 - **Docs:** docs/spec/bastion.md: R-BAS-095 (the bullet on read routes with a body: budgets and the credential answer apply) and R-BAS-096 (no exemption); docs/developer/bastion.md (the step table, the row of body reads); docs/developer/bastion-limits.md where the charged steps are listed; docs/security/bastion.md (the failed-authentication timeout also counts body reads); docs/manual/bastion/limits-and-blocking.md (one sentence: audits and token requests count).
 - **Depends on / collides with, by its decider:** No shared function with SRF-BASTION-2 (queue 22: lru.go, answerstore.go, engine.go) or SRF-BASTION-3 (queue 23: the catalogue). The helper calls `answers.put`, whose signature SRF-BASTION-2 may change: the later landing rebases that one call.
 - **What a user or administrator notices:** `npm audit`, composer's advisories, the VS Code gallery query, Hugging Face's paths-info and the registry's token form show up in usage and are refused with the format's rate-limit answer once a subject is over its budget; wrong credentials tried on these routes lead to the existing timeout.
-- **Shares files with** (not built side by side): SRF-BASTION-2
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-155** (holds differently): Read routes with a body are forwarded outside the subject's budgets
@@ -105,7 +104,7 @@ the final name is:
 - **Depends on / collides with, by its decider:** SRF-CLAIM-1 (queue 48, waits for the owner) changes internal/repository/claims.go (`reevaluateClaimed`) and reads claim scopes; other functions, the later landing rebases. SRF-FILES-1 (queue 16) changes other functions of internal/repository/routing.go (`routeAnyFormat`, `RemoteRefused`). api/openapi.yaml and the locale files are shared with several queued packages in separate places.
 - **What a user or administrator notices:** Up to 10,000 names per repository are claimed by their first publish, whatever number of manual claims it has; a manual claim is no longer refused because of automatic ones; the section Names says when new names are no longer claimed and what protects them. The claims read of the API lists manual claims and reports the automatic ones as a count unless asked for them.
 - **Lands after:** SRL-CLAIMOWNERS-1
-- **Shares files with** (not built side by side): SRF-CLAIM-1, SRF-FILES-1, SRL-OWNERORACLE-1
+- **Shares files with** (not built side by side): SRF-CLAIM-1, SRL-OWNERORACLE-1
 - **Settled across the groups (this holds where it differs from the points above):** No merge. It changes the answer of GET …/claims that SRL-CLAIMOWNERS-1 changes first (toClaimsRep, RepositoryClaims, names-model.ts): the reduced form for a plain reader (reservation owners null, ETag with the view) holds for the default answer and for ?include=auto alike, and the ETag also tells the two forms of the include apart.
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
