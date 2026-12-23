@@ -29,6 +29,8 @@ const (
 	// maxNameTotal bounds the bookkeeping of the names a reader keeps to find
 	// duplicates.
 	maxNameTotal = 16 << 20
+	// maxTargetTotal bounds the targets of the links a reader hands out, which its caller may keep.
+	maxTargetTotal = maxNameTotal
 )
 
 // Entry is an archive entry a reader hands out: a regular file, a directory or, when the reader was made with [ContainedSymlinks], a
@@ -78,7 +80,8 @@ func PassBounds(entries int, inflated int64) TarOption {
 // ContainedSymlinks admits a symbolic link whose target, resolved against the link's own directory, is relative and stays inside the
 // archive (Q-ANS-91, R-ARCH-028). It is the rule of a format whose own client writes such links and checks them so on extraction; a link
 // with an absolute target or one that leaves the archive stays refused, and so does every hard link. The reader never follows a link: it
-// hands the entry out with its [Entry.Target], and a link counts against Limits.Entries like any entry.
+// hands the entry out with its [Entry.Target], a link counts against Limits.Entries like any entry, and the targets of an archive's
+// links count together against 16 MiB (R-ARCH-028).
 func ContainedSymlinks() TarOption { return func(t *TarReader) { t.symlinks = true } }
 
 // GlobalHeaders passes over a PAX global header (type "g"): the header `git archive` writes first, with the commit in its comment, so
@@ -148,6 +151,9 @@ type TarReader struct {
 	names    map[string]struct{}
 	nameTot  int64
 
+	targetTot int64 // the targets of the links so far, each by the longer of its two forms
+	targetMax int64 // maxTargetTotal; a test lowers it
+
 	declared int64 // sum of the declared sizes of regular files
 	read     int64 // bytes handed out by Read, all entries
 	cur      *Entry
@@ -166,7 +172,7 @@ func NewTarGz(ctx context.Context, r io.Reader, l Limits, opts ...TarOption) *Ta
 }
 
 func newTarGz(ctx context.Context, r io.Reader, l Limits) *TarReader {
-	return &TarReader{ctx: ctx, l: l, src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}}
+	return &TarReader{ctx: ctx, l: l, src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}, targetMax: maxTargetTotal}
 }
 
 // Next advances to the next entry. It returns io.EOF after the last one, once the
@@ -258,6 +264,9 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 		var err error
 		if target, err = containedTarget(h.Name, h.Linkname); err != nil {
 			return Entry{}, err
+		}
+		if t.targetTot += int64(max(len(target), len(h.Linkname))); t.targetTot > t.targetMax {
+			return Entry{}, TooLarge("the link targets are larger than " + fmt.Sprint(t.targetMax) + " bytes")
 		}
 	case tar.TypeLink:
 		return Entry{}, Refused(fmt.Sprintf("entry %q is a hard link", shorten(h.Name)))

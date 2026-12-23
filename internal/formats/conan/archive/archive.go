@@ -20,7 +20,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -36,13 +35,20 @@ import (
 const (
 	MaxMembers  = manifest.MaxLines
 	MaxInflated = 2 << 30
+	// MaxLinkWork bounds the work of resolving the links of one archive (Q-CONAN-80), in bytes looked up and joined, each step counted as
+	// linkStep bytes more: a chain of long paths is walked again for every link that points at its head.
+	MaxLinkWork = 1 << 30
 )
+
+// linkStep is what one lookup or join costs beside its bytes, so that many short ones are bounded too.
+const linkStep = 64
 
 // bounds are the bounds Read applies; a test lowers them to cross one with a few members.
 var bounds = struct {
 	members  int
 	inflated int64
-}{MaxMembers, MaxInflated}
+	linkWork int64
+}{MaxMembers, MaxInflated, MaxLinkWork}
 
 // Kind is what an archive of a revision holds.
 type Kind int
@@ -139,12 +145,12 @@ type Members struct {
 	Members []Member
 }
 
-// Read reads an archive in r to its end and digests every member, within l and the pass's own bounds ([MaxMembers], [MaxInflated]) and
-// the deadline of l: the untrusted tar reader with links contained (R-ARCH-028). It refuses what Conan cannot have written and what a
-// client's extraction would write elsewhere than the archive says: a damaged stream, a bound crossed, a link that leaves the archive, a
-// hard link, a device, a path used twice, a path Conan does not write ([manifest.ValidPath]) and a member beneath a link (Conan's walk
-// does not enter a linked folder). The error is 400 conan_invalid_archive naming the member; the end of ctx and a failure of r pass
-// through.
+// Read reads an archive in r to its end and digests every member, within l, the pass's own bounds ([MaxMembers], [MaxInflated],
+// [MaxLinkWork]) and the deadline of l: the untrusted tar reader with links contained (R-ARCH-028). It refuses what Conan cannot have
+// written and what a client's extraction would write elsewhere than the archive says: a damaged stream, a bound crossed, a link that
+// leaves the archive, a hard link, a device, a path used twice, a path Conan does not write ([manifest.ValidPath]) and a member beneath
+// a link (Conan's walk does not enter a linked folder). The error is 400 conan_invalid_archive naming the member; the end of ctx and a
+// failure of r pass through.
 func Read(ctx context.Context, r io.Reader, f File, l untrusted.Limits) (*Members, error) {
 	ctx, cancel := l.Context(ctx)
 	defer cancel()
@@ -196,11 +202,12 @@ func walk(ctx context.Context, tr *untrusted.TarReader, f File) (*Members, error
 		}
 		ms.Members = append(ms.Members, m)
 	}
-	return ms, ms.linked(links)
+	return ms, ms.linked(ctx, links)
 }
 
-// linked refuses a member beneath a link and marks every link that resolves to a folder of the archive.
-func (ms *Members) linked(links map[string]string) error {
+// linked refuses a member beneath a link and marks every link that resolves to a folder of the archive, within bounds.linkWork and until
+// ctx ends.
+func (ms *Members) linked(ctx context.Context, links map[string]string) error {
 	if len(links) == 0 {
 		return nil
 	}
@@ -220,14 +227,22 @@ func (ms *Members) linked(links map[string]string) error {
 		}
 		return "", false
 	}
+	res := resolver{links: links, left: bounds.linkWork}
 	for i, m := range ms.Members {
 		if !m.Link {
 			continue
 		}
-		if below, ok := under(m.Name); ok {
-			return invalid(ms.File, "the member %q lies beneath the link %q", cut(below), cut(m.Name))
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		if to, ok := resolve(links, links[m.Name]); ok {
+		if member, ok := under(m.Name); ok {
+			return invalid(ms.File, "the member %q lies beneath the link %q", cut(member), cut(m.Name))
+		}
+		to, ok, err := res.resolve(links[m.Name])
+		if err != nil {
+			return err
+		}
+		if ok {
 			_, holds := under(to)
 			ms.Members[i].ToFolder = folders[to] || holds
 		}
@@ -235,25 +250,69 @@ func (ms *Members) linked(links map[string]string) error {
 	return nil
 }
 
+// resolver resolves paths through the links of one archive, all of them with the work of one budget: what is refused depends on the
+// archive and not on the load of the host.
+type resolver struct {
+	links map[string]string
+	left  int64
+}
+
+// spend takes a lookup or a join of n bytes from the budget.
+func (r *resolver) spend(n int) error {
+	if r.left -= int64(n) + linkStep; r.left < 0 {
+		return untrusted.TooLarge("its links take more work to resolve than Quader does for one archive")
+	}
+	return nil
+}
+
 // resolve resolves a path of the archive through its links, a link of the path's leading folders as well as the path itself, as a
 // client's file system does after the extraction; ok is false for a chain of more than 40 links.
-func resolve(links map[string]string, p string) (string, bool) {
+func (r *resolver) resolve(p string) (to string, ok bool, err error) {
 	for range 40 {
-		next, linked := p, false
-		for i := 0; i <= len(p) && !linked; i++ {
-			if i < len(p) && p[i] != '/' {
-				continue
-			}
-			if target, ok := links[p[:i]]; ok {
-				next, linked = path.Join(target, p[min(i+1, len(p)):]), true
-			}
+		next, linked, err := r.step(p)
+		if err != nil {
+			return "", false, err
 		}
 		if !linked {
-			return p, true
+			return p, true, nil
 		}
 		p = next
 	}
-	return "", false
+	return "", false, nil
+}
+
+// step replaces the shortest leading part of p that is a link by the link's target; linked is false when p leads through none.
+func (r *resolver) step(p string) (next string, linked bool, err error) {
+	for i := 0; i <= len(p); i++ {
+		if i < len(p) && p[i] != '/' {
+			continue
+		}
+		if err := r.spend(i); err != nil {
+			return "", false, err
+		}
+		target, ok := r.links[p[:i]]
+		if !ok {
+			continue
+		}
+		rest := p[min(i+1, len(p)):]
+		if err := r.spend(len(target) + len(rest)); err != nil {
+			return "", false, err
+		}
+		return below(target, rest), true, nil
+	}
+	return "", false, nil
+}
+
+// below joins rest to the folder dir. Both are clean and hold no "..", as every target the tar reader hands out and every part of one, so
+// nothing is cleaned again: path.Join cleans byte by byte and took 3 to 5 s for a budget spent on joins alone.
+func below(dir, rest string) string {
+	switch {
+	case rest == "":
+		return dir
+	case dir == ".":
+		return rest
+	}
+	return dir + "/" + rest
 }
 
 // Revision holds the files of one revision to its manifest when its manifest arrives (R-CONAN-012): the named file, conanfile.py of a

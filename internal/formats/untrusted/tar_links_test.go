@@ -113,3 +113,28 @@ func TestR_ANS_010_ALinkThatLeavesTheArchiveIsRefusedByName(t *testing.T) {
 		})
 	}
 }
+
+// R-ARCH-028, Q-CONAN-80: the targets of an archive's links count together against a bound of their own, each by the longer of its
+// spelling and the path it resolves to; at the bound the archive is read, a byte past it is a bound crossed. Under a millisecond; an
+// archive of some hundred bytes.
+func TestR_ARCH_028_TheTargetsOfLinksAreCountedTogether(t *testing.T) {
+	archive := tarGz(t, func(tw *tar.Writer) {
+		symlink(t, tw, "folder/a", "resolved", tar.TypeSymlink)      // folder/resolved: 15 bytes
+		symlink(t, tw, "b", "folder/../spelled/..", tar.TypeSymlink) // resolves to ".": 20 bytes as spelled
+	})
+	read := func(bound int64) (n int, err error) {
+		tr := untrusted.NewTarGz(context.Background(), bytes.NewReader(archive), untrusted.DefaultLimits(), untrusted.ContainedSymlinks(),
+			untrusted.TargetBytes(bound))
+		for ; ; n++ {
+			if _, err := tr.Next(); err != nil {
+				return n, err
+			}
+		}
+	}
+	if n, err := read(35); n != 2 || !errors.Is(err, io.EOF) {
+		t.Errorf("at the bound: %d entries, %v", n, err)
+	}
+	if n, err := read(34); n != 1 || !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), "link targets") {
+		t.Errorf("a byte past the bound: %d entries, %v", n, err)
+	}
+}

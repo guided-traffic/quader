@@ -408,6 +408,51 @@ func TestR_CONAN_012_AnArchiveConanDoesNotWriteIsRefused(t *testing.T) {
 	}
 }
 
+// R-CONAN-012, Q-CONAN-80: links that lead through a chain of 40 are resolved, each link to a folder marked and the one whose chain is
+// too long not; the same archive past the bound of the work its links take is refused as a bound crossed, which a remote stores marked;
+// and the end of the context ends the resolving. Milliseconds; 243 links, an archive of a few KiB.
+func TestR_CONAN_012_TheLinksOfAnArchiveAreResolvedWithinABound(t *testing.T) {
+	link := func(i int) string { return fmt.Sprintf("c%02d", i) + strings.Repeat("/a", 20) }
+	up := strings.Repeat("../", 20) // from a link of the chain to the archive's root
+	entries := []entry{dir("lib"), dir("lib/sub"), symlink("root", "."), symlink("viaroot", "root/lib"), symlink("inner", "viaroot/sub")}
+	for i := range 39 {
+		entries = append(entries, symlink(link(i), up+link(i+1)))
+	}
+	entries = append(entries, symlink(link(39), up+"lib"))
+	for i := range 100 {
+		entries = append(entries, symlink(fmt.Sprintf("long%d", i), link(0)), symlink(fmt.Sprintf("short%d", i), link(1)))
+	}
+	data := build(t, "tgz", entries...)
+
+	ms, err := readFile(t, "conan_package.tgz", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	links := map[string]string{}
+	for _, m := range ms.Members {
+		if want := m.Link && !strings.HasPrefix(m.Name, "long"); m.ToFolder != want {
+			t.Errorf("%s leads to a folder: %v, want %v", m.Name, m.ToFolder, want)
+		}
+		if m.Link {
+			links[m.Name] = link(1)
+		}
+	}
+
+	bounds.linkWork = 1 << 20
+	defer func() { bounds.linkWork = MaxLinkWork }()
+	_, err = readFile(t, "conan_package.tgz", data)
+	if got, detail := code(err); got != errs.CodeConanInvalidArchive || !strings.Contains(detail, "its links take more work to resolve") ||
+		!untrusted.IsTooLarge(errors.Unwrap(err)) {
+		t.Errorf("links past the bound of their work: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := ms.linked(ctx, links); !errors.Is(err, context.Canceled) {
+		t.Errorf("the links after the context's end: %v", err)
+	}
+}
+
 // R-CONAN-012: an archive's name is read as Conan writes it, and nothing else names an archive. Microseconds.
 func TestR_CONAN_012_AnArchiveIsNamedAsConanNamesIt(t *testing.T) {
 	for name, want := range map[string]File{

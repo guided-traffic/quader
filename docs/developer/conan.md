@@ -260,7 +260,7 @@ The leaves hold Conan's own rules and import nothing of Quader but `errs`, `untr
 | `version` | Conan's versions and ranges (R-CONAN-004) |
 | `manifest` | `conanmanifest.txt` and the recipe revision as its hash (R-CONAN-012) |
 | `conaninfo` | `conaninfo.txt` and the package ID as its hash |
-| `archive` | The members of a `.tgz`, `.txz` or `.tzst` held to the manifest in one pass, nothing unpacked |
+| `archive` | The members of a `.tgz`, `.txz` or `.tzst` held to the manifest in one pass, nothing unpacked; its links resolved within a budget of work (`resolver`, Q-CONAN-80) |
 | `recipe` | The facts of a `conanfile.py`, read as written and never run (R-CONAN-027) |
 | `pkgsign` | The method and provider of each signature in a signing plugin's `pkgsign-signatures.json`, read within bounds; `internal/signatures/scheme/conanplugin` shows them |
 

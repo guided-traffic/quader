@@ -7756,6 +7756,8 @@ Priority: **MVP** · Covers: quader-only
   - 64 MiB of uncompressed bytes read;
   - a compression ratio of 100:1 per entry, over the whole stream so far for a pass of `PassBounds`;
   - 1 MiB per manifest entry;
+  - 16 MiB for the entry names of a tar together, and as much for the targets of its links
+    ([formats/conan.md](formats/conan.md) Q-CONAN-80);
   - a 30 s context deadline.
 - The bounds the list leaves open have defaults of their own, which a format can only tighten
   (Q-ARCH-217): JSON nesting of 64 levels and 2,000,000 values per document, XML nesting of 64
@@ -7863,6 +7865,8 @@ Acceptance criteria:
   more (`TestR_ARCH_028_AWholeTextIsNotSplitBeforeItIsCounted`).
 - A text of one line more than its reader takes is refused before its first line is handed over; an entry past a list's bound is
   refused before it is decoded (`TestR_ARCH_028_ATextIsCountedBeforeItIsWalked`, `TestR_ARCH_028_AListIsReadEntryByEntry`).
+- An archive whose link targets add up to one byte more than their bound is refused, and at the bound it is read
+  (`TestR_ARCH_028_TheTargetsOfLinksAreCountedTogether`, unit).
 - An xz block that declares 4 GiB and a Zstandard frame that declares 512 MiB are refused before a byte is decoded, 200 xz blocks of one
   byte with 64 MiB each are refused at the second, and what `xz -9` and `zstd --ultra -21` write is read
   (`TestR_ARCH_028_ADeclaredWindowPastTheBoundIsRefusedBeforeItIsAllocated`,

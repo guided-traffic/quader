@@ -476,7 +476,7 @@ the pending files, before the revision is listed (Q-CONAN-11). The lines are cou
   verified, [architecture.md](../architecture.md) Q-ARCH-1386) or Zstandard (Q-CONAN-12), never extracted; each member's MD5 is taken as it
   passes and nothing of it kept. A link stays inside the archive and a hard link is refused (H-4354); a path holds no `\`, NUL, empty,
   `.` or `..` segment. The pass's bounds are 100,000 members, 2 GiB inflated, 100:1 over the archive as it is read and the deadline of
-  30 s (Q-CONAN-39, Q-ARCH-1401, H-4355).
+  30 s (Q-CONAN-39, Q-ARCH-1401, H-4355); resolving its links ends at the same deadline and at 1 GiB of work per archive (Q-CONAN-80).
 - **The codes**, all `400`: `conan_invalid_manifest` ("The manifest is not one Conan writes: …"), `conan_invalid_conaninfo`
   ("conaninfo.txt is not one Conan reads: …": past 1 MiB, not UTF-8, a line before the first section, a section twice),
   `conan_invalid_archive` ("The archive conan_package.tgz is not one Quader reads: …": damaged, past a bound, a link or path refused) and
@@ -493,7 +493,8 @@ Acceptance criteria:
 - Unit (`conan/manifest`, `conan/conaninfo`, `conan/archive`): ConanCenter's `zlib/1.3.1` manifest gives
   `cac0f6daea041b0ccf42934163defb20`; the `conaninfo.txt` of Conan 2.35.0 and of a ConanCenter binary give their package IDs; the archive
   check over the archives of a few hundred bytes Conan 2.35.0 wrote in the three compressions, with links and an empty folder, a member
-  the manifest misses, a line nothing holds, damaged streams, a ratio bomb and an archive of declared size past the bound.
+  the manifest misses, a line nothing holds, damaged streams, a ratio bomb and an archive of declared size past the bound; links through a
+  chain of 40 resolved, refused past the bound of their work, and left at the end of the context.
 - Integration (`conanlocal`): each refusal of the table, and the same revision uploaded again correctly completes.
 
 ### R-CONAN-013 · A revision once; its metadata files may change
@@ -673,7 +674,7 @@ Status: **Built** (CONAN-6: `BeforeArtifact`, `InspectFill` and `commitFill` of 
   revision, `conanfile.py` and `conaninfo.txt` against the manifest, each archive's members against the manifest when the archive is
   fetched; a mismatch stores nothing and answers `502` "The upstream's file does not match its revision." An answer that states
   `X-Checksum-Sha256` (ConanCenter's do [V-live]) is also checked against it as it passes (`AcceptResponse`).
-- **An archive past the bounds of the check** (Q-CONAN-39) is stored unchecked with the property `conan.unchecked` (Q-CONAN-49, H-4391); one
+- **An archive past the bounds of the check** (Q-CONAN-39, Q-CONAN-80) is stored unchecked with the property `conan.unchecked` (Q-CONAN-49, H-4391); one
   that does not read, or that differs from its manifest, is refused as above. The version's page marks it: a note under its head and the
   mark **Not checked** on its binary (Q-CONAN-66).
 - **No digest before a fetch**: the upstream's lists name no digest, so the format announces none (`BeforeArtifact`) and declares
@@ -1704,7 +1705,7 @@ as it passes.
 | (b) R-ARCH-028's defaults | No bounds of the format's own | boost and every package of more than 10,000 files refused |
 | (c) No bounds | Every package Conan writes | One upload holds a replica's CPU and memory as long as it likes |
 
-**Choice:** (a). **Applied in the spec:** R-CONAN-012.
+**Choice:** (a). The links of the archive have a bound of their own (Q-CONAN-80). **Applied in the spec:** R-CONAN-012.
 
 ### Q-CONAN-40 · A link the manifest leaves out must point at a folder of the archive
 
@@ -2312,6 +2313,39 @@ and of a binary are stored documents; their fill runs the format's `OnFill`.
 The view answers it as `upstreamGone {at}`, in the form of the version's (R-REPO-079). **Applied in the spec:** R-CONAN-017, R-CONAN-026,
 [api-and-ui.md](../api-and-ui.md) Q-UI-2577.
 
+### Q-CONAN-80 · Resolving the links of an archive draws on one budget of work
+
+Status: **Decided by the development agent** on 2026-12-23 (package SRF-CONANLINK-1) — selected from the options below; it stands until
+the owner objects. Built: `MaxLinkWork`, `linked` and `resolver` of [archive.go](../../../internal/formats/conan/archive/archive.go), the
+count of link targets in `admit` of [tar.go](../../../internal/formats/untrusted/tar.go). Tests:
+`TestR_CONAN_012_TheLinksOfAnArchiveAreResolvedWithinABound`, `TestR_ARCH_028_TheTargetsOfLinksAreCountedTogether` (unit).
+
+Context: each link is resolved through up to 40 others (Q-CONAN-40), and each round looks up every leading folder of the path. A link to
+the head of a chain of 40 paths of 4 KB took 8 ms, so an archive of 100,000 such links, a few megabytes compressed, held a core for some
+13 minutes [derived], past the pass's deadline, which the resolving did not read. The targets, up to 4 KiB each as written, counted
+against no bound.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A budget of 1 GiB per archive: the bytes of each path looked up and joined, 64 more per step; the targets of an archive's links at most 16 MiB together; the context read once per link (chosen) | A fixed ceiling; the refusal depends on the archive, not on the host's load | One more constant |
+| (b) The context alone | One line | Up to 30 s of a core per upload; the same archive passes on one replica and is refused on another |
+| (c) The resolved end of each link kept | Fast for chains | A long path under many different links stays quadratic |
+| (d) A tree of path components | Linear | Millions of nodes and over 1 GB at the worst [derived]; much more code |
+| (e) A bound on the number of links | Simple | Refuses a sysroot or toolchain package of thousands of links and still admits the expensive shape with few |
+
+**Choice:** (a). Past the budget the archive is past the bounds of the check: `400 conan_invalid_archive` for an upload, stored with
+`conan.unchecked` by a remote (Q-CONAN-49). Measured once on a developer machine:
+
+| Archive | Work | Time of its links |
+|---|---|---|
+| 99,900 links to the head of a chain of 40 paths of 4 KB | refused at 1 GiB | 0.06 s |
+| 95,000 links to one name of 4 KB beside 4,000 names of that length | within it | 0.6 s, the slowest of the shapes tried |
+| 99,000 links of 104-byte paths, in chains of three as shared libraries have them | 180 MiB | 0.16 s |
+
+The count of the targets holds in the shared tar reader, so for every format whose archives may hold links. A target counts by the longer of
+its spelling and the path it resolves to, since a caller may keep either. **Applied in the spec:** R-CONAN-012, R-CONAN-018, H-4355;
+[architecture.md](../architecture.md) R-ARCH-028.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -2398,8 +2432,9 @@ writes and extracts them.
 
 ### H-4355 · A package past the bounds of the archive check is refused
 
-Component: the archive check (R-CONAN-012, Q-CONAN-39). Subject: an archive of more than 100,000 members or 2 GiB inflated, one that
-compresses past 100:1 as a whole, or one not read within 30 s. **Live** for such packages: the upload answers `400` with the bound crossed.
+Component: the archive check (R-CONAN-012, Q-CONAN-39, Q-CONAN-80). Subject: an archive of more than 100,000 members or 2 GiB inflated, one
+that compresses past 100:1 as a whole, one not read within 30 s, or one whose links take more than 1 GiB of work to resolve or have more
+than 16 MiB of targets. **Live** for such packages: the upload answers `400` with the bound crossed.
 ConanCenter's `boost/1.86.0` for Linux is far from each, measured once on 2026-12-20 (the package of 22,371,316 bytes, 15,856 members,
 206,090,240 bytes inflated, its 1.3 MB manifest checked against it; a developer machine under a load of 44; the other two compressions
 packed from the same tar):
