@@ -27,7 +27,7 @@ flowchart LR
 
 ## Rotate the key ring
 
-Each step is one `helm upgrade`, and the status shows its result.
+Steps 1, 2 and 4 each take a `helm upgrade`; the status shows the result of every step.
 
 1. Create a key as [at the installation](installation.md#create-the-secrets) and add its file to the Secret and to the *end* of
    `secrets.encryption.keys`.

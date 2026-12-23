@@ -4754,7 +4754,7 @@ Q-OCI-362), and a bundle without its tarball brings back no npm version (formats
 
 No e2e leg and no client image. A new format adds nothing: the walks are shared, and the case per sweep belongs to the sweep.
 
-## 168. What the order of the users, the sorts' comparison and the press check's calls add (POLISH-9, 2026-12-22)
+## 170. What the order of the users, the sorts' comparison and the press check's calls add (POLISH-9, 2026-12-22)
 
 The users are listed by the name shown (api-and-ui.md Q-UI-2610), a list's sorts are compared with the API description (architecture.md
 Q-ARCH-1549), and a press can be judged by the answers of open calls (Q-UI-2612). Measured on the development machine (`darwin/arm64`,
@@ -4770,7 +4770,7 @@ load 20 to 75 beside other sessions' runs) [V] unless marked [I].
 
 The calls' half of the press check runs only when asked for. With 25 formats nothing grows: a format's lists are read by the one unit test.
 
-## 169. What signing the revocation journal adds (JOURNAL-SIGN, 2026-12-23)
+## 171. What signing the revocation journal adds (JOURNAL-SIGN, 2026-12-23)
 
 Every entry of the revocation journal is signed and a restore replays signed ones alone (ha-and-helm.md Q-HA-588 to Q-HA-591). Measured on the
 development machine (`darwin/arm64`, load 15 to 40 beside other sessions' runs) [V] unless marked [I].
