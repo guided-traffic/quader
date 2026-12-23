@@ -40,12 +40,25 @@ What the scanner enforces before the analyser sees a byte is the table of
 the size of every blob as it is pulled, and one pass over every layer that decompresses it and walks its tar, in code this repository owns
 and tests:
 
+| What the scan reads | |
+|---|---|
+| Media types | OCI's and Docker's tar layers, plain, gzip or Zstandard: six types, matched as written |
+| Compression | gzip and Zstandard by the first bytes, anything else as a plain tar |
+| Which layers | one diff ID per layer in the image configuration, each the SHA-256 of what the layer unpacks to |
+
+So a runtime that compares the diff IDs, as the three whose sources were read do (not run), unpacks the stream the scan read or refuses the
+image ([Q-VULN-400](../spec/vulnerability-scanning.md#q-vuln-400--the-scan-reads-a-layer-as-a-runtime-does-and-checks-it-against-the-image-configuration)).
+
 | A layer that | Ends the scan with |
 |---|---|
+| is of another media type, such as an EROFS or encrypted one; from the manifest, before a blob is pulled | `layer_format` |
+| is not named by the image configuration (another number of diff IDs than layers, a configuration above 4 MiB or no JSON); before a layer is pulled | `manifest_invalid` |
+| unpacks to other bytes than its diff ID names | `digest_mismatch` |
+| begins as a Zstandard skippable frame, bzip2 or xz, which a runtime unpacks and the analyser does not | `layer_format` |
 | unpacks past the limit, by its bytes, by the holes of a sparse entry or by what follows the tar's end | `decompressed_size` |
 | holds more entries than the limit | `too_many_entries` |
 | names a path outside the image's root | `path_traversal` |
-| declares a zstd window above 64 MiB (which the analyser's own decoder would allocate, however small the content), is cut, is damaged or is encrypted | `layer_format` |
+| declares a zstd window above 64 MiB (which the analyser's own decoder would allocate, however small the content), is cut, is damaged or is no tar | `layer_format` |
 
 None of them is tried again on the same terms, so a crafted layer takes a scanner's slot once. The analyser then runs as
 a process of its own with an empty environment, in a working directory of its own, its process group killed with the call; its output is
@@ -494,18 +507,23 @@ before keeps its package list, and a rescan compares that list again without rea
 that finds packages the old one missed; the images stored before show no finding for them until the next Grype or Syft, about every two
 weeks by their releases of 2026, or a change of the tool and back.
 
-### H-4851 · A layer that is no archive can pass the scan as an empty one
+### H-4852 · A runtime that reads a layer by a second description, or with another reader, runs what the scan did not read
 
-Component: the walk of a layer in the scanner (`walkLayer` of [layout.go](../../internal/vuln/imagescan/layout.go)), which reads every
-layer as a tar and never looks at its media type. Subject: every image with an EROFS layer, whatever its config
-([Q-OCI-367](../spec/formats/oci.md#q-oci-367--every-layer-type-a-runtime-unpacks-makes-an-image-erofs-and-encrypted-layers-included)). An EROFS
-file system starts with 1,024 bytes that are normally zero, which is the end mark of a tar: the walk sees an archive without files.
+Component: the walk of a layer ([layout.go](../../internal/vuln/imagescan/layout.go)) and the analyser, which read the tar stream the diff ID
+names, with Go's tar reader ([Q-VULN-400](../spec/vulnerability-scanning.md#q-vuln-400--the-scan-reads-a-layer-as-a-runtime-does-and-checks-it-against-the-image-configuration)).
+Subject: images pulled by the nodes below. No runtime was run for this list.
 
-| Tool | What it makes of an EROFS layer of 8 KiB (both pinned tools run on 2026-12-23) | `onMissingData: block`, by the code |
-|---|---|---|
-| Grype (default) | the analyser refuses the media type: `analyser_failed`, tried again up to `max_attempts` | the image stays held |
-| Trivy | an analysis without a package: scanned, no finding | **the image passes** |
+| Node | What it reads instead | State | What makes it real |
+|---|---|---|---|
+| A lazy-pull snapshotter | the files the layer's own table names | Live where such a node pulls from Quader | A layer of a pusher or an upstream whose table and tar stream differ (derived, not run) |
+| A node that converts a tar layer into a file system of its own | the same stream, compared with the diff ID, by a second tar reader | Live on such nodes | An archive the two readers take differently; where they differ was not surveyed |
+| A runtime whose operator configured other layer processors or layer types | whatever these make of the layer | Dormant: no default names one | The operator's configuration |
+| A runtime that compares no diff ID | what it unpacks itself, held to nothing | Dormant: none of the three read | An older version or another runtime; none was read |
 
-Live with Trivy. What makes it real: a pusher, or a remote's upstream, that serves an image with EROFS layers to nodes whose containerd has
-the EROFS snapshotter, or one that decrypts layers: an encrypted layer can be made to begin like a short archive (derived, not run). The
-scanner refusing a layer of a type it does not read, as a terminal `layer_format`, would close it for both tools.
+### H-4853 · What the analyser does not find in the files it read
+
+Component: the analyser's reading of a layer's entries. Subject: an image whose package database is not where or how the analyser looks for
+it. Its scan ends without a package, which reads as scanned with no finding. Live with both tools.
+
+What makes it real: a pusher who wants an image to read as clean. An image whose software came without a package database reads the same. No
+rule refuses such an image, because honest images would be held too (derived, not surveyed).

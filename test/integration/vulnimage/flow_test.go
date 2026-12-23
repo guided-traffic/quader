@@ -163,8 +163,17 @@ type image struct{ config, layer, manifest []byte }
 
 func newImage(t *testing.T) image {
 	t.Helper()
-	cfg := []byte(`{"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":[]}}`)
-	l := layerTar(t)
+	return imageOf(t, layerTar(t))
+}
+
+// configOf is the configuration of an image of one uncompressed layer: its diff ID is the layer's digest (R-VULN-036).
+func configOf(arch string, layer []byte) []byte {
+	return []byte(`{"architecture":"` + arch + `","os":"linux","rootfs":{"type":"layers","diff_ids":["` + digestOf(layer) + `"]}}`)
+}
+
+func imageOf(t *testing.T, l []byte) image {
+	t.Helper()
+	cfg := configOf("amd64", l)
 	m, err := json.Marshal(map[string]any{
 		"schemaVersion": 2, "mediaType": manifestType,
 		"config": map[string]any{"mediaType": "application/vnd.oci.image.config.v1+json", "digest": digestOf(cfg), "size": len(cfg)},

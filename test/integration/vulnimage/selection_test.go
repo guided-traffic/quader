@@ -90,8 +90,8 @@ func (s *selection) pushManifest(name, ref, mediaType string, doc map[string]any
 // platformImage pushes an image of one platform by its digest and returns its descriptor in an index.
 func (s *selection) platformImage(name, arch string) map[string]any {
 	s.t.Helper()
-	cfg := []byte(`{"architecture":"` + arch + `","os":"linux","rootfs":{"type":"layers","diff_ids":[]}}`)
 	layer := layerTar(s.t)
+	cfg := configOf(arch, layer)
 	s.pushBlob(name, cfg)
 	s.pushBlob(name, layer)
 	doc := map[string]any{

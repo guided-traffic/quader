@@ -406,16 +406,5 @@ func TestR_ARCH_036_R_HA_067_TheRoleAllBuildsNoImageScanner(t *testing.T) {
 // variant is the test image with another layer, so another digest; n tells the variants apart.
 func variant(t *testing.T, n int) image {
 	t.Helper()
-	img := newImage(t)
-	img.layer = append(img.layer, make([]byte, 512*n)...)
-	m, err := json.Marshal(map[string]any{
-		"schemaVersion": 2, "mediaType": manifestType,
-		"config": map[string]any{"mediaType": "application/vnd.oci.image.config.v1+json", "digest": digestOf(img.config), "size": len(img.config)},
-		"layers": []any{map[string]any{"mediaType": "application/vnd.oci.image.layer.v1.tar", "digest": digestOf(img.layer), "size": len(img.layer)}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	img.manifest = m
-	return img
+	return imageOf(t, append(layerTar(t), make([]byte, 512*n)...))
 }

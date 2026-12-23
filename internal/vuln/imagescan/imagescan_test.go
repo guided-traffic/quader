@@ -12,9 +12,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 )
 
@@ -74,10 +76,16 @@ func TestParseReportStripsSpoofingCharactersFromAdvisoryText(t *testing.T) {
 	}
 }
 
-// memBlobs is an image in memory, the fixture for the layout.
+// memBlobs is an image in memory, the fixture for the layout: its manifest, its blobs by digest and its layers' digests in order.
 type memBlobs struct {
 	manifest []byte
 	blobs    map[string][]byte
+	layers   []string
+}
+
+// ref names the image by the digest of its manifest.
+func (m memBlobs) ref() ImageRef {
+	return ImageRef{Repo: "fixture", Name: "image", Digest: sha256.Sum256(m.manifest)}
 }
 
 func (m memBlobs) ReadManifest(context.Context, ImageRef, int64) ([]byte, error) {
@@ -126,16 +134,83 @@ func tarOf(t *testing.T, entries map[string]string, zip bool) []byte {
 	return buf.Bytes()
 }
 
-func imageWith(layers ...[]byte) memBlobs {
-	cfg := []byte(`{"architecture":"amd64"}`)
-	m := memBlobs{blobs: map[string][]byte{digestStr(cfg): cfg}}
-	var ls []string
-	for _, l := range layers {
-		m.blobs[digestStr(l)] = l
-		ls = append(ls, fmt.Sprintf(`{"digest":%q,"size":%d}`, digestStr(l), len(l)))
+// The media types of the layers the scan reads.
+const (
+	ociTar     = "application/vnd.oci.image.layer.v1.tar"
+	ociGzip    = "application/vnd.oci.image.layer.v1.tar+gzip"
+	ociZstd    = "application/vnd.oci.image.layer.v1.tar+zstd"
+	dockerTar  = "application/vnd.docker.image.rootfs.diff.tar"
+	dockerGzip = "application/vnd.docker.image.rootfs.diff.tar.gzip"
+	dockerZstd = "application/vnd.docker.image.rootfs.diff.tar.zstd"
+)
+
+// memLayer is a layer of an image in memory: the type the manifest gives it, its bytes and the diff ID the configuration names for it.
+type memLayer struct {
+	mediaType string
+	blob      []byte
+	diffID    string
+}
+
+// layerOf is a layer as a builder writes it: the media type of its compression and the digest of what it unpacks to. Of a damaged stream
+// the digest is that of what could be read: the walk's own error comes first.
+func layerOf(blob []byte) memLayer {
+	var r io.Reader = bytes.NewReader(blob)
+	mediaType := ociTar
+	switch {
+	case bytes.HasPrefix(blob, []byte{0x1f, 0x8b}):
+		mediaType = ociGzip
+		if zr, err := gzip.NewReader(r); err == nil {
+			r = zr
+		}
+	case bytes.HasPrefix(blob, []byte{0x28, 0xb5, 0x2f, 0xfd}):
+		mediaType = ociZstd
+		if zr, err := untrusted.NewZstdReaderMax(r, untrusted.MaxWindow); err == nil {
+			r = zr
+		}
 	}
-	m.manifest = []byte(fmt.Sprintf(`{"schemaVersion":2,"config":{"digest":%q,"size":%d},"layers":[%s]}`, digestStr(cfg), len(cfg), strings.Join(ls, ",")))
+	unpacked, _ := io.ReadAll(r)
+	return memLayer{mediaType: mediaType, blob: blob, diffID: digestStr(unpacked)}
+}
+
+// configOf is an image configuration that names the diff IDs.
+func configOf(diffIDs ...string) []byte {
+	quoted := make([]string, len(diffIDs))
+	for i, d := range diffIDs {
+		quoted[i] = strconv.Quote(d)
+	}
+	return []byte(`{"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":[` + strings.Join(quoted, ",") + `]}}`)
+}
+
+// imageOf is the image of the layers, whose configuration names the diff ID of each.
+func imageOf(layers ...memLayer) memBlobs {
+	diffIDs := make([]string, len(layers))
+	for i, l := range layers {
+		diffIDs[i] = l.diffID
+	}
+	return imageUnder(configOf(diffIDs...), layers...)
+}
+
+// imageUnder is the image of the layers under any configuration.
+func imageUnder(cfg []byte, layers ...memLayer) memBlobs {
+	m := memBlobs{blobs: map[string][]byte{digestStr(cfg): cfg}}
+	ls := make([]string, len(layers))
+	for i, l := range layers {
+		d := digestStr(l.blob)
+		m.blobs[d], m.layers = l.blob, append(m.layers, d)
+		ls[i] = fmt.Sprintf(`{"mediaType":%q,"digest":%q,"size":%d}`, l.mediaType, d, len(l.blob))
+	}
+	m.manifest = []byte(fmt.Sprintf(`{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json",`+
+		`"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":%d},"layers":[%s]}`, digestStr(cfg), len(cfg), strings.Join(ls, ",")))
 	return m
+}
+
+// imageWith is the image a builder makes of the layers' bytes.
+func imageWith(blobs ...[]byte) memBlobs {
+	layers := make([]memLayer, len(blobs))
+	for i, b := range blobs {
+		layers[i] = layerOf(b)
+	}
+	return imageOf(layers...)
 }
 
 func lims() ContentLimits {
@@ -199,21 +274,13 @@ func TestR_VULN_036_TheBoundsOfAnUntrustedImageHold(t *testing.T) {
 	})
 	t.Run("a blob that is not what the manifest names", func(t *testing.T) {
 		m := imageWith(tarOf(t, map[string]string{"a": "1"}, false))
-		for d := range m.blobs {
-			if strings.HasPrefix(string(m.manifest), "{") && d != "" && len(m.blobs[d]) > 100 {
-				m.blobs[d][0] ^= 0xff
-			}
-		}
+		m.blobs[m.layers[0]][0] ^= 0xff
 		_, err := BuildLayout(ctx, m, ImageRef{}, t.TempDir(), lims(), nil)
 		wantScanError(t, err, CodeDigestMismatch)
 	})
 	t.Run("a layer that has not arrived is retried, not terminal", func(t *testing.T) {
 		m := imageWith(tarOf(t, map[string]string{"a": "1"}, false))
-		for d := range m.blobs {
-			if len(m.blobs[d]) > 100 {
-				delete(m.blobs, d)
-			}
-		}
+		delete(m.blobs, m.layers[0])
 		_, err := BuildLayout(ctx, m, ImageRef{}, t.TempDir(), lims(), nil)
 		var se *ScanError
 		if !errors.As(err, &se) || se.Code != CodeLayerMissing || se.Terminal {

@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -88,8 +89,12 @@ type ContentLimits struct {
 	MaxEntries int64
 }
 
-// maxManifestBytes matches the limit of the registry (R-OCI-020); maxConfigBytes bounds the image configuration held in the layout.
-const maxManifestBytes = 4 << 20
+// maxManifestBytes matches the limit of the registry (R-OCI-020); maxConfigBytes bounds the image configuration, which readDiffIDs holds in
+// memory.
+const (
+	maxManifestBytes = 4 << 20
+	maxConfigBytes   = 4 << 20
+)
 
 type descriptor struct {
 	MediaType string `json:"mediaType"`
@@ -114,7 +119,8 @@ type Contents struct {
 }
 
 // BuildLayout writes the manifest, its config and its layers as an OCI layout under dir, verifying every blob against its digest and
-// checking every layer against the limits before the analyser reads it, and returns what the layers hold that the analysis skips. A
+// checking every layer against the limits and the configuration's diff ID before the analyser reads it (Q-VULN-400), and returns what the
+// layers hold that the analysis skips. A
 // blob the repository does not hold ends the build with [CodeLayerMissing], which is not terminal: a pull of a remote image brings its
 // layers after its manifest. admit, when not nil, is called with the compressed size of the config and the layers once the manifest
 // passed its checks and before the first blob is written; its error ends the build, so the room for the blobs is held before they exist
@@ -144,13 +150,18 @@ func BuildLayout(ctx context.Context, src BlobReader, ref ImageRef, dir string, 
 	if err := copyBlob(ctx, src, ref, m.Config, blobs); err != nil {
 		return Contents{}, err
 	}
+	diffIDs, err := readDiffIDs(filepath.Join(blobs, hexOf(m.Config.Digest)), len(m.Layers))
+	if err != nil {
+		return Contents{}, err
+	}
 	budget := &entryBudget{bytes: lim.MaxUncompressedBytes, entries: lim.MaxEntries}
 	var seen Contents
-	for _, l := range m.Layers {
+	for i, l := range m.Layers {
 		if err := copyBlob(ctx, src, ref, l, blobs); err != nil {
 			return Contents{}, err
 		}
-		if err := checkLayer(ctx, filepath.Join(blobs, hexOf(l.Digest)), budget, &seen); err != nil {
+		layer := storedLayer{path: filepath.Join(blobs, hexOf(l.Digest)), at: layerAt(i, len(m.Layers)), diffID: diffIDs[i]}
+		if err := checkLayer(ctx, layer, budget, &seen); err != nil {
 			return Contents{}, err
 		}
 	}
@@ -185,6 +196,31 @@ func writeBlob(p string, b []byte) error {
 
 func hexOf(digest string) string { return strings.TrimPrefix(digest, "sha256:") }
 
+// layerAt names a layer by its place in the image, as every sentence about one does.
+func layerAt(i, n int) string { return fmt.Sprintf("layer %d of %d", i+1, n) }
+
+// readableLayerType reports whether the walk and both analysers read a layer of the type: a tar, plain, gzip or Zstandard, spelled as the
+// registries write it. What a runtime could start is wider on purpose (oci.IsImage, Q-OCI-367): an image with another layer is scanned and
+// ends unreadable, because its bytes can read as an empty archive, as an EROFS file system's do (Q-VULN-400).
+func readableLayerType(mediaType string) bool {
+	switch mediaType {
+	case "application/vnd.oci.image.layer.v1.tar", "application/vnd.oci.image.layer.v1.tar+gzip", "application/vnd.oci.image.layer.v1.tar+zstd",
+		"application/vnd.docker.image.rootfs.diff.tar", "application/vnd.docker.image.rootfs.diff.tar.gzip", "application/vnd.docker.image.rootfs.diff.tar.zstd":
+		return true
+	}
+	return false
+}
+
+// unreadableType is the end of a scan whose image holds a layer of another type.
+func unreadableType(at, mediaType string) error {
+	what := "names no media type"
+	if mediaType != "" {
+		what = fmt.Sprintf("has the media type %q", cut(mediaType, 128))
+	}
+	return &ScanError{Code: CodeLayerFormat, Terminal: true, Detail: at + " " + what + ". The scan reads tar layers only (plain, gzip or " +
+		"Zstandard), so it cannot say what this image contains. An image built with tar layers is scanned."}
+}
+
 // checkManifest returns the compressed size of the config and the layers together: at least what copyBlob writes of them, so the sizes,
 // which are the pusher's claims, are summed without wrapping.
 func checkManifest(m imageManifest, lim ContentLimits) (int64, error) {
@@ -194,16 +230,23 @@ func checkManifest(m imageManifest, lim ContentLimits) (int64, error) {
 	if m.Config.Size < 0 {
 		return 0, &ScanError{Code: CodeManifestInvalid, Detail: "the manifest names a config of negative size", Terminal: true}
 	}
+	if m.Config.Size > maxConfigBytes {
+		return 0, &ScanError{Code: CodeManifestInvalid, Terminal: true, Detail: fmt.Sprintf("the image configuration is %d bytes, and the scan "+
+			"reads one of at most %d. An image with a smaller configuration is scanned.", m.Config.Size, maxConfigBytes)}
+	}
 	if len(m.Layers) > lim.MaxLayers {
 		return 0, &ScanError{Code: CodeTooManyLayers, Detail: fmt.Sprintf("the image has %d layers, the limit is %d", len(m.Layers), lim.MaxLayers), Terminal: true}
 	}
 	total := m.Config.Size
-	for _, l := range m.Layers {
+	for i, l := range m.Layers {
 		if !ValidDigest(l.Digest) {
 			return 0, &ScanError{Code: CodeManifestInvalid, Detail: "the manifest names a layer without a valid digest", Terminal: true}
 		}
 		if l.Size < 0 {
 			return 0, &ScanError{Code: CodeManifestInvalid, Detail: "the manifest names a layer of negative size", Terminal: true}
+		}
+		if !readableLayerType(l.MediaType) {
+			return 0, unreadableType(layerAt(i, len(m.Layers)), l.MediaType)
 		}
 		total += min(l.Size, math.MaxInt64-total)
 	}
@@ -255,6 +298,51 @@ func copyBlob(ctx context.Context, src BlobReader, ref ImageRef, d descriptor, b
 	return nil
 }
 
+// readDiffIDs returns the diff IDs the image configuration at path names, one for each of the image's layers. The runtimes and both
+// analysers decode the configuration with Go's decoder into a struct, and so must this: a key written twice or in another case then reads the
+// same to all (Q-VULN-400).
+func readDiffIDs(path string, layers int) ([]string, error) {
+	raw, err := os.ReadFile(path) //nolint:gosec // a path under the scan's own scratch directory; copyBlob held it to maxConfigBytes
+	if err != nil {
+		return nil, &syncwrite.WriteError{Op: "read", Err: err}
+	}
+	var c struct {
+		RootFS struct {
+			DiffIDs []string `json:"diff_ids"`
+		} `json:"rootfs"`
+	}
+	if err := untrusted.UnmarshalJSON(raw, untrusted.DefaultLimits().Tighten(untrusted.Limits{DocumentBytes: maxConfigBytes}), &c); err != nil {
+		return nil, &ScanError{Code: CodeManifestInvalid, Terminal: true, Detail: "the image configuration cannot be read as JSON, so the scan " +
+			"cannot check the layers against it. Build the image again."}
+	}
+	if len(c.RootFS.DiffIDs) != layers {
+		return nil, diffIDCount(len(c.RootFS.DiffIDs), layers)
+	}
+	return c.RootFS.DiffIDs, nil
+}
+
+// diffIDCount is the end of a scan whose image configuration names another number of diff IDs than the image has layers. A configuration
+// that names none may be an artifact's, pushed under an image's config type.
+func diffIDCount(named, layers int) error {
+	const why = " (rootfs.diff_ids). containerd and Docker Engine refuse such an image, and the scan cannot tell which layers a runtime would unpack. "
+	detail := fmt.Sprintf("the image configuration names %s for %s%sBuild the image again with a tool that writes one diff ID per layer.",
+		counted(named, "diff ID"), counted(layers, "layer"), why)
+	if named == 0 {
+		detail = fmt.Sprintf("the image configuration names no diff IDs for its %s%sBuild an image again with a tool that writes one diff ID per "+
+			"layer; an artifact that is no image is not scanned when it is pushed with the empty config type application/vnd.oci.empty.v1+json.",
+			counted(layers, "layer"), why)
+	}
+	return &ScanError{Code: CodeManifestInvalid, Detail: detail, Terminal: true}
+}
+
+// counted is a number and its noun.
+func counted(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
 type contextReader struct {
 	ctx context.Context
 	r   io.Reader
@@ -272,19 +360,32 @@ type entryBudget struct {
 	bytes, entries int64
 }
 
+// storedLayer is a layer in the layout: its file, its place as the sentences name it, and the diff ID the configuration names for it.
+type storedLayer struct {
+	path, at, diffID string
+}
+
 // checkLayer reads a layer the way the analyser will, within the limits: it decompresses the stream, walks the tar and refuses an entry
 // whose name climbs out of the root, before any bytes of it are read by the analyser. This is where a decompression bomb ends (R-VULN-036).
-// The walk is also where seen learns of a Java archive: the entry headers are read anyway, so it costs no read of its own.
-func checkLayer(ctx context.Context, path string, budget *entryBudget, seen *Contents) error {
-	f, err := os.Open(path) //nolint:gosec // a path under the scan's own scratch directory
+// The walk is also where seen learns of a Java archive: the entry headers are read anyway, so it costs no read of its own. The unpacked
+// stream must be the one the diff ID names, which a runtime compares too: a blob that two readers unpack differently is then read as a
+// runtime reads it, or refused (Q-VULN-400).
+func checkLayer(ctx context.Context, layer storedLayer, budget *entryBudget, seen *Contents) error {
+	f, err := os.Open(layer.path) //nolint:gosec // a path under the scan's own scratch directory
 	if err != nil {
 		return &syncwrite.WriteError{Op: "open", Err: err}
 	}
 	defer func() { _ = f.Close() }()
 	disk := &diskReader{r: f}
 	counter := &countingReader{left: budget.bytes}
-	if err := walkLayer(ctx, bufio.NewReader(disk), counter, budget, seen); err != nil {
-		return layerError(ctx, err, disk, counter)
+	sum := sha256.New()
+	if err := walkLayer(ctx, bufio.NewReader(disk), layer.at, sum, counter, budget, seen); err != nil {
+		return layerError(ctx, err, layer.at, disk, counter)
+	}
+	if "sha256:"+hex.EncodeToString(sum.Sum(nil)) != layer.diffID {
+		return &ScanError{Code: CodeDigestMismatch, Terminal: true, Detail: layer.at + " unpacks to other bytes than the image configuration names " +
+			"for it (rootfs.diff_ids). A runtime refuses such an image or unpacks the layer another way than the scan did, so the scan cannot say " +
+			"what would run. Build and push the image again."}
 	}
 	seen.Uncompressed += counter.read
 	budget.bytes = counter.left
@@ -293,7 +394,7 @@ func checkLayer(ctx context.Context, path string, budget *entryBudget, seen *Con
 
 // layerError is what ended the walk of a layer: the end of the call, a fault of the scanner's own disk, a bound, or a layer that is
 // damaged, which ends the same way on every attempt (R-VULN-036).
-func layerError(ctx context.Context, err error, disk *diskReader, counter *countingReader) error {
+func layerError(ctx context.Context, err error, at string, disk *diskReader, counter *countingReader) error {
 	switch {
 	case errors.As(err, new(*ScanError)):
 		return err
@@ -304,17 +405,18 @@ func layerError(ctx context.Context, err error, disk *diskReader, counter *count
 	case counter.exceeded, untrusted.IsTooLarge(err) && !errors.Is(err, untrusted.ErrWindow):
 		return &ScanError{Code: CodeDecompressedSize, Detail: "the layers decompress to more than the limit", Terminal: true}
 	}
-	return &ScanError{Code: CodeLayerFormat, Detail: "a layer cannot be read: " + err.Error(), Terminal: true}
+	return &ScanError{Code: CodeLayerFormat, Detail: at + " cannot be read: " + err.Error(), Terminal: true}
 }
 
-// walkLayer decompresses br through counter and checks every entry of the tar.
-func walkLayer(ctx context.Context, br *bufio.Reader, counter *countingReader, budget *entryBudget, seen *Contents) error {
-	stream, closeStream, err := decompressor(br, budget.bytes)
+// walkLayer decompresses br through counter and checks every entry of the tar. sum takes every byte of the unpacked stream, what follows the
+// tar's end included, and not the holes of a sparse entry: the bytes of the diff ID.
+func walkLayer(ctx context.Context, br *bufio.Reader, at string, sum io.Writer, counter *countingReader, budget *entryBudget, seen *Contents) error {
+	stream, closeStream, err := decompressor(br, at, budget.bytes)
 	if err != nil {
 		return err
 	}
 	defer closeStream()
-	counter.r = contextReader{ctx, stream}
+	counter.r = io.TeeReader(contextReader{ctx, stream}, sum)
 	tr := tar.NewReader(counter)
 	for {
 		h, err := tr.Next()
@@ -390,27 +492,50 @@ func traverses(name string) bool {
 	return slices.Contains(strings.Split(strings.ReplaceAll(name, "\\", "/"), "/"), "..")
 }
 
-// decompressor opens a gzip or zstd stream by its magic bytes and passes anything else through as a plain tar. A zstd stream decodes with a
+// decompressor opens a gzip or zstd stream by its magic bytes and passes anything else through as a plain tar, but a layer that begins as
+// a stream a runtime unpacks and the analyser does not: its tar would hide the files that run (Q-VULN-400). A zstd stream decodes with a
 // window of at most 64 MiB (untrusted.MaxWindow, architecture.md R-ARCH-028); left is what the layers may still decompress to, which the
 // caller counts.
-func decompressor(br *bufio.Reader, left int64) (io.Reader, func(), error) {
-	magic, err := br.Peek(4)
+func decompressor(br *bufio.Reader, at string, left int64) (io.Reader, func(), error) {
+	peeked, err := br.Peek(10)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, nil, err
 	}
+	magic := string(peeked)
 	switch {
-	case len(magic) >= 2 && magic[0] == 0x1f && magic[1] == 0x8b:
+	case strings.HasPrefix(magic, "\x1f\x8b"):
 		zr, err := gzip.NewReader(br)
 		if err != nil {
 			return nil, nil, err
 		}
 		return zr, func() { _ = zr.Close() }, nil
-	case len(magic) >= 4 && magic[0] == 0x28 && magic[1] == 0xb5 && magic[2] == 0x2f && magic[3] == 0xfd:
+	case strings.HasPrefix(magic, "\x28\xb5\x2f\xfd"):
 		// Never less than the window: the decoder holds a frame's window to this bound too, and a small layer may declare one of 8 MiB.
 		zr, err := untrusted.NewZstdReaderMax(br, max(left, untrusted.MaxWindow))
 		return zr, func() {}, err
+	case len(peeked) >= 4 && binary.LittleEndian.Uint32(peeked)&0xFFFFFFF0 == 0x184D2A50:
+		return nil, nil, &ScanError{Code: CodeLayerFormat, Terminal: true, Detail: at + " begins with a Zstandard skippable frame. A " +
+			"runtime may unpack such a layer as Zstandard while the analyser reads it as a plain tar, so the scan would not see the files that " +
+			"run. A Zstandard layer that begins with a data frame is scanned."}
+	case beginsBzip2(magic):
+		return nil, nil, foreignStream(at, "a bzip2")
+	case strings.HasPrefix(magic, "\xfd7zXZ\x00"):
+		return nil, nil, foreignStream(at, "an xz")
 	}
 	return br, func() {}, nil
+}
+
+// beginsBzip2 reports whether a layer begins with all a bzip2 reader asks for: BZh, the level and the mark of a block or of the stream's
+// end. A tar whose first file is named BZh… begins with the first three bytes alone and is a plain tar.
+func beginsBzip2(magic string) bool {
+	return len(magic) >= 10 && strings.HasPrefix(magic, "BZh") && magic[3] >= '1' && magic[3] <= '9' &&
+		(magic[4:10] == "\x31\x41\x59\x26\x53\x59" || magic[4:10] == "\x17\x72\x45\x38\x50\x90")
+}
+
+// foreignStream is the end of a scan whose layer begins as a stream a runtime may unpack and the analyser does not.
+func foreignStream(at, what string) error {
+	return &ScanError{Code: CodeLayerFormat, Terminal: true, Detail: at + " begins as " + what + " stream. A runtime may unpack such a " +
+		"layer while the analyser reads it as a plain tar, so the scan would not see the files that run. A layer packed with gzip or Zstandard is scanned."}
 }
 
 // diskReader remembers why the scanner's own file could not be read, which the readers above it may report as a damaged layer.

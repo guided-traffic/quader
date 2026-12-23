@@ -56,21 +56,34 @@ func tarOf(t *testing.T, entries map[string]string) []byte {
 	return buf.Bytes()
 }
 
-// image is an image of bytes: its manifest and its blobs by digest.
+// image is an image of bytes: its manifest, its blobs by digest and its layers' digests in order.
 type image struct {
 	manifest []byte
 	blobs    map[string][]byte
+	layers   []string
 }
 
+// imageOf is the image of the gzip layers, whose configuration names the digest of what each unpacks to.
 func imageOf(t *testing.T, layers ...[]byte) image {
 	t.Helper()
-	cfg := []byte(`{"architecture":"amd64","os":"linux"}`)
-	img := image{blobs: map[string][]byte{digestOf(cfg): cfg}}
-	var ls []string
+	img := image{blobs: map[string][]byte{}}
+	var ls, diffIDs []string
 	for _, l := range layers {
-		img.blobs[digestOf(l)] = l
-		ls = append(ls, fmt.Sprintf(`{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":%q,"size":%d}`, digestOf(l), len(l)))
+		zr, err := gzip.NewReader(bytes.NewReader(l))
+		if err != nil {
+			t.Fatal(err)
+		}
+		unpacked, err := io.ReadAll(zr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := digestOf(l)
+		img.blobs[d], img.layers = l, append(img.layers, d)
+		ls = append(ls, fmt.Sprintf(`{"mediaType":"application/vnd.oci.image.layer.v1.tar+gzip","digest":%q,"size":%d}`, d, len(l)))
+		diffIDs = append(diffIDs, strconv.Quote(digestOf(unpacked)))
 	}
+	cfg := []byte(`{"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":[` + strings.Join(diffIDs, ",") + `]}}`)
+	img.blobs[digestOf(cfg)] = cfg
 	img.manifest = []byte(fmt.Sprintf(`{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":%d},"layers":[%s]}`,
 		digestOf(cfg), len(cfg), strings.Join(ls, ",")))
 	return img
@@ -426,11 +439,7 @@ func TestR_VULN_036_TheChecksRunOnWhatThePullBrings(t *testing.T) {
 		}, imagescan.CodeDecompressedSize},
 		{"a blob whose bytes are not its digest", func() image {
 			img := imageOf(t, tarOf(t, map[string]string{"a": "1"}))
-			for d, b := range img.blobs {
-				if len(b) > 60 {
-					img.blobs[d] = append([]byte{b[0] ^ 0xff}, b[1:]...)
-				}
-			}
+			img.blobs[img.layers[0]][0] ^= 0xff
 			return img
 		}, imagescan.CodeDigestMismatch},
 	}
@@ -446,6 +455,20 @@ func TestR_VULN_036_TheChecksRunOnWhatThePullBrings(t *testing.T) {
 			}
 		})
 	}
+	// What a refused type is stands in TestR_VULN_036_ALayerOfATypeTheScanDoesNotReadEndsTheScanBeforeABlobIsPulled; here, that the pull asks
+	// the registry for the manifest and nothing else.
+	t.Run("a layer of a type the scan does not read", func(t *testing.T) {
+		img := imageOf(t, tarOf(t, map[string]string{"a": "1"}))
+		img.manifest = bytes.Replace(img.manifest, []byte("application/vnd.oci.image.layer.v1.tar+gzip"), []byte("application/vnd.erofs.layer.v1"), 1)
+		d, before := r.reg.add(img), r.reg.requests.Load()
+		code, p, _ := r.post(t.Context(), callBody("web/docker-local", "app", d, testToken))
+		if code != http.StatusUnprocessableEntity || p.Code != imagescan.CodeLayerFormat || !p.Terminal {
+			t.Fatalf("%d %+v", code, p)
+		}
+		if n := r.reg.requests.Load() - before; n != 1 {
+			t.Errorf("the scanner sent the registry %d requests, want the manifest's alone", n)
+		}
+	})
 	t.Run("a manifest whose bytes are not the call's digest", func(t *testing.T) {
 		img := imageOf(t, tarOf(t, map[string]string{"m": "1"}))
 		d := r.reg.add(img)
@@ -463,12 +486,7 @@ func TestR_VULN_042_TheAnswersOfTheScanListenerMapToTheirCodes(t *testing.T) {
 	r := newRig(t, 1)
 	img := imageOf(t, tarOf(t, map[string]string{"a": "1"}))
 	d := r.reg.add(img)
-	var layer string
-	for dg, b := range img.blobs {
-		if len(b) > 60 {
-			layer = dg
-		}
-	}
+	layer := img.layers[0]
 	cases := []struct {
 		name   string
 		answer func(w http.ResponseWriter, r *http.Request) bool

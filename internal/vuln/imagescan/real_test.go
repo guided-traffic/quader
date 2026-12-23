@@ -1,12 +1,10 @@
 package imagescan
 
 import (
-	"archive/tar"
 	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -31,49 +29,54 @@ const realAdvisories = "CVE-2020-28928,CVE-2021-28831"
 // realLimits are generous: the analysers run once, on a kilobyte.
 var realLimits = Limits{Timeout: 2 * time.Minute, OutputBytes: 1 << 28, StderrBytes: 4096}
 
-// alpineLayout writes the OCI layout of the Alpine image through BuildLayout, as the scanner writes the layout of a stored image.
-func alpineLayout(t *testing.T) string {
+// alpineTar is the root file system of the Alpine image, an uncompressed tar.
+func alpineTar(t *testing.T) []byte {
 	t.Helper()
 	apk := func(name, version, license string) string {
 		return "P:" + name + "\nV:" + version + "\nA:x86_64\nL:" + license + "\no:" + name + "\nT:" + name + " of the fixture\n\n"
 	}
-	files := map[string]string{
+	return tarOf(t, map[string]string{
 		"etc/alpine-release": "3.12.0\n",
 		"etc/os-release":     "NAME=\"Alpine Linux\"\nID=alpine\nVERSION_ID=3.12.0\nPRETTY_NAME=\"Alpine Linux v3.12\"\nHOME_URL=\"https://alpinelinux.org/\"\n",
 		"lib/apk/db/installed": apk("musl", "1.1.24-r9", "MIT") + apk("busybox", "1.31.1-r19", "GPL-2.0-only") + apk("zlib", "1.2.11-r3", "Zlib") +
 			apk("alpine-baselayout", "3.2.0-r7", "GPL-2.0-only"),
-	}
-	names := make([]string, 0, len(files))
-	for name := range files {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	var buf bytes.Buffer
-	tw := tar.NewWriter(&buf)
-	for _, name := range names {
-		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(files[name])), Typeflag: tar.TypeReg}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := tw.Write([]byte(files[name])); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := tw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	layer := buf.Bytes()
-	cfg := []byte(fmt.Sprintf(`{"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":[%q]}}`, digestStr(layer)))
-	manifest := []byte(fmt.Sprintf(`{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json",`+
-		`"config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":%q,"size":%d},`+
-		`"layers":[{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":%q,"size":%d}]}`,
-		digestStr(cfg), len(cfg), digestStr(layer), len(layer)))
-	src := memBlobs{manifest: manifest, blobs: map[string][]byte{digestStr(cfg): cfg, digestStr(layer): layer}}
-	ref := ImageRef{Repo: "fixture", Name: "alpine", Digest: sha256.Sum256(manifest)}
+	}, false)
+}
+
+// layoutOf writes the OCI layout of an image through BuildLayout, as the scanner writes the layout of a stored image.
+func layoutOf(t *testing.T, m memBlobs) string {
+	t.Helper()
 	dir := filepath.Join(t.TempDir(), "layout")
-	if _, err := BuildLayout(context.Background(), src, ref, dir, lims(), nil); err != nil {
+	if _, err := BuildLayout(context.Background(), m, m.ref(), dir, lims(), nil); err != nil {
 		t.Fatal(err)
 	}
 	return dir
+}
+
+// checkReadsEveryLayerType analyses one image of six layers, one per media type the scan admits, five of them empty archives and the
+// package database in the last: a raised pin that drops a type or selects the layers another way finds no package (R-VULN-036).
+func checkReadsEveryLayerType(t *testing.T, analyse func(layout, sbom, scratch string) error) {
+	t.Helper()
+	empty, alpine := make([]byte, 1024), alpineTar(t)
+	m := imageOf(
+		memLayer{ociTar, empty, digestStr(empty)},
+		memLayer{ociGzip, gzipped(t, empty), digestStr(empty)},
+		memLayer{ociZstd, zstdFrame(0x68, empty), digestStr(empty)},
+		memLayer{dockerTar, empty, digestStr(empty)},
+		memLayer{dockerGzip, gzipped(t, empty), digestStr(empty)},
+		memLayer{dockerZstd, zstdFrame(0x68, alpine), digestStr(alpine)},
+	)
+	sbom := filepath.Join(t.TempDir(), "sbom.json")
+	if err := analyse(layoutOf(t, m), sbom, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := os.ReadFile(sbom) //nolint:gosec // the test's own directory
+	if err != nil {
+		t.Fatal(err)
+	}
+	if packages, err := CheckAnalysis(doc); err != nil || packages != 4 {
+		t.Fatalf("the analysis counts %d packages (%v), want the image's four", packages, err)
+	}
 }
 
 // checkRealDetection reads the report and the analysis the real analyser wrote and checks what both fixture databases make of the image.
@@ -148,7 +151,7 @@ func TestR_VULN_057_ThePinnedGrypeAnalysesAndDetectsTheAlpineImageAgainstItsImpo
 	t.Cleanup(g.Close)
 	dir := t.TempDir()
 	sbom, out := filepath.Join(dir, "sbom.json"), filepath.Join(dir, "report.json")
-	if err := g.Analyse(ctx, alpineLayout(t), sbom, scratch, realLimits); err != nil {
+	if err := g.Analyse(ctx, layoutOf(t, imageWith(alpineTar(t))), sbom, scratch, realLimits); err != nil {
 		t.Fatal(err)
 	}
 	facts, err := g.DetectFacts(ctx, sbom, out, scratch, db, realLimits)
@@ -159,6 +162,9 @@ func TestR_VULN_057_ThePinnedGrypeAnalysesAndDetectsTheAlpineImageAgainstItsImpo
 		t.Error("the fixture database dates no end of life, but the detection says the distribution's has passed")
 	}
 	checkRealDetection(t, ToolGrype, g.Version(), sbom, out, ParseGrypeReport)
+	t.Run("it reads every layer type the scan admits", func(t *testing.T) {
+		checkReadsEveryLayerType(t, func(layout, sbom, scratch string) error { return g.Analyse(ctx, layout, sbom, scratch, realLimits) })
+	})
 }
 
 // R-VULN-041, R-VULN-048: the pinned Trivy analyses the image into an analysis and detects it against the fixture database
@@ -189,11 +195,14 @@ func TestR_VULN_041_ThePinnedTrivyAnalysesAndDetectsTheAlpineImageAgainstItsFixt
 	}
 	scratch, dir := t.TempDir(), t.TempDir()
 	sbom, out := filepath.Join(dir, "sbom.json"), filepath.Join(dir, "report.json")
-	if err := tr.Analyse(ctx, alpineLayout(t), sbom, scratch, realLimits); err != nil {
+	if err := tr.Analyse(ctx, layoutOf(t, imageWith(alpineTar(t))), sbom, scratch, realLimits); err != nil {
 		t.Fatal(err)
 	}
 	if err := tr.Detect(ctx, sbom, out, scratch, cache, realLimits); err != nil {
 		t.Fatal(err)
 	}
 	checkRealDetection(t, ToolTrivy, tr.Version(), sbom, out, ParseReport)
+	t.Run("it reads every layer type the scan admits", func(t *testing.T) {
+		checkReadsEveryLayerType(t, func(layout, sbom, scratch string) error { return tr.Analyse(ctx, layout, sbom, scratch, realLimits) })
+	})
 }

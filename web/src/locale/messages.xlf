@@ -96291,7 +96291,7 @@
         <note category="location">src/app/shared/vulnerability/scan-codes.ts:46</note>
       </notes>
       <segment>
-        <source>A layer&apos;s bytes are not the ones the manifest names</source>
+        <source>A layer&apos;s bytes are not the ones the image names</source>
       </segment>
     </unit>
     <unit id="vuln.scan-code.path-traversal">

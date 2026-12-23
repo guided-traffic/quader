@@ -924,6 +924,8 @@ a manifest pushed while a run goes is discovered by the next run, which the push
 every layer a signature, attestation or SBOM type), no build cache (`manifest.BuildCache`, R-OCI-053) and whose config or a layer a runtime
 reads as an image's; the empty config, and a model's config without a root filesystem's layer, are none (R-VULN-059, Q-OCI-364).
 The layer types a runtime unpacks stand in `runtimeLayerType` and `rootfsLayerType`, read from containerd's and Docker Engine's sources (Q-OCI-367).
+That is wider than what the scan reads (`readableLayerType` of [layout.go](../../internal/vuln/imagescan/layout.go), Q-VULN-400), on purpose: what
+could run is an image, and one the scan cannot read is held.
 `VulnImageDropAttachments`,
 in the discovery's transaction, drops a row a manifest that is no image got before.
 A tag's state is that of its **platform images** (`VulnImageManifests` for the version view, `VulnImageGradeScans` for the grades and the
@@ -947,7 +949,7 @@ to its disk, and the chart checks no worker spool for the image scanning (Q-HA-3
 
 Tests: `internal/vuln/imagescan` (bounds and report parsing, the check of an analysis, both calls' clients and their tables of answers, the
 job's decisions over stand-in rows: `database_loading`, a second `analysis_outdated`, a refused analysis, the run that wakes itself for
-a manifest's scan delay; the unpack of a database; the real Grype and the real Trivy on the Alpine image the test builds, when `QUADER_TEST_GRYPE_BIN` and `QUADER_TEST_TRIVY_BIN` name them,
+a manifest's scan delay; the unpack of a database; the real Grype and the real Trivy on the Alpine image the test builds and on one with a layer of each admitted type, when `QUADER_TEST_GRYPE_BIN` and `QUADER_TEST_TRIVY_BIN` name them,
 `make test-analysers`), `internal/vuln/scanner`
 (the handlers of both calls, slots, drain, pull, reaper, the process not dumpable on Linux), `internal/vuln/dbloader` (the loader),
 [test/integration/vulnimage](../../test/integration/vulnimage) (push to findings through a scanner replica, a push scanned when its scan delay ends with the schedule off, a download
@@ -967,7 +969,7 @@ with Grype, the chart's default, against Grype's fixture database. The integrati
 | [client.go](../../internal/vuln/imagescan/client.go) | The worker's call of an analysis (R-VULN-041): one connection per call, the busy retries, the table of answers to codes, attempts and waits |
 | [detect.go](../../internal/vuln/imagescan/detect.go) | The worker's call of a detection (R-VULN-048): the stored gzip as the body, the three values of the query, the headers checked before the body, the report read by `ParseReport` within 256 MiB, the table of answers (`analysis_outdated`, `database_loading`, a refused analysis) |
 | [database.go](../../internal/vuln/imagescan/database.go) | The seam `Database`; the archive checks, `ReadDBMetadata` (the task's), `UnpackDatabase` (the loader's: hashed while it is unpacked, the room held from the headers), `DatabaseIn`, `DatabaseListing`; `DatabaseTag`, `LayerMediaType`, `ErrLayerMissing` |
-| [layout.go](../../internal/vuln/imagescan/layout.go) | `BuildLayout`: the OCI layout of an image from a `BlobReader`, with every bound of R-VULN-036; the scanner calls it on what it pulled. `walkLayer` reads each layer once, `countingReader` counts the stream, `passEntry` charges the holes of a sparse entry, `layerError` tells the end of the call, the scanner's disk, a bound and a damaged layer apart |
+| [layout.go](../../internal/vuln/imagescan/layout.go) | `BuildLayout`: the OCI layout of an image from a `BlobReader`, with every bound of R-VULN-036; the scanner calls it on what it pulled. `readableLayerType` admits six tar types from the manifest, `readDiffIDs` reads one diff ID per layer from the configuration (Go's decoder, as the runtimes), `checkLayer` compares each with the SHA-256 of the unpacked stream (Q-VULN-400). `walkLayer` reads each layer once, `decompressor` opens gzip and Zstandard by the first bytes and refuses a skippable frame, bzip2 and xz, `countingReader` counts the stream, `passEntry` charges the holes of a sparse entry, `layerError` tells the end of the call, the scanner's disk, a bound and a damaged layer apart |
 | [report.go](../../internal/vuln/imagescan/report.go) | The analyser's JSON report, read under limits and turned into advisories |
 | [service.go](../../internal/vuln/imagescan/service.go) | The job and one scan: the stored analysis or a call of an analysis (put off `blobs_pending` without a call while the repository lacks a blob of a manifest younger than 30 minutes, `Rows.BlobsMissing`, Q-VULN-282), then the call of a detection; the re-analysis on `analysis_outdated`; the run that ends on `database_loading` and runs again after 30 s; an analysis without a database (Q-VULN-168); the port `Rows` |
 | [space.go](../../internal/vuln/imagescan/space.go) | The port `Space` (the scanner's spool), `ErrNoSpace`, `spool_too_small` |

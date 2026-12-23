@@ -104,18 +104,18 @@ before pinning an old one.
 ![A version's tab Vulnerabilities: the card with the grade, the severity bar and the facts, then the open findings](../shots/vulnerabilities-version.light.webp)
 
 One card per repository you may read that holds it: grade and rule, severity bar, the operating system or the data's
-synchronisation, each declared runtime's end of life (endoflife.date). **Findings in** opens the report for the version. Below stand
-the block, its reason and the open findings, worst first, 25 at a time.
+synchronisation, each declared runtime's end of life (endoflife.date). **Findings in** opens the report for the version. Below: the
+block, its reason, the open findings, worst first, 25 at a time.
 
-A repository can refuse what it cannot check yet; client and page give the same reason:
+A repository can refuse what it cannot check; client and page say why:
 
 | Reason | What happens next |
 |---|---|
 | Advisory data not yet available | Served once the ecosystem is imported |
-| The image has not been scanned yet | Pullable when the scan ends, usually within a minute |
+| Image not scanned yet | Pullable when the scan ends, usually within a minute |
 | The scan did not finish | Tried again |
-| The image exceeds the scan's limits | An administrator raises them |
-| Its content cannot be read (an encrypted layer) | Refused until a release reads it |
+| Image exceeds the scan's limits | An administrator raises them |
+| Image unreadable: an encrypted or EROFS layer, or layers its configuration does not name | Refused; build it again with tar layers |
 | No vulnerability database for images | An administrator imports one |
 
 ## Without signing in

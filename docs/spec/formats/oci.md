@@ -6862,7 +6862,8 @@ What the runtimes unpack, read in their sources, not run:
 | Docker Engine v29.10.2, containerd image store | containerd's (v2.4.2 is built in) | the same |
 | Docker Engine v29.10.2 and v28.5.2, classic store (`checkSupportedMediaType`) | `application/vnd.oci.image` and `application/vnd.docker`, alone or with a `.` and more, except `application/vnd.docker.ai.*`; `application/octet-stream`, `application/json`, `text/html`, none | an image's or a legacy type only, which makes an image by itself |
 
-An operator of containerd can name further types (`layer_types` of its transfer service); no default names one. Podman and CRI-O were not read.
+An operator of containerd can name further types (`layer_types` of its transfer service); no default names one. Podman and CRI-O were not read for
+the layer types.
 
 | Option | For | Against |
 |---|---|---|
@@ -6870,10 +6871,10 @@ An operator of containerd can name further types (`layer_types` of its transfer 
 | (b) Every layer of an unknown type makes an image | Nothing to follow | Each Helm chart, Flux artifact and unknown artifact would be scanned and fail |
 
 **Choice:** (a). **Rationale:** the rule's purpose is that what a runtime can start is scanned; an attacker needed no model's name for this
-road, only the layer type. Encrypted layers (`…+encrypted`) already lay in the two families; they are no archive to the scanner, and their
-scan ends with a terminal `layer_format`. An EROFS layer cannot be analysed either, but its scan does not always say so:
-[H-4851](../../security/image-scanning.md#h-4851--a-layer-that-is-no-archive-can-pass-the-scan-as-an-empty-one). A manifest stored before
-keeps the flag of its row until it is deleted and stored again.
+road, only the layer type. Encrypted layers (`…+encrypted`) already lay in the two families. The scan reads neither: an EROFS or an
+encrypted layer ends it with a terminal `layer_format` before a blob is pulled
+([Q-VULN-400](../vulnerability-scanning.md#q-vuln-400--the-scan-reads-a-layer-as-a-runtime-does-and-checks-it-against-the-image-configuration)).
+A manifest stored before keeps the flag of its row until it is deleted and stored again.
 
 **Applied in the spec:** R-OCI-047; [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-033, R-VULN-059.
 
