@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubver"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The virtual class (formats/pub.md R-PUB-018, R-PUB-019, Q-PUB-25). The virtual engine plans a request (the repository's patterns, the pin
@@ -197,6 +198,8 @@ func (virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.
 	slices.SortStableFunc(ordered, func(x, y formats.MemberDocument) int {
 		return cmp.Or(cmp.Compare(x.Tier, y.Tier), cmp.Compare(x.Position, y.Position))
 	})
+	m := readMeter(ctx)
+	defer m.Release()
 	var res formats.MergeResult
 	all := vdoc{Holders: []vholder{}}
 	for _, d := range ordered {
@@ -205,7 +208,7 @@ func (virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.
 		if d.Tier == formats.TierLocal {
 			part, err = localPart(d)
 		} else {
-			part, cause, err = remotePart(ctx, rq, st, name, d)
+			part, cause, err = remotePart(ctx, m, rq, st, name, d)
 		}
 		if err != nil {
 			return formats.MergeResult{}, err
@@ -230,9 +233,9 @@ func localPart(d formats.MemberDocument) (vdoc, error) {
 }
 
 // remotePart is a remote member's part (Merge); cause is the failure the member is left out for when its listing cannot be read, and its
-// entries are then the versions it holds.
-func remotePart(ctx context.Context, rq *formats.Request, st Store, name string, d formats.MemberDocument) (part vdoc, cause, err error) {
-	up, err := readUpstreamListing(d.Doc, name)
+// entries are then the versions it holds. What is read of the listing is charged to m.
+func remotePart(ctx context.Context, m *workmem.Meter, rq *formats.Request, st Store, name string, d formats.MemberDocument) (part vdoc, cause, err error) {
+	up, err := readUpstreamListing(m, d.Doc, name)
 	switch {
 	case formats.LeavesOut(ctx, d, err):
 		up, cause = nil, err

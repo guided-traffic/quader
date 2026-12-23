@@ -84,7 +84,9 @@ func (remoteAdapter) MirrorNames(_ context.Context, _ discover.Upstream, rq disc
 // does not have, or a name that is no crate name, is an empty plan. The index file names no size: a plan has none.
 func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name string) (discover.Plan, error) {
 	plan := discover.Plan{Name: name}
-	lines, found, err := catalogueLines(ctx, u, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	lines, found, err := catalogueLines(ctx, m, u, name)
 	if err != nil || !found {
 		return plan, err
 	}

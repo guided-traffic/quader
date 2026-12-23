@@ -14,7 +14,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
-	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (formats/pub.md R-PUB-014 to R-PUB-016): a remote reads a hosted pub repository below its upstream URL. The remote
@@ -170,7 +169,7 @@ type listingFill struct {
 
 // PrepareFill reads a fetched listing before it is stored (R-PUB-014, R-PUB-015): it must be the listing of the package asked
 // (readUpstreamListing), else 502 upstream_error and the stored listing stays. Each version's archive_url becomes a row of the URL map, the
-// only address its archive is fetched from (Q-PUB-17). The parse's work memory is charged to the replica's memory guard first.
+// only address its archive is fetched from (Q-PUB-17). The document and what is read of it are charged to the replica's memory guard.
 func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	name, ok := listingOf(p)
 	if !ok {
@@ -179,16 +178,16 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 	if size > MaxDocumentBytes {
 		return formats.Prepared{}, documentTooLarge()
 	}
-	release, err := workmem.Charge(ctx, 3*size)
-	if err != nil {
+	m := readMeter(ctx)
+	defer m.Release()
+	if err := m.Add(size); err != nil {
 		return formats.Prepared{}, err
 	}
-	defer release()
 	doc := make([]byte, size)
 	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {
 		return formats.Prepared{}, err
 	}
-	up, err := readUpstreamListing(doc, name)
+	up, err := readUpstreamListing(m, doc, name)
 	if err != nil {
 		return formats.Prepared{}, err
 	}
@@ -227,12 +226,14 @@ func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillE
 // advisoriesUpdated dropped, every member the specification does not name left out. It knows neither the versions the remote stored nor
 // the caller: the listing's handler appends the held versions, states the stored archives' SHA-256 and keeps what the caller reads
 // (held.go). Any other path is returned as stored.
-func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p formats.Path, doc []byte, links formats.LinkBuilder) ([]byte, error) {
+func (remoteAdapter) Rewrite(ctx context.Context, _ formats.RemoteContext, p formats.Path, doc []byte, links formats.LinkBuilder) ([]byte, error) {
 	name, ok := listingOf(p)
 	if !ok {
 		return doc, nil
 	}
-	up, err := readUpstreamListing(doc, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	up, err := readUpstreamListing(m, doc, name)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +283,9 @@ func listedEntry(ctx context.Context, h formats.Host, rq *formats.Request, name,
 	if err != nil {
 		return upstreamEntry{}, err
 	}
-	up, err := readUpstreamListing(b, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	up, err := readUpstreamListing(m, b, name)
 	if err != nil {
 		return upstreamEntry{}, err
 	}

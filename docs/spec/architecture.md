@@ -20597,6 +20597,66 @@ names, so a document could name one thing to Quader and another to the client (S
 twice is refused, every one or those the caller lists; hand-written documents repeat others, and there the last counts, as for the client.
 **Applied in the spec:** R-ARCH-028; [formats/vsx.md](formats/vsx.md) R-VSX-014, R-VSX-028.
 
+### Q-ARCH-1588 · A remote reads 100,000 lines of a gem's or a crate's index file and 50,000 versions of a pub listing
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-DECODE-2) — selected from the options below; it stands until the
+owner objects. Built: `walkInfo` of [upstream_info.go](../../internal/formats/rubygems/upstream_info.go), `readUpstreamListing` of
+[rewrite.go](../../internal/formats/pub/rewrite.go), `walkIndex` of [remote_index.go](../../internal/formats/cargo/remote_index.go).
+
+Context: a RubyGems, a pub and a Cargo remote took a package's version list apart whole before anything counted its entries. Measured on
+2026-12-23: 1 MiB of line feeds or empty entries was accepted and made the reader allocate 19 MB (RubyGems), 26 MB (Cargo) and 325 MB (pub).
+The lists of the public registries, each registry's longest of the few large packages looked up the same day [V-live]:
+
+| Registry and package | Entries | Size | Bound |
+|---|---|---|---|
+| rubygems.org, `info/sorbet-static` | 13,704 lines | 2.06 MB | 100,000 lines |
+| crates.io, `swc_core` | 1,520 lines | 17.0 MB | 100,000 lines |
+| pub.dev, `syncfusion_flutter_charts` | 402 versions | 0.43 MB | 50,000 versions |
+
+| Option | For | Against |
+|---|---|---|
+| (a) 100,000 lines and 50,000 versions, constants (chosen) | Seven times the longest list found; the number of lines Conan's manifest reader takes. A pub fill writes one row of the URL map per version, so its number is lower | The figures are samples, not the registries' maxima |
+| (b) 32,768 for all, as NuGet (Q-NUGET-83) | One number | 2.4 times the longest list found; refusing an honest gem costs more than some megabytes |
+
+**Choice:** (a). A longer list is the format's `502` for a document that is no index, with the bound's key
+([remote-curation.md](remote-curation.md) R-CUR-034), so the failed download says it was Quader's bound and is not retried; the copy stored
+before stays served. Each reader charges what it keeps through `workmem.Meter` (Q-ARCH-1566).
+**Applied in the spec:** [formats/rubygems.md](formats/rubygems.md) R-GEMS-015, R-GEMS-016; [formats/pub.md](formats/pub.md) R-PUB-014,
+R-PUB-015; [formats/cargo.md](formats/cargo.md) R-CARGO-016, Q-CARGO-49.
+
+### Q-ARCH-1589 · A package's parsed version list is not kept between requests
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-DECODE-2) — selected from the options below; it stands until the
+owner objects.
+
+Context: every request for a remote's `info/<name>`, listing or index file, and every fill of one of its files, reads the stored document
+again.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Read it at each request (chosen) | The work is linear and bounded (Q-ARCH-1588), its memory charged and given back | The same bytes are parsed again |
+| (b) A cache of parsed documents | Less work for a package many ask at once | Memory that outlives its request, charged to nobody, with an invalidation of its own |
+
+**Choice:** (a). **Applied in the spec:** [formats/rubygems.md](formats/rubygems.md) R-GEMS-016; [formats/pub.md](formats/pub.md) R-PUB-015;
+[formats/cargo.md](formats/cargo.md) R-CARGO-016.
+
+### Q-ARCH-1590 · A Cargo remote reads an index file of up to 64 MiB
+
+Status: **Decided by the development agent on 2026-12-23** (package SRF-DECODE-2) — selected from the options below; it stands until the
+owner objects. Built: `MaxDocumentBytes` of [cargo/remote.go](../../internal/formats/cargo/remote.go).
+
+Context: the bound was 16 MiB, set when the largest index file read from crates.io was 1.5 MB. On 2026-12-23 `swc_core`'s was 17,033,844
+bytes and `swc`'s 10.3 MB, so a remote of crates.io refused `swc_core`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 64 MiB, as a RubyGems remote (chosen) | Almost four times the largest file found, and these files grow with every release | A request may hold 64 MiB of a document |
+| (b) 32 MiB | Holds less | `swc_core` is past half of it already |
+
+**Choice:** (a). The bytes are what is left to hold: the lines are parts of the document and not copies, a fill charges the document and
+what it keeps of it to the replica's memory (Q-ARCH-1566), and a file above the bound is refused with the key `upstream_document_bytes`.
+**Applied in the spec:** [formats/cargo.md](formats/cargo.md) R-CARGO-001.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

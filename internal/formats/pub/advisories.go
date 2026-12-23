@@ -90,7 +90,9 @@ func (f *Format) handleAdvisories(ctx context.Context, rq *formats.Request, w ht
 	}
 	defer func() { d.CountAudit(ID, mode, advisoriesOutcome(err)) }()
 	name := rq.Params.Get(paramName)
-	l, err := f.servedListing(ctx, rq, w, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	l, err := f.servedListing(ctx, m, rq, w, name)
 	if err != nil {
 		return err
 	}

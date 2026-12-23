@@ -165,13 +165,9 @@ func upstreamLine(ctx context.Context, st Store, tx formats.Tx, repoID int64, s 
 	if err != nil || !found {
 		return "", false, err
 	}
-	want := listed{name: s.Name, version: s.Version.String(), platform: platformOf(s.Platform)}
-	for _, e := range upstreamEntries(s.Name, doc) {
-		if !e.ok || e.file != want {
-			continue
-		}
-		l, _ := index.ParseInfoLine(e.raw) // e.ok: the line reads
-		return e.raw, bytes.Equal(checksumOf(l), sum[:]), nil
+	raw, l, found, err := findLine(doc, listed{name: s.Name, version: s.Version.String(), platform: platformOf(s.Platform)})
+	if err != nil || !found {
+		return "", false, nil //nolint:nilerr // a stored file that does not read lists no file; the .gem is recorded with the line of its specification
 	}
-	return "", false, nil
+	return raw, bytes.Equal(checksumOf(l), sum[:]), nil
 }

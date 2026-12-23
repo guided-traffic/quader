@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/pub/names"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubver"
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // What a remote records of an archive it stores (R-PUB-015, R-PUB-016, Q-PUB-33): the archive read as a publish reads it (InspectFill),
@@ -112,7 +113,9 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		return err
 	}
 	name, version := c.Inspection.Package, c.Inspection.Version
-	up, err := storedListing(ctx, st, tx, c.Repo.ID, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	up, err := storedListing(ctx, m, st, tx, c.Repo.ID, name)
 	if err != nil {
 		return err
 	}
@@ -201,16 +204,16 @@ func heldToListing(c formats.CommitEvent) bool {
 	return len(c.Verified.SHA256) == sha256.Size && bytes.Equal(c.Verified.SHA256, c.Digests.SHA256)
 }
 
-// storedListing reads the upstream listing the remote stores of name in tx: an empty one where none is stored or it does not read, which
-// names no version.
-func storedListing(ctx context.Context, st Store, tx formats.Tx, repoID int64, name string) (*upstreamListing, error) {
+// storedListing reads the upstream listing the remote stores of name in tx, charged to m: an empty one where none is stored or it does not
+// read, which names no version.
+func storedListing(ctx context.Context, m *workmem.Meter, st Store, tx formats.Tx, repoID int64, name string) (*upstreamListing, error) {
 	doc, found, err := st.StoredListing(ctx, tx, repoID, listingPath(name), MaxDocumentBytes)
 	if err != nil || !found {
 		return &upstreamListing{name: name}, err
 	}
-	up, err := readUpstreamListing(doc, name)
-	if err != nil {
-		return &upstreamListing{name: name}, nil //nolint:nilerr // a stored listing that does not read names no version; the archive is recorded without its facts
+	up, err := readUpstreamListing(m, doc, name)
+	if e, ok := errs.As(err); ok && e.Kind == errs.UpstreamFailed {
+		return &upstreamListing{name: name}, nil // it names no version; the archive is recorded without its facts
 	}
-	return up, nil
+	return up, err // the memory guard's refusal, not the document's
 }

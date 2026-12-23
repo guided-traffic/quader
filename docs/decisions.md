@@ -17589,10 +17589,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-475 questions on [spec/architecture.md](spec/architecture.md).
+478 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 475 questions</summary>
+<summary>Q-ARCH: 478 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18071,6 +18071,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1585](spec/architecture.md#q-arch-1585--an-upstreams-yank-reason-is-cleaned-where-the-page-is-parsed-a-debian-coordinate-list-is-counted-before-its-loop) | An upstream's yank reason is cleaned where the page is parsed, a Debian coordinate list is counted before its loop | Decided by the development agent on 2026-12-23 | (a) A reason cut at 512 characters, more than 32 pairs refused as sent. | — |
 | [Q-ARCH-1586](spec/architecture.md#q-arch-1586--a-member-a-format-reads-by-name-has-one-spelling-in-its-archive) | A member a format reads by name has one spelling in its archive | Decided by the development agent on 2026-12-23 | (b), the rule npm already has for `package.json` (Q-NPM-18). | — |
 | [Q-ARCH-1587](spec/architecture.md#q-arch-1587--a-document-quader-decides-on-is-read-by-exact-names) | A document Quader decides on is read by exact names | Decided by the development agent on 2026-12-23 | (b) A second reader for a caller that decides an identity, a right or an address | — |
+| [Q-ARCH-1588](spec/architecture.md#q-arch-1588--a-remote-reads-100000-lines-of-a-gems-or-a-crates-index-file-and-50000-versions-of-a-pub-listing) | A remote reads 100,000 lines of a gem's or a crate's index file and 50,000 versions of a pub listing | Decided by the development agent on 2026-12-23 | (a) 100,000 lines and 50,000 versions, constants | — |
+| [Q-ARCH-1589](spec/architecture.md#q-arch-1589--a-packages-parsed-version-list-is-not-kept-between-requests) | A package's parsed version list is not kept between requests | Decided by the development agent on 2026-12-23 | (a) Read it at each request | — |
+| [Q-ARCH-1590](spec/architecture.md#q-arch-1590--a-cargo-remote-reads-an-index-file-of-up-to-64-mib) | A Cargo remote reads an index file of up to 64 MiB | Decided by the development agent on 2026-12-23 | (a) 64 MiB, as a RubyGems remote | — |
 
 </details>
 

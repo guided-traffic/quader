@@ -552,6 +552,10 @@ A remote repository's upstream URL is a hosted URL, `https://pub.dev/` by defaul
   (`MaxDocumentBytes`), else `502 upstream_error` and the listing stored before stays. A version's object Quader cannot read is left out,
   and its archive with it: a version pub does not read, an `archive_url` that is not an absolute `http` or `https` address, an
   `archive_sha256` that is not 64 hexadecimal digits, a pubspec that is not an object or is larger than 1 MiB, a version named twice.
+- **A listing has at most 50,000 versions** ([Q-ARCH-1588](../architecture.md#q-arch-1588--a-remote-reads-100000-lines-of-a-gems-or-a-crates-index-file-and-50000-versions-of-a-pub-listing));
+  `syncfusion_flutter_charts`', the longest found on pub.dev, has 402 [V-live]. They are read one at a time, and the reading ends at the
+  bound: `502 upstream_error` with the bound `upstream_list_entries` (R-CUR-034), and the listing stored before stays. A listing nested
+  deeper than 64 levels is `502` too.
 - **The deprecated per-version document** is answered from the stored listing, never asked of the upstream.
 - **Absence.** An unknown package's listing is `404` (pub.dev's is `application/xml` from its store [V-live]); the negative period
   applies.
@@ -572,7 +576,8 @@ Status: **Built** (PUB-6: `rewriteListing` of [rewrite.go](../../../internal/for
 unit `TestR_PUB_015_*`, integration `pubremote`; PUB-8: Quader's own `advisoriesUpdated` set after the rewrite by `renderServed` of
 [advisories.go](../../../internal/formats/pub/advisories.go), integration `pubremote` `TestR_PUB_020_*`).
 
-The stored listing is served rewritten (Q-PUB-20):
+The stored listing is served rewritten (Q-PUB-20). It is read as R-PUB-014 reads a fetched one, a version is found by an index, and what is
+kept of it until the answer is rendered is charged to the replica's memory (R-ARCH-005):
 
 - **Kept** per version: `version`, `retracted`, `archive_sha256`, `pubspec`, `published`; per package `name`, `isDiscontinued`,
   `replacedBy`. The upstream's retraction and discontinuation are its publisher's statements about the package and pass through.
@@ -594,7 +599,8 @@ The stored listing is served rewritten (Q-PUB-20):
 
 Acceptance criteria:
 
-- Unit (`pub`): the rewrite of a stored listing with held rows and without `archive_sha256`.
+- Unit (`pub`): the rewrite of a stored listing with held rows and without `archive_sha256`; a listing at the bound of versions is read by
+  the fill, the served listing and the archive's check, one above it is `502` to each; what is kept is charged and given back.
 - Integration (`pubremote`): the stub drops a version the remote holds: it stays listed and marked; a refresh after 120 s is one
   conditional request answered `304`; the upstream's `advisoriesUpdated` does not reach the client.
 

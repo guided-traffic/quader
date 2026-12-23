@@ -84,7 +84,9 @@ func (remoteAdapter) MirrorNames(_ context.Context, _ discover.Upstream, rq disc
 // size: a plan has none.
 func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name string) (discover.Plan, error) {
 	plan := discover.Plan{Name: name}
-	up, found, err := catalogueListing(ctx, u, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	up, found, err := catalogueListing(ctx, m, u, name)
 	if err != nil || !found {
 		return plan, err
 	}

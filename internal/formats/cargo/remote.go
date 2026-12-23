@@ -38,8 +38,9 @@ const (
 	remoteNotFoundTTL = 600
 )
 
-// MaxDocumentBytes bounds an upstream's index file held in memory (R-CARGO-001): crates.io's largest read was 1.5 MB [V-live].
-const MaxDocumentBytes = 16 << 20
+// MaxDocumentBytes bounds an upstream's index file held in memory (R-CARGO-001, Q-ARCH-1590): crates.io's largest found, swc_core's, is
+// 17.0 MB [V-live].
+const MaxDocumentBytes = 64 << 20
 
 // probePath is what the connection test of a remote asks (R-CARGO-018): the upstream's config.json.
 const probePath = FileConfig
@@ -143,8 +144,13 @@ func crateURL(ctx context.Context, rc formats.RemoteContext, name, v string) (*u
 		if err != nil {
 			return nil, err
 		}
-		l, ok := lineOf(doc, found, name, v)
-		if !ok {
+		var l upstreamLine
+		if found {
+			if l, found, err = findLine(doc, name, v); err != nil {
+				return nil, err
+			}
+		}
+		if !found {
 			return nil, notFound("version " + name + "@" + v)
 		}
 		cksum = hex.EncodeToString(l.cksum[:])
@@ -156,37 +162,27 @@ func crateURL(ctx context.Context, rc formats.RemoteContext, name, v string) (*u
 	return u, nil
 }
 
-// lineOf finds the line of a version in a stored index file, by the name as the .crate's path spells it and the version as published.
-func lineOf(doc []byte, found bool, name, v string) (upstreamLine, bool) {
-	if !found {
-		return upstreamLine{}, false
-	}
-	lines, err := readIndex(doc, strings.ToLower(name))
-	if err != nil {
-		return upstreamLine{}, false
-	}
-	for _, l := range lines {
-		if l.name == name && l.vers == v {
-			return l, true
-		}
-	}
-	return upstreamLine{}, false
-}
-
 // AcceptResponse takes every answer the engine accepts: config.json and an index file are read by PrepareFill, a .crate is checked
 // against its line's cksum.
 func (remoteAdapter) AcceptResponse(formats.Path, *http.Response) error { return nil }
 
 // PrepareFill reads a fetched document before it is stored (R-CARGO-015, R-CARGO-016): config.json must be a registry's configuration
-// (parseConfig), an index file lines of versions of the crate, of which a line Quader cannot read is left out (readIndex). A file of no
-// line read and anything else is 502 upstream_error, and the stored document stays. The lines of an index file go to OnFill, which records a held version's yank (hooks_remote.go).
-func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+// (parseConfig), an index file lines of versions of the crate, of which a line Quader cannot read is left out (walkIndex). A file of no
+// line read and anything else is 502 upstream_error, and the stored document stays. The lines of an index file go to OnFill, which records
+// a held version's yank (hooks_remote.go).
+func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	lname, index := names.ParseIndexPath(p.Path)
 	if p.Path != UpstreamDiscoveryPath && !index {
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "cargo: a remote fills config.json and index files only")
 	}
 	if size > MaxDocumentBytes {
-		return formats.Prepared{}, notAnIndex(p.Path, "it is larger than 16 MiB")
+		return formats.Prepared{}, notAnIndex(p.Path, "it is larger than "+strconv.Itoa(MaxDocumentBytes>>20)+" MiB",
+			errs.WithBound(errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, size))
+	}
+	m := readMeter(ctx)
+	defer m.Release()
+	if err := m.Add(size); err != nil {
+		return formats.Prepared{}, err
 	}
 	doc := make([]byte, size)
 	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {
@@ -196,7 +192,7 @@ func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p f
 		_, err := parseConfig(doc)
 		return formats.Prepared{}, err
 	}
-	lines, err := readIndex(doc, lname)
+	lines, err := readIndex(m, doc, lname)
 	if err != nil {
 		return formats.Prepared{}, err
 	}
@@ -248,8 +244,11 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 	if err != nil {
 		return formats.Digests{}, err
 	}
-	l, ok := lineOf(b, true, name, v)
-	if !ok {
+	l, listed, err := findLine(b, name, v)
+	if err != nil {
+		return formats.Digests{}, err
+	}
+	if !listed {
 		return formats.Digests{}, notFound("version " + name + "@" + v)
 	}
 	sum := l.cksum
@@ -345,9 +344,6 @@ func metadataTTL(rq *formats.Request) time.Duration {
 }
 
 // notAnIndex is the 502 of an upstream's document that is no index file.
-func notAnIndex(path, why string) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's "+path+" is no index file of a sparse registry: "+why+".")
+func notAnIndex(path, why string, opts ...errs.Option) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's "+path+" is no index file of a sparse registry: "+why+".", opts...)
 }
-
-// lineNumber names a line of an upstream's index file in an error.
-func lineNumber(i int) string { return "line " + strconv.Itoa(i+1) }

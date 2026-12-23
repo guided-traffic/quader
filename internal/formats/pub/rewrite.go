@@ -2,10 +2,14 @@ package pub
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/url"
 	"slices"
+	"strconv"
 	"time"
 	"unicode/utf8"
 
@@ -13,6 +17,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/pub/names"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubver"
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The listing of a remote (R-PUB-015, Q-PUB-20): the upstream's listing as the remote stores it, read into what the remote can serve
@@ -47,18 +53,19 @@ type upstreamListing struct {
 	replacedBy   string
 	// entries are the versions the remote can serve, each once, in the listing's order.
 	entries []upstreamEntry
+	// at is where entries holds each version.
+	at map[string]int
 	// left counts the versions left out: no version pub reads, no absolute archive_url, an archive_sha256 of another shape, no pubspec.
 	left int
 }
 
 // entry finds the version as written.
 func (l *upstreamListing) entry(version string) (upstreamEntry, bool) {
-	for _, e := range l.entries {
-		if e.version == version {
-			return e, true
-		}
+	i, ok := l.at[version]
+	if !ok {
+		return upstreamEntry{}, false
 	}
-	return upstreamEntry{}, false
+	return l.entries[i], true
 }
 
 // listed returns the versions the listing names, and those of them it marks retracted.
@@ -74,50 +81,100 @@ func (l *upstreamListing) listed() rows.Listed {
 }
 
 // notAListing is the 502 of an upstream document that is no listing of the package: nothing is stored, the stored listing stays.
-func notAListing(name, why string) error {
+func notAListing(name, why string, opts ...errs.Option) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
-		"The upstream's answer for "+name+" is no listing of pub's repository API: "+why+".")
+		"The upstream's answer for "+name+" is no listing of pub's repository API: "+why+".", opts...)
 }
 
+// maxListedVersions is the most versions of a listing a remote reads (Q-ARCH-1588): the longest found on pub.dev,
+// syncfusion_flutter_charts', has 402 [V-live]. It is lower than the lines of other formats' files, since a fill writes one row of the URL
+// map per version. A variable so that a unit test passes it with a few versions.
+var maxListedVersions = 50_000
+
+// listedVersionCost is what a kept version costs beside its texts, with the slices and maps its caller makes of it, an estimate from their
+// sizes; chargeStep is how much is charged at a time.
+const (
+	listedVersionCost = 1024
+	chargeStep        = 64 << 10
+)
+
+// readMeter charges what readUpstreamListing keeps to the replica's memory guard; the caller releases it when it is done with the listing.
+func readMeter(ctx context.Context) *workmem.Meter { return workmem.NewMeter(ctx, chargeStep) }
+
 // readUpstreamListing reads an upstream's listing of name (R-PUB-014, R-PUB-015): a JSON object whose name is the package's as asked and
-// whose versions are a list. A version the remote cannot serve is left out and counted: one whose version pub does not read, without an
-// absolute http or https archive_url, with an archive_sha256 that is no SHA-256 in hexadecimal, or whose pubspec is no object. A version
-// named twice is read once, its first object. replacedBy is kept where the package is discontinued and it names a package.
-func readUpstreamListing(doc []byte, name string) (*upstreamListing, error) {
-	var in struct {
-		Name           *string           `json:"name"`
-		IsDiscontinued bool              `json:"isDiscontinued"`
-		ReplacedBy     string            `json:"replacedBy"`
-		Versions       []json.RawMessage `json:"versions"`
+// whose versions are a list of at most maxListedVersions, read one at a time and charged to m with the listing rendered of them. A version
+// the remote cannot serve is left out and counted: one whose version pub does not read, without an absolute http or https archive_url, with
+// an archive_sha256 that is no SHA-256 in hexadecimal, or whose pubspec is no object. A version named twice is read once, its first object;
+// a member of the listing named twice counts as the last one, as dart pub reads it. replacedBy is kept where the package is discontinued
+// and it names a package.
+func readUpstreamListing(m *workmem.Meter, doc []byte, name string) (*upstreamListing, error) {
+	// The nesting alone: the walk counts the versions, whose number the refusal then names.
+	if err := untrusted.CheckJSON(doc, untrusted.Limits{JSONMembers: len(doc) + 2}); err != nil {
+		return nil, notAListing(name, "it is nested too deeply", errs.WithCause(err))
 	}
-	if err := json.Unmarshal(doc, &in); err != nil {
-		return nil, notAListing(name, "it does not read as a listing")
-	}
-	switch {
-	case in.Name == nil || in.Versions == nil:
-		return nil, notAListing(name, "it names no package or no versions")
-	case *in.Name != name:
-		return nil, notAListing(name, "it is the listing of "+short(*in.Name))
-	}
-	l := &upstreamListing{name: name, discontinued: in.IsDiscontinued, entries: make([]upstreamEntry, 0, len(in.Versions))}
-	if in.IsDiscontinued && names.Valid(in.ReplacedBy) == nil {
-		l.replacedBy = in.ReplacedBy
-	}
-	seen := make(map[string]bool, len(in.Versions))
-	for _, raw := range in.Versions {
-		e, ok := readUpstreamEntry(raw)
-		if !ok || seen[e.version] {
-			l.left++
-			continue
+	var named *string
+	var replacedBy string
+	var charge error // the memory guard's refusal, which says nothing about the document
+	l := &upstreamListing{name: name}
+	versions := false
+	dec := json.NewDecoder(bytes.NewReader(doc))
+	err := untrusted.WalkObject(dec, maxListedVersions, func(key string) error {
+		switch key {
+		case "name":
+			return dec.Decode(&named)
+		case "isDiscontinued":
+			return dec.Decode(&l.discontinued)
+		case "replacedBy":
+			return dec.Decode(&replacedBy)
+		case "versions":
+			versions = true
+			l.entries, l.at, l.left = nil, map[string]int{}, 0
+			return untrusted.WalkArray(dec, maxListedVersions, func() error {
+				e, ok, err := readUpstreamEntry(dec)
+				if err != nil {
+					return err
+				}
+				if _, again := l.at[e.version]; !ok || again {
+					l.left++
+					return nil
+				}
+				if charge = m.Add(listedVersionCost + int64(len(e.version)+len(e.url)+2*len(e.pubspec))); charge != nil {
+					return charge
+				}
+				l.at[e.version] = len(l.entries)
+				l.entries = append(l.entries, e)
+				return nil
+			})
 		}
-		seen[e.version] = true
-		l.entries = append(l.entries, e)
+		return nil
+	})
+	if err == nil {
+		if _, end := dec.Token(); end != io.EOF {
+			err = untrusted.Refused("the document holds data after its first value")
+		}
+	}
+	_, over := errs.BoundOf(err)
+	switch {
+	case over:
+		return nil, notAListing(name, "it has more than "+strconv.Itoa(maxListedVersions)+" versions or members, the most a pub remote reads", errs.WithCause(err))
+	case charge != nil:
+		return nil, charge
+	case err != nil:
+		return nil, notAListing(name, "it does not read as a listing", errs.WithCause(err))
+	case named == nil || !versions:
+		return nil, notAListing(name, "it names no package or no versions")
+	case *named != name:
+		return nil, notAListing(name, "it is the listing of "+short(*named))
+	}
+	if l.discontinued && names.Valid(replacedBy) == nil {
+		l.replacedBy = replacedBy
 	}
 	return l, nil
 }
 
-// readUpstreamEntry reads one version's object of an upstream's listing; ok is false for one the remote cannot serve.
-func readUpstreamEntry(raw json.RawMessage) (upstreamEntry, bool) {
+// readUpstreamEntry reads dec's next value, one version's object of an upstream's listing; ok is false for one the remote cannot serve, and
+// err says that the document ends or breaks there.
+func readUpstreamEntry(dec *json.Decoder) (e upstreamEntry, ok bool, err error) {
 	var in struct {
 		Version       string          `json:"version"`
 		Retracted     bool            `json:"retracted"`
@@ -126,29 +183,35 @@ func readUpstreamEntry(raw json.RawMessage) (upstreamEntry, bool) {
 		Pubspec       json.RawMessage `json:"pubspec"`
 		Published     string          `json:"published"`
 	}
-	if json.Unmarshal(raw, &in) != nil || !validVersion(in.Version) {
-		return upstreamEntry{}, false
+	if err := dec.Decode(&in); err != nil {
+		if typed := (*json.UnmarshalTypeError)(nil); errors.As(err, &typed) { // the value is read past
+			return upstreamEntry{}, false, nil
+		}
+		return upstreamEntry{}, false, err
+	}
+	if !validVersion(in.Version) {
+		return upstreamEntry{}, false, nil
 	}
 	u, err := url.Parse(in.ArchiveURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return upstreamEntry{}, false
+		return upstreamEntry{}, false, nil //nolint:nilerr // a version without an address is left out
 	}
 	pubspec := bytes.TrimSpace(in.Pubspec)
 	if len(pubspec) < 2 || pubspec[0] != '{' || len(pubspec) > maxPubspecBytes {
-		return upstreamEntry{}, false
+		return upstreamEntry{}, false, nil
 	}
-	e := upstreamEntry{version: in.Version, retracted: in.Retracted, url: in.ArchiveURL, pubspec: json.RawMessage(pubspec)}
+	e = upstreamEntry{version: in.Version, retracted: in.Retracted, url: in.ArchiveURL, pubspec: json.RawMessage(pubspec)}
 	if in.ArchiveSHA256 != "" {
 		sum, err := hex.DecodeString(in.ArchiveSHA256)
 		if err != nil || len(sum) != len(e.sha256) {
-			return upstreamEntry{}, false
+			return upstreamEntry{}, false, nil //nolint:nilerr // a version of an unreadable checksum is left out
 		}
 		e.sha256, e.hasSHA = [32]byte(sum), true
 	}
 	if t, err := time.Parse(time.RFC3339Nano, in.Published); err == nil {
 		e.published = t
 	}
-	return e, true
+	return e, true, nil
 }
 
 // rewriteListing is the listing a remote serves (R-PUB-015, R-PUB-016) of the versions kept names, which the caller reads (readable):

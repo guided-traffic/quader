@@ -590,6 +590,10 @@ A remote repository's upstream URL is a source URL, `https://rubygems.org/` by d
 - **What is read.** A document is read before it is stored: `versions` and `names` need the `---` line within their first 4 KiB, an info
   file begins with it, a specs file is gzip; anything else, a web page above all, is `502 upstream_error` and stored nowhere. A document
   larger than `MaxDocumentBytes` is `502`.
+- **An info file has at most 100,000 lines** ([Q-ARCH-1588](../architecture.md#q-arch-1588--a-remote-reads-100000-lines-of-a-gems-or-a-crates-index-file-and-50000-versions-of-a-pub-listing));
+  `sorbet-static`'s, the longest found on rubygems.org, has 13,704 [V-live]. The lines are counted before the first is read. A longer file
+  is `502 upstream_error` with the bound `upstream_document_lines` (R-CUR-034), and the file stored before stays. The lines are then read
+  one at a time by one reader (`walkInfo`), and what a caller keeps of them is charged to the replica's memory (R-ARCH-005).
 - **Measured** once on 2026-12-19 [V-run] (`gem` 4.0.16 and Bundler of Ruby 4.0.6, a new remote of rubygems.org on the local profile):
   a first `gem install rails` (66 gems) asked the upstream 216 times for 42.7 MB, `versions` whole (25.0 MB, for the client's `HEAD`), 83
   info files, 66 `.rz` and 66 `.gem` (15.7 MB), in 53 s with the native extensions built; the same install into a new `GEM_HOME` after the
@@ -639,6 +643,8 @@ GEMS-6: `versions` named append-only, the periods, the stored `versions` served 
   held lines and without a line the caller may not read is the upstream's bytes; any other is rendered with an `ETag` of its own MD5. RubyGems knows no yank flag, so a held version stays resolvable by a new
   resolution, not only by a lockfile (H-4232). The specs files and `versions` are served as stored: a held version is resolved through
   `info`, which both clients read [V-doc] [I: Bundler's resolution reads `info` alone].
+- **What a request reads of a stored info file**: the check of a `.gem` and its commit end at the file's line; the served file and the
+  catalogue keep every line, within R-GEMS-015's bound.
 - **MD5s.** A served `info` with held lines no longer has the MD5 the stored `versions` names; Bundler then asks it on every run and gets
   `304` from its `ETag` [V-doc], which costs one request per such gem and nothing else.
 - **A line that does not read** (Q-GEMS-58): a line of `versions` or `names` longer than 1 MiB is passed, and the lines after it are read,

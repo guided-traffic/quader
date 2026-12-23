@@ -17,7 +17,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
-	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The remote class (formats/rubygems.md R-GEMS-015 to R-GEMS-017): a remote reads a gem source, rubygems.org by default, its compact
@@ -187,9 +186,9 @@ func documentTooLarge() error {
 }
 
 // notIndex is the 502 of an upstream document that is no compact index file: nothing is stored, the stored document stays.
-func notIndex(path, why string) error {
+func notIndex(path, why string, opts ...errs.Option) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's "+path+" "+why+"; it is no file of a compact index, and "+
-		"the remote keeps what it stored before, if anything.")
+		"the remote keeps what it stored before, if anything.", opts...)
 }
 
 // AcceptResponse refuses a whole document that announces more than MaxDocumentBytes before a byte is read; one of unknown length is held
@@ -234,7 +233,8 @@ type infoFill struct {
 
 // PrepareFill reads a fetched document before it is stored (R-GEMS-015): versions and names must have the separator line `---` near
 // their start, an info file must begin with it, a specs file must be gzip; anything else is 502 upstream_error, and the stored document
-// stays. An info file's lines are read as Bundler reads them; a line Quader cannot read is kept as it came and lists no version.
+// stays. An info file's lines are read as Bundler reads them, at most maxInfoLines (walkInfo); a line Quader cannot read is kept as it came
+// and lists no version.
 func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	if size > MaxDocumentBytes {
 		return formats.Prepared{}, documentTooLarge()
@@ -264,49 +264,33 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 		}
 		return formats.Prepared{}, nil
 	}
-	release, err := workmem.Charge(ctx, 2*size)
-	if err != nil {
+	m := readMeter(ctx)
+	defer m.Release()
+	if err := m.Add(size); err != nil {
 		return formats.Prepared{}, err
 	}
-	defer release()
 	doc := make([]byte, size)
 	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {
 		return formats.Prepared{}, err
 	}
-	lines, ok := infoLines(doc)
-	if !ok {
-		return formats.Prepared{}, notIndex(p.Path, "does not begin with a "+index.Separator+" line")
-	}
 	fill := &infoFill{name: name}
 	seen := map[string]bool{}
-	for _, l := range lines {
-		if !seen[l.Version] {
-			seen[l.Version] = true
-			fill.versions = append(fill.versions, l.Version)
+	err := walkInfo(name, doc, func(_ []byte, l index.InfoLine, ok bool) error {
+		if !ok || seen[l.Version] {
+			return nil
 		}
+		if err := m.Add(fillVersionCost + int64(len(l.Version))); err != nil {
+			return err
+		}
+		v := strings.Clone(l.Version) // not the line it is a part of
+		seen[v] = true
+		fill.versions = append(fill.versions, v)
+		return nil
+	})
+	if err != nil {
+		return formats.Prepared{}, err
 	}
 	return formats.Prepared{Data: fill}, nil
-}
-
-// infoLines reads the lines of an upstream's info file that Quader reads, in the file's order; a line it cannot read is left out. ok is
-// false for a file that does not begin with the separator line, which every compact index writes [V-live]; an empty file has no line.
-func infoLines(doc []byte) (lines []index.InfoLine, ok bool) {
-	if len(doc) == 0 {
-		return nil, true
-	}
-	rest, ok := bytes.CutPrefix(doc, []byte(index.Separator+"\n"))
-	if !ok {
-		return nil, false
-	}
-	for _, raw := range strings.Split(string(rest), "\n") {
-		if raw == "" {
-			continue
-		}
-		if l, err := index.ParseInfoLine(raw); err == nil {
-			lines = append(lines, l)
-		}
-	}
-	return lines, true
 }
 
 // OnFill keeps the engine's order: a fetch older than the stored document stores nothing (R-REPO-026). A remote's document records no
@@ -319,20 +303,6 @@ func (remoteAdapter) OnFill(context.Context, formats.Tx, formats.FillEvent) (for
 // The held lines of an info file and the filter of a caller are the handlers' (held.go, handlers_remote.go).
 func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ formats.Path, doc []byte, _ formats.LinkBuilder) ([]byte, error) {
 	return doc, nil
-}
-
-// lineOf finds the line of a file in an info file's lines: its version as written and its platform, none for a pure gem.
-func lineOf(lines []index.InfoLine, f names.Full) (index.InfoLine, bool) {
-	platform := ""
-	if !f.IsRuby() {
-		platform = f.Platform
-	}
-	for _, l := range lines {
-		if l.Version == f.Version.String() && l.Platform == platform {
-			return l, true
-		}
-	}
-	return index.InfoLine{}, false
 }
 
 // checksumOf is a line's checksum as a SHA-256, nil where it names none Quader reads.
@@ -376,8 +346,11 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 		if err != nil {
 			return formats.Digests{}, err
 		}
-		lines, _ := infoLines(b)
-		if l, ok := lineOf(lines, f); ok {
+		_, l, found, err := findLine(b, fullListed(f))
+		if err != nil {
+			return formats.Digests{}, err
+		}
+		if found {
 			return formats.Digests{SHA256: checksumOf(l)}, nil
 		}
 		unlisted = true

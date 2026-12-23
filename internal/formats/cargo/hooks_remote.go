@@ -42,11 +42,17 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	l, ok := lineOf(doc, found, name, v)
-	if !ok {
+	var l upstreamLine
+	if found {
+		if l, found, err = findLine(doc, name, v); err != nil {
+			return err
+		}
+	}
+	if !found {
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's index file no longer lists "+name+" "+v+".")
 	}
-	parsed, err := index.ParseLine(l.raw)
+	line := l.stored()
+	parsed, err := index.ParseLine(line)
 	if err != nil {
 		return err
 	}
@@ -80,7 +86,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 			return err
 		}
 	}
-	if err := st.PutVersionFacts(ctx, tx, int64(id), l.raw); err != nil {
+	if err := st.PutVersionFacts(ctx, tx, int64(id), line); err != nil {
 		return err
 	}
 	props := properties(crate.Manifest{Name: l.name, Version: l.vers, RustVersion: parsed.RustVersion, Links: parsed.Links})
@@ -89,7 +95,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	row := rows.Version{
 		RepoID: c.Repo.ID, Canonical: canonical, Name: l.name, VersionCanon: l.versionCanon, Version: l.vers, Cksum: l.cksum,
-		Line: l.raw, Yanked: l.yanked, Facts: facts, State: rows.StateLive,
+		Line: line, Yanked: l.yanked, Facts: facts, State: rows.StateLive,
 	}
 	if err := st.PutVersion(ctx, tx, row); err != nil {
 		return err
@@ -145,8 +151,8 @@ func recordLines(ctx context.Context, tx formats.Tx, st Store, pw formats.Packag
 	var changes []rows.RemoteLine
 	for _, h := range held {
 		vc := semver.Canon(h.Version)
-		if l, ok := byCanon[vc]; ok && !bytes.Equal(l.raw, h.Line) {
-			changes = append(changes, rows.RemoteLine{VersionCanon: vc, Line: l.raw, Yanked: l.yanked})
+		if l, ok := byCanon[vc]; ok && !bytes.Equal(l.raw, bytes.TrimSuffix(h.Line, []byte("\n"))) {
+			changes = append(changes, rows.RemoteLine{VersionCanon: vc, Line: l.stored(), Yanked: l.yanked})
 		}
 	}
 	if len(changes) == 0 {

@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/pub/names"
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // handleListing is GET and HEAD of api/packages/<name> (R-PUB-007) on every class: the listing of the versions the caller may read,
@@ -16,7 +17,9 @@ func (f *Format) handleListing(ctx context.Context, rq *formats.Request, w http.
 	if negotiated(w, rq) {
 		return nil
 	}
-	l, err := f.servedListing(ctx, rq, w, rq.Params.Get(paramName))
+	m := readMeter(ctx)
+	defer m.Release()
+	l, err := f.servedListing(ctx, m, rq, w, rq.Params.Get(paramName))
 	if err != nil {
 		return err
 	}
@@ -34,7 +37,9 @@ func (f *Format) handleVersion(ctx context.Context, rq *formats.Request, w http.
 		return nil
 	}
 	name, v := rq.Params.Get(paramName), rq.Params.Get(paramVersion)
-	l, err := f.servedListing(ctx, rq, w, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	l, err := f.servedListing(ctx, m, rq, w, name)
 	if err != nil {
 		return err
 	}
@@ -53,11 +58,11 @@ func (f *Format) handleVersion(ctx context.Context, rq *formats.Request, w http.
 }
 
 // servedListing is the listing of a package for the caller of rq by the class of the repository: what the listing, a version's document
-// and the advisories are made of.
-func (f *Format) servedListing(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name string) (Listing, error) {
+// and the advisories are made of. What a remote's is read into is charged to m, which the caller releases once its answer is rendered.
+func (f *Format) servedListing(ctx context.Context, m *workmem.Meter, rq *formats.Request, w http.ResponseWriter, name string) (Listing, error) {
 	switch classOf(rq) {
 	case formats.Remote:
-		return remoteListingOf(ctx, rq, w, name)
+		return remoteListingOf(ctx, m, rq, w, name)
 	case formats.Virtual:
 		return f.virtualListingOf(ctx, rq, w, name)
 	default:

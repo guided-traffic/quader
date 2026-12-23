@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/cargo/semver"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/cargo.md R-CARGO-018): a crate is looked up by its exact
@@ -183,9 +184,9 @@ func spellings(name string) []string {
 // isCrateName reports whether s is a crate name crates.io's rules admit (R-CARGO-004).
 func isCrateName(s string) bool { return names.Valid(s) == nil }
 
-// catalogueLines reads a crate's index file through u, filling it when stale, in the first spelling the upstream has; found is false for
-// a name that is no crate name and for a crate the upstream does not have.
-func catalogueLines(ctx context.Context, u discover.Upstream, name string) ([]upstreamLine, bool, error) {
+// catalogueLines reads a crate's index file through u, filling it when stale, in the first spelling the upstream has, and charges m for the
+// lines; found is false for a name that is no crate name and for a crate the upstream does not have.
+func catalogueLines(ctx context.Context, m *workmem.Meter, u discover.Upstream, name string) ([]upstreamLine, bool, error) {
 	name = strings.TrimSpace(name)
 	if !isCrateName(name) {
 		return nil, false, nil
@@ -199,7 +200,7 @@ func catalogueLines(ctx context.Context, u discover.Upstream, name string) ([]up
 		if !found {
 			continue
 		}
-		lines, err := readIndex(doc, lname)
+		lines, err := readIndex(m, doc, lname)
 		if err != nil {
 			return nil, false, err
 		}
@@ -216,7 +217,9 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	if names.Valid(strings.TrimSpace(name)) != nil {
 		return discover.PackageInfo{}, formats.NameShapeError("A Cargo lookup takes a crate's name, for example serde or tokio.")
 	}
-	lines, found, err := catalogueLines(ctx, u, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	lines, found, err := catalogueLines(ctx, m, u, name)
 	if err != nil || !found {
 		return discover.PackageInfo{}, err
 	}
@@ -238,7 +241,9 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 // VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): a version the crate's index file lists, by its .crate.
 // A version the file does not list is not there.
 func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, v string) (formats.Probe, bool, error) {
-	lines, found, err := catalogueLines(ctx, u, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	lines, found, err := catalogueLines(ctx, m, u, name)
 	if err != nil || !found {
 		return formats.Probe{}, false, err
 	}

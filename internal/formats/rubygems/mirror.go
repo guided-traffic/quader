@@ -87,7 +87,9 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 	if !validName(name) {
 		return plan, nil
 	}
-	lines, found, err := catalogueLines(ctx, u, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	lines, found, err := catalogueLines(ctx, m, u, name)
 	if err != nil || !found {
 		return plan, err
 	}
@@ -97,13 +99,13 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 	}
 	var files []file
 	for _, l := range lines {
-		v, err := gemver.Parse(l.Version)
+		v, err := gemver.Parse(l.version)
 		if err != nil {
 			continue
 		}
 		f := names.Full{Name: name, Version: v, Platform: gemver.Ruby}
-		if l.Platform != "" {
-			f.Platform = l.Platform
+		if l.platform != "" {
+			f.Platform = l.platform
 		}
 		files = append(files, file{version: v, full: f})
 	}

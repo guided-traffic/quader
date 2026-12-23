@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/rubygems.md R-GEMS-018): a gem looked up by its exact name
@@ -217,14 +218,16 @@ func pinnedHit(ctx context.Context, u discover.Upstream, text string, rows []sea
 			return h, ok, nil
 		}
 	}
-	lines, found, err := catalogueLines(ctx, u, text)
+	m := readMeter(ctx)
+	defer m.Release()
+	lines, found, err := catalogueLines(ctx, m, u, text)
 	if err != nil || !found || len(lines) == 0 {
 		return discover.Hit{}, false, err
 	}
 	h = discover.Hit{Name: text}
 	var newest gemver.Version
 	for _, l := range lines {
-		if v, err := gemver.Parse(l.Version); err == nil && (h.Latest == "" || gemver.Compare(v, newest) > 0) {
+		if v, err := gemver.Parse(l.version); err == nil && (h.Latest == "" || gemver.Compare(v, newest) > 0) {
 			newest, h.Latest = v, v.String()
 		}
 	}
@@ -236,15 +239,30 @@ func (remoteAdapter) Children(context.Context, discover.Upstream, discover.Level
 	return discover.LevelPage{}, discover.ErrNotOffered
 }
 
-// catalogueLines reads the info file of a valid gem name through u, filling it when stale; found is false for a gem the upstream does not
-// have.
-func catalogueLines(ctx context.Context, u discover.Upstream, name string) ([]index.InfoLine, bool, error) {
+// catalogueLine is what the catalogue and the mirror read of a line: the version and the platform as written, "" for a pure gem, and the
+// time the line names.
+type catalogueLine struct{ version, platform, createdAt string }
+
+// catalogueLines reads the info file of a valid gem name through u, filling it when stale, and charges m for the lines it returns; found
+// is false for a gem the upstream does not have and for an answer that is no info file.
+func catalogueLines(ctx context.Context, m *workmem.Meter, u discover.Upstream, name string) (lines []catalogueLine, found bool, err error) {
 	doc, ok, err := u.Document(ctx, names.InfoPath(name), "")
-	if err != nil || !ok {
+	if err != nil || !ok || !beginsInfo(doc) {
 		return nil, false, err
 	}
-	lines, ok := infoLines(doc)
-	return lines, ok, nil
+	err = walkInfo(name, doc, func(_ []byte, l index.InfoLine, ok bool) error {
+		if !ok {
+			return nil
+		}
+		if err := m.Add(infoLineCost + int64(len(l.Version)+len(l.Platform)+len(l.CreatedAt))); err != nil {
+			return err
+		}
+		lines = append(lines, catalogueLine{
+			version: strings.Clone(l.Version), platform: strings.Clone(l.Platform), createdAt: strings.Clone(l.CreatedAt),
+		})
+		return nil
+	})
+	return lines, err == nil, err
 }
 
 // Package implements [discover.Catalogue]: the versions the gem's info file lists, newest first by RubyGems' order (R-GEMS-003), each
@@ -254,14 +272,16 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	if names.Valid(name) != nil {
 		return discover.PackageInfo{}, formats.NameShapeError("A RubyGems lookup takes a gem's name as it is written, for example rails or Acme_Tools.")
 	}
-	lines, found, err := catalogueLines(ctx, u, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	lines, found, err := catalogueLines(ctx, m, u, name)
 	if err != nil || !found {
 		return discover.PackageInfo{}, err
 	}
 	at := map[string]int{}
 	var facts []discover.VersionFacts
 	for _, l := range lines {
-		v, ok := versionCanon{}.Canonical(l.Version)
+		v, ok := versionCanon{}.Canonical(l.version)
 		if !ok {
 			continue
 		}
@@ -271,12 +291,12 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 			at[v] = i
 			facts = append(facts, discover.VersionFacts{Version: v})
 		}
-		platform := l.Platform
+		platform := l.platform
 		if platform == "" {
 			platform = gemver.Ruby
 		}
 		facts[i].Platforms = append(facts[i].Platforms, platform)
-		if t, err := time.Parse(time.RFC3339, l.CreatedAt); err == nil && (facts[i].Published.IsZero() || t.Before(facts[i].Published)) {
+		if t, err := time.Parse(time.RFC3339, l.createdAt); err == nil && (facts[i].Published.IsZero() || t.Before(facts[i].Published)) {
 			facts[i].Published = t.UTC()
 		}
 	}
@@ -295,7 +315,9 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 	if !validName(name) {
 		return formats.Probe{}, false, nil
 	}
-	lines, found, err := catalogueLines(ctx, u, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	lines, found, err := catalogueLines(ctx, m, u, name)
 	if err != nil || !found {
 		return formats.Probe{}, false, err
 	}
@@ -305,16 +327,16 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 	}
 	p := formats.Probe{Name: name, Version: want}
 	for _, l := range lines {
-		lv, ok := versionCanon{}.Canonical(l.Version)
+		lv, ok := versionCanon{}.Canonical(l.version)
 		if !ok || lv != want {
 			continue
 		}
 		f := names.Full{Name: name, Version: gemver.MustParse(lv), Platform: gemver.Ruby}
-		if l.Platform == "" {
+		if l.platform == "" {
 			p.Files = []formats.Path{{Path: names.GemPath(f)}}
 			return p, true, nil
 		}
-		f.Platform = l.Platform
+		f.Platform = l.platform
 		if len(p.Files) < formats.ProbeFilesListed {
 			p.Files = append(p.Files, formats.Path{Path: names.GemPath(f)})
 		}

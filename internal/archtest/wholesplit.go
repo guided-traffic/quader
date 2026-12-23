@@ -24,12 +24,9 @@ var WholeSplitAllowed = map[string]string{
 	"internal/formats/formattest/checks_twice.go lineDiff":           "the conformance kit's failure text, over answers of at most 1 MiB",
 	"internal/formats/terraform/providerdocs/callouts.go Callouts":   "changes lines in place, of one page of at most MaxPageBytes",
 	"internal/formats/apk/apkindex/apkindex.go parse":                "SR-054: the paragraphs of an index of up to 64 MiB",
-	"internal/formats/cargo/remote_index.go readIndex":               "SR-052: the lines of an upstream's index file",
-	"internal/formats/rubygems/held.go upstreamEntries":              "SR-050: the lines of an upstream's info file",
-	"internal/formats/rubygems/remote.go infoLines":                  "SR-050: the lines of an upstream's info file",
-	"internal/formats/rubygems/index/index.go ParseInfo":             "SR-050: called by tests alone",
-	"internal/formats/rubygems/index/index.go ParseNames":            "SR-050: called by tests alone",
-	"internal/formats/rubygems/index/index.go ParseVersions":         "SR-050: called by tests alone",
+	"internal/formats/rubygems/index/index.go ParseInfo":             "called by tests alone, over documents the tests write",
+	"internal/formats/rubygems/index/index.go ParseNames":            "called by tests alone, over documents the tests write",
+	"internal/formats/rubygems/index/index.go ParseVersions":         "called by tests alone, over documents the tests write",
 }
 
 // CheckWholeSplits finds every call of Split and SplitAfter of the packages strings and bytes in trees whose separator is a constant that

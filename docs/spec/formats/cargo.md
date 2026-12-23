@@ -127,7 +127,7 @@ The format `cargo` is registered in `internal/formats/all` ([all.go](../../../in
 | `clients` | `cargo` | R-CARGO-021, R-CARGO-022 |
 | `PropertyPrefix` | `cargo.` | `cargo.name`, `cargo.version`, `cargo.rustVersion`, `cargo.links` on every `.crate` |
 | `Ecosystem` | `crates.io` | OSV's name (R-CARGO-024) |
-| `MaxDocumentBytes` | 16 MiB | an upstream's index file; crates.io's largest read was 1.5 MB [V-live] |
+| `MaxDocumentBytes` | 64 MiB | an upstream's index file; crates.io's largest found, `swc_core`'s, is 17.0 MB [V-live] ([Q-ARCH-1590](../architecture.md#q-arch-1590--a-cargo-remote-reads-an-index-file-of-up-to-64-mib)) |
 | `VersionCanon` | the version without build metadata (R-CARGO-005) | delivery rules and the catalogue |
 | `VersionFetch` | `FetchLeadFile`, the `.crate` | a resolution reads many index files and no `.crate`: such a read is no fetch |
 | `DownloadUnit` | `DownloadUnitVersion` | a version is one `.crate` |
@@ -629,7 +629,8 @@ Status: **Built** (CARGO-5): [remote_index.go](../../../internal/formats/cargo/r
 its held lines), [hooks_remote.go](../../../internal/formats/cargo/hooks_remote.go) (an upstream's change of a held version recorded);
 unit `TestR_CARGO_016_AnUnreadableLineCostsOnlyItsVersion`, `TestR_CARGO_016_HeldLinesStayInTheIndexFile`,
 `TestR_REPO_079_AStoredIndexFilesDeletionMarksItsCrate`, integration `cargoremote`, kit `TestR_CARGO_001_Conformance`. CARGO-6: an
-unreadable line costs only its version (Q-CARGO-49), and a stored file's `404` marks a crate of any spelling (Q-CARGO-46).
+unreadable line costs only its version (Q-CARGO-49), and a stored file's `404` marks a crate of any spelling (Q-CARGO-46). SRF-DECODE-2: the
+bound of lines, unit `TestR_CARGO_016_*`.
 
 - **Periods** (Q-CARGO-16): an index file and `config.json` are fresh for `cache.metadataTtlSeconds` (`600`, crates.io's `max-age`
   [V-live]) and revalidated after it with `If-None-Match`; an answer of `404` is remembered `cache.notFoundTtlSeconds` (`600`), so that
@@ -644,6 +645,11 @@ unreadable line costs only its version (Q-CARGO-49), and a stored file's `404` m
   takes its place where the remote holds it, and the crate's other versions stay served; Cargo itself skips a line it cannot parse
   (`Summaries::parse` of `src/sources/registry/index/mod.rs` [V-doc]). A file of which no line is read is no index file: `502`, and a
   stored file stays.
+- **An index file has at most 100,000 lines** ([Q-ARCH-1588](../architecture.md#q-arch-1588--a-remote-reads-100000-lines-of-a-gems-or-a-crates-index-file-and-50000-versions-of-a-pub-listing));
+  `swc_core`'s, the longest found on crates.io, has 1,520 [V-live]. The lines are counted before the first is read. A longer file is refused
+  whole, `502 upstream_error` with the bound `upstream_document_lines` (R-CUR-034), and the file stored before stays. The lines are then
+  read one at a time (`walkIndex`): a `.crate`'s check ends at its line, and the lines a caller keeps are charged to the replica's memory
+  (R-ARCH-005).
 - **Held lines** (Q-CARGO-18, R-REPO-079): the index file a remote serves is the stored one's lines and, appended, the line of every version
   the remote holds that the stored file no longer lists; such a version carries R-REPO-079's mark, and a client's `Cargo.lock` keeps
   resolving it.
@@ -661,7 +667,8 @@ Acceptance criteria:
 - Integration (`cargoremote`): a file with one unreadable line serves the other version and its `.crate`; a crate with `_` the stub
   deletes after the remote stored it is marked, while the `404` of the other spelling of a crate the stub serves marks nothing.
 - Unit (`cargo`): each kind of unreadable line is left out alone, a file of no readable line is refused; a held line is appended once, in
-  the stored spelling; a stored file's `404` names its crate in every spelling.
+  the stored spelling; a stored file's `404` names its crate in every spelling; a file at the bound of lines is read by the fill, the served
+  file and the `.crate`'s check, one above it is `502` to each; what is kept is charged and given back.
 
 ### R-CARGO-017 · Remote: every `.crate` is checked against its line
 Priority: **P2** · Covers: PKG-CARGO-010
@@ -1734,7 +1741,9 @@ version for the delivery rules and the reader's right to each version, and its `
 | (b) The line is left out of the served file and of the lines a fill records; the others are served; a file of no line read stays `502` (chosen) | The crate's other versions stay served; Cargo resolves as against the upstream, which it would read the same way | The left-out version is missing without a word to the client; a held version whose line went bad counts as no longer listed (R-REPO-079) and is served from its held line |
 | (c) The line passed through verbatim | Cargo sees what the upstream wrote | A line whose version Quader cannot read escapes the delivery rules and the read check; its `.crate` has no `cksum` to be held to |
 
-**Choice:** (b). **Applied in the spec:** R-CARGO-016.
+**Choice:** (b). A file of more than 100,000 lines is refused whole, readable or not
+([Q-ARCH-1588](../architecture.md#q-arch-1588--a-remote-reads-100000-lines-of-a-gems-or-a-crates-index-file-and-50000-versions-of-a-pub-listing)).
+**Applied in the spec:** R-CARGO-016.
 
 ### Q-CARGO-50 · The hint names a web page, a git index and an unreadable answer; a `401` is the stage Credential's
 

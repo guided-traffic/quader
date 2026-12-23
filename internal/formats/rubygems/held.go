@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // A remote's info file (R-GEMS-016, Q-GEMS-21): the upstream's lines as they came, in their order, then a line for each file the remote
@@ -24,9 +25,10 @@ import (
 //	info/<name> ─▶ read, rules, exposure ─▶ Metadata(info/<name>) ─▶ the upstream's lines ─┬─ the held rows' lines ─▶ filter ─▶ ETag MD5
 //	                                       404 remembered 600 s   ─▶ the held rows' lines ─┘
 
-// infoEntry is a line of a served info file: the line as written and the file it names, ok false for an upstream line Quader cannot read.
+// infoEntry is a line of a served info file: the line as written, a part of the upstream's document or of a held row, and the file it
+// names, ok false for an upstream line Quader cannot read.
 type infoEntry struct {
-	raw  string
+	raw  []byte
 	file listed
 	ok   bool
 }
@@ -67,7 +69,12 @@ func (f *Format) handleRemoteInfo(ctx context.Context, rq *formats.Request, w ht
 			return err
 		}
 	}
-	entries := upstreamEntries(name, upstream)
+	m := readMeter(ctx)
+	defer m.Release()
+	entries, err := upstreamEntries(m, name, upstream)
+	if err != nil {
+		return err
+	}
 	held, err := heldLines(ctx, st, rq.RepoRef().ID, name, entries)
 	if err != nil {
 		return err
@@ -92,34 +99,22 @@ func (f *Format) handleRemoteInfo(ctx context.Context, rq *formats.Request, w ht
 	return writeDoc(w, rq, mediaText, body, index.MD5(body))
 }
 
-// upstreamEntries reads the lines of an upstream's info file in their order, each as written; nil for no file or one without the
-// separator line, which PrepareFill does not store.
-func upstreamEntries(name string, doc []byte) []infoEntry {
-	rest, ok := bytes.CutPrefix(doc, []byte(index.Separator+"\n"))
-	if !ok {
-		return nil
-	}
+// upstreamEntries reads the lines of an upstream's info file in their order, each as written, and charges m for them and for the file
+// rendered of them; none for no file.
+func upstreamEntries(m *workmem.Meter, name string, doc []byte) ([]infoEntry, error) {
 	var out []infoEntry
-	for _, raw := range strings.Split(string(rest), "\n") {
-		if raw == "" {
-			continue
+	err := walkInfo(name, doc, func(raw []byte, l index.InfoLine, ok bool) error {
+		if err := m.Add(infoLineCost + int64(len(raw))); err != nil {
+			return err
 		}
-		out = append(out, entryOf(name, raw))
-	}
-	return out
-}
-
-// entryOf reads one line of a gem's info file.
-func entryOf(name, raw string) infoEntry {
-	l, err := index.ParseInfoLine(raw)
-	if err != nil {
-		return infoEntry{raw: raw}
-	}
-	platform := l.Platform
-	if platform == "" {
-		platform = gemver.Ruby
-	}
-	return infoEntry{raw: raw, file: listed{name: name, version: l.Version, platform: platform}, ok: true}
+		e := infoEntry{raw: raw, ok: ok}
+		if ok {
+			e.file = listed{name: name, version: strings.Clone(l.Version), platform: strings.Clone(platformOf(l.Platform))}
+		}
+		out = append(out, e)
+		return nil
+	})
+	return out, err
 }
 
 // heldLines are the lines of the files the remote holds live of the gem's spelling that the upstream's lines do not list, in RubyGems'
@@ -157,7 +152,7 @@ func heldLines(ctx context.Context, st Store, repoID int64, name string, upstrea
 	})
 	out := make([]infoEntry, len(held))
 	for i, r := range held {
-		out[i] = infoEntry{raw: r.Line, file: listed{name: name, version: r.Version, platform: r.Platform}, ok: true}
+		out[i] = infoEntry{raw: []byte(r.Line), file: listed{name: name, version: r.Version, platform: r.Platform}, ok: true}
 	}
 	return out, nil
 }
@@ -195,7 +190,7 @@ func renderEntries(entries []infoEntry) []byte {
 	var b bytes.Buffer
 	b.WriteString(index.Separator + "\n")
 	for _, e := range entries {
-		b.WriteString(e.raw)
+		b.Write(e.raw)
 		b.WriteByte('\n')
 	}
 	return b.Bytes()

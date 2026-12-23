@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/pub/names"
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The answers of a remote (R-PUB-014 to R-PUB-016): a package's listing rendered from the stored upstream listing and the remote's rows,
@@ -20,8 +21,8 @@ import (
 //	packages/<name>/versions/<v>.tar.gz ─▶ read, rules, exposure ─▶ Artifact (BeforeArtifact: the listing's archive_sha256); HEAD a probe
 
 // remoteListingOf is a remote's listing of a package for the caller of rq (R-PUB-015): the package's read and its delivery decided, the
-// upstream's listing through the engine, the held versions from the rows, every version passed through readable.
-func remoteListingOf(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name string) (Listing, error) {
+// upstream's listing through the engine, charged to m, the held versions from the rows, every version passed through readable.
+func remoteListingOf(ctx context.Context, m *workmem.Meter, rq *formats.Request, w http.ResponseWriter, name string) (Listing, error) {
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: listingPath(name), Actions: []formats.Action{formats.ActionRead}}); err != nil {
 		return Listing{}, err
 	}
@@ -48,7 +49,7 @@ func remoteListingOf(ctx context.Context, rq *formats.Request, w http.ResponseWr
 		if err != nil {
 			return Listing{}, err
 		}
-		if up, err = readUpstreamListing(b, name); err != nil {
+		if up, err = readUpstreamListing(m, b, name); err != nil {
 			return Listing{}, err
 		}
 	}

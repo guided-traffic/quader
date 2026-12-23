@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cargo/names"
 	"github.com/guided-traffic/quader/internal/formats/cargo/semver"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The virtual class (formats/cargo.md R-CARGO-019, R-CARGO-020, Q-CARGO-20). The virtual engine plans a request (the repository's
@@ -153,10 +154,12 @@ func (virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.
 	slices.SortStableFunc(ordered, func(x, y formats.MemberDocument) int {
 		return cmp.Or(cmp.Compare(x.Tier, y.Tier), cmp.Compare(x.Position, y.Position))
 	})
+	m := readMeter(ctx)
+	defer m.Release()
 	var res formats.MergeResult
 	var all []vline
 	for _, d := range ordered {
-		part, err := memberPart(ctx, rq, st, lname, d)
+		part, err := memberPart(ctx, m, rq, st, lname, d)
 		if err != nil {
 			return formats.MergeResult{}, err
 		}
@@ -180,8 +183,8 @@ type part struct {
 	cause error
 }
 
-// memberPart reads one member's part.
-func memberPart(ctx context.Context, rq *formats.Request, st Store, lname string, d formats.MemberDocument) (part, error) {
+// memberPart reads one member's part, a remote member's charged to m.
+func memberPart(ctx context.Context, m *workmem.Meter, rq *formats.Request, st Store, lname string, d formats.MemberDocument) (part, error) {
 	key := d.Member.Name.String()
 	if d.Tier == formats.TierLocal {
 		x, err := decodeIndex(d.Doc)
@@ -194,7 +197,7 @@ func memberPart(ctx context.Context, rq *formats.Request, st Store, lname string
 		return part{lines: x.Lines}, nil
 	}
 	canonical := names.Canonical(lname)
-	up, err := readIndex(d.Doc, lname)
+	up, err := readIndex(m, d.Doc, lname)
 	var cause error
 	switch {
 	case formats.LeavesOut(ctx, d, err):
@@ -224,7 +227,7 @@ func memberPart(ctx context.Context, rq *formats.Request, st Store, lname string
 			continue
 		}
 		out = append(out, vline{
-			Member: key, Tier: d.Tier, Position: d.Position, Cached: stored[l.versionCanon], Name: l.name, Vers: l.vers, Line: string(l.raw),
+			Member: key, Tier: d.Tier, Position: d.Position, Cached: stored[l.versionCanon], Name: l.name, Vers: l.vers, Line: string(l.raw) + "\n",
 		})
 	}
 	return part{lines: out, cause: cause}, nil

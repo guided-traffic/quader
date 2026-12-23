@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, formats/pub.md R-PUB-017): a package is looked up by its exact name
@@ -189,7 +190,9 @@ func pinnedHit(ctx context.Context, u discover.Upstream, text string, found []st
 	if slices.Contains(found, text) {
 		return discover.Hit{Name: text}, true, nil
 	}
-	up, ok, err := catalogueListing(ctx, u, text)
+	m := readMeter(ctx)
+	defer m.Release()
+	up, ok, err := catalogueListing(ctx, m, u, text)
 	if err != nil || !ok {
 		return discover.Hit{}, false, err
 	}
@@ -210,9 +213,9 @@ func (remoteAdapter) Children(context.Context, discover.Upstream, discover.Level
 // validName reports whether a string is a package name: a lookup, a search hit or a mirror's name of anything else names no package.
 func validName(name string) bool { return names.Valid(name) == nil }
 
-// catalogueListing reads a package's listing through u, filling it when stale; found is false for a name that is no package name and for
-// a package the upstream does not have.
-func catalogueListing(ctx context.Context, u discover.Upstream, name string) (*upstreamListing, bool, error) {
+// catalogueListing reads a package's listing through u, filling it when stale, and charges m for it; found is false for a name that is no
+// package name and for a package the upstream does not have.
+func catalogueListing(ctx context.Context, m *workmem.Meter, u discover.Upstream, name string) (*upstreamListing, bool, error) {
 	name = strings.TrimSpace(name)
 	if names.Valid(name) != nil {
 		return nil, false, nil //nolint:nilerr // a text that is no package name names no package; the lookup refused its shape before
@@ -221,7 +224,7 @@ func catalogueListing(ctx context.Context, u discover.Upstream, name string) (*u
 	if err != nil || !found {
 		return nil, false, err
 	}
-	up, err := readUpstreamListing(doc, name)
+	up, err := readUpstreamListing(m, doc, name)
 	if err != nil {
 		return nil, false, err
 	}
@@ -234,7 +237,9 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	if names.Valid(strings.TrimSpace(name)) != nil {
 		return discover.PackageInfo{}, lookupShape()
 	}
-	up, found, err := catalogueListing(ctx, u, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	up, found, err := catalogueListing(ctx, m, u, name)
 	if err != nil || !found {
 		return discover.PackageInfo{}, err
 	}
@@ -267,7 +272,9 @@ func description(pubspec json.RawMessage) string {
 // VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): a version the package's listing names, by its archive.
 // A version the listing does not name is not there.
 func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, v string) (formats.Probe, bool, error) {
-	up, found, err := catalogueListing(ctx, u, name)
+	m := readMeter(ctx)
+	defer m.Release()
+	up, found, err := catalogueListing(ctx, m, u, name)
 	if err != nil || !found {
 		return formats.Probe{}, false, err
 	}
