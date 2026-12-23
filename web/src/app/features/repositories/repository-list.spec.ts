@@ -1,6 +1,8 @@
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
 import { ApiError } from '../../api/problem';
+import { Project, ProjectsApi } from '../../api/projects-api';
 import { RepositoriesApi } from '../../api/repositories-api';
+import { FakeProjectsApi, sampleProject } from '../../api/testing/fakes-projects';
 import { FrequentPlaces } from '../../core/frequent-places';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
@@ -233,6 +235,18 @@ describe('Repository list', () => {
     const seen = await routed('/projects/web/repositories');
     expect(seen.querySelector('[data-testid="no-access"]')).toBeNull();
     expect(text(seen)).toContain('generic-local');
+  });
+
+  it('R-UI-020 R-AUTHZ-026 the line of a project names whom to ask only where the API names the Owners: withheld or none, it is the description alone', async () => {
+    const line = async (owners: Project['owners']): Promise<string> => {
+      const root = await routed('/projects/web/repositories', [], () => {
+        (TestBed.inject(ProjectsApi) as FakeProjectsApi).projects = [sampleProject({ description: 'Web things.', owners })];
+      });
+      return text(root.querySelector('.page-header-description')!);
+    };
+    expect(await line(['group:web-leads', 'user:olga'])).toBe('Web things. Ask web-leads, olga for access or a new repository.');
+    expect(await line(null)).toBe('Web things.');
+    expect(await line([])).toBe('Web things.');
   });
 
   it('R-UI-020 "Load more" continues the cursor walk', async () => {

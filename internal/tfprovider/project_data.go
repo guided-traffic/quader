@@ -37,7 +37,7 @@ func (d *projectDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 			"visibility":   schema.StringAttribute{Computed: true, Description: "private, internal or public."},
 			"owners": schema.ListAttribute{
 				Computed: true, ElementType: types.StringType,
-				Description: "The members with the role Owner, user:<name> and group:<name>.",
+				Description: "The members with the role Owner, user:<name> and group:<name>. Empty as well where the token is not told them: an external user's or a public CI's that has no part in the project.",
 			},
 		},
 	}
@@ -66,9 +66,19 @@ func (d *projectDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	p := res.JSON200
 	m.ID, m.DisplayName = types.StringValue(p.Key), types.StringValue(p.DisplayName)
 	m.Description, m.Visibility = types.StringValue(p.Description), types.StringValue(string(p.Visibility))
-	m.Owners = make([]types.String, 0, len(p.Owners))
-	for _, o := range p.Owners {
-		m.Owners = append(m.Owners, types.StringValue(o))
-	}
+	m.Owners = ownerValues(p.Owners)
 	resp.Diagnostics.Append(resp.State.Set(ctx, m)...)
+}
+
+// ownerValues is the list of a project's Owners; the API answers null to a caller who is not told them (Q-AUTHZ-470), which reads as
+// an empty list.
+func ownerValues(owners *[]string) []types.String {
+	if owners == nil {
+		return []types.String{}
+	}
+	out := make([]types.String, 0, len(*owners))
+	for _, o := range *owners {
+		out = append(out, types.StringValue(o))
+	}
+	return out
 }

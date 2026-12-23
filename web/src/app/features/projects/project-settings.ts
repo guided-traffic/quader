@@ -163,18 +163,21 @@ import { agentFill, oneOf } from '../../shared/agent-fill-map';
           class="first"
         >
           <dl class="facts">
-            <dt i18n="@@project.owners">Owners</dt>
-            <dd>
-              @if (p.owners.length === 0) {
-                <span i18n="@@project.no-owners">None yet.</span>
-              } @else {
-                <ul class="plain">
-                  @for (a of p.owners; track a) {
-                    <li translate="no">{{ a }}</li>
-                  }
-                </ul>
-              }
-            </dd>
+            <!-- No line where the caller is not told the Owners (null, Q-AUTHZ-470): "None yet." says that there is none. -->
+            @if (p.owners; as owners) {
+              <dt i18n="@@project.owners">Owners</dt>
+              <dd>
+                @if (owners.length === 0) {
+                  <span i18n="@@project.no-owners">None yet.</span>
+                } @else {
+                  <ul class="plain">
+                    @for (a of owners; track a) {
+                      <li translate="no">{{ a }}</li>
+                    }
+                  </ul>
+                }
+              </dd>
+            }
             <dt i18n="@@project.your-role">Your role</dt>
             <dd>{{ p.role ? roleText(p.role) : '–' }}</dd>
             <dt i18n="@@project.counts">Contents</dt>

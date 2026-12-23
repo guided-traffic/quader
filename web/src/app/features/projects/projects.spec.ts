@@ -196,6 +196,21 @@ describe('Project settings (R-UI-041)', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
+  it('R-AUTHZ-026 the Owners the API withholds have no line; a project without an Owner says so', async () => {
+    const owners = async (value: Project['owners']): Promise<string | null> => {
+      const { root } = await renderScreen(ProjectSettings, {
+        inputs: { project: 'web' },
+        setup: (g) => {
+          (g(ProjectsApi) as FakeProjectsApi).projects = [sampleProject({ owners: value })];
+        },
+      });
+      const term = [...root.querySelectorAll('dt')].find((t) => text(t) === 'Owners');
+      return term ? text(term.nextElementSibling!) : null;
+    };
+    expect(await owners(null)).toBeNull();
+    expect(await owners([])).toBe('None yet.');
+  });
+
   it('R-STOR-049 shows the gross size of the project with the exact bytes and what they count', async () => {
     // The storage quota's read counts every repository of the project (R-STOR-029); a caller who may not read it (403) sees the
     // project's own figure, the sum over the repositories it reads (Q-STOR-545).

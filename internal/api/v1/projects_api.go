@@ -46,19 +46,17 @@ func (s *Server) projects() (project.Service, error) {
 
 // toProject renders a project; role is the caller's own role in it, "" for a caller that is no member. The members, the service
 // accounts and the policies are counted only where rd lets the caller list them; for any other caller the figure is absent, never
-// 0. The Owners go to every caller who sees the project: they are whom it asks for access (Q-UI-323).
+// 0. The Owners, who are whom to ask for access (Q-UI-323), the creator and the last editor are named where rd.people says so and
+// null for any other caller (Q-AUTHZ-470); an empty list of Owners says that the project has none.
 func toProject(p project.Project, role authz.ProjectRole, rd projectReads) gen.Project {
-	owners := make([]string, 0, len(p.Members))
-	for _, m := range p.Members {
-		if m.Role == authz.ProjectRoleOwner {
-			owners = append(owners, m.Principal.String())
-		}
-	}
 	out := gen.Project{
 		Key: p.Key, DisplayName: p.DisplayName, Description: p.Description, Visibility: gen.VisibilityLevel(p.Visibility),
-		Owners: owners, Repositories: p.Repositories, LogicalBytes: p.LogicalBytes,
-		Version:   p.Version,
-		CreatedAt: utc(p.CreatedAt), CreatedBy: p.CreatedBy, UpdatedAt: utc(p.UpdatedAt), UpdatedBy: p.UpdatedBy,
+		Repositories: p.Repositories, LogicalBytes: p.LogicalBytes, Version: p.Version,
+		CreatedAt: utc(p.CreatedAt), UpdatedAt: utc(p.UpdatedAt),
+	}
+	if rd.people(p.Key) {
+		owners := ownersOf(p)
+		out.Owners, out.CreatedBy, out.UpdatedBy = &owners, &p.CreatedBy, &p.UpdatedBy
 	}
 	if p.QuotaBytes > 0 {
 		q := p.QuotaBytes
@@ -79,6 +77,17 @@ func toProject(p project.Project, role authz.ProjectRole, rd projectReads) gen.P
 		out.Role = &r
 	}
 	return out
+}
+
+// ownersOf is the references of the project's Owners, an empty list where it has none.
+func ownersOf(p project.Project) []string {
+	owners := make([]string, 0, len(p.Members))
+	for _, m := range p.Members {
+		if m.Role == authz.ProjectRoleOwner {
+			owners = append(owners, m.Principal.String())
+		}
+	}
+	return owners
 }
 
 func projectHref(r *http.Request, key string) string { return location(r, "/api/v1/projects/"+key) }
@@ -326,13 +335,15 @@ func (s *Server) oneForCaller(ctx context.Context, all bool, p project.Project) 
 // failed read cannot undo the write, so it answers the project with no repository and no member counted and logs why, and the
 // next read shows the figures.
 func (s *Server) projectAnswer(r *http.Request, p project.Project) gen.Project {
-	out := s.projectFigures(r, p)
-	out.ManagedBy = s.markerAfterWrite(r, managed.Project(p.ID))
+	out, marker := s.projectFigures(r, p)
+	if marker {
+		out.ManagedBy = s.markerAfterWrite(r, managed.Project(p.ID))
+	}
 	return out
 }
 
-// projectFigures is projectAnswer without the marker.
-func (s *Server) projectFigures(r *http.Request, p project.Project) gen.Project {
+// projectFigures is projectAnswer without the marker, and whether the caller is told the marker (projectReads.members).
+func (s *Server) projectFigures(r *http.Request, p project.Project) (answer gen.Project, marker bool) {
 	roles, all, err := s.memberProjects(r.Context(), string(authz.ProjectsRead))
 	var rd projectReads
 	if err == nil {
@@ -341,22 +352,24 @@ func (s *Server) projectFigures(r *http.Request, p project.Project) gen.Project 
 	if err == nil {
 		var narrowed project.Project
 		if narrowed, err = s.oneForCaller(r.Context(), all, p); err == nil {
-			return toProject(narrowed, authz.ProjectRoleNone, rd)
+			return toProject(narrowed, authz.ProjectRoleNone, rd), rd.members(p.Key)
 		}
 	}
 	httpserver.Logger(r.Context()).Warn("project figures: the caller's reads could not be decided, the answer counts none",
 		"project", p.Key, "error", err)
 	p.Repositories, p.LogicalBytes = 0, 0
-	return toProject(p, authz.ProjectRoleNone, projectReads{})
+	return toProject(p, authz.ProjectRoleNone, projectReads{internal: internalCaller(r.Context())}), false
 }
 
-// projectReads is what the caller may count of a project beyond its repositories: the rule of the list each figure counts
-// (R-AUTHZ-026). The members a member of the project and a holder of projects:read
+// projectReads is what the caller is told of a project beyond its repositories (R-AUTHZ-026): the people it names (people), and the
+// counts, each by the rule of the list it counts: the members a member of the project and a holder of projects:read
 // (GET …/members); the service accounts an Owner of the project and a holder of identities:read (GET …/service-accounts); the
-// policies an Owner and a holder of policies:read (GET …/policies). The zero value counts none of them.
+// policies an Owner and a holder of policies:read (GET …/policies). The zero value counts none of them and names nobody.
 type projectReads struct {
 	// all, identities and policiesRead are projects:read, identities:read and policies:read.
 	all, identities, policiesRead bool
+	// internal is internalCaller: an internal subject at the main installation's own door.
+	internal bool
 	// roles are the caller's memberships, owns the projects of which it is an Owner as projectRoleAdmits decides (Owns).
 	roles map[string]authz.ProjectRole
 	owns  map[string]bool
@@ -367,6 +380,10 @@ func (rd projectReads) members(key string) bool {
 	return rd.all || member
 }
 
+// people reports whether the caller is told the project's Owners, its creator and its last editor (Q-AUTHZ-470): an internal caller
+// at the main installation's own door, and who may read the members anyway.
+func (rd projectReads) people(key string) bool { return rd.internal || rd.members(key) }
+
 func (rd projectReads) serviceAccounts(key string) bool { return rd.identities || rd.owns[key] }
 
 func (rd projectReads) policies(key string) bool { return rd.policiesRead || rd.owns[key] }
@@ -374,7 +391,7 @@ func (rd projectReads) policies(key string) bool { return rd.policiesRead || rd.
 // projectReads decides projectReads for the caller with its memberships and whether it holds projects:read, on the request's
 // index: two capabilities and Owns for each project of which the caller is an Owner, no read of the store.
 func (s *Server) projectReads(ctx context.Context, roles map[string]authz.ProjectRole, all bool) (projectReads, error) {
-	rd := projectReads{all: all, roles: roles, owns: map[string]bool{}}
+	rd := projectReads{all: all, internal: internalCaller(ctx), roles: roles, owns: map[string]bool{}}
 	var err error
 	if rd.identities, err = s.holds(ctx, string(authz.IdentitiesRead)); err != nil {
 		return projectReads{}, err
@@ -503,10 +520,12 @@ func (s *Server) CreateProject(w http.ResponseWriter, r *http.Request, _ gen.Cre
 		if err != nil {
 			return Outcome{}, err
 		}
-		answer := s.projectFigures(r, p)
-		// The create has not committed: its marker is read in its transaction (R-TFP-013).
-		if answer.ManagedBy, err = markerInTx(ctx, tx, managed.Project(p.ID)); err != nil {
-			return Outcome{}, err
+		answer, marker := s.projectFigures(r, p)
+		if marker {
+			// The create has not committed: its marker is read in its transaction (R-TFP-013).
+			if answer.ManagedBy, err = markerInTx(ctx, tx, managed.Project(p.ID)); err != nil {
+				return Outcome{}, err
+			}
 		}
 		return Outcome{
 			Status: http.StatusCreated, Body: answer,
@@ -519,6 +538,28 @@ func (s *Server) CreateProject(w http.ResponseWriter, r *http.Request, _ gen.Cre
 	}
 }
 
+// projectInSight reads a project for a caller who may see it, with what the caller sees of the projects. The order is the rule of
+// every read that names a project and is public in the declaration (R-AUTHZ-035 rule 8): the anonymous gate, then the project, then
+// the caller's sight. So a caller without a credential is answered 401 for every key while nothing is public, before the project is
+// read, and a project the caller does not see is answered as one that does not exist (Q-AUTHZ-469).
+func (s *Server) projectInSight(r *http.Request, svc project.Service, key string) (project.Project, projectSight, error) {
+	if err := s.anonymousGate(r.Context()); err != nil {
+		return project.Project{}, projectSight{}, err
+	}
+	p, err := svc.Get(r.Context(), key)
+	if err != nil {
+		return project.Project{}, projectSight{}, err
+	}
+	sight, err := s.sight(r.Context())
+	if err != nil {
+		return project.Project{}, projectSight{}, err
+	}
+	if !sight.listed(caller(r), p, false) {
+		return project.Project{}, projectSight{}, notFoundProject(key)
+	}
+	return p, sight, nil
+}
+
 // GetProject implements GET /api/v1/projects/{projectKey}. The declaration admits the holder of
 // projects:read and a member of the project. The ETag is the version of the PUT fields; members and counts
 // are in the body and do not move it (Q-AUTHZ-185), so If-None-Match is not honoured: a 304 would hide a
@@ -526,18 +567,9 @@ func (s *Server) CreateProject(w http.ResponseWriter, r *http.Request, _ gen.Cre
 func (s *Server) GetProject(w http.ResponseWriter, r *http.Request, key string) {
 	svc, err := s.projects()
 	var p project.Project
-	if err == nil {
-		p, err = svc.Get(r.Context(), key)
-	}
 	var sight projectSight
 	if err == nil {
-		err = s.anonymousGate(r.Context())
-	}
-	if err == nil {
-		sight, err = s.sight(r.Context())
-	}
-	if err == nil && !sight.listed(caller(r), p, false) {
-		err = notFoundProject(key)
+		p, sight, err = s.projectInSight(r, svc, key)
 	}
 	if err == nil {
 		p, err = s.oneForCaller(r.Context(), sight.all, p)
@@ -547,7 +579,7 @@ func (s *Server) GetProject(w http.ResponseWriter, r *http.Request, key string) 
 		rd, err = s.projectReads(r.Context(), sight.roles, sight.all)
 	}
 	var marker *gen.ManagedBy
-	if err == nil {
+	if err == nil && rd.members(key) {
 		marker, err = s.markerOf(r.Context(), managed.Project(p.ID))
 	}
 	if err != nil {

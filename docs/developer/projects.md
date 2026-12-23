@@ -55,7 +55,10 @@ remote repositories are applied by the repository service to a `Restricted` call
 - **The projects a caller sees.** `listProjects` and `getProject` are declared `public: true` and decided in the handler
   ([projects_api.go](../../internal/api/v1/projects_api.go), `projectSight.listed`): `projects:read` sees every project, a member its own with
   the role, any caller the projects its level admits without one; `membership=true` keeps the memberships; a project the caller may not
-  see is 404 and a caller without a credential gets 401 while nothing is public (Q-API-249). The counts are the caller's
+  see is 404 and a caller without a credential gets 401 while nothing is public (Q-API-249). A read of one project that is public in its
+  declaration goes through `projectInSight`, which holds the order: the anonymous gate, the project, the caller's sight (Q-AUTHZ-469).
+  The Owners, the creator and the last editor are named where `projectReads.people` says so, `null` otherwise, and the pipeline's
+  marker is read only for who may list the members (Q-AUTHZ-470). The counts are the caller's
   (`toProject` with `projectReads`): `members`, `serviceAccounts` and `policies` only where the declaration of their own list would admit
   the caller (a member or `projects:read`; an Owner by `Owns` or `identities:read`; an Owner or `policies:read`), absent otherwise;
   `repositories` and `logicalBytes` over its readable repositories (`forCaller`). A write's answer takes the same (`projectAnswer`).
@@ -170,6 +173,7 @@ Tests are named after the requirement; the integration tier needs the stack (`ma
 | `TestR_AUTHZ_026_MemberReferences`, `TestR_AUTHZ_031_MemberEventsCarryTheirJournalEntries`, `TestR_REPO_060_TheMovedEvent`, `…_ACIMappingNamesTheRepositoryByKey`, `…_RefusalsOfAMove` | [service_test.go](../../internal/project/service_test.go) | the service without a database |
 | `TestR_AUTHZ_026_AnOwnerWritesThePoliciesOfItsProject`, `TestR_AUTHZ_022_AuthzMeListsTheMemberships`, `TestR_AUTHZ_026_RolesDecideOnEveryReplica`, `TestR_AUTHZ_028_AMemberChangeReachesAnotherReplica`, `TestR_REPO_060_AMoveTakesTheRepositoryOutOfItsProjectsRoles`, `TestR_AUTHZ_026_AnAutoJoinGroupGrantsNothingInAProject` | [test/integration/authz/projects_test.go](../../test/integration/authz/projects_test.go) | roles, policies and moves against the tables, on two replicas and over HTTP |
 | `TestR_AUTHZ_026_Members`, `TestR_AUTHZ_026_AProjectMayHaveNoOwner`, `TestR_REPO_060_MoveARepository`, `TestR_AUTHZ_026_AMemberSeesItsOwnProjectsOnly`, `TestR_AUTHZ_032_EveryProjectWriteRaisesTheEpochAndAnswersIt`, `TestR_AUTHZ_026_DeleteSparesThePoliciesOfTheSameNameElsewhere` | [test/integration/projects](../../test/integration/projects) | the project API |
+| `TestR_AUTHZ_035_NoProjectKeyIsToldWhileNothingIsPublic`, `TestR_AUTHZ_026_AProjectNamesItsPeopleByWhoAsks`, `TestR_AUTHZ_026_AProjectWithoutAnOwnerSaysSo` | [project_names_test.go](../../internal/api/v1/project_names_test.go) | the order of the read, and who is told a project's people |
 | `TestProjectsMigration` | [test/integration/postgres/projects_test.go](../../test/integration/postgres/projects_test.go) | the schema and its guards |
 
 Test harness note: after a write that changes a membership, send `Quader-Authz-Min-Epoch` with the epoch of the write when another

@@ -12,8 +12,9 @@ Give a team a project of its own: its members and their roles, its repositories,
 | **Display name**, **Description** | 1 to 128 characters; at most 1,024 |
 | Repositories | Every repository belongs to exactly one project; its key is unique within the project only |
 | **Visibility** | **Private**, **Internal** or **Public**, set by an administrator ([Visibility levels](permissions.md#visibility-levels)) |
-| **Size** | The gross size of its repositories' files, each counted in full even where the store keeps the content once. An administrator sees every repository's; anyone else only the repositories they can read |
+| **Size** | The files of the repositories you can read (administrators: of all), each counted in full even where the store keeps the content once |
 | **Storage quota** | Optional, set by an administrator ([Storage quotas](storage-quotas.md)) |
+| **Owners** | Whom to ask for access; named to members and signed-in users who are not external |
 | **Contents** | The number of members (for members), service accounts and policies (for Owners); each count only for whoever may open its list |
 
 The project is part of every address of a repository:
@@ -26,7 +27,7 @@ The project is part of every address of a repository:
 
 Outside its project a repository is named `<projectKey>/<repoKey>`, such as `web/npm-internal`: in a global policy, a token scope, an
 exposure rule and the configuration. Inside it the key alone names it. No repository is shared between projects; a public registry
-is proxied by a remote repository in each project that needs it, and the store keeps its content once.
+is proxied by a remote repository in each project that needs it.
 
 ## Members and roles
 

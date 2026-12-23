@@ -233,8 +233,9 @@ export class RepositoryList {
   protected readonly heading = $localize`:@@repo.list.heading:Repositories`;
   /**
    * The one muted line under the heading in a project (Q-UI-317): its description, and for its plain user (at most a reader, no
-   * system role) whom to ask, since their sidebar has no members or settings. The built-in project's description is the UI's
-   * localized sentence, not the stored English one (Q-UI-895).
+   * system role) whom to ask, since their sidebar has no members or settings: a caller who is told the Owners (`null` for a visitor
+   * without an account, Q-AUTHZ-470). The built-in project's description is the UI's localized sentence, not the stored English one
+   * (Q-UI-895).
    */
   protected readonly headerLine = computed(() => {
     // The list of every project says what it holds and where a new repository is made (Q-UI-1042).

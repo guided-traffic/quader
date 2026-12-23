@@ -539,7 +539,8 @@ of `managed-by.spec.ts` and `project-members.spec.ts`; the manual's page
 - **The read.** The read of one project, repository, policy or CI mapping, the answer of its create or update, each member of
   the list of a project's members and each mapping of the CI view's pipelines answer
   `"managedBy": {"principal": "ci:gitlab-com/provisioning:platform", "lastWrite": "2026-12-10T13:50:00Z"}` *(example)*; the member is
-  absent on an unmarked object, and the lists of projects, repositories, policies and mappings do not carry it
+  absent on an unmarked object, and on a project for a caller who may not list its members
+  ([Q-AUTHZ-470](authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members)); the lists of projects, repositories, policies and mappings never carry it
   ([Q-TFP-31](#q-tfp-31--the-reads-of-one-object-carry-the-marker-the-lists-do-not)). A body that sends it back has it ignored.
 - **The screen.** A marked object's detail and edit view (the project's settings, the repository's settings, the policy's editor, the
   mapping's editor) and a marked member's row say "Managed by `<principal>` · its next run undoes a change made here · last written

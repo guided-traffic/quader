@@ -4237,7 +4237,7 @@ and groups are members with a role, [Q-AUTHZ-206](authorization.md#q-authz-206--
 |---|---|---|---|
 | GET | `/api/v1/projects?membership=` | Every project for `projects:read`; otherwise the caller's memberships, each with the caller's role, and the projects whose level admits the caller, without a role; `membership=true` lists the memberships only ([Q-AUTHZ-277](authorization.md#q-authz-277--a-project-is-seen-by-whom-its-level-admits-and-its-members-stay-with-its-members)); each item carries `visibility` | any caller; anonymous while `publicContent` is true |
 | POST | `/api/v1/projects` | Create a project; `visibility` defaults to the installation's `defaultLevel` (R-API-056) | `projects:write` (`admin`); recent authentication |
-| GET | `/api/v1/projects/{projectKey}` | Read, with `visibility` | `projects:read`, a member, or a caller the project's level admits |
+| GET | `/api/v1/projects/{projectKey}` | Read, with `visibility` | `projects:read`, a member, or a caller the project's level admits; anonymous while `publicContent` is true |
 | PUT | `/api/v1/projects/{projectKey}/visibility` | Set the project's level, `{"level": "internal"}`; lowering lowers the repositories above it (R-API-057) | `projects:write`; recent authentication |
 | PUT | `/api/v1/projects/{projectKey}` | Replace display name and description; `If-Match` required | `projects:write`, or Owner; recent authentication |
 | DELETE | `/api/v1/projects/{projectKey}` | Delete when empty (no repository, service account or CI mapping) | `projects:write`; recent authentication |
@@ -4245,6 +4245,9 @@ and groups are members with a role, [Q-AUTHZ-206](authorization.md#q-authz-206--
 | PUT | `/api/v1/projects/{projectKey}/members/{principalRef}` | Add a member or change its role, `{"role": "developer"}` (`reader`, `developer`, `maintainer` or `owner`); the last Owner too ([Q-AUTHZ-360](authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)) | `projects:write`, or Owner; recent authentication |
 | DELETE | `/api/v1/projects/{projectKey}/members/{principalRef}` | Remove a member, the last Owner too | as `PUT` |
 | GET | `/api/v1/projects/{projectKey}/principals?q=&kind=&limit=` | The users, groups and service accounts whose name or a word of it starts with `q`, with what a member's row shows, to name as members and in policies (R-API-077) | `identities:read`, or Owner |
+
+A project's `owners`, `createdBy` and `updatedBy` are required and nullable: `null` says that the caller is not told
+([Q-AUTHZ-470](authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members)).
 
 The members operations cover the user and group membership operations of ADMAPI-064 and ADMAPI-065. What a project
 holds is addressed below it and listed with its family: repositories, their sub-resources, the move and the upstream
@@ -6218,8 +6221,8 @@ Priority: **MVP** · Covers: UI-030, REPO-007
   repository nobody publishes to, [Q-UI-1202](#q-ui-1202--the-filter-by-class-has-system-as-a-value-of-its-own)), disabled only. The list is ordered by key; the API takes
   no `sort` parameter yet, so the table has no sort control (sorting by creation arrives with the
   API, and the creation time with the summary, Q-UI-18). "Recently opened" (browser storage, 20) is the side bar's (R-UI-167): neither
-  list shows it ([Q-UI-329](#q-ui-329--recently-opened-is-the-start-pages-only-the-admin-areas-repository-list-leaves-it-out-too)); a project's list says under its heading what the project is and, to a plain user,
-  whom to ask (Q-UI-323).
+  list shows it ([Q-UI-329](#q-ui-329--recently-opened-is-the-start-pages-only-the-admin-areas-repository-list-leaves-it-out-too)); a project's list says under its heading what the project is and, to a plain user
+  the API names the Owners to, whom to ask (Q-UI-323).
 - The key links to the repository's content page (R-UI-052); the Settings action opens `…/settings`.
 - Row actions, in the row's menu (Q-UI-302): settings, files (R-UI-010, Q-UI-511), client setup, reindex (P1), invalidate cache (remote and virtual),
   from M4b vulnerabilities (local and remote repositories of a format with the vulnerability
@@ -22264,7 +22267,8 @@ one look.
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Superseded in part by [Q-UI-660](#q-ui-660--recently-opened-is-a-folding-group-of-your-work-with-the-last-five-repositories)**
 (the owner, 2026-11-18): the recently opened repositories are the side bar's (R-UI-167), not the start page's; a project's list
-still leaves them out.
+still leaves them out. **Narrowed by [Q-AUTHZ-470](authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members)**
+(2026-12-23): only an internal reader and a member read whom to ask; for a visitor without an account the line is the description alone.
 
 Context: after fix wave 1 a plain user's repository list of a project showed a section "Recently viewed" above the list and a closed
 **About this project** with the description and the Owners; the start page shows the same repositories as "Recently opened", the

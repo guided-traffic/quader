@@ -592,7 +592,10 @@ func leveled(sub Subject, idx *Index, a Action, c Coordinate) bool {
    repository's consumer view). `content:metadata-read` reads the wiki of every repository.
 8. **Projects.** A project is visible to a caller its level admits, besides its members and the holders of `projects:read`:
    `GET /api/v1/projects` lists it without a role and `GET /api/v1/projects/{projectKey}` reads it; its members list stays
-   with its members and `projects:read` ([Q-AUTHZ-277](#q-authz-277--a-project-is-seen-by-whom-its-level-admits-and-its-members-stay-with-its-members)).
+   with its members and `projects:read` ([Q-AUTHZ-277](#q-authz-277--a-project-is-seen-by-whom-its-level-admits-and-its-members-stay-with-its-members)),
+   and it names its Owners, its creator and its last editor by the table of R-AUTHZ-026. While nothing is `public`, a caller
+   without a credential is answered `401` for every key, stored or not, before the project is read
+   ([Q-AUTHZ-469](#q-authz-469--no-project-key-is-told-to-a-caller-without-a-credential-while-nothing-is-public)).
    The built-in project `upstream` is the exception: its stored `public` bounds its repositories and admits nobody; it is seen by
    the holders of `projects:read` and by whoever reads one of its repositories (R-AUTHZ-041).
 9. **Explanation and audit.** A read allowed by a level has the reason `allow.visibility` and the source `visibility:<level>`
@@ -2850,18 +2853,20 @@ of its partners without a system administrator. Delegation per policy (`manage`,
   `project:<projectKey>` ([ci-federation.md](ci-federation.md) R-CI-009). The names of its policies, service accounts
   and CI mappings are unique among the objects of the project, and among those of no project; the same name may exist in
   two projects and once instance-wide. There is no prefix rule and no overlap rule between keys and names.
-- **A project's figures count only what the caller may list.** The `Project` representation (list, read, the answers of
-  create, replace and the level's change) carries each count only to a caller its list admits; to any other the member is
-  absent, never 0, and the screens show nothing in its place. A holder of `projects:read` reads the members of every project,
+- **A project's figures count only what the caller may list, and its people are named by who asks.** The `Project` representation
+  (list, read, the answers of create, replace and the level's change) carries each count only to a caller its list admits; to any
+  other the member is absent, never 0, and the screens show nothing in its place. A name that is withheld is `null`: an empty
+  `owners` says that the project has no Owner, an empty `createdBy` that the creator no longer exists. A holder of `projects:read` reads the members of every project,
   not its service accounts or policies without their capability.
 
-  | Figure | Counted for |
+  | Member | Told to |
   |---|---|
   | `members` | A member of the project, a holder of `projects:read` (`GET …/members`) |
   | `serviceAccounts` | An Owner of the project (session or `admin: true` token), a holder of `identities:read` (`GET …/service-accounts`) |
   | `policies` | An Owner of the project, a holder of `policies:read` (`GET …/policies`) |
   | `repositories`, `logicalBytes` | Everyone who sees the project, over the repositories its list shows ([storage.md](storage.md) Q-STOR-545) |
-  | `owners` (names, not a count) | Everyone who sees the project: whom to ask for access ([api-and-ui.md](api-and-ui.md) Q-UI-323) |
+  | `owners` (whom to ask for access, [api-and-ui.md](api-and-ui.md) Q-UI-323), `createdBy`, `updatedBy` | An internal caller (R-AUTHZ-030) at the main installation's own door, a member of the project, a holder of `projects:read`; `null` for anyone else ([Q-AUTHZ-470](#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members)) |
+  | `managedBy` (the pipeline, [terraform-provider.md](terraform-provider.md) R-TFP-013; not in the list) | A member of the project, a holder of `projects:read`; absent for anyone else, as on an unmarked project (Q-AUTHZ-470) |
 
 **Members and roles.**
 
@@ -9203,6 +9208,50 @@ Context: Q-AUTHZ-466 counts what "the writer" may read. A service account's toke
 **Choice:** (c). It shows nothing new: whoever may issue an account's tokens can act as the account. The caller reads through its
 credential's scope, as for the warnings. For a personal token, an Ollama key and a command-line login the two are one; for a CI mapping
 the reader is its saver. Who may issue or save is decided before the pattern is judged. **Applied in the spec:** R-AUTHZ-005.
+
+### Q-AUTHZ-469 · No project key is told to a caller without a credential while nothing is public
+
+Status: **Decided by the development agent** on 2026-12-23 (SR-071) — selected from the options below; it stands until the owner
+objects. Built: `projectInSight` of [projects_api.go](../../internal/api/v1/projects_api.go), which `getProject` and
+`getProjectStorageQuota` share.
+
+Context: the two reads looked the project up before they asked whether a caller without a credential reads anything at all, so
+while nothing was `public` a stored key answered `401` and a missing one `404`. Project keys name teams, customers and products.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The gate before the lookup (chosen) | The order of every other read; no database read for a request that is refused anyway | None found |
+| (b) Name it as a gap in [visibility.md](../security/visibility.md) | No code | The fix is smaller than the text |
+
+**Choice:** (a). The order of a read that names a project and is public in its declaration:
+
+| Step | Refused with |
+|---|---|
+| 1. Does any `public` level open anything to a caller without a credential? | `401`, whatever the key |
+| 2. Is the project stored? | `404` |
+| 3. Does the caller see it (R-AUTHZ-035 rule 8)? | the same `404` |
+
+**Applied in the spec:** R-AUTHZ-035 rule 8.
+
+### Q-AUTHZ-470 · A project names its people to an internal caller and to its members
+
+Status: **Decided by the development agent** on 2026-12-23 (SR-079) — selected from the options below; it stands until the owner
+objects. Built: `projectReads.people` and `toProject` of [projects_api.go](../../internal/api/v1/projects_api.go).
+
+Context: a `public` project carried the sign-in names of its Owners, its creator and its last editor, and the pipeline that manages it, to
+everyone, a visitor without an account included. They are the accounts with the most rights in the project.
+
+| Option | For | Against |
+|---|---|---|
+| (a) By who asks: the Owners, the creator and the last editor to an internal caller at the main installation's own door and to who may list the members; the pipeline to the latter only (chosen) | Whom to ask for access (Q-UI-323) stays visible to the people of the company; the rule of [Q-MAL-131](malware-scanning.md#q-mal-131--the-replica-is-named-to-an-internal-caller-only) | An external user who is no member no longer reads whom to ask |
+| (b) Withheld from a caller without a credential only | The smaller rule | Every external user and every job of a public CI still reads them |
+| (c) Name it as a gap in [visibility.md](../security/visibility.md) | No code; some public registries show their maintainers | The names are sign-in names |
+
+**Choice:** (a). An external user who is no member is an outsider like a visitor, and a request through a Bastion comes from outside. A
+withheld name is `null` and its member stays required, so that an empty list keeps saying "no Owner". Who may list the members
+(a member, a holder of `projects:read`) reads the Owners there anyway, whatever door it comes through. This narrows Q-UI-323, which spoke
+of a plain user, not of a visitor. **Applied in the spec:** R-AUTHZ-026, R-AUTHZ-035 rule 8; [api-and-ui.md](api-and-ui.md) R-API-047,
+R-UI-020, Q-UI-323; [terraform-provider.md](terraform-provider.md) R-TFP-013.
 
 ## What this does not cover
 

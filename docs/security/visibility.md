@@ -50,6 +50,18 @@ What `public` gives the anonymous subject includes, since the owner's decision o
 versions it reads, and the advisories of those findings; not the triage, not a dismissed or resolved finding, not the installation's
 reasons ([vulnerability-scanning.md](vulnerability-scanning.md#what-an-anonymous-caller-reads)).
 
+A project that is seen names its people by who asks ([Q-AUTHZ-470](../spec/authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members)):
+their sign-in names are what password guessing and phishing start from.
+
+| Who sees the project | Its Owners, creator and last editor | The pipeline that manages it |
+|---|---|---|
+| No credential, an external user, a public CI's token, an internal caller through a Bastion; none of them a member | withheld (`null`) | withheld |
+| An internal caller at the main installation's own door, no member | named | withheld |
+| A member, a holder of `projects:read` | named | named |
+
+While nothing is `public`, a caller without a credential is answered `401` for every project key, stored or not, before the project
+is read ([Q-AUTHZ-469](../spec/authorization.md#q-authz-469--no-project-key-is-told-to-a-caller-without-a-credential-while-nothing-is-public)).
+
 ## What a leaked credential reads
 
 Per credential, what its holder reads besides what its grants and project roles give, and through which doors. A level never gives a

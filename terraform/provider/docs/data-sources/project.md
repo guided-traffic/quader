@@ -34,5 +34,5 @@ output "platform_owners" {
 - `description` (String) What the project is for.
 - `display_name` (String) The name the screens show.
 - `id` (String) The project's key.
-- `owners` (List of String) The members with the role Owner, user:<name> and group:<name>.
+- `owners` (List of String) The members with the role Owner, user:<name> and group:<name>. Empty as well where the token is not told them: an external user's or a public CI's that has no part in the project.
 - `visibility` (String) private, internal or public.

@@ -3960,7 +3960,8 @@ export interface paths {
          * List projects
          * @description The projects the caller can see, ordered by key, with cursor pagination (R-API-010). A holder of `projects:read` (the
          *     roles `admin`, `security-admin`, `repository-admin` and `auditor`) sees every project; any other caller sees the
-         *     projects it is a member of (Q-AUTHZ-207) and no other. The answer carries the owners, the counts, the logical size
+         *     projects it is a member of (Q-AUTHZ-207) and no other. The answer carries the owners (`null` for a caller who is not told
+         *     them, Q-AUTHZ-470), the counts, the logical size
          *     the project is charged (`logicalBytes`, Q-STOR-155; `repositories` and `logicalBytes` count the repositories the caller
          *     reads, Q-STOR-545) and, for a member, the caller's own role in `role`. `q` matches the key and the display name case-insensitively.
          *     Every item carries the project's `visibility` (R-AUTHZ-033). A project that the caller's level admits (`internal` for an
@@ -4003,8 +4004,8 @@ export interface paths {
         };
         /**
          * Read a project
-         * @description The project with its owners, counts, logical size (`logicalBytes`, Q-STOR-155; over the repositories the caller reads,
-         *     Q-STOR-545) and `ETag` (the version, R-API-012). Readable with `projects:read`, by a member
+         * @description The project with its owners (`null` for a caller who is not told them, Q-AUTHZ-470), counts, logical size (`logicalBytes`,
+         *     Q-STOR-155; over the repositories the caller reads, Q-STOR-545) and `ETag` (the version, R-API-012). Readable with `projects:read`, by a member
          *     of the project and by any caller the project's level admits (`internal` for an internal subject, `public` for every
          *     request, R-AUTHZ-035 rule 8); any other caller, also for a project that does not exist, gets `404`. The `ETag` is the version of the
          *     fields `PUT` replaces; the body also holds members and counts, which do not move it (Q-AUTHZ-185), so the read ignores
@@ -16432,10 +16433,12 @@ export interface components {
             description: string;
             visibility: components["schemas"]["VisibilityLevel"];
             /**
-             * @description References of the members with the role Owner, `user:<name>` and `group:<name>`, ordered by kind and name; for every
-             *     caller who sees the project, who is told whom to ask for access (Q-UI-323).
+             * @description References of the members with the role Owner, `user:<name>` and `group:<name>`, ordered by kind and name: whom to ask
+             *     for access (Q-UI-323). An empty list is a project without an Owner. `null` where the caller is not told: only an
+             *     internal caller at the main installation's own door, a member of the project and a holder of `projects:read` are
+             *     (Q-AUTHZ-470).
              */
-            owners: string[];
+            owners: string[] | null;
             /**
              * @description The number of members, users and groups. Only for a caller who may read the members (a member of the project, a holder
              *     of `projects:read`); absent for any other.
@@ -16479,11 +16482,19 @@ export interface components {
             version: number;
             /** Format: date-time */
             createdAt: string;
-            /** @description A principal reference; empty when the creator no longer exists. */
-            createdBy: string;
+            /**
+             * @description A principal reference; empty when the creator no longer exists, `null` where the caller is not told, by the rule of
+             *     `owners` (Q-AUTHZ-470).
+             */
+            createdBy: string | null;
             /** Format: date-time */
             updatedAt: string;
-            updatedBy: string;
+            /** @description A principal reference, by the rules of `createdBy`. */
+            updatedBy: string | null;
+            /**
+             * @description The marker of a provisioning pipeline, only for a member of the project and a holder of `projects:read`; absent for any
+             *     other caller, as on a project no pipeline marked (Q-AUTHZ-470).
+             */
             managedBy?: components["schemas"]["ManagedBy"];
         };
         /**

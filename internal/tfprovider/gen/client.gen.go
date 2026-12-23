@@ -3186,11 +3186,12 @@ type Problem struct {
 type Project struct {
 	CreatedAt time.Time `json:"createdAt"`
 
-	// CreatedBy A principal reference; empty when the creator no longer exists.
-	CreatedBy   string `json:"createdBy"`
-	Description string `json:"description"`
-	DisplayName string `json:"displayName"`
-	Key         string `json:"key"`
+	// CreatedBy A principal reference; empty when the creator no longer exists, `null` where the caller is not told, by the rule of
+	// `owners` (Q-AUTHZ-470).
+	CreatedBy   *string `json:"createdBy"`
+	Description string  `json:"description"`
+	DisplayName string  `json:"displayName"`
+	Key         string  `json:"key"`
 
 	// LogicalBytes The size the project is charged (Q-STOR-155): the sum of the sizes of the files in its repositories, in bytes, each
 	// file counted in full whether another repository or project holds the same content. It is the sum of the repositories'
@@ -3201,23 +3202,19 @@ type Project struct {
 	// `GET /api/v1/system/overview`), not of a project.
 	LogicalBytes int64 `json:"logicalBytes"`
 
-	// ManagedBy The marker of an object a provisioning pipeline wrote through the Terraform provider (terraform-provider.md R-TFP-013): the
-	// pipeline whose write marked it last and the time of that write. A write marks when it carries the provider's header
-	// `Quader-Managed-By: terraform` and the CI token of a provisioning choice (ci-federation.md R-CI-040); the header of any other
-	// caller marks nothing. Absent on an object no pipeline marked. It is a notice, not an authorization: it locks nothing, and
-	// the screen and the API change a marked object as any other, which the pipeline's next run writes back unless its code
-	// changes. The read of one project, repository, policy or CI mapping, the answer of its write, the list of a project's
-	// members and the mappings of the CI view's pipelines carry it; a list of projects, repositories, policies or mappings does
-	// not. A body that sends it back has it ignored.
+	// ManagedBy The marker of a provisioning pipeline, only for a member of the project and a holder of `projects:read`; absent for any
+	// other caller, as on a project no pipeline marked (Q-AUTHZ-470).
 	ManagedBy *ManagedBy `json:"managedBy,omitempty"`
 
 	// Members The number of members, users and groups. Only for a caller who may read the members (a member of the project, a holder
 	// of `projects:read`); absent for any other.
 	Members *int `json:"members,omitempty"`
 
-	// Owners References of the members with the role Owner, `user:<name>` and `group:<name>`, ordered by kind and name; for every
-	// caller who sees the project, who is told whom to ask for access (Q-UI-323).
-	Owners []string `json:"owners"`
+	// Owners References of the members with the role Owner, `user:<name>` and `group:<name>`, ordered by kind and name: whom to ask
+	// for access (Q-UI-323). An empty list is a project without an Owner. `null` where the caller is not told: only an
+	// internal caller at the main installation's own door, a member of the project and a holder of `projects:read` are
+	// (Q-AUTHZ-470).
+	Owners *[]string `json:"owners"`
 
 	// Policies The number of the project's policies. Only for a caller who may list them (an Owner of the project, a holder of
 	// `policies:read`); absent for any other.
@@ -3238,8 +3235,10 @@ type Project struct {
 	// `identities:read`); absent for any other.
 	ServiceAccounts *int      `json:"serviceAccounts,omitempty"`
 	UpdatedAt       time.Time `json:"updatedAt"`
-	UpdatedBy       string    `json:"updatedBy"`
-	Version         int64     `json:"version"`
+
+	// UpdatedBy A principal reference, by the rules of `createdBy`.
+	UpdatedBy *string `json:"updatedBy"`
+	Version   int64   `json:"version"`
 
 	// Visibility A visibility level (R-AUTHZ-033), from the most restrictive: `private` reads for the members of the project and the
 	// principals a grant names; `internal` besides for every internal subject (R-AUTHZ-030); `public` besides for every
@@ -5071,8 +5070,8 @@ type ClientInterface interface {
 
 	// GetProject Read a project
 	//
-	// The project with its owners, counts, logical size (`logicalBytes`, Q-STOR-155; over the repositories the caller reads,
-	// Q-STOR-545) and `ETag` (the version, R-API-012). Readable with `projects:read`, by a member
+	// The project with its owners (`null` for a caller who is not told them, Q-AUTHZ-470), counts, logical size (`logicalBytes`,
+	// Q-STOR-155; over the repositories the caller reads, Q-STOR-545) and `ETag` (the version, R-API-012). Readable with `projects:read`, by a member
 	// of the project and by any caller the project's level admits (`internal` for an internal subject, `public` for every
 	// request, R-AUTHZ-035 rule 8); any other caller, also for a project that does not exist, gets `404`. The `ETag` is the version of the
 	// fields `PUT` replaces; the body also holds members and counts, which do not move it (Q-AUTHZ-185), so the read ignores
@@ -5840,8 +5839,8 @@ func (c *Client) DeleteProject(ctx context.Context, projectKey string, params *D
 
 // GetProject Read a project
 //
-// The project with its owners, counts, logical size (`logicalBytes`, Q-STOR-155; over the repositories the caller reads,
-// Q-STOR-545) and `ETag` (the version, R-API-012). Readable with `projects:read`, by a member
+// The project with its owners (`null` for a caller who is not told them, Q-AUTHZ-470), counts, logical size (`logicalBytes`,
+// Q-STOR-155; over the repositories the caller reads, Q-STOR-545) and `ETag` (the version, R-API-012). Readable with `projects:read`, by a member
 // of the project and by any caller the project's level admits (`internal` for an internal subject, `public` for every
 // request, R-AUTHZ-035 rule 8); any other caller, also for a project that does not exist, gets `404`. The `ETag` is the version of the
 // fields `PUT` replaces; the body also holds members and counts, which do not move it (Q-AUTHZ-185), so the read ignores
@@ -8800,8 +8799,8 @@ type ClientWithResponsesInterface interface {
 
 	// GetProjectWithResponse Read a project
 	//
-	// The project with its owners, counts, logical size (`logicalBytes`, Q-STOR-155; over the repositories the caller reads,
-	// Q-STOR-545) and `ETag` (the version, R-API-012). Readable with `projects:read`, by a member
+	// The project with its owners (`null` for a caller who is not told them, Q-AUTHZ-470), counts, logical size (`logicalBytes`,
+	// Q-STOR-155; over the repositories the caller reads, Q-STOR-545) and `ETag` (the version, R-API-012). Readable with `projects:read`, by a member
 	// of the project and by any caller the project's level admits (`internal` for an internal subject, `public` for every
 	// request, R-AUTHZ-035 rule 8); any other caller, also for a project that does not exist, gets `404`. The `ETag` is the version of the
 	// fields `PUT` replaces; the body also holds members and counts, which do not move it (Q-AUTHZ-185), so the read ignores
@@ -13982,8 +13981,8 @@ func (c *ClientWithResponses) DeleteProjectWithResponse(ctx context.Context, pro
 
 // GetProjectWithResponse Read a project
 //
-// The project with its owners, counts, logical size (`logicalBytes`, Q-STOR-155; over the repositories the caller reads,
-// Q-STOR-545) and `ETag` (the version, R-API-012). Readable with `projects:read`, by a member
+// The project with its owners (`null` for a caller who is not told them, Q-AUTHZ-470), counts, logical size (`logicalBytes`,
+// Q-STOR-155; over the repositories the caller reads, Q-STOR-545) and `ETag` (the version, R-API-012). Readable with `projects:read`, by a member
 // of the project and by any caller the project's level admits (`internal` for an internal subject, `public` for every
 // request, R-AUTHZ-035 rule 8); any other caller, also for a project that does not exist, gets `404`. The `ETag` is the version of the
 // fields `PUT` replaces; the body also holds members and counts, which do not move it (Q-AUTHZ-185), so the read ignores

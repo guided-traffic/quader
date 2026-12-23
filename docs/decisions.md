@@ -18215,10 +18215,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-196 questions on [spec/authorization.md](spec/authorization.md).
+198 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 196 questions</summary>
+<summary>Q-AUTHZ: 198 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18418,6 +18418,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-466](spec/authorization.md#q-authz-466--a-path-pattern-that-is-wrong-only-for-a-hidden-repository-is-taken-and-names-nothing) | A path pattern that is wrong only for a hidden repository is taken and names nothing | Decided by the development agent on 2026-12-23 (SR-008); confirmed by the owner on 2026-12-23 ("Fix so lassen") | (a) It is neither refused nor named | — |
 | [Q-AUTHZ-467](spec/authorization.md#q-authz-467--a-selector-that-does-not-parse-is-never-kept-and-a-scope-is-validated-before-it-is-judged) | A selector that does not parse is never kept, and a scope is validated before it is judged | Decided by the development agent on 2026-12-23 (SR-007) | (b) Keep no rejected text; compile a caller's selectors once per question | — |
 | [Q-AUTHZ-468](spec/authorization.md#q-authz-468--the-refusal-of-a-tokens-path-pattern-counts-what-its-owner-or-the-caller-reads) | The refusal of a token's path pattern counts what its owner or the caller reads | Decided by the development agent on 2026-12-23 (SR-008) | (c) Either of the two | — |
+| [Q-AUTHZ-469](spec/authorization.md#q-authz-469--no-project-key-is-told-to-a-caller-without-a-credential-while-nothing-is-public) | No project key is told to a caller without a credential while nothing is public | Decided by the development agent on 2026-12-23 (SR-071) | (a) The gate before the lookup | — |
+| [Q-AUTHZ-470](spec/authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members) | A project names its people to an internal caller and to its members | Decided by the development agent on 2026-12-23 (SR-079) | (a) By who asks: the Owners, the creator and the last editor to an internal caller at the main installation's own door and to who may list the members; the pipeline to the latter only | — |
 
 </details>
 

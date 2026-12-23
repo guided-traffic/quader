@@ -26,13 +26,19 @@ func (s *Server) quotaService() (*quota.Service, error) {
 	return s.o.Quota, nil
 }
 
-// quotaProject is the project of a quota operation, read with the project service.
-func (s *Server) quotaProject(r *http.Request, key string) (project.Project, *quota.Service, error) {
+// quotaServices are the two services of a quota operation, or the 503 of a replica without one.
+func (s *Server) quotaServices() (project.Service, *quota.Service, error) {
 	svc, err := s.projects()
 	if err != nil {
-		return project.Project{}, nil, err
+		return nil, nil, err
 	}
 	qs, err := s.quotaService()
+	return svc, qs, err
+}
+
+// quotaProject is the project of a write of a quota, whose caller holds limits:write.
+func (s *Server) quotaProject(r *http.Request, key string) (project.Project, *quota.Service, error) {
+	svc, qs, err := s.quotaServices()
 	if err != nil {
 		return project.Project{}, nil, err
 	}
@@ -54,16 +60,11 @@ func quotaRep(key string, pq quota.ProjectQuota) gen.ProjectStorageQuota {
 // answered as for a project that does not exist; one who sees it without being a member or holding projects:read is refused.
 func (s *Server) GetProjectStorageQuota(w http.ResponseWriter, r *http.Request, projectKey string) {
 	ctx := r.Context()
-	p, qs, err := s.quotaProject(r, projectKey)
+	svc, qs, err := s.quotaServices()
+	var p project.Project
 	var sight projectSight
 	if err == nil {
-		err = s.anonymousGate(ctx)
-	}
-	if err == nil {
-		sight, err = s.sight(ctx)
-	}
-	if err == nil && !sight.listed(caller(r), p, false) {
-		err = notFoundProject(projectKey)
+		p, sight, err = s.projectInSight(r, svc, projectKey)
 	}
 	if err == nil && !sight.all && !sight.roles[projectKey].Valid() {
 		err = errs.E(errs.Forbidden, errs.CodeForbidden, "The storage quota of a project is read by its members and with projects:read.")

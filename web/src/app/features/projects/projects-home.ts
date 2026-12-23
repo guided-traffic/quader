@@ -183,9 +183,12 @@ export class ProjectsHome {
       inject(DestroyRef),
     );
   }
-  /** "web-leads, alice": the Owners by name, as the API orders them; the `user:` and `group:` of a reference is not shown. */
+  /**
+   * "web-leads, alice": the Owners by name, as the API orders them; the `user:` and `group:` of a reference is not shown. Empty for a
+   * project without one, and where the caller is not told them (`null`, Q-AUTHZ-470).
+   */
   protected ownerSummary(p: Project): string {
-    return p.owners.map((o) => o.replace(/^(user|group):/, '')).join(', ');
+    return (p.owners ?? []).map((o) => o.replace(/^(user|group):/, '')).join(', ');
   }
 
   /** The search of the project list (Q-UI-421). */
