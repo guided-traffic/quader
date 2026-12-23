@@ -244,6 +244,10 @@ live replica runs a release below its `requires-app` (the contract guard), and o
    subquery, a materialized CTE, a plan made for its text) unless that cost is what keeps a generic plan on the vector's index
    (`AnsibleDocsCandidates`). A folded column a step adds starts empty; its fill goes into
    `textFolds` of [text_folds.go](../../internal/app/text_folds.go), which `quader migrate` runs after the steps on every run.
+9. **A number of a format's settings is cast only behind a test of its text**, so that one repository's row cannot fail a statement over
+   all of them: `CASE WHEN (r.config -> 'oci' ->> 'x') ~ '^[0-9]{1,4}$' THEN (r.config -> 'oci' ->> 'x')::int END`, and NULL is "not
+   set". `TestRealTree` names a cast without it (R-ARCH-008,
+   [Q-ARCH-1563](../spec/architecture.md#q-arch-1563--a-number-of-a-formats-settings-is-cast-only-behind-a-test-of-its-text)).
 
 ### How to fix a migration that is on `main`
 

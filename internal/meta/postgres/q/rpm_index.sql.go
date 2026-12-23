@@ -251,7 +251,8 @@ func (q *Queries) RpmFailRoot(ctx context.Context, arg RpmFailRootParams) error 
 }
 
 const rpmIndexRepository = `-- name: RpmIndexRepository :many
-SELECT r.id, p.key AS project, r.key, r.class, COALESCE((r.config #>> '{rpm,depth}')::int, 0)::int AS depth
+SELECT r.id, p.key AS project, r.key, r.class,
+       COALESCE(CASE WHEN (r.config #>> '{rpm,depth}') ~ '^[0-9]{1,4}$' THEN (r.config #>> '{rpm,depth}')::int END, 0)::int AS depth
   FROM repositories r JOIN project p ON p.id = r.project_id
  WHERE r.id = $1::bigint AND r.format = 'rpm'
 `
@@ -341,7 +342,7 @@ func (q *Queries) RpmInsertGeneration(ctx context.Context, arg RpmInsertGenerati
 }
 
 const rpmLockDepth = `-- name: RpmLockDepth :one
-SELECT COALESCE((config #>> '{rpm,depth}')::int, 0)::int AS depth
+SELECT COALESCE(CASE WHEN (config #>> '{rpm,depth}') ~ '^[0-9]{1,4}$' THEN (config #>> '{rpm,depth}')::int END, 0)::int AS depth
   FROM repositories WHERE id = $1::bigint FOR KEY SHARE
 `
 

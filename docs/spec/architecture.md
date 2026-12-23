@@ -4005,6 +4005,10 @@ Normative rules:
   writes [format-capabilities.md](../developer/format-capabilities.md) from the registered formats; every field of `Capabilities`,
   `RemoteCaps`, `Facts` and `Descriptor` is a column or is left out by name with its reason
   (`TestR_ARCH_008_EveryCapabilityIsShownOrLeftOutByName`).
+- **A statement that reads a number of a format's settings cannot fail on one repository's row**: it casts the value only where its text
+  is one to four digits and reads anything else as "not set"
+  ([Q-ARCH-1563](#q-arch-1563--a-number-of-a-formats-settings-is-cast-only-behind-a-test-of-its-text),
+  `TestR_ARCH_008_ACastOfAFormatsSettingWithoutItsTestFails`).
 
 Acceptance criteria:
 - The conformance kit (R-ARCH-010) passes for `npm` and `nuget`, with no check skipped
@@ -20162,6 +20166,25 @@ kilobytes still makes Quader allocate and clear 64 MiB hundreds of times.
 | (c) A bound on the number of blocks | Simple | A large file has many blocks, and a few hundred small ones are already too much |
 
 **Choice:** (a). A block that decompresses to more than it states is refused, as `xz -d` refuses it. **Applied in the spec:** R-ARCH-028.
+
+### Q-ARCH-1563 · A number of a format's settings is cast only behind a test of its text
+
+Status: **Decided by the development agent** on 2026-12-23 in building package SRF-NUM-1 (SR-048) — selected from the options below; it
+stands until the owner objects. Built: `settingsCastScan` of [settingscast.go](../../internal/archtest/settingscast.go), in the read of the
+SQL sources. Test: `TestR_ARCH_008_ACastOfAFormatsSettingWithoutItsTestFails` and the real tree (Go unit, milliseconds beside the read).
+
+Context: a sweep reads every tenant's settings in one statement, and a cast that raises on one row fails it for all
+([Q-REPO-735](repositories-and-proxy.md#q-repo-735--a-whole-number-of-a-formats-settings-is-stored-as-a-plain-integer)). The next format's
+sweep would be written after the same pattern.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The architecture test asks for `CASE WHEN (<value>) ~ '^[0-9]{1,4}$' THEN (<value>)::int END` around every such cast (chosen) | Holds for a format nobody listed; `CASE` is the form in which PostgreSQL evaluates the test before the cast; four digits fit every number type | A setting above 9999 changes the rule |
+| (b) A cast through `numeric` | Takes `7.0` | Raises on any text that is no number, and on an overflow |
+| (c) A SQL function that never raises | One name to call | A migration, and a cast without it still needs a rule that finds it |
+
+**Choice:** (a). The members `remote`, `virtual` and `storage` are left out: the repository service reads each number of theirs as a Go
+integer, which refuses `7.0`, before it stores them. **Applied in the spec:** R-ARCH-008.
 
 ## What this does not cover
 

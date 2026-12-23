@@ -423,8 +423,10 @@ flowchart LR
 ```
 
 - The sweep is the repository's detail setting `maven.snapshotBuildSweep` (`false` by default) with its window
-  `maven.snapshotBuildRetentionDays` (1 to 3650; the field holds `7`, used only while the sweep is on), the mechanism of OCI's untagged
-  manifests (oci.md R-OCI-018). A build still read through Quader stays, whatever the window, as long as it is read within it; a read from
+  `maven.snapshotBuildRetentionDays` (1 to 3650; the field holds `7`, used only while the sweep is on; a stored value that is no plain
+  integer counts as `7` and stops no other repository's sweep,
+  [Q-REPO-735](../repositories-and-proxy.md#q-repo-735--a-whole-number-of-a-formats-settings-is-stored-as-a-plain-integer)), the mechanism
+  of OCI's untagged manifests (oci.md R-OCI-018). A build still read through Quader stays, whatever the window, as long as it is read within it; a read from
   a client's cache does not count, so a pinned build only caches read can go. `POST /api/v1/system/tasks/maven-sweep/run` with
   `{"dryRun": true}` counts what it would remove: the job's result names `repositories`, `superseded`, `buildsRemoved`, `filesRemoved`,
   `bounded` and `held`. `quader_maven_sweep_builds_removed_total` counts the builds a run removed; `maintenance.tasks.maven-sweep`

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -107,6 +108,84 @@ func TestFormatSettingsMember(t *testing.T) {
 			t.Fatalf("npm = %s, err = %v", d.NPM, err)
 		}
 	})
+}
+
+// daysCatalog holds an oci-like format whose settings hold a whole number of days and one beside a list.
+func daysCatalog() *catalog.Registry {
+	r := testCatalog()
+	r.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "oci", Classes: []Class{Local}, Layout: "oci", ProtocolBasePath: "/v2/{project}/{key}/",
+		PatternSubject: SubjectName, PackageNames: true,
+		SettingsSchema: []byte(`{"type":"object","additionalProperties":false,"properties":{
+			"days":  {"type":"integer","minimum":1,"maximum":3650},
+			"tiers": {"type":"array","items":{"type":"object","properties":{"days":{"type":"integer","minimum":1,"maximum":3650}}}}
+		}}`),
+	}, Names: lower{}})
+	return r
+}
+
+// TestR_REPO_008_AWholeNumberOfASettingIsStoredAsAPlainInteger: JSON Schema takes 7.0 and 7e0 for the integer 7, so the settings of a
+// format store it as 7 from a create and from a merge patch, at any depth: a statement's cast to int refuses the other spellings, and
+// a reader in Go falls back to its default. A number that is not whole, or is above 2^53, stays as it was sent and the schema judges
+// it. Bytes of data.
+func TestR_REPO_008_AWholeNumberOfASettingIsStoredAsAPlainInteger(t *testing.T) {
+	zeros := strings.Repeat("0", 5000)
+	for _, c := range []struct {
+		name, sent, stored string
+		refused            bool
+	}{
+		{"plain", "7", "7", false},
+		{"a fraction of zeros", "7.0", "7", false},
+		{"an exponent of zero", "7e0", "7", false},
+		{"an exponent", "36.5E+2", "3650", false},
+		{"a negative exponent", "700e-2", "7", false},
+		{"a very long whole number", "7." + zeros, "7", false},
+		{"a long fraction its exponent makes whole", "0." + zeros + "7e5001", "7", false},
+		{"no whole number", "7.5", "7.5", true},
+		{"no whole number, very long", "7." + zeros + "1", "7." + zeros + "1", true},
+		{"zero", "-0.0e9", "0", true},
+		{"zero with an exponent no int holds", "0e99999999999999999999", "0", true},
+		{"negative", "-7.0", "-7", true},
+		{"the largest rewritten", "9007199254740992.0", "9007199254740992", true},
+		{"above it", "9007199254740993.0", "9007199254740993.0", true},
+		{"very large", "1e400000", "1e400000", true},
+		{"an exponent no int holds", "7e99999999999999999999", "7e99999999999999999999", true},
+		{"a negative exponent no int holds", "7e-99999999999999999999", "7e-99999999999999999999", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			member := `{"days":` + c.sent + `,"tiers":[{"days":` + c.sent + `}]}`
+			want := `{"days":` + c.stored + `,"tiers":[{"days":` + c.stored + `}]}`
+			head := `{"key":"images","class":"local","format":"oci"`
+			created, err := DecodeDocument([]byte(head + `,"oci":` + member + `}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			current, err := DecodeDocument([]byte(head + `}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			patched, err := patchedDocument(current, func(cur []byte) ([]byte, error) {
+				var doc map[string]json.RawMessage
+				if err := json.Unmarshal(cur, &doc); err != nil {
+					return nil, err
+				}
+				doc["oci"] = json.RawMessage(member)
+				return json.Marshal(doc)
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for how, d := range map[string]*Document{"create": &created, "patch": &patched} {
+				if string(d.OCI) != want {
+					t.Errorf("%s: stored %.80s, want %.80s", how, d.OCI, want)
+				}
+				_, v := validate(daysCatalog(), d, how == "create")
+				if fields := fieldsOf(v.err()); (len(fields) == 2) != c.refused || !c.refused && v.err() != nil {
+					t.Errorf("%s: %v, refused want %v", how, v.err(), c.refused)
+				}
+			}
+		})
+	}
 }
 
 func TestFormatMemberNames(t *testing.T) {

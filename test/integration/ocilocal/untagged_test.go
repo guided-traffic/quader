@@ -200,9 +200,11 @@ func TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest(t *test
 
 // TestR_OCI_018_ANameThatFailsKeepsNoOtherFromTheSweep: two names each hold an untagged image past its window and a layer no manifest names.
 // The first name's image cannot be removed: the run removes the second's and, in its second phase, both layers; it fails and names the
-// first. Bytes of data.
+// first. A repository whose row, written around the service, holds a window that is no plain integer keeps none from the sweep either: the
+// installation's window counts for it. Bytes of data.
 func TestR_OCI_018_ANameThatFailsKeepsNoOtherFromTheSweep(t *testing.T) {
 	e := newEnv(t)
+	e.st.Repository("oci-odd-window", "local", "oci", `{"oci":{"untaggedManifestRetentionDays":7.0}}`)
 	push := func(name string) image {
 		im := e.manifestOf(repoLocal, name, `{"of":"`+name+`"}`, manifest, nil, "")
 		e.st.Exec(`INSERT INTO packages (repo_id, name, display_name) VALUES ($1, $2, $2) ON CONFLICT DO NOTHING`, e.repoID(repoLocal), name)

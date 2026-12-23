@@ -724,7 +724,7 @@ func TestRealTree(t *testing.T) {
 		module, pkgs := realTyped(t)
 		wantClean(t, CheckContractAssertions(module, pkgs))
 	})
-	t.Run("R-ARCH-018 no LISTEN or NOTIFY, no change-log write outside internal/cluster, no session-level SQL, no assembled SQL; R-STOR-022 every statement over items says whether it reads the trash", func(t *testing.T) {
+	t.Run("R-ARCH-018 no LISTEN or NOTIFY, no change-log write outside internal/cluster, no session-level SQL, no assembled SQL; R-STOR-022 every statement over items says whether it reads the trash; R-ARCH-008 no cast of a format's setting that one row can fail", func(t *testing.T) {
 		vs, _ := realSQLAndCaseFold(t)
 		wantClean(t, vs)
 	})
@@ -899,5 +899,37 @@ func TestR_HA_013_ANewDatabaseFoldFailsWithTheRule(t *testing.T) {
 			!strings.Contains(v.Detail, "a question is read by the parser of its vector (ADR-619)") {
 			t.Errorf("%s does not name the rule", v)
 		}
+	}
+}
+
+// TestR_ARCH_008_ACastOfAFormatsSettingWithoutItsTestFails: a number of a format's settings member is cast only behind the test of its
+// own text in CASE; a query, a migration and a Go literal that is SQL are held to it, for a format nobody listed too. The members the
+// service decodes into Go integers, a boolean, another column, a comment and the generated statements pass.
+func TestR_ARCH_008_ACastOfAFormatsSettingWithoutItsTestFails(t *testing.T) {
+	vs, err := CheckSQLSources(fixtureDir(t, "settingscast"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const queries = "internal/meta/postgres/queries/sweep.sql"
+	want := []struct{ file, offence string }{
+		{queries, "'typeof'"},
+		{queries, "{rpm,path}"},
+		{queries, "'called'"},
+		{queries, "'default'"},
+		{queries, "'n'"},
+		{queries, "'nested'"},
+		{queries, "'another'"},
+		{queries, "'digits'"},
+		{queries, "'where'"},
+		{"internal/meta/postgres/migrations/00001_x.sql", "'migration'"},
+		{"internal/proxy/days.go:3", "'literal'"},
+	}
+	for _, c := range want {
+		if !hasViolation(vs, "R-ARCH-008", c.file, c.offence) {
+			t.Errorf("no violation naming %s and %q in:\n%s", c.file, c.offence, strings.Join(Strings(vs), "\n"))
+		}
+	}
+	if len(vs) != len(want) {
+		t.Errorf("%d violations, want %d:\n%s", len(vs), len(want), strings.Join(Strings(vs), "\n"))
 	}
 }

@@ -327,7 +327,7 @@ func (q *Queries) OCIUntaggedNames(ctx context.Context, arg OCIUntaggedNamesPara
 const oCIUntaggedRepositories = `-- name: OCIUntaggedRepositories :many
 
 SELECT r.id, p.key::text AS project_key, r.key::text AS repo_key,
-       COALESCE(CASE WHEN jsonb_typeof(r.config -> 'oci' -> 'untaggedManifestRetentionDays') = 'number'
+       COALESCE(CASE WHEN (r.config -> 'oci' ->> 'untaggedManifestRetentionDays') ~ '^[0-9]{1,4}$'
                      THEN (r.config -> 'oci' ->> 'untaggedManifestRetentionDays')::int END, 0)::int AS retention_days
 FROM repositories r
 JOIN project p ON p.id = r.project_id
@@ -347,8 +347,8 @@ type OCIUntaggedRepositoriesRow struct {
 // what a tag reaches again, and removes through the item store what was unreachable and not pulled by digest for the repository's
 // retention.
 // The local OCI repositories the manifest phase walks, with the repository's own retention in days (oci.untaggedManifestRetentionDays
-// of the repository document; 0 when it sets none, which is the installation's value). A remote's manifests are cache entries and are
-// never swept here (D11).
+// of the repository document; 0 when it sets none or no plain integer, which is the installation's value). A remote's manifests are
+// cache entries and are never swept here (D11).
 func (q *Queries) OCIUntaggedRepositories(ctx context.Context) ([]OCIUntaggedRepositoriesRow, error) {
 	rows, err := q.db.Query(ctx, oCIUntaggedRepositories)
 	if err != nil {

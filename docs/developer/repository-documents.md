@@ -4,7 +4,9 @@ The members of the repository document that are particular to a format or a feat
 `PUT` and `PATCH` take them (JSON, shown as YAML). The members every format shares are in [api/openapi.yaml](../../api/openapi.yaml)
 and the generated [Management API](../manual/reference/api.md#repositories) reference. OCI and Debian are shown below; the members of
 every other format with settings are its `<Format>Settings` schema there (the formats with **Settings of its own** in
-[format-capabilities.md](format-capabilities.md#repositories-and-clients)).
+[format-capabilities.md](format-capabilities.md#repositories-and-clients)). A whole number in a format's member is stored as a plain
+integer, however it was sent (`7.0` and `7e0` as `7`,
+[Q-REPO-735](../spec/repositories-and-proxy.md#q-repo-735--a-whole-number-of-a-formats-settings-is-stored-as-a-plain-integer)).
 
 ## Vulnerability scanning
 

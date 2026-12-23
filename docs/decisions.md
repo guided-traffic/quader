@@ -17563,10 +17563,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-459 questions on [spec/architecture.md](spec/architecture.md).
+460 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 459 questions</summary>
+<summary>Q-ARCH: 460 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18029,6 +18029,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1556](spec/architecture.md#q-arch-1556--an-architecture-test-keeps-a-whole-text-from-being-split-before-it-is-counted) | An architecture test keeps a whole text from being split before it is counted | Decided by the development agent on 2026-12-23 | (a) The walks and an architecture test. | — |
 | [Q-ARCH-1560](spec/architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib) | A foreign stream decodes with a dictionary or window of at most 64 MiB | Decided by the development agent on 2026-12-23 | (a) 64 MiB for both formats | — |
 | [Q-ARCH-1561](spec/architecture.md#q-arch-1561--the-dictionaries-of-an-xz-streams-blocks-are-bounded-together) | The dictionaries of an xz stream's blocks are bounded together | Decided by the development agent on 2026-12-23 | (a) A dictionary is cut to the uncompressed size its block states, and all of a stream's together stay within 64 MiB and 64 times the bytes decoded so far | — |
+| [Q-ARCH-1563](spec/architecture.md#q-arch-1563--a-number-of-a-formats-settings-is-cast-only-behind-a-test-of-its-text) | A number of a format's settings is cast only behind a test of its text | Decided by the development agent on 2026-12-23 in building package SRF-NUM-1 (SR-048) | (a) The architecture test asks for `CASE WHEN (<value>) ~ '^[0-9]{1,4}$' THEN (<value>)::int END` around every such cast | — |
 
 </details>
 
@@ -22065,10 +22066,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-369 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+370 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 369 questions</summary>
+<summary>Q-REPO: 370 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22441,6 +22442,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-732](spec/repositories-and-proxy.md#q-repo-732--the-process-that-runs-the-fetch-decides-and-its-lock-expires-soon) | The process that runs the fetch decides, and its lock expires soon | Decided by the development agent on 2026-12-22 (package TAKEOVER) | (a) The worker decides on `flight_takeover`: it cuts, or goes on with a timer of its own, and lets its lock expire 1 s after each renewal | — |
 | [Q-REPO-733](spec/repositories-and-proxy.md#q-repo-733--a-client-that-gets-no-byte-early-waits-as-long-as-the-background-fetch-moves) | A client that gets no byte early waits as long as the background fetch moves | Decided by the development agent on 2026-12-22 (package HELD-WAIT) | (a), which is twice the window the pace is read over. | — |
 | [Q-REPO-734](spec/repositories-and-proxy.md#q-repo-734--the-signal-says-that-its-client-is-held-and-the-lock-that-its-holder-knows) | The signal says that its client is held, and the lock that its holder knows | Decided by the development agent on 2026-12-22 (package HELD-WAIT) | (a) The payload is the flight's key, with `.held` behind it for a held client; (d) The holder marks its lock's token when it shortens the lock; the waiter reads it when its bound is over, asks again and waits on | — |
+| [Q-REPO-735](spec/repositories-and-proxy.md#q-repo-735--a-whole-number-of-a-formats-settings-is-stored-as-a-plain-integer) | A whole number of a format's settings is stored as a plain integer | Decided by the development agent on 2026-12-23 in building package SRF-NUM-1 (SR-048) | (a) The plain form is stored, and a statement reads a value that is no short run of digits as "not set" | — |
 
 </details>
 

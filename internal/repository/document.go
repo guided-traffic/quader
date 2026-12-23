@@ -8,6 +8,7 @@ import (
 	"io"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/qname"
@@ -385,8 +386,8 @@ func IsReservedMember(name string) bool {
 
 // canonicalObject writes a JSON object with its members in key order and no spacing, so
 // that the document that is stored and the one that is read back (PostgreSQL keeps jsonb,
-// which has its own order) are the same bytes. A value that is no object is returned as it
-// is: validation refuses it.
+// which has its own order) are the same bytes. A whole number is written as a plain integer
+// (plainNumbers). A value that is no object is returned as it is: validation refuses it.
 func canonicalObject(raw json.RawMessage) json.RawMessage {
 	if len(raw) == 0 {
 		return nil
@@ -400,11 +401,65 @@ func canonicalObject(raw json.RawMessage) json.RawMessage {
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return raw
 	}
-	out, err := json.Marshal(m)
+	out, err := json.Marshal(plainNumbers(m))
 	if err != nil {
 		return raw
 	}
 	return out
+}
+
+// plainNumbers replaces every number below v by its plainInteger, in place.
+func plainNumbers(v any) any {
+	switch v := v.(type) {
+	case json.Number:
+		return plainInteger(v)
+	case map[string]any:
+		for k := range v {
+			v[k] = plainNumbers(v[k])
+		}
+	case []any:
+		for i := range v {
+			v[i] = plainNumbers(v[i])
+		}
+	}
+	return v
+}
+
+// maxPlainInteger is 2^53, up to which every reader of JSON holds an integer exactly.
+const maxPlainInteger = 1 << 53
+
+// plainInteger is a number whose value is whole and at most 2^53 written as an integer: JSON Schema takes 7.0 and 7e0 for the integer
+// 7, a cast to int in SQL and an int in Go refuse them (R-REPO-008, Q-REPO-735). Any other number stays as it was sent, and the
+// format's schema judges it. The digits are moved, never evaluated, so the cost is the literal's length whatever its exponent.
+func plainInteger(n json.Number) json.Number {
+	mantissa, exponent, _ := strings.Cut(strings.ToLower(n.String()), "e")
+	mantissa, negative := strings.CutPrefix(mantissa, "-")
+	whole, fraction, _ := strings.Cut(mantissa, ".")
+	digits := strings.TrimLeft(whole+fraction, "0")
+	if digits == "" {
+		return "0"
+	}
+	exp := int64(0)
+	if exponent != "" {
+		var err error
+		if exp, err = strconv.ParseInt(exponent, 10, 32); err != nil {
+			return n // larger than any body has digits to balance it
+		}
+	}
+	significant := strings.TrimRight(digits, "0")
+	// The value is significant followed by this many zeros.
+	zeros := exp - int64(len(fraction)) + int64(len(digits)-len(significant))
+	if zeros < 0 || int64(len(significant))+zeros > int64(len("9007199254740992")) {
+		return n
+	}
+	value, err := strconv.ParseInt(significant+strings.Repeat("0", int(zeros)), 10, 64)
+	if err != nil || value > maxPlainInteger {
+		return n
+	}
+	if negative {
+		value = -value
+	}
+	return json.Number(strconv.FormatInt(value, 10))
 }
 
 // emptyToNil treats a JSON null like an absent member.

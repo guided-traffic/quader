@@ -18,7 +18,8 @@ SELECT (extract(epoch FROM now()) * 1000000)::bigint;
 
 -- name: RpmIndexRepository :many
 -- The repository a build is for: its names, its class and its folder depth; only an rpm repository.
-SELECT r.id, p.key AS project, r.key, r.class, COALESCE((r.config #>> '{rpm,depth}')::int, 0)::int AS depth
+SELECT r.id, p.key AS project, r.key, r.class,
+       COALESCE(CASE WHEN (r.config #>> '{rpm,depth}') ~ '^[0-9]{1,4}$' THEN (r.config #>> '{rpm,depth}')::int END, 0)::int AS depth
   FROM repositories r JOIN project p ON p.id = r.project_id
  WHERE r.id = sqlc.arg(id)::bigint AND r.format = 'rpm';
 
@@ -144,7 +145,7 @@ DELETE FROM rpm_root_files
 -- The folder depth of a repository under a key share lock of its row, in the transaction of an upload: a change of the depth takes the
 -- row FOR UPDATE (RpmLockForDepth), so an upload commits either before it, and is moved with every other package, or after it with the
 -- new depth (Q-RPM-45). A key share lock does not conflict with the updates of the row that other uploads make (their claims, R-REPO-023).
-SELECT COALESCE((config #>> '{rpm,depth}')::int, 0)::int AS depth
+SELECT COALESCE(CASE WHEN (config #>> '{rpm,depth}') ~ '^[0-9]{1,4}$' THEN (config #>> '{rpm,depth}')::int END, 0)::int AS depth
   FROM repositories WHERE id = sqlc.arg(id)::bigint FOR KEY SHARE;
 
 -- name: RpmLockForDepth :exec

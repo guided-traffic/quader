@@ -494,6 +494,12 @@ leaves the operator believing it is in effect.
 | Custom header name or value invalid (R-REPO-036) | reasons `syntax`, `header_value`, `reserved`; `duplicate` |
 | Member not applicable to class or format | reason `not_for_kind` |
 
+**A setting of a format has one stored form.** JSON Schema takes `7.0` and `7e0` for the integer 7, so before the check a whole number
+up to 2^53 in the member named after the format is written as a plain integer (`7`), at any depth; any other number stays as sent and the
+schema judges it ([Q-REPO-735](#q-repo-735--a-whole-number-of-a-formats-settings-is-stored-as-a-plain-integer)). Built: `canonicalObject`
+and `plainInteger` of [document.go](../../internal/repository/document.go); unit
+`TestR_REPO_008_AWholeNumberOfASettingIsStoredAsAPlainInteger`.
+
 Warnings do not block a save; they are returned in a `warnings` list, for example
 `dependency_confusion_unprotected` (R-REPO-023), `claim_overlaps` (R-REPO-023),
 `pattern_unscoped_only` (R-REPO-005), `plain_http_upstream` or `source_network_single_address`
@@ -15460,6 +15466,32 @@ a version, and its marks are `version_upstream_gone`'s; the format's revisions a
 
 **Choice:** (a). `DeletesRevisions` is pure, so the engine opens no transaction for a 404 that takes nothing. **Applied in the spec:**
 R-REPO-079, [architecture.md](architecture.md) R-ARCH-008.
+
+### Q-REPO-735 · A whole number of a format's settings is stored as a plain integer
+
+Status: **Decided by the development agent** on 2026-12-23 in building package SRF-NUM-1 (SR-048) — selected from the options below; it
+stands until the owner objects. Built: `plainInteger` of [document.go](../../internal/repository/document.go), the five casts of
+[oci_untagged.sql](../../internal/meta/postgres/queries/oci_untagged.sql),
+[oci_tag_history.sql](../../internal/meta/postgres/queries/oci_tag_history.sql),
+[maven_sweep.sql](../../internal/meta/postgres/queries/maven_sweep.sql) and
+[rpm_index.sql](../../internal/meta/postgres/queries/rpm_index.sql). Tests:
+`TestR_REPO_008_AWholeNumberOfASettingIsStoredAsAPlainInteger` (unit), integration `ocilocal`, `mavenlocal`.
+
+Context: the schema of a format's settings accepts `7.0` for an integer, and the number was stored as sent. PostgreSQL refuses the cast of
+the text `7.0` to `int`, so one repository's retention stopped `oci-sweep` or `maven-sweep` for every repository of the installation; an
+RPM repository's folder depth stopped its own uploads and builds; and Go's `int` refuses it too, so `vsx.minimumReleaseAge: 30.0` was read
+as the default of 7 days.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The plain form is stored, and a statement reads a value that is no short run of digits as "not set" (chosen) | A client that sends floats keeps working; the readers in Go are mended too; a row written around the service stops no other repository | Two places |
+| (b) `422` for `7.0` | Strict | Refuses what the published schema accepts |
+| (c) The statements only | One place | The readers in Go keep falling back to their defaults in silence |
+
+**Choice:** (a). The digits are moved and never evaluated, so `1e400000` costs its own length. Rows stored before are not rewritten: the
+statements read them as "not set". The casts are held by
+[Q-ARCH-1563](architecture.md#q-arch-1563--a-number-of-a-formats-settings-is-cast-only-behind-a-test-of-its-text). **Applied in the spec:**
+R-REPO-008, [formats/oci.md](formats/oci.md) R-OCI-018, [formats/maven.md](formats/maven.md) R-MVN-009.
 
 ## What this does not cover
 

@@ -829,7 +829,9 @@ The content-management category of the distribution specification is supported (
   (`sha256-<hex>` and cosign's `.sig`, `.att`, `.sbom`, R-SIG-024) of a reachable digest name, each to any depth. A tag in the trash
   reaches as a live one does, and a manifest in the trash is reachable, until its entry leaves the trash: a restore finds the image whole
   ([Q-STOR-744](../storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)).
-  - The window is the repository's `oci.untaggedManifestRetentionDays` (1 to 3650; empty: the installation's), else
+  - The window is the repository's `oci.untaggedManifestRetentionDays` (1 to 3650; empty: the installation's; a stored value that is no
+    plain integer counts as empty and stops no other repository's sweep,
+    [Q-REPO-735](../repositories-and-proxy.md#q-repo-735--a-whole-number-of-a-formats-settings-is-stored-as-a-plain-integer)), else
     `oci.untagged_manifest_retention` of the configuration (a whole number of days; `0s`, the default, declares nothing), else the
     administrator's setting (`GET` and `PUT /api/v1/settings/oci`, `90` days until changed). A value the configuration declares is
     read-only in the UI and the API (`409 managed_by_config`, Q-AUTHZ-235).

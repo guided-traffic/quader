@@ -179,14 +179,16 @@ func supersededBuildsAreSwept(t *testing.T, e *env) {
 	}
 	t.Run("a version whose builds cannot be removed keeps no other from the sweep", func(t *testing.T) {
 		e := e.at(t)
+		// A row written around the service: its window is no plain integer, so the field's default counts and the statement goes on.
+		e.st.Repository("maven-odd-window", "local", "maven", `{"maven":{"snapshotBuildSweep":true,"snapshotBuildRetentionDays":7.0}}`)
 		for _, v := range []string{"3.0", "4.0"} {
 			for _, b := range stamps[:2] {
 				put(dir+v+"-SNAPSHOT/swept-"+v+"-"+b+".pom", pomOf("swept", v+"-SNAPSHOT", "pom"))
 			}
 		}
 		res, err := e.sweepPast(t, later, false, dir+"3.0-SNAPSHOT/")
-		if err == nil || !strings.Contains(err.Error(), "org.acme:swept:3.0-SNAPSHOT: ") || res.BuildsRemoved != 1 {
-			t.Errorf("%+v, %v; want the build of 4.0-SNAPSHOT removed and 3.0-SNAPSHOT named", res, err)
+		if err == nil || !strings.Contains(err.Error(), "org.acme:swept:3.0-SNAPSHOT: ") || res.BuildsRemoved != 1 || res.Repositories != 2 {
+			t.Errorf("%+v, %v; want two repositories, the build of 4.0-SNAPSHOT removed and 3.0-SNAPSHOT named", res, err)
 		}
 	})
 	t.Run("a removed build's path takes its own bytes again and no others", func(t *testing.T) {

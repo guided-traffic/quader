@@ -6,7 +6,7 @@
 -- The local Maven repositories that turned the sweep on (maven.snapshotBuildSweep), with their window in days
 -- (maven.snapshotBuildRetentionDays; 0 when the document sets none, which is the field's default). A remote's files are its cache.
 SELECT r.id, p.key::text AS project_key, r.key::text AS repo_key,
-       COALESCE(CASE WHEN jsonb_typeof(r.config -> 'maven' -> 'snapshotBuildRetentionDays') = 'number'
+       COALESCE(CASE WHEN (r.config -> 'maven' ->> 'snapshotBuildRetentionDays') ~ '^[0-9]{1,4}$'
                      THEN (r.config -> 'maven' ->> 'snapshotBuildRetentionDays')::int END, 0)::int AS retention_days
 FROM repositories r
 JOIN project p ON p.id = r.project_id

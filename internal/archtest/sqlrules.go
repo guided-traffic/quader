@@ -254,7 +254,7 @@ var commentRE = regexp.MustCompile(`(?s)/\*.*?\*/|--[^\n]*`)
 
 // CheckSQLSources implements the SQL source rules of R-ARCH-018 and R-ARCH-019
 // on the tree at root: no LISTEN, NOTIFY or pg_notify; no write to cluster_epoch
-// or cluster_change outside internal/cluster; no session-level SET, temporary
+// or cluster_change outside internal/cluster; no cast of a format's setting that can fail (settingscast.go); no session-level SET, temporary
 // table, non-default isolation level or WITH HOLD cursor; and no SQL assembled
 // with fmt.Sprintf, fmt.Fprintf or string concatenation outside the confined
 // builders. Each violation names the file, the line where there is one, and the
@@ -328,6 +328,7 @@ func checkSQLTrees(root string, withSQL, withFold bool) (sqlOut, foldOut []Viola
 		stripped := stripSQLComments(text)
 		if withSQL {
 			sqlOut = append(sqlOut, scanSQL(rules, rel, 0, stripped)...)
+			sqlOut = append(sqlOut, settingsCastScan(rel, stripped)...)
 			if strings.Contains(rel, "/queries/") {
 				clusterWriters = append(clusterWriters, writerNames(text)...)
 				sqlOut = append(sqlOut, trashQueries(rel, text)...)
@@ -439,7 +440,9 @@ func scanGo(fset *token.FileSet, f *ast.File, rel string, rules []sqlRule) []Vio
 			}
 			out = append(out, scanSQL(rules, rel, at(n.Pos()), stripSQLComments(s))...)
 			if trashRead(rel) && looksLikeSQL(s) {
-				out = append(out, trashStatement(fmt.Sprintf("%s:%d", rel, at(n.Pos())), "", s)...)
+				from := fmt.Sprintf("%s:%d", rel, at(n.Pos()))
+				out = append(out, trashStatement(from, "", s)...)
+				out = append(out, settingsCastScan(from, stripSQLComments(s))...)
 			}
 		case *ast.CallExpr:
 			if sel, ok := n.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "WaitForNotification" {

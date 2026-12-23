@@ -14,7 +14,7 @@ import (
 const oCIEarlierImages = `-- name: OCIEarlierImages :many
 WITH tags AS (
   SELECT pv.id, p.repo_id, p.name, pv.version, ti.blob_sha256 AS current_digest,
-         COALESCE(CASE WHEN jsonb_typeof(r.config -> 'oci' -> 'untaggedManifestRetentionDays') = 'number'
+         COALESCE(CASE WHEN (r.config -> 'oci' ->> 'untaggedManifestRetentionDays') ~ '^[0-9]{1,4}$'
                        THEN (r.config -> 'oci' ->> 'untaggedManifestRetentionDays')::int END, 0)::int AS retention_days
     FROM package_versions pv
     JOIN packages p ON p.id = pv.package_id
