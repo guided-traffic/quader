@@ -55,11 +55,12 @@ type dep struct {
 }
 
 // computed are the members of a catalog entry that the renderer writes itself or that quader
-// does not show: they are never passed through. readmeUrl is left out by R-NUGET-009 (README
-// access is R-NUGET-024's).
+// does not show: they are never passed through, in whatever letter case the upstream writes
+// their names, since a client that reads names without regard to case takes the later of two.
+// readmeUrl is left out by R-NUGET-009 (README access is R-NUGET-024's).
 func computed(k string) bool {
-	switch k {
-	case "@id", "id", "version", "listed", "published", "packageContent", "authors", "description", "iconUrl", "language", "licenseExpression", "licenseUrl", "minClientVersion", "projectUrl", "requireLicenseAcceptance", "summary", "tags", "title", "dependencyGroups", "deprecation", "vulnerabilities", "readmeUrl":
+	switch strings.ToLower(k) {
+	case "@id", "id", "version", "listed", "published", "packagecontent", "authors", "description", "iconurl", "language", "licenseexpression", "licenseurl", "minclientversion", "projecturl", "requirelicenseacceptance", "summary", "tags", "title", "dependencygroups", "deprecation", "vulnerabilities", "readmeurl":
 		return true
 	}
 	return false
@@ -220,8 +221,8 @@ func unknown(e map[string]json.RawMessage) []registration.Member {
 	return out
 }
 
-// holdsAddress reports whether a JSON value contains a string that starts like an absolute
-// http or https address, at any depth.
+// holdsAddress reports whether a JSON value contains a string that starts like an address
+// (looksLikeAddress), at any depth.
 func holdsAddress(raw []byte) bool {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	for {

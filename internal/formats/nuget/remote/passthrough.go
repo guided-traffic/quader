@@ -95,8 +95,27 @@ func webLink(s string) bool {
 	return err == nil
 }
 
-// looksLikeAddress reports whether a string starts like an absolute http or https address.
+// looksLikeAddress reports whether a string starts like an address, white space aside: a scheme
+// and "://", or two slashes, forward or backward, before a host ("//host/x", "\\\\host\\x"). Words
+// after a colon ("Deprecated: use X") are none.
 func looksLikeAddress(s string) bool {
-	l := strings.ToLower(strings.TrimSpace(s))
-	return strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://")
+	s = strings.TrimSpace(s)
+	if len(s) >= 2 && slash(s[0]) && slash(s[1]) {
+		return true
+	}
+	scheme, _, found := strings.Cut(s, "://")
+	return found && isScheme(scheme)
+}
+
+func slash(c byte) bool { return c == '/' || c == '\\' }
+
+// isScheme reports whether s is the scheme of a URL: a letter, then letters, digits, '+', '-' and '.'.
+func isScheme(s string) bool {
+	for i := range len(s) {
+		c := s[i] | 0x20 // a letter in lower case
+		if letter := 'a' <= c && c <= 'z'; !letter && (i == 0 || !strings.ContainsRune("0123456789+-.", rune(s[i]))) {
+			return false
+		}
+	}
+	return s != ""
 }

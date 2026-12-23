@@ -216,6 +216,39 @@ func TestR_NUGET_015_ConvertTakesTheMetadataTheDocumentsRender(t *testing.T) {
 	}
 }
 
+// The upstream's own members carry no address whatever its scheme, and none that Quader writes in another letter case, which a client
+// that reads names without regard to case would take in place of Quader's (Q-NUGET-52, Q-NUGET-85).
+func TestR_NUGET_015_NoAddressAndNoSecondIdentityOfTheUpstreamIsPassedThrough(t *testing.T) {
+	for name, tc := range map[string]struct {
+		member string
+		kept   bool
+	}{
+		"another case of packageContent":  {`"PackageContent":"p"`, false},
+		"another case of readmeUrl":       {`"ReadmeUrl":"r"`, false},
+		"another case of id":              {`"ID":"Other"`, false},
+		"another case of listed":          {`"Listed":false`, false},
+		"no scheme":                       {`"x":"//h.test/x"`, false},
+		"another scheme":                  {`"x":" FTP://h.test/x"`, false},
+		"a scheme with a digit and signs": {`"x":"svn+ssh2.x-y://h.test/x"`, false},
+		"a UNC path":                      {`"x":"\\\\h.test\\x"`, false},
+		"mixed slashes":                   {`"x":"/\\h.test/x"`, false},
+		"at depth":                        {`"x":{"y":["a","//h.test/x"]}`, false},
+		"text":                            {`"x":"(c) Acme"`, true},
+		"text with a colon":               {`"x":"Deprecated: use X"`, true},
+		"text that names an address":      {`"x":"see https://h.test/x"`, true},
+		"a path":                          {`"x":"/lib/net8.0"`, true},
+	} {
+		v, ok := Convert(leafOf(t, `{"catalogEntry":{"id":"A","version":"1.0.0",`+tc.member+`}}`), "a")
+		if !ok || (len(v.Extras.Other) == 1) != tc.kept {
+			t.Errorf("%s: %v, kept %v, want kept %v", name, ok, v.Extras.Other, tc.kept)
+		}
+		in := `{"message":"Deprecated: use X",` + tc.member + `}`
+		if got := string(Deprecation(json.RawMessage(in))); !strings.Contains(got, `"message":"Deprecated: use X"`) || strings.Contains(got, "h.test/x") && !tc.kept {
+			t.Errorf("%s: deprecation = %s", name, got)
+		}
+	}
+}
+
 func TestR_NUGET_004_ARangeWithASemVer2BoundMakesTheVersionSemVer2(t *testing.T) {
 	leaf := func(version, rng string) Leaf {
 		return leafOf(t, `{"catalogEntry":{"id":"A","version":"`+version+`","dependencyGroups":[{"dependencies":[{"id":"B","range":"`+rng+`"}]}]}}`)
