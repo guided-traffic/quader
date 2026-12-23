@@ -18,7 +18,7 @@ Simple by default, every detail when you need it. Pre-alpha: built and tested, n
 ## ✨ Features
 
 - 🔁 **One address per format:** your own packages and the public ones, merged.
-- 📦 **Twenty-one formats:** from npm and container images to Hugging Face models, [listed below](#-registries).
+- 📦 **Twenty-four formats:** from npm and container images to Hugging Face models, [listed below](#-registries).
 - 🪞 **Upstream gone, builds go on:** a remote serves its cache, a mirror fetches ahead.
 - 🪪 **CI without secrets:** a job trades its ID token for a Quader token that lives minutes.
 - 🛡️ **Every artifact checked:** vulnerabilities, malware and signatures; you decide what is blocked.
@@ -37,7 +37,7 @@ and the [feature catalogue](docs/features/README.md) with
 Every registry Quader serves today and every one planned. Every format is also served through a [Bastion](#-bastion); what
 works with which format: [the manual's table](docs/manual/reference/formats.md).
 
-✅ built · 🚧 being built · ⏭️ planned next, built in this order · 🗓️ later
+✅ built · 🗓️ later
 
 | Registry | Clients | Status |
 |---|---|---|
@@ -65,9 +65,9 @@ works with which format: [the manual's table](docs/manual/reference/formats.md).
 | RubyGems | `gem`, Bundler | ✅ local · remote · virtual |
 | Dart and Flutter (pub) | `dart pub`, `flutter pub` | ✅ local · remote · virtual |
 | Conan | `conan` | ✅ local · remote · virtual |
-| CRAN | R | 🚧 local · remote · virtual (being built) |
-| VS Code compatible extension galleries | VSCodium, code-server, Kiro, Theia, Devin Desktop (formerly Windsurf), `ovsx` | 🚧 local · remote · virtual (being built) |
-| Hex | `mix`, `rebar3` | 🚧 local · remote · virtual (being built) |
+| CRAN | R | ✅ local · remote · virtual |
+| VS Code compatible extension galleries | VSCodium, code-server, Kiro, Theia, Devin Desktop (formerly Windsurf), `ovsx` | ✅ local · remote · virtual |
+| Hex | `mix`, `rebar3` | ✅ local · remote · virtual |
 | Ivy layouts | Gradle (`ivy { }`), Ivy | 🗓️ later |
 | Eclipse P2 | Eclipse | 🗓️ later |
 | Model-serving containers (NVIDIA NIM) | – | 🗓️ later |
