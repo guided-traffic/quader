@@ -131,7 +131,8 @@ func (e *engine) answerAnonymousToken(q *rq) {
 
 // passCore forwards a core route of the registry root with the caller's credential (R-BAS-051): the version check with
 // a credential, GET /v2/_token and the catalog. The answer is passed on as the main installation gave it; it is never
-// kept, never collapsed with another caller's, and the token service's body is never logged.
+// kept, never collapsed with another caller's, and the token service's body is never logged. What its marking says of the
+// credential is kept (recordSubject), so a rejected one is not forwarded again (stepKeptInvalid).
 func (e *engine) passCore(q *rq) {
 	q.passOnly = true
 	e.forward(q, mainclient.KindForward, "", nil)

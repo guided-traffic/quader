@@ -5320,3 +5320,15 @@ The reader of a `.gem` takes `!binary` keys, a nil among the e-mail addresses, a
 
 The read of 877 gems of rubygems.org and the installs and pushes with `gem` were measurements, run once; nothing of them is kept. No
 integration case and no e2e leg. With 25 formats nothing grows: every other format reads without the option.
+
+## 209. What the refusal of a rejected token on the registry's core routes adds (SRF-BASTIONCORE-1, 2026-12-24)
+
+A Bastion refuses a credential it knows as rejected on `/v2/`, `/v2/_token` and `/v2/_catalog` too (bastion.md Q-BAS-599). Measured on the
+development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | `TestR_BAS_036_ARejectedCredentialIsRefusedOnTheRegistrysCoreRoutes` (5 cases), `TestR_BAS_051_AUsableCredentialIsForwardedOnTheRegistrysCoreRoutes` (3 routes, 4 answers), `TestR_BAS_036_TheTwoFormsOfASignInAreOneFailedAuthentication`, `TestR_BAS_036_OneStaleTokenDoesNotPutItsAddressIntoTheTimeout` (3 routes, 26 requests), two rows more in the table of section 200 | 0.05 s together | bodies below 100 bytes | none measurable |
+| Unit, `internal/api/bastionmark`, `internal/api/registry` | `TestR_BAS_013_TheAuthenticationStagesRefusalStatesInvalidAndTheStatusSaysWhy`, `TestR_BAS_013_TheTokenServiceStatesInvalidOnItsVerdictOnly` (3 answers each) | under 0.01 s each | no body | none measurable |
+
+The sign-ins with Docker, Podman and Helm were a measurement, run once; nothing of them is kept. With 25 formats nothing grows.

@@ -13,9 +13,6 @@ import (
 // read is the read flow of R-BAS-018 step 6 (R-BAS-020 to R-BAS-025): the cache entry for the cache key and
 // the caller's answers decide between a hit, a check and a miss.
 func (e *engine) read(q *rq) {
-	if !e.stepKeptInvalid(q) {
-		return
-	}
 	for attempt := 0; attempt < 2; attempt++ {
 		if !e.attempt(q) {
 			return
@@ -27,8 +24,10 @@ func (e *engine) read(q *rq) {
 	}
 }
 
-// stepKeptInvalid refuses a credential whose kept answer is invalid: it costs the main installation one request per period, and none
-// past the failed-authentication timeout, which lets a credential with an answer pass (R-BAS-020, R-BAS-036).
+// stepKeptInvalid refuses a credential whose kept answer is invalid, before every flow that reads one: a document, a file, a core
+// route of the registry root and a read with a body. It costs the main installation one request per period and its address one failed
+// authentication, and nothing in the failed-authentication timeout, which lets a credential with an answer pass (R-BAS-020,
+// R-BAS-036). A link has the route's own 404 (serveLink).
 func (e *engine) stepKeptInvalid(q *rq) bool {
 	if q.credAns == nil || q.credAns.Subject.Kind != iface.SubjectInvalid {
 		return true

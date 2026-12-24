@@ -2,11 +2,13 @@ package engine
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/budget"
 	"github.com/guided-traffic/quader/internal/bastion/guard"
@@ -253,22 +255,25 @@ func TestR_BAS_096_ATokenLearnedFromAReadWithABodyIsChargedByItsKey(t *testing.T
 // cannot be tried there past the timeout. The registry's insufficient_scope, and the main installation's throttle and an outage, which
 // answer before the credential is checked, say nothing about it.
 func TestR_BAS_036_ACredentialAReadWithABodyShowsInvalidIsAFailedAuthentication(t *testing.T) {
-	invalid := iface.Subject{Kind: iface.SubjectInvalid}
 	for _, path := range []string{npmAudit, tokenForm, npmDoc} {
 		for _, c := range []struct {
 			name      string
 			status    int
 			challenge string
+			subject   iface.SubjectKind
 			failed    int
 		}{
-			{"a rejected credential", http.StatusUnauthorized, `Basic realm="quader"`, 1},
-			{"insufficient_scope", http.StatusUnauthorized, `Bearer realm="https://packages.example.com/v2/_token",error="insufficient_scope"`, 0},
-			{"the throttle", http.StatusTooManyRequests, "", 0},
-			{"an outage", http.StatusServiceUnavailable, "", 0},
+			{"a rejected credential", http.StatusUnauthorized, `Basic realm="quader"`, iface.SubjectInvalid, 1},
+			{"insufficient_scope", http.StatusUnauthorized, `Bearer realm="https://packages.example.com/v2/_token",error="insufficient_scope"`, iface.SubjectInvalid, 0},
+			{"the throttle", http.StatusTooManyRequests, "", iface.SubjectInvalid, 0},
+			{"an outage", http.StatusServiceUnavailable, "", iface.SubjectInvalid, 0},
+			// What the token service states before its verdict: the chain's caller (R-BAS-013).
+			{"the throttle at the token service", http.StatusTooManyRequests, "", iface.SubjectAnonymous, 0},
+			{"an outage at the token service", http.StatusServiceUnavailable, "", iface.SubjectAnonymous, 0},
 		} {
 			s, _ := budgetSite(t, iface.Figures{}, iface.ModeEnforce)
 			refuse := func() *mainclient.Response {
-				return resp(c.status, marking(iface.ClassPass, "", "", invalid), http.Header{"Www-Authenticate": {c.challenge}}, `{}`)
+				return resp(c.status, marking(iface.ClassPass, "", "", iface.Subject{Kind: c.subject}), http.Header{"Www-Authenticate": {c.challenge}}, `{}`)
 			}
 			answerBodyReads(s, &refuse)
 			if status, _, _ := askWith(s, path, s.full); status != c.status || s.guard.failedCount() != c.failed {
@@ -286,6 +291,166 @@ func TestR_BAS_036_ACredentialAReadWithABodyShowsInvalidIsAFailedAuthentication(
 				t.Fatalf("%s, %s: the next request: %d %s, %d requests, %d failed authentications", path, c.name, status, code,
 					s.main.count(mainclient.KindForward), s.guard.failedCount())
 			}
+		}
+	}
+}
+
+// coreRoutes are the routes of the registry root that name no repository (R-BAS-051).
+var coreRoutes = []string{"/v2/", tokenForm, "/v2/_catalog"}
+
+// coreSite is the site double with the registry root of the main installation: a credential the site knows is answered 200 with its
+// subject, every other one 401 with the route's challenge, a form by its password; HEAD of the token service is its 405, which looks
+// at no credential. What refuse returns while it is set answers every request.
+func coreSite(t *testing.T, refuse *func() *mainclient.Response) *siteHarness {
+	t.Helper()
+	s, _ := budgetSite(t, iface.Figures{}, iface.ModeEnforce)
+	inner := s.main.doFn
+	s.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+		path := f.Request.URL.Path
+		switch {
+		case refuse != nil && *refuse != nil:
+			return (*refuse)(), nil
+		case !strings.HasPrefix(path, "/v2/"):
+			return inner(f)
+		case path == tokenForm && f.Request.Method == http.MethodHead:
+			return resp(http.StatusMethodNotAllowed, marking(iface.ClassPass, "", "", iface.Subject{Kind: iface.SubjectAnonymous}), nil, ""), nil
+		}
+		tok, challenge := tokenOf(f.Request.Header), registryChallengeOfTheBastion+`,error="invalid_token"`
+		if path == tokenForm {
+			challenge = `Basic realm="quader"`
+		}
+		if f.Request.Method == http.MethodPost {
+			reqs := s.main.requests() // the double records a request with its body before it asks this function
+			form, _ := url.ParseQuery(string(reqs[len(reqs)-1].Body))
+			tok = form.Get("password")
+		}
+		sub, _, ok := s.site.subject(tok)
+		if !ok {
+			return resp(http.StatusUnauthorized, marking(iface.ClassPass, "", "", sub), http.Header{"Www-Authenticate": {challenge}}, `{"errors":[]}`), nil
+		}
+		return resp(http.StatusOK, marking(iface.ClassPass, "", "", sub), http.Header{"Content-Type": {"application/json"}}, `{}`), nil
+	}
+	return s
+}
+
+func basicOf(tok string) string {
+	return "Basic " + base64.StdEncoding.EncodeToString([]byte("u:"+tok))
+}
+
+// TestR_BAS_036_ARejectedCredentialIsRefusedOnTheRegistrysCoreRoutes: a credential the main installation rejected on the version check,
+// the token service or the catalog costs it one request and its address one failed authentication (R-BAS-020). Its repeat, by GET or
+// HEAD, is the Bastion's own 401 with the challenge of the first answer, also while the address is in the failed-authentication
+// timeout, which another unknown token gets.
+func TestR_BAS_036_ARejectedCredentialIsRefusedOnTheRegistrysCoreRoutes(t *testing.T) {
+	registryToken, _ := registryTokens(t)
+	for _, path := range coreRoutes {
+		for _, kind := range []string{"password", "registry token"} {
+			if path == tokenForm && kind != "password" {
+				continue // the token service reads a Quader token only
+			}
+			t.Run(path+" with a "+kind, func(t *testing.T) {
+				s := coreSite(t, nil)
+				auth := basicOf(s.bad)
+				if kind == "registry token" {
+					auth = bearer(registryToken)
+				}
+				first := s.get(path, "Authorization", auth)
+				if first.Code != http.StatusUnauthorized || s.main.count() != 1 || s.guard.failedCount() != 1 {
+					t.Fatalf("the first: %d, %d requests, %d failed authentications", first.Code, s.main.count(), s.guard.failedCount())
+				}
+				repeat := func(when string) {
+					t.Helper()
+					for _, method := range []string{http.MethodGet, http.MethodHead} {
+						w := s.do(method, path, nil, "Authorization", auth)
+						if got, want := w.Header().Get("Www-Authenticate"), first.Header().Get("Www-Authenticate"); w.Code != http.StatusUnauthorized || got != want {
+							t.Fatalf("%s, %s: %d %q, want 401 %q", when, method, w.Code, got, want)
+						}
+						if s.main.count() != 1 || s.guard.failedCount() != 1 {
+							t.Fatalf("%s, %s: %d requests, %d failed authentications, want 1 and 1", when, method, s.main.count(), s.guard.failedCount())
+						}
+						if method == http.MethodGet && registryDetail(t, w) != "invalid_token" {
+							t.Fatalf("%s: %s", when, w.Body)
+						}
+					}
+				}
+				repeat("the repeat")
+				s.guard.mu.Lock()
+				s.guard.timeout = guard.Verdict{Status: 429, Code: iface.CodeAuthTimeout, RetryAfter: time.Second, Reason: metrics.RefusedAuthTimeout}
+				s.guard.mu.Unlock()
+				repeat("the repeat in the timeout")
+				if w := s.get(path, "Authorization", basicOf(newToken(t, "pat"))); w.Code != http.StatusTooManyRequests || s.main.count() != 1 {
+					t.Fatalf("another unknown token in the timeout: %d, %d requests", w.Code, s.main.count())
+				}
+			})
+		}
+	}
+}
+
+// TestR_BAS_051_AUsableCredentialIsForwardedOnTheRegistrysCoreRoutes: a valid token is forwarded at every request, also after the main
+// installation's throttle or an outage answered before the credential was checked, whichever subject that answer states.
+func TestR_BAS_051_AUsableCredentialIsForwardedOnTheRegistrysCoreRoutes(t *testing.T) {
+	for _, path := range coreRoutes {
+		var refuse func() *mainclient.Response
+		s := coreSite(t, &refuse)
+		for _, status := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
+			for _, subject := range []iface.SubjectKind{iface.SubjectInvalid, iface.SubjectAnonymous} {
+				before := s.main.count()
+				refuse = func() *mainclient.Response {
+					return resp(status, marking(iface.ClassPass, "", "", iface.Subject{Kind: subject}), nil, `{}`)
+				}
+				refused := s.get(path, "Authorization", basicOf(s.full))
+				refuse = nil
+				served := s.get(path, "Authorization", basicOf(s.full))
+				if refused.Code != status || served.Code != http.StatusOK || s.main.count() != before+2 || s.guard.failedCount() != 0 {
+					t.Fatalf("%s, a %d stating %s: %d, then %d, %d requests, %d failed authentications", path, status, subject,
+						refused.Code, served.Code, s.main.count()-before, s.guard.failedCount())
+				}
+			}
+		}
+	}
+}
+
+// TestR_BAS_036_TheTwoFormsOfASignInAreOneFailedAuthentication: a client that sends the token form and then the GET with the same
+// rejected password costs the main installation one request; a registry token it rejected says nothing about the Quader token the
+// client signs in with.
+func TestR_BAS_036_TheTwoFormsOfASignInAreOneFailedAuthentication(t *testing.T) {
+	s := coreSite(t, nil)
+	form, _, _ := askWith(s, tokenForm, s.bad)
+	get := s.get(tokenForm, "Authorization", basicOf(s.bad)).Code
+	if form != http.StatusUnauthorized || get != http.StatusUnauthorized || s.main.count() != 1 || s.guard.failedCount() != 1 {
+		t.Fatalf("the form %d, the GET %d, %d requests, %d failed authentications", form, get, s.main.count(), s.guard.failedCount())
+	}
+
+	s = coreSite(t, nil)
+	registryToken, _ := registryTokens(t)
+	if w := s.get("/v2/", "Authorization", bearer(registryToken)); w.Code != http.StatusUnauthorized {
+		t.Fatalf("the rejected registry token: %d", w.Code)
+	}
+	get = s.get(tokenForm, "Authorization", basicOf(s.full)).Code
+	form, _, _ = askWith(s, tokenForm, s.full)
+	if get != http.StatusOK || form != http.StatusOK {
+		t.Fatalf("the sign-in after a rejected registry token: GET %d, the form %d", get, form)
+	}
+}
+
+// TestR_BAS_036_OneStaleTokenDoesNotPutItsAddressIntoTheTimeout: with the real guard at its defaults (20 failures in 600 s) a client that
+// repeats one rejected token 25 times leaves a colleague behind the same address served, whose token the Bastion has not seen.
+func TestR_BAS_036_OneStaleTokenDoesNotPutItsAddressIntoTheTimeout(t *testing.T) {
+	for _, path := range coreRoutes {
+		s := coreSite(t, nil)
+		g, err := guard.New(guard.Options{State: s.state, Metrics: s.m, Now: s.clock.now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = g.Close() })
+		s.e.d.Guard = g
+		for range 25 {
+			if w := s.get(path, "Authorization", basicOf(s.bad)); w.Code != http.StatusUnauthorized {
+				t.Fatalf("%s: the stale token: %d %s", path, w.Code, w.Body)
+			}
+		}
+		if w := s.get(npmDoc, "Authorization", bearer(s.full)); w.Code != http.StatusOK || s.main.count() != 2 {
+			t.Fatalf("%s: the colleague's token: %d %s, %d requests at the main installation, want 2", path, w.Code, problemCode(w), s.main.count())
 		}
 	}
 }

@@ -2,6 +2,7 @@ package registry
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,8 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/bastionmark"
+	"github.com/guided-traffic/quader/internal/auth"
+	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -37,13 +40,19 @@ func (b noBody) Read([]byte) (int, error) {
 // presents the credential itself).
 func markedChain(t *testing.T, tok *Token, cat *Catalog) http.Handler {
 	t.Helper()
+	return markedChainWith(t, tok, cat, func(*http.Request) (httpcaller.Principal, error) { return httpcaller.AnonymousPrincipal(), nil })
+}
+
+// markedChainWith is markedChain with the chain's authentication stage authenticate.
+func markedChainWith(t *testing.T, tok *Token, cat *Catalog, authenticate func(*http.Request) (httpcaller.Principal, error)) http.Handler {
+	t.Helper()
 	router := httpserver.NewClientRouter()
 	router.Handle("/v2/_token", tok)
 	router.Handle("/v2/_catalog", cat)
 	marker := bastionmark.New(bastionmark.Options{})
 	return httpserver.Chain{
 		Router:       router,
-		Authenticate: httpcaller.Stage(func(*http.Request) (httpcaller.Principal, error) { return httpcaller.AnonymousPrincipal(), nil }),
+		Authenticate: httpcaller.Stage(authenticate),
 		Bastion: func(next http.Handler) http.Handler {
 			next = marker.Stage()(next)
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -144,6 +153,61 @@ func TestR_BAS_051_TheTokenServiceAndTheCatalogTellTheMarkingTheirKind(t *testin
 			t.Fatalf("%d %v", w.Code, w.Header())
 		}
 	})
+}
+
+// refusingTokens is a token store that answers every lookup with err.
+type refusingTokens struct{ err error }
+
+func (r refusingTokens) Validate(context.Context, string) (token.Info, error) {
+	return token.Info{}, r.err
+}
+
+// TestR_BAS_013_TheTokenServiceStatesInvalidOnItsVerdictOnly: with the real authentication stage in the chain and behind the token
+// service, a rejected token is a 401 stating invalid, by GET and by the form. A throttled address and a failing token store answer
+// before that verdict and state the chain's caller, the anonymous one; the catalog, which the chain's stage authenticates, states
+// invalid on all three.
+func TestR_BAS_013_TheTokenServiceStatesInvalidOnItsVerdictOnly(t *testing.T) {
+	for _, c := range []struct {
+		name            string
+		err             error
+		status          int
+		service, others string
+	}{
+		{"an unknown token", token.ErrUnknown, http.StatusUnauthorized, "invalid", "invalid"},
+		{"a throttled address", &token.ThrottledError{RetryAfter: time.Minute}, http.StatusTooManyRequests, "anonymous", "invalid"},
+		{"a failing token store", errors.New("connection refused"), http.StatusServiceUnavailable, "anonymous", "invalid"},
+	} {
+		f := newFixture(t, false)
+		stage := auth.New(auth.Options{Tokens: refusingTokens{c.err}, BasicEnabled: true})
+		rules := auth.EndpointRules{Name: "default", Anonymous: true}
+		f.h.o.Authenticate = func(r *http.Request, p auth.Presented) (httpcaller.Principal, error) {
+			_, err := stage.AuthenticateTokenRequest(r, rules, p)
+			return httpcaller.Principal{}, err
+		}
+		h := markedChainWith(t, f.h, catalogOf(t), func(r *http.Request) (httpcaller.Principal, error) {
+			_, err := stage.Authenticate(r, rules)
+			return httpcaller.AnonymousPrincipal(), err
+		})
+		ask := func(r *http.Request, want string) {
+			t.Helper()
+			r.Header.Set("X-Test-Forward", "1")
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			if w.Code != c.status || w.Header().Get(iface.HeaderSubject) != want {
+				t.Errorf("%s, %s %s: %d, subject %q, want %d and %s", c.name, r.Method, r.URL.Path, w.Code, w.Header().Get(iface.HeaderSubject), c.status, want)
+			}
+		}
+		get := httptest.NewRequest(http.MethodGet, "/v2/_token", nil)
+		get.Header.Set("Authorization", basic(f.pat))
+		ask(get, c.service)
+		form := url.Values{"grant_type": {"password"}, "username": {"u"}, "password": {f.pat}}
+		post := httptest.NewRequest(http.MethodPost, "/v2/_token", strings.NewReader(form.Encode()))
+		post.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		ask(post, c.service)
+		catalog := httptest.NewRequest(http.MethodGet, "/v2/_catalog", nil)
+		catalog.Header.Set("Authorization", basic(f.pat))
+		ask(catalog, c.others)
+	}
 }
 
 // oneBastion knows one Bastion token.

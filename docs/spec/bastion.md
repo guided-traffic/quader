@@ -919,7 +919,7 @@ recognized Bastion request; no format code is involved, because the dispatcher k
 | `Quader-Bastion-Class` | `artifact` for a `200` or `304` of a `Download` route or of a file under `/files/`; `shared` for a `200` or `304` of a `Metadata` or `Computed` route (or a `/files/` folder listing) when the caller's shape on the addressed repository is `full`; `private` for the same routes otherwise; `absent` for a `404` of a read route when the item does not exist in the repository for any subject (no member holds it, the remote's negative cache or upstream says so); `pass` for every other answer (`Volatile` and other routes, errors, redirects) |
 | `Quader-Bastion-Repository` | the addressed repository's qualified name `<projectKey>/<repoKey>` |
 | `Quader-Bastion-Read` | the caller's shape on the addressed repository (R-BAS-012) |
-| `Quader-Bastion-Subject` | `token=<token ID>; principal=<principal ID>; expires=<unix seconds>` (`expires` left out for a token that does not expire, [Q-BAS-49](#q-bas-49--the-interface-is-one-package-of-wire-types-four-details-of-the-contract-are-fixed-in-it)), or `anonymous`, or `invalid` on a `401` for a rejected credential |
+| `Quader-Bastion-Subject` | `token=<token ID>; principal=<principal ID>; expires=<unix seconds>` (`expires` left out for a token that does not expire, [Q-BAS-49](#q-bas-49--the-interface-is-one-package-of-wire-types-four-details-of-the-contract-are-fixed-in-it)), or `anonymous`, or `invalid` when the main installation accepted no caller; the status says why (below) |
 | `Quader-Bastion-Interface` | the main installation's interface version |
 | `Quader-Bastion-Counted` | `download` on a `200` whose serving counts a download at the main installation (R-BAS-059, Q-BAS-186); absent otherwise |
 | `Quader-Bastion-Package` | the package the response belongs to (R-BAS-081), percent-encoded: every byte outside `A–Z a–z 0–9 - . _ ~ @ /` as `%XX` with upper-case hexadecimal digits; decoded 1 to 512 bytes of valid UTF-8 without a control character. Present on a `200` or `304` of a `Download`, `Metadata` or `Computed` route, and on a handover's `200` (R-BAS-073), whose request named exactly one package; absent everywhere else, every refusal and every `404` included (R-BAS-082) |
@@ -948,10 +948,19 @@ recognized Bastion request; no format code is involved, because the dispatcher k
   ([Q-BAS-593](#q-bas-593--a-bastion-passes-loop-marks-on-and-an-answer-to-the-installations-own-mark-is-pass)).
 - The headers are added only to Bastion requests and stripped from every other response, so an ordinary caller never learns
   its own shape.
+- **The subject names the accepted caller, the status is the verdict**
+  ([Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too)). A Bastion takes a credential for rejected on one status alone:
+
+  | Answer with the subject `invalid` | What it says of the credential |
+  |---|---|
+  | `401` without `insufficient_scope`; on the link route the `404` (R-BAS-139) | rejected; without a credential, asked to sign in (H-442) |
+  | any other status, such as a throttled address's `429` and an outage's `503` | nothing: it was not checked |
+
 - Details the table leaves open ([Q-BAS-71](#q-bas-71--the-mark-stage-is-an-edge-package-and-learns-the-caller-from-the-authentication-stage)):
   the subject is `invalid` on every `401` but one whose challenge says `insufficient_scope` (R-BAS-052) and on a credential that is no
   token (a session cookie), and `anonymous` for a caller without a credential; on the registry's token service, whose credential the
-  chain does not authenticate, it is the caller the token service accepted (Q-BAS-187); a response that no route matched or that the decision refused carries the repository when the route is
+  chain does not authenticate, it is the caller the token service accepted (Q-BAS-187) and, before that verdict, the chain's caller,
+  `anonymous`; a response that no route matched or that the decision refused carries the repository when the route is
   known and no `Quader-Bastion-Read` (on `/files/` too: the raw file handler tells the marking the decision once the service allowed
   the read); a response on an interface route of the Bastion carries `Quader-Bastion-Class: pass` and
   `Quader-Bastion-Interface` only; a `/files/` path with a trailing slash, and the root, is a listing (`shared` or `private`
@@ -959,6 +968,9 @@ recognized Bastion request; no format code is involved, because the dispatcher k
 
 Acceptance criteria:
 
+- Unit, with the real authentication stage: an unknown token is `401`, a throttled address `429` and a failing token store `503`, each
+  `invalid` (`TestR_BAS_013_TheAuthenticationStagesRefusalStatesInvalidAndTheStatusSaysWhy`); on the token service the `401` is
+  `invalid`, the `429` and the `503` `anonymous` (`TestR_BAS_013_TheTokenServiceStatesInvalidOnItsVerdictOnly`).
 - Through the in-process main installation: a tarball `GET` with `$FULL` carries `Quader-Bastion-Class: artifact`,
   `Quader-Bastion-Read: full`; the package document with `$FULL` carries `shared` and with `$PART` `private`; `-/v1/search`
   carries `pass`; a missing name in `web/npm-local` with `$FULL` carries `absent`, and a name `$PART` may not read carries `pass`
@@ -2523,6 +2535,10 @@ Priority: **MVP** · Covers: quader-only
   or one the main installation rejected on any read, one with a body included (a `401` marked `invalid`). An answer of the main
   installation before it checked the credential, its throttle's `429` or an outage's `503`, is no failure and is not kept as the
   credential's answer, whatever subject its marking states ([Q-BAS-598](#q-bas-598--a-read-with-a-body-takes-the-steps-of-a-get)).
+- A credential whose kept answer is `invalid` is refused by the Bastion on every route that reads one, the registry's version check, token
+  service and catalog included: `401 invalid_token` with the route's challenge, no request, no further failure, also during the timeout. One
+  stale token that a client repeats is one failure per answer period
+  ([Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too)).
 - During the timeout, a request with a credential for which the Bastion has no usable answer answers `429 auth_timeout` with
   `Retry-After` and is not sent to the main installation; a credential with a usable answer keeps working, so colleagues behind
   one address are not cut off ([Q-BAS-36](#q-bas-36--a-failed-authentication-timeout-refuses-unverified-credentials-only));
@@ -2555,6 +2571,10 @@ Acceptance criteria:
   well-formed unknown token of the same address is `429 auth_timeout` without a request.
 - Unit (`TestR_BAS_036_ACredentialAReadWithABodyShowsInvalidIsAFailedAuthentication`, 0.03 s): npm's audit, the token form and a `GET`
   count a rejected credential once and refuse its next use without a request; `insufficient_scope`, a `429` and a `503` count nothing.
+- Unit, the core routes `/v2/`, `/v2/_token` and `/v2/_catalog`: a rejected credential costs one request and one failure, its repeats by `GET`
+  and `HEAD` none, in the timeout too (`TestR_BAS_036_ARejectedCredentialIsRefusedOnTheRegistrysCoreRoutes`); the token form and the `GET`
+  of one sign-in are one failure (`TestR_BAS_036_TheTwoFormsOfASignInAreOneFailedAuthentication`); after 25 repeats of one stale token a
+  colleague's unseen token is served (`TestR_BAS_036_OneStaleTokenDoesNotPutItsAddressIntoTheTimeout`, the guard at its defaults).
 
 ### R-BAS-037 · Blocking of flooding addresses and the shared block list
 Priority: **MVP** · Covers: quader-only
@@ -3727,6 +3747,10 @@ repository ([Q-BAS-165](#q-bas-165--the-registry-root-is-a-path-family-of-the-ba
 - **The version check.** Without a credential the Bastion answers it itself, `401` with `WWW-Authenticate: Bearer
   realm="<base>/v2/_token",service="<host>"` of its own base URL, because the main installation answers every version check without a
   credential so (Q-OCI-20), whatever is `public`; with a credential it is forwarded and `pass`.
+- **A rejected credential.** The version check, the token service and the catalog forward a credential unless its kept answer is `invalid`;
+  such a one gets the Bastion's own `401` for the answer period, as on every read (R-BAS-036,
+  [Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too)).
+  A rejected registry token says nothing about the Quader token the client signs in with next: each has a key of its own.
 - **The token service** ([Q-BAS-166](#q-bas-166--the-token-service-at-a-bastion-is-the-main-installations-reached-by-a-forward)). `GET`
   and `POST /v2/_token` are forwarded with the caller's credential to the main installation's token service, which issues the registry
   token (R-OCI-004, R-OCI-005); the answer is `pass`, never kept and never collapsed, and its body is never logged. The token service
@@ -3775,7 +3799,8 @@ Acceptance criteria:
   Bastion's host and the API version header, and `maintest` records no request; with a token it is forwarded; `GET /v2/_token?…` with
   Basic credentials is forwarded with the header, its `200` body reaches the client and is not in the cache, the shared store or the
   request log; `GET /v2/web/docker` and `/v2/%77eb/docker/app/manifests/1` answer `404` `NAME_UNKNOWN` without a request
-  (`TestR_BAS_051_TheRegistryRootIsAPathFamilyOfTheBastion`).
+  (`TestR_BAS_051_TheRegistryRootIsAPathFamilyOfTheBastion`). A valid token is forwarded each time, also after a `429` or a `503`
+  (`TestR_BAS_051_AUsableCredentialIsForwardedOnTheRegistrysCoreRoutes`).
 - Unit (`internal/bastionmain`): `forwardablePath` admits `/v2/web/docker/app/manifests/1`, `/v2/_token` and `/v2/` and still refuses
   `/api/%76%31/tokens`; the probe of `POST /v2/_token` answers `403` (since interface version 8, a probe of a read route is refused) and the probe of `POST /v2/web/docker-local/app/blobs/uploads/`
   answers `403` `DENIED` in the distribution's shape whose message is the read-only sentence of R-BAS-099 row 1
@@ -10796,6 +10821,9 @@ is no token. A `401` is `invalid` whatever the principal was: the Bastion cannot
 **Rationale:** the contracts page named the stage and its place in the chain; where it lives was open. The development agent would
 revisit (b) if the recognition and the principal become one value in a domain package.
 
+*Read on 2026-12-24 ([Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too)):* so `invalid`
+alone is no rejection; a throttled address's `429` and an outage's `503` carry it too, and the status decides.
+
 **Applied in the spec:** R-BAS-013, R-BAS-008 (the counters); code: `internal/api/bastionmark`, `internal/httpserver/context.go`,
 `internal/httpserver/chain.go`, `internal/auth/stage.go`, `internal/app/wire_bastion.go`.
 
@@ -13008,6 +13036,9 @@ request is the anonymous caller. The Bastion records the subject of every marked
 | (a) The token service tells the marking the caller it accepted (`bastionmark.NoteCaller`); its refusal is a `401` and `invalid` like every other (chosen) | The subject is the token of the Basic password or the form's password, with its expiry | The marking states the truth about the credential the request carried, as on every other route | A call of the edge package of the marking from the token service |
 | (b) The chain's caller | `anonymous` on every token answer | Nothing to build | A false statement about a request that carried a credential; a Bastion that kept it as the credential's answer would serve a narrowed token as `anonymous` |
 | (c) No subject on a token answer | A marking without `Quader-Bastion-Subject` | No statement | The header is always written (`iface.Marking.Set`); an interface change |
+
+*Read on 2026-12-24 ([Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too)):* before its
+verdict, on its `429`, `503` and `405`, the token service states the chain's caller, `anonymous`; no reader acts on it.
 
 **Choice:** (a). **Applied in the spec:** R-BAS-013, R-BAS-051; code: `NoteCaller` in [mark.go](../../internal/api/bastionmark/mark.go),
 [token.go](../../internal/api/registry/token.go), `TestR_BAS_051_TheTokenServiceAndTheCatalogTellTheMarkingTheirKind`.
@@ -19235,6 +19266,62 @@ because a refusal's status may differ between a `POST` and a `GET`. Two details 
 
 **Applied in the spec:** R-BAS-036, R-BAS-095, R-BAS-096.
 
+### Q-BAS-599 · A rejected credential is refused on the registry's core routes too
+
+Status: **Decided by the development agent** on 2026-12-24 (SRF-BASTIONCORE-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-013, R-BAS-020, R-BAS-036, R-BAS-051; it follows [Q-BAS-598](#q-bas-598--a-read-with-a-body-takes-the-steps-of-a-get).
+`GET` and `HEAD` of `/v2/`, `/v2/_token` and `/v2/_catalog` forwarded a credential whose kept answer is `invalid` every time, in the
+timeout too, and counted each repeat. One stale token in a client's credential store put its address into the timeout, and a colleague
+behind it whose token the Bastion had not seen got `429`.
+
+*What a core route does with a credential whose kept answer is `invalid`:*
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse it at the Bastion, as every read does (chosen) | One request and one failure per answer period on every route; the client reads the status and challenge of the first answer; `GET` and `POST` of the token service agree | A token that becomes valid again (its owner is enabled) waits up to `bastion.answers.period` at a `GET` sign-in too, as on every read |
+| (b) Forward it, but hold it to the timeout | A sign-in repairs at once | The first 20 repeats still count, so the colleague is still cut off |
+| (c) Forward it and count it once per period | As (b), and nobody is cut off | One request per attempt; a third behaviour of one state, for registry clients only |
+| (d) Document it | No code | The refusal of the token form stays bypassed by a client's own `GET` after it |
+
+*Where the step stands:*
+
+| Option | For | Against |
+|---|---|---|
+| (a) In `ServeHTTP`, for every `GET` and `HEAD` before it branches (chosen) | One place, the order `write` has; a later core route cannot leave it out | One condition more there |
+| (b) In `core` | The smallest change | Two places for a `GET`, which is how this was missed |
+
+*Whether the main installation's marking changes, which states `invalid` on a `429` and a `503` too:*
+
+| Option | For | Against |
+|---|---|---|
+| (a) No: the subject names the accepted caller, the status is the verdict (chosen) | What the link route does (R-BAS-139); nothing changes on the wire | `invalid` means rejected only together with the status |
+| (b) No header when nothing was decided | The header states only what is known | A `401` without a credential stays `invalid` (H-442), so a reader needs the status anyway; an interface version for nothing anyone observes |
+| (c) A third value for "not decided" | Explicit | As (b), and an older Bastion refuses the marking |
+| (d) `invalid` instead of `anonymous` before the token service's verdict | The routes agree | More of what no reader acts on |
+
+**Choice:** (a) in each of the three. The owner's rule is that widening a right may take the period
+([Q-BAS-8](#q-bas-8--answers-are-kept-for-a-period-and-a-revocation-feed-drops-them-within-seconds)), and R-BAS-020 gives a refused caller one
+request per period; no decision exempted the core routes. No artifact is refused that was served. While the main installation is
+unreachable the grace period extends a kept `invalid` like every answer.
+
+Measured once with real clients, a main installation and one Bastion replica as processes, all clients behind one address (2026-12-24)
+[V], requests forwarded to the main installation:
+
+| Step | Before | With (a) |
+|---|---|---|
+| Docker 29.9.3, sign-in with a revoked token, twice | 1, 1 | 1, 0 |
+| Podman 5.8.9, the same token, twice, then 25 times | 1, 1, 25 | 0, 0, 0 |
+| A colleague's valid token: sign-in and pull with both clients | refused, `429 auth_timeout` | signed in and pulled |
+| Helm 4.3.2, which sends the form and then the `GET`, on a new replica, twice | 2, 1 | 1, 0 |
+
+What is left: first uses of one rejected token that run at the same time are each forwarded and counted
+([H-5039](../security/bastion.md#h-5039--first-uses-of-one-rejected-token-at-the-same-time-count-one-failure-each)).
+
+**Applied in the spec:** R-BAS-013, R-BAS-036, R-BAS-051, H-442; notes at Q-BAS-71 and Q-BAS-187; code: `ServeHTTP` in
+[request.go](../../internal/bastion/engine/request.go), `stepKeptInvalid` in [readflow.go](../../internal/bastion/engine/readflow.go).
+
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 
 Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects.
@@ -19498,8 +19585,9 @@ Stage: R-BAS-013, `Quader-Bastion-Subject` on a `401`. Subject: the Bastion's pi
 
 Live on every `401` of a recognized request. The header cannot tell a rejected credential from an anonymous caller who must
 sign in (a repository that requires authentication, anonymous access off): both are `invalid`, because the Bastion has no use for
-the credential either way. A Bastion that counted `invalid` subjects as failed authentications would count the anonymous
-callers; the failed-authentication timeout of R-BAS-036 counts credentials the main installation rejected, which the Bastion
+the credential either way. The authentication stage's `429` and `503` state `invalid` as well, although no credential was checked
+(R-BAS-013); the Bastion takes only a `401` for a rejection. A Bastion that counted `invalid` subjects as failed authentications would
+count the anonymous callers; the failed-authentication timeout of R-BAS-036 counts credentials the main installation rejected, which the Bastion
 knows from the request it sent (a credential present) and not from this header. What makes it real: a change of the Bastion that
 reads the header for that count. Narrowed on 2026-11-22: a `401` whose challenge says `insufficient_scope`, the refusal of a registry
 token whose grant lacks the route's action, carries the subject the authentication stage accepted (R-BAS-052). Narrowed on 2026-12-03

@@ -2,10 +2,12 @@ package bastionmark
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/api/dispatch"
 	"github.com/guided-traffic/quader/internal/api/rawfiles"
@@ -30,11 +32,18 @@ func (n noTokens) Validate(context.Context, string) (token.Info, error) {
 	return token.Info{}, token.ErrUnknown
 }
 
+// refusingTokens is a token store that answers every lookup with err.
+type refusingTokens struct{ err error }
+
+func (r refusingTokens) Validate(context.Context, string) (token.Info, error) {
+	return token.Info{}, r.err
+}
+
 // realStageChain is the chain of the default endpoint with anonymous access off (the default), the real
 // authentication stage of internal/auth behind the Bastion's wrapper of the composition root
 // (v1.BastionRouteAuth), the Mark stage, and the real format dispatcher and raw file handler. The recognition is
-// a stand-in: the request is recognized as a forward of the Bastion edge-1.
-func realStageChain(t *testing.T) (http.Handler, *rig) {
+// a stand-in: the request is recognized as a forward of the Bastion edge-1. tokens is the token store.
+func realStageChain(t *testing.T, tokens token.Validator) (http.Handler, *rig) {
 	t.Helper()
 	r := &rig{t: t, shapes: &shapes{read: iface.ReadFull}, decider: &fakeDecider{}}
 	fs := []formats.Format{npm.New(), nuget.New()}
@@ -51,7 +60,7 @@ func realStageChain(t *testing.T) (http.Handler, *rig) {
 	router := httpserver.NewClientRouter()
 	d.Register(router)
 	rawfiles.New(rawfiles.Options{}).Register(router)
-	stage := auth.New(auth.Options{Tokens: noTokens{t}})
+	stage := auth.New(auth.Options{Tokens: tokens})
 	rules := auth.EndpointRules{Name: "default", Anonymous: false, TokenTypes: []token.Type{token.TypePAT, token.TypeSAT}}
 	credential := func(req *http.Request) (caller.Principal, error) {
 		res, err := stage.Authenticate(req, rules)
@@ -82,7 +91,7 @@ func realStageChain(t *testing.T) (http.Handler, *rig) {
 // credential reaches the route match and the backstop's 403 read_only, TestR_BAS_095_TheBackstopRefusesAForwardedWrite). No
 // handler runs and no decision is asked.
 func TestR_BAS_095_AForwardedWriteIsTheAuthenticationStagesAndThenTheBackstops(t *testing.T) {
-	h, r := realStageChain(t)
+	h, r := realStageChain(t, noTokens{t})
 	do := func(method, path, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
 		rec := httptest.NewRecorder()
@@ -105,5 +114,33 @@ func TestR_BAS_095_AForwardedWriteIsTheAuthenticationStagesAndThenTheBackstops(t
 	}
 	if len(r.shapes.asked) != 0 {
 		t.Fatalf("a decision was observed for a refused forward: %v", r.shapes.asked)
+	}
+}
+
+// TestR_BAS_013_TheAuthenticationStagesRefusalStatesInvalidAndTheStatusSaysWhy: the marking names the caller the main installation
+// accepted, so every refusal of the authentication stage states invalid; only the 401 rejects the credential, a throttled address's 429
+// and a failing token store's 503 say nothing about it.
+func TestR_BAS_013_TheAuthenticationStagesRefusalStatesInvalidAndTheStatusSaysWhy(t *testing.T) {
+	pat, err := token.Generate(token.TypePAT)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name   string
+		err    error
+		status int
+	}{
+		{"an unknown token", token.ErrUnknown, http.StatusUnauthorized},
+		{"a throttled address", &token.ThrottledError{RetryAfter: time.Minute}, http.StatusTooManyRequests},
+		{"a failing token store", errors.New("connection refused"), http.StatusServiceUnavailable},
+	} {
+		h, _ := realStageChain(t, refusingTokens{c.err})
+		req := httptest.NewRequest(http.MethodGet, "/api/npm/web/npm-all/lodash", nil)
+		req.Header.Set("Authorization", "Bearer "+pat)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != c.status || rec.Header().Get(iface.HeaderSubject) != "invalid" {
+			t.Errorf("%s: %d, subject %q, want %d and invalid", c.name, rec.Code, rec.Header().Get(iface.HeaderSubject), c.status)
+		}
 	}
 }

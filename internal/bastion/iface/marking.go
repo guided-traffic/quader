@@ -240,8 +240,13 @@ const (
 	SubjectAnonymous SubjectKind = "anonymous"
 	// SubjectAnonymousRefused: no credential and anonymous access off.
 	SubjectAnonymousRefused SubjectKind = "anonymous_refused"
-	// SubjectInvalid: malformed, unknown, expired, revoked or owner disabled; the
-	// main installation tells which to nobody (R-AUTH-002).
+	// SubjectInvalid: no caller was accepted. In the marking only the status says
+	// why: a 401 that is not insufficient_scope, on the link route the 404, rejects
+	// the credential (malformed, unknown, expired, revoked or owner disabled; the
+	// main installation tells which to nobody, R-AUTH-002), or asks a caller without
+	// one to sign in; any other status, a throttled address's 429 or an outage's 503,
+	// says nothing about the credential (R-BAS-013). A check answers it for a
+	// rejected credential only.
 	SubjectInvalid SubjectKind = "invalid"
 	// SubjectThrottled: the address is in the failed-credential throttle's
 	// throttled mode and the credential is not exempt (R-AUTH-038), or the

@@ -88,8 +88,10 @@ type state struct {
 	// ctx is the request's context, for the subject's limits (Options.Limits).
 	ctx context.Context
 
-	mu      sync.Mutex
-	subject iface.Subject // invalid until the authentication stage accepted a credential
+	mu sync.Mutex
+	// subject is the caller the main installation accepted: invalid until the authentication stage accepts one, so also on the
+	// stage's 429 and 503, which are no verdict on the credential (R-BAS-013).
+	subject iface.Subject
 	// grant is the grant of a registry token (R-OCI-005), nil for every other credential: a ceiling the decision point does
 	// not see, so the read shape is capped at partial (R-BAS-052, Q-BAS-167) and a package shape is full only on an image
 	// the grant holds pull on (R-BAS-082).
@@ -142,8 +144,9 @@ func (s *state) noteCaller(p caller.Principal) {
 // authenticates the credential of its request itself and not the chain's authentication stage: the registry's token
 // service, which presents the Basic credential or the form's password of a token request to the stage on its own
 // (R-OCI-004, R-BAS-051). The marking then states that caller (Q-BAS-187), as it states the caller the chain's stage
-// accepted on every other route; a refusal of the token service is a 401 and invalid like every other. It is a no-op on a
-// request that is no recognized Bastion request.
+// accepted on every other route; a refusal of the token service is a 401 and invalid like every other. Before its verdict, on its
+// 429, 503 and 405, the caller the chain's stage noted stands: the anonymous one. It is a no-op on a request that is no recognized
+// Bastion request.
 func NoteCaller(ctx context.Context, p caller.Principal) {
 	if o, ok := bastionmain.ObserverFrom(ctx).(*observer); ok {
 		o.st.noteCaller(p)

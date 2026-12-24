@@ -187,7 +187,7 @@ func (e *engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			e.versionChallenge(q)
 			return
 		}
-		if !e.stepCredentials(q) || !e.stepBudget(q) {
+		if !e.stepCredentials(q) || !e.stepBudget(q) || !e.stepKeptInvalid(q) {
 			return
 		}
 		if q.core != "" {
@@ -210,7 +210,7 @@ func (e *engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // core answers a read of a core route of the registry root (R-BAS-051): an anonymous token request and the anonymous catalog at the
 // Bastion itself (R-BAS-094, R-BAS-099 row 14), an anonymous HEAD of the token service with the token service's own 405, every other
-// one forwarded.
+// one forwarded. A credential whose kept answer is invalid never comes here (stepKeptInvalid).
 func (e *engine) core(q *rq) {
 	switch {
 	case anonymousTokenRequest(q):
