@@ -22589,10 +22589,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-104 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+106 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 104 questions</summary>
+<summary>Q-RPM: 106 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22700,6 +22700,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-208](spec/formats/rpm.md#q-rpm-208--an-uploaded-packages-architecture-is-of-letters-digits-and-underscores) | An uploaded package's architecture is of letters, digits and underscores | Decided by the development agent on 2026-12-23 | (a) Letters, digits and `_`, else `422` `rpm_malformed`. | — |
 | [Q-RPM-209](spec/formats/rpm.md#q-rpm-209--what-the-rows-of-a-primary-keep-is-bounded-by-their-sum) | What the rows of a `primary` keep is bounded by their sum | Decided by the development agent on 2026-12-23 | (a). | — |
 | [Q-RPM-210](spec/formats/rpm.md#q-rpm-210--a-modules-file-is-read-one-bounded-document-at-a-time) | A modules file is read one bounded document at a time | Decided by the development agent on 2026-12-23 | (a). | — |
+| [Q-RPM-212](spec/formats/rpm.md#q-rpm-212--a-repository-whose-metadata-send-its-clients-to-another-server-is-refused) | A repository whose metadata send its clients to another server is refused | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-RPM-213](spec/formats/rpm.md#q-rpm-213--a-metadata-file-is-examined-by-a-scan-for-the-one-element-while-it-is-fetched) | A metadata file is examined by a scan for the one element, while it is fetched | Decided by the development agent on 2026-12-24 | (a). | — |
 
 </details>
 

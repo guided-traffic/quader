@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata xmlns="http://linux.duke.edu/metadata/common" xmlns:rpm="http://linux.duke.edu/metadata/rpm" packages="1">
+<package type="rpm">
+  <name>quader-hello</name>
+  <arch>noarch</arch>
+  <version epoch="2" ver="1.0" rel="1"/>
+  <checksum type="sha256" pkgid="YES">c508404cb5a536bf19161997f407a843623c193fa730cf5291d7e453761ae932</checksum>
+  <summary>Says hello &amp; means it &lt;really&gt;</summary>
+  <description>A package file of the reader test of Quader.
+It says "hello" &amp; keeps &lt;angle brackets&gt; and Grüße.</description>
+  <packager>Quader test archive &lt;rpmstub@quader.invalid&gt;</packager>
+  <url>https://quader.invalid/hello</url>
+  <time file="1767225600" build="1767225600"/>
+  <size package="9425" installed="68" archive="872"/>
+  <location xml:base="https://packages.quader.invalid/el10/" href="quader-hello-1.0-1.noarch.rpm"/>
+  <format>
+    <rpm:license>Apache-2.0</rpm:license>
+    <rpm:vendor>Quader test archive</rpm:vendor>
+    <rpm:group>Unspecified</rpm:group>
+    <rpm:buildhost>build.quader.invalid</rpm:buildhost>
+    <rpm:sourcerpm>quader-hello-1.0-1.src.rpm</rpm:sourcerpm>
+    <rpm:header-range start="4504" end="9205"/>
+    <rpm:provides>
+      <rpm:entry name="config(quader-hello)" flags="EQ" epoch="2" ver="1.0" rel="1"/>
+      <rpm:entry name="quader-greeter" flags="EQ" epoch="0" ver="1.0"/>
+      <rpm:entry name="quader-hello" flags="EQ" epoch="2" ver="1.0" rel="1"/>
+    </rpm:provides>
+    <rpm:requires>
+      <rpm:entry name="/bin/sh" pre="1"/>
+      <rpm:entry name="/usr/bin/sh"/>
+      <rpm:entry name="/usr/sbin/useradd" pre="1"/>
+      <rpm:entry name="bash" flags="GE" epoch="0" ver="4.0"/>
+    </rpm:requires>
+    <rpm:conflicts>
+      <rpm:entry name="quader-hello-old" flags="LT" epoch="0" ver="1.0"/>
+    </rpm:conflicts>
+    <rpm:obsoletes>
+      <rpm:entry name="quader-hello-legacy" flags="LE" epoch="0" ver="0.9"/>
+    </rpm:obsoletes>
+    <rpm:suggests>
+      <rpm:entry name="bash-completion"/>
+    </rpm:suggests>
+    <rpm:enhances>
+      <rpm:entry name="quader-shell" flags="GE" epoch="0" ver="2"/>
+    </rpm:enhances>
+    <rpm:recommends>
+      <rpm:entry name="quader-docs"/>
+    </rpm:recommends>
+    <rpm:supplements>
+      <rpm:entry name="quader-tools"/>
+    </rpm:supplements>
+    <file>/etc/quader-hello.conf</file>
+    <file type="dir">/etc/quader-hello.d</file>
+    <file>/usr/bin/qh</file>
+    <file>/usr/bin/quader-hello</file>
+  </format>
+</package>
+</metadata>

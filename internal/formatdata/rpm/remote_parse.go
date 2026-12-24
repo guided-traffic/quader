@@ -187,8 +187,8 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 		return 0, 0, err
 	}
 	prim, ok := md.Find("primary")
-	if !ok || prim.LocationBase != "" || !repodata.RelativePath(prim.Location) {
-		return 0, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The repomd.xml of "+rootName(r.Root)+" names no primary below its root.")
+	if !ok {
+		return 0, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The repomd.xml of "+rootName(r.Root)+" names no primary.")
 	}
 	loc := under(r.Root, prim.Location)
 	body, found, err := read(ctx, up, loc, maxPrimaryDownload)
@@ -260,15 +260,15 @@ func (s *Store) ReadRemoteRoot(ctx context.Context, up discover.Upstream, repoID
 	return true, size, nil
 }
 
-// remoteRow is the row of a package of a root's primary; ok is false for one the remote cannot hold to its checksum: a location below
-// another base (xml:base) or a checksum of another type than SHA-1, SHA-256 and SHA-512.
+// remoteRow is the row of a package of a root's primary; ok is false for one the remote cannot hold to its checksum, one of another type
+// than SHA-1, SHA-256 and SHA-512.
 func remoteRow(root string, pr repodata.PackageRow) (rows.RemotePackage, bool) {
 	typ := pr.ChecksumType
 	if typ == "sha" {
 		typ = "sha1"
 	}
 	sum, err := hex.DecodeString(pr.Checksum)
-	if err != nil || pr.LocationBase != "" || !repodata.RelativePath(pr.Location) {
+	if err != nil {
 		return rows.RemotePackage{}, false
 	}
 	switch {

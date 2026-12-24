@@ -233,7 +233,7 @@ is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `in
 | `ollama` | a manifest by digest: it reads | a blob: a list's child reads | – |
 | `pub` | an archive: identity | – | – |
 | `pypi` | – | a wheel or an sdist: read, nothing refused | – |
-| `rpm` | – | – (no hook; the rows' checksum) | until the parse ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)) |
+| `rpm` | a metadata file whose name carries no digest: names no other server | a metadata file whose name carries its digest: names no other server | a package until the parse ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)); a zchunk list ([H-4987](../spec/formats/rpm.md#h-4987--a-zchunk-list-of-packages-is-passed-on-unexamined)) |
 | `rubygems` | – | a `.gem`: its specification against its path | – |
 | `terraform` | a provider zip, a module archive: checked as an upload | – | – |
 | `vsx` | – | a `.vsix`: identity and Open VSX's signature | – |

@@ -350,6 +350,8 @@ func (vb *virtualBuild) repoMD(ctx context.Context, m VirtualMember, root string
 			return nil, nil, false, x.Store.MarkRemoteRootAbsent(ctx, m.ID, root)
 		case errs.KindOf(err) == errs.NotFound:
 			return nil, nil, false, nil // an offline remote that stores no snapshot of the root contributes nothing (Q-RPM-202)
+		case errors.Is(err, repodata.ErrInvalid):
+			return nil, nil, false, &memberError{reason: ReasonMemberInvalid, member: m.Name, err: err}
 		}
 		return nil, nil, false, &memberError{reason: ReasonMemberUnavailable, member: m.Name, err: err}
 	}
@@ -386,9 +388,6 @@ func (vb *virtualBuild) readLocal(ctx context.Context, m VirtualMember, path str
 // its engine, held to the checksum repomd.xml names (R-RPM-021).
 func (vb *virtualBuild) data(ctx context.Context, root string, in memberInput, d repodata.UpstreamData) (io.Reader, error) {
 	bad := func(err error) error { return &memberError{reason: ReasonMemberInvalid, member: in.m.Name, err: err} }
-	if d.LocationBase != "" || !repodata.RelativePath(d.Location) {
-		return nil, bad(fmt.Errorf("the %s of %s lies below another base", d.Type, rootName(root)))
-	}
 	path := build.Under(root, d.Location)
 	var body []byte
 	if in.local() {
@@ -403,6 +402,8 @@ func (vb *virtualBuild) data(ctx context.Context, root string, in memberInput, d
 	} else {
 		b, found, err := vb.x.Remote.Read(ctx, in.up, path, maxPrimaryDownload)
 		switch {
+		case errors.Is(err, repodata.ErrInvalid):
+			return nil, bad(err) // the remote refused the file (Q-RPM-212): asking again ends the same
 		case err != nil:
 			return nil, &memberError{reason: ReasonMemberUnavailable, member: in.m.Name, err: err}
 		case !found:
@@ -456,9 +457,6 @@ func (vb *virtualBuild) merge(ctx context.Context, root string, inputs []memberI
 		_, err = repodata.ReadPrimary(r, vb.lim, func(p repodata.PackageRow) error {
 			if kept += p.KeptBytes(); kept > vb.lim.KeptBytes {
 				return nil // nothing more is kept; the read goes on, so that a member that passes the bound by itself is named
-			}
-			if !in.local() && p.LocationBase != "" {
-				return nil // a remote holds no package below another base (R-RPM-016)
 			}
 			keep, err := vb.keeps(ctx, in.m, p.Name, p.EVR.String())
 			if err != nil {

@@ -71,6 +71,8 @@ func TestR_RPM_016_UpstreamRepoMDIsChecked(t *testing.T) {
 		"a location with a host": data("primary", "sha256", sha, "https://example.com/x.xml.gz"),
 		"md5":                    data("primary", "md5", strings.Repeat("a", 32), "repodata/x.xml.gz"),
 		"a short checksum":       data("primary", "sha256", "abc", "repodata/x.xml.gz"),
+		"two locations":          strings.Replace(data("primary", "sha256", sha, "repodata/a.xml.gz"), "</data>", `<location href="repodata/b.xml.gz"/></data>`, 1),
+		"no location":            strings.Replace(data("primary", "sha256", sha, "repodata/a.xml.gz"), "location", "place", 1),
 		"a type twice":           data("primary", "sha256", sha, "repodata/a.xml.gz") + data("primary", "sha256", sha, "repodata/b.xml.gz"),
 	} {
 		if _, err := repodata.ReadRepoMD(doc(body), docLimits()); !errors.Is(err, repodata.ErrInvalid) {
@@ -163,6 +165,7 @@ func TestR_RPM_016_ReadPrimaryBounds(t *testing.T) {
 		"an internal subset":                 `<!DOCTYPE metadata [<!ENTITY a "b">]>` + primaryOf(pkg("a", "")),
 		"a namespace inside a package":       primaryOf(pkg("a", `<format xmlns:x="urn:x"/>`)),
 		"another prefix for rpm":             strings.Replace(primaryOf(pkg("a", "")), "xmlns:rpm", "xmlns:r", 1),
+		"a location with a base":             strings.Replace(primaryOf(pkg("a", "")), `<location `, `<location xml:base="https://mirror.test/" `, 1),
 		"another root":                       `<filelists xmlns="http://linux.duke.edu/metadata/filelists"/>`,
 		"a location outside the root":        strings.Replace(primaryOf(pkg("a", "")), `href="a/a.rpm"`, `href="../a.rpm"`, 1),
 		"an invalid name":                    primaryOf(pkg("-a", "")),

@@ -42,8 +42,8 @@ metadata_expire=300
 | `skip_if_unavailable=0` | dnf5 would otherwise skip a failing repository and report "No match for argument" |
 | `metadata_expire=300` | a new package is seen within five minutes |
 
-When the repository's key changes, clients fetch the key file again before the new key is promoted. While a next key is announced,
-**Signing keys** shows the command; **Promote** says for how many days it was announced.
+Clients fetch the key file again before a new key is promoted. While it is announced, **Signing keys** shows the command, and
+**Promote** says for how many days.
 
 ![Signing keys of a local RPM repository during a rotation: the command that fetches the key file again, the primary key and the announced next key](../shots/rpm-signing-keys.light.webp)
 
@@ -64,9 +64,11 @@ What the stage **Signature** of **Test connection** says of a remote that is no 
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
-Where the upstream signs with a key Quader ships for a well-known registry, the stage offers that key and says so: "Quader ships this
-key for the well-known registry openSUSE." Quader prefers it to the key the upstream publishes beside the signature, since it was
-checked when Quader took it; openSUSE's own file holds an expired copy.
+Where Quader ships the upstream's key for a well-known registry, the stage offers it and says so: "Quader ships this key for the
+well-known registry openSUSE." It is preferred to the key published beside the signature: Quader checked it; openSUSE's own file holds
+an expired copy.
+
+A remote answers `502` for metadata that send dnf to another server for packages, as `createrepo_c --baseurl` writes them.
 
 A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched a folder's
 metadata: **Test the connection** runs the test that offers the key, **Enter the keys yourself** opens the field.

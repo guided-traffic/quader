@@ -10,6 +10,8 @@ import (
 	"hash"
 	"io"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 
@@ -31,6 +33,7 @@ import (
 //	                                        stored one; a changed repomd.xml enqueues rpm-remote-parse
 //	GET <root>/repodata/<sha256>-<type>.<ext> ─▶ an artifact, held to the SHA-256 its name carries and to the checksum the snapshot names
 //	GET <root>/repodata/<other>               ─▶ a document of the period, held to the checksum the snapshot names (PrepareFill)
+//	                                             both refused when they send a client to another server (remote_addresses.go)
 //	GET <path>/<file>.rpm                     ─▶ an artifact, held to the checksum the parsed rows name (BeforeArtifact); one no row
 //	                                             names yet is checked by the parse that names it (internal/formatdata/rpm)
 //	GET any other file (.treeinfo, a key file, comps.xml) ─▶ a document of the period
@@ -111,29 +114,29 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 
 // PrepareFill holds a metadata file whose name carries no digest to the checksum the root's snapshot names for it (R-RPM-016): an older
 // upstream's repodata/primary.xml.gz is a document of the period, and a fetched copy that is not the file the stored repomd.xml names
-// is not stored (502 upstream_integrity_mismatch). A file the snapshot does not name, and every other document, is stored as it came;
-// repomd.xml and its signature are checked when the snapshot takes them (remote_snapshot.go).
+// is not stored (502 upstream_integrity_mismatch). It then examines the file as InspectFill does one whose name carries its digest
+// (checkAddresses). Every document outside repodata/ is stored as it came; repomd.xml and its signature are checked when the snapshot
+// takes them (remote_snapshot.go).
 func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	rp, ok := parsePath(p.Path)
-	if !ok || !isMetadataFile(rp) || hashedName(rp.file) || rc.Repo == nil {
+	if !ok || !isMetadataFile(rp) || hashedName(rp.file) {
 		return formats.Prepared{}, nil
 	}
-	st, err := remotePortOf(rc.Data)
+	entries, err := snapshotEntries(ctx, rc, rp)
 	if err != nil {
 		return formats.Prepared{}, err
 	}
-	want, found, err := snapshotChecksum(ctx, st, rc.Repo.NumericID(), rp)
-	if err != nil || !found {
-		return formats.Prepared{}, err
+	if len(entries) > 0 {
+		want := checksumOf(entries[0])
+		h := want.hash()
+		if _, err := io.Copy(h, io.NewSectionReader(body, 0, size)); err != nil {
+			return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "The fetched document cannot be read.", errs.WithCause(err))
+		}
+		if hex.EncodeToString(h.Sum(nil)) != want.sum {
+			return formats.Prepared{}, digestMismatch(p.Path)
+		}
 	}
-	h := want.hash()
-	if _, err := io.Copy(h, io.NewSectionReader(body, 0, size)); err != nil {
-		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "The fetched document cannot be read.", errs.WithCause(err))
-	}
-	if hex.EncodeToString(h.Sum(nil)) != want.sum {
-		return formats.Prepared{}, digestMismatch(p.Path)
-	}
-	return formats.Prepared{}, nil
+	return formats.Prepared{}, checkAddresses(ctx, p.Path, entries, io.NewSectionReader(body, 0, size))
 }
 
 // digestMismatch is the 502 of a metadata file that is not the one the root's snapshot names (R-RPM-016).
@@ -142,29 +145,48 @@ func digestMismatch(p string) error {
 		"The upstream's "+p+" is not the file its root's repomd.xml names; it is not stored.")
 }
 
-// snapshotChecksum is the checksum the stored snapshot of a metadata file's root names for it; found is false when the root has no
-// snapshot or its repomd.xml does not name the file.
-func snapshotChecksum(ctx context.Context, st RemoteStore, repoID int64, rp rpmPath) (checksum, bool, error) {
+// snapshotEntries are the data elements of the stored snapshot of a metadata file's root that name the file, by the adapter's context:
+// none without a repository.
+func snapshotEntries(ctx context.Context, rc formats.RemoteContext, rp rpmPath) ([]repodata.UpstreamData, error) {
+	if rc.Repo == nil {
+		return nil, nil
+	}
+	st, err := remotePortOf(rc.Data)
+	if err != nil {
+		return nil, err
+	}
+	return entriesOf(ctx, st, rc.Repo.NumericID(), rp)
+}
+
+// entriesOf are the data elements of a root's stored snapshot that name the file, none when the root has no snapshot.
+func entriesOf(ctx context.Context, st RemoteStore, repoID int64, rp rpmPath) ([]repodata.UpstreamData, error) {
 	snap, found, err := st.RemoteRoot(ctx, nil, repoID, rp.root)
 	if err != nil || !found {
-		return checksum{}, false, err
+		return nil, err
 	}
 	md, err := readRepoMD(snap.RepoMD)
 	if err != nil {
-		return checksum{}, false, nil //nolint:nilerr // a stored snapshot always read; one that does not names nothing
+		return nil, nil //nolint:nilerr // a stored snapshot always read; one that does not names nothing
 	}
 	rel := DirRepodata + "/" + rp.file
-	for _, d := range md.Data {
-		if d.Location == rel && d.LocationBase == "" {
-			return checksum{typ: d.ChecksumType, sum: d.Checksum}, true, nil
-		}
-	}
-	return checksum{}, false, nil
+	return slices.DeleteFunc(md.Data, func(d repodata.UpstreamData) bool { return d.Location != rel }), nil
 }
 
-// readRepoMD reads an upstream's repomd.xml within the format's document bound.
+// readRepoMD reads an upstream's repomd.xml within the format's document bound. Every location is a file directly in the root's
+// repodata/ that is neither repomd.xml nor its signature or key: a client reads a list of packages wherever repomd.xml says it lies, and
+// a remote examines the metadata files alone (Q-RPM-212).
 func readRepoMD(doc []byte) (*repodata.UpstreamRepoMD, error) {
-	return repodata.ReadRepoMD(doc, New().Descriptor().Limits)
+	md, err := repodata.ReadRepoMD(doc, New().Descriptor().Limits)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range md.Data {
+		if rp, ok := parsePath(d.Location); !ok || rp.root != "" || !isMetadataFile(rp) {
+			return nil, &repodata.Error{File: RepoMD, Rule: "the location " + strconv.Quote(truncate(d.Location, 200)) + " of " +
+				strconv.Quote(truncate(d.Type, 64)) + " is no metadata file of its " + DirRepodata + "/"}
+		}
+	}
+	return md, nil
 }
 
 // OnFill records nothing: a remote's snapshot is taken by its handler, and its rows by the parse (R-RPM-016).
@@ -208,12 +230,12 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 		} else {
 			d.SHA256 = sum
 		}
-		want, found, err := snapshotChecksum(ctx, st, repoID, rp)
+		entries, err := entriesOf(ctx, st, repoID, rp)
 		if err != nil {
 			return formats.Digests{}, err
 		}
-		if found {
-			want.into(&d)
+		if len(entries) > 0 {
+			checksumOf(entries[0]).into(&d)
 		}
 	case rp.kind == kindPackage:
 		rs, err := st.RemotePackageAt(ctx, nil, repoID, p.Path)
@@ -229,6 +251,10 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 
 // checksum is a checksum a repomd.xml or a primary names: its type as the metadata write it and its hex.
 type checksum struct{ typ, sum string }
+
+func checksumOf(d repodata.UpstreamData) checksum {
+	return checksum{typ: d.ChecksumType, sum: d.Checksum}
+}
 
 // hash is the hash of the checksum's type, one of SHA-1 and SHA-2 (repodata.ReadRepoMD takes no other).
 func (c checksum) hash() hash.Hash {

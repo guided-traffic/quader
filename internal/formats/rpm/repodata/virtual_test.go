@@ -95,22 +95,20 @@ func TestR_RPM_019_AMergedFileIsTheMembersElements(t *testing.T) {
 	}
 }
 
-// TestR_RPM_019_RelocateDropsTheBase: a location with an xml:base, as a remote's upstream may write, becomes one with the member path
-// alone; a location with content keeps it. A filelists element without a pkgid refuses the file. Microseconds.
-func TestR_RPM_019_RelocateDropsTheBase(t *testing.T) {
-	withBase := primaryOf(pkg("a", ""))
-	withBase = strings.Replace(withBase, `<location href="a/a.rpm"/>`, `<location xml:base="https://mirror.test/" href="a/a.rpm"/>`, 1)
+// TestR_RPM_019_RelocateKeepsTheMemberPathAlone: a location with another attribute becomes one with the member path alone; a location with content keeps it. A filelists element without a pkgid refuses the file. Microseconds.
+func TestR_RPM_019_RelocateKeepsTheMemberPathAlone(t *testing.T) {
+	more := strings.Replace(primaryOf(pkg("a", "")), `<location href="a/a.rpm"/>`, `<location xml:base="" href="a/a.rpm" x="y"/>`, 1)
 	open := strings.Replace(primaryOf(pkg("b", "")), `<location href="a/b.rpm"/>`, `<location href="a/b.rpm"></location>`, 1)
 	for doc, want := range map[string]string{
-		withBase: `<location href="members/m/a/a.rpm"/>`,
-		open:     `<location href="members/m/a/b.rpm"></location>`,
+		more: `<location href="members/m/a/a.rpm"/>`,
+		open: `<location href="members/m/a/b.rpm"></location>`,
 	} {
 		rows, err := readRows(t, strings.NewReader(doc), repodata.DefaultLimits())
 		if err != nil || len(rows) != 1 {
 			t.Fatalf("%d rows, %v", len(rows), err)
 		}
 		got := string(repodata.Relocate(rows[0].Raw, rows[0].LocationSpan, "members/m/"+rows[0].Location))
-		if !strings.Contains(got, want) || strings.Contains(got, "xml:base") {
+		if !strings.Contains(got, want) || strings.Contains(got, `x="y"`) {
 			t.Errorf("relocated:\n%s\nwant %s", got, want)
 		}
 	}

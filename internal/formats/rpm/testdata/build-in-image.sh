@@ -1,7 +1,8 @@
 #!/bin/sh
 # The part of make-fixtures.sh that runs inside the Fedora image: a spec with an epoch, every kind of dependency, a configuration file,
 # a directory, a ghost, a link and twelve changelog entries, built by rpmbuild into a noarch package and its source package; the
-# repository createrepo_c makes of the two; the metadata decompressed as goldens; rpm -qp's values of each.
+# repository createrepo_c makes of the two; the metadata decompressed as goldens; the primary it writes with --baseurl; rpm -qp's values
+# of each.
 set -eu
 dnf install -y -q rpm-build createrepo_c zstd >/dev/null
 top=/tmp/rpmbuild
@@ -101,6 +102,12 @@ cp $repo/repodata/repomd.xml /out/createrepo/repomd.xml
 for t in primary filelists other; do
   zstd -dcq $repo/repodata/*-$t.xml.zst > /out/createrepo/$t.xml
 done
+# The primary of a repository whose packages lie on another server (R-RPM-016): each location has an xml:base.
+elsewhere=/tmp/elsewhere
+mkdir -p $elsewhere
+cp -p $repo/quader-hello-1.0-1.noarch.rpm $elsewhere/
+createrepo_c --quiet --baseurl https://packages.quader.invalid/el10/ --revision 1767225600 --set-timestamp-to-revision $elsewhere
+zstd -dcq $elsewhere/repodata/*-primary.xml.zst > /out/createrepo/primary-baseurl.xml
 qf='name=%{NAME}\nepoch=%{EPOCHNUM}\nversion=%{VERSION}\nrelease=%{RELEASE}\narch=%{ARCH}\nsourcerpm=%{SOURCERPM}\nsummary=%{SUMMARY}\nlicense=%{LICENSE}\nvendor=%{VENDOR}\ngroup=%{GROUP}\npackager=%{PACKAGER}\nurl=%{URL}\nbuildhost=%{BUILDHOST}\nbuildtime=%{BUILDTIME}\nsize=%{LONGSIZE}\narchivesize=%{LONGARCHIVESIZE}\nsha256header=%{SHA256HEADER}\n[file=%{FILENAMES} %{FILEMODES:octal} %{FILEFLAGS}\n][require=%{REQUIRENAME} %{REQUIREFLAGS} %{REQUIREVERSION}\n][provide=%{PROVIDENAME} %{PROVIDEFLAGS} %{PROVIDEVERSION}\n][changelog=%{CHANGELOGTIME} %{CHANGELOGNAME}\n]'
 for f in quader-hello-1.0-1.noarch.rpm quader-hello-1.0-1.src.rpm; do
   rpm -qp --nosignature --nodigest --queryformat "$qf" $repo/$f > /out/createrepo/$f.query

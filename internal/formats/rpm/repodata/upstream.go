@@ -19,10 +19,10 @@ type UpstreamData struct {
 	// ChecksumType is the checksum's algorithm as repomd.xml names it ("sha256", "sha512", ...; "sha" is SHA-1).
 	ChecksumType, Checksum         string
 	OpenChecksumType, OpenChecksum string
-	// Location is the file's path below the root; LocationBase the xml:base of the location, if any.
-	Location, LocationBase string
-	Size, OpenSize         int64
-	Timestamp              int64
+	// Location is the file's path below the root.
+	Location       string
+	Size, OpenSize int64
+	Timestamp      int64
 }
 
 // UpstreamRepoMD is an upstream's repomd.xml.
@@ -61,9 +61,8 @@ type xmlRepoMD struct {
 			Type  string `xml:"type,attr"`
 			Value string `xml:",chardata"`
 		} `xml:"open-checksum"`
-		Location struct {
+		Locations []struct {
 			Href string `xml:"href,attr"`
-			Base string `xml:"http://www.w3.org/XML/1998/namespace base,attr"`
 		} `xml:"location"`
 		Timestamp string `xml:"timestamp"`
 		Size      string `xml:"size"`
@@ -72,10 +71,13 @@ type xmlRepoMD struct {
 }
 
 // ReadRepoMD reads an upstream's repomd.xml within lim's document bound (the format's MaxDocumentBytes, 16 MiB): no declaration,
-// no nesting past lim's depth, one data element per type, every location a relative path inside the root and every checksum one of
-// SHA-1 and SHA-2 in hex of its length (Q-RPM-38).
+// no nesting past lim's depth, one data element per type, one location each, a relative path inside the root without an xml:base
+// (Q-RPM-212), and every checksum one of SHA-1 and SHA-2 in hex of its length (Q-RPM-38).
 func ReadRepoMD(data []byte, lim untrusted.Limits) (*UpstreamRepoMD, error) {
 	const file = "repomd.xml"
+	if err := scanRepoMD(data, file); err != nil {
+		return nil, err
+	}
 	var doc xmlRepoMD
 	if err := untrusted.UnmarshalXML(data, lim, &doc); err != nil {
 		if untrusted.IsTooLarge(err) {
@@ -89,12 +91,15 @@ func ReadRepoMD(data []byte, lim untrusted.Limits) (*UpstreamRepoMD, error) {
 		u := UpstreamData{
 			Type: d.Type, ChecksumType: d.Checksum.Type, Checksum: strings.ToLower(strings.TrimSpace(d.Checksum.Value)),
 			OpenChecksumType: d.OpenChecksum.Type, OpenChecksum: strings.ToLower(strings.TrimSpace(d.OpenChecksum.Value)),
-			Location: d.Location.Href, LocationBase: d.Location.Base,
 		}
 		if u.Type == "" || seen[u.Type] {
 			return nil, invalid(file, "a data element without a type or a type twice: %q", u.Type)
 		}
 		seen[u.Type] = true
+		if len(d.Locations) != 1 {
+			return nil, invalid(file, "%s has %d locations, not one", u.Type, len(d.Locations))
+		}
+		u.Location = d.Locations[0].Href
 		if !RelativePath(u.Location) {
 			return nil, invalid(file, "the location %q of %s is not a path inside the root", u.Location, u.Type)
 		}
@@ -135,7 +140,7 @@ type PackageRow struct {
 	// ChecksumType and Checksum are the package's checksum; PkgID tells whether primary marks it as the package's id.
 	ChecksumType, Checksum string
 	Size                   int64
-	Location, LocationBase string
+	Location               string
 	// Raw is the package element as primary holds it; it is valid only during the callback. LocationSpan is where its location element's
 	// start tag lies in Raw, from its '<' to the byte after its '>' (Relocate).
 	Raw          []byte
@@ -148,11 +153,11 @@ const rowBytes = 256
 // KeptBytes is what a reader that keeps the row's values holds of it: the texts, and rowBytes.
 func (p PackageRow) KeptBytes() int64 {
 	return rowBytes + int64(len(p.Name)+len(p.Arch)+len(p.EVR.Epoch)+len(p.EVR.Version)+len(p.EVR.Release)+
-		len(p.ChecksumType)+len(p.Checksum)+len(p.Location)+len(p.LocationBase))
+		len(p.ChecksumType)+len(p.Checksum)+len(p.Location))
 }
 
 // Relocate returns a package element of primary whose location names href instead (R-RPM-019): the start tag of its location becomes
-// one with href alone, an xml:base and any other attribute dropped, and every other byte stays as the member served it (Q-RPM-38).
+// one with href alone, any other attribute dropped, and every other byte stays as the member served it (Q-RPM-38).
 func Relocate(raw []byte, span [2]int, href string) []byte {
 	from, to := span[0], span[1]
 	if from < 0 || to <= from || to > len(raw) {
@@ -174,8 +179,9 @@ func Relocate(raw []byte, span [2]int, href string) []byte {
 
 // ReadPrimary reads an upstream's decompressed primary element by element within lim and calls fn with each package, in the
 // file's order. A package without a valid name, a version, a known checksum or a location inside the root is refused, one that names an
-// element twice too, and so is the whole file: the remote keeps its previous rows (R-RPM-016). Whoever keeps the rows holds at most
-// lim.KeptBytes of them: the package that passes it refuses the file (Q-RPM-209). It returns the number of packages.
+// element twice or whose location has a base too (Q-RPM-212), and so is the whole file: the remote keeps its previous rows (R-RPM-016).
+// Whoever keeps the rows holds at most lim.KeptBytes of them: the package that passes it refuses the file (Q-RPM-209). It returns the
+// number of packages.
 func ReadPrimary(r io.Reader, lim Limits, fn func(PackageRow) error) (int, error) {
 	n, kept := 0, int64(0)
 	_, err := stream(r, rootSpec{
@@ -251,7 +257,12 @@ func (p *primaryRow) token(depth int, tok xml.Token) error {
 			}
 			p.row.Size = n
 		case "location":
-			p.row.Location, p.row.LocationBase = attr(t, "href"), attrNS(t, "http://www.w3.org/XML/1998/namespace", "base")
+			for _, a := range t.Attr {
+				if a.Name.Local == "base" && a.Value != "" {
+					return &ForeignAddress{File: "primary", Address: a.Value}
+				}
+			}
+			p.row.Location = attr(t, "href")
 		}
 	case xml.CharData:
 		if depth == 2 && (p.cur == "name" || p.cur == "arch" || p.cur == "checksum") {
@@ -301,7 +312,6 @@ func (p *primaryRow) done(raw []byte) error {
 		{"version", r.EVR.Version, MaxVersionBytes},
 		{"release", r.EVR.Release, MaxVersionBytes},
 		{"location", r.Location, p.lim.LocationBytes},
-		{"base of the location", r.LocationBase, p.lim.StringBytes},
 	} {
 		if len(v.text) > v.max {
 			return invalid("primary", "the %s of %s is longer than %d bytes", v.what, r.Name, v.max)

@@ -678,7 +678,9 @@ flowchart LR
   `https://dl.rockylinux.org/pub/rocky/10/BaseOS/x86_64/os/repodata/repomd.xml`. One remote therefore serves every release, every
   repository and every architecture of a distribution; the client's `baseurl` names the root (R-RPM-025).
 - **Byte for byte.** A remote passes `repomd.xml`, its `.asc`, every metadata file and every package as the upstream sent them; it signs
-  nothing and rewrites nothing, so a client checks the distribution's own signatures with the distribution's own keys (Q-RPM-18).
+  nothing and rewrites nothing, so a client checks the distribution's own signatures with the distribution's own keys (Q-RPM-18). What it
+  cannot pass on it refuses: metadata that send a client to another server (R-RPM-016,
+  [Q-RPM-212](#q-rpm-212--a-repository-whose-metadata-send-its-clients-to-another-server-is-refused)).
 - **No metalink, no mirror list** (Q-RPM-22): a remote reads one URL. The presets name hosts that serve the files themselves
   [V-live]; a mirror closer to the installation is a URL like any other.
 - A distribution's release that reaches its end moves to an archive host; its remote's URL changes then (H-4004).
@@ -702,7 +704,12 @@ of a cached package of [remote_fill.go](../../../internal/formats/rpm/remote_fil
 catalogue's roots as levels and Read the index of a root, [read_index.go](../../../internal/formats/rpm/read_index.go) and `ReadRemoteRoot`
 of [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-101); unit `TestR_CUR_007_*` of
 [catalogue_read_test.go](../../../internal/formats/rpm/catalogue_read_test.go), the subtest `R-CUR-007 a first lookup names the root …` of
-`rpmremote`. Built (2026-12-23, package SRF-RPMMETA-1): the lengths, the sum of the rows and each element once, in `ReadPrimary`.
+`rpmremote`. Built (2026-12-23, package SRF-RPMMETA-1): the lengths, the sum of the rows and each element once, in `ReadPrimary`. Built
+(2026-12-24, package SRF-RPMBASE-1): the refusal of metadata that send a client elsewhere, the hook of
+[remote_addresses.go](../../../internal/formats/rpm/remote_addresses.go) over the scan of
+[addresses.go](../../../internal/formats/rpm/repodata/addresses.go); unit `TestR_RPM_016_AFileThatNamesAnotherServerIsFound`,
+`TestR_RPM_016_ARepoMDThatSendsItsClientsElsewhereIsNoSnapshot`, `TestR_RPM_016_AMetadataFileThatSendsItsClientsElsewhereIsNotStored`,
+`FuzzR_RPM_016_CheckAddresses`, the subtest `R-RPM-016 a primary that sends dnf to another server …` of `rpmremote`.
 
 - **Periods** (Q-RPM-19): `repomd.xml` and its `.asc` are metadata of the remote's period (600 s); a metadata file whose name carries
   its SHA-256 and every package are immutable; any other file (a metadata file of an older upstream without hashes in its name, a key
@@ -711,6 +718,18 @@ of [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-10
   served from it; a metadata file a stored `repomd.xml` names is held to the `checksum` it names, a hashed one also to its name's
   SHA-256, or SHA-512 as openSUSE names its files (`502` `upstream_integrity_mismatch` and nothing stored otherwise, Q-RPM-56,
   Q-RPM-64).
+- **No other server** ([Q-RPM-212](#q-rpm-212--a-repository-whose-metadata-send-its-clients-to-another-server-is-refused),
+  [Q-RPM-213](#q-rpm-213--a-metadata-file-is-examined-by-a-scan-for-the-one-element-while-it-is-fetched)).
+  dnf takes a file from another server when its `location` has an `xml:base` or an absolute `href`; the rules, the digests and the rows of
+  the remote then see nothing of it. The remote refuses such metadata, `502` `upstream_error` naming the address:
+
+  | What names another server | What a client gets |
+  |---|---|
+  | `repomd.xml`, or a `location` of it that is no metadata file of the root's `repodata/` | the stored snapshot, the refusal recorded with the root (H-4018); `502` with none stored |
+  | a `location` in any file of `repodata/`, or a delta's `filename` | `502`, nothing stored; the first client of a file whose name carries its digest receives it cut |
+
+  A relative `href` passes, also one with `..`, which stays on Quader's host. A file whose content is no XML passes; `primary`, `filelists`
+  and `other` must decompress to XML, and a file in a compression Quader does not read passes as anything else (H-4987).
 - **The parse.** When a root's `repomd.xml` changes, a job (`rpm-remote-parse`, keyed `parse:<repository id>`) reads that root's `primary`
   once, streaming and bounded (R-RPM-003's string bounds, R-RPM-004's lengths and a location of 1,024 bytes; 4 GiB decompressed, a
   dictionary or window of 64 MiB
@@ -718,7 +737,8 @@ of [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-10
   a package element 64 MiB; Q-RPM-38), into rows: name, `<EVR>`, arch, `location href`, size and SHA-256 of each package. The rows of a root
   hold at most 256 MiB, some 640,000 packages at the lengths of Fedora's
   ([Q-RPM-209](#q-rpm-209--what-the-rows-of-a-primary-keep-is-bounded-by-their-sum)). A package names its `name`, `arch`, `version`,
-  `checksum`, `size` and `location` once each: of two, a client might take the one Quader did not decide on. A `primary` that breaks a bound
+  `checksum`, `size` and `location` once each: of two, a client might take the one Quader did not decide on; its `location` has no
+  `xml:base`. A `primary` that breaks a bound
   or a rule is refused whole and the root keeps its previous rows. The rows serve the package lists and pages, the shadowing check, the
   advisories and the digest check of a package's fill: a package the rows name is held to their checksum (SHA-1, SHA-256 or SHA-512; `502`
   `upstream_integrity_mismatch` otherwise); one they do not name yet is stored, and the parse that names it removes it when its SHA-256
@@ -742,6 +762,11 @@ Acceptance criteria:
   package becomes the row's version, and goes with its file.
 - Unit (`rpm/repodata`, `TestR_RPM_016_*`): each length at its bound reads and refuses the file one byte above it; a second of each element
   and the package that passes the sum refuse it.
+- Unit (`rpm/repodata`, `formats/rpm`, `TestR_RPM_016_*`): the scan finds a base, an absolute `href` and a delta's address however the file
+  writes them, passes them in a comment, a CDATA section or another element, and refuses an encoding, a declaration or a reference that would
+  hide one; the `primary` of `createrepo_c --baseurl` is refused at its fill under a name with its digest and without; a `repomd.xml` with a
+  base leaves the stored snapshot served.
+- Integration `rpmremote`: a `primary` whose package names another server answers `502` with that server, twice, and is not stored.
 - Integration `rpmremote`: a package whose bytes differ from the SHA-256 `primary` names answers `502` and is not stored; a changed
   `repomd.xml` at the stub is served after the period and parsed once; the remote's package list shows the stub's packages before any
   was fetched.
@@ -931,7 +956,8 @@ flowchart LR
   asks `<root>/members/<memberKey>/<href>` (Q-RPM-66); its other bytes stay the member's. Such a path resolves on that member, which must
   be an active member of the virtual (`404` otherwise), with the virtual's patterns, pins and claims, the member's read rule and a remote
   member's fill rule (R-AUTHZ-009), as Debian's (R-DEB-027); the answer names the member in `Quader-Resolved-From`. A remote member's
-  package with an `xml:base` is left out (R-RPM-016).
+  index that sends a client to another server is refused by that member (R-RPM-016): the root fails with `member_invalid` and keeps its
+  generation, as for any member whose metadata do not read (R-RPM-021).
 - **A caller who may not fill** a remote member (its `remote.cacheFillAction`, R-AUTHZ-008, or an endpoint with `cache_fill: false`,
   R-EP-019) reads the merged metadata cut to what that member caches, signed with the virtual's key at the request, so every package
   listed to it can be downloaded (R-EP-018, Q-RPM-98); on an endpoint without rules the attached documents pass through. A caller who may
@@ -949,7 +975,7 @@ Acceptance criteria:
   member path equals the member's bytes; with `cacheFillAction` `deploy`, a reader who may not fill reads metadata that list the local
   package and the remote's cached one, not its uncached one, verify with the virtual's key and name the merged `updateinfo`.
 - Unit (`formatdata/rpm`): two members past the shared bound fail the root under the virtual repository's name, a member past it alone
-  under its own.
+  under its own; an index a remote member refuses fails it as `member_invalid` under the member's name.
 
 ### R-RPM-020 · Virtual: advisories, groups and modules are merged
 Priority: **P2** · Covers: PKG-RPM-015
@@ -1441,6 +1467,8 @@ Backports keys in `opensuse-keys`, signatures.md R-SIG-017, Q-SIG-519 and Q-SIG-
   not name the endpoint or the caller (H-4178). A member the caller may not fill shows only what its cache holds, not what its upstream
   publishes beyond it (Q-RPM-96).
 - **Credentials stay out of URLs** (R-RPM-024); the `.repo` file that holds them is mode 600.
+- **A remote sends its clients nowhere else** (Q-RPM-212): metadata that name another server for a file are refused, so what dnf installs
+  from a remote passed its rules and its digest check, the zchunk forms of the lists aside (H-4987).
 - **Untrusted input.** Every RPM header, `repomd.xml`, `primary` of an upstream and attached file is read with declared bounds and a
   fuzz target (R-RPM-003, R-RPM-016, R-RPM-011).
 - **Dependency confusion** through a virtual: a claim of a local name keeps the remote's packages of that name out (R-RPM-019).
@@ -3244,6 +3272,83 @@ of a mapping with every other: 12 s for 50,000 keys [V, measured 2026-12-23].
 
 **Applied in the spec:** R-RPM-011, R-RPM-020.
 
+### Q-RPM-212 · A repository whose metadata send its clients to another server is refused
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-RPMBASE-1) — selected from the options below; it stands until the
+owner objects. **Built:** `checkPair` of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go), `readRepoMD` and `PrepareFill`
+of [remote.go](../../../internal/formats/rpm/remote.go), `InspectFill` of
+[remote_addresses.go](../../../internal/formats/rpm/remote_addresses.go), `ReadPrimary` of
+[upstream.go](../../../internal/formats/rpm/repodata/upstream.go).
+
+Context: `createrepo_c --baseurl` writes an `xml:base` into the `location` of every package, and dnf then takes the package from that
+server. A remote passed the file on unchanged (Q-RPM-18) and left such a package out of its rows, so the lists, the digest check and the
+gates saw nothing of what the client installed. The same holds for an absolute `href` and for a base in `repomd.xml`. Conda refuses its
+like ([Q-CONDA-43](conda.md#q-conda-43--a-classic-index-that-names-a-base_url-is-refused-until-the-built-index-exists)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Refuse the file with the reason (chosen)** | The metadata are signed and passed byte for byte, so they cannot be changed; where clients reach only Quader, such a repository did not work before either, and the refusal is the first answer that says why | A repository built with `--baseurl` is not served through Quader (H-4986) |
+| (b) Rewrite the metadata and sign them with Quader's key | Such a repository works | Gives up Q-RPM-18 for every client that checks the distribution's key; a build per remote root, and a fetch from a host the upstream names |
+| (c) Pass it on and show a warning | Nothing breaks | The rules, the digest check and the log stay skipped |
+
+**Choice:** (a). From which server each client took the file, run once on 2026-12-24 with dnf 4.20.0 (AlmaLinux 10), dnf5 (Fedora 45) and
+zypper 1.14.102 (Leap 16.0) against two local servers [V-run]:
+
+| The metadata | dnf 4 | dnf5 | zypper |
+|---|---|---|---|
+| an `xml:base` in `primary` | the other | the other | the repository |
+| an absolute `href` in `primary`, also written with character references | the other | the other | the repository, `404` |
+| an `xml:base` in `filelists` | the other | the other | not taken from it |
+| an `xml:base` in `other` | not loaded | the other | the repository |
+| an `xml:base` in `repomd.xml` | the other, for the metadata | the other, for the metadata | the repository |
+| a delta's `filename` or `location` in `prestodelta` | the other | not run | not run |
+| `primary` in UTF-16 | read | read | the repository |
+| `primary` outside `repodata/` | read | read | read |
+
+- **Every `location` of `repomd.xml` is a metadata file of the root's `repodata/`**, since a client reads the lists wherever they lie and
+  only these files are examined.
+- None of the repositories of the six presets, nor Docker's, is refused (Q-RPM-213).
+
+**Applied in the spec:** R-RPM-015, R-RPM-016, R-RPM-019.
+
+### Q-RPM-213 · A metadata file is examined by a scan for the one element, while it is fetched
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-RPMBASE-1) — selected from the options below; it stands until the
+owner objects. **Built:** `CheckAddresses` of [addresses.go](../../../internal/formats/rpm/repodata/addresses.go), `InspectsFill`,
+`StreamsFill` and `InspectFill` of [remote_addresses.go](../../../internal/formats/rpm/remote_addresses.go).
+
+Context: Q-RPM-212 needs every file of `repodata/` examined before a client has it whole. The parse of `primary` runs in a job after the
+client, and `filelists` and `other` are not parsed at all.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A scan of the decompressed stream, tag by tag, for a `location` and a delta's `filename` (chosen)** | Seconds for the largest file; refuses none of the files of H-4014 | A small reader of its own, which must read at least what a client reads |
+| (b) The XML reader of the parse | No new code | Its rules on prefixes and lengths (Q-RPM-38) would refuse files clients read today |
+| (c) The background parse alone | Nobody waits | It comes after the client |
+
+**Choice:** (a). A file whose name carries its digest streams to the client that leads its fetch, and a refusal comes before its last bytes
+([Q-REPO-726](../repositories-and-proxy.md#q-repo-726--the-streamed-first-answer-of-a-miss-passes-the-gate-of-its-digest-before-its-tail)):
+that client receives a cut transfer, every later request the `502`. Any other file is examined before a byte leaves.
+
+- **At least as wide as a client.** An element and an attribute count by their name without the prefix. Refused is what could make a client
+  read another text: an encoding other than UTF-8 or ASCII, an internal subset of a document type declaration, a reference nothing defines,
+  an attribute named twice, a file cut short. A declaration without an internal subset passes; the group files of the distributions have one.
+- **Memory:** 64 KiB beside the decoder's window; the file may decompress to 4 GiB, as for the parse.
+
+Every file `repomd.xml` names, read once on 2026-12-24 on an Apple M1 Ultra, the `_db` and `_zck` forms left out [V, measured]: none refused.
+
+| Repository (x86_64) | Largest files | Decompressed | Decompressing alone | With the scan |
+|---|---|---|---|---|
+| Fedora 43 `Everything` | `primary`, `filelists` | 191 MB, 875 MB | 0.19 s, 0.38 s | 1.2 s, 2.1 s |
+| openSUSE Tumbleweed `oss` | `primary`, `filelists` | 176 MB, 761 MB | 0.09 s, 0.33 s | 0.5 s, 1.4 s |
+| AlmaLinux 10 BaseOS | `primary` | 129 MB | 0.29 s | 0.5 s |
+| Rocky Linux 10 BaseOS | `primary` | 93 MB | 0.20 s | 0.3 s |
+| CentOS Stream 10 BaseOS | `primary` | 58 MB | 0.02 s | 0.1 s |
+| EPEL 10 `Everything` | `filelists` | 205 MB | 0.10 s | 0.4 s |
+| Docker CE, CentOS 10 | `filelists` | 0.9 MB | under 0.01 s | under 0.01 s |
+
+**Applied in the spec:** R-RPM-016.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -3332,6 +3437,25 @@ package whose file list is above 64 MiB as XML. The remote keeps its previous ro
 and RPM-8 land. What makes it real: a repository built by another tool; the distributions of the presets build theirs with `createrepo_c`
 [I, not checked for each].
 
+### H-4986 · A repository whose metadata name another server is not served
+
+Component: the remote (R-RPM-016, [Q-RPM-212](#q-rpm-212--a-repository-whose-metadata-send-its-clients-to-another-server-is-refused)).
+Subject: an upstream built with `createrepo_c --baseurl`, or whose `repomd.xml` or packages name an address of their own, also where that
+address is the upstream's own. Every file that does is `502`, its packages are not listed, and a virtual over it keeps the root's previous
+generation. The shadowing check (R-RPM-018) stays unknown for such a root, so a first upload beside it is `503 shadow_check_unavailable`
+without `manage`. The connection test reads `repomd.xml` alone, so it passes where only `primary` names the address. Live since SRF-RPMBASE-1.
+What makes it real: a vendor's repository built that way; none of the presets' is. What would end it: the packages at a base below the
+remote's URL read as paths of the remote, or a rebuild of the metadata (option (b) of Q-RPM-212).
+
+### H-4987 · A zchunk list of packages is passed on unexamined
+
+Component: the examination of a remote's metadata (R-RPM-016, [Q-RPM-213](#q-rpm-213--a-metadata-file-is-examined-by-a-scan-for-the-one-element-while-it-is-fetched)).
+Subject: `primary_zck`, `filelists_zck` and `other_zck`, which Quader does not read. dnf5 and zypper prefer them where `repomd.xml` names
+them [V-run, 2026-12-24]; dnf 4 took the Zstandard form. An address in one sends such a client to another server, past the remote's rules
+and digests. Live. What makes it real: an upstream that means harm, or a forged one where the metadata are unsigned, as Fedora's are
+(H-4001); of the presets' repositories only Fedora's names zchunk files. The client still checks a package's signature with `gpgcheck=1`.
+What would end it: a reader of zchunk, which the scan then covers.
+
 ### H-4015 · A virtual cannot extend a distribution's group
 
 Component: the merge of groups (R-RPM-020, Q-RPM-40). Subject: a virtual over a local member that defines a group a remote member also
@@ -3369,8 +3493,8 @@ their Zstandard frames, so that no entry is held uncompressed.
 Component: the remote's signature check (R-RPM-017, Q-RPM-55). Subject: a remote with `rpm.upstreamKeys` whose upstream signs a new
 `repomd.xml` with a key the setting lacks. The remote keeps serving the stored pair and records the refusal and the key it names with
 the root; no API and no screen shows that row, so an administrator learns of it only from a client's `502` on a root with no stored pair
-or from packages that stop being updated. Live since RPM-6. What makes it real: a distribution's new release key before an
-administrator adds it. The index state (R-API-090) answers for local and virtual repositories only.
+or from packages that stop being updated. The same holds for a new `repomd.xml` that sends clients to another server (Q-RPM-212). Live
+since RPM-6. What makes it real: a distribution's new release key before an administrator adds it. The index state (R-API-090) answers for local and virtual repositories only.
 
 ### H-4019 · A file of a tree above the metadata bound cannot be fetched
 

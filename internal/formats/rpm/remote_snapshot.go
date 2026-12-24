@@ -27,6 +27,7 @@ import (
 //	engine pair verifies (or no keys)   ─▶ stored as the snapshot; a changed repomd.xml enqueues rpm-remote-parse
 //	engine pair refused, snapshot held  ─▶ the snapshot, its refusal recorded (the key the signature names)
 //	engine pair refused, none held      ─▶ 502 rpm_upstream_signature_invalid, or upstream_error for a repomd.xml that does not read
+//	                                       or that sends a client to another server
 
 // upstreamKeys are the certificates of rpm.upstreamKeys and the SHA-256 of the setting's text, that of "" for none.
 type upstreamKeys struct {
@@ -224,7 +225,7 @@ func checkPair(root string, p fetchedPair, keys upstreamKeys) (rows.RemoteRoot, 
 	md, err := readRepoMD(p.repoMD)
 	if err != nil {
 		return rows.RemoteRoot{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
-			"The upstream's repomd.xml of "+rootName(root)+" is not one Quader reads: "+detailOf(err)+".", errs.WithCause(err))
+			"The upstream's repomd.xml of "+rootName(root)+" "+refusedFor(err), errs.WithCause(err))
 	}
 	signer, err := verifyPair(p.repoMD, p.sig, keys)
 	if err != nil {

@@ -3,7 +3,8 @@
 // Package rpmremote tests what only the integration stack shows of the remote class of the rpm format (formats/rpm.md R-RPM-015 to
 // R-RPM-018) against the counting tree of test/rpmstub: repomd.xml, its signature, a metadata file, a dot file and a package passed
 // through byte for byte, a package fetched once; the job rpm-remote-parse writing the rows of a root's primary, the catalogue's search
-// over them before a package was fetched, a package whose bytes differ from primary refused with nothing stored, a changed repomd.xml
+// over them before a package was fetched, a package whose bytes differ from primary refused with nothing stored, a primary that names
+// another server refused with nothing stored, a changed repomd.xml
 // served after its period and parsed once; a pair another key signs refused, the stored pair served instead and the refusal recorded with
 // the signing key, and the same pair served by a remote without keys; the connection test's stage Signature (conntest_test.go); a first
 // lookup that names the root a read of the index takes, and the read that parses its primary in its run (R-CUR-007). The
@@ -17,12 +18,16 @@ package rpmremote
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -32,6 +37,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
+	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/rpmstub"
 )
@@ -52,6 +58,7 @@ type env struct {
 	srv   *httptest.Server
 	r     *testenv.Replica
 	admin string
+	moved string // the primary of elsewhere
 }
 
 func newEnv(t *testing.T) *env {
@@ -96,6 +103,40 @@ func (e *env) alone() *env {
 	e.t.Cleanup(srv.Close)
 	c := *e
 	c.stub, c.srv = stub, srv
+	return &c
+}
+
+// elsewhere is the view of e with an upstream of its own: the stub's tree, unsigned, whose primary names base for its first package.
+func (e *env) elsewhere(base string) *env {
+	e.t.Helper()
+	old := e.primary()
+	r, err := repodata.Decompress(bytes.NewReader(e.stub.File(old)), old, 1<<20)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	text, err := io.ReadAll(r)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	text = bytes.Replace(text, []byte("<location "), []byte(`<location xml:base="`+base+`" `), 1)
+	sum := sha256.Sum256(text)
+	name, oldName := hex.EncodeToString(sum[:]), path.Base(old)[:64]
+	c := *e
+	c.moved = rpmstub.Root + "/repodata/" + name + "-primary.xml"
+	md := bytes.ReplaceAll(e.stub.File(repoMD), []byte(oldName+"-primary.xml.zst"), []byte(name+"-primary.xml"))
+	md = bytes.ReplaceAll(md, []byte(oldName), []byte(name))
+	files := map[string][]byte{"/" + repoMD: md, "/" + repoMD + ".asc": nil, "/" + c.moved: text}
+	c.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch b, ok := files[r.URL.Path]; {
+		case !ok:
+			e.stub.ServeHTTP(w, r)
+		case b == nil:
+			http.NotFound(w, r)
+		default:
+			_, _ = w.Write(b)
+		}
+	}))
+	e.t.Cleanup(c.srv.Close)
 	return &c
 }
 
@@ -232,6 +273,26 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		if n := e.number("rpm-forged", `count(*) FROM items i JOIN repositories r ON r.id = i.repo_id JOIN project p ON p.id = r.project_id
 			AND i.kind = 'file' AND i.path LIKE '%.rpm'`); n != 0 {
 			t.Errorf("%d package files stored", n)
+		}
+	})
+
+	t.Run("R-RPM-016 a primary that sends dnf to another server is refused with the server and is not stored", func(t *testing.T) {
+		e := e.at(t)
+		e = e.elsewhere("https://packages.quader.invalid/")
+		e.create("rpm-elsewhere", 600)
+		if a := e.get("rpm-elsewhere", repoMD); a.Status != http.StatusOK {
+			t.Fatalf("repomd.xml: %d %s", a.Status, a.Body)
+		}
+		for _, which := range []string{"the first", "a later"} {
+			a := e.get("rpm-elsewhere", e.moved)
+			refused(t, a, "upstream_error")
+			if !strings.Contains(string(a.Body), `"https://packages.quader.invalid/"`) {
+				t.Errorf("%s request: %s; want the server named", which, a.Body)
+			}
+		}
+		if n := e.number("rpm-elsewhere", `count(*) FROM items i JOIN repositories r ON r.id = i.repo_id JOIN project p ON p.id = r.project_id
+			AND i.kind = 'file' AND i.path LIKE '%-primary.xml'`); n != 0 {
+			t.Errorf("%d files stored", n)
 		}
 	})
 

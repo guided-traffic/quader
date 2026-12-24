@@ -106,7 +106,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `oci` | `upstream` | yes | yes | yes | – | always verified | read before it is stored; held back until then |
 | `ollama` | – | yes | yes | yes | – | always verified | read before it is stored; a large one is staged |
 | `pypi` | `list` | yes | yes | yes | – | always verified | read before it is stored; streams to the first client |
-| `rpm` | – | – | – | yes | – | by policy | – |
+| `rpm` | – | – | – | yes | – | by policy | read before it is stored; streams to the first client |
 | `rubygems` | `names` | yes | – | – | – | always verified | read before it is stored; streams to the first client |
 | `terraform` | – | yes | yes | yes | yes | always verified | read before it is stored; held back until then |
 | `vsx` | `search` | yes | – | – | – | always verified | read before it is stored; streams to the first client |

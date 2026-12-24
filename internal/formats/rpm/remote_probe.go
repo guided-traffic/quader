@@ -83,7 +83,7 @@ func (remoteAdapter) ProbeWantsKey(a formats.ProbeAnswer, settings json.RawMessa
 func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage) formats.ProbeVerdict {
 	md, err := readRepoMD(a.Body)
 	if err != nil {
-		return formats.ProbeVerdict{Code: probeRepoMDUnreadable, Message: "GET " + a.Address + " answered no repomd.xml Quader reads: " + detailOf(err)}
+		return formats.ProbeVerdict{Code: probeRepoMDUnreadable, Message: "GET " + a.Address + " answered a document that " + refusedFor(err)}
 	}
 	facts := []formats.ProbeFact{{Name: factDataFiles, Value: strconv.Itoa(len(md.Data))}}
 	keys, err := keysOf(settings)

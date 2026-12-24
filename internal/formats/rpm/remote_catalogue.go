@@ -322,7 +322,7 @@ func primariesOf(root string, repoMD []byte) []string {
 	}
 	var out []string
 	for _, d := range md.Data {
-		if (d.Type == "primary" || strings.HasPrefix(d.Type, "primary_")) && d.LocationBase == "" {
+		if d.Type == "primary" || strings.HasPrefix(d.Type, "primary_") {
 			out = append(out, underRoot(root, d.Location))
 		}
 	}

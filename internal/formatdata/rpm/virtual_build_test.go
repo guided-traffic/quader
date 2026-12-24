@@ -8,8 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -131,5 +133,26 @@ func TestR_RPM_020_AMembersDocumentIsReadWhenTheMergeComesToIt(t *testing.T) {
 	_, err = vb.attached(t.Context(), "", in)
 	if member, message := memberFailure(t, err); member != "os/b" || !strings.Contains(message, "gone") {
 		t.Errorf("b's file that is gone names %s: %s", member, message)
+	}
+}
+
+// TestR_RPM_019_ARemoteMembersRefusedIndexFailsUnderItsName: a primary the remote member refuses, since it sends clients to another server,
+// fails the root as metadata that do not read, which no retry changes, and names the member; an upstream that does not answer is another
+// reason, which is retried. Microseconds, no data.
+func TestR_RPM_019_ARemoteMembersRefusedIndexFailsUnderItsName(t *testing.T) {
+	for want, cause := range map[string]error{
+		ReasonMemberInvalid:     &repodata.ForeignAddress{File: "primary", Address: "https://packages.quader.invalid/"},
+		ReasonMemberUnavailable: errors.New("connection refused"),
+	} {
+		vb, in := virtualOf(repodata.DefaultLimits(), memberFiles{"a/primary.xml": ""})
+		in[0].m.Class, in[0].up = "remote", struct{ discover.Upstream }{}
+		vb.x.Remote = &RemoteParse{Read: func(context.Context, discover.Upstream, string, int64) ([]byte, bool, error) {
+			return nil, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The file is refused.", errs.WithCause(cause))
+		}}
+		_, _, err := vb.merge(t.Context(), "", in)
+		var me *memberError
+		if !errors.As(err, &me) || me.reason != want || me.member != "os/a" {
+			t.Errorf("%v: %v; want %s of os/a", cause, err, want)
+		}
 	}
 }
