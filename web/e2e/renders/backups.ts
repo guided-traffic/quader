@@ -1,6 +1,7 @@
 import { Page, Route, expect } from '@playwright/test';
 import { Schema, amend } from './answer';
 import { lit, psql } from './seed';
+import { settleAct } from './settle';
 
 /**
  * The backup runs of the renders (R-UI-048, R-API-050): the profile runs no backup lane, so its Backups tab and the documentation's shot of
@@ -255,6 +256,8 @@ export async function* backupVerifications(page: Page): AsyncGenerator<string> {
   const rows = page.locator('main [data-testid="verification-rows"] tbody tr:not(.expansion)');
   await expect(rows).toHaveCount(verifications.length);
   await rows.nth(1).locator('button[aria-expanded]').click();
+  // The opening row moves the next one's Details: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   await rows.nth(2).locator('button[aria-expanded]').click();
   await expect(page.locator('main [data-testid="verification-detail"]')).toHaveCount(2);
   yield 'opened';

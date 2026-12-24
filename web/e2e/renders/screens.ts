@@ -2032,6 +2032,8 @@ async function* storagePage(page: Page): AsyncGenerator<string> {
     const toggle = main.locator('#connections tbody th button').nth(i);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // The opening row moves the next one and the list of keys below: the next press waits for it (Q-UI-2584).
+    await settleAct(page);
   }
   const keys = main.locator('#encryption td button[aria-expanded]').first();
   await keys.click();
@@ -2909,6 +2911,8 @@ async function* malwareSettings(page: Page): AsyncGenerator<string> {
   yield 'controller';
   await page.locator('main quader-malware-controller quader-disclosure.queue button.inline-toggle').click();
   await expect(page.locator('main [data-testid="malware-queue"] tbody tr').first()).toBeVisible();
+  // The opening queue moves the replicas' fold: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   const clamavFold = page.locator('main quader-scanner-replicas quader-disclosure button.inline-toggle').first();
   await clamavFold.click();
   await expect(clamavFold).toHaveAttribute('aria-expanded', 'true');
@@ -5537,8 +5541,9 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
     const toggle = section.locator('button.toggle').first();
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // The opening section moves the next one's toggle: its press waits for it (Q-UI-2584).
+    await settleAct(page);
   }
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'sections';
   const blockSigner = signatureBlocks(page).locator('.row-actions button');
   await page.locator('main section[aria-labelledby="sig-anchors"] .row-actions button').click();

@@ -1,6 +1,7 @@
 import { Page, expect } from '@playwright/test';
 import { Problem, Schema, amend, answer, problem } from './answer';
 import { bitbucketIssuer, ciIssuer, githubIssuer } from './seed';
+import { settleAct } from './settle';
 
 /*
  * The pipeline picker in the renders (R-UI-281, R-CI-038): the profile declares no provider connection and runs no provider, so the
@@ -298,6 +299,9 @@ export async function* pickerSetting(page: Page): AsyncGenerator<string> {
   );
   await page.reload();
   const form = page.locator('main quader-ci-issuer-form');
+  await expect(form).toBeVisible();
+  // The side bar's open group settles after the load: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   await form.locator('[data-testid="ci-kind-github"]').click();
   const more = form.locator('quader-disclosure button[aria-expanded]').last();
   await more.click();

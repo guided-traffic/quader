@@ -2,6 +2,7 @@ import { Page, expect } from '@playwright/test';
 import { Schema, amend, answer } from './answer';
 import { answerPicker, githubProvider, openStep, takeOption } from './ci-picker';
 import { ciIssuer, githubIssuer, kinds, mainProject, privateIssuer } from './seed';
+import { settleAct } from './settle';
 
 /*
  * The provisioning pipelines (R-CI-040): the pipelines whose CI token administers the installation. The seed holds no choice (a choice
@@ -233,6 +234,8 @@ export async function* provisioningRows(page: Page): AsyncGenerator<string> {
 
   await dialog(page).locator('input[name="provisioning-scope"][value="projects"]').check();
   await dialog(page).locator('textarea[name="provisioning-projects"]').fill('platform-*\nteam-payments'); // walk-words: project keys, not words of the pages
+  // The choice's opening fields move More settings: its press waits for them (Q-UI-2584).
+  await settleAct(page);
   await dialog(page).locator('quader-disclosure button[aria-expanded]').click();
   await expect(dialog(page).locator('input[name="provisioning-name"]')).toBeVisible();
   yield 'more';

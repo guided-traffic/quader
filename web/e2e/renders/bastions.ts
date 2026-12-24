@@ -2,6 +2,7 @@ import { Locator, Page, expect } from '@playwright/test';
 import { Schema, amend, answer as respond } from './answer';
 import { Api, expectStatus, mainProject, psql } from './seed';
 import { locale } from './paths';
+import { settleAct } from './settle';
 import { ui } from '../texts';
 
 /**
@@ -34,14 +35,14 @@ const clearFolds = (page: Page): Promise<void> =>
 const cardOf = (page: Page, name: string): Locator =>
   page.locator('main quader-bastion-card').filter({ has: page.locator('[data-testid="bastion-name"]', { hasText: new RegExp(`^${name}$`) }) });
 
-/** Opens the cards of `names` by their chevron where they are folded, and waits for their opening to end. */
+/** Opens the cards of `names` by their chevron where they are folded, each once the one before it stands open: it moves the next (Q-UI-2584). */
 async function openCards(page: Page, ...names: readonly string[]): Promise<void> {
   for (const name of names) {
     const fold = cardOf(page, name).locator('.head button.fold');
     if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await settleAct(page);
   }
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
 }
 
 function contact(replica: string, address: string, baseUrl: string, minutesAgo: number, over: Partial<Schema<'BastionContact'>> = {}): Schema<'BastionContact'> {
@@ -678,6 +679,8 @@ export async function* bastionStates(page: Page): AsyncGenerator<string> {
   yield 'warning-open';
   await fold('dmz-dresden').click();
   await expect(fold('dmz-dresden')).toHaveAttribute('aria-expanded', 'false');
+  // The closing card shortens the page, which moves the card above it: the press waits for it (Q-UI-2584).
+  await settleAct(page);
   await openCards(page, 'artifacts');
   await page.evaluate(() => window.scrollTo(0, 0));
   yield 'open';
@@ -866,6 +869,8 @@ export async function* bastionProjects(page: Page): AsyncGenerator<string> {
     await card.locator('[data-testid="bastion-projects"]').scrollIntoViewIfNeeded();
     yield state;
     await section.click();
+    // The closing section shortens the page, which moves the card's fold: the press waits for it (Q-UI-2584).
+    await settleAct(page);
     await fold.click();
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
     // The closing card moves the next card's fold: its press waits for it (Q-UI-2584).
@@ -888,8 +893,9 @@ export async function* bastionProjects(page: Page): AsyncGenerator<string> {
     const toggle = artifacts.locator(`[data-testid="${id}"] button[aria-expanded]`);
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // The opening fold moves the next one: its press waits for it (Q-UI-2584).
+    await settleAct(page);
   }
-  await settled();
   await artifacts.locator('[data-testid="bastion-tokens"]').scrollIntoViewIfNeeded();
   yield 'folds-open';
   await clearFolds(page);

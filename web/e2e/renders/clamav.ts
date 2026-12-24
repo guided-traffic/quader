@@ -1,5 +1,6 @@
 import { Page, expect } from '@playwright/test';
 import { amend, answer, problem, Schema } from './answer';
+import { settleAct } from './settle';
 
 /*
  * The ClamAV definitions in the renders (R-UI-187, R-UI-188, R-UI-194, R-CLAMAV-006): the profile runs no updater and no malware
@@ -338,6 +339,8 @@ export async function* clamavRegistry(page: Page): AsyncGenerator<string> {
       const toggle = page.locator(`main ${fold} .inline-toggle`);
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      // The opening fold moves the next one: its press waits for it (Q-UI-2584).
+      await settleAct(page);
     }
   };
   await folds();
