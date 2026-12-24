@@ -476,10 +476,13 @@ func TestR_PUB_016_AnArchiveIsStoredOnlyWhenItWasReadToItsEnd(t *testing.T) {
 		{"no pubspec", pubtest.Tar(map[string]string{lib: ""}), errs.CodeContentRefused, "it holds no pubspec.yaml at its root"},
 		{"bytes after the archive", append(bytes.Clone(good), 'x'), errs.CodeContentRefused, "holds data after its gzip stream"},
 		{"an archive that is cut off", good[:len(good)/2], errs.CodeContentRefused, "not a valid gzip-compressed tar archive"},
-		{"an entry past the ratio", pack("", "z.bin", strings.Repeat("\x00", 2<<20)), errs.CodeUpstreamItemTooLarge, "compresses by more than 100:1"},
 		{
-			"a pubspec past its bound and the ratio", pack(strings.Repeat("#", 2<<20), "", ""), errs.CodeUpstreamItemTooLarge,
-			"compresses by more than 100:1",
+			"an archive past the ratio", pack("", "z.bin", strings.Repeat("\x00", 2<<20)), errs.CodeUpstreamItemTooLarge,
+			`the archive compresses by more than 100:1 at entry "z.bin"`,
+		},
+		{
+			"an archive past the ratio at a pubspec past its bound", pack(strings.Repeat("#", 2<<20), "", ""), errs.CodeUpstreamItemTooLarge,
+			`the archive compresses by more than 100:1 at entry "pubspec.yaml"`,
 		},
 	} {
 		p := formats.Path{Path: archivePath(kitPackage, kitRefused)}

@@ -90,7 +90,7 @@ listing's `archive_sha256`, whatever the checksum policy, and then reads it to i
 | does not match the listing's checksum | `502 upstream_integrity_mismatch` |
 | is another package or version than its listing says | `502 upstream_package_mismatch` |
 | holds something Quader refuses at a publish too, such as a path used twice, a hard link, an entry below a link, or is cut off | `502 content_refused` |
-| is larger than Quader reads: 100 MiB as sent, 256 MiB unpacked, 10,000 files, a file that compresses by more than 100:1 | `502 upstream_item_too_large` |
+| is larger than Quader reads: 100 MiB as sent, 256 MiB unpacked, 10,000 files, more than 100:1 compressed as a whole | `502 upstream_item_too_large` |
 | holds a `pubspec.yaml` that alone Quader does not read | stored; the version's page has no README, changelog or license, and the file has the property `pub.unread` |
 
 The detail of the last two refusals names the entry and the rule. They are Quader's own, so no setting changes them; the tab

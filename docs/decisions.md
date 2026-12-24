@@ -22124,10 +22124,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-61 questions on [spec/formats/pub.md](spec/formats/pub.md).
+62 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 61 questions</summary>
+<summary>Q-PUB: 62 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22192,6 +22192,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-61](spec/formats/pub.md#q-pub-61--a-local-records-a-version-in-its-canonical-form-digits-alone-are-a-number) | A local records a version in its canonical form; digits alone are a number | Decided by the development agent on 2026-12-24 (package SRF-PUBLOCALVERSION-1) | (a) in each. | — |
 | [Q-PUB-62](spec/formats/pub.md#q-pub-62--a-remote-stores-an-archive-only-when-quader-read-it-to-its-end) | A remote stores an archive only when Quader read it to its end | Decided by the development agent on 2026-12-24 (package SRF-PUBWALK-1) | (a) Read to the end, or not stored; the pubspec's content alone may be refused, and such an archive keeps `pub.unread` | — |
 | [Q-PUB-63](spec/formats/pub.md#q-pub-63--a-refusal-of-an-upstreams-archive-is-named-as-quaders) | A refusal of an upstream's archive is named as Quader's | Decided by the development agent on 2026-12-24 (package SRF-PUBWALK-1) | (a) `502 content_refused` for a rule, `502 upstream_item_too_large` for a bound, the sentence begins with Quader's refusal | — |
+| [Q-PUB-64](spec/formats/pub.md#q-pub-64--the-compression-ratio-of-a-package-archive-is-the-archives-not-a-files) | The compression ratio of a package archive is the archive's, not a file's | Decided by the development agent on 2026-12-24 (package SRF-PUBRATIO-1) | (a) 100:1 over the whole archive read so far, beyond 128 KiB | — |
 
 </details>
 

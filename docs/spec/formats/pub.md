@@ -236,7 +236,7 @@ An archive is read once, at its commit (a publish, a deploy, an upload, a remote
 
 ```mermaid
 flowchart LR
-  A["package.tar.gz<br/>at most 100 MiB"] --> D["SHA-256 and size"] --> T["tar.gz through untrusted<br/>files at most 256 MiB"]
+  A["package.tar.gz<br/>at most 100 MiB"] --> D["SHA-256 and size"] --> T["tar.gz through untrusted<br/>files at most 256 MiB, 100:1 as a whole"]
   T --> P["pubspec.yaml at the root<br/>256 KiB"] --> J["node tree, bounded<br/>→ JSON by yaml 3.1.3's rules"]
   T --> K["README.md, CHANGELOG.md, the license file<br/>kept, cut at 512 KiB"]
   T --> S["every other entry: path and link checked, streamed"]
@@ -245,6 +245,9 @@ flowchart LR
 - **The tar.gz** through `untrusted`'s reader ([tar.go](../../../internal/formats/untrusted/tar.go) `NewTarGz` [V]), at most 100 MiB
   compressed (Q-PUB-8; above, `413 payload_too_large` and nothing more is read), its files at most 256 MiB, pub.dev's bound of what a
   package inflates to (Q-PUB-50; a header past it is refused before its content is inflated), and within the other bounds of R-ARCH-028.
+  The ratio of 100:1 holds for the archive as it is read, beyond the first 128 KiB, so one file that compresses far better behind other
+  content is read; `pubspec.yaml` and what is kept of the README, the CHANGELOG and the license each hold it by themselves
+  ([Q-PUB-64](#q-pub-64--the-compression-ratio-of-a-package-archive-is-the-archives-not-a-files)).
   Zeros after the gzip stream, which older versions of the client wrote, are padding
   ([Q-ARCH-1601](../architecture.md#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive)); any other byte there is refused.
   Refused, as the client's extraction refuses them (`io.dart` `extractTarGz` [V-doc]): a path used twice after normalizing, a path outside
@@ -290,7 +293,9 @@ Acceptance criteria:
   1.2 KB with their pubspecs as yaml 3.1.3 writes them, 296 documents as yaml 3.1.3 reads them, and archives built in the test): a package
   and a Flutter plugin read with their pubspecs as JSON byte for byte; every document of the 296 written as yaml 3.1.3 writes it or
   refused; an alias bomb, a depth of 40, a duplicate key, `.nan`, a pubspec of 256 KiB and a byte, a missing pubspec, a duplicate entry,
-  a `Pubspec.yaml` beside `pubspec.yaml`, a `../x` path and a link to `/etc` are refused with their reasons; every bound at its edge, the 100 MiB streamed.
+  a `Pubspec.yaml` beside `pubspec.yaml`, a `../x` path and a link to `/etc` are refused with their reasons; every bound at its edge, the
+  100 MiB streamed; a file of 1 MiB of zeros behind 64 KiB of other content is read, forty small files of zeros and a README of zeros are
+  refused.
 
 ### R-PUB-005 · Errors: JSON, the Bearer challenge and the upload's XML
 Priority: **P2** · Covers: PKG-PUB-003
@@ -655,7 +660,7 @@ what it stored.
   | It reads, and its pubspec names another package or version | `502 upstream_package_mismatch` |
   | Every entry is within the rules; the pubspec alone is not one Quader takes: past 256 KiB, YAML the reader refuses, a name or a version pub's grammar refuses (`v0.0.1`) | stored, `pub.unread` |
   | A rule of R-PUB-004 is broken, an entry a client would write through a link of the archive included, or the archive is cut off | `502 content_refused` |
-  | A bound is crossed: 100 MiB as sent, 256 MiB unpacked, 10,000 entries, 100:1, the bytes of the names and of the link targets | `502 upstream_item_too_large` |
+  | A bound is crossed: 100 MiB as sent, 256 MiB unpacked, 10,000 entries, 100:1 over the whole archive (Q-PUB-64), the bytes of the names and of the link targets | `502 upstream_item_too_large` |
   | The reader's deadline, the memory guard, a failure of the spool | the fetch fails |
 
   A `502` stores nothing. The last two begin with Quader's refusal, name the path and say which entry and rule, and the failed download is
@@ -2090,11 +2095,8 @@ end.
 
 **Choice:** (a). The walk passes over a pubspec past its bound and reads on, so a rule broken after it is the refusal. A rule of Quader's that
 is too strict for a real archive now costs its download, and says so with the entry and the rule, where it cost a README in silence.
-Measured once on 2026-12-24 over archives of pub.dev: the reader refuses none of 578, and the fill 2 of a second sample of 370 (241
-packages, 22 archives over 16 MiB, the largest 90.8 MB), both because one test file in them compresses by more than 100:1:
-`flutter_pdfview` 1.3.2 and `flutter_soloud` 1.0.0. The archives themselves compress by less than 2:1, and with the ratio held over the
-whole archive, as [Q-ANS-176](ansible.md#q-ans-176--the-compression-ratio-of-a-collection-or-role-archive-is-the-archives-not-a-members)
-holds it, all 370 are read. That bound is a publish's too and is not changed here (H-5026). **Applied in the spec:** R-PUB-004,
+Measured once on 2026-12-24 over archives of pub.dev: the reader refuses none of 578 and none of a second sample of 370 (241 packages, 22
+archives over 16 MiB, the largest 90.8 MB), with the ratio held over the whole archive (Q-PUB-64). **Applied in the spec:** R-PUB-004,
 R-PUB-016.
 
 ### Q-PUB-63 · A refusal of an upstream's archive is named as Quader's
@@ -2113,6 +2115,36 @@ link `upstream_package_mismatch`.
 
 **Choice:** (a). The reader folds a bound and a rule into one refusal for a publish; the fill tells them apart by its cause. The refusal's
 sentence names the path and carries the reader's detail. **Applied in the spec:** R-PUB-016.
+
+### Q-PUB-64 · The compression ratio of a package archive is the archive's, not a file's
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-PUBRATIO-1) — selected from the options below; it stands until the
+owner objects. Built: `untrusted.PassBounds(0, 0)` in `Read` of [archive.go](../../../internal/formats/pub/archive/archive.go); test
+`TestR_PUB_004_TheRatioIsTheArchives`.
+
+Context: one file that compressed by more than 100:1 refused its archive, at a publish and, since Q-PUB-62, at a remote. Three packages of
+pub.dev hold such a PDF or WAV file in their example or test folder, while their archives compress by 1.4:1 to 5.9:1:
+
+| Package | Versions refused before, of those read | Now |
+|---|---|---|
+| `flutter_pdfview` | 62: every one from 1.0.0+10 (2019) to 2.0.0-beta.5 (2026) | none |
+| `flutter_soloud` | 17: every one from 1.0.0 to 2.0.2 | none |
+| `flutter_taglib` | 1: 1.3.1 | none |
+
+| Option | For | Against |
+|---|---|---|
+| (a) 100:1 over the whole archive read so far, beyond 128 KiB (chosen) | The form of [Q-ARCH-1401](../architecture.md#q-arch-1401--a-pass-that-digests-every-entry-holds-the-ratio-over-the-whole-stream) and [Q-ANS-176](ansible.md#q-ans-176--the-compression-ratio-of-a-collection-or-role-archive-is-the-archives-not-a-members); bounds the bytes inflated per byte sent, which is all a pass that keeps nothing costs; stops many small files of zeros, which passed (334 KB became 250 MiB) | The order of the files counts: a large file of zeros is refused at the start of a small archive and read behind enough other content |
+| (b) 100:1 against the archive's length, known since it is spooled | The order does not count | Another form in the shared reader for one format; no real archive needs it |
+| (c) No ratio, the 100 MiB and 256 MiB alone | Refuses nothing pub.dev accepts | A format may only tighten a default (R-ARCH-028) |
+| (d) A higher ratio per file | Every bound keeps its form | One of these files compresses by 297:1, so the number would be near what deflate can reach; many small files of zeros still pass; a format may not raise a default |
+| (e) As it was, with the gap stated | Nothing to build | A remote answers `502` for seven years of releases of a much used package |
+
+**Choice:** (a). In a gzip-compressed tar the stream is compressed, not the file, so a file's own ratio says little of what the archive
+costs. The bounds of entries, bytes and time stay as they are. What is kept in memory, `pubspec.yaml` and the first 512 KiB of the README,
+the CHANGELOG and the license, keeps the ratio of an entry. Measured once on 2026-12-24 over 1,397 archives of 654 packages of pub.dev:
+80 were refused before, all for this, and none is now. The nearest is `flutter_pdfview` 1.0.0+11, which reaches 67.6:1 while its PDF is
+read. What stays refused is H-5026. With `dart pub` 3.14.4 `flutter_pdfview` 1.3.2 and `flutter_soloud` 1.0.0 install through a remote of
+pub.dev, and the first from a local it was uploaded to [V-run, 2026-12-24]. **Applied in the spec:** R-PUB-004, R-PUB-016.
 
 ## What this does not cover
 
@@ -2176,13 +2208,17 @@ lists the version it is served as every other.
 ### H-5026 · A remote does not serve an archive that is past a bound or a rule of Quader's
 
 Component: the remote (R-PUB-004, R-PUB-016, Q-PUB-62). Subject: a version its upstream serves whose archive crosses a bound of Quader's
-or breaks a rule its upstream does not have. The version stays listed and its archive is `502`. Live for the compression ratio, which
-holds for each file of an archive: 2 of 370 archives of pub.dev are refused for one test file that compresses by more than 100:1, and a
-publish of them is refused too. Dormant for the other bounds: Quader reads 10,000 entries, pub.dev admits 65,536 files
-[V-doc: `pub_package_reader`], and the largest real archive read holds 6,828. For a bound, the tab **Downloads** says that a Maintainer or
-Owner can raise the repository's limit, which changes no bound of the reader; the server's sentence beside it names the right one. What
-makes it real: a package with a file of zeros or of one repeated line, a package of very many files, or a private pub server that takes
-what pub.dev refuses.
+or breaks a rule its upstream does not have. The version stays listed and its archive is `502`; a publish of it is refused too. Dormant:
+none of 1,397 archives of pub.dev is refused (Q-PUB-64).
+
+| Bound | What makes it real | The nearest real archive |
+|---|---|---|
+| 100:1 over the archive as it is read | a small package with a large file of zeros or of one repeated line among its first files | 67.6:1, `flutter_pdfview` 1.0.0+11; its PDF at about twice the size would be refused |
+| 100:1 for each text kept in memory | a README, CHANGELOG or license of one repeated line, beyond 128 KiB | none near it |
+| 10,000 entries, where pub.dev admits 65,536 files [V-doc: `pub_package_reader`] | a package of very many files | 6,828 entries |
+
+A private pub server that takes what pub.dev refuses makes a broken rule real. For a bound, the tab **Downloads** says that a Maintainer or
+Owner can raise the repository's limit, which changes no bound of the reader; the server's sentence beside it names the right one.
 
 ### H-5018 · A remote whose upstream lists another spelling than the canonical one keeps that spelling
 

@@ -1,9 +1,10 @@
 // Package archive reads a package archive of pub, the gzip-compressed tar `dart pub publish` uploads, within R-ARCH-028's bounds
 // (formats/pub.md R-PUB-004): at most [MaxArchiveBytes], its files at most [MaxUnpackedBytes], every path one the client's extraction
 // writes inside the package, every link one whose target stays inside it, pubspec.yaml at the root read by [pubspec.Parse], and
-// README.md, CHANGELOG.md and the license file at the root kept for the version's page. Every other entry streams through. The SHA-256
-// of the bytes read is the listing's archive_sha256. Nothing is unpacked and no entry name is a file-system path. The read ends at the first
-// rule or bound an entry breaks; a pubspec.yaml Quader does not take ends none ([ErrPubspec]).
+// README.md, CHANGELOG.md and the license file at the root kept for the version's page. Every other entry streams through, held to the
+// compression ratio of the archive as a whole; what is kept is held to an entry's (Q-PUB-64). The SHA-256 of the bytes read is the
+// listing's archive_sha256. Nothing is unpacked and no entry name is a file-system path. The read ends at the first rule or bound an entry
+// breaks; a pubspec.yaml Quader does not take ends none ([ErrPubspec]).
 //
 //	package.tar.gz ─▶ 100 MiB ─▶ SHA-256 ─▶ tar.gz (untrusted), files 256 MiB ─┬─ pubspec.yaml ────────────▶ pubspec.Parse ─▶ JSON
 //	                                                                           ├─ README.md, CHANGELOG.md ─▶ kept, cut at 512 KiB
@@ -105,7 +106,8 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits) (Archive, error)
 	defer cancel()
 	h := sha256.New()
 	counted := &counter{r: io.TeeReader(&bounded{r: r, left: MaxArchiveBytes}, h)}
-	tr := untrusted.NewTarGz(ctx, counted, l, untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
+	// PassBounds without a bound of its own: the ratio of what streams through is the archive's, not a file's (Q-PUB-64).
+	tr := untrusted.NewTarGz(ctx, counted, l, untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved), untrusted.PassBounds(0, 0))
 	a, doc, err := walk(ctx, tr)
 	switch {
 	case err != nil:

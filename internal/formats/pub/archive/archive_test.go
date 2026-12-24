@@ -382,6 +382,43 @@ func TestR_PUB_004_TheFilesAreBounded(t *testing.T) {
 	}
 }
 
+// R-PUB-004: the ratio of 100:1 is held over the archive as it is read, not over a file: a file that compresses far better behind other
+// content is read, many small files of zeros that cross it together are refused. What is kept in memory keeps the ratio of an entry.
+func TestR_PUB_004_TheRatioIsTheArchives(t *testing.T) {
+	small := []entry{file(PubspecFile, spec)}
+	for i := range 40 { // each below the 128 KiB the ratio of an entry allows
+		small = append(small, entry{name: fmt.Sprintf("test/%d.bin", i), kind: tar.TypeReg, size: 127 << 10})
+	}
+	for name, c := range map[string]struct {
+		entries []entry
+		want    string // "" when the archive is read
+	}{
+		"a file of zeros behind other content": {
+			[]entry{file(PubspecFile, spec), file("lib/a.dart", string(noise(64<<10))), {name: "test/a.pdf", kind: tar.TypeReg, size: 1 << 20}}, "",
+		},
+		"many small files of zeros": {small, `the archive compresses by more than 100:1 at entry "test/`},
+		"a README of zeros behind other content": {
+			[]entry{file(PubspecFile, spec), file("lib/a.dart", string(noise(64<<10))), {name: ReadmeFile, kind: tar.TypeReg, size: 400 << 10}},
+			`entry "README.md" compresses by more than 100:1`,
+		},
+	} {
+		data := build(t, c.entries...)
+		if len(data) > 48<<10 {
+			t.Errorf("%s: an archive of %d bytes", name, len(data))
+		}
+		_, err := Read(context.Background(), bytes.NewReader(data), untrusted.Limits{})
+		if c.want == "" {
+			if err != nil {
+				t.Errorf("%s: %v", name, err)
+			}
+			continue
+		}
+		if got, status, detail := code(err); got != errs.CodePubInvalidArchive || status != 422 || !strings.Contains(detail, c.want) {
+			t.Errorf("%s: %v, want pub_invalid_archive 422 with %q", name, err, c.want)
+		}
+	}
+}
+
 // R-PUB-004: whatever the bytes, Read answers an archive or pub_invalid_archive, and never panics.
 func FuzzR_PUB_004_Read(f *testing.F) {
 	for _, name := range []string{"acme_core-1.2.3+4", "acme_plugin-0.3.0-dev.1"} {

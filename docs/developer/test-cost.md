@@ -5468,3 +5468,15 @@ A pub remote stores an archive only when Quader read it to its end (formats/pub.
 
 The read of 370 real archives (1.0 GB) and the installs with `dart pub` were measurements, run once; nothing of them is kept. With 25
 formats nothing grows.
+
+## 220. What the ratio of a whole pub archive adds (SRF-PUBRATIO-1, 2026-12-24)
+
+The compression ratio of a pub archive is the archive's, not a file's (formats/pub.md Q-PUB-64). Measured on the development machine
+(`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub/archive` | `TestR_PUB_004_TheRatioIsTheArchives` (three archives) | 0.04 s | archives of at most 48 KB, which unpack to 5 MB at most | none measurable |
+
+The read of 1,397 real archives and the installs with `dart pub` were measurements, run once; nothing of them is kept. With 25 formats
+nothing grows.

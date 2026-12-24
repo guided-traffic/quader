@@ -7848,8 +7848,8 @@ Priority: **MVP** · Covers: quader-only
   `PassBounds` (its entries and inflated bytes; its ratio holds over the whole stream so far, since xz and Zstandard decode ahead of the
   entry that is read, Q-ARCH-1401; what it reads into memory stays bounded as above, [formats/conan.md](formats/conan.md) Q-CONAN-39;
   conda sets the entries alone, for a walk that keeps three files of `info/`, [formats/conda.md](formats/conda.md) Q-CONDA-86;
-  Ansible sets the ratio's form alone and keeps the defaults, [formats/ansible.md](formats/ansible.md) Q-ANS-176), and
-  on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46).
+  Ansible and pub set the ratio's form alone, [formats/ansible.md](formats/ansible.md) Q-ANS-176, [formats/pub.md](formats/pub.md)
+  Q-PUB-64), and on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
   place of a manifest, ZIP central-directory and local-header names that disagree) are rejected by
   the format's `Inspect`; the format pages define the rule per archive type. A file held twice with equal content has one reading: a
@@ -18283,7 +18283,8 @@ is read. xz and Zstandard decode a block of many entries at once, so most entrie
 | (c) No ratio for a pass | The inflated bound and the deadline are left | A small upload inflates to 2 GiB |
 
 **Choice:** (a). A reader without `PassBounds`, which holds what it reads, keeps the ratio of an entry. The form also serves a gzip archive
-of which single files compress far better than the whole: Ansible's ([formats/ansible.md](formats/ansible.md) Q-ANS-176, 2026-12-24).
+of which single files compress far better than the whole: Ansible's ([formats/ansible.md](formats/ansible.md) Q-ANS-176) and pub's
+([formats/pub.md](formats/pub.md) Q-PUB-64), both of 2026-12-24.
 **Applied in the spec:**
 R-ARCH-028; [formats/conan.md](formats/conan.md) R-CONAN-012.
 
