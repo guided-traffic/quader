@@ -4,6 +4,7 @@ package files
 
 import (
 	"encoding/json"
+	"maps"
 	"net/url"
 	"reflect"
 	"slices"
@@ -201,7 +202,7 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 				{"property": "build.number", "valueType": "any", "defaultValue": nil, "allowedValues": []string{}},
 				{"property": "qa.status", "valueType": "single", "defaultValue": "pending", "allowedValues": []string{"pending", "passed"}},
 			},
-			"repositories": []string{"it/gen"},
+			"repositories": []string{"it/gen", "it/npm-local"},
 		}
 		res := r.postJSON("admin", sets, body)
 		if res.status != 201 || res.hdr("ETag") != `"1"` {
@@ -216,30 +217,41 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 		res = r.postJSON("admin", sets, map[string]any{"name": "bad", "properties": []map[string]any{}, "repositories": []string{"it/nope", "it/npm-virtual"}})
 		violation(t, res, "unknown")
 		violation(t, res, "virtual")
-		var list struct{ Items []struct{ Name string } }
-		_ = json.Unmarshal(r.get("reader", "/api/v1/projects/it/repositories/gen/property-sets").body, &list)
-		if len(list.Items) != 1 || list.Items[0].Name != "build" {
-			t.Errorf("the repository's sets: %+v", list.Items)
+		// A repository's own answer, to a reader and to who assigns, names no other repository of the set (SR-135): the reader here
+		// reads gen and not npm-local, which shares it.
+		ownSets := func(what string, res response) {
+			t.Helper()
+			var list struct{ Items []map[string]any }
+			if err := json.Unmarshal(res.body, &list); err != nil || res.status != 200 || len(list.Items) != 1 || list.Items[0]["name"] != "build" {
+				t.Fatalf("%s: %d %s", what, res.status, res.body)
+			}
+			if got := slices.Sorted(maps.Keys(list.Items[0])); !slices.Equal(got, []string{"description", "name", "properties"}) {
+				t.Errorf("%s answers the members %v", what, got)
+			}
 		}
+		ownSets("GET", r.get("reader", "/api/v1/projects/it/repositories/gen/property-sets"))
 		m := problemOf(t, r.do("admin", "DELETE", sets+"/build", nil), 409, "property_set_in_use")
-		if !reflect.DeepEqual(m["repositories"], []any{"it/gen"}) {
+		if !reflect.DeepEqual(m["repositories"], []any{"it/gen", "it/npm-local"}) {
 			t.Errorf("the problem names %v", m["repositories"])
 		}
-		put := func(user string, names []string) response {
+		put := func(user, repo string, names []string) response {
 			b, _ := json.Marshal(map[string]any{"sets": names})
-			return r.do(user, "PUT", "/api/v1/projects/it/repositories/gen/property-sets", strings.NewReader(string(b)), "Content-Type", "application/json")
+			return r.do(user, "PUT", "/api/v1/projects/it/repositories/"+repo+"/property-sets", strings.NewReader(string(b)), "Content-Type", "application/json")
 		}
-		problemOf(t, put("reader", nil), 403, "forbidden")
-		violation(t, put("admin", []string{"nope"}), "unknown")
-		if res := put("admin", []string{}); res.status != 200 {
-			t.Fatalf("%d %s", res.status, res.body)
+		problemOf(t, put("reader", "gen", nil), 403, "forbidden")
+		violation(t, put("admin", "gen", []string{"nope"}), "unknown")
+		ownSets("PUT", put("admin", "gen", []string{"build"})) // changes nothing: no revision
+		for _, repo := range []string{"gen", "npm-local"} {
+			if res := put("admin", repo, []string{}); res.status != 200 {
+				t.Fatalf("%s: %d %s", repo, res.status, res.body)
+			}
 		}
 		got := r.get("admin", sets+"/build")
-		if got.hdr("ETag") != `"2"` {
+		if got.hdr("ETag") != `"3"` {
 			t.Errorf("an assignment through the repository raises the set's revision: %s", got.hdr("ETag"))
 		}
 		problemOf(t, r.do("admin", "DELETE", sets+"/build", nil, "If-Match", `"1"`), 412, "precondition_failed")
-		if res := r.do("admin", "DELETE", sets+"/build", nil, "If-Match", `"2"`); res.status != 204 {
+		if res := r.do("admin", "DELETE", sets+"/build", nil, "If-Match", `"3"`); res.status != 204 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
 		for _, ev := range []string{audit.EventPropertySetCreated, audit.EventPropertySetRepositoriesChanged, audit.EventPropertySetDeleted} {

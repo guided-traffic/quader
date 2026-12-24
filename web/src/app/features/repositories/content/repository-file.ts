@@ -60,16 +60,15 @@ const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")
           <dl class="facts">
             <dt i18n="@@files.stats.downloads">Downloads</dt>
             <dd>{{ s.downloads }}</dd>
-            <dt i18n="@@files.stats.last">Last download</dt>
-            <dd>
-              @if (s.lastDownloadAt; as at) {
-                <quader-time-ago [at]="at" />
-              } @else {
-                –
-              }
-            </dd>
-            <dt i18n="@@files.stats.by">Last downloader</dt>
-            <dd translate="no" [attr.title]="s.lastDownloader">{{ s.lastDownloader ? person(s.lastDownloader) : '–' }}</dd>
+            @if (s.lastDownloadAt; as at) {
+              <dt i18n="@@files.stats.last">Last download</dt>
+              <dd><quader-time-ago [at]="at" /></dd>
+            }
+            <!-- Told to who manages the file (R-STOR-015); no row for anyone else, nor where the downloader is not known. -->
+            @if (s.lastDownloader; as by) {
+              <dt i18n="@@files.stats.by">Last downloader</dt>
+              <dd translate="no" [attr.title]="by">{{ person(by) }}</dd>
+            }
           </dl>
           <p class="hint" i18n="@@files.stats.hint">Counts reach the database within a minute of a download.</p>
         } @else if (detailsOpen()) {

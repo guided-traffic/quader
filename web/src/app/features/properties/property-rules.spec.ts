@@ -13,13 +13,18 @@ describe("The rules of an item's properties in the editor (R-STOR-020)", () => {
       ['npm.', ['npm.deprecated', 'npm.shasum']],
       ['quader.', ['quader.origin']],
     ]);
+    // A stored key that only looks like one of Quader's is a person's: it never stands under Quader's name.
+    expect(splitProperties({ 'Npm.deprecated': ['x'] }, FAKE_RESERVED)).toEqual({ own: [{ key: 'Npm.deprecated', values: ['x'] }], reserved: [] });
   });
 
   it('R-STOR-020 refuses an empty key, a key with = , ; or |, a key below a reserved namespace and a key set twice', () => {
     expect(keyProblem('', FAKE_RESERVED, [])).toBe('empty');
     expect(keyProblem('a'.repeat(256), FAKE_RESERVED, [])).toBe('long');
     for (const k of ['a=b', 'a,b', 'a;b', 'a|b', 'a\tb']) expect(keyProblem(k, FAKE_RESERVED, [])).toBe('character');
+    for (const k of ['npm\u200b.x', 'stage\u202e', '\ufeffstage', 'a\u2028b', 'a\u0085b']) expect(keyProblem(k, FAKE_RESERVED, [])).toBe('character');
     expect(keyProblem('nuget.owner', FAKE_RESERVED, [])).toBe('reserved');
+    for (const k of ['Quader.x', 'NPM.x', '\u212aeep.x']) expect(keyProblem(k, [...FAKE_RESERVED, 'keep.'], [])).toBe('reserved');
+    for (const k of ['npmx', 'build.name', 'ü', 'Qa Status', 'my.npm.x']) expect(keyProblem(k, FAKE_RESERVED, [])).toBeNull();
     expect(keyProblem('qa.status', FAKE_RESERVED, ['qa.status'])).toBe('twice');
     expect(keyProblem('qa.status', FAKE_RESERVED, [])).toBeNull();
     expect(valueProblem('a\tb')).toBeNull();

@@ -1632,7 +1632,7 @@ requirements) and the request paths of R-ARCH-011 and R-ARCH-014 in
 |---|---|---|---|
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/items?path=` | Metadata of a file or folder (digests, size, media type, creation, download statistics) | `read` on the path |
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/children?path=&recursive=&maxDepth=&folders=` | Paginated children | `read` on the path |
-| GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/stats?path=` | Download statistics | `read` on the path |
+| GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/stats?path=` | Download statistics; the last downloader for `manage` on the file or `identities:read` ([storage.md](storage.md) Q-STOR-874) | `read` on the path |
 | DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/items?path=` | Delete a file or folder | `delete` on the path |
 | GET, HEAD | `/files/{projectKey}/{repoKey}/{path}` | Download, `Range`, conditional requests, `Repr-Digest` | `read` |
 | PUT | `/files/{projectKey}/{repoKey}/{path}` | Raw deploy; `Repr-Digest` verified; trailing `/` with empty body creates a folder | `deploy`; `overwrite` to replace different content |
@@ -1695,7 +1695,7 @@ Owned by [storage.md](storage.md):
 | DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/properties?path=&keys=&recursive=` | Remove properties; `204` | `annotate` (a virtual repository `422 not_applicable`) |
 | GET, POST | `/api/v1/property-sets` | List and create property sets (R-STOR-021) | `repositories:read-config`, `repositories:write-config` |
 | GET, PUT, DELETE | `/api/v1/property-sets/{name}` | Read, replace (`If-Match`), delete a set | `repositories:read-config`, `repositories:write-config` |
-| GET, PUT | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | A repository's sets, and its choice of them | `read`, `manage` |
+| GET, PUT | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | A repository's sets without the other repositories they are assigned to, and its choice of them | `read`, `manage` |
 
 `keys` follows the repeated-parameter rule of R-API-011 (`keys=qa.status&keys=build.number`), like
 every other multi-value parameter, so one parser and the generated clients' array form (OpenAPI
@@ -5572,7 +5572,7 @@ own and no tree across the repositories of a project.
   [Q-UI-1333](#q-ui-1333--a-files-media-type-reads-as-a-word-with-the-type-beside-it)), **Created**, **Last changed** (each with who, where known) and **SHA-256** (its short form, the
   full value as the title, a copy button); a missing or damaged content says so under **Content**. **Details**, closed: every checksum
   (SHA-256, SHA-512, SHA-1, MD5) with a copy button, the download statistics (**Downloads**, **Last download**, **Last downloader**,
-  read when Details opens), **Access** with **Explain access** for a reader with `policies:read` and `identities:read` (the
+  read when Details opens; the last two only with a value, the downloader for who may know it, [storage.md](storage.md) Q-STOR-874), **Access** with **Explain access** for a reader with `policies:read` and `identities:read` (the
   explainer asked about the file's repository and path, R-UI-028, [Q-UI-1814](#q-ui-1814--a-files-details-open-the-explainer-on-the-file-not-on-a-person)),
   the item as the API describes it and the equivalent `curl` requests (INV-17), which call the function `quader_curl`
   and so never name the token ([Q-UI-1336](#q-ui-1336--a-command-keeps-its-credential-off-the-command-line-where-the-client-can-and-says-so-where-it-cannot)). A file of a disabled
@@ -40795,7 +40795,8 @@ info sign" (2026-11-12, 2026-11-27); it stands until the owner objects. [storage
 
 **Choice:** (a): [properties-dialog.ts](../../web/src/app/features/properties/properties-dialog.ts). It saves one merge patch of what
 changed (a field left empty is no value; a key without values is removed), so that a folder's change below it changes only the keys the
-person changed. A key below a reserved namespace is refused under its row before the server is asked; the server's refusal stays in the
+person changed. A key below a reserved namespace, in any letter case, and a key with an invisible character are refused under their row
+before the server is asked ([storage.md](storage.md) Q-STOR-872); a stored key is not judged again, so that the other keys can be saved. The server's refusal stays in the
 dialog, whole. The box for everything below names no count of the items it reaches (H-2831).
 
 ### Q-UI-1842 · Property sets are a page of Settings with a page per set

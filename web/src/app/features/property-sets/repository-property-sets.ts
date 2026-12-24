@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { PropertiesApi, PropertySet } from '../../api/properties-api';
+import { PropertiesApi, RepositoryPropertySet } from '../../api/properties-api';
 import { ApiError } from '../../api/problem';
 import { LIVE_SLOW_MS, live, refreshResource } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
@@ -16,9 +16,9 @@ import { agentFill } from '../../shared/agent-fill-map';
 
 interface SetsRead {
   /** The sets assigned to the repository. */
-  readonly assigned: readonly PropertySet[];
+  readonly assigned: readonly RepositoryPropertySet[];
   /** Every set the reader may choose from: all of the installation's for a reader of them, else the assigned ones. */
-  readonly offered: readonly PropertySet[];
+  readonly offered: readonly RepositoryPropertySet[];
   /** Whether `offered` is every set of the installation. */
   readonly all: boolean;
 }

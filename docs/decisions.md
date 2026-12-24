@@ -23091,10 +23091,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-388 questions on [spec/storage.md](spec/storage.md).
+391 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 388 questions</summary>
+<summary>Q-STOR: 391 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23486,6 +23486,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-867](spec/storage.md#q-stor-867--a-queued-file-operation-is-one-job-per-request-and-caller) | A queued file operation is one job per request and caller | Decided by the development agent on 2026-12-24 | (a) The key is the kind and the SHA-256 of the whole request and the caller | — |
 | [Q-STOR-868](spec/storage.md#q-stor-868--what-lies-in-a-repository-the-caller-cannot-see-is-not-in-the-trash-can-for-it) | What lies in a repository the caller cannot see is not in the trash can for it | Decided by the development agent on 2026-12-24 | (a) A refused unit in a repository the caller cannot see is left out, as an unknown id is; the `404` of an unknown id when nothing is left | — |
 | [Q-STOR-869](spec/storage.md#q-stor-869--the-projects-take-turns-at-the-cleanups-waiting-places-slots-and-dispatch) | The projects take turns at the cleanup's waiting places, slots and dispatch | Decided by the development agent on 2026-12-24 | (a) `cleanup.queue_size` places per project; a free slot goes to the project with the fewest running runs, then to the oldest run; the dispatch reads the due rules in turns over the projects | — |
+| [Q-STOR-872](spec/storage.md#q-stor-872--a-property-key-shows-every-character-it-holds-and-a-reserved-namespace-is-reserved-in-every-letter-case) | A property key shows every character it holds, and a reserved namespace is reserved in every letter case | Decided by the development agent on 2026-12-24 | (a) A key holds no character of the Unicode categories Cf, Zl and Zp, and a namespace is compared under simple case folding | — |
+| [Q-STOR-873](spec/storage.md#q-stor-873--a-repositorys-own-list-of-property-sets-does-not-name-the-sets-other-repositories) | A repository's own list of property sets does not name the sets' other repositories | Decided by the development agent on 2026-12-24 | (a) A representation of its own with name, description and definitions | — |
+| [Q-STOR-874](spec/storage.md#q-stor-874--who-downloaded-a-file-last-is-told-to-who-manages-the-file) | Who downloaded a file last is told to who manages the file | Decided by the development agent on 2026-12-24 | (a) The name goes to a holder of `manage` on the file or of `identities:read`; the count and the time to every reader | — |
 
 </details>
 

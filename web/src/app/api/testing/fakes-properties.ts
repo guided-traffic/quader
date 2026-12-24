@@ -1,6 +1,6 @@
 import { Injectable, Provider } from '@angular/core';
 import { ApiError } from '../problem';
-import { ItemProperties, LoadedPropertySet, PropertiesApi, PropertiesPatch, PropertySet, PropertySetInput } from '../properties-api';
+import { ItemProperties, LoadedPropertySet, PropertiesApi, PropertiesPatch, PropertySet, PropertySetInput, RepositoryPropertySet } from '../properties-api';
 
 /** The namespaces the fake reserves, as an installation with the six formats does (Q-STOR-620). */
 export const FAKE_RESERVED = ['ansible.', 'clamav.', 'deb.', 'npm.', 'nuget.', 'oci.', 'quader.', 'terraform.'];
@@ -71,13 +71,18 @@ export class FakePropertiesApi extends PropertiesApi {
     this.items.set(key, now);
   }
 
-  async repositorySets(repository: string): Promise<readonly PropertySet[]> {
-    this.calls.push({ op: 'repositorySets', repository });
-    this.fail();
-    return this.sets_.filter((s) => s.repositories.includes(repository));
+  /** A repository's own answer: name, description and definitions, as the server gives it. */
+  private ofRepository(repository: string): readonly RepositoryPropertySet[] {
+    return this.sets_.filter((s) => s.repositories.includes(repository)).map(({ name, description, properties }) => ({ name, description, properties }));
   }
 
-  async setRepositorySets(repository: string, names: readonly string[]): Promise<readonly PropertySet[]> {
+  async repositorySets(repository: string): Promise<readonly RepositoryPropertySet[]> {
+    this.calls.push({ op: 'repositorySets', repository });
+    this.fail();
+    return this.ofRepository(repository);
+  }
+
+  async setRepositorySets(repository: string, names: readonly string[]): Promise<readonly RepositoryPropertySet[]> {
     this.calls.push({ op: 'setRepositorySets', repository, body: names });
     this.fail();
     this.sets_ = this.sets_.map((s) => {
@@ -87,7 +92,7 @@ export class FakePropertiesApi extends PropertiesApi {
       const repositories = wants ? [...s.repositories, repository].sort() : s.repositories.filter((r) => r !== repository);
       return { ...s, repositories, revision: s.revision + 1 };
     });
-    return this.sets_.filter((s) => s.repositories.includes(repository));
+    return this.ofRepository(repository);
   }
 
   async sets(): Promise<readonly PropertySet[]> {

@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 
@@ -295,11 +296,15 @@ func (s *Server) GetItemStats(w http.ResponseWriter, r *http.Request, projectKey
 	if err == nil {
 		path, err = CheckItemPath(params.Path, PathOptions{})
 	}
-	var st items.DownloadStats
+	var (
+		acc *edge.Access
+		it  items.Item
+		st  items.DownloadStats
+	)
 	if err == nil {
 		var c files.Caller
-		if c, err = s.filesCaller(r, repoKey); err == nil {
-			st, err = svc.Stats(r.Context(), c, repoKey, path)
+		if c, acc, err = s.filesAccess(r, repoKey); err == nil {
+			it, st, err = svc.Stats(r.Context(), c, repoKey, path)
 		}
 	}
 	if err != nil {
@@ -315,8 +320,19 @@ func (s *Server) GetItemStats(w http.ResponseWriter, r *http.Request, projectKey
 		t := st.LastDownloadAt.UTC().Format("2006-01-02T15:04:05Z")
 		out.LastDownloadAt = &t
 	}
-	if st.LastDownloader != "" {
+	if st.LastDownloader != "" && s.tellsDownloader(r.Context(), acc, it) {
 		out.LastDownloader = &st.LastDownloader
 	}
 	writeJSON(w, r, http.StatusOK, out)
+}
+
+// tellsDownloader reports whether the caller is told who downloaded the file last (Q-STOR-874): a holder of identities:read, or of
+// manage on the file, asked on the repository the file lies in, the member behind a virtual one. Both are questions: a plain reader's
+// read of the statistics leaves no refusal in the audit log. False wherever the question fails, as for a caller without a credential.
+func (s *Server) tellsDownloader(ctx context.Context, acc *edge.Access, it items.Item) bool {
+	if acc.Holds(string(authz.IdentitiesRead)) {
+		return true
+	}
+	check, refused := s.checkedPath(ctx, authz.CheckItem{Repository: it.Repository, Path: it.Path, Action: authz.Manage})
+	return !refused && manages(ctx, acc, check)
 }

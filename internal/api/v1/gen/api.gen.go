@@ -21902,7 +21902,9 @@ type ItemProperties struct {
 type ItemStats struct {
 	Downloads      int        `json:"downloads"`
 	LastDownloadAt *time.Time `json:"lastDownloadAt"`
-	LastDownloader *string    `json:"lastDownloader"`
+
+	// LastDownloader Who downloaded the file last, as `<kind>:<name>`, for a caller with `manage` on the file or `identities:read`; `null` for every other caller, and where no name is known (no download yet, one without a credential, one a Bastion served, an erased account).
+	LastDownloader *string `json:"lastDownloader"`
 }
 
 // Job defines model for Job.
@@ -27780,6 +27782,18 @@ type RepositoryList_Items_Item struct {
 // malware_weakening_refused` for a project Owner). An absent member is the default.
 type RepositoryMalwareSettings struct {
 	OnlyChecked *bool `json:"onlyChecked,omitempty"`
+}
+
+// RepositoryPropertySet A property set as a repository it is assigned to shows it (R-STOR-021), without the set's other repositories.
+type RepositoryPropertySet struct {
+	Description string               `json:"description"`
+	Name        string               `json:"name"`
+	Properties  []PropertyDefinition `json:"properties"`
+}
+
+// RepositoryPropertySetList defines model for RepositoryPropertySetList.
+type RepositoryPropertySetList struct {
+	Items []RepositoryPropertySet `json:"items"`
 }
 
 // RepositoryPropertySetsInput The sets a repository has (R-STOR-021).

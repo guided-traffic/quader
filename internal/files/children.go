@@ -40,16 +40,19 @@ func (s *Service) ItemInfo(ctx context.Context, c Caller, repoKey qname.Repo, pa
 }
 
 // Stats implements GET /repositories/{repoKey}/stats: the counts of PostgreSQL,
-// never the buffer of a replica (R-ARCH-032). Only a file has statistics.
-func (s *Service) Stats(ctx context.Context, c Caller, repoKey qname.Repo, path string) (items.DownloadStats, error) {
+// never the buffer of a replica (R-ARCH-032), with the file they are of, which
+// through a virtual repository lies in the member that serves it. Only a file has
+// statistics. Who is told the last downloader is the caller's to decide.
+func (s *Service) Stats(ctx context.Context, c Caller, repoKey qname.Repo, path string) (items.Item, items.DownloadStats, error) {
 	it, err := s.ItemInfo(ctx, c, repoKey, path)
 	if err != nil {
-		return items.DownloadStats{}, err
+		return items.Item{}, items.DownloadStats{}, err
 	}
 	if it.Kind != items.KindFile {
-		return items.DownloadStats{}, notFound()
+		return items.Item{}, items.DownloadStats{}, notFound()
 	}
-	return s.items.DownloadStats(ctx, it.ID)
+	st, err := s.items.DownloadStats(ctx, it.ID)
+	return it, st, err
 }
 
 // ChildrenQuery selects a page of the children of a folder (R-STOR-017).

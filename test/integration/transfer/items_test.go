@@ -530,8 +530,13 @@ func TestR_STOR_015_StatisticsActivityAndAudit(t *testing.T) {
 			}
 			return time.Since(stableSince) > 300*time.Millisecond
 		})
-		if m["downloads"] != float64(4) || m["lastDownloadAt"] == nil || m["lastDownloader"] != "user:reader" {
-			t.Fatalf("stats = %v", m)
+		// Who downloaded is told to who manages the file (R-STOR-015); a reader gets the member as null.
+		name, told := m["lastDownloader"]
+		if m["downloads"] != float64(4) || m["lastDownloadAt"] == nil || name != nil || !told {
+			t.Fatalf("a reader's stats = %v, want no name", m)
+		}
+		if m := a.get("admin", "/api/v1/projects/it/repositories/generic-local/stats?path=stats/widget.bin").json(t); m["downloads"] != float64(4) || m["lastDownloader"] != "user:reader" {
+			t.Errorf("a manager's stats = %v, want the last downloader", m)
 		}
 		problemOf(t, a.get("reader", "/api/v1/projects/it/repositories/generic-local/stats?path=stats"), 404, "not_found")
 		if res := a.get("reader", "/api/v1/projects/it/repositories/generic-local/stats?path=nothing"); res.status != 404 {

@@ -652,7 +652,7 @@ function problemWords(p: DraftProblem): string {
     case 'key-long':
       return $localize`:@@props.key.long:A key has at most 255\u00a0characters.`;
     case 'key-character':
-      return $localize`:@@props.key.character:A key has no = , ; or | and no control characters.`;
+      return $localize`:@@props.key.character:A key has no = , ; or | and no control or invisible characters.`;
     case 'key-reserved':
       return $localize`:@@propset.problem.reserved:Keys below quader. are set by Quader.`;
     case 'key-twice':

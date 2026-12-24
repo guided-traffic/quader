@@ -1412,6 +1412,8 @@ export class FakeFilesApi extends FilesApi {
     ],
   ]);
   uploads: UploadRequest[] = [];
+  /** Every file's download statistics, as who manages the file reads them; another reader's `lastDownloader` is null (R-STOR-015). */
+  itemStats: ItemStats = { downloads: 7, lastDownloadAt: '2026-10-27T22:01:55Z', lastDownloader: 'ci:acme/web' };
   folders: string[] = [];
   deleted: string[] = [];
   deleteResult: DeleteOutcome = { done: true };
@@ -1518,7 +1520,7 @@ export class FakeFilesApi extends FilesApi {
     this.nodes(repository);
     if (!this.tree.get(repository)?.some((n) => n.path === path && n.kind === 'file'))
       throw notFound();
-    return { downloads: 7, lastDownloadAt: '2026-10-27T22:01:55Z', lastDownloader: 'ci:acme/web' };
+    return this.itemStats;
   }
 
   override async countBelow(

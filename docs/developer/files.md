@@ -104,6 +104,11 @@ flowchart LR
 (`tellsUpstreamAddress`, [Q-CUR-344](../spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)).
 A new caller of `DescribeItem` asks it too; the answers of a deploy pass `false`, since an upload has no address.
 
+**The last downloader** is kept the same way: `GetItemStats` asks `tellsDownloader` of [items_api.go](../../internal/api/v1/items_api.go)
+(`manage` on the file or `identities:read`, [Q-STOR-874](../spec/storage.md#q-stor-874--who-downloaded-a-file-last-is-told-to-who-manages-the-file))
+on the item `Service.Stats` answers with the counts, which names the holder behind a virtual repository. It asks `Access.Check`, never
+`Access.Decide`: a refused `Decide` of `manage` is an audit event, and this one would come with every plain reader's visit.
+
 ## The content routes
 
 `rawfiles.Handler.Content(maxUpload)` returns the handler of the UI's content routes. `ServeHTTP` of `/files/` and of the content
@@ -397,7 +402,7 @@ uses the operations of this page and nothing else:
 |---|---|---|
 | Says whether the path is a folder or a file, and shows a file's facts | `GET …/items?path=` | `itemRead` in [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts), [repository-file.ts](../../web/src/app/features/repositories/content/repository-file.ts) |
 | Lists a folder, 200 entries a page | `GET …/children?path=&limit=200&cursor=` | [repository-files.ts](../../web/src/app/features/repositories/content/repository-files.ts) |
-| Reads a file's download statistics when its Details opens | `GET …/stats?path=` | `stats` in repository-file.ts |
+| Reads a file's download statistics when its Details opens | `GET …/stats?path=`; no row for a time or a downloader the answer leaves `null` | `stats` in repository-file.ts |
 | Decides which operations to offer | `POST /api/v1/authz/check` (`deploy`, `overwrite`, `delete` at the path, through `SessionStore.check`) | `allowed` and `permissions` in repository-content.ts |
 | Uploads and creates a folder | `PUT …/content/<path>` and `PUT …/content/<path>/`, the content routes above | [upload-dialog.ts](../../web/src/app/features/repositories/content/upload-dialog.ts), [folder-dialog.ts](../../web/src/app/features/repositories/content/folder-dialog.ts), through [files-api.ts](../../web/src/app/api/files-api.ts) |
 | Downloads | a navigation to the item's `contentUrl` (the `downloadUrl` when a replica sent none) | repository-file.ts |

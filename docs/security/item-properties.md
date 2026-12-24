@@ -13,10 +13,10 @@ them, what a writer cannot reach, and what the bounds keep a writer from doing t
 | Whoever reads an item reads its properties: `read` on the item's coordinate, so a repository's visibility level counts as it counts for the item; an anonymous reader of a public repository reads them (the plan's P12) | [files/properties.go](../../internal/files/properties.go) `Properties`; [visibility.md](visibility.md) |
 | A write needs `annotate` on the path and, with `recursive`, on every item it changes, decided in the change's transaction before a row changes; the `403` names the path the request named, never an item below it the caller may not read | `ChangeProperties`, [items/properties.go](../../internal/items/properties.go) |
 | Properties at deploy need `annotate` besides `deploy`, decided before the body is read: a refusal spools nothing. Through a format's upload the first decision is on what the format authorized by then, the repository where that is nothing; the commit decides again on the package and the path stored, so a grant for other packages sets nothing (Q-ARCH-1581) | [files/deploy.go](../../internal/files/deploy.go) `actions`, [formathost/properties.go](../../internal/formathost/properties.go) `readProperties`, `annotates` |
-| The namespaces of Quader and of every format (`quader.`, `npm.`, `oci.`, …) are written by them alone: a client's key there is `422 reserved_property`, so no client forges a fact a format states or loses a key to the format's next write | [properties.go](../../internal/properties/properties.go) `Reserved`, the catalogue's `PropertyPrefix` |
+| The namespaces of Quader and of every format (`quader.`, `npm.`, `oci.`, …) are written by them alone: a client's key there is `422 reserved_property`, in any letter case (`Npm.x`), so no client forges a fact a format states or loses a key to the format's next write | [properties.go](../../internal/properties/properties.go) `Reserved`, the catalogue's `PropertyPrefix` |
 | A virtual repository is read only; its read decides `read` on the serving member's path as a read through it and asks no upstream | `servingItem`, `servingMember` |
 | A Bastion shows and carries no properties ([bastion.md](../spec/bastion.md) Q-BAS-338) | nothing of `item_properties` is in a Bastion's feed or catalogue |
-| A property set is an administrator's (`repositories:write-config`); a repository's choice of sets is `manage` on it; reading a repository's sets is `read` on it. A set enforces nothing | [sets.go](../../internal/properties/sets/sets.go) |
+| A property set is an administrator's (`repositories:write-config`); a repository's choice of sets is `manage` on it; reading a repository's sets is `read` on it and answers name, description and keys. Which other repositories have a set is told on `/api/v1/property-sets` alone, to `repositories:read-config` (Q-STOR-873). A set enforces nothing | [sets.go](../../internal/properties/sets/sets.go), [properties_api.go](../../internal/api/v1/properties_api.go) `repositoryPropertySetList` |
 | Every write is audited in its transaction: `artifact.properties_changed` once per request, `artifact.deployed` with the deploy's properties, `property_set.*` | [events_properties.go](../../internal/audit/events_properties.go) |
 
 ## Bounds
@@ -24,6 +24,7 @@ them, what a writer cannot reach, and what the bounds keep a writer from doing t
 | Bound | Value | What it keeps |
 |---|---|---|
 | A key, a value | 255 and 2,400 characters, no control characters (a value may hold a tab) | the index of `item_properties` and the search's `key=value` form |
+| A key's characters | none that is not displayed (Unicode Cf, Zl, Zp: zero-width characters, bidirectional controls, U+FEFF); `400` or `422` as for any malformed key ([Q-STOR-872](../spec/storage.md#q-stor-872--a-property-key-shows-every-character-it-holds-and-a-reserved-namespace-is-reserved-in-every-letter-case)) | what a reader sees is the whole key |
 | Values per item | `storage.properties.max_values_per_item`, 1,000 by default | one item's rows; a change past it is rolled back (`422 property_values_exceeded`) |
 | Items of a recursive change | `storage.properties.max_recursive_items`, 100,000 by default | one transaction's size; counted before a row is read (`422 property_subtree_too_large`) |
 | A merge patch's body | `api.max_request_body_bytes` (1 MiB by default) | the request; the event's data keep at most 1,000 keys of 1,000 values |
@@ -42,3 +43,12 @@ no visibility of their own. What makes it real: a CI job that writes a token, an
 file in a public or internal repository; every reader of the file reads it, through the API and the file's page. A secret that was written
 is removed with `DELETE …/properties?keys=` and rotated; the audit event of the write keeps the value unless the scrub of every event's
 data (R-OPS-013) recognised its form, a Quader token or a URL's credentials among them.
+
+### H-5044 · A key in letters of another script can look like one of Quader's
+
+Component: `CheckKey` and `Reserved.Owner` of [properties.go](../../internal/properties/properties.go) (R-STOR-020, Q-STOR-872). Subject:
+whoever holds `annotate` on a file, and a person who reads its properties. **Live.** A key whose first letters are Cyrillic, Greek or
+full-width can look like `npm.` and is a client's key; so is one with a character outside the refused categories that a font draws as
+nothing, a variation selector for example. It forges nothing for a program: formats read their own keys by their bytes, and the file's page
+lists such a key with the client's keys, never under **Set by Quader**. What makes it real: a person who judges a file by a key alone in
+the API's answer. A table of look-alikes would refuse harmless keys and still miss some; it closes if keys are limited to ASCII.

@@ -14,6 +14,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -52,8 +53,8 @@ func (s Set) add(key, value string) {
 	}
 }
 
-// CheckKey returns why a key cannot be a property key, "" for a valid one: 1 to 255 characters, no control character and none of
-// `= , ; |` (R-STOR-020).
+// CheckKey returns why a key cannot be a property key, "" for a valid one: 1 to 255 characters, no control character, none that is not
+// displayed and none of `= , ; |` (R-STOR-020).
 func CheckKey(k string) string {
 	switch {
 	case k == "":
@@ -66,6 +67,8 @@ func CheckKey(k string) string {
 		return "contains one of = , ; |"
 	case strings.ContainsFunc(k, isControl):
 		return "contains a control character"
+	case strings.ContainsFunc(k, isInvisible):
+		return "contains a character that is not displayed"
 	}
 	return ""
 }
@@ -85,6 +88,10 @@ func CheckValue(v string) string {
 }
 
 func isControl(r rune) bool { return r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) }
+
+// isInvisible reports whether r is a format character or a line or paragraph separator (Unicode Cf, Zl, Zp): the bidirectional
+// controls, the zero-width characters, U+FEFF. A key is an identifier, so the joiners are refused too (storage.md Q-STOR-872).
+func isInvisible(r rune) bool { return unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) }
 
 // Reserved is the set of namespaces no client writes: `quader.` and the namespace of every registered format (its
 // PropertyPrefix, R-STOR-020, FMT-008). A format writes its own facts there through its storage hook and replaces them on its next
@@ -125,18 +132,30 @@ func (r Reserved) Prefixes() []string {
 	return out
 }
 
-// Owner reports who writes the namespace a key is below: "Quader" or a format's ID; ok is false for a key a client may write.
+// Owner reports who writes the namespace a key is below: "Quader" or a format's ID; ok is false for a key a client may write. The
+// letter case does not count, so that no client's key reads like one of the namespace (storage.md Q-STOR-872).
 func (r Reserved) Owner(key string) (prefix, owner string, ok bool) {
 	ps := r.prefixes
 	if len(ps) == 0 {
 		ps = []reservedPrefix{{prefix: QuaderPrefix, owner: "Quader"}}
 	}
 	for _, p := range ps {
-		if strings.HasPrefix(key, p.prefix) {
+		if hasPrefixFold(key, p.prefix) {
 			return p.prefix, p.owner, true
 		}
 	}
 	return "", "", false
+}
+
+// hasPrefixFold reports whether s begins with prefix under Unicode's simple case folding. It compares as many characters as prefix
+// has, not as many bytes: the Kelvin sign folds to a k and is three bytes.
+func hasPrefixFold(s, prefix string) bool {
+	end, n := 0, utf8.RuneCountInString(prefix)
+	for ; n > 0 && end < len(s); n-- {
+		_, size := utf8.DecodeRuneInString(s[end:])
+		end += size
+	}
+	return n == 0 && strings.EqualFold(s[:end], prefix)
 }
 
 // Refusal is the 422 reserved_property of a key below a reserved namespace, naming the key, the namespace and who writes it.

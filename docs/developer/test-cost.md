@@ -5574,3 +5574,18 @@ the development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/v1` | `TestR_AUTHZ_029_WithholdingTheUpstreamsAddressRefusesNothing`: three callers, three answers, the real decision point | under 0.01 s | one item and three repositories in memory | none measurable |
 
 With 25 formats nothing grows: the question is the same for every format.
+
+## 228. What a file's details keep to themselves adds (SRL-FILEDETAIL-1, 2026-12-24)
+
+Property keys without look-alikes, a repository's property sets without their other repositories, the last downloader for who manages the
+file (storage.md Q-STOR-872 to Q-STOR-874). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/properties` | rows more in `TestR_STOR_020_KeysAndValues` and `TestR_STOR_020_ReservedNamespacesComeFromTheFormats` | under 0.01 s | strings | none measurable |
+| Unit, `internal/api/v1` | `TestR_STOR_015_TheLastDownloaderIsToldToWhoManagesTheFile`: seven callers | under 0.01 s | one item in memory | none measurable |
+| Web unit, `features/properties`, `features/repositories/content` | rows of the key rules, a stored key in the editor, the rows of a file's Details | about 0.3 s together | fixtures | none measurable |
+| Integration, `files` | in `TestR_STOR_020_ItemProperties`: a set assigned to a second repository, two answers read | within its subtest's 0.07 s | none | none measurable |
+| Integration, `transfer` | the existing read of the statistics, as a reader and as an administrator | within its subtest's 0.43 s | none | none measurable |
+
+With 25 formats nothing grows: the namespaces come from the catalogue, and no format's client takes part.

@@ -1,5 +1,5 @@
 import { Router } from '@angular/router';
-import { FilesApi, UPLOAD_LIMIT_BYTES } from '../../../api/files-api';
+import { FilesApi, ItemStats, UPLOAD_LIMIT_BYTES } from '../../../api/files-api';
 import { ApiError } from '../../../api/problem';
 import { RepositoriesApi } from '../../../api/repositories-api';
 import { SessionApi } from '../../../api/session-api';
@@ -398,6 +398,21 @@ describe('The files of a repository', () => {
     expect(text(root.querySelector('.file-facts .media-type')!)).toBe('ZIP archive application/zip');
     await expectAccessible(root);
     root.remove();
+  });
+
+  it('R-STOR-015 the downloads in Details are rows with a value: the last downloader for who is told it, the time once there is one', async () => {
+    const terms = async (stats: Partial<ItemStats>): Promise<string[]> => {
+      const { root, fixture } = await open('generic-local', 'releases/1.0/app.zip', (files) => void (files.itemStats = { ...files.itemStats, ...stats }));
+      const details = root.querySelector<HTMLElement>('quader-disclosure.details')!;
+      // Details stays as the reader left it, across the pages of this file (Q-UI-319).
+      const toggle = details.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+      if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+      await settle(fixture);
+      return [...details.querySelectorAll('dt')].map((dt) => text(dt)).filter((t) => /download/i.test(t));
+    };
+    expect(await terms({})).toEqual(['Downloads', 'Last download', 'Last downloader']);
+    expect(await terms({ lastDownloader: null })).toEqual(['Downloads', 'Last download']);
+    expect(await terms({ downloads: 0, lastDownloadAt: null, lastDownloader: null })).toEqual(['Downloads']);
   });
 
   it('R-UI-010 a file of a package links the version it belongs to, a generic file names none', async () => {

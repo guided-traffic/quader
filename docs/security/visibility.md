@@ -55,6 +55,9 @@ reader who neither manages the repository nor reads its configuration is told it
 registry ([Q-CUR-344](../spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view),
 [remote-curation.md](remote-curation.md)). That the file was fetched, and when, every reader is told.
 
+Nor does a level tell who uses a file. Every reader is told how often it was downloaded and when last; by whom, only a holder of `manage` on
+the file or of `identities:read` ([Q-STOR-874](../spec/storage.md#q-stor-874--who-downloaded-a-file-last-is-told-to-who-manages-the-file)).
+
 A project that is seen names its people by who asks ([Q-AUTHZ-470](../spec/authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members)):
 their sign-in names are what password guessing and phishing start from.
 

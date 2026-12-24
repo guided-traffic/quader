@@ -17,6 +17,7 @@ import {
   definitionOf,
   keyProblem,
   patchOf,
+  reservedPrefixOf,
   rowFor,
   rowsOf,
   suggestionsOf,
@@ -422,7 +423,9 @@ export class PropertiesDialog {
     this.update((rows) => [...rows, rowFor(definition, newId())]);
   }
 
+  /** A stored key is not written again, so its spelling is no reason against saving the others. */
   private keyProblemOf(r: PropertyRow): KeyProblem | null {
+    if (r.stored) return null;
     const others = this.rows()
       .filter((o) => o.id !== r.id)
       .map((o) => o.key);
@@ -475,9 +478,9 @@ function keyWords(p: KeyProblem, key: string, prefixes: readonly string[]): stri
     case 'long':
       return $localize`:@@props.key.long:A key has at most 255\u00a0characters.`;
     case 'character':
-      return $localize`:@@props.key.character:A key has no = , ; or | and no control characters.`;
+      return $localize`:@@props.key.character:A key has no = , ; or | and no control or invisible characters.`;
     case 'reserved': {
-      const prefix = prefixes.find((x) => key.startsWith(x)) ?? '';
+      const prefix = reservedPrefixOf(key, prefixes) ?? '';
       return $localize`:@@props.key.reserved:Keys below ${prefix}:prefix: are set by Quader.`;
     }
     case 'twice':

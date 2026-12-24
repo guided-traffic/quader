@@ -366,6 +366,7 @@ joiners U+200C and U+200D, the zero-width space U+200B and the byte order mark U
 | File name in the listing of a remote Hugging Face model | shown as the upstream sent it; the file is neither served nor stored |
 | npm name looked up, npm dependency name of a manifest | refused (the dependency is left out) |
 | Project display name, registry preset label, user display name set by an administrator, personal or service-account token description | refused |
+| Property key | refused, with every other character that is not displayed ([item-properties.md](item-properties.md#bounds)) |
 | User display name sent by the identity provider | taken out |
 | Keys, user, group and account names, OCI names and tags, npm dist-tags, NuGet IDs, Ansible and Debian names | cannot hold them (ASCII or letter-only grammars) |
 | Descriptions, administrator notes, package metadata and documentation | admitted: prose in a right-to-left script uses the marks; the screen shows it as text |

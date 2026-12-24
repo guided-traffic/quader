@@ -6158,7 +6158,8 @@ export interface paths {
         /**
          * List the property sets of a repository
          * @description The property sets assigned to the repository, with their definitions, by name (R-STOR-021): what the editor of an item's
-         *     properties offers. A virtual repository has none. Needs `read` on the repository.
+         *     properties offers. The other repositories a set is assigned to are on `/api/v1/property-sets` alone. A virtual repository has
+         *     none. Needs `read` on the repository.
          */
         get: operations["listRepositoryPropertySets"];
         /**
@@ -6396,7 +6397,7 @@ export interface paths {
         };
         /**
          * Read the download statistics of a file
-         * @description The number of downloads, the time of the last one and its downloader (R-STOR-015). The counts
+         * @description The number of downloads, the time of the last one and, for who manages the file, its downloader (R-STOR-015). The counts
          *     are those PostgreSQL holds; each replica writes its buffer every `storage.stats.flush_interval`
          *     and at shutdown, so a download shows within that interval. `HEAD`, `304` and `?stats=false`
          *     do not count. A folder has no statistics (`404`). Needs `read` on the path.
@@ -21164,6 +21165,15 @@ export interface components {
         PropertySetList: {
             items: components["schemas"]["PropertySet"][];
         };
+        /** @description A property set as a repository it is assigned to shows it (R-STOR-021), without the set's other repositories. */
+        RepositoryPropertySet: {
+            name: string;
+            description: string;
+            properties: components["schemas"]["PropertyDefinition"][];
+        };
+        RepositoryPropertySetList: {
+            items: components["schemas"]["RepositoryPropertySet"][];
+        };
         /** @description The sets a repository has (R-STOR-021). */
         RepositoryPropertySetsInput: {
             /** @description The names of the sets; an empty list removes every set. */
@@ -21358,6 +21368,7 @@ export interface components {
             downloads: number;
             /** Format: date-time */
             lastDownloadAt: string | null;
+            /** @description Who downloaded the file last, as `<kind>:<name>`, for a caller with `manage` on the file or `identities:read`; `null` for every other caller, and where no name is known (no download yet, one without a credential, one a Bastion served, an erased account). */
             lastDownloader: string | null;
         };
         EndpointList: {
@@ -44844,7 +44855,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PropertySetList"];
+                    "application/json": components["schemas"]["RepositoryPropertySetList"];
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -44886,7 +44897,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PropertySetList"];
+                    "application/json": components["schemas"]["RepositoryPropertySetList"];
                 };
             };
             400: components["responses"]["BadRequest"];

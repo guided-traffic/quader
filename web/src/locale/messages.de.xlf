@@ -12872,7 +12872,7 @@
       <notes>
         <note category="location">src/app/features/ci/claim-tester.ts:247,249</note>
         <note category="location">src/app/features/groups/group-detail.html:5,7</note>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:89,91</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:88,90</note>
         <note category="location">src/app/features/service-accounts/service-account-detail.ts:43,45</note>
         <note category="location">src/app/features/users/user-detail.html:5,7</note>
         <note category="location">src/app/shared/no-access.ts:56,58</note>
@@ -39398,7 +39398,7 @@
     </unit>
     <unit id="props.dialog.title">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:52,53</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:53,54</note>
       </notes>
       <segment>
         <source>Edit properties</source>
@@ -39407,7 +39407,7 @@
     </unit>
     <unit id="props.dialog.empty">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:58,60</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:59,61</note>
       </notes>
       <segment>
         <source>No properties yet. Add one, or take one of the property sets below.</source>
@@ -39416,8 +39416,8 @@
     </unit>
     <unit id="props.dialog.key">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:77</note>
-        <note category="location">src/app/features/properties/properties-dialog.ts:370</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:78</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:371</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -39426,7 +39426,7 @@
     </unit>
     <unit id="props.dialog.add-value">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:125,126</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:126,127</note>
       </notes>
       <segment>
         <source>Add value</source>
@@ -39435,7 +39435,7 @@
     </unit>
     <unit id="props.dialog.add">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:153,154</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:154,155</note>
       </notes>
       <segment>
         <source>Add property</source>
@@ -39444,7 +39444,7 @@
     </unit>
     <unit id="props.dialog.sets-loading">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:159,160</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:160,161</note>
       </notes>
       <segment>
         <source>Loading the property sets.</source>
@@ -39453,7 +39453,7 @@
     </unit>
     <unit id="props.dialog.suggest">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:162,163</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:163,164</note>
       </notes>
       <segment>
         <source>From the property sets</source>
@@ -39462,8 +39462,8 @@
     </unit>
     <unit id="props.dialog.recursive">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:176,177</note>
-        <note category="location">src/app/features/properties/properties-dialog.ts:371</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:177,178</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:372</note>
       </notes>
       <segment>
         <source>Also apply to everything below</source>
@@ -39472,7 +39472,7 @@
     </unit>
     <unit id="props.dialog.cancel">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:185,186</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:186,187</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -39481,7 +39481,7 @@
     </unit>
     <unit id="props.dialog.save">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:187,189</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:188,190</note>
       </notes>
       <segment>
         <source>Save properties</source>
@@ -39490,7 +39490,7 @@
     </unit>
     <unit id="props.dialog.recursive-help">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:372</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:373</note>
       </notes>
       <segment>
         <source>The keys you change here are set or removed on every file and folder below this folder as well. The others keep their own properties.</source>
@@ -39499,7 +39499,7 @@
     </unit>
     <unit id="props.dialog.value-n">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:445</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:448</note>
       </notes>
       <segment>
         <source>Value <ph id="0" equiv="n" disp="j + 1"/> of <ph id="1" equiv="key" disp="r.key"/></source>
@@ -39508,7 +39508,7 @@
     </unit>
     <unit id="props.dialog.value-of">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:445</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:448</note>
       </notes>
       <segment>
         <source>Value of <ph id="0" equiv="key" disp="r.key"/></source>
@@ -39517,7 +39517,7 @@
     </unit>
     <unit id="props.dialog.remove-value">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:449</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:452</note>
       </notes>
       <segment>
         <source>Remove value <ph id="0" equiv="n" disp="j + 1"/> of <ph id="1" equiv="key" disp="r.key"/></source>
@@ -39526,7 +39526,7 @@
     </unit>
     <unit id="props.dialog.remove">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:453</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:456</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="key" disp="r.key"/></source>
@@ -39535,7 +39535,7 @@
     </unit>
     <unit id="props.dialog.remove-row">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:453</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:456</note>
       </notes>
       <segment>
         <source>Remove property <ph id="0" equiv="n" disp="i + 1"/></source>
@@ -39544,7 +39544,7 @@
     </unit>
     <unit id="props.key.empty">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:474</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:477</note>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:651</note>
       </notes>
       <segment>
@@ -39554,7 +39554,7 @@
     </unit>
     <unit id="props.key.long">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:476</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:479</note>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:653</note>
       </notes>
       <segment>
@@ -39564,17 +39564,17 @@
     </unit>
     <unit id="props.key.character">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:478</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:481</note>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:655</note>
       </notes>
       <segment>
-        <source>A key has no = , ; or | and no control characters.</source>
-        <target>Ein Schlüssel enthält kein = , ; oder | und keine Steuerzeichen.</target>
+        <source>A key has no = , ; or | and no control or invisible characters.</source>
+        <target>Ein Schlüssel enthält kein = , ; oder | und keine Steuerzeichen oder unsichtbaren Zeichen.</target>
       </segment>
     </unit>
     <unit id="props.key.reserved">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:481</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:484</note>
       </notes>
       <segment>
         <source>Keys below <ph id="0" equiv="prefix" disp="prefix"/> are set by Quader.</source>
@@ -39583,7 +39583,7 @@
     </unit>
     <unit id="props.key.twice">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:484</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:487</note>
       </notes>
       <segment>
         <source>This key is set above.</source>
@@ -39592,7 +39592,7 @@
     </unit>
     <unit id="props.value.long">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:489</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:492</note>
         <note category="location">src/app/features/property-sets/property-set-editor.ts:665</note>
       </notes>
       <segment>
@@ -39602,7 +39602,7 @@
     </unit>
     <unit id="props.value.character">
       <notes>
-        <note category="location">src/app/features/properties/properties-dialog.ts:489</note>
+        <note category="location">src/app/features/properties/properties-dialog.ts:492</note>
       </notes>
       <segment>
         <source>A value has no control characters but tab.</source>
@@ -45683,7 +45683,7 @@
     </unit>
     <unit id="files.stats.last">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:63,65</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:64,65</note>
       </notes>
       <segment>
         <source>Last download</source>
@@ -45692,7 +45692,7 @@
     </unit>
     <unit id="files.stats.by">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:71,72</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:69,70</note>
       </notes>
       <segment>
         <source>Last downloader</source>
@@ -45701,7 +45701,7 @@
     </unit>
     <unit id="files.stats.hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:74,75</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:73,74</note>
       </notes>
       <segment>
         <source>Counts reach the database within a minute of a download.</source>
@@ -45710,7 +45710,7 @@
     </unit>
     <unit id="files.details.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:76,78</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:75,77</note>
       </notes>
       <segment>
         <source>Loading the file&apos;s details.</source>
@@ -45719,7 +45719,7 @@
     </unit>
     <unit id="files.effective.heading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:81,82</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:80,81</note>
       </notes>
       <segment>
         <source>Effective permissions</source>
@@ -45728,7 +45728,7 @@
     </unit>
     <unit id="files.access.heading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:86,88</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:85,87</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -45737,7 +45737,7 @@
     </unit>
     <unit id="files.access.text">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:88,89</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:87,88</note>
       </notes>
       <segment>
         <source>Who may read, change or delete this file, and why a person can or cannot.</source>
@@ -45746,7 +45746,7 @@
     </unit>
     <unit id="files.api.json">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:92,93</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:91,92</note>
       </notes>
       <segment>
         <source>The file as the API describes it</source>
@@ -45755,7 +45755,7 @@
     </unit>
     <unit id="files.api.curl">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:94,95</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:93,94</note>
       </notes>
       <segment>
         <source>The same request with curl</source>
@@ -45764,7 +45764,7 @@
     </unit>
     <unit id="files.api.download">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:97,98</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:96,97</note>
       </notes>
       <segment>
         <source>Download with curl</source>
@@ -45773,7 +45773,7 @@
     </unit>
     <unit id="files.api.function-hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:102,105</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:101,104</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">quader_curl</pc> is the function of Set up client of a generic repository and of the manual&apos;s Personal access tokens: it hands curl the token from <pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">QUADER_TOKEN</pc> on standard input, so no process list shows it. </source>
@@ -45782,7 +45782,7 @@
     </unit>
     <unit id="files.details-hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:150</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:149</note>
       </notes>
       <segment>
         <source>Every checksum, the properties, the downloads, and the file as the API describes it.</source>
@@ -45791,7 +45791,7 @@
     </unit>
     <unit id="files.details-hint-no-properties">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:151</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:150</note>
       </notes>
       <segment>
         <source>Every checksum, the downloads, and the file as the API describes it.</source>
@@ -45800,7 +45800,7 @@
     </unit>
     <unit id="files.api.copy-json">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:185</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:184</note>
       </notes>
       <segment>
         <source>Copy the description</source>

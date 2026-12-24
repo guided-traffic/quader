@@ -2520,7 +2520,8 @@ Priority: **P1** · Covers: ART-029
   which every replica sees alike (INV-18, Q-STOR-12).
 - `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/stats?path=…` answers
   `{"downloads": 1832, "lastDownloadAt": "2026-10-27T22:01:55Z", "lastDownloader": "ci:acme/web"}`
-  *(example)*. Permission: `read`.
+  *(example)*. Permission: `read`. `lastDownloader` is told to a holder of `manage` on the file or of `identities:read`; every other
+  caller reads `null` there, as where no name is known ([Q-STOR-874](#q-stor-874--who-downloaded-a-file-last-is-told-to-who-manages-the-file)).
 - `last_downloader` is set to `NULL` when the principal is erased
   ([identity-and-authentication.md](identity-and-authentication.md)).
 - These statistics count downloads per item, not per caller. What each caller downloads, in requests and bytes per time bucket, is the
@@ -3060,14 +3061,15 @@ dry run without `deploy` on the target lists `forbidden` per item and changes no
 Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
 
 - Properties are string key/value annotations on files and folders of local and remote repositories; a key holds a set of values.
-  The repository root has no item row and no properties (`400 invalid_path`). Keys: 1–255 characters, no control characters and
-  none of `= , ; |`. Values: up to 2,400 characters, no control characters except tab; the empty string is a value. At most
+  The repository root has no item row and no properties (`400 invalid_path`). Keys: 1–255 characters, no control characters, no
+  character that is not displayed (Unicode Cf, Zl, Zp: zero-width characters, bidirectional controls) and none of `= , ; |`. Values: up to 2,400 characters, no control characters except tab; the empty string is a value. At most
   `storage.properties.max_values_per_item` values per item, every key counted.
 - **Reserved namespaces** ([Q-STOR-620](#q-stor-620--a-formats-property-namespace-is-reserved-like-quader)): keys below `quader.` and
   below the namespace of every registered format (its `PropertyPrefix` in the format catalogue: `ansible.`, `clamav.`, `deb.`, `npm.`,
   `nuget.`, `oci.`) are written by Quader and the formats alone. A client's write of one answers `422 reserved_property`, naming the
-  key and the namespace; a read shows them with the others and `reservedPrefixes` names the namespaces. A new format reserves its own
-  by declaring it.
+  key and the namespace; a read shows them with the others and `reservedPrefixes` names the namespaces. The letter case does not count (`Npm.x` is refused as `npm.x` is,
+  [Q-STOR-872](#q-stor-872--a-property-key-shows-every-character-it-holds-and-a-reserved-namespace-is-reserved-in-every-letter-case)).
+  A new format reserves its own by declaring it.
 - Writable in local repositories and remote caches. Through a virtual repository the read answers the properties of the item it
   serves: the first member the routing admits for the path (local members in order, then the remote members' caches; no upstream is
   asked) that holds the path and whose item the caller may read, named by `resolvedFrom`; a write answers `422 not_applicable`
@@ -3142,8 +3144,8 @@ Priority: **P1** · Covers: ART-026
   |---|---|---|---|
   | `GET`, `POST` | `/api/v1/property-sets` | `repositories:read-config`, `repositories:write-config` | list, create (`409 already_exists` for a name a set has) |
   | `GET`, `PUT`, `DELETE` | `/api/v1/property-sets/{name}` | `repositories:read-config`, `repositories:write-config` | the set's body carries its `repositories` (`<projectKey>/<repoKey>`); `PUT` needs `If-Match`; `DELETE` answers `409 property_set_in_use` (member `repositories`) while repositories are assigned |
-  | `GET` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `read` on the repository | the repository's sets with their definitions, for the editor |
-  | `PUT` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `manage` on the repository | `{"sets": [names]}` replaces the repository's choice; each set added or removed takes a new revision; a virtual repository answers `422 not_applicable` |
+  | `GET` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `read` on the repository | the repository's sets, for the editor: name, description and definitions, not the other repositories they are assigned to ([Q-STOR-873](#q-stor-873--a-repositorys-own-list-of-property-sets-does-not-name-the-sets-other-repositories)) |
+  | `PUT` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `manage` on the repository | `{"sets": [names]}` replaces the repository's choice and answers as the `GET`; each set added or removed takes a new revision; a virtual repository answers `422 not_applicable` |
 
 - Audit: `property_set.created`, `property_set.updated`, `property_set.deleted`, `property_set.repositories_changed` (R-OPS-016).
 - UI ([api-and-ui.md](api-and-ui.md) Q-UI-1842, Q-UI-1843): **Settings › Property sets** of the admin area with a page per set, and the
@@ -8296,7 +8298,7 @@ connections; each message names the keys.
   pause, and every rule change, run, trigger, mark, keep and removal is audited (INV-16). A rule's removal in a local repository goes to
   the trash can (Q-STOR-745) and is permanent only after the retention.
 - **Download statistics are personal data.** `last_downloader` links a principal to a download;
-  it is cleared when the principal is erased (R-STOR-015).
+  it is told to who manages the file and to a holder of `identities:read`, and cleared when the principal is erased (R-STOR-015).
 
 ## Decisions
 
@@ -15918,6 +15920,68 @@ older run started again. The same tie arises with three slots that three project
 and a lost worker's.
 **Applied in the spec:** R-STOR-040.
 
+### Q-STOR-872 · A property key shows every character it holds, and a reserved namespace is reserved in every letter case
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-FILEDETAIL-1) — selected from the options below; it stands until the
+owner objects. **Built:** `CheckKey` and `Reserved.Owner` of [properties.go](../../internal/properties/properties.go),
+[property-rules.ts](../../web/src/app/features/properties/property-rules.ts); unit `TestR_STOR_020_KeysAndValues`,
+`TestR_STOR_020_ReservedNamespacesComeFromTheFormats`.
+
+Context: a client could set `npm.deprecated` with an invisible character in it, or `Npm.deprecated`. Both read like a key the format writes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A key holds no character of the Unicode categories Cf, Zl and Zp, and a namespace is compared under simple case folding (chosen) | One place that every way in passes; closes what a reader cannot see | Letters of another script that look Latin stay possible; a team's own `Maven.x` is refused |
+| (b) As (a), with NFC required and the comparison on the NFKC form | Full-width letters too | Refuses harmless keys typed in another normal form and still misses other scripts |
+| (c) A documented gap | No code | Keys stay the one name a user chooses that admits bidirectional controls |
+
+**Choice:** (a). The joiners are refused too: a key is an identifier, not a text or a file name from elsewhere. What stays is
+[H-5044](../security/item-properties.md#h-5044--a-key-in-letters-of-another-script-can-look-like-one-of-quaders). A stored key is
+grouped under **Set by Quader** only by its exact bytes, so a look-alike never stands there. **Applied in the spec:** R-STOR-020.
+
+### Q-STOR-873 · A repository's own list of property sets does not name the sets' other repositories
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-FILEDETAIL-1) — selected from the options below; it stands until the
+owner objects. **Built:** `repositoryPropertySetList` of [properties_api.go](../../internal/api/v1/properties_api.go), the schema
+`RepositoryPropertySet`; integration `TestR_STOR_020_ItemProperties`.
+
+Context: `GET` and `PUT …/repositories/{repoKey}/property-sets` answered each set whole, with every repository it is assigned to. A reader
+of one repository learned the names of others.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A representation of its own with name, description and definitions (chosen) | Cannot leak; needs no decision per name; nothing used the rest here | One more schema |
+| (b) The repositories the caller may read | One schema | A partial list looks complete |
+
+**Choice:** (a). The repositories, the revision and the times stay on `/api/v1/property-sets` (`repositories:read-config`).
+**Applied in the spec:** R-STOR-021.
+
+### Q-STOR-874 · Who downloaded a file last is told to who manages the file
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-FILEDETAIL-1) — selected from the options below; it stands until the
+owner objects. **Built:** `tellsDownloader` of [items_api.go](../../internal/api/v1/items_api.go),
+[repository-file.ts](../../web/src/app/features/repositories/content/repository-file.ts); unit
+`TestR_STOR_015_TheLastDownloaderIsToldToWhoManagesTheFile`.
+
+Context: the statistics of a file named its last downloader to every reader, on a public repository to callers without a credential.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The name goes to a holder of `manage` on the file or of `identities:read`; the count and the time to every reader (chosen) | A person's behaviour needs a right of its own; who runs the repository still sees who uses a file | A developer without `manage` does not see which pipeline fetches an old file |
+| (b) The name is not kept | The least personal data | A manager loses the quickest answer before a deletion |
+| (c) Documented, unchanged | No code | Account names for everyone who reads the file |
+
+**Choice:** (a).
+
+| Point | Rule |
+|---|---|
+| A withheld name | `null`, as where none is known: the answer does not say that there is one |
+| Through a virtual repository | `manage` is asked on the repository the file lies in |
+| The question | A silent one: a plain reader's read writes no refusal to the audit log |
+| The file's page | Shows **Last download** and **Last downloader** only with a value |
+
+**Applied in the spec:** R-STOR-015, [api-and-ui.md](api-and-ui.md) R-UI-010.
+
 ### Q-API-625 · A picture lives with its owner, and is neither scanned nor counted against a quota
 
 Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Test:
@@ -16039,8 +16103,8 @@ of a large file set; each read is some 100 bytes and one decision on the main in
 Component: the section **Property sets** of a repository's settings (R-STOR-021, Q-STOR-625, [api-and-ui.md](api-and-ui.md) Q-UI-1843).
 Subject: a holder of `manage` on a repository without `repositories:read-config` (a project's Owner). Live today: `GET /api/v1/property-sets`
 needs `repositories:read-config`, since each set names its repositories in every project, so such a reader is shown the repository's own
-sets and may remove one, but cannot see a set to add; an administrator adds it in the set's page or the repository's settings. Closed when
-the sets can be listed without their repositories to whoever manages a repository.
+sets, without their repositories (Q-STOR-873), and may remove one, but cannot see a set to add; an administrator adds it in the set's page
+or the repository's settings. Closed when all sets can be listed that way to whoever manages a repository.
 
 ### H-2831 · A folder's change below it names no count before it is saved
 

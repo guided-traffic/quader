@@ -25,7 +25,8 @@ format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, 
 ```
 
 - **One model, no store** ([internal/properties](../../internal/properties)): `CheckKey`, `CheckValue`, `Reserved` (`quader.` and every
-  format's `PropertyPrefix`, read from the catalogue's `Entry.PropertyPrefix`, ADR-335), `ParsePatch` (RFC 7396), `ParseKeys`,
+  format's `PropertyPrefix`, read from the catalogue's `Entry.PropertyPrefix`, ADR-335; compared without regard to letter case,
+  Q-STOR-872), `ParsePatch` (RFC 7396), `ParseKeys`,
   `ParseHeader` (RFC 8941 with RFC 9651 display strings, fuzzed: `FuzzR_STOR_009_Header`), `CutMatrix`, `Merge`.
 - **The decisions** ([files/properties.go](../../internal/files/properties.go)): a read decides `read` like the item's description; a
   write decides `annotate` on the path, then on every item of a recursive change inside the store's transaction (`Check`). A virtual
@@ -53,7 +54,7 @@ format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, 
 | [files/properties.go](../../internal/files/properties.go) | the read, the write, the virtual read |
 | [items/properties.go](../../internal/items/properties.go) | the rows, the bounds, the event |
 | [formathost/properties.go](../../internal/formathost/properties.go) | the header on every format's upload, merged with `Request.Matrix` |
-| [v1/properties_api.go](../../internal/api/v1/properties_api.go) | the ten operations of the tag `properties` |
+| [v1/properties_api.go](../../internal/api/v1/properties_api.go) | the ten operations of the tag `properties`; a repository's own list answers `RepositoryPropertySet`, without the set's repositories (Q-STOR-873) |
 | [queries/properties.sql](../../internal/meta/postgres/queries/properties.sql) | every statement |
 
 ## The screens
@@ -62,7 +63,7 @@ format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, 
 |---|---|
 | [properties-api.ts](../../web/src/app/api/properties-api.ts) | the ten operations for the screens; `mergePatch` of [client.ts](../../web/src/app/api/client.ts) sends a patch without `ETag` |
 | [item-properties.ts](../../web/src/app/features/properties/item-properties.ts) | the block **Properties**: read when shown and while seen (`live()`), own keys and **Set by Quader**, `annotate` checked through the session, the read through a virtual holder on `404` |
-| [properties-dialog.ts](../../web/src/app/features/properties/properties-dialog.ts), [property-rules.ts](../../web/src/app/features/properties/property-rules.ts) | the editor and its rules: rows, the sets' forms and defaults, the merge patch of what changed |
+| [properties-dialog.ts](../../web/src/app/features/properties/properties-dialog.ts), [property-rules.ts](../../web/src/app/features/properties/property-rules.ts) | the editor and its rules: rows, the sets' forms and defaults, the merge patch of what changed. `keyProblem` and `reservedPrefixOf` repeat the server's `CheckKey` and `Reserved.Owner`: change both |
 | [version-properties-act.ts](../../web/src/app/features/properties/version-properties-act.ts) | the block in a version's tab Details, provided at `VERSION_PROPERTIES` of [acts.ts](../../web/src/app/views/acts.ts) by `providePackageActs`; the version's lead file is `PackageFile.lead`, its keys of one file (`fileKeys`, a format's `Descriptor.FileProperties`) left out (Q-UI-2065) |
 | [property-sets/](../../web/src/app/features/property-sets/) | **Settings › Property sets** (the list and a set's page, [property-set-model.ts](../../web/src/app/features/property-sets/property-set-model.ts) its draft) and a repository's section **Property sets** |
 
@@ -75,8 +76,8 @@ npm tarball ([properties.ts](../../web/e2e/renders/properties.ts)).
 
 | Tier | What | Data | Time |
 |---|---|---|---|
-| unit `internal/properties` | key and value rules, reserved namespaces, merge patch, `keys`, header (with the fuzz seeds), matrix | strings | < 1 s |
-| integration `test/integration/files` `TestR_STOR_020_ItemProperties` | the API, `recursive` against bounds of 3 items and 5 values, reserved keys, deploy by header and matrix, `annotate` refused, a virtual repository's read and `422`, the property sets; on its stack the deploy by checksum ([files.md](files.md)) | three files of a few bytes | about 1 s |
+| unit `internal/properties` | key and value rules with their look-alikes, reserved namespaces, merge patch, `keys`, header (with the fuzz seeds), matrix | strings | < 1 s |
+| integration `test/integration/files` `TestR_STOR_020_ItemProperties` | the API, `recursive` against bounds of 3 items and 5 values, reserved keys, deploy by header and matrix, `annotate` refused, a virtual repository's read and `422`, the property sets and what a repository's own list leaves out; on its stack the deploy by checksum ([files.md](files.md)) | three files of a few bytes | about 1 s |
 | web unit `features/properties`, `features/property-sets` | the rules and the merge patch, the block (own and reserved keys, no read while closed, no edit without `annotate`, the read through a virtual repository), the editor (a set's key with its default, a reserved key refused, the server's refusal, a folder's `recursive`), the sets' list, a set's page and a repository's section | fixtures | about 2 s |
 | dialog states `properties.states.spec.ts` | the editor of a file, of a folder, a reserved key and the server's refusal, at 390 and 1440 px | fixtures | about 7 s per language |
 | renders | `properties-file`, `-folder`, `-version`, `-virtual`, `admin-property-sets`, `admin-property-set-editor`, `repository-settings-property-sets` | the seed's two sets and three items | seven screens of the layout legs |

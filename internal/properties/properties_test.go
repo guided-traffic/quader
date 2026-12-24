@@ -30,6 +30,12 @@ func TestR_STOR_020_KeysAndValues(t *testing.T) {
 			t.Errorf("CheckKey(%q) is valid, want refused", k)
 		}
 	}
+	// A key is read by people: a character that is not displayed, wherever it stands, makes two keys look alike.
+	for _, k := range []string{"npm\u200b.x", "a\u200db", "a\u00adb", "\ufeffstage", "stage\u202e", "a\u2028b", "a\u2029b", "quader\u2060.x"} {
+		if why := CheckKey(k); why != "contains a character that is not displayed" {
+			t.Errorf("CheckKey(%q) = %q, want refused as not displayed", k, why)
+		}
+	}
 	for _, v := range []string{"", "a\tb", "a=b,c;d|e", strings.Repeat("v", 2400)} {
 		if why := CheckValue(v); why != "" {
 			t.Errorf("CheckValue(%q) = %q, want valid", v, why)
@@ -52,8 +58,19 @@ func TestR_STOR_020_ReservedNamespacesComeFromTheFormats(t *testing.T) {
 			t.Errorf("Owner(%q) = %q %v, want %q", k, got, ok, owner)
 		}
 	}
-	if _, _, ok := r.Owner("npmx"); ok {
-		t.Error("npmx is no key below npm.")
+	// The letter case of a key opens no way into a namespace, the Kelvin sign for a k included.
+	for k, want := range map[string]string{"Quader.x": "quader.", "NPM.x": "npm.", "quader.X": "quader.", "\u212aeep.x": "keep."} {
+		if prefix, _, ok := NewReserved(map[string]string{"npm": "npm.", "keep": "keep."}).Owner(k); !ok || prefix != want {
+			t.Errorf("Owner(%q) = %q %v, want below %q", k, prefix, ok, want)
+		}
+	}
+	if err := r.Refusal("Npm.x"); code(err) != errs.CodeReservedProperty || !strings.Contains(err.Error(), `"Npm.x" is below npm.`) {
+		t.Errorf("Refusal = %v", err)
+	}
+	for _, k := range []string{"npmx", "np", "npm", "build.name", "ü", "Qa Status", "my.npm.x", "Quaderx.y", "нpm.x"} {
+		if prefix, _, ok := r.Owner(k); ok {
+			t.Errorf("%q is a client's key, not one below %q", k, prefix)
+		}
 	}
 	if err := r.Refusal("npm.x"); code(err) != errs.CodeReservedProperty || !strings.Contains(err.Error(), "npm format") {
 		t.Errorf("Refusal = %v", err)

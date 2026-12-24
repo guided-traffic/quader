@@ -10,6 +10,8 @@ import { repositoryBase } from './upstream-catalogue-api';
 export type ItemProperties = Schema<'ItemProperties'>;
 /** A property set as the API answers it. */
 export type PropertySet = Schema<'PropertySet'>;
+/** A set as a repository it is assigned to shows it: no other repository of the set is named. */
+export type RepositoryPropertySet = Schema<'RepositoryPropertySet'>;
 /** A property set as a create or a replace sends it. */
 export type PropertySetInput = Schema<'PropertySetInput'>;
 /** One property of a set: its key, its value type (`any`, `single`, `multi`), its default and its allowed values. */
@@ -37,9 +39,9 @@ export abstract class PropertiesApi {
   /** `PATCH …/properties?path=&recursive=`: a merge patch; `recursive` changes every item below a folder too. */
   abstract change(repository: string, path: string, patch: PropertiesPatch, recursive: boolean): Promise<void>;
   /** The sets assigned to a repository, with their definitions: what the editor offers. */
-  abstract repositorySets(repository: string): Promise<readonly PropertySet[]>;
+  abstract repositorySets(repository: string): Promise<readonly RepositoryPropertySet[]>;
   /** Replaces the sets assigned to a repository by `names`; answers them. */
-  abstract setRepositorySets(repository: string, names: readonly string[]): Promise<readonly PropertySet[]>;
+  abstract setRepositorySets(repository: string, names: readonly string[]): Promise<readonly RepositoryPropertySet[]>;
   /** Every set of the installation, by name. */
   abstract sets(): Promise<readonly PropertySet[]>;
   abstract set(name: string): Promise<LoadedPropertySet>;
@@ -66,12 +68,12 @@ export class HttpPropertiesApi extends PropertiesApi {
     await this.client.mergePatch<void>(`${repositoryBase(repository)}/properties`, patch, { path, ...(recursive ? { recursive: true } : {}) });
   }
 
-  async repositorySets(repository: string): Promise<readonly PropertySet[]> {
-    return (await this.client.getJson<{ readonly items: readonly PropertySet[] }>(`${repositoryBase(repository)}/property-sets`)).body.items;
+  async repositorySets(repository: string): Promise<readonly RepositoryPropertySet[]> {
+    return (await this.client.getJson<{ readonly items: readonly RepositoryPropertySet[] }>(`${repositoryBase(repository)}/property-sets`)).body.items;
   }
 
-  async setRepositorySets(repository: string, names: readonly string[]): Promise<readonly PropertySet[]> {
-    return (await this.client.putJson<{ readonly items: readonly PropertySet[] }>(`${repositoryBase(repository)}/property-sets`, { sets: names })).body
+  async setRepositorySets(repository: string, names: readonly string[]): Promise<readonly RepositoryPropertySet[]> {
+    return (await this.client.putJson<{ readonly items: readonly RepositoryPropertySet[] }>(`${repositoryBase(repository)}/property-sets`, { sets: names })).body
       .items;
   }
 

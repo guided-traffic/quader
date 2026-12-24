@@ -9,11 +9,11 @@ A remote caches the files of an HTTP server and a virtual repository serves repo
 
 ## Browse
 
-A generic repository's page lists its root with **Name**, **Size** and **Last change**; select a folder to open it, the path above to go back up. Every folder and file has its own address. A folder loads 200 entries at a time with **Load more**; **Filter files** searches the entries loaded.
+A generic repository's page lists its root with **Name**, **Size** and **Last change**; select a folder to open it, the path above to go back. Each has its own address. A folder loads 200 entries at a time with **Load more**; **Filter files** searches the entries loaded.
 
 A repository of a package format lists its packages instead; its raw files are behind **More actions** › **Files**.
 
-A file's page shows its path, **Download**, **Delete** if you may, **Size**, **Media type**, who created and changed it when, and its [malware scan](../security/malware-scanning.md) state. **Details** adds every checksum, the downloads and the file's API request.
+A file's page shows its path, **Download**, **Delete**, **Size**, **Media type**, who created and changed it when, and its [malware scan](../security/malware-scanning.md) state. **Details** adds every checksum, the downloads, the last downloader if you manage the file, and the API request.
 
 | Action | Where | Permission |
 |---|---|---|

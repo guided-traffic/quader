@@ -145,6 +145,25 @@ describe('The properties of a file, a folder and a version (R-STOR-020)', () => 
     expect(text(d)).toContain('The item holds more than 1,000 values.');
   });
 
+  it('R-STOR-020 a stored key that a person may no longer write stands among the own keys and keeps nobody from saving another', async () => {
+    const { root, fixture, get } = await render({
+      setup: (api) => void api.items.set(`${FILE.repository}\n${FILE.path}`, { 'Npm.deprecated': ['x'], 'npm.shasum': ['ab12'], 'build.number': ['17'] }),
+    });
+    expect(facts(root, 'props-own').map(([key]) => key)).toEqual(['Npm.deprecated', 'build.number']);
+    expect(facts(root, 'props-reserved').map(([key]) => key)).toEqual(['npm.shasum']);
+    button(root, /Edit properties/).click();
+    await settle(fixture);
+    const d = dialog();
+    expect(d.querySelector('[data-testid="props-key-error"]')).toBeNull();
+    const value = d.querySelector<HTMLInputElement>('[data-key="build.number"] .props-value-input')!;
+    value.value = '18';
+    value.dispatchEvent(new Event('input'));
+    await settle(fixture);
+    button(d, 'Save properties').click();
+    await settle(fixture);
+    expect(fake(get).calls.find((c) => c.op === 'change')?.body).toEqual({ 'build.number': ['18'] });
+  });
+
   it("R-STOR-020 changes a folder and everything below it when the folder's box is ticked", async () => {
     const { root, fixture, get } = await render({ inputs: { path: 'fonts', folder: true } });
     expect(text(root)).toContain('This folder has no properties.');

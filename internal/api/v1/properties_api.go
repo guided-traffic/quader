@@ -144,14 +144,28 @@ func (s *Server) propertySets() (*sets.Service, error) {
 }
 
 func propertySetRep(in sets.Set) gen.PropertySet {
-	out := gen.PropertySet{
+	return gen.PropertySet{
 		Name: in.Name, Description: in.Description, Repositories: in.Repositories, Revision: in.Revision,
-		CreatedAt: in.CreatedAt, UpdatedAt: in.UpdatedAt, Properties: make([]gen.PropertyDefinition, len(in.Properties)),
+		CreatedAt: in.CreatedAt, UpdatedAt: in.UpdatedAt, Properties: propertyDefinitions(in.Properties),
 	}
-	for i, d := range in.Properties {
-		out.Properties[i] = gen.PropertyDefinition{
+}
+
+func propertyDefinitions(in []sets.Definition) []gen.PropertyDefinition {
+	out := make([]gen.PropertyDefinition, len(in))
+	for i, d := range in {
+		out[i] = gen.PropertyDefinition{
 			Property: d.Property, ValueType: gen.PropertyDefinitionValueType(d.ValueType), DefaultValue: d.Default, AllowedValues: d.Allowed,
 		}
+	}
+	return out
+}
+
+// repositoryPropertySetList is a repository's own answer to its readers and its managers (Q-STOR-873): what the editor offers, and
+// neither the other repositories a set is assigned to nor its revision, which are the administrator's.
+func repositoryPropertySetList(in []sets.Set) gen.RepositoryPropertySetList {
+	out := gen.RepositoryPropertySetList{Items: make([]gen.RepositoryPropertySet, len(in))}
+	for i, set := range in {
+		out.Items[i] = gen.RepositoryPropertySet{Name: set.Name, Description: set.Description, Properties: propertyDefinitions(set.Properties)}
 	}
 	return out
 }
@@ -344,7 +358,7 @@ func (s *Server) ListRepositoryPropertySets(w http.ResponseWriter, r *http.Reque
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, propertySetList(list))
+	writeJSON(w, r, http.StatusOK, repositoryPropertySetList(list))
 }
 
 // SetRepositoryPropertySets implements PUT …/repositories/{repoKey}/property-sets.
@@ -370,5 +384,5 @@ func (s *Server) SetRepositoryPropertySets(w http.ResponseWriter, r *http.Reques
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, propertySetList(list))
+	writeJSON(w, r, http.StatusOK, repositoryPropertySetList(list))
 }

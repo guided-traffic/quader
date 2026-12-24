@@ -1,23 +1,31 @@
-import type { PropertiesPatch, PropertyDefinition, PropertySet } from '../../api/properties-api';
+import type { PropertiesPatch, PropertyDefinition, RepositoryPropertySet } from '../../api/properties-api';
 
 /*
  * The rules of an item's properties as the editor checks them before the server does (storage.md R-STOR-020): a key of 1 to 255
- * characters without control characters and without `= , ; |`, never below a reserved namespace; a value of at most 2,400 characters
- * without control characters but tab. The server decides again and its refusal is shown whole.
+ * characters without control characters, characters that are not displayed and `= , ; |`, never below a reserved namespace in any letter
+ * case; a value of at most 2,400 characters without control characters but tab. The server decides again and its refusal is shown whole.
  */
 
 export const KEY_MAX = 255;
 export const VALUE_MAX = 2400;
 
 const KEY_FORBIDDEN = /[=,;|]/;
-// eslint-disable-next-line no-control-regex
-const KEY_CONTROL = /[\u0000-\u001f\u007f]/;
+/** The controls and what no reader sees: format characters (zero-width, bidirectional) and the line and paragraph separators. */
+const KEY_HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 // eslint-disable-next-line no-control-regex
 const VALUE_CONTROL = /[\u0000-\u0008\u000a-\u001f\u007f]/;
 
-/** The reserved namespace a key lies below (`npm.` of `npm.deprecated`), or null for a key a person may set. */
-export function reservedPrefixOf(key: string, prefixes: readonly string[]): string | null {
+/** The reserved namespace a stored key lies below (`npm.` of `npm.deprecated`), as Quader and the formats write it, or null. */
+function namespaceOf(key: string, prefixes: readonly string[]): string | null {
   return prefixes.find((p) => key.startsWith(p)) ?? null;
+}
+
+/**
+ * The reserved namespace a key a person writes would lie below, in any letter case (`npm.` of `Npm.deprecated`; the regular expression's
+ * `iu` is the server's simple case folding), or null for a key a person may set.
+ */
+export function reservedPrefixOf(key: string, prefixes: readonly string[]): string | null {
+  return prefixes.find((p) => new RegExp(`^${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'iu').test(key)) ?? null;
 }
 
 /** A key with its values, as the block and the editor show it. */
@@ -32,7 +40,10 @@ export interface ReservedGroup {
   readonly entries: readonly PropertyEntry[];
 }
 
-/** An item's properties split into the person's keys and Quader's, each group by namespace, in the server's order. */
+/**
+ * An item's properties split into the person's keys and Quader's, each group by namespace, in the server's order. Quader's are only the
+ * keys spelled as Quader writes them: a stored `Npm.deprecated` is a person's and never stands under Quader's.
+ */
 export interface SplitProperties {
   readonly own: readonly PropertyEntry[];
   readonly reserved: readonly ReservedGroup[];
@@ -42,7 +53,7 @@ export function splitProperties(properties: Readonly<Record<string, readonly str
   const own: PropertyEntry[] = [];
   const groups = new Map<string, PropertyEntry[]>();
   for (const [key, values] of Object.entries(properties)) {
-    const prefix = reservedPrefixOf(key, prefixes);
+    const prefix = namespaceOf(key, prefixes);
     if (prefix === null) own.push({ key, values });
     else groups.set(prefix, [...(groups.get(prefix) ?? []), { key, values }]);
   }
@@ -56,7 +67,7 @@ export type KeyProblem = 'empty' | 'long' | 'character' | 'reserved' | 'twice';
 export function keyProblem(key: string, prefixes: readonly string[], others: readonly string[]): KeyProblem | null {
   if (key === '') return 'empty';
   if (key.length > KEY_MAX) return 'long';
-  if (KEY_FORBIDDEN.test(key) || KEY_CONTROL.test(key)) return 'character';
+  if (KEY_FORBIDDEN.test(key) || KEY_HIDDEN.test(key)) return 'character';
   if (reservedPrefixOf(key, prefixes) !== null) return 'reserved';
   if (others.includes(key)) return 'twice';
   return null;
@@ -82,7 +93,7 @@ export interface PropertyRow {
 }
 
 /** The first definition of `key` among the sets, in their order. */
-export function definitionOf(key: string, sets: readonly PropertySet[]): PropertyDefinition | null {
+export function definitionOf(key: string, sets: readonly RepositoryPropertySet[]): PropertyDefinition | null {
   for (const s of sets) {
     const d = s.properties.find((p) => p.property === key);
     if (d) return d;
@@ -91,7 +102,7 @@ export function definitionOf(key: string, sets: readonly PropertySet[]): Propert
 }
 
 /** The editor's rows of an item's own properties, each with the definition a set gives its key. */
-export function rowsOf(own: readonly PropertyEntry[], sets: readonly PropertySet[], nextId: () => number): PropertyRow[] {
+export function rowsOf(own: readonly PropertyEntry[], sets: readonly RepositoryPropertySet[], nextId: () => number): PropertyRow[] {
   return own.map((e) => ({ id: nextId(), key: e.key, values: [...e.values], stored: true, definition: definitionOf(e.key, sets) }));
 }
 
@@ -106,7 +117,7 @@ export function valuesOf(row: PropertyRow): string[] {
 }
 
 /** The keys the sets offer that no row holds yet, each with its set's name, in the sets' order. */
-export function suggestionsOf(sets: readonly PropertySet[], rows: readonly PropertyRow[]): readonly { readonly set: string; readonly definition: PropertyDefinition }[] {
+export function suggestionsOf(sets: readonly RepositoryPropertySet[], rows: readonly PropertyRow[]): readonly { readonly set: string; readonly definition: PropertyDefinition }[] {
   const held = new Set(rows.map((r) => r.key));
   const out: { set: string; definition: PropertyDefinition }[] = [];
   for (const s of sets) {
