@@ -1129,7 +1129,7 @@ Priority: **P1** · Covers: quader-only
 | List every project's anchors and remove one | read: `settings:read`; remove: `security-settings:write` |
 | A project's anchors | read: the project's members (their names and fingerprints are what a member sees at a signature); write: the project's Owner while the switch is on, and a holder of `security-settings:write` |
 | The page Signatures under Security audit | `content:metadata-read` (the dashboard's rule, [api-and-ui.md](api-and-ui.md) R-UI-158) |
-| Attach a signature to a local Ansible version (R-SIG-031) | `deploy` on the version's path and its ownership, as a publish |
+| Attach a signature to a local Ansible version, or remove one (R-SIG-031) | `deploy`, or `delete`, on the version's path and its ownership, as a publish |
 
 - A token exercises these only within its scope (R-AUTHZ-013); a CI token holds none of the management capabilities (R-CI-013).
 
@@ -1713,7 +1713,9 @@ Priority: **P1** · Covers: quader-only
   [ansible_signatures.go](../../internal/api/v1/ansible_signatures.go), [signatures_store.go](../../internal/formatdata/ansible/signatures_store.go)):
   `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{collection}/versions/{version}/signatures` with
   `{"signature": "<armored OpenPGP signature of MANIFEST.json>"}` (`collection` is `<namespace>.<name>`, as the tombstones' operation names
-  it), at most 16 per version (409 `signature_limit_reached`), decided as a `deploy` on the collection; it is checked before it is stored as
+  it), at most 16 per version (409 `signature_limit_reached`), decided as a publish of the version is: `deploy` on its archive's path and the
+  collection's ownership (R-AUTHZ-018, [Q-SIG-610](#q-sig-610--a-change-of-an-ansible-versions-signatures-asks-the-collections-ownership-in-its-transaction)),
+  403 `package_owned_by_other_owner` whether or not the version exists; it is checked before it is stored as
   far as no key is needed: one signature packet within the bounds, an issuer fingerprint, and the prefix of the hash it signs against the
   version's `MANIFEST.json` (an invalid one answers 422 `signature_invalid`); the check with an anchor's key is the job's, and one whose key no
   anchor has reads `no_key` ([Q-SIG-102](#q-sig-102--a-posted-ansible-signature-is-checked-without-a-key-and-recorded-for-the-job)).
@@ -1721,13 +1723,13 @@ Priority: **P1** · Covers: quader-only
   the issuer fingerprint subpacket), because this path serves and removes a signature by its key's fingerprint, and no producer of a
   version 3 Ansible signature is known. It is served
   in `signatures[]` as `{"signature", "pubkey_fingerprint", "signing_service": null}`, a second signature of the same key replaces the first,
-  and it is removed with `DELETE …/signatures/{fingerprint}` (`delete`). Each writes an audit event in its transaction:
+  and it is removed with `DELETE …/signatures/{fingerprint}` (`delete` on the archive's path and the same ownership). Each writes an audit event in its transaction:
   `ansible.signature.added` (`name`, `version`, `fingerprint`, `replaced`) and `ansible.signature.removed` (`name`, `version`,
   `fingerprint`), never the signature itself ([Q-SIG-107](#q-sig-107--posting-and-removing-an-ansible-signature-are-audit-events-of-the-format)).
   `ansible-galaxy` has no command to upload a signature; a CI job uses its token on this operation, and the screens call it from the upload
   dialog of a gated repository and from **Add signature** on a refused version's page (R-SIG-074, [formats/ansible.md](formats/ansible.md)
   Q-ANS-145). Through a virtual repository the signature is stored in its deployment target, decided there as a publish through the virtual
-  repository is (`deploy` on the version's archive in the target and its patterns, [virtual_gate.go](../../internal/formats/ansible/virtual_gate.go)
+  repository is (`deploy` on the version's archive in the target, its patterns and the collection's ownership there, [virtual_gate.go](../../internal/formats/ansible/virtual_gate.go)
   `SignatureTarget`); a virtual repository without a target is refused as its publish is. Q-ANS-14 is superseded in part.
 - A virtual version document carries the signatures of the member whose document it serves (R-ANS-013, unchanged).
 
@@ -1746,7 +1748,8 @@ Acceptance criteria:
 - Integration (area `ansiblelocal`, `TestR_SIG_031_ASignaturePostedForALocalVersionIsServed`, about 2 s, a release key made by the test): a
   signature posted to `ansible-local` is served in the version document with its fingerprint and recorded with the source `upload`; one of
   other content answers 422; a reader may not post; the worker's discovery run in process over the archive, and the removal of what has no
-  attachment, leave the posted signature's attachment, row and object (Q-SIG-217); the removal empties `signatures[]`; the post and the
+  attachment, leave the posted signature's attachment, row and object (Q-SIG-217); a caller with `deploy` and `delete` that does not own the
+  collection adds and removes none; the removal empties `signatures[]`; the post and the
   removal each wrote their audit event with the fingerprint. Unit (`internal/formats/untrusted`, milliseconds):
   the facts of a real signature read without a key and its hash prefix against other content. Unit (`internal/formatdata/ansible`,
   `TestR_SIG_031_APostedSignatureWithoutAFingerprintIsRefused`, milliseconds, packets of half a kilobyte the test signs): a version 3
@@ -1818,7 +1821,7 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
 | GET, POST | `/api/v1/signatures/blocks` | Blocks of R-SIG-020 | read `settings:read`; write `security-settings:write` |
 | DELETE | `/api/v1/signatures/blocks/{id}` | Lifts a block | `security-settings:write` |
 | GET | `/api/v1/signatures/findings` | Invalid signatures and the signatures of blocked signers, with the artifacts and repositories that hold them; filters `kind` (`invalid`, `blocked`), `repository`, `q`; cursor paging (R-API-010) | `content:metadata-read`; a caller with `read` on some repositories sees those |
-| POST, DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{namespace}/{name}/versions/{version}/signatures[/{fingerprint}]` | R-SIG-031 | `deploy` / `delete` on the version |
+| POST, DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{namespace}/{name}/versions/{version}/signatures[/{fingerprint}]` | R-SIG-031 | `deploy` / `delete` on the version's archive, and the collection's ownership |
 
 - The findings of a repository the caller does not read and of a name no repository has are the same empty page
   ([Q-API-630](api-and-ui.md#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one)).
@@ -9014,6 +9017,24 @@ was never checked. What a verdict loses that way is the public record a stolen i
 `abbrev` 3.0.1, and the provenance of npm's `sigstore` 2.0.0 and two more public bundles of sigstore-go's test data and examples all
 verify. A signature that lacks a proof its root asks for is **Signed · signer not trusted**. **Applied in the spec:** R-SIG-007,
 R-SIG-008.
+
+### Q-SIG-610 · A change of an Ansible version's signatures asks the collection's ownership in its transaction
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-ANSSIG-1, SR-081) — selected from the options below; it stands until
+the owner objects. **Built:** `signatureOwnership` of [ansible_signatures.go](../../internal/api/v1/ansible_signatures.go), `lockForSignature`
+of [signatures_store.go](../../internal/formatdata/ansible/signatures_store.go).
+
+Context: R-SIG-021 asks for the ownership "as a publish"; the two operations asked `deploy` and `delete` alone, so a second team's member or
+CI job could sign another owner's version or remove its signatures.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) In the store's transaction, for the add, the add through a virtual repository and the removal; nothing is claimed (chosen)** | R-AUTHZ-018 as written; no change of owners slips between the check and the write | A callback through the data port |
+| (b) A check in the handlers before the store | The store stays as it is | Runs outside the write's transaction, against R-AUTHZ-018 |
+
+**Choice:** (a). The locks follow every publish: the package's row, the claim's row, then the version's row; the earlier order was a removal's
+reversed. What the version itself answers (404, 422) is told after the ownership passed. An account that signs and does not own the
+collection needs `manage` or a place among its owners. **Applied in the spec:** R-SIG-021, R-SIG-031, R-SIG-034.
 
 ## What this does not cover
 

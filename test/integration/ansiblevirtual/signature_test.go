@@ -20,7 +20,7 @@ import (
 // virtual repository; a virtual repository without a deployment target is refused as the publish is (R-SIG-031, Q-ANS-145).
 // Integration, about 5 s with the stub and a worker, archives and a signature of bytes.
 func TestR_SIG_031_ASignaturePostedThroughAVirtualRepositoryIsStoredInItsTargetAndLetsTheGatePass(t *testing.T) {
-	e := newEnv(t, options{})
+	e := newEnv(t, options{enforce: true})
 	worker := testenv.ReplicaOptions{Name: "worker-1", Role: "worker", DialOverride: e.run.DialOverride(), Env: []string{"QUADER_JOBS_POLL_INTERVAL=200ms"}}
 	e.st.Start(t, worker)
 	s := spec("sig", "tools", "1.0.0")
@@ -80,6 +80,11 @@ func TestR_SIG_031_ASignaturePostedThroughAVirtualRepositoryIsStoredInItsTargetA
 	if a := e.st.Do(e.rep, http.MethodPost, op(rNoLocal), e.writer, body, "Content-Type", "application/json"); a.Status != http.StatusMethodNotAllowed ||
 		!strings.Contains(string(a.Body), `"no_deploy_target"`) {
 		t.Errorf("through a virtual repository without a target: %d %s", a.Status, a.Body)
+	}
+	// plain may deploy through the virtual repository and in its target, and does not own the collection (R-AUTHZ-018).
+	if a := e.st.Do(e.rep, http.MethodPost, op(rVirtual), e.plain, body, "Content-Type", "application/json"); a.Status != http.StatusForbidden ||
+		a.JSON(t)["code"] != "package_owned_by_other_owner" {
+		t.Errorf("a post by a caller that does not own the collection: %d %s", a.Status, a.Body)
 	}
 	a := e.st.Do(e.rep, http.MethodPost, op(rVirtual), e.writer, body, "Content-Type", "application/json")
 	if a.Status != http.StatusCreated || a.JSON(t)["fingerprint"] != fp {

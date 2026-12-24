@@ -447,8 +447,9 @@ Priority: **P1** · Covers: PKG-ANSIBLE-003
   version) and an archive that failed inspection (state `failed`, nothing stored). A publish refused before that (401, 403, 409,
   413, a wrong `sha256`) is an HTTP error and has no task.
 - A task is readable with `read` on the repository whose URL the publish answered. Through a virtual repository the task is looked up in
-  its deploy target at the time of the read; a task whose target has changed since is 404 (R-ANS-024). The id is a random UUID and
-  unguessable; the document names the collection and the version and nothing else of the archive.
+  its deploy target at the time of the read, without asking for `read` on the target; a task whose target has changed since is 404
+  (R-ANS-024). The id is a random UUID and only the publish answers it. A task shows the collection, the version, its state and the
+  messages of the import; the management API's answer (R-ANS-061) also names the publisher by its principal ID.
 - The list of a repository's tasks (`GET …/ansible/imports`) needs `read` on it; a virtual repository lists its deployment target's tasks
   only to a caller who may also read the target, asked without an audit event, and an empty list to any other: the list names every
   upload of the target, failed ones and their uploaders included, which the random id keeps out of reach for the single task.
@@ -5511,3 +5512,14 @@ stays the roles it reads, and a role's archive is decided on its role. What make
 to other roles than `read`. The same gap of Helm is [helm.md](helm.md#h-4180--a-caller-with-read-of-some-charts-and-deploy-of-others-fills-a-frozen-helm-remotes-index)
 H-4180, of Conda [conda.md](conda.md#h-4166--a-caller-with-read-of-some-names-and-deploy-of-others-fills-a-frozen-conda-remotes-indexes)
 H-4166.
+
+### H-5060 · An import task read through a virtual repository asks no `read` on the deployment target
+
+Stage: `GET v3/imports/collections/<task id>/` and the management API's read of one task through a virtual repository (R-ANS-009, R-ANS-024,
+R-ANS-061; `virtualImport` of [virtual_gate.go](../../../internal/formats/ansible/virtual_gate.go), `GetAnsibleImportTask` of
+[ansible_upload.go](../../../internal/api/v1/ansible_upload.go)). Subject: a caller with `read` on the virtual repository and not on its
+deployment target, who knows the id of a task of the target. They read the collection, the version, the state and the messages of that
+import, and through the management API the publisher's principal ID. The id has 122 random bits, only the publish answers it, the list of
+the tasks asks for `read` on the target, and the audit event of a failed task does not name it. Live for every virtual repository with a
+deployment target. What makes it real: a publisher's output or a link that shows the id to someone who may not read the target. A `read`
+asked here would answer 404 to a publisher who may deploy and not read, whose client polls until its timeout.

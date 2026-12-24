@@ -54,6 +54,8 @@ type venv struct {
 }
 
 type options struct {
+	// enforce makes the local member enforce the ownership of its collections (R-AUTHZ-018); a seeded repository does not.
+	enforce bool
 	// claim claims the pattern for ans-local (R-REPO-023).
 	claim string
 	// levels sets the visibility of repositories before the replica starts: the artifacts level and the wiki level by key (R-AUTHZ-033);
@@ -85,6 +87,9 @@ func newEnv(t *testing.T, o options) *venv {
 	host := func(h string) map[string]any { return map[string]any{"pattern": h, "sendCredentials": false} }
 	e.remote(rGalaxy, e.run.APIRoot(), host(ansiblestub.DefaultGitHubHost), host(ansiblestub.DefaultCodeloadHost))
 	local := `{"local":{"autoClaim":false}}`
+	if o.enforce {
+		local = `{"local":{"autoClaim":false,"packageOwnership":"enforce"}}`
+	}
 	e.st.Repository(rLocal, "local", "ansible", local)
 	for key, members := range map[string][]string{
 		rVirtual: {rLocal, rGalaxy}, rReverse: {rGalaxy, rLocal}, rNoLocal: {rGalaxy},

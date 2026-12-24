@@ -35,6 +35,17 @@ func deployTarget(ctx context.Context, rq *formats.Request) (*formats.Request, e
 	return rq.WriteTarget(target), nil
 }
 
+// VersionArchive is the normalized name of a collection and the path of a version's archive, on which a change of the version's signatures
+// is decided (signatures.md R-SIG-031); 404 for a name no collection has.
+func VersionArchive(collectionName, ver string) (name, archive string, err error) {
+	name = strings.ToLower(collectionName)
+	ns, n, ok := collection.SplitName(name)
+	if !ok {
+		return "", "", errNoCollection(collectionName)
+	}
+	return name, ArtifactPath(ns, n, ver), nil
+}
+
 // SignatureTarget is the request a signature posted through a virtual repository is stored with (signatures.md R-SIG-031,
 // formats/ansible.md Q-ANS-145): made for the deployment target, decided as a publish of that version through the virtual repository
 // is, deploy on the version's archive in the target with the target's include and exclude patterns (Host.Authorize); a virtual
@@ -44,12 +55,11 @@ func SignatureTarget(ctx context.Context, rq *formats.Request, collectionName, v
 	if err != nil {
 		return nil, err
 	}
-	name := strings.ToLower(collectionName)
-	ns, n, ok := collection.SplitName(name)
-	if !ok {
-		return nil, errNoCollection(collectionName)
+	name, archive, err := VersionArchive(collectionName, ver)
+	if err != nil {
+		return nil, err
 	}
-	target := formats.Target{Package: name, Version: ver, Path: ArtifactPath(ns, n, ver), Actions: []formats.Action{formats.ActionDeploy}}
+	target := formats.Target{Package: name, Version: ver, Path: archive, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := trq.Host.Authorize(ctx, trq, target); err != nil {
 		return nil, err
 	}

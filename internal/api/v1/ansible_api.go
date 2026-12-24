@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -36,9 +37,10 @@ type AnsibleStore interface {
 	// DocCandidates lists the versions of the repositories that hold an entry the query matches, through the search index, at most
 	// limit (R-ANS-058, Q-ANS-127).
 	DocCandidates(ctx context.Context, repoIDs []int64, query string, limit int) ([]rows.DocVersionKey, error)
-	// The signatures a client posts for a version of a local repository (signatures.md R-SIG-031).
-	AddSignature(ctx context.Context, in rows.SignatureInput) (rows.PostedSignature, error)
-	RemoveSignature(ctx context.Context, repoID int64, name, version, fingerprint string, a rows.Audit) (bool, error)
+	// The signatures a client posts for a version of a local repository (signatures.md R-SIG-031). own is the ownership rule of the
+	// collection (R-AUTHZ-018), asked in the transaction of the change under the package's lock.
+	AddSignature(ctx context.Context, in rows.SignatureInput, own func(context.Context, meta.Tx) error) (rows.PostedSignature, error)
+	RemoveSignature(ctx context.Context, repoID int64, name, version, fingerprint string, a rows.Audit, own func(context.Context, meta.Tx) error) (bool, error)
 }
 
 // ansibleTarget resolves the repository of an operation: the data port, then the repository of the path. A repository that is not an

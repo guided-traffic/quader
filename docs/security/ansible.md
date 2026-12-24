@@ -125,15 +125,18 @@ write below `/api/<format>/` by [apikey_test.go](../../internal/auth/apikey_test
 (integration `roles`), the bound by `TestR_ANS_008_TheArchiveLimitCountsTheDecodedBytesOfABase64Part`, the read-only mode by the R-OPS-024
 cases of integration `api`.
 
-The import tasks are read with `read` on the repository, the tombstones are listed and cleared with `manage`. A task names the collection and the version and
-nothing else of the archive; its id is a random UUID. A virtual repository lists its deployment target's tasks only to a caller who may read the
+The import tasks are read with `read` on the repository, the tombstones are listed and cleared with `manage`. A task names the collection, the version, its state
+and the messages of the import; the management API's answer also names the publisher by its principal ID. Its id is a random UUID. A virtual repository lists its deployment target's tasks only to a caller who may read the
 target too, and an empty list to a reader of the virtual repository alone (`readsRepository`, no audit event;
 `TestR_ANS_009_TheImportTasksOfADeploymentTargetNeedReadOnTheTarget`); the single task through it is guarded by its random id, which only
 the publish answered. Tasks are deleted after `ansible.import_task_keep` by a task that touches no version.
 
-A detached signature is posted to a version with `deploy` on the collection (R-SIG-031). Through a virtual repository it is stored in the
+A detached signature is posted to a version with `deploy`, and removed with `delete`, on the version's archive, and either needs the
+collection's ownership (R-SIG-031, R-AUTHZ-018), asked in the transaction of the change
+([Q-SIG-610](../spec/signatures.md#q-sig-610--a-change-of-an-ansible-versions-signatures-asks-the-collections-ownership-in-its-transaction)):
+a team that shares the repository neither signs another owner's version nor takes its signatures away. Through a virtual repository it is stored in the
 deployment target and decided there as a publish through the virtual repository is: the dispatcher's `deploy` on the virtual repository first,
-then `deploy` on the version's archive in the target with the target's include and exclude patterns, on the request's index, which learns the
+then `deploy` on the version's archive in the target with the target's include and exclude patterns and the ownership there, on the request's index, which learns the
 target first ([ansible.SignatureTarget](../../internal/formats/ansible/virtual_gate.go), [ansible_signatures.go](../../internal/api/v1/ansible_signatures.go)).
 A deployer of the virtual repository alone stores nothing in the target; a virtual repository without a target is refused as its publish is.
 Proven by `TestR_SIG_031_ASignatureThroughAVirtualRepositoryIsDecidedAndStoredInItsDeploymentTargetAsAPublishIs` (unit) and
@@ -150,6 +153,7 @@ audit event `package.metadata_changed`; the collection document carries the flag
 - [H-2182](../spec/formats/ansible.md#h-2182--the-screens-upload-needs-the-packages-family-on-the-uis-own-endpoint) - the screen's upload needs the packages family on the UI's own endpoint.
 - [H-2181](../spec/formats/ansible.md#h-2181--a-refusal-of-the-archives-identity-comes-after-its-bytes-were-sent) - a refusal of the archive's identity comes after its bytes were sent.
 
+- [H-5060](../spec/formats/ansible.md#h-5060--an-import-task-read-through-a-virtual-repository-asks-no-read-on-the-deployment-target) - an import task read through a virtual repository asks no `read` on the deployment target; its random id guards it.
 - [H-841](../spec/formats/ansible.md#h-841--collections-are-not-evaluated-for-vulnerabilities) - collections are not evaluated for vulnerabilities (no OSV ecosystem).
 - [H-843](../spec/formats/ansible.md#h-843--a-publish-inspects-the-archive-inside-the-request) - the publish inspects the archive inside the request, under the core's 30-second deadline.
 - [H-845](../spec/formats/ansible.md#h-845--galaxy-namespaces-are-not-entities-of-quader) - Galaxy namespaces are not entities of Quader.

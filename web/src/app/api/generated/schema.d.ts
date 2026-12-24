@@ -11738,9 +11738,10 @@ export interface paths {
          *     the hash of the version's `MANIFEST.json` does (an invalid one answers `422 signature_invalid`). The check with the key is the
          *     job's: one whose key no trust anchor has reads "Signed · signer not trusted". It is served in `signatures[]` of the version
          *     document as `{"signature", "pubkey_fingerprint", "signing_service": null}`; a second signature of the same key replaces the
-         *     first; a version takes at most 16 (`409 signature_limit_reached`). Needs `deploy` on the collection. Through a virtual repository
+         *     first; a version takes at most 16 (`409 signature_limit_reached`). Needs `deploy` on the version's archive and the ownership of
+         *     the collection, as a publish (`403 package_owned_by_other_owner`, R-AUTHZ-018). Through a virtual repository
          *     it is stored in the deployment target, decided there as a publish through the virtual repository is (`deploy` on the version's
-         *     archive in the target, its include and exclude patterns); a virtual repository without a deployment target, or with a target that
+         *     archive in the target, its include and exclude patterns, the ownership there); a virtual repository without a deployment target, or with a target that
          *     is no local repository, answers `405 no_deploy_target`. A remote repository answers
          *     `422 not_applicable`.
          */
@@ -11775,7 +11776,8 @@ export interface paths {
         /**
          * Remove a signature of a version of a local Ansible Galaxy repository
          * @description Removes the signature of a key from the version (R-SIG-031): it is no longer served in `signatures[]` and its attachment goes.
-         *     Other classes answer `422 not_applicable`. Needs `delete` on the collection.
+         *     Other classes answer `422 not_applicable`. Needs `delete` on the version's archive and the ownership of the collection
+         *     (`403 package_owned_by_other_owner`, R-AUTHZ-018).
          */
         delete: operations["removeAnsibleVersionSignature"];
         options?: never;

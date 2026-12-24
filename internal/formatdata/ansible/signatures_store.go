@@ -72,39 +72,26 @@ func signatureLocation(archivePath, fingerprint string) string {
 // (one OpenPGP signature packet, an issuer fingerprint, the prefix of the hash it signs against the version's MANIFEST.json), stored
 // for signatures[] of the version document, and recorded in the signature store with the source upload. A second signature of the same
 // key replaces the first; a version takes at most [MaxVersionSignatures]. The audit event ansible.signature.added is written in the
-// transaction (Q-SIG-107).
-func (s localStore) AddSignature(ctx context.Context, in rows.SignatureInput) (rows.PostedSignature, error) {
+// transaction (Q-SIG-107). own is the ownership rule of the collection in that transaction (R-AUTHZ-018, Q-SIG-610); what the version
+// itself refuses is told only after it passed, so a caller that does not own the collection learns nothing of its versions.
+func (s localStore) AddSignature(ctx context.Context, in rows.SignatureInput, own func(context.Context, meta.Tx) error) (rows.PostedSignature, error) {
 	facts, err := postedFacts(in.Signature)
 	if err != nil {
 		return rows.PostedSignature{}, err
 	}
 	fp := hex.EncodeToString(facts.Fingerprint)
-	v, found, err := s.Version(ctx, in.RepoID, in.Name, in.Version)
-	if err != nil {
-		return rows.PostedSignature{}, err
-	}
-	if !found {
-		return rows.PostedSignature{}, errs.E(errs.NotFound, errs.CodeNotFound, "The collection "+in.Name+" has no version "+in.Version+".")
-	}
-	manifest, err := s.manifestOf(ctx, v)
-	if err != nil {
-		return rows.PostedSignature{}, err
-	}
-	if checked, ok := facts.MatchesHashPrefix(manifest); checked && !ok {
-		return rows.PostedSignature{}, signatureInvalid("The signature does not sign the version's MANIFEST.json.")
-	}
+	v, refused := s.signedVersion(ctx, in, facts)
 	out := rows.PostedSignature{Fingerprint: fp, Signature: in.Signature}
 	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		qs, err := txQueries(tx)
+		qs, locked, err := lockForSignature(ctx, tx, in.RepoID, in.Name, in.Version, own)
 		if err != nil {
 			return err
 		}
-		locked, err := qs.AnsibleLockVersion(ctx, q.AnsibleLockVersionParams{RepoID: in.RepoID, Name: in.Name, Version: in.Version})
-		if err != nil {
-			return err
+		if refused != nil {
+			return refused
 		}
 		if len(locked) == 0 || digestOf(locked[0].Sha256) != v.SHA256 {
-			return errs.E(errs.NotFound, errs.CodeNotFound, "The collection "+in.Name+" has no version "+in.Version+".")
+			return noSuchVersion(in)
 		}
 		replaced, err := s.withinLimit(ctx, qs, in, fp)
 		if err != nil {
@@ -126,6 +113,46 @@ func (s localStore) AddSignature(ctx context.Context, in rows.SignatureInput) (r
 			map[string]any{"name": in.Name, "version": in.Version, "fingerprint": fp, "replaced": replaced})
 	})
 	return out, err
+}
+
+func noSuchVersion(in rows.SignatureInput) error {
+	return errs.E(errs.NotFound, errs.CodeNotFound, "The collection "+in.Name+" has no version "+in.Version+".")
+}
+
+// signedVersion is the version a posted signature is for, whose MANIFEST.json begins to hash as the signature says.
+func (s localStore) signedVersion(ctx context.Context, in rows.SignatureInput, facts untrusted.OpenPGPSig) (rows.VersionRow, error) {
+	v, found, err := s.Version(ctx, in.RepoID, in.Name, in.Version)
+	if err != nil {
+		return rows.VersionRow{}, err
+	}
+	if !found {
+		return rows.VersionRow{}, noSuchVersion(in)
+	}
+	manifest, err := s.manifestOf(ctx, v)
+	if err != nil {
+		return rows.VersionRow{}, err
+	}
+	if checked, ok := facts.MatchesHashPrefix(manifest); checked && !ok {
+		return rows.VersionRow{}, signatureInvalid("The signature does not sign the version's MANIFEST.json.")
+	}
+	return v, nil
+}
+
+// lockForSignature takes the locks of a change of a version's signatures in the order of every publish: the package's row, the claim's
+// row, which own locks as it decides, then the version's row, held against a removal. No row of a version is an answer of the caller.
+func lockForSignature(ctx context.Context, tx meta.Tx, repoID int64, name, version string, own func(context.Context, meta.Tx) error) (*q.Queries, []q.AnsibleLockVersionRow, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if _, err := qs.LockPackage(ctx, q.LockPackageParams{RepoID: repoID, Name: name}); err != nil {
+		return nil, nil, err
+	}
+	if err := own(ctx, tx); err != nil {
+		return nil, nil, err
+	}
+	locked, err := qs.AnsibleLockVersion(ctx, q.AnsibleLockVersionParams{RepoID: repoID, Name: name, Version: version})
+	return qs, locked, err
 }
 
 // withinLimit refuses a signature of a new key for a version that holds the most it takes; replaced is true when the version holds
@@ -201,16 +228,13 @@ func (s localStore) attachUpload(ctx context.Context, tx meta.Tx, u uploadAttach
 }
 
 // RemoveSignature removes the signature of a key from a version (R-SIG-031) and writes the audit event ansible.signature.removed in
-// the transaction (Q-SIG-107); found is false when the version holds none of it.
-func (s localStore) RemoveSignature(ctx context.Context, repoID int64, name, version, fingerprint string, a rows.Audit) (bool, error) {
+// the transaction (Q-SIG-107); found is false when the version holds none of it. own is as in AddSignature.
+func (s localStore) RemoveSignature(ctx context.Context, repoID int64, name, version, fingerprint string, a rows.Audit, own func(context.Context, meta.Tx) error) (bool, error) {
 	fingerprint = strings.ToLower(fingerprint)
 	found := false
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		qs, err := txQueries(tx)
-		if err != nil {
-			return err
-		}
-		locked, err := qs.AnsibleLockVersion(ctx, q.AnsibleLockVersionParams{RepoID: repoID, Name: name, Version: version})
+		found = false
+		qs, locked, err := lockForSignature(ctx, tx, repoID, name, version, own)
 		if err != nil || len(locked) == 0 {
 			return err
 		}

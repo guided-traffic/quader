@@ -83,7 +83,11 @@ func manifestOf(t *testing.T, version string) []byte {
 // with the source upload; a signature of other content answers 422 signature_invalid; a reader may not post; the signature is removed
 // by its fingerprint. Integration, about 2 s, bytes.
 func TestR_SIG_031_ASignaturePostedForALocalVersionIsServed(t *testing.T) {
-	e := newEnv(t)
+	const owned = "ansible-owned"
+	e := newEnvOpts(t, envOpts{seed: func(e *env) {
+		e.st.Repository(owned, "local", "ansible", `{"local":{"packageOwnership":"enforce"}}`)
+		e.st.Policy("ansible-owned", []string{"read", "deploy", "delete"}, []string{owned}, e.alice, e.bob)
+	}})
 	e.mustPublish("1.0.0")
 	op := "/api/v1/projects/" + project + "/repositories/" + repo + "/ansible/collections/acme.tools/versions/1.0.0/signatures"
 	post := func(token, sig string) (int, map[string]any) {
@@ -164,6 +168,42 @@ func TestR_SIG_031_ASignaturePostedForALocalVersionIsServed(t *testing.T) {
 			t.Errorf("%d events %s with the fingerprint, want 1", n, action)
 		}
 	}
+	t.Run("R-AUTHZ-018 only an owner of the collection adds or removes a signature of its versions", func(t *testing.T) {
+		e := e.at(t)
+		body, ct := form(collectiontest.Build(spec("1.0.0")), true, "")
+		route := "/api/ansible/" + project + "/" + owned + "/v3/"
+		if a := e.st.Do(e.r, http.MethodPost, route+"artifacts/collections/", e.tokB, body, "Content-Type", ct); a.Status != http.StatusAccepted {
+			t.Fatalf("bob's publish: %d %s", a.Status, a.Body)
+		}
+		op := func(version string) string {
+			return "/api/v1/projects/" + project + "/repositories/" + owned + "/ansible/collections/acme.tools/versions/" + version + "/signatures"
+		}
+		in := map[string]string{"signature": sig}
+		if a := e.st.Do(e.r, http.MethodPost, op("1.0.0"), e.tokB, in); a.Status != http.StatusCreated {
+			t.Fatalf("the owner's post: %d %s", a.Status, a.Body)
+		}
+		// alice may deploy and delete there and owns nothing: whether the version exists is not told either (R-AUTHZ-016).
+		for _, c := range []struct {
+			method, path string
+			body         any
+		}{
+			{http.MethodPost, op("1.0.0"), in},
+			{http.MethodPost, op("9.9.9"), in},
+			{http.MethodPost, op("1.0.0"), map[string]string{"signature": other}},
+			{http.MethodDelete, op("1.0.0") + "/" + fp, nil},
+			{http.MethodDelete, op("9.9.9") + "/" + fp, nil},
+		} {
+			if a := e.st.Do(e.r, c.method, c.path, e.tokA, c.body); a.Status != http.StatusForbidden || a.JSON(t)["code"] != "package_owned_by_other_owner" {
+				t.Errorf("%s %s by a caller that does not own the collection: %d %s", c.method, c.path, a.Status, a.Body)
+			}
+		}
+		if a := e.st.Do(e.r, http.MethodGet, route+"collections/acme/tools/versions/1.0.0/", e.tokA, nil); strings.Count(string(a.Body), `"pubkey_fingerprint"`) != 1 {
+			t.Errorf("the version document: %d %s, want the owner's signature alone", a.Status, a.Body)
+		}
+		if a := e.st.Do(e.r, http.MethodDelete, op("1.0.0")+"/"+fp, e.tokB, nil); a.Status != http.StatusNoContent {
+			t.Errorf("the owner's removal: %d %s", a.Status, a.Body)
+		}
+	})
 	t.Run("R-SIG-068 the version document of an archive the gate refuses carries the gate's text", func(t *testing.T) {
 		e := e.at(t)
 		// ansible-galaxy prints the text of the version document's error, and only the status of the archive's, so the document answers
