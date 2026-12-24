@@ -46,6 +46,12 @@ repositories; URL lists from upstream documents in mirror and curation jobs; hea
 - **Status:** Confirmed (traced: the write rule `remoteWriteRules` -> `credentialMoves.of` -> `checkKeptCredential`
   and `checkDelegatedRemote`; the use path `moduleSourceRequest` -> `withAccess` -> `fetcher.buildRequest` ->
   `Client.AllowedSource` -> `Client.SourceContext`. Not run.)
+- **Fixed:** 2026-12-24, by the change "a Terraform remote asks for its stored SSH, S3 and Google keys again when its address or
+  the hosts they reach change" (package SRF-KEEP-1; R-REPO-033, R-TF-017, Q-REPO-740, Q-TF-120). For every writer a changed
+  `url` asks for all three keys again, another pinned host for the SSH key, and a new further host for the S3 or the Google key
+  where that key can go to it. The settings say so at each stored key before the save. The builder's unit tests hold the table.
+  What stays is H-3738, a hostile upstream that was given a key, and an SSH host already pinned whose host key changes: it does
+  not ask again (read, not tested).
 - **Module:** Outbound requests, proxy, mirror, virtual
 - **Location:** `internal/repository/delegated.go:57-61` (`remoteWriteRules`), `:81-93` (`credentialMoves.of`),
   `:96-102` (`checkKeptCredential`), `:133-143` (`checkDelegatedRemote`);

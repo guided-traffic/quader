@@ -6,8 +6,7 @@ record of what was built is in the git history of the former `promt.md` and in t
 
 | File | What is open |
 |---|---|
-| [security-fixes-plan.md](security-fixes-plan.md), [security-fixes/](security-fixes/) | The fixes of the security review: the 58 Medium findings in 49 packages with 50 Low and Info findings as riders, the 154 Low findings no package took (137 fixed in 92 packages), and the follow-ups the builders reported; the queues run since 2026-12-23, 62 packages have landed; no question for the owner |
-| [icon-plan.md](icon-plan.md) | Pictures for users, projects and repositories, with a crop tool in the browser: planned on 2026-12-23 by the owner's order of that day, three packages ICON-1 to ICON-3; ICON-1 and ICON-2 landed, ICON-3 is built and waits for the owner's word on its preview |
+| [security-fixes-plan.md](security-fixes-plan.md), [security-fixes/](security-fixes/) | The fixes of the security review: the 58 Medium findings in 49 packages with 50 Low and Info findings as riders, the 154 Low findings no package took (137 fixed in 92 packages), and the follow-ups the builders reported; the queues run since 2026-12-23, 69 packages have landed, all 49 of the Medium findings among them; no question for the owner |
 | [w42-plan.md](w42-plan.md) | Microsoft updates for isolated Windows Servers: the build parked until the owner's go; its proof P0 ran in the night of 2026-12-23 and carries design 2 with four new conditions |
 | [decisions-queue.md](decisions-queue.md) | The decision queue of the class B gaps; its decided positions are built |
 | [decisions-13-plus.md](decisions-13-plus.md) | The screen of positions #13 to #53: ten parked features |

@@ -37,9 +37,10 @@ the final name is:
 - **Wave:** 1
 - **Landed:** 2026-12-23, as decided (Q-UI-2613). Two points differ from the text below. Point 1 was not true for a second frame
   header: it replaced the first one's shape in the estimate (H-4895), and the decided rule, a second frame header is refused in
-  the walk, landed with ICON-1 ([icon-plan.md](../icon-plan.md#added-after-the-plan)). Test 1 does not show the finding, because
-  a zero byte before a second scan still belongs to the first scan's data; the tests put the byte before the first scan and
-  after a segment between two scans.
+  the walk, landed the same day with the pictures of projects and repositories
+  ([Q-API-626](../../../spec/api-and-ui.md#q-api-626--a-jpeg-with-a-second-frame-header-is-refused-before-a-slot-is-taken)).
+  Test 1 does not show the finding, because a zero byte before a second scan still belongs to the first scan's data; the tests
+  put the byte before the first scan and after a segment between two scans.
 - **What is built:**
   1. Rule: the marker walk of an uploaded JPEG counts every frame header and scan the decoder will read. Enforced in walkJPEG, before a decoding slot is taken.
   2. A byte that is not 0xFF where a marker is expected is stepped over (`off++; continue`), as image/jpeg skips extraneous bytes. Decision: follow the decoder, do not refuse, because real files carry such bytes and the decoder accepts them on purpose.

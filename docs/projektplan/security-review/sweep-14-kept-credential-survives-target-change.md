@@ -48,6 +48,10 @@ and 7 not covered; all static reading, nothing run.
 - **Status:** Confirmed by reading the whole path from the handler to the sealed row. Not run. Not verified: no test
   was executed, and whether the web UI ever sends this body (the page asks for the account again in its own
   dialog).
+- **Fixed:** 2026-12-24, by the change "a well-known repository's stored password is no longer sent to a new upstream address"
+  (package SRF-KEEP-1; R-REPO-069, Q-REPO-741). An address that would send the account to other hosts is refused with
+  `secret_value_required` until the password is typed again or removed. The operation's refusals about the account answer that
+  documented code now, no longer `validation_failed`.
 - **Module:** Sweep: A stored secret is kept when a write changes who receives it or who directs its use
 - **Location:**
   - `internal/api/v1/upstream_repositories_api.go:474-481` (`SetUpstreamRepositoryAddress`): `account` present sets
@@ -155,6 +159,10 @@ and 7 not covered; all static reading, nothing run.
   impact: the signed text names the token URL, so a signature made for a new host is of use elsewhere only where a
   verifier does not hold the URL to its own address. That was not verifiable statically (the verifier is the
   upstream's).
+- **Fixed:** 2026-12-24, with the change "a Terraform remote asks for its stored SSH, S3 and Google keys again when its address
+  or the hosts they reach change" (package SRF-KEEP-1), by the last recommendation below: the choice is a decided one.
+  Q-REPO-503 names the key an Ollama remote generated for itself as its one exception, with the reason; the code did not change.
+  That an upstream's verifier refuses a signature made for another host was not verified.
 - **Module:** Sweep: A stored secret is kept when a write changes who receives it or who directs its use
 - **Location:** `internal/formatdata/ollama/remote.go:50-71` (`CreateRemoteKey`, "a remote that has a key keeps it"),
   `:128-152` (`SignTokenRequest`); `internal/formats/ollama/remotekey.go:170-200` (`TokenRequest`, `sameHost(realm,
@@ -195,6 +203,9 @@ and 7 not covered; all static reading, nothing run.
 - **Status:** Confirmed by reading that the branch exists and what it lets through. Suspicion for reachability: no
   path was found that stores a `remote` section `parseStoredRemote` refuses today; it needs a row of another shape
   (an older build's, a hand edit, a later change of the type).
+- **Fixed:** 2026-12-24, by the change "a Terraform remote asks for its stored SSH, S3 and Google keys again when its address or
+  the hosts they reach change" (package SRF-KEEP-1; R-REPO-033, Q-REPO-740). Where the stored `remote` section does not load,
+  nothing can be compared and every kept secret is asked for again.
 - **Module:** Sweep: A stored secret is kept when a write changes who receives it or who directs its use
 - **Location:** `internal/repository/delegated.go:51-61` (`remoteWriteRules`: `stored, _ = parseStoredRemote(...)`,
   then `stored != nil && ...` in all three members of `credentialMoves`), `:96-102` (`checkKeptCredential`),

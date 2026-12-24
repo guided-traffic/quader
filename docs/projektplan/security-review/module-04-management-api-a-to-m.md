@@ -201,6 +201,12 @@ characters.
 - **Status:** Confirmed for the missing bound (`genericLatest`, `lister.names`, `lister.holds` read).
   Suspicion for the cost: the files service's listing cost per folder and the effect of
   `api.handler_timeout` on a request in flight were not measured.
+- **Fixed:** 2026-12-24, by the change "the latest-version lookup of a generic repository ends after 100 listings however many
+  version folders a module has" (package SRL-SLOWREADS-1; R-GENERIC-012, Q-GENERIC-49, Q-GENERIC-52). One lookup makes at most
+  100 listings of up to 1,000 entries, the pages of the version folders and of the folders it tries together, and then answers
+  `404 not_found` with a sentence that says so. A module whose newest folders hold no file of it answers `404` although an older
+  version exists. The builder's unit test counts the listings; the cost of one was not measured, and a listing that meets
+  entries the caller may not read still reads up to 100,000 rows for its page.
 - **Module:** Management API handlers, files a to m
 - **Location:** `internal/api/v1/generic_latest.go:38` (`genericLatest`), `:149` (`lister.names`,
   `lister.holds`, `lister.each`)
@@ -413,6 +419,11 @@ to a repository manager; take over the handler `ListRepositoryCleanupRules` (cle
 - **Status:** Confirmed for the missing bound (`GetIndexState`, `indexWaitEnd`, `ParseWaitFor`,
   `indexjob.Wait` and the deb and rpm callers read). Suspicion for the effect: whether the request limits
   of an anonymous caller count a held request, and the cost of the unit read, were not measured.
+- **Fixed:** 2026-12-24, by the change "waiting for an index with a change number that was never given out is answered at once"
+  (package SRL-SLOWREADS-1; R-API-090, R-DEB-014, Q-API-628). A number above the unit's `changeSeq` answers the state after one
+  read, for Debian, RPM and Alpine. A caller without a credential may still wait, against the recommendation below: a pipeline
+  step on a public repository does. What stays is H-5010: a reader can hold a request while a unit's build is pending or keeps
+  failing. How many such waits a replica holds was not measured.
 - **Module:** Management API handlers, files a to m
 - **Location:** `internal/api/v1/index_state.go:172` (`GetIndexState`, the loop at `:195`), `:232`
   (`indexWaitEnd`); `internal/formatdata/indexjob/units.go:45` (`Wait`, `pollEvery` 250 ms at `:41`);

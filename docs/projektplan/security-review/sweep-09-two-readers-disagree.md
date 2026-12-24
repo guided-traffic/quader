@@ -175,14 +175,18 @@ client behaviour each finding assumes was not run.
 - **Status:** Confirmed for the server path (read: `Rewrite`, `PrepareFill`, `snapshotChecksum`, `parsePrimary`,
   `remoteRow`, the virtual's rule at `virtual_build.go:454`). Not run: that dnf and zypper fetch a package from the
   `xml:base` of its `location` (it is what `createrepo_c --baseurl` writes it for).
-- **Partly fixed:** 2026-12-24, by the change "an RPM repository whose metadata send dnf to another server is refused instead of
-  passed on" (package SRF-RPMBASE-1; R-RPM-015, R-RPM-016, R-RPM-019, Q-RPM-212, Q-RPM-213). A `repomd.xml` or a metadata file
-  whose location has an `xml:base`, or is an address, is refused with 502 `upstream_error` and not stored; the stored snapshot
-  stays served. Run by the builder on 2026-12-24 against a bare repository: dnf 4.20.0 and dnf5 take the package from the other
-  server, zypper 1.14.102 from the repository. Rocky, AlmaLinux, CentOS Stream, Fedora 43, EPEL 10, Tumbleweed and Docker CE
-  were read once each and none is refused. Files stored before are not examined again. What stays with it is H-4986, a
-  repository built with `--baseurl` is not served. Open: the zchunk lists (`primary_zck` and its two siblings), which dnf5 and
-  zypper prefer and Quader passes on unexamined (H-4987); the plan's package SRF-RPMZCK-1 takes them.
+- **Fixed:** by two changes. 2026-12-24, by the change "an RPM repository whose metadata send dnf to another server is refused
+  instead of passed on" (package SRF-RPMBASE-1; R-RPM-015, R-RPM-016, R-RPM-019, Q-RPM-212, Q-RPM-213). A `repomd.xml` or a
+  metadata file whose location has an `xml:base`, or is an address, is refused with 502 `upstream_error` and not stored; the
+  stored snapshot stays served. The builder ran dnf 4.20.0, dnf5 and zypper 1.14.102 against a bare repository. Rocky,
+  AlmaLinux, CentOS Stream, Fedora 43, EPEL 10, Tumbleweed and Docker CE were read once each and none is refused. Files stored
+  before are not examined again; a repository built with `--baseurl` is not served (H-4986). 2026-12-24, for the zchunk lists
+  (`primary_zck` and its two siblings), by the change "the package lists Fedora serves in the zchunk format are examined like
+  every other, and one that sends dnf to another server is refused" (package SRF-RPMZCK-1; R-RPM-016, R-RPM-019, Q-RPM-214,
+  Q-RPM-215; H-4987 closed). A bounded reader takes what `createrepo_c` and `zck` write by default and refuses the rest of the
+  format; metadata compressed as `.lzma` are refused too. The builder read the lists of Fedora 43, its updates and Rawhide once:
+  each decompresses to the `open-checksum` of its `repomd.xml`, and none is refused. Not run: dnf5 and zypper through Quader
+  itself. What stays is H-5002: nothing compares `primary` with `primary_zck`; SRF-RPMZCKSAME-1 takes it.
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/rpm/remote.go:176` (`Rewrite`: unchanged), `remote.go:116` (`PrepareFill`: the

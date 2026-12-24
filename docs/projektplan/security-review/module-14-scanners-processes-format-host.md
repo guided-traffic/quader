@@ -242,7 +242,8 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
   enters the vulnerability scan like every other image"; Q-OCI-367): such a manifest is an image and is held until its scan. Its
   builder found by a run that the scan itself does not hold: an EROFS layer begins with 1,024 zero bytes, a tar's end mark, so
   the walk reads an empty archive, and Trivy then answers an analysis with no package (H-4851); the plan's package SRF-EROFS-2
-  takes it.
+  closed that on 2026-12-24: the scan reads six tar layer types only and holds each layer to the image's configuration
+  (Q-VULN-400); what stays is H-4852 and H-4853.
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/formats/oci/signatures_gate.go:133-136` (`IsImage`),
   `internal/formats/oci/manifest/model.go:63-71` (`PackagingOf`: the artifactType alone names a model),

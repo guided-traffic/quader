@@ -112,17 +112,17 @@ number is never less severe than a higher one.
 ## Fixed
 
 A fixed finding keeps its text; its row below says `Fixed` and its text names the change. A row that says `Partly fixed` names
-in its text what is left and the package that takes it. Fixed on 2026-12-23 and 2026-12-24: the four High (SR-001 to SR-004), 55
+in its text what is left and the package that takes it. Fixed on 2026-12-23 and 2026-12-24: the four High (SR-001 to SR-004), 57
 Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010, SR-011, SR-012, SR-013, SR-014, SR-016, SR-017, SR-018, SR-019, SR-020,
-SR-021, SR-022, SR-023, SR-024, SR-025, SR-026, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034, SR-035, SR-036, SR-037,
-SR-038, SR-039, SR-040, SR-041, SR-042, SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049, SR-050, SR-051, SR-052, SR-053,
-SR-054, SR-055, SR-056, SR-057, SR-058, SR-060, SR-061 and SR-062) and 66 Low and Info (SR-063, SR-065, SR-066, SR-067, SR-068,
-SR-071, SR-073, SR-074, SR-079, SR-096, SR-098, SR-109, SR-111, SR-115, SR-119, SR-120, SR-122, SR-136, SR-150, SR-151, SR-152,
-SR-153, SR-154, SR-156, SR-162, SR-164, SR-167, SR-168, SR-170, SR-171, SR-182, SR-186, SR-188, SR-194, SR-198, SR-199, SR-201,
-SR-202, SR-203, SR-204, SR-206, SR-211, SR-212, SR-213, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-237, SR-238, SR-245,
-SR-246, SR-247, SR-248, SR-250, SR-265, SR-271, SR-277, SR-281, SR-304, SR-311, SR-312, SR-321 and SR-326). Partly fixed: SR-015
-(its reader is bounded, the metadata renderer is not), SR-059 (every metadata file is examined, the zchunk lists are not) and
-SR-166. The plan of the fixes is [plans/security-fixes-plan.md](plans/security-fixes-plan.md).
+SR-021, SR-022, SR-023, SR-024, SR-025, SR-026, SR-027, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034, SR-035, SR-036,
+SR-037, SR-038, SR-039, SR-040, SR-041, SR-042, SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049, SR-050, SR-051, SR-052,
+SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 71 Low and Info (SR-063, SR-065, SR-066,
+SR-067, SR-068, SR-071, SR-073, SR-074, SR-079, SR-084, SR-089, SR-096, SR-098, SR-109, SR-111, SR-115, SR-119, SR-120, SR-122,
+SR-136, SR-150, SR-151, SR-152, SR-153, SR-154, SR-156, SR-162, SR-164, SR-167, SR-168, SR-170, SR-171, SR-182, SR-186, SR-188,
+SR-194, SR-198, SR-199, SR-201, SR-202, SR-203, SR-204, SR-206, SR-211, SR-212, SR-213, SR-216, SR-217, SR-218, SR-219, SR-220,
+SR-221, SR-237, SR-238, SR-245, SR-246, SR-247, SR-248, SR-250, SR-257, SR-265, SR-271, SR-277, SR-281, SR-304, SR-311, SR-312,
+SR-321, SR-326, SR-328 and SR-329). Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not) and SR-166. The
+plan of the fixes is [plans/security-fixes-plan.md](plans/security-fixes-plan.md).
 
 ## Second readings
 
@@ -168,7 +168,7 @@ group files name each.
 | [SR-024](security-review/module-08-os-and-infrastructure-formats.md#sr-024) | Medium | Fixed | A Terraform upstream's version list is deduplicated by a linear search per entry, at every request | 8 | `internal/formats/terraform/remote_modules.go` |
 | [SR-025](security-review/module-08-os-and-infrastructure-formats.md#sr-025) | Medium | Fixed | An entry that names one documentation fragment many times multiplies the fragment's notes before any bound | 8 | `internal/formats/ansible/docgen/fragments.go` |
 | [SR-026](security-review/module-08-os-and-infrastructure-formats.md#sr-026) | Medium | Fixed | A changelog entry of one URL and trailing parentheses costs quadratic time in the changelog renderer | 8 | `internal/formats/ansible/docgen/changelog.go` |
-| [SR-027](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-027) | Medium | Confirmed | Kept `remote.sources` keys stay stored when a write changes `remote.url` | 9 | `internal/repository/delegated.go` |
+| [SR-027](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-027) | Medium | Fixed | Kept `remote.sources` keys stay stored when a write changes `remote.url` | 9 | `internal/repository/delegated.go` |
 | [SR-028](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-028) | Medium | Fixed | A remote's `limits.maxMetadataBytes` and `limits.maxArtifactBytes` have no ceiling and replace the system value | 9 | `internal/repository/validate_remote.go` |
 | [SR-029](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-029) | Medium | Fixed | Upstream response headers are stored without a length bound (`ETag`, `Content-Type`, the answered address) | 9 | `internal/outbound/factory.go` |
 | [SR-030](security-review/module-10-stored-content-and-file-serving.md#sr-030) | Medium | Fixed | A copy or move carries a file past the download gates of its source | 10 | `internal/files/copy.go` |
@@ -200,7 +200,7 @@ group files name each.
 | [SR-056](security-review/sweep-08-copy-hook-not-like-publish.md#sr-056) | Medium | Fixed | npm, NuGet, Helm and PyPI add a file to a version the target holds without the ownership decision | sweep 8 | `internal/formats/helm/copy.go` |
 | [SR-057](security-review/sweep-09-two-readers-disagree.md#sr-057) | Medium | Fixed | A second info member of an upstream's classic conda index passes the base_url check and is served as stored | sweep 9 | `internal/formats/conda/remote.go` |
 | [SR-058](security-review/sweep-09-two-readers-disagree.md#sr-058) | Medium | Fixed | The shared zip and tar readers take two names that differ only in letter case as two entries | sweep 9 | `internal/formats/untrusted/zip.go` |
-| [SR-059](security-review/sweep-09-two-readers-disagree.md#sr-059) | Medium | Partly fixed | A plain RPM remote serves an upstream primary whose packages name an xml:base, and its own rows skip them | sweep 9 | `internal/formats/rpm/remote.go` |
+| [SR-059](security-review/sweep-09-two-readers-disagree.md#sr-059) | Medium | Fixed | A plain RPM remote serves an upstream primary whose packages name an xml:base, and its own rows skip them | sweep 9 | `internal/formats/rpm/remote.go` |
 | [SR-060](security-review/sweep-09-two-readers-disagree.md#sr-060) | Medium | Fixed | An upstream's v3 apk index keeps its pkgname-spec, on a remote and as the first holder of a virtual's merge | sweep 9 | `internal/formats/apk/remote.go` |
 | [SR-061](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-061) | Medium | Fixed | The signature check job stops at a signature whose statement or certificate text PostgreSQL refuses | sweep 11 | `internal/signatures/scheme/sigstore/bundle.go` |
 | [SR-062](security-review/sweep-12-caller-number-unchecked.md#sr-062) | Medium | Fixed | The zip walk of the scanner adds a member's declared size to its offset before comparing with the blob's size | sweep 12 | `internal/malware/unpack/zip.go` |
@@ -225,12 +225,12 @@ group files name each.
 | [SR-081](security-review/module-04-management-api-a-to-m.md#sr-081) | Low | Confirmed | Posting or removing an Ansible version's signature skips the package ownership rule | 4 | `internal/api/v1/ansible_signatures.go` |
 | [SR-082](security-review/module-04-management-api-a-to-m.md#sr-082) | Low | Confirmed | One Ansible import task of a virtual repository's deployment target is read without a read decision on the target | 4 | `internal/api/v1/ansible_upload.go` |
 | [SR-083](security-review/module-04-management-api-a-to-m.md#sr-083) | Low | Confirmed | The repository filter of the malware finds tells an existing hidden repository from a missing one | 4 | `internal/api/v1/malware_api.go` |
-| [SR-084](security-review/module-04-management-api-a-to-m.md#sr-084) | Low | Confirmed | The latest-version lookup of a generic repository lists every version folder without a bound | 4 | `internal/api/v1/generic_latest.go` |
+| [SR-084](security-review/module-04-management-api-a-to-m.md#sr-084) | Low | Fixed | The latest-version lookup of a generic repository lists every version folder without a bound | 4 | `internal/api/v1/generic_latest.go` |
 | [SR-085](security-review/module-04-management-api-a-to-m.md#sr-085) | Low | Confirmed | A limit rule's `who` resolves technical tokens and CI projects of other projects for a project Owner | 4 | `internal/api/v1/limits_api.go` |
 | [SR-086](security-review/module-04-management-api-a-to-m.md#sr-086) | Low | Confirmed | The claims of a repository name a reservation's owners and who added them to every reader | 4 | `internal/api/v1/claims_api.go` |
 | [SR-087](security-review/module-04-management-api-a-to-m.md#sr-087) | Low | Confirmed | A project Owner creates limit rules without a bound on their number, and every limits call loads all of them | 4 | `internal/api/v1/limits_api.go` |
 | [SR-088](security-review/module-04-management-api-a-to-m.md#sr-088) | Low | Confirmed | The rule list of a repository shows an instance-wide cleanup rule whole, with its selectors and totals | 4 | `internal/api/v1/cleanup_api.go` |
-| [SR-089](security-review/module-04-management-api-a-to-m.md#sr-089) | Low | Confirmed | The index state wait takes a change number the unit never reaches, so any reader holds a request and polls | 4 | `internal/api/v1/index_state.go` |
+| [SR-089](security-review/module-04-management-api-a-to-m.md#sr-089) | Low | Fixed | The index state wait takes a change number the unit never reaches, so any reader holds a request and polls | 4 | `internal/api/v1/index_state.go` |
 | [SR-090](security-review/module-05-management-api-n-to-z.md#sr-090) | Low | Confirmed | The verify snippet of the client setup writes the package name unquoted into a shell command | 5 | `internal/api/v1/setup_verify.go` |
 | [SR-091](security-review/module-05-management-api-n-to-z.md#sr-091) | Low | Confirmed | Signature list filters tell any signed-in caller whether a repository exists | 5 | `internal/api/v1/signatures_findings.go` |
 | [SR-092](security-review/module-05-management-api-n-to-z.md#sr-092) | Low | Confirmed | The place filter of the limit blocks tells a project Owner whether a repository of another project exists | 5 | `internal/api/v1/usage_api.go` |
@@ -398,7 +398,7 @@ group files name each.
 | [SR-254](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-254) | Low | Confirmed | A holder of identities:write links a login identity to a project Owner and signs in as it | sweep 13 | `internal/auth/principal/manager.go` |
 | [SR-255](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-255) | Low | Confirmed | Releases past the malware and signature gates and four more signing-key acts need no recent sign-in | sweep 13 | `api/openapi.yaml` |
 | [SR-256](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-256) | Low | Suspicion | The re-authentication start is a session-cookie GET that no origin guard protects | sweep 13 | `internal/api/login/login.go` |
-| [SR-257](security-review/sweep-14-kept-credential-survives-target-change.md#sr-257) | Low | Confirmed | The address operation of a well-known repository keeps the account with `{"set": true}` while the address moves | sweep 14 | `internal/api/v1/upstream_repositories_api.go` |
+| [SR-257](security-review/sweep-14-kept-credential-survives-target-change.md#sr-257) | Low | Fixed | The address operation of a well-known repository keeps the account with `{"set": true}` while the address moves | sweep 14 | `internal/api/v1/upstream_repositories_api.go` |
 | [SR-258](security-review/sweep-14-kept-credential-survives-target-change.md#sr-258) | Low | Confirmed | A mounted secret (`secretRef`) is bound to its domain, not to https or a port | sweep 14 | `internal/repository/secret_ref.go` |
 | [SR-259](security-review/module-01-http-edge.md#sr-259) | Info | Suspicion | A stored idempotent outcome is replayed to any credential of the same principal, and the query is not compared | 1 | `internal/api/v1/idempotency.go` |
 | [SR-260](security-review/module-01-http-edge.md#sr-260) | Info | Suspicion | The compression backstop for secrets looks at each write alone once gzip has started | 1 | `internal/httpserver/compress.go` |
@@ -469,8 +469,8 @@ group files name each.
 | [SR-325](security-review/sweep-12-caller-number-unchecked.md#sr-325) | Info | Confirmed | A CI issuer's maxTtlSeconds is multiplied into a duration before its bounds are compared | sweep 12 | `internal/ci/issuers_validate.go` |
 | [SR-326](security-review/sweep-12-caller-number-unchecked.md#sr-326) | Info | Fixed | An upstream's RateLimit-Reset is multiplied into a duration before the 6 h cap is applied | sweep 12 | `internal/proxy/upstream/ratelimit.go` |
 | [SR-327](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-327) | Info | Confirmed | Emptying every trash can for good needs no recent sign-in, deleting one repository does | sweep 13 | `api/openapi.yaml` |
-| [SR-328](security-review/sweep-14-kept-credential-survives-target-change.md#sr-328) | Info | Confirmed | An Ollama remote's own key keeps signing for whatever upstream a write names | sweep 14 | `internal/formatdata/ollama/remote.go` |
-| [SR-329](security-review/sweep-14-kept-credential-survives-target-change.md#sr-329) | Info | Confirmed | A kept credential passes the move check when the stored `remote` section does not load | sweep 14 | `internal/repository/delegated.go` |
+| [SR-328](security-review/sweep-14-kept-credential-survives-target-change.md#sr-328) | Info | Fixed | An Ollama remote's own key keeps signing for whatever upstream a write names | sweep 14 | `internal/formatdata/ollama/remote.go` |
+| [SR-329](security-review/sweep-14-kept-credential-survives-target-change.md#sr-329) | Info | Fixed | A kept credential passes the move check when the stored `remote` section does not load | sweep 14 | `internal/repository/delegated.go` |
 
 ## The earlier run's findings at today's code
 

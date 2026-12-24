@@ -108,9 +108,9 @@ upload and processing; headers and content types of raw file serving; the login 
   zero byte directly before a second scan still belongs to the first scan's data. The builder's tests put the byte before the
   first scan and after a segment between two scans. What this change left was H-4895, found by the builder: a second frame
   header replaces the shape the estimate is made of; a file of 33 KB was estimated at 20 MiB and allocated 80 MiB before the
-  decoder refused it (measured). H-4895 is closed since the same day by the pictures' first package,
-  [ICON-1](../plans/icon-plan.md#added-after-the-plan): the walk refuses a second frame header before a decoding slot is taken
-  (Q-API-626).
+  decoder refused it (measured). H-4895 is closed since the same day by the change that brought the pictures of projects and
+  repositories: the walk refuses a second frame header before a decoding slot is taken
+  ([Q-API-626](../../spec/api-and-ui.md#q-api-626--a-jpeg-with-a-second-frame-header-is-refused-before-a-slot-is-taken)).
 - **Module:** HTTP edge
 - **Location:** `internal/avatar/process.go:377` (`walkJPEG`, the return at `:383`), `internal/avatar/process.go:158`
   (`Process`), `internal/avatar/process.go:267` (`decode`)
