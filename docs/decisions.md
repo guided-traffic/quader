@@ -17608,10 +17608,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-482 questions on [spec/architecture.md](spec/architecture.md).
+483 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 482 questions</summary>
+<summary>Q-ARCH: 483 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18097,6 +18097,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1594](spec/architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib) | The head of an answer is read up to 256 KiB | Decided by the development agent on 2026-12-24 | (a) A constant of 256 KiB in the one place that builds transports | — |
 | [Q-ARCH-1596](spec/architecture.md#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written) | What Quader reads out of a package is cleaned where it is written | Decided by the development agent on 2026-12-24 | (a) Clean: U+FFFD in the shown fact, the file itself untouched | — |
 | [Q-ARCH-1597](spec/architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links) | An archive holds no entry a client would write through one of its links | Decided by the development agent on 2026-12-24 | (a) In the shared tar reader, as part of the option that admits links | — |
+| [Q-ARCH-1598](spec/architecture.md#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs) | A package's Zstandard tar is held to the window its content needs | Decided by the development agent on 2026-12-24 | (a) By need: at most the bound's window, less where the stated size or a short look at the blocks shows that the content is small; (b) The bound's window for every such frame | — |
 
 </details>
 
@@ -19498,10 +19499,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-75 questions on [spec/formats/conda.md](spec/formats/conda.md).
+77 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 75 questions</summary>
+<summary>Q-CONDA: 77 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19580,6 +19581,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-77](spec/formats/conda.md#q-conda-77--a-record-whose-members-do-not-say-what-its-file-name-says-is-left-out-and-counted) | A record whose members do not say what its file name says is left out and counted | Decided by the development agent on 2026-12-23 (package SRF-CONDA-1) | (a) `name`, `version` and `build`, and `subdir` and `fn` where present, are compared by their exact names; a record that differs is left out and counted | — |
 | [Q-CONDA-79](spec/formats/conda.md#q-conda-79--a-remote-reads-a-changed-classic-index-to-its-end-before-it-stores-it) | A remote reads a changed classic index to its end before it stores it | Decided by the development agent on 2026-12-24 (package SRF-CONDA-2) | (a), by a scan for the names alone. | — |
 | [Q-CONDA-80](spec/formats/conda.md#q-conda-80--base_url-url-and-urls-are-addresses-at-any-depth-of-an-index-or-a-shard) | `base_url`, `url` and `urls` are addresses at any depth of an index or a shard | Decided by the development agent on 2026-12-24 (package SRF-CONDA-2) | (a) The three names, by their exact spelling, at any depth, refuse a classic index and a shard unless empty (`""`, `null`, `[]`, `{}`); an index Quader writes leaves out a record with a `url` or `urls` of its own | — |
+| [Q-CONDA-81](spec/formats/conda.md#q-conda-81--the-decoder-of-a-condas-info-member-is-charged-to-the-replicas-memory) | The decoder of a `.conda`'s info member is charged to the replica's memory | Decided by the development agent on 2026-12-24 | (a) The package reader charges what the decoder allocates, before it does | — |
+| [Q-CONDA-82](spec/formats/conda.md#q-conda-82--a-metadatajson-without-a-byte-is-read-as-format-version-2) | A `metadata.json` without a byte is read as format version 2 | Decided by the development agent on 2026-12-24 | (a) Exactly zero bytes is version 2; anything else is checked as before | — |
 
 </details>
 

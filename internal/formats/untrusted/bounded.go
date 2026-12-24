@@ -42,8 +42,10 @@ func (l *limitReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-func (l *limitReader) over() error {
-	return TooLarge(fmt.Sprintf("the content is larger than %d bytes", l.max))
+func (l *limitReader) over() error { return contentTooLarge(l.max) }
+
+func contentTooLarge(max int64) error {
+	return TooLarge(fmt.Sprintf("the content is larger than %d bytes", max))
 }
 
 // ReadAll reads r to its end and fails with TooLarge when it holds more than max

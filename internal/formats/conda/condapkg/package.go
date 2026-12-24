@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The bounds of a read (R-CONDA-004, Q-CONDA-25).
@@ -56,9 +57,13 @@ type Package struct {
 // Read reads the package file f names from src within l (R-ARCH-028) and checks it against its path's subdir (R-CONDA-004): a .conda's
 // metadata.json and its info member, a .tar.bz2's info/ entries, and index.json against the file name and the subdir. l's Deadline
 // bounds the whole read and its StreamBytes what the walk of a .tar.bz2 decompresses; a .conda's info member has its own bound,
-// MaxInfoBytes. A file it does not read is 400 conda_invalid_package with the reason; a cancelled context and a failure of the source
-// pass through.
+// MaxInfoBytes, and what its decoder allocates is charged to the work memory of ctx until the read ends (Q-CONDA-81). A file it does not
+// read is 400 conda_invalid_package with the reason; a cancelled context, a failure of the source and the memory guard's refusal pass
+// through.
 func Read(ctx context.Context, src Source, f FileName, subdir string, l untrusted.Limits) (Package, error) {
+	// The guard's wait ends with the request, not with the deadline of the read: a read that finds no room is the guard's refusal.
+	work := workmem.NewMeter(ctx, 1) // exact: each charge is known before its work
+	defer work.Release()
 	ctx, cancel := l.Context(ctx)
 	defer cancel()
 	var files infoFiles
@@ -66,7 +71,7 @@ func Read(ctx context.Context, src Source, f FileName, subdir string, l untruste
 	if f.Type == TarBz2 {
 		files, err = readTarBz2(ctx, src, l)
 	} else {
-		files, err = readConda(ctx, src, f, l)
+		files, err = readConda(ctx, src, f, l, work)
 	}
 	if err != nil {
 		return Package{}, refusal(ctx, err)
@@ -81,19 +86,22 @@ func Read(ctx context.Context, src Source, f FileName, subdir string, l untruste
 	return p, nil
 }
 
-// refusal turns a bound or a structure the readers refuse into 400 conda_invalid_package; the context's end and the source's failure
-// pass through.
+// refusal turns a bound or a structure the readers refuse into 400 conda_invalid_package; the memory guard's refusal, the context's end
+// and the source's failure pass through.
 func refusal(ctx context.Context, err error) error {
+	var e *errs.Error
+	if errors.As(err, &e) && e.Kind == errs.Unavailable {
+		return err // before the deadline, which may have passed while the guard was asked
+	}
 	if cerr := ctx.Err(); cerr != nil {
 		return cerr
 	}
-	var e *errs.Error
-	if errors.As(err, &e) && e.Code == errs.CodeCondaInvalidPackage {
+	if e != nil && e.Code == errs.CodeCondaInvalidPackage {
 		return err
 	}
 	if untrusted.IsTooLarge(err) || untrusted.IsRefused(err) {
 		var detail string
-		if errors.As(err, &e) {
+		if e != nil {
 			detail = e.Detail
 		}
 		return errs.E(errs.Invalid, errs.CodeCondaInvalidPackage,
@@ -134,9 +142,9 @@ func wanted(name string) bool {
 }
 
 // readConda reads a .conda (CEP-35): a zip of exactly the members metadata.json, info-<stem>.tar.zst and pkg-<stem>.tar.zst, each
-// stored; metadata.json names the format version 2; the info member is a Zstandard-compressed tar of info/ alone, walked to its end.
-// The pkg member is never opened.
-func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits) (infoFiles, error) {
+// stored; metadata.json names the format version 2 or is empty; the info member is a Zstandard-compressed tar of info/ alone, walked to its
+// end. The pkg member is never opened.
+func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits, work *workmem.Meter) (infoFiles, error) {
 	ra, err := src.ReaderAt()
 	if err != nil {
 		return infoFiles{}, err
@@ -174,13 +182,14 @@ func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits) 
 		return infoFiles{}, err
 	}
 	defer rc.Close()
-	return walkInfo(ctx, rc, l)
+	return walkInfo(ctx, rc, l, work)
 }
 
-// checkMetadata reads metadata.json: a JSON object whose conda_pkg_format_version is 2.
+// checkMetadata reads metadata.json: a JSON object whose conda_pkg_format_version is 2, or no byte at all, which conda-package-handling
+// wrote before 1.8.0 (Q-CONDA-82).
 func checkMetadata(z *untrusted.ZipReader, e untrusted.ZipEntry) error {
 	data, err := z.ReadEntry(e, maxMetadataBytes)
-	if err != nil {
+	if err != nil || len(data) == 0 {
 		return err
 	}
 	var m struct {
@@ -197,10 +206,10 @@ func checkMetadata(z *untrusted.ZipReader, e untrusted.ZipEntry) error {
 
 // walkInfo walks a .conda's info member to its end: every entry lies below info/, the info files Quader reads are regular files read
 // whole, and the tar reader's rules hold for every entry (a name used twice, a second spelling of an info file Quader reads, a link that
-// leaves the archive, a hard link).
-func walkInfo(ctx context.Context, r io.Reader, l untrusted.Limits) (infoFiles, error) {
+// leaves the archive, a hard link). What the decoder allocates is charged to work before it does.
+func walkInfo(ctx context.Context, r io.Reader, l untrusted.Limits, work *workmem.Meter) (infoFiles, error) {
 	lim := l.Tighten(untrusted.Limits{StreamBytes: MaxInfoBytes, ManifestEntryBytes: MaxInfoFileBytes})
-	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ZstdCompressed(), untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
+	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ZstdCharged(work.Add), untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
 	var fs infoFiles
 	for {
 		e, err := tr.Next()

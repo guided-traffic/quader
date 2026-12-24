@@ -164,17 +164,54 @@ func TestR_ARCH_028_ZstdBzip2AndXzCompressedTars(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	t.Run("a Zstandard frame whose window is past the memory bound is TooLarge", func(t *testing.T) {
-		big := tarZst(t, []zstd.EOption{zstd.WithWindowSize(8 << 20), zstd.WithSingleSegment(false)}, func(tw *tar.Writer) {
-			file(t, tw, "a.txt", strings.Repeat("x", 9<<20))
+	t.Run("a Zstandard frame whose window is past the memory bound is read, and the decoder's allocation is charged before", func(t *testing.T) {
+		// Text whose ratio holds and whose frame ends within the look: the entry's ratio counts what the decoder took, not what was
+		// read ahead.
+		var text strings.Builder
+		for i := 0; text.Len() < 700<<10; i++ {
+			fmt.Fprintf(&text, "%x %d\n", i*i*2654435761, i)
+		}
+		big := tarZst(t, []zstd.EOption{zstd.WithWindowSize(8 << 20)}, func(tw *tar.Writer) { file(t, tw, "a.txt", text.String()) })
+		charged, read := int64(0), int64(0)
+		src := readerFunc(func(p []byte) (int, error) {
+			n := copy(p, big[read:])
+			if read += int64(n); n == 0 {
+				return 0, io.EOF
+			}
+			return n, nil
 		})
-		err := walk(big, untrusted.Limits{UncompressedBytes: 1 << 20}, untrusted.ZstdCompressed())
-		wantKind(t, err, errs.TooLarge)
-		if !errors.Is(err, untrusted.ErrWindow) {
+		tr := untrusted.NewTarGz(context.Background(), src, untrusted.Limits{UncompressedBytes: 1 << 20}, untrusted.ZstdCharged(func(n int64) error {
+			charged += n
+			return nil
+		}))
+		if _, err := tr.Next(); err != nil {
 			t.Fatal(err)
+		}
+		if got, err := tr.ReadEntry(1 << 20); err != nil || string(got) != text.String() {
+			t.Fatalf("%d bytes, %v", len(got), err)
+		}
+		if _, err := tr.Next(); !errors.Is(err, io.EOF) {
+			t.Fatal(err)
+		}
+		// Six blocks of 128 KiB decompress to 768 KiB, the decoder holds twice that, and the look what it read.
+		if look := charged - 2*(768<<10); look < int64(len(big))-1<<10 || look > 3*int64(len(big)) {
+			t.Fatalf("%d bytes charged for a stream of %d", charged, len(big))
+		}
+	})
+	t.Run("a charge that is refused ends the read with its error before the decoder allocates", func(t *testing.T) {
+		full := errors.New("no room")
+		tr := untrusted.NewTarGz(context.Background(), bytes.NewReader(small), untrusted.DefaultLimits(), untrusted.ZstdCharged(func(int64) error { return full }))
+		for range 2 {
+			if _, err := tr.Next(); !errors.Is(err, full) {
+				t.Fatal(err)
+			}
 		}
 	})
 }
+
+type readerFunc func(p []byte) (int, error)
+
+func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
 
 // R-ARCH-028 and formats/conan.md R-CONAN-012 (architecture.md Q-ARCH-1386): an xz-compressed tar is read as Python's lzma reads it:
 // two concatenated streams as one, and every check verified, so that an archive whose block check, block header, index or footer does

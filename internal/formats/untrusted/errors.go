@@ -17,8 +17,9 @@ func TooLarge(detail string, opts ...errs.Option) *errs.Error {
 	return errs.E(errs.TooLarge, errs.CodeTooLarge, detail, opts...)
 }
 
-// ErrWindow is under the TooLarge error of a decompression whose window or dictionary is past the bound its reader was given: the
-// decoder would hold more memory than its caller allows, whatever the stream decompresses to (R-DEB-039; malware-scanning.md R-MAL-007).
+// ErrWindow is under the TooLarge error of a decompression that would hold more memory than its reader was allowed, whatever the stream
+// decompresses to: a header declares a window or dictionary past the bound, or, in a stream read by need ([NewZstdReaderByNeed]), the
+// content reaches back further (R-DEB-039; malware-scanning.md R-MAL-007).
 var ErrWindow = errors.New("the window of the compressed stream is past its bound")
 
 // ErrThroughLink is under the refusal of an archive that holds an entry a client would write through one of the archive's own links

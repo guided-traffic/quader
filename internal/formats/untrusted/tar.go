@@ -232,7 +232,7 @@ func (t *TarReader) Next() (Entry, error) {
 func (t *TarReader) start() error {
 	t.started = true
 	t.br = bufio.NewReaderSize(t.src, 32<<10)
-	t.cr = &countReader{br: t.br, st: t.st, guard: maxGzipHeaderBytes}
+	t.cr = &countReader{br: t.br, r: t.br, st: t.st, guard: maxGzipHeaderBytes}
 	var r io.Reader = t.cr
 	limit := t.l.StreamBytes + int64(t.l.Entries)*entryOverhead + 1<<20
 	switch {
@@ -595,6 +595,7 @@ func (s *state) fail(err error) error {
 // stays exact. With a guard set it refuses to pass more than that many bytes.
 type countReader struct {
 	br    *bufio.Reader
+	r     io.Reader // what Read reads: br, or what a codec reads br through
 	st    *state
 	n     int64
 	guard int64
@@ -604,7 +605,7 @@ func (c *countReader) Read(p []byte) (int, error) {
 	if err := c.st.ctx.Err(); err != nil {
 		return 0, c.st.fail(fmt.Errorf("read archive: %w", err))
 	}
-	n, err := c.br.Read(p)
+	n, err := c.r.Read(p)
 	c.n += int64(n)
 	if c.guard > 0 && c.n > c.guard {
 		return 0, c.st.fail(Refused("the gzip header is too large"))

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -188,6 +190,30 @@ func TestR_CONDA_014_AShardHoldsItsOwnNamesRecordsOnly(t *testing.T) {
 	s, err := holdShard(context.Background(), ok.Shards[ok.ShardPath("noarch", own.Name)], own.Name)
 	if err != nil || len(s.Conda) != 1 {
 		t.Errorf("the shard of its own name: %d records, %v", len(s.Conda), err)
+	}
+}
+
+// R-CONDA-014, R-CONDA-004: a file an older build tool wrote, whose frames declare a window of 128 MiB and whose metadata.json is empty,
+// is stored as its upstream sent it; a fetch the memory guard has no room for is the guard's refusal, not the upstream's. Unit;
+// milliseconds; a file of 982 bytes.
+func TestR_CONDA_014_AFileOfAnOlderToolIsStored(t *testing.T) {
+	cp, ok := parsePath("noarch/acme-early-1.0.0-cph170_0.conda")
+	if !ok {
+		t.Fatal("the path is not read")
+	}
+	body, err := os.ReadFile("condapkg/testdata/old/" + cp.file.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var l formattest.WorkLedger
+	in, err := new(Format).inspectFile(l.In(t.Context()), cp, fetch{}, false, formattest.Spool(body))
+	if err != nil || in.Package != "acme-early" || in.Version != "1.0.0" || l.Charged == 0 || l.Held != 0 {
+		t.Fatalf("%+v, %d bytes charged, %d held, %v", in, l.Charged, l.Held, err)
+	}
+	l.Refuse = true
+	_, err = new(Format).inspectFile(l.In(t.Context()), cp, fetch{}, false, formattest.Spool(body))
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeServerBusy {
+		t.Fatalf("a guard without room: %v", err)
 	}
 }
 

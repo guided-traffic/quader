@@ -45,7 +45,7 @@ and tests:
 | unpacks past the limit, by its bytes, by the holes of a sparse entry or by what follows the tar's end | `decompressed_size` |
 | holds more entries than the limit | `too_many_entries` |
 | names a path outside the image's root | `path_traversal` |
-| declares a zstd window above 64 MiB, is cut, is damaged or is encrypted | `layer_format` |
+| declares a zstd window above 64 MiB (which the analyser's own decoder would allocate, however small the content), is cut, is damaged or is encrypted | `layer_format` |
 
 None of them is tried again on the same terms, so a crafted layer takes a scanner's slot once. The analyser then runs as
 a process of its own with an empty environment, in a working directory of its own, its process group killed with the call; its output is

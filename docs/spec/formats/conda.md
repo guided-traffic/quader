@@ -91,6 +91,8 @@ requirement names.
 | Which server a package comes from when a classic index names another place for it: the table [below](#an-index-that-names-another-place-for-its-files) | [V-run] 2026-12-24 | R-CONDA-013, Q-CONDA-80 |
 | conda-forge (`linux-64`, `linux-aarch64`, `linux-ppc64le`, `noarch`, `osx-64`, `osx-arm64`, `win-64`), bioconda (five subdirs), Anaconda's `main` (ten), `r` (six) and `msys2` (six), nvidia's and pytorch's `linux-64`: no `base_url`, `url` or `urls` in any letter case at any depth of the 36 indexes, their `info` holds `subdir` alone, none has a member beside CEP-36's; nor do 22 shards of conda-forge's `linux-64` (13,921 records) | [V-live] 2026-12-24 | Q-CONDA-80 |
 | Python's `tarfile` (3.14.10, under conda-package-handling 2.6.0) writes the second path of one file as a hard link entry after the first. conda-package-handling writes `info/` first, so in a `.tar.bz2` a content file that is one with a file of `info/` is the link, after `info/`; a `.conda`'s two tars hold no link between them; two files of `info/` that are one are a link inside `info/` in both forms. conda-package-handling extracts every such file | [V-run] | R-CONDA-004, H-4053 |
+| conda-package-handling 1.7.0 writes a `metadata.json` of 0 bytes. It and 2.0.1 compress both tars at level 22 without stating the size, so each declares a window of 128 MiB whatever it holds. The changelog fixes the first in 1.8.0; 2.0.2 compresses at level 19, and 2.1.0 states the size [V-doc] | [V-run] 2026-12-24 | R-CONDA-004, Q-ARCH-1598, Q-CONDA-82 |
+| conda 26.9.4, mamba 2.9.0 and pixi 0.87.0 each install a package of conda-package-handling 1.7.0 and one of 2.0.1, its file linked, without a warning | [V-run] 2026-12-24 | R-CONDA-004, Q-CONDA-82 |
 
 ### An index that names another place for its files
 
@@ -248,14 +250,15 @@ Status: **Built** (CONDA-4: the readers, their bounds and checks and the refusal
 [package.go](../../../internal/formats/conda/condapkg/package.go), [record.go](../../../internal/formats/conda/condapkg/record.go), unit
 `TestR_CONDA_004_*`; CONDA-6: the publish that calls them, [upload.go](../../../internal/formats/conda/upload.go), and `Inspect`'s
 `422 content_refused` of a file that reaches the repository otherwise; CONDA-7: a remote fill's `502`, `inspectFile` of
-[remote_fill.go](../../../internal/formats/conda/remote_fill.go), unit `TestR_CONDA_014_*`. A copy is refused, R-CONDA-001).
+[remote_fill.go](../../../internal/formats/conda/remote_fill.go), unit `TestR_CONDA_014_*`; SRF-CONDAZSTD-1: the files of
+conda-package-handling before 2.0.2 and the charge. A copy is refused, R-CONDA-001).
 
 Quader reads a package file it stores (an upload, a remote's fill, a copy) with the bounded readers of R-ARCH-028
 (`internal/formats/untrusted` [V]), each within the deadline of its limits:
 
 | File | What is read | Bounds |
 |---|---|---|
-| `.conda` (Q-CONDA-25) | a zip of exactly `metadata.json`, `info-<stem>.tar.zst` and `pkg-<stem>.tar.zst`, each stored (CEP-35), `<stem>` the file name without `.conda`; `metadata.json` names `conda_pkg_format_version` `2`; the info member, a Zstandard tar, walked to its end, every entry below `info/`. `pkg-<stem>.tar.zst` is never opened | `metadata.json` 64 KiB; the info member 64 MiB compressed and 64 MiB decompressed, its window within 64 MiB; the ratio of a file read 100:1 |
+| `.conda` (Q-CONDA-25, Q-CONDA-82) | a zip of exactly `metadata.json`, `info-<stem>.tar.zst` and `pkg-<stem>.tar.zst`, each stored (CEP-35), `<stem>` the file name without `.conda`; `metadata.json` names `conda_pkg_format_version` `2` or has no byte; the info member, a Zstandard tar, walked to its end, every entry below `info/`. `pkg-<stem>.tar.zst` is never opened | `metadata.json` 64 KiB; the info member 64 MiB compressed and 64 MiB decompressed; the window its content needs within 64 MiB, whatever its header declares ([Q-ARCH-1598](../architecture.md#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs)), charged to the replica's memory (Q-CONDA-81); the ratio of a file read 100:1 |
 | `.tar.bz2` (Q-CONDA-26) | one bzip2 tar, read until its run of `info/` entries has ended: conda-package-handling writes `info/` first [V-run], so the walk stops before the first entry outside `info/` after one inside, whose header is not held to the tar reader's rules; when `info/` lies last, the whole stream (H-4050). That entry and every one after it are not seen (H-4051) | what the walk decompresses: R-ARCH-028's `StreamBytes` (2 GiB), within its 30 s deadline; the ratio of a file read 100:1 |
 
 - **What it reads** of `info/`: `index.json` (required), `run_exports.json`, `about.json`, each a regular file of at most 1 MiB and a JSON
@@ -270,7 +273,7 @@ Quader reads a package file it stores (an upload, a remote's fill, a copy) with 
   their kind (R-CONDA-005), and no member of `index.json` or `run_exports.json` is one two parsers read differently (Q-CONDA-76). The file name is `<name>-<version>-<build>` and the
   extension of the file; `subdir` is the subdir of the path; a file whose `noarch` is set lies in `noarch`.
 - **A file Quader cannot read** is `400 conda_invalid_package` with the reason at the upload and `502` at a remote's fill; a cancelled
-  read and a failure of the store pass through as they are.
+  read, a failure of the store and a read the replica has no memory for (`503 server_busy`) pass through as they are.
 
 Acceptance criteria:
 
@@ -280,6 +283,10 @@ Acceptance criteria:
   member past 64 MiB; `.tar.bz2` files Python's `tarfile` wrote: `info/` last, `index.json` twice and missing, a walk past its bound; the
   hard links conda-package-handling writes: a content file that is one with a file of `info/` read in both forms, two files of `info/`
   that are one refused in both; an index that names another file, another subdir, or `noarch` in `linux-64`. Fuzz targets for both readers.
+- Unit: a `.conda` of conda-package-handling 1.7.0 and one of 2.0.1 ([old/make-fixtures.sh](../../../internal/formats/conda/condapkg/testdata/old/make-fixtures.sh),
+  about 1 kB each) are read, with the memory of their decoder charged before it is allocated and given back, and a remote stores the first;
+  a `metadata.json` of one blank, of `{}` or of version 3 is refused (`TestR_CONDA_004_PackagesOfOlderToolsAreRead`,
+  `TestR_CONDA_004_TheDecodersMemoryIsCharged`, `TestR_CONDA_014_AFileOfAnOlderToolIsStored`).
 
 ### R-CONDA-005 · The record of a file
 Priority: **P2** · Covers: PKG-CONDA-010
@@ -1076,9 +1083,9 @@ list of what a version declares and R-SIG-044's row (CONDA-11, made).
 - **Shards never change.** A shard is named by its hash and Quader never serves other bytes under that name: conda caches a shard by the
   name for good without checking it [V-doc], so a wrong shard would stay in every client's cache.
 - **A file never changes** once published (R-CONDA-009): every lock file that pinned its `sha256` stays true.
-- **A package file is read within bounds** (R-CONDA-004): a `.conda`'s info member within 64 MiB and its Zstandard window within the
-  same, a `.tar.bz2` only until its `info/` ends and never past 2 GiB, every file read at most 1 MiB and 100:1; the content of a package
-  is never unpacked by the format.
+- **A package file is read within bounds** (R-CONDA-004): a `.conda`'s info member within 64 MiB, decoded with a window of at most the
+  same, which is charged to the replica's memory; a `.tar.bz2` only until its `info/` ends and never past 2 GiB; every file read at most
+  1 MiB and 100:1. The content of a package is never unpacked by the format.
 - **Credentials stay out of URLs**: the setup writes `.netrc` and pixi's credential store; conda's `/t/<token>/` path is no route, so a
   token never lands in an access log or a shell history through it (Q-CONDA-16).
 - **One document to every reader.** What an upload or an upstream writes into an index Quader builds is refused where two parsers would
@@ -1410,7 +1417,8 @@ letters, `.`, `_`, `+` and `!` [V-doc].
 
 ### Q-CONDA-25 · A `.conda` is exactly its three stored members, its info member walked to its end
 
-Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects. An empty
+`metadata.json` is read since Q-CONDA-82.
 
 | Option | For | Against |
 |---|---|---|
@@ -2245,6 +2253,41 @@ pixi a wheel's `url` in the section `v3`, of a classic index and of a shard
 **Choice:** (a). `BASE_URL` or `URL` alone passes: no client reads it [V-run], and beside `base_url` it hides nothing, since names are read
 exactly. No client followed a record's `url` in a shard; it is refused there as well, because mamba reads the same member of the classic
 index. **Applied in the spec:** R-CONDA-012, R-CONDA-013, R-CONDA-018; H-4103.
+
+### Q-CONDA-81 · The decoder of a `.conda`'s info member is charged to the replica's memory
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-CONDAZSTD-1) — selected from the options below; it stands until the
+owner objects. Built: `Read` and `walkInfo` of [package.go](../../../internal/formats/conda/condapkg/package.go) over
+`untrusted.ZstdCharged`.
+
+Context: most old packages cost a read under 1 MiB
+([Q-ARCH-1598](../architecture.md#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs)); one whose `info/` is
+longer than the look, or a crafted one of 3 kB, costs 65 MiB, where the refusal cost nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The package reader charges what the decoder allocates, before it does (chosen) | No number of such reads passes the memory guard unseen | A read may wait, 2 s in a request and 30 s in a fetch, and end `503 server_busy` |
+| (b) No charge | Nothing to build | 32 reads at once held 2.9 GiB [V] |
+| (c) Every reader of the shared decoders charges | Closes the same for CRAN, Conan, `.deb` members and the indexes | A change of every format's read path; a package of its own |
+
+**Choice:** (a). The wait ends with the request, not with the read's own 30 s, so a read that finds no room is the guard's `503` and not a
+refusal of the file. A job has no ticket and is not charged. **Applied in the spec:** R-CONDA-004.
+
+### Q-CONDA-82 · A `metadata.json` without a byte is read as format version 2
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-CONDAZSTD-1) — selected from the options below; it stands until the
+owner objects. It narrows Q-CONDA-25. Built: `checkMetadata` of [package.go](../../../internal/formats/conda/condapkg/package.go).
+
+Context: conda-package-handling before 1.8.0 added the file to the zip before it had flushed it. 126 of 171 files taken from Anaconda's
+main channel hold it so [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Exactly zero bytes is version 2; anything else is checked as before (chosen) | What the tool wrote; conda, mamba and pixi install it [V-run] | One more accepted shape |
+| (b) The member is not read | As conda-package-streaming and rattler do [V-doc] | Gives up a check that costs no real file anything |
+| (c) It stays refused | None | Most old files of a preset stay unusable |
+
+**Choice:** (a). The three members, their names and the checks of the info member are unchanged. **Applied in the spec:** R-CONDA-004.
 
 ## What this does not cover
 

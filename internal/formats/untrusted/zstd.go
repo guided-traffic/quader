@@ -23,16 +23,43 @@ func NewZstdReaderMax(r io.Reader, max int64) (io.Reader, error) {
 }
 
 // NewZstdReaderWindow is [NewZstdReaderMax] with a bound of its own on the window a frame may declare (R-DEB-039): the decoder keeps
-// a window's bytes in memory, and a frame may declare up to the decompressed cap. The decoder runs on the reader's goroutine and in its
-// low-memory mode: it holds a window and 1 MiB, where it would otherwise allocate twice the window. It always streams: the module would
-// decode a small *bytes.Buffer whole, into a slice of the size the frame declares.
+// a window's bytes in memory, and a frame may declare up to the decompressed cap.
 func NewZstdReaderWindow(r io.Reader, max, window int64) (io.Reader, error) {
+	zr, err := openZstd(r, max, window)
+	if err != nil {
+		return nil, err
+	}
+	return &zstdReader{zr: zr, r: Limit(zr, max), max: max, window: window}, nil
+}
+
+// NewZstdReaderByNeed is [NewZstdReaderWindow] for a stream only Quader decodes (Q-ARCH-1598): window bounds what the decoder holds, not
+// what the header of the first frame declares. The frame is decoded with the window its decoding needs, at most window, and only content
+// that reaches back further is TooLarge under [ErrWindow]; every byte handed out before is right. A stream that another decoder reads
+// after Quader, one that allocates what the header declares, is held to its declared window by the other readers.
+func NewZstdReaderByNeed(r io.Reader, max, window int64) (io.Reader, error) {
+	frames := newZstdFrames(r, max, window, func(int64) error { return nil })
+	return zstdByNeed(frames, frames)
+}
+
+// zstdByNeed decodes what frames hands on through r.
+func zstdByNeed(frames *zstdFrames, r io.Reader) (io.Reader, error) {
+	zr, err := openZstd(r, frames.bound, frames.bound)
+	if err != nil {
+		return nil, err
+	}
+	return &zstdReader{zr: zr, r: Limit(zr, frames.limit), frames: frames}, nil
+}
+
+// openZstd opens the module's decoder on the reader's goroutine and in its low-memory mode: it holds a window and 1 MiB, where it would
+// otherwise allocate twice the window. It always streams: the module would decode a small *bytes.Buffer whole, into a slice of the size
+// the frame declares.
+func openZstd(r io.Reader, max, window int64) (*zstd.Decoder, error) {
 	zr, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(uint64(max)), //nolint:gosec // G115: positive bounds
 		zstd.WithDecoderMaxWindow(uint64(window)), zstd.WithDecoderLowmem(true), zstd.WithDecodeBuffersBelow(0)) //nolint:gosec // G115: positive bounds
 	if err != nil {
 		return nil, Refused("The content is not a valid Zstandard stream.", errs.WithCause(err))
 	}
-	return &zstdReader{zr: zr, r: Limit(zr, max), max: max, window: window}, nil
+	return zr, nil
 }
 
 // zstdReader releases the decoder's goroutines when the stream ends or fails.
@@ -42,13 +69,20 @@ type zstdReader struct {
 	// max is the cap of the decompressed bytes and window the bound of a frame's window. The decoder answers a frame of one segment, whose
 	// window is its content's declared size, with ErrDecoderSizeExceeded past either: past the window's in any case where that is smaller.
 	max, window int64
+	// frames is what the decoder reads where the stream is read by need, and n what it decompressed so far.
+	frames *zstdFrames
+	n      int64
 }
 
 func (z *zstdReader) Read(p []byte) (int, error) {
 	n, err := z.r.Read(p)
+	z.n += int64(n)
 	if err != nil {
 		z.zr.Close()
 		switch {
+		case errors.Is(err, io.EOF):
+		case z.frames != nil:
+			err = z.frames.refusal(err, z.n)
 		case errors.Is(err, zstd.ErrWindowSizeExceeded), z.window < z.max && errors.Is(err, zstd.ErrDecoderSizeExceeded):
 			err = windowTooLarge(fmt.Sprintf("a frame of the stream declares a window of more than %d bytes", min(z.window, z.max)))
 		case errors.Is(err, zstd.ErrDecoderSizeExceeded):

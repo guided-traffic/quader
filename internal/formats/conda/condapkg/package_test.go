@@ -5,9 +5,13 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 const helloConda = "acme-hello-1.0.0-py_0.conda"
@@ -128,6 +132,78 @@ func TestR_CONDA_004_AConda(t *testing.T) {
 	}
 }
 
+// R-CONDA-004: what older tools wrote (testdata/old/make-fixtures.sh) is read: every Zstandard frame of conda-package-handling before 2.0.2
+// declares a window of 128 MiB whatever it holds (Q-ARCH-1598), and 1.7.0 left metadata.json empty (Q-CONDA-82). Anything else in
+// metadata.json that is not format version 2 stays refused. Milliseconds; files of 982 and 1,118 bytes.
+func TestR_CONDA_004_PackagesOfOlderToolsAreRead(t *testing.T) {
+	for _, build := range []string{"cph170_0", "cph201_0"} {
+		file := "acme-early-1.0.0-" + build + ".conda"
+		p, err := read(t, fixture(t, "old/"+file), file, "noarch")
+		if err != nil || p.Index.Build != build || !strings.Contains(string(p.About), "older tool") {
+			t.Errorf("%s: %+v, about %s, %v", file, p.Index, p.About, err)
+		}
+	}
+	const stem = "acme-hello-1.0.0-py_0"
+	for body, what := range map[string]string{
+		"": "", " ": "not a JSON object", "{}": "format version", `{"conda_pkg_format_version": 3}`: "format version",
+	} {
+		_, err := read(t, zipOf(t, []member{
+			{name: "metadata.json", body: []byte(body)},
+			{name: "pkg-" + stem + ".tar.zst", body: tarZst(t, nil)},
+			{name: "info-" + stem + ".tar.zst", body: tarZst(t, infoOf(indexHello))},
+		}), helloConda, "noarch")
+		if what != "" {
+			wantRefused(t, err, what)
+		} else if err != nil {
+			t.Errorf("an empty metadata.json: %v", err)
+		}
+	}
+}
+
+// slowGuard refuses a charge after the deadline of the read has passed, as the memory guard does that waited for room.
+type slowGuard struct{ formattest.WorkLedger }
+
+func (g *slowGuard) ChargeWork(ctx context.Context, n int64) (func(), error) {
+	time.Sleep(20 * time.Millisecond)
+	return g.WorkLedger.ChargeWork(ctx, n)
+}
+
+// R-CONDA-004 (Q-CONDA-81): what the decoder of the info member allocates is charged to the work memory of the read before it does, and
+// given back when the read ends, whatever it ends with; a guard without room ends it with its own 503, also where the read's deadline
+// passed while it waited, and never with a refusal of the file. A .tar.bz2 charges nothing. 0.03 s; files of at most 1,118 bytes.
+func TestR_CONDA_004_TheDecodersMemoryIsCharged(t *testing.T) {
+	const old = "acme-early-1.0.0-cph170_0.conda"
+	src := fixture(t, "old/"+old)
+	lim := untrusted.DefaultLimits()
+	var l formattest.WorkLedger
+	if _, err := condapkg.Read(l.In(t.Context()), src, fileName(t, old), "noarch", lim); err != nil || l.Held != 0 {
+		t.Fatalf("%d bytes held after the read, %v", l.Held, err)
+	}
+	if l.Charged < 256<<10 || l.Charged > 260<<10 { // twice the window of one block, and the look's few hundred bytes
+		t.Errorf("%d bytes charged", l.Charged)
+	}
+	l = formattest.WorkLedger{}
+	_, err := condapkg.Read(l.In(t.Context()), src, fileName(t, old), "linux-64", lim)
+	wantRefused(t, err, "subdir")
+	broken := condaOf(t, "acme-hello-1.0.0-py_0", append(infoOf(indexHello), entry{name: "etc/x", body: "x"}))
+	_, err = condapkg.Read(l.In(t.Context()), broken, fileName(t, helloConda), "noarch", lim)
+	wantRefused(t, err, "outside info/")
+	if l.Charged == 0 || l.Held != 0 {
+		t.Errorf("reads that failed: %d bytes charged, %d held", l.Charged, l.Held)
+	}
+	full := slowGuard{formattest.WorkLedger{Refuse: true}}
+	lim.Deadline = 5 * time.Millisecond
+	_, err = condapkg.Read(workmem.With(t.Context(), &full), src, fileName(t, old), "noarch", lim)
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeServerBusy {
+		t.Errorf("a guard without room: %v", err)
+	}
+	lim = untrusted.DefaultLimits()
+	const bz2 = "acme-hello-1.0.0-py_0.tar.bz2"
+	if _, err := condapkg.Read(workmem.With(t.Context(), &full), fixture(t, bz2), fileName(t, bz2), "noarch", lim); err != nil {
+		t.Error(err)
+	}
+}
+
 // R-CONDA-004: what index.json names is held to the path: the file name, the subdir, and a noarch package in noarch. Microseconds;
 // files under 1 KB.
 func TestR_CONDA_004_TheIndexAgreesWithThePath(t *testing.T) {
@@ -196,6 +272,7 @@ func TestR_CONDA_004_HardLinksTheToolWrites(t *testing.T) {
 func FuzzR_CONDA_004_ReadConda(f *testing.F) {
 	f.Add([]byte(fixture(f, helloConda)))
 	f.Add([]byte(condaOf(f, "acme-hello-1.0.0-py_0", infoOf(indexHello))))
+	f.Add([]byte(fixture(f, "old/acme-early-1.0.0-cph170_0.conda")))
 	f.Add([]byte("PK\x05\x06"))
 	fuzzRead(f, helloConda)
 }

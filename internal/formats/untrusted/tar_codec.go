@@ -13,16 +13,29 @@ import (
 type tarCodec struct {
 	name string
 	// open returns the decompressed stream of r; limit is the reader's cap of inflated bytes.
-	open func(r io.Reader, l Limits, limit int64) (io.Reader, error)
+	open func(r *countReader, l Limits, limit int64) (io.Reader, error)
 }
 
 // ZstdCompressed reads a Zstandard-compressed tar, with every other rule and bound alike: a conda package's info member
-// (formats/conda.md R-CONDA-004). The decoder is [NewZstdReaderWindow]'s: its window is bound by Limits.UncompressedBytes, what the read
-// may hold in memory, so a frame that declares a larger window is TooLarge before the decoder allocates it.
-func ZstdCompressed() TarOption {
+// (formats/conda.md R-CONDA-004). The decoder reads by need ([NewZstdReaderByNeed]) with a window of at most Limits.UncompressedBytes,
+// what the read may hold in memory.
+func ZstdCompressed() TarOption { return ZstdCharged(func(int64) error { return nil }) }
+
+// ZstdCharged is [ZstdCompressed] for a caller that charges what the decoder allocates (R-ARCH-005): charge is called with the bytes
+// before they are allocated, for the first frame and for a later one that needs more, and its error ends the read.
+func ZstdCharged(charge func(bytes int64) error) TarOption {
 	return func(t *TarReader) {
-		t.codec = &tarCodec{name: "Zstandard", open: func(r io.Reader, l Limits, limit int64) (io.Reader, error) {
-			return NewZstdReaderWindow(r, limit, l.UncompressedBytes)
+		t.codec = &tarCodec{name: "Zstandard", open: func(r *countReader, l Limits, limit int64) (io.Reader, error) {
+			// The frames are looked at below the count, so the ratio of an entry is held to the bytes the decoder took for it and not to
+			// what the look read ahead.
+			frames := newZstdFrames(r.br, limit, l.UncompressedBytes, func(n int64) error {
+				if err := charge(n); err != nil {
+					return t.st.fail(err) // the reader's error whatever the tar reader above makes of it
+				}
+				return nil
+			})
+			r.r = frames
+			return zstdByNeed(frames, r)
 		}}
 	}
 }
@@ -31,7 +44,7 @@ func ZstdCompressed() TarOption {
 // (formats/conda.md R-CONDA-004). The standard library's decoder holds one block of at most 900 kB.
 func Bzip2Compressed() TarOption {
 	return func(t *TarReader) {
-		t.codec = &tarCodec{name: "bzip2", open: func(r io.Reader, _ Limits, _ int64) (io.Reader, error) {
+		t.codec = &tarCodec{name: "bzip2", open: func(r *countReader, _ Limits, _ int64) (io.Reader, error) {
 			return bzip2.NewReader(r), nil
 		}}
 	}
@@ -43,7 +56,7 @@ func Bzip2Compressed() TarOption {
 // the footer, as the gzip reader verifies its CRC32 (architecture.md Q-ARCH-1386).
 func XzCompressed() TarOption {
 	return func(t *TarReader) {
-		t.codec = &tarCodec{name: "xz", open: func(r io.Reader, l Limits, limit int64) (io.Reader, error) {
+		t.codec = &tarCodec{name: "xz", open: func(r *countReader, l Limits, limit int64) (io.Reader, error) {
 			xr, err := newXZVerified(r, limit, l.UncompressedBytes)
 			if err != nil {
 				return nil, xzDamage(err)

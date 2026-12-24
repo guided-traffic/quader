@@ -4,7 +4,8 @@ import "io"
 
 // MaxWindow is the largest dictionary of an xz block and the largest window of a Zstandard frame a stream of someone else's is decoded
 // with, whatever its header declares (Q-ARCH-1560): a decoder allocates it before the first byte. It is the dictionary of xz -9 and the
-// window of zstd up to level 21.
+// window of zstd up to level 21. A stream that declares more is refused, except where a Zstandard stream is read by need
+// ([NewZstdReaderByNeed]).
 const MaxWindow = 64 << 20
 
 // NewXZReader returns a reader of the xz stream r whose decompressed bytes are capped at lim.UncompressedBytes: a stream that

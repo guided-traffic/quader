@@ -7773,7 +7773,10 @@ Priority: **MVP** · Covers: quader-only
   declares: a decoder allocates it before the first byte. One that declares more is refused with `413`
   ([Q-ARCH-1560](#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)), and so is an xz stream whose many
   small blocks would allocate far more dictionary than they hold content
-  ([Q-ARCH-1561](#q-arch-1561--the-dictionaries-of-an-xz-streams-blocks-are-bounded-together)). A decoder is opened in
+  ([Q-ARCH-1561](#q-arch-1561--the-dictionaries-of-an-xz-streams-blocks-are-bounded-together)). A package's Zstandard tar and the malware
+  scanner's walk are read by need: with the window the content needs, refused only where that is above the bound
+  ([Q-ARCH-1598](#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs)). An image's layer is not among them,
+  since the analyser decodes it again with the window it declares. A decoder is opened in
   `untrusted` alone; the architecture test lists the exceptions with their reasons.
 - `internal/formats/untrusted` holds the helpers that enforce these bounds, and formats read
   untrusted bytes through them: `Limit` and `ReadAll` (a byte cap that fails instead of cutting),
@@ -20209,7 +20212,9 @@ longer splits fails the test, so a reader that is mended leaves the list with th
 
 Status: **Decided by the development agent on 2026-12-23** (package SRF-STREAM-1) — selected from the options below; it stands until the
 owner objects. Built: `MaxWindow` of [xz.go](../../internal/formats/untrusted/xz.go), `NewZstdReaderWindow` of
-[zstd.go](../../internal/formats/untrusted/zstd.go), `CheckDecoders` of [decoders.go](../../internal/archtest/decoders.go).
+[zstd.go](../../internal/formats/untrusted/zstd.go), `CheckDecoders` of [decoders.go](../../internal/archtest/decoders.go). For a package's
+Zstandard tar and the malware walk the refusal of what a header declares is narrowed by
+[Q-ARCH-1598](#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs).
 
 Context: the header of an xz block or a Zstandard frame declares how much memory its decoder allocates, up to 4 GiB for xz. The readers of
 a Debian control archive, of the indexes of Debian, RPM, conda and CRAN upstreams and of a Terraform module's `tar.xz` bounded the
@@ -20218,7 +20223,7 @@ memory in the xz module's own reader.
 
 | Option | For | Against |
 |---|---|---|
-| (a) 64 MiB for both formats (chosen) | The number of the data archive's walk (Q-DEB-141) and of the malware walk; every xz preset, and `zstd` up to level 21 | A file above 64 MiB written with `zstd --ultra -22`, which declares 128 MiB, is refused |
+| (a) 64 MiB for both formats (chosen) | The number of the data archive's walk (Q-DEB-141) and of the malware walk; every xz preset, and `zstd` up to level 21 | What `zstd --ultra -22` writes without the content's size (from a pipe, or through a library) is refused: it declares 128 MiB whatever it holds |
 | (b) 128 MiB | What the `zstd` tool reads without a flag | Twice the memory per open reader, on paths where many run at once |
 | (c) The caller's cap on the decompressed bytes, up to 4 GiB, as before | Nothing is refused | A few bytes take a replica's memory |
 
@@ -20864,6 +20869,86 @@ point to is [H-4988](#h-4988--a-link-whose-target-passes-through-another-link-is
 R-PUB-016; [formats/pypi.md](formats/pypi.md) R-PYPI-005; [formats/conda.md](formats/conda.md) R-CONDA-004; [formats/hex.md](formats/hex.md)
 R-HEX-005; [formats/helm.md](formats/helm.md) R-HELM-005; [formats/conan.md](formats/conan.md) R-CONAN-012;
 [formats/ansible.md](formats/ansible.md) R-ANS-031.
+
+### Q-ARCH-1598 · A package's Zstandard tar is held to the window its content needs
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-CONDAZSTD-1) — selected from the options below; it stands until the
+owner objects. Built: [zstdframes.go](../../internal/formats/untrusted/zstdframes.go), `NewZstdReaderByNeed` of
+[zstd.go](../../internal/formats/untrusted/zstd.go), `ZstdCompressed` and `ZstdCharged` of
+[tar_codec.go](../../internal/formats/untrusted/tar_codec.go). Tests: `TestR_ARCH_028_AFrameReadByNeedGetsTheWindowItsContentNeeds`,
+`TestR_ARCH_028_AStreamReadByNeedIsRefusedForWhatItNeeds`, `FuzzR_ARCH_028_ZstdByNeed` (unit, milliseconds).
+
+Context: the decoder allocates the window a frame declares before the first block. Conda's build tool wrote until December 2022 frames
+that declare 128 MiB for a few kilobytes, so Q-ARCH-1560 refused ordinary packages of Anaconda's main channel, a preset.
+
+```mermaid
+flowchart TD
+  h["header of the first frame"] --> d{"size stated?"}
+  d -- "yes" --> n["need = that size"]
+  d -- "no, declares more than 1 MiB" --> l["look: walk the block headers<br/>within 1 MiB of compressed bytes"]
+  d -- "no, declares less" --> w["need = declared window"]
+  l -- "the frame ends" --> b["need = the most its blocks hold"]
+  l -- "it goes on" --> w
+  n --> c["window = the smallest of need, declared, 64 MiB;<br/>at least one block, 128 KiB"]
+  b --> c
+  w --> c
+  c --> m["the decoder gets a header that declares it"]
+  m -- "a match reaches back further" --> r["refused: the content needs more than 64 MiB"]
+```
+
+*How a frame that declares more than the bound is read*
+
+| Option | For | Against |
+|---|---|---|
+| (a) By need: at most the bound's window, less where the stated size or a short look at the blocks shows that the content is small (chosen) | The decoder never holds more than under Q-ARCH-1560; a package of 6 kB costs 0.4 MiB instead of 65 | Quader reads a frame's header and block headers itself; a stream that reaches too far back is refused in its middle |
+| (b) The bound's window for every such frame | 25 lines | 65 MiB for each old package; charged, an upload of one ends `503` on a replica with full caches |
+| (c) A bound of 128 MiB | No parsing; what the `zstd` tool reads without a flag | Twice the memory per read, also for 6 kB; the scanner's pod is sized for 64 MiB |
+| (d) The refusal, worded better | Nothing in the decoder's path | A preset's ordinary packages stay unusable |
+
+*Which readers read by need*
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every caller of the shared reader | One mode | An image's layer passes Quader's walk, and the analyser's own decoder allocates what it declares |
+| (b) The tar codec (the package readers of conda, CRAN and Conan) and the malware walk; indexes, `.deb` members and image layers by the declared window (chosen) | By need only where no other decoder of Quader's pays for the window | Two modes; a `.deb` of `dpkg-deb -Zzstd -z22` stays refused |
+| (c) Conda's package reader alone | The smallest change | The malware scanner cannot read what the remote has just stored |
+
+**Choice:** (a) and (b). A mistake in this parsing can refuse a stream; it cannot make the decoder hold more nor change a byte, since the
+module holds the window it was given and checks every match against it.
+
+- The bytes before a refusal are right. The module has no error value for a match past the window; its words are recognised on a frame
+  Quader cut, and a test holds them.
+- A later frame of a stream is handed on as it is: one that declares more than the bound is refused. No file seen has one.
+- `ZstdCharged` tells its caller what the decoder is about to allocate: twice the window below 2 MiB, else the window and 1 MiB, and the
+  bytes of the look. Conda's reader charges it ([Q-CONDA-81](formats/conda.md#q-conda-81--the-decoder-of-a-condas-info-member-is-charged-to-the-replicas-memory));
+  CRAN's, Conan's and the readers by the declared window charge nothing, as before.
+- The remaining refusal says "the content needs a window of more than 67108864 bytes to decompress". It has no bound key of its own yet, so
+  a remote's fill refused for it reads as the upstream's failure ([H-4538](remote-curation.md#h-4538--a-bound-of-the-shared-readers-carries-no-mark)).
+
+Measured on 2026-12-24 [V] over 175 `.conda` files of 2019 to 2022, 171 of Anaconda's main channel and 4 of conda-forge, 222 MiB in all:
+
+| | By the declared window | By need |
+|---|---|---|
+| Read by the package reader | 0 | 174; conda 4.12.0's `info/` unpacks to more than 64 MiB |
+| Unpacked by the malware walk | 0 | 166; three reach back more than 64 MiB, six are conda itself, whose test data nests archives four deep |
+| Allocated by a read | — | median 0.6 MiB, 90 % within 3.3 MiB, at most 72 MiB |
+| Members with the bytes of `zstd -d` | — | 346 of 350; the other four end after right bytes, at a match more than 64 MiB back |
+
+A stream of 2.7 kB made to look large (520 empty blocks) takes 65 MiB, and is charged them. 32 readers at once, 256 reads, under a memory
+guard of 1 GiB:
+
+| Files | Free for them | As | Read | `503` | Heap at most | Longest read |
+|---|---|---|---|---|---|---|
+| all | no guard | requests | 254 | 0 | 1,085 MiB | 0.1 s |
+| all | 128 MiB | requests | 254 | 0 | 248 MiB | 0.3 s |
+| all | 48 MiB | requests | 223 | 33 | 134 MiB | 2.0 s |
+| those of 65 MiB | no guard | requests | 256 | 0 | 2,918 MiB | 0.6 s |
+| those of 65 MiB | 128 MiB | requests | 256 | 0 | 251 MiB | 1.7 s |
+| those of 65 MiB | 48 MiB | requests | 1 | 255 | 148 MiB | 2.0 s |
+| those of 65 MiB | 48 MiB | a remote's fetches | 256 | 0 | 291 MiB | 3.5 s |
+
+**Applied in the spec:** R-ARCH-028, [formats/conda.md](formats/conda.md) R-CONDA-004, [malware-scanning.md](malware-scanning.md) R-MAL-007,
+[vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-036.
 
 ## What this does not cover
 
