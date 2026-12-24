@@ -11,26 +11,30 @@ import (
 	"testing"
 )
 
-// R-CI-030: ci-replay-cleanup deletes the replay rows whose subject_expires_at + the issuer's clock skew +
-// ci.replay.retention_after_expiry has passed, and keeps the others; a second run deletes nothing.
+// R-CI-030, R-CI-018: ci-replay-cleanup deletes the replay rows whose subject_expires_at + the largest clock skew an issuer
+// can have (300 s) + ci.replay.retention_after_expiry has passed, whatever the issuer's own skew is, and keeps the others; a
+// second run deletes nothing.
 func TestR_CI_030_TheReplayCleanupDeletesWhatHasPassedInBatches(t *testing.T) {
 	e := newCIEnv(t, false)
 	a := e.web("web-a")
 	e.worker("worker-1")
-	// 2,500 rows past retention (15 m after exp plus the skew of 60 s), 3 inside it, 2 not expired.
+	// 2,500 rows past retention (15 m after exp plus 300 s), 4 inside it, 2 not expired. The one whose exp passed 18 minutes
+	// ago is past the retention plus the issuer's 60 s: a skew raised to 300 s would accept its token again.
 	e.exec(`INSERT INTO ci_subject_token_uses (issuer_id, jti, first_exchanged_at, last_exchanged_at, exchange_count, subject_expires_at)
 	        SELECT $1::uuid, 'old-' || g, now() - interval '2 hours', now() - interval '2 hours', 1, now() - interval '1 hour' - g * interval '1 second'
 	          FROM generate_series(1, 2500) g`, e.issuerID)
 	e.exec(`INSERT INTO ci_subject_token_uses (issuer_id, jti, first_exchanged_at, last_exchanged_at, exchange_count, subject_expires_at)
 	        SELECT $1::uuid, 'skew-' || g, now(), now(), 1, now() - interval '15 minutes' FROM generate_series(1, 3) g`, e.issuerID)
 	e.exec(`INSERT INTO ci_subject_token_uses (issuer_id, jti, first_exchanged_at, last_exchanged_at, exchange_count, subject_expires_at)
+	        VALUES ($1::uuid, 'raised-skew', now(), now(), 1, now() - interval '18 minutes')`, e.issuerID)
+	e.exec(`INSERT INTO ci_subject_token_uses (issuer_id, jti, first_exchanged_at, last_exchanged_at, exchange_count, subject_expires_at)
 	        SELECT $1::uuid, 'live-' || g, now(), now(), 1, now() + interval '5 minutes' FROM generate_series(1, 2) g`, e.issuerID)
 	e.runTask(t, a, "ci-replay-cleanup")
 	if n := e.number(`SELECT count(*) FROM ci_subject_token_uses WHERE jti LIKE 'old-%'`); n != 0 {
 		t.Errorf("%d rows past retention remain", n)
 	}
-	if n := e.number(`SELECT count(*) FROM ci_subject_token_uses WHERE jti NOT LIKE 'old-%'`); n != 5 {
-		t.Errorf("%d rows inside retention remain, want 5", n)
+	if n := e.number(`SELECT count(*) FROM ci_subject_token_uses WHERE jti NOT LIKE 'old-%'`); n != 6 {
+		t.Errorf("%d rows inside retention remain, want 6", n)
 	}
 	// A worker may have run the task on its own schedule before the run of the test; together they deleted every row.
 	if got := e.number(`SELECT COALESCE(sum((result->>'deleted')::bigint), 0) FROM job WHERE kind = 'ci-replay-cleanup' AND state = 'succeeded'`); got != 2500 {

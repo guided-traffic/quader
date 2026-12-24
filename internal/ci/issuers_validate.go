@@ -311,8 +311,8 @@ func buildPolicy(in IssuerInput, lim issuerLimits, is *Issuer) []errs.FieldError
 	is.ClockSkewSeconds = 60
 	if in.ClockSkewSeconds != nil {
 		is.ClockSkewSeconds = *in.ClockSkewSeconds
-		if is.ClockSkewSeconds < 0 || is.ClockSkewSeconds > 300 {
-			fe = append(fe, errs.Between("/clockSkewSeconds", 0, 300, errs.UnitSeconds))
+		if is.ClockSkewSeconds < 0 || is.ClockSkewSeconds > config.CIMaxClockSkewSeconds {
+			fe = append(fe, errs.Between("/clockSkewSeconds", 0, config.CIMaxClockSkewSeconds, errs.UnitSeconds))
 		}
 	}
 	preset := presetOf(in.Kind, in.Recipe)

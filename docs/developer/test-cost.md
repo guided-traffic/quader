@@ -5680,3 +5680,13 @@ helm, rubygems, pub), a version that is none (npm), a registry file's memory (he
 
 The memory of a decoded Hex package against its charge was measured once (formats/hex.md Q-HEX-170). A new format that takes deploys through
 `/files/` adds one unit case of milliseconds.
+
+## 235. What the bounds of BUNDLE-INFO-2 add (2026-12-24)
+
+Seven small packages of the security review. Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `ci` (Q-CI-250) | one row more in `TestR_CI_030_TheReplayCleanupDeletesWhatHasPassedInBatches` | not measurable apart | one row | none measurable |
+
+With 25 formats nothing grows: what these packages change is shared, or belongs to one format whose own test shows it.

@@ -289,11 +289,12 @@ func (s *IssuanceStore) Get(ctx context.Context, tokenID string) (Issuance, Usag
 }
 
 // CleanupReplay is the body of ci-replay-cleanup (R-CI-018, R-CI-030): it deletes the replay rows whose
-// subject_expires_at + the issuer's clock skew + ci.replay.retention_after_expiry has passed, in batches of at
+// subject_expires_at + config.CIMaxClockSkewSeconds + ci.replay.retention_after_expiry has passed, in batches of at
 // most MaxCleanupBatch rows, each in its own transaction, in the order of the expiry index, until a batch
-// deletes fewer or ctx ends. A run that stops part-way leaves only rows the next run deletes.
+// deletes fewer or ctx ends. A run that stops part-way leaves only rows the next run deletes. The largest skew an
+// issuer can have, not its own: a skew raised after the run would accept a token whose row is gone (Q-CI-250).
 func (s *IssuanceStore) CleanupReplay(ctx context.Context) (int64, error) {
-	secs := int64(s.o.Config.Replay.RetentionAfterExpiry / time.Second)
+	secs := int64(s.o.Config.Replay.RetentionAfterExpiry/time.Second) + config.CIMaxClockSkewSeconds
 	return s.batches(ctx, func(qs *q.Queries) (int64, error) {
 		return qs.CiReplayDeleteExpired(ctx, q.CiReplayDeleteExpiredParams{RetentionSecs: secs, MaxRows: MaxCleanupBatch})
 	})

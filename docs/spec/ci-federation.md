@@ -1971,11 +1971,16 @@ Priority: **MVP** · Covers: CIOIDC-018, CIOIDC-019
 - Defaults by kind (Q-CI-4): `false` for `gitlab`, `true` for `github` and `generic`. An
   administrator may override either way per CI issuer.
 - Rows are deleted by the task `ci-replay-cleanup` (R-CI-030) once
-  `exp + clock_skew + ci.replay.retention_after_expiry` has passed. After that the token fails the
-  time check anyway. The task compares on the database clock and the time check runs on the replica's,
-  so `retention_after_expiry` is at least 1 minute (Quader refuses to start with less), the margin for a
-  replica clock that lags the database's; the row stores the subject's `exp` rounded up to the second
+  `exp + 300 s + ci.replay.retention_after_expiry` has passed. 300 s is the largest `clock_skew` an
+  issuer can have, so the row outlives the token whatever the issuer's skew becomes
+  ([Q-CI-250](#q-ci-250--the-record-of-a-used-id-token-outlives-the-largest-clock-skew)). The task
+  compares on the database clock and the time check runs on the replica's, so `retention_after_expiry`
+  is at least 1 minute (Quader refuses to start with less), the margin for a replica clock that lags the
+  database's; the row stores the subject's `exp` rounded up to the second
   ([Q-CI-51](#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer)).
+- The rows go with their issuer: an issuer deleted and created again has forgotten which ID tokens it
+  exchanged, and one already used can be exchanged once more until it expires
+  ([H-5037](#h-5037--an-issuer-created-again-has-forgotten-the-id-tokens-it-exchanged)).
 - Why the default is off for GitLab: a GitLab job receives its ID tokens as the variables its
   `id_tokens:` block declares and has no documented way to request another one during the run.
   A job that exchanges in several steps, retries after a network error or outlives its first CI
@@ -2024,7 +2029,7 @@ RETURNING exchange_count;   -- > 1 with single use on: roll back and reject
 ```yaml
 ci:
   replay:
-    retention_after_expiry: 15m   # default (proposed); at least 1m (Q-CI-51)
+    retention_after_expiry: 15m   # default (proposed); at least 1m (Q-CI-51); counts from exp + 300 s
     warn_after_exchanges: 10      # default (proposed)
 ```
 
@@ -3048,7 +3053,7 @@ R-OPS-007, which evaluates them on every replica, and the cache reloads are thos
 | Task and job kind | What one run does | Default schedule | Enqueue mode |
 |---|---|---|---|
 | `ci-keys-refresh` | Fetches discovery and key set of every enabled CI issuer whose `next_refresh_at` has passed or that has no row in `ci_issuer_keys`, and stores them by R-CI-003's write rule | `*/5 * * * *` | `exclusive` |
-| `ci-replay-cleanup` | Deletes `ci_subject_token_uses` rows whose `subject_expires_at + clock_skew + ci.replay.retention_after_expiry` has passed (R-CI-018) | `7 * * * *` | `exclusive` |
+| `ci-replay-cleanup` | Deletes `ci_subject_token_uses` rows whose `subject_expires_at + 300 s + ci.replay.retention_after_expiry` has passed; 300 s is the largest `clock_skew` (R-CI-018) | `7 * * * *` | `exclusive` |
 | `ci-issuance-retention` | Deletes `ci_token_issuances` rows whose `expires_at` is older than `ci.issuances.retention` (R-CI-020) | `40 3 * * *` | `exclusive` |
 
 - `ci-keys-refresh` fetches each issuer outside any transaction, within
@@ -7116,6 +7121,28 @@ branch may hold `,`, `#` or `]`, which breaks the file or changes what it says.
 
 **Choice:** (a). `yamlString` of [mappings_snippet.go](../../internal/ci/mappings_snippet.go) is the one place. **Applied in the spec:** R-CI-027.
 
+### Q-CI-250 · The record of a used ID token outlives the largest clock skew
+
+Status: **Decided by the development agent on 2026-12-24** (SRI-CIREPLAY-1, SR-296) — selected from the options below; it stands until
+the owner objects.
+
+Context: the clean-up added the issuer's `clock_skew` as it is when the task runs, the exchange accepts a token until `exp` plus the skew
+as it is then. With a retention below 5 minutes, a skew raised by more than the retention made a token valid again whose record was gone.
+The records also go with their issuer, so an issuer deleted and created again accepts a token it has already exchanged.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The clean-up waits for the largest skew an issuer can have, and the recreation is documented (chosen) | `exp` + 300 s + the retention; one constant with the bound of `clockSkewSeconds` | holds for every value of both settings, no new bound; the statement needs no join | a record stays at most 5 minutes longer; a recreated issuer still forgets (H-5037) |
+| (b) Also key the records by the text of `iss`, without the cascade | | a recreated issuer remembers | changes the primary key, the claim of every exchange and the restore paths, for a window of minutes only an administrator can open |
+| (c) Also refuse a token issued before the issuer was created | an `iat` compared with the row's creation | no change of the schema | fails the pipeline somebody runs while setting the issuer up |
+
+**Choice:** (a). **Rationale:** the minute of Q-CI-51 stays whole as the margin for a lagging replica clock, because the skew no longer
+uses it up. Recreating an issuer with its mappings inside an ID token's last minutes gives nothing its administrator could not grant.
+
+**Applied in the spec:** R-CI-018, R-CI-030, H-5037. Code: `CIMaxClockSkewSeconds` in [config/ci.go](../../internal/config/ci.go),
+`CleanupReplay` in [issuances.go](../../internal/ci/issuances.go); integration
+`TestR_CI_030_TheReplayCleanupDeletesWhatHasPassedInBatches`.
+
 ## What this does not cover
 
 ### H-24 · Trust in the CI system and its signing key
@@ -7212,3 +7239,11 @@ Component: the pins of a provisioning choice (Q-CI-122). Subject: a person who m
 changes what the pipeline applies. Quader sees the job's claims, not whether the change was reviewed: branch protection, required
 reviews and an environment's approval are the CI system's. Live for every choice; a choice without an environment pin lets every job
 of the branch provision when it asks for `admin`. What makes it real: a branch whose protection allows a push without review.
+
+### H-5037 · An issuer created again has forgotten the ID tokens it exchanged
+
+Component: the replay set of single-use issuers (R-CI-018). Subject: a holder of `ci:write` who deletes a CI issuer and creates it again
+with the same issuer URL and its mappings. The records of used ID tokens go with the issuer, so a token it had already exchanged is
+accepted once more until it expires. Live only inside the remaining lifetime of such an ID token, usually minutes. It gives whoever holds
+the token one more CI token for the same job, with what the mappings of that moment grant. What makes it real: an ID token that leaked
+from a job, and an issuer recreated within those minutes.

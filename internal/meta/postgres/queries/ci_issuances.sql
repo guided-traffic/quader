@@ -126,15 +126,14 @@ SELECT t.id::text AS id, t.secret_sha256
  FOR UPDATE OF t;
 
 -- name: CiReplayDeleteExpired :execrows
--- ci-replay-cleanup (R-CI-018, R-CI-030): rows whose subject_expires_at + the issuer's clock skew +
--- retention_secs has passed, in the order of the expiry index, at most max_rows per transaction.
-DELETE FROM ci_subject_token_uses u
- WHERE (u.issuer_id, u.jti) IN (
-        SELECT d.issuer_id, d.jti
-          FROM ci_subject_token_uses d JOIN ci_issuers i ON i.id = d.issuer_id
-         WHERE d.subject_expires_at < now() - make_interval(secs => sqlc.arg(retention_secs)::bigint::float8)
-           AND d.subject_expires_at + i.clock_skew + make_interval(secs => sqlc.arg(retention_secs)::bigint::float8) < now()
-         ORDER BY d.subject_expires_at
+-- ci-replay-cleanup (R-CI-018, R-CI-030): rows whose subject_expires_at + retention_secs has passed, in the order of the
+-- expiry index, at most max_rows per transaction. retention_secs holds the largest clock skew an issuer can have.
+DELETE FROM ci_subject_token_uses
+ WHERE (issuer_id, jti) IN (
+        SELECT issuer_id, jti
+          FROM ci_subject_token_uses
+         WHERE subject_expires_at < now() - make_interval(secs => sqlc.arg(retention_secs)::bigint::float8)
+         ORDER BY subject_expires_at
          LIMIT sqlc.arg(max_rows)::int);
 
 -- name: CiIssuanceDeleteExpired :execrows

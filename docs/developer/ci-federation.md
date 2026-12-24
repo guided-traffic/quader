@@ -505,7 +505,7 @@ and the events of a revocation), [Q-CI-39](../spec/ci-federation.md#q-ci-39--a-r
 | [authz/index.go](../../internal/authz/index.go), [decide.go](../../internal/authz/decide.go), [visible.go](../../internal/authz/visible.go) | `Index.groupNames` (a group's name for a claim's display), `grant.project`; `evalState.isCI` and `ci`; the CI branch of `allowedAction` and `readShape` |
 | [auth/token/cit.go](../../internal/auth/token/cit.go) | `IssueCITx`, `checkCIT`, `decodeCIContext` (with `claims.DecodeFrozen`), `RecordCIRevoked` (at most 1,000 IDs per event, the journal entry), `recordCIRevoked` (called by `revokeTree`: causes `single` and `self`) |
 | [ci/revoke.go](../../internal/ci/revoke.go) | `TokenRevoker`: `RevokeMappingTx` (ends the mapping's contribution in every token that carries it, revokes a token left without another live one, passes an ended owner's token on, Q-CI-70), `RevokeIssuerTx`, `RevokeMatching` (422 without `issuer` or a filter, 404 for an unknown issuer) |
-| [ci/issuances.go](../../internal/ci/issuances.go) | `IssuanceStore`: `List`, `ListForProject` (found through the bundle's contributions, shown with the project's mappings only and without the scope strings, the person and the client, `onlyProject`, Q-CI-52), `Get` with the usage summary, `CleanupReplay`, `RetainIssuances` (single-statement batches of 1,000), `ActiveTokens`, `IssuanceSortKey` |
+| [ci/issuances.go](../../internal/ci/issuances.go) | `IssuanceStore`: `List`, `ListForProject` (found through the bundle's contributions, shown with the project's mappings only and without the scope strings, the person and the client, `onlyProject`, Q-CI-52), `Get` with the usage summary, `CleanupReplay` (waits for `config.CIMaxClockSkewSeconds` past `exp`, not the issuer's own skew, Q-CI-250), `RetainIssuances` (single-statement batches of 1,000), `ActiveTokens`, `IssuanceSortKey` |
 | [ci_issuances_api.go](../../internal/api/v1/ci_issuances_api.go), [ci_project_api.go](../../internal/api/v1/ci_project_api.go) | the three issuance operations and `listProjectCiIssuances`; `issuanceBody` renders `state` and `active` from the database's value |
 | [queries/ci_issuances.sql](../../internal/meta/postgres/queries/ci_issuances.sql) | the statements above; `OwnershipOwners` of [ownership.sql](../../internal/meta/postgres/queries/ownership.sql) joins the issuer's name |
 | [app/wire_ci.go](../../internal/app/wire_ci.go), [migrate_declared.go](../../internal/app/migrate_declared.go) | the revoker and the issuance service replace their stubs, also in `quader migrate`; `App.CIRevoker`, `App.CITokenIssuer` for the integration tests |
@@ -598,7 +598,7 @@ answer, the prefix order, the replay margin, the issuer re-read). The gaps are H
 - `authz.Snapshot.CIMappings` is new; `Index.CIGrants` leaves out the contributions `ciContributes` refuses.
 - `CiIssuanceTokensOfMapping` takes `contributed` (the system tier's), and both revocation statements read unexpired records only;
   `CiExchangeClock`, `CiMappingCountOfTier`, `CiMappingsActive` and `CiKeysReset` are new.
-- `ci.mappings.max_per_project` is new; `ci.replay.retention_after_expiry` is at least 1 m; `max_ttl_seconds` of a mapping and of an
+- `ci.mappings.max_per_project` is new; `ci.replay.retention_after_expiry` is at least 1 m, counted from `exp` plus 300 s; `max_ttl_seconds` of a mapping and of an
   issuer is at least `ci.token.min_ttl`.
 - The code `mappings_unpinned` (409) is new; `mapping_limit_reached` also answers the project's quota; `condition_invalid` also answers
   the size bounds.

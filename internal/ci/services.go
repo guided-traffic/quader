@@ -307,7 +307,7 @@ type Issuances interface {
 	// Get returns one record and its usage summary from the audit store.
 	Get(ctx context.Context, tokenID string) (Issuance, Usage, error)
 	// CleanupReplay is the body of ci-replay-cleanup: it deletes ci_subject_token_uses rows whose
-	// subject_expires_at + the issuer's clock skew + ci.replay.retention_after_expiry has passed, in
+	// subject_expires_at + config.CIMaxClockSkewSeconds + ci.replay.retention_after_expiry has passed, in
 	// batches of at most 1000 rows, each in its own transaction, in the order of the expiry index
 	// (R-CI-030). Idempotent; stops between batches when ctx ends.
 	CleanupReplay(ctx context.Context) (int64, error)

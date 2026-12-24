@@ -130,9 +130,13 @@ type CIToken struct {
 	MinTTL     time.Duration `yaml:"min_ttl" default:"30s" validate:"min=1s,max=1h" doc:"Shortest lifetime worth issuing; a subject token with less left answers subject_token_expires_too_soon."`
 }
 
+// CIMaxClockSkewSeconds is the largest clock skew a CI issuer can have (R-CI-001), as the CHECK of ci_issuers.clock_skew.
+// ci-replay-cleanup keeps the record of a used subject token that long past its exp (R-CI-018, Q-CI-250).
+const CIMaxClockSkewSeconds = 300
+
 // CIReplay configures the replay set of subject tokens (R-CI-018).
 type CIReplay struct {
-	RetentionAfterExpiry time.Duration `yaml:"retention_after_expiry" default:"15m" validate:"min=1m,max=168h" doc:"How long a recorded jti is kept after the subject token's exp plus the issuer's clock skew; at least 1m, so a replica whose clock lags the database's by less than that never accepts a single-use subject token whose row ci-replay-cleanup deleted (Q-CI-51)."`
+	RetentionAfterExpiry time.Duration `yaml:"retention_after_expiry" default:"15m" validate:"min=1m,max=168h" doc:"How long a recorded jti is kept after the subject token's exp plus the largest clock skew an issuer can have (5m); at least 1m, so a replica whose clock lags the database's by less than that never accepts a single-use subject token whose row ci-replay-cleanup deleted (Q-CI-51)."`
 	WarnAfterExchanges   int           `yaml:"warn_after_exchanges" default:"10" validate:"min=1" doc:"From this exchange count of one subject token on, every further exchange of an issuer without single use records ci.exchange.repeated."`
 }
 
@@ -291,8 +295,8 @@ func (c CI) validateIssuers(r *Report) {
 				r.Add(key+".allowed_algorithms", "%q is not an accepted algorithm (%s); none and the HMAC algorithms never are (RFC 8725)", alg, strings.Join(CIAlgorithms(), ", "))
 			}
 		}
-		if is.ClockSkewSeconds != nil && (*is.ClockSkewSeconds < 0 || *is.ClockSkewSeconds > 300) {
-			r.Add(key+".clock_skew_seconds", "(%d) must be between 0 and 300", *is.ClockSkewSeconds)
+		if is.ClockSkewSeconds != nil && (*is.ClockSkewSeconds < 0 || *is.ClockSkewSeconds > CIMaxClockSkewSeconds) {
+			r.Add(key+".clock_skew_seconds", "(%d) must be between 0 and %d", *is.ClockSkewSeconds, CIMaxClockSkewSeconds)
 		}
 		if is.AllowedAudiences != nil && len(is.AllowedAudiences) == 0 {
 			r.Add(key+".allowed_audiences", "needs at least one entry, or leave it out for the default audiences")
