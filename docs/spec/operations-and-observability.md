@@ -2351,6 +2351,9 @@ Audit events are stored in PostgreSQL and copied to the log stream (INV-16).
 - **Transactional events** record state changes: configuration, identities, tokens, permissions and
   content writes. They MUST be inserted in the same database transaction as the change. When the
   insert fails, the change rolls back. No change exists without its audit record.
+- **Text the database refuses** (U+0000, bytes that are no UTF-8, half a surrogate pair) becomes U+FFFD in an event's details, so that no
+  request keeps itself out of the trail. A journal entry with such text fails its change
+  ([architecture.md](architecture.md#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written) Q-ARCH-1596).
 - **Asynchronous events** record access: logins, denials, rejected tokens, failed CI exchanges.
   They go through a bounded in-process buffer (`audit.async_buffer`), written in batches every
   second or every 500 events. When the buffer is full, the event is still written to the log

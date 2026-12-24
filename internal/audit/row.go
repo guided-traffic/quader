@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // Errors a producer can match with errors.Is. All of them are programming
@@ -113,7 +114,10 @@ func toRow(t EventType, ev Event, id string, at time.Time, replica string) (row,
 	if err != nil {
 		return r, fmt.Errorf("%w: %s details: %w", ErrInvalidEvent, t.Name, err)
 	}
-	r.Details = d
+	// Details are read by people: what jsonb refuses in them becomes U+FFFD, and the event is recorded (Q-ARCH-1596).
+	if r.Details = storedtext.JSON(d); len(r.Details) > maxDetails {
+		return r, fmt.Errorf("%w: %s details: %d bytes exceed the limit of %d once cleaned", ErrInvalidEvent, t.Name, len(r.Details), maxDetails)
+	}
 	return r, nil
 }
 

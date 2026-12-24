@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // Metrics counts what the writer does (R-OPS-008): quader_audit_events_total by
@@ -291,7 +292,9 @@ func insertBatch(ctx context.Context, qs *q.Queries, batch []row) error {
 
 // journalEntry applies the journal rules of R-OPS-014 and R-OPS-015: it returns
 // the entry to write, nil for none, and an error for a missing required entry
-// or an entry on an unflagged type.
+// or an entry on an unflagged type. An entry the database cannot store is
+// refused, not cleaned: a replay reads it, and a changed name in it would
+// revoke something else (Q-ARCH-1596).
 func journalEntry(t EventType, ev Event) (json.RawMessage, error) {
 	if len(ev.Journal) == 0 {
 		if t.Journal == JournalRevocation && t.Entry == EntryRequired {
@@ -305,6 +308,9 @@ func journalEntry(t EventType, ev Event) (json.RawMessage, error) {
 	e, err := object(ev.Journal)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s journal entry: %w", ErrInvalidEvent, t.Name, err)
+	}
+	if !storedtext.Storable(e) {
+		return nil, fmt.Errorf("%w: %s journal entry: the database cannot store it", ErrInvalidEvent, t.Name)
 	}
 	return e, nil
 }

@@ -139,6 +139,33 @@ func TestR_OPS_015_TextIsBoundedAndHasNoNUL(t *testing.T) {
 	}
 }
 
+// TestR_OPS_015_DetailsAreCleanedAndAJournalEntryIsRefused: text the table refuses becomes U+FFFD in an event's details, also where the
+// scrubber wrote them anew and within the bound of the cleaned bytes; a journal entry with such text fails its change as an invalid event.
+// Unit, bytes and one document of 1 MiB, a few milliseconds.
+func TestR_OPS_015_DetailsAreCleanedAndAJournalEntryIsRefused(t *testing.T) {
+	typ := EventType{Name: "rtest.x", Category: CategorySystem, Journal: JournalRevocation}
+	details := func(doc string) (string, error) {
+		r, err := toRow(typ, Event{Actor: Actor{Kind: "user"}, Details: json.RawMessage(doc)}, "id", time.Now(), "")
+		return string(r.Details), err
+	}
+	for in, want := range map[string]string{
+		`{"path":"a\u0000b"}`:                                `{"path":"a\ufffdb"}`,
+		`{"path":"a\u0000b","t":"qdr_pat_0123456789abcdef"}`: `{"path":"a\ufffdb","t":"qdr_pat_[REDACTED]"}`,
+		`{"path":"a\ud83d"}`:                                 `{"path":"a\ufffd"}`,
+		`{"path":"a\nb"}`:                                    `{"path":"a\nb"}`,
+	} {
+		if got, err := details(in); err != nil || got != want {
+			t.Errorf("details %s are stored as %s (%v), want %s", in, got, err, want)
+		}
+	}
+	if _, err := details(`{"p":"` + strings.Repeat("a\xff", maxDetails/2-8) + `"}`); !errors.Is(err, ErrInvalidEvent) {
+		t.Errorf("details above the bound once cleaned: %v, want ErrInvalidEvent", err)
+	}
+	if e, err := journalEntry(typ, Event{Journal: json.RawMessage(`{"path":"a\u0000b"}`)}); !errors.Is(err, ErrInvalidEvent) || e != nil {
+		t.Errorf("a journal entry the database cannot store: %s, %v, want ErrInvalidEvent", e, err)
+	}
+}
+
 func TestR_OPS_015_IDsAreUUIDv7AndCarryTheirTime(t *testing.T) {
 	at := time.Date(2026, 10, 29, 12, 0, 0, 5_000_000, time.UTC)
 	id := newID(at)

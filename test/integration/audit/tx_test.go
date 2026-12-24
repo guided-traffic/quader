@@ -191,10 +191,10 @@ func TestR_OPS_015_TransactionalEvents(t *testing.T) {
 	})
 
 	t.Run("R-OPS-015 an audit insert that fails fails the change (fault injection)", func(t *testing.T) {
-		// A NUL in a JSON string is valid JSON that jsonb cannot hold: the insert fails in PostgreSQL.
+		// A number outside the range of numeric is valid JSON that jsonb cannot hold: the insert fails in PostgreSQL.
 		err := db.InTx(ctx, func(tx meta.Tx) error {
 			change(t, tx, "faulty")
-			return w.RecordTx(ctx, tx, audit.Event{Type: "probe.thing.created", Actor: user("ann"), Details: json.RawMessage(`{"a":"\u0000"}`)})
+			return w.RecordTx(ctx, tx, audit.Event{Type: "probe.thing.created", Actor: user("ann"), Details: json.RawMessage(`{"n":1e999999}`)})
 		})
 		if err == nil {
 			t.Fatal("the transaction committed with a failed audit insert")

@@ -119,7 +119,9 @@ warning in the migrate Job and in every replica.
 For an event type flagged `journal: revocation` the writer inserts a `revocation_outbox` row in the same transaction: the event's
 `id`, its `occurred_at` as `at`, its registry name and the producer's entry. A flagged type with a required entry fails the
 transaction when the producer passes none, so a producer bug cannot silently drop a revocation; an entry on an unflagged type is an
-error, so one cannot be silently ignored either. The writer checks that the entry is a JSON object and scrubs its string values as it does the details; producers keep secrets and token
+error, so one cannot be silently ignored either. The writer checks that the entry is a JSON object and scrubs its string values as it does
+the details. It never cleans an entry: one the database cannot store (U+0000, bytes that are no UTF-8) fails the change, because a restore
+replays the entry and a changed name in it would act on something else. Producers keep secrets and token
 hashes out of it ([H-121](#h-121--a-secret-the-scrubber-does-not-recognise-is-stored-in-event-details)).
 The shipper reads the outbox and writes its rows to the journal in object storage: the job `revocation-journal-ship`, which a
 `worker` enqueues every `backup.revocation_journal.ship_interval` while the outbox holds a row and runs under a singleton lease with the
@@ -131,6 +133,9 @@ What a restore trusts of that journal is on [backup-and-restore.md](backup-and-r
 The user agent and the path of an event come from the request. The writer cuts each text column to 1 or 4 KiB on a character
 boundary and removes NUL bytes, so a hostile header cannot make a row large or make the insert fail. An actor or token ID that is not a
 UUID is not stored in the `uuid` column; the actor's name is. A client address is stored only when it parses as an IP address.
+In the details, U+0000, bytes that are no UTF-8 and half a surrogate pair become U+FFFD, so a refused request cannot keep itself out of
+the trail by its path ([row.go](../../internal/audit/row.go), `toRow`;
+[Q-ARCH-1596](../spec/architecture.md#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written)).
 Details larger than 1 MiB are refused; at that size the producer is the bug.
 
 ## Events a Bastion reports

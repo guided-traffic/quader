@@ -121,23 +121,38 @@ func TestR_OPS_015_AsyncEventsSurviveALostConnectionAndGoToTheLogAtShutdown(t *t
 	}
 }
 
+// TestR_OPS_015_AnEventTheTableRefusesDoesNotCostTheOthers: of six events the one whose details hold a number outside the range of numeric
+// is dropped; of three the one whose path holds U+0000 is stored with the others, cleaned.
 func TestR_OPS_015_AnEventTheTableRefusesDoesNotCostTheOthers(t *testing.T) {
 	e := newEnv(t)
-	w, m, _ := e.writer(e.open(), auditCfg(), time.Now)
-	for i := range 6 {
-		ev := hit(i)
-		if i == 3 {
-			ev.Details = json.RawMessage(`{"a":"\u0000"}`) // valid JSON that jsonb cannot hold
+	db := e.open()
+	record := func(n, odd int, details string) int64 {
+		t.Helper()
+		w, m, _ := e.writer(db, auditCfg(), time.Now)
+		for i := range n {
+			ev := hit(i)
+			if i == odd {
+				ev.Details = json.RawMessage(details)
+			}
+			w.Record(context.Background(), ev)
 		}
-		w.Record(context.Background(), ev)
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if err := w.Flush(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return m.dropped.Load()
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	if err := w.Flush(ctx); err != nil {
-		t.Fatal(err)
+	dropped := record(6, 3, `{"n":1e999999}`) // valid JSON that jsonb cannot hold
+	if n := count(t, e, "audit_event", "action = 'probe.hit.logged'"); n != 5 || dropped != 1 {
+		t.Errorf("rows %d, dropped %d; want 5 and 1", n, dropped)
 	}
-	if n := count(t, e, "audit_event", "action = 'probe.hit.logged'"); n != 5 || m.dropped.Load() != 1 {
-		t.Errorf("rows %d, dropped %d; want 5 and 1", n, m.dropped.Load())
+	dropped = record(3, 1, `{"path":"a\u0000b"}`)
+	if n := count(t, e, "audit_event", "action = 'probe.hit.logged'"); n != 8 || dropped != 0 {
+		t.Errorf("rows %d, dropped %d; want 8 and 0", n, dropped)
+	}
+	if n := count(t, e, "audit_event", "details ->> 'path' = 'a\uFFFDb'"); n != 1 {
+		t.Errorf("%d events with the cleaned path, want 1", n)
 	}
 }
 
