@@ -42,6 +42,8 @@ Both work before any client used the remote:
 
 **Upload chart** on a local or virtual repository's page takes the `.tgz` that `helm package` writes, and its `.prov` if you signed it. Quader reads the name and the version from the chart's `Chart.yaml` and runs every check of an upload; a chart version is published once.
 
+A dependency that lies in `charts/` both unpacked and as an archive is packed twice. Quader stores the chart when both copies are equal. When they differ, it refuses the chart and names the file: remove one of the two and run `helm package` again.
+
 ## A version's page
 
 | Tab | What it shows |

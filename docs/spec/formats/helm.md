@@ -229,7 +229,8 @@ annotation, `ImagesOf` of [images.go](../../../internal/formats/chartarchive/ima
 - **The archive** is a gzip-compressed tar as `helm package` writes it, every file below one top directory, the chart's name. It is
   read through the reader of chart archives the format `oci` shares (`internal/formats/chartarchive` [V]): at most 10,000 entries, 256
   MiB declared and 448 KiB read; a link entry is never followed, and one that points out of the archive or an entry below one
-  (Q-ARCH-1597) refuses the read, as does an entry with two extension headers of a kind (Q-ARCH-1600). It returns, at the chart's root, `Chart.yaml` (at most 128 KiB) and `requirements.yaml` (at most 64
+  (Q-ARCH-1597) refuses the read, as does an entry with two extension headers of a kind (Q-ARCH-1600). A file the archive holds twice counts once
+  where both copies are equal, and refuses the read where they differ (Q-HELM-46). It returns, at the chart's root, `Chart.yaml` (at most 128 KiB) and `requirements.yaml` (at most 64
   KiB, whatever the `apiVersion`, as Helm's loader reads it), each refusing the read above its bound and never cut, and the README and
   `values.yaml` (each cut at 64 KiB and marked, as R-OCI-042's), a UTF-8 byte order mark removed as Helm's archive reader removes it.
   Every entry but a directory is a clean path below the one top directory, without a backslash, else the read is refused: no file
@@ -256,7 +257,9 @@ Acceptance criteria:
 
 - Unit (`chartarchive`, `helm/chart`): archives of a few hundred bytes built in the test: a v2 chart, a v1 chart with `requirements.yaml`,
   a chart of `type: operator`, two dependencies with one alias, a link out of the archive, a `Chart.yaml` of 128 KiB plus one byte, 129
-  dependencies, a name Helm's loader reads otherwise (a second top directory, `web/./requirements.yaml`), a `chart.yaml` beside `Chart.yaml`; the file name check.
+  dependencies, a name Helm's loader reads otherwise (a second top directory, `web/./requirements.yaml`), a `chart.yaml` beside `Chart.yaml`; a dependency's file twice, equal and not,
+  on the walk of the upload and of the page; the file name check. Unit (`helm`): the upload's sentence for two copies that differ, with
+  what helps below `charts/` and without it elsewhere.
 
 ## The index
 
@@ -1655,6 +1658,64 @@ SOLLST RESTLOS AUSBAUEN / LÖSCHEN!!!", and of the retirement itself, which stay
 three keys; a database without them changes nothing. A backup restored from before the release applies the step again, and the next
 `quader migrate` removes them. The keys are free again: they leave `retiredPresetIDs` (Q-REPO-387). Test:
 `TestR_REPO_067_TheHelmPresetsTakenOutOfTheCatalogAreRemoved` of the integration area `upstream`.
+
+### Q-HELM-46 · A file a chart archive holds twice with the same content counts once
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-REALPKG-1) — selected from the options below; it stands until the
+owner objects. **Built:** the option `EqualCopies` of [tar_copies.go](../../../internal/formats/untrusted/tar_copies.go), set by `Read` of
+[chartarchive.go](../../../internal/formats/chartarchive/chartarchive.go) on both of its walks; the sentence in
+[upload.go](../../../internal/formats/helm/upload.go). Tests: `TestR_ARCH_028_AnEqualCopyOfAFileCountsOnce`,
+`TestR_ARCH_028_AFilePassedOverIsHashedWithinTheInflatedCapAlone`, `TestR_HELM_005_AFilePackedTwiceIsReadOnceWhenTheCopiesAreEqual`, two
+rows of `TestR_HELM_009_TheRefusalsOfAnUpload` (unit, milliseconds).
+
+Context: `helm package` packs a dependency that lies in `charts/` both as a directory and as an archive twice. Quader refused every name used
+twice (R-ARCH-028), so widely used charts could not be uploaded.
+
+```
+mychart/charts/db/             ─┐
+mychart/charts/db-0.1.0.tgz    ─┴─ helm package ─▶ mychart/charts/db/Chart.yaml, … twice in one archive
+```
+
+| The second entry of a name | Answer |
+|---|---|
+| A regular file, spelled as the first, of the same size and SHA-256 | Passed over; the file counts once |
+| A regular file, spelled as the first, of other content | Refused: `the archive holds the file "…" twice, and the two copies differ`. Below `charts/` an upload adds what helps: remove one of the two and run `helm package` again |
+| A link, a directory, another spelling of the name | Refused as a name used twice |
+
+The second copy counts against the entries and the declared bytes, and every other rule of the reader holds for it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An equal copy counts once, on both walks of the chart reader; every other format keeps its refusal (chosen) | Whichever copy a reader takes, it reads the same bytes; Helm writes such archives and installs them | The walk hashes every file it passes |
+| (b) The same on the upload's walk only | The page's walk stays as it is | Two rules for one kind of archive |
+| (c) Copies below `charts/` pass whatever their content | Also takes an old unpacked dependency beside a newer archive | The chart has two readings: what is shown or scanned may not be what is installed |
+| (d) The last copy wins, as when a tar is unpacked | Little code | As (c), for the chart's own `Chart.yaml` too |
+| (e) Keep the refusal | No reader changes | Refuses charts that have one reading |
+
+**Choice:** (a). The rule against a name used twice keeps Quader and a client from reading two archives; equal copies are one. A format sets
+the option only if its own client reads such an archive: `dart pub` refuses a path twice, so pub does too (R-PUB-004). npm's tarball has the
+same rule in its own reader ([npm.md](npm.md#q-npm-141--a-tarball-with-one-reading-is-read-a--inside-a-name-an-equal-copy-of-a-file-the-header-of-git-archive)
+Q-NPM-141), with the same sentence: it compares by the path npm installs to and so also takes two spellings of one path, which this reader
+refuses.
+
+What is hashed is held to the cap of the inflated bytes, as content passed over always is, and neither to an entry's ratio nor to the bytes
+read into memory: a chart that was read before is read now.
+
+Real charts, read before and after [V]: the 215 that could be fetched of the 300 most starred on Artifact Hub, and `elastic-agent` 9.6.0.
+
+| Chart | Entries | Names twice, all equal and below `charts/` | Before | After |
+|---|---|---|---|---|
+| `openebs` 4.6.2 | 1,805 | 893 | refused | read |
+| `elastic-agent` 9.6.0 | 99 | 24 | refused | read |
+| `rook-ceph` 1.21.5 | 66 | 9 | refused | read |
+| the other 213 | | 0 | read | read |
+
+Helm 4.3.3 pulled the three out of Quader byte for byte as they were uploaded and rendered them [V-run].
+
+An upload's walk takes 3.1 ms a chart instead of 2.5 ms, the mean of the 216 [V, `darwin/arm64`]; the page's stops at the README and the
+values and takes 1.3 ms as before.
+
+**Applied in the spec:** R-HELM-005; [oci.md](oci.md) R-OCI-042; [architecture.md](../architecture.md) R-ARCH-028.
 
 ## What this does not cover
 

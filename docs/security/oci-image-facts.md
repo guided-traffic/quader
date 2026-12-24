@@ -55,7 +55,7 @@ A chart's Chart.yaml is its config blob and is read, decided and shown as an ima
 `values.yaml` are read from the chart's package, a gzip-compressed tar a pusher wrote, by the bounded reader of untrusted archives
 ([chartarchive.go](../../internal/formats/chartarchive/chartarchive.go), R-ARCH-028): nothing is unpacked to disk, at most 10,000
 entries, 256 MiB declared and 256 KiB read, each file cut at 64 KiB, a link entry never followed and one that points out of the archive
-refusing the read; a file below the chart's root is never taken for its README. The README is wiki content (R-AUTHZ-034), rendered and
+refusing the read, as does a file held twice whose copies differ ([Q-HELM-46](../spec/formats/helm.md#q-helm-46--a-file-a-chart-archive-holds-twice-with-the-same-content-counts-once)); a file below the chart's root is never taken for its README. The README is wiki content (R-AUTHZ-034), rendered and
 sanitized by the README renderer as every format's; the values are content of the package's blob, shown as text to a caller who may
 read that blob.
 

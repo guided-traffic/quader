@@ -2074,7 +2074,8 @@ whose version page shows the same blocks ([api-and-ui.md](../api-and-ui.md) Q-UI
   bounded reader of untrusted archives (R-ARCH-028) in the leaf `internal/formats/chartarchive`, which the format `helm` shares
   ([architecture.md](../architecture.md) Q-ARCH-1195): at most 10,000 entries, 256 MiB declared and 256 KiB read, the first `README.md` (else `README.markdown`, `README.txt`, `README`) and the first `values.yaml` at the chart's root only (a
   subchart's or a template folder's are not the chart's), each cut at 64 KiB and marked; a link entry is never followed (one that
-  points out of the archive refuses the read). The README is wiki content (R-AUTHZ-034): `hasReadme` and the README operation
+  points out of the archive refuses the read), and a file packed twice counts once where its copies are equal ([helm.md](helm.md#q-helm-46--a-file-a-chart-archive-holds-twice-with-the-same-content-counts-once)
+  Q-HELM-46). The README is wiki content (R-AUTHZ-034): `hasReadme` and the README operation
   (R-API-029), rendered and sanitized by the README renderer as every format's. The values are `metadata.chartFiles` (`values`,
   `valuesCut`, `hasValues`), content of the layer (Q-OCI-273), shown on a tab Values in the code window of the snippets, which highlights
   YAML already (`code-syntax.ts`). A layer the repository does not hold (a

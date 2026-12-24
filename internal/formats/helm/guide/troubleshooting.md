@@ -3,6 +3,7 @@ Quader answers a refusal on Helm's addresses with `{"error": "<detail>"}`. Helm 
 | Status | Code | Why | What to do |
 |---|---|---|---|
 | 400 | `invalid_chart` | The archive is no chart Helm reads, its `Chart.yaml` is refused by Helm's checks, or its file name is not `<name>-<version>.tgz` of its `Chart.yaml` | Build the archive with `helm package`; the detail names the field |
+| 400 | `invalid_chart` | The archive holds a file twice, and the two copies differ: a dependency lies in `charts/` both unpacked and as an archive | Remove one of the two and run `helm package` again |
 | 400 | `invalid_provenance` | The provenance file is no signed message, or it names another archive's digest | Sign again with `helm package --sign` |
 | 401 | `credentials_required` | The request carries no credential, and the repository is not open to anonymous readers | Add the repository with the token, as the configure snippet does |
 | 401 | `invalid_token` | The token is malformed, unknown, expired or revoked | Create a new token and run `helm repo add --force-update` with it |

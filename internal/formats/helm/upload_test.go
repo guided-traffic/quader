@@ -135,6 +135,19 @@ func TestR_HELM_009_TheRefusalsOfAnUpload(t *testing.T) {
 			},
 			http.StatusBadRequest, "no chart archive Quader reads",
 		},
+		{
+			"a dependency packed twice in two versions", func(h *formattest.Host) (*formattest.Response, error) {
+				return pushForm(h, "nginx-1.0.0.tgz", tarEntries([2]string{"nginx/charts/db/Chart.yaml", "version: 0.1.0\n"},
+					[2]string{"nginx/charts/db/Chart.yaml", "version: 0.2.0\n"}))
+			},
+			http.StatusBadRequest, `"nginx/charts/db/Chart.yaml" twice, and the two copies differ. A dependency lies in charts/ both unpacked and as an archive`,
+		},
+		{
+			"another file packed twice", func(h *formattest.Host) (*formattest.Response, error) {
+				return pushForm(h, "nginx-1.0.0.tgz", tarEntries([2]string{"nginx/values.yaml", "a: 1\n"}, [2]string{"nginx/values.yaml", "a: 2\n"}))
+			},
+			http.StatusBadRequest, `Quader reads: the archive holds the file "nginx/values.yaml" twice, and the two copies differ.`,
+		},
 		{"no Chart.yaml", func(h *formattest.Host) (*formattest.Response, error) {
 			return pushForm(h, "nginx-1.0.0.tgz", tarOf("nginx", map[string]string{"values.yaml": "a: 1\n"}))
 		}, http.StatusBadRequest, "holds no Chart.yaml"},

@@ -20648,10 +20648,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-43 questions on [spec/formats/helm.md](spec/formats/helm.md).
+44 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 43 questions</summary>
+<summary>Q-HELM: 44 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20698,6 +20698,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-43](spec/formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts) | A caller whose grants name charts reads the index of those charts | Decided by the development agent on 2026-12-18 | (a). | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 | [Q-HELM-44](spec/formats/helm.md#q-helm-44--a-narrow-readers-index-is-dated-and-validated-by-what-it-lists) | A narrow reader's index is dated and validated by what it lists | Decided by the development agent on 2026-12-18 | (a). | — |
 | [Q-HELM-45](spec/formats/helm.md#q-helm-45--the-repositories-of-the-three-presets-taken-out-are-removed-by-the-deletion-every-repository-has) | The repositories of the three presets taken out are removed, by the deletion every repository has | Decided by the owner on 2026-12-18 | (a). | — |
+| [Q-HELM-46](spec/formats/helm.md#q-helm-46--a-file-a-chart-archive-holds-twice-with-the-same-content-counts-once) | A file a chart archive holds twice with the same content counts once | Decided by the development agent on 2026-12-24 | (a) An equal copy counts once, on both walks of the chart reader; every other format keeps its refusal | — |
 
 </details>
 

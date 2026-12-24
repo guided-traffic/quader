@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"slices"
@@ -240,19 +241,23 @@ func chartOf(name, version, seed string) []byte {
 
 // tarOf builds a gzipped tar of the files below the directory dir.
 func tarOf(dir string, files map[string]string) []byte {
+	entries := make([][2]string, 0, len(files))
+	for _, n := range slices.Sorted(maps.Keys(files)) {
+		entries = append(entries, [2]string{dir + "/" + n, files[n]})
+	}
+	return tarEntries(entries...)
+}
+
+// tarEntries builds a gzipped tar of files, each a name and its content, in their order; a name may come twice.
+func tarEntries(entries ...[2]string) []byte {
 	var b bytes.Buffer
 	gw := gzip.NewWriter(&b)
 	tw := tar.NewWriter(gw)
-	names := make([]string, 0, len(files))
-	for n := range files {
-		names = append(names, n)
-	}
-	slices.Sort(names)
-	for _, n := range names {
-		if err := tw.WriteHeader(&tar.Header{Name: dir + "/" + n, Mode: 0o644, Size: int64(len(files[n])), Typeflag: tar.TypeReg}); err != nil {
+	for _, e := range entries {
+		if err := tw.WriteHeader(&tar.Header{Name: e[0], Mode: 0o644, Size: int64(len(e[1])), Typeflag: tar.TypeReg}); err != nil {
 			panic(err)
 		}
-		_, _ = tw.Write([]byte(files[n]))
+		_, _ = tw.Write([]byte(e[1]))
 	}
 	if err := tw.Close(); err != nil {
 		panic(err)

@@ -136,7 +136,8 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 // TarReader reads a gzip-compressed tar archive (a plain one with [Uncompressed], a Zstandard, bzip2 or xz one with [ZstdCompressed],
 // [Bzip2Compressed] or [XzCompressed]) within the limits of R-ARCH-028.
 // It refuses what two readers could resolve differently: a name used twice (a
-// directory's trailing slash does not make a second name), a link (a contained
+// directory's trailing slash does not make a second name, and [EqualCopies]
+// passes over an equal copy of a file), a link (a contained
 // symbolic link only when [ContainedSymlinks] admits it), an entry a client would
 // write through such a link, a device, another spelling of a name the format
 // reserves ([ReservedNames]), data after the archive's end but zero padding, and what
@@ -169,6 +170,7 @@ type TarReader struct {
 	nameTot  int64         // the names so far, and what linked keeps of the links'
 	nameMax  int64         // maxNameTotal; a test lowers it
 	reserved *reservedSeen // ReservedNames
+	copies   *fileCopies   // EqualCopies
 
 	targetTot int64 // the targets of the links so far, each by the longer of its two forms
 	targetMax int64 // maxTargetTotal; a test lowers it
@@ -204,6 +206,18 @@ func (t *TarReader) Next() (Entry, error) {
 		if err := t.start(); err != nil {
 			return Entry{}, err
 		}
+	}
+	for {
+		if e, err := t.next(); err != nil || !t.copies.again() {
+			return e, err
+		}
+	}
+}
+
+// next is Next, but answers a second copy of a file too, whose content the following next judges.
+func (t *TarReader) next() (Entry, error) {
+	if err := t.copies.settle(t.tr); err != nil {
+		return Entry{}, t.classify(err)
 	}
 	hdr, err := t.tr.Next()
 	if err == nil && hdr.Typeflag == tar.TypeXGlobalHeader { // the one GlobalHeaders admits: the guard refuses any other
@@ -297,13 +311,14 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 		return Entry{}, Refused("an entry name is empty or longer than " + fmt.Sprint(MaxNameBytes) + " bytes")
 	}
 	key := path.Clean(strings.TrimSuffix(h.Name, "/"))
-	if _, dup := t.names[key]; dup {
+	if _, dup := t.names[key]; !dup {
+		if t.nameTot += int64(len(key)) + t.copies.keeps(key, h.Name); t.nameTot > t.nameMax {
+			return Entry{}, t.namesTooLarge()
+		}
+		t.names[key] = struct{}{}
+	} else if !t.copies.holds(key, h) {
 		return Entry{}, Refused(fmt.Sprintf("the name %q is used by two entries", shorten(h.Name)))
 	}
-	if t.nameTot += int64(len(key)); t.nameTot > t.nameMax {
-		return Entry{}, t.namesTooLarge()
-	}
-	t.names[key] = struct{}{}
 	kept, err := t.linked.admit(h.Name, key, target != "")
 	if err != nil {
 		return Entry{}, err
@@ -327,6 +342,7 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 		if t.declared += h.Size; t.declared > t.l.StreamBytes || t.declared < 0 {
 			return Entry{}, TooLarge(fmt.Sprintf("the archive unpacks to more than %d bytes", t.l.StreamBytes))
 		}
+		t.copies.begin(key, h)
 	}
 	return Entry{Name: h.Name, Size: h.Size, Dir: dir, Mode: h.Mode}, nil
 }
@@ -360,6 +376,7 @@ func (t *TarReader) Read(p []byte) (int, error) {
 		return 0, io.EOF
 	}
 	n, err := t.tr.Read(p)
+	t.copies.write(p[:n])
 	t.read += int64(n)
 	t.curRead += int64(n)
 	if over := t.overRead(); over != nil {
@@ -396,6 +413,7 @@ func (t *TarReader) Stream(dst io.Writer) (int64, error) {
 	for {
 		n, err := t.tr.Read(buf)
 		if n > 0 {
+			t.copies.write(buf[:n])
 			total += int64(n)
 			t.curRead += int64(n)
 			if t.pass {

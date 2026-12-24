@@ -122,6 +122,30 @@ func TestR_HELM_005_ReadsChartYAMLAndRequirementsAtTheChartsRoot(t *testing.T) {
 	}
 }
 
+// R-HELM-005: `helm package` writes a dependency that lies in charts/ both unpacked and as an archive twice. Equal copies are one file, on
+// the upload's walk and on the page's; copies that differ refuse the read with the file's name (Q-HELM-46).
+func TestR_HELM_005_AFilePackedTwiceIsReadOnceWhenTheCopiesAreEqual(t *testing.T) {
+	packed := func(first, second string) *bytes.Reader {
+		return archive(t,
+			entry{name: "web/Chart.yaml", body: "name: web\n"},
+			entry{name: "web/charts/db/Chart.yaml", body: first},
+			entry{name: "web/charts/db/values.yaml", body: "a: 1\n"},
+			entry{name: "web/charts/db/Chart.yaml", body: second},
+			entry{name: "web/charts/db/values.yaml", body: "a: 1\n"},
+			entry{name: "web/README.md", body: "# web\n"},
+		)
+	}
+	for walk, want := range map[string]Member{"the upload": helm, "the page": docs} {
+		if got := Read(context.Background(), packed("version: 0.1.0\n", "version: 0.1.0\n"), want); got.Err != nil || got.Readme != "# web\n" {
+			t.Errorf("%s, equal copies: %+v", walk, got)
+		}
+		got := Read(context.Background(), packed("version: 0.1.0\n", "version: 0.2.0\n"), want)
+		if !refused(got.Err) || !strings.Contains(got.Err.Error(), `"web/charts/db/Chart.yaml" twice, and the two copies differ`) {
+			t.Errorf("%s, copies that differ: %v", walk, got.Err)
+		}
+	}
+}
+
 // R-HELM-005: Chart.yaml at its bound is read and one byte above refuses the read, as requirements.yaml above its bound does, never
 // cut; a name Helm's loader reads differently from the walk refuses the read where Chart.yaml is asked for, and not for the page.
 func TestR_HELM_005_AMemberAboveItsBoundOrAnAmbiguousNameRefusesTheRead(t *testing.T) {

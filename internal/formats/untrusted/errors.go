@@ -27,6 +27,15 @@ var ErrWindow = errors.New("the window of the compressed stream is past its boun
 // format that prints the whole chain.
 var ErrThroughLink = errors.New("a client would write through the link")
 
+// CopiesDiffer is under the refusal of an archive that holds a file twice with other content each time ([EqualCopies]), for a format that
+// says what helps. Its text ends the sentence of a format that prints the whole chain.
+type CopiesDiffer struct {
+	// Name is the file's name as the archive spells it.
+	Name string
+}
+
+func (*CopiesDiffer) Error() string { return "a client may take either copy" }
+
 func windowTooLarge(detail string) *errs.Error {
 	return errs.E(errs.TooLarge, errs.CodeTooLarge, detail, errs.WithCause(ErrWindow))
 }

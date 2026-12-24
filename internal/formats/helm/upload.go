@@ -10,6 +10,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -256,7 +257,7 @@ func readChart(ctx context.Context, src opener, filename string, lim untrusted.L
 		if cerr := ctx.Err(); cerr != nil {
 			return nil, chartarchive.Docs{}, cerr
 		}
-		return nil, chartarchive.Docs{}, invalidChart("The archive is no chart archive Quader reads: " + files.Err.Error() + ".")
+		return nil, chartarchive.Docs{}, invalidChart("The archive is no chart archive Quader reads: " + refusalWords(files.Err))
 	}
 	if files.ChartYAML == nil {
 		return nil, chartarchive.Docs{}, invalidChart("The archive holds no Chart.yaml in its chart's directory; helm package writes one.")
@@ -269,6 +270,23 @@ func readChart(ctx context.Context, src opener, filename string, lim untrusted.L
 		return nil, chartarchive.Docs{}, invalidChart("The chart is refused: " + err.Error() + ".")
 	}
 	return m, chartarchive.DocsOf(files), nil
+}
+
+// refusalWords are the reader's refusal as sentences, without its code. A file held twice with other content each time gets what helps
+// where it is a dependency's: `helm package` writes one that lies in charts/ both unpacked and as an archive twice (Q-HELM-46).
+func refusalWords(err error) string {
+	var e *errs.Error
+	if !errors.As(err, &e) {
+		return err.Error() + "."
+	}
+	var twice *untrusted.CopiesDiffer
+	if !errors.As(err, &twice) {
+		return strings.TrimPrefix(err.Error(), e.Code+": ") + "."
+	}
+	if _, rest, _ := strings.Cut(twice.Name, "/"); !strings.HasPrefix(rest, "charts/") {
+		return e.Detail + "."
+	}
+	return e.Detail + ". A dependency lies in charts/ both unpacked and as an archive: remove one of the two and run helm package again."
 }
 
 // parseVersion reads a version Chart.yaml's validation accepted.

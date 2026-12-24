@@ -12,7 +12,8 @@
 //	                                                 └─ Chart.yaml (≤ 128 KiB), requirements.yaml (≤ 64 KiB): above the bound the read is refused
 //
 // Nothing is unpacked to disk and a link entry is never followed (it is skipped; one that points out of the archive refuses the whole
-// read). A caller asks for the members it needs; one that asks for Chart.yaml or requirements.yaml gets the walk Helm's loader agrees
+// read). A file `helm package` wrote twice with equal content is one file, and one whose copies differ refuses the read (Q-HELM-46). A
+// caller asks for the members it needs; one that asks for Chart.yaml or requirements.yaml gets the walk Helm's loader agrees
 // with (strict below). It is a leaf that knows no format: it reads no rows, names no route and writes nothing. It imports the standard
 // library, internal/formats/untrusted, the OpenPGP leaf and the YAML module.
 package chartarchive
@@ -89,7 +90,7 @@ var reserved = untrusted.Reserve("*/"+chartFile, "*/"+requirementsFile)
 func Read(ctx context.Context, r io.Reader, want Member) Files {
 	w := walk{want: want, strict: want&(ChartYAML|Requirements) != 0}
 	lim := untrusted.DefaultLimits().Tighten(untrusted.Limits{Entries: maxEntries, StreamBytes: maxDeclared, UncompressedBytes: readBound(want)})
-	opts := []untrusted.TarOption{untrusted.ContainedSymlinks()}
+	opts := []untrusted.TarOption{untrusted.ContainedSymlinks(), untrusted.EqualCopies()}
 	if w.strict {
 		opts = append(opts, untrusted.ReservedNames(reserved))
 	}
