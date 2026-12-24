@@ -20116,10 +20116,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-55 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+56 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 55 questions</summary>
+<summary>Q-GEMS: 56 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20178,6 +20178,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-57](spec/formats/rubygems.md#q-gems-57--a-build-reads-at-most-5000000-version-entries-of-one-members-versions) | A build reads at most 5,000,000 version entries of one member's `versions` | Decided by the development agent on 2026-12-23 | (a) 5,000,000 entries beside the 64 MiB, for the file and for its appended tail | — |
 | [Q-GEMS-58](spec/formats/rubygems.md#q-gems-58--a-line-of-an-upstreams-versions-that-does-not-read-is-left-out-never-sent-past-a-view) | A line of an upstream's `versions` that does not read is left out, never sent past a view | Decided by the development agent on 2026-12-23 | (a) Pass an over-long line to its end and read on, with a warning in the job's log that names the member and the gem; leave a line that does not read out for a caller with hidden versions | — |
 | [Q-GEMS-59](spec/formats/rubygems.md#q-gems-59--a-state-that-does-not-read-costs-one-whole-run) | A state that does not read costs one whole run | Decided by the development agent on 2026-12-23 | (a) Content that does not read is no old build: the run goes on as a reindex does, with a warning in the log; a failure of the store or the end of the job ends the run | — |
+| [Q-GEMS-60](spec/formats/rubygems.md#q-gems-60--a-gem-files-name-has-one-reading-a-gem-whose-name-reads-otherwise-is-refused) | A gem file's name has one reading; a gem whose name reads otherwise is refused | Decided by the development agent on 2026-12-24 | (a) One reading, the shortest name whose rest is a version and a platform that starts with a letter; a gem whose own name does not read back is refused | — |
 
 </details>
 

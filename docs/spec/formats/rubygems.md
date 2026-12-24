@@ -162,7 +162,8 @@ matcher and `AuthScheme: formats.AuthSchemeBare` on the push, the yank, the sign
 the signed link's route fact, no `ClientDigest` on `rubygems.gem.get` (Q-GEMS-40), the format's row of
 `TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck`; GEMS-6: the remote's kinds; GEMS-9: the virtual's routes, the push and the
 yank on the class `virtual`, the build served by [handlers_built.go](../../../internal/formats/rubygems/handlers_built.go), integration
-`rubygemsvirtual`.
+`rubygemsvirtual`; SRL-GEMNAMES-1: one reading of a path, `ParseFull` of
+[names.go](../../../internal/formats/rubygems/names/names.go), unit `TestR_GEMS_002_*`.
 
 The routes below `/api/rubygems/{project}/{key}/`, mounted by the dispatcher as every format's (R-ARCH-005):
 
@@ -182,6 +183,9 @@ The routes below `/api/rubygems/{project}/{key}/`, mounted by the dispatcher as 
   only falls back to the dependency API on the compact index's failure [V-doc] (Q-GEMS-32).
 - **No JSON API** of rubygems.org beyond push, yank, signin and owners: `api/v1/gems/<name>.json`, `api/v1/search.json` and
   `api/v1/versions/<name>.json` answer `404` (Q-GEMS-32; the Deferred table).
+- **A `<full>` has one reading** (Q-GEMS-60): the shortest valid name whose rest is a version as RubyGems writes it and, after it, no
+  platform or a valid one. `sorbet-static-0.5.1-universal-darwin-20` is version `0.5.1` of `sorbet-static` on `universal-darwin-20`. The
+  route, the delivery rules, the exposure, the rows, the delete, the copy, the attestations and the remote's check all use it.
 - No path collides: `gems/`, `quick/`, `info/` and `api/` are fixed first segments; `versions`, `names` and the three specs files are fixed
   names. A `<name>` and a `<full>` must be valid by R-GEMS-003; any other path answers `404`; a method a route does not take answers `405`
   with `Allow`.
@@ -199,6 +203,8 @@ Acceptance criteria:
   their action is `read`, so that every reader learns where to go instead (R-GEMS-014).
 - Integration (`rubygemslocal`): each route answers its class; `info/.bad`, `gems/rack.gem`, `quick/Marshal.4.8/x.rz` answer `404`;
   `PUT versions` `405` with `Allow: GET, HEAD`; `api/v1/dependencies?gems=rack` `404`.
+- Unit: each full name of a table has its one reading, and whatever is read is written back as the path it came from (fuzz); a rule that
+  blocks `sorbet-static` refuses its `universal-darwin-20` file on the first fetch (`TestR_GEMS_002_*`).
 
 ### R-GEMS-003 · Names, versions, platforms and requirements
 Priority: **P2** · Covers: PKG-GEMS-006
@@ -207,7 +213,8 @@ Status: **Built** (GEMS-3: the grammar, [version.go](../../../internal/formats/r
 [requirement.go](../../../internal/formats/rubygems/gemver/requirement.go), [platform.go](../../../internal/formats/rubygems/gemver/platform.go),
 [names.go](../../../internal/formats/rubygems/names/names.go), unit `TestR_GEMS_003_*`; GEMS-4: the `409` of a second spelling and of an
 equal version, `admissible` of [push.go](../../../internal/formats/rubygems/push.go) and the gem's row locked by its folded name in
-[hooks.go](../../../internal/formats/rubygems/hooks.go), unit `TestR_GEMS_010_AFileOnce`, integration `rubygemslocal`).
+[hooks.go](../../../internal/formats/rubygems/hooks.go), unit `TestR_GEMS_010_AFileOnce`, integration `rubygemslocal`; SRL-GEMNAMES-1:
+`names.ReadsBack`, unit `TestR_GEMS_003_AGemWhoseFileReadsAsAnotherIsRefused`).
 
 A leaf `internal/formats/rubygems/gemver` holds RubyGems' grammar (Q-GEMS-7), and `internal/formats/rubygems/names` the name rules
 (Q-GEMS-6). Each refusal is `422` with its code: `rubygems_invalid_name`, `rubygems_invalid_version`, `rubygems_invalid_requirement`,
@@ -222,7 +229,11 @@ A leaf `internal/formats/rubygems/gemver` holds RubyGems' grammar (Q-GEMS-7), an
   reads `-` as `.pre.`. A version is identified by its string: `1.0` and `1.0.0` are equal in order, so a local refuses the second with
   `409` (R-GEMS-010).
 - **Platforms** follow `Gem::Platform` [V-doc]: `ruby`, or `<cpu>-<os>[-<version>]` such as `x86_64-linux`, `x86_64-linux-gnu`,
-  `arm64-darwin`, `x64-mingw-ucrt`, `java`. A version holds one `.gem` per platform.
+  `arm64-darwin`, `x64-mingw-ucrt`, `java`. It starts with a letter (Quader's rule): `1.0-java` would read as a part of the version. A
+  version holds one `.gem` per platform.
+- **A gem's file name reads as the gem** (Q-GEMS-60). `foo-1.0-universal-darwin` in version `20` is refused, since
+  `foo-1.0-universal-darwin-20.gem` is version `1.0` of `foo`: a push, a deploy and an upload answer `422 rubygems_invalid_name` with how
+  the name reads, a remote's fill `502 upstream_package_mismatch` and stores nothing (H-4973).
 - **Requirements** are `Gem::Requirement`'s: one or more `<op> <version>`, `op` one of `=`, `!=`, `>`, `<`, `>=`, `<=`, `~>` (`~> 2.3`
   is `>= 2.3, < 3`; `~> 2.3.1` is `>= 2.3.1, < 2.4`); none is `>= 0`. In an info line each is written `<op> <version>` with one space,
   in the order of their text, joined by `&`, as the compact index does (`ruby:< 4.1.dev&>= 3.2`) [V-live].
@@ -269,8 +280,8 @@ A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fi
 - **The platform** is read as `Gem::Specification#platform=` reads it [V-doc]: the platform as written is the original platform, the legacy
   names `mswin32`, `i586-linux` and `powerpc-darwin` become `x86-mswin32`, `x86-linux` and `ppc-darwin`, any other is written as
   `Gem::Platform` writes it (`i686-darwin8` is `x86-darwin-8`), and `current`, the platform of whatever machine reads it, refuses the
-  gem. **The date** is its day, as `Gem::Specification#date=` keeps it; a day before 1900 or one the calendar lacks refuses the gem [I],
-  and a specification without a date, which `gem build` never writes, gets `1980-01-02`.
+  gem. **The date** is its day, as `Gem::Specification#date=` keeps it; a day before 1900 or one the calendar lacks
+  refuses the gem [I], and a specification without a date, which `gem build` never writes, gets `1980-01-02`.
 - **`checksums.yaml.gz`**, when present, names digests by algorithm (RubyGems 4 writes SHA256 and SHA512 [V-run], RubyGems 2 wrote SHA1
   and SHA512 [I]); every digest it names must equal the entry's as read, as `Gem::Package#verify_checksums` requires [V-doc]. A
   mismatch, an algorithm other than SHA1, SHA256 and SHA512, or an entry the gem lacks refuses the gem.
@@ -346,8 +357,9 @@ of the acceptance criteria is GEMS-11's, not built).
   request from the kept specification, a few kilobytes written in microseconds, and answered as immutable; nothing is stored beside the
   `.gem`.
 - **`specs.4.8.gz`**, **`latest_specs.4.8.gz`**, **`prerelease_specs.4.8.gz`**: gzip of `Marshal.dump` of an array of
-  `[name, Gem::Version, platform]` (the platform a string), for every unyanked release file, the newest release of each name and platform,
-  and every pre-release file. Rendered per request, `application/octet-stream`, with an `ETag` and `304`.
+  `[name, Gem::Version, platform]` (the platform a string), for every
+  unyanked release file, the newest release of each name and platform, and every pre-release file. Rendered per request,
+  `application/octet-stream`, with an `ETag` and `304`.
 - **No index maintenance and no operation.** The files follow the rows at once; there is nothing to reindex, and R-REPO-016's
   recalculation answers `405` for the format (PKG-GEMS-013, PKG-GEMS-014).
 - A remote passes its upstream's `.rz` through as an immutable file and its specs files as documents (R-GEMS-016); a virtual and a
@@ -1142,6 +1154,8 @@ kind `rubygems-index` in architecture.md's jobs (GEMS-9); `include=platforms` of
 - **What a remote stores is what its line names.** Every `.gem` is held to the SHA-256 of the info line Bundler will read, whatever the
   policy (R-GEMS-017); a gem whose upstream has no info line is stored unchecked and marked so (H-4239). The mark is set from the check
   the fill passed, never from a document read again, so no unchecked gem is recorded as checked (Q-GEMS-55).
+- **A rule on a gem holds for each of its files.** A file's path has one reading (Q-GEMS-60), so no platform's file of a gem is decided as
+  another gem's.
 - **A file never changes** once published (R-GEMS-010): every `Gemfile.lock` `CHECKSUMS` line stays true, and a deleted file cannot come
   back with other bytes for 90 days.
 - **Credentials.** `Gemfile.lock` never holds a token [V-run]; Bundler keeps it in its configuration or the environment. RubyGems keeps a
@@ -1976,6 +1990,27 @@ still until a reindex.
 
 **Choice:** (a). **Applied in the spec:** R-GEMS-020.
 
+### Q-GEMS-60 · A gem file's name has one reading; a gem whose name reads otherwise is refused
+
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
+Built: SRL-GEMNAMES-1.
+
+Context: a name and a platform may both hold `-`, and `20` is a version as well as the end of `universal-darwin-20`. The core's decisions
+took the longest name (`sorbet-static-0.5.1-universal-darwin` in version `20`), the handlers the reading the repository held a row of. A
+rule on `sorbet-static` therefore did not hold for the first fetch of that file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One reading, the shortest name whose rest is a version and a platform that starts with a letter; a gem whose own name does not read back is refused (chosen) | One answer from the path alone, the same for a rule, a row and an index; no lookup | A gem such as `foo-1.0-universal-darwin` in version `20` cannot be stored (H-4973) |
+| (b) Every reading, and the one the repository holds wins | Every gem can be stored | A first fetch has no row; two gems can share a path; the core decides before a row is read |
+| (c) One reading, the longest name | One answer too | Wrong for every platform that ends in a number |
+
+Measured on 2026-12-24 in rubygems.org's `versions` (25,415,085 bytes, read once): of 1,893,232 listed files, every one whose name,
+version and platform are valid by R-GEMS-003 reads back under (a). 10,845 of them, of 295 gems, have a second reading, and (c) reads each
+of those wrongly. The other 1,979 files have a name (23) or a platform (1,956, H-4974) R-GEMS-003 refused before.
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-002, R-GEMS-003, R-GEMS-017.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -2079,3 +2114,17 @@ the memory guard. Measured on 2026-12-23 in a unit process: about 0.9 GiB of hea
 to 2.5 GiB for 4.9 million of one gem, most of it the lists the specs files are written from. Live for a remote of rubygems.org as a tight
 fit. What makes it real: an upstream that lists several million versions, by growth or on purpose; the worker is then killed and the job
 tried again, while the last build stays served.
+
+### H-4973 · A gem whose name ends in a version and a platform is neither stored nor proxied
+
+Component: the name rule (R-GEMS-003, Q-GEMS-60). Subject: a gem such as `foo-1.0-universal-darwin` in version `20`. Live since
+SRL-GEMNAMES-1. Its file name reads as another gem's, so a push answers `422`; a remote answers `404` where the upstream has a gem `foo`
+without that file, `502` otherwise. No file rubygems.org listed on 2026-12-24 with a valid name and platform is one. What makes it real:
+an internal gem named so; it needs another name.
+
+### H-4974 · A file under a platform in an old spelling is not fetched through a remote
+
+Component: the remote (R-GEMS-002, R-GEMS-003). Subject: a file whose full name holds a platform RubyGems writes otherwise today, such as
+`hpricot-0.6-mswin32`, which rubygems.org serves at that name. Live since GEMS-6. The path is none of the layout and answers `404`; of
+these, 91 read as another gem's and are looked for there. It is 1,956 of the 1,893,232 files rubygems.org listed on 2026-12-24, most of
+them for `mswin32`, `i386-mingw32`, `i386-mswin32` and `jruby`. What makes it real: a build on such a platform with a gem of that age.

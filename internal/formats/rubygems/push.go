@@ -243,7 +243,8 @@ func isObject(m json.RawMessage) bool {
 	return len(m) > 1 && m[0] == '{'
 }
 
-// read reads a spooled .gem (R-GEMS-004): the file the push stores is named by its specification, whatever the client named it.
+// read reads a spooled .gem (R-GEMS-004): the file the push stores is named by its specification, whatever the client named it. A
+// gem whose file name reads as another gem's is refused (names.ReadsBack).
 func (f *Format) read(ctx context.Context, sp formats.Spooled) (*incoming, error) {
 	r, err := sp.Open()
 	if err != nil {
@@ -253,6 +254,9 @@ func (f *Format) read(ctx context.Context, sp formats.Spooled) (*incoming, error
 	g, err := gemfile.Read(ctx, r, f.limits())
 	if err != nil {
 		return nil, ioError(err)
+	}
+	if err := names.ReadsBack(g.Spec.Full()); err != nil {
+		return nil, err
 	}
 	specJSON, err := json.Marshal(g.Spec)
 	if err != nil {

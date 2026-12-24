@@ -19,21 +19,21 @@ import (
 // A file the repository does not list (one of a yanked version included) or that the caller may not read is 404. A remote's .rz is the
 // upstream's, kept once fetched (handleRemoteFile).
 func (f *Format) handleSpec(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if rq.Repo.Class == formats.Virtual {
-		return f.handleVirtualFile(ctx, rq, w, names.ParseSpecPath(rq.Path.Path), f.handleSpec)
+	r, ok := names.ParseSpecPath(rq.Path.Path)
+	if !ok {
+		return notFound("file " + rq.Path.Path)
 	}
-	if rq.Repo.Class == formats.Remote {
-		readings := names.ParseSpecPath(rq.Path.Path)
-		if len(readings) == 0 {
-			return notFound("file " + rq.Path.Path)
-		}
-		return f.handleRemoteFile(ctx, rq, w, readings, false)
+	switch rq.Repo.Class {
+	case formats.Remote:
+		return f.handleRemoteFile(ctx, rq, w, r, false)
+	case formats.Virtual:
+		return f.handleVirtualFile(ctx, rq, w, r, f.handleSpec)
 	}
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return err
 	}
-	row, err := heldFile(ctx, rq, st, names.ParseSpecPath(rq.Path.Path))
+	row, err := heldFile(ctx, rq, st, r)
 	if err != nil {
 		return err
 	}
@@ -46,30 +46,21 @@ func (f *Format) handleSpec(ctx context.Context, rq *formats.Request, w http.Res
 	return writeDoc(immutableWriter{w}, rq, mediaBytes, body, hex.EncodeToString(sum[:]))
 }
 
-// heldFile finds the live file of an unyanked version that a path's readings name, the first the repository holds (names.ParseFull), and
-// decides the caller's read of it on the path asked. A file of no reading is 404.
-func heldFile(ctx context.Context, rq *formats.Request, st Store, readings []names.Full) (rows.File, error) {
-	repoID := rq.RepoRef().ID
-	for _, r := range readings {
-		row, found, err := st.Spec(ctx, repoID, names.Fold(r.Name), r.Version.String(), r.Platform)
-		if err != nil {
-			return rows.File{}, err
-		}
-		if !found || row.Name != r.Name || row.Yanked {
-			continue
-		}
-		target := formats.Target{Package: r.Name, Version: row.Version, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
-		if err := rq.Host.Authorize(ctx, rq, target); err != nil {
-			return rows.File{}, err
-		}
-		return row, nil
-	}
-	// The read of the path decides first, so a caller who may not read it learns nothing of the gem.
-	target := formats.Target{Package: rq.Params.Get(paramName), Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
+// heldFile finds the live file of an unyanked version that a path names. The read of the path is decided first, so a caller who may not read
+// it learns nothing of the gem.
+func heldFile(ctx context.Context, rq *formats.Request, st Store, r names.Full) (rows.File, error) {
+	target := formats.Target{Package: r.Name, Version: r.Version.String(), Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return rows.File{}, err
 	}
-	return rows.File{}, notFound("file " + rq.Params.Get(paramFull))
+	row, found, err := st.Spec(ctx, rq.RepoRef().ID, names.Fold(r.Name), r.Version.String(), r.Platform)
+	if err != nil {
+		return rows.File{}, err
+	}
+	if !found || row.Name != r.Name || row.Yanked {
+		return rows.File{}, notFound("file " + r.String())
+	}
+	return row, nil
 }
 
 // fileCacheControl is the Cache-Control of a .gem and a .rz (R-GEMS-010): a file is published once, so its bytes never change and a client

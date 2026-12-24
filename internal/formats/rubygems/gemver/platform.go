@@ -143,7 +143,9 @@ func (p Platform) String() string {
 }
 
 // ParsePlatform checks s as the platform of a gem file: [Ruby], or a platform written as Gem::Platform#to_s writes it (x86_64-linux,
-// arm64-darwin, java, x64-mingw-ucrt), of ASCII letters, digits, ".", "_" and "-", at most [MaxPlatformLength] characters. It returns the platform's parts, the zero Platform for [Ruby]. The error is 422 rubygems_invalid_platform.
+// arm64-darwin, java, x64-mingw-ucrt), of ASCII letters, digits, ".", "_" and "-", a letter first, at most [MaxPlatformLength]
+// characters. A platform that starts with a digit would read as a part of the version in a file's name. It returns the platform's parts,
+// the zero Platform for [Ruby]. The error is 422 rubygems_invalid_platform.
 func ParsePlatform(s string) (Platform, error) {
 	if s == Ruby {
 		return Platform{}, nil
@@ -160,6 +162,8 @@ func platformRule(s string) string {
 		return "it is empty"
 	case len(s) > MaxPlatformLength:
 		return fmt.Sprintf("it is longer than %d characters", MaxPlatformLength)
+	case !letter(s[0]):
+		return "it does not start with a letter"
 	}
 	for i := 0; i < len(s); i++ {
 		if c := s[i]; !alnum(c) && c != '.' && c != '_' && c != '-' {

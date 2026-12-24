@@ -78,19 +78,19 @@ func matchInfo(escaped string) (formats.Params, bool) {
 	return formats.Params{paramName: name}, true
 }
 
-// matchFull matches a path whose full name parse reads at least once (names.ParseGemPath, names.ParseSpecPath): the route's package is
-// the first reading's name, the longest; the handler keeps the reading its repository holds.
-func matchFull(parse func(string) []names.Full) func(string) (formats.Params, bool) {
+// matchFull matches a path whose full name parse reads (names.ParseGemPath, names.ParseSpecPath): the route's package is the gem it
+// names.
+func matchFull(parse func(string) (names.Full, bool)) func(string) (formats.Params, bool) {
 	return func(escaped string) (formats.Params, bool) {
 		p, ok := decoded(escaped)
 		if !ok {
 			return nil, false
 		}
-		fs := parse(p)
-		if len(fs) == 0 {
+		r, ok := parse(p)
+		if !ok {
 			return nil, false
 		}
-		return formats.Params{paramName: fs[0].Name, paramFull: fs[0].String()}, true
+		return formats.Params{paramName: r.Name, paramFull: r.String()}, true
 	}
 }
 
@@ -203,16 +203,11 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	if p.Folder {
 		return formats.PathInfo{Kind: formats.PathMetadata}
 	}
-	if fs := names.ParseGemPath(p.Path); len(fs) > 0 {
-		return formats.PathInfo{Kind: formats.Content, Package: fs[0].Name, Version: fs[0].Version.String()}
+	if r, ok := names.ParseGemPath(strings.TrimSuffix(p.Path, attestationsSuffix)); ok {
+		return formats.PathInfo{Kind: formats.Content, Package: r.Name, Version: r.Version.String()}
 	}
-	if gem, ok := strings.CutSuffix(p.Path, attestationsSuffix); ok {
-		if fs := names.ParseGemPath(gem); len(fs) > 0 {
-			return formats.PathInfo{Kind: formats.Content, Package: fs[0].Name, Version: fs[0].Version.String()}
-		}
-	}
-	if fs := names.ParseSpecPath(p.Path); len(fs) > 0 {
-		return formats.PathInfo{Kind: formats.PathComputed, Package: fs[0].Name, Version: fs[0].Version.String()}
+	if r, ok := names.ParseSpecPath(p.Path); ok {
+		return formats.PathInfo{Kind: formats.PathComputed, Package: r.Name, Version: r.Version.String()}
 	}
 	if name, ok := names.ParseInfoPath(p.Path); ok {
 		return formats.PathInfo{Kind: formats.PathMetadata, Package: name}

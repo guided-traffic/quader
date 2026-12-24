@@ -76,13 +76,13 @@ func (f Full) String() string {
 // IsRuby reports whether the file is a pure-Ruby gem's.
 func (f Full) IsRuby() bool { return f.Platform == "" || f.Platform == gemver.Ruby }
 
-// ParseFull returns every reading of full as a file's full name: a valid name, a version RubyGems writes as it stands and, after it, no
-// platform or a platform as RubyGems writes it. A name and a platform may both hold "-", so a full name may have more than one reading
-// (a-1.0-1.0-java is a-1.0 1.0 java, and a 1.0 on the platform 1.0-java); the readings come with the longest name first, and the caller
-// keeps the one its repository holds. None is a full name of no file.
-func ParseFull(full string) []Full {
-	var out []Full
-	for i := len(full) - 1; i > 0; i-- {
+// ParseFull reads full as a file's full name; ok is false where it is none. A name and a platform may both hold "-", so more than one
+// part of full may read as the version; the reading is the one with the shortest name whose rest is a version RubyGems writes as it
+// stands and, after it, no platform or one [gemver.ParsePlatform] takes: sorbet-static-0.5.1-universal-darwin-20 is sorbet-static 0.5.1 on
+// universal-darwin-20, never version 20 of sorbet-static-0.5.1-universal-darwin. Every reader of a path and of a full name reads it here,
+// and a gem whose own full name reads as another file's is not stored ([ReadsBack]).
+func ParseFull(full string) (f Full, ok bool) {
+	for i := 1; i < len(full); i++ {
 		if full[i] != '-' {
 			continue
 		}
@@ -95,19 +95,36 @@ func ParseFull(full string) []Full {
 		if err != nil || v.String() != version {
 			continue
 		}
-		f := Full{Name: name, Version: v, Platform: gemver.Ruby}
-		if hasPlatform {
-			if platform == gemver.Ruby {
-				continue
-			}
-			if _, err := gemver.ParsePlatform(platform); err != nil {
-				continue
-			}
-			f.Platform = platform
+		if !hasPlatform {
+			return Full{Name: name, Version: v, Platform: gemver.Ruby}, true
 		}
-		out = append(out, f)
+		if platform == gemver.Ruby {
+			continue
+		}
+		if _, err := gemver.ParsePlatform(platform); err == nil {
+			return Full{Name: name, Version: v, Platform: platform}, true
+		}
 	}
-	return out
+	return Full{}, false
+}
+
+// ReadsBack refuses a file whose full name reads as another gem's or another version's (ParseFull): its path would name that gem to every
+// decision and to a client. The error is 422 rubygems_invalid_name and says how the file reads.
+func ReadsBack(f Full) error {
+	full := f.String()
+	r, ok := ParseFull(full)
+	if ok && r.Name == f.Name && r.Version.String() == f.Version.String() {
+		return nil
+	}
+	as := "no gem file's name"
+	if ok {
+		as = "version " + r.Version.String() + " of the gem " + r.Name
+		if !r.IsRuby() {
+			as += " for the platform " + r.Platform
+		}
+	}
+	return errs.E(errs.Unprocessable, errs.CodeRubyGemsInvalidName, "The gem "+f.Name+" "+f.Version.String()+" is refused: its file name "+full+
+		gemExt+" reads as "+as+". Give the gem another name.")
 }
 
 // The paths below a repository's URL that name a gem's files (R-GEMS-002).
@@ -128,20 +145,20 @@ func SpecPath(f Full) string { return specDir + f.String() + specExt }
 // InfoPath is the path of a gem's compact index file: info/<name>.
 func InfoPath(name string) string { return infoDir + name }
 
-// ParseGemPath returns the readings of a .gem's path (ParseFull); none when p is no such path.
-func ParseGemPath(p string) []Full { return parseIn(p, gemsDir, gemExt) }
+// ParseGemPath reads a .gem's path (ParseFull); ok is false when p is no such path.
+func ParseGemPath(p string) (f Full, ok bool) { return parseIn(p, gemsDir, gemExt) }
 
-// ParseSpecPath returns the readings of a specification's path (ParseFull); none when p is no such path.
-func ParseSpecPath(p string) []Full { return parseIn(p, specDir, specExt) }
+// ParseSpecPath reads a specification's path (ParseFull); ok is false when p is no such path.
+func ParseSpecPath(p string) (f Full, ok bool) { return parseIn(p, specDir, specExt) }
 
-func parseIn(p, dir, ext string) []Full {
+func parseIn(p, dir, ext string) (Full, bool) {
 	rest, ok := strings.CutPrefix(p, dir)
 	if !ok {
-		return nil
+		return Full{}, false
 	}
 	full, ok := strings.CutSuffix(rest, ext)
 	if !ok || strings.Contains(full, "/") {
-		return nil
+		return Full{}, false
 	}
 	return ParseFull(full)
 }

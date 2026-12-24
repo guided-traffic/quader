@@ -24,36 +24,36 @@ var (
 	_ formats.RemovalLocker = (*Format)(nil)
 )
 
-// removedGem is a .gem among the items of a removal or a restore: the row of the reading of its path the repository holds, and the
-// version the item belonged to.
+// removedGem is a .gem among the items of a removal or a restore: the row its path names, and the version the item belonged to.
 type removedGem struct {
 	row     rows.File
 	version formats.VersionID
 }
 
-// gemsOf resolves the .gem files among items by their gem's fold: of the readings of each path (names.ParseFull), the one the repository
-// holds a row of, in any state. A path of no held row is none: nothing of the index names it.
+// gemsOf resolves the .gem files among items by their gem's fold to their rows, in any state. A path of no held row is none: nothing of
+// the index names it.
 func gemsOf(ctx context.Context, st Store, tx formats.Tx, repoID int64, items []formats.RemovedItem) (map[string][]removedGem, error) {
 	out := map[string][]removedGem{}
 	held := map[string][]rows.File{}
 	for _, it := range items {
-		for _, f := range names.ParseGemPath(it.Item.Path) {
-			fold := names.Fold(f.Name)
-			files, ok := held[fold]
-			if !ok {
-				var err error
-				if files, err = st.Files(ctx, tx, repoID, fold); err != nil {
-					return nil, err
-				}
-				held[fold] = files
+		f, ok := names.ParseGemPath(it.Item.Path)
+		if !ok {
+			continue
+		}
+		fold := names.Fold(f.Name)
+		files, ok := held[fold]
+		if !ok {
+			var err error
+			if files, err = st.Files(ctx, tx, repoID, fold); err != nil {
+				return nil, err
 			}
-			i := slices.IndexFunc(files, func(r rows.File) bool {
-				return r.Name == f.Name && r.Version == f.Version.String() && r.Platform == f.Platform
-			})
-			if i >= 0 {
-				out[fold] = append(out[fold], removedGem{row: files[i], version: it.Version})
-				break
-			}
+			held[fold] = files
+		}
+		i := slices.IndexFunc(files, func(r rows.File) bool {
+			return r.Name == f.Name && r.Version == f.Version.String() && r.Platform == f.Platform
+		})
+		if i >= 0 {
+			out[fold] = append(out[fold], removedGem{row: files[i], version: it.Version})
 		}
 	}
 	return out, nil
@@ -70,16 +70,14 @@ func sortedFolds[T any](m map[string]T) []string {
 
 // LockRemoval takes the package rows of the gems whose files a removal takes, in name order, before the item store deletes the rows of
 // the files: a yank and the commit of a push hold the package's row before they write the files' rows, so a removal locks in that order.
-// A path with more than one reading names no package here; OnItemsRemoved takes its package's row once it read which one it is.
 func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
 	if repo.Class == formats.Virtual {
 		return nil
 	}
 	seen := map[string]bool{}
 	for _, p := range paths {
-		gem, _ := strings.CutSuffix(p, attestationsSuffix)
-		if r := names.ParseGemPath(gem); len(r) == 1 {
-			seen[r[0].Name] = true
+		if r, ok := names.ParseGemPath(strings.TrimSuffix(p, attestationsSuffix)); ok {
+			seen[r.Name] = true
 		}
 	}
 	for _, name := range sortedFolds(seen) {

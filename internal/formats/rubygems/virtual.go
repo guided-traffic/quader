@@ -215,39 +215,24 @@ func (f *Format) handleVirtualInfo(ctx context.Context, rq *formats.Request, w h
 }
 
 // handleVirtualFile is GET and HEAD of a .gem or a .rz of a virtual repository (R-GEMS-019): the file of the member the gem's name is
-// served from, so the file agrees with the line a client read; no other member is asked. A path whose full name reads more than one way
-// takes the first reading a member serves the name of.
-func (f *Format) handleVirtualFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, readings []names.Full,
+// served from, so the file agrees with the line a client read; no other member is asked.
+func (f *Format) handleVirtualFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, r names.Full,
 	serve func(context.Context, *formats.Request, http.ResponseWriter) error,
 ) error {
-	if len(readings) == 0 {
-		return notFound("file " + rq.Path.Path)
+	target := formats.Target{Package: r.Name, Version: r.Version.String(), Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+		return err
 	}
-	var first error
-	for _, r := range readings {
-		target := formats.Target{Package: r.Name, Version: r.Version.String(), Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
-		if err := rq.Host.Authorize(ctx, rq, target); err != nil {
-			first = cmp.Or(first, err)
-			continue
-		}
-		m, _, err := f.owner(ctx, rq, r.Name)
-		if err != nil {
-			if !errs.IsMemberMiss(err) {
-				resolved(rq, w, nil)
-				return err
-			}
-			first = cmp.Or(first, err)
-			continue
-		}
-		resolved(rq, w, m)
-		if err := serve(ctx, m.rq, w); err != nil {
-			w.Header().Del(resolvedFromHeader)
-			return err
-		}
-		return nil
+	m, _, err := f.owner(ctx, rq, r.Name)
+	resolved(rq, w, m)
+	if err != nil {
+		return err
 	}
-	resolved(rq, w, nil)
-	return first
+	if err := serve(ctx, m.rq, w); err != nil {
+		w.Header().Del(resolvedFromHeader)
+		return err
+	}
+	return nil
 }
 
 // writeTarget is the request a push and a yank act on (R-GEMS-021, R-REPO-021): the request's own for a local repository, and for a

@@ -369,7 +369,7 @@ func TestR_GEMS_003_PlatformsAreReadAsRubyGemsReadsThem(t *testing.T) {
 	if p, err := ParsePlatform(Ruby); err != nil || p.String() != Ruby {
 		t.Errorf("ParsePlatform(ruby) = %+v, %v", p, err)
 	}
-	for _, bad := range []string{"", "x86_64 linux", "x86_64-linux/gnu", "jruby", "i686-linux", string(bytes.Repeat([]byte("a"), MaxPlatformLength)) + "-linux"} {
+	for _, bad := range []string{"", "x86_64 linux", "x86_64-linux/gnu", "jruby", "i686-linux", "1.0-java", "1.0-darwin", string(bytes.Repeat([]byte("a"), MaxPlatformLength)) + "-linux"} {
 		if _, err := ParsePlatform(bad); code(err) != errs.CodeRubyGemsInvalidPlatform {
 			t.Errorf("ParsePlatform(%q) = %v", bad, err)
 		}

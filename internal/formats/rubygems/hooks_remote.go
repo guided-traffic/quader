@@ -43,7 +43,8 @@ func (remoteAdapter) StreamsFill(p formats.Path) bool { return classifyRemote(p)
 
 // InspectFill implements [formats.FillInspector] (R-GEMS-004, Q-GEMS-42): the .gem read within the format's bounds after the engine held
 // it to its line's checksum. A .gem whose specification names another file than its path is 502 upstream_package_mismatch and is not
-// stored. One Quader does not read, an old gem whose specification gem build no longer writes, is stored as it came without a row: the
+// stored, and neither is one whose path reads as another gem's (names.ReadsBack). One Quader does not read, an old gem whose
+// specification gem build no longer writes, is stored as it came, without a row: the
 // checksum held it, and the client reads it as rubygems.org serves it.
 func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	if classifyRemote(p) != pathGem {
@@ -65,6 +66,10 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
 			"The upstream's "+gemFile(p.Path)+" is the gem "+g.Spec.Full().String()+"; it is not stored.")
 	}
+	if err := names.ReadsBack(g.Spec.Full()); err != nil {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The upstream's "+gemFile(p.Path)+
+			" is not stored: its name reads as another gem's.", errs.WithCause(err))
+	}
 	specJSON, err := json.Marshal(g.Spec)
 	if err != nil {
 		return nil, err
@@ -75,8 +80,8 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	}, nil
 }
 
-// commitFill records a .gem a remote stored. A .rz, and a .gem InspectFill did not read, record nothing. A gem whose name the remote holds
-// in another spelling records nothing either: an upstream serves one spelling per name, so it is a file of a name the upstream renamed.
+// commitFill records a .gem a remote stored. A .rz, and a .gem InspectFill did not read, record nothing. A gem whose name the remote holds in another spelling records
+// nothing: an upstream serves one spelling per name, so it is a file of a name the upstream renamed.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if classifyRemote(c.Path) != pathGem || c.Inspection == nil {
 		return nil

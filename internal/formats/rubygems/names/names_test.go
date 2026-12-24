@@ -27,7 +27,7 @@ func TestR_GEMS_003_NamesFollowRubyGemsRules(t *testing.T) {
 	}
 }
 
-// R-GEMS-002: a file's full name and its paths are written as RubyGems writes them and read back, every reading of an ambiguous one.
+// R-GEMS-002: a file's full name and its paths are written as RubyGems writes them and read back, each path as one file.
 func TestR_GEMS_002_FullNamesAndPathsAreWrittenAndRead(t *testing.T) {
 	rack := Full{Name: "rack", Version: gemver.MustParse("3.2.9"), Platform: gemver.Ruby}
 	noko := Full{Name: "nokogiri", Version: gemver.MustParse("1.19.7"), Platform: "x86_64-linux-gnu"}
@@ -42,25 +42,18 @@ func TestR_GEMS_002_FullNamesAndPathsAreWrittenAndRead(t *testing.T) {
 		if c.f.String() != c.full || GemPath(c.f) != c.gem || SpecPath(c.f) != "quick/Marshal.4.8/"+c.full+".gemspec.rz" {
 			t.Errorf("%+v: %q %q %q", c.f, c.f.String(), GemPath(c.f), SpecPath(c.f))
 		}
-		if got := ParseGemPath(c.gem); len(got) != 1 || got[0].String() != c.full {
+		if got, ok := ParseGemPath(c.gem); !ok || got.String() != c.full {
 			t.Errorf("ParseGemPath(%q) = %v", c.gem, got)
 		}
-		if got := ParseSpecPath(SpecPath(c.f)); len(got) != 1 || got[0].String() != c.full {
+		if got, ok := ParseSpecPath(SpecPath(c.f)); !ok || got.String() != c.full {
 			t.Errorf("ParseSpecPath(%q) = %v", SpecPath(c.f), got)
 		}
-	}
-	two := ParseFull("a-1.0-1.0-java")
-	if len(two) != 2 || two[0].Name != "a-1.0" || two[0].Platform != "java" || two[1].Name != "a" || two[1].Platform != "1.0-java" {
-		t.Errorf("ParseFull(a-1.0-1.0-java) = %+v", two)
-	}
-	if got := ParseFull("foo-2-1.0"); len(got) != 1 || got[0].Name != "foo-2" || !got[0].IsRuby() {
-		t.Errorf("ParseFull(foo-2-1.0) = %+v", got)
 	}
 	for _, bad := range []string{
 		"gems/rack.gem", "gems/rack-3.2.9", "gems/rack-3.2.9.gem/x", "gems/x/rack-3.2.9.gem", "gems/rack-1.0-1x.gem", "gems/rack-1.0-ruby.gem",
 		"gems/rack-1.0-i686-linux.gem", "gems/.rack-1.0.gem", "other/rack-1.0.gem", "quick/Marshal.4.8/x.rz", "gems/rack-v1.gem",
 	} {
-		if got := ParseGemPath(bad); len(got) != 0 {
+		if got, ok := ParseGemPath(bad); ok {
 			t.Errorf("ParseGemPath(%q) = %+v", bad, got)
 		}
 	}
@@ -74,19 +67,63 @@ func TestR_GEMS_002_FullNamesAndPathsAreWrittenAndRead(t *testing.T) {
 	}
 }
 
-// R-GEMS-002: whatever the path, the parsers never panic, and every reading they return is written back as the path they read.
+// R-GEMS-002: a full name has one reading, the shortest name whose rest is a version and a platform.
+func TestR_GEMS_002_AFullNameHasOneReading(t *testing.T) {
+	for _, c := range []struct{ full, name, version, platform string }{
+		{"sorbet-static-0.5.1-universal-darwin-20", "sorbet-static", "0.5.1", "universal-darwin-20"},
+		{"x-1.0-x86_64-darwin-19", "x", "1.0", "x86_64-darwin-19"},
+		{"oldgem-0.9.1-x86-mswin32-60", "oldgem", "0.9.1", "x86-mswin32-60"},
+		{"nokogiri-1.19.7-x86_64-linux-gnu", "nokogiri", "1.19.7", "x86_64-linux-gnu"},
+		{"foo-2-1.0", "foo-2", "1.0", gemver.Ruby},
+		{"foo-2-1.0-java", "foo-2", "1.0", "java"},
+		{"http-2-next-1.0.3", "http-2-next", "1.0.3", gemver.Ruby},
+		{"a-1.0-1.0-java", "a-1.0", "1.0", "java"},
+	} {
+		got, ok := ParseFull(c.full)
+		if !ok || got.Name != c.name || got.Version.String() != c.version || got.Platform != c.platform {
+			t.Errorf("ParseFull(%q) = %+v, %v", c.full, got, ok)
+		}
+		if err := ReadsBack(got); err != nil {
+			t.Errorf("ReadsBack(%q) = %v", c.full, err)
+		}
+	}
+}
+
+// R-GEMS-003: a gem whose own full name reads as another gem's is refused with the way its file name reads.
+func TestR_GEMS_003_AFileNameThatReadsAsAnotherGemsIsRefused(t *testing.T) {
+	for _, c := range []struct {
+		f    Full
+		says string
+	}{
+		{
+			Full{Name: "foo-1.0-universal-darwin", Version: gemver.MustParse("20")},
+			"foo-1.0-universal-darwin-20.gem reads as version 1.0 of the gem foo for the platform universal-darwin-20",
+		},
+		{Full{Name: ".foo", Version: gemver.MustParse("1.0")}, ".foo-1.0.gem reads as no gem file's name"},
+	} {
+		var e *errs.Error
+		if err := ReadsBack(c.f); !errors.As(err, &e) || e.Code != errs.CodeRubyGemsInvalidName || !strings.Contains(e.Detail, c.says) {
+			t.Errorf("ReadsBack(%s) = %v", c.f, err)
+		}
+	}
+}
+
+// R-GEMS-002: whatever the path, the parsers never panic, and what they read is written back as the path and reads as itself.
 func FuzzR_GEMS_002_ParsePaths(f *testing.F) {
-	for _, p := range []string{"gems/rack-3.2.9.gem", "quick/Marshal.4.8/a-1.0-1.0-java.gemspec.rz", "info/rack", "gems/a--1.gem"} {
+	for _, p := range []string{
+		"gems/rack-3.2.9.gem", "quick/Marshal.4.8/a-1.0-1.0-java.gemspec.rz", "info/rack", "gems/a--1.gem",
+		"gems/sorbet-static-0.5.1-universal-darwin-20.gem",
+	} {
 		f.Add(p)
 	}
 	f.Fuzz(func(t *testing.T, p string) {
-		for _, full := range ParseGemPath(p) {
-			if GemPath(full) != p {
+		if full, ok := ParseGemPath(p); ok {
+			if GemPath(full) != p || ReadsBack(full) != nil {
 				t.Fatalf("ParseGemPath(%q) read %+v, written %q", p, full, GemPath(full))
 			}
 		}
-		for _, full := range ParseSpecPath(p) {
-			if SpecPath(full) != p {
+		if full, ok := ParseSpecPath(p); ok {
+			if SpecPath(full) != p || ReadsBack(full) != nil {
 				t.Fatalf("ParseSpecPath(%q) read %+v, written %q", p, full, SpecPath(full))
 			}
 		}

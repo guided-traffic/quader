@@ -62,10 +62,10 @@ func (signatureAdapter) Declaration() formats.SignatureDeclaration {
 // bundle of a kept attestations file names one, a part of the file located by its JSON pointer, with the .gem beside it as the subject.
 // Anything else names nothing.
 func (signatureAdapter) Detect(ctx context.Context, ev formats.SignatureEvent) ([]formats.SignatureCandidate, error) {
-	if gem, ok := strings.CutSuffix(ev.Path.Path, attestationsSuffix); ok && len(names.ParseGemPath(gem)) > 0 {
+	if gem, ok := strings.CutSuffix(ev.Path.Path, attestationsSuffix); ok && isGem(gem) {
 		return detectAttestations(ev, gem)
 	}
-	if ev.Item.ID == 0 || len(names.ParseGemPath(ev.Path.Path)) == 0 {
+	if ev.Item.ID == 0 || !isGem(ev.Path.Path) {
 		return nil, nil
 	}
 	ra, err := ev.Content.ReaderAt()
@@ -134,7 +134,7 @@ func (signatureAdapter) Gate(_ context.Context, _ formats.Host, _ formats.RepoRe
 	out := formats.GateNoneFor(items)
 	for i, it := range items {
 		switch {
-		case len(names.ParseGemPath(it.Path)) > 0:
+		case isGem(it.Path):
 			out[i].Kind = formats.GateArtifact
 		case isAttestations(it.Path):
 			out[i].Kind = formats.GateSignatureFile
@@ -143,55 +143,36 @@ func (signatureAdapter) Gate(_ context.Context, _ formats.Host, _ formats.RepoRe
 	return out, nil
 }
 
-// AttestationSubjects implements formats.SignatureAdapter (R-SIG-044): a .gem is attested under its gem's name and its version; of the
-// readings of a full name that holds "-" more than once, the one the repository holds a file of. Nothing else is attested.
-func (signatureAdapter) AttestationSubjects(ctx context.Context, h formats.Host, repo formats.RepoRef, items []formats.AttestationItem) ([]formats.AttestationSubject, error) {
+// AttestationSubjects implements formats.SignatureAdapter (R-SIG-044): a .gem is attested under its gem's name and its version.
+// Nothing else is attested.
+func (signatureAdapter) AttestationSubjects(_ context.Context, _ formats.Host, _ formats.RepoRef, items []formats.AttestationItem) ([]formats.AttestationSubject, error) {
 	out := formats.AttestNoneFor(items)
 	for i, it := range items {
-		readings := names.ParseGemPath(it.Path)
-		if len(readings) == 0 {
-			continue
+		if f, ok := names.ParseGemPath(it.Path); ok {
+			out[i] = formats.AttestationSubject{Attested: true, Name: f.Name, Version: f.Version.String()}
 		}
-		f, err := heldReading(ctx, h, repo, readings)
-		if err != nil {
-			return nil, err
-		}
-		out[i] = formats.AttestationSubject{Attested: true, Name: f.Name, Version: f.Version.String()}
 	}
 	return out, nil
 }
 
-// heldReading is the reading of a .gem's path the repository holds a live file of; the first (longest name) when the path has one
-// reading or the repository holds none of them.
-func heldReading(ctx context.Context, h formats.Host, repo formats.RepoRef, readings []names.Full) (names.Full, error) {
-	st, err := hostPort(h)
-	if len(readings) == 1 || err != nil {
-		return readings[0], nil //nolint:nilerr // a host without the data port (a test's) attests under the first reading
-	}
-	for _, f := range readings {
-		_, found, err := st.Spec(ctx, repo.ID, names.Fold(f.Name), f.Version.String(), f.Platform)
-		if err != nil {
-			return names.Full{}, err
-		}
-		if found {
-			return f, nil
-		}
-	}
-	return readings[0], nil
-}
-
 // artifactName names a .gem in RubyGems' words for the gate's answers: its full name, `rack-3.1.8` or `nokogiri-1.16.7-x86_64-linux`.
 func artifactName(p string, _ formats.PathInfo) string {
-	if len(names.ParseGemPath(p)) == 0 {
+	if !isGem(p) {
 		return ""
 	}
 	return strings.TrimSuffix(strings.TrimPrefix(p, "gems/"), ".gem")
 }
 
+// isGem reports whether p is a .gem's path.
+func isGem(p string) bool {
+	_, ok := names.ParseGemPath(p)
+	return ok
+}
+
 // isAttestations reports whether p is the attestations file kept beside a .gem.
 func isAttestations(p string) bool {
 	gem, ok := strings.CutSuffix(p, attestationsSuffix)
-	return ok && len(names.ParseGemPath(gem)) > 0
+	return ok && isGem(gem)
 }
 
 func sum32(b []byte) [32]byte {

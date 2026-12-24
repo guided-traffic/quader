@@ -105,11 +105,11 @@ func (f *Format) limits() untrusted.Limits {
 	return untrusted.DefaultLimits().Tighten(f.Descriptor().Limits)
 }
 
-// Inspect reads the identity of a .gem that reached the repository by its path (R-GEMS-004): the gem must read and its path must be
-// gems/<full>.gem of its specification. No route of the format reaches it: the push and the deploy through /files/ read the .gem
-// themselves (push.go, deploy.go). A refusal is 422 content_refused.
+// Inspect reads the identity of a .gem that reached the repository by its path (R-GEMS-004): the gem must read, its path must be
+// gems/<full>.gem of its specification, and that path must read as the gem (names.ReadsBack). No route of the format reaches it: the
+// push and the deploy through /files/ read the .gem themselves (push.go, deploy.go). A refusal is 422 content_refused.
 func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats.Inspection, error) {
-	if len(names.ParseGemPath(in.Path.Path)) == 0 {
+	if !isGem(in.Path.Path) {
 		return nil, errs.E(errs.Unprocessable, errs.CodeContentRefused, "The path "+in.Path.Path+" is no .gem of the layout gems/<full>.gem.")
 	}
 	body, err := in.Body.Open()
@@ -119,15 +119,23 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 	defer func() { _ = body.Close() }()
 	g, err := gemfile.Read(ctx, body, in.Limits)
 	if err != nil {
-		if e, ok := errs.As(err); ok && e.Kind == errs.Unprocessable {
-			return nil, errs.E(errs.Unprocessable, errs.CodeContentRefused, e.Detail, errs.WithCause(err))
-		}
-		return nil, err
+		return nil, contentRefused(err)
 	}
 	if want := names.GemPath(g.Spec.Full()); want != in.Path.Path {
 		return nil, errs.E(errs.Unprocessable, errs.CodeContentRefused, "The gem "+g.Spec.Full().String()+" belongs at "+want+".")
 	}
+	if err := names.ReadsBack(g.Spec.Full()); err != nil {
+		return nil, contentRefused(err)
+	}
 	return &formats.Inspection{Package: g.Spec.Name, Version: g.Spec.Version.String(), Properties: properties(g.Spec)}, nil
+}
+
+// contentRefused is the 422 content_refused of a refusal of the .gem's own; any other error passes through.
+func contentRefused(err error) error {
+	if e, ok := errs.As(err); ok && e.Kind == errs.Unprocessable {
+		return errs.E(errs.Unprocessable, errs.CodeContentRefused, e.Detail, errs.WithCause(err))
+	}
+	return err
 }
 
 // properties are a .gem's properties (R-GEMS-001) as its specification names them.

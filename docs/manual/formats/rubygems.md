@@ -10,6 +10,7 @@ Install and push Ruby gems with Bundler and RubyGems, and cache rubygems.org.
 
 A gem's name is its package, kept as written. A version holds one `.gem` per platform (`ruby` for the pure gem, `x86_64-linux-gnu`,
 `arm64-darwin` for native builds); each file is published once and never changes, so every `CHECKSUMS` line of a `Gemfile.lock` stays true.
+A gem whose file name reads as another gem's is refused: `foo-1.0-universal-darwin` in version `20` would be version `1.0` of `foo`.
 
 ## Configure the client
 
@@ -70,5 +71,6 @@ code.
 |---|---|
 | `credentials_required`, `invalid_token` | no token, or one that is unknown, expired or revoked: set a new one |
 | `rubygems_version_exists` | this version's file of this platform is published: build a new version |
+| `rubygems_invalid_name` | the name breaks RubyGems' rules, or the gem's file name reads as another gem's: rename the gem |
 | `rubygems_name_taken` | the gem is held in another spelling of case: push under the one the detail names |
 | `no_deploy_target` | the virtual repository takes no push: push to a local repository |

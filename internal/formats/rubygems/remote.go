@@ -118,10 +118,10 @@ func classifyRemote(p formats.Path) remotePath {
 	if _, ok := names.ParseInfoPath(p.Path); ok {
 		return pathIndex
 	}
-	if len(names.ParseSpecPath(p.Path)) > 0 {
+	if _, ok := names.ParseSpecPath(p.Path); ok {
 		return pathRZ
 	}
-	if len(names.ParseGemPath(p.Path)) > 0 {
+	if _, ok := names.ParseGemPath(p.Path); ok {
 		return pathGem
 	}
 	return pathNone
@@ -320,12 +320,11 @@ func checksumOf(l index.InfoLine) []byte {
 // BeforeArtifact announces a .gem's checksum (R-GEMS-017, Q-GEMS-20): a stored .gem its stored SHA-256; any other the checksum of its
 // line in the gem's info file, read through the engine (fresh, revalidated or fetched under its period), which the engine holds the
 // download to whatever the policy (ChecksumAlwaysVerified). A .gem the info file does not list is 404 before any request for it. A
-// .gem whose gem has no info file at the upstream, or whose line names no checksum, is filled unchecked (Q-GEMS-42). Where the path reads
-// more than one way, the reading whose gem's info lists the file is taken. A .rz is announced nothing: no document names its digest. The
-// cache view never contacts the upstream.
+// .gem whose gem has no info file at the upstream, or whose line names no checksum, is filled unchecked (Q-GEMS-42). A .rz is
+// announced nothing: no document names its digest. The cache view never contacts the upstream.
 func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
-	readings := names.ParseGemPath(p.Path)
-	if len(readings) == 0 || rq.CacheView {
+	f, ok := names.ParseGemPath(p.Path)
+	if !ok || rq.CacheView {
 		return formats.Digests{}, nil
 	}
 	if it, found, err := h.Remote().Cached(ctx, rq, p); err != nil {
@@ -333,32 +332,22 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 	} else if found {
 		return formats.Digests{SHA256: it.Digests.SHA256}, nil
 	}
-	unlisted := false
-	for _, f := range readings {
-		doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: names.InfoPath(f.Name)}, "")
-		if err != nil {
-			return formats.Digests{}, err
-		}
-		if doc.Status.Negative {
-			continue
-		}
-		b, err := doc.Bytes(ctx)
-		if err != nil {
-			return formats.Digests{}, err
-		}
-		_, l, found, err := findLine(b, fullListed(f))
-		if err != nil {
-			return formats.Digests{}, err
-		}
-		if found {
-			return formats.Digests{SHA256: checksumOf(l)}, nil
-		}
-		unlisted = true
+	doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: names.InfoPath(f.Name)}, "")
+	if err != nil || doc.Status.Negative {
+		return formats.Digests{}, err
 	}
-	if unlisted {
+	b, err := doc.Bytes(ctx)
+	if err != nil {
+		return formats.Digests{}, err
+	}
+	_, l, found, err := findLine(b, fullListed(f))
+	if err != nil {
+		return formats.Digests{}, err
+	}
+	if !found {
 		return formats.Digests{}, notFound("file " + gemFile(p.Path))
 	}
-	return formats.Digests{}, nil
+	return formats.Digests{SHA256: checksumOf(l)}, nil
 }
 
 // ProbeContent implements [formats.RemoteAdapter]: a probe's download is its .gem (R-REPO-065). The .rz gem install reads beside it is

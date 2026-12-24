@@ -146,19 +146,20 @@ func copiedGems(ctx context.Context, st Store, tx formats.Tx, e formats.CopyEven
 	}
 	var out []copiedGem
 	for _, it := range e.Items {
-		for _, full := range names.ParseGemPath(it.Target.Path) {
-			i := slices.IndexFunc(src, func(r rows.File) bool {
-				return r.Name == full.Name && r.Version == full.Version.String() && r.Platform == full.Platform && r.State == rows.StateLive
-			})
-			if i < 0 {
-				continue
-			}
-			if r := src[i]; r.Name != e.Package || r.Version != e.Version || string(it.SHA256) != string(r.SHA256[:]) {
-				return nil, undescribed(e)
-			}
-			out = append(out, copiedGem{item: it, row: src[i]})
-			break
+		full, ok := names.ParseGemPath(it.Target.Path)
+		if !ok {
+			continue
 		}
+		i := slices.IndexFunc(src, func(r rows.File) bool {
+			return r.Name == full.Name && r.Version == full.Version.String() && r.Platform == full.Platform && r.State == rows.StateLive
+		})
+		if i < 0 {
+			continue
+		}
+		if r := src[i]; r.Name != e.Package || r.Version != e.Version || string(it.SHA256) != string(r.SHA256[:]) {
+			return nil, undescribed(e)
+		}
+		out = append(out, copiedGem{item: it, row: src[i]})
 	}
 	if len(out) == 0 {
 		return nil, errs.E(errs.Conflict, errs.CodeConflict, e.Package+" "+e.Version+" brought no .gem; it is not copied.")

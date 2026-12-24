@@ -261,11 +261,7 @@ func (f remoteLines) line(line []byte, whole bool) (out []byte, ok bool) {
 // handleRemoteFile is GET and HEAD of a .gem or a .rz on a remote (R-GEMS-015, R-GEMS-017): the file fetched once and kept; the read is
 // decided on the gem and the version the path names, and the exposure and delivery rules hold the version back. A .gem's download is held
 // to its line's checksum (BeforeArtifact); its HEAD is a probe of the version (R-GEMS-018).
-func (f *Format) handleRemoteFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, readings []names.Full, gem bool) error {
-	r, err := gemReading(ctx, rq, readings)
-	if err != nil {
-		return err
-	}
+func (f *Format) handleRemoteFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, r names.Full, gem bool) error {
 	version := r.Version.String()
 	target := formats.Target{Package: r.Name, Version: version, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {

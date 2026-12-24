@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
@@ -62,7 +63,7 @@ func kitRemote(versions ...string) *formattest.MemRemote {
 	}
 	for _, v := range []string{kitKept, kitRefused} {
 		m.Artifacts[gemtest.Path(kitSpec(v))] = gemtest.Gem(kitSpec(v))
-		m.Artifacts[names.SpecPath(names.ParseGemPath(gemtest.Path(kitSpec(v)))[0])] = kitRZ(v)
+		m.Artifacts[names.SpecPath(names.Full{Name: kitGem, Version: gemver.MustParse(v)})] = kitRZ(v)
 	}
 	return m
 }
