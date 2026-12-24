@@ -5150,3 +5150,16 @@ An RPM remote holds `primary` and `primary_zck` of a root to one text (formats/r
 
 The runs with dnf 4, dnf5 and zypper and the pass over Fedora's roots were measurements, run once; nothing of them is kept. With 25 formats
 nothing grows.
+
+## 196. What the repository filter of four lists adds (SRL-REPOFILTER-1, 2026-12-24)
+
+A filter by a repository no one has answers as one by a repository the caller does not read (api-and-ui.md Q-API-630). Measured on the
+development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_AUTHZ_016_TheRepositoryIDFilterOfAList`, `TestR_AUTHZ_016_AListsRepositoryFilterTellsNoHiddenRepository` | under 0.01 s and 2 s, of which the suite's shared API document takes 1.8 | none | none measurable |
+| Integration, `malware` | one subtest and one empty repository | 0.2 s | one file of 8 bytes | 0.2 s in the job `integration` |
+| Integration, `signatures` | one subtest over the three lists and one empty repository | 0.2 s | none | 0.2 s in the job `integration` |
+
+With 25 formats nothing grows: the lists hold every format's content.

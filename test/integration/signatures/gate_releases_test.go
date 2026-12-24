@@ -25,8 +25,8 @@ type gateUsers struct {
 	tokAuditor, tokSam, tokRex string
 }
 
-// newReleasesEnv is the trust environment with files-second (a second generic repository of web) and the two callers of gateUsers, all
-// seeded before the replicas start.
+// newReleasesEnv is the trust environment with files-second (a second generic repository of web), ops/files, which only an administrator
+// and an auditor read, and the callers of gateUsers, all seeded before the replicas start.
 func newReleasesEnv(t *testing.T) (*trustEnv, gateUsers) {
 	t.Helper()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "signatures"})
@@ -38,6 +38,7 @@ func newReleasesEnv(t *testing.T) (*trustEnv, gateUsers) {
 	st.Repository("web/files-internal", "local", "generic", `{}`)
 	st.Repository("web/files-second", "local", "generic", `{}`)
 	st.Repository("web/docker-local", "local", "oci", `{"signatures":{"onlyVerified":true}}`)
+	st.Repository("ops/files", "local", "generic", `{}`)
 	st.Member("web", rex, "reader")
 	st.Member("web", owen, "owner")
 	st.Member("web", mia, "developer")
@@ -74,7 +75,8 @@ const signedTrust = `SELECT count(*)::text FROM signature_trust t JOIN signature
 // GET once as a writer's read, a reader is refused with the image's name (R-SIG-064, Q-SIG-211, Q-SIG-213, Q-SIG-422). A refused image
 // index answers each platform's decision, and a released platform is served by its digest (indexPlatforms). A block lists the
 // released artifacts of its signer apart and withdraws them only when asked; the installation's list of releases (R-SIG-071, Q-SIG-424,
-// blockReleases). Integration, about 8 s, files and an image of a few bytes to a kilobyte.
+// blockReleases). Each of the three lists filtered by a repository the caller does not read answers as filtered by a missing one
+// (R-AUTHZ-016). Integration, about 8 s, files and an image of a few bytes to a kilobyte.
 func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 	e, u := newReleasesEnv(t)
 	k1, k2 := newReleaseKey(t), newReleaseKey(t)
@@ -277,6 +279,34 @@ func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 	t.Run("R-SIG-071 a block lists the released artifacts of its signer and withdraws them only when asked; the installation's list of releases", func(t *testing.T) {
 		e := e.at(t)
 		blockReleases(t, e, u, k1, sha, download)
+	})
+	// After the blocks, so that each of the three lists has an entry in web.
+	t.Run("R-AUTHZ-016 a list of a repository the caller does not read answers as that of a missing one", func(t *testing.T) {
+		e := e.at(t)
+		e.waitFor("the blocked signer", installationTrust, "blocked", "files-second", "tools/d.bin")
+		for _, list := range []string{"findings", "refusals", "releases"} {
+			ask := func(token, query string) string {
+				return string(e.call("GET", "/api/v1/signatures/"+list+query, token, nil, http.StatusOK).Body)
+			}
+			hidden := ask(u.tokRex, "?repository=ops/files")
+			var page struct {
+				Items      []any
+				NextCursor *string
+			}
+			if err := json.Unmarshal([]byte(hidden), &page); err != nil || len(page.Items) != 0 || page.NextCursor != nil {
+				t.Fatalf("%s of a hidden repository: %s (%v)", list, hidden, err)
+			}
+			for who, token := range map[string]string{"a reader of web": u.tokRex, "an auditor": u.tokAuditor} {
+				if all := ask(token, ""); all == hidden {
+					t.Fatalf("%s: %s sees no entry, so the filter shows nothing", list, who)
+				}
+				for _, missing := range []string{"ops/none", "none/files"} {
+					if got := ask(token, "?repository="+missing); got != hidden {
+						t.Fatalf("%s of %s for %s: %s, of a hidden repository %s", list, missing, who, got, hidden)
+					}
+				}
+			}
+		}
 	})
 }
 

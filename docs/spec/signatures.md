@@ -1810,6 +1810,8 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
 | GET | `/api/v1/signatures/findings` | Invalid signatures and the signatures of blocked signers, with the artifacts and repositories that hold them; filters `kind` (`invalid`, `blocked`), `repository`, `q`; cursor paging (R-API-010) | `content:metadata-read`; a caller with `read` on some repositories sees those |
 | POST, DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/collections/{namespace}/{name}/versions/{version}/signatures[/{fingerprint}]` | R-SIG-031 | `deploy` / `delete` on the version |
 
+- The findings of a repository the caller does not read and of a name no repository has are the same empty page
+  ([Q-API-630](api-and-ui.md#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one)).
 - **Built** ([http-api.md](../developer/http-api.md)): every operation of the table, the Ansible operation of R-SIG-031 with the formats'
   package. The version list carries the member per row from one statement for the page's files and one count per project of the rows'
   repositories, none per row. `covering` lists the releases Debian's coverage port names (`formats.SignatureCoverage`) with the
@@ -4106,6 +4108,8 @@ In `api/openapi.yaml` under the tag `signatures`:
 | DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures/releases/{sha256}` | Withdraws a release; `204` | R-SIG-070 |
 | GET | `/api/v1/signatures/releases` | Every repository's releases, newest first: filters `repository`, a signer (`signerKind` with `signer`, `signerIssuer`) or `anchor`; cursor paging ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)) | as the refusals |
 
+- **The filter `repository`** of the refusals and of the releases answers a repository the caller does not read and a name no repository has
+  with the same empty page ([Q-API-630](api-and-ui.md#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one)).
 - **A release** names its artifact: `format`, and `path`, `package` and `version` of a stored file that holds its bytes and whose path the
   caller may read in the repository ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
   Every list of releases (the repository's, the installation's, the impact's `released`) leaves out a release the caller reads no such file

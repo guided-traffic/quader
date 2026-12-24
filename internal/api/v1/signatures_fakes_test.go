@@ -210,7 +210,13 @@ func (f *fakeSigStore) Findings(_ context.Context, q signatures.FindingsQuery) (
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.findingsQuery = append(f.findingsQuery, q)
-	out := f.findings
+	var out []signatures.Finding
+	for _, fd := range f.findings {
+		// As the statement: 0 is no filter, every other value asks for a holder of that repository within the caller's.
+		if q.RepoID == 0 || slices.ContainsFunc(fd.Holders, func(h signatures.Holder) bool { return h.RepoID == q.RepoID && slices.Contains(q.RepoIDs, h.RepoID) }) {
+			out = append(out, fd)
+		}
+	}
 	if len(out) > q.Limit {
 		out = out[:q.Limit]
 	}

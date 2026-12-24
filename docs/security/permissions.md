@@ -195,6 +195,10 @@ To keep a bad version from callers, an operator uses what decides a version: a t
 - `authz.hide_existence: false` (R-AUTHZ-017) turns the refusal of a read of an existing repository into 403. It is a
   troubleshooting switch; the endpoint-exposure 404 and the anonymous 401 do not change.
 - The search field's suggestions follow the listing rule; [search.md](search.md) says what they show.
+- The malware finds, the signature findings, the refused downloads and the releases of the signature gates, open to every signed-in caller,
+  answer a filter by a repository the caller does not read and by one that does not exist with the same empty page, from the same statements
+  (`repositoryIDFilter`, [Q-API-630](../spec/api-and-ui.md#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one);
+  `TestR_AUTHZ_016_AListsRepositoryFilterTellsNoHiddenRepository`).
 
 ## How long a removed grant keeps working
 

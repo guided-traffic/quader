@@ -240,6 +240,8 @@ refuses it whatever it reads of the members; a path grant on the virtual reposit
 says under its count that it counts only what the reader may read. The lists of releases (the repository's, the installation's and the impact's) ask the same read:
 a release is named by a stored file the caller reads and left out where it reads none
 ([Q-SIG-505](../spec/signatures.md#q-sig-505--a-list-of-releases-names-a-release-by-a-file-the-caller-reads-and-leaves-out-the-others)).
+The lists of findings, refused downloads and releases answer an unknown repository in their filter as an unreadable one, with an empty page
+([permissions.md](permissions.md#what-a-refusal-reveals)).
 Before 2026-12-15 a holder of `repositories:read-config` saw the names, counts and verdicts of files outside its read in the preview of
 every class, and of a virtual repository saw a pass the pull refused and could release such a file; a triager with a path grant saw in the
 lists the path, package, version, digest and reason of a release outside its read. Until 2026-12-16 a reader of a virtual repository's

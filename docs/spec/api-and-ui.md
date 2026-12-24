@@ -671,6 +671,10 @@ Priority: **MVP** · Covers: API-001
 An unknown query parameter answers 400 `malformed_request`, a sort field outside the set 422 `validation_failed` at `sort`. Sparse field selection
 is not offered in v1.
 
+A list that every signed-in caller may ask and that shows only what the caller reads answers its filter `repository` alike for a repository
+the caller does not read and for a name no repository has: 200 without items. A text that is no `<project>/<key>` answers 422
+([Q-API-630](#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one)).
+
 Acceptance criteria:
 
 - `GET /api/v1/repositories?format=npm&class=remote` returns only remote npm repositories.
@@ -45057,6 +45061,27 @@ answers after its commit, so the number it gave is never above the row's [V].
 **Choice:** (a). The gap that stays is [H-5010](../security/deb-index.md#h-5010--a-reader-can-hold-a-request-while-a-units-build-is-outstanding).
 
 **Applied in the spec:** R-API-090; [formats/debian.md](formats/debian.md) R-DEB-014.
+
+### Q-API-630 · A filter by a repository no one has is the empty page of a hidden one
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-083, SR-091) — selected from the options below; it stands until the owner
+objects. Built: `repositoryIDFilter` of [repository_id_filter.go](../../internal/api/v1/repository_id_filter.go). Tests:
+`TestR_AUTHZ_016_TheRepositoryIDFilterOfAList`, `TestR_AUTHZ_016_AListsRepositoryFilterTellsNoHiddenRepository`, and a case of the
+integration areas `malware` and `signatures`.
+
+Context: the malware finds, the signature findings, the refused downloads and the releases of the signature gates are open to every
+signed-in caller. Their filter `repository` answered 422 "names no repository" for a missing name and an empty page for a repository the
+caller does not read, so the names of projects and repositories could be probed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An empty page for both (chosen) | What the search and the vulnerability list answer already; both names run the same statements, and no list needs a decision of its own | A mistyped name is not pointed out, not to an administrator either |
+| (b) 422 for both | A typo is named | A read decision before every list, and a second rule for a caller who reads a repository in part |
+
+**Choice:** (a). A missing name becomes the ID -1, which no repository has; 0 is the statements' "no filter". A page of the security audit
+opened with the name of a deleted repository in its address shows its empty list instead of an error. The time of the first request for a name
+is not promised (Q-AUTHZ-152). **Applied in the spec:** R-API-011; [malware-scanning.md](malware-scanning.md) R-MAL-022;
+[signatures.md](signatures.md) R-SIG-034, R-SIG-073.
 
 ### Q-UI-2371 · The form says why a format refuses a key in the reader's language
 

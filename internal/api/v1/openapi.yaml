@@ -24755,7 +24755,7 @@ paths:
       parameters:
         - {name: state, in: query, description: "infected, unscannable or failed. Repeat for several; without it all three.", schema: {type: array, items: {$ref: "#/components/schemas/MalwareFindState"}}}
         - {name: released, in: query, description: "true: only released finds; false: only finds without a release.", schema: {type: boolean}}
-        - {name: repository, in: query, description: "A repository name `<project>/<key>`: only finds an item of it holds.", schema: {type: string}}
+        - {name: repository, in: query, description: "A repository name `<project>/<key>`: only finds an item of it holds. A name no repository has, and a repository the caller does not read, match nothing.", schema: {type: string}}
         - {name: q, in: query, description: "A fragment of a path or of the signature, matched without regard to case.", schema: {type: string, maxLength: 256}}
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
@@ -25965,7 +25965,7 @@ paths:
         authenticated: true
       parameters:
         - {name: kind, in: query, description: "invalid or blocked. Repeat for both; without it both.", schema: {type: array, items: {$ref: "#/components/schemas/SignatureFindingKind"}}}
-        - {name: repository, in: query, description: "A repository name `<project>/<key>`: only entries a file of it holds.", schema: {type: string}}
+        - {name: repository, in: query, description: "A repository name `<project>/<key>`: only entries a file of it holds. A name no repository has, and a repository the caller does not read, match nothing.", schema: {type: string}}
         - {name: q, in: query, description: "A fragment of the signer's subject, identity or key ID, matched without regard to case.", schema: {type: string, maxLength: 256}}
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
@@ -26197,7 +26197,7 @@ paths:
       x-quader-permission:
         authenticated: true
       parameters:
-        - {name: repository, in: query, description: "A repository name `<project>/<key>`.", schema: {type: string}}
+        - {name: repository, in: query, description: "A repository name `<project>/<key>`. A name no repository has, and a repository the caller does not read, match nothing.", schema: {type: string}}
         - {name: signerKind, in: query, description: "The kind of a signer, with `signer`.", schema: {$ref: "#/components/schemas/SignatureBlockKind"}}
         - {name: signer, in: query, description: "A signer as a block's value names it, with `signerKind`.", schema: {type: string, maxLength: 1024}}
         - {name: signerIssuer, in: query, description: "The OIDC issuer of an identity; any issuer without it.", schema: {type: string, maxLength: 512}}
@@ -26240,7 +26240,7 @@ paths:
       x-quader-permission:
         authenticated: true
       parameters:
-        - {name: repository, in: query, description: "A repository name `<project>/<key>`.", schema: {type: string}}
+        - {name: repository, in: query, description: "A repository name `<project>/<key>`. A name no repository has, and a repository the caller does not read, match nothing.", schema: {type: string}}
         - {name: reason, in: query, description: "One reason of the gate.", schema: {$ref: "#/components/schemas/SignatureGateReason"}}
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"

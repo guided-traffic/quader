@@ -66,22 +66,9 @@ func (s *Server) signatureFindingsQuery(ctx context.Context, sv SignatureService
 	if utf8.RuneCountInString(fq.Q) > 256 {
 		return fq, refusedParam(errs.AtMost("q", 256, errs.UnitCharacters))
 	}
-	if name := lq.First("repository"); name != "" {
-		key, err := qname.ParseRepo(name)
-		if err != nil {
-			return fq, refusedParam(errs.InvalidValue("repository", errs.ReasonPattern, "must be a repository name <project>/<key>"))
-		}
-		if sv.Repos == nil {
-			return fq, unavailable("The repository snapshot")
-		}
-		repo, err := sv.Repos.ByName(ctx, key)
-		if err != nil {
-			if errs.KindOf(err) == errs.NotFound {
-				return fq, refusedParam(errs.InvalidValue("repository", errs.ReasonUnknown, "names no repository"))
-			}
-			return fq, err
-		}
-		fq.RepoID = repo.NumericID()
+	var err error
+	if fq.RepoID, err = repositoryIDFilter(ctx, sv.Repos, lq.First("repository")); err != nil {
+		return fq, err
 	}
 	if lq.After != nil {
 		if len(lq.After) != 2 {

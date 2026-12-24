@@ -51520,7 +51520,7 @@ export interface operations {
                 state?: components["schemas"]["MalwareFindState"][];
                 /** @description true: only released finds; false: only finds without a release. */
                 released?: boolean;
-                /** @description A repository name `<project>/<key>`: only finds an item of it holds. */
+                /** @description A repository name `<project>/<key>`: only finds an item of it holds. A name no repository has, and a repository the caller does not read, match nothing. */
                 repository?: string;
                 /** @description A fragment of a path or of the signature, matched without regard to case. */
                 q?: string;
@@ -52602,7 +52602,7 @@ export interface operations {
             query?: {
                 /** @description invalid or blocked. Repeat for both; without it both. */
                 kind?: components["schemas"]["SignatureFindingKind"][];
-                /** @description A repository name `<project>/<key>`: only entries a file of it holds. */
+                /** @description A repository name `<project>/<key>`: only entries a file of it holds. A name no repository has, and a repository the caller does not read, match nothing. */
                 repository?: string;
                 /** @description A fragment of the signer's subject, identity or key ID, matched without regard to case. */
                 q?: string;
@@ -52811,7 +52811,7 @@ export interface operations {
     listAllSignatureReleases: {
         parameters: {
             query?: {
-                /** @description A repository name `<project>/<key>`. */
+                /** @description A repository name `<project>/<key>`. A name no repository has, and a repository the caller does not read, match nothing. */
                 repository?: string;
                 /** @description The kind of a signer, with `signer`. */
                 signerKind?: components["schemas"]["SignatureBlockKind"];
@@ -52853,7 +52853,7 @@ export interface operations {
     listSignatureRefusals: {
         parameters: {
             query?: {
-                /** @description A repository name `<project>/<key>`. */
+                /** @description A repository name `<project>/<key>`. A name no repository has, and a repository the caller does not read, match nothing. */
                 repository?: string;
                 /** @description One reason of the gate. */
                 reason?: components["schemas"]["SignatureGateReason"];

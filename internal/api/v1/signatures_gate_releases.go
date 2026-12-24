@@ -88,19 +88,8 @@ func releasesQuery(ctx context.Context, sv SignatureServices, lq ListQuery) (sig
 	if err != nil {
 		return rq, by, err
 	}
-	if name := lq.First("repository"); name != "" {
-		key, err := qname.ParseRepo(name)
-		if err != nil {
-			return rq, by, refusedParam(errs.InvalidValue("repository", errs.ReasonPattern, "must be a repository name <project>/<key>"))
-		}
-		repo, err := sv.Repos.ByName(ctx, key)
-		if err != nil {
-			if errs.KindOf(err) == errs.NotFound {
-				return rq, by, refusedParam(errs.InvalidValue("repository", errs.ReasonUnknown, "names no repository"))
-			}
-			return rq, by, err
-		}
-		rq.RepoID = repo.NumericID()
+	if rq.RepoID, err = repositoryIDFilter(ctx, sv.Repos, lq.First("repository")); err != nil {
+		return rq, by, err
 	}
 	if lq.After != nil {
 		if len(lq.After) != 3 {
