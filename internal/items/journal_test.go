@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // A removal's batch of files of no version is cut into entries of at most journalFiles files and about journalBytes of paths, each
@@ -119,7 +120,7 @@ func TestR_HA_054_AMalformedPlatformEntryIsSkippedBeforeAnythingIsRead(t *testin
 		{"an operation that is no id", entry(FilesEntry{Repository: 1, Operation: "x'; --", Files: file}), false},
 		{"a principal that is no id", entry(FilesEntry{Repository: 1, ActorID: "root", Files: file}), false},
 		{"a file without a path", entry(FilesEntry{Repository: 1, Files: []EntryFile{{SHA256: digest}}}), false},
-		{"a path beyond the bound", entry(FilesEntry{Repository: 1, Files: []EntryFile{{Path: strings.Repeat("p", maxEntryPath+1), SHA256: digest}}}), false},
+		{"a path beyond the bound", entry(FilesEntry{Repository: 1, Files: []EntryFile{{Path: strings.Repeat("p", repository.MaxPathBytes+1), SHA256: digest}}}), false},
 		{"a digest that is no sha256", entry(FilesEntry{Repository: 1, Files: []EntryFile{{Path: "a", SHA256: strings.ToUpper(digest)}}}), false},
 		{"a restore that names no deletion", entry(FilesEntry{Repository: 1, Files: file}), true},
 	} {
@@ -145,6 +146,11 @@ func TestR_HA_054_AMalformedPlatformEntryIsSkippedBeforeAnythingIsRead(t *testin
 	}
 	if _, why := decodeEntry(journal.Object{Entry: entry(FilesEntry{Repository: 1, Files: file})}, false); why != "" {
 		t.Errorf("a well-formed entry of a removal for good is refused: %s", why)
+	}
+	// The longest path the store holds, beside another file: the entry is refused whole or not at all (R-STOR-022).
+	longest := append([]EntryFile{{Path: strings.Repeat("p", repository.MaxPathBytes), SHA256: digest}}, file...)
+	if e, why := decodeEntry(journal.Object{Entry: entry(FilesEntry{Repository: 1, Operation: op, Files: longest})}, true); why != "" || len(e.Files) != 2 {
+		t.Errorf("an entry with the longest path the store holds: %d files, %q", len(e.Files), why)
 	}
 }
 

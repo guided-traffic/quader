@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The replay of deb.coordinates.changed after a restore (R-DEB-032, Q-DEB-302). The package files follow the platform's journal
@@ -43,9 +44,6 @@ type coordinatesEntry struct {
 
 var sha256Text = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// maxPathBytes is the bound of a canonical path (R-STOR-003), applied to an entry before it reaches a statement.
-const maxPathBytes = 1024
-
 // decodeCoordinates parses an entry; why says why it is no entry the replay can act on, "" for a usable one.
 func decodeCoordinates(o journal.Object) (e coordinatesEntry, digest []byte, want []rows.Coordinate, why string) {
 	switch {
@@ -53,7 +51,7 @@ func decodeCoordinates(o journal.Object) (e coordinatesEntry, digest []byte, wan
 		return e, nil, nil, "the entry is not {repository, path, sha256, coordinates}"
 	case e.Repository <= 0:
 		return e, nil, nil, "the entry names no repository"
-	case e.Path == "" || len(e.Path) > maxPathBytes || !sha256Text.MatchString(e.SHA256):
+	case e.Path == "" || len(e.Path) > repository.MaxPathBytes || !sha256Text.MatchString(e.SHA256):
 		return e, nil, nil, "the entry names no file by path and digest"
 	case len(e.Coordinates) == 0 || len(e.Coordinates) > maxFileCoordinates:
 		return e, nil, nil, "the entry names no coordinate or more than 32"

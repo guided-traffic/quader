@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/deb/index"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // TestR_DEB_032_OnlyTheCoordinatesOfAFileAreReplayed: of Debian's events only deb.coordinates.changed has a replay of its own, because
@@ -37,7 +38,7 @@ func TestR_DEB_032_OnlyTheCoordinatesOfAFileAreReplayed(t *testing.T) {
 		"no object":                 `[]`,
 		"no repository":             entry(0, path, sum, one),
 		"no path":                   entry(7, "", sum, one),
-		"a path beyond the bound":   entry(7, strings.Repeat("a", maxPathBytes+1), sum, one),
+		"a path beyond the bound":   entry(7, strings.Repeat("a", repository.MaxPathBytes+1), sum, one),
 		"no digest":                 entry(7, path, "xyz", one),
 		"no coordinate":             entry(7, path, sum, `[]`),
 		"33 coordinates":            entry(7, path, sum, "["+strings.Join(many, ",")+"]"),
@@ -51,6 +52,10 @@ func TestR_DEB_032_OnlyTheCoordinatesOfAFileAreReplayed(t *testing.T) {
 		if err != nil || res.Outcome != journal.Skipped {
 			t.Errorf("%s: result %+v, error %v", name, res, err)
 		}
+	}
+	longest := entry(7, strings.Repeat("a", repository.MaxPathBytes), sum, one)
+	if _, _, want, why := decodeCoordinates(journal.Object{Entry: json.RawMessage(longest)}); why != "" || len(want) != 1 {
+		t.Errorf("an entry with the longest path the store holds is refused: %q", why)
 	}
 }
 

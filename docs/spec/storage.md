@@ -3270,6 +3270,8 @@ flowchart LR
   a move's removal of its source on its `artifact.moved` ([Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)).
   A format may have each stored file journaled too (`StoredJournal`, [Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)), so that bytes stored again after their deletion come back (Ansible
   Galaxy, Debian, OCI, Ollama); the others leave them in the trash can (H-4704).
+  The replay reads every path the store holds: its bound is the path's own (`repository.MaxPathBytes`), and a longer one makes the entry
+  malformed.
   An entry whose act the restored database already holds replays as `already in effect` and changes nothing
   ([Q-ARCH-1524](architecture.md#q-arch-1524--a-replay-leaves-an-act-the-restored-database-holds)). This holds for every format
   ([Q-ARCH-1546](architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)).

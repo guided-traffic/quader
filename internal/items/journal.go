@@ -48,8 +48,7 @@ const (
 	maxEntryFiles = 10000
 	maxEntryBytes = 960 << 10
 	maxParts      = 800
-	maxEntryPath  = 1024 // a canonical path's bound (R-STOR-003), applied to an entry before it reaches a statement
-	entryFileSize = 88   // what a file adds to an entry besides its path: the digest and the JSON around both
+	entryFileSize = 88 // what a file adds to an entry besides its path: the digest and the JSON around both
 )
 
 // entryBounds are the bounds a cut applies; a test lowers them.
@@ -436,7 +435,7 @@ func decodeOne(o journal.Object, needOperation bool) (FilesEntry, string) {
 		return e, "a restore's entry names no deletion"
 	}
 	for _, f := range e.Files {
-		if f.Path == "" || len(f.Path) > maxEntryPath || !sha256Hex.MatchString(f.SHA256) {
+		if f.Path == "" || len(f.Path) > repository.MaxPathBytes || !sha256Hex.MatchString(f.SHA256) {
 			return e, "the entry names a file without a path or a digest"
 		}
 	}
