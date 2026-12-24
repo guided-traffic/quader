@@ -1600,6 +1600,9 @@ Priority: **MVP** · Covers: PKG-NPM-038, PKG-NPM-062, RMT-022
   the reason `not_for_kind` at `/remote/integrity/checksumPolicy` (`Facts.ChecksumAlwaysVerified`). A document that announces no digest at all is stored
   and served under every policy but `require`, which refuses it with 502 `upstream_digest_missing`; `require` also refuses a
   mismatch.
+- **The digest is the only check of a fill.** No archive rule of a publish (R-NPM-007 step 3) runs before a fetched tarball is stored and
+  served as the upstream gave it ([Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came)). `npm-remote-describe`
+  reads it afterwards with the publish's reader; a refusal there changes nothing that is served (R-NPM-050).
 - Hosts other than the upstream origin need `remote.extraHosts` (R-REPO-043, `foreign_host_denied`);
   every connection passes the egress policy (R-REPO-038) and the redirect rules (R-REPO-039).
   Cached tarballs never expire.
@@ -5666,7 +5669,7 @@ description of the version, which a later deprecation updates. The README stays 
 [Q-NPM-131](#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball): the job stores
 the text). Revisit if the
 fill gains a hook outside the transaction that does not hold the stream. It has gained one, and the choice stands
-([Q-NPM-141](#q-npm-141--a-tarball-with-one-reading-is-read-a--inside-a-name-an-equal-copy-of-a-file-the-header-of-git-archive), fourth table).
+([Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came)).
 
 **Applied in the spec:** R-NPM-006 (the data model), R-NPM-050, R-NPM-051, [api-and-ui.md](../api-and-ui.md) R-API-029 and R-UI-007.
 Code: [describe.go](../../../internal/formatdata/npm/describe.go), `commitFill` in [hooks.go](../../../internal/formats/npm/hooks.go),
@@ -6424,7 +6427,7 @@ owner objects. Built: `splitName`, `file` and `twin` of [tarball.go](../../../in
 
 Context: Q-NPM-18 refuses what two readers could resolve differently, and is to be revisited when a client publishes an archive it refuses.
 Real packages were refused for three forms that have one reading. Among them are the current versions of 19 `@rollup` plugins, `typechain`,
-`busboy`, `ssh2` and `streamsearch`: they could not be published or promoted, and had no README at a remote.
+`busboy`, `ssh2` and `streamsearch`: they could not be published, and had no README at a remote.
 
 *A `./` inside an entry's name*
 
@@ -6439,7 +6442,7 @@ Real packages were refused for three forms that have one reading. Among them are
 
 | Option | For | Against |
 |---|---|---|
-| (a) A regular file passes when size and SHA-256 equal the first's, however the two are spelled and wherever they stand; everything else stays refused (chosen) | Whichever copy an extractor keeps, it is the one Quader read; every real pair is equal | The pass hashes every file (about a twentieth more time) and keeps 40 bytes for each |
+| (a) A regular file passes when size and SHA-256 equal the first's, however the two are spelled and wherever they stand; everything else stays refused (chosen) | Whichever copy an extractor keeps, it is the one Quader read; every real pair is equal but that of `usb` 1.0.1 and 1.0.2 | The pass hashes every file (about a twentieth more time) and keeps 40 bytes for each |
 | (b) The last copy counts | No hash | Rests on the order each client writes in; a scanner may read the other copy |
 | (c) Only two neighbours, one of them spelled with `./` | The narrowest | Refuses `data-uri-to-buffer` 5.0.0 and `typechain` 8.3.2; equal bytes need no such fence |
 | (d) Refuse every second entry | No hash | The same packages stay refused, with another sentence |
@@ -6452,16 +6455,9 @@ Real packages were refused for three forms that have one reading. Among them are
 | (b) Refuse every global header | Nothing to build | `busboy`, `ssh2` and six more stay refused in their current versions |
 | (c) Pass over every global header | The least code | Its other records change the entries after it in some readers (Q-NPM-18) |
 
-*The archive rules at an npm remote's fill*
+What an npm remote does with a tarball these rules refuse is [Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came).
 
-| Option | For | Against |
-|---|---|---|
-| (a) None, as [Q-NPM-91](#q-npm-91--a-version-a-remote-cached-is-described-by-a-job-from-its-entry-in-the-stored-document-and-one-read-of-its-tarball) decided: the tarball streams, held to the upstream's integrity, and the job reads it afterwards (chosen) | No package a client installs is lost; nothing Quader decides rests on a remote's tarball before it is copied | A version whose tarball is refused has no README and nothing says why ([H-5019](#h-5019--a-cached-version-whose-tarball-the-reader-refuses-does-not-say-so)) |
-| (b) `502` for whatever a publish refuses | One rule for both | Old versions that clients install would fail |
-| (c) `502` for a rule or a bound, not for an unread manifest | A middle | Most of those old versions would still fail |
-| (d) `502` only for an entry written through a link | The rule other formats' remotes have | npm drops every link [read]; no real package holds such an entry |
-
-**Choice:** (a), (a), (a) and (a).
+**Choice:** (a), (a) and (a).
 
 **Rationale:** Q-NPM-18's aim, that the validator reads what the installer installs, is kept: with equal bytes there is no first and last
 copy, after the first component a `./` names no other folder, and a comment changes no entry. What has two readings stays refused.
@@ -6474,12 +6470,101 @@ Measured on 2026-12-24 [V], tarballs from npmjs.com:
 | Latest versions of other packages, up to 1.5 MB | 1,472 | 12 | 0 |
 | Latest versions of 1,323 more, 173 of them above 3 MB, the largest 115 MB | 1,323 | not counted; 6 hold a refused form | 0 |
 
-No tarball holds two copies of a file that differ, or a global header of another form. A tarball of 1,001 files, 105 MiB unpacked and 57 MiB as
-sent, is read in 1.05 to 1.06 s; without the hash in 1.01 s. npm published and installed `@rollup/pluginutils` 5.6.1 (`dist.fileCount` 8, as on
+Two real tarballs hold a file twice with different bytes, `usb` 1.0.1 and 1.0.2 (`binding.gyp`, 3,631 and 2,118 bytes): found later
+([Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came)), they stay
+refused at a publish. None holds a global header of another form. A tarball of 1,001 files, 105 MiB unpacked and 57 MiB as sent, is read in
+1.05 to 1.06 s; without the hash in 1.01 s. npm published and installed `@rollup/pluginutils` 5.6.1 (`dist.fileCount` 8, as on
 npmjs.com) and `busboy` 1.6.0 on a development instance: into a local repository, through a remote, and after a copy from the remote.
 
 **Applied in the spec:** R-NPM-007 step 3, Q-NPM-18, Q-NPM-91, [Q-ARCH-1599](../architecture.md#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it),
 [Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind).
+
+### Q-NPM-142 · An npm remote stores an upstream's tarball as it came
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-NPMREMOTELINK-1) — selected from the options below; it stands until
+the owner objects. It confirms [Q-NPM-91](#q-npm-91--a-version-a-remote-cached-is-described-by-a-job-from-its-entry-in-the-stored-document-and-one-read-of-its-tarball).
+Tests: `TestR_NPM_025_ARemoteStoresATarballWithoutReadingIt` (npm declares no fill hook),
+`TestR_NPM_050_AVersionIsDescribedOnceWhateverIsReadable` (the row of a version whose tarball is refused); unit.
+
+```mermaid
+flowchart LR
+  U[upstream] --> D{"announced digest"}
+  D -- differs --> R["502, nothing stored"]
+  D -- equal --> S[stored and served as it came]
+  S -. "afterwards" .-> J["npm-remote-describe<br/>reads it as a publish does"]
+  J -- read --> F["facts and README of the tarball"]
+  J -- refused --> E["facts of the upstream's entry, no README"]
+```
+
+*What a remote does with a tarball the publish's reader refuses*
+
+| Option | For | Against |
+|---|---|---|
+| (a) Stored and served as it came, held to the announced digest alone; the job reads it afterwards (chosen) | Every version the registry serves installs through a remote; a large tarball keeps staging and the continuation of a cut fetch; PyPI, Debian, Maven and RubyGems answer the same | A crafted tarball is passed on, and the page of a version does not say that its tarball was not read ([H-5019](#h-5019--an-npm-remote-passes-on-a-tarball-no-archive-rule-was-applied-to)) |
+| (b) `502` only for an entry a client would write through a link of the archive | Refuses none of the real tarballs below; the rule of other remotes ([Q-ARCH-1597](../architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)) | The reader stops at the first rule an archive breaks, so the promise holds only where no other rule is broken before; each tarball is read once more before its last bytes leave, and one above `storage.uploads.part_size` is no longer staged |
+| (c) `502` for whatever two readers read differently | What is served has the reading the page shows | Stops 19 real versions, 17 of which npm unpacks; a second classification of every rule, kept in step for good |
+| (d) `502` for every refusal but an unread `package.json`, as pub | One pass, nothing hides behind the first broken rule | Stops 49, 45 of which npm unpacks |
+| (e) `502` for every refusal | One rule for a publish and a fill | Stops 84, 80 of which npm unpacks; each later rule of the reader stops more |
+| (f) A second, tolerant walk that looks for an entry through a link alone | (b) without its gap, no real version lost | A twin of the reader for good, with bounds of its own; the costs of (b) |
+
+*Whether the version's page says that its tarball was not read*
+
+| Option | For | Against |
+|---|---|---|
+| (a) Not decided for npm alone (chosen) | A mark for a file a remote did not read is one for every format, as pub and RubyGems carry it | Until npm carries it, nothing says it |
+| (b) A sentence on npm's page | Closes that half of the gap | A second form of the same mark, for about one sampled version in 300 |
+
+*Where this is written*
+
+| Option | For | Against |
+|---|---|---|
+| (a) A block of its own (chosen) | Found under its own title, with the measurement | One more block |
+| (b) A table of Q-NPM-141 | No identifier | Stands under a title about a `./` in a name |
+
+**Choice:** (a), (a) and (a).
+
+**Rationale:** a real, installable version that Quader refuses is a defect, and one such version fails a whole lockfile. Every option that refuses
+and keeps its promise takes real versions away; (b) does not keep it. Nothing of Quader's needs the check at the fill: no scan, block or
+delivery rule rests on what the reader makes of a remote's tarball. The malware scan walks every entry's bytes whatever its name, a vulnerable
+version is blocked by name and number, and the install-script flag, the file count and the README only describe. The author of a tarball
+controls every file of the package anyway.
+
+**Opened again when** Quader starts to decide something from the content of a remote's tarball (a rule on install scripts or on files), or when
+a client is shown to write outside the package folder from an upstream's tarball. The form is then (d) or (f), not (b), and the real versions
+it refuses are counted first.
+
+Measured on 2026-12-24 [V-run], tarballs from npmjs.com read by the publish's reader, with
+[Q-ARCH-1601](../architecture.md#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive). None of the 26,197 holds an entry
+below a link. Of the first sample only the versions refused before were read again with the newest reader. The samples favour old and widely
+used packages and are no random draw.
+
+| Sample | Tarballs | Refused |
+|---|---|---|
+| Widely used packages with old versions, a middle group and random names | 12,790 | 8 |
+| Latest versions found by keyword, up to 1.5 MB | 1,472 | 0 |
+| Latest versions of further packages, 173 above 3 MB | 1,323 | 0 |
+| About 900 widely used and long-lived names, versions spread over their history, up to 3 MiB | 6,638 | 24 |
+| The oldest versions of 358 widely used and early names, up to 3 MiB | 3,974 | 52 |
+| **Together** | **26,197** | **84** |
+
+| Rule | Refused | Versions |
+|---|---|---|
+| `package.json` is no JSON | 35 | 12 of `seq`, 10 of `optimist`, 4 of `sinon`, 4 of `uglify-js`, `jasmine-node` 1.0.1, `dot` 0.1.0, `formidable` 0.9.9, `restler` 0.2.0, `wrench` 0.1.0 |
+| Expands by more than 100:1 | 28 | 16 of `jsdom`, 7 of `fast-csv`, 4 of `mongodb`, `forever` 0.9.0 |
+| A first component `.` | 7 | `log4js` 0.2.0, 0.2.2 to 0.2.6, 0.3.0 |
+| A symbolic link with an absolute target | 4 | `microtime` 0.1.0, 0.1.1, 0.1.3, 0.1.3-1 |
+| A backslash or a control character in a name | 3 | `zombie` 2.0.0-alpha1, `racer` 0.0.12, `xmldom` 0.1.0 |
+| A file twice, the copies differ | 2 | `usb` 1.0.1, 1.0.2 |
+| A folder entry twice | 2 | `jasmine-node` 1.0.3, 1.0.4 |
+| Not gzip | 2 | `@types/node-fetch` 0.0.1, `@types/react-dom` 0.14.14 |
+| No package folder | 1 | a publish test without content |
+
+npm 11.21.3 unpacks 80 of the 84 with their files; the other four are `xmldom` 0.1.0 and the publish test, which land empty, and `jsdom` 0.0.1
+and 0.1.10, which their own platform field stops. Through a remote of npmjs.com on a development instance it installed `seq` 0.0.1, `log4js`
+0.2.2 and `usb` 1.0.1, and with an empty client cache once more from Quader's cache, no tarball fetched from the upstream. Each version's
+details name the authors, the licence and the install script of its entry, and no README.
+
+**Applied in the spec:** R-NPM-025, Q-NPM-91, Q-NPM-141, H-5019, Q-ARCH-1597.
 
 ## What this does not cover
 
@@ -6609,8 +6694,17 @@ list is empty by default). Everything else the client fetches from its own host,
 is the author's content (the owner, 2026-12-15: "(a) Inhalt gehört dem Autor"). For a tarball URL an administrator lists a generic remote
 of its host; a git dependency has no such way.
 
-### H-5019 · A cached version whose tarball the reader refuses does not say so
+### H-5019 · An npm remote passes on a tarball no archive rule was applied to
 
-Component: the job `npm-remote-describe` (R-NPM-050). Subject: a version of a remote whose tarball breaks a rule of a publish (R-NPM-007
-step 3). Live, for a few old versions: the remote serves the tarball, and the version is described from its entry in the upstream's document,
-without a README. Its page does not say that the tarball was refused, or for which rule.
+Component: the fill of an npm remote (R-NPM-025) and the job `npm-remote-describe` (R-NPM-050). Subject: whoever installs through the remote.
+Live, by choice ([Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came)): a tarball is held to its announced digest alone.
+
+- **A real old version whose tarball the reader refuses** (84 of 26,197 sampled) is served, and described from its entry in the upstream's
+  document, without a README. Its page does not say that Quader did not read the tarball, or for which rule.
+- **A crafted tarball**, from whoever may publish to the upstream or from the upstream itself, is served as well, also one with an entry a
+  client would write through a link of the archive, or with a file held twice differently. What makes it real: a client that keeps a
+  tarball's links, or takes another copy than a reviewer read.
+
+What it does not reach: the malware scan reads every entry's bytes whatever its name, a block of a vulnerable version goes by name and number,
+and no rule of Quader's rests on the content of a remote's tarball. Such a version is copied into a local repository like any other: a copy
+reads no byte of it.

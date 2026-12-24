@@ -228,7 +228,7 @@ is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `in
 |---|---|---|---|
 | `ansible` | a collection's or a role's archive: identity | – | – |
 | `apk` | – | a package: identity against its signed index | – |
-| `cargo`, `composer`, `generic`, `helm`, `npm` | – | – (no hook; the digest alone) | – |
+| `cargo`, `composer`, `generic`, `helm` | – | – (no hook; the digest alone) | – |
 | `conan` | a revision's manifest: against its revision; its other files: against the manifest | an archive: against the manifest | an archive past the check's bounds ([H-4391](../spec/formats/conan.md#h-4391--a-remotes-archive-past-the-bounds-of-the-check-is-not-compared-with-its-manifest)) |
 | `conda` | a shard: the name its index gives it, no address for a file | a package file: against its record | a file no record lists ([H-4042](../spec/formats/conda.md#h-4042--a-remote-stores-a-file-its-upstreams-index-does-not-list-without-checking-it)) |
 | `cran` | – | a package file: its DESCRIPTION against its path | an archived file ([H-4559](../spec/formats/cran.md#h-4559--a-remotes-file-without-an-entry-is-stored-unchecked)) |
@@ -237,6 +237,7 @@ is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `in
 | `hex` | a tarball: inner checksum, name, version | – | – |
 | `huggingface` | – | every file: its size, a file in git its blob SHA-1 | – |
 | `maven` | a POM: read, nothing refused | a main JAR: read, nothing refused | – |
+| `npm` | – | – (no hook; the digest alone) | a tarball's archive ([H-5019](../spec/formats/npm.md#h-5019--an-npm-remote-passes-on-a-tarball-no-archive-rule-was-applied-to)) |
 | `nuget` | a `.nupkg`, a symbol file with checksums: identity | – | its bytes, no digest announced ([H-35](../spec/formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest)) |
 | `oci` | a manifest by digest: it reads | – (blobs: the digest alone) | – |
 | `ollama` | a manifest by digest: it reads | a blob: a list's child reads | – |

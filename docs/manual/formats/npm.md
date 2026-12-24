@@ -72,25 +72,25 @@ A GitLab job publishes without a stored token by [trusted publishing](../use/npm
 
 A package whose `latest` a rule hides shows the newest version you may see.
 
-A search that would have to check more than 50,000 matches one by one answers `400`; add a word.
+A search with more than 50,000 matches to check one by one answers `400`; add a word.
 
 ### Publish without the npm client
 
-A tarball that `npm pack` made can be published without a client. **Upload package** in the toolbar of a local or virtual repository's page takes the `.tgz`. Or `PUT` it below the repository's files path at the address npm gives it, `<name>/-/<basename>-<version>.tgz` (`quader_curl` is on [Generic files](files.md#with-curl-wget-or-powershell)):
+**Upload package** in the toolbar of a local or virtual repository's page takes the `.tgz` that `npm pack` made. Or `PUT` it below the repository's files path at the address npm gives it, `<name>/-/<basename>-<version>.tgz` (`quader_curl` is on [Generic files](files.md#with-curl-wget-or-powershell)):
 
 ```shell
 quader_curl --fail --upload-file ui-1.3.0.tgz "https://quader.example.com/files/web/npm-local/@acme/ui/-/ui-1.3.0.tgz"   # example
 ```
 
-It is a publish: Quader reads the name, the version and the manifest from the tarball's `package.json` and runs every check of `npm publish`, with deploy permission and the name's ownership. The tag is `latest`, which **Guard the latest tag** keeps where it is for a lower version or a pre-release; `?distTag=next` names another. `201` publishes the version; `200` is the same upload again within the retry window. When the tag stayed where it was, or the upload was such a retry, the `npm-notice` header says so, and **Upload package** shows it under "The server notes:". A virtual repository publishes into its deployment target; a remote repository answers `405`. Another path answers `400 npm_deploy_path` with the right one in `canonicalPath`, and a file that is no `.tgz` the same, before its bytes are read; properties come with the header `Quader-Properties`.
+It is a publish: Quader reads name, version and manifest from the tarball's `package.json` and runs every check of `npm publish`, with deploy permission and the name's ownership. The tag is `latest`, which **Guard the latest tag** keeps where it is for a lower version or a pre-release; `?distTag=next` names another. `201` publishes the version; `200` is the same upload again within the retry window. The `npm-notice` header says when the tag stayed or the upload was such a retry, and **Upload package** shows it under "The server notes:". A virtual repository publishes into its deployment target; a remote repository answers `405`. Another path answers `400 npm_deploy_path` with the right one in `canonicalPath`, and a file that is no `.tgz` the same, before its bytes are read; properties come with the header `Quader-Properties`.
 
 The first publish of a name to a local repository makes you its owner and claims the name, so a virtual repository never takes a public package of that name from a remote member ([Protection against dependency confusion](../administer/repositories.md#protection-against-dependency-confusion)). `npm publish --stage` answers `501`. What an endpoint with exposure rules serves of npm is on [Endpoints](../operate/endpoints.md#npm-through-a-customer-endpoint).
 
 ## Lockfiles
 
-npm and Yarn Classic record each tarball's address and integrity; an install from the lockfile fetches those addresses, whatever the configuration says now. To move an npm lockfile to another repository with the same versions, replace the address in it; the integrity stays valid. pnpm checks the integrity in `pnpm-lock.yaml`; Yarn Berry writes no address into `yarn.lock`.
+npm and Yarn Classic record each tarball's address and integrity; an install from the lockfile fetches those addresses, whatever the configuration says. To move an npm lockfile to another repository with the same versions, replace the address in it; the integrity stays valid. pnpm checks the integrity in `pnpm-lock.yaml`; Yarn Berry writes no address into `yarn.lock`.
 
-Integrity values hold because a local version's bytes never change, and a remote stores a tarball only when it matches its upstream's announced integrity. A version the upstream withdrew stays installable and listed while its remote cached it, unless the remote turns off **Serve removed versions**. `EINTEGRITY` means the lockfile was written against a registry that served other bytes.
+Integrity values hold: a local version's bytes never change, and a remote checks what it stores. A version the upstream withdrew stays installable and listed while its remote cached it, unless the remote turns off **Serve removed versions**. `EINTEGRITY` means the lockfile was written against a registry that served other bytes.
 
 Through a Bastion the snippet adds `replace-registry-host=always`, so one lockfile works through this installation and the Bastion.
 
@@ -104,7 +104,7 @@ Through a Bastion the snippet adds `replace-registry-host=always`, so one lockfi
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-A remote starts at **npm public registry** (`https://registry.npmjs.org/`), with a metadata period of 7,200 seconds and a remembered "not found" of 1,800 seconds. It always compares a tarball with the integrity its package document announces and refuses a mismatch (`502 upstream_integrity_mismatch`). The format's own settings are in **npm settings**:
+A remote starts at **npm public registry** (`https://registry.npmjs.org/`), with a metadata period of 7,200 seconds and a remembered "not found" of 1,800 seconds. It refuses a tarball that differs from the integrity its package document announces (`502 upstream_integrity_mismatch`) and stores any other as the registry serves it. A very old version whose tarball Quader cannot read installs as usual and shows the registry's facts, without a README. The format's settings are in **npm settings**:
 
 ![The npm settings of a virtual repository: the latest and dist-tag strategies and the security audit](../shots/settings-npm.light.webp)
 

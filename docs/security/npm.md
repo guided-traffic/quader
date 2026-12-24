@@ -271,7 +271,9 @@ repository's URL. Every other member passes as the upstream wrote it.
 ([R-NPM-025](../spec/formats/npm.md#r-npm-025--tarball-urls-and-tarball-fetching), `BeforeArtifactWith`); the engine compares it under the
 remote's `integrity.checksumPolicy` (default `verify-if-available`, 502 `upstream_integrity_mismatch`, nothing stored). npm declares no
 fill inspection: a cached tarball is not opened before it is stored and served, so the announced digest is the one tie between the
-document and the bytes. After the fill the job `npm-remote-describe` reads it once with the reader of a publish (the bounds of
+document and the bytes, and no archive rule of a publish is applied to it
+([Q-NPM-142](../spec/formats/npm.md#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came),
+[H-5019](../spec/formats/npm.md#h-5019--an-npm-remote-passes-on-a-tarball-no-archive-rule-was-applied-to)). After the fill the job `npm-remote-describe` reads it once with the reader of a publish (the bounds of
 Q-NPM-17) and stores its facts and its README; they describe the version on the screens and in a copy into a local repository, decide
 nothing that is served, and a tarball the reader refuses is one without those facts
 ([R-NPM-050](../spec/formats/npm.md#r-npm-050--a-version-a-remote-cached-is-described-as-a-published-one),
@@ -436,7 +438,7 @@ Dist-tag moves are not journaled; what a restore reverts is H-51.
 - [H-3603](../spec/formats/npm.md#h-3603--yarn-4-fetches-a-rewritten-external-dependency-without-a-credential): Yarn 4 fetches a rewritten external dependency without a credential.
 - [H-3604](../spec/formats/npm.md#h-3604--a-rewritten-dependency-names-the-remote-to-every-reader-of-the-virtual-repository): a rewritten dependency names the remote to every reader of the virtual repository.
 - [H-3892](../spec/formats/npm.md#h-3892--a-git-or-tarball-url-dependency-is-fetched-from-where-it-points): a git or tarball URL dependency is fetched from where it points, unless a listed generic remote covers the tarball URL.
-- [H-5019](../spec/formats/npm.md#h-5019--a-cached-version-whose-tarball-the-reader-refuses-does-not-say-so): a cached version whose tarball the reader refuses is served, and its page does not say so.
+- [H-5019](../spec/formats/npm.md#h-5019--an-npm-remote-passes-on-a-tarball-no-archive-rule-was-applied-to): an npm remote passes on a tarball no archive rule was applied to, a crafted one included; the page of a version whose tarball the reader refuses does not say so.
 - [H-300](data-and-secret-flow.md#h-300--the-advisory-providers-answer-is-trusted-as-it-is): the advisory provider's answer is trusted as it is.
 - [H-301](data-and-secret-flow.md#h-301--a-replica-holds-up-to-four-audit-bodies-in-memory): a replica holds up to four audit bodies in memory.
 - [H-302](data-and-secret-flow.md#h-302--pnpm-and-yarn-do-not-show-that-an-audit-was-partial): pnpm and Yarn do not show that an audit was partial.

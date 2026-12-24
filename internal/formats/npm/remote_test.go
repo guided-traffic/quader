@@ -105,6 +105,17 @@ func TestR_NPM_024_UpstreamRequests(t *testing.T) {
 	}
 }
 
+// A fill hook of a tarball would refuse old versions of the public registry that clients install: Q-NPM-142 has the count, and the
+// conditions under which the choice is opened again.
+func TestR_NPM_025_ARemoteStoresATarballWithoutReadingIt(t *testing.T) {
+	fill := formats.CapabilitiesOf(New()).Remote.Fill
+	for _, p := range []string{"lodash/-/lodash-1.0.0.tgz", "@acme/ui/-/ui-1.0.0.tgz"} {
+		if fill != nil && fill.InspectsFill(formats.Path{Path: p}) {
+			t.Errorf("the remote inspects %s before it stores it", p)
+		}
+	}
+}
+
 func mustURL(t *testing.T, s string) *url.URL {
 	t.Helper()
 	u, err := url.Parse(s)

@@ -5115,3 +5115,14 @@ archives takes an equal copy of a file (formats/helm.md Q-HELM-46). Measured on 
 The read of 674 real archives and the runs with the clients were measurements, run once; nothing of them is kept. No integration case and no
 e2e leg. With 25 formats nothing grows: both rules are the shared reader's, and a format sets the second only if its own client reads
 such an archive.
+
+## 193. What the pin of an npm remote's fill adds (SRF-NPMREMOTELINK-1, 2026-12-24)
+
+An npm remote reads no tarball before it stores it (formats/npm.md Q-NPM-142). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/npm` | `TestR_NPM_025_ARemoteStoresATarballWithoutReadingIt` | under 0.01 s | none | none measurable |
+
+The read of 26,197 real tarballs and the installs with npm were measurements, run once; nothing of them is kept. No integration case and no
+e2e leg. With 25 formats nothing grows: the choice is npm's.
