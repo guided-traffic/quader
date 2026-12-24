@@ -23,6 +23,9 @@ import (
 const (
 	MaxModelCalls = 10
 	TurnTimeout   = 120 * time.Second
+	// MaxToolCalls bounds the tool calls of one message of the model that are run; each further one is answered with a tool error
+	// (Q-AGENT-73).
+	MaxToolCalls = 32
 	// MaxBody is the bound of a turn's request body.
 	MaxBody = 1 << 20
 	// MaxToolResult is the bound of a tool's result as the model reads it.
@@ -91,6 +94,8 @@ type RunnerOptions struct {
 type Runner struct {
 	o        RunnerOptions
 	withDocs *tools.Registry
+	// maxModelBytes is MaxModelBytes; a test lowers it.
+	maxModelBytes int64
 }
 
 // NewRunner creates the runner.
@@ -108,7 +113,7 @@ func NewRunner(o RunnerOptions) (*Runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Runner{o: o, withDocs: withDocs}, nil
+	return &Runner{o: o, withDocs: withDocs, maxModelBytes: MaxModelBytes}, nil
 }
 
 // Turn is one turn's input: the caller, the history the browser keeps, the view it shows, and the reader of the read tools, which
@@ -203,7 +208,8 @@ type turnState struct {
 	reg       *tools.Registry
 	day       string
 	sink      Sink
-	sent, got atomic.Int64 // bytes of the calls, for an endpoint that reports no usage
+	sent      atomic.Int64 // bytes of the calls, for an endpoint that reports no usage
+	got       received     // bytes of the answers: the same, and the turn's bound of them
 	prompt    int64
 	complete  int64
 	estimated bool
@@ -219,6 +225,7 @@ func (r *Runner) Run(ctx context.Context, c Connection, t Turn, sink Sink) {
 	ctx, cancel := context.WithTimeout(ctx, TurnTimeout)
 	defer cancel()
 	st := &turnState{c: c, t: t, reg: r.o.Tools, day: Day(r.o.Now()), sink: sink, release: release}
+	st.got.max, st.got.in = r.maxModelBytes, "one turn"
 	if c.DocsSearchURL != "" && r.o.Docs != nil {
 		st.reg = r.withDocs
 	}
@@ -265,8 +272,14 @@ func (r *Runner) loop(ctx context.Context, st *turnState) (string, error) {
 		msgs = append(msgs, msg.ToParam())
 		reply := []Message{assistantOf(msg)}
 		var actions []Action
-		for _, tc := range msg.ToolCalls {
-			res, act := r.dispatch(ctx, st, tc)
+		for i, tc := range msg.ToolCalls {
+			var res string
+			var act *Action
+			if i < MaxToolCalls {
+				res, act = r.dispatch(ctx, st, tc)
+			} else {
+				res = r.notRun(st, tc)
+			}
 			if act != nil {
 				actions = append(actions, *act)
 				continue
@@ -329,7 +342,7 @@ func (r *Runner) service(st *turnState) (openai.ChatCompletionService, error) {
 func (r *Runner) call(ctx context.Context, svc openai.ChatCompletionService, st *turnState, msgs []openai.ChatCompletionMessageParamUnion,
 	defs []openai.ChatCompletionToolUnionParam,
 ) (openai.ChatCompletionMessage, error) {
-	sent0, got0 := st.sent.Load(), st.got.Load()
+	sent0, got0 := st.sent.Load(), st.got.n.Load()
 	body := openai.ChatCompletionNewParams{
 		Model: st.c.Model, Messages: msgs, Tools: defs,
 		StreamOptions: openai.ChatCompletionStreamOptionsParam{IncludeUsage: openai.Bool(true)},
@@ -337,10 +350,12 @@ func (r *Runner) call(ctx context.Context, svc openai.ChatCompletionService, st 
 	stream := svc.NewStreaming(ctx, body)
 	defer func() { _ = stream.Close() }()
 	acc := openai.ChatCompletionAccumulator{}
+	charge := func() { r.charge(ctx, st, acc.Usage, st.sent.Load()-sent0, st.got.n.Load()-got0, &acc) }
 	for stream.Next() {
 		chunk := stream.Current()
-		if !acc.AddChunk(chunk) {
-			return openai.ChatCompletionMessage{}, modelFailed(0, "an answer the stream could not assemble")
+		if err := assemble(&acc, chunk); err != nil {
+			charge()
+			return openai.ChatCompletionMessage{}, modelFailed(0, err.Error())
 		}
 		for _, ch := range chunk.Choices {
 			if ch.Index == 0 && ch.Delta.Content != "" {
@@ -351,7 +366,7 @@ func (r *Runner) call(ctx context.Context, svc openai.ChatCompletionService, st 
 		}
 	}
 	err := stream.Err()
-	r.charge(ctx, st, acc.Usage, st.sent.Load()-sent0, st.got.Load()-got0, &acc)
+	charge()
 	if err != nil {
 		return openai.ChatCompletionMessage{}, r.callError(ctx, err)
 	}
@@ -456,6 +471,16 @@ func (r *Runner) dispatch(ctx context.Context, st *turnState, tc openai.ChatComp
 	}
 	r.toolEvent(st, name, name, outcome)
 	return cut(st.reg.Answer(name, args, status, body), MaxToolResult), nil
+}
+
+// notRun answers a tool call past MaxToolCalls: the protocol wants an answer for every call of a message.
+func (r *Runner) notRun(st *turnState, tc openai.ChatCompletionMessageToolCallUnion) string {
+	name, label := tc.Function.Name, tc.Function.Name
+	if _, ok := st.reg.Lookup(name); !ok {
+		label = "unknown"
+	}
+	r.toolEvent(st, label, name, "error")
+	return "Error: not run: at most " + strconv.Itoa(MaxToolCalls) + " tool calls of one message are run; call the tool again in your next message."
 }
 
 // outcomeOf is the outcome of a server tool's text: an error where the registry refused.

@@ -70,6 +70,13 @@ const (
 // TestEndpoint tests an endpoint that may not be saved yet with the key, on a fresh pool of base (the agent_model client), and hands
 // each stage to progress as it is decided.
 func TestEndpoint(ctx context.Context, base *http.Client, endpoint, model string, key observability.Secret, progress outbound.Progress) outbound.TestResult {
+	return testEndpoint(ctx, base, endpoint, model, key, progress, MaxModelBytes)
+}
+
+// testEndpoint is TestEndpoint with the bound of what the endpoint sends the library, which a test lowers.
+func testEndpoint(ctx context.Context, base *http.Client, endpoint, model string, key observability.Secret, progress outbound.Progress,
+	maxBytes int64,
+) outbound.TestResult {
 	stages := []string{StageHTTP, StageAuthentication, StageModels, StageToolCall}
 	t := outbound.NewConnectionTest(base, stages, outbound.WithProgress(progress), outbound.WithSecrets(key.Reveal()))
 	defer t.Close()
@@ -85,6 +92,7 @@ func TestEndpoint(ctx context.Context, base *http.Client, endpoint, model string
 		return t.Result()
 	}
 	c := endpointCheck{t: t, endpoint: endpoint, models: strings.TrimSuffix(endpoint, "/") + "/models", model: model, key: key}
+	c.got.max, c.got.in = maxBytes, "one test"
 	t.Run(ctx, StageHTTP, testHTTPBound, c.http)
 	t.Run(ctx, StageAuthentication, testAuthBound, c.authentication)
 	t.Run(ctx, StageModels, testModelBound, c.listed)
@@ -107,6 +115,8 @@ type endpointCheck struct {
 	openStatus int      // the HTTP stage's answer, without the key
 	openList   []string // its models, where it listed them
 	list       []string // the list the Models stage reads
+
+	got received // what the endpoint sent the library in the whole test
 }
 
 // http asks the models list without the key: any answer of the API passes.
@@ -177,7 +187,7 @@ func (c *endpointCheck) authentication(ctx context.Context, s *outbound.Step) er
 		c.list = c.openList
 		return nil
 	}
-	opts, err := requestOptions(endpointDoer{base: c.t.Client(), key: c.key}, c.endpoint)
+	opts, err := requestOptions(endpointDoer{base: c.t.Client(), key: c.key, got: &c.got}, c.endpoint)
 	if err != nil {
 		return err
 	}
@@ -192,7 +202,7 @@ func (c *endpointCheck) authentication(ctx context.Context, s *outbound.Step) er
 		}
 		return outbound.Failed(ReasonHTTPStatus, fmt.Sprintf("the models list answered HTTP %d with the key", apiErr.StatusCode))
 	case err != nil:
-		return err
+		return readFailure(err)
 	}
 	s.Fact("withKey", "HTTP 200")
 	for _, m := range page.Data {
@@ -235,7 +245,7 @@ func (c *endpointCheck) listed(_ context.Context, s *outbound.Step) error {
 // toolCall sends a chat completion of the shape a turn sends (streamed, the usage asked for, the tool as a function definition) that
 // offers testTool and asks for it; it passes only on a call of that tool.
 func (c *endpointCheck) toolCall(ctx context.Context, s *outbound.Step) error {
-	opts, err := requestOptions(endpointDoer{base: c.t.Client(), key: c.key}, c.endpoint)
+	opts, err := requestOptions(endpointDoer{base: c.t.Client(), key: c.key, got: &c.got}, c.endpoint)
 	if err != nil {
 		return err
 	}
@@ -258,8 +268,8 @@ func (c *endpointCheck) toolCall(ctx context.Context, s *outbound.Step) error {
 	defer func() { _ = stream.Close() }()
 	acc := openai.ChatCompletionAccumulator{}
 	for stream.Next() {
-		if !acc.AddChunk(stream.Current()) {
-			return outbound.Failed(ReasonHTTPStatus, "the endpoint streamed an answer that could not be assembled")
+		if err := assemble(&acc, stream.Current()); err != nil {
+			return outbound.Failed(ReasonHTTPStatus, "the endpoint streamed "+err.Error())
 		}
 	}
 	var apiErr *openai.Error
@@ -270,7 +280,7 @@ func (c *endpointCheck) toolCall(ctx context.Context, s *outbound.Step) error {
 	case errors.As(err, &apiErr):
 		return outbound.Failed(ReasonHTTPStatus, fmt.Sprintf("the chat completion answered HTTP %d", apiErr.StatusCode))
 	case err != nil:
-		return err
+		return readFailure(err)
 	}
 	if len(acc.Choices) == 0 {
 		return outbound.Failed(ReasonNoToolCall, "the endpoint answered without a message")
@@ -287,6 +297,16 @@ func (c *endpointCheck) toolCall(ctx context.Context, s *outbound.Step) error {
 		return outbound.Failed(ReasonOtherTool, fmt.Sprintf("the model called %q instead of %s", calls[0].Function.Name, testTool))
 	}
 	return outbound.Failed(ReasonNoToolCall, "the model answered without a tool call: tool calling may be off for this model or this server")
+}
+
+// readFailure is a failed request of the library as its stage shows it: an answer past the bound names the bound, any other error is
+// worded by the test.
+func readFailure(err error) error {
+	var large *tooLargeError
+	if errors.As(err, &large) {
+		return outbound.Failed(outbound.ReasonRequestFailed, "the endpoint failed: "+large.Error())
+	}
+	return err
 }
 
 func yesNo(b bool) string {

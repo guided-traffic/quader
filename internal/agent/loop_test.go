@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -40,11 +41,11 @@ func (s *sink) Event(name string, data any) error {
 	}
 	if err, ok := data.(error); ok {
 		e, _ := errs.As(err)
-		code := "internal"
+		code, detail := "internal", ""
 		if e != nil {
-			code = e.Code
+			code, detail = e.Code, e.Detail
 		}
-		data = map[string]string{"code": code}
+		data = map[string]string{"code": code, "detail": detail}
 	}
 	b, err := json.Marshal(data)
 	if err != nil {
@@ -426,6 +427,67 @@ func TestR_AGENT_003_AFailingEndpointIsAnErrorEvent(t *testing.T) {
 	s := h.turn(&reader{})
 	if !strings.Contains(s.last("error"), errs.CodeAgentModelFailed) || s.last("done") != "" {
 		t.Fatalf("events:\n%s", s.all())
+	}
+}
+
+// TestR_AGENT_003_AnEndpointThatSendsTooMuchEndsTheTurn: past the turn's bound of bytes, lowered to 4 KiB, a stream and an error body
+// end the turn with a sentence that names the bound; the bound holds for the calls of a turn together, and what was read is charged. A
+// message that names a tool call past the 1024th ends it too.
+func TestR_AGENT_003_AnEndpointThatSendsTooMuchEndsTheTurn(t *testing.T) {
+	const bound, tooLarge = 4 << 10, "it sent more than 4 KiB in one turn, and Quader stopped reading"
+	view := agentstub.Reply{Calls: []agentstub.Call{{ID: "v", Name: "ui_state", Arguments: `{}`}}}
+	past := agentstub.Reply{Calls: []agentstub.Call{{ID: "v", Name: "ui_state", Arguments: `{}`, Index: maxNamedCalls}}}
+	for _, tc := range []struct {
+		name    string
+		replies []agentstub.Reply
+		bound   int64
+		want    string
+		calls   int
+	}{
+		{"a stream", []agentstub.Reply{{Text: strings.Repeat("word ", 1000)}}, bound, tooLarge, 1},
+		{"an error body", []agentstub.Reply{{Status: 500, Text: strings.Repeat("x", 2*bound)}}, bound, tooLarge, 1},
+		{"several calls together", []agentstub.Reply{view, view, view, view, view, view, view, view, view}, bound, tooLarge, 0},
+		{"a tool call past the 1024th", []agentstub.Reply{past}, MaxModelBytes, "a message of more than 1024 tool calls", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.runner.maxModelBytes = tc.bound
+			h.stub.Script(tc.replies...)
+			s := h.turn(&reader{})
+			if got := s.last("error"); !strings.Contains(got, errs.CodeAgentModelFailed) || !strings.Contains(got, tc.want) || s.last("done") != "" {
+				t.Fatalf("error %s, done %.80s", got, s.last("done"))
+			}
+			if n := h.stub.Calls(); tc.calls != 0 && n != tc.calls || tc.calls == 0 && (n < 2 || n >= len(tc.replies)) {
+				t.Errorf("the stub received %d calls", n)
+			}
+			if h.budget.completion == 0 || h.budget.completion > 2*bound {
+				t.Errorf("charged %d completion tokens", h.budget.completion)
+			}
+		})
+	}
+}
+
+// TestR_AGENT_003_AMessageRunsAtMost32ToolCalls: of a message with 34 calls the first 32 run; each further one, a UI action too, is
+// answered with a tool error, so the model's next call has an answer for every call.
+func TestR_AGENT_003_AMessageRunsAtMost32ToolCalls(t *testing.T) {
+	h := newHarness(t)
+	var r agentstub.Reply
+	for i := range MaxToolCalls + 1 {
+		r.Calls = append(r.Calls, agentstub.Call{ID: "c" + strconv.Itoa(i), Name: "api_read", Arguments: `{"operation":"listProjects"}`})
+	}
+	r.Calls = append(r.Calls, agentstub.Call{ID: "a", Name: "ui_navigate", Arguments: `{"route":"/projects"}`})
+	h.stub.Script(r, agentstub.Reply{Text: "ok"})
+	rd := &reader{status: 200, body: `{"items":[]}`}
+	s := h.turn(rd)
+	if len(rd.paths) != MaxToolCalls || s.last("action") != "" || s.last("done") == "" {
+		t.Fatalf("%d reads ran, action %q, done %q", len(rd.paths), s.last("action"), s.last("done"))
+	}
+	second := string(h.stub.Bodies()[1])
+	if n := strings.Count(second, `"role":"tool"`); n != MaxToolCalls+2 {
+		t.Errorf("the model got %d answers for %d calls", n, MaxToolCalls+2)
+	}
+	if n := strings.Count(second, "Error: not run: at most 32 tool calls of one message are run"); n != 2 {
+		t.Errorf("%d calls were answered as not run, want 2", n)
 	}
 }
 

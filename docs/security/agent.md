@@ -154,6 +154,20 @@ model, and can carry instructions.
   [Q-AGENT-33](../spec/agent.md#q-agent-33--a-users-turns-run-one-at-a-time-on-every-replica)). The browser carries out at most 8
   rounds of actions for one question ([Q-AGENT-50](../spec/agent.md#q-agent-50--the-browser-carries-out-at-most-eight-rounds-of-actions-per-question)).
 
+## What the model endpoint and the docs search can send
+
+Both are trusted with content, not with a replica's memory. Past a bound Quader stops reading
+([Q-AGENT-73](../spec/agent.md#q-agent-73--what-the-model-endpoint-and-the-docs-search-send-is-bounded-in-bytes-a-messages-tool-calls-in-number)).
+
+| Bound | Value | Past it |
+|---|---|---|
+| Bytes of the model endpoint in one turn, streams, whole answers and error bodies together; the same in one endpoint test | 64 MiB | the turn ends with `agent_model_failed`, the test's stage fails; both name the bound |
+| Tool calls run of one message | 32 | each further call is answered to the model with a tool error |
+| Tool calls one message may name | 1,024 | the turn ends with `agent_model_failed` |
+| Bytes of one answer of the docs search, at the configured address and at the administrator's | 1 MiB | a tool error without the answer's text |
+
+What is left is H-5038.
+
 ## The index and the model
 
 The docs search's two images come from the release alone; nothing an installation or a caller sends reaches the index or the model's
@@ -200,11 +214,11 @@ passes the bounds in this order ([endpoint.go](../../internal/docssearch/endpoin
 flowchart LR
   R["request to /mcp"] --> B{"token of the<br/>client's bucket?"}
   B -- no --> E1["429, Retry-After"]
-  B -- yes --> C{"a slot of 16?"}
-  C -- no --> E2["503, Retry-After: 1"]
-  C -- yes --> S{"body ≤ 16 KiB,<br/>no batch?"}
+  B -- yes --> S{"the body is there,<br/>≤ 16 KiB, no batch?"}
   S -- no --> E3["413 / 400"]
-  S -- yes --> M{"POST of JSON?"}
+  S -- yes --> C{"a slot of 16?"}
+  C -- no --> E2["503, Retry-After: 1"]
+  C -- yes --> M{"POST of JSON?"}
   M -- no --> E4["405 / 415"]
   M -- yes --> T["search_docs or read_page,<br/>bounded answer"]
 ```
@@ -214,7 +228,8 @@ flowchart LR
 | Token bucket per client address (an IPv6 `/64` as one); every request to `/mcp` takes a token | 0.5 a second, burst 20 (`--rate`, `--burst`) | one caller's loop |
 | The address | the TCP peer, or the right-most untrusted entry of `X-Forwarded-For` when the peer is in `--trusted-proxies`; a prefix of length 0 is refused | a forged header from outside the edge |
 | Buckets held | 100,000 in the pod's memory (`--max-clients`); a refilled bucket is dropped by a sweep every minute and when the bound is reached; beyond the bound new addresses share one | memory growth by many addresses |
-| Requests at once per pod | 16 (`--max-concurrent`) | the embedding's CPU |
+| Requests at once per pod, counted from the moment the body is there ([Q-AGENT-74](../spec/agent.md#q-agent-74--a-slot-of-the-public-endpoint-is-taken-once-the-requests-body-is-there)) | 16 (`--max-concurrent`) | the embedding's CPU |
+| Time for a body to arrive | the server's read timeout, 30 s; no slot is held meanwhile | a caller that announces bodies and sends none |
 | Request body | 16 KiB | large inputs |
 | JSON-RPC batch | refused, `400` | one token paying for as many calls as 16 KiB hold (go-sdk serves batches to a client of a protocol version before 2025-06-18) |
 | Answers | 10 hits of 600 characters; a page of 64 KiB | large outputs |
@@ -353,3 +368,11 @@ valid). The block stands in the user's message, says that it is data, cuts each 
 and line breaks, so a name cannot close it or pose as a line of its own; a model may still follow an instruction it reads in one. What
 it can then do is what a README read by a tool can do (H-3904): prepare a form or open a view, never save, never read beyond the
 user's rights. What makes it real: a user who asks on a package's page and clicks a prepared form without reading its marks.
+
+### H-5038 · One event of the model endpoint takes many times its bytes while it is decoded
+
+Component: the stream of R-AGENT-003. Subject: the replica that runs the turn, and with it the UI and the API it serves. Live on every
+installation with an endpoint. The stream's decoder takes one event whole, and an event can take many times its bytes in memory while it is
+decoded (measured once: more than two hundred times its size). The bound of 64 MiB counts bytes as they arrive, so it bounds what a turn
+reads and not the memory one event takes. What makes it real: an operator of the endpoint an administrator chose (H-3900), or who answers
+in its place, that means to stop the replica; no model streams such an event.

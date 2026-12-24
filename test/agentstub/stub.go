@@ -18,6 +18,8 @@ type Call struct {
 	ID        string
 	Name      string
 	Arguments string
+	// Index is the call's index in the stream when not 0, its place in Calls otherwise.
+	Index int
 }
 
 // Usage is the usage a reply reports in its last chunk.
@@ -33,7 +35,7 @@ type Reply struct {
 	Calls []Call
 	// Usage, when set, is reported in a last chunk without choices.
 	Usage *Usage
-	// Status, when not 0, answers the call with this status and an error body instead of a stream.
+	// Status, when not 0, answers the call with this status and an error body, with Text as its message, instead of a stream.
 	Status int
 	// Hold, when set, holds the answer until it is closed or the caller goes away; the call counts as received at once.
 	Hold <-chan struct{}
@@ -194,7 +196,11 @@ func (s *Stub) stream(w http.ResponseWriter, r Reply) {
 	if r.Status != 0 {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(r.Status)
-		_, _ = io.WriteString(w, `{"error":{"message":"scripted failure","type":"stub"}}`)
+		message := r.Text
+		if message == "" {
+			message = "scripted failure"
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"message": message, "type": "stub"}})
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -220,6 +226,9 @@ func (s *Stub) stream(w http.ResponseWriter, r Reply) {
 		send(map[string]any{"content": piece}, nil)
 	}
 	for i, c := range r.Calls {
+		if c.Index != 0 {
+			i = c.Index
+		}
 		send(map[string]any{"tool_calls": []any{map[string]any{
 			"index": i, "id": c.ID, "type": "function", "function": map[string]any{"name": c.Name, "arguments": ""},
 		}}}, nil)

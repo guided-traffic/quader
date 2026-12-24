@@ -17,11 +17,11 @@ sequenceDiagram
   H->>H: no token, CheckHistory
   H->>R: Admit: allowed (Decide)? visitor: the address's bucket; day's budget? no turn of the caller running, or a free visitors' slot? (agent_usage upsert, agent_turn claim, one transaction)
   H-->>B: 200 text/event-stream
-  loop at most 10 calls, 120 s
+  loop at most 10 calls, 120 s, 64 MiB from the endpoint
     R->>M: chat completion, streamed, tools of the registry
     M-->>R: text pieces, tool calls
     R-->>B: text, usage
-    R->>R: dispatch each tool call
+    R->>R: dispatch each tool call, at most 32 of a message
     alt api_read
       R->>A: GET with the turn's request context
       A-->>R: the answer this session gets, its secret members removed, cut at 32 KiB
@@ -46,9 +46,9 @@ sequenceDiagram
 | [internal/agent/bucket.go](../../internal/agent/bucket.go) | The visitors' bucket per address prefix, the limiter `agent.anonymous_turns` of the shared limiter set |
 | [internal/agent/history.go](../../internal/agent/history.go) | The history in the chat completion form, its checks (`422 validation_failed` at the message's pointer) and its translation to openai-go's parameters |
 | [internal/agent/loop.go](../../internal/agent/loop.go) | `Runner`: `Admit`, `Run`, the stream's accumulation, `dispatch` (the one place a tool runs), the charge after each call |
-| [internal/agent/model.go](../../internal/agent/model.go) | `endpointDoer`: the key as Bearer on the endpoint's origin only, the byte counter |
+| [internal/agent/model.go](../../internal/agent/model.go) | `endpointDoer`: the key as Bearer on the endpoint's origin only; `countedBody`, the byte counter that fails the read past `MaxModelBytes`; `assemble`, a chunk into the accumulator with the bound of a message's tool calls |
 | [internal/agent/endpointcheck.go](../../internal/agent/endpointcheck.go) | `TestEndpoint`: the endpoint test in the stages of R-UI-288 (Address with the https rule, DNS, TCP, TLS, then HTTP, Authentication, Models and Tool call) on `outbound.NewConnectionTest` |
-| [internal/agent/docs.go](../../internal/agent/docs.go) | `Docs`, the interface of the manual's search; `MCPDocs`, its go-sdk client, one stateless session per call; `ClientFor`, which sends the configured address alone on the client of `agent.docs_search_ca_file` |
+| [internal/agent/docs.go](../../internal/agent/docs.go) | `Docs`, the interface of the manual's search; `MCPDocs`, its go-sdk client, one stateless session per call; `ClientFor`, which sends the configured address alone on the client of `agent.docs_search_ca_file`; `boundedAnswers`, the transport that fails an answer past `MaxDocsAnswer` |
 | [internal/agent/events.go](../../internal/agent/events.go) | `Sink`; the server-sent events writer is `httpserver.SSE` of [sse.go](../../internal/httpserver/sse.go), shared with the connection tests; `KeepAliveDuring` writes a keep-alive every 15 s while a turn runs |
 | [internal/agent/metrics.go](../../internal/agent/metrics.go) | `quader_agent_turns_total`, `quader_agent_tokens_total`, `quader_agent_tool_calls_total` |
 | [internal/agent/reseal.go](../../internal/agent/reseal.go) | The key's part of `secrets-reencrypt` |

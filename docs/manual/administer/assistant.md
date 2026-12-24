@@ -42,6 +42,9 @@ A day ends at midnight UTC. A user at a limit is refused until then, and the ans
 A user asks one question at a time. While an answer is still coming, a question from a second window or tab of the same user is
 refused, and is possible again once the answer has ended, at the latest after two and a half minutes.
 
+Quader reads at most 64 MiB from the endpoint for one turn of the assistant, and for one test. An endpoint that sends more is cut off:
+the answer ends with an error, the test with a failed stage, and both name the bound.
+
 When the installation's configuration sets `agent.docs_search_url` (an operator in `config.agent.docs_search_url` of the Helm values, or the chart for its own documentation search), the documentation search shows that address and cannot be changed here.
 The configuration key `agent.docs_search_ca_file` names the CA bundle that address's certificate is checked against, and only that
 address trusts it. An address entered here is checked like every other outbound connection, against the system's certificate

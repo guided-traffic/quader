@@ -3,6 +3,7 @@ package docssearch
 import (
 	"bytes"
 	"context"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -309,5 +310,64 @@ func TestR_AGENT_022_TheEndpointRefusesBeyondItsBoundsAndLogsNoCaller(t *testing
 		if strings.Contains(out, leak) {
 			t.Errorf("the log holds %q:\n%s", leak, out)
 		}
+	}
+}
+
+// slowBody is a request's body that has begun and does not arrive until release is closed.
+type slowBody struct{ entered, release chan struct{} }
+
+func (b slowBody) Read([]byte) (int, error) {
+	close(b.entered)
+	<-b.release
+	return 0, io.ErrUnexpectedEOF
+}
+
+// TestR_AGENT_022_ASlowBodyHoldsNoSlot: with one slot, a request whose body does not arrive keeps nobody out, and a request with a
+// body too large or a batch is refused for that also while the slot is taken.
+func TestR_AGENT_022_ASlowBodyHoldsNoSlot(t *testing.T) {
+	s := blocking{entered: make(chan struct{}), release: make(chan struct{})}
+	h, err := NewEndpoint(t.Context(), s, EndpointOptions{Limits: Limits{MaxConcurrent: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve := func(r *http.Request) (*httptest.ResponseRecorder, chan struct{}) {
+		rec, done := httptest.NewRecorder(), make(chan struct{})
+		go func() {
+			defer close(done)
+			h.ServeHTTP(rec, r)
+		}()
+		return rec, done
+	}
+	body := slowBody{entered: make(chan struct{}), release: make(chan struct{})}
+	r := mcpPost("")
+	r.Body = io.NopCloser(body)
+	slow, slowDone := serve(r)
+	<-body.entered
+
+	second, secondDone := serve(mcpPost(searchCall))
+	select {
+	case <-s.entered:
+	case <-secondDone:
+		t.Fatalf("a complete request beside a slow body: %d %s", second.Code, second.Body)
+	}
+	for want, b := range map[int]string{
+		http.StatusRequestEntityTooLarge: strings.Repeat("x", MaxRequestBytes+1),
+		http.StatusBadRequest:            "[" + searchCall + "]",
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, mcpPost(b))
+		if rec.Code != want {
+			t.Errorf("a body of %d bytes while the slot is taken: %d, want %d", len(b), rec.Code, want)
+		}
+	}
+	close(s.release)
+	<-secondDone
+	if second.Code != http.StatusOK {
+		t.Errorf("the complete request: %d %s", second.Code, second.Body)
+	}
+	close(body.release)
+	<-slowDone
+	if slow.Code != http.StatusBadRequest {
+		t.Errorf("the body that broke off: %d", slow.Code)
 	}
 }

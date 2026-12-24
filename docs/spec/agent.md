@@ -254,7 +254,8 @@ Priority: **P1** · Covers: quader-only
 Built (package AG-7): `Runner` and its one `dispatch` in [loop.go](../../internal/agent/loop.go), on the registry of
 [internal/agent/tools](../../internal/agent/tools/tools.go) (R-AGENT-010). Tests: the unit tests of `internal/agent` against the stub of
 [test/agentstub](../../test/agentstub/stub.go), `TestR_AGENT_003_*` of `internal/agent` (a read tool then text, `form_fill`, an unknown
-tool, eleven tool calls, `reasoning_content`, the cut at 32 KiB, a failing endpoint).
+tool, eleven tool calls, `reasoning_content`, the cut at 32 KiB, a failing endpoint, an endpoint that sends too much, 34 tool calls in one
+message).
 
 - The loop runs on `github.com/openai/openai-go/v4` with the endpoint's base URL
   ([Q-AGENT-10](#q-agent-10--the-chat-client-is-openai-go-v4-and-the-loop-is-written-in-quader)): it streams the completion, assembles
@@ -269,6 +270,10 @@ tool, eleven tool calls, `reasoning_content`, the cut at 32 KiB, a failing endpo
 - A non-standard member of the stream (`reasoning_content`) is ignored, never shown and never stored.
 - A turn is bounded ([Q-AGENT-17](#q-agent-17--the-bounds-of-a-turn-and-the-daily-limits-per-user)): at most 10 calls of the model, 120 s,
   a request body of 1 MiB, a tool result of 32 KiB to the model (cut, with a line that says so).
+- What the endpoint sends is bounded too ([Q-AGENT-73](#q-agent-73--what-the-model-endpoint-and-the-docs-search-send-is-bounded-in-bytes-a-messages-tool-calls-in-number)):
+  64 MiB in one turn, all its answers and error bodies together, and in one endpoint test; past it the turn ends with `error`
+  `agent_model_failed`, whose detail names the bound, and the test's stage fails with the same words. Of one message at most 32 tool calls
+  are run; each further one, a UI action too, is answered to the model with a tool error. A message that names a 1025th ends the turn.
 
 Acceptance criteria:
 
@@ -277,6 +282,8 @@ Acceptance criteria:
 - A scripted stream that calls `form_fill` ends the turn with an `action` event and `done` `{"awaiting": "actions"}`, and the stub
   receives no second call.
 - A stream that calls tools eleven times ends the turn after the tenth call of the model with `error` `agent_turn_bounded`.
+- With the bound lowered to 4 KiB, a longer stream, a longer error body and several shorter streams of one turn end it with
+  `agent_model_failed` and the bound in the detail. A message of 34 tool calls runs 32, and the model's next call holds 34 results.
 
 ### R-AGENT-004 · The agent reads and prepares; the user's click saves
 Priority: **P1** · Covers: quader-only
@@ -833,7 +840,9 @@ address `TestR_AGENT_020_TheDocsSearchCA*` of `internal/app` and `internal/confi
   ([Q-AGENT-18](#q-agent-18--the-installations-agent-is-an-mcp-client-of-docs-search)).
 - The address is the chart's own pod when `docsSearch.enabled` sets it (configuration `agent.docs_search_url`, which then leads:
   `409 managed_by_config`), else `docsSearchUrl` of the setting (the central endpoint, for example), else none: the agent then has no
-  docs tools. Nothing leaves an installation by default. Either address is `https`, or `http` to a loopback address
+  docs tools. Nothing leaves an installation by default. One answer of either is read up to 1 MiB; a larger one is a tool error that names
+  the bound and nothing of the answer ([Q-AGENT-73](#q-agent-73--what-the-model-endpoint-and-the-docs-search-send-is-bounded-in-bytes-a-messages-tool-calls-in-number)).
+  Either address is `https`, or `http` to a loopback address
   ([Q-AGENT-29](#q-agent-29--the-docs-searchs-address-follows-the-endpoints-rule)).
 - The connection is a client of the outbound factory with the purpose `docs_search`, the address policy on.
 - The configured address alone may name its own CA bundle, `agent.docs_search_ca_file` (the chart's pod has a certificate of an
@@ -903,6 +912,8 @@ Priority: **P1** · Covers: quader-only
 - **All callers:** at most 16 requests at once per pod `# default (proposed)` (`--max-concurrent`); one more answers `503` with
   `Retry-After: 1`.
 - **Sizes:** a request body of at most 16 KiB (`413` beyond); answers bounded by R-AGENT-018.
+- **The order:** the address's token, the body with its size and the batch, then the slot, held only while the search answers. A body that
+  arrives slowly waits alone, until the server's read timeout of 30 s ([Q-AGENT-74](#q-agent-74--a-slot-of-the-public-endpoint-is-taken-once-the-requests-body-is-there)).
 - **One call a request:** a JSON-RPC batch answers `400`. go-sdk serves batches to a client of a protocol version before 2025-06-18,
   and one token would pay for as many calls as 16 KiB hold.
 - **What it keeps:** nothing but the buckets above, in memory. The request log line holds method, path, status, duration and bytes, never an address, a forwarded
@@ -918,7 +929,8 @@ Acceptance criteria:
   refill, at most 100 s after a drained bucket's last request and 62 s after a single request; a peer outside `--trusted-proxies` is
   keyed by itself whatever `X-Forwarded-For` says ([limit_test.go](../../internal/docssearch/limit_test.go)).
 - A unit test of the endpoint: one request beyond the bound at once answers `503` with `Retry-After: 1`, a body above 16 KiB `413`, a
-  batch `400`, each counted by its reason, and no log line holds the address or the query.
+  batch `400`, each counted by its reason, and no log line holds the address or the query. With one slot, a request whose body does not
+  arrive leaves the next one served, and a body too large or a batch is refused as such while the slot is taken.
 - In the integration area `docssearch`, a burst from one address is refused with `429`, and the log holds neither the address nor the
   query ([docssearch_test.go](../../test/integration/docssearch/docssearch_test.go)).
 
@@ -950,7 +962,8 @@ runs against the stub.
 | Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool, who may use it, a visitor's turn, the usage read; the view the stub sees, the same for a repository the user may not read as for one that does not exist; a status that names nothing of the endpoint | about 8 s, kilobytes (built: four tests, one replica of `web`, one of `api` for the usage read, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
 | Unit | the model's SPDX document from `model.sums`, and the release job's `model-refs.sh` against it | tens of milliseconds, bytes |
 | Unit (`ciworkflows`) | the stage `docs-search-source` copies every package of the three programs' closure for linux/amd64 and linux/arm64; the indexer is built without the commit and the date | 0.8 s (two `go list -deps`), no data |
-| Unit (`docssearch`) | the limiter, the client address, the endpoint's `503`, `413`, batch refusal and log | about 10 ms, bytes |
+| Unit (`docssearch`) | the limiter, the client address, the endpoint's `503`, `413`, batch refusal and log, a slow body that holds no slot | about 10 ms, bytes |
+| Unit (`agent`) | the bounds of what the endpoint and the docs search send, lowered to 4 KiB; the 33rd tool call of a message | about 0.1 s, kilobytes |
 | Integration `docssearch` | a ten-page manual indexed with a stub embedder of 8 dimensions and searched, a refused write, a refused model; the go-sdk's client over `/mcp` (0.01 s), a refused burst of 21 requests (0.04 s) | 2.7 to 2.9 s of a throwaway pgvector container (its image 174 MB compressed, pulled once per runner), kilobytes |
 | SBOM generator (`sbom-generator` of Test and Release) | the test image carries a 1 KB SPDX document; both attestations must name its package with the document's CPE alone | one more file in the two-platform build the check runs anyway; not measured apart |
 | Nightly `docs-search-index` (large, lane 3) | the release's index build on amd64 with the real model, the card, the product's ranking of 54 questions against the floors | about 12 minutes estimated (not yet run): the model's 390 MB, the pgvector image, the builds of the indexer and the check, the index (3.6 to 5.5 min in Docker on the development machine) |
@@ -2041,6 +2054,51 @@ Status: **Decided by the development agent on 2026-12-17** (package CT-1) — it
 to confirm.
 
 **Applied in the spec:** R-AGENT-001, R-UI-288.
+
+### Q-AGENT-73 · What the model endpoint and the docs search send is bounded in bytes, a message's tool calls in number
+
+Status: **Decided by the development agent on 2026-12-23** (SR-176) — it stands until the owner objects. Built: `countedBody` and
+`assemble` of [model.go](../../internal/agent/model.go), `boundedAnswers` of [docs.go](../../internal/agent/docs.go), `MaxToolCalls` of
+[loop.go](../../internal/agent/loop.go). Tests: `TestR_AGENT_003_AnEndpointThatSendsTooMuchEndsTheTurn`,
+`TestR_AGENT_003_AMessageRunsAtMost32ToolCalls`, `TestR_AGENT_020_AnOversizedDocsAnswerIsAToolErrorWithoutItsText` and a case of
+`TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages`.
+
+Context: a turn had a bound of time and of model calls, none of what the other side sent within them. Both libraries read whole answers
+and error bodies into memory, so either operator could fill the replica that ran the turn.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The body wrapper that counts the bytes fails the read past 64 MiB of a turn or an endpoint test; the docs client reads through a transport that fails an answer past 1 MiB; of one message 32 tool calls are run (chosen) | One place holds streams, whole answers and error bodies of both libraries | The numbers are estimates: 100,000 streamed tokens at about 300 bytes a chunk are some 30 MiB; the search's largest page is 64 KiB, sent twice in its answer |
+| (b) A bound of size per purpose in the outbound factory | Holds for every outbound document | The proxy's downloads must be exempt and every purpose needs a number; much wider than the assistant |
+| (c) Trust both operators with availability too | No code | The central docs search is a party outside the installation, which could then stop a replica |
+
+**Choice:** (a), without a setting. The bound is the turn's, not the call's: the counter is the turn's, and one number then says what a turn
+can hold. A tool call past the 32nd is answered, not run, as the protocol wants an answer for every call and a model that fans out widely
+can go on in its next message.
+
+A message that names a tool call past the 1024th ends the turn: the bytes alone do not bound what a turn keeps of tool calls, because a
+call's number, not the count of calls sent, decides how much is kept.
+What one event takes when it is decoded stays open ([H-5038](../security/agent.md#h-5038--one-event-of-the-model-endpoint-takes-many-times-its-bytes-while-it-is-decoded)).
+
+**Applied in the spec:** R-AGENT-003, R-AGENT-020.
+
+### Q-AGENT-74 · A slot of the public endpoint is taken once the request's body is there
+
+Status: **Decided by the development agent on 2026-12-23** (SR-174) — it stands until the owner objects. Built: `gate.ServeHTTP` of
+[endpoint.go](../../internal/docssearch/endpoint.go). Test: `TestR_AGENT_022_ASlowBodyHoldsNoSlot`.
+
+Context: the slot was taken before the body was read. One address that announced 16 bodies and sent none held every slot for the 30 s of the
+read timeout, within its bucket, and everyone else got `503`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The bounded body is read, and its size and the batch checked, before the slot (chosen) | The slot bounds what it is for, the embedding; a wrong request is refused as such while the pod is busy | Bodies still arriving are not counted by the slots; each holds at most 16 KiB, and the bucket bounds them per address, as it does slow headers |
+| (b) (a) with a read deadline of 5 s for the body | Frees the connection sooner | Without a slot held the 30 s hurt nobody; one more deadline to set and to reset |
+| (c) Document it under H-3903 | No code | One address is enough, which H-3903 does not say |
+
+**Choice:** (a). The server's read timeout stays the bound of a slow body.
+
+**Applied in the spec:** R-AGENT-022.
 
 ## What this does not cover
 

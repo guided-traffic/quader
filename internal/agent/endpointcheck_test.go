@@ -144,6 +144,26 @@ func TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages(t *testing.T) {
 		}
 	})
 
+	t.Run("an endpoint that sends more than the bound fails the stage that reads it, and the stage names the bound", func(t *testing.T) {
+		key := "stub-" + strings.Repeat("k", 24)
+		check := func(name, key string) {
+			t.Helper()
+			r := testEndpoint(context.Background(), h.runner.o.Client, h.stub.URL(), "stub-model", observability.Secret(key), nil, 4<<10)
+			s := stage(t, r, name)
+			if s.State != outbound.StageFailed || s.Reason != outbound.ReasonRequestFailed ||
+				!strings.Contains(s.Detail, "it sent more than 4 KiB in one test, and Quader stopped reading") {
+				t.Fatalf("%s: %s %q", states(r), s.Reason, s.Detail)
+			}
+		}
+		h.stub.Script(agentstub.Reply{Text: strings.Repeat("word ", 1000)})
+		check(StageToolCall, "")
+		h.stub.Script(agentstub.Reply{Status: 500, Text: strings.Repeat("x", 8<<10)})
+		check(StageToolCall, "")
+		h.stub.Models("stub-model", strings.Repeat("m", 8<<10))
+		defer h.stub.Models("stub-model", "stub-model-small")
+		check(StageAuthentication, key)
+	})
+
 	t.Run("plain http to another host fails Address with agent_endpoint_insecure, and nothing is sent", func(t *testing.T) {
 		before := len(h.stub.Authorizations())
 		r := run("http://10.0.0.5:8000/v1", "m", "")

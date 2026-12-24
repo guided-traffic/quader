@@ -17042,10 +17042,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-59 questions on [spec/agent.md](spec/agent.md).
+61 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 59 questions</summary>
+<summary>Q-AGENT: 61 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17108,6 +17108,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-66](spec/agent.md#q-agent-66--the-assistants-test-fails-where-a-turn-would-fail) | The assistant's test fails where a turn would fail | Decided by the development agent on 2026-12-17 | (a) A stage fails where a turn would fail: **Address** for plain http to a host that is no loopback (`agent_endpoint_insecure`, nothing sent; the form's test answers it as a stage, a save still `400`); **HTTP** for no answer or a `5xx` (`401`, `403` and `404` pass: the server is there); **Authentication** for `404` (no models list at that address), another error status (`http_status`), a `401`/`403` without a key (`key_required`) or with it (`key_refused`); **Models** when the endpoint lists models and the chosen one is not among them (`model_not_listed`), the tool call then not reached; **Tool call** skipped while no model is chosen (`no_model`) | — |
 | [Q-AGENT-67](spec/agent.md#q-agent-67--the-tool-call-offers-current_time-and-waits-as-long-as-a-turn) | The tool call offers current_time and waits as long as a turn | Decided by the development agent on 2026-12-17 | (a) One streamed chat completion in the shape of a turn (the same client, the key on the endpoint's origin only, `stream_options.include_usage`): a system message, a user message that asks to call the tool, one function `current_time` without parameters; passes on a call of that function, waits as long as a turn (`TurnTimeout`, 120 s) | — |
 | [Q-AGENT-72](spec/agent.md#q-agent-72--the-keys-hint-stands-on-the-line-of-send) | The keys' hint stands on the line of Send | Decided by the owner on 2026-12-17 | the hint at the start of the buttons' line, **Stop** and **Send** at its end. | — |
+| [Q-AGENT-73](spec/agent.md#q-agent-73--what-the-model-endpoint-and-the-docs-search-send-is-bounded-in-bytes-a-messages-tool-calls-in-number) | What the model endpoint and the docs search send is bounded in bytes, a message's tool calls in number | Decided by the development agent on 2026-12-23 | (a), without a setting. | — |
+| [Q-AGENT-74](spec/agent.md#q-agent-74--a-slot-of-the-public-endpoint-is-taken-once-the-requests-body-is-there) | A slot of the public endpoint is taken once the request's body is there | Decided by the development agent on 2026-12-23 | (a) The bounded body is read, and its size and the batch checked, before the slot | — |
 
 </details>
 

@@ -196,9 +196,10 @@ func outcome(ctx context.Context, tool string, err error, logger *slog.Logger, m
 	return errSearchFailed
 }
 
-// gate refuses a request beyond its client's bucket (429), beyond the requests at once (503), with a body above MaxRequestBytes (413)
-// or with a JSON-RPC batch (400) before the MCP handler reads it. A batch would make one token pay for as many calls as 16 KiB hold;
-// go-sdk serves batches to a client of a protocol version before 2025-06-18.
+// gate refuses, in this order, a request beyond its client's bucket (429), with a body above MaxRequestBytes (413) or with a JSON-RPC
+// batch (400), and beyond the requests at once (503), before the MCP handler reads it. The slot is taken once the body is there, so a
+// body that arrives slowly, which the server's ReadTimeout ends, keeps nobody out (Q-AGENT-74). A batch would make one token pay for as
+// many calls as 16 KiB hold; go-sdk serves batches to a client of a protocol version before 2025-06-18.
 type gate struct {
 	next    http.Handler
 	limiter *Limiter
@@ -211,14 +212,6 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if ok, wait := g.limiter.Allow(ClientAddress(r, g.trusted)); !ok {
 		g.metrics.refuse(RefusedRate)
 		refuse(w, http.StatusTooManyRequests, wait, "Too many requests from this address; retry after the time Retry-After names.")
-		return
-	}
-	select {
-	case g.slots <- struct{}{}:
-		defer func() { <-g.slots }()
-	default:
-		g.metrics.refuse(RefusedConcurrency)
-		refuse(w, http.StatusServiceUnavailable, time.Second, "The search is busy; retry in a second.")
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, MaxRequestBytes+1))
@@ -234,6 +227,14 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if trimmed := bytes.TrimLeft(body, " \t\r\n"); len(trimmed) > 0 && trimmed[0] == '[' {
 		g.metrics.refuse(RefusedBatch)
 		http.Error(w, "A JSON-RPC batch is not served: send one message per request.", http.StatusBadRequest)
+		return
+	}
+	select {
+	case g.slots <- struct{}{}:
+		defer func() { <-g.slots }()
+	default:
+		g.metrics.refuse(RefusedConcurrency)
+		refuse(w, http.StatusServiceUnavailable, time.Second, "The search is busy; retry in a second.")
 		return
 	}
 	r.Body = io.NopCloser(bytes.NewReader(body))

@@ -5480,3 +5480,16 @@ The compression ratio of a pub archive is the archive's, not a file's (formats/p
 
 The read of 1,397 real archives and the installs with `dart pub` were measurements, run once; nothing of them is kept. With 25 formats
 nothing grows.
+
+## 221. What the bounds of the assistant's two outside parties add (SRL-AGENT-1, 2026-12-24)
+
+What the model endpoint and the docs search send is bounded, and a slow body holds no slot of the docs search (agent.md Q-AGENT-73,
+Q-AGENT-74). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/agent` | `TestR_AGENT_003_AnEndpointThatSendsTooMuchEndsTheTurn` (4 cases), `TestR_AGENT_003_AMessageRunsAtMost32ToolCalls`, `TestR_AGENT_020_AnOversizedDocsAnswerIsAToolErrorWithoutItsText` (4 cases), one case of `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages` | 0.04 s, 0.02 s, 0.03 s, 0.02 s | up to 10 KB an answer, the bounds lowered to 4 KiB | none measurable |
+| Unit, `internal/docssearch` | `TestR_AGENT_022_ASlowBodyHoldsNoSlot` | under 0.01 s | 16 KiB | none measurable |
+
+What a turn takes in memory (Q-AGENT-73, H-5038) was measured once; nothing of it is kept.
+With 25 formats nothing grows: the assistant knows no format.

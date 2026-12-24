@@ -636,7 +636,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 
 | Code | Title and meaning |
 |---|---|
-| `agent_model_failed` | **Model endpoint failed.** The model endpoint refused the call, failed or did not answer in time. The detail names its status; an instance administrator tests the endpoint under Settings, Assistant. |
+| `agent_model_failed` | **Model endpoint failed.** The model endpoint refused the call, failed, did not answer in time or sent more than Quader reads in one turn. The detail names its status or the cause; an instance administrator tests the endpoint under Settings, Assistant. |
 | `apk_identity_mismatch` | **Upstream package mismatch.** The upstream answered a package file whose identity is not the one the upstream's signed index names for that file name. Nothing was stored. |
 | `apk_upstream_signature_invalid` | **Upstream index not signed.** The upstream's apk index is not signed by a key of apk.upstreamKeys of the remote repository. Nothing was stored; a copy stored before is served until it expires. Add the upstream's key to apk.upstreamKeys if it changed its key. |
 | `archive_digest_mismatch` | **Advisory archive digest mismatch.** The MD5 of the downloaded archive differs from the digest the source announced; the previous data stays in force. |

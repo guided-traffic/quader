@@ -34,7 +34,7 @@ What to have in your head first:
 | [internal/docssearch/fuse.go](../../internal/docssearch/fuse.go) | `Fuse`: weighted reciprocal rank, k = 60 |
 | [internal/docssearch/search.go](../../internal/docssearch/search.go) | `Open`, `OpenAt` (the read-only pool), `ReadMeta`, `VectorRank`, `Names`, `NameRank`, `Rank` with the weights of Q-AGENT-22 |
 | [internal/docssearch/tools.go](../../internal/docssearch/tools.go) | `SearchDocs` and `ReadPage`: their arguments, bounds, fields and errors; `Snippet` and `Cut` |
-| [internal/docssearch/endpoint.go](../../internal/docssearch/endpoint.go) | `NewEndpoint`: the go-sdk's stateless MCP server of the two tools at `/mcp`, the gate (bucket, slots, body, batch), the errors a caller reads; `Metrics` |
+| [internal/docssearch/endpoint.go](../../internal/docssearch/endpoint.go) | `NewEndpoint`: the go-sdk's stateless MCP server of the two tools at `/mcp`, the gate (bucket, body, batch, slots), the errors a caller reads; `Metrics` |
 | [internal/docssearch/limit.go](../../internal/docssearch/limit.go) | `Limits` and their defaults, `ParseTrustedProxies`, `ClientAddress` (R-ARCH-006's rule), `Limiter` (a bucket per address or IPv6 `/64`, bounded; `Run` drops the refilled ones every minute until the server's context ends) |
 | [internal/docssearch/log.go](../../internal/docssearch/log.go) | the request line: method, path, status, duration, bytes |
 | [internal/docssearch/granite/](../../internal/docssearch/granite/granite.go) | the pinned model: `Pinned`, `Verify`, `Load`, `Embed` (CLS state, L2), `CheckCard`; [spdx.go](../../internal/docssearch/granite/spdx.go): `SPDX`, `PURL` and `CPE`, the model as an SPDX 2.3 document |
