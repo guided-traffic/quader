@@ -12,12 +12,13 @@ const patternChars = `*?[]{},!\`
 
 // names is the package-name rule of the format (R-ANS-002, R-AUTHZ-005): a package is "<ns>.<name>". It implements the widest rule
 // the format accepts anywhere: upper case is folded, because a remote may serve what the client's own grammar [a-zA-Z0-9_] accepts and
-// a request for it must find the folded name; a publish refuses upper case in Inspect. A pattern is left as it is.
+// a request for it must find the folded name; a publish refuses upper case in Inspect. A pattern is folded as the names it
+// is compared with (Q-ANS-250).
 type names struct{}
 
 func (names) Normalize(s string) (string, bool) {
 	if strings.ContainsAny(s, patternChars) {
-		return s, true
+		return strings.ToLower(s), true
 	}
 	return normalizeName(s)
 }

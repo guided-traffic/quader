@@ -21,10 +21,12 @@ func TestR_ANS_002_NamesNormalize(t *testing.T) {
 			t.Errorf("Normalize(%q) = %q, want a refusal", in, got)
 		}
 	}
-	// A pattern is left as it is, and folds with the same function that folds a name.
-	for _, p := range []string{"community.*", "acme.{tools,other}", "!acme.x", "*", "acme.[a-c]*"} {
-		if got, ok := n.Normalize(p); !ok || got != p {
-			t.Errorf("Normalize(%q) = %q %v, want it unchanged", p, got, ok)
+	// A pattern keeps its pattern characters and folds as the name it is compared with (Q-ANS-250; that it matches is the kit's check 10).
+	for p, want := range map[string]string{
+		"community.*": "community.*", "Acme.*": "acme.*", "acme.{Tools,other}": "acme.{tools,other}", "!Acme.x": "!acme.x", "*": "*",
+	} {
+		if got, ok := n.Normalize(p); !ok || got != want {
+			t.Errorf("Normalize(%q) = %q %v, want %q", p, got, ok, want)
 		}
 	}
 	// Idempotent.

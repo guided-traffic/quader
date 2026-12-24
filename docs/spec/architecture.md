@@ -4549,7 +4549,9 @@ own tests:
 10. For every sample package name the kit ships, `PackageDocumentPath` returns a path that `Match`
     resolves to a `GET` route, and two spellings of the same normalized name yield the same path. A format that says its packages
     have no document (`Facts.NoPackageDocument`, with the reason) returns no path for any of them instead, and the writers of grants
-    refuse a path pattern that restricts on its repositories ([authorization.md](authorization.md) Q-AUTHZ-343).
+    refuse a path pattern that restricts on its repositories ([authorization.md](authorization.md) Q-AUTHZ-343). For every spelling, a
+    pattern that begins as the spelling does, folded with the format's name rule, matches the normalized name
+    ([formats/ansible.md](formats/ansible.md) Q-ANS-250).
 11. For a format with a view adapter (`View()` is not nil): `Compare` is a total order over the fixture's sample
     versions (reflexive, antisymmetric, transitive, never equal for two different versions, and a string that is no
     version sorts before every version); `Withheld` and `Stored` answer an empty repository of the local and the remote

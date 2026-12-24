@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
@@ -65,6 +66,24 @@ func (o override) Guide() []formats.GuideSection {
 		return o.guide
 	}
 	return o.Format.Guide()
+}
+
+// patternsAsWritten is the test format whose name rule folds a name and hands a pattern back as written.
+type patternsAsWritten struct{ testformat.Format }
+
+func (f patternsAsWritten) Descriptor() formats.Descriptor {
+	d := f.Format.Descriptor()
+	d.Names = namesOnly{d.Names}
+	return d
+}
+
+type namesOnly struct{ catalog.Names }
+
+func (n namesOnly) Normalize(s string) (string, bool) {
+	if strings.Contains(s, "*") {
+		return s, true
+	}
+	return n.Names.Normalize(s)
 }
 
 // firstMatchOnly is the test format whose virtual adapter serves every path from one member and merges nothing.
@@ -552,6 +571,12 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			if !strings.Contains(got, want) {
 				t.Errorf("%q does not say %q", got, want)
 			}
+		}
+	})
+	t.Run("R-AUTHZ-005 check 10: a format that folds its names and not its patterns fails", func(t *testing.T) {
+		got := checkMessages(patternsAsWritten{testformat.New()}, fx, formattest.CheckNames)
+		if !strings.Contains(got, `the pattern "Left**" is folded to "Left**" and does not match the name "left-pad"`) {
+			t.Fatalf("got %q", got)
 		}
 	})
 	t.Run("R-ARCH-010 check 3: a path case that is wrong, and a path that is no path, fail", func(t *testing.T) {

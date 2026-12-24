@@ -709,7 +709,7 @@ func (n names) Normalize(name string) (string, bool) {
 	if !n.caseSensitive {
 		name = strings.ToLower(name)
 	}
-	return name, nameRule.MatchString(strings.ToLower(name))
+	return name, strings.ContainsAny(name, `*?[]{},!\`) || nameRule.MatchString(strings.ToLower(name))
 }
 
 // versionCanon takes a version of the test format as given: one to 64 characters of the name rule's alphabet.

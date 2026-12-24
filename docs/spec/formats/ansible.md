@@ -155,7 +155,9 @@ Collection identity ([Q-ANS-5](#q-ans-5--collection-names-are-lower-case-version
 
 - **Namespace and name**: each `[a-z0-9_]+`, 1 to 64 characters, not starting with `_`, and with at least one letter. `Names.Normalize`
   folds upper case to lower case for a *request* (a remote may serve what the client's own grammar `[a-zA-Z0-9_]` accepts) and
-  refuses anything else. The package name is `<ns>.<name>` (no dot occurs inside a part, so it parses back uniquely). A *publish* of a
+  refuses anything else. A name pattern is folded the same way, so `Acme.*` in a policy, a token scope, a claim, a pin or a
+  repository's include and exclude patterns covers `acme.tools`
+  ([Q-ANS-250](#q-ans-250--a-name-pattern-is-folded-as-the-name-it-is-compared-with)). The package name is `<ns>.<name>` (no dot occurs inside a part, so it parses back uniquely). A *publish* of a
   name with upper case, or a part that breaks the rule above, is refused 422 `invalid_name` (Galaxy's own rule was not verified; the
   rule is Quader's).
 - **Version**: a semantic version 2.0.0 string (`1.2.3`, `1.0.0-rc.1`, `2.0.0+build.5`); `ansible-galaxy` requires it. Stored as
@@ -5191,6 +5193,22 @@ not be installed through a remote, and a publish ended in a database error that 
 
 A name is not changed: a content name above 256 bytes, its column's length, makes an upstream's document invalid like every other bad name,
 and in an archive it is a warning (`docs_invalid_name`) and no item; so is a file of `docs/` with such a name.
+
+### Q-ANS-250 · A name pattern is folded as the name it is compared with
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-PATTERNFOLD-1, SR-078) — selected from the options below; it stands
+until the owner objects. **Built:** `names.Normalize` of [names.go](../../../internal/formats/ansible/names.go), `namePattern` of
+[checks.go](../../../internal/formats/formattest/checks.go). R-ANS-002, R-AUTHZ-005, R-ARCH-010 check 10.
+
+Context: names were folded to lower case and patterns were kept as written, so `Acme.*` matched no collection. As an exclude pattern, a claim
+or a pin it then kept nothing away.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Fold the pattern as the name, and let the format kit hold every format to it (chosen)** | The contract of the name rule; one line, and a check that covers every later format | The pattern is stored in lower case, not as typed |
+| (b) Refuse an upper-case letter in a pattern | Nothing typed is changed | An exact name with capitals is folded without an error, so names and patterns would differ |
+
+**Choice:** (a). The kit takes a pattern as it stands where the format's rule does not know one (npm, whose names keep their case).
 
 ## What this does not cover
 

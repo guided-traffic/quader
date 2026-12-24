@@ -100,6 +100,8 @@ A second penetration test of the change (2026-11-08) found the same blind spot i
   neither on when a grant was written nor on the selector or CI template that brought it: the third penetration test's
   case of a policy with the selector `it/later-*` saved before the NuGet repository existed, whose token then read
   `acme.secret`, now refuses it. The pattern is also refused where it is written, as feedback (Q-AUTHZ-253).
+  A name pattern is folded with its format's name rule, as the names are; the format kit checks it for every format
+  ([Q-ANS-250](../spec/formats/ansible.md#q-ans-250--a-name-pattern-is-folded-as-the-name-it-is-compared-with)).
 
 The same test found two gaps the change left, which finding F-83 closed (below).
 

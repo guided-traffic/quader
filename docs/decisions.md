@@ -17118,10 +17118,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-141 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+142 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 141 questions</summary>
+<summary>Q-ANS: 142 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17266,6 +17266,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-178](spec/formats/ansible.md#q-ans-178--a-bound-an-upstreams-archive-crosses-is-named-as-quaders) | A bound an upstream's archive crosses is named as Quader's | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-ANS-179](spec/formats/ansible.md#q-ans-179--a-role-archive-may-start-with-the-global-header-of-git-archive) | A role archive may start with the global header of git archive | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-ANS-220](spec/formats/ansible.md#q-ans-220--what-the-database-refuses-in-ansible-text-is-replaced-before-the-text-is-measured) | What the database refuses in Ansible text is replaced before the text is measured | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-ANS-250](spec/formats/ansible.md#q-ans-250--a-name-pattern-is-folded-as-the-name-it-is-compared-with) | A name pattern is folded as the name it is compared with | Decided by the development agent on 2026-12-24 | (a). | — |
 
 </details>
 

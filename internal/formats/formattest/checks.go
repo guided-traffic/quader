@@ -1352,8 +1352,29 @@ func (r *run) documentRewrite(name, want string, has bool) {
 	}
 }
 
-// names is check 10: the document path of every sample name is a GET route, and
-// the spellings of one name lead to one path.
+// namePattern holds the format to one fold for names and patterns (R-AUTHZ-005): the first half of a spelling with "**" behind it, folded
+// as the decision point and the routing rules fold a pattern (as written where the format does not take it, npm), matches the normalized
+// name. A pattern that keeps the case its names lose matches nothing, and an exclude list, a claim or a pin then fails open (Q-ANS-250).
+func (r *run) namePattern(spelling, norm string) {
+	half := []rune(spelling)
+	written := string(half[:(len(half)+1)/2]) + "**"
+	folded := written
+	if n, ok := r.d.Names.Normalize(written); ok {
+		folded = n
+	}
+	p, err := repository.CompilePattern(repository.SubjectName, folded)
+	if err != nil {
+		r.failf("the pattern %q, folded to %q, does not compile: %v", written, folded, err)
+		return
+	}
+	if !p.Match(norm) {
+		r.failf("the pattern %q is folded to %q and does not match the name %q, which %q is folded to", written, folded, norm, spelling)
+	}
+}
+
+// names is check 10: the document path of every sample name is a GET route, the
+// spellings of one name lead to one path, and a pattern written in any of them
+// matches the name.
 func (r *run) names() {
 	if !r.d.PackageNames {
 		r.failf("the format has no package names and the check is not skipped")
@@ -1375,6 +1396,7 @@ func (r *run) names() {
 				// A listing's statement compares the stored name with patterns folded once (Q-API-165): a normalized name normalizes to itself.
 				r.failf("the normalized name %q of %q normalizes to %q", n, sp, again)
 			}
+			r.namePattern(sp, n)
 			p, ok := r.f.PackageDocumentPath(n)
 			r.documentRewrite(n, p.Path, ok && p.Path != "")
 			// A format that says its packages have no document (catalog.Facts.NoPackageDocument, an APT archive) answers ok false
