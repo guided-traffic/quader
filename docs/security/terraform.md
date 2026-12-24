@@ -28,8 +28,8 @@ the keys ([terraform_keys.go](../../internal/api/v1/terraform_keys.go)).
       │ PUT upload/modules/<ns>/<name>/<system>/<version>, the archive as the body
       │ PUT upload/providers/<ns>/<type>/<version>, multipart: zips, manifest, publisher's SHA256SUMS and .sig, docs.tar.gz
       ▼
- upload: name and version grammar ──▶ spool ──▶ archive or zip reader (names only, bounded, nothing extracted)
-      │   ──▶ publisher's SHA256SUMS against the uploaded files ──▶ deploy on every path ──▶ ownership ──▶ tombstone ──▶ stored number
+ upload: name and version grammar ──▶ deploy on the stored path ──▶ spool ──▶ archive or zip reader (names only, bounded, nothing extracted)
+      │   ──▶ publisher's SHA256SUMS against the uploaded files ──▶ ownership ──▶ tombstone ──▶ stored number
       │   ──▶ (provider) SHA256SUMS rendered from Quader's digests, signed with the repository's primary key (opened from the key ring)
       ▼
  commit transaction: package row lock, tombstone and number again, claim, generic version, tf_versions and tf_files, the files
@@ -64,8 +64,10 @@ At least one `*.tf`, `*.tf.json`, `*.tofu` or `*.tofu.json` lies at the root. A 
 naming the rule, a bound crossed is `413`; nothing is stored. Only the bounded reader of the next section parses HCL.
 
 **The identity is the path's.** Namespace, name, target system and version come from the upload's path and are checked against the
-grammar of R-TF-003 before the body is read; the archive's content names nothing Quader reads. The `deploy` permission, the ownership of
-the name and the shadowing check of a first publish are decided on that identity before the commit and again in the commit transaction
+grammar of R-TF-003 before the body is read; the archive's content names nothing Quader reads. The `deploy` permission is
+decided on the stored path before the archive or a provider's part is kept, so a caller who may not publish there costs Quader no upload
+([Q-TF-160](../spec/formats/terraform.md#q-tf-160--a-publish-is-decided-before-its-body-is-kept)). The ownership of
+the name and the shadowing check of a first publish are decided before the commit and again in the commit transaction
 under the package row's lock. Nothing but the upload routes writes a module or a provider: a copy, a move or a raw write through
 `/files/` is refused in `OnCommit`, so no stored file lacks the row that names it.
 

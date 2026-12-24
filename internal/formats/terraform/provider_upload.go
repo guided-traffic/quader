@@ -86,8 +86,9 @@ type spooledDocs struct {
 }
 
 // providerUpload is PUT upload/providers/<ns>/<type>/<version> (R-TF-006, Q-TF-7): the release in one multipart/form-data request,
-// one part per file. Each zip is spooled and checked as untrusted input outside any transaction; an uploaded SHA256SUMS is compared
-// with the uploaded files. Quader renders the version's SHA256SUMS from its own digests and signs it with the repository's primary key
+// one part per file. The caller's deploy on a stored path is decided before its bytes are kept (Q-TF-160): on Quader's own two files,
+// which every publish writes, before the body is read, on a zip and on the documentation before the part is spooled. Each zip is spooled
+// and checked as untrusted input outside any transaction; an uploaded SHA256SUMS is compared with the uploaded files. Quader renders the version's SHA256SUMS from its own digests and signs it with the repository's primary key
 // (R-TF-008), and with the next key as well while a rotation runs (R-TF-021), and the zips, Quader's SHA256SUMS and signature and the publisher's manifest, SHA256SUMS and signature commit in one
 // transaction: the version is sealed, no platform is added later. The same zips again answer 200 with the stored version, other zips
 // 409, a deleted number 409.
@@ -112,9 +113,25 @@ func (f Format) providerUpload(ctx context.Context, rq *formats.Request, w http.
 	}
 	pkg, ver := pr.Package(), sv.String
 	rel := pr.Release(ver)
+	deploy := func(names ...string) error {
+		for _, name := range names {
+			if err := rq.Host.Authorize(ctx, rq, formats.Target{
+				Package: pkg, Version: ver, Path: ProviderFilePath(pkg, ver, name), Actions: []formats.Action{formats.ActionDeploy},
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := deploy(rel.SumsName(), rel.SumsSigName()); err != nil {
+		return err
+	}
 	var zips []spooledZip
 	var docs *spooledDocs
 	parts, err := readProviderParts(rq.Body, boundary, rel, func(pf providerFile, r io.Reader) error {
+		if err := deploy(spooledName(rel, pf)); err != nil {
+			return err
+		}
 		if pf.Kind == providerFileDocs {
 			d, err := spoolDocs(ctx, rq, r)
 			docs = d
@@ -139,13 +156,12 @@ func (f Format) providerUpload(ctx context.Context, rq *formats.Request, w http.
 	if docs != nil {
 		docsSum = hex.EncodeToString(docs.sp.Digests().SHA256)
 	}
-	paths := providerPaths(pkg, ver, rel, zips, parts)
-	for _, p := range paths {
-		if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: pkg, Version: ver, Path: p, Actions: []formats.Action{formats.ActionDeploy}}); err != nil {
-			return err
-		}
+	small := slices.DeleteFunc(publisherFiles(rel, parts), func(name string) bool { return name == dirPublisher+"/"+rel.DocsName() })
+	if err := deploy(small...); err != nil {
+		return err
 	}
-	target := formats.Target{Package: pkg, Version: ver, Path: paths[0], Actions: []formats.Action{formats.ActionDeploy}}
+	leadPath := ProviderFilePath(pkg, ver, spooledName(rel, zips[0].file))
+	target := formats.Target{Package: pkg, Version: ver, Path: leadPath, Actions: []formats.Action{formats.ActionDeploy}}
 	repo := rq.RepoRef()
 	live, _, err := rq.Host.Packages().Versions(ctx, repo, pkg)
 	if err != nil {
@@ -196,7 +212,7 @@ func (f Format) providerUpload(ctx context.Context, rq *formats.Request, w http.
 	lead := zips[0]
 	insp := &formats.Inspection{Package: pkg, Version: ver, Properties: zipProperties(pr, lead.file, lead.facts.H1), Payload: pub}
 	if _, err := rq.Host.Ingest().Commit(ctx, rq, lead.sp, formats.Commit{
-		Path: formats.Path{Path: paths[0]}, MediaType: mediaZip, CreateOnly: true, Inspection: insp, Payload: pub, Companions: companions,
+		Path: formats.Path{Path: leadPath}, MediaType: mediaZip, CreateOnly: true, Inspection: insp, Payload: pub, Companions: companions,
 	}); err != nil {
 		return err
 	}
@@ -278,18 +294,12 @@ func checkPublisherSums(parts *providerParts, zips []spooledZip) error {
 	return checkUploadedSums(parts.Sums, digests, names)
 }
 
-// providerPaths are the stored paths of a publish: the zips in name order (the first is the lead), Quader's SHA256SUMS and its
-// signature, and the publisher's documentation, manifest, SHA256SUMS and signature where they were sent.
-func providerPaths(pkg, ver string, rel providerRelease, zips []spooledZip, parts *providerParts) []string {
-	out := make([]string, 0, len(zips)+5)
-	for _, z := range zips {
-		out = append(out, ProviderFilePath(pkg, ver, rel.ZipName(z.file.OS, z.file.Arch)))
+// spooledName is the stored name of a part that is spooled as it arrives: a platform's zip or the documentation's archive.
+func spooledName(rel providerRelease, pf providerFile) string {
+	if pf.Kind == providerFileDocs {
+		return dirPublisher + "/" + rel.DocsName()
 	}
-	out = append(out, ProviderFilePath(pkg, ver, rel.SumsName()), ProviderFilePath(pkg, ver, rel.SumsSigName()))
-	for _, name := range publisherFiles(rel, parts) {
-		out = append(out, ProviderFilePath(pkg, ver, name))
-	}
-	return out
+	return rel.ZipName(pf.OS, pf.Arch)
 }
 
 // publisherFiles are the stored names of the publisher's files that were sent, in the order they commit: the signature after the

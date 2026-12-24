@@ -20,6 +20,22 @@ const (
 	magicGzip = "\x1f\x8b"
 )
 
+// archiveType is the type of an archive by its first bytes, len(magicZip) of them or as many as there are; "" for neither type.
+func archiveType(head []byte) string {
+	switch {
+	case bytes.HasPrefix(head, []byte(magicZip)):
+		return ArchiveZip
+	case bytes.HasPrefix(head, []byte(magicGzip)):
+		return ArchiveTarGz
+	}
+	return ""
+}
+
+// neitherArchive refuses a body of neither type.
+func neitherArchive() error {
+	return invalidArchive("The body is neither a zip archive (it starts with PK\\x03\\x04) nor a gzip-compressed tar archive (it starts with \\x1f\\x8b).")
+}
+
 // isConfigFile reports whether a name is that of a configuration file Terraform and OpenTofu read (Q-TF-6): one of them at the
 // archive's root makes the archive a module.
 func isConfigFile(n string) bool {
@@ -56,22 +72,20 @@ func readArchive(ctx context.Context, src source, l untrusted.Limits) (string, m
 	}
 	head = head[:n]
 	var names []string
-	var typ string
 	var doc moduledoc.Module
-	switch {
-	case bytes.HasPrefix(head, []byte(magicZip)):
-		typ = ArchiveZip
+	typ := archiveType(head)
+	switch typ {
+	case ArchiveZip:
 		var ra io.ReaderAt
 		if ra, err = src.ReaderAt(); err == nil {
 			names, doc, err = zipNames(ctx, ra, src.Size(), l)
 		}
-	case bytes.HasPrefix(head, []byte(magicGzip)):
-		typ = ArchiveTarGz
+	case ArchiveTarGz:
 		c := moduledoc.NewCollector("")
 		names, err = tarNames(ctx, io.MultiReader(bytes.NewReader(head), rc), l, c)
 		doc = c.Module()
 	default:
-		return "", moduledoc.Module{}, invalidArchive("The body is neither a zip archive (it starts with PK\\x03\\x04) nor a gzip-compressed tar archive (it starts with \\x1f\\x8b).")
+		return "", moduledoc.Module{}, neitherArchive()
 	}
 	if err != nil {
 		return "", moduledoc.Module{}, archiveError(uploadedLink(err))

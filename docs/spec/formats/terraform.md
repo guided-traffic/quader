@@ -289,7 +289,9 @@ Status: **Built** (TF-3; the upload through a virtual repository TF-8).
 `PUT <repo URL>upload/modules/<ns>/<name>/<system>/<version>` with the archive as the body. The type comes from the first bytes: a zip
 archive (`PK\x03\x04`) or a gzip-compressed tar archive (`\x1f\x8b`); `Content-Type` is not read.
 
-- Action `deploy` on the module's path; `201` with `{"namespace","name","system","version","sha256","archive":"zip|tar.gz"}`, the
+- Action `deploy` on the archive's stored path, decided once, before the body is kept: the address, the version and the first four bytes
+  name that path, and a body of neither type is refused there too
+  ([Q-TF-160](#q-tf-160--a-publish-is-decided-before-its-body-is-kept)). `201` with `{"namespace","name","system","version","sha256","archive":"zip|tar.gz"}`, the
   namespace and the name as the request spells them. A name or a version outside R-TF-003 is `422` `terraform_invalid_name` or
   `terraform_invalid_version`.
 - The archive is untrusted input (`untrusted.NewZip`, `untrusted.NewTarGz`, the read budget of R-ARCH-027): regular files and
@@ -377,7 +379,10 @@ Status: **Built** (TF-4, the e2e set's provider cases TF-5, the upload through a
 - The request seals the version: Quader renders `SHA256SUMS` from its digests and signs it with the primary key (R-TF-008), and one
   transaction stores the version, its zips, both files and the publisher's files. The signature is made before that transaction, so a
   request the transaction refuses leaves a signature nobody stores. There is no later upload of a platform to a sealed version.
-- Action `deploy` on every stored path; `201` with
+- Action `deploy` on every stored path, each decided once and before its bytes are kept: on Quader's `SHA256SUMS` and signature before
+  the body is read, on a zip and on the documentation when the part arrives, on the publisher's manifest, `SHA256SUMS` and signature
+  (each at most 64 KiB and held in memory) after the last part
+  ([Q-TF-160](#q-tf-160--a-publish-is-decided-before-its-body-is-kept)). `201` with
   `{"namespace","type","version","protocols":[…],"platforms":[{"os","arch","filename","zh":"zh:<hex>","h1":"h1:…"}],"keyId"}`, the
   platforms sorted by file name and `keyId` the 64-bit ID of the key that signed. The same zips again answer `200` with the stored
   version's answer, with the same documentation archive or again without one (Q-TF-80); a version without a primary key (a repository that was not created through the creation hook) is `409` `conflict`.
@@ -3360,6 +3365,29 @@ header of `git archive`.
 [archive.go](../../../internal/formats/terraform/archive.go), `readRemoteArchive` of
 [remote_modules.go](../../../internal/formats/terraform/remote_modules.go), `FromTarGz` of
 [moduledoc.go](../../../internal/formats/terraform/moduledoc/moduledoc.go).
+
+### Q-TF-160 · A publish is decided before its body is kept
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-TFUPLOAD-1, SR-117) — selected from the options below; it stands
+until the owner objects.
+
+**Built:** `upload` of [upload.go](../../../internal/formats/terraform/upload.go), `archiveType` of
+[archive.go](../../../internal/formats/terraform/archive.go), `providerUpload` of
+[provider_upload.go](../../../internal/formats/terraform/provider_upload.go).
+
+Context: both publish routes spooled, hashed and unpacked the whole body before they asked whether the caller may publish that package,
+although the URL names it. A caller with `deploy` on another package of the repository could have the upload limit taken for nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Decide on the paths that are committed, as soon as each is known: a module's from the URL and the first four bytes, a provider's own two files from the URL, a part's from its file name (chosen) | The decision is the one of today, on the same paths, taken once; no client sends anything different | A handler reads four bytes before it decides |
+| (b) Decide on the package and the version without a path first, and on the paths afterwards | Two lines a handler | Two decisions a publish; what a grant with a path pattern answers for no path is not defined |
+| (c) Keep the order and say so | No code | Other formats have a reason, the name is inside the archive; here it is in the URL |
+
+**Choice:** (a). The ownership check, the tombstone and the stored version stay after the read, as in the other formats. A body that is
+no archive is refused by its first bytes with the same sentence as before.
+
+**Applied in the spec:** R-TF-004, R-TF-006.
 
 ## What this does not cover
 

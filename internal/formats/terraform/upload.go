@@ -1,9 +1,12 @@
 package terraform
 
 import (
+	"bufio"
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -32,8 +35,9 @@ type uploadAnswer struct {
 	Archive   string `json:"archive"`
 }
 
-// upload is PUT upload/modules/<ns>/<name>/<system>/<version> (R-TF-004): the body is the archive, read once into the spool, checked as
-// untrusted input outside any transaction, and committed at its canonical path. What decides the version runs again inside the commit
+// upload is PUT upload/modules/<ns>/<name>/<system>/<version> (R-TF-004): the body is the archive. Its first bytes complete the path it is
+// stored at, on which the caller's deploy is decided before the body is spooled (Q-TF-160); it is then read once into the spool, checked
+// as untrusted input outside any transaction, and committed at that path. What decides the version runs again inside the commit
 // (OnCommit): the package row lock, the tombstone and the immutability of the number. The same bytes again answer 200 with the stored
 // version, other bytes 409, a deleted number 409. The first version of a name passes the shadowing check first (R-TF-020). Sent to a
 // virtual repository, the publish reaches this handler on its deploy target (R-REPO-021).
@@ -52,21 +56,30 @@ func (f Format) upload(ctx context.Context, rq *formats.Request, w http.Response
 	if err != nil {
 		return err
 	}
-	sp, err := rq.Host.Ingest().Spool(ctx, rq, rq.Body, formats.IngestOptions{Length: rq.ContentLength})
-	if err != nil {
+	body := bufio.NewReader(rq.Body)
+	head, err := body.Peek(len(magicZip))
+	if err != nil && !errors.Is(err, io.EOF) {
 		return ioError(err)
 	}
-	lim := f.Descriptor().Limits
-	actx, cancel := lim.Context(ctx)
-	typ, doc, err := readArchive(actx, sp, lim)
-	cancel()
-	if err != nil {
-		return err
+	typ := archiveType(head)
+	if typ == "" {
+		return neitherArchive()
 	}
 	pkg, ver := m.Package(), sv.String
 	path := ArchivePath(pkg, ver, typ)
 	target := formats.Target{Package: pkg, Version: ver, Path: path, Actions: []formats.Action{formats.ActionDeploy}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+		return err
+	}
+	sp, err := rq.Host.Ingest().Spool(ctx, rq, body, formats.IngestOptions{Length: rq.ContentLength})
+	if err != nil {
+		return ioError(err)
+	}
+	lim := f.Descriptor().Limits
+	actx, cancel := lim.Context(ctx)
+	_, doc, err := readArchive(actx, sp, lim)
+	cancel()
+	if err != nil {
 		return err
 	}
 	repo := rq.RepoRef()

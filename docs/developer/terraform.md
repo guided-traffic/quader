@@ -67,7 +67,7 @@ address for a team's modules and providers, merged over its members; and a modul
 
 ```mermaid
 flowchart LR
-  client[curl / CI job] -- "PUT upload/modules/…" --> upload[upload.go<br/>names, version, readArchive]
+  client[curl / CI job] -- "PUT upload/modules/…" --> upload[upload.go<br/>names, version, deploy, readArchive]
   client -- "PUT upload/providers/… (multipart)" --> pupload[provider_upload.go<br/>parts, zips, SHA256SUMS]
   pupload -- "Store.Sign (primary key)" --> keys[(tf_signing_keys)]
   upload -- "Ingest().Commit(CreateOnly)" --> items[(items)]
@@ -96,11 +96,11 @@ flowchart LR
 | [archive.go](../../internal/formats/terraform/archive.go) | `readArchive`: zip or tar.gz by the first bytes, regular files and directories only (`uploadedLink` says what to do about a link, Q-TF-122), no absolute name or `..`, a configuration file at the root (Q-TF-6); the README at the root and the views, read in the same pass (`tarNames` with a `moduledoc.Collector`, `zipNames`) |
 | [moduledoc/](../../internal/formats/terraform/moduledoc/moduledoc.go) | A leaf the format and its data port share: the ranking of a README's names at the module's root (`Rank`), the bound and the clean-up of its text (`Text`, `rows.MaxReadmeBytes`), the readers `FromTarGz`, `FromZip`, `FromZipReader`, the archives' `Limits`; the `Collector` that reads the root's README and the views `modules/<name>`, `examples/<name>` below a given root (R-TF-022, Q-TF-88), and their `.tf` files for hclread |
 | [hclread/](../../internal/formats/terraform/hclread/hclread.go) | A leaf on `github.com/hashicorp/hcl/v2`: `Read` turns one directory's `.tf` files into `rows.Interface` (inputs, outputs, `required_version`, skipped files), the guards on the lexed tokens and `DefaultLimits` (Q-TF-90); `IsSource` names the files it reads |
-| [upload.go](../../internal/formats/terraform/upload.go) | The module publish and `Inspect`: `201` with the answer of R-TF-004, `200` for the same bytes, `409` otherwise; the item properties `terraform.*` |
+| [upload.go](../../internal/formats/terraform/upload.go) | The module publish and `Inspect`: `deploy` on the path the first bytes complete (`archiveType`) before the body is spooled (Q-TF-160); `201` with the answer of R-TF-004, `200` for the same bytes, `409` otherwise; the item properties `terraform.*` |
 | [provider_files.go](../../internal/formats/terraform/provider_files.go) | The multipart body of a provider publish: the release's file names, the parts' bounds, the manifest's protocols |
 | [provider_zip.go](../../internal/formats/terraform/provider_zip.go), [h1.go](../../internal/formats/terraform/h1.go) | A provider zip through `untrusted.NewZip` with the bounds measured on hashicorp/aws; the `h1:` hash as Terraform records it |
 | [sums.go](../../internal/formats/terraform/sums.go) | `SHA256SUMS` rendered from Quader's digests; the check of a publisher's `SHA256SUMS` (Q-TF-28) |
-| [provider_upload.go](../../internal/formats/terraform/provider_upload.go) | The provider publish: the checks in their order, the signature, the lead and its `Companions`, the answer |
+| [provider_upload.go](../../internal/formats/terraform/provider_upload.go) | The provider publish: `deploy` on a stored path before its bytes are kept (Q-TF-160), the checks in their order, the signature, the lead and its `Companions`, the answer |
 | [handlers.go](../../internal/formats/terraform/handlers.go) | Discovery, the module version list, the download answer and the archive; the ETag of a document |
 | [provider_handlers.go](../../internal/formats/terraform/provider_handlers.go), [provider_docs.go](../../internal/formats/terraform/provider_docs.go) | The provider version list, the download answer with its three granted URLs and the signing key, the provider files, `signing-key.asc` |
 | [hooks.go](../../internal/formats/terraform/hooks.go) | `OnCommit` (a module's or a provider's generic version with its `attributes`, a companion's link, the format's rows, `package.published`), `OnItemsRemoved` (the tombstone of each version a file belongs to, and the rows' deletion at a delete), `OnItemsRestored` (the tombstone cleared; a restored provider version signed with the keys that sign now by `signRestored`, or, when its live files do not prove it, `terraform-reindex` queued by `Store.QueueReindex`) |
@@ -299,12 +299,13 @@ GET /api/v1/projects/{projectKey}/repositories/{repoKey}/terraform/signing-keys
 `providerUpload` of [provider_upload.go](../../internal/formats/terraform/provider_upload.go), in this order; the first that fails
 answers and nothing is stored:
 
-1. The path's provider address and version (`422 terraform_invalid_name`, `terraform_invalid_version`), the multipart boundary.
-2. The parts: each file name against the release's names, each zip spooled and inspected under `providerZipLimits`
+1. The path's provider address and version (`422 terraform_invalid_name`, `terraform_invalid_version`), the multipart boundary, and
+   `deploy` on the paths of Quader's `SHA256SUMS` and signature.
+2. The parts: each file name against the release's names, `deploy` on the stored path of a zip or the documentation, each zip spooled and inspected under `providerZipLimits`
    (`422 terraform_invalid_archive`, `413`); the documentation's archive, when sent, spooled and read by `providerdocs.Read`
    (`422 terraform_invalid_docs`, `413`).
 3. The publisher's `SHA256SUMS` against the uploaded files (`422 terraform_checksums_mismatch`).
-4. `deploy` on every stored path, ownership of the name, the tombstone (`409 terraform_version_deleted`), the stored version (`200` for
+4. `deploy` on the publisher's manifest, `SHA256SUMS` and signature where they were sent, ownership of the name, the tombstone (`409 terraform_version_deleted`), the stored version (`200` for
    the same zips and the same documentation's SHA-256, `409 terraform_version_exists` otherwise).
 5. `SHA256SUMS` rendered and signed (`409 conflict` without a primary key).
 6. `Commit` of the lead zip with `CreateOnly` and the companions: the other zips, Quader's `SHA256SUMS` and `.sig` (`Generated`), the
