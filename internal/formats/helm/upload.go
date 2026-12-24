@@ -110,13 +110,19 @@ var _ formats.RawDeployer = (*Format)(nil)
 // upload (R-HELM-011). The archive is read and checked as an upload's, and the path must be the canonical one of the version its
 // Chart.yaml names: any other answers 400 invalid_chart naming the path the archive belongs at, in the detail and in the problem's
 // canonicalPath, which the screen's upload follows once (Q-HELM-36). A PUT of `<archive>.prov` is the upload of a provenance file beside
-// a held archive (R-HELM-023).
+// a held archive (R-HELM-023). A path that names a chart and a version is decided before the body is taken, on the coordinate publish
+// decides again (Q-HELM-80).
 func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared formats.Digests) (formats.Deployed, error) {
 	if a, ok := provOf(rq.Path.Path); ok && !rq.Path.Folder {
 		return f.rawDeployProv(ctx, rq, a)
 	}
 	if rq.Path.Folder {
 		return formats.Deployed{}, invalidChart("A Helm repository takes a chart archive through /files/ at charts/<name>/<name>-<version>.tgz, not a folder.")
+	}
+	if a, ok := archiveOf(rq.Path.Path); ok {
+		if err := rq.Host.Authorize(ctx, rq, a.deployAt(rq.Path.Path)); err != nil {
+			return formats.Deployed{}, err
+		}
 	}
 	sp, err := rq.Host.Ingest().Spool(ctx, rq, rq.Body, formats.IngestOptions{Expect: declared, MediaType: mediaArchive, Length: rq.ContentLength})
 	if err != nil {

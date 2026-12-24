@@ -208,8 +208,12 @@ func discard(part io.Reader, rest *int64) error {
 }
 
 // rawDeployProv is PUT /files/…/charts/<name>/<archive>.prov (R-HELM-011): a provenance file beside a held archive, with the checks of
-// POST api/prov; the path must be the one of the archive the file signs.
+// POST api/prov; the path must be the one of the archive the file signs, and is decided before the body is taken (Q-HELM-80).
 func (f *Format) rawDeployProv(ctx context.Context, rq *formats.Request, a archive) (formats.Deployed, error) {
+	target := a.deployAt(rq.Path.Path)
+	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+		return formats.Deployed{}, err
+	}
 	sp, err := spoolProv(ctx, rq, rq.Body, rq.ContentLength)
 	if err != nil {
 		return formats.Deployed{}, err
@@ -220,10 +224,6 @@ func (f *Format) rawDeployProv(ctx context.Context, rq *formats.Request, a archi
 	}
 	if pf.Archive != a.file {
 		return formats.Deployed{}, invalidProvenance("The provenance file signs " + pf.Archive + "; deploy it beside that archive.")
-	}
-	target := formats.Target{Package: a.name, Version: canonical(a.version), Path: rq.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
-	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
-		return formats.Deployed{}, err
 	}
 	if err := f.publishProv(ctx, rq, sp, pf, target); err != nil {
 		return formats.Deployed{}, err

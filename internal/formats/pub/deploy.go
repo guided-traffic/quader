@@ -6,6 +6,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/pub/archive"
+	"github.com/guided-traffic/quader/internal/formats/pub/pubver"
 )
 
 var (
@@ -17,10 +18,23 @@ var (
 // (R-PUB-011, Q-PUB-15). An archive names its package and version in its pubspec, so the body is read and checked as an upload's, and the
 // path must be the one of the pubspec read: any other path, a folder's included, answers 422 content_refused naming the path the archive
 // belongs at, in the detail and in the problem's canonicalPath, which the screen's upload follows once. Then the publish runs every check
-// of R-PUB-009 and R-PUB-010; a repeat of the same bytes is no change.
+// of R-PUB-009 and R-PUB-010; a repeat of the same bytes is no change. A path that names a package and a version is decided before the
+// body is taken, on the coordinate publish decides again: the version in its canonical form (Q-PUB-100).
 func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared formats.Digests) (formats.Deployed, error) {
 	if rq.ContentLength > archive.MaxArchiveBytes {
 		return formats.Deployed{}, tooLarge()
+	}
+	if name, version, ok := parseArchivePath(rq.Path.Path); ok && !rq.Path.Folder {
+		v, err := pubver.Parse(version)
+		if err != nil {
+			return formats.Deployed{}, err
+		}
+		target := formats.Target{
+			Package: name, Version: v.Canonical(), Path: archivePath(name, v.Canonical()), Actions: []formats.Action{formats.ActionDeploy},
+		}
+		if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+			return formats.Deployed{}, err
+		}
 	}
 	sp, err := rq.Host.Ingest().Spool(ctx, rq, &capped{r: rq.Body, left: archive.MaxArchiveBytes},
 		formats.IngestOptions{Expect: declared, MediaType: mediaArchive, Length: rq.ContentLength})

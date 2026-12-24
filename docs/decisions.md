@@ -20207,10 +20207,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-64 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+65 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 64 questions</summary>
+<summary>Q-GEMS: 65 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20278,6 +20278,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-66](spec/formats/rubygems.md#q-gems-66--a-nil-among-the-e-mail-addresses-keeps-its-place) | A nil among the e-mail addresses keeps its place | Decided by the development agent on 2026-12-24 (package SRF-GEMREFUSED-1) | (a) In `email` the nil keeps its place; in `authors` and `licenses` it is left out; in `cert_chain` it refuses the gem | — |
 | [Q-GEMS-67](spec/formats/rubygems.md#q-gems-67--one-cr-lf-may-end-a-gem) | One CR LF may end a gem | Decided by the development agent on 2026-12-24 (package SRF-GEMREFUSED-1) | (a) Exactly CR LF as the file's last two bytes, for a gem alone | — |
 | [Q-GEMS-68](spec/formats/rubygems.md#q-gems-68--a-genuine-signature-over-sha-1-is-a-weak-algorithm-not-an-invalid-signature) | A genuine signature over SHA-1 is a weak algorithm, not an invalid signature | Decided by the development agent on 2026-12-24 in building package SRF-GEMSHA1-1 | (a) `unsupported`, `weak_algorithm`: recognised by a second try over SHA-1, named, never accepted | — |
+| [Q-GEMS-100](spec/formats/rubygems.md#q-gems-100--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken) | A deploy through `/files/` is decided on its path before its body is taken | Decided by the development agent on 2026-12-24 | (a) Decide on the name and the version before the body where the path reads as a gem's, on the coordinate the push decides again | — |
 
 </details>
 
@@ -20718,10 +20719,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-44 questions on [spec/formats/helm.md](spec/formats/helm.md).
+45 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 44 questions</summary>
+<summary>Q-HELM: 45 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20769,6 +20770,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-44](spec/formats/helm.md#q-helm-44--a-narrow-readers-index-is-dated-and-validated-by-what-it-lists) | A narrow reader's index is dated and validated by what it lists | Decided by the development agent on 2026-12-18 | (a). | — |
 | [Q-HELM-45](spec/formats/helm.md#q-helm-45--the-repositories-of-the-three-presets-taken-out-are-removed-by-the-deletion-every-repository-has) | The repositories of the three presets taken out are removed, by the deletion every repository has | Decided by the owner on 2026-12-18 | (a). | — |
 | [Q-HELM-46](spec/formats/helm.md#q-helm-46--a-file-a-chart-archive-holds-twice-with-the-same-content-counts-once) | A file a chart archive holds twice with the same content counts once | Decided by the development agent on 2026-12-24 | (a) An equal copy counts once, on both walks of the chart reader; every other format keeps its refusal | — |
+| [Q-HELM-80](spec/formats/helm.md#q-helm-80--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken) | A deploy through `/files/` is decided on its path before its body is taken | Decided by the development agent on 2026-12-24 | (a) Decide on the chart, the canonical version and the path before the body where the path names them, on the coordinate the publish decides again | — |
 
 </details>
 
@@ -22159,10 +22161,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-62 questions on [spec/formats/pub.md](spec/formats/pub.md).
+63 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 62 questions</summary>
+<summary>Q-PUB: 63 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22228,15 +22230,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-62](spec/formats/pub.md#q-pub-62--a-remote-stores-an-archive-only-when-quader-read-it-to-its-end) | A remote stores an archive only when Quader read it to its end | Decided by the development agent on 2026-12-24 (package SRF-PUBWALK-1) | (a) Read to the end, or not stored; the pubspec's content alone may be refused, and such an archive keeps `pub.unread` | — |
 | [Q-PUB-63](spec/formats/pub.md#q-pub-63--a-refusal-of-an-upstreams-archive-is-named-as-quaders) | A refusal of an upstream's archive is named as Quader's | Decided by the development agent on 2026-12-24 (package SRF-PUBWALK-1) | (a) `502 content_refused` for a rule, `502 upstream_item_too_large` for a bound, the sentence begins with Quader's refusal | — |
 | [Q-PUB-64](spec/formats/pub.md#q-pub-64--the-compression-ratio-of-a-package-archive-is-the-archives-not-a-files) | The compression ratio of a package archive is the archive's, not a file's | Decided by the development agent on 2026-12-24 (package SRF-PUBRATIO-1) | (a) 100:1 over the whole archive read so far, beyond 128 KiB | — |
+| [Q-PUB-100](spec/formats/pub.md#q-pub-100--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken) | A deploy through `/files/` is decided on its path before its body is taken | Decided by the development agent on 2026-12-24 | (a) Decide on the name and the canonical version before the body where the path names them, on the coordinate the publish decides again | — |
 
 </details>
 
 ### Q-PYPI
 
-50 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+51 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 50 questions</summary>
+<summary>Q-PYPI: 51 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22290,6 +22293,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-70](spec/formats/pypi.md#q-pypi-70--a-remotes-screen-renews-the-projects-page-it-shows-the-yank-from) | A remote's screen renews the project's page it shows the yank from | Decided by the owner on 2026-12-15, "(b) Ansicht lädt nach", answering the gap of a remote whose screens showed the yank of the project's page as last filled (H-3698, closed by this decision) | (b) A view of a stale page refills it in the background and shows the new state in place (chosen by the owner) | [ADR-595](#adr-595--a-pypi-remote-records-its-upstreams-yank-on-its-version-rows-at-each-fill) |
 | [Q-PYPI-110](spec/formats/pypi.md#q-pypi-110--everything-of-an-uploads-body-but-the-file-counts-against-the-forms-16-mib) | Everything of an upload's body but the file counts against the form's 16 MiB | Decided by the development agent on 2026-12-24 | (a) The reader under the form's parser counts every byte that is not the file's own against the 16 MiB the form has, at most 64 KiB of them before a part's content | — |
 | [Q-PYPI-111](spec/formats/pypi.md#q-pypi-111--an-upload-is-decided-before-its-file-when-the-form-names-it-first) | An upload is decided before its file when the form names it first | Decided by the development agent on 2026-12-24 | (a) Decide when `content` begins, if the form has named the action, the protocol, the name and the version by then; else after the file | — |
+| [Q-PYPI-112](spec/formats/pypi.md#q-pypi-112--a-deploy-through-files-is-decided-on-its-file-name-before-its-body-is-taken) | A deploy through `/files/` is decided on its file name before its body is taken | Decided by the development agent on 2026-12-24 | (a) The gate of [Q-PYPI-111](spec/formats/pypi.md#q-pypi-111--an-upload-is-decided-before-its-file-when-the-form-names-it-first) decides on the parsed name before the body | — |
 
 </details>
 

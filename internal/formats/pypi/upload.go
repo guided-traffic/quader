@@ -165,7 +165,8 @@ var _ formats.RawDeployer = (*Format)(nil)
 // RawDeploy implements [formats.RawDeployer]: PUT /files/<project>/<pypi repository>/<path> of a file whose name is a wheel's or a
 // source distribution's is the format's upload (R-PYPI-011). The file name is the last segment of the path; what the form would say
 // comes from the name and the metadata, the digest is the one the spool computes (and the one the client announced in Repr-Digest,
-// which the spool checks), and the file is stored at its canonical path whatever path the PUT named.
+// which the spool checks), and the file is stored at its canonical path whatever path the PUT named. The name says all the upload is
+// decided on, so it is decided before the body is taken (Q-PYPI-112).
 func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared formats.Digests) (formats.Deployed, error) {
 	name := path.Base(rq.Path.Path)
 	file, err := dist.Parse(name)
@@ -173,6 +174,10 @@ func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared fo
 		return formats.Deployed{}, errs.E(errs.Invalid, errs.CodeInvalidFilename,
 			"A PyPI repository takes a wheel (.whl) or a source distribution (.tar.gz, .zip) through /files/, named as the packaging "+
 				"standards name it; "+quote(name)+" is neither.")
+	}
+	var g gate
+	if _, err := g.decide(ctx, rq, file, name, false); err != nil {
+		return formats.Deployed{}, err
 	}
 	sp, err := rq.Host.Ingest().Spool(ctx, rq, rq.Body, formats.IngestOptions{Expect: declared, MediaType: mediaDistribution, Length: rq.ContentLength})
 	if err != nil {
@@ -182,6 +187,7 @@ func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared fo
 	if err != nil {
 		return formats.Deployed{}, err
 	}
+	in.gate = g
 	created, err := f.publish(ctx, rq, in)
 	if err != nil {
 		return formats.Deployed{}, err

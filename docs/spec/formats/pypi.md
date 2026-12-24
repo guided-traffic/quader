@@ -459,17 +459,19 @@ Acceptance criteria:
 Priority: **P1** · Covers: PKG-PYPI-008
 
 Status: **Built** (PY-2, PY-7): `RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/pypi/upload.go); unit
-`TestR_PYPI_011_ADeployThroughFilesIsTheUpload`, integration `TestR_PYPI_011_ADeployThroughFiles`. The screen's **Upload package**:
-[pypi-api.ts](../../../web/src/app/api/pypi-api.ts) and [pypi-upload-dialog.ts](../../../web/src/app/features/repositories/content/pypi-upload-dialog.ts),
-web units `pypi-api.spec.ts` and `pypi-upload-dialog.spec.ts`; the render seed uploads its project so (`web/e2e/renders/pypi.ts`). The
-result links the project, not the version: the version's normal form may differ from the file name's (`1.17.0` is `1.17`).
+`TestR_PYPI_011_ADeployThroughFilesIsTheUpload`, `TestR_PYPI_011_ADeployIsDecidedBeforeItsBodyIsKept`, integration
+`TestR_PYPI_011_ADeployThroughFiles`. The screen's **Upload package**: [pypi-api.ts](../../../web/src/app/api/pypi-api.ts) and
+[pypi-upload-dialog.ts](../../../web/src/app/features/repositories/content/pypi-upload-dialog.ts), web units `pypi-api.spec.ts` and
+`pypi-upload-dialog.spec.ts`; the render seed uploads its project so (`web/e2e/renders/pypi.ts`). The result links the project, not the
+version: the version's normal form may differ from the file name's (`1.17.0` is `1.17`).
 
 - **The screen** uploads through `/files/` (`ScreenPublisher` of a `RawDeployer`, R-NPM-036's mechanism, Q-PYPI-25): **Upload** on a
   local repository's page takes a `.whl` or `.tar.gz` and puts it below the repository's `/files/` address, which runs the deploy below.
 - **A `PUT` through `/files/`** of a file whose name is a wheel's or an sdist's becomes the format's upload (`RawDeployer`, R-NPM-036's
   mechanism): the form's fields are taken from the file's own name and metadata, the digest is Quader's, and the file is stored at its
   canonical path whatever path the `PUT` named; the answer is `/files/`'s `201` with that path in `Location`. Any other name answers
-  `400 invalid_filename`.
+  `400 invalid_filename`. The name says the project and the version, so whether the caller may publish them is decided before the body
+  is taken ([Q-PYPI-112](#q-pypi-112--a-deploy-through-files-is-decided-on-its-file-name-before-its-body-is-taken)).
 
 Acceptance criteria:
 
@@ -2061,6 +2063,26 @@ Context: the whole file was taken before Quader asked whether the caller may pub
 before. The digests, the archive and the attestations' content are checked after the file.
 
 **Applied in the spec:** R-PYPI-009.
+
+### Q-PYPI-112 · A deploy through `/files/` is decided on its file name before its body is taken
+
+Status: **Decided by the development agent on 2026-12-24** (package SRI-RAWDEPLOY-1, SR-310) — selected from the options below; it stands
+until the owner objects.
+
+**Built:** `RawDeploy` of [upload.go](../../../internal/formats/pypi/upload.go).
+
+Context: a deploy was spooled and read whole before Quader asked whether the caller may publish the project, though the file's name says it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The gate of [Q-PYPI-111](#q-pypi-111--an-upload-is-decided-before-its-file-when-the-form-names-it-first) decides on the parsed name before the body (chosen) | The same decision on the same paths, taken once; the ownership too | None found |
+| (b) Decide for every format in the dispatcher, on what the path classifies as | One place | A format that writes a version otherwise in its path than in its rows would be asked twice for two coordinates, and PyPI's screen sends a bare file name that classifies as nothing |
+| (c) Decide after the archive is read, as before | No code | Who may not publish learns it after the whole upload |
+
+**Choice:** (a). The paths are those the file is stored at, not the one the `PUT` named. The archive is checked after it is read, and the
+commit checks the ownership again, as before. It is an earlier refusal, not a bound on what a caller may send.
+
+**Applied in the spec:** R-PYPI-011.
 
 ## What this does not cover
 

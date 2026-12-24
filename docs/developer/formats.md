@@ -1178,6 +1178,10 @@ and writes its row there.
    It refuses a name of more than 1,024 bytes, the longest a claim holds (Q-REPO-746); `TestR_REPO_023_NoFormatsNameIsLongerThanAClaim`
    ([name_length_test.go](../../internal/formats/all/name_length_test.go)) asks every format and fails until one of its `nameShapes` is a name of the new one.
    A route of kind `Upload` must not accept a write to a path that `Classify` marks computed (`Register` refuses it, R-ARCH-012); a change of rows that no client uploaded, such as a dist-tag, is an `Admin` route.
+   A `RawDeployer` whose path (or file name) names the package and the version asks `Host.Authorize` on them before it spools the body, with
+   the very target its publish asks later: the package as the archive writes it, the version in the format's canonical form, the path the
+   file is stored at. The host then records the coordinate once. A path that names no package is read first, since the answer names the
+   canonical path. One unit case holds it: a refusing `Allow`, and `Host.SpooledBytes()` is 0 (Q-HELM-80).
    A format whose versions declare a runtime (a range of a language runtime, a target framework, a required tool version) writes it where
    the version's facts are written: an extractor `Runtimes` and its `RuntimeSource` in `internal/formatdata/<id>` with one unit case,
    `runtimes.Put` beside `dependents.Put`, its entry in `runtimeSources()` of [wire_remote_describe.go](../../internal/app/wire_remote_describe.go), and its row in

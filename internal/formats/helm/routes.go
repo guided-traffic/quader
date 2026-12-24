@@ -220,6 +220,11 @@ func archiveOf(p string) (archive, bool) {
 	return parseArchive(name, file)
 }
 
+// deployAt is the coordinate of a deploy of the archive, or of its provenance file, at the path p.
+func (a archive) deployAt(p string) formats.Target {
+	return formats.Target{Package: a.name, Version: canonical(a.version), Path: p, Actions: []formats.Action{formats.ActionDeploy}}
+}
+
 // provOf reads the canonical path of a provenance file and returns the archive it belongs to.
 func provOf(p string) (archive, bool) {
 	a, ok := strings.CutSuffix(p, suffixProvenance)

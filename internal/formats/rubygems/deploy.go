@@ -5,6 +5,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 )
 
 var _ formats.RawDeployer = (*Format)(nil)
@@ -12,10 +13,17 @@ var _ formats.RawDeployer = (*Format)(nil)
 // RawDeploy implements [formats.RawDeployer]: PUT /files/<project>/<repository>/gems/<full>.gem is a push (R-GEMS-011, Q-GEMS-15). A
 // .gem describes itself, so the file is read and checked as a push's, and the path must be the one of the specification read: any other
 // answers 422 rubygems_deploy_path naming the expected path, in the detail and in the problem's canonicalPath, which the screen's upload
-// follows once. A deploy keeps no attestations.
+// follows once. A path that names a gem is decided before the body is taken, on the coordinate publish decides again (Q-GEMS-100). A
+// deploy keeps no attestations.
 func (f *Format) RawDeploy(ctx context.Context, rq *formats.Request, declared formats.Digests) (formats.Deployed, error) {
 	if rq.Path.Folder {
 		return formats.Deployed{}, deployPath("A RubyGems repository takes a .gem through /files/ at gems/<name>-<version>[-<platform>].gem, not a folder.", "")
+	}
+	if r, ok := names.ParseGemPath(rq.Path.Path); ok {
+		target := formats.Target{Package: r.Name, Version: r.Version.String(), Path: rq.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
+		if err := rq.Host.Authorize(ctx, rq, target); err != nil {
+			return formats.Deployed{}, mayNotDeploy(err, rq.Repo.Name)
+		}
 	}
 	sp, err := rq.Host.Ingest().Spool(ctx, rq, rq.Body, formats.IngestOptions{Expect: declared, MediaType: mediaGem, Length: rq.ContentLength})
 	if err != nil {

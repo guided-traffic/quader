@@ -481,14 +481,17 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-PUB-014
 
 Status: **Built** (PUB-5: [deploy.go](../../../internal/formats/pub/deploy.go); unit `TestR_PUB_011_ADeployIsTakenAtTheArchivesOwnPathOnly`
-over the test host; integration `publocal`, `TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`; PUB-10: the screen's upload,
+and `TestR_PUB_011_ADeployIsDecidedBeforeItsBodyIsKept` over the test host; integration `publocal`,
+`TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`; PUB-10: the screen's upload,
 [pub-api.ts](../../../web/src/app/api/pub-api.ts) and
 [pub-upload-dialog.ts](../../../web/src/app/features/repositories/content/pub-upload-dialog.ts), web unit of both).
 
 - A deploy by path (`RawDeployer`, `PUT /files/<p>/<r>/<path>`) is taken at `packages/<name>/versions/<version>.tar.gz` only, the path
   of the pubspec's name and of its version's canonical form (Q-PUB-61); any other path, a folder's included, is `422 content_refused`
   naming the archive's path in the detail and in the problem's `canonicalPath` (Q-PUB-15). It runs R-PUB-009's checks and R-PUB-010's
-  once-rule; a repeat of the same bytes is no change.
+  once-rule; a repeat of the same bytes is no change. A path that names a package and a version is decided on them, the version in its
+  canonical form, before the body is taken; any other after the archive is read
+  ([Q-PUB-100](#q-pub-100--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken)).
 - The screen's upload (`ScreenPublisher`) sends the archive to the repository's `/files/` address, at the path the name and the version of
   its `pubspec.yaml` give, which the browser reads from the archive; it follows a refusal's `canonicalPath` once, which is also the way of
   an archive the browser could not read and of a version written with a leading zero. The deploy runs the same checks.
@@ -2145,6 +2148,28 @@ the CHANGELOG and the license, keeps the ratio of an entry. Measured once on 202
 80 were refused before, all for this, and none is now. The nearest is `flutter_pdfview` 1.0.0+11, which reaches 67.6:1 while its PDF is
 read. What stays refused is H-5026. With `dart pub` 3.14.4 `flutter_pdfview` 1.3.2 and `flutter_soloud` 1.0.0 install through a remote of
 pub.dev, and the first from a local it was uploaded to [V-run, 2026-12-24]. **Applied in the spec:** R-PUB-004, R-PUB-016.
+
+### Q-PUB-100 · A deploy through `/files/` is decided on its path before its body is taken
+
+Status: **Decided by the development agent on 2026-12-24** (package SRI-RAWDEPLOY-1, SR-310) — selected from the options below; it stands
+until the owner objects.
+
+**Built:** `RawDeploy` of [deploy.go](../../../internal/formats/pub/deploy.go).
+
+Context: a deploy, up to 100 MiB, was spooled and read whole before Quader asked whether the caller may publish the package its path names.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Decide on the name and the canonical version before the body where the path names them, on the coordinate the publish decides again (chosen) | A refusal costs no upload; the decision is recorded once | A path that names no package keeps the late refusal |
+| (b) Decide for every format in the dispatcher, on what the path classifies as | One place | A format that writes a version otherwise in its path than in its rows would be asked twice for two coordinates, and PyPI's screen sends a bare file name that classifies as nothing |
+| (c) Decide after the archive is read, as before | No code | Who may not publish learns it after the whole upload |
+
+**Choice:** (a). It is an earlier refusal, not a bound on what a caller may send: a path that names no package still has its body read,
+because the answer names the path the archive belongs at; so has the client's upload. What the archive itself says is checked after the read
+as before, the ownership included. A path that writes the version otherwise is decided on the canonical path, the one the archive belongs
+at.
+
+**Applied in the spec:** R-PUB-011.
 
 ## What this does not cover
 

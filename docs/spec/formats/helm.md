@@ -424,8 +424,9 @@ Acceptance criteria:
 Priority: **P1** · Covers: PKG-HELM-004
 
 Status: **Built** (HELM-2: `RawDeploy` and `ScreenPublish` of [upload.go](../../../internal/formats/helm/upload.go); unit
-`TestR_HELM_011_ADeployThroughFilesIsTheUpload`, integration `TestR_HELM_010_AVersionIsPublishedOnce`; HELM-3: a `PUT` of a `.prov`, unit
-`TestR_HELM_023_R_HELM_008_AProvenanceFile`; HELM-8: the answer's `canonicalPath` (Q-HELM-36), the screen's **Upload chart**
+`TestR_HELM_011_ADeployThroughFilesIsTheUpload`, `TestR_HELM_011_ADeployIsDecidedBeforeItsBodyIsKept`, integration
+`TestR_HELM_010_AVersionIsPublishedOnce`; HELM-3: a `PUT` of a `.prov`, unit `TestR_HELM_023_R_HELM_008_AProvenanceFile`; HELM-8: the
+answer's `canonicalPath` (Q-HELM-36), the screen's **Upload chart**
 ([helm-upload-dialog.ts](../../../web/src/app/features/repositories/content/helm-upload-dialog.ts), `HelmApi` of
 [helm-api.ts](../../../web/src/app/api/helm-api.ts)), web unit `helm-api.spec.ts`, `helm-upload-dialog.spec.ts` and
 `repository-content.spec.ts`, the render `repository-helm-upload`).
@@ -433,6 +434,9 @@ Status: **Built** (HELM-2: `RawDeploy` and `ScreenPublish` of [upload.go](../../
 - `PUT /files/<p>/<r>/charts/<name>/<archive>` (`RawDeployer`, R-STOR-007) runs the checks of R-HELM-009; a `PUT` of `<archive>.prov`
   beside a held archive runs R-HELM-023's. A `PUT` to any other path answers `400 invalid_chart` with the path the archive belongs at,
   in the sentence and as the problem's member `canonicalPath`.
+- **The order** ([Q-HELM-80](#q-helm-80--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken)): a path
+  that names a chart and a version is decided on them before the body is taken, a provenance file's too; what the archive says is checked
+  after it is read. A path that names no chart has its archive read first, since the answer names where it belongs.
 - The screen's upload (`ScreenPublisher`, Q-HELM-36): **Upload chart** in the repository's toolbar, for a reader who may deploy, takes an
   archive and optionally its `.prov`. The browser reads the name and version of the archive's `Chart.yaml` and puts the archive at its
   canonical path, then the `.prov` beside it; an archive it cannot read goes to `chart.tgz`, and the server's `canonicalPath` sends it
@@ -1716,6 +1720,28 @@ An upload's walk takes 3.1 ms a chart instead of 2.5 ms, the mean of the 216 [V,
 values and takes 1.3 ms as before.
 
 **Applied in the spec:** R-HELM-005; [oci.md](oci.md) R-OCI-042; [architecture.md](../architecture.md) R-ARCH-028.
+
+### Q-HELM-80 · A deploy through `/files/` is decided on its path before its body is taken
+
+Status: **Decided by the development agent on 2026-12-24** (package SRI-RAWDEPLOY-1, SR-310) — selected from the options below; it stands
+until the owner objects.
+
+**Built:** `RawDeploy` of [upload.go](../../../internal/formats/helm/upload.go), `rawDeployProv` of
+[upload_prov.go](../../../internal/formats/helm/upload_prov.go).
+
+Context: an archive and a provenance file were taken and read before Quader asked whether the caller may publish the chart their path names.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Decide on the chart, the canonical version and the path before the body where the path names them, on the coordinate the publish decides again (chosen) | A refusal costs no upload; the decision is recorded once | A path that names no chart keeps the late refusal |
+| (b) Decide for every format in the dispatcher, on what the path classifies as | One place | A format that writes a version otherwise in its path than in its rows would be asked twice for two coordinates, and PyPI's screen sends a bare file name that classifies as nothing |
+| (c) Decide after the archive is read, as before | No code | Who may not publish learns it after the whole upload |
+
+**Choice:** (a). It is an earlier refusal, not a bound on what a caller may send: a path that names no chart still has its body read,
+because the answer names the path the archive belongs at; so has `POST api/charts`. What the archive itself says is checked after the read
+as before, the ownership included.
+
+**Applied in the spec:** R-HELM-011.
 
 ## What this does not cover
 

@@ -525,7 +525,8 @@ Acceptance criteria:
 ### R-GEMS-011 · Deploy by path and the screen's upload
 Priority: **P2** · Covers: PKG-GEMS-007
 
-Status: **Built** (GEMS-4): [deploy.go](../../../internal/formats/rubygems/deploy.go); integration `rubygemslocal`. GEMS-10: the screen's
+Status: **Built** (GEMS-4): [deploy.go](../../../internal/formats/rubygems/deploy.go); unit
+`TestR_GEMS_011_ADeployIsDecidedBeforeItsBodyIsKept`; integration `rubygemslocal`. GEMS-10: the screen's
 dialog, [rubygems-upload-dialog.ts](../../../web/src/app/features/repositories/content/rubygems-upload-dialog.ts), and its upload,
 [rubygems-api.ts](../../../web/src/app/api/rubygems-api.ts), which reads the name, the version and the platform from the `.gem`'s
 `metadata.gz` to address the deploy; web unit `rubygems-api.spec.ts`, `rubygems-upload-dialog.spec.ts`.
@@ -533,8 +534,9 @@ dialog, [rubygems-upload-dialog.ts](../../../web/src/app/features/repositories/c
 A `.gem` is self-describing, so the format implements `RawDeployer` and `ScreenPublisher` (Q-GEMS-15): a `PUT` to the repository's
 `/files/` address and an upload on the screen run R-GEMS-009's checks and write the same rows. The path must be `gems/<full>.gem` of the
 specification read; any other path answers `422 rubygems_deploy_path` naming the expected one in `canonicalPath`, which the screen follows
-once. The catalogue's "stored but invisible" file elsewhere does not
-exist: a repository holds only gems the index lists.
+once. A path that names a gem is decided on its name and version before the body is taken, any other after the `.gem` is read
+([Q-GEMS-100](#q-gems-100--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken)). The catalogue's "stored but invisible"
+file elsewhere does not exist: a repository holds only gems the index lists.
 
 Acceptance criteria:
 
@@ -2270,6 +2272,28 @@ sample is 590 signed gems of rubygems.org, one release per upload year of about 
 The one gem left `invalid` carries signatures its certificate's key did not make. SHA-512 and an entry signed without the second hash
 are not tried, since none of the 590 is signed so. A verdict stored before is not rewritten. **Applied in the spec:** R-GEMS-027,
 [signatures.md](../signatures.md) R-SIG-006.
+
+### Q-GEMS-100 · A deploy through `/files/` is decided on its path before its body is taken
+
+Status: **Decided by the development agent on 2026-12-24** (package SRI-RAWDEPLOY-1, SR-310) — selected from the options below; it stands
+until the owner objects.
+
+**Built:** `RawDeploy` of [deploy.go](../../../internal/formats/rubygems/deploy.go).
+
+Context: a deploy was spooled and read whole before Quader asked whether the caller may publish the gem its path names.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Decide on the name and the version before the body where the path reads as a gem's, on the coordinate the push decides again (chosen) | A refusal costs no upload and says a push's words; the decision is recorded once | A path that names no gem keeps the late refusal |
+| (b) Decide for every format in the dispatcher, on what the path classifies as | One place | A format that writes a version otherwise in its path than in its rows would be asked twice for two coordinates, and PyPI's screen sends a bare file name that classifies as nothing |
+| (c) Decide after the archive is read, as before | No code | Who may not publish learns it after the whole upload |
+
+**Choice:** (a). It is an earlier refusal, not a bound on what a caller may send: a path that names no gem still has its body read, because
+the answer names the path the archive belongs at; so has a push. What the archive itself says is checked after the read as before, the
+ownership included. A path never names another gem than the one stored there: a gem whose file name reads as another's is refused
+(R-GEMS-003).
+
+**Applied in the spec:** R-GEMS-011.
 
 ## What this does not cover
 
