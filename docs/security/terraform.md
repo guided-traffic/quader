@@ -234,13 +234,16 @@ sequenceDiagram
 `/.well-known/terraform.json` is the only path the format declares at a host's root (`catalog.Facts.BoundPaths`). It answers only on a
 host whose `host_roots` binds a Terraform repository, with that repository fixed; on any other host it is the `404` problem, so a host
 bound to another format's repository is not opened to it. The document is a `read` of the bound repository, decided like every read.
-An anonymous caller of a repository that is not public gets the document with the service `login.v1` alone where the host offers
+An anonymous caller of a repository that is not public gets there the document with the service `login.v1` alone where the host offers
 Terraform's login, and the `401` challenge where it does not
 ([Q-TF-92](../spec/formats/terraform.md#q-tf-92--an-anonymous-caller-who-may-not-read-the-repository-gets-loginv1-alone)): either way it
 learns nothing about which repository the host serves, only that a login is offered. The route reaches its handler for that caller only
-because it is declared `AnswersAnonymous`, which the format contract allows on a computed `GET` read alone, and the handler asks the
-decision again, so a hidden repository's `404` and a signed-in caller's refusal never reach it
+because it is declared `AnswersAnonymous`, which the format contract allows on a computed `GET` read of a bound path alone, and the
+handler asks the decision again, so a hidden repository's `404` and a signed-in caller's refusal never reach it
 ([ADR-550](../decisions.md#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login)).
+The document is also served below the repository's path, `/api/terraform/<project>/<key>/`, to whoever may read it. An anonymous caller,
+who chooses the name there, hears the `401` before any lookup, for every name alike
+([Q-ARCH-1602](../spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)).
 The service paths it names are the repository's full path, `/api/terraform/<project>/<key>/v1/modules/` and `…/v1/providers/`, which
 every later request is decided on as on the shared host.
 

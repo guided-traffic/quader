@@ -57,8 +57,15 @@ func TestR_TF_004_AModuleIsPublishedAndReadByPath(t *testing.T) {
 	if a := e.get(e.tokC, ".well-known/terraform.json"); a.Status != http.StatusOK || string(a.Body) != strings.TrimSuffix(discovery, "}")+","+login+"}" {
 		t.Errorf("the discovery document by path: %d %s", a.Status, a.Body)
 	}
-	if a := e.get("", ".well-known/terraform.json"); a.Status != http.StatusOK || string(a.Body) != "{"+login+"}" {
-		t.Errorf("an anonymous discovery by path of the private repository: %d %s, want login.v1 alone (Q-TF-92)", a.Status, a.Body)
+	// terraform login asks at the root of the bound host and nowhere else: there an anonymous caller of the private repository gets
+	// login.v1 alone, below the repository's path the challenge of every name (Q-TF-92).
+	if a := e.st.DoAt(e.r.Addr("default"), loginHost, http.MethodGet, "/.well-known/terraform.json", "", nil); a.Status != http.StatusOK || string(a.Body) != "{"+login+"}" {
+		t.Errorf("an anonymous discovery on the default endpoint's host bound to the private repository: %d %s, want login.v1 alone (Q-TF-92)", a.Status, a.Body)
+	}
+	for _, key := range []string{repo, "no-such-registry"} {
+		if a := e.st.Do(e.r, http.MethodGet, "/api/terraform/"+project+"/"+key+"/.well-known/terraform.json", "", nil); a.Status != http.StatusUnauthorized {
+			t.Errorf("an anonymous discovery by path of %s: %d %s, want the challenge (R-TF-002)", key, a.Status, a.Body)
+		}
 	}
 	if a := e.bound(http.MethodGet, "/.well-known/terraform.json", e.tokC); a.Status != http.StatusOK || string(a.Body) != discovery {
 		t.Errorf("the discovery document at the root of the bound host: %d %s", a.Status, a.Body)

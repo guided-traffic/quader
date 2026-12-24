@@ -220,13 +220,14 @@ The write path of Valkey is therefore a denial-of-service boundary. Its exposure
 ## The paths answered without a credential
 
 A format route may carry a constant answer ([Q-ARCH-1500](../spec/architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route),
-[ADR-907](../decisions.md#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up)). Two routes
+[ADR-907](../decisions.md#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up)). Three routes
 declare one:
 
 | Route | Answer | Why the client needs it |
 |---|---|---|
 | `GET`, `HEAD` `/api/hex/<repository>/installs/hex-1.x.csv` | an empty `text/csv` ([Q-REPO-725](../spec/repositories-and-proxy.md#q-repo-725--hex-alone-declares-a-constant-answer)) | Mix's daily check fails without it |
 | `GET`, `HEAD` `/api/vsx/<repository>/api/version` | `{"version":"1.5.0"}` ([Q-VSX-110](../spec/formats/vsx.md#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller)) | ovsx reads it without a credential and, unless it names 1.3.0 or later, puts its token into the URL |
+| `GET`, `HEAD` `/api/cargo/<repository>/me` | `303` to the token page of the endpoint's web interface, `404` on an endpoint that names no page ([Q-ARCH-1602](../spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)) | `cargo login` prints the address, and a person opens it in a browser |
 
 ```mermaid
 flowchart LR
@@ -239,12 +240,18 @@ flowchart LR
 
 | Property | Why it reveals nothing |
 |---|---|
-| The answer is fixed in the binary | `Register` refuses a parameter, a pattern, a class, a handler or a credential on the route; archtest `CheckConstantAnswers` refuses a field that is no constant expression |
+| The answer is fixed in the binary | `Register` refuses a parameter, a pattern, a class, a handler or a credential on the route, and a page that is no address of a screen; archtest `CheckConstantAnswers` refuses a field that is no constant expression |
 | Every repository name gets the same bytes | the dispatcher answers after the match, before the decision and the repository lookup: an existing private, an internal, a public, a hidden and a missing name are alike, and so is the time |
-| No credential is read | the authentication stage skips the route (`Dispatcher.ConstantRoute`, [Q-REPO-723](../spec/repositories-and-proxy.md#q-repo-723--a-constant-answer-reads-no-credential)): a wrong or revoked token gets the same `200`, no token lookup and no failed-login count |
+| No credential is read | the authentication stage skips the route (`Dispatcher.ConstantRoute`, [Q-REPO-723](../spec/repositories-and-proxy.md#q-repo-723--a-constant-answer-reads-no-credential)): a wrong or revoked token gets the same answer, no token lookup and no failed-login count |
 | The fences stay | the endpoint's rate limit applies as to every anonymous caller, keyed by the client address prefix; the access log records the request; an endpoint with `auth.anonymous: false` answers `401` ([Q-REPO-724](../spec/repositories-and-proxy.md#q-repo-724--an-endpoint-that-admits-no-anonymous-request-refuses-the-constant-answer-too)) |
 
-Tests: `TestR_ARCH_008_AConstantAnswerIsTheSameForEveryRepositoryName` and `TestR_ARCH_008_RegisterRefusesAConstantAnswerThatCouldVary`
+Two other kinds of route run without a decision that allowed the caller. One that answers an anonymous caller (`AnswersAnonymous`,
+Terraform's discovery) does so on a bound host alone, where the caller names no repository ([terraform.md](terraform.md#discovery-on-a-bound-host)).
+A client's login (`Identity`, npm and Conan) still tells which names exist
+([H-2720](../spec/identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists)).
+
+Tests: `TestR_ARCH_008_AConstantAnswerIsTheSameForEveryRepositoryName`, `TestR_ARCH_008_AConstantPageIsTheSameForEveryRepositoryName`,
+`TestR_ARCH_008_AnAnonymousAnswerIsGivenOnABoundHostOnly` and `TestR_ARCH_008_RegisterRefusesAConstantAnswerThatCouldVary`
 (`internal/api/dispatch`), `TestR_ARCH_008_AConstantAnswerIsMadeOfConstantExpressions` (`internal/archtest`).
 
 ## What this does not cover
@@ -298,15 +305,15 @@ refuses it.
 ### H-4673 · Behind a Bastion the constant answer is the repository's read
 
 Stage: a Bastion in front of the main installation ([bastion.md](../spec/bastion.md)); subject: Mix's daily `installs/hex-1.x.csv` check
-of a private or internal Hex repository read through it, and ovsx's `api/version` of a VS Code extension repository published to through
-it.
+of a private or internal Hex repository read through it, ovsx's `api/version` of a VS Code extension repository published to through
+it, and the page `cargo login` prints for a Cargo repository read through it.
 
-Live wherever a Bastion serves Hex or VS Code extensions. The Bastion's interface carries no constant routes, so the Bastion decides the
+Live wherever a Bastion serves Hex, VS Code extensions or Cargo. The Bastion's interface carries no constant routes, so the Bastion decides the
 path as a read:
 it answers an anonymous caller `401` itself while the main installation has no public repository (`anonymousReads`,
 [R-BAS-019](../spec/bastion.md#r-bas-019--credentials-at-the-bastion)) and, once it has learned that the anonymous caller is refused,
 answers the challenge from then on ([Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)).
-Mix then prints its warning as before; ovsx puts its token into the URL of its publish
+Mix then prints its warning as before; a browser that opens Cargo's page shows the refusal; ovsx puts its token into the URL of its publish
 ([H-4685](../spec/formats/vsx.md#h-4685--behind-a-bastion-and-on-a-closed-endpoint-ovsx-still-puts-its-token-into-the-url)). No name
 leaks: an existing private and a missing repository get the same `401`.
 

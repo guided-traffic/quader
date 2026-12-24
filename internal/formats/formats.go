@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/http"
 	"reflect"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -1234,7 +1235,7 @@ func checkAdapter(id ID, class string, listed, present bool) error {
 // checkRoutes is the ambiguity check of R-ARCH-010 (kit check 1) and the rules
 // that make a route table servable.
 // routeChecks are the checks of one route that checkRoutes runs in order, each on its own declaration.
-var routeChecks = []func(Descriptor, *Route) error{checkDownloadGrant, checkUploadGrant, checkFilesRoute, checkCoarseCheckExceptions, checkConstant}
+var routeChecks = []func(Descriptor, *Route) error{checkDownloadGrant, checkUploadGrant, checkFilesRoute, checkConstant, checkCoarseCheckExceptions}
 
 func checkRoutes(f Format, d Descriptor) error {
 	routes := f.Routes()
@@ -1313,13 +1314,17 @@ func checkRoutes(f Format, d Descriptor) error {
 
 // checkCoarseCheckExceptions holds the two kinds of route the dispatcher's coarse check lets through to what they may serve: an identity
 // route skips the check, so it serves no content and writes nothing of the repository (ADR-334); a route that answers an anonymous caller
-// sees only a refusal for want of a credential, so it is a computed read whose handler decides the document itself (ADR-550).
+// sees only a refusal for want of a credential, so it is a computed read whose handler decides the document itself (ADR-550), and it is a
+// bound path of the format, the only place the dispatcher lets that caller through (Q-ARCH-1602).
 func checkCoarseCheckExceptions(d Descriptor, r *Route) error {
 	if r.Identity && (r.Action != ActionRead || r.Kind != Volatile) {
 		return fmt.Errorf("%q: identity route %q must have the action read and the kind volatile: it skips the coarse check, so it serves no content and writes nothing of the repository (ADR-334)", d.ID, r.Name)
 	}
 	if r.AnswersAnonymous && (r.Method != http.MethodGet || r.Action != ActionRead || r.Kind != Computed) {
 		return fmt.Errorf("%q: route %q answers an anonymous caller past the coarse check and must be a GET of the kind computed with the action read: its handler decides the document itself (ADR-550)", d.ID, r.Name)
+	}
+	if r.AnswersAnonymous && !slices.Contains(d.BoundPaths, r.Template) {
+		return fmt.Errorf("%q: route %q answers an anonymous caller and its template %q is none of the format's bound paths: below /api/<id>/ the answer would tell which repositories exist (Q-ARCH-1602)", d.ID, r.Name, r.Template)
 	}
 	return nil
 }
@@ -1329,7 +1334,8 @@ func checkCoarseCheckExceptions(d Descriptor, r *Route) error {
 // reads no credential of it, so nothing of the route may depend on the request or on a repository. A GET of the kind Computed with the
 // action read, below /api/<id>/ (the prefix where the stage and the dispatcher share the match); a literal Template that is its one
 // example, matched by the template alone; every class; no handler and no other declaration; a content type and a body of at most
-// MaxConstantBody bytes. That the fields are constant expressions is archtest's check (CheckConstantAnswers).
+// MaxConstantBody bytes, or a page of the web interface. That the fields are constant expressions is archtest's check
+// (CheckConstantAnswers).
 func checkConstant(d Descriptor, r *Route) error {
 	if r.Constant == nil {
 		return nil
@@ -1358,15 +1364,38 @@ func checkConstant(d Descriptor, r *Route) error {
 		return fail("declares a credential or a grant, which the authentication stage never reads on it")
 	case r.Identity || r.AnswersAnonymous || r.Wiki || r.ClientDigest.Checks:
 		return fail("declares a decision of its own, which it never reaches")
-	case strings.TrimSpace(r.Constant.ContentType) == "":
-		return fail("has no content type")
-	case len(r.Constant.Body) > MaxConstantBody:
-		return fail(fmt.Sprintf("has a body of %d bytes, more than %d", len(r.Constant.Body), MaxConstantBody))
 	}
-	if _, _, err := mime.ParseMediaType(r.Constant.ContentType); err != nil {
-		return fail("has the content type " + strconv.Quote(r.Constant.ContentType) + ", which is no media type")
+	if why := constantFault(r.Constant); why != "" {
+		return fail(why)
 	}
 	return nil
+}
+
+// constantPage is the address of a screen below the web interface's locale: segments of lower-case letters, digits and hyphens, so a
+// constant names a screen and neither another host nor a query.
+var constantPage = regexp.MustCompile(`^[a-z0-9-]+(/[a-z0-9-]+)*$`)
+
+// constantFault says what is wrong with the answer itself, "" for nothing: it is a page of the web interface or a body with its type.
+func constantFault(c *ConstantAnswer) string {
+	if c.Page != "" {
+		switch {
+		case c.Body != "" || c.ContentType != "":
+			return "names a page and a body: it is one of the two"
+		case !constantPage.MatchString(c.Page):
+			return "names the page " + strconv.Quote(c.Page) + ", which is no address of a screen (segments of a-z, 0-9 and -)"
+		}
+		return ""
+	}
+	switch {
+	case strings.TrimSpace(c.ContentType) == "":
+		return "has no content type"
+	case len(c.Body) > MaxConstantBody:
+		return fmt.Sprintf("has a body of %d bytes, more than %d", len(c.Body), MaxConstantBody)
+	}
+	if _, _, err := mime.ParseMediaType(c.ContentType); err != nil {
+		return "has the content type " + strconv.Quote(c.ContentType) + ", which is no media type"
+	}
+	return ""
 }
 
 // routesBasePath is the protocol base path a format with routes has: /api/<id>/{project}/{key}/, the registry root's for the format

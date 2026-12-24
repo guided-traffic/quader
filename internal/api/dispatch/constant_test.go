@@ -2,6 +2,7 @@ package dispatch
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -137,6 +138,65 @@ func TestR_ARCH_008_AConstantAnswerIsTheSameForEveryRepositoryName(t *testing.T)
 	})
 }
 
+// TestR_ARCH_008_AConstantPageIsTheSameForEveryRepositoryName: a constant that names a page of the web interface redirects a private
+// repository's address, a missing one's, another format's and a disabled one's alike to that page on the web interface of the request's
+// endpoint, before anything is decided or looked up; where the endpoint names no page (Q-EP-112) each of them is the same 404 of the
+// format (Q-ARCH-1602). Unit: in-memory requests, no body.
+func TestR_ARCH_008_AConstantPageIsTheSameForEveryRepositoryName(t *testing.T) {
+	private, other, disabled := qr("r-private"), qr("r-npm"), qr("r-off")
+	repos := &fakeRepos{byKey: map[qname.Repo]repository.Repository{
+		private:  {ID: "1", Name: private, Class: repository.Local, Format: "disco"},
+		other:    {ID: "2", Name: other, Class: repository.Local, Format: "npm"},
+		disabled: {ID: "3", Name: disabled, Class: repository.Local, Format: "disco", Disabled: true},
+	}}
+	decider := &fakeDecider{decision: authz.Decision{Outcome: authz.DenyUnauthenticated, Reason: authz.ReasonUnauthenticated}}
+	f := newPinged()
+	f.rs[len(f.rs)-1].Constant = &formats.ConstantAnswer{Page: "user-settings/tokens"}
+	if err := formats.Validate(f); err != nil {
+		t.Fatalf("the test format is no valid format: %v", err)
+	}
+	d, err := New(Options{Host: fakeHost{}, Decider: decider, Repos: repos, Formats: func() []formats.Format { return []formats.Format{f} }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := httpserver.NewClientRouter()
+	d.Register(router)
+	pages := httpserver.RequestInfo{BaseURL: "https://pkg.example.com", UIBaseURL: "https://quader.example.com"}
+	none := httpserver.RequestInfo{BaseURL: "https://pkg.example.com", NoPageLinks: true}
+	for _, c := range []struct {
+		name     string
+		info     httpserver.RequestInfo
+		status   int
+		location string
+	}{
+		{"the endpoint's web interface", pages, http.StatusSeeOther, "https://quader.example.com/ui/user-settings/tokens"},
+		{"an endpoint that names no page", none, http.StatusNotFound, ""},
+	} {
+		t.Run("R-ARCH-008 "+c.name, func(t *testing.T) {
+			var first string
+			for _, key := range []string{"r-private", "r-npm", "r-off", "r-missing"} {
+				req := httptest.NewRequest(http.MethodGet, "/api/disco/it/"+key+"/-/ping", nil)
+				req = req.WithContext(httpserver.WithResolved(req.Context(), c.info))
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+				if rec.Code != c.status || rec.Header().Get("Location") != c.location {
+					t.Errorf("%s: %d %v, want %d to %q", key, rec.Code, rec.Header(), c.status, c.location)
+				}
+				got := fmt.Sprintf("%d %v %s", rec.Code, headersOf(rec), strings.ReplaceAll(rec.Body.String(), key, "<key>"))
+				if first == "" {
+					first = got
+				}
+				if got != first {
+					t.Errorf("%s: %s\nwant the answer of the private repository: %s", key, got, first)
+				}
+			}
+		})
+	}
+	if len(decider.asked) != 0 || len(repos.lookup) != 0 {
+		t.Errorf("decided %v, looked up %v: want neither", decider.asked, repos.lookup)
+	}
+}
+
 // TestR_ARCH_008_RegisterRefusesAConstantAnswerThatCouldVary: formats.Validate, which Register and kit check 1 run, refuses a constant
 // answer whose path a caller could widen or that names a parameter, a class, a handler, a credential or a decision of its own, and one
 // that is no small computed read (Q-ARCH-1500). That its fields are constant expressions is archtest's check
@@ -161,6 +221,13 @@ func TestR_ARCH_008_RegisterRefusesAConstantAnswerThatCouldVary(t *testing.T) {
 		"a body past its bound": func(r *formats.Route) {
 			r.Constant = &formats.ConstantAnswer{ContentType: "text/plain", Body: strings.Repeat("x", formats.MaxConstantBody+1)}
 		},
+		"a page and a body": func(r *formats.Route) { r.Constant = &formats.ConstantAnswer{Page: "user-settings", Body: "x"} },
+		"a page and a content type": func(r *formats.Route) {
+			r.Constant = &formats.ConstantAnswer{Page: "user-settings", ContentType: "text/plain"}
+		},
+		"a page of another host":  func(r *formats.Route) { r.Constant = &formats.ConstantAnswer{Page: "//evil.example/x"} },
+		"a page out of the mount": func(r *formats.Route) { r.Constant = &formats.ConstantAnswer{Page: "../api"} },
+		"a page with a query":     func(r *formats.Route) { r.Constant = &formats.ConstantAnswer{Page: "user-settings?x=y"} },
 	} {
 		f := newPinged()
 		f.rs = append([]formats.Route(nil), f.rs...)

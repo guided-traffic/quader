@@ -258,9 +258,12 @@ func TestR_CARGO_002_To_R_CARGO_012_R_CARGO_014_ARegistryOfOneRepository(t *test
 				t.Fatalf("%s owners: %s", m, a.Body)
 			}
 		}
-		a = e.send(http.MethodGet, base+"me", "", bare, nil)
-		if a.Status != http.StatusSeeOther || !strings.HasSuffix(a.Header.Get("Location"), "/user-settings/tokens") {
-			t.Fatalf("/me: %d %v", a.Status, a.Header)
+		// The page cargo login prints is the same for every name: this private repository's, one no one has and one of a project no one has.
+		for _, at := range []string{base, "/api/cargo/" + project + "/no-such-repository/", "/api/cargo/no-such-project/cargo-local/"} {
+			a = e.send(http.MethodGet, at+"me", "", bare, nil)
+			if a.Status != http.StatusSeeOther || !strings.HasSuffix(a.Header.Get("Location"), "/ui/user-settings/tokens") {
+				t.Fatalf("%sme: %d %v", at, a.Status, a.Header)
+			}
 		}
 	})
 

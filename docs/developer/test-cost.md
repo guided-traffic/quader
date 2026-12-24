@@ -5347,3 +5347,16 @@ Q-NUGET-267). Measured on the development machine (`darwin/arm64`) [V].
 
 The two measurements over public packages and archives (Q-NUGET-266, Q-NUGET-267) were run once; nothing of them is kept. With 25 formats
 nothing grows: the refusal by a routing name is tested without a format's client.
+
+## 211. What one answer for every repository name adds (SRL-ROUTES-1, 2026-12-24)
+
+Terraform's discovery by path and Cargo's `me` answer a caller without a credential alike for every name (architecture.md Q-ARCH-1602).
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/dispatch` | `TestR_ARCH_008_AnAnonymousAnswerIsGivenOnABoundHostOnly`, `TestR_ARCH_008_AConstantPageIsTheSameForEveryRepositoryName`, one case of `TestR_TF_002_…`, five of `TestR_ARCH_008_RegisterRefuses…` | under 0.01 s each | none | none measurable |
+| Unit, `internal/archtest` | one line of the fixture `constanswer` | none measurable | none | none measurable |
+| Integration, `cargolocal`, `terraformlocal` | two requests more in a case each has; the default endpoint of `terraformlocal` binds a second host | under 0.01 s each | none | none measurable |
+
+With 25 formats nothing grows: the rule is the dispatcher's and is tested with the format of its tests.

@@ -173,7 +173,7 @@ The routes below `/api/cargo/{project}/{key}/`, mounted by the dispatcher as eve
 | `GET` `api/v1/crates/<name>/owners` | `cargo.owners.get` | all | `Computed` | R-CARGO-014 |
 | `PUT` `api/v1/crates/<name>/owners` | `cargo.owners.add` | all | `Admin`, the action `read` (Q-CARGO-36) | R-CARGO-014 |
 | `DELETE` `api/v1/crates/<name>/owners` | `cargo.owners.remove` | all | `Admin`, the action `read` (Q-CARGO-36) | R-CARGO-014 |
-| `GET` `me` | `cargo.me` | all | `Computed` | `303` to the token page (R-CARGO-014) |
+| `GET` `me` | `cargo.me` | all | `Computed`, a constant answer | `303` to the token page (R-CARGO-014) |
 
 - **The sparse index only** (Q-CARGO-2): the index URL is `sparse+<repo>/`; no git index is served, and no setting switches one on. Cargo
   stores the URL in `Cargo.lock`, so one repository offers one protocol.
@@ -547,12 +547,15 @@ integration `cargovirtual`.
   their roles. `GET`, `PUT` and `DELETE <repo>/api/v1/crates/<name>/owners` answer every caller who may read the repository `403` with the detail "Quader has no crate owners: who may publish
   <name> is decided by the members of <p>/<r>, <members URL>", which `cargo owner` prints [V-run].
 - **`/me`**: `GET <repo>/me` answers `303` to the token page of the person's settings (`<base>/ui/user-settings/tokens`), so the URL
-  `cargo login` prints opens the place a token is made. It needs no credential.
+  `cargo login` prints opens the place a token is made. It reads no credential and no repository: every name, also one that does not
+  exist, gets the same answer
+  ([Q-ARCH-1602](../architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)).
+  On an endpoint that names no page of the web interface (Q-EP-112) it is `404`.
 
 Acceptance criteria:
 
 - Integration (`cargolocal`): a search for `acme` finds `acme-core` and `Acme_Tools`, `per_page=1` one with `total` 2; `cargo owner`'s
-  three requests `403` with the detail; `/me` `303`. Integration (`cargoremote`, `cargovirtual`): the stub's search passed through once and
+  three requests `403` with the detail; `/me` `303` to the same page for the repository, a missing one and a missing project. Integration (`cargoremote`, `cargovirtual`): the stub's search passed through once and
   kept; the virtual's merged answer names a crate of three members once, with the first member's `max_version` and the three totals
   summed, and not the stub's crate that a claim keeps away; a caller who reads one crate of the members finds it through the virtual,
   with the first member's `max_version`, and not a crate it may not read.

@@ -118,7 +118,8 @@ a public ID or a token value.
 - [H-20](../spec/identity-and-authentication.md#h-20--command-line-login-secrets-in-urls-outside-quader): the poll secret in proxy logs
   outside Quader, stopped by the address binding only for a reader outside the starting network.
 - [H-2720](../spec/identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists):
-  the start and the legacy login tell an unauthenticated caller whether a repository key names an npm repository.
+  npm's login routes and Conan's `authenticate` tell a caller without a credential, and one with any valid token, whether a name is a
+  repository of the format.
 - [H-2721](../spec/identity-and-authentication.md#h-2721--distributed-starts-fill-cli_login-without-a-cap): starts from many addresses fill
   `cli_login` without a cap across addresses.
 - [H-3888](../spec/api-and-ui.md#h-3888--an-approval-over-the-other-address-family-is-named-not-warned-of): a login started over IPv4

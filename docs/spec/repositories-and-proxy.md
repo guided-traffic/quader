@@ -221,7 +221,8 @@ Priority: **MVP** · Covers: REPO-006
   below the repository that its client reads without a credential, answered with the same bytes for every repository name before the
   repository is looked up, and with no credential read (Q-REPO-723) unless the endpoint admits no anonymous request (Q-REPO-724). Only an
   answer that names nothing of a repository is declared; today Hex's `installs/hex-1.x.csv` (Q-REPO-725,
-  [formats/hex.md](formats/hex.md) R-HEX-009) and ovsx's `api/version` ([formats/vsx.md](formats/vsx.md) Q-VSX-110).
+  [formats/hex.md](formats/hex.md) R-HEX-009), ovsx's `api/version` ([formats/vsx.md](formats/vsx.md) Q-VSX-110) and the page
+  `cargo login` prints, a redirect to the web interface ([formats/cargo.md](formats/cargo.md) R-CARGO-014).
 - The MVP formats are `npm` and `nuget`, each with all three classes (INV-14).
 - For every package-protocol and `/files/` request the plug-in MUST produce a request descriptor:
   canonical path; request kind; normalized package name and version where the request concerns a
@@ -15299,7 +15300,9 @@ evidence is the client's source as the format's page records it.
 
 **Choice:** (a). **Applied in the spec:** R-REPO-003. **Changed in part** on 2026-12-22 by
 [formats/vsx.md](formats/vsx.md#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller) Q-VSX-110: ovsx's
-`api/version` is declared too, since ovsx puts its token into the URL of a registry whose version it cannot read.
+`api/version` is declared too, since ovsx puts its token into the URL of a registry whose version it cannot read; and on 2026-12-24 by
+[architecture.md](architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)
+Q-ARCH-1602: Cargo's `me`, which a person opens in a browser.
 
 ### Q-REPO-726 · The streamed first answer of a miss passes the gate of its digest before its tail
 

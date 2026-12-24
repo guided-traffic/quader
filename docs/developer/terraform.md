@@ -46,7 +46,8 @@ address for a team's modules and providers, merged over its members; and a modul
   private key with the key ring bound to the row's ID and records `terraform.signing_key.created`. A repository inserted by SQL, as the
   integration fixtures do, has no key, and a provider publish to it answers `409 conflict`.
 - **Discovery is a declared bound path.** `catalog.Facts.BoundPaths` lists `/.well-known/terraform.json`; the route of that template
-  answers at the root of a bound host and below the repository's path ([formats.md](formats.md#a-path-at-the-root-of-a-bound-host)).
+  answers at the root of a bound host and below the repository's path ([formats.md](formats.md#a-path-at-the-root-of-a-bound-host)). An
+  anonymous caller who may not read the repository gets `login.v1` on the bound host alone, by path the `401` of every name.
   The document names `modules.v1` and `providers.v1` as the repository's full path on either host: `Host.Links` drops the project and
   the key only for the registry root.
 - **Every URL a client fetches without its credential carries the token's grant.** The module download hands

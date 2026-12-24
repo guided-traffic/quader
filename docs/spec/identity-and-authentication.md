@@ -8552,13 +8552,24 @@ example through log streaming or shared dashboards.
 
 ### H-2720 · The command-line login tells an unauthenticated caller whether a repository key exists
 
-Stage: npm's login start and legacy login (R-AUTH-034, R-AUTH-035). Subject: the key of a repository whose artifacts are not
-`public`. Live on every installation with `auth.cli_login.npm_web_login` or `auth.clients.npm_legacy_login` on (the defaults).
+Stage: the identity routes, npm's four login routes (R-AUTH-034, R-AUTH-035) and Conan's `v2/users/authenticate`
+([formats/conan.md](formats/conan.md) R-CONAN-008). Subject: the key of a repository the caller may not read. Live on every installation:
+npm's with `auth.cli_login.npm_web_login` or `auth.clients.npm_legacy_login` on (the defaults), Conan's always.
 
-The identity routes run without the coarse check, and the repository is resolved before them, so an unauthenticated caller gets 200
-from the start for a key that names an npm repository and 404 for one that does not, where every other route answers both with 401
-(R-AUTH-037). It learns names, never content. The start is bounded by `auth.flow_starts` (30 a minute per address), the legacy login by
-nothing of its own. What makes it real: repository keys that are themselves secret (a customer's name in a key).
+The identity routes run without the coarse check, and the repository is resolved before them. The answer therefore tells a repository of
+the format from a missing name, one of another format and a disabled one, where every other route answers a caller without a credential
+`401` for all of them (R-AUTH-037):
+
+| Caller | A repository of the format | Any other name |
+|---|---|---|
+| Without a credential | npm's start `200`, Conan's `401` | `404`, which says whether the name is free, of another format or disabled |
+| With any valid token, also one that reads nothing there | npm's legacy login and Conan's hand the token back | the same `404` |
+
+It learns names, never content. The start is bounded by `auth.flow_starts` (30 a minute per address), the other routes by nothing of their
+own. What makes it real: repository keys that are themselves secret (a customer's name in a key). It stays because a login needs the
+repository's name for the approval and the token's scope, and one that succeeds at a missing repository would report a mistyped address
+only at the first install
+([Q-ARCH-1602](architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)).
 
 ### H-2721 · Distributed starts fill cli_login without a cap
 

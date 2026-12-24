@@ -550,6 +550,7 @@ does two things and writes no dispatcher code:
 |---|---|
 | lists the path in `catalog.Facts.BoundPaths`, literal and below `/.well-known/` | mounts it on every endpoint that serves packages, and the route-table check admits it there (`Dispatcher.BoundPaths`, the `CheckRouter` call of [app.go](../../internal/app/app.go)) |
 | has a GET route whose template is that path (`Template: "/.well-known/terraform.json"`) | serves the path on a host bound to one of the format's repositories through that route, with the repository fixed (`rq.Endpoint.Bound`), and answers the `404` problem on any other host; the route also answers by path below `/api/<id>/{project}/{key}/` |
+| may declare the route `AnswersAnonymous`, when its handler has something for a caller without a credential that names nothing of the repository (`login.v1`) | hands the handler an anonymous caller the coarse check refuses, on the bound host alone; by path that caller hears the `401` for every name. `Register` refuses the flag on any other route ([Q-ARCH-1602](../spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)) |
 
 `Dispatcher.BoundRepository(r, f)` ([bound.go](../../internal/api/dispatch/bound.go)) is the one reading of a binding for a format; it
 is false for a repository of another format, so a binding leaves `/v2/` and every other format's routes as they are. A Bastion on a bound
@@ -580,20 +581,22 @@ download grant to the main installation ([Q-BAS-563](../spec/bastion.md#q-bas-56
 ## A path answered without a credential
 
 A client that reads one fixed path without its credential while its other requests carry one (Mix's daily `installs/hex-1.x.csv`) gets
-it from a route that declares `Constant: &formats.ConstantAnswer{ContentType, Body}`
+it from a route that declares `Constant: &formats.ConstantAnswer{ContentType, Body}`, and so does a person who opens in a browser an
+address the client prints (`cargo login`'s `me`), with `Constant: &formats.ConstantAnswer{Page}`
 ([Q-ARCH-1500](../spec/architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route), [ADR-907](../decisions.md#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up)).
 The dispatcher writes it after the match and before the decision, so every repository name, existing, private, hidden or missing, gets
-the same bytes, and the authentication stage reads no credential of it.
+the same bytes, and the authentication stage reads no credential of it. A route may not answer without a decision in any other way: what
+it says would tell which names exist ([Q-ARCH-1602](../spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)).
 
 | Rule | Where |
 |---|---|
-| A `GET` of the kind `Computed` with the action `read` below `/api/<id>/`; a literal `Template` that is its one example; every class; no `Handler`, `Match`, `PackageParam`, credential, grant, probe or decision of its own; a media type and at most 4 KiB of body | `Register` (`checkConstant`, [formats.go](../../internal/formats/formats.go)), so kit check 1 too |
-| Both fields are constant expressions, written once | archtest `CheckConstantAnswers` ([constanswer.go](../../internal/archtest/constanswer.go)) |
-| `200`, the body's strong SHA-256 `ETag`, `Cache-Control: no-cache`, `304` to `If-None-Match`, the headers of R-ARCH-007 | `formats.ServeConstant` ([serve.go](../../internal/formats/serve.go)) |
+| A `GET` of the kind `Computed` with the action `read` below `/api/<id>/`; a literal `Template` that is its one example; every class; no `Handler`, `Match`, `PackageParam`, credential, grant, probe or decision of its own; a media type and at most 4 KiB of body, or a page (segments of `a-z`, `0-9` and `-`) | `Register` (`checkConstant`, [formats.go](../../internal/formats/formats.go)), so kit check 1 too |
+| The fields are constant expressions, written once | archtest `CheckConstantAnswers` ([constanswer.go](../../internal/archtest/constanswer.go)) |
+| `200`, the body's strong SHA-256 `ETag`, `Cache-Control: no-cache`, `304` to `If-None-Match`, the headers of R-ARCH-007; with a page `303` to it on the endpoint's web interface, `404` on an endpoint that names no page | `formats.ServeConstant` ([serve.go](../../internal/formats/serve.go)) |
 | The stage reads no `Authorization`, cookie or certificate there: a wrong one changes nothing | `Dispatcher.ConstantRoute` → `EndpointRules.CredentialsIgnored` ([wire_identity.go](../../internal/app/wire_identity.go)) |
 
-Declaring today: `hex.installs.get` and `vsx.version.get`, ovsx's `api/version`, without which ovsx puts its token into the URL
-([Q-VSX-110](../spec/formats/vsx.md#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller)). Declare only an
+Declaring today: `hex.installs.get`, `cargo.me`, and `vsx.version.get`, ovsx's `api/version`, without which ovsx puts its token into the
+URL ([Q-VSX-110](../spec/formats/vsx.md#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller)). Declare only an
 answer that names nothing of a repository; a client that needs the challenge to send its credential (Cargo's `config.json`, Conan's
 `v1/ping`) must not get one.
 

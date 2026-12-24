@@ -93,7 +93,9 @@ func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool) {
 	if c := rq.Route.Constant; c != nil {
 		// The dispatcher answers a constant route before the decision (ServeConstant); every other path to it (the kit) gets the same
 		// bytes here.
-		writeConstant(out, rq.Request, c)
+		if err := writeConstant(out, rq.Request, c, func(route string) string { return rq.Host.Links(rq).Page(route) }); err != nil {
+			renderError(f, tw, rq, err)
+		}
 		return
 	}
 	err := rq.Route.Handler(withRepositories(rq.Context(), rq), rq, out)
@@ -120,14 +122,26 @@ func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool) {
 
 // ServeConstant writes the answer of a route that declares [Route.Constant] (Q-ARCH-1500, ADR-907) through the content wrapper of
 // R-ARCH-007. The dispatcher calls it after the match and before the decision: nothing it writes depends on the caller, the repository
-// or anything but the request's method and If-None-Match.
-func ServeConstant(w http.ResponseWriter, r *http.Request, route *Route) {
-	writeConstant(content.Wrap(w, content.Document, path.Base(route.Template), false), r, route.Constant)
+// or anything but the request's method, its If-None-Match and, for a constant that names a page, its endpoint: page is the address of a
+// screen there, "" where the endpoint names none. The error is that endpoint's 404, before a byte is written; the caller renders it in
+// the format's shape.
+func ServeConstant(w http.ResponseWriter, r *http.Request, route *Route, page func(route string) string) error {
+	return writeConstant(content.Wrap(w, content.Document, path.Base(route.Template), false), r, route.Constant, page)
 }
 
 // writeConstant is the answer of a constant: 200 with the body, its content type and the strong ETag of its SHA-256, revalidated by
-// If-None-Match with 304; a HEAD gets the headers alone.
-func writeConstant(w http.ResponseWriter, r *http.Request, c *ConstantAnswer) {
+// If-None-Match with 304; a HEAD gets the headers alone. A constant that names a page is 303 to it.
+func writeConstant(w http.ResponseWriter, r *http.Request, c *ConstantAnswer, page func(route string) string) error {
+	if c.Page != "" {
+		address := page(c.Page)
+		if address == "" {
+			return errs.E(errs.NotFound, errs.CodeNotFound, "This endpoint names no page of the web interface.")
+		}
+		w.Header().Set("Location", address)
+		w.Header().Set("Cache-Control", "no-cache")
+		w.WriteHeader(http.StatusSeeOther)
+		return nil
+	}
 	sum := sha256.Sum256([]byte(c.Body))
 	etag := `"` + hex.EncodeToString(sum[:]) + `"`
 	h := w.Header()
@@ -135,7 +149,7 @@ func writeConstant(w http.ResponseWriter, r *http.Request, c *ConstantAnswer) {
 	h.Set("Cache-Control", "no-cache")
 	if namesETag(r.Header.Get("If-None-Match"), etag) {
 		w.WriteHeader(http.StatusNotModified)
-		return
+		return nil
 	}
 	h.Set("Content-Type", c.ContentType)
 	h.Set("Content-Length", strconv.Itoa(len(c.Body)))
@@ -143,6 +157,7 @@ func writeConstant(w http.ResponseWriter, r *http.Request, c *ConstantAnswer) {
 	if r.Method != http.MethodHead {
 		_, _ = io.WriteString(w, c.Body)
 	}
+	return nil
 }
 
 // namesETag reports whether an If-None-Match header names the ETag, by the weak comparison of RFC 9110 section 13.1.2, or is "*".

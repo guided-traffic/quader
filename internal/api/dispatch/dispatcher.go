@@ -396,8 +396,9 @@ func (d *Dispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // serveConstant answers a route that declares a constant answer (Q-ARCH-1500, ADR-907): after the match and before the decision, the
 // repository lookup and the class, so the answer is the same for every repository name whether it exists, is private, hidden or
-// missing, and no step whose time depends on the repository runs. The route is labelled for the request log and told to a Bastion's
-// marking like every other (R-BAS-013), which marks it pass, since no decision computed a shape.
+// missing, and no step whose time depends on the repository runs. A constant that names a page redirects to it on the web interface of
+// the request's endpoint, and is the format's 404 on one that names no page (Q-EP-112). The route is labelled for the request log and
+// told to a Bastion's marking like every other (R-BAS-013), which marks it pass, since no decision computed a shape.
 func (d *Dispatcher) serveConstant(w http.ResponseWriter, r *http.Request, f formats.Format, key qname.Repo, route *formats.Route) {
 	ctx := r.Context()
 	if d.o.Label != nil {
@@ -414,7 +415,9 @@ func (d *Dispatcher) serveConstant(w http.ResponseWriter, r *http.Request, f for
 			return
 		}
 	}
-	formats.ServeConstant(w, r, route)
+	if err := formats.ServeConstant(w, r, route, httpserver.InfoFrom(ctx).Page); err != nil {
+		f.WriteError(w, r, err)
+	}
 }
 
 // cleanable is the path CleanPath reads: the path as received, except that a first segment "." is dropped. An APT client reads the source
@@ -492,10 +495,12 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 	// subject's endpoint applies first (R-EP-013). An identity route has none: its caller
 	// logs in and holds no right on the repository yet, and the route answers through
 	// the host's logins alone (ADR-334). A route that answers an anonymous caller gets that
-	// caller past the check, and its handler decides what it shows (ADR-550).
+	// caller past the check on a host bound to the repository, and its handler decides what it
+	// shows (ADR-550). Below /api/<format>/ the caller chose the name: there it hears the challenge
+	// of every other route, so the answer tells no name that exists from one that does not (Q-ARCH-1602).
 	if !route.Identity {
 		dec := acc.Decide(ctx, authz.Coordinate{Repository: key, Kind: route.Kind.RequestKind(), Actions: []authz.Action{route.Action}, Part: partOf(route)})
-		anonymousPasses := route.AnswersAnonymous && dec.Outcome == authz.DenyUnauthenticated
+		anonymousPasses := route.AnswersAnonymous && !m.boundRepo.IsZero() && dec.Outcome == authz.DenyUnauthenticated
 		if !dec.Allowed() && !anonymousPasses {
 			// A refusal of the decision point is a refused request of the subject; the challenge is none (R-LIM-008).
 			if dec.Outcome == authz.DenyHidden || dec.Outcome == authz.DenyVisible {
@@ -558,8 +563,12 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 // served. A repository of another format is a 404 repository_not_found like a missing
 // one, whose message says that the repository is not of this format: the decision
 // allowed the caller a request on the key, so the key is one the caller may name
-// (Q-ARCH-263). toTarget accepts a virtual repository of another format whose deploy
-// target is of this format: a write through /files/ is its target's ([Dispatcher.ServeDeploy]).
+// (Q-ARCH-263). Two kinds of route reach it without that decision (Q-ARCH-1602): a route
+// that answers an anonymous caller, on a bound host alone, where the caller names no key;
+// and an identity route, a client's login, whose caller does choose the key and learns from
+// the answer whether it names a repository of the format (H-2720). toTarget accepts a
+// virtual repository of another format whose deploy target is of this format: a write
+// through /files/ is its target's ([Dispatcher.ServeDeploy]).
 func (d *Dispatcher) resolve(ctx context.Context, f formats.Format, key qname.Repo, toTarget bool) (repository.Repository, error) {
 	repo, err := d.o.Repos.ByName(ctx, key)
 	if err != nil {

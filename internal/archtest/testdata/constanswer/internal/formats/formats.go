@@ -5,6 +5,7 @@ package formats
 type ConstantAnswer struct {
 	ContentType string
 	Body        string
+	Page        string
 }
 
 // Route carries it.

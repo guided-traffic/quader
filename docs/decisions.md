@@ -13500,6 +13500,11 @@ checks with it, and is meant for `Volatile` routes. A discovery route outside th
 serves below a package family (R-BAS-013). A public discovery document with every service: names the module and provider paths of a
 repository the caller may not read.
 
+**Amended on 2026-12-24** ([Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside),
+package SRL-ROUTES-1). The flag lets an anonymous caller through on a host bound to the repository alone, and `Register` refuses it on a
+route whose template is none of the format's `BoundPaths`. Below `/api/<id>/` the handler's answer told a repository of the format from
+every other name; there the caller hears the `401` of every route. `ContractVersion` stays 35.
+
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-009, Q-ARCH-1276; [formats/terraform.md](spec/formats/terraform.md)
 R-TF-002, Q-TF-92; [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-036.
 
@@ -16691,6 +16696,12 @@ still decided as any other (H-4673). `internal/formats/testdata/contract.txt` re
 ADR-550 (the lookup still runs first). Answering a credential that comes with the request (a lookup per daily check, and a stale token
 fails a path that needs none).
 
+**Amended on 2026-12-24** ([Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside),
+package SRL-ROUTES-1). `ConstantAnswer.Page` names a screen of the web interface in place of a body: the route answers `303` to it on the
+request's endpoint, `404` on one that names no page. `Register` takes a page or a body, and a page of the letters of a screen's address
+alone. `ServeConstant` takes the endpoint's page builder and returns that `404`. Cargo's `cargo.me` declares it (R-CARGO-014). An addition:
+`ContractVersion` stays 35.
+
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1500; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-003, Q-REPO-723, Q-REPO-724, Q-REPO-725; [formats/hex.md](spec/formats/hex.md) R-HEX-009, Q-HEX-113.
 
@@ -17616,10 +17627,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-486 questions on [spec/architecture.md](spec/architecture.md).
+487 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 486 questions</summary>
+<summary>Q-ARCH: 487 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18109,6 +18120,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1599](spec/architecture.md#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it) | A PAX global header is passed over only as git archive writes it | Decided by the development agent on 2026-12-24 | (a) The one above; (a) The one above | — |
 | [Q-ARCH-1600](spec/architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind) | An entry of a tar has one extension header of a kind | Decided by the development agent on 2026-12-24 | (a) The table; (a) The table; (a) The table | — |
 | [Q-ARCH-1601](spec/architecture.md#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive) | Only zero padding may follow the gzip stream of an archive | Decided by the development agent on 2026-12-24 | (a) Zeros to the end of the file, in every gzip-compressed tar | — |
+| [Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside) | A route without an allowing decision answers every repository name alike, a login aside | Decided by the development agent on 2026-12-24 | (a) The two routes that need no repository answer before it is looked up; the logins stay | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
 
 </details>
 

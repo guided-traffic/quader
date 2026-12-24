@@ -32,6 +32,8 @@ const (
 
 	// boundHost is the host of the endpoint "tf", whose host_roots binds it to the repository (R-TF-002, endpoints.md R-EP-006).
 	boundHost = "tf.quader.test"
+	// loginHost is a second host of the default endpoint, bound to the repository: the default endpoint offers terraform login.
+	loginHost = "tf-login.quader.test"
 )
 
 // env is one installation with a private local Terraform repository, a public one in the same public project, and two people: alice
@@ -85,7 +87,8 @@ func newEnvWith(t *testing.T, o envOptions) *env {
 	if o.seed != nil {
 		o.seed(st)
 	}
-	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: `{"tf":{"listen":"127.0.0.1:0","base_url":"http://` +
+	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: `{"default":{"hosts":["` + loginHost +
+		`"],"host_roots":{"` + loginHost + `":"` + project + `/` + repo + `"}},"tf":{"listen":"127.0.0.1:0","base_url":"http://` +
 		boundHost + `","surface":["packages"],"exposure":"all","auth":{"token_types":["pat","sat","cit"],"bound_tokens_only":false},` +
 		`"host_roots":{"` + boundHost + `":"` + project + `/` + repo + `"}}}`})
 	return e

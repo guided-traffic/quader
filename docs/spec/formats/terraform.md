@@ -196,10 +196,13 @@ document (TF-8); the service `login.v1` and the document an anonymous caller get
 
   A bound virtual repository's document names its own address (R-TF-020).
 - The request is a `read` of R and is decided like every read of R (R-AUTHZ-007, R-EP-010, exposure). An anonymous caller where R is not
-  public gets the document with `login.v1` alone where the host offers the login, so that `terraform login` can start, and the challenge
-  of R-AUTH-002 where it does not
+  public gets the document with `login.v1` alone at the root of the bound host where it offers the login, so that `terraform login` can
+  start, and the challenge of R-AUTH-002 where it does not
   ([Q-TF-92](#q-tf-92--an-anonymous-caller-who-may-not-read-the-repository-gets-loginv1-alone)); neither tells a stranger which repository
-  the host serves. A hidden repository's `404` and a signed-in caller's refusal stand as for every read.
+  the host serves. Below `/api/terraform/<project>/<key>/`, where the clients never ask for the document, that caller hears the challenge
+  for every name, before the repository is looked up
+  ([Q-ARCH-1602](../architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)).
+  A hidden repository's `404` and a signed-in caller's refusal stand as for every read.
 - A host binds one repository; a second Terraform registry needs a second host. The main host may be bound
   ([Q-TF-3](#q-tf-3--the-main-host-may-be-bound-so-the-first-registry-needs-no-new-name-or-certificate)), and a binding is the only
   way to address a repository by module or provider address
@@ -218,8 +221,10 @@ Acceptance criteria:
 - Where the endpoint offers the login, a reader's document ends with `login.v1` byte for byte as above, an anonymous caller of the private
   repository gets `{` and `login.v1` and `}`, and without the login the same caller gets `401`
   (`TestR_TF_002_TheDiscoveryDocumentAnnouncesTheLogin`, unit); the dispatcher lets a refusal for want of a credential reach a route that
-  answers anonymous callers and answers a hidden repository's `404` itself (`TestR_TF_002_TheDiscoveryRouteAnswersAnAnonymousCaller`,
-  unit); the default endpoint announces the login by path and the packages-only endpoint `tf` does not
+  answers anonymous callers on a bound host and answers a hidden repository's `404` itself
+  (`TestR_TF_002_TheDiscoveryRouteAnswersAnAnonymousCaller`, unit); below a repository's path a private, a disabled and a missing name and
+  one of another format get one `401` (`TestR_ARCH_008_AnAnonymousAnswerIsGivenOnABoundHostOnly`, unit); the default endpoint announces the
+  login, to an anonymous caller on its bound host alone, and the packages-only endpoint `tf` does not
   (`TestR_TF_004_AModuleIsPublishedAndReadByPath` of `terraformlocal`).
 - `terraform init` and `tofu init` of a configuration with a module `<host>/acme/network/aws` and a provider `<host>/acme/inventory`
   succeed with the host the set's values bind, a second name of the default endpoint
@@ -2742,7 +2747,9 @@ owner objects. Built: `discovery` of [handlers.go](../../../internal/formats/ter
 | (c) Keep the `401` | No change | — | `terraform login` stops with "Host does not support Terraform login" wherever it is needed |
 
 **Choice:** (a). A hidden repository answers `404` and a signed-in caller without the right is refused before the handler, as before.
-**Applied in the spec:** R-TF-002.
+**Applied in the spec:** R-TF-002. **Narrowed** on 2026-12-24 by
+[Q-ARCH-1602](../architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside):
+the refusal reaches the handler on a bound host alone.
 
 ### Q-TF-93 · The setup offers the client's login of the host as a fold beside the variable
 

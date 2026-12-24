@@ -202,9 +202,10 @@ type Route struct {
 	Identity bool
 	// AnswersAnonymous marks a document route whose handler answers an anonymous caller who may not read the repository with what the
 	// caller needs to log in and with nothing of the repository (terraform's service discovery with login.v1 alone, formats/terraform.md
-	// R-TF-002, ADR-550). The dispatcher's coarse check passes an anonymous caller it refuses on to the handler, whose own Authorize
-	// decides the document; every other refusal stands. Register refuses it on a route that is no GET of the kind Computed with the
-	// action read.
+	// R-TF-002, ADR-550). On a host bound to the repository the dispatcher's coarse check passes an anonymous caller it refuses on to the
+	// handler, whose own Authorize decides the document; every other refusal stands, and so does this one below /api/<id>/, where the
+	// caller chose the repository's name (Q-ARCH-1602). Register refuses it on a route that is no GET of the kind Computed with the
+	// action read or whose template is none of the format's BoundPaths.
 	AnswersAnonymous bool
 	// ClientDigest says whether every client of the format checks the whole body of the route's answer against a digest it knew
 	// before the request (storage.md R-STOR-071, Q-STOR-286); only a route that declares it hands a download to a signed link of the
@@ -214,7 +215,8 @@ type Route struct {
 	ClientDigest ClientDigest
 	// Constant is the one answer the route gives every caller of every repository name (architecture.md Q-ARCH-1500, ADR-907): a
 	// fixed path a client reads without its credential while its other requests carry one (Mix's daily installs/hex-1.x.csv,
-	// formats/hex.md R-HEX-009). The dispatcher answers it after the match, before the decision and before any repository is looked
+	// formats/hex.md R-HEX-009), or an address a client prints for a person to open in a browser (cargo login's me, formats/cargo.md
+	// R-CARGO-014). The dispatcher answers it after the match, before the decision and before any repository is looked
 	// up, and the authentication stage reads no credential of it; the answer is the same whether the name exists, is private, hidden or
 	// missing. The route has no Handler: the core writes the answer. Register requires a GET of the kind Computed with the action read
 	// below /api/<id>/, a literal Template that is its one example, every class, and no other declaration; archtest holds the fields to
@@ -226,11 +228,13 @@ type Route struct {
 const MaxConstantBody = 4096
 
 // ConstantAnswer is the answer of a route that declares [Route.Constant]: 200 with the body, the content type, the strong ETag of the
-// body's SHA-256 and Cache-Control no-cache; a request whose If-None-Match names the ETag answers 304 and a HEAD the headers alone. It
-// holds nothing a request or a repository could change, and both fields are constant expressions (archtest).
+// body's SHA-256 and Cache-Control no-cache; a request whose If-None-Match names the ETag answers 304 and a HEAD the headers alone. With
+// Page it is 303 to that screen instead, and the 404 of an endpoint that names no page (endpoints.md Q-EP-112). It holds nothing a
+// caller or a repository could change, and its fields are constant expressions (archtest). Register takes a page or a body, not both.
 type ConstantAnswer struct {
 	ContentType string // the media type of the body, e.g. "text/csv; charset=utf-8"
 	Body        string // at most MaxConstantBody bytes; "" is an empty body
+	Page        string // a screen of the web interface below its locale, as LinkBuilder.Page takes it, e.g. "user-settings/tokens"; "" is none
 }
 
 // ClientDigest says whether every client of the format compares the whole body of the route's answer with a

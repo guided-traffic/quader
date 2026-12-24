@@ -1837,19 +1837,22 @@ type Route struct {
 	UploadGrant bool // a client writes to the route's URLs without its credential, at a URL another route's answer put the request's upload grant on (Host.UploadGrants, ADR-486): Hugging Face's LFS objects, their parts and their completion (formats/huggingface.md R-HF-028); the stage accepts an upload grant only there, from the dispatcher's own match, under the upload grant's own keys; Register requires a PUT or POST of the kind Upload, not beside DownloadGrant and outside the registry root
 	Wiki     bool     // the route serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part wiki for the repository as a whole, and its handler asks Host.WikiReadable for the package, on a virtual repository for each member (Q-AUTHZ-473); kit check 15 requires the kind Metadata or Computed and the action read
 	Identity bool     // a route of the client's own login command (npm login and logout, ADR-334): the dispatcher runs no coarse check, the handler answers through Host.Logins; Register requires the action read and the kind Volatile
-	AnswersAnonymous bool // a document whose handler answers an anonymous caller who may not read the repository with what logs in and nothing of the repository (terraform's discovery with login.v1 alone, ADR-550): the coarse check passes that caller on, every other refusal stands; Register requires a GET of the kind Computed with the action read
+	AnswersAnonymous bool // a document whose handler answers an anonymous caller who may not read the repository with what logs in and nothing of the repository (terraform's discovery with login.v1 alone, ADR-550): on a host bound to the repository the coarse check passes that caller on, below /api/<id>/ and for every other refusal it stands (Q-ARCH-1602); Register requires a GET of the kind Computed with the action read whose template is one of the format's BoundPaths
 	ClientDigest ClientDigest // whether every client checks the body against a digest it knew (storage.md R-STOR-071); the zero value streams
-	Constant *ConstantAnswer // the one answer of a fixed path a client reads without its credential (Hex's installs file, Q-ARCH-1500, ADR-907): the dispatcher writes it after the match, before the decision and any repository lookup, and the authentication stage reads no credential of it; Register requires a GET of the kind Computed with the action read below /api/<id>/, a literal Template that is its one example, every class, no Handler and no other declaration
+	Constant *ConstantAnswer // the one answer of a fixed path a client reads without its credential (Hex's installs file, Q-ARCH-1500, ADR-907) or a person opens in a browser (cargo login's me, Q-ARCH-1602): the dispatcher writes it after the match, before the decision and any repository lookup, and the authentication stage reads no credential of it; Register requires a GET of the kind Computed with the action read below /api/<id>/, a literal Template that is its one example, every class, no Handler and no other declaration
 }
 
 // MaxConstantBody is the largest body of a ConstantAnswer.
 const MaxConstantBody = 4096
 
 // ConstantAnswer is 200 with Body, ContentType, the strong ETag of the body's SHA-256 and Cache-Control no-cache; If-None-Match
-// with that ETag answers 304 and a HEAD the headers alone. Both fields are constant expressions (archtest CheckConstantAnswers).
+// with that ETag answers 304 and a HEAD the headers alone. With Page it is 303 to that screen on the endpoint's web interface, 404 on an
+// endpoint that names no page (Q-EP-112); Register takes a page or a body. The fields are constant expressions (archtest
+// CheckConstantAnswers).
 type ConstantAnswer struct {
 	ContentType string
 	Body        string // at most MaxConstantBody bytes
+	Page        string // a screen of the web interface below its locale ("user-settings/tokens"), "" for none
 }
 
 // ClientDigest says whether every client of the format compares the whole body of the route's answer with a
@@ -1980,8 +1983,9 @@ type PathInfo struct {
 func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool)
 
 // ServeConstant writes the ConstantAnswer of a route through the content headers of R-ARCH-007; the dispatcher calls it before the
-// decision, and ServeRoute writes the same bytes for such a route (Q-ARCH-1500).
-func ServeConstant(w http.ResponseWriter, r *http.Request, route *Route)
+// decision, and ServeRoute writes the same bytes for such a route (Q-ARCH-1500). page is the address of a screen on the request's
+// endpoint, "" where it names none; the error is that endpoint's 404, which the caller renders with WriteError.
+func ServeConstant(w http.ResponseWriter, r *http.Request, route *Route, page func(route string) string) error
 
 // RouteOf names the route whose handler returned the error WriteError renders; false for a refusal the dispatcher renders
 // before a route runs. A protocol that names a 404 by what the route addresses (OCI's MANIFEST_UNKNOWN) reads it, so that a
@@ -18998,7 +19002,8 @@ flowchart LR
 | (b) A list of constant paths in the descriptor, matched before `Format.Match` | No route without a handler | A second matcher; the stage, the label and the `405` each learn it |
 | (c) `AnswersAnonymous` (ADR-550) | Exists | The decision and the lookup run first: a missing name still answers otherwise than a private one; the handler could read the repository |
 
-**Choice:** (a). The status is always `200`: a constant refusal needs no declaration. The `ETag` is the body's SHA-256, so it cannot
+**Choice:** (a). The status is `200`, or `303` for a constant that names a page of the web interface
+([Q-ARCH-1602](#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)): a constant refusal needs no declaration. The `ETag` is the body's SHA-256, so it cannot
 disagree with the body. Only a format's route opens such a path ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-725). An
 addition: `ContractVersion` stays 29. **Applied in the spec:** R-ARCH-008's contract block; [repositories-and-proxy.md](repositories-and-proxy.md)
 R-REPO-003, Q-REPO-723 to Q-REPO-725; [formats/hex.md](formats/hex.md) R-HEX-009, Q-HEX-113.
@@ -21159,6 +21164,45 @@ Real packages, read by the readers before and after [V]:
 | npm: the versions the sample of [Q-NPM-141](formats/npm.md#q-npm-141--a-tarball-with-one-reading-is-read-a--inside-a-name-an-equal-copy-of-a-file-the-header-of-git-archive) found refused | 21 | 21 | 0 |
 
 **Applied in the spec:** R-ARCH-028; [formats/npm.md](formats/npm.md) R-NPM-007, Q-NPM-18; [formats/pub.md](formats/pub.md) R-PUB-004.
+
+### Q-ARCH-1602 · A route without an allowing decision answers every repository name alike, a login aside
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-ROUTES-1) — selected from the options below; it stands until the
+owner objects. Built: `serveRoute` and `serveConstant` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go),
+`checkCoarseCheckExceptions` and `constantFault` of [formats.go](../../internal/formats/formats.go), `ConstantAnswer.Page` of
+[route.go](../../internal/formats/route.go), `cargo.me` of [routes.go](../../internal/formats/cargo/routes.go). Tests:
+`TestR_ARCH_008_AnAnonymousAnswerIsGivenOnABoundHostOnly`, `TestR_ARCH_008_AConstantPageIsTheSameForEveryRepositoryName`,
+`TestR_ARCH_008_RegisterRefusesAConstantAnswerThatCouldVary`, `TestR_TF_002_TheDiscoveryRouteAnswersAnAnonymousCaller` (unit); integration
+`cargolocal`, `terraformlocal`.
+
+Context: every other route answers an anonymous caller the `401` before the repository is looked up. Three kinds of route reached the
+lookup without a decision that allowed the caller: Terraform's discovery (`AnswersAnonymous`), Cargo's `me` (the same flag) and the login
+routes of npm and Conan (`Identity`). The lookup answers a missing name, a repository of another format and a disabled one each in its own
+words, so a caller without a credential could find out which names exist (SR-215).
+
+| Route | An anonymous caller, for every name |
+|---|---|
+| Terraform's discovery on a bound host | `login.v1` alone, or the `401`: the host names the repository, the caller names none |
+| The same below `/api/terraform/<project>/<key>/` | `401`, before any lookup |
+| Cargo's `me` | `303` to the token page of the endpoint's web interface, before any lookup; `404` on an endpoint that names no page |
+| The login of npm and of Conan | Still tells whether the name is a repository of the format ([H-2720](identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists)) |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The two routes that need no repository answer before it is looked up; the logins stay (chosen) | Closed at no cost to anyone: `terraform` and `tofu` read the document at the host's root and nowhere else, and `me` never read the repository | The names stay readable through the two logins |
+| (b) The logins too: an identity route gets the address and no record | No route tells a name | A person who mistypes the registry signs in and hears of it at the first install; an approval and a token's scope would name a repository that does not exist |
+| (c) Document all of it | No code | Leaves open what closes at no cost |
+
+*What `me` answers:* a constant page and not a refusal, because the address `cargo login` prints is opened in a browser without a
+credential. A page is one more field of the constant answer, a constant expression of the letters of a screen's address, so it can name
+neither another host nor a query.
+
+**Choice:** (a). `Register` refuses `AnswersAnonymous` on a route whose template is none of the format's `BoundPaths`, so a new format
+cannot reopen the path below `/api/<id>/`. `ContractVersion` stays 35: the page is an addition, and the narrowed flag changes nothing for
+the one format that declares it. **Applied in the spec:** R-ARCH-008's contract block, Q-ARCH-1500;
+[formats/terraform.md](formats/terraform.md) R-TF-002, Q-TF-92; [formats/cargo.md](formats/cargo.md) R-CARGO-014;
+[formats/conan.md](formats/conan.md) R-CONAN-008; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-003, Q-REPO-725;
+[identity-and-authentication.md](identity-and-authentication.md) H-2720.
 
 ## What this does not cover
 

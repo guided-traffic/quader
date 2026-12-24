@@ -12,7 +12,7 @@ import (
 // are fixed when the program is compiled (architecture.md R-ARCH-008, Q-ARCH-1500).
 const constantAnswerRule = "R-ARCH-008"
 
-// CheckConstantAnswers finds a formats.ConstantAnswer (formats.Route.Constant, ADR-907) whose content type or body is not a constant
+// CheckConstantAnswers finds a formats.ConstantAnswer (formats.Route.Constant, ADR-907) whose content type, body or page is not a constant
 // expression: a field of a composite literal of the type whose value the compiler does not know, and an assignment to a field of the
 // type anywhere. The dispatcher answers such a route before any decision, for every caller of every repository name, so nothing of the
 // answer may come from a request, a repository, the configuration or the clock. formats.Validate holds the route itself to one literal

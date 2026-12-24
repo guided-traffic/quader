@@ -178,15 +178,18 @@ func (f *Format) buildRoutes() []formats.Route {
 			Name: routeOwnersRemove, Method: http.MethodDelete, Template: "/" + pathCrates + "/{name}/owners", Action: read, Kind: formats.Admin,
 			Examples: []string{pathCrates + "/serde/owners"}, Match: matchCrateAPI("owners"), PackageParam: paramName, Handler: f.handleOwners,
 		},
-		// The page `cargo login` names needs no credential: it sends a person to the place a token is made (R-CARGO-014).
+		// The page `cargo login` names sends a person to the place a token is made (R-CARGO-014). A browser opens it without a credential,
+		// so it is a constant answer: the same for every repository name (Q-ARCH-1602).
 		{
 			Name: routeMe, Method: http.MethodGet, Template: "/" + pathMe, Action: read, Kind: formats.Computed,
-			Examples: []string{pathMe}, AnswersAnonymous: true, Handler: f.handleMe,
+			Examples: []string{pathMe}, Constant: &formats.ConstantAnswer{Page: tokensPage},
 		},
 	}
-	// Cargo sends its token verbatim, without a scheme, on every request (R-CARGO-009, Q-CARGO-5).
+	// Cargo sends its token verbatim, without a scheme, on every request (R-CARGO-009, Q-CARGO-5). A constant answer reads none.
 	for i := range routes {
-		routes[i].AuthScheme = formats.AuthSchemeBare
+		if routes[i].Constant == nil {
+			routes[i].AuthScheme = formats.AuthSchemeBare
+		}
 	}
 	return routes
 }
