@@ -162,8 +162,14 @@ may go:
 `partner.example`, never `evilpartner.example`; an IP address as the folder holds only itself. The check runs where the header is built
 (`CredentialPolicy.Bound`, [outbound/hop.go](../../internal/outbound/hop.go)), so no hop escapes it. What stays inside the binding: a
 subdomain of the partner's domain that someone else controls (a taken-over `cdn.partner.example` receives the token), and every host
-below a folder chosen too wide (a folder `example` binds all of `*.example`). Environment variables are no references: a variable's name
+below a folder chosen too wide (a folder `example` binds all of `*.example`), and every port of a host inside it
+([H-5034](#h-5034--a-mounted-secret-is-bound-to-its-domain-not-to-a-port)). Environment variables are no references: a variable's name
 cannot carry a domain.
+
+A mounted secret is also never sent in clear text ([Q-REPO-810](../spec/repositories-and-proxy.md#q-repo-810--a-mounted-secret-is-sent-over-https-only)):
+the save and the unsaved test refuse a reference on an `http` upstream (422, reason `https_required`), and a hop that would carry it over
+plain http is not sent (502). Plain http to a loopback address is allowed. A value typed into the repository travels over an `http`
+upstream with a warning, as before.
 
 ### An account on a well-known repository
 
@@ -872,3 +878,12 @@ instead would flip back and forth during every rollout while a node still mounts
 ([H-1940](#h-1940--replicas-send-the-old-and-the-new-token-of-a-declared-account-side-by-side-for-up-to-two-minutes)). What makes it real:
 a rollback of a rotation to the previous token, which an upstream registry's newly issued tokens make rare; the Kubernetes API's audit log
 holds the Secret's update.
+
+### H-5034 · A mounted secret is bound to its domain, not to a port
+
+Component: `SecretRef.BindsHost` ([secret_ref.go](../../internal/repository/secret_ref.go)). Subject: whoever may configure a remote with a
+reference (`repositories:write-config`) and can receive requests on another port of a host inside the folder's domain. Live wherever such
+a host runs a second service in other hands, with a certificate valid for the host's name: a remote pointed at that port sends it the
+mounted secret. Decided so ([Q-REPO-810](../spec/repositories-and-proxy.md#q-repo-810--a-mounted-secret-is-sent-over-https-only)): private registries
+listen on ports of their own, and a folder that names a port would have to follow each of them. What keeps it small: mount a Secret under
+the registry's own host name, not under a parent domain.

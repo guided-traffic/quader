@@ -4317,6 +4317,7 @@ document that declares them answers 422 `managed_by_product`, while a virtual re
   `config_as_code.secrets_dir`, and directly in it: no other path separator and no `..`. Quader's own secrets (database password,
   object-store key) live elsewhere and can never be routed into a remote repository's upstream credentials.
 - **Where a value may go.** Only to the folder's domain and the hosts below it on a label boundary ([Q-REPO-493](repositories-and-proxy.md#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it)).
+  A remote repository sends it over https only, plain http to a loopback address aside ([Q-REPO-810](repositories-and-proxy.md#q-repo-810--a-mounted-secret-is-sent-over-https-only)).
   Environment variables are not references: a variable's name cannot carry that binding.
 - **Inline values.** A literal `{"value": "…"}` is accepted only through the API (R-OPS-030) and
   rejected in startup files.

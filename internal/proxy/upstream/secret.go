@@ -91,8 +91,8 @@ func newRefSecret(ref repository.SecretRef, res resolver, now func() time.Time) 
 }
 
 // binding is the CredentialPolicy.Bound of a credential: nil unless its password is read from a reference, whose folder binds it
-// to a domain (Q-REPO-493). A host outside the domain is a 502 upstream_secret_unavailable that names the host; the domain and the
-// reference are for the log.
+// to a domain (Q-REPO-493) and which travels over https only, http to a loopback address aside (Q-REPO-810). Any other hop is a 502
+// upstream_secret_unavailable that names the host; the domain and the reference are for the log.
 func (c *credential) binding(repo string) func(u *url.URL) error {
 	if c == nil {
 		return nil
@@ -111,6 +111,12 @@ func (c *credential) binding(repo string) func(u *url.URL) error {
 		return nil
 	}
 	return func(u *url.URL) error {
+		if !repository.Confidential(u) {
+			return errs.E(errs.UpstreamFailed, errs.CodeUpstreamSecretUnavailable,
+				"The upstream credential of the repository "+repo+" is a mounted secret, which is sent over https only, and the host "+
+					u.Hostname()+" was to be reached over plain http, so Quader did not send the request there.",
+				errs.WithCause(fmt.Errorf("the reference %s is not sent in clear text", refs[0].File)))
+		}
 		for _, ref := range refs {
 			if ref.BindsHost(u.Hostname()) {
 				continue

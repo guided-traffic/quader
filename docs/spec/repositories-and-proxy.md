@@ -4350,7 +4350,11 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
     host or every host an `extraHosts` pattern with `sendCredentials` can match (422 `secret` at
     `/remote/password/secretRef`, naming the reference, the host and the rule); every hop that would carry
     it to another host, a redirect included, is not sent (502 `upstream_secret_unavailable`, naming the
-    host). A sensitive header value and a client certificate's key go where the password goes and are bound
+    host). It travels over https only, plain http to a loopback address aside ([Q-REPO-810](#q-repo-810--a-mounted-secret-is-sent-over-https-only)):
+    a reference on an `http` upstream is a 422 with the reason `https_required` at the same field, and
+    a hop that would carry it in clear text is not sent (502 `upstream_secret_unavailable`). The port is free
+    ([H-5034](../security/data-and-secret-flow.md#h-5034--a-mounted-secret-is-bound-to-its-domain-not-to-a-port)).
+    A sensitive header value and a client certificate's key go where the password goes and are bound
     the same way; an outbound proxy's password goes to the proxy only and is bound to the proxy's host. A
     changed file takes effect on each replica within 10 s of the change, which keeps R-REPO-033's
     bound of 60 s (Q-REPO-89). The file content has its trailing line break removed and holds at most
@@ -12599,6 +12603,8 @@ sensitive header value (R-REPO-036) and a client certificate's key (R-REPO-034) 
 when they are built; a named outbound proxy's password (R-REPO-037) goes to the proxy only and is bound to the proxy's host. A declared
 account of the project `upstream` (R-REPO-077) is read from paths no reference names and is unchanged.
 
+[Q-REPO-810](#q-repo-810--a-mounted-secret-is-sent-over-https-only) adds that the value goes there over https only.
+
 **Applied in the spec:** R-REPO-033, [operations-and-observability.md](operations-and-observability.md) R-OPS-029 and R-OPS-028's
 reserved names. Code: [secret_ref.go](../../internal/repository/secret_ref.go) (`SecretRef.Valid`, `BindsHost`, `BindsPattern`),
 `remoteResolver.bound` in [validate_remote.go](../../internal/repository/validate_remote.go), `credential.binding` in
@@ -15914,6 +15920,29 @@ index takes 27 ms with one full repository and about 0.3 s with ten
 ([virtual.md](../developer/virtual.md#patterns)). What stays open past the bound is
 [H-5045](../security/repository-model.md#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed). **Applied in the spec:** R-REPO-023,
 R-REPO-061, Q-REPO-106, H-10; [api-and-ui.md](api-and-ui.md) R-UI-087, Q-UI-1730.
+
+### Q-REPO-810 · A mounted secret is sent over https only
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-SECRETREF-1, SR-258) — selected from the options below; it stands
+until the owner objects. Built: `Confidential` of [secret_ref.go](../../internal/repository/secret_ref.go), asked by
+`remoteResolver.bound` ([validate_remote.go](../../internal/repository/validate_remote.go)) at the save and the unsaved test and by
+`credential.binding` ([upstream/secret.go](../../internal/proxy/upstream/secret.go)) at every hop. Tests: `TestRemoteSecrets`,
+`TestR_REPO_033_AMountedSecretTravelsOnlyOverHTTPS` (unit).
+
+Context: the folder of a reference binds its value to a domain (Q-REPO-493), and said nothing about how it travels. A remote with an `http`
+upstream sent it in clear text, with a warning to whoever saved the remote, who is not the operator that mounted the file. Without TLS
+nobody verifies either that the host is the one the folder names. The refresh token of an Ansible remote has the rule already
+([formats/ansible.md](formats/ansible.md)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A mounted secret needs https, or http to a loopback address; the port stays free (chosen) | The operator's file never crosses a network in clear text; one condition for the save and every hop | An internal upstream without TLS takes its secret as a typed value |
+| (b) (a), and the folder may name a port | Closes the port as well | Private registries listen on 5000, 8081 or 8443: every one of them needs another folder, for a risk that needs a hostile service on the same host |
+| (c) Write it down and keep the warning | No work | The person warned is not the person whose secret it is |
+
+**Choice:** (a). A value typed into the repository keeps the warning `plain_http_upstream`: whoever types it knows it and chooses the
+address. A declared account of the project `upstream` (R-REPO-077) is no reference and is unchanged, as is an outbound proxy's password
+([H-3534](../security/egress.md#h-3534--a-password-to-an-http-proxy-crosses-the-network-in-clear)). **Applied in the spec:** R-REPO-033, R-OPS-029.
 
 ## What this does not cover
 

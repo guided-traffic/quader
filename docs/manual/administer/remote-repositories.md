@@ -53,11 +53,11 @@ A change of the URL, the hosts or the credential discards the cached metadata an
 **Who sees the address.** A fetched file's **Origin** names it to everyone for a well-known registry, else only to readers of the
 configuration and managers.
 
-**A password from a mounted file.** Through the API, a holder of `repositories:write-config` may name a file the operator mounted,
-`{"secretRef": {"file": "partner.example/token"}}` *(example)*, instead of a value. It goes only to `partner.example` and the hosts
+**A password from a mounted file.** Through the API, a holder of `repositories:write-config` may name a mounted file,
+`{"secretRef": {"file": "partner.example/token"}}` *(example)*. It goes only to `partner.example` and hosts
 below it ([Configure](../operate/configuration.md#mounted-secrets-of-remote-repositories)); a redirect elsewhere fails with
-`502 upstream_secret_unavailable`. A file a replica cannot use is a warning above the repository's settings with the replica and the
-reason, a log line and `quader_remote_secret_unresolved{repo} = 1`.
+`502 upstream_secret_unavailable`, a plain `http` upstream is refused: type the password there. A file a replica cannot use is a
+warning above the settings with replica and reason, a log line and `quader_remote_secret_unresolved{repo} = 1`.
 
 ## Test connection
 

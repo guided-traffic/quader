@@ -2,6 +2,7 @@ package repository
 
 import (
 	"net/netip"
+	"net/url"
 	"regexp"
 	"strings"
 )
@@ -74,6 +75,13 @@ func (r SecretRef) BindsPattern(pattern string) bool {
 		return false
 	}
 	return r.BindsHost(rest)
+}
+
+// Confidential reports whether a secret may travel to u: over https, or over http to a loopback address, which leaves no machine. A
+// mounted secret goes nowhere else (Q-REPO-810): the operator who mounted it never chose clear text, and without TLS nobody has verified
+// that the host is the one the folder names.
+func Confidential(u *url.URL) bool {
+	return u.Scheme == "https" || u.Scheme == "http" && loopbackHost(u.Hostname())
 }
 
 // validDomain reports whether a folder name is a domain: an IP address in its canonical form, or a host name in lower case of

@@ -4044,11 +4044,13 @@ type RpmSettings struct {
 // value and the reference itself for a reference. The value is never returned. `value` and
 // `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file
 // `<domain>/<name>` under `config_as_code.secrets_dir`), a reference whose domain does not hold the
-// upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), and `set: false` are
-// `422 secret`.
+// upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), a reference on an upstream reached
+// over plain http that is no loopback address (Q-REPO-810, reason `https_required`), and `set: false` are
+// `422 validation_failed` at the secret.
 type SecretField struct {
 	// SecretRef A file under `config_as_code.secrets_dir`, written `<domain>/<name>`: the folder is a host name in lower case or an
 	// IP address, and the value goes only to that host and the hosts below it on a label boundary, at every hop (Q-REPO-493).
+	// A remote repository sends it over https only, plain http to a loopback address aside (Q-REPO-810).
 	SecretRef *SecretReference `json:"secretRef,omitempty"`
 	Set       *SecretFieldSet  `json:"set,omitempty"`
 	Value     *string          `json:"value,omitempty"`
@@ -4059,6 +4061,7 @@ type SecretFieldSet bool
 
 // SecretReference A file under `config_as_code.secrets_dir`, written `<domain>/<name>`: the folder is a host name in lower case or an
 // IP address, and the value goes only to that host and the hosts below it on a label boundary, at every hop (Q-REPO-493).
+// A remote repository sends it over https only, plain http to a loopback address aside (Q-REPO-810).
 type SecretReference struct {
 	File string `json:"file"`
 }

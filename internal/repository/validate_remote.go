@@ -347,11 +347,18 @@ func (r *remoteResolver) credentials(s *RemoteSettings, in remoteInput) {
 }
 
 // bound refuses a reference whose folder does not bind every host the credential goes to by the hop policy (Q-REPO-493): the
-// upstream's host and the extraHosts entries with sendCredentials. A redirect target is checked at the hop, where it is known.
+// upstream's host and the extraHosts entries with sendCredentials; and a reference that would travel there in clear text (Q-REPO-810).
+// A redirect target and the scheme of an extra host are checked at the hop, where they are known.
 func (r *remoteResolver) bound(s *RemoteSettings, ref SecretRef, pointer string) {
 	rule := "is bound to the domain " + ref.Domain() + " by its folder and goes only to that host or one below it"
-	if u, err := url.Parse(s.URL); err == nil && s.URL != "" && !ref.BindsHost(u.Hostname()) {
-		r.v.add(pointer, errs.ReasonCredentialHost, "the reference "+ref.File+" "+rule+"; the upstream host "+u.Hostname()+" is neither")
+	if u, err := url.Parse(s.URL); err == nil && s.URL != "" {
+		if !ref.BindsHost(u.Hostname()) {
+			r.v.add(pointer, errs.ReasonCredentialHost, "the reference "+ref.File+" "+rule+"; the upstream host "+u.Hostname()+" is neither")
+		}
+		if !Confidential(u) {
+			r.v.add(pointer, errs.ReasonHTTPS, "a mounted secret is sent over https only (http only to a loopback address), and the upstream "+
+				u.Hostname()+" is reached over plain http; give the upstream an https URL, or give the secret as a value")
+		}
 	}
 	for _, h := range s.ExtraHosts {
 		if h.SendCredentials && !ref.BindsPattern(h.Pattern) {

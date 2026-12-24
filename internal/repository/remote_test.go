@@ -632,6 +632,35 @@ func TestRemoteSecrets(t *testing.T) {
 			}
 		}
 	})
+	t.Run("R-REPO-033 a mounted secret needs https, or http to a loopback address", func(t *testing.T) {
+		secret := func(origin, folder string) (password, header string) {
+			ref := `{"secretRef":{"file":"` + folder + `/t"}}`
+			return `{"url":"` + origin + `","authMode":"bearer","password":` + ref + `}`,
+				`{"url":"` + origin + `","headers":[{"name":"X-Api-Key","sensitive":true,"value":` + ref + `}]}`
+		}
+		password, header := secret("http://registry.partner.example/", "partner.example")
+		for remote, pointer := range map[string]string{password: "/remote/password/secretRef", header: "/remote/headers/0/value/secretRef"} {
+			_, v := validateRemoteDoc(t, remote)
+			e, ok := errs.As(v.err())
+			if !ok || len(e.Fields) != 1 || e.Fields[0].Pointer != pointer || e.Fields[0].Rule() != errs.ReasonHTTPS.String() ||
+				!strings.Contains(e.Fields[0].Detail, "https") || !strings.Contains(e.Fields[0].Detail, "value") {
+				t.Errorf("%s: %v, want one %s at %s that names both ways out", remote, v.err(), errs.ReasonHTTPS, pointer)
+			}
+		}
+		for origin, folder := range map[string]string{
+			"https://registry.partner.example/": "partner.example", "http://127.0.0.1:8080/": "127.0.0.1", "http://[::1]:8080/": "::1", "http://localhost:8080/": "localhost",
+		} {
+			password, header := secret(origin, folder)
+			for _, remote := range []string{password, header} {
+				if _, v := validateRemoteDoc(t, remote); v.err() != nil {
+					t.Errorf("%s: %v", remote, v.err())
+				}
+			}
+		}
+		if _, v := validateRemoteDoc(t, `{"url":"http://registry.partner.example/","authMode":"bearer","password":{"value":"typed"}}`); v.err() != nil {
+			t.Errorf("a typed value over http: %v", v.err())
+		}
+	})
 	t.Run("R-REPO-033 a value over 8 KiB is out of range", func(t *testing.T) {
 		_, v := validateRemoteDoc(t, `{"authMode":"bearer","password":{"value":"`+strings.Repeat("a", 8193)+`"}}`)
 		if got := fieldsOf(v.err())["/remote/password/value"]; got != "out_of_range" {

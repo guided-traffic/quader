@@ -128,7 +128,8 @@ answers with 401.
   the reference is read, so a row written around the API cannot make the client read a file outside a domain folder of `secrets_dir`;
 - a reference's folder binds it (Q-REPO-493): `credential.binding` is the hop policy's `Bound`, so a hop the policy would credential
   to a host outside the domain (the origin, a `sendCredentials` host, a redirect with `forwardAuthOnRedirect`) is refused before
-  `Decorate` and the request fails with the 502 below, naming the host.
+  `Decorate` and the request fails with the 502 below, naming the host. A hop over plain http is refused the same way, a loopback address
+  aside (`repository.Confidential`, Q-REPO-810).
 
 A failure is `502 upstream_secret_unavailable` (`errs.CodeUpstreamSecretUnavailable`), logged once when the build fails with the cause (the log
 line names the repository and the field, never the value); the text for the client names the repository only. `Clients` remembers the refusal

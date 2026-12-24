@@ -49,8 +49,8 @@ extraVolumeMounts:
 ```
 
 A repository at `https://registry.partner.example/` then names `partner.example/token`; the same reference on any other host is
-refused when saved. A token whose service lives on a second domain needs the common parent as the folder. A rotated Secret applies
-within the kubelet's sync and 10 s. The accounts of the well-known registries come from `secrets.upstreamAccounts` and are no references
+refused when saved, as is an `http://` upstream (loopback addresses aside). A token whose service lives on a second domain needs the
+common parent as the folder. A rotated Secret applies within the kubelet's sync and 10 s. The accounts of the well-known registries come from `secrets.upstreamAccounts` and are no references
 ([Upstream registries](../administer/upstream-registries.md)).
 
 ## Validation at start-up

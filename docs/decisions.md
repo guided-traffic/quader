@@ -22306,10 +22306,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-380 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+381 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 380 questions</summary>
+<summary>Q-REPO: 381 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22693,6 +22693,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-745](spec/repositories-and-proxy.md#q-repo-745--a-clients-fetch-that-quader-refuses-is-a-failed-download) | A client's fetch that Quader refuses is a failed download | Decided by the development agent on 2026-12-24 | (a), under the throttle of [Q-CUR-19](spec/remote-curation.md#q-cur-19--a-clients-failed-fetch-is-a-row-of-the-queue-aggregated-and-bounded). | — |
 | [Q-REPO-746](spec/repositories-and-proxy.md#q-repo-746--every-name-a-local-repository-takes-fits-a-claim-whose-pattern-has-up-to-1024-bytes) | Every name a local repository takes fits a claim, whose pattern has up to 1,024 bytes | Decided by the development agent on 2026-12-24 | a pattern has up to 1,024 bytes and the claim of every name is written; `AutoClaim` refuses a longer name with its reason; the index is a set by literal. | — |
 | [Q-REPO-747](spec/repositories-and-proxy.md#q-repo-747--automatic-claims-have-a-bound-of-their-own-and-reaching-it-is-shown-where-claims-are-edited) | Automatic claims have a bound of their own, and reaching it is shown where claims are edited | Decided by the development agent on 2026-12-24 | (a) Automatic claims have their own bound of 10,000, and reaching it is shown | — |
+| [Q-REPO-810](spec/repositories-and-proxy.md#q-repo-810--a-mounted-secret-is-sent-over-https-only) | A mounted secret is sent over https only | Decided by the development agent on 2026-12-24 | (a) A mounted secret needs https, or http to a loopback address; the port stays free | — |
 
 </details>
 

@@ -43,7 +43,7 @@ func validateAnsible(v *validation, info catalog.Entry, d *Document) {
 	case u.User != nil || u.Fragment != "" || u.RawQuery != "" || u.ForceQuery:
 		v.put(errs.InvalidValue(ansibleAuthPointer, errs.ReasonURLNoUserinfo, "must carry no user information, query or fragment: the credential belongs in the repository's secret"))
 		return
-	case u.Scheme != "https" && (u.Scheme != "http" || !loopbackHost(u.Hostname())):
+	case !Confidential(u):
 		v.put(errs.InvalidValue(ansibleAuthPointer, errs.ReasonHTTPS, "must be an https URL (http only for a loopback address): the refresh token is sent to it"))
 		return
 	}
