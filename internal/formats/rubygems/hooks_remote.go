@@ -28,10 +28,15 @@ import (
 // propUnchecked marks a remote's .gem that nothing held to a checksum before it was stored (R-GEMS-017).
 const propUnchecked = "gem.unchecked"
 
+// propUnread marks a remote's .gem that Quader did not read, with the code the reader refused it with (Q-GEMS-42).
+const propUnread = "gem.unread"
+
 // filledGem travels from InspectFill to OnCommit as the inspection's payload.
 type filledGem struct {
 	spec     gemfile.Spec
 	specJSON []byte
+	// unread is the reader's code for a .gem it refused, "" for one it read; spec and specJSON are then empty.
+	unread string
 }
 
 // InspectsFill implements [formats.FillInspector]: every .gem a remote fetches.
@@ -44,8 +49,8 @@ func (remoteAdapter) StreamsFill(p formats.Path) bool { return classifyRemote(p)
 // InspectFill implements [formats.FillInspector] (R-GEMS-004, Q-GEMS-42): the .gem read within the format's bounds after the engine held
 // it to its line's checksum. A .gem whose specification names another file than its path is 502 upstream_package_mismatch and is not
 // stored, and neither is one whose path reads as another gem's (names.ReadsBack). One Quader does not read, an old gem whose
-// specification gem build no longer writes, is stored as it came, without a row: the
-// checksum held it, and the client reads it as rubygems.org serves it.
+// specification gem build no longer writes, is stored as it came, without a version and a row and with the reader's code as its property
+// gem.unread: the client reads it as rubygems.org serves it.
 func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	if classifyRemote(p) != pathGem {
 		return nil, nil
@@ -58,7 +63,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	g, err := gemfile.Read(ctx, body, a.f.limits())
 	if err != nil {
 		if e, ok := errs.As(err); ok && e.Kind == errs.Unprocessable {
-			return nil, nil
+			return &formats.Inspection{Payload: &filledGem{unread: e.Code}}, nil
 		}
 		return nil, err
 	}
@@ -80,7 +85,8 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	}, nil
 }
 
-// commitFill records a .gem a remote stored. A .rz, and a .gem InspectFill did not read, record nothing. A gem whose name the remote holds in another spelling records
+// commitFill records a .gem a remote stored. A .rz records nothing. A .gem Quader does not read gets gem.unread, with
+// gem.unchecked where nothing held it either, and no version and no row. A gem whose name the remote holds in another spelling records
 // nothing: an upstream serves one spelling per name, so it is a file of a name the upstream renamed.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if classifyRemote(c.Path) != pathGem || c.Inspection == nil {
@@ -89,6 +95,13 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	g, ok := c.Inspection.Payload.(*filledGem)
 	if !ok {
 		return nil
+	}
+	if g.unread != "" {
+		props := map[string]string{propUnread: g.unread}
+		if !heldToLine(c) {
+			props[propUnchecked] = "true"
+		}
+		return c.Packages.SetProperties(ctx, c.Item, props)
 	}
 	st, err := portOf(c.Data)
 	if err != nil {

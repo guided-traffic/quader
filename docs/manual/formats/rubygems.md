@@ -63,6 +63,9 @@ the links of the gemspec's `metadata` above its tabs, and **Install** gives the 
 | **Files** | one `.gem` per platform with **Download**; its SHA-256 stands in its details with a copy button |
 | **Details** | the description, the dependencies grouped as `runtime` and `development`, each with its requirement and the platforms that declare it; **Requires Ruby**, **Requires RubyGems**, the RubyGems that built it and the platforms |
 
+A remote marks what it could not check, in the **Details** of the file under **Set by Quader**: `gem.unchecked` is a `.gem` the upstream
+named no checksum for, `gem.unread` one that Quader could not read, so no version lists it.
+
 A yanked version carries **Yanked**; it leaves the index, and a `Gemfile.lock` that pinned it fails as it would against rubygems.org.
 Quader answers a refusal with one line, `<code>: <sentence>`, which `gem` and Bundler print; the guide's **Troubleshooting** lists every
 code.

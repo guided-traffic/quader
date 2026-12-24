@@ -679,7 +679,7 @@ Priority: **P2** · Covers: PKG-GEMS-017
 Status: **Built** (GEMS-6: `BeforeArtifact` of [remote.go](../../../internal/formats/rubygems/remote.go), the fill's rows of
 [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go); GEMS-RACE: `heldToLine` on `CommitEvent.Verified`; unit
 `TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine`, `TestR_GEMS_017_AGemIsRecordedCheckedExactlyWhenItsFillWasHeldToItsLine`,
-integration `rubygemsremote`).
+`TestR_GEMS_017_AGemQuaderDoesNotReadSaysSo`, integration `rubygemsremote`).
 
 RubyGems checks no `.gem` against the index; Bundler does, against the `checksum` of the info line, and records it in `Gemfile.lock`
 [V-doc]. The remote announces the line's `checksum` in `BeforeArtifact` and the engine checks every `.gem` it fills against it,
@@ -689,7 +689,8 @@ have, or whose line names no checksum, is filled unchecked and carries the prope
 - **The row.** A filled `.gem` is read as a pushed one is (R-GEMS-004) and recorded with a line that names its stored SHA-256, so a held
   version keeps the line Bundler checks: the upstream's line where the stored info file has one with that checksum, otherwise the line its
   specification gives. A `.gem` whose specification names another file than its path is `502 upstream_package_mismatch` and stored
-  nowhere. A `.gem` Quader does not read, an old one whose specification `gem build` no longer writes, is stored as it came, without a row
+  nowhere. A `.gem` Quader does not read, an old one whose specification `gem build` no longer writes, is stored as it came, without a version
+  and a row; its property `gem.unread` holds the reader's code, and `gem.unchecked` stands beside it where nothing held the fill
   (Q-GEMS-42).
 - **Checked is what the fill passed.** `gem.unchecked` is absent exactly when the engine held this fill to a SHA-256 equal to the stored
   one (`CommitEvent.Verified`), whatever the stored info file says by the commit; another request may refresh it in between (Q-GEMS-55).
@@ -704,7 +705,8 @@ Acceptance criteria:
 
 - Integration (`rubygemsremote`): the stub serves a `.gem` that differs from its line: `502`, nothing stored; a matching one stored once,
   without `gem.unchecked`.
-- Unit: the info file refreshed between the gate and the commit changes neither the property nor the stored bytes' checksum in the line.
+- Unit: the info file refreshed between the gate and the commit changes neither the property nor the stored bytes' checksum in the line;
+  bytes that are no gem carry `gem.unread`, and `gem.unchecked` exactly where no checksum held them.
 
 ### R-GEMS-018 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-GEMS-017
@@ -1156,7 +1158,8 @@ kind `rubygems-index` in architecture.md's jobs (GEMS-9); `include=platforms` of
   `allowed_push_host` in the guide keeps an internal gem from being pushed to rubygems.org.
 - **What a remote stores is what its line names.** Every `.gem` is held to the SHA-256 of the info line Bundler will read, whatever the
   policy (R-GEMS-017); a gem whose upstream has no info line is stored unchecked and marked so (H-4239). The mark is set from the check
-  the fill passed, never from a document read again, so no unchecked gem is recorded as checked (Q-GEMS-55).
+  the fill passed, never from a document read again, so no unchecked gem is recorded as checked (Q-GEMS-55). A gem Quader could not
+  read says so too, with `gem.unread`.
 - **A rule on a gem holds for each of its files.** A file's path has one reading (Q-GEMS-60), so no platform's file of a gem is decided as
   another gem's.
 - **A file never changes** once published (R-GEMS-010): every `Gemfile.lock` `CHECKSUMS` line stays true, and a deleted file cannot come
@@ -1747,7 +1750,7 @@ candidate version before the `.gem`.
 ### Q-GEMS-42 · A `.gem` without its line is filled unchecked and marked; one Quader does not read is stored without a row
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-6.
+Built: GEMS-6; the property `gem.unread`: SRL-GEMNAMES-1, 2026-12-24.
 
 Context: `BeforeArtifact` announces the checksum of the `.gem`'s info line. A gem server without a compact index has no info file, and an
 info line may name no checksum; an old `.gem` may hold a specification `gem build` no longer writes, which the format's reader refuses
@@ -1755,11 +1758,12 @@ info line may name no checksum; an old `.gem` may hold a specification `gem buil
 
 | Option | For | Against |
 |---|---|---|
-| (a) Without a line the `.gem` is filled unchecked with `gem.unchecked`; a `.gem` the reader refuses is stored without a row (chosen) | A server with only the classic index stays usable; the property says what was not checked; an old gem installs as rubygems.org serves it | Its bytes are held to nothing but the TLS of the upstream (H-4239); a gem without a row lists no version of its own |
+| (a) Without a line the `.gem` is filled unchecked with `gem.unchecked`; a `.gem` the reader refuses is stored without a row, with the reader's code as `gem.unread` and with `gem.unchecked` where nothing held it (chosen) | A server with only the classic index stays usable; the property says what was not checked; an old gem installs as rubygems.org serves it | Its bytes are held to nothing but the TLS of the upstream (H-4239); a gem without a row lists no version of its own |
 | (b) Refuse a `.gem` without a line | Every stored `.gem` checked | A remote of a static gem server serves nothing |
 | (c) Refuse a `.gem` the reader refuses | Every stored `.gem` has a row | An old version of a public gem, checked by its line, cannot be installed |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-017.
+**Choice:** (a). **Applied in the spec:** R-GEMS-017. Until 2026-12-24 an unread `.gem` carried no property, so nothing told it from a
+checked one.
 
 ### Q-GEMS-43 · A caller who reads some names gets `versions` and `names` filtered while sent, and no specs file
 
@@ -2101,6 +2105,7 @@ Component: the remote (R-GEMS-017, Q-GEMS-42). Subject: a remote whose upstream 
 by `gem generate_index` without the compact index, or whose line names no checksum. Live since GEMS-6. The `.gem` is filled and served
 held to nothing but the upstream's TLS; it carries `gem.unchecked`, and Bundler, which then has no checksum either, installs it. What makes
 it real: a private gem server that serves only the classic index, or a compromised one. A remote of rubygems.org names every checksum.
+A `.gem` that Quader does not read either has no version and no row; `gem.unread` beside `gem.unchecked` is all that tells of it.
 
 ### H-4241 · `versions` names a version a delivery rule refuses
 

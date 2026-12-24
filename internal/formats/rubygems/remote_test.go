@@ -6,12 +6,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemfile"
@@ -257,8 +259,35 @@ func TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine(t *testing.T) {
 	if _, err := a.InspectFill(context.Background(), formats.RemoteContext{}, formats.Path{Path: gemtest.Path(kitSpec(kitKept))}, formattest.Spool(other)); err == nil {
 		t.Error("a .gem of another version at the path was accepted")
 	}
-	if ins, err := a.InspectFill(context.Background(), formats.RemoteContext{}, formats.Path{Path: gemtest.Path(kitSpec(kitKept))}, formattest.Spool([]byte("not a gem"))); err != nil || ins != nil {
-		t.Errorf("a .gem Quader does not read: %v %v, want it stored without a row", ins, err)
+}
+
+// TestR_GEMS_017_AGemQuaderDoesNotReadSaysSo: a .gem Quader does not read is stored as it came, without a version and a row, and its
+// properties say so: gem.unread with the reader's code, and gem.unchecked where no checksum held the fill either.
+func TestR_GEMS_017_AGemQuaderDoesNotReadSaysSo(t *testing.T) {
+	ctx, body, p := context.Background(), []byte("not a gem"), formats.Path{Path: gemtest.Path(kitSpec(kitKept))}
+	held := formats.Digests{SHA256: formattest.Spool(body).Digests().SHA256}
+	for _, c := range []struct {
+		held formats.Digests
+		want map[string]string
+	}{
+		{held, map[string]string{"gem.unread": errs.CodeRubyGemsInvalidGem}},
+		{formats.Digests{}, map[string]string{"gem.unread": errs.CodeRubyGemsInvalidGem, propUnchecked: "true"}},
+	} {
+		h := remoteHost(kitRemote(kitKept))
+		ins, err := remoteAdapter{f: New()}.InspectFill(ctx, formats.RemoteContext{}, p, formattest.Spool(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := h.FillHeld(ctx, p, mediaGem, body, ins, c.held)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := h.ItemProperties(res.Item.ID); !maps.Equal(got, c.want) {
+			t.Errorf("properties %v, want %v", got, c.want)
+		}
+		if files, _ := h.FormatData(ID).(*twin).Files(ctx, nil, h.Ref().ID, kitGem); len(files) != 0 {
+			t.Errorf("the unread .gem has a row: %+v", files)
+		}
 	}
 }
 
