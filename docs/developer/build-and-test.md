@@ -1360,6 +1360,19 @@ fine for a test stack and not a model for production.
 PostgreSQL runs under Docker's init and its health check without a shell: as PID 1 it adopted the `pg_isready` of a check that timed out
 and restarted when that ended with 2 ([Q-ARCH-1541](../spec/architecture.md#q-arch-1541--postgresql-is-never-pid-1-of-a-compose-files-container-and-a-test-says-that-its-connection-was-lost)).
 
+**A container that does not end.** `make integration-down` failed once in CI (2026-12-24) with "PID 1114 is zombie and can not be killed"
+for SeaweedFS. The kernel lets a container's main process go only when nothing else is left in the container:
+
+| What is left | Holds the main process | With `init: true` |
+|---|---|---|
+| a zombie whose parent is in the container, as a killed health check's `valkey-cli` | no, the kernel collects it | does not arise, the init collects it |
+| a process Docker started from outside (a health check, `docker exec`) that its parent there has not collected | yes, the message above | yes, "did not receive an exit event" |
+
+The second row was measured with a parent frozen on purpose; which process held the container in CI is not known.
+[compose-down.sh](../../test/integration/compose-down.sh), which `down.sh` and the UI profile's `down.sh` call, therefore prints the
+host's zombies and hanging threads and tries once more: Docker then finds the main process dead and removes the container. A second
+failure fails the target.
+
 Valkey is the pin `VALKEY_IMAGE`. When its line changes, `up.sh` recreates the stack, because Sentinel rewrote the configuration of the
 data nodes.
 

@@ -23,12 +23,12 @@ docker ps -aq --filter "label=quader-ui-dev-malware=$UI_PROJECT" | xargs docker 
 docker volume ls -q --filter "label=quader-ui-dev-malware=$UI_PROJECT" | xargs docker volume rm >/dev/null 2>&1 || true
 
 if [ "${1:-}" = "--purge" ]; then
-  docker compose -f deploy/ui-dev/compose.yaml down -v --remove-orphans
+  test/integration/compose-down.sh -f deploy/ui-dev/compose.yaml down -v --remove-orphans
   docker image rm "localhost/$UI_PROJECT/quader:dev" >/dev/null 2>&1 || true
   rm -rf "$UI_STATE"
   ui_release "$root"
   echo "UI development services of instance $UI_INSTANCE ($UI_PROJECT) removed with their data and $UI_STATE"
 else
-  docker compose -f deploy/ui-dev/compose.yaml down --remove-orphans
+  test/integration/compose-down.sh -f deploy/ui-dev/compose.yaml down --remove-orphans
   echo "UI development services of instance $UI_INSTANCE ($UI_PROJECT) stopped; the data is kept (deploy/ui-dev/down.sh --purge removes it)"
 fi

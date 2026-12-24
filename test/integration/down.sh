@@ -13,5 +13,5 @@ it_instance "${1:-${QUADER_TEST_INSTANCE:-1}}" "$root"
 
 it_compose_env "$root"
 
-docker compose -p "$IT_PROJECT" -f test/integration/compose.yaml down -v --remove-orphans
+test/integration/compose-down.sh -p "$IT_PROJECT" -f test/integration/compose.yaml down -v --remove-orphans
 rm -f "$IT_STATE/env" "$IT_STATE/valkey-line" "$IT_STATE/definition"
