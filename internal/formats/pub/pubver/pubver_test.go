@@ -3,14 +3,16 @@ package pubver
 import (
 	"bytes"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// The tables below are pub_semver 2.2.0's own (dart-lang/tools at the tag pub_semver-v2.2.0, d67cd0022095a138c66df94f100e5a129c15a65e,
-// pkgs/pub_semver/test/version_test.dart, version_range_test.dart and version_constraint_test.dart), each case named by its test.
+// The tables below are pub_semver 2.2.1's own (dart-lang/tools at d87eaf7946e7939592c876ea6fb2fa1d72929efe, the revision the Dart SDK
+// 3.14.4 pins, pkgs/pub_semver/test/version_test.dart, version_range_test.dart and version_constraint_test.dart), each case named by its
+// test.
 
 func mustVersion(t *testing.T, s string) Version {
 	t.Helper()
@@ -46,9 +48,11 @@ func TestR_PUB_003_VersionsAreReadAsPubSemverReadsThem(t *testing.T) {
 			"1.2.3+build.1": "1.2.3+build.1", "1.2.3+x.7.z-92": "1.2.3+x.7.z-92", "1.0.0-rc-1+build-1": "1.0.0-rc-1+build-1",
 			// toString() preserves leading zeroes; canonicalizedVersion discards them.
 			"001.02.0003-01.dev+pre.002": "1.2.3-1.dev+pre.2", "01.02.03-01.dev+pre.02": "1.2.3-1.dev+pre.2",
-			// Quader's cases: Dart's int.tryParse reads a part as a number where it can (Q-PUB-6).
-			"1.0.0-0x10": "1.0.0-16", "1.0.0--1": "1.0.0--1", "1.0.0-0xFFFFFFFFFFFFFFFF": "1.0.0--1", "1.0.0-0x": "1.0.0-0x",
-			"1.0.0-99999999999999999999": "1.0.0-99999999999999999999", "9223372036854775807.0.0": "9223372036854775807.0.0",
+			// Quader's cases: digits alone within 63 bits are a number; a signed or a hexadecimal part and a longer run of digits are texts,
+			// their leading zeros kept (Q-PUB-6).
+			"1.0.0-0x10": "1.0.0-0x10", "1.0.0-0X1F": "1.0.0-0X1F", "1.0.0--1": "1.0.0--1", "1.0.0--01": "1.0.0--01",
+			"1.0.0+0x01.-02.03": "1.0.0+0x01.-02.3", "1.0.0-0009223372036854775807": "1.0.0-9223372036854775807",
+			"1.0.0-09223372036854775808": "1.0.0-09223372036854775808", "9223372036854775807.0.0": "9223372036854775807.0.0",
 		} {
 			v := mustVersion(t, s)
 			if v.String() != s || v.Canonical() != want {
@@ -79,16 +83,38 @@ func TestR_PUB_003_VersionsAreReadAsPubSemverReadsThem(t *testing.T) {
 			{"1.2.03", "1.2.3"},
 			{"1.2.3-01", "1.2.3-1"},
 			{"1.2.3+01", "1.2.3+1"},
-			{"1.0.0-0x10", "1.0.0-16"},
 		} {
 			a, b := mustVersion(t, p[0]), mustVersion(t, p[1])
 			if !Equal(a, b) || a.Canonical() != b.Canonical() || !bytes.Equal(Order(a), Order(b)) {
 				t.Errorf("%s and %s are not one version", p[0], p[1])
 			}
 		}
-		for _, p := range [][2]string{{"1.0.0", "1.0.0+1"}, {"1.0.0-a", "1.0.0-A"}, {"1.0.0-1", "1.0.0-1.0"}} {
+		for _, p := range [][2]string{
+			{"1.0.0", "1.0.0+1"},
+			{"1.0.0-a", "1.0.0-A"},
+			{"1.0.0-1", "1.0.0-1.0"},
+			// "parse() equality" and "numeric vs alphanumeric prerelease identifiers".
+			{"1.0.0-0xA", "1.0.0-10"},
+			{"1.0.0+0xFF", "1.0.0+255"},
+			{"2.0.0--1", "2.0.0-0"},
+			{"1.0.0--01", "1.0.0--1"},
+		} {
 			if Equal(mustVersion(t, p[0]), mustVersion(t, p[1])) {
 				t.Errorf("%s and %s are one version", p[0], p[1])
+			}
+		}
+	})
+	t.Run("parts", func(t *testing.T) {
+		text := func(s string) Part { return Part{Text: s} }
+		for s, want := range map[string][2][]Part{
+			"1.0.0-0xA+0xFF":          {{text("0xA")}, {text("0xFF")}},
+			"2.0.0--1+-2":             {{text("-1")}, {text("-2")}},
+			"1.0.0-alpha.1.0xA.-1":    {{text("alpha"), {Num: 1, IsNum: true}, text("0xA"), text("-1")}, nil},
+			"1.0.0-01+0":              {{{Num: 1, IsNum: true}}, {{IsNum: true}}},
+			"1.0.0-99999999999999999": {{{Num: 99999999999999999, IsNum: true}}, nil},
+		} {
+			if v := mustVersion(t, s); !slices.Equal(v.Pre, want[0]) || !slices.Equal(v.Build, want[1]) {
+				t.Errorf("Parse(%q): the parts %+v and %+v, want %+v", s, v.Pre, v.Build, want)
 			}
 		}
 	})
@@ -96,11 +122,12 @@ func TestR_PUB_003_VersionsAreReadAsPubSemverReadsThem(t *testing.T) {
 
 // R-PUB-003: versions are ordered as pub_semver's compareTo orders them, build metadata included, and the stored key orders alike.
 func TestR_PUB_003_VersionsAreInPubsOrder(t *testing.T) {
-	// comparison: "A correctly sorted list of versions"; the last three rows are Quader's (negative, number beyond 64 bits as text).
+	// comparison: "A correctly sorted list of versions"; the versions of 3.0.0 are Quader's (texts above every number, in
+	// code-unit order: signed, beyond 63 bits, hexadecimal).
 	sorted := []string{
 		"1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0-rc.1+build.1", "1.0.0", "1.0.0+0.3.7",
 		"1.3.7+build", "1.3.7+build.2.b8f12d7", "1.3.7+build.11.e0f985a", "2.0.0", "2.1.0", "2.2.0", "2.11.0", "2.11.1",
-		"3.0.0--1", "3.0.0-0", "3.0.0-99999999999999999999",
+		"3.0.0-0", "3.0.0-17", "3.0.0--1", "3.0.0-0x10", "3.0.0-99999999999999999999",
 	}
 	for i, a := range sorted {
 		for j, b := range sorted {
@@ -144,6 +171,7 @@ func TestR_PUB_003_TheLatestIsThePrimaryVersion(t *testing.T) {
 		{"later prerelease", []string{"1.2.3", "1.2.3-dev"}, "1.2.3"},
 		{"a release below a pre-release", []string{"2.0.0-dev", "1.0.0", "1.0.0-rc.1"}, "1.0.0"},
 		{"build metadata", []string{"1.0.0+1", "1.0.0+2", "1.0.0"}, "1.0.0+2"},
+		{"a hexadecimal part is a text", []string{"1.0.0-0x10", "1.0.0-17"}, "1.0.0-0x10"},
 	} {
 		vs := make([]Version, len(c.in))
 		for i, s := range c.in {
@@ -179,7 +207,7 @@ func TestR_PUB_003_ConstraintsFollowPubSemver(t *testing.T) {
 		// version_range_test.dart, group allows(), each range written as the constraint that makes it.
 		{"greater than min", ">1.2.3", []string{"1.3.3", "2.3.3"}, []string{"1.2.2", "1.2.3"}},
 		{"min or greater", ">=1.2.3", []string{"1.2.3", "1.3.3", "2.3.3", "1.2.4-dev"}, []string{"1.2.2", "1.2.3-dev"}},
-		{"less than max", "<2.3.4", []string{"2.3.3", "0.0.0"}, []string{"2.3.4", "2.4.3", "2.3.4-dev"}},
+		{"less than max", "<2.3.4", []string{"2.3.3", "0.0.0"}, []string{"2.3.4", "2.4.3", "2.3.4-dev", "2.3.4--1", "2.3.4-0xA"}},
 		{
 			"pre-releases of max with min a pre-release of it", ">2.3.4-dev.0 <2.3.4",
 			[]string{"2.3.4-dev.1"},
@@ -189,7 +217,7 @@ func TestR_PUB_003_ConstraintsFollowPubSemver(t *testing.T) {
 		{"max or less", ">1.2.3 <=2.3.4", []string{"2.3.3", "2.3.4", "2.3.4-dev"}, []string{"2.4.3"}},
 		{"no max", ">1.2.3", []string{"1.3.3", "999.3.3"}, []string{"1.2.3"}},
 		// The spec's cases: ^ with the left-most non-zero number and ^0.0.3; <2.0.0 excludes 2.0.0-dev; a build bound keeps them.
-		{"^1.2.3", "^1.2.3", []string{"1.2.3", "1.2.3+1", "1.99.0"}, []string{"1.2.3-dev", "2.0.0-dev", "2.0.0"}},
+		{"^1.2.3", "^1.2.3", []string{"1.2.3", "1.2.3+1", "1.99.0"}, []string{"1.2.3-dev", "2.0.0-dev", "2.0.0--1", "2.0.0-0xA", "2.0.0-0", "2.0.0"}},
 		{"^0.2.3", "^0.2.3", []string{"0.2.3", "0.2.9"}, []string{"0.3.0-0", "0.3.0", "0.2.2"}},
 		{"^0.0.3", "^0.0.3", []string{"0.0.3", "0.0.4", "0.0.9+1"}, []string{"0.0.2", "0.1.0-dev", "0.1.0"}},
 		{"^0.7.2-pre+1", "^0.7.2-pre+1", []string{"0.7.2-pre+1", "0.7.2-pre+2", "0.7.2"}, []string{"0.7.2-pre", "0.8.0"}},

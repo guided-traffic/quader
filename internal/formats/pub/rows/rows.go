@@ -5,7 +5,7 @@
 // internal/formatdata/pub implements it; both import this leaf, so that neither imports the other.
 //
 //	pub_packages  (repo, fold)         the spelling, the discontinuation and its replacement
-//	pub_versions  (repo, fold, canon)  the version as written, the SHA-256, the pubspec, the texts, the retraction, the state
+//	pub_versions  (repo, fold, canon)  the version as recorded, the SHA-256, the pubspec, the texts, the retraction, the state
 //
 // It is a leaf: it imports the standard library only.
 package rows
@@ -46,8 +46,9 @@ type Version struct {
 	RepoID int64
 	// Fold is the package's key, Name its spelling.
 	Fold, Name string
-	// Version is the version as the pubspec writes it; Canonical its canonical form (pubver.Version.Canonical), which keeps one version
-	// per value (1.0.0-01 beside 1.0.0-1, R-PUB-003); SortKey its place in pub's order (pubver.Key).
+	// Version is the version as the repository records it: a publish in its canonical form, a remote as its listing spells it, a copy as
+	// its source holds it (Q-PUB-60, Q-PUB-61). Canonical is its canonical form (pubver.Version.Canonical), which keeps one version per
+	// value (R-PUB-003); SortKey its place in pub's order (pubver.Key).
 	Version, Canonical string
 	SortKey            []byte
 	SHA256             [32]byte
@@ -91,7 +92,7 @@ type Published struct {
 type Retraction struct {
 	RepoID  int64
 	RepoKey string
-	// Fold is the package's key, Name its spelling; Version is the version as written, Canonical the key of its row.
+	// Fold is the package's key, Name its spelling; Version is the version as recorded, Canonical the key of its row.
 	Fold, Name, Version, Canonical string
 	Retracted                      bool
 	// Reason is kept for the screens; "" for none, and for an undone retraction.

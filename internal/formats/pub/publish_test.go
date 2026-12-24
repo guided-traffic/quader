@@ -1,18 +1,23 @@
 package pub
 
 import (
+	"bytes"
+	"context"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubtest"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubver"
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
 )
 
-// removed is a row of the twin whose archive is gone: a tombstone of other bytes, or a version in the trash, removed at the time given.
+// removed is a row of the twin in the state given, of bytes no test publishes: a tombstone or a version in the trash, removed at the time
+// given, or a live one.
 func removed(t *testing.T, tw *twin, version, state string, at time.Time) {
 	t.Helper()
 	v, err := pubver.Parse(version)
@@ -71,6 +76,118 @@ func TestR_PUB_010_AVersionIsPublishedOnce(t *testing.T) {
 	}
 	if err := published(pubtest.Spec{Name: "acme_core", Version: "4.0.0"})(h); err != nil {
 		t.Errorf("a tombstone older than 90 days: %v", err)
+	}
+}
+
+// TestR_PUB_009_AVersionIsRecordedInItsCanonicalForm: a version whose pubspec writes a leading zero is recorded, addressed, listed and
+// announced in its canonical form, with the pubspec as published beside it (Q-PUB-61). The same bytes again are a repeat; other bytes are
+// 409 with the sentence of the spelling they came in; the written spelling's archive, document and finalize are 404. Through the test
+// host over the twin, archives of about 400 bytes, milliseconds.
+func TestR_PUB_009_AVersionIsRecordedInItsCanonicalForm(t *testing.T) {
+	tw := newTwin()
+	h := formattest.NewHost(New(), formattest.HostOptions{Data: tw, Resolver: proceedResolver{}})
+	status := func(p string) int {
+		t.Helper()
+		r, err := send(h, http.MethodGet, p, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Code
+	}
+	// In pub's order, as the listing names them.
+	cases := []struct{ written, recorded string }{
+		{"0.0.01", "0.0.1"},
+		{"1.0.0--01", "1.0.0--01"},
+		{"1.0.0-beta.01", "1.0.0-beta.1"},
+		{"1.0.0+01", "1.0.0+1"},
+		{"2026.01.05", "2026.1.5"},
+	}
+	for i, c := range cases {
+		spec := pubtest.Spec{Name: "acme_core", Version: c.written}
+		for _, what := range []string{"a publish", "the same bytes again"} {
+			r, err := uploadArchive(h, pubtest.Archive(spec))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if l := r.Header().Get("Location"); r.Code != http.StatusNoContent || !strings.HasSuffix(l, "/"+finalizePath("acme_core", c.recorded)) {
+				t.Fatalf("%s of %s: %d, Location %q, want the finalize of %s: %s", what, c.written, r.Code, l, c.recorded, r.Body)
+			}
+		}
+		if _, v, ok := h.VersionRows("acme_core", c.recorded); !ok || v.DisplayVersion != c.recorded ||
+			h.ItemProperties(v.LeadItem)["pub.version"] != c.recorded {
+			t.Errorf("%s: the platform's version %+v %t, want %s with its property", c.written, v, ok, c.recorded)
+		}
+		if len(tw.published) != i+1 || len(tw.versions) != i+1 {
+			t.Fatalf("%s: %d rows and %d publishes recorded, want %d of each", c.written, len(tw.versions), len(tw.published), i+1)
+		}
+		if row := tw.versions[i]; row.Version != c.recorded || !bytes.Equal(row.SortKey, pubver.Key(c.recorded)) || string(row.Pubspec) != pubtest.JSON(spec) {
+			t.Errorf("%s: the row %+v, want %s with the pubspec as published", c.written, row, c.recorded)
+		}
+		if e := tw.published[i]; e.Version != c.recorded || e.Path != archivePath("acme_core", c.recorded) {
+			t.Errorf("%s: the event %+v", c.written, e)
+		}
+		for _, p := range []func(v string) string{
+			func(v string) string { return archivePath("acme_core", v) },
+			func(v string) string { return listingPath("acme_core") + "/versions/" + v },
+			func(v string) string { return finalizePath("acme_core", v) },
+		} {
+			if got := status(p(c.recorded)); got != http.StatusOK {
+				t.Errorf("%s: %d, want 200", p(c.recorded), got)
+			}
+			if got := status(p(c.written)); c.written != c.recorded && got != http.StatusNotFound {
+				t.Errorf("%s: %d, want 404", p(c.written), got)
+			}
+		}
+	}
+	_, body := readListing(t, h, "acme_core")
+	listed := readServed(t, []byte(body)).Versions
+	if len(listed) != len(cases) {
+		t.Fatalf("the listing names %d versions, want %d: %s", len(listed), len(cases), body)
+	}
+	for i, c := range cases {
+		if v := listed[i]; v.Version != c.recorded || !strings.HasSuffix(v.ArchiveURL, "/"+archivePath("acme_core", c.recorded)) ||
+			string(v.Pubspec) != pubtest.JSON(pubtest.Spec{Name: "acme_core", Version: c.written}) {
+			t.Errorf("the listing names %s at %s with %s, want %s with the pubspec as published", v.Version, v.ArchiveURL, v.Pubspec, c.recorded)
+		}
+	}
+	for written, want := range map[string]string{
+		"0.0.1":  "acme_core 0.0.1 is already published in it/main with other content",
+		"0.0.01": "acme_core 0.0.01 equals the version 0.0.1 published in it/main",
+	} {
+		r, err := uploadArchive(h, pubtest.Archive(pubtest.Spec{Name: "acme_core", Version: written, Readme: "other bytes\n"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body := r.Body.String(); r.Code != http.StatusConflict || !strings.Contains(body, want) {
+			t.Errorf("other bytes of %s: %d %s, want %q", written, r.Code, body, want)
+		}
+	}
+}
+
+// TestR_PUB_010_AnArchiveOverACopysSpelling: a copy carries the version as its source's listing spells it (H-5018). The archive published
+// over the canonical spelling is a repeat; over another spelling it is 409 that names both. Over the twin, archives of about 400 bytes.
+func TestR_PUB_010_AnArchiveOverACopysSpelling(t *testing.T) {
+	ctx := context.Background()
+	f := New()
+	h := formattest.NewHost(f, hostOptions())
+	in, err := f.read(ctx, formattest.Spool(pubtest.Archive(pubtest.Spec{Name: "acme_core", Version: "0.0.01"})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for held, want := range map[string]string{"0.0.1": "", "0.0.01": "acme_core 0.0.1 equals the version 0.0.01 published in it/main"} {
+		tw := newTwin()
+		removed(t, tw, held, rows.StateLive, time.Time{})
+		tw.versions[0].SHA256 = in.a.SHA256
+		repeat, err := admissible(ctx, tw, nil, h.Ref(), in, []formats.VersionRow{{Version: held}}, time.Now())
+		if want == "" {
+			if err != nil || !repeat {
+				t.Errorf("over %s: repeat %t, %v; want a repeat", held, repeat, err)
+			}
+			continue
+		}
+		if e, ok := errs.As(err); repeat || !ok || e.Code != errs.CodePubVersionExists || !strings.Contains(e.Detail, want) {
+			t.Errorf("over %s: repeat %t, %v; want 409 %q", held, repeat, err, want)
+		}
 	}
 }
 

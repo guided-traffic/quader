@@ -20,7 +20,7 @@ import (
 
 // Entry is a version's object of a listing.
 type Entry struct {
-	// Version is the version as the pubspec writes it.
+	// Version is the version as the repository records it, whatever the pubspec writes (Q-PUB-60, Q-PUB-61).
 	Version   string
 	Retracted bool
 	// ArchiveURL is the absolute address of the archive (R-PUB-002).

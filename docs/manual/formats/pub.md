@@ -60,6 +60,9 @@ dart pub publish    # or: flutter pub publish
 The version is published at the upload; the client prints "Message from server" with the repository it went to. The same archive
 again changes nothing.
 
+A version written with a leading zero, such as `2026.01.05`, is listed in pub's normal form `2026.1.5`, as pub.dev lists it. The client
+keeps showing what the pubspec says.
+
 **Upload package** on a local or a virtual repository's page takes an archive from `dart pub publish --to-archive`: it reads the name
 and the version from the `pubspec.yaml` in it. A script sends the same archive to its own path below `/files/`:
 

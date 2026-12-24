@@ -114,8 +114,9 @@ func (f *Format) limits() untrusted.Limits {
 }
 
 // Inspect reads the identity of an archive that reached the repository by its path (R-PUB-004): the archive must read, its pubspec must
-// name a valid name and version (R-PUB-003), and its path must be packages/<name>/versions/<version>.tar.gz of them. No route of the
-// format reaches it: the publish reads the archive itself (publish.go). A refusal is 422 content_refused.
+// name a valid name and version (R-PUB-003), and its path must be packages/<name>/versions/<version>.tar.gz of the name and the version's
+// recorded form, as at a publish. No route of the format reaches it: the publish reads the archive itself (publish.go). A refusal is 422
+// content_refused.
 func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats.Inspection, error) {
 	if _, _, ok := parseArchivePath(in.Path.Path); !ok {
 		return nil, errs.E(errs.Unprocessable, errs.CodeContentRefused,
@@ -128,7 +129,7 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 	defer func() { _ = body.Close() }()
 	a, err := archive.Read(ctx, body, in.Limits)
 	if err == nil {
-		_, err = identity(a.Pubspec)
+		_, err = recorded(&a.Pubspec)
 	}
 	if err != nil {
 		if e, ok := errs.As(err); ok && (e.Kind == errs.Unprocessable || e.Kind == errs.Invalid) {
@@ -143,8 +144,8 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 	return &formats.Inspection{Package: a.Pubspec.Name, Version: a.Pubspec.Version, Properties: properties(a.Pubspec)}, nil
 }
 
-// properties are an archive's properties (R-PUB-001) as its pubspec names them: the name, the version, the Dart SDK's constraint and the
-// Flutter constraint where the pubspec names them.
+// properties are an archive's properties (R-PUB-001) as its pubspec names them: the name, the version in its recorded form, the Dart SDK's
+// constraint and the Flutter constraint where the pubspec names them.
 func properties(p pubspec.Pubspec) map[string]string {
 	out := map[string]string{"pub.name": p.Name, "pub.version": p.Version}
 	if p.SDK != "" {

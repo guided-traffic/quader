@@ -25,7 +25,7 @@ func (f *Format) handleArchive(ctx context.Context, rq *formats.Request, w http.
 }
 
 // handleLocalArchive is the archive of a local repository (R-PUB-008): the stored item with Range, its ETag, Repr-Digest and the conditional answers of every download, or the signed link the route's ClientDigest allows. The path names the
-// package and the version as published; another spelling holds nothing. A retracted version's archive is served: a lockfile names it.
+// package and the version as recorded; another spelling holds nothing. A retracted version's archive is served: a lockfile names it.
 func (f *Format) handleLocalArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name, v := rq.Params.Get(paramName), rq.Params.Get(paramVersion)
 	target := formats.Target{Package: name, Version: v, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}

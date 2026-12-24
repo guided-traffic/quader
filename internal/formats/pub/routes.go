@@ -263,5 +263,16 @@ func identity(p pubspec.Pubspec) (pubver.Version, error) {
 	return pubver.Parse(p.Version)
 }
 
+// recorded checks the identity a pubspec names and gives the pubspec's version the form a local repository records it in: its canonical
+// one, 0.0.1 for a pubspec of 0.0.01 (R-PUB-003, Q-PUB-61). The pubspec's JSON stays as published, and the version returned keeps the
+// pubspec's spelling (its String).
+func recorded(p *pubspec.Pubspec) (pubver.Version, error) {
+	v, err := identity(*p)
+	if err == nil {
+		p.Version = v.Canonical()
+	}
+	return v, err
+}
+
 // notFound is the 404 of a package or a version the repository does not hold, or that the caller may not read.
 func notFound(what string) error { return errs.NotFoundBecause("the repository holds no " + what) }

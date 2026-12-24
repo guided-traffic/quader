@@ -5126,3 +5126,14 @@ An npm remote reads no tarball before it stores it (formats/npm.md Q-NPM-142). M
 
 The read of 26,197 real tarballs and the installs with npm were measurements, run once; nothing of them is kept. No integration case and no
 e2e leg. With 25 formats nothing grows: the choice is npm's.
+
+## 194. What the recorded form of a local's version adds (SRF-PUBLOCALVERSION-1, 2026-12-24)
+
+A pub local records a version in its canonical form (formats/pub.md Q-PUB-61). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub` | `TestR_PUB_009_AVersionIsRecordedInItsCanonicalForm`, `TestR_PUB_010_AnArchiveOverACopysSpelling`, `TestR_PUB_020_TheAnswerNamesTheCanonicalVersion`, cases in `TestR_PUB_011_ADeployIsTakenAtTheArchivesOwnPathOnly` and `TestR_PUB_021_ARecordsRangeMeetsVersionsInPubsOrder` | under 0.02 s each | about 15 archives of 400 bytes | none measurable |
+| Unit, `internal/formats/pub/pubver` | rows in the tables of `TestR_PUB_003_*` | under 0.01 s | strings | none measurable |
+
+The run with `dart pub` was a measurement, run once; nothing of it is kept. With 25 formats nothing grows.

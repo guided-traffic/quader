@@ -488,7 +488,7 @@ Normative rules:
      The pub readers of a package archive are leaves by list entry: `formats/pub/pubspec` and `formats/pub/archive` (the pubspec as JSON by
      yaml 3.1.3's rules, the archive with its paths, links and texts, [formats/pub.md](formats/pub.md) R-PUB-004, Q-PUB-7).
      The pub rule libraries `formats/pub/names` and `formats/pub/pubver` are leaves by list entry (the client's name rule, versions and
-     constraints after pub_semver 2.2.0, [formats/pub.md](formats/pub.md) R-PUB-003).
+     constraints after pub_semver 2.2.1, [formats/pub.md](formats/pub.md) R-PUB-003).
      The Conan rule libraries `formats/conan/refs` and `formats/conan/version` are leaves by list entry (references, their two forms and the
      search's pattern, versions and ranges after Conan 2.35.0, [formats/conan.md](formats/conan.md) R-CONAN-003, R-CONAN-004).
      The Conan readers of a revision are leaves by list entry: `formats/conan/manifest`, `formats/conan/conaninfo`,

@@ -37,10 +37,10 @@ type Store interface {
 	// SetDiscontinued writes the discontinuation of a package in tx and records package.metadata_changed (R-PUB-012); changed is false
 	// for a row that says it already.
 	SetDiscontinued(ctx context.Context, tx formats.Tx, c rows.Discontinuation) (changed bool, err error)
-	// RemoveVersion moves the row of the version as written to state, trashed or deleted (the tombstone), in tx (R-PUB-013); a
+	// RemoveVersion moves the row of the version as recorded to state, trashed or deleted (the tombstone), in tx (R-PUB-013); a
 	// tombstone stays one. found is false for no such row.
 	RemoveVersion(ctx context.Context, tx formats.Tx, repoID int64, fold, canonical, version, state string) (found bool, err error)
-	// RestoreVersion brings the trashed row of the version as written back to live, unchanged, in tx (R-PUB-013).
+	// RestoreVersion brings the trashed row of the version as recorded back to live, unchanged, in tx (R-PUB-013).
 	RestoreVersion(ctx context.Context, tx formats.Tx, repoID int64, fold, canonical, version string) (found bool, err error)
 	// CopyVersion writes the source's live row of a version under the target in tx (R-PUB-013); a row of the target of the same
 	// canonical version, which the copier checked under the package's lock, becomes live with it. found is false when the source holds

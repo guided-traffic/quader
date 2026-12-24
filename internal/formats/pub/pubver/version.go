@@ -1,4 +1,4 @@
-// Package pubver holds pub's versions and version constraints (formats/pub.md R-PUB-003, Q-PUB-6) as pub_semver 2.2.0 reads, orders
+// Package pubver holds pub's versions and version constraints (formats/pub.md R-PUB-003, Q-PUB-6) as pub_semver 2.2.1 reads, orders
 // and matches them, the package `dart pub` resolves with: a version is MAJOR.MINOR.PATCH with an optional pre-release and build
 // metadata; build metadata takes part in the order and in equality, unlike Semantic Versioning 2.0; a constraint is `any`, `^<v>` or
 // versions and comparisons joined by white space; an exclusive upper bound that is a release excludes its pre-releases. [Key] is a byte
@@ -21,8 +21,8 @@ import (
 // MaxLength bounds a version string, Quader's bound (Q-PUB-37): pub_semver has none.
 const MaxLength = 128
 
-// Part is one dot-separated identifier of a pre-release or a build metadata: a number where Dart's int.tryParse reads one (7, 01,
-// -1, 0x1f), else the text as written.
+// Part is one dot-separated identifier of a pre-release or a build metadata: a number where it is digits alone (7, 01), else
+// the text as written (rc, -1, 0x1f).
 type Part struct {
 	Num   int64
 	Text  string
@@ -147,7 +147,7 @@ func splitParts(s string) []Part {
 	fields := strings.Split(s, ".")
 	parts := make([]Part, len(fields))
 	for i, f := range fields {
-		if n, ok := dartInt(f); ok {
+		if n, ok := number(f); ok {
 			parts[i] = Part{Num: n, IsNum: true}
 			continue
 		}
@@ -156,41 +156,22 @@ func splitParts(s string) []Part {
 	return parts
 }
 
-// dartInt is Dart's int.tryParse on the Dart VM for an identifier of [0-9A-Za-z-]+ (sdk/lib/_internal/vm_shared/lib/integers_patch.dart
-// at the tag 3.14.4): an optional "-", then decimal digits within 64 bits signed, or "0x" or "0X" and hexadecimal digits, which a
-// positive number may give up to 64 bits unsigned, read as the signed number of the same bits.
-func dartInt(s string) (int64, bool) {
-	body, neg := strings.CutPrefix(s, "-")
-	if hex, ok := hexDigits(body); ok {
-		u, err := strconv.ParseUint(hex, 16, 64)
-		n := int64(u) //nolint:gosec // Dart's VM reads a hexadecimal number above 63 bits as its two's complement
-		switch {
-		case err != nil, neg && u > 1<<63:
-			return 0, false
-		case neg:
-			return -n, true // 0x8000000000000000 is MinInt64, its own negation
-		}
-		return n, true
-	}
-	if body == "" || digitRun(body) != len(body) {
+// number reads an identifier as pub_semver 2.2.1 does: decimal digits alone, within 63 bits, are a number. A signed or a hexadecimal
+// identifier and a longer run of digits are texts.
+func number(s string) (int64, bool) {
+	if digitRun(s) != len(s) {
 		return 0, false
 	}
 	n, err := strconv.ParseInt(s, 10, 64)
 	return n, err == nil
 }
 
-func hexDigits(s string) (string, bool) {
-	if len(s) < 2 || s[0] != '0' || s[1]|0x20 != 'x' {
-		return "", false
-	}
-	return s[2:], true
-}
-
 // String is the version as written.
 func (v Version) String() string { return v.text }
 
-// Canonical is pub_semver's canonicalizedVersion: the numbers and the numeric parts without leading zeros, in decimal. Two versions
-// are equal ([Equal]) exactly when their canonical strings are: 1.0.0-01 and 1.0.0-1 are one version (R-PUB-003).
+// Canonical is pub_semver's canonicalizedVersion: the numbers and the numeric parts without leading zeros, a text as written.
+// Two versions are equal ([Equal]) exactly when their canonical strings are: 1.0.0-01 and 1.0.0-1 are one version (R-PUB-003). It is the
+// form a local repository records a version in (Q-PUB-61).
 func (v Version) Canonical() string {
 	var b strings.Builder
 	b.WriteString(strconv.FormatInt(v.Major, 10) + "." + strconv.FormatInt(v.Minor, 10) + "." + strconv.FormatInt(v.Patch, 10))

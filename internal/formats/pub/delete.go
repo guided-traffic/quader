@@ -21,7 +21,7 @@ var (
 	_ formats.RemovalLocker = (*Format)(nil)
 )
 
-// removedArchive is an archive among the items of a removal or a restore: its version as written, the canonical form of its row, and the
+// removedArchive is an archive among the items of a removal or a restore: its version as recorded, the canonical form of its row, and the
 // platform's version it belonged to.
 type removedArchive struct {
 	version, canonical string

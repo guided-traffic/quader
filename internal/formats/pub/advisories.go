@@ -77,8 +77,8 @@ func advisoriesOf(ctx context.Context, rq *formats.Request, name string) ([]advi
 }
 
 // handleAdvisories is GET and HEAD of api/packages/<name>/advisories on every class (R-PUB-020): the advisories of the listing the caller
-// reads, each affected entry's versions joined with the served versions its ranges affect (Q-PUB-27); 404 with the JSON body where the
-// listing names no advisoriesUpdated. Every answer is counted in quader_vuln_audit_requests_total (R-VULN-024).
+// reads, each affected entry's versions joined with the served versions its ranges affect (Q-PUB-27), each in its canonical form, which is
+// what the client compares (Q-PUB-61); 404 with the JSON body where the listing names no advisoriesUpdated. Every answer is counted in quader_vuln_audit_requests_total (R-VULN-024).
 func (f *Format) handleAdvisories(ctx context.Context, rq *formats.Request, w http.ResponseWriter) (err error) {
 	if negotiated(w, rq) {
 		return nil
@@ -106,6 +106,10 @@ func (f *Format) handleAdvisories(ctx context.Context, rq *formats.Request, w ht
 	served := make([]string, len(l.Versions))
 	for i, e := range l.Versions {
 		served[i] = e.Version
+		// A remote's listing may write a version otherwise.
+		if v, err := pubver.Parse(e.Version); err == nil {
+			served[i] = v.Canonical()
+		}
 	}
 	body, err := renderAdvisories(f, name, list, *updated, served)
 	if err != nil {
@@ -155,7 +159,8 @@ type databaseSpecific struct {
 }
 
 // renderAdvisories is the answer {"advisories": [...], "advisoriesUpdated": "<time>"} (R-PUB-020): the records of the name grouped by
-// canonical identifier, the newest modified first; served are the versions of the listing the caller reads.
+// canonical identifier, the newest modified first; served are the versions of the listing the caller reads, in their
+// canonical form.
 func renderAdvisories(a match.Adapter, name string, list []advisory.Advisory, updated time.Time, served []string) ([]byte, error) {
 	groups := groupAdvisories(list)
 	out := make([]osvAdvisory, 0, len(groups))

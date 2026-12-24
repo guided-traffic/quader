@@ -255,7 +255,7 @@ func versionTrashed(name, version string, repo qname.Repo) error {
 		name+" "+version+" of "+repo.String()+" is in the trash; restore it, or publish a new version.")
 }
 
-// versionEqual is the 409 of a version written otherwise than an equal one the repository holds (1.0.0-01 beside 1.0.0-1): pub resolves
+// versionEqual is the 409 of other bytes of a version written otherwise than the repository holds it (0.0.01 over 0.0.1): pub resolves
 // them as one (R-PUB-003).
 func versionEqual(name, version, held string, repo qname.Repo) error {
 	return errs.E(errs.Conflict, errs.CodePubVersionExists,

@@ -9,6 +9,8 @@ const (
 	defaultAdapterVersion = 2
 	npmAdapterVersion     = 2
 	nugetAdapterVersion   = 2
+	// 3 normalizes a record's versions to pub's canonical form (formats/pub.md Q-PUB-61).
+	pubAdapterVersion = 3
 )
 
 // AdapterVersion returns the adapter version of an ecosystem; an ecosystem without a constant is at defaultAdapterVersion. A run
@@ -20,6 +22,8 @@ func AdapterVersion(ecosystem string) int {
 		return npmAdapterVersion
 	case "NuGet":
 		return nugetAdapterVersion
+	case "Pub":
+		return pubAdapterVersion
 	}
 	return defaultAdapterVersion
 }

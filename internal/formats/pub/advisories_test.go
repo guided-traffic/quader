@@ -205,6 +205,42 @@ func TestR_PUB_020_TheAdvisoriesAreRenderedFromQuadersRecords(t *testing.T) {
 	}
 }
 
+// TestR_PUB_020_TheAnswerNamesTheCanonicalVersion: a record's list and a record's range both reach a version whose pubspec, or whose
+// upstream's listing, writes it with a leading zero, and the answer names its canonical form, the one the client compares (Q-PUB-61).
+// Two archives of about 400 bytes and a listing, milliseconds.
+func TestR_PUB_020_TheAnswerNamesTheCanonicalVersion(t *testing.T) {
+	records := func(name string) *fakeData {
+		return &fakeData{byDefault: true, complete: true, records: map[string][]advisory.Advisory{name: {
+			record("GHSA-pub0-pub0-0001", name, at(10), advisory.Affected{Ranges: before("0.0.2")}),
+			record("GHSA-pub0-pub0-0002", name, at(12), advisory.Affected{Versions: []string{"0.0.1"}}),
+		}}}
+	}
+	o := hostOptions()
+	up := kitRemote("0.0.01", "0.0.2")
+	o.Class, o.RemoteURL, o.Remote, o.Vulnerabilities = formats.Remote, kitUpstream, up, records(kitPackage)
+	for what, c := range map[string]struct {
+		h    *formattest.Host
+		name string
+	}{
+		"a local":                              {advisoriesHost(t, records("acme_core"), "0.0.01", "0.0.2"), "acme_core"},
+		"a remote whose listing writes 0.0.01": {formattest.NewHost(New(), o), kitPackage},
+	} {
+		r, err := send(c.h, http.MethodGet, listingPath(c.name)+"/"+segAdvisories, nil)
+		if err != nil || r.Code != http.StatusOK {
+			t.Fatalf("%s: %v %v", what, r, err)
+		}
+		var a answer
+		if err := json.Unmarshal(r.Body.Bytes(), &a); err != nil || len(a.Advisories) != 2 {
+			t.Fatalf("%s: %v, want two advisories: %s", what, err, r.Body)
+		}
+		for _, x := range a.Advisories {
+			if v := x.Affected[0].Versions; !slices.Equal(v, []string{"0.0.1"}) {
+				t.Errorf("%s: %s names %v, want 0.0.1", what, x.ID, v)
+			}
+		}
+	}
+}
+
 // TestR_PUB_020_NoAdvisoriesWithoutTheDataOrForAnInternalName: the listing names no advisoriesUpdated and the route answers 404 while the
 // installation does not answer from its own data, while the Pub data is not complete, and for a name a claim makes internal; each answer
 // is counted. One archive of about 400 bytes per case, milliseconds.

@@ -22079,10 +22079,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-58 questions on [spec/formats/pub.md](spec/formats/pub.md).
+59 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 58 questions</summary>
+<summary>Q-PUB: 59 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22091,7 +22091,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-3](spec/formats/pub.md#q-pub-3--version-2-of-the-api-406-for-another) | Version 2 of the API, `406` for another | Decided by the development agent on 2026-12-19 | (a) Version 2 as `application/vnd.pub.v2+json`; an `Accept` that names another version alone `406`; none, `*/*` and `application/json` version 2 | — |
 | [Q-PUB-4](spec/formats/pub.md#q-pub-4--the-archives-address-is-the-formats-own-below-the-hosted-url-in-every-class) | The archive's address is the format's own, below the hosted URL, in every class | Decided by the development agent on 2026-12-19 | (a) `packages/<name>/versions/<version>.tar.gz` below `<repo>`, its storage path too, for every class; a signed link may serve it | — |
 | [Q-PUB-5](spec/formats/pub.md#q-pub-5--pubs-name-rules-one-spelling-per-name-ignoring-case-in-a-local) | pub's name rules; one spelling per name ignoring case in a local | Decided by the development agent on 2026-12-19 | (a) The client's rules, 64 characters at most, upper case accepted, a local refuses a second spelling that differs only in case | — |
-| [Q-PUB-6](spec/formats/pub.md#q-pub-6--versions-and-constraints-in-a-leaf-after-pub_semver-220) | Versions and constraints in a leaf after pub_semver 2.2.0 | Decided by the development agent on 2026-12-19 | (a) `internal/formats/pub/pubver`, tested against pub_semver's own test tables | — |
+| [Q-PUB-6](spec/formats/pub.md#q-pub-6--versions-and-constraints-in-a-leaf-after-pub_semver-221) | Versions and constraints in a leaf after pub_semver 2.2.1 | Decided by the development agent on 2026-12-19 | (a) `internal/formats/pub/pubver`, tested against pub_semver's own test tables | — |
 | [Q-PUB-7](spec/formats/pub.md#q-pub-7--the-pubspec-is-read-as-a-yaml-node-tree-and-kept-as-the-json-pub-writes) | The pubspec is read as a YAML node tree and kept as the JSON pub writes | Decided by the development agent on 2026-12-19 | (a) The node API of `go.yaml.in/yaml/v3` within node, depth, alias and scalar bounds, scalars resolved as yaml 3.1.3 resolves them, kept as JSON | — |
 | [Q-PUB-8](spec/formats/pub.md#q-pub-8--the-upload-does-the-work-the-finalize-confirms-it) | The upload does the work; the finalize confirms it | Decided by the development agent on 2026-12-19 | (a) The upload spools, checks and commits in one request, refusals in the XML the client prints; the finalize names the version and confirms it; 100 MiB at most | — |
 | [Q-PUB-9](spec/formats/pub.md#q-pub-9--a-version-once-the-same-bytes-again-succeed-a-tombstone-keeps-the-sha-256) | A version once; the same bytes again succeed; a tombstone keeps the SHA-256 | Decided by the development agent on 2026-12-19 | (a) The same archive again succeeds, other bytes `409`; after a delete the same bytes may return, other bytes not for 90 days | — |
@@ -22143,7 +22143,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-56](spec/formats/pub.md#q-pub-56--the-changelog-has-its-own-tab-the-license-a-fold-both-as-text) | The CHANGELOG has its own tab, the license a fold, both as text | Decided by the development agent on 2026-12-20 in building package PUB-10 | (a) The tab **Changelog** as Debian's, the license file as a closed section of **Details** under its name; both as text with their line breaks | — |
 | [Q-PUB-57](spec/formats/pub.md#q-pub-57--the-browser-reads-the-pubspec-before-it-uploads) | The browser reads the pubspec before it uploads | Decided by the development agent on 2026-12-20 in building package PUB-10 | (a) The browser unpacks the archive as a stream up to its pubspec, at most 64 MiB of it, and addresses the upload by it; an archive it cannot read goes to a path the server corrects | — |
 | [Q-PUB-59](spec/formats/pub.md#q-pub-59--a-remote-does-not-store-an-archive-a-client-would-write-through-one-of-its-links) | A remote does not store an archive a client would write through one of its links | Decided by the development agent on 2026-12-24 (package SRF-TARLINK-1) | (a) `502 upstream_package_mismatch`, not stored, the sentence names the entry and the link | — |
-| [Q-PUB-60](spec/formats/pub.md#q-pub-60--a-remote-takes-an-archive-as-its-paths-version-by-pubs-equality-and-records-the-listings-spelling) | A remote takes an archive as its path's version by pub's equality and records the listing's spelling | Decided by the development agent on 2026-12-24 (package SRF-PUBVERSION-1) | (a) in each, the version by pub's equality, recorded as the listing spells it, a local's spelling left as it is. | — |
+| [Q-PUB-60](spec/formats/pub.md#q-pub-60--a-remote-takes-an-archive-as-its-paths-version-by-pubs-equality-and-records-the-listings-spelling) | A remote takes an archive as its path's version by pub's equality and records the listing's spelling | Decided by the development agent on 2026-12-24 (package SRF-PUBVERSION-1) | (a) in each, the version by pub's equality, recorded as the listing spells it, a local's spelling left to Q-PUB-61. | — |
+| [Q-PUB-61](spec/formats/pub.md#q-pub-61--a-local-records-a-version-in-its-canonical-form-digits-alone-are-a-number) | A local records a version in its canonical form; digits alone are a number | Decided by the development agent on 2026-12-24 (package SRF-PUBLOCALVERSION-1) | (a) in each. | — |
 
 </details>
 

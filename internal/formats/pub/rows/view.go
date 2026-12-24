@@ -14,7 +14,7 @@ type ViewVersion struct {
 	ID int64
 	// Package is the version's package with its discontinuation (R-PUB-012).
 	Package Package
-	// Version is the version as written.
+	// Version is the version as recorded.
 	Version string
 	SHA256  [32]byte
 	Size    int64

@@ -37,7 +37,9 @@ const tombstoneKeeps = 90 * 24 * time.Hour
 
 // incoming is an archive read, ready to be decided and committed.
 type incoming struct {
+	// a is the archive read; its pubspec's Version is the recorded form (recorded).
 	a archive.Archive
+	// v is the version parsed from the pubspec's spelling, which its String keeps for a refusal's sentence.
 	v pubver.Version
 	// fold keeps one spelling per name (names.Fold); path is the archive's, packages/<name>/versions/<version>.tar.gz.
 	fold, path string
@@ -175,7 +177,8 @@ func formError(ctx context.Context, err error) error {
 }
 
 // read reads a spooled archive (R-PUB-004) and checks the identity its pubspec names (R-PUB-003): the version the upload stores is named by
-// its pubspec, whatever the client named the file.
+// its pubspec, whatever the client named the file, in its canonical form (Q-PUB-61). Every write into a local passes here: the upload, the
+// deploy by path and a virtual's deploy target.
 func (f *Format) read(ctx context.Context, sp formats.Spooled) (*incoming, error) {
 	r, err := sp.Open()
 	if err != nil {
@@ -186,7 +189,7 @@ func (f *Format) read(ctx context.Context, sp formats.Spooled) (*incoming, error
 	if err != nil {
 		return nil, ioError(err)
 	}
-	v, err := identity(a.Pubspec)
+	v, err := recorded(&a.Pubspec)
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +250,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 // version: a live one with the same bytes is a repeat; a live one with other bytes and one in the trash are 409 pub_version_exists, and so
 // is a tombstone younger than 90 days of other bytes. A row the format still holds live of a version the platform no longer holds (its
 // archive was removed without the format's delete) counts as a tombstone of unknown age. A version written otherwise but equal in pub's
-// order to one the repository holds live or in the trash is 409 too.
+// order to one the repository holds live or in the trash is 409 too, with the sentence of the spelling it came in.
 func admissible(ctx context.Context, st Store, tx formats.Tx, repo formats.RepoRef, in *incoming, live []formats.VersionRow, now time.Time) (repeat bool, err error) {
 	p, found, err := st.Package(ctx, tx, repo.ID, in.fold)
 	switch {
@@ -274,10 +277,15 @@ func admissible(ctx context.Context, st Store, tx formats.Tx, repo formats.RepoR
 		// One row per canonical version: the rows' key.
 		same := r.SHA256 == in.a.SHA256 && r.Version == in.version()
 		taken := func() error {
-			if r.Version != in.version() {
-				return versionEqual(in.name(), in.version(), r.Version, repo.Name)
+			sent := in.v.String()
+			if sent == r.Version {
+				// A row a copy brought in another spelling than the canonical one (H-5018) is not the version this publish records.
+				sent = in.version()
 			}
-			return versionExists(in.name(), in.version(), repo.Name)
+			if sent != r.Version {
+				return versionEqual(in.name(), sent, r.Version, repo.Name)
+			}
+			return versionExists(in.name(), r.Version, repo.Name)
 		}
 		switch {
 		case r.State == rows.StateTrashed:

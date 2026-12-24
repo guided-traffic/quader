@@ -130,7 +130,7 @@ func storeCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 	})
 }
 
-// copiedRow reads the source's live row of the copied version: the package in the spelling the source holds, the version as written.
+// copiedRow reads the source's live row of the copied version: the package in the spelling the source holds, the version as recorded there.
 func copiedRow(ctx context.Context, st Store, tx formats.Tx, e formats.CopyEvent) (rows.Version, error) {
 	v, err := pubver.Parse(e.Version)
 	if err != nil || names.Valid(e.Package) != nil {

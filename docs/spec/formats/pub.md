@@ -34,9 +34,10 @@ Covers: [features/formats/pub.md](../../features/formats/pub.md) (`PKG-PUB-*`); 
 External references, normative wherever this page does not say otherwise: the
 [Hosted Pub Repository Specification Version 2](https://github.com/dart-lang/pub/blob/master/doc/repository-spec-v2.md) (cited below as
 "the repository specification"), read in the source of [dart-lang/pub](https://github.com/dart-lang/pub) at the revision the Dart SDK
-3.14.4 pins (`eca8f8ada939be70f0be3189db31e421dd0be7fd`); [pub_semver](https://pub.dev/packages/pub_semver) 2.2.0 and
-[yaml](https://pub.dev/packages/yaml) 3.1.3, the versions that revision locks; `flutter_tools` of Flutter 3.50.3
-(`packages/flutter_tools/lib/src/dart/pub.dart`); [pub.dev's policy](https://pub.dev/policy).
+3.14.4 pins (`eca8f8ada939be70f0be3189db31e421dd0be7fd`); [pub_semver](https://pub.dev/packages/pub_semver) 2.2.1, read
+in [dart-lang/tools](https://github.com/dart-lang/tools) at the revision the same SDK's `DEPS` pins
+(`d87eaf7946e7939592c876ea6fb2fa1d72929efe`); [yaml](https://pub.dev/packages/yaml) 3.1.3, the version pub's revision
+locks; `flutter_tools` of Flutter 3.50.3 (`packages/flutter_tools/lib/src/dart/pub.dart`); [pub.dev's policy](https://pub.dev/policy).
 
 ## Conventions on this page
 
@@ -45,13 +46,13 @@ External references, normative wherever this page does not say otherwise: the
 | `<repo>` | The repository's hosted URL, `https://quader.example.com/api/pub/<p>/<r>/` *(example)*: what `PUB_HOSTED_URL`, a `hosted:` dependency's `url`, `publish_to` and `dart pub token add` take; the client normalizes it with a last slash [V-doc] |
 | `<p>/<r>` | The project key and the repository key; `pub-local`, `pub-remote`, `pub-all` are example keys of the three classes |
 | `<name>` | A package's name: `http`, `acme_core`, `flutter_lints` |
-| `<version>` | A version as written: `1.7.0`, `2.0.0-dev.3`, `1.0.0+2` |
+| `<version>` | A version as the repository records it: `1.7.0`, `2.0.0-dev.3`, `1.0.0+2`; in a local the canonical form of its pubspec's (R-PUB-003) |
 
 Tags: [V] read in this repository's code at `f5ad9cc8e`; [V-doc] read on 2026-12-19 in the source of pub at the revision the Dart SDK
 3.14.4 pins (`doc/repository-spec-v2.md`, `lib/src/source/hosted.dart`, `lib/src/http.dart`, `lib/src/authentication/{client,credential,
 token_store}.dart`, `lib/src/command/{lish,token_add}.dart`, `lib/src/validator/{name,size}.dart`, `lib/src/io.dart`, `lib/src/utils.dart`),
-of pub_semver 2.2.0 and yaml 3.1.3, or of `flutter_tools` 3.50.3; [V-live] one request to the upstream named, on 2026-12-19; [V-run]
-`dart pub` 3.14.4 in the official image `dart:3.14.4` (`linux/arm64`), run on 2026-12-19 against a stand-in repository that logged every
+of pub_semver 2.2.1 (on 2026-12-24) and yaml 3.1.3, or of `flutter_tools` 3.50.3; [V-live] one request to the upstream named, on
+2026-12-19; [V-run] `dart pub` 3.14.4 in the official image `dart:3.14.4` (`linux/arm64`), run on 2026-12-19 against a stand-in repository that logged every
 request and answered as this page specifies; [I] inferred, proven by the test the requirement names.
 
 ## Client behaviour this page relies on
@@ -75,7 +76,7 @@ request and answered as this page specifies; [I] inferred, proven by the test th
 | Advisories are asked (`GET <hosted>api/packages/<name>/advisories`) only when the listing carries `advisoriesUpdated`; the answer needs `advisories` and `advisoriesUpdated`, each advisory `id`, `summary`, `aliases` and `affected[]` with `package.name`, `package.ecosystem` (`pub`, any case) and `versions`; `database_specific.pub_display_url` is the link printed. A cached answer is used until the listing's `advisoriesUpdated` is later than the cached one's. The advisories are reported by `get`, `upgrade` and `outdated` and block nothing; a failed request on a host other than pub.dev is a warning | [V-doc] `hosted.dart`; [V-run] "+ foo 1.0.0 (affected by advisory: [^0])" | R-PUB-020 |
 | A version marked `retracted` is not picked by a new resolution; a discontinued package is warned about with its replacement | [V-doc] `hosted.dart` `PackageStatus`; [V-run, 2026-12-20] "one_a 1.0.0 (discontinued replaced by one_c)" of `add`, `get` and `upgrade` | R-PUB-012 |
 | `flutter pub <command>` runs the Flutter SDK's `dart pub --suppress-analytics <command>` with `FLUTTER_ROOT`, `PUB_ENVIRONMENT` and `PUB_CACHE` set; pub adds no header for them, so both clients send the same requests | [V-doc] `flutter_tools` 3.50.3 `dart/pub.dart` | R-PUB-024 |
-| pub_semver: `<major>.<minor>.<patch>[-<pre>][+<build>]`; a pre-release sorts below its release, a version with build metadata above the same version without it; `^1.2.3` is `>=1.2.3 <2.0.0`, `^0.2.3` `>=0.2.3 <0.3.0`; an exclusive upper bound that is a release excludes its pre-releases; `Version.primary` is the highest release, else the highest version | [V-doc] pub_semver 2.2.0 | R-PUB-003 |
+| pub_semver: `<major>.<minor>.<patch>[-<pre>][+<build>]`; a pre-release sorts below its release, a version with build metadata above the same version without it; `^1.2.3` is `>=1.2.3 <2.0.0`, `^0.2.3` `>=0.2.3 <0.3.0`; an exclusive upper bound that is a release excludes its pre-releases; `Version.primary` is the highest release, else the highest version | [V-doc] pub_semver 2.2.1 | R-PUB-003 |
 | pub.dev: `api/packages/http` answers `200 application/json; charset="utf-8"`, `cache-control: public, max-age=120`, an `ETag`, 75,446 bytes (10,235 gzipped), 131 versions, `advisoriesUpdated`, each version with an absolute `archive_url` on `https://pub.dev/api/archives/` and `archive_sha256`, `published` beside them; `api/packages/meta` `200`, 119 versions, 9,210 bytes gzipped | [V-live] | R-PUB-014, R-PUB-017 |
 | pub.dev: `api/archives/http-1.7.0.tar.gz` `200` without a redirect, 50,607 bytes, `x-goog-hash: crc32c=…, md5=…`, `max-age=7200`; `packages/http/versions/1.7.0.tar.gz` `303` to it; `api/packages/http/versions/1.7.0` `200` with one version; an unknown package `404 application/xml`, `private, max-age=0`; `api/packages/versions/new` without a token `401` with `WWW-Authenticate: Bearer realm="pub", message="Authentication is required, please add `authorization` header."`; `api/packages/pedantic` `isDiscontinued: true`, `replacedBy: lints`; `api/search?q=http` 10 names and `next` | [V-live] | R-PUB-014, R-PUB-015, R-PUB-017 |
 | OSV's ecosystem `Pub`: `Pub/all.zip` of 25,896 bytes, 14 records, all GitHub advisories, 20 affected packages, each with `versions` filled, 20 `ECOSYSTEM` and 7 `SEMVER` ranges; pub.dev's `api/packages/http/advisories` answers the same record (`GHSA-4rgh-jx4f-qfcq`) with 113 versions and `database_specific.pub_display_url` | [V-live] | R-PUB-020, R-PUB-021 |
@@ -187,7 +188,8 @@ Status: **Built** (PUB-2: the grammar, [names.go](../../../internal/formats/pub/
 [publish.go](../../../internal/formats/pub/publish.go) and the package's row locked by its folded name in
 [hooks.go](../../../internal/formats/pub/hooks.go), `latest` by [listing.go](../../../internal/formats/pub/listing.go), unit
 `TestR_PUB_003_ASecondSpellingOfANameIs409`, `TestR_PUB_010_AVersionIsPublishedOnce`, `TestR_PUB_007_LatestIsThePrimaryVersionNotRetracted`;
-PUB-5: the same checks at the deploy by path, R-PUB-011).
+PUB-5: the same checks at the deploy by path, R-PUB-011; the canonical form a local records and pub_semver 2.2.1's numbers, Q-PUB-61, unit
+`TestR_PUB_003_*` of `pubver`, `TestR_PUB_009_AVersionIsRecordedInItsCanonicalForm`).
 
 Two leaves hold pub's grammar: `internal/formats/pub/names` (Q-PUB-5) and `internal/formats/pub/pubver` (Q-PUB-6). Each refusal is
 `400` with its code: `pub_invalid_name`, `pub_invalid_version`, `pub_invalid_constraint`.
@@ -197,13 +199,14 @@ Two leaves hold pub's grammar: `internal/formats/pub/names` (Q-PUB-5) and `inter
   64 characters (Quader's bound; pub has none [V-doc]). A name is its identity as written: the client asks `api/packages/<name>` and matches
   advisories with the exact spelling [V-doc]. **A local holds one spelling per name ignoring case**: a publish of `Acme_core` to a
   repository holding `acme_core` answers `409` `pub_name_taken`. Upper case is accepted, as the client only warns about it.
-- **Versions** follow pub_semver 2.2.0 [V-doc]: `<major>.<minor>.<patch>`, then `-<pre-release>` and `+<build>`, each a dot-separated list
-  of identifiers; an identifier Dart's `int.tryParse` reads (`01`, `0x10`, `-1`) is a number. Ordering: the three numbers; a pre-release
-  below its release; pre-release lists compared item by item, numbers below strings; a version with build metadata **above** the same
-  version without it, build lists compared alike (pub's order, not SemVer 2.0's, which ignores build metadata). A version is identified by
-  its text, which in a remote is its listing's; two texts equal under pub_semver's equality (`1.0.0-01` and `1.0.0-1`) are one version,
-  so a local refuses the second with `409` (R-PUB-010) and a remote takes an archive whose pubspec writes the listing's `0.0.1` as
-  `0.0.01` (Q-PUB-60). At most 128 bytes (Quader's bound, Q-PUB-37).
+- **Versions** follow pub_semver 2.2.1 [V-doc]: `<major>.<minor>.<patch>`, then `-<pre-release>` and `+<build>`, each a dot-separated list
+  of identifiers; an identifier of digits alone within 63 bits (`7`, `01`) is a number, every other (`rc`, `0x10`, `-1`) a text (Q-PUB-61).
+  Ordering: the three numbers; a pre-release below its release; pre-release lists compared item by item, numbers below texts; a version
+  with build metadata **above** the same version without it, build lists compared alike (pub's order, not SemVer 2.0's, which ignores build
+  metadata). At most 128 bytes (Quader's bound, Q-PUB-37).
+- **One spelling per version.** Two texts equal under pub_semver's equality (`1.0.0-01` and `1.0.0-1`) are one version. Its canonical form
+  is its numbers without leading zeros and its texts as written. A version is identified by its text in the repository: a local records
+  the canonical form of its pubspec's, `2026.1.5` for `2026.01.05` (Q-PUB-61), a remote its listing's text (Q-PUB-60).
 - **Constraints** follow pub_semver: `any`, an exact version, `^<v>`, and `<`, `<=`, `>`, `>=` combined by a space; `^1.2.3` is
   `>=1.2.3 <2.0.0`, `^0.2.3` `>=0.2.3 <0.3.0`; an exclusive upper bound that is a release excludes its pre-releases unless the lower bound is
   a pre-release of the same version. At most 1,024 bytes (Q-PUB-37). They are read for exposure ranges (R-PUB-022) and dependencies
@@ -375,6 +378,8 @@ PUB-4: the `ETag` is the SHA-256 of the bytes served (Q-PUB-40).*
 
 - `isDiscontinued` and `replacedBy` only when the package is discontinued (R-PUB-012); `advisoriesUpdated` only when R-PUB-020 names one;
   `retracted` on every version; `published` is the commit's time, which pub.dev also writes and the client ignores [V-live, V-doc].
+- `version` is the recorded form and `pubspec` the pubspec as published: `"version": "0.0.1"` beside `"pubspec": {"version": "0.0.01"}`
+  (Q-PUB-61). The client reads each version from the pubspec [V-doc], so it shows and locks the publisher's spelling.
 - `versions` lists every version the caller may read (R-AUTHZ-008), ordered by pub's order (R-PUB-003); `latest` is R-PUB-003's latest.
   A package without a version the caller may read answers `404`.
 - `Content-Type: application/vnd.pub.v2+json`; a strong `ETag`, the SHA-256 of the bytes served, which changes with the package's
@@ -402,6 +407,7 @@ Status: **Built** (PUB-4: [archive_route.go](../../../internal/formats/pub/archi
   names it [V-doc].
 - `api/packages/<name>/versions/<version>` answers that version's object of the listing, as the repository specification keeps it for
   older clients (Q-PUB-16).
+- Both take the version as the listing names it; another spelling of it is `404` (Q-PUB-61).
 
 Acceptance criteria:
 
@@ -413,7 +419,8 @@ Priority: **P2** · Covers: PKG-PUB-006
 Status: **Built** (PUB-4: the three requests, [publish.go](../../../internal/formats/pub/publish.go), the commit's rows in
 [hooks.go](../../../internal/formats/pub/hooks.go), as the acceptance of R-PUB-005 to R-PUB-008 publishes through them; integration
 `publocal`: a publish, its finalize and the `403` of each request without `deploy`; PUB-5: the repeat and every refusal as
-`dart pub publish` sends them, `TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue` of integration `publocal`).
+`dart pub publish` sends them, `TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue` of integration `publocal`; the version's
+recorded form, unit `TestR_PUB_009_AVersionIsRecordedInItsCanonicalForm`).
 
 `dart pub publish` and `flutter pub publish` send three requests [V-doc, V-run]; the upload does the work and the finalize confirms it
 (Q-PUB-8):
@@ -423,9 +430,9 @@ Status: **Built** (PUB-4: the three requests, [publish.go](../../../internal/for
 2. **`POST api/packages/versions/upload`**, `multipart/form-data` with the part `file`: the archive is spooled while the request streams
    (`Ingestor.Spool`), above 100 MiB the answer is `413` before more is read; then R-PUB-004's read, the name rules, `deploy` on the name
    (patterns, claims, R-REPO-048's shadowing check on a name's first publish), R-PUB-010's once-rule and the quota; then the commit. A
-   success answers `204` with `Location: <repo>api/packages/versions/finalize/<name>/<version>`; a refusal the XML of R-PUB-005, which the
-   client prints as "Server error code: …", "Server message: …" and "Failed to upload the package." [V-run]. Parts other than `file` are
-   ignored; a body without `file` is `400`.
+   success answers `204` with `Location: <repo>api/packages/versions/finalize/<name>/<version>`, the version in the form the repository
+   records (R-PUB-003), as in the finalize's sentence; a refusal the XML of R-PUB-005, which the client prints as "Server error code: …",
+   "Server message: …" and "Failed to upload the package." [V-run]. Parts other than `file` are ignored; a body without `file` is `400`.
 3. **`GET api/packages/versions/finalize/<name>/<version>`** answers `200 {"success": {"message": "<name> <version> is published in
    <p>/<r>."}}` when the version is there and the caller may read it, else `404` with the JSON body, which the client prints [V-run].
 
@@ -453,7 +460,9 @@ the tombstone, [delete.go](../../../internal/formats/pub/delete.go), and the sam
 
 - A version, once published, keeps its bytes: the same archive again (the same SHA-256) answers as a first publish; other bytes `409`
   `pub_version_exists` ("<name> <version> is already published in <p>/<r> with other content; publish a new version."), a version in the
-  trash `409` with the same code, which names its restore. Two texts equal under pub's equality are one version (R-PUB-003).
+  trash `409` with the same code, which names its restore. Other bytes whose pubspec spells the version otherwise than the repository
+  holds it are `409` too ("<name> 0.0.01 equals the version 0.0.1 published in <p>/<r> in pub's order; publish a new version."), and the
+  same bytes a repeat, also over a copy from a remote that lists the canonical form (Q-PUB-61).
 - After a delete (R-PUB-013) the same version may return with the same bytes; a tombstone keeps the deleted archive's SHA-256 for 90 days,
   and other bytes are `409` until it expires (Q-PUB-9): every `pubspec.lock` names the SHA-256 [V-doc].
 
@@ -470,12 +479,12 @@ over the test host; integration `publocal`, `TestR_PUB_009_To_R_PUB_012_PublishD
 [pub-upload-dialog.ts](../../../web/src/app/features/repositories/content/pub-upload-dialog.ts), web unit of both).
 
 - A deploy by path (`RawDeployer`, `PUT /files/<p>/<r>/<path>`) is taken at `packages/<name>/versions/<version>.tar.gz` only, the path
-  matching the pubspec's identity; any other path, a folder's included, is `422 content_refused` naming the archive's path in the detail
-  and in the problem's `canonicalPath` (Q-PUB-15). It runs R-PUB-009's checks and R-PUB-010's once-rule; a repeat of the same bytes is
-  no change.
+  of the pubspec's name and of its version's canonical form (Q-PUB-61); any other path, a folder's included, is `422 content_refused`
+  naming the archive's path in the detail and in the problem's `canonicalPath` (Q-PUB-15). It runs R-PUB-009's checks and R-PUB-010's
+  once-rule; a repeat of the same bytes is no change.
 - The screen's upload (`ScreenPublisher`) sends the archive to the repository's `/files/` address, at the path the name and the version of
   its `pubspec.yaml` give, which the browser reads from the archive; it follows a refusal's `canonicalPath` once, which is also the way of
-  an archive the browser could not read. The deploy runs the same checks.
+  an archive the browser could not read and of a version written with a leading zero. The deploy runs the same checks.
 
 Acceptance criteria:
 
@@ -520,10 +529,10 @@ expiry of a discontinuation in [discontinue.go](../../../internal/formats/pub/di
   discontinuation behind for 90 days, so that a new version keeps the mark until someone clears it; the first version after them starts
   without it. A remote's archive takes its row the same way, and its next fill makes the row live again.
 - The trash can restores the archive and its row (R-STOR-022, `ItemsRestorer`); a copy or a move to another local pub repository
-  (`ItemsCopier`) carries the row with its pubspec, texts, retraction and publish time, the search's attributes and the dependencies
-  (R-PUB-021), not the package's discontinuation, and runs the publish's checks in the target: another spelling of the name is
-  `pub_name_taken`, the version with other bytes, in the trash or in a tombstone younger than 90 days `pub_version_exists`, also for a
-  caller with `overwrite`. `RemovalLocker` keeps a delete and a commit of one version apart.
+  (`ItemsCopier`) carries the row with the source's spelling of the version (H-5018), its pubspec, texts, retraction and publish time, the
+  search's attributes and the dependencies (R-PUB-021), not the package's discontinuation, and runs the publish's checks in the target:
+  another spelling of the name is `pub_name_taken`, the version with other bytes, in the trash or in a tombstone younger than 90 days
+  `pub_version_exists`, also for a caller with `overwrite`. `RemovalLocker` keeps a delete and a commit of one version apart.
 
 Acceptance criteria:
 
@@ -791,8 +800,9 @@ advisories are answered ([formats/composer.md](composer.md) Q-COMPOSER-25):
   OSV record as Quader stores it: `id`, `summary`, `details`, `aliases`, `modified`, `published`, `affected` (the entries of the name, the
   ecosystem `Pub`) and `database_specific.pub_display_url` (`https://github.com/advisories/<GHSA>` for a GitHub record, else
   `https://osv.dev/vulnerability/<id>`). `affected[].versions` is the record's list joined with the versions the repository serves that
-  its ranges affect, matched in pub's order (Q-PUB-27), since the client reads `versions` alone [V-doc]. Without data the route answers
-  `404` with the JSON body; the client does not ask then.
+  its ranges affect, matched in pub's order (Q-PUB-27), since the client reads `versions` alone [V-doc], each in its canonical form,
+  with which the client compares them [V-doc] (Q-PUB-61). Without data the route answers `404` with the JSON body; the client does not
+  ask then.
 - The client reports the advisories in `get`, `upgrade` and `outdated` and blocks nothing [V-doc]; the download policy and the
   vulnerability block decide what Quader serves (R-VULN-015), and their `403` reaches the client with its sentence (R-PUB-005).
 - A virtual answers itself and consults no member; a remote does not forward the upstream's advisories.
@@ -820,8 +830,9 @@ the dependencies and the search of a copy and of a remote's archive Quader does 
 
 - **Advisories** from OSV's ecosystem `Pub` [V-live]: `Pub` joins `vulnerabilityEcosystems()` and `pub` the default of `public_upstreams`
   with `pub.dev` and `pub.dartlang.org` ([vulnerabilities.go](../../../internal/config/vulnerabilities.go) [V]); records are matched by
-  the package's name and their `ECOSYSTEM` and `SEMVER` ranges in pub's order (R-PUB-003). The records are GitHub's advisories, attributed
-  "GitHub Advisory Database, CC-BY 4.0" (R-VULN-003).
+  the package's name and their list of versions, each in its canonical form as a local records it (Q-PUB-61), and their `ECOSYSTEM` and
+  `SEMVER` ranges in pub's order (R-PUB-003). The records are GitHub's advisories, attributed "GitHub Advisory Database, CC-BY 4.0"
+  (R-VULN-003).
 - **No runtime** is declared (Q-PUB-28): `environment.sdk` and `environment.flutter` are constraints the package places on the SDK, not a
   runtime it ships.
 - **Dependencies** (`DependencyRanges`): a version's `dependencies` with their constraints, from the pubspec (every class); a dependency on
@@ -1149,7 +1160,7 @@ names exactly [V-doc].
 
 **Choice:** (a). **Applied in the spec:** R-PUB-003.
 
-### Q-PUB-6 · Versions and constraints in a leaf after pub_semver 2.2.0
+### Q-PUB-6 · Versions and constraints in a leaf after pub_semver 2.2.1
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
 
@@ -1161,7 +1172,9 @@ Cargo version leaves follow their own ecosystems' rules.
 | (a) `internal/formats/pub/pubver`, tested against pub_semver's own test tables (chosen) | The order the client resolves in; `latest`, the advisory ranges and the exposure agree with the client | A fourth semver variant in the tree |
 | (b) A shared SemVer 2.0 package | One implementation | `1.0.0+1` and `1.0.0` would be equal; pre-releases at a bound would differ from the client |
 
-**Choice:** (a). **Applied in the spec:** R-PUB-003.
+**Choice:** (a). **Applied in the spec:** R-PUB-003. *Corrected on 2026-12-24: the release is 2.2.1, which the SDK 3.14.4 builds with (its
+`DEPS` pins dart-lang/tools), not the 2.2.0 of the lock file of pub's own repository, which the SDK does not read; what changes is which
+identifiers are numbers (Q-PUB-61).*
 
 ### Q-PUB-7 · The pubspec is read as a YAML node tree and kept as the JSON pub writes
 
@@ -1973,13 +1986,70 @@ version or another package.
 
 | Option | For | Against |
 |---|---|---|
-| (a) No (chosen) | A local installs, orders and publishes such a version once; its spelling is a choice of its own, which touches the publish, the finalize, the deploy by path and the browser's upload | H-5012 |
+| (a) No (chosen) | A local installs, orders and publishes such a version once; its spelling is a choice of its own, which touches the publish, the finalize, the deploy by path and the browser's upload | Advisories miss such a version; settled since by Q-PUB-61 |
 | (b) The canonical form at a publish | One spelling in every class | Holds up a repair of versions that fail today |
 | (c) Such a pubspec refused at a publish | What pub.dev does today | Refuses a version pub reads, such as a calendar version with a zero-padded month |
 
-**Choice:** (a) in each, the version by pub's equality, recorded as the listing spells it, a local's spelling left as it is. The check
+**Choice:** (a) in each, the version by pub's equality, recorded as the listing spells it, a local's spelling left to Q-PUB-61. The check
 keeps an upstream from handing out another package or another version under a path, and pub itself says what another version is: every
 difference it counts stays `502`. **Applied in the spec:** R-PUB-003, R-PUB-016.
+
+### Q-PUB-61 · A local records a version in its canonical form; digits alone are a number
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-PUBLOCALVERSION-1) — selected from the options below; it stands
+until the owner objects. Built: `recorded` of [routes.go](../../../internal/formats/pub/routes.go), `read` of
+[publish.go](../../../internal/formats/pub/publish.go), `number` of [version.go](../../../internal/formats/pub/pubver/version.go).
+
+Context: two texts equal under pub's equality are one version (R-PUB-003), and a remote of pub.dev records the canonical one (Q-PUB-60). A
+local kept the text of the pubspec, so every comparison of texts missed it: an advisory's list in the scanning, the versions of the
+advisories' answer, which the client compares with the canonical form [V-doc: `hosted.dart`], and the same archive over its copy from a
+remote, a `409`. pub.dev refuses such a pubspec since February 2023 and lists the older ones in the canonical form [V-doc: `backend.dart`
+of dart-lang/pub-dev].
+
+| The pubspec writes | A local records |
+|---|---|
+| `0.0.01`, `2026.01.05` | `0.0.1`, `2026.1.5` |
+| `1.0.0-beta.01`, `1.0.0+01` | `1.0.0-beta.1`, `1.0.0+1` |
+| `1.2.3`, `1.0.0-0x10`, `1.0.0--01` | the same text |
+
+*Which spelling a local records at a publish*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The canonical form wherever the version is named; the archive and its pubspec stay as published (chosen) | One spelling in a local, in a remote of pub.dev and in a virtual over both, so every comparison of texts holds without a change of shared code; refuses nothing; pub.dev's own model for its older versions | Quader names `2026.1.5` where the publisher wrote `2026.01.05` and the client goes on showing it |
+| (b) The canonical form as key and address, the pubspec's as the display version | The publisher's text on some pages | Two names of one version on Quader's own pages |
+| (c) As written, every comparison by pub's equality | The publisher's text everywhere | Four places to change, one of them the matcher every format shares, and each later one; two addresses of one version in a virtual |
+| (d) Refused with `400`, as pub.dev does today | One text everywhere | Refuses versions pub reads and installs: a calendar version with a zero-padded month, an old public archive published again |
+| (e) As it was, the gap written down | Nothing to build | An advisory of such a version does not reach the client |
+
+*What a request by the written spelling gets*
+
+| Option | For | Against |
+|---|---|---|
+| (a) A deploy by path `422 content_refused` with `canonicalPath`; the archive, the version's document and the finalize `404` (chosen) | The rules that exist: one path per archive (Q-PUB-15), which the screen's upload follows once, and a version the listing does not name is `404` | The browser sends such an archive twice |
+| (b) The reads take every equal spelling | A link made by hand from the pubspec works | Two addresses per version in a local, one in a remote and a virtual; no client asks for it, since it follows `archive_url` and `Location` [V-doc] |
+| (c) A deploy at any equal spelling's path is taken and stored at the canonical one | One request for a script | A `PUT` succeeds where the `GET` is `404` |
+
+*Which identifiers of a pre-release or of the build metadata are numbers*
+
+| Option | For | Against |
+|---|---|---|
+| (a) Digits alone, as pub_semver 2.2.1 (chosen) | The release the SDK 3.14.4 builds with and the newest [V-doc]; a local records the form the client computes | A signed or a hexadecimal identifier becomes a text; none of the 64,715 sampled versions holds one |
+| (b) What Dart's `int.tryParse` reads, as pub_semver 2.2.0 | Nothing to change | Read from the wrong pin (Q-PUB-6); `1.0.0-0x10` would be recorded as `1.0.0-16` |
+| (c) SemVer 2.0 to the letter, no leading zero in a number | The grammar 2.2.1's change log names | pub_semver reads `0.0.1-beta.01` [V-doc], and real versions are written so |
+
+*One change or two*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The numbers and the spelling together (chosen) | The canonical form is made by the number rule | None |
+| (b) The numbers first, then the spelling | Each half is smaller | One requirement and its tests changed twice |
+
+**Choice:** (a) in each. The local was the one place left with a second spelling; removing it costs one assignment where every write into a
+local passes, and refuses no package. The `409` of other bytes keeps the sentence of the spelling they came in. What a remote of another
+upstream and a copy from it still carry is H-5018. With `dart pub` 3.14.4 a publish of `2026.01.05`, the same publish again, an install and
+an install from the lock file succeed, also through a virtual, and the lock file holds `2026.01.05` [V-run, 2026-12-24].
+**Applied in the spec:** R-PUB-003, R-PUB-007 to R-PUB-011, R-PUB-013, R-PUB-020, R-PUB-021, Q-PUB-6.
 
 ## What this does not cover
 
@@ -2048,14 +2118,13 @@ client would write through a link. Live on every remote. Quader stops at the fir
 the entry after it is not seen. What makes it real: an upstream that crafts such an archive. A publish is not concerned: every rule of
 R-PUB-004 refuses it.
 
-### H-5012 · A local lists a version with a leading zero as its pubspec writes it
+### H-5018 · A remote whose upstream lists another spelling than the canonical one keeps that spelling
 
-Component: publishing and the advisories (R-PUB-003, R-PUB-020, R-PUB-021). Subject: a version published to a local whose pubspec writes
-a number with a leading zero, such as `0.0.01`. Live. The local stores and lists it as written: it installs, sorts by value and is
-published once, but an advisory that lists `0.0.1` without a range does not match it, since a record's list is compared as text, and the
-advisories' answer names `0.0.01`, while the client looks for the canonical `0.0.1` [V-doc]. What makes it real: a team that writes a
-calendar version with a zero-padded month. An advisory with a range matches it on Quader's screens and in its download policy. A remote
-of pub.dev is not concerned: it records the listing's canonical form (Q-PUB-60).
+Component: the remote and a copy from it (R-PUB-013, R-PUB-016, R-PUB-021). Subject: a version an upstream lists as `0.0.01`, stored by a
+remote, and its copy in a local. Dormant for pub.dev: each of 64,715 versions sampled there is listed in its canonical form. The remote
+records its listing's text (Q-PUB-60) and a copy carries it, so the scanning, which compares a record's list as text, does not match an
+advisory that names `0.0.1` in a list alone, and a publish of the same archive over the copy is `409`. An advisory with a range matches, and
+the answer to the client names `0.0.1` (Q-PUB-61). What makes it real: a private pub server that lists a version as its pubspec writes it.
 
 ### H-4330 · A search of pub.dev reaches its first ten names
 

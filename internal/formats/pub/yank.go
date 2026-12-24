@@ -137,7 +137,7 @@ func readableVersion(ctx context.Context, rq *formats.Request, name, version str
 	return nil
 }
 
-// holdsVersion reports whether the platform's live versions hold the version as written.
+// holdsVersion reports whether the platform's live versions hold the version as recorded.
 func holdsVersion(vs []formats.VersionRow, version string) bool {
 	for _, v := range vs {
 		if v.Version == version {

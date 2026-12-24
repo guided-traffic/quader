@@ -14,7 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
 )
 
-// The package screens of the format (R-PUB-026, R-PUB-021): a version row is keyed by its version as written and ordered by pub's order
+// The package screens of the format (R-PUB-026, R-PUB-021): a version row is keyed by its version as recorded and ordered by pub's order
 // (R-PUB-003), and described by its row: the pubspec as the listing carries it, the texts kept of its archive (Q-PUB-34), its retraction
 // and its package's discontinuation (R-PUB-012), which the platform keeps no state of its own for.
 //
