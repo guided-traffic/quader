@@ -74,7 +74,7 @@ func TestR_AGENT_005_AFillNeverSetsASecretField(t *testing.T) {
 		t.Fatal(err)
 	}
 	o := ops["createProjectRepository"]
-	if !reflect.DeepEqual(o.Secrets, []string{"remote.headers[].value", "remote.password"}) {
+	if !reflect.DeepEqual(o.Secrets, []string{"remote.headers[].value", "remote.password", "seals.*.value", "stamps[].value"}) {
 		t.Errorf("the secret fields are %v", o.Secrets)
 	}
 	if in := marshal(o.Input); strings.Contains(in, "password") || strings.Contains(in, "createdAt") || strings.Contains(in, "writeOnly") {
@@ -167,6 +167,18 @@ func TestR_AGENT_005_TheViewStateKeepsOnlyWhatTheInputDescribesAtAnyDepth(t *tes
 	}
 }
 
+// TestR_AGENT_005_TheViewStateLosesASecretWhereverTheSchemaPlacesIt: a secret under a free key goes whatever the key holds, and a
+// list of secrets is empty.
+func TestR_AGENT_005_TheViewStateLosesASecretWhereverTheSchemaPlacesIt(t *testing.T) {
+	r := fixture(t)
+	view := `{"form":{"id":"createProjectRepository","values":{"key":"npm",` +
+		`"seals":{"a/b":{"value":"s-1"},"/x":{"value":"s-2"},"plain":{"value":"s-3"}},"stamps":[{"value":"s-4","set":true}]}}}`
+	want := `{"form":{"id":"createProjectRepository","values":{"key":"npm","seals":{},"stamps":[]}}}`
+	if got := r.State(json.RawMessage(view)); got != want {
+		t.Errorf("State =\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestR_AGENT_012_TheReadOperationsAreTheJSONGetsOfTheAPI(t *testing.T) {
 	r := fixture(t)
 	_, reads, err := r.Operations()
@@ -235,7 +247,7 @@ func TestR_AGENT_011_TheCatalogListsViewsFormsAndReads(t *testing.T) {
 		{map[string]any{"view": "/projects/{project}/repositories/{key}"}, []string{`"query":["q","sort"]`, `"params":["project","key"]`}},
 		{map[string]any{"form": "createProjectRepository"}, []string{
 			`"submits":"POST /api/v1/projects/{projectKey}/repositories"`,
-			`"secretFields":["remote.headers[].value","remote.password"]`, `"maxLength":64`,
+			`"secretFields":["remote.headers[].value","remote.password","seals.*.value","stamps[].value"]`, `"maxLength":64`,
 		}},
 		{map[string]any{"form": "updateRepository"}, []string{`"submits":"PATCH`, `"description"`}},
 		{map[string]any{"operation": "listProjectRepositories"}, []string{`"path":"/api/v1/projects/{projectKey}/repositories"`, `"class"`}},

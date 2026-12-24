@@ -5689,5 +5689,6 @@ Seven small packages of the security review. Measured on the development machine
 |---|---|---|---|---|
 | Integration, `ci` (Q-CI-250) | one row more in `TestR_CI_030_TheReplayCleanupDeletesWhatHasPassedInBatches` | not measurable apart | one row | none measurable |
 | Unit, `internal/vuln/osv` (Q-VULN-500) | `TestR_VULN_009_AVersionIsBelowAnyLimitOfARange`, six records | under 0.01 s | 1 KB | none measurable |
+| Unit, `internal/agent/tools` | `TestR_AGENT_005_TheViewStateLosesASecretWhereverTheSchemaPlacesIt` | under 0.01 s | 0.2 KB | none measurable |
 
 With 25 formats nothing grows: what these packages change is shared, or belongs to one format whose own test shows it.

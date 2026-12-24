@@ -170,6 +170,8 @@ components:
         description: {type: string, maxLength: 512}
         createdAt: {type: string, readOnly: true}
         remote: {$ref: "#/components/schemas/RemoteSettings"}
+        seals: {type: object, additionalProperties: {$ref: "#/components/schemas/SecretField"}}
+        stamps: {type: array, items: {$ref: "#/components/schemas/SecretField"}}
     RemoteSettings:
       type: object
       additionalProperties: false

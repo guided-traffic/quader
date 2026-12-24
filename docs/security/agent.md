@@ -147,8 +147,9 @@ model, and can carry instructions.
   address and opens only on a click (R-AGENT-015).
 - **It cannot reach a credential.** No secret field is ever an input or an output of a tool: every secret member of the API document
   is marked, and a test holds it so; the registry drops each marked member from a read's answer, a secret-named member no schema
-  describes, and from the view's form values everything the form's input does not describe; it withholds an answer it cannot read
-  whole and refuses a fill that sets a secret at any depth (R-AGENT-005, [secret.go](../../internal/agent/tools/secret.go), H-3936).
+  describes, and passes the view's form values through the same filter after dropping everything the form's input does not describe; it
+  withholds an answer it cannot read whole and refuses a fill that sets a secret at any depth (R-AGENT-005,
+  [secret.go](../../internal/agent/tools/secret.go), H-3936).
 - **It is bounded.** A turn makes at most 10 calls of the model in 120 s, each user has a budget of turns and tokens a day, and a
   user's turns run one at a time on every replica, so a day ends at most one call beyond the token budget (R-AGENT-003, R-AGENT-009,
   [Q-AGENT-33](../spec/agent.md#q-agent-33--a-users-turns-run-one-at-a-time-on-every-replica)). The browser carries out at most 8

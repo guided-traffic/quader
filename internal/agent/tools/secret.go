@@ -202,7 +202,8 @@ func secretPaths(doc map[string]any) []string {
 	return out
 }
 
-// secretIn is the JSON pointer of the first member of v whose schema in the document is a secret field, or "".
+// secretIn says where the first member of v whose schema in the document is a secret field stands, or "". The text is for the
+// sentence of a refused fill only: its names are not escaped, so it finds no member again.
 func secretIn(v any, s map[string]any, defs func(string) map[string]any, at string, depth int) string {
 	if s == nil || depth > 64 {
 		return ""
@@ -285,14 +286,16 @@ func (idx *apiIndex) secrets(c *converter) error {
 }
 
 // filterAnswer removes from a read's answer every member whose schema is a secret field, and every member no schema describes whose
-// name says it is a secret (secretName): the content of a free object, a member the document does not list.
+// name says it is a secret (secretName): the content of a free object, a member the document does not list. An open form's values
+// pass the same walk (formValues).
 func (idx *apiIndex) filterAnswer(o *Operation, v any) any {
 	return idx.walk(v, []map[string]any{o.answer}, 0)
 }
 
 func (idx *apiIndex) def(name string) map[string]any { return idx.defs[name] }
 
-// walk filters v by the schemas that describe it, all branches of their composites together.
+// walk filters v in place by the schemas that describe it, all branches of their composites together: a secret member goes wherever
+// a schema places it, as a property or under a free key, and a list of secrets is empty.
 func (idx *apiIndex) walk(v any, schemas []map[string]any, depth int) any {
 	if depth > 64 {
 		return nil
@@ -325,6 +328,9 @@ func (idx *apiIndex) walk(v any, schemas []map[string]any, depth int) any {
 		var items []map[string]any
 		for _, s := range all {
 			if m, ok := s["items"].(map[string]any); ok {
+				if secretSchema(m, idx.def, map[string]bool{}) {
+					return []any{}
+				}
 				items = append(items, m)
 			}
 		}

@@ -16,7 +16,6 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -468,7 +467,8 @@ func (r *Registry) formValues(form map[string]any) map[string]any {
 	if out == nil {
 		return map[string]any{}
 	}
-	return redact(out, o.full)
+	idx.walk(out, []map[string]any{o.full}, 0) // the filter of the read answers; it removes the members in place
+	return out
 }
 
 // described is v with only the members the schemas describe, at every depth: a member a property or a schema of
@@ -547,40 +547,6 @@ func expand(schemas []map[string]any, defs func(string) map[string]any) []map[st
 		add(s, 0)
 	}
 	return out
-}
-
-// redact removes every secret member from a form's values, wherever it is.
-func redact(values map[string]any, full map[string]any) map[string]any {
-	defs := docDefs(full)
-	for {
-		at := secretIn(values, full, defs, "", 0)
-		if at == "" {
-			return values
-		}
-		removeAt(values, strings.Split(strings.TrimPrefix(at, "/"), "/"))
-	}
-}
-
-// removeAt deletes the member a pointer's segments name.
-func removeAt(v any, segs []string) {
-	for len(segs) > 1 {
-		switch x := v.(type) {
-		case map[string]any:
-			v = x[segs[0]]
-		case []any:
-			i, err := strconv.Atoi(segs[0])
-			if err != nil || i < 0 || i >= len(x) {
-				return
-			}
-			v = x[i]
-		default:
-			return
-		}
-		segs = segs[1:]
-	}
-	if m, ok := v.(map[string]any); ok {
-		delete(m, segs[0])
-	}
 }
 
 func marshal(v any) string {
