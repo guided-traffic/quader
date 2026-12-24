@@ -313,8 +313,8 @@ GO_TAGS ?=
 .PHONY: image
 image: ## Build the release image (IMAGE, VERSION, IMAGE_ARCH) for linux/IMAGE_ARCH with the Containerfile, loaded into the local Docker; removes the untagged images earlier builds of this target left
 	docker buildx build --load --platform linux/$(IMAGE_ARCH) \
-		--build-arg NODE_VERSION=$(NODE_VERSION) \
-		--build-arg GO_VERSION=$(GO_MOD_GO) \
+		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
 		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
 		--build-arg VERSION=$(VERSION) \
 		--build-arg COMMIT=$(COMMIT) \
@@ -329,8 +329,8 @@ image: ## Build the release image (IMAGE, VERSION, IMAGE_ARCH) for linux/IMAGE_A
 .PHONY: image-docs
 image-docs: ## Build the public documentation's image (IMAGE_DOCS, VERSION, IMAGE_ARCH) with the Containerfile's target docs, loaded into the local Docker (R-ARCH-039)
 	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target docs \
-		--build-arg NODE_VERSION=$(NODE_VERSION) \
-		--build-arg GO_VERSION=$(GO_MOD_GO) \
+		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
 		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
 		--build-arg VERSION=$(VERSION) \
 		--build-arg COMMIT=$(COMMIT) \
@@ -342,8 +342,8 @@ image-docs: ## Build the public documentation's image (IMAGE_DOCS, VERSION, IMAG
 .PHONY: image-bastion
 image-bastion: ## Build the Bastion's image (IMAGE_BASTION, VERSION, IMAGE_ARCH) with the Containerfile's target bastion, loaded into the local Docker (R-BAS-001); the e2e Bastions of deploy/dev/bastion.sh run it
 	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target bastion \
-		--build-arg NODE_VERSION=$(NODE_VERSION) \
-		--build-arg GO_VERSION=$(GO_MOD_GO) \
+		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
 		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
 		--build-arg VERSION=$(VERSION) \
 		--build-arg COMMIT=$(COMMIT) \
@@ -355,8 +355,8 @@ image-bastion: ## Build the Bastion's image (IMAGE_BASTION, VERSION, IMAGE_ARCH)
 .PHONY: image-docs-search
 image-docs-search: ## Build the docs search's image (IMAGE_DOCS_SEARCH, VERSION, IMAGE_ARCH) with the Containerfile's target docs-search: quader-docs-search and the pinned model's files, downloaded and checked once (R-AGENT-017)
 	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target docs-search \
-		--build-arg NODE_VERSION=$(NODE_VERSION) \
-		--build-arg GO_VERSION=$(GO_MOD_GO) \
+		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
 		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
 		--build-arg VERSION=$(VERSION) \
 		--build-arg COMMIT=$(COMMIT) \
@@ -368,8 +368,8 @@ image-docs-search: ## Build the docs search's image (IMAGE_DOCS_SEARCH, VERSION,
 .PHONY: docs-search-check
 docs-search-check: ## The nightly's check of the index build on this machine's platform (the job docs-search-index of the nightly, R-AGENT-016): the Containerfile's target docs-search-eval builds the index as docs-search-index does, checks the model's card and fails when the product's ranking of the measurement's questions falls below the hit@5 floors (Q-AGENT-26); nothing is kept but the build cache
 	docker buildx build --platform linux/$(IMAGE_ARCH) --target docs-search-eval --progress=plain --output type=cacheonly \
-		--build-arg NODE_VERSION=$(NODE_VERSION) \
-		--build-arg GO_VERSION=$(GO_MOD_GO) \
+		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
 		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
 		--build-arg DOCS_SEARCH_POSTGRES_IMAGE=$(DOCS_SEARCH_POSTGRES_IMAGE) \
 		--build-arg VERSION=$(VERSION) \
@@ -380,8 +380,8 @@ docs-search-check: ## The nightly's check of the index build on this machine's p
 .PHONY: docs-search-index
 docs-search-index: ## Build the index of the manual as the release does: the Containerfile's target docs-search-postgres (IMAGE_DOCS_SEARCH_POSTGRES, VERSION, IMAGE_ARCH) embeds the whole manual with the real model on this machine (about 45 CPU-minutes in Docker on an M1 Ultra) after the model card's check, and loads PostgreSQL with the index (R-AGENT-016)
 	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target docs-search-postgres --progress=plain \
-		--build-arg NODE_VERSION=$(NODE_VERSION) \
-		--build-arg GO_VERSION=$(GO_MOD_GO) \
+		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
 		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
 		--build-arg DOCS_SEARCH_POSTGRES_IMAGE=$(DOCS_SEARCH_POSTGRES_IMAGE) \
 		--build-arg VERSION=$(VERSION) \
@@ -640,6 +640,10 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	if [ "$$have" != "$(GO_MOD_GO)" ]; then echo "go: running $$have, go.mod pins $(GO_MOD_GO)"; fail=1; fi; \
 	have="$$(node --version | sed 's/^v//')"; \
 	if [ "$$have" != "$(NODE_VERSION)" ]; then echo "node: running $$have, web/.nvmrc pins $(NODE_VERSION)"; fail=1; fi; \
+	have="$(GO_BUILD_IMAGE)"; want="docker.io/library/golang:$(GO_MOD_GO)-alpine"; \
+	if [ "$${have%@sha256:*}" != "$$want" ]; then echo "GO_BUILD_IMAGE: tools/versions.env pins $$have, the go line of go.mod wants $$want"; fail=1; fi; \
+	have="$(NODE_BUILD_IMAGE)"; want="docker.io/library/node:$(NODE_VERSION)-alpine"; \
+	if [ "$${have%@sha256:*}" != "$$want" ]; then echo "NODE_BUILD_IMAGE: tools/versions.env pins $$have, web/.nvmrc wants $$want"; fail=1; fi; \
 	want="$$(go list -m -f '{{.Version}}' github.com/sqlc-dev/sqlc)"; have="$$(go tool sqlc version)"; \
 	if [ "$$have" != "$$want" ]; then echo "sqlc: running $$have, go.mod pins $$want"; fail=1; fi; \
 	want="$$(go list -m -f '{{.Version}}' github.com/oapi-codegen/oapi-codegen/v2)"; have="$$(go tool oapi-codegen --version | tail -n 1)"; \

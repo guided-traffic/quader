@@ -97,7 +97,7 @@ which bounds the install in time ([OS packages in the jobs](#os-packages-in-the-
 
 | Job | Make target | Runs |
 |---|---|---|
-| versions | `make versions-check` | go, node (`web/.nvmrc`), sqlc, oapi-codegen, golangci-lint, oasdiff (when built), promtool (when fetched), shellcheck (the `.bin` copy when fetched and one on `PATH`), kind, kubectl, helm, k6 and docker buildx against their pins. The job installs the pinned helm, kubectl and kind first, so the runner's copies are not the ones checked; buildx comes from [install-buildx](../../.github/actions/install-buildx/action.yml), whose probe keeps the runner's file only when its SHA-256 is the pin, so the buildx checked is the one the CLI resolves |
+| versions | `make versions-check` | go, node (`web/.nvmrc`), the tags of the two images that build the release (`GO_BUILD_IMAGE`, `NODE_BUILD_IMAGE`), sqlc, oapi-codegen, golangci-lint, oasdiff (when built), promtool (when fetched), shellcheck (the `.bin` copy when fetched and one on `PATH`), kind, kubectl, helm, k6 and docker buildx against their pins. The job installs the pinned helm, kubectl and kind first, so the runner's copies are not the ones checked; buildx comes from [install-buildx](../../.github/actions/install-buildx/action.yml), whose probe keeps the runner's file only when its SHA-256 is the pin, so the buildx checked is the one the CLI resolves |
 | Code Linting | `make lint` | golangci-lint (pinned; its binary comes from [go-tool](../../.github/actions/go-tool/action.yml), cached by version and Go version) with the linters of [.golangci.yml](../../.golangci.yml), then `go vet` |
 | GoSec Security Scan | `make gosec` | golangci-lint with only gosec enabled, the settings and the accepted findings of [.golangci.yml](../../.golangci.yml) |
 | Vulnerability Check | `make vuln` | govulncheck (pinned) over the module, and over `cmd/quader-grype` less the advisories without a fix it accepts ([below](#accepted-advisories-of-govulncheck)); the second module's `go.sum` comes from the module cache too (`go-modules` with `module: cmd/quader-grype`) |
@@ -567,7 +567,7 @@ inputs determine, from where, and what caches it; the development agent read it 
 | Go build cache | the same | – | the code | in setup-go's entry, partly | not cached (Q-ARCH-523), except in lint and gosec: one entry of the day ([go-build-cache](../../.github/actions/go-build-cache/action.yml), [Q-ARCH-1303](../spec/architecture.md#q-arch-1303--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day)) |
 | golangci-lint, govulncheck, gocyclo | lint, gosec, govulncheck, cyclomatic-complexity (all gating) | proxy.golang.org, inside the make target | pin and Go version | `lint` only | [go-tool](../../.github/actions/go-tool/action.yml) ([Q-ARCH-525](../spec/architecture.md#q-arch-525--the-go-tools-built-with-go-install-come-from-the-cache-keyed-by-their-pin-and-the-go-version)) |
 | kind, actionlint | versions, every kind leg, the platform matrix; workflows | proxy.golang.org | pin and Go version | none | go-tool |
-| The Quader image (`make image`) | every kind leg (10 per push of Test and Release, 25 in a scheduled nightly), and since 2026-12-09 the four of the platform matrix | Docker Hub (`node`, `golang`, `alpine`), the npm registry and proxy.golang.org inside the build, gcr.io (since 2026-11-21 no analyser: the image is 163 MB smaller) | the commit | none: built in every leg | built once per run by the job `image`, loaded from the artifact `quader-image` ([Q-ARCH-522](../spec/architecture.md#q-arch-522--the-kind-legs-load-the-quader-image-the-job-image-of-their-run-built-and-need-that-job)); `image` and `container-scan` (gating) still build it, each once |
+| The Quader image (`make image`) | every kind leg (10 per push of Test and Release, 25 in a scheduled nightly), and since 2026-12-09 the four of the platform matrix | Docker Hub (`NODE_BUILD_IMAGE`, `GO_BUILD_IMAGE`), the npm registry and proxy.golang.org inside the build, gcr.io (since 2026-11-21 no analyser: the image is 163 MB smaller) | the commit | none: built in every leg | built once per run by the job `image`, loaded from the artifact `quader-image` ([Q-ARCH-522](../spec/architecture.md#q-arch-522--the-kind-legs-load-the-quader-image-the-job-image-of-their-run-built-and-need-that-job)); `image` and `container-scan` (gating) still build it, each once |
 | The clients images (every set of [client-images.sets](../../.github/scripts/client-images.sets)) | the legs whose sets start client pods ([deploy/dev/e2e.sh](../../deploy/dev/e2e.sh)) | the base images and the registries each set's `build.sh` reads: the Ubuntu and Debian archives, the npm registry, PyPI, dist.nuget.org, mcr.microsoft.com, Docker Hub, quay.io (F-158: archive.ubuntu.com), Maven Central and services.gradle.org, and those of the later sets | the build context, the pins, the forwarder, the fetch scripts | none: built in every leg, no layer cache | [client-images](../../.github/actions/client-images/action.yml) ([Q-ARCH-520](../spec/architecture.md#q-arch-520--the-client-images-of-the-acceptance-suites-come-from-the-github-actions-cache-as-the-tar-of-docker-save-keyed-by-their-inputs)); since 2026-11-23 built at most once per run and runner kind by the job `client-images`, every fetch bounded and retried, and loaded by the legs, which build a set only when the cache has lost it since ([Q-ARCH-1529](../spec/architecture.md#q-arch-1529--a-leg-builds-a-set-the-cache-has-lost-since-the-runs-job-found-or-built-it), [Q-ARCH-638](../spec/architecture.md#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it), [Q-ARCH-639](../spec/architecture.md#q-arch-639--every-fetch-of-an-image-build-has-a-bound-and-a-retry-of-its-own-and-a-failure-names-it)) |
 | npm packages of `web/` | web, ui-layout-fixtures and ui-layout; the kind legs with browser journeys (access-long, npm, nuget, deb, ansible, bastion, vuln; nightly e2e, the four formats', bastion, vuln, upgrade) | registry.npmjs.org | `web/package-lock.json` | setup-node's npm cache in web, ui-layout-fixtures and ui-layout | the same cache in those legs too |
 | npm packages of the release tooling | Release Tooling, Semantic Release | registry.npmjs.org | `package-lock.json` | none | setup-node's npm cache in Release Tooling; Semantic Release unchanged (it holds the release secrets) |
@@ -1159,6 +1159,10 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
 - The release image's base (`RUNTIME_BASE_IMAGE`) is the group `release base image`: on any day, first, and outside those limits,
   because the image's system roots are the bundle at that digest
   ([H-4263](../security/transport-encryption.md#h-4263--the-release-images-system-roots-are-its-bases-bundle-at-the-pinned-digest)).
+- The Quader release of the Docker Compose setup (the default of `QUADER_VERSION` in
+  [compose.yaml](../../deploy/compose/compose.yaml), version and digest) is the group `Quader in the Compose setup`: in the Monday set,
+  outside those limits, merged on green CI. Its commit is a `chore`, so it starts no release
+  ([Q-ARCH-1681](../spec/architecture.md#q-arch-1681--the-docker-compose-setup-runs-a-quader-release-by-its-digest)).
 - A major update gets its branch only after it is ticked in the Dependency Dashboard issue.
 - Not read: the invented packages of the performance references (`perf/npm/reference`, `perf/nuget/reference`), the modules under
   `testdata/` and `examples/` (`ignorePaths`). The preset `:ignoreModulesAndTests` of `config:recommended` is off: its `**/test/**`
@@ -1181,9 +1185,10 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
   [Release flow](#release-flow).
 - TypeScript is held below 6.1 by a rule of its own (`allowedVersions`, [ADR-140](../decisions.md#adr-140--typescript-is-held-below-61-until-angulars-peer-range-admits-7x)):
   the Angular 22 packages and typescript-eslint admit no 7.x, so Renovate does not open that update.
-- The Containerfile has no literal image or toolchain version; its build arguments come from
-  `go.mod`, [web/.nvmrc](../../web/.nvmrc) and `tools/versions.env`, so there is nothing for the
-  dockerfile manager to update.
+- The Containerfile has no literal image: its base and its two toolchain images are build arguments from `tools/versions.env`, each
+  by digest, so there is nothing for the dockerfile manager to update
+  ([Q-ARCH-1680](../spec/architecture.md#q-arch-1680--the-images-that-build-the-release-are-pinned-by-digest)). `GO_BUILD_IMAGE` moves in
+  the group `Go version` and `NODE_BUILD_IMAGE` in the group `Node.js`.
 - Trivy (`TRIVY_IMAGE` of `tools/versions.env` and `trivy.image` of the chart, held equal by a chart test) is the group `trivy`: a new
   digest of the same version merges by itself, a new version (patch, minor or major) is a pull request labelled `trivy-version` to
   review, because it makes the scanners analyse every stored image again and may read another database schema
@@ -1224,6 +1229,8 @@ found and withdrawn within days. With the Monday set, an update merges seven to 
   `SYFT_VERSION` follows after seven days, and until then `make versions-check` fails in it. A new Grype alone has no pin and passes.
 - The cert-manager and HAProxy Ingress pull requests open with the images, which have no date, and fail `make versions-check` until
   their chart follows after seven days.
+- The pull request of a new Go version does the same: it opens with `GO_BUILD_IMAGE`, which has no date, and fails `make versions-check`
+  until `go.mod` follows after seven days. One of a new Node.js version fails it until both images of that version exist.
 - The two PostgreSQL images are the group `PostgreSQL`. `make versions-check` holds them to one version, so a version that only one
   of them has yet fails in that pull request and not in the set `non-major dependencies`.
 
@@ -1233,8 +1240,8 @@ A pin without a release date moves at once (`minimumReleaseAgeBehaviour: timesta
 2026-12-23). Renovate's default would hold it for good, and it still does for a Go module, an action and the Go version. Renovate logs a
 warning for such a pin and shows it in the Dependency Dashboard.
 
-Every other datasource of the pins gives a date (`go`, `github-releases`, `helm`, `maven`, `gradle-version`, `pypi`, `nuget`). Of the 71
-images, 30 have one that Renovate can read and 41 do not (counted on 2026-12-23):
+Every other datasource of the pins gives a date (`go`, `github-releases`, `helm`, `maven`, `gradle-version`, `pypi`, `nuget`). Of the 73
+images, 30 have one that Renovate can read and 43 do not (counted on 2026-12-23, the two build images added on 2026-12-24):
 
 | Images without a readable date | Count | Why |
 |---|---|---|
@@ -1243,7 +1250,7 @@ images, 30 have one that Renovate can read and 41 do not (counted on 2026-12-23)
 | `mcr.microsoft.com` | 3 | the registry gives none |
 | `gcr.io`: the release image's base | 1 | the registry gives none |
 | `registry.k8s.io` | 1 | the registry gives none |
-| Docker Hub: aws-cli, Syft, SeaweedFS, Envoy, Debian (3), Docker, Temurin, Node.js, PostgreSQL, Python (3), Ruby, Rust, OpenWrt (2) | 18 | more than 1,000 tags: without a login Docker Hub answers `403` past the thousandth, and Renovate falls back to a list without dates |
+| Docker Hub: aws-cli, Syft, SeaweedFS, Envoy, Debian (3), Docker, Go, Temurin, Node.js (2), PostgreSQL, Python (3), Ruby, Rust, OpenWrt (2) | 20 | more than 1,000 tags: without a login Docker Hub answers `403` past the thousandth, and Renovate falls back to a list without dates |
 | Docker Hub: silo, binfmt | 2 | the tag is no version |
 
 Any other failure of Docker Hub's tag list has the same effect for that run. The date of a Docker Hub tag is its last push, so a rebuild
@@ -1341,7 +1348,7 @@ the four charts the `version` and `appVersion` `0.1.0`. Every job checks out the
 
 | Job | Runner | What it does |
 |---|---|---|
-| Build Docker Image | `self-hosted` ([CI](#ci)) | [docker/build-push-action](https://github.com/docker/build-push-action) builds [Containerfile](../../Containerfile) for `linux/amd64,linux/arm64` and pushes `guidedtraffic/quader` to Docker Hub with the tags above; provenance and SBOM attestations (the SBOM from the generator image of [tools/sbom-generator](../../tools/sbom-generator), built in this job from `SYFT_IMAGE` and served by digest from a throwaway registry container on the default bridge network (reached by its IP; the buildx builder stays on that network too), [Q-HA-166](../spec/ha-and-helm.md#q-ha-166--the-sbom-attestation-of-the-image-comes-from-a-generator-that-runs-the-pinned-syft); the image is pushed by digest without a tag, a step asserts that both platforms' attestations name the pinned syft, and only then `docker buildx imagetools create` adds the tags); the build arguments are the pins (`NODE_VERSION` from [web/.nvmrc](../../web/.nvmrc), `GO_VERSION` from [go.mod](../../go.mod), `RUNTIME_BASE_IMAGE` from [tools/versions.env](../../tools/versions.env)) and the version, the commit and the commit's date for the binary's version line |
+| Build Docker Image | `self-hosted` ([CI](#ci)) | [docker/build-push-action](https://github.com/docker/build-push-action) builds [Containerfile](../../Containerfile) for `linux/amd64,linux/arm64` and pushes `guidedtraffic/quader` to Docker Hub with the tags above; provenance and SBOM attestations (the SBOM from the generator image of [tools/sbom-generator](../../tools/sbom-generator), built in this job from `SYFT_IMAGE` and served by digest from a throwaway registry container on the default bridge network (reached by its IP; the buildx builder stays on that network too), [Q-HA-166](../spec/ha-and-helm.md#q-ha-166--the-sbom-attestation-of-the-image-comes-from-a-generator-that-runs-the-pinned-syft); the image is pushed by digest without a tag, a step asserts that both platforms' attestations name the pinned syft, and only then `docker buildx imagetools create` adds the tags); the build arguments are the pins of [tools/versions.env](../../tools/versions.env) (`NODE_BUILD_IMAGE`, `GO_BUILD_IMAGE` and `RUNTIME_BASE_IMAGE`, each by digest) and the version, the commit and the commit's date for the binary's version line |
 | Build the documentation image | same | the Containerfile's target `docs` with the same builder, build arguments, platforms, provenance and SBOM generator, so only the binary `quader-docs` is compiled anew; pushed by digest as `guidedtraffic/quader-docs`, its attestations asserted, then tagged as the image ([R-ARCH-039](../spec/architecture.md#r-arch-039--each-release-publishes-its-documentation-as-a-container-of-its-own)) |
 | Build the Bastion image | same | the Containerfile's target `bastion` the same way, so only the binary `quader-bastion` is compiled anew; pushed by digest as `guidedtraffic/quader-bastion`, its attestations asserted, then tagged as the image ([R-BAS-001](../spec/bastion.md#r-bas-001--the-bastion-a-binary-of-its-own-behind-its-own-chart)) |
 | Build the docs search images (job `docs-search`) | `large` | beside the image job, holding none of it back ([docs-search.md](docs-search.md)): the Containerfile's targets `docs-search` (the binary `quader-docs-search` and the model's files, downloaded at the revision of [model.sums](../../internal/docssearch/granite/model.sums) and checked against their SHA-256) and `docs-search-postgres` (the index of the release's manual, built once on the build platform with the real model after the model card's check, in the PostgreSQL of `DOCS_SEARCH_POSTGRES_IMAGE`), both for `linux/amd64,linux/arm64` with the same provenance and SBOM generator; pushed by digest as `guidedtraffic/quader-docs-search` and `guidedtraffic/quader-docs-search-postgres`, asserted, tagged, their SPDX files attached to the release, scanned by Docker Scout; the docs search image's attestation of both platforms and its SPDX file must name the embedding model's package URL, with the one CPE the model's SPDX document names and none syft guessed, before the tags move ([package.sh](../../tools/sbom-generator/package.sh), [model-refs.sh](../../tools/sbom-generator/model-refs.sh)); the job answers both digests (`search_digest`, `postgres_digest`) for the docs search's chart. The index is never built on a push ([R-AGENT-016](../spec/agent.md#r-agent-016--each-release-builds-the-manuals-index)) |
@@ -1350,7 +1357,8 @@ the four charts the `version` and `appVersion` `0.1.0`. Every job checks out the
 | Release the Terraform provider | same | needs no other job and holds nothing back: [terraform-provider.sh](../../hack/release/terraform-provider.sh) builds the provider `X.Y.Z` for five platforms from the tag, reproducibly; the zips, `…_manifest.json` and `…_SHA256SUMS` are attached to the release and, when the two repository variables below are set, uploaded unsigned to the Terraform repository of the owner's installation with a CI token exchanged for the job's ID token ([terraform-provider-publish.sh](../../hack/release/terraform-provider-publish.sh), [R-TFP-002](../spec/terraform-provider.md#r-tfp-002--versions-release-and-documentation), [terraform-provider.md](terraform-provider.md#the-release)) |
 
 **The Containerfile** has these stages. `web` runs `npm ci` (with `--loglevel=http`, so a package whose download failed is
-named in the build's log) and `npm run build:embed` on the Node.js of `web/.nvmrc`; `source` holds the module and the sources with those
+named in the build's log) and `npm run build:embed` in `NODE_BUILD_IMAGE`, the Node.js of `web/.nvmrc`; the Go stages run in
+`GO_BUILD_IMAGE`; `source` holds the module and the sources with those
 builds; `build` cross-compiles the binary for the target platform on the build platform
 (`CGO_ENABLED=0`), so neither architecture is emulated; `docs-build` and the target `docs` do the same for `quader-docs` on the same
 base (21.8 MB on arm64; `make image-docs`), `bastion-build` and the target `bastion` for `quader-bastion` (43.6 MB on arm64 on

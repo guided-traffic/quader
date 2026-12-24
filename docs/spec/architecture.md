@@ -21230,6 +21230,45 @@ a CI token exchange stored the header as it came and answered `500`; a sign-in a
 **Choice:** (a). The bounds stay 512 for a session and a command-line login and 1,024 for a CI issuance, now in characters; the columns have
 no length check. **Applied in the spec:** R-ARCH-028, Q-ARCH-1596.
 
+### Q-ARCH-1680 · The images that build the release are pinned by digest
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-PINS-1) — selected from the options below; it stands until the
+owner objects. Built: `GO_BUILD_IMAGE` and `NODE_BUILD_IMAGE` of [versions.env](../../tools/versions.env), the build arguments of the
+[Containerfile](../../Containerfile), `versions-check` of the [Makefile](../../Makefile), [renovate.json](../../renovate.json). Test:
+`TestR_HA_033_EveryImageOfTheContainerfileIsPinnedByDigest` (unit).
+
+Context: the stages that compile the release ran in `golang:<go.mod>-alpine` and `node:<web/.nvmrc>-alpine`, by tag. A publisher rebuilds
+such a tag, so two builds of one commit could take different toolchains, and nothing in the repository said which (SR-180). Every other
+image of the release was pinned by digest.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Tag and digest in `tools/versions.env`, passed as build arguments; `make versions-check` holds the tags to `go.mod` and `web/.nvmrc` (chosen) | The rule of the runtime base, on the checks and the Renovate manager that exist; one commit, one toolchain | The image may follow the Go release later, or the `go` line the image: that pull request is red until both agree |
+| (b) Document it | No work | The release keeps the one input that changes without a commit |
+
+**Choice:** (a). Renovate still merges a new digest on green CI ([H-578](../security/data-and-secret-flow.md#h-578--renovate-merges-digest-updates-of-digest-pinned-images-on-green-ci)):
+the pin gives a record and a repeatable build, not a review.
+
+### Q-ARCH-1681 · The Docker Compose setup runs a Quader release by its digest
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-PINS-1) — selected from the options below; it stands until the
+owner objects. Built: [compose.yaml](../../deploy/compose/compose.yaml), [renovate.json](../../renovate.json). Tests:
+`TestTheComposeSetupPinsEachImageOnce` (chart), `TestTheComposeSetupsQuaderReleaseMovesWithItsDigest` (unit).
+
+Context: every image of the setup was pinned by digest but Quader's own, which ran by a tag that can be moved (SR-179). The default also
+stood at 0.216.1 since the file came on 2026-12-04, about 180 releases behind. Renovate knew the update and never proposed it: until
+2026-12-19 its schedule held none of its runs, and after that the update sat in the set `non-major dependencies` behind three open pull
+requests, the limit.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `${QUADER_VERSION:-<version>@sha256:<digest>}`, moved by Renovate as a group of its own outside the limits (chosen) | One line and the rule of the other images; an override by a bare version works as before | Up to a week behind the newest release |
+| (b) The release job writes the default | Never behind | One more job with write rights and a commit per release |
+| (c) Show the digest in the README | No code | The movable form stays the default |
+
+**Choice:** (a). The update is a `chore`: the file ships in no image and no chart, and a `fix` would start a release whose only content is
+the number of the one before.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

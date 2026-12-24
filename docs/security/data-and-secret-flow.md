@@ -745,23 +745,37 @@ Hardening that would mitigate it (none is in place):
 ### H-578 · Renovate merges digest updates of digest-pinned images on green CI
 
 Stage: [renovate.json](../../renovate.json): the preset `:automergeDigest`, and the package rule that automerges `minor`, `patch` and `digest` updates of the Docker images in
-`tools/versions.env` (the runtime base image `RUNTIME_BASE_IMAGE`, `SYFT_IMAGE`, `SBOM_GENERATOR_SHELL_IMAGE`, `SBOM_GENERATOR_REGISTRY_IMAGE`, the integration and dev-profile images).
+`tools/versions.env` (the runtime base image `RUNTIME_BASE_IMAGE`, the toolchains `GO_BUILD_IMAGE` and `NODE_BUILD_IMAGE`, `SYFT_IMAGE`, `SBOM_GENERATOR_SHELL_IMAGE`, `SBOM_GENERATOR_REGISTRY_IMAGE`, the integration and dev-profile images).
 
 Live for every digest-pinned image: when the registry's tag is moved to another image, Renovate raises a digest-only update, and it
 merges when CI is green, without a review (the release image's base on any day, the others in the Monday set,
 [releasing.md](../developer/releasing.md#renovate)). A moved upstream tag (a compromised publisher, a rebuilt tag) reaches the pin that
-way, and from there the release image's base (`RUNTIME_BASE_IMAGE`), the syft that writes both SBOMs (`SYFT_IMAGE`), or the containers
-of the test and release jobs. The pin makes the change visible in the history; it does not stop it. What makes it real is a moved tag of
+way, and from there the release image's base (`RUNTIME_BASE_IMAGE`), the compiler and the Node.js that build the release
+(`GO_BUILD_IMAGE`, `NODE_BUILD_IMAGE`), the syft that writes both SBOMs (`SYFT_IMAGE`), or the containers of the test and release jobs. The pin makes the change visible in the history; it does not stop it. What makes it real is a moved tag of
 one of these images that passes the tests. Since 2026-12-23 the 30 images with a readable release date wait seven days from the tag's
-last push; the two images named here are among the 41 without one and do not wait
+last push; the four images named here are among the 43 without one and do not wait
 ([the list](../developer/releasing.md#images-without-a-release-date)).
 
 What would close it: excluding digest-only updates from automerge for the images that enter the release (`RUNTIME_BASE_IMAGE`,
-`SYFT_IMAGE`) and keeping it for the test images. Whether to do that is the owner's policy; the automerge policy is unchanged.
+`GO_BUILD_IMAGE`, `NODE_BUILD_IMAGE`, `SYFT_IMAGE`) and keeping it for the test images. Whether to do that is the owner's policy; the automerge policy is unchanged.
 
 *Kept on 2026-12-02 by the development agent (decision #52):* the automerge policy is the owner's organisation standard
 ([ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)): [renovate.json](../../renovate.json) automerges minor,
 patch and digest updates of these images, and even majors of GitHub Actions, on green CI. The pins keep every move in the history.
+
+### H-5035 · The Helm push plugin and four charts of the dev profile are fetched without a digest of the repository's own
+
+Stage: the jobs and laptops that run the dev profile on kind ([up.sh](../../deploy/dev/up.sh)) and the end-to-end legs that push charts.
+Subject: the Helm push plugin (`HELM_PUSH_VERSION`), which is checked only against the checksums file of its own release, and the charts of
+cert-manager, the internal secrets operator, the Valkey operator and kube-prometheus-stack, which `chart_tgz` of
+[lib.sh](../../deploy/dev/lib.sh) pulls by version, with no digest in `tools/versions.env`. Live wherever the profile runs.
+
+Whoever replaces one of these files under an unchanged version runs code in the kind cluster of a test job or of a developer, or as the
+plugin on that machine. Those jobs hold the read-only Docker Hub token and no release secret, and nothing of the four charts or the plugin
+ships in a release. What makes it real: a compromised account of one of the publishers. What would close it: a SHA-256 per chart and per
+platform of the plugin in `tools/versions.env`, checked on every use, as `chart_release_tgz` does for the CloudNativePG chart. Not done:
+the charts' publishers give no checksums file, so each version would need its digests by hand, and the actions of the same jobs run by a
+movable tag with a wider reach ([H-325](#h-325--a-moved-action-tag-runs-in-a-job-that-holds-release-secrets)).
 
 ### H-4881 · A bad version that nobody reports within seven days still merges
 
@@ -775,9 +789,9 @@ pins without a readable release date, which move as before ([ADR-130](../decisio
 What the wait does not stop:
 
 - **A bad version nobody has reported** when the seven days end.
-- **The 41 images without a readable release date**, which merge without a wait: `quay.io` 10, `ghcr.io` 6, `mcr.microsoft.com` 3,
-  `gcr.io` 1 (the release image's base), `registry.k8s.io` 1, Docker Hub 20 (18 of repositories with more than 1,000 tags, `SYFT_IMAGE`
-  among them, and 2 whose tag is no version; [the list](../developer/releasing.md#images-without-a-release-date)). A Docker Hub
+- **The 43 images without a readable release date**, which merge without a wait: `quay.io` 10, `ghcr.io` 6, `mcr.microsoft.com` 3,
+  `gcr.io` 1 (the release image's base), `registry.k8s.io` 1, Docker Hub 22 (20 of repositories with more than 1,000 tags, `SYFT_IMAGE`
+  and the two build images among them, and 2 whose tag is no version; [the list](../developer/releasing.md#images-without-a-release-date)). A Docker Hub
   repository joins them when it passes 1,000 tags, and every one does for a run in which Docker Hub's tag list fails.
 - **A backdated version** of a module, an action or a Go tool. Without a GitHub release, Renovate takes the age from the date in the
   commit or the tag, which its author writes; with one, GitHub's publication time counts when it is later. The date of a Helm chart is
@@ -794,7 +808,7 @@ One action gets no update at all: Renovate's run of 2026-12-23 could not resolve
 stays until a person raises it.
 
 What makes it real: a hijacked account of a publisher Quader uses, and a bad version that passes the tests. What would close it: a review
-of these updates before they merge; for the 18 images of large Docker Hub repositories, a Docker Hub login for Renovate would give the
+of these updates before they merge; for the 20 images of large Docker Hub repositories, a Docker Hub login for Renovate would give the
 dates (not tried).
 
 ### H-1940 · Replicas send the old and the new token of a declared account side by side for up to two minutes

@@ -37,24 +37,22 @@
 # (ADR-373). Trivy is not: the scanner pods of vuln-scanner-trivy copy it from its own image, TRIVY_IMAGE of tools/versions.env, with an
 # init container of the chart (R-HA-070, ADR-229).
 #
-# The build arguments come from the pins: make image passes them, and build.yml reads the same
-# files. NODE_VERSION is web/.nvmrc, GO_VERSION the go line of go.mod, RUNTIME_BASE_IMAGE
-# tools/versions.env. VERSION, COMMIT and DATE set the version line the binary prints.
-# No defaults on purpose: each version is read from its pin by make image and build.yml, so a missing
-# build argument fails the build instead of picking a second copy of the pin.
+# The build arguments come from the pins of tools/versions.env, which make image and build.yml read: NODE_BUILD_IMAGE,
+# GO_BUILD_IMAGE and RUNTIME_BASE_IMAGE, each a tag and a digest (Q-ARCH-1680). VERSION, COMMIT and DATE set the version line the
+# binary prints. No defaults on purpose: a missing build argument fails the build instead of picking a second copy of the pin.
 # UI_BUNDLE_MARK=1 (make image-marked) builds the second UI bundle of the upgrade test across two bundles
 # (R-HA-020, Q-HA-124): the same code under other hashed names. Release builds leave it empty.
 # GO_TAGS=e2etestkeys (make image-e2e, make image-marked) builds the image of the end-to-end legs, whose database task trusts the tests'
 # keys in place of ClamAV's (R-MAL-033); release builds (build.yml) never pass it, so its default stays empty.
-ARG NODE_VERSION
-ARG GO_VERSION
+ARG NODE_BUILD_IMAGE
+ARG GO_BUILD_IMAGE
 ARG RUNTIME_BASE_IMAGE
 # The docs search's database base (tools/versions.env), read by the stages docs-search-index and docs-search-postgres alone. BuildKit
 # refuses a blank base in any stage of the file, so its default is a name no registry serves: the other targets build without it, and
 # a docs search build without the pin fails on that name instead of picking a second copy of it.
 ARG DOCS_SEARCH_POSTGRES_IMAGE=docs-search-postgres-image-is-a-build-argument
 
-FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS web
+FROM --platform=$BUILDPLATFORM ${NODE_BUILD_IMAGE} AS web
 ARG UI_BUNDLE_MARK=
 WORKDIR /src
 # build:embed reads the target directories ../internal/webui/dist, ../internal/bastion/gui/dist and ../internal/manual/dist, which
@@ -71,7 +69,7 @@ WORKDIR /src/web
 # optional platform package that npm skips leaves the build to fail later with "Cannot find native binding" and nothing else.
 RUN npm ci --loglevel=http && QUADER_UI_BUNDLE_MARK="$UI_BUNDLE_MARK" npm run build:embed
 
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS source
+FROM --platform=$BUILDPLATFORM ${GO_BUILD_IMAGE} AS source
 WORKDIR /src
 COPY go.mod go.sum ./
 # A module proxy that closes one connection (release v0.305.0, run 49448979550: proxy.golang.org sent GOAWAY while go-rpmdb was
@@ -98,7 +96,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs
 
 # The module of quader-grype is its own (cmd/quader-grype/go.mod): its dependencies never reach Quader's binary, and its download is a
 # layer of its own that a change of Quader's sources does not invalidate.
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS grype-build
+FROM --platform=$BUILDPLATFORM ${GO_BUILD_IMAGE} AS grype-build
 ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /src/cmd/quader-grype
@@ -151,7 +149,7 @@ ENTRYPOINT ["/usr/local/bin/quader-bastion"]
 # Only the packages the docs search's three programs build from (go list -deps of cmd/quader-docs-search, tools/model-spdx and
 # hack/docs-search-eval), the manual among them: a change anywhere else keeps the cached index. ciworkflows'
 # TestR_AGENT_016_TheIndexSourceCopiesEveryPackageItBuilds fails when a package joins the closure and is not copied here.
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS docs-search-source
+FROM --platform=$BUILDPLATFORM ${GO_BUILD_IMAGE} AS docs-search-source
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN for _ in 1 2 3; do go mod download && exit 0; sleep 10; done; exit 1
@@ -168,7 +166,7 @@ COPY tools/model-spdx tools/model-spdx
 
 # The model's files at the pinned revision, each tried three times, then every one checked against its SHA-256; a file the pin does not
 # name is never fetched. Nothing of them runs here: the binary reads them as data.
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS docs-search-model
+FROM --platform=$BUILDPLATFORM ${GO_BUILD_IMAGE} AS docs-search-model
 COPY internal/docssearch/granite/model.sums /model.sums
 RUN set -eu; \
     repo="$(sed -n 's/^repository //p' /model.sums)"; rev="$(sed -n 's/^revision //p' /model.sums)"; \

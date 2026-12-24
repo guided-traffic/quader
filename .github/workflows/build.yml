@@ -98,16 +98,6 @@ jobs:
         id: tag_names
         run: .github/scripts/image-meta.sh guidedtraffic/quader quader "Quader, an artifact repository manager for package formats"
 
-      # The build arguments read the same pins as the Makefile: the Go line of go.mod, web/.nvmrc for the
-      # Node.js of the web stage, and tools/versions.env for the base image. The image holds no analyser: the
-      # chart's init container copies it from TRIVY_IMAGE into the scanner pods (R-HA-070).
-      - name: Name the toolchain pins of the build
-        id: pins
-        run: |
-          set -euo pipefail
-          echo "go=$(awk '$1=="go"{print $2}' go.mod)" >> "$GITHUB_OUTPUT"
-          echo "node=$(tr -d '[:space:]' < web/.nvmrc)" >> "$GITHUB_OUTPUT"
-
       - name: Extract version without v prefix
         id: version
         run: |
@@ -132,6 +122,9 @@ jobs:
           image="$(tools/sbom-generator/registry.sh up)"
           echo "image=${image}" >> "$GITHUB_OUTPUT"
 
+      # The build arguments are the pins the Makefile passes too: the two toolchain images and the base image of tools/versions.env,
+      # each by digest. The image holds no analyser: the chart's init container copies it from TRIVY_IMAGE into the scanner pods
+      # (R-HA-070).
       - name: Build and push
         uses: docker/build-push-action@v7
         id: build
@@ -139,8 +132,8 @@ jobs:
           file: Containerfile
           context: .
           build-args: |
-            NODE_VERSION=${{ steps.pins.outputs.node }}
-            GO_VERSION=${{ steps.pins.outputs.go }}
+            NODE_BUILD_IMAGE=${{ env.NODE_BUILD_IMAGE }}
+            GO_BUILD_IMAGE=${{ env.GO_BUILD_IMAGE }}
             RUNTIME_BASE_IMAGE=${{ env.RUNTIME_BASE_IMAGE }}
             VERSION=${{ steps.version.outputs.version }}
             COMMIT=${{ github.sha }}
@@ -169,8 +162,8 @@ jobs:
           context: .
           target: docs
           build-args: |
-            NODE_VERSION=${{ steps.pins.outputs.node }}
-            GO_VERSION=${{ steps.pins.outputs.go }}
+            NODE_BUILD_IMAGE=${{ env.NODE_BUILD_IMAGE }}
+            GO_BUILD_IMAGE=${{ env.GO_BUILD_IMAGE }}
             RUNTIME_BASE_IMAGE=${{ env.RUNTIME_BASE_IMAGE }}
             VERSION=${{ steps.version.outputs.version }}
             COMMIT=${{ github.sha }}
@@ -196,8 +189,8 @@ jobs:
           context: .
           target: bastion
           build-args: |
-            NODE_VERSION=${{ steps.pins.outputs.node }}
-            GO_VERSION=${{ steps.pins.outputs.go }}
+            NODE_BUILD_IMAGE=${{ env.NODE_BUILD_IMAGE }}
+            GO_BUILD_IMAGE=${{ env.GO_BUILD_IMAGE }}
             RUNTIME_BASE_IMAGE=${{ env.RUNTIME_BASE_IMAGE }}
             VERSION=${{ steps.version.outputs.version }}
             COMMIT=${{ github.sha }}
@@ -445,13 +438,6 @@ jobs:
             [registry."${{ steps.sbom_net.outputs.host }}"]
               http = true
 
-      - name: Name the toolchain pins of the build
-        id: pins
-        run: |
-          set -euo pipefail
-          echo "go=$(awk '$1=="go"{print $2}' go.mod)" >> "$GITHUB_OUTPUT"
-          echo "node=$(tr -d '[:space:]' < web/.nvmrc)" >> "$GITHUB_OUTPUT"
-
       - name: Extract version without v prefix
         id: version
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
@@ -471,7 +457,7 @@ jobs:
         id: tag_names_search
         run: .github/scripts/image-meta.sh guidedtraffic/quader-docs-search quader-docs-search "The search over the manual of a Quader release, with its embedding model"
 
-      # NODE_VERSION is only read because BuildKit parses every stage's base; no docs search stage builds the web.
+      # NODE_BUILD_IMAGE is only read because BuildKit parses every stage's base; no docs search stage builds the web.
       - name: Build and push the docs search image
         uses: docker/build-push-action@v7
         id: build_search
@@ -480,8 +466,8 @@ jobs:
           context: .
           target: docs-search
           build-args: |
-            NODE_VERSION=${{ steps.pins.outputs.node }}
-            GO_VERSION=${{ steps.pins.outputs.go }}
+            NODE_BUILD_IMAGE=${{ env.NODE_BUILD_IMAGE }}
+            GO_BUILD_IMAGE=${{ env.GO_BUILD_IMAGE }}
             RUNTIME_BASE_IMAGE=${{ env.RUNTIME_BASE_IMAGE }}
             VERSION=${{ steps.version.outputs.version }}
             COMMIT=${{ github.sha }}
@@ -506,8 +492,8 @@ jobs:
           context: .
           target: docs-search-postgres
           build-args: |
-            NODE_VERSION=${{ steps.pins.outputs.node }}
-            GO_VERSION=${{ steps.pins.outputs.go }}
+            NODE_BUILD_IMAGE=${{ env.NODE_BUILD_IMAGE }}
+            GO_BUILD_IMAGE=${{ env.GO_BUILD_IMAGE }}
             RUNTIME_BASE_IMAGE=${{ env.RUNTIME_BASE_IMAGE }}
             DOCS_SEARCH_POSTGRES_IMAGE=${{ env.DOCS_SEARCH_POSTGRES_IMAGE }}
             VERSION=${{ steps.version.outputs.version }}

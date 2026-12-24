@@ -51,13 +51,21 @@
       "groupSlug": "non-major"
     },
     {
-      "description": "Go version: group all Go version updates together to keep them in sync (go.mod, the Go version the workflows and the Containerfile take from go.mod). A Go version waits seven days, as the modules do (owner, 2026-12-23)",
+      "description": "Go version: group all Go version updates together to keep them in sync (go.mod, which the workflows read, and GO_BUILD_IMAGE of tools/versions.env, the next rule). A Go version waits seven days, as the modules do (owner, 2026-12-23)",
       "matchDatasources": [
         "golang-version"
       ],
       "groupName": "Go version",
       "groupSlug": "go-version",
       "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "Go version: the image that builds the release (GO_BUILD_IMAGE of tools/versions.env) carries go.mod's version in its tag (make versions-check), so one pull request moves both (Q-ARCH-1680)",
+      "matchDepNames": [
+        "docker.io/library/golang"
+      ],
+      "groupName": "Go version",
+      "groupSlug": "go-version"
     },
     {
       "description": "Bundle golang.org/x/* updates with Go version bumps so govulncheck sees a consistent set (e.g. golang.org/x/net fixes shipped alongside Go releases)",
@@ -203,7 +211,7 @@
       ]
     },
     {
-      "description": "Dockerfile and Containerfile: the release image takes its base image and its toolchains from tools/versions.env, go.mod and web/.nvmrc (build arguments), so the Containerfile has no literal image to update; the dockerfile manager finds nothing in it.",
+      "description": "Dockerfile and Containerfile: the release image takes its base image and its toolchain images from tools/versions.env (build arguments), where the custom manager of the _IMAGE lines moves them, so the Containerfile has no literal image to update; the dockerfile manager finds nothing in it.",
       "matchManagers": [
         "dockerfile"
       ],
@@ -763,7 +771,7 @@
       "enabled": false
     },
     {
-      "description": "Node.js: web/.nvmrc and the clients image (E2E_CLIENTS_NODE_IMAGE in tools/versions.env, whose tag starts with the .nvmrc version; make versions-check compares them) move together",
+      "description": "Node.js: web/.nvmrc, the image that builds the release's web stage (NODE_BUILD_IMAGE of tools/versions.env) and the clients image (E2E_CLIENTS_NODE_IMAGE), whose tags start with the .nvmrc version (make versions-check compares them), move together",
       "matchDepNames": [
         "node",
         "docker.io/library/node"
@@ -780,6 +788,21 @@
         "digest",
         "pin"
       ]
+    },
+    {
+      "description": "The Quader release of the Docker Compose setup (QUADER_VERSION of deploy/compose/compose.yaml, Q-ARCH-1681): a pull request of its own that merges on green CI and is held by no limit of branches or pull requests, because the set of non-major updates waited behind three open pull requests. 'chore' and not 'fix': the file ships in no image and no chart, so its update starts no release",
+      "matchFileNames": [
+        "deploy/compose/compose.yaml"
+      ],
+      "matchDepNames": [
+        "docker.io/guidedtraffic/quader"
+      ],
+      "groupName": "Quader in the Compose setup",
+      "groupSlug": "compose-quader",
+      "semanticCommitType": "chore",
+      "prConcurrentLimit": 0,
+      "branchConcurrentLimit": 0,
+      "prHourlyLimit": 0
     },
     {
       "description": "GitHub Actions: use 'chore' instead of 'fix' for updates",
@@ -930,19 +953,19 @@
       "versioningTemplate": "docker"
     },
     {
-      "description": "The Quader release the Docker Compose setup runs by default (deploy/compose/compose.yaml, QUADER_VERSION); its other images are pinned with digests that a chart test holds to tools/versions.env, and Renovate's docker-compose manager moves them",
+      "description": "The Quader release the Docker Compose setup runs by default (deploy/compose/compose.yaml, QUADER_VERSION), version and digest together; its other images are pinned with digests that a chart test holds to tools/versions.env, and Renovate's docker-compose manager moves them",
       "customType": "regex",
       "managerFilePatterns": [
         "/^deploy/compose/compose\\.yaml$/"
       ],
       "matchStrings": [
-        "(?<depName>docker\\.io/guidedtraffic/quader):\\$\\{QUADER_VERSION:-(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\\}"
+        "(?<depName>docker\\.io/guidedtraffic/quader):\\$\\{QUADER_VERSION:-(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\}"
       ],
       "datasourceTemplate": "docker",
       "versioningTemplate": "semver"
     },
     {
-      "description": "Update Go version in go.mod (the toolchain of the build, the Containerfile's GO_VERSION build argument, and the workflows' go-version-file)",
+      "description": "Update Go version in go.mod (the toolchain of the build and the workflows' go-version-file; GO_BUILD_IMAGE of tools/versions.env moves with it)",
       "customType": "regex",
       "managerFilePatterns": [
         "/^go\\.mod$/"

@@ -17642,10 +17642,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-488 questions on [spec/architecture.md](spec/architecture.md).
+490 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 488 questions</summary>
+<summary>Q-ARCH: 490 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18136,6 +18136,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1600](spec/architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind) | An entry of a tar has one extension header of a kind | Decided by the development agent on 2026-12-24 | (a) The table; (a) The table; (a) The table | — |
 | [Q-ARCH-1601](spec/architecture.md#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive) | Only zero padding may follow the gzip stream of an archive | Decided by the development agent on 2026-12-24 | (a) Zeros to the end of the file, in every gzip-compressed tar | — |
 | [Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside) | A route without an allowing decision answers every repository name alike, a login aside | Decided by the development agent on 2026-12-24 | (a) The two routes that need no repository answer before it is looked up; the logins stay | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
+| [Q-ARCH-1680](spec/architecture.md#q-arch-1680--the-images-that-build-the-release-are-pinned-by-digest) | The images that build the release are pinned by digest | Decided by the development agent on 2026-12-24 | (a) Tag and digest in `tools/versions.env`, passed as build arguments; `make versions-check` holds the tags to `go.mod` and `web/.nvmrc` | — |
+| [Q-ARCH-1681](spec/architecture.md#q-arch-1681--the-docker-compose-setup-runs-a-quader-release-by-its-digest) | The Docker Compose setup runs a Quader release by its digest | Decided by the development agent on 2026-12-24 | (a) `${QUADER_VERSION:-<version>@sha256:<digest>}`, moved by Renovate as a group of its own outside the limits | — |
 | [Q-ARCH-1710](spec/architecture.md#q-arch-1710--a-user-agent-is-cleaned-by-the-writer-of-its-row) | A User-Agent is cleaned by the writer of its row | Decided by the development agent on 2026-12-24 | (a) Each writer stores `storedtext.Cut`: valid UTF-8, cut by characters | — |
 
 </details>

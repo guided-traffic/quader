@@ -25,6 +25,9 @@ type renovateRule struct {
 	MinimumReleaseAge   json.RawMessage `json:"minimumReleaseAge"`
 	Undated             json.RawMessage `json:"minimumReleaseAgeBehaviour"`
 	GroupName           json.RawMessage `json:"groupName"`
+	SemanticCommitType  json.RawMessage `json:"semanticCommitType"`
+	BranchLimit         json.RawMessage `json:"branchConcurrentLimit"`
+	PRLimit             json.RawMessage `json:"prConcurrentLimit"`
 }
 
 // renovateUpdate is one update as the matchers of the package rules see it.
@@ -90,7 +93,7 @@ func loadRenovateConfig(t *testing.T) renovateConfig {
 
 // renovateSettings is what the rules that match an update combine to.
 type renovateSettings struct {
-	automerge, age, undated, group string
+	automerge, age, undated, group, commit, branches, prs string
 }
 
 // effective combines the rules that match the update, the later over the earlier, as Renovate does. An undated version waits for good
@@ -109,6 +112,9 @@ func (c renovateConfig) effective(u renovateUpdate) renovateSettings {
 			{rule.MinimumReleaseAge, &s.age},
 			{rule.Undated, &s.undated},
 			{rule.GroupName, &s.group},
+			{rule.SemanticCommitType, &s.commit},
+			{rule.BranchLimit, &s.branches},
+			{rule.PRLimit, &s.prs},
 		} {
 			if setting.value != nil {
 				*setting.combined = string(setting.value)
@@ -261,6 +267,40 @@ func TestTheGoVersionAndThePinsWaitSevenDays(t *testing.T) {
 	} {
 		if seen[kind] == 0 {
 			t.Errorf("no pin of the kind %q was read: this test checks nothing for it", kind)
+		}
+	}
+}
+
+// TestTheComposeSetupsQuaderReleaseMovesWithItsDigest holds how the Docker Compose setup's own image is kept current (Q-ARCH-1681): the
+// custom manager reads version and digest of the default, and the update is a branch of its own that no limit holds back. In the group
+// of the non-major updates it waited behind three open pull requests. Its commit is a chore: the file ships in no image and
+// no chart, so it starts no release.
+func TestTheComposeSetupsQuaderReleaseMovesWithItsDigest(t *testing.T) {
+	const file, image = "deploy/compose/compose.yaml", "docker.io/guidedtraffic/quader"
+	config, found := loadRenovateConfig(t), false
+	for _, m := range config.CustomManagers {
+		if !slices.ContainsFunc(m.ManagerFilePatterns, func(p string) bool { return renovatePattern(p, file) }) {
+			continue
+		}
+		re := regexp.MustCompile(m.MatchStrings[0])
+		match := re.FindStringSubmatch(readRepoFile(t, file))
+		if match == nil || match[re.SubexpIndex("depName")] != image {
+			t.Fatalf("%s reads %q in %s, want the default of QUADER_VERSION", m.MatchStrings[0], match, file)
+		}
+		found = true
+		if i := re.SubexpIndex("currentDigest"); i < 0 || !strings.HasPrefix(match[i], "sha256:") {
+			t.Errorf("%s reads no digest", m.MatchStrings[0])
+		}
+	}
+	if !found {
+		t.Fatalf("no custom manager of renovate.json reads %s", file)
+	}
+	for _, updateType := range []string{"minor", "patch", "digest"} {
+		got := config.effective(renovateUpdate{
+			manager: "custom.regex", datasource: "docker", file: file, name: image, current: "0.399.4", updateType: updateType,
+		})
+		if got.automerge != "true" || got.commit != `"chore"` || got.group != `"Quader in the Compose setup"` || got.branches != "0" || got.prs != "0" {
+			t.Errorf("%s: the rules combine to %+v, want a chore of a group of its own that merges by itself and waits behind no limit", updateType, got)
 		}
 	}
 }

@@ -12,8 +12,9 @@
 # generates every password and key. Nothing is to be filled in before the first start.
 name: quader                                # -p or COMPOSE_PROJECT_NAME picks another
 
-# The release to run: QUADER_VERSION, by default the release this file was last tested with.
-x-quader-image: &quader-image docker.io/guidedtraffic/quader:${QUADER_VERSION:-0.216.1}
+# The release to run: QUADER_VERSION, as <version> or <version>@sha256:<digest>. The default is a release by its digest, which
+# Renovate moves (Q-ARCH-1681).
+x-quader-image: &quader-image docker.io/guidedtraffic/quader:${QUADER_VERSION:-0.399.4@sha256:4a57c2b80de2305b20f72d80b324ea93d39864dbd044116243fc0ac7417d9a50}
 
 # What every Quader container shares: the image's user, a read-only root, no capability, a /tmp of its own and the configuration.
 x-quader: &quader

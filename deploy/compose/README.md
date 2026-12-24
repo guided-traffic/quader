@@ -41,7 +41,7 @@ Settings go into a file `.env` next to `compose.yaml`, or into the environment:
 |---|---|---|
 | `QUADER_HOSTNAME` | `localhost` # default | The host name clients use. It goes into the base URL and the server certificate, so set it before the first start. If you change it later, the next `up` issues a new certificate. |
 | `QUADER_HTTPS_PORT` | `8443` # default | The one published port: the UI, the API and every package protocol. HTTPS only. |
-| `QUADER_VERSION` | `0.216.1` # default | The Quader release to run. |
+| `QUADER_VERSION` | the release of `compose.yaml`, by its digest # default | The Quader release to run, as `<version>` or as `<version>@sha256:<digest>`. With the digest, Docker runs exactly that image, also if the tag is moved later. |
 | `COMPOSE_PROFILES` | `malware-scan` # example | Turns on the malware scan ([below](#turn-on-the-malware-scan)). |
 
 ```shell
@@ -129,8 +129,15 @@ docker compose up -d                    # starts again
 docker compose down -v                  # removes everything, the data and the CA too
 ```
 
-**Upgrade:** set `QUADER_VERSION` to the new release and run `docker compose pull && docker compose up -d`. The service `migrate`
-migrates the schema before the server starts. Read the [release notes](https://github.com/guided-traffic/quader/releases) first:
+**Upgrade:** take the new `compose.yaml`, or set `QUADER_VERSION` to the new release, and run
+`docker compose pull && docker compose up -d`. To pin the release by its digest, set `QUADER_VERSION=<version>@sha256:<digest>`; this
+prints the digest:
+
+```shell
+docker buildx imagetools inspect docker.io/guidedtraffic/quader:<version> --format '{{.Manifest.Digest}}'
+```
+
+The service `migrate` migrates the schema before the server starts. Read the [release notes](https://github.com/guided-traffic/quader/releases) first:
 before the first stable release, a release may need a change to `quader.yaml`.
 
 **Back up:** stop the stack and save the volumes `secrets`, `postgres-data` and `s3-data` together. `secrets` holds the CA, every
