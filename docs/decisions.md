@@ -21983,10 +21983,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-155 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+156 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 155 questions</summary>
+<summary>Q-OPS: 156 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22145,6 +22145,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-503](spec/operations-and-observability.md#q-ops-503--a-replicas-speed-is-counted-once-for-all-its-downloads-and-published-with-them) | A replica's speed is counted once for all its downloads and published with them | Decided by the development agent on 2026-12-21 | (a), [tracker.go](../internal/fills/tracker.go). | — |
 | [Q-OPS-504](spec/operations-and-observability.md#q-ops-504--what-waits-is-the-jobs-whose-time-has-come-and-the-load-is-one-read-of-postgresql) | What waits is the jobs whose time has come, and the load is one read of PostgreSQL | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-OPS-507](spec/operations-and-observability.md#q-ops-507--the-slots-in-force-and-the-busy-ones-are-gauges-per-queue-and-a-replicas-bytes-are-the-counter-there-is) | The slots in force and the busy ones are gauges per queue, and a replica's bytes are the counter there is | Decided by the development agent on 2026-12-21 | (a). | — |
+| [Q-OPS-550](spec/operations-and-observability.md#q-ops-550--the-request-log-and-the-log-copy-of-the-audit-trail-follow-no-level) | The request log and the log copy of the audit trail follow no level | Decided by the development agent on 2026-12-24 (finding SR-157) | (a). | — |
 
 </details>
 

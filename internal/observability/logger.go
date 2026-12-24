@@ -446,7 +446,13 @@ type handlerOp struct {
 	group string
 }
 
+// Enabled follows the component's level, except for the request log and the copy of the audit trail: they are records an operator
+// relies on, not messages, so no level and no override keeps them out (R-OPS-010, R-OPS-015). log.request.enabled switches the
+// request log off.
 func (h *compHandler) Enabled(_ context.Context, lvl slog.Level) bool {
+	if h.stream == StreamRequest || h.stream == StreamAudit {
+		return lvl >= slog.LevelInfo
+	}
 	return lvl >= h.level.Level()
 }
 

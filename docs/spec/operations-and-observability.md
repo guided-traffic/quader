@@ -2011,7 +2011,9 @@ a completed backup Job, whose records carry `"role":"backup"`.
 ### R-OPS-010 · Request log
 Priority: **MVP** · Covers: OPS-019
 
-Every completed request on the client listener MUST produce one `log: request` record at `INFO`.
+Every completed request on the client listener MUST produce one `log: request` record at `INFO`,
+whatever `log.level`, `log.levels` or an override (R-OPS-012) says; `log.request.enabled: false` alone switches the request log off
+([Q-OPS-550](#q-ops-550--the-request-log-and-the-log-copy-of-the-audit-trail-follow-no-level)), at a Bastion too.
 The field set is fixed. A field that does not apply is `null`, and an unknown length is `-1`, so
 consumers can rely on every key being present. A request whose answer was cut, because its client left or its upstream broke
 after the status line, or whose handler panicked, gets the same record with the message `request aborted`, the status that was
@@ -2145,6 +2147,9 @@ is not in it. Each component has a level made of three parts:
 1. `log.levels[<component>]` if set, else `log.level`;
 2. raised or lowered by an active temporary override;
 3. evaluated per record through a `slog.LevelVar` per component, so a change needs no restart.
+
+The levels govern the streams `app` and `upstream`. The records of the streams `request` and `audit` are written whatever a level or an
+override says (Q-OPS-550); an override of `http` changes the messages of that component alone.
 
 API:
 
@@ -2366,7 +2371,7 @@ Audit events are stored in PostgreSQL and copied to the log stream (INV-16).
   names how many, because the replica exits before most scrapes read the counter. Every drop fires `QuaderAuditEventsDropped`
   ([ha-and-helm.md](ha-and-helm.md) R-HA-045).
 - **Log copy.** After the commit, each event is also written as a `log: audit` record with the same
-  fields. The database copy is authoritative. A crash between commit and log write can lose the log
+  fields, whatever log level is set (Q-OPS-550); no setting switches it off. The database copy is authoritative. A crash between commit and log write can lose the log
   copy, not the record.
 - **Deduplication without updates.** Audit rows are never updated (Q-OPS-4). `authz.denied` is
   deduplicated per replica, principal, action, repository and path within
@@ -8845,6 +8850,23 @@ owner objects.
 | (b) A counter of its own for a replica's bytes | One series instead of one per repository | The same bytes counted in two metrics |
 
 **Choice:** (a). The replica is the scrape's label (`pod`), as for every metric. **Applied in the spec:** R-OPS-008.
+
+### Q-OPS-550 · The request log and the log copy of the audit trail follow no level
+
+Status: **Decided by the development agent** on 2026-12-24 (finding SR-157) — selected from the options below; it stands until the owner
+objects.
+
+Both are written at `INFO`, so `log.level: warn`, a component's level or an override of `http` silenced them, while R-OPS-010 and R-OPS-015
+promise a record for every request and every event.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The records of the streams `request` and `audit` are written whatever the level says; `log.request.enabled` alone switches the request log off (chosen)** | What the two requirements promise already; one condition in one function; an override cannot silence them either; error level and access log are separate, as in web servers | Who used `warn` to have no request log sets a second key |
+| (b) The audit copy alone | The smallest change of what is logged | The request log has two switches, one of them hidden, and an override still silences it |
+| (c) Refuse `log.level` above `info` | Nothing is silenced by accident | Takes a level away that operators use for messages, and leaves the override |
+
+**Choice:** (a). `compHandler.Enabled` of [logger.go](../../internal/observability/logger.go). The upstream log keeps its levels: a quiet
+probe is `DEBUG` and a refused address `WARN` on purpose. **Applied in the spec:** R-OPS-010, R-OPS-012, R-OPS-015.
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 

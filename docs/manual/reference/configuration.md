@@ -582,7 +582,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 |---|---|---|
 | `log.add_source` `QUADER_LOG_ADD_SOURCE` | boolean; default `false` |  |
 | `log.format` `QUADER_LOG_FORMAT` | one of `json`, `text`; default `json` |  |
-| `log.level` `QUADER_LOG_LEVEL` | one of `debug`, `info`, `warn`, `error`; default `info` |  |
+| `log.level` `QUADER_LOG_LEVEL` | one of `debug`, `info`, `warn`, `error`; default `info` | Level of Quader's own messages and of the upstream log. The request log (log.request.enabled) and the log copy of the audit trail are written whatever it says. |
 | `log.levels` `QUADER_LOG_LEVELS` | map; default `{}` | Per-component level, e.g. {"proxy":"debug"}. |
 | `log.override_max_duration` `QUADER_LOG_OVERRIDE_MAX_DURATION` | duration, at least 1m; default `24h` |  |
 | `log.request.enabled` `QUADER_LOG_REQUEST_ENABLED` | boolean; default `true` |  |
@@ -1311,7 +1311,7 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 |---|---|---|
 | `log.add_source` `QUADER_LOG_ADD_SOURCE` | boolean; default `false` |  |
 | `log.format` `QUADER_LOG_FORMAT` | one of `json`, `text`; default `json` |  |
-| `log.level` `QUADER_LOG_LEVEL` | one of `debug`, `info`, `warn`, `error`; default `info` |  |
+| `log.level` `QUADER_LOG_LEVEL` | one of `debug`, `info`, `warn`, `error`; default `info` | Level of Quader's own messages and of the upstream log. The request log (log.request.enabled) and the log copy of the audit trail are written whatever it says. |
 | `log.levels` `QUADER_LOG_LEVELS` | map; default `{}` | Per-component level, e.g. {"proxy":"debug"}. |
 | `log.override_max_duration` `QUADER_LOG_OVERRIDE_MAX_DURATION` | duration, at least 1m; default `24h` |  |
 | `log.request.enabled` `QUADER_LOG_REQUEST_ENABLED` | boolean; default `true` |  |

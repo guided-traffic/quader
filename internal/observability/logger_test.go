@@ -7,7 +7,9 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -500,6 +502,45 @@ func TestRoleValuesOfTheCut(t *testing.T) {
 			ls := lines(&buf)
 			if len(ls) != 1 || decode(t, ls[0])["role"] != role {
 				t.Fatalf("record = %v", ls)
+			}
+		})
+	}
+}
+
+// TestR_OPS_010_TheRequestLogAndTheAuditCopyFollowNoLevel: neither log.level, a component's level nor an override of http keeps a
+// request record or the copy of an audit event out of the log, while they do quiet the messages of http. Unit, under 5 ms, bytes.
+func TestR_OPS_010_TheRequestLogAndTheAuditCopyFollowNoLevel(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		level    string
+		levels   map[string]string
+		override map[string]string
+	}{
+		{name: "log.level error", level: "error"},
+		{name: "log.levels of http error", level: "info", levels: map[string]string{"http": "error"}},
+		{name: "an override of http to error", level: "info", override: map[string]string{"http": "error"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			cfg := testLogCfg()
+			cfg.Level, cfg.Levels = tc.level, tc.levels
+			lg := NewLogging(cfg, &buf)
+			h := RequestLog(lg.Logger(), NewMetrics("web"))(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+			if tc.override != nil {
+				lg.ApplyOverride(Override{Levels: tc.override, ExpiresAt: time.Now().Add(time.Hour)})
+				defer lg.ClearOverride()
+				buf.Reset()
+			}
+			lg.Component("http").Info("a message")
+			lg.Stream(StreamAudit).Debug("no record")
+			lg.Stream(StreamAudit).Info("repository.created")
+			h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/x", nil))
+			var got []string
+			for _, l := range lines(&buf) {
+				got = append(got, decode(t, l)["log"].(string))
+			}
+			if want := []string{StreamAudit, StreamRequest}; !slices.Equal(got, want) {
+				t.Fatalf("streams of the records = %v, want %v", got, want)
 			}
 		})
 	}

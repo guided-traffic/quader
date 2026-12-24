@@ -556,6 +556,7 @@
         },
         "level": {
           "default": "info",
+          "description": "Level of Quader's own messages and of the upstream log. The request log (log.request.enabled) and the log copy of the audit trail are written whatever it says.",
           "enum": [
             "debug",
             "info",

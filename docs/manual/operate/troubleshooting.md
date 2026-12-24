@@ -101,7 +101,7 @@ not match is downloaded a second time first.
 ## Raise a log level for a while
 
 An administrator with `settings:write` raises the level of named components on every replica, without a restart. The levels return by
-themselves at `expiresAt`; a restart, the deletion or the end of the duration returns to `log.level` and `log.components`.
+themselves at `expiresAt`; a restart, the deletion or the end of the duration returns to `log.level` and `log.levels`.
 
 | Request | Effect |
 |---|---|
@@ -111,7 +111,8 @@ themselves at `expiresAt`; a restart, the deletion or the end of the duration re
 
 Every replica applies a change within seconds, and logs `log-level override in force` or `… ended` under the component `log-levels`. A
 setting and an early end are audit events `system.log_levels_changed`. An override changes which records are written, never what they
-keep: the redaction holds at `debug` too. A CI provisioning token cannot set one.
+keep: the redaction holds at `debug` too. It does not touch the request log and the log copy of the audit trail, which follow no level.
+A CI provisioning token cannot set one.
 
 ## Who holds a lock
 

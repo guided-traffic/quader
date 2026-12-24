@@ -80,13 +80,15 @@ Quader writes one JSON object per line to standard output (`log.format: text` fo
 | `log` | Content |
 |---|---|
 | `app` | start-up, warnings, errors; `component` names the part of Quader |
-| `request` | one record per request: endpoint, host, method, path, status, duration, bytes, principal, token, repository, client address, `trace_id` |
+| `request` | one record per request (`log.request.enabled`): endpoint, host, method, path, status, duration, bytes, principal, token, repository, client address, `trace_id` |
 | `upstream` | one record per request Quader sends to an upstream |
 | `audit` | a copy of every audit event |
 
+`log.level` governs only `app` and `upstream`.
+
 Tokens, passwords, cookies, URL credentials and the query parameters of `log.request.redact_query_params` are redacted. Probes and
 scrapes are logged only with `log.request.ops_listener: true`. The keys: [`log`](../reference/configuration.md#log). To raise a
-component's level for a while on every replica, see [Errors and troubleshooting](troubleshooting.md#raise-a-log-level-for-a-while).
+component's level for a while, see [Errors and troubleshooting](troubleshooting.md#raise-a-log-level-for-a-while).
 
 ## Follow one request
 
@@ -94,8 +96,7 @@ Every answer carries `X-Request-Id`; a problem answer repeats it as `requestId`,
 the `trace_id` of the request's log records, the trace ID of its spans, and the **Trace ID** of its audit events
 (`GET /api/v1/audit/events?traceId=<id>`).
 
-A background job the request started, such as a remote's download, runs in that trace on any replica: its upstream records and log
-lines carry the same `trace_id`.
+A background job the request started, such as a remote's download, runs in that trace on any replica.
 
 ## System status
 

@@ -52,8 +52,10 @@ proxyLog := logging.Component("proxy")  // log=app, component=proxy, level from 
   built without `Log` in the index step); both carry the replica's fields now.
 - **Keys** are `snake_case` and stable; renaming one is a breaking change that the release notes name.
 - **Messages are constants.** Variable data goes into attributes.
-- **Component levels** (R-OPS-012) are one `slog.LevelVar` per component. `Logging.SetOverride` /
-  `ClearOverride` change them without a restart; the API that stores the override and propagates it is M1 work.
+- **Component levels** (R-OPS-012) are one `slog.LevelVar` per component. `Logging.ApplyOverride` /
+  `ClearOverride` change them without a restart; the API stores and propagates the override
+  ([log_levels.go](../../internal/sysstate/log_levels.go)). The streams `request` and `audit` follow no level
+  (`compHandler.Enabled`, Q-OPS-550): a record written there at `INFO` always leaves, one at `DEBUG` never.
 - **Ring buffer.** `logging.Ring().Records()` returns the last records, already redacted, for support
   bundles. It is bounded twice: by `log.ring_buffer_records` (5000) and by `log.ring_buffer_bytes` (8 MiB);
   the oldest records go first when either bound is reached, and either bound at 0 keeps nothing. A record

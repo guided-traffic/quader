@@ -6,7 +6,7 @@ import "time"
 // R-OPS-012).
 type Log struct {
 	Format              string            `yaml:"format" default:"json" validate:"oneof=json|text"`
-	Level               string            `yaml:"level" default:"info" validate:"oneof=debug|info|warn|error"`
+	Level               string            `yaml:"level" default:"info" validate:"oneof=debug|info|warn|error" doc:"Level of Quader's own messages and of the upstream log. The request log (log.request.enabled) and the log copy of the audit trail are written whatever it says."`
 	Levels              map[string]string `yaml:"levels" default:"{}" doc:"Per-component level, e.g. {\"proxy\":\"debug\"}."`
 	AddSource           bool              `yaml:"add_source" default:"false"`
 	RingBufferRecords   int               `yaml:"ring_buffer_records" default:"5000" validate:"min=0"`
