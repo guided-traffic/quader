@@ -46,6 +46,9 @@ flowchart LR
   B -->|"Failed: the reason"| T
 ```
 
+The hold that `live_item` read in the item's snapshot decides. `indexhold.Check` reads the row again only for the words of its 503: when a
+build has published in between, the hold is gone, but the item at hand is still the index of before.
+
 | Format | Unit | A virtual repository above |
 |---|---|---|
 | Debian | suite | its stored suite is withheld too; its build refuses the member (`member_withheld`) |

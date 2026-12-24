@@ -44,10 +44,13 @@ func Key(unit string) formats.ServeKey {
 
 // Check refuses an index file of a withheld unit with 503; id is the format, it the stored file. A format calls it from its
 // ServeCheck, and where it reads a stored index to make another answer of it, which runs no serve check. The facts of the item's lookup
-// decide when they were read for the unit; the hold is read through the data port otherwise, and for the words of a refusal: while no
-// build failed the client is told to come back, a repository without a signing key says that a person has to act.
+// decide when they were read for the unit: they are of the same snapshot as the item. A hold that is gone since was lifted by a build that
+// replaced the item too, so the one at hand still names what left, and it is refused. The data port decides only without the facts, for a
+// caller that reads the index after the check; with them it gives the words of the refusal: while no build failed the client is told to
+// come back, a repository without a signing key says that a person has to act.
 func Check(ctx context.Context, h formats.Host, id formats.ID, it formats.ItemRef, unit string) error {
-	if it.Facts.For(Key(unit)) && !it.Facts.Tombstoned {
+	read := it.Facts.For(Key(unit))
+	if read && !it.Facts.Tombstoned {
 		return nil
 	}
 	st, ok := h.FormatData(id).(Port)
@@ -55,8 +58,11 @@ func Check(ctx context.Context, h formats.Host, id formats.ID, it formats.ItemRe
 		return errs.E(errs.Internal, errs.CodeInternal, "The data port of the format "+string(id)+" reads no withheld index.")
 	}
 	held, reason, err := st.IndexHold(ctx, it.Repo.ID, unit)
-	if err != nil || !held {
+	if err != nil {
 		return err
+	}
+	if !held && !read {
+		return nil
 	}
 	name := "The index of " + unit
 	if unit == "" {

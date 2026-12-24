@@ -19719,7 +19719,7 @@ request asks for the next ([backup-and-restore.md](backup-and-restore.md) R-BAK-
 | Step | Rule |
 |---|---|
 | Withhold | Only a restore's replay, only for a unit a file **left**, in the entry's transaction: the local repository's unit and, for a format that stores the merged index of a virtual repository (Debian, RPM), the same unit of each virtual one above |
-| Refuse | `503` on every route that serves the stored index, `/files/` included; `Retry-After: 5`, or `60` while the repository has no usable signing key, which waits for a person. The message says which |
+| Refuse | `503` on every route that serves the stored index, `/files/` included; `Retry-After: 5`, or `60` while the repository has no usable signing key, which waits for a person. The message says which. The hold read in the item's own lookup decides: an item looked up before the publication and checked after it is the old index, and is refused |
 | Lift | The build deletes the row whose token it read in its snapshot. A file that leaves later writes a new token, so that unit waits for the next build |
 | A virtual repository's build | does not merge a withheld member: the unit reads `member_withheld`, and the member's publication queues it again |
 | A new format | gets it with `indexjob.Raiser`; the archtest fails a format that raises units and withholds none |

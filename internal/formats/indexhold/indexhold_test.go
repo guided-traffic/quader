@@ -21,7 +21,10 @@ type holdPort struct {
 
 func (p *holdPort) IndexHold(_ context.Context, repoID int64, unit string) (bool, string, error) {
 	p.asked++
-	return repoID == 7 && unit == "stable", p.reason, nil
+	if repoID != 7 || unit != "stable" {
+		return false, "", nil
+	}
+	return true, p.reason, nil
 }
 
 // holdHost is a host that hands out the port and nothing else.
@@ -34,7 +37,8 @@ func (h holdHost) FormatData(formats.ID) any { return h.port }
 
 // TestR_REPO_081_AWithheldIndexAnswers503AndSaysWhy: an index that a restore's replay withholds answers 503 (Q-ARCH-1534). The facts the
 // item lookup read with the item let a served unit through without a statement of the check's own; facts of another unit or none ask the
-// port. While no build failed the client is told to come back; a repository without a signing key says that a person has to give it one
+// port. An item looked up while its index was withheld is refused also when a build has published since: it is the index of before.
+// While no build failed the client is told to come back; a repository without a signing key says that a person has to give it one
 // and names a minute (H-622); any other failure points to the index state. In memory, no data.
 func TestR_REPO_081_AWithheldIndexAnswers503AndSaysWhy(t *testing.T) {
 	if indexhold.Key("stable").Zero() {
@@ -54,7 +58,8 @@ func TestR_REPO_081_AWithheldIndexAnswers503AndSaysWhy(t *testing.T) {
 		{"served, by the facts", "stable", "", facts("stable", false), 0, false, 0, ""},
 		{"withheld, by the facts", "stable", "", facts("stable", true), 1, true, 5 * time.Second, "try again in a moment"},
 		{"withheld, by the port", "stable", "", formats.ServeFacts{}, 1, true, 5 * time.Second, "The index of stable is being built again after a restore"},
-		{"built again between the lookup and the check", "testing", "", facts("testing", true), 1, false, 0, ""},
+		{"built again between the lookup and the check", "testing", "", facts("testing", true), 1, true, 5 * time.Second, "try again in a moment"},
+		{"served, by the port", "testing", "", formats.ServeFacts{}, 1, false, 0, ""},
 		{"the facts of another unit", "testing", "", facts("stable", true), 1, false, 0, ""},
 		{"no signing key", "stable", indexjob.ReasonNoSigningKey, facts("stable", true), 1, true, time.Minute, "no usable signing key"},
 		{"a member waits", "stable", indexjob.ReasonMemberWithheld + ": platform/deb-local", facts("stable", true), 1, true, 5 * time.Second, "waits for the index of a member"},
