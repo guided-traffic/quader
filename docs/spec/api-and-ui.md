@@ -3280,7 +3280,9 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
   reads answer it (28 statements measured for an npm package), keeps its three pictures in the row, and every later request of it is
   served from memory. A name that names nothing (5 statements measured) keeps no row: the replica keeps the refusal for as long as its
   **not found** is fresh (`max-age=60`), in a cache of its own (`status_badge_refusal`, 16,384 addresses, emptied by `status_badge` too),
-  so a walk of unknown names costs each name once per replica and minute and pushes no kept picture out. While read-only maintenance mode
+  so a walk of unknown names costs each name once per replica and minute and pushes no kept picture out. That cache keeps the SHA-256 of
+  an address and not its text, so its memory does not grow with what a caller sends
+  ([Q-API-633](#q-api-633--a-replica-keeps-a-refused-badge-address-by-its-hash)). While read-only maintenance mode
   holds writes (R-OPS-024) a first request answers its picture and keeps it nowhere.
 - **What keeps it current.** The job `status-badges` (queue `default`, Coalesce, hourly `23 * * * *`, and 5 s after the signals
   `metadata_changed`, `malware_verdict`, `signature_verdict`, `vuln_findings` and the change areas `repo_config`, `authz`, `vuln_data`,
@@ -3364,7 +3366,10 @@ Acceptance criteria:
   the `400`s and `422`s), `TestR_API_087_AKeptBadgeCostsNoReadAndAfterAChangeOneRow` (five requests read one row; after `status_badge` one more),
   `TestR_API_087_NoNameReachesThePicture`, `TestR_API_087_EveryFormatIsAddressed`,
   `TestR_API_087_ANameThatNamesNothingCostsNothingTheSecondTime` (no read within the refusal's minute, read again after it and after
-  `status_badge`), `TestR_API_087_TheRefusalsAreBoundedAndPushNoPictureOut`, `TestR_API_087_MaintenanceAnswersAFirstRequestWithoutKeepingIt`,
+  `status_badge`), `TestR_API_087_TheRefusalsAreBoundedAndPushNoPictureOut`,
+  `TestR_API_087_ARefusalKeepsNoneOfItsAddress` (versions of 60 KiB are kept by their hash and told apart by their last character),
+  `TestR_API_087_AKeptPictureHoldsItsOwnAddressAlone` (a padded query is not kept with the picture),
+  `TestR_API_087_MaintenanceAnswersAFirstRequestWithoutKeepingIt`,
   `TestR_API_087_TheVersionMarksTheRepositoriesWhoseBadgeAnswers` (the member `badge` is the anonymous caller's decision although a
   signed-in reader asks; none while the endpoint admits no anonymous request or without the store).
 - Unit (`internal/bastion/gui`, [badges_test.go](../../internal/bastion/gui/badges_test.go), microseconds, the reader in memory):
@@ -45129,6 +45134,24 @@ examined package, and with it told that the upstream has the name [V].
 **Choice:** (a). A candidate is also checked by its name, for a version an examination stores between the two reads.
 
 **Applied in the spec:** R-API-061, R-API-064; [remote-curation.md](remote-curation.md) R-CUR-015.
+
+### Q-API-633 · A replica keeps a refused badge address by its hash
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-231) — selected from the options below; it stands until the owner objects.
+Built: `refusalKey` and `keptBadge` of [status_badges_api.go](../../internal/api/v1/status_badges_api.go). Tests:
+`TestR_API_087_ARefusalKeepsNoneOfItsAddress`, `TestR_API_087_AKeptPictureHoldsItsOwnAddressAlone`.
+
+Context: the cache of the badge addresses that named nothing counted its entries, and each entry held the version as the caller sent it, up
+to the length of a request's header.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The key is the SHA-256 of the repository's ID, the subject and the version, the two texts each behind its length (chosen) | The number of entries bounds the memory, whatever part of the address is long and for every format; no address is refused | One hash per request that passes the decision in memory; a long version still costs one row's read and one live read |
+| (b) An address over a length is **not found** | Saves those reads | No code knows a longest version, and paths up to 4,096 bytes are legal; at the documented lengths the cache still reaches tens of MB |
+| (c) The entries are weighed by their bytes | An existing mechanism | A few long addresses push the other refusals out, and a walk of names costs its reads again |
+
+**Choice:** (a). A full cache of 16,384 refusals measured 3.3 MB. The pictures' cache keeps its addresses as text, since each names something
+public, in strings of their own and not as parts of the request. **Applied in the spec:** R-API-087.
 
 ### Q-UI-2371 · The form says why a format refuses a key in the reader's language
 

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"net/http"
 	"net/url"
@@ -40,9 +41,9 @@ const (
 	statusBadgeEntries = 4096
 	// statusBadgeSafetyTTL bounds an entry's age should an invalidation be missed (R-ARCH-018).
 	statusBadgeSafetyTTL = 10 * time.Minute
-	// statusBadgeRefusals bounds a replica's cache of the addresses that named nothing public: an entry is its key, a name or a path of
-	// at most a few hundred bytes, so the cache holds at most about 4 MB whatever names a caller walks; a name asked for again within
-	// statusbadge.NotFoundFor costs nothing while fewer than this many others were refused since.
+	// statusBadgeRefusals bounds a replica's cache of the addresses that named nothing public: an entry is the address's hash of 32 bytes,
+	// about 200 with what the cache keeps beside it, so the cache holds at most about 3.3 MB whatever a caller sends (Q-API-633); a name
+	// asked for again within statusbadge.NotFoundFor costs nothing while fewer than this many others were refused since.
 	statusBadgeRefusals = 16384
 )
 
@@ -69,7 +70,7 @@ func (a *App) wireStatusBadges(_ context.Context, in infra, co coordArea) (statu
 		out.services.Cache = cache.Register(co.caches, "status_badge", cache.Options[badgestore.Key, badgestore.Pictures]{
 			MaxEntries: statusBadgeEntries, SafetyTTL: statusBadgeSafetyTTL, Areas: []string{cluster.AreaStatusBadge},
 		})
-		out.services.Refusals = cache.Register(co.caches, "status_badge_refusal", cache.Options[badgestore.Key, struct{}]{
+		out.services.Refusals = cache.Register(co.caches, "status_badge_refusal", cache.Options[[sha256.Size]byte, struct{}]{
 			MaxEntries: statusBadgeRefusals, SafetyTTL: statusbadge.NotFoundFor, Areas: []string{cluster.AreaStatusBadge},
 		})
 	}

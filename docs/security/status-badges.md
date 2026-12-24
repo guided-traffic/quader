@@ -59,10 +59,11 @@ badge tells nothing its pages do not.
 
 Component: `keptBadge` (R-API-087). Subject: any anonymous caller. Live, narrowed by the status badges' package 2. An address that no one
 asked before is read as the anonymous reads answer it, 28 statements for an npm package, once. A name that names nothing public costs 5
-statements and keeps no row; each replica keeps its refusal for the minute its **not found** is fresh, in a cache of 16,384 addresses (about
-4 MB) apart from the kept pictures, so a walk costs each name once per replica and minute, its memory is the cache's bound, and it pushes
-no picture out. What bounds it: the class `api_anonymous` per client address. What makes it real: a caller with many addresses that asks
-many distinct names, or more than 16,384 within a minute, which ends the refusals of the first before their minute.
+statements and keeps no row; each replica keeps its refusal for the minute its **not found** is fresh, in a cache of 16,384 addresses apart
+from the kept pictures, each by its hash (Q-API-633): about 3.3 MB however long the addresses are. So a walk costs each name once per
+replica and minute and pushes no picture out. What bounds it: the class `api_anonymous` per client address. What makes it real: a caller
+with many addresses that asks many distinct names, or more than 16,384 within a minute, which ends the refusals of the first before their
+minute.
 
 ### H-2492 · The kept rows grow with the addresses asked for
 
@@ -124,3 +125,10 @@ Component: `addBadges` and the snippet's main host (`RepositoryDestinations.main
 Dormant: live only where endpoints' anonymous gates or exposure rules differ. The member is decided for the anonymous caller of the
 endpoint the page is read through; a snippet without a Bastion names the public base URL, which may be another endpoint, where the badge
 may read **not found**. What makes it real: a page read on an internal endpoint that admits anonymous reads the default one refuses.
+
+### H-5031 · A public file with a path over 1,023 characters has no badge
+
+Component: the table `status_badge` (00170), whose `subject` holds 1,024 characters, `/` and the path. Subject: a public file of a generic
+repository whose path is longer; a path may have 4,096 bytes. Live. Its badge answers `500`: the live read finds the file and the row is
+refused, so nothing is kept and each request reads live again, bounded by the class `api_anonymous`. A long path that names nothing is
+**not found** as any other. What makes it real: a badge asked for of such a file.

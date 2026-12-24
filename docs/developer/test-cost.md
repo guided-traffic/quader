@@ -5264,3 +5264,13 @@ machine (`darwin/arm64`) [V].
 | Unit, `internal/remotecuration` | the ids in `TestR_CUR_015_WhatARequestsExaminationWithholds` | under 0.01 s | five ids | none measurable |
 
 With 25 formats nothing grows: the check is the same for every format.
+
+## 205. What the hash of a refused badge address adds (SRL-STATUSBADGE-1, 2026-12-24)
+
+A replica keeps a refused badge address by its hash (api-and-ui.md Q-API-633). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_API_087_ARefusalKeepsNoneOfItsAddress`, `TestR_API_087_AKeptPictureHoldsItsOwnAddressAlone` | 0.05 s, under 0.01 s | two versions of 60 KiB, a query of 4 KiB | none measurable |
+
+The memory of a full cache (16,384 refusals, 3.3 MB) was a measurement, run once; nothing of it is kept. With 25 formats nothing grows.

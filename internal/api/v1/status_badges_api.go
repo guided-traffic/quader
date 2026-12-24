@@ -2,6 +2,8 @@ package v1
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"net/http"
 	"net/url"
@@ -50,8 +52,9 @@ type StatusBadgeServices struct {
 	// Cache is the replica's cache of kept addresses, flushed by the change area status_badge; nil reads the row every time.
 	Cache *cache.Cache[badgestore.Key, badgestore.Pictures]
 	// Refusals is the replica's cache of the addresses whose live read named nothing public, each kept for statusbadge.NotFoundFor (its safety
-	// TTL), flushed by the same area; nil reads such an address live every time.
-	Refusals *cache.Cache[badgestore.Key, struct{}]
+	// TTL), flushed by the same area; nil reads such an address live every time. Its key is the address's hash (refusalKey): the caller
+	// chooses these addresses and their length, so the cache holds none of their text (Q-API-633).
+	Refusals *cache.Cache[[sha256.Size]byte, struct{}]
 	// Writes holds the first request's row back while the installation is in read-only maintenance mode; nil never does.
 	Writes BadgeWrites
 }
@@ -186,6 +189,18 @@ func writeBadge(w http.ResponseWriter, r *http.Request, p statusbadge.Picture, f
 	}
 }
 
+// refusalKey is the SHA-256 of an address, the subject and the version each behind its length, so that no two addresses are hashed as the
+// same bytes.
+func refusalKey(k badgestore.Key) [sha256.Size]byte {
+	b := make([]byte, 0, 3*8+len(k.Subject)+len(k.Version))
+	b = binary.BigEndian.AppendUint64(b, uint64(k.RepoID)) //nolint:gosec // G115: the bits of a row's ID, not its value
+	for _, s := range []string{k.Subject, k.Version} {
+		b = binary.BigEndian.AppendUint64(b, uint64(len(s)))
+		b = append(b, s...)
+	}
+	return sha256.Sum256(b)
+}
+
 // keptBadge answers an address's pictures, nil for one that names nothing the anonymous caller may read. The decision is the request's
 // index in memory; a decided address is the replica's cache, else a refusal the replica keeps, else its one row, else (its first
 // request) the live read, which keeps the pictures in the row or, naming nothing public, the refusal for statusbadge.NotFoundFor.
@@ -198,11 +213,14 @@ func (s *Server) keptBadge(r *http.Request, repo qname.Repo, a badgeAddr) (badge
 	if err != nil || !visible {
 		return nil, err
 	}
+	refusal := refusalKey(key)
 	if bs.Refusals != nil {
-		if _, refused := bs.Refusals.Get(key); refused {
+		if _, refused := bs.Refusals.Get(refusal); refused {
 			return nil, nil
 		}
 	}
+	// A value of the query is a part of the request's target, which a key kept as it was read would keep whole.
+	key.Subject, key.Version = strings.Clone(key.Subject), strings.Clone(key.Version)
 	// unkept are the pictures of a first request that maintenance kept out of the row: answered, never cached.
 	var unkept badgestore.Pictures
 	load := func(ctx context.Context) (badgestore.Pictures, error) {
@@ -224,7 +242,7 @@ func (s *Server) keptBadge(r *http.Request, repo qname.Repo, a badgeAddr) (badge
 		if bs.Refusals != nil {
 			// The live read that refused was made against the package, which no change area of the badges announces: kept without the
 			// fill rule, it ends with statusbadge.NotFoundFor whatever happened meanwhile.
-			bs.Refusals.Set(key, struct{}{})
+			bs.Refusals.Set(refusal, struct{}{})
 		}
 		return nil, nil
 	case errors.Is(err, errBadgeNotKept):

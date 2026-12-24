@@ -3,6 +3,7 @@ package v1
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/cache"
@@ -103,7 +105,7 @@ type badgeFixture struct {
 	srv      *Server
 	store    *countingStore
 	caches   *cache.Registry
-	refusals *cache.Cache[badgestore.Key, struct{}]
+	refusals *cache.Cache[[sha256.Size]byte, struct{}]
 	gateOff  *atomic.Bool
 	writes   *heldWrites
 	kept     badgestore.Pictures
@@ -135,7 +137,7 @@ func newBadgeFixture(t *testing.T) *badgeFixture {
 	}
 	f := &badgeFixture{store: store, caches: caches, writes: &heldWrites{}, kept: kept, gateOff: &atomic.Bool{}}
 	c := cache.Register(caches, "status_badge", cache.Options[badgestore.Key, badgestore.Pictures]{MaxEntries: 64, SafetyTTL: time.Hour, Areas: []string{cluster.AreaStatusBadge}})
-	f.refusals = cache.Register(caches, "status_badge_refusal", cache.Options[badgestore.Key, struct{}]{
+	f.refusals = cache.Register(caches, "status_badge_refusal", cache.Options[[sha256.Size]byte, struct{}]{
 		MaxEntries: refusalBound, SafetyTTL: statusbadge.NotFoundFor, Areas: []string{cluster.AreaStatusBadge},
 		Now: func() time.Time { return time.Unix(f.clock.Load(), 0) },
 	})
@@ -414,6 +416,48 @@ func TestR_API_087_TheRefusalsAreBoundedAndPushNoPictureOut(t *testing.T) {
 	before := f.store.reads.Load()
 	if w := f.get(kept); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), f.kept[statusbadge.CheckSignature].SVG) || f.store.reads.Load() != before {
 		t.Fatalf("the kept badge after the walk: %d, %d rows read", w.Code, f.store.reads.Load()-before)
+	}
+}
+
+// TestR_API_087_ARefusalKeepsNoneOfItsAddress: an address of any length that names nothing is refused as every other and kept by its
+// hash, 32 bytes whatever the caller sent: asked again it costs no read, and an address that differs in its last character, or only in
+// where the name ends and the version begins, is another one. Two versions of 60 KiB, milliseconds.
+func TestR_API_087_ARefusalKeepsNoneOfItsAddress(t *testing.T) {
+	f := newBadgeFixture(t)
+	svg := badgeBase + "npm-pub/badges/malware.svg?package="
+	want := f.get(badgeBase + "npm-local/badges/malware.svg?package=left-pad").Body.Bytes()
+	long := strings.Repeat("1", 60<<10)
+	for i, address := range []string{"left-pad&version=" + long + "1", "left-pad&version=" + long + "2", "ab&version=c", "a&version=bc"} {
+		for range 2 {
+			if w := f.get(svg + address); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), want) {
+				t.Fatalf("address %d: %d %.120s", i, w.Code, w.Body)
+			}
+		}
+		if reads, live, kept := f.store.reads.Load(), f.live.Load(), f.refusals.Len(); reads != int64(i+1) || live != int64(i+1) || kept != i+1 {
+			t.Fatalf("%d addresses asked twice each: %d rows, %d live reads, %d refusals kept, want one of each per address", i+1, reads, live, kept)
+		}
+	}
+}
+
+// TestR_API_087_AKeptPictureHoldsItsOwnAddressAlone: the address a replica keeps its pictures under holds its own bytes and not the
+// request's target, which a caller may pad to any length. Kilobytes.
+func TestR_API_087_AKeptPictureHoldsItsOwnAddressAlone(t *testing.T) {
+	f := newBadgeFixture(t)
+	req := httptest.NewRequest("GET", badgeBase+"npm-pub/badges/malware.svg?"+strings.Repeat("&", 4<<10)+"package=fresh&version=1.0.0", nil)
+	f.h.ServeHTTP(httptest.NewRecorder(), req)
+	var kept []badgestore.Key
+	f.srv.o.StatusBadges.Cache.InvalidateFunc(func(k badgestore.Key) bool {
+		kept = append(kept, k)
+		return false
+	})
+	if len(kept) != 1 || kept[0] != (badgestore.Key{RepoID: 11, Subject: "fresh", Version: "1.0.0"}) {
+		t.Fatalf("the replica keeps %v, want the one address asked for", kept)
+	}
+	query := req.URL.RawQuery
+	for _, v := range []string{kept[0].Subject, kept[0].Version} {
+		if at := strings.Index(query, v); at < 0 || unsafe.StringData(v) == unsafe.StringData(query[at:]) {
+			t.Errorf("the kept %q is a part of the request's query of %d bytes", v, len(query))
+		}
 	}
 }
 

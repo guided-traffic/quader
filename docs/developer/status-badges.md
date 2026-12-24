@@ -37,7 +37,7 @@ flowchart LR
 | [internal/statusbadge/drawing.json](../../internal/statusbadge/drawing.json) | Generated: the wall, the crest, its gradients and rim, the colours, the letters and the glyph outlines |
 | [internal/statusbadge/verdana.json](../../internal/statusbadge/verdana.json) | Generated once with `--verdana <Verdana.ttf>`: the advance widths of the badge's characters |
 | [internal/statusbadge/store/store.go](../../internal/statusbadge/store/store.go) | The table `status_badge` (00170): one row per address, its three pictures and the fingerprint of its states. Its rows go with their repository (the key cascades), and the purge of a retired repository of the project `upstream` deletes them with the content (00171, R-REPO-067) |
-| [internal/api/v1/status_badges_api.go](../../internal/api/v1/status_badges_api.go) | The address: the decision in memory, the cache, the kept refusals, the row, the first request's live read (no row in read-only maintenance); the job's live read (`WithBadgeSink`); the version answer's member `badge`, the same decision for the anonymous caller (`addBadges`) |
+| [internal/api/v1/status_badges_api.go](../../internal/api/v1/status_badges_api.go) | The address: the decision in memory, the cache, the kept refusals (by the address's hash, `refusalKey`), the row, the first request's live read (no row in read-only maintenance); the job's live read (`WithBadgeSink`); the version answer's member `badge`, the same decision for the anonymous caller (`addBadges`) |
 | [internal/statusbadge/answer.go](../../internal/statusbadge/answer.go) | How long an answer is fresh at both doors (`CacheControl`, `NotFoundFor`) |
 | [internal/bastion/gui/badges.go](../../internal/bastion/gui/badges.go) | A Bastion's address: the states from the catalogue's index entry, a version's documents or a file's description, kept until the next round; the stale replica's withheld green (`badgeVouched`) |
 | [internal/app/wire_status_badges.go](../../internal/app/wire_status_badges.go) | The area: the store, the caches `status_badge` and `status_badge_refusal` where the API is served, the job `status-badges` and its trigger where jobs are claimed |
@@ -78,7 +78,7 @@ until looks.json follows.
 | Test | Tier | Time | Data |
 |---|---|---|---|
 | `internal/statusbadge` (the sheet, XML and words, widths, symbol height, words and glyphs against the web, the class by dates) | unit | under a second | the sheet's 21 pictures, the two case tables |
-| `internal/api/v1` `TestR_API_087_…` (refusals, headers, reads, names, formats, kept refusals and their bound, maintenance, the version's member `badge`) | unit | about 0.1 s | the renderer's pictures |
+| `internal/api/v1` `TestR_API_087_…` (refusals, headers, reads, names, formats, kept refusals and their bound, an address of 60 KiB, a padded query, maintenance, the version's member `badge`) | unit | about 0.1 s | the renderer's pictures |
 | `internal/bastion/gui` `TestR_API_087_…` (a Bastion's pictures from the catalogue, a pinned version and a file, refusals, stale, the class `gui`) | unit | milliseconds | the reader in memory, documents of a few hundred bytes |
 | `internal/auth` `TestR_AUTH_037_AnonymousAccess/R-API-087…`, `internal/app` `TestR_API_087_TheJobWritesOnlyWhatMoved`, `TestR_BAS_105_AFindingChangeStartsTheBuilder` | unit | milliseconds | none |
 | `status-badge-looks.spec.ts`, `malware-age.spec.ts` | Vitest | under a second | the tables |

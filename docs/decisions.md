@@ -17253,10 +17253,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-264 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+265 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 264 questions</summary>
+<summary>Q-API: 265 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17524,6 +17524,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-630](spec/api-and-ui.md#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one) | A filter by a repository no one has is the empty page of a hidden one | Decided by the development agent on 2026-12-24 (SR-083, SR-091) | (a) An empty page for both | — |
 | [Q-API-631](spec/api-and-ui.md#q-api-631--a-path-glob-holds-at-most-32-star-wildcards) | A path glob holds at most 32 star wildcards | Decided by the development agent on 2026-12-24 | (a) At most 32 star wildcards (`**/`, `**` and `*` count one each, `?` none), refused as the glob's other faults are; the group of `**/` captures nothing | — |
 | [Q-API-632](spec/api-and-ui.md#q-api-632--the-suggestions-leave-out-by-id-what-a-requests-examination-withholds) | The suggestions leave out by id what a request's examination withholds | Decided by the development agent on 2026-12-24 | (a) The ids of the examined versions join the ids the package statements leave out | — |
+| [Q-API-633](spec/api-and-ui.md#q-api-633--a-replica-keeps-a-refused-badge-address-by-its-hash) | A replica keeps a refused badge address by its hash | Decided by the development agent on 2026-12-24 (SR-231) | (a) The key is the SHA-256 of the repository's ID, the subject and the version, the two texts each behind its length | — |
 
 </details>
 

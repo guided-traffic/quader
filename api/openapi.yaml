@@ -20360,7 +20360,7 @@ paths:
           in: query
           schema:
             type: string
-            maxLength: 1024
+            maxLength: 4096
         - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
