@@ -32,8 +32,9 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 
 // InspectFill reads the spooled archive. A collection archive is read as an upload is (R-ANS-010, within the bounds of R-ANS-031)
 // and its declared identity must be the path's: another namespace, name or version is 502 upstream_unavailable with the reason
-// identity_mismatch, and an archive the reader refuses cannot be checked and is refused alike. A role archive has no manifest: it
-// must be a gzip-compressed tar archive within the same bounds, and nothing else of it is claimed (R-ANS-020, H-840).
+// identity_mismatch, and an archive the reader refuses cannot be checked and is refused alike; one past a bound is refused in Quader's
+// name ([boundCrossed]). A role archive has no manifest: it must be a gzip-compressed tar archive within the same bounds, and nothing
+// else of it is claimed (R-ANS-020, H-840).
 func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	t, err := parseTarget(p)
 	if err != nil {
@@ -46,7 +47,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	defer func() { _ = body.Close() }()
 	lim := untrusted.DefaultLimits().Tighten(a.f.Descriptor().Limits)
 	if t.kind == kindRoleArchive {
-		if err := checkRoleArchive(ctx, body, lim); err != nil {
+		if err := checkRoleArchive(ctx, body, lim, RolePackage(t.roleID)+" "+t.roleRef); err != nil {
 			return nil, err
 		}
 		// The role's package and the version's name, which the commit records as a cached collection's (R-ANS-056); nothing of the
@@ -63,6 +64,9 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	if err != nil {
 		var ce *collection.Error
 		if errors.As(err, &ce) {
+			if ce.Bound {
+				return nil, boundCrossed(t.ns+"."+t.name+" "+t.version, ce.Detail, err)
+			}
 			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
 				"The upstream served an archive for "+t.ns+"."+t.name+" "+t.version+" that Quader refuses (invalid_archive): "+ce.Detail, errs.WithCause(err))
 		}
@@ -239,14 +243,25 @@ func commitRole(ctx context.Context, tx formats.Tx, c formats.CommitEvent, r *in
 	return queueRoleReadme(ctx, tx, st, c.Repo.ID, id, r.fetchDocs)
 }
 
-// checkRoleArchive reads a role archive to its end within the bounds of R-ANS-031: a gzip-compressed tar archive without a hard link, a
-// duplicate name, a bomb or data after its end. A symbolic link is admitted when its target stays inside the role's directory, the first
-// segment of its name, which is the check ansible-galaxy role install makes before it extracts one (Q-ANS-91); the link is not followed.
-func checkRoleArchive(ctx context.Context, body io.Reader, lim untrusted.Limits) error {
+// boundCrossed is the 502 of an upstream's archive of the named version that crosses a bound of Quader's: its code is classed as Quader's
+// refusal, which no further attempt changes, and not as an error of the upstream (Q-ANS-178, R-UI-299).
+func boundCrossed(of, detail string, cause error) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "Quader refused the upstream's archive of "+of+": "+detail+
+		". It was not stored.", errs.WithCause(cause))
+}
+
+// checkRoleArchive reads the role archive named of to its end within the bounds of R-ANS-031, the compression ratio held over the whole
+// archive (Q-ANS-176): a gzip-compressed tar archive without a hard link, a duplicate name, a bomb or data after its end. A symbolic link
+// is admitted when its target stays inside the role's directory, the first segment of its name, which is the check ansible-galaxy role
+// install makes before it extracts one (Q-ANS-91); the link is not followed.
+func checkRoleArchive(ctx context.Context, body io.Reader, lim untrusted.Limits, of string) error {
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
-	tr := untrusted.NewTarGz(ctx, body, lim, untrusted.ContainedSymlinks())
+	tr := untrusted.NewTarGz(ctx, body, lim, untrusted.ContainedSymlinks(), untrusted.PassBounds(0, 0))
 	refused := func(err error) error {
+		if e, ok := errs.As(err); ok && e.Kind == errs.TooLarge {
+			return boundCrossed(of, e.Detail, err)
+		}
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream served a role archive that Quader refuses (invalid_archive): "+err.Error(), errs.WithCause(err))
 	}
 	for {

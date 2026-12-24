@@ -4923,3 +4923,17 @@ Eight formats reserve the name of the member they read (architecture.md Q-ARCH-1
 
 The read of real packages of the public registries was a measurement, run once; nothing of it is kept. With 25 formats a format adds a
 row to its own refusal table: the guard is tested once.
+
+## 180. What the bounds of an Ansible archive add (SRF-ANSBOUNDS-1, 2026-12-24)
+
+The compression ratio is the archive's, a large `meta/runtime.yml` refuses nothing, and a bound a fill crosses is Quader's
+(formats/ansible.md Q-ANS-176 to Q-ANS-178). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ansible/collection` | `TestR_ANS_010_ARuntimeFileNeverRefusesAnArchiveForItsSize` (five rows), two rows in `TestR_ANS_031_BoundsAreRefusedAsBounds` | 0.05 s, under 0.01 s | archives up to 800 KB: one holds a file above its 1 MiB bound | none measurable |
+| Unit, `internal/formats/ansible` | `TestR_ANS_031_ABoundAnUpstreamsArchiveCrossesIsQuaders` (six rows) | 0.01 s | archives up to 70 KB | none measurable |
+| Unit, `internal/signatures/scheme/openpgp` | one row in `TestR_SIG_031_AnAnsibleCollectionIsCheckedToEveryFile` | under 0.01 s | an archive of about 70 KB | none measurable |
+
+The pass over 214 real collections and the installs with `ansible-galaxy` were measurements, run once; nothing of them is kept. With 25
+formats nothing grows.

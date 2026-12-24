@@ -5,26 +5,57 @@ import (
 	"fmt"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/guided-traffic/quader/internal/formats/yamlscan"
 )
 
-// MaxRuntimeNodes bounds the nodes of meta/runtime.yml that are looked at (R-ANS-010).
-const MaxRuntimeNodes = 1000
+// The bounds of a meta/runtime.yml that is read for its requires_ansible (R-ANS-010, Q-ANS-177), those of the documentation's YAML
+// (Q-ANS-174): the indicators (yamlscan.Indicators) are counted before the tree is built, the nodes while it is walked.
+const (
+	MaxRuntimeNodes      = 20_000
+	MaxRuntimeIndicators = 2 * MaxRuntimeNodes
+)
 
 // maxRequiresAnsible bounds the stored value of requires_ansible; a specifier is a few dozen bytes.
 const maxRequiresAnsible = 256
 
+// runtimeFile keeps meta/runtime.yml beside its digest, as a [Tap] does, up to [MaxRuntimeBytes] of declared size. It never refuses an
+// archive (Q-ANS-177).
+type runtimeFile struct {
+	found, tooLarge bool
+	doc             []byte
+}
+
+func (f *runtimeFile) Wants(_ string, size int64) (int64, bool) {
+	f.found, f.tooLarge = true, size > MaxRuntimeBytes
+	return MaxRuntimeBytes, !f.tooLarge
+}
+
+func (f *runtimeFile) Take(_ string, body []byte) { f.doc = body }
+
+// requiresAnsible is the field of the file, "" for a file without it and, with the reason, for one that is not read.
+func (f *runtimeFile) requiresAnsible() (string, error) {
+	if f.tooLarge {
+		return "", fmt.Errorf("%s is larger than %d bytes", RuntimeName, MaxRuntimeBytes)
+	}
+	return requiresAnsible(f.doc)
+}
+
 // requiresAnsible reads the one scalar quader takes from meta/runtime.yml: the top-level key requires_ansible (R-ANS-010,
 // Q-ANS-30). The document is decoded into a node tree, never into Go values, and the tree is walked and not interpreted: a document
-// with an anchor, an alias, an explicit tag or a merge key, with more than [MaxRuntimeNodes] nodes, that is not a mapping at its top,
-// or whose key is not a plain string is refused, so the parser's own expansion rules are never relied on. The caller turns the error
-// into an empty field and a warning. found is false for a document without the key.
-func requiresAnsible(doc []byte) (value string, found bool, err error) {
+// with an anchor, an alias, an explicit tag or a merge key, with more than [MaxRuntimeIndicators] indicators or [MaxRuntimeNodes] nodes,
+// that is not a mapping at its top, or whose key is not a plain string is refused, so the parser's own expansion rules are never relied
+// on. The caller turns the error into an empty field and a warning. The value is "" for a document without the key.
+func requiresAnsible(doc []byte) (string, error) {
+	if yamlscan.Indicators(doc) > MaxRuntimeIndicators {
+		return "", fmt.Errorf("meta/runtime.yml holds more than %d indicators of YAML", MaxRuntimeIndicators)
+	}
 	var root yaml.Node
 	if err := yaml.Unmarshal(doc, &root); err != nil {
-		return "", false, fmt.Errorf("meta/runtime.yml is not valid YAML")
+		return "", fmt.Errorf("meta/runtime.yml is not valid YAML")
 	}
 	if root.Kind == 0 {
-		return "", false, nil // an empty document
+		return "", nil // an empty document
 	}
 	nodes := 0
 	var walk func(n *yaml.Node) error
@@ -46,17 +77,17 @@ func requiresAnsible(doc []byte) (value string, found bool, err error) {
 		return nil
 	}
 	if err := walk(&root); err != nil {
-		return "", false, err
+		return "", err
 	}
 	top := &root
 	if top.Kind == yaml.DocumentNode {
 		if len(top.Content) != 1 {
-			return "", false, nil
+			return "", nil
 		}
 		top = top.Content[0]
 	}
 	if top.Kind != yaml.MappingNode {
-		return "", false, errors.New("meta/runtime.yml is not a mapping")
+		return "", errors.New("meta/runtime.yml is not a mapping")
 	}
 	for i := 0; i+1 < len(top.Content); i += 2 {
 		k, v := top.Content[i], top.Content[i+1]
@@ -64,11 +95,11 @@ func requiresAnsible(doc []byte) (value string, found bool, err error) {
 			continue
 		}
 		if v.Kind != yaml.ScalarNode || v.Tag != "!!str" || len(v.Value) > maxRequiresAnsible || !printable(v.Value) {
-			return "", false, errors.New("requires_ansible is not a short plain string")
+			return "", errors.New("requires_ansible is not a short plain string")
 		}
-		return v.Value, true, nil
+		return v.Value, nil
 	}
-	return "", false, nil
+	return "", nil
 }
 
 // printable reports whether s holds no control character.

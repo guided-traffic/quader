@@ -4,8 +4,11 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"math/rand/v2"
 	"strings"
 	"testing"
 
@@ -169,14 +172,65 @@ func TestR_ANS_010_RuntimeFileThatCannotBeTrustedIsIgnoredWithAWarning(t *testin
 			}
 		})
 	}
-	t.Run("an oversized file is a bound crossed", func(t *testing.T) {
-		s := spec()
-		s.Files["meta/runtime.yml"] = "requires_ansible: ok\n#" + strings.Repeat("x", collection.MaxRuntimeBytes)
-		_, err := read(t, collectiontest.Build(s))
-		if ce := wantReason(t, err, collection.ReasonBound); !ce.Bound {
-			t.Error("Bound is false")
-		}
-	})
+}
+
+// noise is n bytes no compressor makes smaller, as text of one line: what stands before a member that compresses well.
+func noise(n int) string {
+	b := make([]byte, n*3/4)
+	_, _ = rand.NewChaCha8([32]byte{}).Read(b)
+	return base64.RawStdEncoding.EncodeToString(b)
+}
+
+// R-ANS-010: a meta/runtime.yml of community.general's size gives its requires_ansible, and one past a bound of its reading is digested
+// like every member and ignored with a warning that names the bound; its digest still counts. Milliseconds, archives up to 800 KB.
+func TestR_ANS_010_ARuntimeFileNeverRefusesAnArchiveForItsSize(t *testing.T) {
+	var routing strings.Builder
+	routing.WriteString("requires_ansible: '>=2.17.0'\nplugin_routing:\n  modules:\n")
+	for i := range 2000 {
+		fmt.Fprintf(&routing, "    module_%04d:\n      redirect: community.other.module_%04d\n", i, i)
+	}
+	for name, c := range map[string]struct {
+		yml, warning string
+	}{
+		"125 KB and 8,000 nodes": {routing.String(), ""},
+		"a comment that compresses far beyond an entry's ratio": {
+			"requires_ansible: '>=2.17.0'\n#" + strings.Repeat("x", 900<<10), "",
+		},
+		"larger than 1 MiB": {
+			"requires_ansible: '>=2.17.0'\n#" + noise(collection.MaxRuntimeBytes), "meta/runtime.yml is larger than 1048576 bytes",
+		},
+		"more indicators than are read": {
+			"requires_ansible: '>=2.17.0'\nx: '" + strings.Repeat(",", collection.MaxRuntimeIndicators) + "'\n",
+			"meta/runtime.yml holds more than 40000 indicators of YAML",
+		},
+		"more nodes than are read": {
+			"requires_ansible: '>=2.17.0'\nx: [" + strings.Repeat("1,", collection.MaxRuntimeNodes) + "1]\n",
+			"meta/runtime.yml has more than 20000 nodes",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := spec()
+			s.Files["files/noise.txt"] = noise(64 << 10)
+			s.Files["meta/runtime.yml"] = c.yml
+			es := collectiontest.Entries(s)
+			a, err := read(t, collectiontest.Pack(es))
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch {
+			case !a.HasRuntime:
+				t.Error("HasRuntime is false")
+			case c.warning == "" && (a.RequiresAnsible != ">=2.17.0" || a.RuntimeIgnored || len(a.Warnings) != 0):
+				t.Errorf("RequiresAnsible %q, Warnings %v", a.RequiresAnsible, a.Warnings)
+			case c.warning != "" && (a.RequiresAnsible != "" || !a.RuntimeIgnored || len(a.Warnings) != 1 ||
+				a.Warnings[0] != c.warning+"; requires_ansible is left empty"):
+				t.Errorf("RequiresAnsible %q, Warnings %v, want %q", a.RequiresAnsible, a.Warnings, c.warning)
+			}
+			es[collectiontest.Find(es, "meta/runtime.yml")].Body = []byte(c.yml + "#")
+			_, err = read(t, collectiontest.Pack(es))
+			wantReason(t, err, collection.ReasonMemberChecksum)
+		})
+	}
 }
 
 // TestR_ANS_031_CraftedArchivesAreRefusedEachForItsReason is the crafted corpus of R-ANS-031 and the acceptance list of R-ANS-010.
@@ -397,11 +451,28 @@ func TestR_ANS_031_BoundsAreRefusedAsBounds(t *testing.T) {
 		_, err = read(t, data)
 		wantReason(t, err, collection.ReasonBound)
 	})
-	t.Run("a member that compresses beyond the ratio", func(t *testing.T) {
+	// The ratio is the archive's, not a member's (Q-ANS-176): community.general holds an image of 133:1 in 2.7 MB.
+	t.Run("an archive that compresses beyond the ratio", func(t *testing.T) {
 		s := spec()
 		s.Files["big.bin"] = strings.Repeat("\x00", 16<<20)
 		_, err := read(t, collectiontest.Build(s))
 		wantReason(t, err, collection.ReasonBound)
+	})
+	t.Run("many small members that together compress beyond the ratio", func(t *testing.T) {
+		s := spec()
+		for i := range 8 {
+			s.Files[fmt.Sprintf("zeros/%d.bin", i)] = strings.Repeat("\x00", 128<<10)
+		}
+		_, err := read(t, collectiontest.Build(s))
+		wantReason(t, err, collection.ReasonBound)
+	})
+	t.Run("a member beyond the ratio in an archive within it", func(t *testing.T) {
+		s := spec()
+		s.Files["plugins/noise.txt"] = noise(64 << 10)
+		s.Files["tests/large_file.iso"] = strings.Repeat("\x00", 1<<20)
+		if a, err := read(t, collectiontest.Build(s)); err != nil || a.Files != 5 {
+			t.Errorf("%+v, %v", a, err)
+		}
 	})
 	t.Run("a context that ended is the caller's error", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())

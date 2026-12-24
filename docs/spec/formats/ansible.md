@@ -474,8 +474,9 @@ for gzip-compressed tar archives (`formattest.InspectTarGz`) is the crafted-inpu
   documentation reads) reads regular entries only, and a path reached only through a link is absent. `FILES.json` lists a link as
   `ansible-galaxy collection build` writes it, a file with the digest of its target, and that digest is compared with the target's. A
   link counts against the entries' bound like any entry; the stored archive is served byte for byte. Names with `..`, an absolute name or a name
-  that leaves the archive are refused; the number of entries, the total expanded size, the size of one entry and the compression ratio
-  are bounded by `untrusted.Limits` (the format tightens the defaults, R-ANS-031). The archive is never extracted to disk. A second
+  that leaves the archive are refused; the number of entries, the total expanded size and the compression ratio of the archive are
+  bounded by `untrusted.Limits` (R-ANS-031): one file may compress far better than the whole
+  ([Q-ANS-176](#q-ans-176--the-compression-ratio-of-a-collection-or-role-archive-is-the-archives-not-a-members)). The archive is never extracted to disk. A second
   spelling of `MANIFEST.json`, `FILES.json` or `meta/runtime.yml` (`Manifest.json`) refuses it (Q-ARCH-1586).
 - **The two documents are read by exact member names**, as `ansible-galaxy` reads them; a member used twice is refused (Q-ARCH-1587), and so
   is anything in `collection_info`, which the repository's own answers pass on, that two parsers read differently (Q-ARCH-1593).
@@ -490,11 +491,11 @@ for gzip-compressed tar archives (`formattest.InspectTarGz`) is the crafted-inpu
   and `format`. The SHA-256 of every `file` entry listed must equal the digest of the archive member of that name, and an archive
   member that FILES.json does not list (other than the two documents) is refused: the archive is internally consistent, so the
   client's `collection verify` has something to verify against.
-- **`meta/runtime.yml`** (optional, at most 64 KiB, a file above it is a bound crossed): its `requires_ansible` string becomes the version's
-  `requires_ansible`; the value is stored as text and not interpreted (at most 256 characters, no control character); the file is
-  decoded into a node tree and walked, never into Go values (Q-ANS-30), and a document with an anchor, an alias, a tag, a merge key or
-  more than 1,000 nodes, that is not a mapping or whose `requires_ansible` is not a plain string is ignored for this field (the version
-  then has `requires_ansible` empty) and the task carries a warning message.
+- **`meta/runtime.yml`** (optional): its `requires_ansible` string becomes the version's `requires_ansible`, stored as text and not
+  interpreted (at most 256 characters, no control character). The file is digested like every member and decoded into a node tree that is
+  walked, never into Go values (Q-ANS-30). One that is larger than 1 MiB or holds more than 40,000 indicators of YAML or 20,000 nodes, has an
+  anchor, an alias, a tag or a merge key, is not a mapping or whose `requires_ansible` is not a plain string leaves the field empty, with a
+  warning in the task; it never refuses the archive ([Q-ANS-177](#q-ans-177--a-large-metaruntimeyml-never-refuses-an-archive)).
 - **What is stored** in the version row (R-ANS-011): the manifest's `collection_info` without `readme` text beyond 64 KiB, the
   dependencies, `requires_ansible`, the SHA-256, size and file count. The package screens read the README (`readme` names its path)
   from the row `README.md` the generation stored (R-ANS-033); without a usable row (no generated rows, a README the generator did not
@@ -510,6 +511,9 @@ Acceptance criteria:
 - An archive with a second spelling of one of the three documents, and a `MANIFEST.json` or `FILES.json` with a member twice, are refused
   (`TestR_ANS_031_CraftedArchivesAreRefusedEachForItsReason`); a member `Name` beside `name` is not read
   (`TestR_ANS_010_TheDocumentsAreReadByExactNames`; both unit).
+- An archive with a file that compresses by more than 100:1 beside ordinary content is accepted; one that compresses so as a whole is
+  refused, be it one large member or many small ones (`TestR_ANS_031_BoundsAreRefusedAsBounds`). A `meta/runtime.yml` past one of its bounds
+  leaves the archive accepted, and its digest still counts (`TestR_ANS_010_ARuntimeFileNeverRefusesAnArchiveForItsSize`; both unit).
 - An archive with a symbolic link beside its target, listed in `FILES.json` with the target's digest (as `ansible.posix` 2.2.2 holds ten),
   is accepted through a publish and through a remote, and its archive is served unchanged.
 - An archive built by `ansible-galaxy collection build` of the ansible-core 2.17.14 and 2.21.6 images is accepted.
@@ -877,7 +881,7 @@ serves the three role operations of the client, in the `v1` shape:
   map another role's path), through the engine, with the redirect from `github.com` to `codeload.github.com` followed under the host
   rule. The archive is stored under the path and served from it ever after; it is bounded by `ansible.role_archive_max_bytes` (default
   256 MiB). The upstream announces **no digest** for it, so nothing is verified except that it is a gzip-compressed tar archive within
-  the limits of R-ANS-031 and that the identity of nothing is claimed ([H-840](#h-840--a-role-archive-has-no-announced-digest-and-the-source-is-not-byte-stable)); under `integrity.checksumPolicy: require` the archive is
+  the limits of R-ANS-031, its compression ratio held as a collection's (Q-ANS-176), and that the identity of nothing is claimed ([H-840](#h-840--a-role-archive-has-no-announced-digest-and-the-source-is-not-byte-stable)); under `integrity.checksumPolicy: require` the archive is
   refused with 502 `upstream_digest_missing`, as the policy says.
 - **Names** ([Q-ANS-36](#q-ans-36--a-role-is-a-package-of-the-cores-name-machinery-named-role-and-its-id)). A role document has no `<ns>.<name>` package. The version pages and the archives of a role are classified as
   metadata and artifacts of the package `role/<id>`, which no collection can have, and the format's name rule takes that name: the URL map of
@@ -1220,7 +1224,9 @@ The archive a client uploads, an upstream's archive that a fill inspects and the
 |---|---|---|
 | Archive size (`ansible.max_archive_bytes`) | 1 GiB | publish |
 | Archive entries / total expanded bytes (streamed through a digest) | 10,000 / 2 GiB, the core's defaults: a format may lower a bound and not raise it (Q-ANS-30, [H-851](#h-851--a-collection-archive-beyond-the-cores-reader-bounds-is-refused)) | `Inspect`, `InspectFill` |
-| `MANIFEST.json` / `FILES.json` / `meta/runtime.yml` | 1 MiB / 16 MiB / 64 KiB | `Inspect` |
+| Compression ratio of the archive | 100:1 over what was read so far, beyond the first 128 KiB ([Q-ANS-176](#q-ans-176--the-compression-ratio-of-a-collection-or-role-archive-is-the-archives-not-a-members)) | `Inspect`, `InspectFill`, the signature check |
+| `MANIFEST.json` / `FILES.json` | 1 MiB / 16 MiB | `Inspect`, `InspectFill` |
+| `meta/runtime.yml` read for its `requires_ansible`: bytes / YAML indicators / nodes | 1 MiB / 40,000 / 20,000; past one the field is empty, with a warning ([Q-ANS-177](#q-ans-177--a-large-metaruntimeyml-never-refuses-an-archive)) | `Inspect`, `InspectFill` |
 | Dependencies in a manifest | 256 | `Inspect` |
 | README text read for a screen | 64 KiB | the view |
 | Stored upstream document (`MaxDocumentBytes`) | 16 MiB | remote fill |
@@ -1240,8 +1246,9 @@ The archive a client uploads, an upstream's archive that a fill inspects and the
 | Documentation: what the generator keeps of an archive (sidecar YAML, Markdown, role READMEs and argument specs, changelogs, the literals of the sources) | 40 MiB, and never more than the archive reader leaves of the 64 MiB one read may hold (R-ARCH-028, `collection.TapBytes`: 64 MiB less `MANIFEST.json`, `FILES.json` and `meta/runtime.yml` at their bounds) | `Inspect` (R-ANS-034) |
 | Documentation: the changelog members a remote's fill keeps | 16 MiB and 64 KiB (four members at 4 MiB, `changelogs/config.yaml`) | `InspectFill` (R-ANS-053) |
 
-A bound crossed is 422 `invalid_archive` (a failed task for a publish; the exception is the documentation, whose bounds drop the part and warn, R-ANS-034) or 413 `payload_too_large` for sizes declared before reading,
-502 for an upstream's. The crafted-input corpus of the kit (R-ARCH-010) includes: a tar bomb, a path traversal member, a link member,
+A bound crossed is 422 `invalid_archive` (a failed task for a publish; the exception is the documentation, whose bounds drop the part and warn, R-ANS-034) or 413 `payload_too_large` for sizes declared before reading.
+An upstream's archive past a bound is a 502 `upstream_item_too_large` that names Quader's refusal ([Q-ANS-178](#q-ans-178--a-bound-an-upstreams-archive-crosses-is-named-as-quaders)),
+one refused for what it holds a 502 `upstream_failed`. The crafted-input corpus of the kit (R-ARCH-010) includes: a tar bomb, a path traversal member, a link member,
 a duplicate member name, a `MANIFEST.json` with a name that differs from the file name, a `FILES.json` that lies, an oversized YAML,
 and a version document whose `download_url` points to another collection's path.
 
@@ -3185,6 +3192,8 @@ Status: **Decided by the development agent** — selected from the options below
 nodes, a top level that is not a mapping or a `requires_ansible` that is not a short plain string leave the field empty with a warning in
 the task, and a file above 64 KiB is a bound crossed. `ReadArchive` takes an `io.Reader` and not the `io.ReaderAt` of the plan, because
 the crafted inputs of the kit are streams. Revisit if a real collection is refused by the entry or byte bound.
+Revisited on 2026-12-24: [Q-ANS-176](#q-ans-176--the-compression-ratio-of-a-collection-or-role-archive-is-the-archives-not-a-members) and
+[Q-ANS-177](#q-ans-177--a-large-metaruntimeyml-never-refuses-an-archive) replace the bounds of `meta/runtime.yml` above and the ratio of an entry.
 
 **Applied in the spec:** R-ANS-010 (the runtime file), R-ANS-031 (the table).
 
@@ -5079,6 +5088,61 @@ Status: **Decided by the development agent on 2026-12-23** — it stands until t
 
 **Choice:** (a).
 
+### Q-ANS-176 · The compression ratio of a collection or role archive is the archive's, not a member's
+
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the owner objects.
+**Built:** `untrusted.PassBounds(0, 0)` in `ReadArchive` ([archive.go](../../../internal/formats/ansible/collection/archive.go)),
+`checkRoleArchive` ([remote_fill.go](../../../internal/formats/ansible/remote_fill.go)) and `readCollection` of the signature check
+([ansible.go](../../../internal/signatures/scheme/openpgp/ansible.go)). R-ANS-010, R-ANS-020, R-ANS-031, R-SIG-031.
+
+Context: a member that compresses by more than 100:1 refused its archive. `community.general`, the most used collection, ships a test image of up to
+144:1 and `theforeman.foreman` one of 769:1, so neither could be published or fetched, while `ansible-galaxy` installs both.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) 100:1 over the whole archive read so far, beyond 128 KiB (chosen)** | The form of [Q-ARCH-1401](../architecture.md#q-arch-1401--a-pass-that-digests-every-entry-holds-the-ratio-over-the-whole-stream); bounds the processor time per byte sent, all that the ratio protects in a pass that keeps nothing; stops many small files of zeros, which passed (2.9 MB became 1.18 GB) | A small collection with one large file of zeros stays refused ([H-851](#h-851--a-collection-archive-beyond-the-cores-reader-bounds-is-refused)) |
+| (b) 1,000:1 per member | Every bound keeps its form | A margin of a third over a real collection; bounds little; a format may not raise a default (R-ARCH-028) |
+| (c) The ratio of a member only above an absolute size | A rule of one line | 1.6 MB of files just below it cost 1.68 GB |
+| (d) The whole-stream form for every format that streams | One rule | Not looser everywhere, and no real package of the other formats was measured |
+| (e) No ratio | Refuses nothing a client installs | 1 MB sent costs 1 GiB and 2.7 s of a core |
+
+**Choice:** (a). What is read into memory (`MANIFEST.json`, `FILES.json`) and the zeros after the archive's end keep the ratio of an entry.
+Measured on 2026-12-24 over the newest version of the 200 most used collections, which are 98 % of the Galaxy's downloads, and the other 14
+majors of `community.general`: 213 of 214 are accepted, where 18 were refused before; the one left lists a file it does not hold. The largest ratio
+is 21:1 (`vmware.alb` 32.1.4), so the margin is about five times.
+
+### Q-ANS-177 · A large meta/runtime.yml never refuses an archive
+
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the owner objects.
+**Built:** `runtimeFile` and `requiresAnsible` of [runtime.go](../../../internal/formats/ansible/collection/runtime.go). R-ANS-010, R-ANS-031.
+
+Context: Quader takes one string of at most 256 characters from this optional file. Every fault of it left the field empty (Q-ANS-30), but a
+size above 64 KiB refused the collection; five majors of `community.general` and `community.network` were past it, and `community.aws` lost the
+field at 1,000 nodes.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Digested as every member; read up to 1 MiB, 40,000 indicators and 20,000 nodes, else ignored with a warning (chosen)** | The numbers of the documentation's YAML ([Q-ANS-174](#q-ans-174--a-documentation-text-far-denser-in-yaml-than-its-node-bound-is-refused-before-its-tree-is-built)); the indicators are counted before the tree is built | A hostile file costs up to 48 MB allocated and 8 MB held (measured), against 8 MB allocated before |
+| (b) Higher numbers, a larger file still refuses | The smallest change | The next larger file refuses a whole collection again |
+| (c) Scan the text for the key without a tree | No memory to bound | A YAML reader of Quader's own |
+
+**Choice:** (a). The file is kept beside its digest, so only the archive's ratio applies to it. The largest real one, of `community.general`
+8.6.11, holds 229,667 bytes, 4,177 indicators and 7,204 nodes.
+
+### Q-ANS-178 · A bound an upstream's archive crosses is named as Quader's
+
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the owner objects.
+**Built:** `boundCrossed` of [remote_fill.go](../../../internal/formats/ansible/remote_fill.go). R-ANS-018, R-ANS-020, R-ANS-031,
+[R-UI-299](../api-and-ui.md#r-ui-299--a-failed-download-from-a-remote-says-why-with-its-technical-details-on-demand).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The code `upstream_item_too_large` and a sentence that begins "Quader refused the upstream's archive of" (chosen)** | Shown as Quader's refusal and not tried again; Hex does the same | The sentence names the bound, the downloads show no limit and value of it |
+| (b) `upstream_failed` as before | Nothing to do | Sends the administrator to the Galaxy for a bound of Quader's |
+| (c) A key per bound with limit and value | The downloads show the numbers | The shared tar reader would hand out numbers for every format |
+
+**Choice:** (a). An archive refused for its structure or a `FILES.json` that does not match stays the upstream's.
+
 ## What this does not cover
 
 ### H-2182 · The screen's upload needs the packages family on the UI's own endpoint
@@ -5238,9 +5302,10 @@ use, would refuse the second replica; neither was observed, because the service 
 
 ### H-851 · A collection archive beyond the core's reader bounds is refused
 
-The archive reader runs under the core's bounds, 10,000 entries and 2 GiB inflated (R-ANS-031, Q-ANS-30), and a format cannot raise them. A
-collection with more files or more expanded bytes is refused at publish, in a fill and by the reindex, with a failed task that names the bound.
-Dormant: the collections of the public Galaxy are far below both; real for an internal collection that vendors a large tree. The bounds
+The archive reader runs under the core's bounds, 10,000 entries, 2 GiB inflated and 100:1 over the whole archive beyond the first 128 KiB
+(R-ANS-031, Q-ANS-30, Q-ANS-176), and a format cannot raise them. A collection past one of them is refused at publish, in a fill and by the
+reindex, and the refusal names the bound. Dormant: the 200 most used collections of the public Galaxy need at most 21:1; real for an internal
+collection that vendors a large tree, or a small one that ships a large file of zeros. The bounds
 are kept by design and are no defect of the format: they are the core's for every format that reads an archive (R-ARCH-028), and
 `untrusted.Limits.Tighten` lowers a bound and never raises one (`TestR_ARCH_028_DefaultLimitsAndTighten`), so an operator who meets
 it learns it from the task and has no setting to change; raising them for one format would be a decision of R-ARCH-028, not of this

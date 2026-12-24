@@ -6,8 +6,8 @@
 // stays inside the archive is admitted, as the client's own build writes it and its install admits it, and is never read through
 // (Q-ANS-91).
 //
-// It is a leaf: it imports the standard library, the YAML module (for one scalar of meta/runtime.yml), internal/errs and
-// internal/formats/untrusted.
+// It is a leaf: it imports the standard library, the YAML module (for one scalar of meta/runtime.yml), internal/errs,
+// internal/formats/untrusted and internal/formats/yamlscan.
 package collection
 
 import (
@@ -29,11 +29,12 @@ import (
 )
 
 // The bounds of the three documents the reader holds in memory (R-ANS-031). Everything else in the archive is streamed through a
-// digest and kept nowhere.
+// digest and kept nowhere. A MANIFEST.json or FILES.json past its bound refuses the archive; a meta/runtime.yml past its bound is not kept,
+// and its field is left empty (Q-ANS-177).
 const (
 	MaxManifestBytes = 1 << 20
 	MaxFilesBytes    = 16 << 20
-	MaxRuntimeBytes  = 64 << 10
+	MaxRuntimeBytes  = 1 << 20
 	// MaxDependencies bounds the dependencies of a manifest (R-ANS-031).
 	MaxDependencies = 256
 	// maxRequirement bounds the version requirement of one dependency.
@@ -154,7 +155,8 @@ func InfoKeys() []string {
 
 // DefaultLimits are the bounds the format reads an archive under: the defaults of R-ARCH-028 with the one entry that is kept in
 // memory raised per call (a FILES.json may be 16 MiB, [MaxFilesBytes]). A format may lower the core's defaults and not raise them,
-// so the entry count (10,000) and the inflated total (2 GiB) are the core's (Q-ANS-30).
+// so the entry count (10,000), the inflated total (2 GiB) and the ratio (100:1, held over the whole archive, Q-ANS-176) are the core's
+// (Q-ANS-30).
 func DefaultLimits() untrusted.Limits { return untrusted.DefaultLimits() }
 
 // ReadArchive reads and validates the collection archive in r in one pass: the stream is read once, every member goes through a digest
@@ -169,14 +171,14 @@ func ReadArchive(ctx context.Context, r io.Reader, lim untrusted.Limits, opts ..
 	}
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
-	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
+	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved), untrusted.PassBounds(0, 0))
 	var (
-		manifest, files, runtime []byte
-		haveRuntime              bool
-		members                  = map[string]string{} // file name to the hex digest of its content
-		links                    = map[string]string{} // link name to its resolved target; never read through (Q-ANS-91)
-		spelled                  = map[string]string{} // link name to its target as the link spells it
-		names                    []string              // every entry name, for the rule that nothing lies below a link
+		manifest, files []byte
+		runtime         runtimeFile
+		members         = map[string]string{} // file name to the hex digest of its content
+		links           = map[string]string{} // link name to its resolved target; never read through (Q-ANS-91)
+		spelled         = map[string]string{} // link name to its target as the link spells it
+		names           []string              // every entry name, for the rule that nothing lies below a link
 	)
 	for {
 		e, err := tr.Next()
@@ -213,27 +215,9 @@ func ReadArchive(ctx context.Context, r io.Reader, lim untrusted.Limits, opts ..
 				members[name] = digest(files)
 			}
 		case RuntimeName:
-			haveRuntime = true
-			runtime, err = tr.ReadEntry(MaxRuntimeBytes)
-			if err == nil {
-				members[name] = digest(runtime)
-			}
+			members[name], err = streamMember(tr, name, e.Size, &runtime)
 		default:
-			h := sha256.New()
-			var w io.Writer = h
-			var tapped *capWriter
-			if cfg.tap != nil {
-				if n, ok := cfg.tap.Wants(name, e.Size); ok {
-					tapped = newCapWriter(n, e.Size)
-					w = io.MultiWriter(h, tapped)
-				}
-			}
-			if _, err = tr.Stream(w); err == nil {
-				members[name] = hex.EncodeToString(h.Sum(nil))
-				if tapped != nil {
-					cfg.tap.Take(name, tapped.buf)
-				}
-			}
+			members[name], err = streamMember(tr, name, e.Size, cfg.tap)
 		}
 		if err != nil {
 			return nil, fromStream(err)
@@ -257,15 +241,10 @@ func ReadArchive(ctx context.Context, r io.Reader, lim untrusted.Limits, opts ..
 		return nil, err
 	}
 	a.Files = len(members) - 1 // FILES.json is one of the members; MANIFEST.json is not hashed
-	a.HasRuntime = haveRuntime
-	if haveRuntime {
-		v, found, err := requiresAnsible(runtime)
-		switch {
-		case err != nil:
+	if a.HasRuntime = runtime.found; a.HasRuntime {
+		if a.RequiresAnsible, err = runtime.requiresAnsible(); err != nil {
 			a.RuntimeIgnored = true
 			a.Warnings = append(a.Warnings, err.Error()+"; requires_ansible is left empty")
-		case found:
-			a.RequiresAnsible = v
 		}
 	}
 	if a.ReadmeName != "" {
@@ -314,6 +293,26 @@ func checkLinkSteps(links, spelled map[string]string, names []string) error {
 		}
 	}
 	return nil
+}
+
+// streamMember streams the current member through its digest and hands tap the first bytes it wants of it.
+func streamMember(tr *untrusted.TarReader, name string, size int64, tap Tap) (sum string, err error) {
+	h := sha256.New()
+	var w io.Writer = h
+	var kept *capWriter
+	if tap != nil {
+		if n, ok := tap.Wants(name, size); ok {
+			kept = newCapWriter(n, size)
+			w = io.MultiWriter(h, kept)
+		}
+	}
+	if _, err := tr.Stream(w); err != nil {
+		return "", err
+	}
+	if kept != nil {
+		tap.Take(name, kept.buf)
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 func digest(b []byte) string {

@@ -9,11 +9,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math/rand/v2"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
 
+	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
 	qopenpgp "github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
@@ -187,12 +190,16 @@ func TestR_SIG_031_AnAnsibleCollectionIsCheckedToEveryFile(t *testing.T) {
 	plugin := []byte("def run(): pass\n")
 	good := buildCollection(t, plugin, sha256Hex(plugin))
 	other := buildCollection(t, plugin, sha256Hex([]byte("another plugin")))
+	image := collectiontest.Entries(collectiontest.Spec{Namespace: "example", Name: "tools", Version: "1.0.0", Files: map[string]string{
+		"plugins/noise.bin": string(noise(64 << 10)), "tests/large_file.iso": strings.Repeat("\x00", 1<<20),
+	}})
 	for _, tc := range []struct {
 		name  string
 		c     collectionArchive
 		state signatures.State
 	}{
 		{"every file matches", good, signatures.StateValid},
+		{"a file compresses far beyond the archive", collectionArchive{archive: collectiontest.Pack(image), manifest: image[0].Body}, signatures.StateValid},
 		{"FILES.json names another digest", other, signatures.StateInvalid},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -210,6 +217,13 @@ func TestR_SIG_031_AnAnsibleCollectionIsCheckedToEveryFile(t *testing.T) {
 			wantState(t, out, tc.state, reason)
 		})
 	}
+}
+
+// noise is n bytes no compressor makes smaller.
+func noise(n int) []byte {
+	b := make([]byte, n)
+	_, _ = rand.NewChaCha8([32]byte{}).Read(b)
+	return b
 }
 
 // collectionArchive is an Ansible collection built by the test: the archive and its MANIFEST.json.

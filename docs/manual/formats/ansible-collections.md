@@ -91,7 +91,7 @@ A local repository writes the documentation at publish from the archive's text a
 
 **Who:** the project's Owner, and holders of `repositories:write-config`; tombstones need manage, whose holder finds **Tombstones** on the repository's settings page also without reading its configuration
 
-A remote starts at **Ansible Galaxy** (`https://galaxy.ansible.com/api/`, further hosts `github.com` and `codeload.github.com` for role archives), with a metadata period of 600 seconds and a remembered "not found" of 300. It always verifies each collection archive against the SHA-256 the upstream announces, so checksum policies that skip it are refused. Signatures pass through unchanged; Quader signs none.
+A remote starts at **Ansible Galaxy** (`https://galaxy.ansible.com/api/`, further hosts `github.com` and `codeload.github.com` for role archives), with a metadata period of 600 seconds and a remembered "not found" of 300. It always verifies each collection archive against the SHA-256 the upstream announces, so checksum policies that skip it are refused. An archive past one of Quader's own bounds (10,000 files, 2 GiB unpacked, unpacking to more than 100 times its size) is not stored, and **Downloads** shows it as refused by Quader, with the bound. Signatures pass through unchanged; Quader signs none.
 
 | Class | Setting | Default | What it does |
 |---|---|---|---|

@@ -17101,10 +17101,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-136 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+139 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 136 questions</summary>
+<summary>Q-ANS: 139 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17244,6 +17244,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-173](spec/formats/ansible.md#q-ans-173--a-fragment-is-merged-once-per-entry-and-a-merge-past-the-bounds-of-the-entry-or-the-version-is-not-made) | A fragment is merged once per entry, and a merge past the bounds of the entry or the version is not made | Decided by the development agent on 2026-12-23 | (a), with each merge measured before it is made. | — |
 | [Q-ANS-174](spec/formats/ansible.md#q-ans-174--a-documentation-text-far-denser-in-yaml-than-its-node-bound-is-refused-before-its-tree-is-built) | A documentation text far denser in YAML than its node bound is refused before its tree is built | Decided by the development agent on 2026-12-23 | (a). | — |
 | [Q-ANS-175](spec/formats/ansible.md#q-ans-175--the-generator-takes-no-context) | The generator takes no context | Decided by the development agent on 2026-12-23 | (a). | — |
+| [Q-ANS-176](spec/formats/ansible.md#q-ans-176--the-compression-ratio-of-a-collection-or-role-archive-is-the-archives-not-a-members) | The compression ratio of a collection or role archive is the archive's, not a member's | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-ANS-177](spec/formats/ansible.md#q-ans-177--a-large-metaruntimeyml-never-refuses-an-archive) | A large meta/runtime.yml never refuses an archive | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-ANS-178](spec/formats/ansible.md#q-ans-178--a-bound-an-upstreams-archive-crosses-is-named-as-quaders) | A bound an upstream's archive crosses is named as Quader's | Decided by the development agent on 2026-12-24 | (a). | — |
 
 </details>
 

@@ -177,8 +177,8 @@ func layerTable() []layerRule {
 		// library only, a leaf so that the format's adapter (edge) maps the advisory side and the scanning's store the stored side with one
 		// rule (R-VULN-009).
 		{"internal/formats/deb/advisorykey", layerLeaf},
-		// The Ansible Galaxy rule libraries import only errs, internal/formats/untrusted, the standard library, the YAML module (one
-		// scalar of meta/runtime.yml) and each other: semantic versions and their sort key (version), the collection archive reader
+		// The Ansible Galaxy rule libraries import only errs, internal/formats/untrusted, internal/formats/yamlscan (collection and
+		// docgen, for the YAML tree's bound), the standard library, the YAML module (one scalar of meta/runtime.yml) and each other: semantic versions and their sort key (version), the collection archive reader
 		// (collection, with collectiontest, its builder of archives for tests), the Galaxy documents (galaxydoc), the generator and the markup
 		// converter of the documentation of a collection (docgen, R-ANS-034, R-ANS-039) and the pure merge of
 		// version lists (merge). They are leaves so that the format (edge), its data port and the importer share one reader and one

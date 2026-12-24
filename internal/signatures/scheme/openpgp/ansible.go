@@ -133,7 +133,8 @@ func decodeJSON(data []byte, l scheme.Limits, v any) error {
 	return nil
 }
 
-// readCollection streams the archive once within signatures.max_content_size and the bounds of untrusted.NewTarGz.
+// readCollection streams the archive once within signatures.max_content_size and the bounds of untrusted.NewTarGz, the compression ratio
+// held over the whole archive as the format holds it (formats/ansible.md Q-ANS-176).
 func readCollection(ctx context.Context, in scheme.Input) (*collection, error) {
 	blob := in.ContentBlob
 	if blob == ([32]byte{}) {
@@ -152,7 +153,7 @@ func readCollection(ctx context.Context, in scheme.Input) (*collection, error) {
 	}
 	defer r.Close()
 	tr := untrusted.NewTarGz(ctx, r, untrusted.Limits{StreamBytes: in.Limits.MaxContentSize, UncompressedBytes: maxManifest + maxFiles},
-		untrusted.ContainedSymlinks(), untrusted.SourceSize(content.Size()))
+		untrusted.ContainedSymlinks(), untrusted.SourceSize(content.Size()), untrusted.PassBounds(0, 0))
 	c := &collection{sums: map[string]string{}, links: map[string]string{}}
 	for {
 		e, err := tr.Next()

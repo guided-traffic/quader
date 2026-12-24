@@ -36,7 +36,8 @@ and no route answers it today. [What is built and what is not](#what-is-built-an
   the three classes serve the same bytes for the same version, and nothing of the upstream's addresses reaches a client.
 - **An archive is read once, as a stream** ([collection](../../internal/formats/ansible/collection/archive.go)): every member goes through a
   digest, `MANIFEST.json`, `FILES.json` and `meta/runtime.yml` are kept, and the archive is accepted only when it is consistent. It is never
-  extracted. The bounds are the core's (Q-ANS-30).
+  extracted. The bounds are the core's (Q-ANS-30), the compression ratio held over the whole archive (`PassBounds(0, 0)`, Q-ANS-176), and a
+  `meta/runtime.yml` past its own bounds is ignored with a warning (`runtimeFile`, Q-ANS-177).
 
 ## The files
 

@@ -4,13 +4,15 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"math/rand/v2"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
 // spooled is an archive in memory, as the fill hook receives it.
@@ -64,9 +66,68 @@ func TestR_ANS_020_ARoleArchiveMustBeAGzipTarArchive(t *testing.T) {
 			t.Errorf("%s: %v, want a 502", name, err)
 		}
 	}
-	// A bound of the reader is a refusal as well.
-	tight := untrusted.Limits{Entries: 1}
-	if err := checkRoleArchive(context.Background(), bytes.NewReader(tarball), tight); errs.KindOf(err) != errs.UpstreamFailed {
-		t.Errorf("more entries than the bound: %v", err)
+}
+
+// R-ANS-031, R-UI-299: an upstream's archive that crosses a bound of Quader's is refused in Quader's name and not as an error of the
+// upstream; one refused for what it is keeps the upstream's; a file that compresses far beyond the archive refuses neither kind.
+// Milliseconds, archives up to 70 KB.
+func TestR_ANS_031_ABoundAnUpstreamsArchiveCrossesIsQuaders(t *testing.T) {
+	noise := make([]byte, 64<<10)
+	_, _ = rand.NewChaCha8([32]byte{}).Read(noise)
+	zeros := make([]byte, 1<<20)
+	spec := func(files map[string]string) collectiontest.Spec {
+		return collectiontest.Spec{Namespace: "acme", Name: "tools", Version: "1.0.0", Files: files}
+	}
+	unlisted := append(collectiontest.Entries(spec(nil)), collectiontest.Entry{Name: "extra.txt", Body: []byte("x")})
+	role := func(es ...collectiontest.Entry) []byte { return collectiontest.Pack(es) }
+	const collectionPath, rolePath = "collections/acme/tools/acme-tools-1.0.0.tar.gz", "roles/16/1.0.0.tar.gz"
+	for _, c := range []struct {
+		name, path string
+		body       []byte
+		code       string // "" for an archive that is accepted
+		class      remotecuration.FailureClass
+		begins     string
+	}{
+		{
+			"a collection past the ratio", collectionPath, collectiontest.Build(spec(map[string]string{"zeros.bin": string(zeros)})),
+			errs.CodeUpstreamItemTooLarge, remotecuration.ClassBound, "Quader refused the upstream's archive of acme.tools 1.0.0: the archive compresses by more than 100:1",
+		},
+		{
+			"a role past the ratio", rolePath, role(collectiontest.Entry{Name: "role/files/zeros.bin", Body: zeros}),
+			errs.CodeUpstreamItemTooLarge, remotecuration.ClassBound, "Quader refused the upstream's archive of role/16 1.0.0: the archive compresses by more than 100:1",
+		},
+		{
+			"a collection with a file FILES.json does not list", collectionPath, collectiontest.Pack(unlisted),
+			errs.CodeUpstreamFailed, remotecuration.ClassUpstreamError, "The upstream served an archive",
+		},
+		{
+			"a role that is no archive", rolePath, []byte("<html>"),
+			errs.CodeUpstreamFailed, remotecuration.ClassUpstreamError, "The upstream served a role archive",
+		},
+		{
+			"a collection with one file past the ratio", collectionPath,
+			collectiontest.Build(spec(map[string]string{"noise.bin": string(noise), "zeros.bin": string(zeros)})), "", "", "",
+		},
+		{
+			"a role with one file past the ratio", rolePath,
+			role(collectiontest.Entry{Name: "role/noise.bin", Body: noise}, collectiontest.Entry{Name: "role/zeros.bin", Body: zeros}), "", "", "",
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := remoteAdapter{f: New()}.InspectFill(context.Background(), formats.RemoteContext{}, formats.Path{Path: c.path}, spooled{c.body})
+			if c.code == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			e, ok := errs.As(err)
+			if !ok || e.Kind != errs.UpstreamFailed || e.Code != c.code || !strings.HasPrefix(e.Detail, c.begins) {
+				t.Fatalf("%v, want %s with %q", err, c.code, c.begins)
+			}
+			if f := proxy.Describe(context.Background(), err); f.Class != c.class || (f.Side == remotecuration.SideQuader) != (c.class == remotecuration.ClassBound) {
+				t.Errorf("class %s of side %s, want %s", f.Class, f.Side, c.class)
+			}
+		})
 	}
 }

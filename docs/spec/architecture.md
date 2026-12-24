@@ -7815,7 +7815,8 @@ Priority: **MVP** · Covers: quader-only
   page ([formats/npm.md](formats/npm.md) R-NPM-007, [formats/nuget.md](formats/nuget.md)
   R-NUGET-005), and runs within the same deadline. A pass that digests each entry as it streams sets them on the tar reader with
   `PassBounds` (its entries and inflated bytes; its ratio holds over the whole stream so far, since xz and Zstandard decode ahead of the
-  entry that is read, Q-ARCH-1401; what it reads into memory stays bounded as above, [formats/conan.md](formats/conan.md) Q-CONAN-39), and
+  entry that is read, Q-ARCH-1401; what it reads into memory stays bounded as above, [formats/conan.md](formats/conan.md) Q-CONAN-39;
+  Ansible sets the ratio's form alone and keeps the defaults, [formats/ansible.md](formats/ansible.md) Q-ANS-176), and
   on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
   place of a manifest, ZIP central-directory and local-header names that disagree) are rejected by
@@ -18236,7 +18237,9 @@ is read. xz and Zstandard decode a block of many entries at once, so most entrie
 | (b) The ratio of an entry with a larger read-ahead allowance for xz and Zstandard | One rule | The allowance has to cover a whole block of the codec, megabytes: no bound for most archives |
 | (c) No ratio for a pass | The inflated bound and the deadline are left | A small upload inflates to 2 GiB |
 
-**Choice:** (a). A reader without `PassBounds`, which holds what it reads, keeps the ratio of an entry. **Applied in the spec:**
+**Choice:** (a). A reader without `PassBounds`, which holds what it reads, keeps the ratio of an entry. The form also serves a gzip archive
+of which single files compress far better than the whole: Ansible's ([formats/ansible.md](formats/ansible.md) Q-ANS-176, 2026-12-24).
+**Applied in the spec:**
 R-ARCH-028; [formats/conan.md](formats/conan.md) R-CONAN-012.
 
 ### Q-ARCH-1403 · A format's closure knows the path a copy names and the repository it goes to
