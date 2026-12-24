@@ -3290,10 +3290,12 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 - **What a request costs** ([Q-API-484](#q-api-484--a-badge-is-rendered-once-kept-in-a-row-and-in-each-replicas-memory)): nothing is
   rendered and, in the steady state, nothing is read. The decision is the request's index in memory; the kept pictures are the replica's
   cache (`status_badge`, 4,096 addresses, safety TTL 10 minutes), which the change area `status_badge` empties; after a change the next
-  request reads its address's one row of `status_badge` (migration 00170). An address's first request reads the package as the anonymous
-  reads answer it (28 statements measured for an npm package), keeps its three pictures in the row, and every later request of it is
-  served from memory. A name that names nothing (5 statements measured) keeps no row: the replica keeps the refusal for as long as its
-  **not found** is fresh (`max-age=60`), in a cache of its own (`status_badge_refusal`, 16,384 addresses, emptied by `status_badge` too),
+  request reads its address's one row of `status_badge` (migrations 00170 and 00354), keyed by the repository, the SHA-256 of the subject
+  (the package's name, or `/` and a file's path) and the version, so a file has its badge whatever the length of its path
+  ([Q-API-650](#q-api-650--a-badges-row-is-keyed-by-the-hash-of-its-subject)). An address's first request reads the package as the
+  anonymous reads answer it (29 statements measured for an npm package, 5 for a generic file), keeps its three pictures in the row, and
+  every later request of it is served from memory. A name that names nothing (5 statements measured) keeps no row: the replica keeps the
+  refusal for as long as its **not found** is fresh (`max-age=60`), in a cache of its own (`status_badge_refusal`, 16,384 addresses, emptied by `status_badge` too),
   so a walk of unknown names costs each name once per replica and minute and pushes no kept picture out. That cache keeps the SHA-256 of
   an address and not its text, so its memory does not grow with what a caller sends
   ([Q-API-633](#q-api-633--a-replica-keeps-a-refused-badge-address-by-its-hash)). While read-only maintenance mode
@@ -3400,9 +3402,12 @@ Acceptance criteria:
   unchanged one not written, a failed read left.
 - Integration (area `querybudget`, [badge_test.go](../../test/integration/querybudget/badge_test.go),
   `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow`, about 5 s with the world's set-up, one npm package of a few hundred
-  bytes): the first request answers the picture, three more cost no statement, an unknown name and a private package with a token answer
-  the same bytes and tag, the unknown name asked twice more costs no statement, and after the job rewrote the row the next request reads
-  one statement.
+  bytes, two files of five bytes): the first request answers the picture, three more cost no statement, an unknown name and a private
+  package with a token answer the same bytes and tag, the unknown name asked twice more costs no statement, and after the job rewrote
+  the row the next request reads one statement. The same holds for a public file at a path of 4,096 bytes and, but for the job, at one of 1,200 bytes that does not
+  compress: its badge, one row, no statement for the second request. Through the store alone, a subject of `/` and
+  `repository.MaxPathBytes` bytes that do not compress is kept, read, rewritten and deleted, and one that differs in its last byte keeps
+  its own row.
 - Integration (area `bastion`, inside `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`'s malware mark, about
   0.1 s): the Bastion's malware badge of the world's npm package is the picture of **Checked** under today's set, `cross-origin`.
 - Vitest ([status-badges.spec.ts](../../web/src/app/views/packages/status-badges.spec.ts), milliseconds): the addresses at both doors,
@@ -35696,7 +35701,7 @@ Status: **Decided by the development agent** on 2026-12-01; it stands until the 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Rows for the addresses asked for: the first request reads live and keeps the three pictures; a job rewrites a row whose states moved; each replica keeps the rows in memory, emptied by a change area (chosen) | Table `status_badge`, job `status-badges`, cache `status_badge` | A request renders nothing and reads nothing in the steady state, one row after a change; the job's work grows with the badges in use, not with the public packages | An address's first request reads live (28 statements for an npm package); a pinned version is one more row |
+| (a) Rows for the addresses asked for: the first request reads live and keeps the three pictures; a job rewrites a row whose states moved; each replica keeps the rows in memory, emptied by a change area (chosen) | Table `status_badge`, job `status-badges`, cache `status_badge` | A request renders nothing and reads nothing in the steady state, one row after a change; the job's work grows with the badges in use, not with the public packages | An address's first request reads live (29 statements for an npm package); a pinned version is one more row |
 | (b) A row for every public package's newest version, written by the job | No live read but for a pinned version | An unknown name costs one indexed read | The job reads every public package after every change, though few have a badge |
 | (c) Render per request from the anonymous reads | Nothing kept | Simple | The cost the owner ruled out |
 
@@ -45172,7 +45177,41 @@ to the length of a request's header.
 | (c) The entries are weighed by their bytes | An existing mechanism | A few long addresses push the other refusals out, and a walk of names costs its reads again |
 
 **Choice:** (a). A full cache of 16,384 refusals measured 3.3 MB. The pictures' cache keeps its addresses as text, since each names something
-public, in strings of their own and not as parts of the request. **Applied in the spec:** R-API-087.
+public, in strings of their own and not as parts of the request. The row of a picture is keyed by a hash too
+([Q-API-650](#q-api-650--a-badges-row-is-keyed-by-the-hash-of-its-subject)). **Applied in the spec:** R-API-087.
+
+### Q-API-650 · A badge's row is keyed by the hash of its subject
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-BADGEPATH-1) — selected from the options below; it stands until
+the owner objects. Built: migration 00354 and [status_badges.sql](../../internal/meta/postgres/queries/status_badges.sql). Test:
+`TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow` (integration `querybudget`).
+
+Context: the row's subject, `/` and a file's path, was bounded at 1,024 characters, while a path may have 4,096 bytes (R-API-004). The
+badge of a public file with a longer path answered `500`, and since nothing was kept, every request of it read live [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Raise the bound; the key stays the text | One constraint | The key's index takes about 2,700 bytes that do not compress [V]; that no stored path reaches it rests on a lower limit of the item store's own index, not on this table |
+| (b) Key the row by the SHA-256 of its subject and raise the bound (chosen) | The key is 32 bytes whatever the path holds; the same statements per request as (a); a replica keeps a refused address so already (Q-API-633) | A column and a new key; every kept row is read live once more after the upgrade |
+| (c) Answer such a file live and keep nothing | No change of the schema | Every request of it is a live read, and the owner asked for pictures that cost little to serve |
+| (d) Refuse a long path | Cheapest per request | No badge for files Quader stores and serves; **not found** is untrue of a public file |
+
+**Choice:** (b). The statements compute the hash from the subject they are given, so it cannot differ from the text beside it, which stays
+because the job reads the address from it. **Applied in the spec:** R-API-087.
+
+### Q-API-651 · A badge's row takes the longest subject a path allows
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-BADGEPATH-1) — selected from the options below; it stands until
+the owner objects. Built and tested with Q-API-650.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `/` and the path rule's 4,096 bytes, counted in bytes as the rule counts (chosen) | One figure, the rule's own; the test writes a subject of `1 + repository.MaxPathBytes` bytes, so a path rule raised later fails a test and not a request | The number stands in SQL and in Go |
+| (b) No bound | The row refuses nothing the item store names | Nothing of its own bounds a row's size |
+| (c) Keep 1,024 characters | Nothing to change | Is the fault |
+
+**Choice:** (a). The longest package names are Maven's, a file's folders joined, and so shorter than a path. The version's
+bound (256 characters) stays. **Applied in the spec:** R-API-087.
 
 ### Q-API-634 · A value inside a string of a snippet is plain or refused
 

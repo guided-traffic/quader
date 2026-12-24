@@ -20,8 +20,8 @@ import (
 	badgestore "github.com/guided-traffic/quader/internal/statusbadge/store"
 )
 
-// The status badges of public packages (api-and-ui.md R-API-087): the store of the kept pictures (00170), the replica's cache of them
-// where the management API is served, and where jobs are claimed the job status-badges that keeps them current and its trigger.
+// The status badges of public packages (api-and-ui.md R-API-087): the store of the kept pictures (00170, 00354), the replica's cache
+// of them where the management API is served, and where jobs are claimed the job status-badges that keeps them current and its trigger.
 
 // AreaStatusBadges is the status badges' store, cache, job and trigger.
 const AreaStatusBadges Area = "status-badges"

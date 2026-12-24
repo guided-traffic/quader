@@ -5386,3 +5386,14 @@ development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/formattest` | one subtest of the kit's own test, check 8 | under 0.01 s | strings | none measurable |
 
 A format adds one `sh`, about 25 ms, per shell install template; the 25 formats of today are in the figure.
+
+## 214. What the badge of a file with a long path adds (SRF-BADGEPATH-1, 2026-12-24)
+
+A kept badge's row is keyed by the hash of its subject (api-and-ui.md Q-API-650, Q-API-651). Measured on the development machine
+(`darwin/arm64`) at a load of 80 [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `querybudget` | in `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow`: two uploads and four badge requests, one row after the job, two rows of the longest subject through the store | 0.8 s, one request, 0.1 s | two files of five bytes, two subjects of 4,097 bytes | 0.9 s in the shard of `querybudget` |
+
+With 25 formats nothing grows: a row's key is the same for every format.

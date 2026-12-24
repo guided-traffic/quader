@@ -30,7 +30,7 @@ cross-origin`) and a script of any page may read its document (`Access-Control-A
    ├─ replica's cache (status_badge) ──hit──▶ 200, no statement
    ├─ replica's refusals (status_badge_refusal, a minute) ──hit──▶ 200 "not found", no statement
    ├─ its row of status_badge ──found──▶ 200, one statement
-   └─ the address's first request: the live read (28 statements for an npm package, 5 for a name that names nothing)
+   └─ the address's first request: the live read (29 statements for an npm package, 5 for a generic file or an unknown name)
         ├─ names nothing ──▶ keep the refusal a minute ──▶ 200 "not found"
         ├─ read-only maintenance ──▶ 200, kept nowhere
         └─ keep the row ──▶ 200
@@ -58,7 +58,7 @@ badge tells nothing its pages do not.
 ### H-2491 · An address's first request reads the package live, and an unknown name once a minute per replica
 
 Component: `keptBadge` (R-API-087). Subject: any anonymous caller. Live, narrowed by the status badges' package 2. An address that no one
-asked before is read as the anonymous reads answer it, 28 statements for an npm package, once. A name that names nothing public costs 5
+asked before is read as the anonymous reads answer it, 29 statements for an npm package, once. A name that names nothing public costs 5
 statements and keeps no row; each replica keeps its refusal for the minute its **not found** is fresh, in a cache of 16,384 addresses apart
 from the kept pictures, each by its hash (Q-API-633): about 3.3 MB however long the addresses are. So a walk costs each name once per
 replica and minute and pushes no picture out. What bounds it: the class `api_anonymous` per client address. What makes it real: a caller
@@ -67,9 +67,10 @@ minute.
 
 ### H-2492 · The kept rows grow with the addresses asked for
 
-Component: the table `status_badge` (00170). Subject: the database's size. Live. Every pinned version anyone asks for of a public package keeps
-a row of about 8 KB until it names nothing public any more; nothing evicts a row because no one asks for it. A name that names nothing keeps
-none, nor does a first request during read-only maintenance mode. Bounded by the public packages' versions times one. What makes it real: a
+Component: the table `status_badge` (00170, 00354). Subject: the database's size. Live. Every pinned version anyone asks for of a public
+package, and every public file asked for, keeps a row of about 8 KB and its subject of up to 4,097 bytes until it names nothing public any
+more; nothing evicts a row because no one asks for it. A name that names nothing keeps none, nor does a first request during read-only
+maintenance mode. Bounded by the public packages' versions and the public files. What makes it real: a
 caller that walks every version of a large public repository.
 
 ### H-2493 · A badge shows a state up to five minutes old, and a change the job does not hear up to an hour
@@ -125,10 +126,3 @@ Component: `addBadges` and the snippet's main host (`RepositoryDestinations.main
 Dormant: live only where endpoints' anonymous gates or exposure rules differ. The member is decided for the anonymous caller of the
 endpoint the page is read through; a snippet without a Bastion names the public base URL, which may be another endpoint, where the badge
 may read **not found**. What makes it real: a page read on an internal endpoint that admits anonymous reads the default one refuses.
-
-### H-5031 · A public file with a path over 1,023 characters has no badge
-
-Component: the table `status_badge` (00170), whose `subject` holds 1,024 characters, `/` and the path. Subject: a public file of a generic
-repository whose path is longer; a path may have 4,096 bytes. Live. Its badge answers `500`: the live read finds the file and the row is
-refused, so nothing is kept and each request reads live again, bounded by the class `api_anonymous`. A long path that names nothing is
-**not found** as any other. What makes it real: a badge asked for of such a file.

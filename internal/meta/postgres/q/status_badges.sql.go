@@ -12,7 +12,8 @@ import (
 
 const deleteStatusBadge = `-- name: DeleteStatusBadge :execrows
 DELETE FROM status_badge
- WHERE repository_id = $1::bigint AND subject = $2::text AND version = $3::text
+ WHERE repository_id = $1::bigint
+   AND subject_sha256 = sha256(convert_to($2::text, 'UTF8')) AND version = $3::text
 `
 
 type DeleteStatusBadgeParams struct {
@@ -30,9 +31,10 @@ func (q *Queries) DeleteStatusBadge(ctx context.Context, arg DeleteStatusBadgePa
 }
 
 const insertStatusBadge = `-- name: InsertStatusBadge :exec
-INSERT INTO status_badge (repository_id, subject, version, fingerprint, pictures)
-VALUES ($1::bigint, $2::text, $3::text, $4::text, $5::jsonb)
-ON CONFLICT (repository_id, subject, version) DO NOTHING
+INSERT INTO status_badge (repository_id, subject, subject_sha256, version, fingerprint, pictures)
+VALUES ($1::bigint, $2::text, sha256(convert_to($2::text, 'UTF8')),
+        $3::text, $4::text, $5::jsonb)
+ON CONFLICT (repository_id, subject_sha256, version) DO NOTHING
 `
 
 type InsertStatusBadgeParams struct {
@@ -59,7 +61,8 @@ const statusBadge = `-- name: StatusBadge :many
 
 SELECT pictures::text AS pictures
   FROM status_badge
- WHERE repository_id = $1::bigint AND subject = $2::text AND version = $3::text
+ WHERE repository_id = $1::bigint
+   AND subject_sha256 = sha256(convert_to($2::text, 'UTF8')) AND version = $3::text
 `
 
 type StatusBadgeParams struct {
@@ -68,8 +71,9 @@ type StatusBadgeParams struct {
 	Version      string
 }
 
-// The kept status badges (api-and-ui.md R-API-087, 00170): a request reads one row by its key; the address's first request writes it,
-// the job status-badges keeps the rows current and deletes the ones that name nothing public any more.
+// The kept status badges (api-and-ui.md R-API-087, 00170, 00354): a request reads one row by its key; the address's first request writes
+// it, the job status-badges keeps the rows current and deletes the ones that name nothing public any more. A row is keyed by the SHA-256
+// of its subject, which each statement computes from the subject it is given (Q-API-650).
 func (q *Queries) StatusBadge(ctx context.Context, arg StatusBadgeParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, statusBadge, arg.RepositoryID, arg.Subject, arg.Version)
 	if err != nil {
@@ -150,7 +154,8 @@ func (q *Queries) StatusBadgesHeld(ctx context.Context) (bool, error) {
 const updateStatusBadge = `-- name: UpdateStatusBadge :execrows
 UPDATE status_badge
    SET fingerprint = $1::text, pictures = $2::jsonb, updated_at = now()
- WHERE repository_id = $3::bigint AND subject = $4::text AND version = $5::text
+ WHERE repository_id = $3::bigint
+   AND subject_sha256 = sha256(convert_to($4::text, 'UTF8')) AND version = $5::text
 `
 
 type UpdateStatusBadgeParams struct {

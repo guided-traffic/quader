@@ -1,7 +1,8 @@
-// Package store keeps the status badges of the main installation (api-and-ui.md R-API-087, migration 00170): per address (a
-// repository, a package or a file, a version or the newest), the three rendered pictures, so that a request renders nothing and reads
-// at most one row. The address's first request writes its row; the job status-badges keeps the rows current and deletes those that
-// name nothing public any more, and announces each of its writes in the change area status_badge.
+// Package store keeps the status badges of the main installation (api-and-ui.md R-API-087, migrations 00170 and 00354): per
+// address (a repository, a package or a file, a version or the newest), the three rendered pictures, so that a request renders nothing
+// and reads at most one row. The database keys a row by the SHA-256 of its subject, so no path is too long to keep (Q-API-650). The
+// address's first request writes its row; the job status-badges keeps the rows current and deletes those that name nothing public any
+// more, and announces each of its writes in the change area status_badge.
 package store
 
 import (
@@ -66,7 +67,7 @@ func (s *Store) in(ctx context.Context, fn func(qs *q.Queries, tx meta.Tx) error
 	})
 }
 
-// Get reads an address's pictures, one primary-key read; false when none is kept.
+// Get reads an address's pictures, one read by the primary key, which holds the subject's hash; false when none is kept.
 func (s *Store) Get(ctx context.Context, k Key) (Pictures, bool, error) {
 	var raw []string
 	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) (err error) {

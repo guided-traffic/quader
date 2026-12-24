@@ -3022,12 +3022,13 @@ type SigningWork struct {
 }
 
 type StatusBadge struct {
-	RepositoryID int64
-	Subject      string
-	Version      string
-	Fingerprint  string
-	Pictures     json.RawMessage
-	UpdatedAt    pgtype.Timestamptz
+	RepositoryID  int64
+	Subject       string
+	Version       string
+	Fingerprint   string
+	Pictures      json.RawMessage
+	UpdatedAt     pgtype.Timestamptz
+	SubjectSha256 []byte
 }
 
 type StorageConnection struct {

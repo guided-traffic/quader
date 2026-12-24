@@ -36,7 +36,7 @@ flowchart LR
 | [internal/statusbadge/looks.json](../../internal/statusbadge/looks.json) | The labels, the grade's words, every malware and signature state's words, glyph and tone; edited by hand, held to the web by tests, but for the malware scan's words, which keep the approved sheet's short ones beside the label that names the subject (the web's mark names it itself, Q-UI-1708) |
 | [internal/statusbadge/drawing.json](../../internal/statusbadge/drawing.json) | Generated: the wall, the crest, its gradients and rim, the colours, the letters and the glyph outlines |
 | [internal/statusbadge/verdana.json](../../internal/statusbadge/verdana.json) | Generated once with `--verdana <Verdana.ttf>`: the advance widths of the badge's characters |
-| [internal/statusbadge/store/store.go](../../internal/statusbadge/store/store.go) | The table `status_badge` (00170): one row per address, its three pictures and the fingerprint of its states. Its rows go with their repository (the key cascades), and the purge of a retired repository of the project `upstream` deletes them with the content (00171, R-REPO-067) |
+| [internal/statusbadge/store/store.go](../../internal/statusbadge/store/store.go) | The table `status_badge` (00170, 00354): one row per address, its three pictures and the fingerprint of its states, keyed by the repository, the SHA-256 of the subject, which the statements compute, and the version ([Q-API-650](../spec/api-and-ui.md#q-api-650--a-badges-row-is-keyed-by-the-hash-of-its-subject)). Its rows go with their repository (the key cascades), and the purge of a retired repository of the project `upstream` deletes them with the content (00171, R-REPO-067) |
 | [internal/api/v1/status_badges_api.go](../../internal/api/v1/status_badges_api.go) | The address: the decision in memory, the cache, the kept refusals (by the address's hash, `refusalKey`), the row, the first request's live read (no row in read-only maintenance); the job's live read (`WithBadgeSink`); the version answer's member `badge`, the same decision for the anonymous caller (`addBadges`) |
 | [internal/statusbadge/answer.go](../../internal/statusbadge/answer.go) | How long an answer is fresh at both doors (`CacheControl`, `NotFoundFor`) |
 | [internal/bastion/gui/badges.go](../../internal/bastion/gui/badges.go) | A Bastion's address: the states from the catalogue's index entry, a version's documents or a file's description, kept until the next round; the stale replica's withheld green (`badgeVouched`) |
@@ -83,8 +83,8 @@ until looks.json follows.
 | `internal/auth` `TestR_AUTH_037_AnonymousAccess/R-API-087…`, `internal/app` `TestR_API_087_TheJobWritesOnlyWhatMoved`, `TestR_BAS_105_AFindingChangeStartsTheBuilder` | unit | milliseconds | none |
 | `status-badge-looks.spec.ts`, `malware-age.spec.ts` | Vitest | under a second | the tables |
 | `status-badges.spec.ts`, `status-badge-menu.spec.ts` | Vitest | about 0.2 s | the fakes' repositories |
-| `querybudget` `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow` | integration | about 5 s | one npm package |
+| `querybudget` `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow` | integration | about 5 s | one npm package, two files of five bytes at paths of 4,096 and 1,200 bytes, two rows of the longest subject |
 | `bastion` `TestR_BAS_109_…`, one badge in its malware mark | integration | about 0.1 s | the walk's package |
 
 A request served from a replica's memory measured 21 µs, 22 KB and 116 allocations in the unit fixture (a ping 3.7 µs, 41 allocations);
-the first request of an address 28 statements, of a name that names nothing 5 (npm, integration).
+the first request of an address 29 statements (npm), of a generic file 5, of a name that names nothing 5 (integration).
