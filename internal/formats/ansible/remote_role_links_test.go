@@ -35,3 +35,23 @@ func TestR_ANS_010_ARoleArchiveHoldsALinkInsideTheRolesDirectory(t *testing.T) {
 		t.Errorf("a link that leaves the role's directory: %v", err)
 	}
 }
+
+// R-ANS-020: a role archive starts as GitHub serves it, with the PAX global header of `git archive`; one whose global header holds another
+// record is refused by that record. Unit, two archives below 1 KiB, milliseconds.
+func TestR_ANS_020_ARoleArchiveStartsWithTheGlobalHeaderOfGitArchive(t *testing.T) {
+	const top = "geerlingguy-ansible-role-docker-7.4.1"
+	check := func(records map[string]string) error {
+		return checkRoleArchive(context.Background(), bytes.NewReader(collectiontest.Pack([]collectiontest.Entry{
+			{Name: "pax_global_header", Global: records},
+			{Name: top, Dir: true},
+			{Name: top + "/tasks/main.yml", Body: []byte("- name: x\n")},
+			{Name: top + "/tasks/alias.yml", Type: tar.TypeSymlink, Link: "main.yml"},
+		})), untrusted.DefaultLimits(), "role/16 1.0.0")
+	}
+	if err := check(map[string]string{"comment": strings.Repeat("0a", 20)}); err != nil {
+		t.Errorf("as git archive writes it: %v", err)
+	}
+	if err := check(map[string]string{"path": top + "/x"}); errs.KindOf(err) != errs.UpstreamFailed || !strings.Contains(err.Error(), `the record "path"`) {
+		t.Errorf("a global header with a path: %v, want upstream_failed that names the record", err)
+	}
+}

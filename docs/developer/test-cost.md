@@ -4986,3 +4986,18 @@ development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/pub` | `TestR_PUB_016_AnArchiveIsItsPathsVersionByPubsEquality` (15 rows), `TestR_PUB_016_AVersionIsRecordedAsItsListingSpellsIt` | 0.01 s each | 16 archives of a few hundred bytes | none measurable |
 
 The read of nine such archives of pub.dev was a measurement, run once; nothing of it is kept. With 25 formats nothing grows.
+
+## 184. What the rule for a PAX global header adds (SRF-TARGLOBAL-1, 2026-12-24)
+
+The shared tar reader passes over a PAX global header only as `git archive` writes it (architecture.md Q-ARCH-1599), and a role archive may
+start with it (formats/ansible.md Q-ANS-179). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_OnlyTheGlobalHeaderOfGitArchiveIsPassedOver` (16 archives) | under 0.01 s | archives below 4 KiB | none measurable |
+| Unit, `internal/formats/ansible` | `TestR_ANS_020_ARoleArchiveStartsWithTheGlobalHeaderOfGitArchive` | under 0.01 s | two archives below 1 KiB | none measurable |
+| Unit, `internal/formats/pypi/dist`, `internal/formats/terraform` | two rows in the tests of what is read and refused; one archive in the test of a forge's archive | under 0.01 s each | archives below 1 KiB | none measurable |
+| Integration `ansibleremote`, e2e `ansible` | no new case: the test upstream's role archives have the header | none | 1 KiB more in each before compression | none measurable |
+
+The reads of real archives were measurements, run once; nothing of them is kept. With 25 formats nothing grows; a format that takes the option
+adds a row to its own refusal table.

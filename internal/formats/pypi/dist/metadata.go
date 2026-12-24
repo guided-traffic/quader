@@ -149,7 +149,8 @@ func readZip(ctx context.Context, ra io.ReaderAt, size int64, f File, l untruste
 }
 
 // readTar reads a tar.gz source distribution to its end: its one `{dir}/PKG-INFO` is kept, and every entry is held to the archive's
-// rules, so that an archive with a second PKG-INFO or an entry outside it is refused wherever that entry lies.
+// rules, so that an archive with a second PKG-INFO or an entry outside it is refused wherever that entry lies. It may start with the PAX
+// global header of `git archive`, the commit in its comment; any other global header is refused (Q-ARCH-1599).
 func readTar(ctx context.Context, r io.Reader, l untrusted.Limits) ([]byte, error) {
 	t := untrusted.NewTarGz(ctx, r, l, untrusted.ContainedSymlinks(), untrusted.GlobalHeaders(),
 		untrusted.ReservedNames(reserved(Sdist)))

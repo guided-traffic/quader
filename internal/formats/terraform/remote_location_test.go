@@ -1,6 +1,7 @@
 package terraform
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"encoding/hex"
@@ -356,8 +357,8 @@ func TestR_TF_017_AZipArchiveOfAnHTTPSLocationIsChecked(t *testing.T) {
 
 // TestR_TF_017_AForgesTarGzArchiveOfAnHTTPSLocationIsStored: the archive a forge answers for a tag (`git archive`, as GitLab writes it)
 // starts with a PAX global header that names the commit; go-getter passes it over, so it is stored as it arrives, with the location's
-// subdirectory recorded (Q-TF-99), and a global header in an archive of the uploads stays refused (R-TF-004). Microseconds; one archive
-// of five entries, under 1 KiB.
+// subdirectory recorded (Q-TF-99). A global header in an archive of the uploads stays refused (R-TF-004), and so does one that holds
+// another record than the comment. Microseconds; two archives under 1 KiB.
 func TestR_TF_017_AForgesTarGzArchiveOfAnHTTPSLocationIsStored(t *testing.T) {
 	ctx := context.Background()
 	top := "terraform-aws-network-" + moduleCommit
@@ -374,5 +375,12 @@ func TestR_TF_017_AForgesTarGzArchiveOfAnHTTPSLocationIsStored(t *testing.T) {
 	}
 	if _, err := tarNames(ctx, bytes.NewReader(githubArchive()), Format{}.Descriptor().Limits, nil); err == nil {
 		t.Errorf("an uploaded archive with a global header: %v, want it refused", err)
+	}
+	other := tarGzRaw(
+		tar.Header{Name: "pax_global_header", Typeflag: tar.TypeXGlobalHeader, PAXRecords: map[string]string{"path": top + "/x.tf"}},
+		tar.Header{Name: top + "/main.tf", Typeflag: tar.TypeReg, Mode: 0o664},
+	)
+	if _, err := (remoteAdapter{}).InspectFill(ctx, fillContext(h), path, formattest.Spool(other)); errs.KindOf(err) != errs.UpstreamFailed {
+		t.Errorf("a global header that holds a path: %v, want 502", err)
 	}
 }

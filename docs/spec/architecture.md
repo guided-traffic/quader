@@ -7788,7 +7788,9 @@ Priority: **MVP** · Covers: quader-only
   and the number of values to the JSON bounds and every declared length to what is left of the
   document, then a cursor; `MsgpackWriter` writes the shortest encodings,
   [formats/conda.md](formats/conda.md) Q-CONDA-29), `NewTarGz` and `NewZip` (entry count, declared and read bytes, ratio, duplicate
-  names, links; for a tar only zeros after its end, held to the ratio of an entry, Q-ARCH-1395; for zip one reading of the central
+  names, links; for a tar only zeros after its end, held to the ratio of an entry, Q-ARCH-1395, and a PAX global header only for a
+  format that asks and only as `git archive` writes it,
+  [Q-ARCH-1599](#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it); for zip one reading of the central
   directory, below, and its names against those of the local headers;
   a tar compressed with Zstandard or bzip2 instead of gzip is read under the same rules,
   [formats/conda.md](formats/conda.md) R-CONDA-004, and so is one compressed with xz, its checks, index and footer verified
@@ -20950,6 +20952,50 @@ guard of 1 GiB:
 **Applied in the spec:** R-ARCH-028, [formats/conda.md](formats/conda.md) R-CONDA-004, [malware-scanning.md](malware-scanning.md) R-MAL-007,
 [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-036.
 
+### Q-ARCH-1599 · A PAX global header is passed over only as git archive writes it
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-TARGLOBAL-1) — selected from the options below; it stands until the
+owner objects. Built: `GlobalHeaders` of [tar.go](../../internal/formats/untrusted/tar.go). Test:
+`TestR_ARCH_028_OnlyTheGlobalHeaderOfGitArchiveIsPassedOver` (unit, milliseconds).
+
+Context: a forge's archive of a tag starts with a PAX global header (type `g`) that holds the commit as its comment. The option, made for it
+([formats/terraform.md](formats/terraform.md) Q-TF-65), passed over every global header at any place and read none of its records. Another
+unpacker may apply the records to the entries after it, or apply an extension header that stands before it and that Quader's reader drops.
+
+| The global header | Answer, for a format that asks |
+|---|---|
+| The archive's first header, the one record `comment`, at most 512 bytes of records | Passed over, counted as an entry |
+| Any other record (`path`, `linkpath`, `size`, `mtime`, `uid`, `GNU.sparse.*`, a vendor's) | Refused: `the PAX global header holds the record "path"` |
+| No record, or more than 512 bytes | Refused |
+| A second one, one after an entry, one behind an extension header | Refused: `a PAX global header is not the first header of the archive` |
+
+*Which global header is passed over*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The one above (chosen) | Every real one has this form, and every unpacker reads such an archive alike | Refuses a time, which `git archive` writes only for a commit dated after the year 2242 |
+| (b) Refuse other records only, at any place | The smallest change | An extension header before it still names the next file for another unpacker |
+| (c) Also records that change no name, size or link | Admits the time | A list to keep true for every unpacker; no real archive holds one |
+| (d) Hold the comment to a commit's 40 or 64 digits | The narrowest | Protects nothing: nobody acts on the value |
+| (e) Leave the option as it is | Nothing to build | Quader checks another archive than a client unpacks |
+
+*For which formats*
+
+| Option | For | Against |
+|---|---|---|
+| (a) One rule for every reader with the option: Ansible roles, PyPI source distributions, Terraform's archives (chosen) | One rule in one place; costs none of them a real package | An archive some tool wrote with another record is refused; none was found |
+| (b) A second, strict option for roles | No other format changes | The loose one has no archive that needs it |
+| (c) Write a role's archive anew as it arrives | Whatever the headers say, both read the same | Has to carry links and modes; a PyPI file cannot be written anew, its index names its digest |
+
+**Choice:** (a) and (a). A format without the option refuses every global header, as before. With exactly one record the place is exact: the
+header and its records are the archive's first two blocks, so a block before them shows in the bytes read.
+
+Measured on 2026-12-24 [V], from the public registries: the newest version of 98 of the 100 most used Ansible roles, 98 accepted (before: 0);
+300 Terraform modules, none refused for its global header; 738 source distributions, none starts with one.
+
+**Applied in the spec:** R-ARCH-028; [formats/ansible.md](formats/ansible.md) R-ANS-020; [formats/pypi.md](formats/pypi.md) R-PYPI-005;
+[formats/terraform.md](formats/terraform.md) R-TF-017.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
@@ -20976,6 +21022,16 @@ written through them ([Q-ARCH-1597](#q-arch-1597--an-archive-holds-no-entry-a-cl
 
 What makes it real: a publisher who may deploy the package, or an upstream, crafts such an archive, and a later step reads the link on the
 machine that unpacked it.
+
+### H-5005 · Two extension headers before one entry are read as Go reads them
+
+Component: the tar readers of R-ARCH-028. Subject: every format whose packages are tar archives.
+
+Live today on every upload and every fill of these. Go's `archive/tar` keeps the last of two extension headers of one kind before an entry;
+another unpacker may keep the first or apply both, and then names the file otherwise than Quader checked it. No real package read on
+2026-12-24 holds two.
+
+What makes it real: a publisher who may deploy the package, or an upstream, crafts such an archive.
 
 ### H-2 · The upload spool is not encrypted by Quader
 

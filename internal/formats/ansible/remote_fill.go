@@ -253,11 +253,12 @@ func boundCrossed(of, detail string, cause error) error {
 // checkRoleArchive reads the role archive named of to its end within the bounds of R-ANS-031, the compression ratio held over the whole
 // archive (Q-ANS-176): a gzip-compressed tar archive without a hard link, a duplicate name, a bomb or data after its end. A symbolic link
 // is admitted when its target stays inside the role's directory, the first segment of its name, which is the check ansible-galaxy role
-// install makes before it extracts one (Q-ANS-91); the link is not followed.
+// install makes before it extracts one (Q-ANS-91); the link is not followed. The PAX global header with the commit, with which every archive
+// GitHub serves starts, is passed over, and any other is refused (Q-ANS-179).
 func checkRoleArchive(ctx context.Context, body io.Reader, lim untrusted.Limits, of string) error {
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
-	tr := untrusted.NewTarGz(ctx, body, lim, untrusted.ContainedSymlinks(), untrusted.PassBounds(0, 0))
+	tr := untrusted.NewTarGz(ctx, body, lim, untrusted.ContainedSymlinks(), untrusted.GlobalHeaders(), untrusted.PassBounds(0, 0))
 	refused := func(err error) error {
 		if e, ok := errs.As(err); ok && e.Kind == errs.TooLarge {
 			return boundCrossed(of, e.Detail, err)

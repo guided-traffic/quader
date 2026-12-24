@@ -231,11 +231,18 @@ func marshalIndent(v any) ([]byte, error) {
 	return json.MarshalIndent(v, "", "    ")
 }
 
-// RoleSpec describes a role archive as GitHub serves a tag: one directory "<repo>-<tag>" with the role below it.
+// RoleSpec describes a role archive as GitHub serves a tag: the PAX global header of `git archive` with the commit, then one directory
+// "<repo>-<tag>" with the role below it.
 type RoleSpec struct {
 	User string
 	Repo string
 	Tag  string
+}
+
+// commit is the commit a tag of the role names: 40 hex digits made of the spec.
+func (s RoleSpec) commit() string {
+	sum := sha256.Sum256([]byte(s.User + "/" + s.Repo + "@" + s.Tag))
+	return hex.EncodeToString(sum[:20])
 }
 
 // Role builds the archive of a role tag.
@@ -257,6 +264,11 @@ func Role(s RoleSpec) ([]byte, error) {
 	var buf bytes.Buffer
 	zw := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(zw)
+	if err := tw.WriteHeader(&tar.Header{
+		Name: "pax_global_header", Typeflag: tar.TypeXGlobalHeader, Format: tar.FormatPAX, PAXRecords: map[string]string{"comment": s.commit()},
+	}); err != nil {
+		return nil, err
+	}
 	for _, f := range members {
 		h := &tar.Header{Name: f.name, ModTime: ModTime, Uname: "root", Gname: "root", Format: tar.FormatUSTAR}
 		if f.dir {

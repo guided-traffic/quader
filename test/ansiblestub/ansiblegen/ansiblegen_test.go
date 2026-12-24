@@ -138,6 +138,13 @@ func TestRoleArchiveLayout(t *testing.T) {
 	if !bytes.Equal(b, again) {
 		t.Fatal("two builds of one role differ")
 	}
+	zr, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h, err := tar.NewReader(zr).Next(); err != nil || h.Typeflag != tar.TypeXGlobalHeader || len(h.PAXRecords) != 1 || len(h.PAXRecords["comment"]) != 40 {
+		t.Fatalf("first header %+v %v, want the global header with the commit GitHub writes", h, err)
+	}
 	names, _ := readTarGz(t, b)
 	want := map[string]bool{"ansible-role-pip-2.0.0/": true, "ansible-role-pip-2.0.0/meta/main.yml": true, "ansible-role-pip-2.0.0/tasks/main.yml": true}
 	for _, n := range names {

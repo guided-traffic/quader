@@ -76,7 +76,7 @@ A role is not an archive the Galaxy stores: each version names a `download_url`,
 - **The path is built from the document's own id.** The archive path `roles/<id>/<ref>.tar.gz` is mapped only by the version page of the same
   `<id>`, so a document of one role cannot map another role's archive.
 - **No digest.** The upstream announces none, so nothing is verified except that the archive is a gzip-compressed tar archive within the bounds of
-  R-ANS-031 (no link that leaves the role, no duplicate name, no bomb, no data after its end) and within `ansible.role_archive_max_bytes` (the declared length and the
+  R-ANS-031 (no link that leaves the role, no duplicate name, no PAX global header but the one `git archive` writes, no bomb, no data after its end) and within `ansible.role_archive_max_bytes` (the declared length and the
   bytes read). Under `integrity.checksumPolicy: require` the archive is refused with 502 `upstream_digest_missing` ([H-840](../spec/formats/ansible.md#h-840--a-role-archive-has-no-announced-digest-and-the-source-is-not-byte-stable)).
   An archive past a bound is refused in Quader's name, `upstream_item_too_large`, as a collection's is ([Q-ANS-178](../spec/formats/ansible.md#q-ans-178--a-bound-an-upstreams-archive-crosses-is-named-as-quaders)).
 - **The credentials.** The client downloads a role archive without the token header and sends `~/.netrc` instead; the role archive route accepts Basic
@@ -142,15 +142,6 @@ titled by its owner and name with a line that names `role/<id>` ([Q-ANS-169](../
 What stays: a pattern or a rule by owner (`geerlingguy.*`) cannot be written, and a role search or a lookup of a virtual repository is the
 answer of its first member with a role left, whose own rules and the caller's read of it decide each role; the virtual repository's own
 patterns do not see a role.
-
-### H-4996 · A role archive GitHub wrote is refused for its first entry
-
-Stage: `checkRoleArchive` ([remote_fill.go](../../internal/formats/ansible/remote_fill.go)), the fill of a role archive.
-
-Live today. `git archive` writes a PAX global header with the commit first, and the reader refuses an entry of that type, so `ansible-galaxy role
-install` through a remote of the public Galaxy fails with `upstream_failed`. Measured on 2026-12-24: 17 of the 17 most used roles that have a
-version, and five installs with ansible-core 2.21.7. The test upstream's role archives have no such header. The Terraform and PyPI readers pass
-the header over (`untrusted.GlobalHeaders`).
 
 ### H-857 · A republished version whose archive was evicted is trusted at its new digest
 

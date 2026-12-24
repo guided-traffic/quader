@@ -882,7 +882,8 @@ serves the three role operations of the client, in the `v1` shape:
   rule. The archive is stored under the path and served from it ever after; it is bounded by `ansible.role_archive_max_bytes` (default
   256 MiB). The upstream announces **no digest** for it, so nothing is verified except that it is a gzip-compressed tar archive within
   the limits of R-ANS-031, its compression ratio held as a collection's (Q-ANS-176), and that the identity of nothing is claimed ([H-840](#h-840--a-role-archive-has-no-announced-digest-and-the-source-is-not-byte-stable)); under `integrity.checksumPolicy: require` the archive is
-  refused with 502 `upstream_digest_missing`, as the policy says.
+  refused with 502 `upstream_digest_missing`, as the policy says. The PAX global header with the commit, with which GitHub's archives start,
+  is passed over; any other is refused with 502 `upstream_failed` ([Q-ANS-179](#q-ans-179--a-role-archive-may-start-with-the-global-header-of-git-archive)).
 - **Names** ([Q-ANS-36](#q-ans-36--a-role-is-a-package-of-the-cores-name-machinery-named-role-and-its-id)). A role document has no `<ns>.<name>` package. The version pages and the archives of a role are classified as
   metadata and artifacts of the package `role/<id>`, which no collection can have, and the format's name rule takes that name: the URL map of
   the archive, the include and exclude patterns of the repository, the delivery rules, the grants and the shadowing check treat a role
@@ -5144,6 +5145,22 @@ Status: **Decided by the development agent on 2026-12-24** — selected from the
 | (c) A key per bound with limit and value | The downloads show the numbers | The shared tar reader would hand out numbers for every format |
 
 **Choice:** (a). An archive refused for its structure or a `FILES.json` that does not match stays the upstream's.
+
+### Q-ANS-179 · A role archive may start with the global header of git archive
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-TARGLOBAL-1) — selected from the options below; it stands until the
+owner objects. **Built:** `checkRoleArchive` of [remote_fill.go](../../../internal/formats/ansible/remote_fill.go). R-ANS-020.
+
+Context: GitHub's archive of a tag starts with a PAX global header. The check refused it, so no role of Ansible Galaxy could be installed
+through a remote.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The shared reader's option, in the one form of [Q-ARCH-1599](../architecture.md#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it) (chosen)** | One line; Quader and the client read one archive | Another global header is refused; none was found in 98 of the 100 most used roles |
+| (b) Write the archive anew without the header | Any header is admitted | Has to carry links and modes |
+| (c) Refuse as before | Nothing to build | Roles stay unusable |
+
+**Choice:** (a). The test upstream writes its role archives with the header, so every role case reads the form GitHub serves.
 
 ## What this does not cover
 

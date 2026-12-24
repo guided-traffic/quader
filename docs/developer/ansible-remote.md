@@ -45,7 +45,7 @@ whole is [ansible.md](ansible.md).
 | [`remote_target.go`](../../internal/formats/ansible/remote_target.go) | a canonical path taken apart, the variants and their grammar, the paging bounds |
 | [`remote_docs.go`](../../internal/formats/ansible/remote_docs.go) | the upstream collection and page documents, the role documents and their rendering, the host rules |
 | [`remote_gate.go`](../../internal/formats/ansible/remote_gate.go) | `BeforeArtifact`: the recorded digest of a version, the revalidation of a document that was never stored |
-| [`remote_fill.go`](../../internal/formats/ansible/remote_fill.go) | `FillInspector`: the identity of a collection archive, the shape of a role archive; `CommitFill` and `commitRole`, the package rows of what a remote cached, and `QueueDescribe` of a collection |
+| [`remote_fill.go`](../../internal/formats/ansible/remote_fill.go) | `FillInspector`: the identity of a collection archive, the shape of a role archive (`checkRoleArchive`: the global header of `git archive`, then one directory); `CommitFill` and `commitRole`, the package rows of what a remote cached, and `QueueDescribe` of a collection |
 | [`remote_describe.go`](../../internal/formats/ansible/remote_describe.go), [`formatdata/ansible/describe.go`](../../internal/formatdata/ansible/describe.go) | The job `ansible-remote-describe` (R-ANS-060, Q-ANS-152): `DescribeCached` reads the collection document through the remote's background upstream and records the upstream's deprecation with `SetUpstreamDeprecated`; the data port holds the key, `QueueDescribe` and the handler, which the composition root builds over `DescribeCached` (`wire_ansible.go`) |
 | [`roles.go`](../../internal/formats/ansible/roles.go) | a role's facts from a lookup, its README from its content document, the queueing of the README, what the screens show of a role (`describeRole`, R-ANS-056) |
 | [`role_search.go`](../../internal/formats/ansible/role_search.go) | `role search`: the bounds of the client's words, `UpstreamQuery`, the hits the caller may see (`renderRoleSearch`); `ownPage`, a narrow reader's page that counts only its own hits (Q-ANS-168) |
@@ -141,7 +141,7 @@ command. It answers over TLS only ([R-ANS-032](../spec/formats/ansible.md#r-ans-
 | [`serve.go`](../../test/ansiblestub/serve.go) | the handler, the counters, the gate of the switches, archives |
 | [`mode.go`](../../test/ansiblestub/mode.go), [`throttle.go`](../../test/ansiblestub/throttle.go), [`realm.go`](../../test/ansiblestub/realm.go) | the switches, the rate limit, the hub's realm |
 | [`counts.go`](../../test/ansiblestub/counts.go), [`inflight.go`](../../test/ansiblestub/inflight.go), [`control.go`](../../test/ansiblestub/control.go) | counters, open requests, the control API |
-| [`ansiblegen/`](../../test/ansiblestub/ansiblegen) | collection archives (with `MANIFEST.json` and `FILES.json`) and role archives, byte-for-byte deterministic |
+| [`ansiblegen/`](../../test/ansiblestub/ansiblegen) | collection archives (with `MANIFEST.json` and `FILES.json`) and role archives as GitHub serves them, the PAX global header with a commit first, byte-for-byte deterministic |
 | [`cmd/ansiblestub`](../../test/ansiblestub/cmd/ansiblestub), [`Containerfile`](../../test/ansiblestub/Containerfile) | the program and its image (`make ansible-stub-image`) |
 | [`deploy/dev/ansiblestub.yaml`](../../deploy/dev/ansiblestub.yaml) | the manifest of the e2e harness (wired by the `ansible` set, `QUADER_E2E_ANSIBLESTUB=1`) |
 

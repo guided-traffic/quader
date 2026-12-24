@@ -17101,10 +17101,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-139 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+140 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 139 questions</summary>
+<summary>Q-ANS: 140 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17247,6 +17247,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-176](spec/formats/ansible.md#q-ans-176--the-compression-ratio-of-a-collection-or-role-archive-is-the-archives-not-a-members) | The compression ratio of a collection or role archive is the archive's, not a member's | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-ANS-177](spec/formats/ansible.md#q-ans-177--a-large-metaruntimeyml-never-refuses-an-archive) | A large meta/runtime.yml never refuses an archive | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-ANS-178](spec/formats/ansible.md#q-ans-178--a-bound-an-upstreams-archive-crosses-is-named-as-quaders) | A bound an upstream's archive crosses is named as Quader's | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-ANS-179](spec/formats/ansible.md#q-ans-179--a-role-archive-may-start-with-the-global-header-of-git-archive) | A role archive may start with the global header of git archive | Decided by the development agent on 2026-12-24 | (a). | — |
 
 </details>
 
@@ -17609,10 +17610,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-483 questions on [spec/architecture.md](spec/architecture.md).
+484 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 483 questions</summary>
+<summary>Q-ARCH: 484 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18099,6 +18100,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1596](spec/architecture.md#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written) | What Quader reads out of a package is cleaned where it is written | Decided by the development agent on 2026-12-24 | (a) Clean: U+FFFD in the shown fact, the file itself untouched | — |
 | [Q-ARCH-1597](spec/architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links) | An archive holds no entry a client would write through one of its links | Decided by the development agent on 2026-12-24 | (a) In the shared tar reader, as part of the option that admits links | — |
 | [Q-ARCH-1598](spec/architecture.md#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs) | A package's Zstandard tar is held to the window its content needs | Decided by the development agent on 2026-12-24 | (a) By need: at most the bound's window, less where the stated size or a short look at the blocks shows that the content is small; (b) The bound's window for every such frame | — |
+| [Q-ARCH-1599](spec/architecture.md#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it) | A PAX global header is passed over only as git archive writes it | Decided by the development agent on 2026-12-24 | (a) The one above; (a) The one above | — |
 
 </details>
 

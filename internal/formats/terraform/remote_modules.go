@@ -637,6 +637,7 @@ func readRemoteArchive(ctx context.Context, sp formats.Spooled, l formats.Limits
 		}
 		// An archive `git archive` wrote (a forge's archive of a tag) starts with a PAX global header that names the commit; go-getter
 		// passes it over when it unpacks (decompress_tar.go of v1.8.10), so it is no entry of the module here either (Q-TF-65).
+		// Any other global header is refused (Q-ARCH-1599).
 		if _, err := tarNames(ctx, io.MultiReader(bytes.NewReader(head), rd), l, doc, untrusted.GlobalHeaders()); err != nil {
 			return err
 		}

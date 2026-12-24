@@ -9,7 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"path"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -24,6 +27,8 @@ const (
 	// entryOverhead is what the inflated-bytes cap allows per entry beyond its
 	// content: header blocks, padding and extended headers.
 	entryOverhead = 2048
+	// tarBlock is the block of a tar archive: a header is one, content is padded to one.
+	tarBlock = 512
 	// MaxNameBytes bounds one entry name.
 	MaxNameBytes = 4096
 	// maxNameTotal bounds the bookkeeping of the names a reader keeps to find
@@ -88,9 +93,10 @@ func PassBounds(entries int, inflated int64) TarOption {
 // name is admitted; Ansible and Conan refuse it themselves. What is kept of the links' names counts against the 16 MiB of the names.
 func ContainedSymlinks() TarOption { return func(t *TarReader) { t.symlinks = true } }
 
-// GlobalHeaders passes over a PAX global header (type "g"): the header `git archive` writes first, with the commit in its comment, so
-// GitHub's archives of a ref start with one (Q-TF-65). It has no content and names no file; it counts against Limits.Entries like any
-// entry and is never handed out. Without the option it is refused as an entry of an unsupported type.
+// GlobalHeaders passes over a PAX global header (type "g") in the one form `git archive` writes it, with which a forge's archive of a ref
+// starts (Q-TF-65): the first header of the archive, its one record the comment, the records within one block. Any other is refused, since
+// another unpacker applies its records to the entries after it, or a header that stands before it (Q-ARCH-1599). It counts against
+// Limits.Entries like any entry and is never handed out. Without the option every global header is refused.
 func GlobalHeaders() TarOption { return func(t *TarReader) { t.globals = true } }
 
 // Uncompressed reads a plain tar instead of a gzip-compressed one, with every other rule and bound alike: the uncompressed database
@@ -135,8 +141,9 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 // It refuses what two readers could resolve differently: a name used twice (a
 // directory's trailing slash does not make a second name), a link (a contained
 // symbolic link only when [ContainedSymlinks] admits it), an entry a client would
-// write through such a link, a device, a sparse file, another spelling of a name
-// the format reserves ([ReservedNames]) and data after the archive's end. It never
+// write through such a link, a device, a sparse file, a PAX global header (but the
+// one [GlobalHeaders] admits), another spelling of a name the format reserves
+// ([ReservedNames]) and data after the archive's end. It never
 // writes anything: an entry name is a label, not a file-system path.
 type TarReader struct {
 	ctx context.Context
@@ -205,6 +212,9 @@ func (t *TarReader) Next() (Entry, error) {
 		if t.entries++; t.entries > t.l.Entries {
 			return Entry{}, TooLarge(fmt.Sprintf("the archive holds more than %d entries", t.l.Entries))
 		}
+		if err := t.globalHeader(hdr); err != nil {
+			return Entry{}, err
+		}
 		hdr, err = t.tr.Next()
 	}
 	if err == nil && t.stop != nil && t.stop(hdr.Name) {
@@ -227,6 +237,37 @@ func (t *TarReader) Next() (Entry, error) {
 	}
 	t.cur, t.curRead, t.curStart = &e, 0, t.cr.n
 	return e, nil
+}
+
+// globalHeader refuses a PAX global header that is not the one `git archive` writes. archive/tar hands it out at once and forgets an
+// extension header it read before it, so the place is told by the inflated bytes: the header's block and the records it has read. With one
+// record a block before it exceeds the two blocks a first header takes at most.
+func (t *TarReader) globalHeader(h *tar.Header) error {
+	for _, k := range slices.Sorted(maps.Keys(h.PAXRecords)) {
+		if k != "comment" {
+			return Refused(fmt.Sprintf("the PAX global header holds the record %q; only the comment of git archive is admitted", shorten(k)))
+		}
+	}
+	comment, ok := h.PAXRecords["comment"]
+	switch {
+	case !ok:
+		return Refused("the PAX global header holds no record; only the comment of git archive is admitted")
+	case recordSize("comment", comment) > tarBlock:
+		return Refused(fmt.Sprintf("the records of the PAX global header are larger than %d bytes", tarBlock))
+	case t.inf.n > 2*tarBlock:
+		return Refused("a PAX global header is not the first header of the archive")
+	}
+	return nil
+}
+
+// recordSize is the length of a PAX record, "<length> <key>=<value>\n", which counts its own digits.
+func recordSize(key, value string) int64 {
+	n := len(key) + len(value) + 3
+	size := n + len(strconv.Itoa(n))
+	if len(strconv.Itoa(size)) > len(strconv.Itoa(n)) {
+		size++
+	}
+	return int64(size)
 }
 
 func (t *TarReader) start() error {

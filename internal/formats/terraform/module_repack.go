@@ -73,7 +73,8 @@ func stripTopDirectory(log *slog.Logger, body io.ReadCloser, l untrusted.Limits,
 
 // repackModule writes the archive of r to w without its one top directory, and without the entries below it that skip names (nil for
 // none: Mercurial's .hg_archival.txt, Q-TF-110). Every entry passes the rules of an uploaded archive (R-TF-004) and the bounds of l; an
-// entry beside the top directory, or a file at the root, refuses the archive: it is not one of GitHub's or Mercurial's.
+// entry beside the top directory, or a file at the root, refuses the archive: it is not one of GitHub's or Mercurial's. So does
+// a PAX global header other than the first one of `git archive` (Q-ARCH-1599).
 func repackModule(ctx context.Context, r io.Reader, w io.Writer, l untrusted.Limits, skip func(name string) bool) error {
 	actx, cancel := l.Context(ctx)
 	defer cancel()

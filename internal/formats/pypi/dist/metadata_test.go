@@ -45,13 +45,20 @@ func zipOf(t *testing.T, entries ...[2]string) []byte {
 	return b.Bytes()
 }
 
-// tarGzOf builds a tar.gz of the entries.
+// tarGzOf builds a tar.gz of the entries; "global header <key>" is a PAX global header with that record.
 func tarGzOf(t *testing.T, entries ...[2]string) []byte {
 	t.Helper()
 	var b bytes.Buffer
 	gw := gzip.NewWriter(&b)
 	tw := tar.NewWriter(gw)
 	for _, e := range entries {
+		if key, ok := strings.CutPrefix(e[0], "global header "); ok {
+			h := tar.Header{Name: "pax_global_header", Typeflag: tar.TypeXGlobalHeader, PAXRecords: map[string]string{key: e[1]}, Format: tar.FormatPAX}
+			if err := tw.WriteHeader(&h); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
 		if err := tw.WriteHeader(&tar.Header{Name: e[0], Mode: 0o644, Size: int64(len(e[1])), Typeflag: tar.TypeReg}); err != nil {
 			t.Fatal(err)
 		}
@@ -88,11 +95,12 @@ func TestR_PYPI_005_TheMetadataIsReadFromTheDistribution(t *testing.T) {
 		file string
 		body []byte
 	}{
-		"wheel":      {"foo_bar-1.0-py3-none-any.whl", zipOf(t, entry("foo_bar/__init__.py", ""), entry("foo_bar-1.0.dist-info/METADATA", meta), entry("foo_bar-1.0.dist-info/RECORD", ""))},
-		"sdist":      {"foo_bar-1.0.tar.gz", tarGzOf(t, entry("foo_bar-1.0/setup.py", ""), entry("foo_bar-1.0/PKG-INFO", meta), entry("foo_bar-1.0/src/foo_bar.egg-info/PKG-INFO", meta))},
-		"sdist zip":  {"Foo.Bar-1.0.zip", zipOf(t, entry("Foo.Bar-1.0/PKG-INFO", meta))},
-		"sdist ./":   {"foo_bar-1.0.tar.gz", tarGzOf(t, entry("./foo_bar-1.0/PKG-INFO", meta))},
-		"1.0.0 file": {"foo_bar-1.0.0-py3-none-any.whl", zipOf(t, entry("foo_bar-1.0.0.dist-info/METADATA", meta))},
+		"wheel":                {"foo_bar-1.0-py3-none-any.whl", zipOf(t, entry("foo_bar/__init__.py", ""), entry("foo_bar-1.0.dist-info/METADATA", meta), entry("foo_bar-1.0.dist-info/RECORD", ""))},
+		"sdist":                {"foo_bar-1.0.tar.gz", tarGzOf(t, entry("foo_bar-1.0/setup.py", ""), entry("foo_bar-1.0/PKG-INFO", meta), entry("foo_bar-1.0/src/foo_bar.egg-info/PKG-INFO", meta))},
+		"sdist zip":            {"Foo.Bar-1.0.zip", zipOf(t, entry("Foo.Bar-1.0/PKG-INFO", meta))},
+		"sdist ./":             {"foo_bar-1.0.tar.gz", tarGzOf(t, entry("./foo_bar-1.0/PKG-INFO", meta))},
+		"sdist of git archive": {"foo_bar-1.0.tar.gz", tarGzOf(t, entry("global header comment", "0a0a0a0a"), entry("foo_bar-1.0/PKG-INFO", meta))},
+		"1.0.0 file":           {"foo_bar-1.0.0-py3-none-any.whl", zipOf(t, entry("foo_bar-1.0.0.dist-info/METADATA", meta))},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -191,6 +199,7 @@ func TestR_PYPI_005_ArchivesTheReaderRefuses(t *testing.T) {
 		"a PKG-INFO in two letter cases":    {"six-1.0.tar.gz", tarGzOf(t, entry("six-1.0/PKG-INFO", meta), entry("six-1.0/pkg-info", meta))},
 		"a PKG-INFO twice in a zip sdist":   {"six-1.0.zip", zipOf(t, entry("six-1.0/PKG-INFO", meta), entry("Six-1.0/Pkg-Info", meta))},
 		"a second PKG-INFO behind //":       {"six-1.0.tar.gz", tarGzOf(t, entry("six-1.0/PKG-INFO", meta), entry("other//PKG-INFO", meta))},
+		"a global header with a path":       {"six-1.0.tar.gz", tarGzOf(t, entry("global header path", "six-1.0/x"), entry("six-1.0/PKG-INFO", meta))},
 		"a wheel that is no zip":            {wheel, []byte("not a zip at all")},
 		"an sdist that is no gzip":          {"six-1.0.tar.gz", []byte("not a gzip at all")},
 		"a metadata file larger than 4 MiB": {wheel, zipOf(t, entry("six-1.0.dist-info/METADATA", meta+strings.Repeat("Classifier: x\n", MaxMetadataBytes/14+1)))},

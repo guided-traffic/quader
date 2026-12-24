@@ -40,6 +40,8 @@ type Entry struct {
 	Dir  bool
 	// Link is the target of a link entry.
 	Link string
+	// Global makes the entry a PAX global header with these records.
+	Global map[string]string
 }
 
 // Sum is the hex SHA-256 of b.
@@ -134,6 +136,8 @@ func Pack(es []Entry) []byte {
 	for _, e := range es {
 		h := &tar.Header{Name: e.Name, Mode: 0o644, Typeflag: tar.TypeReg, Size: int64(len(e.Body))}
 		switch {
+		case e.Global != nil:
+			h = &tar.Header{Name: e.Name, Typeflag: tar.TypeXGlobalHeader, PAXRecords: e.Global, Format: tar.FormatPAX}
 		case e.Type != 0:
 			h.Typeflag = e.Type
 			h.Linkname = e.Link

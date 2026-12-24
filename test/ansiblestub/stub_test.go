@@ -475,8 +475,11 @@ func TestR_ANS_032_RoleArchivesFollowTheGitHubRedirect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := tar.NewReader(zr).Next()
-	if err != nil || h.Name != "ansible-role-pip-2.0.0/" {
+	tr := tar.NewReader(zr)
+	if h, err := tr.Next(); err != nil || h.Typeflag != tar.TypeXGlobalHeader {
+		t.Fatalf("first header %v, %v, want the PAX global header", h, err)
+	}
+	if h, err := tr.Next(); err != nil || h.Name != "ansible-role-pip-2.0.0/" {
 		t.Fatalf("first member %v, %v", h, err)
 	}
 	if r := f.get(f.run.GitHubURL + "/geerlingguy/ansible-role-pip/archive/9.9.9.tar.gz"); r.status != 404 {

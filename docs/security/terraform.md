@@ -414,7 +414,7 @@ never written. The ref is resolved once and the commit kept ([Q-TF-103](../spec/
 
 **The fetched archive.** It is untrusted input like an upload. GitHub's is rewritten
 ([module_repack.go](../../internal/formats/terraform/module_repack.go), Q-TF-61): the shared tar reader refuses links, devices and names
-outside the archive and passes over only the PAX global header of `git archive` (Q-TF-65), the format's bounds (entries, expanded bytes,
+outside the archive and passes over only the PAX global header of `git archive`, first and with the comment alone (Q-ARCH-1599), the format's bounds (entries, expanded bytes,
 compression ratio, time) apply to the stream, every entry must lie in one top directory, the form GitHub serves, and the stored archive
 holds each entry one level higher with its permission bits and no other header field of the upstream's. An HTTPS archive is stored as
 served and read by the same bounded readers, a `zip` by the zip reader, before it is committed. The engine answers the client only once

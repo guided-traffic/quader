@@ -255,7 +255,8 @@ kit) is refused by `Inspect` with `422 content_refused`, as every format's is (R
 - The reader is the format's, on `internal/formats/untrusted`: a zip or tar with an entry beyond its bound, a path outside the
   archive, two `METADATA` files, a `METADATA` or `PKG-INFO` spelled a second way (`metadata`, Q-ARCH-1586), an entry a client would
   write through a link of the archive (Q-ARCH-1597) or a header line beyond 64 KiB is refused with `400 invalid_distribution`, nothing
-  stored. A remote keeps such a file of its upstream as it came, without its facts.
+  stored. A source distribution may start with the PAX global header of `git archive`; any other global header is refused (Q-ARCH-1599).
+  A remote keeps such a file of its upstream as it came, without its facts.
 
 Acceptance criteria:
 
