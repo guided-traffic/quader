@@ -6,6 +6,7 @@ import (
 	"crypto/md5" //nolint:gosec // G501: a conda record names the MD5 of its file; the test channel computes it, nothing is protected by it
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"io"
 	"slices"
 	"strings"
@@ -43,6 +44,9 @@ type ChannelOptions struct {
 	// Foreign makes a name's shard hold the record of another package in place of its own, as an upstream whose shard lists a record of
 	// another name than its own (formats/conda.md Q-CONDA-42): by <subdir>/<name>.
 	Foreign map[string]Spec
+	// Relations is the member channel_relations of every index's info, the classic and the shard index alike (CEP 42): the channels a
+	// client is told to read beside this one, as JSON of any kind; nil writes none.
+	Relations json.RawMessage
 }
 
 // NewChannel builds the channel of the specs; a spec that does not build or read panics, as a test's fixture would fail anyway.
@@ -95,8 +99,9 @@ func NewChannel(specs []Spec, o ChannelOptions) *Channel {
 			}
 		}
 		must(w.Close())
-		c.Docs[sub+"/repodata.json"] = classic.Bytes()
-		zst, err := repodata.Compress(classic.Bytes())
+		doc := relate(classic.Bytes(), o.Relations)
+		c.Docs[sub+"/repodata.json"] = doc
+		zst, err := repodata.Compress(doc)
 		must(err)
 		c.Docs[sub+"/repodata.json.zst"] = zst
 		ix := repodata.ShardIndex{
@@ -115,9 +120,39 @@ func NewChannel(specs []Spec, o ChannelOptions) *Channel {
 		}
 		index, err := repodata.WriteShardIndex(ix)
 		must(err)
-		c.Docs[sub+"/repodata_shards.msgpack.zst"] = index
+		c.Docs[sub+"/repodata_shards.msgpack.zst"] = relateShards(index, o.Relations)
 	}
 	return c
+}
+
+// The codecs of an index write no relations, as no index of Quader's names another channel, so an upstream's are put into the bytes the
+// codecs wrote: behind the brace of the classic index's info, behind the header of the shard index's.
+
+// relate is the classic index doc with the relations as the first member of its info.
+func relate(doc []byte, relations json.RawMessage) []byte {
+	const head = `{"info":{`
+	if relations == nil {
+		return doc
+	}
+	return slices.Concat([]byte(head+`"channel_relations":`), relations, []byte(","), doc[len(head):])
+}
+
+// relateShards is the compressed shard index doc with the relations as the first member of its info.
+func relateShards(doc []byte, relations json.RawMessage) []byte {
+	if relations == nil {
+		return doc
+	}
+	r, err := untrusted.NewZstdReaderMax(bytes.NewReader(doc), untrusted.DefaultLimits().Bound())
+	must(err)
+	plain, err := io.ReadAll(r)
+	must(err)
+	at := len("\x83\xa4info") // a map of three, whose first key is info; the byte behind it counts the info's members
+	var w untrusted.MsgpackWriter
+	w.String("channel_relations")
+	must(w.JSON(relations, untrusted.Limits{}))
+	out, err := repodata.Compress(slices.Concat(plain[:at], []byte{plain[at] + 1}, w.Bytes(), plain[at+1:]))
+	must(err)
+	return out
 }
 
 // ShardPath is the path of name's shard in subdir.

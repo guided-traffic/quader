@@ -19499,10 +19499,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-77 questions on [spec/formats/conda.md](spec/formats/conda.md).
+79 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 77 questions</summary>
+<summary>Q-CONDA: 79 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19583,6 +19583,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-80](spec/formats/conda.md#q-conda-80--base_url-url-and-urls-are-addresses-at-any-depth-of-an-index-or-a-shard) | `base_url`, `url` and `urls` are addresses at any depth of an index or a shard | Decided by the development agent on 2026-12-24 (package SRF-CONDA-2) | (a) The three names, by their exact spelling, at any depth, refuse a classic index and a shard unless empty (`""`, `null`, `[]`, `{}`); an index Quader writes leaves out a record with a `url` or `urls` of its own | — |
 | [Q-CONDA-81](spec/formats/conda.md#q-conda-81--the-decoder-of-a-condas-info-member-is-charged-to-the-replicas-memory) | The decoder of a `.conda`'s info member is charged to the replica's memory | Decided by the development agent on 2026-12-24 | (a) The package reader charges what the decoder allocates, before it does | — |
 | [Q-CONDA-82](spec/formats/conda.md#q-conda-82--a-metadatajson-without-a-byte-is-read-as-format-version-2) | A `metadata.json` without a byte is read as format version 2 | Decided by the development agent on 2026-12-24 | (a) Exactly zero bytes is version 2; anything else is checked as before | — |
+| [Q-CONDA-83](spec/formats/conda.md#q-conda-83--no-index-quader-serves-names-another-channel) | No index Quader serves names another channel | Decided by the development agent on 2026-12-24 (package SRF-CONDARELATIONS-1) | (b) Leave it out of every index | — |
+| [Q-CONDA-84](spec/formats/conda.md#q-conda-84--a-classic-index-loses-its-channel-relations-while-it-is-sent) | A classic index loses its channel relations while it is sent | Decided by the development agent on 2026-12-24 (package SRF-CONDARELATIONS-1) | (a) A copy without the member while it is sent, `.zst` compressed again | — |
 
 </details>
 

@@ -89,9 +89,9 @@ type served struct {
 }
 
 // servedIndex is a remote's shard index of a subdir as it serves it to a caller who reads every package (R-CONDA-012, R-CONDA-015): the
-// stored upstream index with its bases rewritten to "" (Q-CONDA-8) and, under delivery rules, the delivered names (renderDelivered),
-// kept in the rendition cache under the stored document's digest and the rules' fingerprint. An If-None-Match that names the key's ETag
-// (ifNoneMatch, "" for none) leaves the body nil: the caller answers 304 without it.
+// stored upstream index with its bases rewritten to "" (Q-CONDA-8), without channel_relations (Q-CONDA-83) and, under delivery rules, with
+// the delivered names (renderDelivered), kept in the rendition cache under the stored document's digest and the rules' fingerprint. An
+// If-None-Match that names the key's ETag (ifNoneMatch, "" for none) leaves the body nil: the caller answers 304 without it.
 func (f *Format) servedIndex(ctx context.Context, rq *formats.Request, subdir, ifNone string) (served, error) {
 	p := subdir + "/" + FileShardIndex
 	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: p}, "")
@@ -150,7 +150,8 @@ func filterIndex(body []byte, filter nameFilter) ([]byte, error) {
 // handleRemoteRepodata is GET and HEAD of `<subdir>/repodata.json` and `.json.zst` of a remote (R-CONDA-013, Q-CONDA-9): the upstream's
 // repodata.json.zst stored once, `.zst` served as stored and repodata.json decompressed while it is sent, never whole in memory. An
 // upstream without a .zst is asked for repodata.json, which is served as stored; its .zst is then 404. An upstream without either is 404.
-// Under delivery rules the remote's build is served (R-CONDA-018, handlers_built.go).
+// An index that names other channels is served without that member (serveClassic). Under delivery rules the remote's build is served
+// (R-CONDA-018, handlers_built.go).
 func (f *Format) handleRemoteRepodata(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	cp, ok := parsePath(rq.Path.Path)
 	if !ok {
@@ -181,37 +182,57 @@ func (f *Format) handleRemoteRepodata(ctx context.Context, rq *formats.Request, 
 		}
 		return serveBuild(ctx, rq, w, b, cp, keep)
 	}
-	inflate := storedZst && !wantZst
-	keep := classicKeep(nil, filter)
+	if filter != nil {
+		// A caller whose read depends on the package gets an index filtered for it, which no validator names (H-4044).
+		indexHeaders(w, "", doc.FetchedAt)
+		w.Header().Set("Content-Type", classicMedia(wantZst))
+		w.WriteHeader(http.StatusOK)
+		if rq.Method == http.MethodHead {
+			return nil
+		}
+		return writeFilteredClassic(ctx, w, cp.subdir, doc, storedZst, wantZst, classicKeep(nil, filter))
+	}
+	return f.serveClassic(ctx, rq, w, doc, storedZst, wantZst)
+}
+
+// classicMedia is the media type of a classic index in one of its two forms.
+func classicMedia(zst bool) string {
+	if zst {
+		return mediaRepodataZst
+	}
+	return mediaRepodata
+}
+
+// serveClassic answers a remote's classic index to a caller who reads every package (R-CONDA-013): as stored, or decompressed while it is
+// sent; one that names other channels as a copy without that member, compressed again for a .zst, which has no length known before it is
+// sent and a validator of its own (Q-CONDA-84).
+func (f *Format) serveClassic(ctx context.Context, rq *formats.Request, w http.ResponseWriter, doc *formats.RemoteDocument, storedZst, wantZst bool) error {
+	cut, err := f.relationsOf(ctx, doc, storedZst)
+	if err != nil {
+		return err
+	}
+	whole := cut == repodata.Span{}
+	inflate := storedZst && (!wantZst || !whole)
 	form := ""
-	if inflate {
+	if storedZst && !wantZst {
 		form = "-json"
 	}
+	if !whole {
+		form += "-cut"
+	}
 	etag := docETag(doc.Digest, form)
-	// A caller whose read depends on the package gets an index filtered for it, which no validator names (H-4044).
-	if filter == nil && ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
 		return notModified(w, etag, doc.FetchedAt)
 	}
-	if filter != nil {
-		etag = ""
-	}
 	indexHeaders(w, etag, doc.FetchedAt)
-	media := mediaRepodata
-	if wantZst {
-		media = mediaRepodataZst
-	}
 	h := w.Header()
-	h.Set("Content-Type", media)
-	if !inflate && keep == nil {
+	h.Set("Content-Type", classicMedia(wantZst))
+	if whole && !inflate {
 		h.Set("Content-Length", strconv.FormatInt(doc.Size, 10))
 	}
 	if rq.Method == http.MethodHead {
 		w.WriteHeader(http.StatusOK)
 		return nil
-	}
-	if keep != nil {
-		w.WriteHeader(http.StatusOK)
-		return writeFilteredClassic(ctx, w, cp.subdir, doc, storedZst, wantZst, keep)
 	}
 	rc, err := openDoc(ctx, doc, inflate)
 	if err != nil {
@@ -220,8 +241,11 @@ func (f *Format) handleRemoteRepodata(ctx context.Context, rq *formats.Request, 
 	}
 	defer rc.Close()
 	w.WriteHeader(http.StatusOK)
-	_, err = io.Copy(w, rc)
-	return err
+	if whole {
+		_, err = io.Copy(w, rc)
+		return err
+	}
+	return writeCut(w, rc, cut, wantZst)
 }
 
 // handleRemoteShard is GET and HEAD of `<subdir>/<hex>.msgpack.zst` of a remote (R-CONDA-012): the stored shard, also after the

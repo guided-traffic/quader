@@ -19,7 +19,7 @@ import (
 
 // RenderVersion is the version of the indexes' rendering: it is part of a rendition's key and its ETag, and rises when the bytes of an
 // index from the same rows change.
-const RenderVersion = 1
+const RenderVersion = 2
 
 // The answers of the indexes (R-CONDA-006, R-CONDA-007): revalidated on every use, since they change with every commit.
 const (

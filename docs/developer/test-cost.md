@@ -4961,3 +4961,17 @@ all the 16 MiB of the names allow. The best of three runs:
 | 9,900 links in one folder | 0.03 s | 2 MiB |
 
 With 25 formats nothing grows: the rule comes with the option that admits links and is tested once.
+
+## 182. What an index without channel relations adds (SRF-CONDARELATIONS-1, 2026-12-24)
+
+No index Quader serves names another channel (formats/conda.md Q-CONDA-83, Q-CONDA-84). Measured on the development machine
+(`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda/repodata` | `TestR_CONDA_013_AClassicIndexNamesNoOtherChannel`, the seeds of `FuzzR_CONDA_013_NoRelationPasses`, five cases in `TestR_CONDA_012_TheUpstreamBasesAreRewritten` | under 0.01 s each | 17 indexes of about 300 bytes | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_013_ADocumentIsReadForRelationsOnce`, cases in `TestR_CONDA_012_AServedShardIndexNamesNoBase` | under 0.01 s | indexes of about 100 bytes | none measurable |
+| Integration, `condaremote` | one subtest and one remote of a channel with one package | 0.1 s | under 2 KiB | 0.1 s in the job `integration` |
+
+The runs with conda, mamba and pixi, the read through a Bastion and the copy of two public indexes were measurements, run once; nothing of
+them is kept. With 25 formats nothing grows.

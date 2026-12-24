@@ -52,6 +52,8 @@ type Format struct {
 
 	// indexes are the stored shard indexes of remotes this replica read last, parsed (remote.go).
 	indexes *indexCache
+	// relations is where the classic indexes this replica served last name other channels (relations.go).
+	relations *relationsCache
 	// pending is what the gate of a remote read for the fetches it let through (remote.go).
 	pending *pendingFetches
 	// choices are the choices of the virtual repositories this replica served last (virtual.go).
@@ -62,7 +64,7 @@ var _ formats.Format = (*Format)(nil)
 
 // New creates the format.
 func New() *Format {
-	f := &Format{indexes: &indexCache{}, pending: &pendingFetches{}, choices: &choiceCache{}}
+	f := &Format{indexes: &indexCache{}, relations: &relationsCache{}, pending: &pendingFetches{}, choices: &choiceCache{}}
 	f.routes = f.buildRoutes()
 	return f
 }

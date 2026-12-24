@@ -52,6 +52,9 @@ organization of more than 200 people needs a paid plan for Anaconda's channels: 
 registries** says so when pointed at and opens their terms, and the repository is created only once they are accepted. **Test connection**
 says when the address is a channel's web page rather than the channel. A virtual asks its **Members** and its **Deployment target**.
 
+A channel built on another one, such as bioconda or robostack on conda-forge, needs that one beside it, and Quader does not pass on what
+the channel says of it. Best create a virtual repository with conda-forge as its first member.
+
 **Indexes** in the settings offers **Rebuild all indexes** to whoever may manage the repository, with the state of the last build. A
 virtual repository builds its channel's index again from its members; a local one writes every package's shard again from its records.
 

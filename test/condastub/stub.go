@@ -16,6 +16,7 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -62,6 +63,8 @@ type Options struct {
 	Unlisted []string
 	// Foreign makes a name's shard hold another package's record (condatest.ChannelOptions.Foreign).
 	Foreign map[string]condatest.Spec
+	// Relations are the channels every index tells a client to read as well, as JSON (condatest.ChannelOptions.Relations); nil for none.
+	Relations json.RawMessage
 	// Terms is the body of terms.json; nil answers 404.
 	Terms []byte
 }
@@ -103,7 +106,7 @@ func (s *Server) build(name string) *condatest.Channel {
 		return nil
 	}
 	if c.built == nil {
-		o := condatest.ChannelOptions{Unlisted: c.o.Unlisted, Foreign: c.o.Foreign}
+		o := condatest.ChannelOptions{Unlisted: c.o.Unlisted, Foreign: c.o.Foreign, Relations: c.o.Relations}
 		if c.o.CDN {
 			cdn := "https://" + net.JoinHostPort(CDNHost, s.port) + "/" + name
 			o.BaseURL, o.ShardsBaseURL = cdn+"/pkgs/", cdn+"/shards/"

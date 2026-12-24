@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"maps"
 	"net/http"
 	"slices"
@@ -94,11 +95,29 @@ func classicFiles(t *testing.T, a testenv.Answer) []string {
 	return out
 }
 
-// Integration, area condaremote: one installation, four remotes over the stub (a channel with shards and its bases on a CDN host, one
-// without shards, one without a .zst, the first again under delivery rules), eleven packages of 600 to 900 bytes (R-CONDA-012 to
-// R-CONDA-015). The stub's counts show each document and shard asked once, a revalidation with the stored ETag, and nothing asked for a
-// refused file; the items show what a refusal leaves unstored. A caller who may read one name gets that name's indexes and shards only
-// (R-CONDA-015), and the shadowing check reads the stored indexes without asking the upstream (R-CONDA-016).
+// plainDoc is an index as a client reads it: decompressed where its name ends in .zst.
+func plainDoc(t *testing.T, name string, body []byte) []byte {
+	t.Helper()
+	if !strings.HasSuffix(name, ".zst") {
+		return body
+	}
+	r, err := untrusted.NewZstdReaderMax(bytes.NewReader(body), 64<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatalf("%s does not decompress: %v", name, err)
+	}
+	return out
+}
+
+// Integration, area condaremote: one installation, six remotes over the stub (a channel with shards and its bases on a CDN host, the same
+// again under delivery rules and once unread, one without shards, one without a .zst, one that names another channel), twelve packages of
+// 600 to 900 bytes (R-CONDA-012 to R-CONDA-015). The stub's counts show each document and shard asked once, a revalidation with the
+// stored ETag, and nothing asked for a refused file; the items show what a refusal leaves unstored. A caller who may read one name gets
+// that name's indexes and shards only (R-CONDA-015), and the shadowing check reads the stored indexes without asking the upstream
+// (R-CONDA-016).
 func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 	e := newEnv(t)
 	e.stub.SetChannel("main", condastub.Options{
@@ -107,14 +126,16 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 	}, hello10, hello11, tool, badsh, foreign, tamper, loose)
 	e.stub.SetChannel("classic", condastub.Options{NoShards: true}, hello10, hello11)
 	e.stub.SetChannel("plain", condastub.Options{NoZst: true}, hello10)
+	e.stub.SetChannel("related", condastub.Options{Relations: json.RawMessage(`{"base":"../conda-plain"}`)}, hello10)
 	e.repo("conda-remote", "main", nil)
 	e.repo("conda-classic", "classic", nil)
 	e.repo("conda-plain", "plain", nil)
+	e.repo("conda-related", "related", nil)
 	e.repo("conda-rules", "main", nil)
 	e.repo("conda-fresh", "main", nil)
 	e.st.DeliveryRule("conda-rules", testenv.VersionRule(hello10.Name, hello10.Version, "block"))
 	e.st.DeliveryRule("conda-rules", testenv.PackageRule(tool.Name, "block"))
-	narrow := e.narrowed(hello10.Name, "conda-remote", "conda-fresh")
+	narrow := e.narrowed(hello10.Name, "conda-remote", "conda-fresh", "conda-related")
 	nobody := e.st.Token(e.st.User("nobody"), scope.Default())
 	e.start()
 	up := e.stub.Channel("main")
@@ -240,6 +261,30 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 		}
 		if a := e.get("conda-plain", "noarch/repodata.json.zst"); a.Status != http.StatusNotFound {
 			t.Errorf("the .zst: %d, want 404", a.Status)
+		}
+	})
+
+	t.Run("R-CONDA-006 no index names another channel, whatever the upstream's info does", func(t *testing.T) {
+		e := e.at(t)
+		docs := e.stub.Channel("related").Docs
+		for _, name := range []string{"noarch/repodata_shards.msgpack.zst", "noarch/repodata.json", "noarch/repodata.json.zst"} {
+			upstream := plainDoc(t, name, docs[name])
+			if !bytes.Contains(upstream, []byte("channel_relations")) {
+				t.Fatalf("the upstream's %s names no relation", name)
+			}
+			a := e.get("conda-related", name)
+			got := plainDoc(t, name, a.Body)
+			if a.Status != http.StatusOK || bytes.Contains(got, []byte("channel_relations")) || !bytes.Contains(got, []byte(hello10.Name)) {
+				t.Errorf("%s: %d %s", name, a.Status, snippet(got))
+			}
+			etag := a.Header.Get("ETag")
+			if again := e.get("conda-related", name, "If-None-Match", etag); etag == "" || again.Status != http.StatusNotModified {
+				t.Errorf("%s with its ETag %q: %d, want 304", name, etag, again.Status)
+			}
+			n := e.st.Do(e.r, http.MethodGet, "/api/conda/"+project+"/conda-related/"+name, narrow, nil)
+			if got := plainDoc(t, name, n.Body); n.Status != http.StatusOK || bytes.Contains(got, []byte("channel_relations")) {
+				t.Errorf("%s of a caller who may read one name: %d %s", name, n.Status, snippet(got))
+			}
 		}
 	})
 

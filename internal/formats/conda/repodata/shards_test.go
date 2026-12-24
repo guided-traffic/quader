@@ -389,18 +389,25 @@ func TestR_CONDA_006_TheShardIndex(t *testing.T) {
 	})
 }
 
-// TestR_CONDA_012_TheUpstreamBasesAreRewritten: a remote passes its upstream's shard index with base_url and shards_base_url set to ""
-// and every other byte as it came, and keeps the bases it read (Q-CONDA-8). Unit tier, a document under 1 KB, milliseconds.
+// TestR_CONDA_012_TheUpstreamBasesAreRewritten: a remote passes its upstream's shard index with base_url and shards_base_url set to "",
+// without the channels it tells a client to read as well, and every other byte as it came, and keeps the bases it read (Q-CONDA-8,
+// Q-CONDA-83). Unit tier, documents under 1 KB, milliseconds.
 func TestR_CONDA_012_TheUpstreamBasesAreRewritten(t *testing.T) {
-	doc := func(base, shards string) []byte {
+	doc := func(base, shards string, relations ...string) []byte {
 		var w untrusted.MsgpackWriter
 		w.MapHeader(3)
 		w.String("version")
 		w.Int(1)
 		w.String("info")
-		w.MapHeader(4)
+		w.MapHeader(4 + len(relations))
 		w.String("base_url")
 		w.String(base)
+		for _, r := range relations {
+			w.String("channel_relations")
+			if err := w.JSON([]byte(r), untrusted.Limits{}); err != nil {
+				t.Fatal(err)
+			}
+		}
 		w.String("shards_base_url")
 		w.String(shards)
 		w.String("created_at")
@@ -422,6 +429,23 @@ func TestR_CONDA_012_TheUpstreamBasesAreRewritten(t *testing.T) {
 	}
 	if info.BaseURL != "https://files.example.org/noarch/" || info.ShardsBaseURL != "https://shards.example.org/" || info.Subdir != "noarch" {
 		t.Fatalf("the upstream's info %+v", info)
+	}
+	for _, r := range []string{`{"base":"../sib","overrides":"../.."}`, `"../sib"`, `7`, `null`} {
+		related := doc("", "", r)
+		got, info, err := repodata.RewriteIndexBases(related, untrusted.Limits{})
+		if err != nil || !info.Relations || !bytes.Equal(got, doc("", "")) {
+			t.Errorf("relations of %s: %+v, %v, rewritten\n%x", r, info, err, got)
+		}
+		ix, err := repodata.ReadShardIndex(compress(t, related), untrusted.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ours, err := repodata.WriteShardIndex(ix); err != nil || bytes.Contains(decompress(t, ours), []byte("relations")) {
+			t.Errorf("an index Quader writes of one with relations of %s: %v", r, err)
+		}
+	}
+	if _, _, err := repodata.RewriteIndexBases(doc("", "", `1`, `2`), untrusted.Limits{}); !untrusted.IsRefused(err) {
+		t.Errorf("relations named twice: %v", err)
 	}
 	if _, _, err := repodata.RewriteIndexBases(doc("", "")[:20], untrusted.Limits{}); !untrusted.IsRefused(err) {
 		t.Fatalf("a document cut short: %v", err)

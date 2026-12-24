@@ -49,6 +49,8 @@ type IndexInfo struct {
 	ShardsBaseURL string
 	// CreatedAt is when the index was written; zero leaves the member out.
 	CreatedAt time.Time
+	// Relations is set by a read of an info that names other channels (keyRelations); no index is written with them.
+	Relations bool
 }
 
 // ShardIndex is a subdir's shard index: the SHA-256 of each package name's shard.
@@ -136,7 +138,8 @@ func ReadShardIndex(compressed []byte, l untrusted.Limits) (ShardIndex, error) {
 	return ix, nil
 }
 
-// readInfo reads the info map: subdir, base_url and shards_base_url as strings where present, created_at as RFC 3339 where it is one.
+// readInfo reads the info map: subdir, base_url and shards_base_url as strings where present, created_at as RFC 3339 where it is one, and
+// whether it names other channels.
 func readInfo(r *untrusted.MsgpackReader) (IndexInfo, error) {
 	var info IndexInfo
 	err := eachMember(r, "shard index's info", func(key string) error {
@@ -154,6 +157,8 @@ func readInfo(r *untrusted.MsgpackReader) (IndexInfo, error) {
 				info.CreatedAt, _ = time.Parse(time.RFC3339, s) // a time Quader cannot read is no time; nothing depends on it
 				return err
 			}
+		case keyRelations:
+			info.Relations = true
 		}
 		if to == nil {
 			_, err := r.Skip()
@@ -192,9 +197,10 @@ func readShards(r *untrusted.MsgpackReader) (map[string][32]byte, error) {
 	return shards, nil
 }
 
-// RewriteIndexBases returns a decompressed shard index with base_url and shards_base_url of its info set to "", every other byte as it
-// was (R-CONDA-012, Q-CONDA-8), and the info as the upstream wrote it, so that the caller keeps the bases to fetch from. The document
-// is held to l as [ReadShardIndex] holds it; an info without one of the two members gets none added.
+// RewriteIndexBases returns a decompressed shard index with base_url and shards_base_url of its info set to "" and without the info's
+// channel_relations, of whatever kind, every other member's bytes as they were (R-CONDA-012, Q-CONDA-8, Q-CONDA-83), and the info as the
+// upstream wrote it, so that the caller keeps the bases to fetch from and sees whether anything changed. The document is held to l as
+// [ReadShardIndex] holds it; an info without one of the two bases gets none added.
 func RewriteIndexBases(plain []byte, l untrusted.Limits) ([]byte, IndexInfo, error) {
 	r, err := untrusted.NewMsgpackReader(plain, l)
 	if err != nil {
@@ -238,22 +244,29 @@ func rewriteInfo(w *untrusted.MsgpackWriter, raw []byte, l untrusted.Limits) (In
 	if err != nil {
 		return IndexInfo{}, err
 	}
-	w.MapHeader(n)
+	kept := n
+	if info.Relations {
+		kept-- // readInfo refuses a member named twice
+	}
+	w.MapHeader(kept)
 	for range n {
 		key, err := r.ReadString()
 		if err != nil {
 			return IndexInfo{}, err
 		}
-		w.String(key)
 		v, err := r.Skip()
 		if err != nil {
 			return IndexInfo{}, err
 		}
-		if key == keyBaseURL || key == keyShardsBaseURL {
+		switch key {
+		case keyRelations:
+		case keyBaseURL, keyShardsBaseURL:
+			w.String(key)
 			w.String("")
-			continue
+		default:
+			w.String(key)
+			w.Raw(v)
 		}
-		w.Raw(v)
 	}
 	return info, nil
 }

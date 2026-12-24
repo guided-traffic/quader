@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/url"
@@ -72,6 +73,51 @@ func TestR_CONDA_012_AServedShardIndexNamesNoBase(t *testing.T) {
 	plain := condatest.NewChannel([]condatest.Spec{spec}, condatest.ChannelOptions{}).Docs["noarch/repodata_shards.msgpack.zst"]
 	if out, err := rewriteIndex(plain); err != nil || !bytes.Equal(out, plain) {
 		t.Errorf("an index without bases was not served as stored: %v", err)
+	}
+	related := condatest.NewChannel([]condatest.Spec{spec}, condatest.ChannelOptions{
+		Relations: json.RawMessage(`{"base":"../sib"}`),
+	}).Docs["noarch/repodata_shards.msgpack.zst"]
+	if out, err := rewriteIndex(related); err != nil || bytes.Equal(related, plain) || !bytes.Equal(out, plain) {
+		t.Errorf("an index without bases that names another channel was not served without the name: %v", err)
+	}
+}
+
+// TestR_CONDA_013_ADocumentIsReadForRelationsOnce: a replica looks for other channels once per stored document, and an answer is never
+// another document's; a stored index that cannot be read is not remembered. Unit tier, documents of about 100 bytes, microseconds.
+func TestR_CONDA_013_ADocumentIsReadForRelationsOnce(t *testing.T) {
+	opened := 0
+	docOf := func(n byte, body string) *formats.RemoteDocument {
+		return &formats.RemoteDocument{Digest: [32]byte{n}, Open: func(context.Context) (io.ReadCloser, error) {
+			opened++
+			return io.NopCloser(strings.NewReader(body)), nil
+		}}
+	}
+	f := New()
+	related, plain := docOf(1, `{"info":{"channel_relations":1}}`), docOf(2, `{"info":{"subdir":"noarch"}}`)
+	for range 2 {
+		if s, err := f.relationsOf(t.Context(), related, false); err != nil || s != (repodata.Span{From: 9, To: 30}) {
+			t.Errorf("a related index: %+v, %v", s, err)
+		}
+		if s, err := f.relationsOf(t.Context(), plain, false); err != nil || s != (repodata.Span{}) {
+			t.Errorf("a plain index: %+v, %v", s, err)
+		}
+	}
+	if opened != 2 {
+		t.Errorf("two documents were opened %d times, want once each", opened)
+	}
+	if _, err := f.relationsOf(t.Context(), docOf(3, `{"info":`), false); err == nil {
+		t.Error("a document cut short was read")
+	} else if e, ok := errs.As(err); !ok || e.Kind != errs.UpstreamFailed {
+		t.Errorf("a document cut short: %v, want a 502", err)
+	}
+	if _, ok := f.relations.get([32]byte{3}); ok {
+		t.Error("a document that was not read is remembered")
+	}
+	for i := range maxRelations {
+		f.relations.put([32]byte{4, byte(i), byte(i >> 8)}, repodata.Span{})
+	}
+	if n := len(f.relations.m); n > maxRelations {
+		t.Errorf("%d documents kept, want at most %d", n, maxRelations)
 	}
 }
 

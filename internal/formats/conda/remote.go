@@ -29,11 +29,12 @@ import (
 // of fetches, the negative cache and the circuit (repositories-and-proxy.md R-REPO-025 to R-REPO-031); this file is what Conda adds to
 // it. The upstream's documents are stored as they came and its shards and package files as items:
 //
-//	GET <subdir>/repodata_shards.msgpack.zst ─▶ the stored shard index (fresh 1,200 s), its bases rewritten to "" (Q-CONDA-8)
+//	GET <subdir>/repodata_shards.msgpack.zst ─▶ the stored shard index (fresh 1,200 s), its bases rewritten to "" (Q-CONDA-8) and
+//	                                           its channel_relations left out (Q-CONDA-83)
 //	GET <subdir>/<hex>.msgpack.zst          ─▶ an item from <shards base><hex>.msgpack.zst, held to <hex> and to the one name the index
 //	                                           gives it (Q-CONDA-42)
 //	GET <subdir>/repodata.json[.zst]        ─▶ the stored repodata.json.zst (else repodata.json), served as stored or decompressed while it
-//	                                           is sent (Q-CONDA-9)
+//	                                           is sent (Q-CONDA-9); one that names channel_relations as a copy without them (Q-CONDA-84)
 //	GET <subdir>/<file>                     ─▶ an item from <base><file>, held to the sha256 and size of its record in the name's shard,
 //	                                           else the classic index; a file no record names is stored and marked (Q-CONDA-10)
 //	GET terms.json                          ─▶ the stored document, as it came (Q-CONDA-13)
@@ -426,9 +427,10 @@ func (remoteAdapter) OnFill(context.Context, formats.Tx, formats.FillEvent) (for
 	return formats.FillByFetchTime, nil
 }
 
-// Rewrite renders a stored document for one response (Q-CONDA-8): a shard index with base_url and shards_base_url set to "", so that a
-// client asks Quader for every shard and file, every other byte as the upstream wrote it; an index whose bases are "" already, and every
-// other document, unchanged.
+// Rewrite renders a stored document for one response: a shard index with base_url and shards_base_url set to "", so that a client asks
+// Quader for every shard and file (Q-CONDA-8), and without channel_relations, so that it tells no client to read another repository as well
+// (Q-CONDA-83), every other member as the upstream wrote it; an index with neither, and every other document, unchanged. A classic index is
+// served as a stream (serveClassic).
 func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p formats.Path, doc []byte, _ formats.LinkBuilder) ([]byte, error) {
 	if cp, ok := parsePath(p.Path); !ok || cp.kind != kindShardIndex {
 		return doc, nil
@@ -436,7 +438,7 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, p forma
 	return rewriteIndex(doc)
 }
 
-// rewriteIndex sets the bases of a compressed shard index to "".
+// rewriteIndex sets the bases of a compressed shard index to "" and leaves its channel_relations out; the stored bytes for one with neither.
 func rewriteIndex(doc []byte) ([]byte, error) {
 	l := shardLimits()
 	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(doc), l.Bound())
@@ -451,7 +453,7 @@ func rewriteIndex(doc []byte) ([]byte, error) {
 	if err != nil {
 		return nil, invalidUpstream("shard index", err)
 	}
-	if info.BaseURL == "" && info.ShardsBaseURL == "" {
+	if info.BaseURL == "" && info.ShardsBaseURL == "" && !info.Relations {
 		return doc, nil
 	}
 	return repodata.Compress(out)
