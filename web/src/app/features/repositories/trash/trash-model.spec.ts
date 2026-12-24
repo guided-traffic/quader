@@ -1,6 +1,6 @@
 import { restoreResult, trashOperation } from '../../../api/testing/fakes-trash';
 import { formatTime } from '../../../shared/time-format';
-import { causeText, conanAlsoDeleted, daysLeft, deleteFate, deletedPart, deletionName, keptText, restoreOutcome, restoreRefusalText, trashApplies } from './trash-model';
+import { causeText, conanAlsoDeleted, daysLeft, deleteFate, deletedPart, deletionName, entryName, keptText, restoreOutcome, restoreRefusalText, trashApplies } from './trash-model';
 
 // The pure part of the trash screens (api-and-ui.md R-UI-014, Q-UI-2076): a deletion's name, the days it is kept, a restore's outcome and
 // the delete dialog's sentence. Plain functions, milliseconds.
@@ -16,6 +16,10 @@ describe('The trash model', () => {
     expect(deletionName(trashOperation({ package: 'portal/api', version: null, path: `portal/api/_manifests/${DIGEST}` }))).toBe('portal/api');
     expect(deletionName(trashOperation({ path: 'installers/1.4/QuaderSetup.msi' }))).toBe('installers/1.4/QuaderSetup.msi');
     expect(deletionName(trashOperation({ path: `portal/api/_manifests/${DIGEST}` }))).toBe('Manifest of image portal/api');
+    // A file its upstream names by a content address (Q-UI-2625).
+    const gem = { path: 'gems/acme-1.0-a6fa4896.gem', label: 'java' };
+    expect(deletionName(trashOperation(gem))).toBe('acme-1.0.gem, java');
+    expect(entryName({ path: 'gems' }, gem.path, gem.label)).toBe('acme-1.0.gem, java');
   });
 
   it('R-CONAN-015 R-UI-283 a deletion of a part of a Conan version says which part in words, and its refused restore what to do first', () => {

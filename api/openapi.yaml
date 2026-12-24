@@ -37941,6 +37941,9 @@ components:
         path:
           type: string
           description: The path the deletion named.
+        label:
+          type: string
+          description: As `PackageFile.label`; absent for a file that has a name of its own.
         cause:
           type: string
           enum: [delete, overwrite, cleanup]
@@ -38036,6 +38039,9 @@ components:
         path:
           type: string
           description: The path the file had and comes back to.
+        label:
+          type: string
+          description: As `PackageFile.label`; absent for a file that has a name of its own.
         kind:
           type: string
           enum: [file]
@@ -45983,6 +45989,9 @@ components:
           type: string
         path:
           type: string
+        label:
+          type: string
+          description: As `PackageFile.label`; absent for a file that has a name of its own.
         kind:
           type: string
           enum: [file, folder]
@@ -46058,6 +46067,9 @@ components:
         path:
           type: string
           description: Relative to the listed folder.
+        label:
+          type: string
+          description: As `PackageFile.label`; absent for a file that has a name of its own.
         kind:
           type: string
           enum: [file, folder]
@@ -47154,6 +47166,13 @@ components:
         path:
           type: string
           description: The path of the file item in the repository that holds it.
+        label:
+          type: string
+          example: "arm64-darwin, Ruby 4.0"
+          description: |
+            What a person knows the file by, present only for a file whose upstream names it by a content address (a RubyGems remote's
+            gem built for one Ruby, formats/rubygems.md R-GEMS-024): its platform and the Ruby it needs, never the address. No two files
+            of a version have the same one. The words are the same in every language; `path` keeps the real name (api-and-ui.md R-UI-283).
         sizeBytes:
           type: integer
           format: int64
@@ -57719,6 +57738,9 @@ components:
           type: string
         path:
           type: string
+        label:
+          type: string
+          description: As `PackageFile.label`; absent for a file that has a name of its own.
         name:
           type: string
           description: The file's name, the last segment of `path`.
@@ -57763,6 +57785,9 @@ components:
           type: string
         path:
           type: string
+        label:
+          type: string
+          description: As `PackageFile.label`; absent for a file that has a name of its own.
         name:
           type: string
           description: The file's name, the last segment of `path`.

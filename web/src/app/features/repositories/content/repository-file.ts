@@ -177,8 +177,8 @@ export class RepositoryFile {
   /** **Effective permissions** stand in Details for the reader the effective read admits (Q-UI-1904). */
   protected readonly effectiveShown = computed(() => this.session.has('policies:read') || (valueOf(this.manages) ?? false));
   // The same question while the file is read again in place: a new answer of the item is no new read of who holds it.
-  protected readonly holdersQuestion = computed<HoldersQuestion>(() => ({ repository: this.item().repository, path: this.item().path }), {
-    equal: (a, b) => a.repository === b.repository && a.path === b.path,
+  protected readonly holdersQuestion = computed<HoldersQuestion>(() => ({ repository: this.item().repository, path: this.item().path, label: this.item().label }), {
+    equal: (a, b) => a.repository === b.repository && a.path === b.path && a.label === b.label,
   });
   /** A row's **Explain** names another principal: for a reader who may ask about one (Q-AUTHZ-401). */
   protected readonly explainable = computed(() => mayExplain(this.session));

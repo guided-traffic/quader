@@ -196,10 +196,20 @@ func renderEntries(entries []infoEntry) []byte {
 	return b.Bytes()
 }
 
-// platformOf is the platform of a line of the compact index or of a specification: ruby where it names none.
+// platformOf is the last part of the file name a line of the compact index lists: ruby where it names none.
 func platformOf(p string) string {
 	if strings.TrimSpace(p) == "" {
 		return gemver.Ruby
 	}
 	return p
+}
+
+// platformName is the platform a screen names a file by (R-GEMS-024): the last part of its file name, and for a content address, which is
+// a hash and no platform (R-UI-283), builtFor, the platform its specification or its line's key platform has, "" where that is unknown.
+// Three lines rubygems.org listed on 2026-12-24 write the key with an operator, "= arm64-darwin".
+func platformName(part, builtFor string) string {
+	if names.Address(part) {
+		return strings.TrimSpace(strings.TrimPrefix(builtFor, "="))
+	}
+	return platformOf(part)
 }

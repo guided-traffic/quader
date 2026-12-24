@@ -76,6 +76,12 @@ async function open(data: CopyDialogData, setup: (f: { repos: FakeRepositoriesAp
 }
 
 describe('The copy and move dialog (R-UI-013)', () => {
+  it('R-UI-283 a file its upstream names by a content address is named by its label in the title and in where it lands', async () => {
+    const d = await open({ source: { kind: 'path', repository: 'web/gems', format: 'rubygems', path: 'gems/acme-1.0-a6fa4896.gem', label: 'arm64-darwin, Ruby 4.0' } });
+    expect(text(d.root.querySelector('h2')!)).toBe('Copy acme-1.0.gem, arm64-darwin, Ruby 4.0');
+    expect(text(d.button('copy-preview'))).toContain('/gems/acme-1.0.gem, arm64-darwin, Ruby 4.0');
+  });
+
   it('R-UI-013 offers the repositories the caller may deploy to, the source first, grouped by project, and lands a file at the folder browsed', async () => {
     const d = await open(SOURCE_FILE);
     expect(text(d.root.querySelector('h2')!)).toBe('Copy app.zip');

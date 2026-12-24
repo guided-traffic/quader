@@ -120,6 +120,9 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 		view.Signatures, err = s.signatureMember(r.Context(), it.Repository, it)
 	}
 	out := itemRep{ItemView: view}
+	if err == nil && it.Kind == items.KindFile {
+		err = s.labelFiles(r.Context(), []labelledFile{{repo: it.Repository, path: it.Path, to: &out.Label}})
+	}
 	if err == nil {
 		// A cleanup rule's mark of the file or of its version (storage.md Q-STOR-798, Q-STOR-803).
 		out.Cleanup, err = itemCleanup(r.Context(), s.itemMarksOf(), it)
@@ -131,10 +134,11 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 	writeJSON(w, r, http.StatusOK, out)
 }
 
-// itemRep is a file's or a folder's description with the member cleanup of a file a cleanup rule scheduled for deletion (storage.md
-// Q-STOR-798), which only the management API answers.
+// itemRep is a file's or a folder's description with the members only the management API answers: cleanup of a file a cleanup rule
+// scheduled for deletion (storage.md Q-STOR-798), and label of a file its upstream names by a content address (file_labels.go).
 type itemRep struct {
 	edge.ItemView
+	Label   *string                `json:"label,omitempty"`
 	Cleanup *gen.ScheduledDeletion `json:"cleanup,omitempty"`
 }
 
@@ -260,6 +264,9 @@ func (s *Server) ListChildren(w http.ResponseWriter, r *http.Request, projectKey
 	reps, err := s.childrenMalware(r.Context(), repoKey, page.Items)
 	if err == nil {
 		err = childrenCleanup(r.Context(), s.itemMarksOf(), reps)
+	}
+	if err == nil {
+		err = s.childrenLabels(r.Context(), repoKey, cq.Path, reps)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

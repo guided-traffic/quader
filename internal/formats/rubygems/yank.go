@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 )
@@ -193,13 +194,10 @@ func yankable(ctx context.Context, st Store, tx formats.Tx, repoID int64, fold s
 	if y.platform == "" {
 		return live, nil
 	}
-	platform := gemver.NewPlatform(y.platform).String()
-	if y.platform == gemver.Ruby {
-		platform = gemver.Ruby
-	}
+	platform := canonicalPlatform(y.platform)
 	holds := false
 	for _, f := range live {
-		holds = holds || f.Platform == platform
+		holds = holds || canonicalPlatform(builtFor(f)) == platform
 	}
 	switch {
 	case !holds:
@@ -209,6 +207,24 @@ func yankable(ctx context.Context, st Store, tx formats.Tx, repoID int64, fold s
 			"Quader yanks a version with all its platforms; run gem yank without --platform, or delete the one file.")
 	}
 	return live, nil
+}
+
+// canonicalPlatform is a platform as RubyGems renames it, Ruby for a pure gem.
+func canonicalPlatform(p string) string {
+	if p == gemver.Ruby {
+		return p
+	}
+	return gemver.NewPlatform(p).String()
+}
+
+// builtFor is the platform a file was built for: the last part of its file name and, for a content address, its line's key platform. A
+// copy from a remote's cache puts such a file into a local repository.
+func builtFor(f rows.File) string {
+	if !names.Address(f.Platform) {
+		return f.Platform
+	}
+	l, _ := index.ParseInfoLine(f.Line)
+	return platformName(f.Platform, l.BuiltFor)
 }
 
 // versionYank is the yank a new file of a version takes: the yank of the version's live files, so that a version stays yanked as a

@@ -6,6 +6,7 @@ import { filesCommands } from '../../core/project-links';
 import { CopyButton } from '../../shared/copy-button';
 import { DownloadLink } from '../../shared/download-link';
 import { ClientCommandMenu } from '../packages/client-command-menu';
+import { fileTitle } from '../../shared/blob-name';
 
 /**
  * The path of a folder's or a file's page (R-UI-010, Q-UI-510, Q-UI-521, R-UI-223), the view both applications compose: **Files**, the
@@ -129,7 +130,10 @@ export class FilesHead {
   /** The folders between Files and the page's own segment: they collapse into one menu where the path is narrow (Q-UI-521). */
   protected readonly between = computed(() => this.trail().slice(0, -1));
   /** The page's own segment: the folder or the file it shows. */
-  protected readonly here = computed(() => this.trail().at(-1) ?? null);
+  protected readonly here = computed(() => {
+    const last = this.trail().at(-1);
+    return last ? { ...last, name: this.file()?.label ? fileTitle(last.name, this.file()?.label) : last.name } : null;
+  });
   protected readonly betweenLabel = $localize`:@@files.trail.between:Show the folders in between`;
   protected readonly copyPathLabel = $localize`:@@files.copy-path:Copy path`;
 }

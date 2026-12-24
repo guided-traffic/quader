@@ -18,6 +18,8 @@ import { ContentShape, contentShapeOf, emptyContentText } from '../repositories/
 import { iconOf } from '../../features/repositories/content/file-paths';
 import { CleanupBadge } from '../packages/cleanup-badge';
 import { ClientCommandMenu } from '../packages/client-command-menu';
+import { fileTitle } from '../../shared/blob-name';
+import { HashDetails, HashFact, fileNameFact, realNameOf, sha256Fact } from '../../shared/ui/hash-details';
 
 /** `ui.browser.page_size` (R-UI-010, default 200): how many entries of a folder load at a time. The UI cannot read the setting. */
 export const FILES_PAGE = 200;
@@ -37,7 +39,7 @@ export const FILES_PAGE = 200;
  */
 @Component({
   selector: 'quader-folder-view',
-  imports: [CleanupBadge, ClientCommandMenu, NgComponentOutlet, TimeAgo, RouterLink, CopyButton, DataTable, MalwareMark, NoValue],
+  imports: [CleanupBadge, ClientCommandMenu, NgComponentOutlet, TimeAgo, RouterLink, CopyButton, DataTable, HashDetails, MalwareMark, NoValue],
   template: `
     <div class="toolbar files-toolbar" [hidden]="refused()">
       <div class="filter">
@@ -87,8 +89,12 @@ export const FILES_PAGE = 200;
           <th scope="row" class="wrap-name">
             <a class="entry" [routerLink]="entryLink(c)">
               <span class="material-icons entry-icon" aria-hidden="true">{{ icon(c) }}</span>
-              <span class="entry-name" translate="no">{{ c.path }}</span>
+              <span class="entry-name" translate="no">{{ title(c) }}</span>
             </a>
+            <!-- A file its upstream names by a content address is named by what it is built for, its real name a detail (Q-UI-2625). -->
+            @if (c.label) {
+              <quader-hash-details [hashes]="realName(c)" [label]="realNameOf(title(c))" />
+            }
             <!-- A cleanup rule scheduled the file, or its version, for deletion (storage.md R-STOR-041, Q-STOR-798, Q-STOR-803), with Keep
                  for whoever may delete it in the repository the mark names (a merged entry's member). -->
             @if (c.cleanup; as mark) {
@@ -162,7 +168,7 @@ export class FolderView {
   /** Share by link at the end of a file's row, where the page provides it (R-UI-278). */
   protected readonly linkAct = inject(FILE_LINK_ACT, { optional: true });
   protected linkInputs(c: Child): FileLinkActInputs {
-    return { repository: this.repository(), path: this.fullPath(c) };
+    return { repository: this.repository(), path: this.fullPath(c), label: c.label };
   }
 
   /** The qualified name of the repository. */
@@ -203,7 +209,7 @@ export class FolderView {
 
   protected readonly shown = computed(() => {
     const f = this.filter().trim().toLowerCase();
-    return f ? this.list.items().filter((c) => c.path.toLowerCase().includes(f)) : this.list.items();
+    return f ? this.list.items().filter((c) => c.path.toLowerCase().includes(f) || this.title(c).toLowerCase().includes(f)) : this.list.items();
   });
 
   protected readonly caption = contentShapeOf('generic').itemsLabel;
@@ -293,6 +299,16 @@ export class FolderView {
     void this.list.refresh();
   };
 
+  /** An entry's name: its own, or what a file its upstream names by a content address is built for. */
+  protected title(c: Child): string {
+    return c.label ? fileTitle(c.path, c.label) : c.path;
+  }
+  protected readonly realNameOf = realNameOf;
+  /** The real name of a labelled file, and its SHA-256 where the listing carries it. */
+  protected realName(c: Child): HashFact[] {
+    return [fileNameFact(c.path), ...(c.sha256 ? [sha256Fact(c.sha256)] : [])];
+  }
+
   protected icon(c: Child): string {
     return iconOf(c.kind);
   }
@@ -304,7 +320,7 @@ export class FolderView {
   }
 
   protected copyUrlLabel(c: Child): string {
-    return $localize`:@@files.copy-url-of:Copy the download address of ${c.path}:name:`;
+    return $localize`:@@files.copy-url-of:Copy the download address of ${this.title(c)}:name:`;
   }
 
   protected size(bytes: number): string {

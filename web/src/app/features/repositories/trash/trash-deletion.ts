@@ -4,11 +4,11 @@ import { repoRef } from '../../../api/repositories-api';
 import { TrashApi, TrashEntry } from '../../../api/trash-api';
 import { Breadcrumbs } from '../../../core/breadcrumbs';
 import { LIVE_SLOW_MS, live } from '../../../core/live-refresh';
-import { fileWords } from '../../../shared/blob-name';
+import { fileWords, fileTitle } from '../../../shared/blob-name';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { PagedResource, failureOf, valueOf } from '../../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../../shared/ui/data-table';
-import { HashDetails, HashFact } from '../../../shared/ui/hash-details';
+import { HashDetails, HashFact, fileNameFact, realNameOf } from '../../../shared/ui/hash-details';
 import { Loading } from '../../../shared/ui/loading';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { formatSize } from '../../packages/format-size';
@@ -58,10 +58,10 @@ import { deletionName, entryName } from './trash-model';
       >
         @for (e of files.items(); track e.id) {
           <tr data-testid="trash-deletion-file">
-            <th scope="row" class="file-name" translate="no">{{ entry(op, e.path) }}</th>
+            <th scope="row" class="file-name" translate="no">{{ entry(op, e.path, e.label) }}</th>
             <td class="num">{{ size(e.size) }}</td>
             <td class="end">
-              <quader-hash-details [hashes]="hashes(e)" [label]="checksumsLabel(e.path)" />
+              <quader-hash-details [hashes]="hashes(e)" [label]="checksumsLabel(e)" />
             </td>
           </tr>
         }
@@ -136,12 +136,14 @@ export class TrashDeletion {
     });
   }
 
-  protected checksumsLabel(path: string): string {
-    return $localize`:@@trash.details.checksums:Checksums of ${fileWords(path)}:name:`;
+  protected checksumsLabel(e: TrashEntry): string {
+    if (e.label) return realNameOf(fileTitle(e.path, e.label));
+    return $localize`:@@trash.details.checksums:Checksums of ${fileWords(e.path)}:name:`;
   }
 
   protected hashes(e: TrashEntry): readonly HashFact[] {
     return [
+      ...(e.label ? [fileNameFact(e.path)] : []),
       {
         label: 'SHA-256',
         value: e.sha256,

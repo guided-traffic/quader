@@ -33,6 +33,8 @@ import {
   registrySignatureWhose,
   signatureStateWord,
 } from '../signatures/signature-words';
+import { fileTitle } from '../../shared/blob-name';
+import { fileNameFact } from '../../shared/ui/hash-details';
 
 /** The names of a signature beside its file in a generic repository, longest first (R-SIG-032). */
 const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.sig'];
@@ -202,6 +204,16 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
              and the lists the page projects (its download statistics) share one term column (the owner's rule of
              2026-11-29, fact-groups). -->
         <div class="fact-groups">
+          <!-- The real name of a file its upstream names by a content address: the page names it by what it is built for (Q-UI-2625). -->
+          @if (item().label) {
+            <dl class="facts">
+              <dt>{{ realName().label }}</dt>
+              <dd class="digest">
+                <code translate="no">{{ realName().value }}</code>
+                <quader-copy-button class="on-line" [value]="realName().value" [label]="realName().copyLabel" [quiet]="true" />
+              </dd>
+            </dl>
+          }
           <h3 i18n="@@files.checksums">Checksums</h3>
           <dl class="facts">
             @for (d of digestNames; track d[0]) {
@@ -323,7 +335,8 @@ export class FileView {
     return { name: nameOf(subject), link: filesCommands(this.item().repository, subject.split('/')) };
   });
 
-  protected readonly name = computed(() => nameOf(this.item().path));
+  protected readonly name = computed(() => fileTitle(this.item().path, this.item().label));
+  protected readonly realName = computed(() => fileNameFact(this.item().path));
   /** The page of the file's version (R-UI-111), in the project of the repository that holds the file. */
   protected versionLink(p: FilePackage): string[] {
     return versionCommands(splitRef(this.item().repository).project, this.format(), p.key, p.version);

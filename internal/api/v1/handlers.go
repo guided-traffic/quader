@@ -309,6 +309,8 @@ type Options struct {
 	// ContentTypes is the table of content types (operations-and-observability.md R-OPS-034) by which an item's description and a file
 	// search hit name the type a raw download serves the file with; nil is Quader's own part alone.
 	ContentTypes *items.ContentTypes
+	// FileNames names the files whose upstream names them by a content address (file_labels.go, R-UI-283); nil names none.
+	FileNames FileNamer
 	// FileLinks keeps the links to one stored file (file_links_api.go, storage.md R-STOR-112); nil disables their operations with 503.
 	FileLinks *filelinks.Service
 	// FileLinkCreators is the principal cache the list of links reads each creator from, whose access decides a link's state

@@ -80,6 +80,13 @@ func (s *Server) listTrashOperations(r *http.Request) (Page[gen.TrashOperation],
 		}
 		out.Items = append(out.Items, trashOperationRep(op))
 	}
+	labels := make([]labelledFile, len(page.Items))
+	for i, op := range page.Items {
+		labels[i] = labelledFile{repo: op.Repo.Name, path: op.Path, to: &out.Items[i].Label}
+	}
+	if err := s.labelFiles(r.Context(), labels); err != nil {
+		return Page[gen.TrashOperation]{}, err
+	}
 	if n := page.Next; n != nil {
 		cur := lq.EncodeCursor([]string{strconv.FormatInt(n.TrashedAt.UnixMicro(), 10), n.ID})
 		out.NextCursor = &cur
@@ -194,6 +201,13 @@ func (s *Server) listTrashItems(r *http.Request) (Page[gen.TrashEntry], error) {
 			Id: e.ID, Repository: e.Repo.String(), Path: e.Path, Kind: gen.TrashEntryKind(e.Kind), Size: e.Size, Sha256: hex.EncodeToString(e.SHA256),
 			TrashedAt: e.TrashedAt.UTC(), TrashedBy: optString(e.TrashedBy), OperationId: op, ExpiresAt: e.ExpiresAt.UTC(),
 		})
+	}
+	labels := make([]labelledFile, len(page.Items))
+	for i, e := range page.Items {
+		labels[i] = labelledFile{repo: e.Repo, path: e.Path, to: &out.Items[i].Label}
+	}
+	if err := s.labelFiles(r.Context(), labels); err != nil {
+		return Page[gen.TrashEntry]{}, err
 	}
 	if page.Next != 0 {
 		cur := lq.EncodeCursor([]string{strconv.FormatInt(page.Next, 10)})

@@ -99,6 +99,15 @@ describe('The file search in the browser (R-UI-015)', () => {
     expect(row.querySelector('td.actions quader-client-command-menu')).not.toBeNull();
   });
 
+  it('R-UI-283 a hit its upstream names by a content address is named by its label, its real name a detail', async () => {
+    const r = await open({ q: 'acme' }, (get) => {
+      (get(SearchApi) as FakeSearchApi).fileHits = [fileHit('web', 'gems', 'gems/acme-1.0-a6fa4896.gem', { format: 'rubygems', label: 'java', match: 'prefix' })];
+    });
+    expect(names(r.root)).toEqual(['acme-1.0.gem, java']);
+    expect(rows(r.root)[0]!.querySelector('quader-hash-details button')!.getAttribute('aria-label')).toBe('File name and checksums of acme-1.0.gem, java');
+    expect(rows(r.root)[0]!.querySelector('quader-client-command-menu button')!.getAttribute('aria-label')).not.toContain('a6fa4896');
+  });
+
   it('R-UI-015 a file of a disabled repository offers no address and no command, and its repository says Disabled', async () => {
     const r = await open({ q: 'setup' }, (get) => {
       const search = get(SearchApi) as FakeSearchApi;

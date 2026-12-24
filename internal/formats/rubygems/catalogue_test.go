@@ -3,6 +3,7 @@ package rubygems
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -174,5 +175,49 @@ func TestR_GEMS_018_AMirrorPassReadsTheNamesItsPatternsName(t *testing.T) {
 	}
 	if plan, err := a.MirrorPlan(ctx, u, "absent"); err != nil || len(plan.Items) != 0 {
 		t.Errorf("a gem the source does not have: %+v, %v", plan, err)
+	}
+}
+
+// TestR_GEMS_018_AVersionsFilesAreNamedByPlatformAndPlannedByName: the catalogue names each platform of a version once and never a
+// content address, a platform whose line writes it with an operator included; a pass plans every file under the name its line lists; a
+// line whose file name reads as no file or as another gem's is planned and probed by neither. Unit, milliseconds; an info file of a few
+// lines.
+func TestR_GEMS_018_AVersionsFilesAreNamedByPlatformAndPlannedByName(t *testing.T) {
+	ctx := context.Background()
+	a := remoteAdapter{}
+	info := "---\n1.0 |checksum:aa\n1.0-arm64-darwin |checksum:bb\n1.0-0a6fa489 |checksum:cc,platform:arm64-darwin\n" +
+		"1.0-1bc2ffee |checksum:dd,platform:= x86_64-linux\n1.0-mswin32 |checksum:ee\n1.0-java-17 |checksum:ff\n" +
+		"2.0-java-17 |checksum:ab\n"
+	u, _, err := formattest.CatalogueUpstream(formattest.CatalogueCase{Base: kitUpstream, Documents: map[string][]byte{"info/acme": []byte(info)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := a.Package(ctx, u, "acme", discover.VersionsRequest{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, v := range p.Versions {
+		got[v.Version] = strings.Join(v.Platforms, " ")
+	}
+	if got["1.0"] != "ruby arm64-darwin x86_64-linux mswin32 java-17" {
+		t.Errorf("the platforms of 1.0: %q", got["1.0"])
+	}
+	plan, err := a.MirrorPlan(ctx, u, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, it := range plan.Items {
+		paths = append(paths, it.Path)
+	}
+	slices.Sort(paths)
+	if want := []string{
+		"gems/acme-1.0-0a6fa489.gem", "gems/acme-1.0-1bc2ffee.gem", "gems/acme-1.0-arm64-darwin.gem", "gems/acme-1.0-mswin32.gem", "gems/acme-1.0.gem",
+	}; !slices.Equal(paths, want) {
+		t.Errorf("planned %q, want %q", paths, want)
+	}
+	if _, ok, err := a.VersionProbe(ctx, u, "acme", "2.0"); ok || err != nil {
+		t.Errorf("a version without a file the remote serves is probed: %t %v", ok, err)
 	}
 }

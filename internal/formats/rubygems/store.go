@@ -36,6 +36,9 @@ type Store interface {
 	// ViewFiles reads the live files of package versions by their ids for the screens (R-GEMS-024): by version and platform, with the
 	// kept specification of each where spec is true.
 	ViewFiles(ctx context.Context, versionIDs []int64, spec bool) ([]rows.ViewFile, error)
+	// AddressFiles reads the files at a content address of the versions given, a trashed one too, in the order of their publish and then of
+	// their address: what names each of them (R-GEMS-024).
+	AddressFiles(ctx context.Context, versions []rows.VersionRef) ([]rows.AddressFile, error)
 	// ViewFind returns at most limit versions of the repositories (qualified names) a live file of which has a summary that holds the
 	// text in any case (R-API-062).
 	ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error)

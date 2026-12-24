@@ -372,7 +372,7 @@
                 @if (scope().kind === 'instance') {
                   <td translate="no">{{ i.repository }}</td>
                 }
-                <th scope="row" translate="no" class="wrap"><span class="name-cell">{{ i.package || i.path }}</span></th>
+                <th scope="row" translate="no" class="wrap"><span class="name-cell">{{ i.package || pathWords(i.path) }}</span></th>
                 @if (unit() !== 'file') {
                   <td translate="no">{{ itemVersion(i) }}</td>
                 }

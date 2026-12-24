@@ -58,10 +58,11 @@ export function rubygemsDescription(m: Record<string, unknown>): DescriptionBloc
 /** The platforms of the version's files, in the server's order (by platform); `ruby` is the pure-Ruby gem's. */
 export function rubygemsPlatforms(m: Record<string, unknown>): string[] {
   if (!isGem(m)) return [];
-  return list(m['platforms'])
+  const names = list(m['platforms'])
     .map(rec)
     .map((p) => str(p['platform']))
     .filter((p) => p !== '');
+  return [...new Set(names)];
 }
 
 /**

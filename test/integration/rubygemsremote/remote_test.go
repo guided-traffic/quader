@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -111,6 +112,56 @@ func TestR_GEMS_015_ARemoteOfRubygemsOrg(t *testing.T) {
 		status(t, a, http.StatusOK, "the page of linked 1.0.0")
 		if want := `"dependencies":[{"name":"rack","requirement":"~\u003e 3.0","type":"runtime"}]`; !strings.Contains(string(a.Body), want) {
 			t.Errorf("the page of linked 1.0.0 lacks %s: %.600s", want, a.Body)
+		}
+	})
+
+	// R-GEMS-003, R-GEMS-004, R-GEMS-015: a file is served under the name the upstream lists, its content address or the gem's own spelling
+	// of its platform, and its row keeps that name; today's spelling is no file of the upstream's, 404 without a request, and a file at an
+	// address that is not its bytes' is 502. The version's page names the platforms and no address, and that file by its label
+	// (R-GEMS-024). Three gems of 4 KB.
+	t.Run("a .gem at a content address and one under the gem's own spelling", func(t *testing.T) {
+		e := e.at(t)
+		file := func(platform string, ruby ...string) rubygemsstub.Version {
+			return rubygemsstub.Version{Version: "1.0.0", Body: gemtest.Gem(gemtest.Spec{Name: "native", Version: "1.0.0", Platform: platform, RequiredRuby: ruby})}
+		}
+		darwin, old, stray := file("arm64-darwin", "~> 4.0.0"), file("mswin32"), file("x86_64-linux")
+		sum := sha256.Sum256(darwin.Body)
+		darwin.Part, darwin.BuiltFor = hex.EncodeToString(sum[:4]), "arm64-darwin"
+		old.Part = "mswin32"
+		stray.Part, stray.BuiltFor = "0123abcd", "x86_64-linux"
+		e.stub.Publish("native", darwin, old, stray)
+		for _, v := range []rubygemsstub.Version{darwin, old} {
+			a := e.get(remote, gemPath("native", "1.0.0-"+v.Part))
+			if status(t, a, http.StatusOK, "native at "+v.Part); !bytes.Equal(a.Body, v.Body) {
+				t.Errorf("native at %s differs from the upstream's", v.Part)
+			}
+		}
+		status(t, e.get(remote, gemPath("native", "1.0.0-x86-mswin32")), http.StatusNotFound, "native under today's spelling")
+		if n := e.requests(rubygemsstub.KindGem, "native-1.0.0-x86-mswin32.gem"); n != 0 {
+			t.Errorf("a name info does not list was asked %d times", n)
+		}
+		status(t, e.get(remote, gemPath("native", "1.0.0-0123abcd")), http.StatusBadGateway, "native at the address of other bytes")
+		if got, want := e.st.Text(`SELECT string_agg(platform, ' ' ORDER BY platform = 'mswin32') FROM rubygems_files WHERE repo_id = $1 AND name_fold = 'native'`,
+			e.repoID(remote)), darwin.Part+" mswin32"; got != want {
+			t.Errorf("the rows of native name %q, want %q", got, want)
+		}
+		if a := e.get(remote, "info/native"); !bytes.Equal(a.Body, e.stub.Info("native")) {
+			t.Errorf("info/native %q, want the upstream's %q", a.Body, e.stub.Info("native"))
+		}
+		a := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("rubygems", "native"))+"/versions?include=platforms", e.admin, nil)
+		if status(t, a, http.StatusOK, "the versions of native"); !strings.Contains(string(a.Body), `"platforms":["arm64-darwin","mswin32"]`) {
+			t.Errorf("the versions of native name other platforms: %.600s", a.Body)
+		}
+		// The page's files and the folder name the file at an address by what it is built for, the other by its path alone (Q-UI-2625).
+		for what, path := range map[string]string{
+			"the page of native 1.0.0": "/api/v1/packages/" + url.PathEscape(view.ID("rubygems", "native")) + "/versions/1.0.0",
+			"the folder gems":          reposPath + "/" + remote + "/children?path=gems",
+		} {
+			a := e.st.Do(e.r, http.MethodGet, path, e.admin, nil)
+			status(t, a, http.StatusOK, what)
+			if n := strings.Count(string(a.Body), `"label":`); n != 1 || !strings.Contains(string(a.Body), `"label":"arm64-darwin, Ruby 4.0"`) {
+				t.Errorf("%s has %d labels, want the one of the file at an address: %.900s", what, n, a.Body)
+			}
 		}
 	})
 

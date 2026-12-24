@@ -15,8 +15,8 @@ import (
 )
 
 // The package screens of the format (R-GEMS-024, R-GEMS-025): a version row is keyed by its version as RubyGems writes it and ordered by
-// RubyGems' order (R-GEMS-003), and described by the specifications its push kept of its .gem files, one per platform. The version's lead
-// file is its pure-Ruby .gem where it has one, else its first platform's: its specification names the gem.
+// RubyGems' order (R-GEMS-003), and described by the specifications its push kept of its .gem files. The version's lead file (leadOf) names
+// the gem. A file at a content address is named by its platform, never by the address (platformName).
 //
 //	summary  the summary; the yank with its reason (R-GEMS-012)
 //	details  + the licenses; kind "rubygems-gem"; gem (name as written, description where it says more than the summary, homepage,
@@ -178,19 +178,29 @@ type specFile struct {
 	rows.ViewFile
 	spec gemfile.Spec
 	read bool
+	// platform is what the screens name the file's platform (platformName).
+	platform string
+}
+
+// leadOf is the index of the file whose summary, licenses, yank and required Ruby stand for the version: the pure-Ruby .gem, else the
+// first that is not at a content address, which is built for one Ruby alone, else the first.
+func leadOf(fs []rows.ViewFile) int {
+	lead := 0
+	for i, f := range fs {
+		if f.Platform == rows.Ruby {
+			return i
+		}
+		if names.Address(fs[lead].Platform) && !names.Address(f.Platform) {
+			lead = i
+		}
+	}
+	return lead
 }
 
 // describe is what the screens show of one version from its live files, ordered by platform.
 func describe(fs []rows.ViewFile, want formats.ViewFields) formats.ViewData {
-	files := make([]specFile, len(fs))
-	lead := 0
-	for i, f := range fs {
-		files[i] = specFile{ViewFile: f}
-		if f.Platform == rows.Ruby {
-			lead = i
-		}
-	}
-	l := files[lead]
+	lead := leadOf(fs)
+	l := fs[lead]
 	d := formats.ViewData{Description: l.Summary}
 	if l.Yanked {
 		d.Yanked = &formats.Yank{Reason: l.YankReason}
@@ -198,8 +208,11 @@ func describe(fs []rows.ViewFile, want formats.ViewFields) formats.ViewData {
 	if !want.Has(formats.ViewDetails) {
 		return d
 	}
-	for i := range files {
-		files[i].read = json.Unmarshal(files[i].Spec, &files[i].spec) == nil
+	files := make([]specFile, len(fs))
+	for i, f := range fs {
+		files[i].ViewFile = f
+		files[i].read = json.Unmarshal(f.Spec, &files[i].spec) == nil
+		files[i].platform = platformName(f.Platform, files[i].spec.Platform)
 	}
 	md := map[string]any{memberKind: kindGem, memberPlatforms: platformsOf(files)}
 	if s := files[lead].spec; files[lead].read {
@@ -244,7 +257,7 @@ func metadataOf(s gemfile.Spec) (links, other []pairView) {
 }
 
 // dependenciesOf is the member dependencies: the lead file's in its specification's order, then those only other files declare, each
-// with the platforms that declare it where not every file whose specification reads does.
+// with the platforms that declare it, each named once, where not every file whose specification reads does.
 func dependenciesOf(files []specFile, lead int) []dependencyView {
 	type key struct{ name, req, typ string }
 	order := []key{}
@@ -267,31 +280,32 @@ func dependenciesOf(files []specFile, lead int) []dependencyView {
 			if _, ok := by[k]; !ok {
 				order = append(order, k)
 			}
-			by[k] = append(by[k], f.Platform)
+			by[k] = append(by[k], f.platform)
 		}
 	}
 	out := make([]dependencyView, len(order))
 	for i, k := range order {
 		v := dependencyView{Name: k.name, Requirement: k.req, Type: k.typ}
 		if len(by[k]) < read {
-			v.Platforms = by[k]
-			slices.Sort(v.Platforms)
+			slices.Sort(by[k])
+			v.Platforms = slices.Compact(by[k])
 		}
 		out[i] = v
 	}
 	return out
 }
 
-// platformsOf is the member platforms: every file of the version by platform.
+// platformsOf is the member platforms: every file of the version, by the platform's name.
 func platformsOf(files []specFile) []platformView {
 	out := make([]platformView, len(files))
 	for i, f := range files {
-		p := platformView{Platform: f.Platform, Size: f.Size, SHA256: hex.EncodeToString(f.SHA256[:]), Attestations: f.Attestations}
+		p := platformView{Platform: f.platform, Size: f.Size, SHA256: hex.EncodeToString(f.SHA256[:]), Attestations: f.Attestations}
 		if f.read && !f.spec.RequiredRuby.IsDefault() {
 			p.RequiredRuby = f.spec.RequiredRuby.String()
 		}
 		out[i] = p
 	}
+	slices.SortStableFunc(out, func(a, b platformView) int { return strings.Compare(a.Platform, b.Platform) })
 	return out
 }
 

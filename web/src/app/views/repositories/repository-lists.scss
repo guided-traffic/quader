@@ -113,6 +113,20 @@
   }
 }
 
+// The fingerprint of a file named by what it is built for (R-UI-283, Q-UI-2625) stands in room the name keeps at its end, among cards
+// on its last line: a name that filled its line left the button a line of its own at 390 px.
+.wrap-name:has(> quader-hash-details) .entry-name {
+  padding-inline-end: calc(var(--quader-space-1) + 24px);
+}
+
+.wrap-name > quader-hash-details {
+  margin-inline-start: -24px;
+}
+
+.quader-data-table.stacked .wrap-name > quader-hash-details {
+  vertical-align: bottom;
+}
+
 // The member an entry of a virtual repository's merged folder comes from (Q-UI-2011): a muted second line, set in from the icon so
 // that it stands under the name.
 .from-member {

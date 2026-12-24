@@ -39,6 +39,7 @@ import {
   signatureTime,
   timeProofWords,
 } from './signature-words';
+import { pathWords } from '../../shared/blob-name';
 
 type SignatureReceiptSignature = Schema<'SignatureReceiptSignature'>;
 
@@ -82,6 +83,7 @@ export interface SignatureReportView {
   styleUrl: './signature-report.scss',
 })
 export class SignatureReport {
+  protected readonly pathWords = pathWords;
   private readonly catalog = inject(FormatCatalog);
   protected readonly revisionFact = revisionFact;
   /** The name of the button that holds the commit a CI built the artifact from. */

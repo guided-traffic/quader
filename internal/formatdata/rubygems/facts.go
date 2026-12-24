@@ -174,6 +174,30 @@ func (s *Store) ViewFiles(ctx context.Context, versionIDs []int64, spec bool) ([
 	return out, err
 }
 
+// AddressFiles implements the port.
+func (s *Store) AddressFiles(ctx context.Context, versions []rows.VersionRef) ([]rows.AddressFile, error) {
+	if len(versions) == 0 {
+		return nil, nil
+	}
+	var p q.RubyGemsAddressFilesParams
+	for _, v := range versions {
+		p.Repos, p.Folds, p.Versions = append(p.Repos, v.Repo), append(p.Folds, v.Fold), append(p.Versions, v.Version)
+	}
+	var out []rows.AddressFile
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.RubyGemsAddressFiles(ctx, p)
+		out = make([]rows.AddressFile, len(rs))
+		for i, r := range rs {
+			out[i] = rows.AddressFile{
+				VersionRef: rows.VersionRef{Repo: r.Repo, Fold: r.NameFold, Version: r.Version},
+				Address:    r.Address, Platform: r.Platform, RequiredRuby: []byte(r.RequiredRuby),
+			}
+		}
+		return err
+	})
+	return out, err
+}
+
 // ViewFind implements the port.
 func (s *Store) ViewFind(ctx context.Context, repos []string, text string, limit int) ([]int64, error) {
 	var out []int64

@@ -22,6 +22,7 @@ import { FilterCategory, FilterPanel } from '../../shared/ui/filter-panel';
 import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { Busy } from '../../shared/ui/busy';
+import { pathWords } from '../../shared/blob-name';
 
 /** One chip of a filter that is set, with the query change that removes it. */
 interface Chip extends ListChip {
@@ -31,7 +32,7 @@ interface Chip extends ListChip {
 /** The artifact of a refused download as a reader names it: the package and version, else the file. */
 export function refusalArtifact(r: Pick<SignatureRefusal, 'package' | 'version' | 'path'>): string {
   if (r.package) return r.version ? `${r.package} ${r.version}` : r.package;
-  return r.path;
+  return pathWords(r.path);
 }
 
 /**
@@ -94,7 +95,7 @@ export function refusalArtifact(r: Pick<SignatureRefusal, 'package' | 'version' 
             <span class="icon-name-text">
               <span class="refusal-name" translate="no">{{ artifact(r) }}</span>
               @if (r.package) {
-                <span class="secondary refusal-path" translate="no">{{ r.path }}</span>
+                <span class="secondary refusal-path" translate="no">{{ pathWords(r.path) }}</span>
               }
             </span>
           </th>
@@ -155,6 +156,7 @@ export function refusalArtifact(r: Pick<SignatureRefusal, 'package' | 'version' 
   `,
 })
 export class SignatureRefusals {
+  protected readonly pathWords = pathWords;
   private readonly api = inject(SignaturesApi);
   private readonly router = inject(Router);
   private readonly actions = inject(GateActions);

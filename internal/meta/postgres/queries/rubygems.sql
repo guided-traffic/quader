@@ -112,6 +112,21 @@ SELECT pv.id AS version_id, f.platform, f.sha256, f.size, f.attestations, f.yank
  WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]) AND f.state = 'live'
  ORDER BY pv.id, f.platform;
 
+-- name: RubyGemsAddressFiles :many
+-- The files at a content address of the given versions (the three arrays name one version each by their place: the repository's qualified
+-- name, the gem's fold and the version), a trashed one too, with the platform and the required Ruby of the kept specification: what a
+-- screen names such a file by (R-GEMS-024, R-UI-283). In the order of their publish and then of their address, which numbers two files
+-- that would read alike. Read by the primary key, a prefix of it per version.
+SELECT k.repo::text AS repo, f.name_fold, f.version, f.platform AS address,
+       COALESCE(f.spec ->> 'platform', '')::text AS platform, COALESCE(f.spec ->> 'requiredRuby', '')::text AS required_ruby
+  FROM (SELECT DISTINCT unnest(sqlc.arg(repos)::text[]) AS repo, unnest(sqlc.arg(folds)::text[]) AS name_fold,
+               unnest(sqlc.arg(versions)::text[]) AS version) k
+  JOIN project rp ON rp.key = split_part(k.repo, '/', 1)
+  JOIN repositories r ON r.project_id = rp.id AND r.key = split_part(k.repo, '/', 2)
+  JOIN rubygems_files f ON f.repo_id = r.id AND f.name_fold = k.name_fold AND f.version = k.version
+ WHERE r.format = 'rubygems' AND f.state <> 'deleted' AND f.platform ~ '^[0-9a-f]{8,64}$'
+ ORDER BY f.published_at, f.platform;
+
 -- name: RubyGemsViewFind :many
 -- Versions of the given RubyGems repositories (qualified names, <project>/<key>) a live file of which has a summary that contains the
 -- text in any case (text is textfold.Pattern of it, Q-HA-511; R-GEMS-024). At most max_rows rows; the caller asks for one more than it

@@ -2024,7 +2024,9 @@ remain as their owners define them.)
   for the item that holds the file (Q-UI-106): `PackageFile.path` is the path of the file item in the repository that
   holds it (`PackageFile.contentUrl` is built from the pair, and so is `downloadUrl`, below the protocol URL at the path the format's
 `DownloadPath` answers where it stores a file at a path no route of its own matches, a Hugging Face file at its `resolve` URL by commit,
-[formats/huggingface.md](formats/huggingface.md#q-hf-116--a-stored-files-download-url-is-its-resolve-url-by-commit)). `PackageFile.lead` is true on the version's lead
+[formats/huggingface.md](formats/huggingface.md#q-hf-116--a-stored-files-download-url-is-its-resolve-url-by-commit)). `PackageFile.label` names a file whose upstream names
+  it by a content address (Q-UI-2625, [formats/rubygems.md](formats/rubygems.md) R-GEMS-024) and is absent for every other; `Item`,
+  `Child`, `FileHit`, `FileSuggestion`, `TrashOperation` and `TrashEntry` carry it alike. `PackageFile.lead` is true on the version's lead
   file, whose properties are the version's ([storage.md](storage.md) R-STOR-020, Q-STOR-621), and false on every other file; a remote
   image tag's lead file is the item of the manifest it names ([storage.md](storage.md) Q-STOR-799).
 - The package summary, the version details and the README carry a strong `ETag` (a hash of the representation sent
@@ -15379,6 +15381,10 @@ sinnvolle Art, aber im UI immer ein Detail des Artefakts."
   monospace face with a copy action that copies it whole, the text whole or, in a table's narrow cell, cut with the whole as its title
   (R-UI-175). A row of a file, an image or an image's part opens its hashes from a quiet checksums button at the end
   of its size's line ([Q-UI-1959](#q-ui-1959--a-rows-hashes-open-from-a-checksums-button-at-the-end-of-its-size)).
+- **A file its upstream names by a content address** (a gem built for one Ruby, `acme-1.0-a6fa4896.gem`) is named by what it is built
+  for: in the tab **Files** of its version "arm64-darwin, Ruby 4.0", elsewhere "acme-1.0.gem, arm64-darwin, Ruby 4.0". Its real name
+  stands first among its details with a copy action, and its download keeps it
+  ([Q-UI-2625](#q-ui-2625--a-file-its-upstream-names-by-a-content-address-is-named-by-what-it-is-built-for)).
 - **What keeps its hash.** The protocols, the API, the snippets and the addresses: a page's URL holds a commit's hash, a pull command an
   image's digest, an API answer every checksum; a client is given the hash it asks for before the download.
 - **A value of a hash's shape that is no hash** (a request ID an error notice shows for support, R-UI-042) is marked as such and stays
@@ -15434,6 +15440,9 @@ stands behind its version's button; a file the reader is not shown reads "A file
 "a detail place's own list, heading and link are no detail" (the old screen, found) and "a detail place inside a cell is the place";
 `terraform-signing-keys.spec.ts`, `repository-signing-keys.spec.ts`, `repository-index-state.spec.ts`, `ansible-tombstones.spec.ts`,
 `package-version.spec.ts`, `image-facts.spec.ts`, `scanner-replicas.spec.ts`, `malware-settings.spec.ts`, `repository-content.spec.ts`.
+
+Built (SRF-GEMPLATFORM-1): a gem's file at a content address (Q-UI-2625). The check had passed it: a hex run joined to a word by `-`
+counted as a part of a name a user gave, and eight digits were too few for it.
 
 Acceptance criteria:
 
@@ -48487,3 +48496,39 @@ keep it."
 | (c) The screen also foresees a new host | No refused save | A second matcher of host patterns in the browser |
 
 **Choice:** (a). **Applied in the spec:** R-UI-021.
+
+### Q-UI-2625 · A file its upstream names by a content address is named by what it is built for
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-GEMPLATFORM-1) — selected from the options below; it stands until
+the owner objects. Built: `formats.FileNamer` and `FileNames` of [file_names.go](../../internal/formats/rubygems/file_names.go), the member
+`label` ([file_labels.go](../../internal/api/v1/file_labels.go)), `fileTitle` of [blob-name.ts](../../web/src/app/shared/blob-name.ts) and
+the shape of `hashPrimary` in [layout.ts](../../web/e2e/renders/layout.ts). Tests: `TestR_GEMS_024_AFileAtAContentAddressIsNamedByWhatItIsBuiltFor`,
+`TestR_UI_283_AFolderNamesAFileAtAContentAddress`, `rubygemsremote`; web unit `package-version.spec.ts`, `files-views.spec.ts`,
+`search-files.spec.ts`, `copy-dialog.spec.ts`, `trash-model.spec.ts`, `blob-name.spec.ts`; a fixture of `layout-checks.spec.ts`.
+
+Context: rubygems.org names a gem built for one Ruby by its content address, `prometheus-client-mmap-1.9.0-a6fa4896.gem`. The tab
+**Files** of that version showed the name as a link's text, against R-UI-283. The 489 such files of the 15 gems of rubygems.org that had
+any on 2026-12-24 each name a platform and a Ruby series, `~> 4.0.0`; no two files of a version shared both [V-live].
+
+*What names the file:*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Its platform and Ruby, "arm64-darwin, Ruby 4.0" (chosen)** | What a person picks a build by; it tells all 489 files apart | A name no client knows; the real one is a detail |
+| (b) Its platform alone | Shorter | Four files of `prometheus-client-mmap` 1.9.0 would read `arm64-darwin` |
+| (c) "File 3 of 24" | Always distinct | Says nothing |
+
+*Who writes the words:*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The server, as the member `label` of the answers that list files (chosen)** | One rule for each screen; a folder, a search and the trash do not know a file's platform | One optional member in seven schemas |
+| (b) The version's page, from its metadata | No new member | The folder, the file's page, the search and the trash keep the hash |
+
+**Choice:** (a) and (a). `~> X.Y.0` reads "Ruby X.Y", any other requirement stands as the gem writes it (">= 3.2, < 4.1.dev"), and a gem
+that asks for no Ruby reads its platform alone. Two files that would still read alike are numbered, "(1)" and "(2)", in the order of
+their publish. In the tab **Files** these files stand after those with a name of their own, by their words. A folder's listing keeps the
+order of its paths, by which it is paged. An answer without the member (the audit log, a find's or a refusal's file, the cleanup's lists,
+a scanner's work) reads "acme-1.0.gem, built for one Ruby version". The check reads the address after a gem's version in any text or
+name outside a detail; `acme-20251224.gem`, whose digits are its version, stays a name. **Applied in the spec:** R-UI-283, R-API-029,
+[formats/rubygems.md](formats/rubygems.md) R-GEMS-024.

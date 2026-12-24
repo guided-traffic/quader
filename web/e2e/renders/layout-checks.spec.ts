@@ -3524,6 +3524,33 @@ test.describe('a hash is a detail (R-UI-283)', () => {
     ]);
   });
 
+  test("R-UI-283 a gem's file whose name ends in a content address is found as a link, a text and a name; its label, its details, its address and a date as a version are not", async ({
+    page,
+  }) => {
+    // The tab Files of prometheus-client-mmap 1.9.0 read six of its nine links so: the check left a hex run after a `-` alone, and
+    // eight digits were too few for it.
+    const file = 'prometheus-client-mmap-1.9.0-a6fa4896.gem';
+    const found = await hashes(
+      page,
+      `<table class="data"><tbody>
+         <tr class="link"><th scope="row"><a href="/c/gems/${file}">gems/${file}</a></th></tr>
+         <tr class="text"><th scope="row"><span>acme-1.0.rc1-0123456789abcdef.gemspec.rz</span></th></tr>
+         <tr class="named"><td><button type="button" aria-label="Checksums of gems/${file}">⤓</button></td></tr>
+         <tr class="label"><th scope="row"><a href="/c/gems/${file}">arm64-darwin, Ruby 4.0</a><div class="detail-popover"><code>${file}</code></div></th></tr>
+         <tr class="own"><th scope="row"><a href="/a">gems/acme-20251224.gem</a> <a href="/b">gems/acme-1.0-java.gem</a> <a href="/d">builds/acme-1.0-a6fa4896.zip</a></th></tr>
+       </tbody></table>
+       <p class="url">https://quader.example/files/platform/gems/gems/${file}</p>`,
+    );
+    expect(
+      found.map((f) => [f.what, f.detail.replace(/,? (for a screen reader, )?outside.*/, '')]),
+      describe(found),
+    ).toEqual([
+      ['tbody > tr.link > th > a', 'shows the hash "a6fa4896"'],
+      ['tbody > tr.text > th > span', 'shows the hash "0123456789abcdef"'],
+      ['tbody > tr.named > td > button (aria-label)', 'is named by the hash "a6fa4896"'],
+    ]);
+  });
+
   test('R-UI-283 a summary of a disclosure is not a detail: a hash in the line that opens it is found', async ({ page }) => {
     const found = await hashes(
       page,

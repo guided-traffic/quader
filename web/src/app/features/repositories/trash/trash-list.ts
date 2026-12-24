@@ -8,7 +8,7 @@ import { ApiError } from '../../../api/problem';
 import { TrashApi, TrashEntry, TrashOperation, TrashPurgeFailure } from '../../../api/trash-api';
 import { LIVE_FAST_MS, LIVE_SLOW_MS, live } from '../../../core/live-refresh';
 import { Notifier } from '../../../core/notifier';
-import { fileWords } from '../../../shared/blob-name';
+import { fileWords, fileTitle } from '../../../shared/blob-name';
 import { Confirm } from '../../../shared/confirm-dialog';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { JobProgress } from '../../../shared/job-progress';
@@ -17,7 +17,7 @@ import { personName } from '../../../shared/person-name';
 import { TechnicalDetails } from '../../../shared/technical-details';
 import { Busy } from '../../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../../shared/ui/data-table';
-import { HashDetails, HashFact } from '../../../shared/ui/hash-details';
+import { HashDetails, HashFact, fileNameFact, realNameOf } from '../../../shared/ui/hash-details';
 import { Loading } from '../../../shared/ui/loading';
 import { TimeAgo, timeAgo } from '../../../shared/ui/time-ago';
 import { formatSize } from '../../packages/format-size';
@@ -280,11 +280,11 @@ interface RowFiles {
                       <ul class="files" [attr.aria-label]="filesLabel(op)">
                         @for (e of page.items.slice(0, detailFiles); track e.id) {
                           <li>
-                            <span class="file-name" translate="no">{{ entryName(op, e.path) }}</span>
+                            <span class="file-name" translate="no">{{ entryName(op, e.path, e.label) }}</span>
                             <span class="muted">{{ size(e.size) }}</span>
                             <quader-hash-details
                               [hashes]="hashes(e)"
-                              [label]="checksumsLabel(e.path)"
+                              [label]="checksumsLabel(e)"
                             />
                           </li>
                         }
@@ -663,12 +663,14 @@ export class TrashList {
     return $localize`:@@trash.details.files:Files of ${deletionName(op)}:name:`;
   }
 
-  protected checksumsLabel(path: string): string {
-    return $localize`:@@trash.details.checksums:Checksums of ${fileWords(path)}:name:`;
+  protected checksumsLabel(e: TrashEntry): string {
+    if (e.label) return realNameOf(fileTitle(e.path, e.label));
+    return $localize`:@@trash.details.checksums:Checksums of ${fileWords(e.path)}:name:`;
   }
 
   protected hashes(e: TrashEntry): readonly HashFact[] {
     return [
+      ...(e.label ? [fileNameFact(e.path)] : []),
       {
         label: 'SHA-256',
         value: e.sha256,

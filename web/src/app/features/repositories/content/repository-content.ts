@@ -89,6 +89,7 @@ import { conanAlsoDeleted, deleteFate, trashApplies } from '../trash/trash-model
 import { OllamaRemoteKeyBlock } from '../ollama-remote-key';
 import { TerraformSigningKeys } from '../terraform-signing-keys';
 import { withoutPackageNames } from '../upstream-model';
+import { fileTitle } from '../../../shared/blob-name';
 
 /**
  * The formats whose page has the screen's upload of a package (R-ANS-061, R-NUGET-006, R-NPM-036, R-DEB-006, R-GO-006, R-MVN-006, R-RPM-026,
@@ -716,7 +717,7 @@ export class RepositoryContent {
     const r = this.repository();
     const path = this.path();
     if (!r || path === '') return;
-    const data: CopyDialogData = { source: { kind: 'path', repository: this.ref(), format: r.format, path }, move };
+    const data: CopyDialogData = { source: { kind: 'path', repository: this.ref(), format: r.format, path, label: this.item()?.label }, move };
     const ref = this.dialog.open<CopyDialog, CopyDialogData, CopyDialogResult>(CopyDialog, { data, width: '40rem' });
     const done = await firstValueFrom(ref.closed);
     if (!done?.changed) return;
@@ -833,6 +834,8 @@ export class RepositoryContent {
     const path = this.path();
     const item = this.item();
     if (!item || path === '') return;
+    // A file its upstream names by a content address is named by what it is built for here too (Q-UI-2625).
+    const shown = item.label ? fileTitle(path, item.label) : path;
     this.actionFailure.set(null);
     const lines: string[] = [];
     let typeToConfirm: string | undefined;
@@ -875,7 +878,7 @@ export class RepositoryContent {
     }
     const answer = await this.confirm.ask({
       agentForm: 'deleteItem',
-      title: $localize`:@@files.delete.title:Delete ${path}:path:?`,
+      title: $localize`:@@files.delete.title:Delete ${shown}:path:?`,
       lines,
       confirmLabel: $localize`:@@files.delete.confirm:Delete`,
       typeToConfirm,
@@ -887,8 +890,8 @@ export class RepositoryContent {
     try {
       const outcome = await this.files.deleteItem(repo, path, newIdempotencyKey());
       const parent = parentOf(path);
-      if (!outcome.done) this.deletion.set({ job: outcome.job, path });
-      else this.notifier.status($localize`:@@files.deleted:${path}:path: deleted.`);
+      if (!outcome.done) this.deletion.set({ job: outcome.job, path: shown });
+      else this.notifier.status($localize`:@@files.deleted:${shown}:path: deleted.`);
       await this.router.navigate(this.folderCommands(parent));
     } catch (e) {
       this.actionFailure.set(asApiError(e));

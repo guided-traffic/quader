@@ -80,7 +80,8 @@ func (remoteAdapter) MirrorNames(_ context.Context, _ discover.Upstream, rq disc
 
 // MirrorPlan reads the gem's info file through the remote and plans each line's .gem, newest version first by RubyGems' order (R-GEMS-003)
 // and within a version the pure gem first, then the platforms in the file's order; the engine keeps the versions its bounds keep
-// (R-REPO-052), a prerelease by RubyGems' rule counting as one. A gem the upstream does not have, or a name that is no gem name, is an
+// (R-REPO-052), a prerelease by RubyGems' rule counting as one. A line whose file the remote has no path for is left out, since asking for
+// it would fail the gem's pass. A gem the upstream does not have, or a name that is no gem name, is an
 // empty plan. An info file names no size: a plan has none.
 func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name string) (discover.Plan, error) {
 	plan := discover.Plan{Name: name}
@@ -93,43 +94,33 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 	if err != nil || !found {
 		return plan, err
 	}
-	type file struct {
-		version gemver.Version
-		full    names.Full
-	}
-	var files []file
+	var files []names.Full
 	for _, l := range lines {
-		v, err := gemver.Parse(l.version)
-		if err != nil {
-			continue
+		if f, ok := l.file(name); ok {
+			files = append(files, f)
 		}
-		f := names.Full{Name: name, Version: v, Platform: gemver.Ruby}
-		if l.platform != "" {
-			f.Platform = l.platform
-		}
-		files = append(files, file{version: v, full: f})
 	}
-	slices.SortStableFunc(files, func(x, y file) int {
-		if c := gemver.Compare(y.version, x.version); c != 0 {
+	slices.SortStableFunc(files, func(x, y names.Full) int {
+		if c := gemver.Compare(y.Version, x.Version); c != 0 {
 			return c
 		}
 		// The pure gem first: a client without a platform's file installs it.
 		switch {
-		case x.full.IsRuby() && !y.full.IsRuby():
+		case x.IsRuby() && !y.IsRuby():
 			return -1
-		case y.full.IsRuby() && !x.full.IsRuby():
+		case y.IsRuby() && !x.IsRuby():
 			return 1
 		}
 		return 0
 	})
 	seen := map[string]bool{}
 	for _, f := range files {
-		p := names.GemPath(f.full)
+		p := names.GemPath(f)
 		if seen[p] {
 			continue
 		}
 		seen[p] = true
-		plan.Items = append(plan.Items, discover.Item{Version: f.version.String(), Path: p})
+		plan.Items = append(plan.Items, discover.Item{Version: f.Version.String(), Path: p})
 	}
 	return plan, nil
 }

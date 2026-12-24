@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/marshal"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 )
 
@@ -39,7 +40,8 @@ func (f *Format) handleSpecs(ctx context.Context, rq *formats.Request, w http.Re
 // specsTuples are the tuples of a specs file as the indexer writes them (Gem::Indexer#build_modern_index): every file in the order of its
 // name, version and platform; of releases for specs.4.8.gz, of the newest release of each name and platform for
 // latest_specs.4.8.gz, of pre-releases for prerelease_specs.4.8.gz. A tuple names the platform the file is served at, as a line of the compact
-// index does; the indexer writes the original platform, whose .rz a repository does not serve where RubyGems renamed it (Q-GEMS-61).
+// index does; the indexer writes the original platform, whose .rz a repository does not serve where RubyGems renamed it (Q-GEMS-61). A file
+// at a content address is left out, as rubygems.org leaves it: a client finds it by its line in info, which names its platform and its Ruby.
 func specsTuples(file string, files []rows.Listed) []marshal.Tuple {
 	type tuple struct {
 		marshal.Tuple
@@ -48,7 +50,7 @@ func specsTuples(file string, files []rows.Listed) []marshal.Tuple {
 	all := make([]tuple, 0, len(files))
 	for _, f := range files {
 		v, err := gemver.Parse(f.Version)
-		if err != nil {
+		if err != nil || names.Address(f.Platform) {
 			continue
 		}
 		all = append(all, tuple{Tuple: marshal.Tuple{Name: f.Name, Version: v, Platform: f.Platform}, pre: f.Prerelease})

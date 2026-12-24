@@ -123,7 +123,7 @@ import { MODEL_FORMAT, isDataset, rowsText } from './model-commit';
 import { commitName, refsOf, summaryOf } from './commit-name';
 import { formatTime } from '../../shared/time-format';
 import { filesCommands } from '../../core/project-links';
-import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha1Fact, sha256Fact } from '../../shared/ui/hash-details';
+import { HashDetails, HashFact, checksumsOf, digestFact, gitBlobFact, sha1Fact, sha256Fact, fileNameFact, realNameOf } from '../../shared/ui/hash-details';
 import { commitTagFact, commitTagName, commitTagsOf, isCommitTag, splitCommitTags } from '../../shared/commit-tag';
 import { apkDependencies, apkFacts, apkFileHashes } from './apk-facts';
 import { condaDependencies, condaFacts, condaFileHashes, condaFileRows, condaFilesCut, condaLinks } from './conda-facts';
@@ -184,6 +184,7 @@ import { Count } from '../../shared/ui/figure';
 import { formatCount } from '../../shared/format-count';
 import { FormatName, perFormat, unnamedFormat } from '../../shared/per-format';
 import { fileSizeHelp } from '../../shared/file-size';
+import { fileTitle } from '../../shared/blob-name';
 
 /** Two answers name the same version. */
 function sameVersion(a: { id: string; version: string } | undefined, b: { id: string; version: string } | undefined): boolean {
@@ -1611,9 +1612,9 @@ export class PackageVersionView {
   protected readonly checksumsOf = checksumsOf;
   /**
    * A stored file's checksums: its SHA-256 and its SHA-1 (R-STOR-002; Maven Central publishes the SHA-1), each whole
-   * with its copy action. An image's manifest is known by its SHA-256 digest alone.
+   * with its copy action; before them the real name of a file a label stands for. An image's manifest is known by its SHA-256 digest alone.
    */
-  protected fileHashes(f: { readonly path: string; readonly sha256: string; readonly sha1: string }, manifest = false): HashFact[] {
+  protected fileHashes(f: { readonly path: string; readonly label?: string; readonly sha256: string; readonly sha1: string }, manifest = false): HashFact[] {
     if (manifest) return [sha256Fact(f.sha256)];
     // An apk file's identity and datahash beside them, the checksums its index and its client check (R-APK-022).
     // A conda file's MD5 beside them, the checksum its index names (R-CONDA-022), and an R package file's (R-CRAN-024); a Hex tarball's
@@ -1628,7 +1629,23 @@ export class PackageVersionView {
             : this.format() === 'hex'
               ? hexFileHashes(this.metadata(), f.path)
               : [];
-    return [sha256Fact(f.sha256), sha1Fact(f.sha1), ...own];
+    const name = f.label ? [fileNameFact(f.path)] : [];
+    return [...name, sha256Fact(f.sha256), sha1Fact(f.sha1), ...own];
+  }
+  /**
+   * The rows of the tab Files: a file its upstream names by a content address, which carries a `label`, after the files with a name of
+   * their own, by its label, since an order by the address is none to a person (Q-UI-2625).
+   */
+  protected readonly filesShown = computed(() => {
+    const files = this.detail()?.files ?? [];
+    const labelled = files.filter((f) => f.label);
+    if (labelled.length === 0) return files;
+    const order = new Intl.Collator('en', { numeric: true });
+    return [...files.filter((f) => !f.label), ...labelled.sort((a, b) => order.compare(a.label ?? '', b.label ?? ''))];
+  });
+  /** The checksums button of a file's row, which holds the real name too where a label stands for it. */
+  protected detailsOf(f: { readonly path: string; readonly label?: string }): string {
+    return f.label ? realNameOf(f.label) : checksumsOf(f.path);
   }
   protected readonly digest = digestFact;
   protected readonly manifestWord = $localize`:@@pkg.file.manifest-name:Manifest`;
@@ -1917,7 +1934,8 @@ export class PackageVersionView {
   protected notCheckedWhy(m: MalwareStatus | undefined): string {
     return m ? malwareReasonText(m.state, m.reason, m.limit, m.limitValue) : '';
   }
-  /** The file name of a path, which the banner names. */
+  protected readonly fileTitle = fileTitle;
+  /** The file name of a path. */
   protected fileName(path: string): string {
     return path.split('/').filter((p) => p !== '').pop() ?? path;
   }
@@ -1970,7 +1988,7 @@ export class PackageVersionView {
         return {
           repository,
           sha256: f.sha256,
-          name: perRepository.get(repository) === 1 ? this.heading() : this.fileName(f.path),
+          name: perRepository.get(repository) === 1 ? this.heading() : this.fileTitle(f.path, f.label),
           reason: (f.signatures?.refusedReason ?? 'missing') as SignatureGateReason,
         };
       })
@@ -2042,7 +2060,7 @@ export class PackageVersionView {
   protected linkInputs(f: PackageVersion['files'][number]): FileLinkActInputs | null {
     const repository = repositoryOfContent(f.contentUrl);
     if (!this.linkAct?.offered() || repository === null || !this.localHolders().has(repository) || this.inSystemRepository(f)) return null;
-    return { repository, path: f.path };
+    return { repository, path: f.path, label: f.label };
   }
   /** The repositories that hold the version and are disabled: they answer every download 404 (R-REPO-005, Q-UI-965). */
   private readonly disabledHolders = computed(

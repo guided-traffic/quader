@@ -1388,6 +1388,8 @@ export interface FakeNode {
   readonly mediaType?: string;
   /** In a generic virtual repository's merged folder, the member the entry comes from (R-STOR-017, Q-STOR-719). */
   readonly resolvedFrom?: string;
+  /** What names a file its upstream names by a content address (Q-UI-2625); absent is a file with a name of its own. */
+  readonly label?: string;
   /** The package and version the file belongs to, as the description names it (R-STOR-016, Q-API-573); absent is none. */
   readonly package?: Item['package'];
   /** A cleanup rule's mark of a generic file, in its read and its folder's row (storage.md Q-STOR-798); absent is none. */
@@ -1489,6 +1491,7 @@ export class FakeFilesApi extends FilesApi {
         modifiedAt: '2026-10-28T09:14:03Z',
         ...(n.kind === 'file' ? { sha256: 'a'.repeat(64) } : {}),
         ...(n.resolvedFrom ? { resolvedFrom: n.resolvedFrom } : {}),
+        ...(n.label ? { label: n.label } : {}),
         ...(n.cleanup ? { cleanup: n.cleanup } : {}),
       }));
     const inner = paged(all);

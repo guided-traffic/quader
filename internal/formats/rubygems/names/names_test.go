@@ -51,7 +51,7 @@ func TestR_GEMS_002_FullNamesAndPathsAreWrittenAndRead(t *testing.T) {
 	}
 	for _, bad := range []string{
 		"gems/rack.gem", "gems/rack-3.2.9", "gems/rack-3.2.9.gem/x", "gems/x/rack-3.2.9.gem", "gems/rack-1.0-1x.gem", "gems/rack-1.0-ruby.gem",
-		"gems/rack-1.0-i686-linux.gem", "gems/.rack-1.0.gem", "other/rack-1.0.gem", "quick/Marshal.4.8/x.rz", "gems/rack-v1.gem",
+		"gems/.rack-1.0.gem", "other/rack-1.0.gem", "quick/Marshal.4.8/x.rz", "gems/rack-v1.gem",
 	} {
 		if got, ok := ParseGemPath(bad); ok {
 			t.Errorf("ParseGemPath(%q) = %+v", bad, got)
@@ -67,7 +67,43 @@ func TestR_GEMS_002_FullNamesAndPathsAreWrittenAndRead(t *testing.T) {
 	}
 }
 
-// R-GEMS-002: a full name has one reading, the shortest name whose rest is a version and a platform.
+// R-GEMS-003: the last part of a file name is a platform of today, a content address of 8 to 64 lower-case hexadecimal digits, a platform
+// in a spelling of its own none of whose parts begins with a digit, or a Windows platform with the Ruby versions it was built for. What
+// is none of these leaves no file of the gem: no gem file's name, or another gem's, such as version 17 of rack-1.0-java.
+func TestR_GEMS_003_TheLastPartOfAFileName(t *testing.T) {
+	digits := strings.Repeat("0123456789abcdef", 4)
+	for _, part := range []string{
+		"6a6bdd36", "0123456789ab", digits, "20261224",
+		"mswin32", "i386-mingw32", "jruby", "i686-linux", "x86_64-darwin10.7.0", "x86_64-netbsd", "universal-hpux", "Ruby",
+		"x86-mingw32-1.9.1", "x86-mswin32-1.8", "x64-mingw32-2.0.0", "x64-mingw-ucrt-3.2", "x64-mingw-ucrt-3.2-3.2.2",
+	} {
+		for _, p := range []string{"gems/rack-1.0-" + part + ".gem", "quick/Marshal.4.8/rack-1.0-" + part + ".gemspec.rz"} {
+			parse := ParseGemPath
+			if strings.HasPrefix(p, "quick/") {
+				parse = ParseSpecPath
+			}
+			if got, ok := parse(p); !ok || got.Name != "rack" || got.Version.String() != "1.0" || got.Platform != part || ReadsBack(got) != nil {
+				t.Errorf("%s reads as %+v, %v", p, got, ok)
+			}
+		}
+		if hexed := strings.Trim(part, "0123456789abcdef") == ""; Address(part) != hexed {
+			t.Errorf("Address(%q) = %v", part, !hexed)
+		}
+	}
+	for _, part := range []string{
+		"6a6bdd3", "6A6BDD36", digits + "0", "universal-rubinius-1.2", "java-17", "1.1.1", "universal-.net", "linux-", "a--b", "a_b+c",
+		"x86-mingw32-1.9.1-2.0-2.1", "x86-mingw32-19-", "x64-mingw-ucrt-3.2.rc1", "x86_64-linux-3.2.0", strings.Repeat("a", gemver.MaxPlatformLength+1),
+	} {
+		if got, _ := ParseFull("rack-1.0-" + part); got.Name == "rack" {
+			t.Errorf("rack-1.0-%s reads as %+v", part, got)
+		}
+		if Address(part) {
+			t.Errorf("Address(%q)", part)
+		}
+	}
+}
+
+// R-GEMS-002: a full name has one reading, the shortest name whose rest is a version and a last part.
 func TestR_GEMS_002_AFullNameHasOneReading(t *testing.T) {
 	for _, c := range []struct{ full, name, version, platform string }{
 		{"sorbet-static-0.5.1-universal-darwin-20", "sorbet-static", "0.5.1", "universal-darwin-20"},
@@ -78,6 +114,11 @@ func TestR_GEMS_002_AFullNameHasOneReading(t *testing.T) {
 		{"foo-2-1.0-java", "foo-2", "1.0", "java"},
 		{"http-2-next-1.0.3", "http-2-next", "1.0.3", gemver.Ruby},
 		{"a-1.0-1.0-java", "a-1.0", "1.0", "java"},
+		{"jruby-jars-9.4.0", "jruby-jars", "9.4.0", gemver.Ruby},
+		{"mswin32-tools-1.0", "mswin32-tools", "1.0", gemver.Ruby},
+		{"foo-2-deadbeef-1.0", "foo-2-deadbeef", "1.0", gemver.Ruby},
+		{"shopify-proxy-2-jit-3.6.5-aarch64-linux-musl", "shopify-proxy-2-jit", "3.6.5", "aarch64-linux-musl"},
+		{"foo-1.0-20261224", "foo", "1.0", "20261224"},
 	} {
 		got, ok := ParseFull(c.full)
 		if !ok || got.Name != c.name || got.Version.String() != c.version || got.Platform != c.platform {
@@ -99,6 +140,7 @@ func TestR_GEMS_003_AFileNameThatReadsAsAnotherGemsIsRefused(t *testing.T) {
 			Full{Name: "foo-1.0-universal-darwin", Version: gemver.MustParse("20")},
 			"foo-1.0-universal-darwin-20.gem reads as version 1.0 of the gem foo for the platform universal-darwin-20",
 		},
+		{Full{Name: "foo-1.0", Version: gemver.MustParse("20261224")}, "foo-1.0-20261224.gem reads as version 1.0 of the gem foo with the content address 20261224"},
 		{Full{Name: ".foo", Version: gemver.MustParse("1.0")}, ".foo-1.0.gem reads as no gem file's name"},
 	} {
 		var e *errs.Error
@@ -112,7 +154,8 @@ func TestR_GEMS_003_AFileNameThatReadsAsAnotherGemsIsRefused(t *testing.T) {
 func FuzzR_GEMS_002_ParsePaths(f *testing.F) {
 	for _, p := range []string{
 		"gems/rack-3.2.9.gem", "quick/Marshal.4.8/a-1.0-1.0-java.gemspec.rz", "info/rack", "gems/a--1.gem",
-		"gems/sorbet-static-0.5.1-universal-darwin-20.gem",
+		"gems/sorbet-static-0.5.1-universal-darwin-20.gem", "gems/rack-1.0-6a6bdd36.gem", "gems/rack-1.0-i386-mingw32.gem",
+		"quick/Marshal.4.8/rack-1.0-x64-mingw-ucrt-3.2-3.2.2.gemspec.rz",
 	} {
 		f.Add(p)
 	}

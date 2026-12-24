@@ -83,6 +83,20 @@ export function checksumsOf(name: string): string {
   return $localize`:@@hash.details.of:Checksums of ${name}:name:`;
 }
 
+/** The label of the button of a file whose real name holds a hash, which stands in its card first ({@link fileNameFact}). */
+export function realNameOf(name: string): string {
+  return $localize`:@@hash.details.real-name-of:File name and checksums of ${name}:name:`;
+}
+
+/** A file's real name where a hash is part of it and a screen names the file by what it is for (R-UI-283, Q-UI-2625). */
+export function fileNameFact(path: string): HashFact {
+  return {
+    label: $localize`:@@hash.file-name:File name`,
+    value: path.slice(path.lastIndexOf('/') + 1),
+    copyLabel: $localize`:@@hash.copy-file-name:Copy file name`,
+  };
+}
+
 /** The label of a key's button: "Fingerprints of Debian archive keys". */
 export function fingerprintsOf(name: string): string {
   return $localize`:@@hash.fingerprints.of:Fingerprints of ${name}:name:`;

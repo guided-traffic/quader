@@ -55,6 +55,9 @@ describe('A gem version shows its dependencies by type, its facts and its links 
       ['Platforms', 'arm64-darwin, ruby, x86_64-linux-gnu'],
     ]);
     expect(facts.some(([, v]) => v.includes('a'.repeat(64)))).toBe(false);
+    // A file per Ruby for one platform, under its content address, names the platform again; it is stated once.
+    const perRuby = [...metadata.platforms, { platform: 'arm64-darwin', size: 4096, sha256: 'd'.repeat(64), requiredRuby: '~> 4.0.0' }];
+    expect(rubygemsPlatforms({ ...metadata, platforms: perRuby })).toEqual(['arm64-darwin', 'ruby', 'x86_64-linux-gnu']);
     // A gem for any Ruby, built by a RubyGems that wrote no version: only the platforms.
     expect(rubygemsFacts({ kind: 'rubygems-gem', gem: { name: 'rack' }, platforms: [{ platform: 'ruby' }] })).toEqual([['Platforms', 'ruby']]);
   });

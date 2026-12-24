@@ -2745,6 +2745,7 @@ type Capabilities struct {
 	ViewWikiFinder ViewWikiFinder      // nil for a format whose package search reads no wiki (api-and-ui.md R-API-029, ADR-555)
 	ViewLatest    ViewLatestNamer      // nil for a format whose latest version is the last by its order (formats/huggingface.md R-HF-014, ADR-370)
 	ViewHolderMarks ViewHolderMarker   // nil for a format whose copies of a version carry no mark (formats/terraform.md Q-TF-109, api-and-ui.md Q-UI-2184)
+	FileNames     FileNamer            // nil for a format none of whose files its upstream names by a content address (formats/rubygems.md R-GEMS-024, R-UI-283)
 	ViewCurrent   ViewCurrenter        // nil for a format whose version list says no version is current (formats/cran.md R-CRAN-024, Q-CRAN-120)
 	SourceSpeller SourceSpeller        // nil for a format whose items have one spelling (Q-OCI-129)
 	NameSpeller   NameSpeller          // nil for a format whose package names have one spelling (formats/oci.md Q-OCI-279, ADR-327)
@@ -3020,6 +3021,20 @@ type ViewLatestNamer interface {
 // are a copy's, never the version's: the row the details describe is only one of them. One call per version page.
 type ViewHolderMarker interface {
 	ViewHolderMarks(ctx context.Context, ports DataPorts, vs []ViewVersion) (map[VersionID][]string, error)
+}
+
+// FileNamer is the optional interface of a Format whose upstream names some files by a content address (formats/rubygems.md R-GEMS-024):
+// FileNames answers for such a file the words a person knows it by, "arm64-darwin, Ruby 4.0", never the address (api-and-ui.md
+// R-UI-283); a file absent from the answer keeps its own name, and no two files of a version get the same words. The paths alone decide
+// whether anything is read. It is an addition: ContractVersion stays 35.
+type FileNamer interface {
+	FileNames(ctx context.Context, ports DataPorts, files []FileRef) (map[FileRef]string, error)
+}
+
+// FileRef names a stored file by its repository and its path.
+type FileRef struct {
+	Repo qname.Repo
+	Path string
 }
 
 // ViewCurrenter is the optional interface of a Format whose client installs one version of a package unless told another, the current
@@ -3861,7 +3876,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 77: 40 on the format and 37 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 78: 41 on the format and 37 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eleven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -3893,6 +3908,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ViewWikiFinder` | `ViewWikiFinder` | the versions the package search finds by their wiki text, kept by the core for a reader of the wiki | R-API-029, [ADR-555](../decisions.md#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |
 | `ViewLatestNamer` | `ViewLatest` | a package's latest version where the order of the versions does not name it (a model's default branch) | R-HF-014, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version) |
 | `ViewHolderMarker` | `ViewHolderMarks` | the marks of each repository's copy of a version on its entry of the details (a module fetched over HTTP without TLS) | Q-TF-109, [Q-UI-2184](api-and-ui.md#q-ui-2184--a-module-fetched-without-encryption-is-marked-under-its-facts-with-a-warning-pill-and-its-sentence) |
+| `FileNamer` | `FileNames` | the words that name a file its upstream names by a content address, the member `label` of the answers that list files (a gem built for one Ruby) | R-GEMS-024, [Q-UI-2625](api-and-ui.md#q-ui-2625--a-file-its-upstream-names-by-a-content-address-is-named-by-what-it-is-built-for) |
 | `ViewCurrenter` | `ViewCurrent` | the version of a package each remote's stored index lists as current, for the mark on the version list (an R package) | R-CRAN-024, [Q-CRAN-120](formats/cran.md#q-cran-120--a-version-is-current-by-its-copies-a-remotes-by-the-index-the-remote-stores) |
 | `SignatureCoverage` | `SignatureCoverage` | the signed documents (an index) that name a stored file | R-SIG-030 |
 | `SignaturePublishers` | `SignaturePublishers` | the publisher statement of a detector's candidates, read from the format's rows in the record's transaction | R-SIG-084, [ADR-445](../decisions.md#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows) |

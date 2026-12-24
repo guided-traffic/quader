@@ -62,6 +62,16 @@ func (a *App) wirePackagesAPI(_ context.Context, in infra, az authzArea, repo re
 	}}, nil
 }
 
+// fileNames is what names the files at a content address in the answers that list files (R-UI-283): the registered formats, nil in a role
+// without their ports.
+func (a *App) fileNames() v1.FileNamer {
+	v := part[formatPortsArea](a.parts).views
+	if v == nil {
+		return nil // no interface around a nil pointer
+	}
+	return v
+}
+
 // upstreamRefresh renews a remote's stale pages of a package a screen reads (repositories-and-proxy.md Q-REPO-625) through the mirror
 // host, which every role has and which is built on its first use (wire_mirror_host.go): in role all the engine of the client path, in
 // role api its own engine for background requests.

@@ -730,6 +730,14 @@ func (s *Server) GetPackageVersion(w http.ResponseWriter, r *http.Request, id ge
 		httpserver.Problem(w, r, err)
 		return
 	}
+	labels := make([]labelledFile, len(d.Files))
+	for i, f := range d.Files { // out.Files are d.Files in their order (versionOf)
+		labels[i] = labelledFile{repo: f.Repo, path: f.Path, to: &out.Files[i].Label}
+	}
+	if err := s.labelFiles(ctx, labels); err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
 	if format == "ansible" && !strings.HasPrefix(name, "role/") {
 		// The announcement of the documentation is wiki content: absent for a caller who may not read it (R-ANS-036, R-ANS-037). A role a
 		// remote read has no documentation of a collection: its README is its own (formats/ansible.md R-ANS-056).

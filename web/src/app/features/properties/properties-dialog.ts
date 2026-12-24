@@ -22,6 +22,7 @@ import {
   suggestionsOf,
   valueProblem,
 } from './property-rules';
+import { fileWords } from '../../shared/blob-name';
 
 export interface PropertiesDialogData {
   /** `<project>/<key>` of the repository that holds the item. */
@@ -298,7 +299,7 @@ export class PropertiesDialog {
   private readonly ref = inject<DialogRef<boolean, PropertiesDialog>>(DialogRef);
   private readonly api = inject(PropertiesApi);
 
-  protected readonly name = nameOf(this.data.path);
+  protected readonly name = this.data.folder ? nameOf(this.data.path) : fileWords(this.data.path);
   protected readonly keysListId = `prop-keys-${newId()}`;
 
   /** The repository's sets: their keys are offered, their definitions shape a row (R-STOR-021). */

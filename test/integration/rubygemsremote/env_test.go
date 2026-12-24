@@ -4,7 +4,7 @@
 // test/rubygemsstub (formats/rubygems.md R-GEMS-015 to R-GEMS-017): a source on the host rubygems.org read from its index host, an info
 // file read twice with one request, versions refreshed by its tail and fetched whole after the upstream rewrote it, served to a client by
 // a Range, a .gem fetched once and held to its line's checksum, the version's dependencies and Ruby written by a .gem's fill and named on
-// its page (R-GEMS-025), a store's 403 read as an absence and remembered, an upstream's 500, a version the upstream drops kept in info, a
+// its page (R-GEMS-025), a .gem at its content address and one under the gem's own spelling of its platform, a store's 403 read as an absence and remembered, an upstream's 500, a version the upstream drops kept in info, a
 // delivery rule, and of R-GEMS-018 the search API, a mirror pass, the shadowing check of a
 // local's first push and the connection test (catalogue_test.go). The readers of a document, the held lines' order, the host map and the
 // refusal's shapes, the hint, the search's pin and paging and the mirror's plan are the unit tests' and the kit's

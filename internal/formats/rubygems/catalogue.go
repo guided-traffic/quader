@@ -239,9 +239,20 @@ func (remoteAdapter) Children(context.Context, discover.Upstream, discover.Level
 	return discover.LevelPage{}, discover.ErrNotOffered
 }
 
-// catalogueLine is what the catalogue and the mirror read of a line: the version and the platform as written, "" for a pure gem, and the
-// time the line names.
-type catalogueLine struct{ version, platform, createdAt string }
+// catalogueLine is what the catalogue and the mirror read of a line: the version and the last part of the file name as written, "" for a
+// pure gem, the platform a screen names the file by (platformName) and the time the line names.
+type catalogueLine struct{ version, part, platform, createdAt string }
+
+// file is the file of the gem name a line lists; ok is false for one whose version Quader does not read and for one whose file name reads
+// as no file or as another gem's (names.ReadsBack), which the remote has no path for (H-4974).
+func (l catalogueLine) file(name string) (f names.Full, ok bool) {
+	v, err := gemver.Parse(l.version)
+	if err != nil {
+		return names.Full{}, false
+	}
+	f = names.Full{Name: name, Version: v, Platform: platformOf(l.part)}
+	return f, names.ReadsBack(f) == nil
+}
 
 // catalogueLines reads the info file of a valid gem name through u, filling it when stale, and charges m for the lines it returns; found
 // is false for a gem the upstream does not have and for an answer that is no info file.
@@ -254,11 +265,12 @@ func catalogueLines(ctx context.Context, m *workmem.Meter, u discover.Upstream, 
 		if !ok {
 			return nil
 		}
-		if err := m.Add(infoLineCost + int64(len(l.Version)+len(l.Platform)+len(l.CreatedAt))); err != nil {
+		if err := m.Add(infoLineCost + int64(len(l.Version)+len(l.Platform)+len(l.BuiltFor)+len(l.CreatedAt))); err != nil {
 			return err
 		}
 		lines = append(lines, catalogueLine{
-			version: strings.Clone(l.Version), platform: strings.Clone(l.Platform), createdAt: strings.Clone(l.CreatedAt),
+			version: strings.Clone(l.Version), part: strings.Clone(l.Platform),
+			platform: strings.Clone(platformName(l.Platform, l.BuiltFor)), createdAt: strings.Clone(l.CreatedAt),
 		})
 		return nil
 	})
@@ -266,7 +278,7 @@ func catalogueLines(ctx context.Context, m *workmem.Meter, u discover.Upstream, 
 }
 
 // Package implements [discover.Catalogue]: the versions the gem's info file lists, newest first by RubyGems' order (R-GEMS-003), each
-// once with its platforms and the time its first file was published.
+// once with its platforms, each named once, and the time its first file was published.
 func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
 	name = strings.TrimSpace(name)
 	if names.Valid(name) != nil {
@@ -291,11 +303,9 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 			at[v] = i
 			facts = append(facts, discover.VersionFacts{Version: v})
 		}
-		platform := l.platform
-		if platform == "" {
-			platform = gemver.Ruby
+		if l.platform != "" && !slices.Contains(facts[i].Platforms, l.platform) {
+			facts[i].Platforms = append(facts[i].Platforms, l.platform)
 		}
-		facts[i].Platforms = append(facts[i].Platforms, platform)
 		if t, err := time.Parse(time.RFC3339, l.createdAt); err == nil && (facts[i].Published.IsZero() || t.Before(facts[i].Published)) {
 			facts[i].Published = t.UTC()
 		}
@@ -309,7 +319,8 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 }
 
 // VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): a version the gem's info file lists, by its pure .gem
-// where it has one, else by each platform's .gem. A version the file does not list is not there.
+// where it has one, else by each platform's .gem. A version the file does not list, or none of whose files the remote has a path for, is
+// not there.
 func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, v string) (formats.Probe, bool, error) {
 	name = strings.TrimSpace(name)
 	if !validName(name) {
@@ -327,16 +338,14 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 	}
 	p := formats.Probe{Name: name, Version: want}
 	for _, l := range lines {
-		lv, ok := versionCanon{}.Canonical(l.version)
-		if !ok || lv != want {
+		f, ok := l.file(name)
+		if !ok || f.Version.String() != want {
 			continue
 		}
-		f := names.Full{Name: name, Version: gemver.MustParse(lv), Platform: gemver.Ruby}
-		if l.platform == "" {
+		if f.IsRuby() {
 			p.Files = []formats.Path{{Path: names.GemPath(f)}}
 			return p, true, nil
 		}
-		f.Platform = l.platform
 		if len(p.Files) < formats.ProbeFilesListed {
 			p.Files = append(p.Files, formats.Path{Path: names.GemPath(f)})
 		}

@@ -16,13 +16,36 @@ export function aFileChecksums(): string {
 }
 
 /**
+ * The path of a gem's file at a content address in a RubyGems repository; another repository's own files keep their
+ * names, and so does `acme-20251224.gem`, whose digits are its version. */
+const GEM_FILE = /^(?:gems|quick\/Marshal\.4\.8)\/[^/]+-\d[0-9A-Za-z.]*-[0-9a-f]{8,64}\.gem(?:spec\.rz)?$/;
+
+/** The content address at the end of a .gem's name, or of the .rz beside it: `acme-1.0-a6fa4896.gem` (formats/rubygems.md R-GEMS-003). */
+const GEM_ADDRESS = /-[0-9a-f]{8,64}(\.gem(?:spec\.rz)?)$/;
+
+/**
+ * A file's name outside its version (R-UI-283, Q-UI-2625): the last part of its path; a file whose upstream names it by a content address,
+ * which the API gives a `label`, without the address and with what it is built for: "acme-1.0.gem, arm64-darwin, Ruby 4.0". The real name
+ * is a detail of the file ({@link realName}).
+ */
+export function fileTitle(path: string, label?: string | null): string {
+  const last = path.split('/').filter((p) => p !== '').pop() ?? path;
+  return label ? `${last.replace(GEM_ADDRESS, '$1')}, ${label}` : last;
+}
+
+/**
  * A file's name as a person knows it (R-UI-283): the last part of its path; a file named by its digest by the image it belongs to, an
  * image's manifest (`<image>/_manifests/sha256:<hex>`) as "Manifest of image web/app", a layer or its config
- * (`<image>/_blobs/sha256:<hex>`) as "Part of image web/app".
+ * (`<image>/_blobs/sha256:<hex>`) as "Part of image web/app"; a gem's file named by a content address, where the answer carries no label
+ * of it, as "acme-1.0.gem, built for one Ruby version" (Q-UI-2625).
  */
 export function fileWords(path: string): string {
   const parts = path.split('/').filter((p) => p !== '');
   const last = parts[parts.length - 1] ?? path;
+  if (GEM_FILE.test(path)) {
+    const gem = last.replace(GEM_ADDRESS, '$1');
+    return $localize`:@@blob.one-ruby:${gem}:file:, built for one Ruby version`;
+  }
   if (!/^sha256:[0-9a-f]{64}$/.test(last)) return last;
   const image = parts.slice(0, Math.max(0, parts.length - 2)).join('/');
   if (image === '') return aFile();
@@ -33,11 +56,17 @@ export function fileWords(path: string): string {
 
 /**
  * A path as a screen names it: the path itself, or for a file named by its digest (an image's layer, config or manifest) the image it
- * is part of, "Part of image platform/checkout-service" (R-UI-283); the link still opens the file, and the digest is a detail of it.
+ * is part of, "Part of image platform/checkout-service", and for a gem's file named by a content address the words of
+ * {@link fileWords} (R-UI-283); the link still opens the file, and the digest is a detail of it.
  */
 export function pathWords(path: string): string {
   const last = path.slice(path.lastIndexOf('/') + 1);
-  return /^sha256:[0-9a-f]{64}$/.test(last) ? fileWords(path) : path;
+  return /^sha256:[0-9a-f]{64}$/.test(last) || GEM_FILE.test(path) ? fileWords(path) : path;
+}
+
+/** A file's whole path for a line that names it: its folder and {@link fileTitle} where the answer labels it, else {@link pathWords}. */
+export function pathTitle(path: string, label?: string | null): string {
+  return label ? path.slice(0, path.lastIndexOf('/') + 1) + fileTitle(path, label) : pathWords(path);
 }
 
 /**

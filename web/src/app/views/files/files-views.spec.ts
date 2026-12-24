@@ -72,6 +72,26 @@ describe('The views of a repository\'s files (R-UI-223)', () => {
     expect(root.querySelector('a.entry [data-testid="from-member"]')).toBeNull();
   });
 
+  it('R-UI-283 a folder and a file page name a file its upstream names by a content address by its label, and the real name is a detail', async () => {
+    const path = 'gems/acme-1.0-a6fa4896.gem';
+    const label = 'arm64-darwin, Ruby 4.0';
+    const { root } = await renderScreen(FolderView, {
+      inputs: { repository: 'web/gems', path: 'gems', filesAddress: 'https://quader.example.net/files/web/gems' },
+      setup: (get) => (get(FilesApi) as FakeFilesApi).tree.set('web/gems', [{ path, kind: 'file', size: 512, label }, { path: 'gems/acme-1.0.gem', kind: 'file', size: 512 }]),
+    });
+    expect([...root.querySelectorAll('tbody .entry-name')].map((e) => text(e))).toEqual(['acme-1.0.gem, arm64-darwin, Ruby 4.0', 'acme-1.0.gem']);
+    expect([...root.querySelectorAll('quader-hash-details button')].map((b) => b.getAttribute('aria-label'))).toEqual(['File name and checksums of acme-1.0.gem, arm64-darwin, Ruby 4.0']);
+    expect(root.querySelector('tbody')!.innerHTML.replace(/ (?:href|ng-reflect-[a-z-]+)="[^"]*"/g, '')).not.toContain('a6fa4896');
+    const it = file({ repository: 'web/gems', path, label });
+    const { root: page } = await renderScreen(FileView, { inputs: { item: it, format: 'rubygems', signatures: false } });
+    const details = page.querySelector('quader-disclosure')!;
+    expect(text(details)).toContain('File nameacme-1.0-a6fa4896.gem');
+    expect([...details.querySelectorAll('quader-copy-button button')][0]!.getAttribute('aria-label')).toBe('Copy file name');
+    const { root: head } = await renderScreen(FilesHead, { inputs: { repository: 'web/gems', path, root: ['/x'], verb: 'Download', file: it } });
+    expect(text(head.querySelector('.here-name')!)).toContain('acme-1.0.gem, arm64-darwin, Ruby 4.0');
+    expect(head.querySelector('.files-trail')!.textContent).not.toContain('a6fa4896');
+  });
+
   it('R-GENERIC-018 an unlisted repository whose listing is refused says what it is in a calm sentence, without an error or a filter; a refusal elsewhere stays an error', async () => {
     const refused = (unlisted: boolean) =>
       renderScreen(FolderView, {

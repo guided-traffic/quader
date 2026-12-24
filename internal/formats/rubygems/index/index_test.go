@@ -24,8 +24,16 @@ var nokogiri = []string{
 		"ruby:>= 3.2,created_at:2026-11-02T18:22:56Z",
 }
 
+// addressed are lines of files named by their content address: rubygems.org's info/content_addressable_test as served on 2026-12-24, and
+// one whose key platform is written with an operator.
+var addressed = []string{
+	"0.2.1-58d0a144 |checksum:58d0a14412841da6358f403189a3433a9191820d2012920722fe45d0cb763e9f,ruby:~> 4.0.0," +
+		"rubygems:>= 4.1.0.beta1,platform:arm64-darwin,created_at:2026-09-07T21:53:01Z",
+	"0.2.1-58d0a144 |checksum:58d0a14412841da6358f403189a3433a9191820d2012920722fe45d0cb763e9f,platform:= arm64-darwin",
+}
+
 func TestR_GEMS_005_InfoLinesAreReadAndWrittenAsRubyGemsOrgWritesThem(t *testing.T) {
-	for _, line := range nokogiri {
+	for _, line := range append(addressed, nokogiri...) {
 		l, err := ParseInfoLine(line + "\n")
 		if err != nil {
 			t.Fatal(err)
@@ -38,6 +46,9 @@ func TestR_GEMS_005_InfoLinesAreReadAndWrittenAsRubyGemsOrgWritesThem(t *testing
 	if l.Version != "1.19.7" || l.Platform != "x86_64-linux-gnu" || len(l.Ruby) != 2 || l.Dependencies[0].Name != "racc" ||
 		l.CreatedAt != "2026-11-02T18:22:52Z" {
 		t.Errorf("read %+v", l)
+	}
+	if l, _ := ParseInfoLine(addressed[0]); l.Platform != "58d0a144" || l.BuiltFor != "arm64-darwin" {
+		t.Errorf("a content-addressed file's line %+v", l)
 	}
 	if l, err := ParseInfoLine("2.0 a:>= 1|checksum:x,future:y"); err != nil || l.Checksum != "x" {
 		t.Errorf("a field it does not know: %+v, %v", l, err)

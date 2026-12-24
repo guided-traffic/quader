@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { EffectivePermissions, EffectivePrincipal, EffectiveTarget, OwnershipApi } from '../../api/ownership-api';
 import { LIVE_SLOW_MS, live, refreshResource } from '../../core/live-refresh';
 import { SessionStore } from '../../core/session-store';
+import { pathTitle } from '../../shared/blob-name';
 import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
@@ -16,6 +17,8 @@ export interface HoldersQuestion {
   readonly repository: string;
   readonly package?: string;
   readonly path?: string;
+  /** What names a file its upstream names by a content address (Q-UI-2625). */
+  readonly label?: string;
 }
 
 /** The effective read's target of a question: its package, else its path, else the repository itself. */
@@ -165,7 +168,7 @@ export class AccessHolders {
   protected readonly showAllText = computed(() => $localize`:@@holders.all:Show all ${this.read()?.principals.length ?? 0}:count:`);
   protected readonly caption = computed(() => {
     const q = this.question();
-    const what = q.package || q.path;
+    const what = q.package || (q.path && pathTitle(q.path, q.label));
     return what
       ? $localize`:@@holders.caption-item:Who has access to ${what}:item: in ${q.repository}:repository:`
       : $localize`:@@holders.caption:Who has access to ${q.repository}:repository:`;

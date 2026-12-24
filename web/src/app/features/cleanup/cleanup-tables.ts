@@ -24,6 +24,7 @@ import {
   packageColumn,
   versionColumn,
 } from './cleanup-model';
+import { pathWords } from '../../shared/blob-name';
 
 /**
  * The rules of a scope (storage.md R-STOR-037): each by its key, a link to its page, with what it does in one sentence, when it runs,
@@ -375,7 +376,7 @@ export class CleanupExceptions {
           @if (showRepository()) {
             <td translate="no">{{ i.repository }}</td>
           }
-          <th scope="row" translate="no" class="wrap"><span class="name-cell">{{ i.package || i.path }}</span></th>
+          <th scope="row" translate="no" class="wrap"><span class="name-cell">{{ i.package || pathWords(i.path) }}</span></th>
           @if (unit() !== 'file') {
             <td translate="no">{{ version(i) }}</td>
           }
@@ -410,6 +411,7 @@ export class CleanupExceptions {
   `,
 })
 export class CleanupKept {
+  protected readonly pathWords = pathWords;
   readonly items = input.required<readonly CleanupRunItem[]>();
   readonly unit = input<CleanupUnit>('version');
   /** An instance-wide rule's run names each unit's repository. */

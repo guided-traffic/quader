@@ -3,6 +3,7 @@ package formathost
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 
 	"github.com/guided-traffic/quader/internal/qname"
@@ -21,6 +22,8 @@ type ViewAdapters struct {
 	by      map[string]view.Adapter
 	bridges map[string]viewBridge
 	formats []string
+	ports   formats.DataPorts
+	namers  []formats.FileNamer
 }
 
 var (
@@ -31,8 +34,11 @@ var (
 // NewViewAdapters collects the adapters of the given formats; a format without one
 // has no package screens and is absent.
 func NewViewAdapters(fs []formats.Format, ports formats.DataPorts) *ViewAdapters {
-	v := &ViewAdapters{by: map[string]view.Adapter{}, bridges: map[string]viewBridge{}}
+	v := &ViewAdapters{by: map[string]view.Adapter{}, bridges: map[string]viewBridge{}, ports: ports}
 	for _, f := range fs {
+		if n := formats.CapabilitiesOf(f).FileNames; n != nil {
+			v.namers = append(v.namers, n)
+		}
 		if a := f.View(); a != nil {
 			id := string(f.Descriptor().ID)
 			b := viewBridge{
@@ -62,6 +68,24 @@ func (v *ViewAdapters) For(format string) (view.Adapter, bool) {
 
 // Formats lists the formats that have an adapter, sorted.
 func (v *ViewAdapters) Formats() []string { return append([]string(nil), v.formats...) }
+
+// FileNames answers the words that name each given file whose upstream names it by a content address (formats.FileNamer, R-UI-283), for
+// the answers of the management API that list files; a file without such a name is absent. Each format with the hook reads the paths and
+// asks for the rows of its own files alone.
+func (v *ViewAdapters) FileNames(ctx context.Context, files []formats.FileRef) (map[formats.FileRef]string, error) {
+	out := map[formats.FileRef]string{}
+	if len(files) == 0 {
+		return out, nil
+	}
+	for _, n := range v.namers {
+		got, err := n.FileNames(ctx, v.ports, files)
+		if err != nil {
+			return nil, fmt.Errorf("the names of files at a content address: %w", err)
+		}
+		maps.Copy(out, got)
+	}
+	return out, nil
+}
 
 // Stored implements [authz.StoredPackages]: the view adapter of the repository's format says what a
 // local or a remote repository stores of the package (R-EP-016, Q-EP-61). A virtual repository

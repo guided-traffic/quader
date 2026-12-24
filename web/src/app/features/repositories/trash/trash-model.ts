@@ -1,5 +1,5 @@
 import { TrashOperation, TrashRestoreResult, TrashSettings } from '../../../api/trash-api';
-import { fileWords } from '../../../shared/blob-name';
+import { fileTitle, fileWords } from '../../../shared/blob-name';
 import { formatTime } from '../../../shared/time-format';
 
 /*
@@ -14,17 +14,20 @@ const DAY_MS = 86_400_000;
  * and name no version (an image without a tag); otherwise the path the person named, a file named by its digest by the image it belongs
  * to ("Manifest of image web/app"). Never a hash: a digest stands in the row's details.
  */
-export function deletionName(op: Pick<TrashOperation, 'package' | 'version' | 'path'>): string {
+export function deletionName(op: Pick<TrashOperation, 'package' | 'version' | 'path' | 'label'>): string {
   if (op.package && op.version) return `${op.package} ${op.version}`;
   if (op.package) return op.package;
+  if (op.label) return fileTitle(op.path, op.label);
   return fileWords(op.path) === lastSegment(op.path) ? op.path : fileWords(op.path);
 }
 
 /**
  * A file of a deletion as its details name it: by its path below the deleted folder, by its name where the deletion was the file, and a
- * file named by its digest by the image it belongs to (R-UI-283), and an image's tag (`<image>/_tags/<tag>`) by its tag and image.
+ * file named by its digest by the image it belongs to (R-UI-283), an image's tag (`<image>/_tags/<tag>`) by its tag and image, and a
+ * file its upstream names by a content address by its `label` (Q-UI-2625).
  */
-export function entryName(op: Pick<TrashOperation, 'path'>, path: string): string {
+export function entryName(op: Pick<TrashOperation, 'path'>, path: string, label?: string): string {
+  if (label) return fileTitle(path, label);
   const tag = /^(.+)\/_tags\/([^/]+)$/.exec(path);
   if (tag) return $localize`:@@trash.details.tag:Tag ${tag[2]}:tag: of image ${tag[1]}:image:`;
   const words = fileWords(path);
@@ -92,7 +95,7 @@ export function conanAlsoDeleted(path: string): string | null {
 }
 
 /** Whether the row's name is the path itself: then the details need not repeat it. */
-export function namedByPath(op: Pick<TrashOperation, 'package' | 'version' | 'path'>): boolean {
+export function namedByPath(op: Pick<TrashOperation, 'package' | 'version' | 'path' | 'label'>): boolean {
   return deletionName(op) === op.path;
 }
 

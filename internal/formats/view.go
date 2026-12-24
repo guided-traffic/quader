@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // DataPorts is the part of the [Host] that hands out the data port of a format
@@ -343,6 +345,21 @@ type ViewHolderMarker interface {
 // it; a format without it has no such state.
 type ViewCurrenter interface {
 	ViewCurrent(ctx context.Context, ports DataPorts, pkg string, remotes []RepoRef) (map[int64]string, error)
+}
+
+// FileNamer is the optional hook of a format whose upstream names some files by a content address (formats/rubygems.md R-GEMS-024): a hash
+// never names a thing on a screen (api-and-ui.md R-UI-283), so FileNames answers for such a file what a person knows it by, its platform
+// and the runtime it is built for, "arm64-darwin, Ruby 4.0". A file absent from the answer keeps its own name. Two files of one version
+// never get the same words. A file it is not sure of is absent; the paths alone decide whether anything is read, so a page of files
+// without such a name costs nothing. The words are the same in every language. [CapabilitiesOf] finds it.
+type FileNamer interface {
+	FileNames(ctx context.Context, ports DataPorts, files []FileRef) (map[FileRef]string, error)
+}
+
+// FileRef names a stored file by its repository and its path.
+type FileRef struct {
+	Repo qname.Repo
+	Path string
 }
 
 // RankedVersion is a version a [ViewRanker] found, with its rank.

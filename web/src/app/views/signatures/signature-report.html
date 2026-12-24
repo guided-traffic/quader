@@ -204,7 +204,7 @@
         <!-- The file only where the signatures cover different files; an image's manifest is no file a reader knows. -->
         @if (format() !== 'oci' && severalFiles() && e.path; as path) {
           <dt i18n="@@sig.fact.file">File</dt>
-          <dd class="sig-text" translate="no">{{ path }}</dd>
+          <dd class="sig-text" translate="no">{{ pathWords(path) }}</dd>
         }
         @if (showRepository()) {
           <dt i18n="@@sig.fact.repository">Repository</dt>
@@ -395,7 +395,7 @@
         }
         @if (format() !== 'oci' && severalFiles() && e.path; as path) {
           <dt i18n="@@sig.fact.file">File</dt>
-          <dd class="sig-text" translate="no">{{ path }}</dd>
+          <dd class="sig-text" translate="no">{{ pathWords(path) }}</dd>
         }
         @if (showRepository()) {
           <dt i18n="@@sig.fact.repository">Repository</dt>

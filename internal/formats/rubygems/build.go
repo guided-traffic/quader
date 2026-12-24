@@ -38,7 +38,7 @@ import (
 // unchanged, and zeroMD5 where the remote appends held lines or its rules remove lines, an MD5 no info file has (Q-GEMS-25).
 
 // buildRenderVersion is part of a build's configuration: a change of what a build writes raises it, and the next run builds every name.
-const buildRenderVersion = 3
+const buildRenderVersion = 4
 
 // zeroMD5 is the MD5 of a name whose served info differs from its member's upstream file (Q-GEMS-25): no file has it, so Bundler asks the
 // info on every run and gets 304 from its ETag.

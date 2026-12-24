@@ -59,10 +59,14 @@ export interface GateActInputs extends Readonly<Record<string, unknown>> {
  */
 export const FILE_LINK_ACT = new InjectionToken<ActSlot>('FILE_LINK_ACT');
 
-/** The inputs of the component at {@link FILE_LINK_ACT}: the repository that holds the file, and its path there. */
+/**
+ * The inputs of the component at {@link FILE_LINK_ACT}: the repository that holds the file, its path there, and its `label` where its
+ * upstream names it by a content address (Q-UI-2625).
+ */
 export interface FileLinkActInputs extends Readonly<Record<string, unknown>> {
   readonly repository: string;
   readonly path: string;
+  readonly label?: string;
 }
 
 /**

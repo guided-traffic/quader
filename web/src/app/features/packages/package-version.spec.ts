@@ -380,6 +380,29 @@ describe('The page of a version (R-UI-111)', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-UI-283 a file its upstream names by a content address is a row named by what it is built for, after the files with a name of their own and in the order of its words; its real name is a detail and the address the link fetches', async () => {
+    const r = await open({ tab: 'files' }, (fake) => {
+      fake.versionList = fake.versionList.map((v) => {
+        const one = v.files[0]!;
+        const gem = (last: string, label?: string) => ({ ...one, path: `gems/acme-1.0${last}.gem`, contentUrl: `/c/gems/acme-1.0${last}.gem`, ...(label ? { label } : {}) });
+        const files = [gem('-0e1218ad', 'x86_64-linux-gnu, Ruby 4.0'), gem(''), gem('-59173282', 'x86_64-linux-gnu, Ruby 3.10'), gem('-a6fa4896', 'x86_64-linux-gnu, Ruby 3.4'), gem('-java')];
+        return v.version === '1.4.0' ? { ...v, files } : v;
+      });
+    });
+    const links = [...r.root.querySelectorAll('.version-files th[scope="row"] a.file-path')];
+    expect(links.map((a) => text(a))).toEqual([
+      'gems/acme-1.0.gem', 'gems/acme-1.0-java.gem', 'x86_64-linux-gnu, Ruby 3.4', 'x86_64-linux-gnu, Ruby 3.10', 'x86_64-linux-gnu, Ruby 4.0',
+    ]);
+    expect(links[2]!.getAttribute('href')).toBe('/c/gems/acme-1.0-a6fa4896.gem');
+    const details = r.root.querySelectorAll<HTMLButtonElement>('.version-files quader-hash-details button')[2]!;
+    expect(details.getAttribute('aria-label')).toBe('File name and checksums of x86_64-linux-gnu, Ruby 3.4');
+    details.focus();
+    await settle(r.fixture);
+    const card = document.querySelector('quader-detail-popover-panel')!;
+    expect(text(card)).toContain('File nameacme-1.0-a6fa4896.gem');
+    expect(card.querySelector('quader-copy-button button')!.getAttribute('aria-label')).toBe('Copy file name');
+  });
+
   it('R-UI-193 a version a system repository alone holds offers no Download and no command, and says why', async () => {
     const r = await open({ tab: 'files' }, (fake) => {
       fake.versionList = fake.versionList.map((v) =>

@@ -15461,6 +15461,8 @@ export interface components {
             repository: string;
             /** @description The path the deletion named. */
             path: string;
+            /** @description As `PackageFile.label`; absent for a file that has a name of its own. */
+            label?: string;
             /**
              * @description A person's delete, the content an overwrite replaced, or a cleanup rule's removal.
              * @enum {string}
@@ -15522,6 +15524,8 @@ export interface components {
             repository: string;
             /** @description The path the file had and comes back to. */
             path: string;
+            /** @description As `PackageFile.label`; absent for a file that has a name of its own. */
+            label?: string;
             /** @enum {string} */
             kind: "file";
             /** Format: int64 */
@@ -21171,6 +21175,8 @@ export interface components {
         Item: {
             repository: string;
             path: string;
+            /** @description As `PackageFile.label`; absent for a file that has a name of its own. */
+            label?: string;
             /** @enum {string} */
             kind: "file" | "folder";
             /** @description Files only. */
@@ -21225,6 +21231,8 @@ export interface components {
         Child: {
             /** @description Relative to the listed folder. */
             path: string;
+            /** @description As `PackageFile.label`; absent for a file that has a name of its own. */
+            label?: string;
             /** @enum {string} */
             kind: "file" | "folder";
             size?: number;
@@ -21970,6 +21978,13 @@ export interface components {
         PackageFile: {
             /** @description The path of the file item in the repository that holds it. */
             path: string;
+            /**
+             * @description What a person knows the file by, present only for a file whose upstream names it by a content address (a RubyGems remote's
+             *     gem built for one Ruby, formats/rubygems.md R-GEMS-024): its platform and the Ruby it needs, never the address. No two files
+             *     of a version have the same one. The words are the same in every language; `path` keeps the real name (api-and-ui.md R-UI-283).
+             * @example arm64-darwin, Ruby 4.0
+             */
+            label?: string;
             /** Format: int64 */
             sizeBytes: number;
             /**
@@ -29125,6 +29140,8 @@ export interface components {
             repository: string;
             format: string;
             path: string;
+            /** @description As `PackageFile.label`; absent for a file that has a name of its own. */
+            label?: string;
             /** @description The file's name, the last segment of `path`. */
             name: string;
             match?: components["schemas"]["NameMatch"];
@@ -29152,6 +29169,8 @@ export interface components {
             disabled: boolean;
             format: string;
             path: string;
+            /** @description As `PackageFile.label`; absent for a file that has a name of its own. */
+            label?: string;
             /** @description The file's name, the last segment of `path`. */
             name: string;
             /** Format: int64 */

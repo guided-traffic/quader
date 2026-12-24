@@ -17250,6 +17250,9 @@ type Child struct {
 	Cleanup *ScheduledDeletion `json:"cleanup,omitempty"`
 	Kind    ChildKind          `json:"kind"`
 
+	// Label As `PackageFile.label`; absent for a file that has a name of its own.
+	Label *string `json:"label,omitempty"`
+
 	// Malware The member of a file (R-MAL-039, Q-API-466); absent for a folder, a generated file and while the scanning is off.
 	Malware    *MalwareStatus `json:"malware,omitempty"`
 	ModifiedAt *time.Time     `json:"modifiedAt,omitempty"`
@@ -21145,6 +21148,9 @@ type FileHit struct {
 	DownloadUrl string `json:"downloadUrl"`
 	Format      string `json:"format"`
 
+	// Label As `PackageFile.label`; absent for a file that has a name of its own.
+	Label *string `json:"label,omitempty"`
+
 	// Malware The member of a file (R-MAL-039, Q-API-466); absent for a generated file and while the scanning is off.
 	Malware *MalwareStatus `json:"malware,omitempty"`
 
@@ -21239,6 +21245,9 @@ type FilePackage struct {
 // FileSuggestion A file of the suggestions (R-API-060), ranked as the file search ranks it; its page is its folder's page in its repository.
 type FileSuggestion struct {
 	Format string `json:"format"`
+
+	// Label As `PackageFile.label`; absent for a file that has a name of its own.
+	Label *string `json:"label,omitempty"`
 
 	// Match The rung of the ladder a name matched the text on (R-API-062, Q-API-500): equal; starts with it; a word starts with it; holds it
 	// elsewhere; it holds a word like it (pg_trgm's similarity of at least 0.4 to one of the 8 most similar words of all names). Absent where no name was asked.
@@ -21815,6 +21824,9 @@ type Item struct {
 	Explicit *bool    `json:"explicit,omitempty"`
 	ItemUrl  string   `json:"itemUrl"`
 	Kind     ItemKind `json:"kind"`
+
+	// Label As `PackageFile.label`; absent for a file that has a name of its own.
+	Label *string `json:"label,omitempty"`
 
 	// ListingUrl Folders only.
 	ListingUrl *string `json:"listingUrl,omitempty"`
@@ -24725,6 +24737,11 @@ type PackageFile struct {
 
 	// DownloadUrl Absolute, built on the public base URL.
 	DownloadUrl string `json:"downloadUrl"`
+
+	// Label What a person knows the file by, present only for a file whose upstream names it by a content address (a RubyGems remote's
+	// gem built for one Ruby, formats/rubygems.md R-GEMS-024): its platform and the Ruby it needs, never the address. No two files
+	// of a version have the same one. The words are the same in every language; `path` keeps the real name (api-and-ui.md R-UI-283).
+	Label *string `json:"label,omitempty"`
 
 	// Lead The version's lead file (the npm tarball, the NuGet package, an image's tag item, a remote image tag's manifest), whose
 	// properties are the version's (storage.md R-STOR-020, Q-STOR-621, Q-STOR-799); false for every other file.
@@ -31496,9 +31513,12 @@ type TokenWarningCode string
 
 // TrashEntry One trashed file (storage.md R-STOR-023).
 type TrashEntry struct {
-	ExpiresAt   time.Time          `json:"expiresAt"`
-	Id          int64              `json:"id"`
-	Kind        TrashEntryKind     `json:"kind"`
+	ExpiresAt time.Time      `json:"expiresAt"`
+	Id        int64          `json:"id"`
+	Kind      TrashEntryKind `json:"kind"`
+
+	// Label As `PackageFile.label`; absent for a file that has a name of its own.
+	Label       *string            `json:"label,omitempty"`
 	OperationId openapi_types.UUID `json:"operationId"`
 
 	// Path The path the file had and comes back to.
@@ -31536,6 +31556,9 @@ type TrashOperation struct {
 
 	// Items The files the deletion still holds in the trash can.
 	Items int64 `json:"items"`
+
+	// Label As `PackageFile.label`; absent for a file that has a name of its own.
+	Label *string `json:"label,omitempty"`
 
 	// Package The package the deletion's files belong to, when they are all one package's (Q-API-540): an image's manifest and its tag are the image's.
 	Package *string `json:"package"`

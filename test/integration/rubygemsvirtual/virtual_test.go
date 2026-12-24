@@ -28,14 +28,18 @@ func md5hex(b []byte) string {
 // TestR_GEMS_020_TheVirtualIndex: one installation, the stub as rubygems.org, the virtual repository gems-all over gems-local (its deploy
 // target), gems-other and gems-remote. The subtests run in order, each on what the one before stored.
 //
-// Integration, area rubygemsvirtual: four gems pushed and five versions upstream, each .gem of a few kilobytes; versions of a few hundred
+// Integration, area rubygemsvirtual: four gems pushed and six files upstream, each .gem of a few kilobytes; versions of a few hundred
 // bytes.
 func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
+	// acme-remote has a file at its content address beside its pure one (R-GEMS-003).
+	native := rubygemsstub.Version{Version: "1.0.0", BuiltFor: "arm64-darwin", Body: gemtest.Gem(gemtest.Spec{Name: "acme-remote", Version: "1.0.0", Platform: "arm64-darwin"})}
+	sum := sha256.Sum256(native.Body)
+	native.Part = hex.EncodeToString(sum[:4])
 	e := newEnv(t, func(s *rubygemsstub.Server) {
 		s.Publish("rack", version("rack", "2.2.0"), version("rack", "3.0.0"), version("rack", "3.1.0"))
 		s.Publish("shared", version("shared", "1.0.0"))
 		s.Publish(claimed, version(claimed, "1.0.0"))
-		s.Publish("acme-remote", version("acme-remote", "1.0.0"))
+		s.Publish("acme-remote", version("acme-remote", "1.0.0"), native)
 	})
 	shared := gemtest.Spec{Name: "shared", Version: "9.0.0"}
 	status(t, e.push(all, shared), http.StatusOK, "the push of shared through the virtual repository")
@@ -64,7 +68,7 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 			status(t, a, http.StatusOK, repo+" info/"+name)
 			return a.Body
 		}
-		want := "---\nacme-other 1.0.0 " + md5hex(info(other, "acme-other")) + "\nacme-remote 1.0.0 " + md5hex(e.stub.Info("acme-remote")) +
+		want := "---\nacme-other 1.0.0 " + md5hex(info(other, "acme-other")) + "\nacme-remote 1.0.0,1.0.0-" + native.Part + " " + md5hex(e.stub.Info("acme-remote")) +
 			"\nrack 2.2.0,3.0.0,3.1.0 " + md5hex(e.stub.Info("rack")) + "\nshared 9.0.0 " + md5hex(info(local, "shared")) + "\n"
 		if !strings.HasSuffix(string(built.Body), want) {
 			t.Errorf("versions:\n%s\nwant the lines\n%s", built.Body, want)
@@ -76,6 +80,9 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		if !bytes.Equal(info(all, "rack"), e.stub.Info("rack")) {
 			t.Errorf("info/rack through the virtual repository is not the upstream's")
 		}
+		if !bytes.Equal(info(all, "acme-remote"), e.stub.Info("acme-remote")) {
+			t.Errorf("info/acme-remote through the virtual repository is not the upstream's")
+		}
 		status(t, e.get(all, "info/"+claimed), http.StatusNotFound, "info/"+claimed)
 		g := e.get(all, "gems/shared-9.0.0.gem")
 		if status(t, g, http.StatusOK, "the local's .gem"); !bytes.Equal(g.Body, gemtest.Gem(shared)) {
@@ -85,6 +92,10 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		g = e.get(all, "gems/rack-3.1.0.gem")
 		if status(t, g, http.StatusOK, "the remote's .gem"); !bytes.Equal(g.Body, version("rack", "3.1.0").Body) {
 			t.Errorf("the remote's .gem differs from the upstream's")
+		}
+		g = e.get(all, "gems/acme-remote-1.0.0-"+native.Part+".gem")
+		if status(t, g, http.StatusOK, "the remote's .gem at its content address"); !bytes.Equal(g.Body, native.Body) {
+			t.Errorf("the remote's .gem at its content address differs from the upstream's")
 		}
 	})
 

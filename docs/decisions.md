@@ -20152,10 +20152,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-58 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+60 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 58 questions</summary>
+<summary>Q-GEMS: 60 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20217,6 +20217,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-60](spec/formats/rubygems.md#q-gems-60--a-gem-files-name-has-one-reading-a-gem-whose-name-reads-otherwise-is-refused) | A gem file's name has one reading; a gem whose name reads otherwise is refused | Decided by the development agent on 2026-12-24 | (a) One reading, the shortest name whose rest is a version and a platform that starts with a letter; a gem whose own name does not read back is refused | — |
 | [Q-GEMS-61](spec/formats/rubygems.md#q-gems-61--the-specs-files-name-the-platform-a-file-is-served-at) | The specs files name the platform a file is served at | Decided by the development agent on 2026-12-24 | (a) The served platform in the tuples; the original platform in the `.rz` alone, where it maps to the gem's | — |
 | [Q-GEMS-62](spec/formats/rubygems.md#q-gems-62--the-outer-tar-of-a-gem-holds-no-extension-header) | The outer tar of a gem holds no extension header | Decided by the development agent on 2026-12-24 (package SRF-TARLOCAL-1) | (a) Refuse every extension header in the outer tar | — |
+| [Q-GEMS-63](spec/formats/rubygems.md#q-gems-63--a-file-names-last-part-is-read-by-a-rule-and-the-fetched-file-is-held-to-it) | A file name's last part is read by a rule, and the fetched file is held to it | Decided by the development agent on 2026-12-24 | (a) Read the last part from the path by a rule, and hold the fetched file to it; (c) Take the split of a file name from the upstream's `info`; (a) Read the last part from the path by a rule, and hold the fetched file to it | — |
+| [Q-GEMS-64](spec/formats/rubygems.md#q-gems-64--a-row-keeps-the-name-its-upstream-lists-a-screen-names-the-platform-a-push-takes-no-such-file) | A row keeps the name its upstream lists; a screen names the platform; a push takes no such file | Decided by the development agent on 2026-12-24 | (a) The row keeps the path's last part; a screen shows that part, and for an address the real platform, on a file with its Ruby (Q-UI-2625); (a) The row keeps the path's last part; a screen shows that part, and for an address the real platform, on a file with its Ruby (Q-UI-2625) | — |
 
 </details>
 
@@ -23590,10 +23592,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1280 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1281 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1280 questions</summary>
+<summary>Q-UI: 1281 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24877,6 +24879,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2615](spec/api-and-ui.md#q-ui-2615--an-uploaded-picture-stands-on-one-white-ground-in-both-schemes) | An uploaded picture stands on one white ground in both schemes | Decided by the development agent | (a) One white ground in both schemes, with a hairline border | — |
 | [Q-UI-2620](spec/api-and-ui.md#q-ui-2620--a-repositorys-own-icon-leads-its-row-with-its-formats-icon-as-a-badge) | A repository's own icon leads its row, with its format's icon as a badge | Decided by the owner (2026-12-23) for the lists of repositories ("Bild groß mit Format-Abzeichen", from pictures of the three options) | (a) The picture at 32 px, the format's icon as a badge of 16 px on its lower right corner | — |
 | [Q-UI-2624](spec/api-and-ui.md#q-ui-2624--a-stored-source-key-says-in-a-line-of-its-own-that-another-address-asks-for-it-again) | A stored source key says in a line of its own that another address asks for it again | Decided by the development agent on 2026-12-24 (package SRF-KEEP-1) | (a) A line under each stored key while the address differs, the placeholder gone; a new further host is answered by the server at the key's field | — |
+| [Q-UI-2625](spec/api-and-ui.md#q-ui-2625--a-file-its-upstream-names-by-a-content-address-is-named-by-what-it-is-built-for) | A file its upstream names by a content address is named by what it is built for | Decided by the development agent on 2026-12-24 | (a) and (a). | — |
 
 </details>
 

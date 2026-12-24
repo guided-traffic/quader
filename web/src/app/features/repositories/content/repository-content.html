@@ -320,7 +320,7 @@
       >
         @if (linkable()) {
           <!-- Share by link: the file to whoever holds the link, without signing in (R-UI-278); for a reader who may create one. -->
-          <quader-file-link-act fileActs size="page" [repository]="ref()" [path]="path()" />
+          <quader-file-link-act fileActs size="page" [repository]="ref()" [path]="path()" [label]="item()?.label" />
         }
         @if (permissions().delete) {
           <button fileActs quaderBusy class="btn btn-default on-line file-delete" type="button" (click)="remove()">

@@ -10,7 +10,13 @@ Install and push Ruby gems with Bundler and RubyGems, and cache rubygems.org.
 
 A gem's name is its package, kept as written. A version holds one `.gem` per platform (`ruby` for the pure gem, `x86_64-linux-gnu`,
 `arm64-darwin` for native builds); each file is published once and never changes, so every `CHECKSUMS` line of a `Gemfile.lock` stays true.
-A gem whose file name reads as another gem's is refused: `foo-1.0-universal-darwin` in version `20` would be version `1.0` of `foo`.
+A gem whose file name reads as another gem's is refused: `foo-1.0-universal-darwin` in version `20` would be version `1.0` of `foo`, and
+so would `foo-1.0` in version `20261224`.
+
+A remote serves a file under the name its upstream lists. rubygems.org names a file built for one Ruby by the beginning of its SHA-256
+(`prometheus-client-mmap-1.9.0-a6fa4896.gem`), and an old file by the platform as the gem wrote it (`hpricot-0.6-mswin32.gem`). Bundler and `gem` 4.1 or
+later pick the file for the running Ruby by themselves. Quader's pages name such a file's platform; a version with one file per Ruby
+names each platform once.
 
 ## Configure the client
 
@@ -60,7 +66,7 @@ the links of the gemspec's `metadata` above its tabs, and **Install** gives the 
 
 | Tab | What it shows |
 |---|---|
-| **Files** | one `.gem` per platform with **Download**; its SHA-256 stands in its details with a copy button |
+| **Files** | one `.gem` per platform with **Download**. A file rubygems.org names by a hash is named by its platform and Ruby, "arm64-darwin, Ruby 4.0". Its details hold the real file name and the SHA-256, each with a copy button |
 | **Details** | the description, the dependencies grouped as `runtime` and `development`, each with its requirement and the platforms that declare it; **Requires Ruby**, **Requires RubyGems**, the RubyGems that built it and the platforms |
 
 A remote marks what it could not check, in the **Details** of the file under **Set by Quader**: `gem.unchecked` is a `.gem` the upstream
@@ -76,4 +82,5 @@ code.
 | `rubygems_version_exists` | this version's file of this platform is published: build a new version |
 | `rubygems_invalid_name` | the name breaks RubyGems' rules, or the gem's file name reads as another gem's: rename the gem |
 | `rubygems_name_taken` | the gem is held in another spelling of case: push under the one the detail names |
+| `upstream_package_mismatch` | the upstream sent another gem, version or platform than the file's name says; nothing was kept: tell an administrator |
 | `no_deploy_target` | the virtual repository takes no push: push to a local repository |

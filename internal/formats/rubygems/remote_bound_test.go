@@ -12,7 +12,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
-	"github.com/guided-traffic/quader/internal/formats/rubygems/gemfile"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
@@ -93,7 +92,7 @@ func TestR_GEMS_015_AnInfoFileIsReadUpToItsBoundOfLines(t *testing.T) {
 
 	h.FormatData(ID).(*twin).storeDocument(h.Ref().ID, names.InfoPath(kitGem), eleven)
 	line, checked, err := upstreamLine(ctx, h.FormatData(ID).(*twin), nil, h.Ref().ID,
-		gemfile.Spec{Name: kitGem, Version: gemver.MustParse(kitKept)}, [32]byte{})
+		listed{name: kitGem, version: kitKept, platform: gemver.Ruby}, [32]byte{})
 	if line != "" || checked || err != nil {
 		t.Errorf("the commit's line of a file past the bound: %q %t %v, want none", line, checked, err)
 	}

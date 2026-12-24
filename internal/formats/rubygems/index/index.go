@@ -219,13 +219,16 @@ type Dependency struct {
 // InfoLine is a line of an info file: a file of a version and what a resolver needs of it.
 type InfoLine struct {
 	Version string
-	// Platform is empty for a pure gem.
+	// Platform is the last part of the file's name, empty for a pure gem.
 	Platform     string
 	Dependencies []Dependency
 	// Checksum is the SHA-256 of the .gem in lower-case hexadecimal.
 	Checksum string
 	// Ruby and RubyGems are the constraints of required_ruby_version and required_rubygems_version, none where it is ">= 0".
 	Ruby, RubyGems []string
+	// BuiltFor is the value of the key platform, as written: the platform of a file whose Platform is a content address (names.Address),
+	// by which a client knows the line for such a file's; empty in every other line.
+	BuiltFor string
 	// CreatedAt is the time the file was published, RFC 3339 in UTC; empty in lines written before rubygems.org kept it.
 	CreatedAt string
 }
@@ -288,6 +291,9 @@ func (l InfoLine) String() string {
 	if l.RubyGems != nil {
 		b.WriteString(",rubygems:" + strings.Join(l.RubyGems, "&"))
 	}
+	if l.BuiltFor != "" {
+		b.WriteString(",platform:" + l.BuiltFor)
+	}
 	if l.CreatedAt != "" {
 		b.WriteString(",created_at:" + l.CreatedAt)
 	}
@@ -333,7 +339,7 @@ func compareVersions(a, b string) int {
 
 // ParseInfoLine reads a line of an info file, with or without its "\n", as Bundler does: the version and platform split at the first
 // "-", the dependencies before "|" joined by ",", each a name and its constraints joined by "&" after the first ":", and after "|" the
-// fields checksum, ruby, rubygems and created_at; a field it does not know is skipped.
+// fields checksum, ruby, rubygems, platform and created_at; a field it does not know is skipped.
 func ParseInfoLine(line string) (InfoLine, error) {
 	line = strings.TrimSuffix(line, "\n")
 	if len(line) > MaxLineBytes {
@@ -365,6 +371,8 @@ func ParseInfoLine(line string) (InfoLine, error) {
 			l.Ruby = strings.Split(value, "&")
 		case "rubygems":
 			l.RubyGems = strings.Split(value, "&")
+		case "platform":
+			l.BuiltFor = value
 		case "created_at":
 			l.CreatedAt = value
 		}

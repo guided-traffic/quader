@@ -66,15 +66,26 @@ const (
 	KindSearch         = "search"
 )
 
-// Version is one version of a gem with its .gem, of the platform ruby.
+// Version is one file of a version of a gem: its pure .gem, or with Part one of a platform.
 type Version struct {
 	Version string
 	Body    []byte
+	// Part is the last part of the file's name as rubygems.org lists it, "" for the pure .gem: a platform or a content address, whose line
+	// names BuiltFor, the platform of its specification, under the key platform.
+	Part, BuiltFor string
 	// Tampered serves bytes that differ from Body in their last byte; Missing lists the version and serves no file, as a .gem the
 	// store lost.
 	Tampered, Missing bool
 	// RZ is the version's quick/Marshal.4.8 file; nil serves a few deflated bytes no client loads.
 	RZ []byte
+}
+
+// entry is the file as versions and info list it: <version> or <version>-<part>.
+func (v Version) entry() string {
+	if v.Part == "" {
+		return v.Version
+	}
+	return v.Version + "-" + v.Part
 }
 
 func (v Version) checksum() string {
@@ -126,12 +137,12 @@ func (s *Server) Publish(name string, vs ...Version) {
 	s.gems[name] = append(s.gems[name], vs...)
 	nums := make([]string, len(vs))
 	for i, v := range vs {
-		nums[i] = v.Version
+		nums[i] = v.entry()
 	}
 	s.versions = append(s.versions, name+" "+strings.Join(nums, ",")+" "+s.md5(name)+"\n"...)
 }
 
-// Remove takes a version out of a gem's info file, as a yank does, and appends its line "-<version>" to versions.
+// Remove takes a version with all its files out of a gem's info file, as a yank does, and appends its line "-<version>" to versions.
 func (s *Server) Remove(name, version string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -148,7 +159,7 @@ func (s *Server) Rewrite(at time.Time) {
 	for _, name := range s.names() {
 		var nums []string
 		for _, v := range s.gems[name] {
-			nums = append(nums, v.Version)
+			nums = append(nums, v.entry())
 		}
 		b.WriteString(name + " " + strings.Join(nums, ",") + " " + s.md5(name) + "\n")
 	}
@@ -182,7 +193,11 @@ func (s *Server) Info(name string) []byte {
 
 // Line is the info line of a version as the stub writes it.
 func Line(v Version) string {
-	return v.Version + " |checksum:" + v.checksum() + ",created_at:2026-12-01T10:00:00Z"
+	line := v.entry() + " |checksum:" + v.checksum()
+	if v.BuiltFor != "" {
+		line += ",platform:" + v.BuiltFor
+	}
+	return line + ",created_at:2026-12-01T10:00:00Z"
 }
 
 // Counts is a snapshot of the counted requests; Reset zeroes them.
@@ -352,11 +367,11 @@ func (s *Server) search(query string) []searchHit {
 	return out
 }
 
-// find is the version of a gem whose file the stub holds, by "<name>-<version>".
+// find is the file of a gem the stub holds, by its name without .gem.
 func (s *Server) find(full string) (Version, bool) {
 	for name, vs := range s.gems {
 		for _, v := range vs {
-			if name+"-"+v.Version == full && !v.Missing {
+			if name+"-"+v.entry() == full && !v.Missing {
 				return v, true
 			}
 		}

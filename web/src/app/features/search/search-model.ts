@@ -7,6 +7,7 @@ import { termsOf } from './highlight';
 import { shownUserName } from '../../shared/access/local-administrator';
 import { filesCommands } from '../../core/project-links';
 import { iconOf } from '../repositories/content/file-paths';
+import { fileTitle } from '../../shared/blob-name';
 
 /** The filter of the field (R-UI-095): **All**, a kind of the main area, or for an instance administrator users or groups. */
 export type SearchFilter = 'all' | SuggestionKind;
@@ -310,7 +311,7 @@ export function liveGroups(input: LiveInput): SearchGroup[] {
         id: `live-f-${f.project}/${f.repository}/${f.path}`,
         area: 'main',
         kind: 'file',
-        label: f.name,
+        label: f.label ? fileTitle(f.path, f.label) : f.name,
         secondary: `${f.project} / ${f.repository}`,
         icon: iconOf('file'),
         literal: true,

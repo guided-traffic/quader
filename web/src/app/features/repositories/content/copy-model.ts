@@ -2,6 +2,7 @@ import { CopyCode, CopyMessage, CopyResult, CopyVersionResult } from '../../../a
 import { isFilesAddress } from '../../../api/refs';
 import { FormatDescriptor, RepositorySummary, refOf } from '../../../api/repositories-api';
 import { isSystemRepositoryName } from '../../../core/upstream-project';
+import { pathWords } from '../../../shared/blob-name';
 import { commitTagFact, commitTagName, isCommitTag } from '../../../shared/commit-tag';
 import { HashFact } from '../../../shared/ui/hash-details';
 
@@ -12,7 +13,7 @@ import { HashFact } from '../../../shared/ui/hash-details';
 
 /** What a copy takes: a file or a folder of a repository's files, or a version of a package (R-STOR-119). */
 export type CopySource =
-  | { readonly kind: 'path'; readonly repository: string; readonly format: string; readonly path: string }
+  | { readonly kind: 'path'; readonly repository: string; readonly format: string; readonly path: string; /** What names a file its upstream names by a content address (Q-UI-2625). */ readonly label?: string }
   | {
       readonly kind: 'version';
       readonly repositories: readonly string[];
@@ -249,7 +250,8 @@ export function refusedGroups(refused: readonly CopyMessage[], sourcePath: strin
   const groups = new Map<string, { text: string; paths: string[] }>();
   for (const m of refused) {
     const g = groups.get(m.code) ?? { text: m.text, paths: [] };
-    g.paths.push(m.path.startsWith(`${sourcePath}/`) ? m.path.slice(sourcePath.length + 1) : m.path.slice(m.path.lastIndexOf('/') + 1));
+    const words = pathWords(m.path);
+    g.paths.push(words !== m.path ? words : m.path.startsWith(`${sourcePath}/`) ? m.path.slice(sourcePath.length + 1) : m.path.slice(m.path.lastIndexOf('/') + 1));
     groups.set(m.code, g);
   }
   return [...groups].map(([code, g]) => ({

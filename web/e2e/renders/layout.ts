@@ -2773,7 +2773,8 @@ export function sidebarScroll(): LayoutFinding[] {
  * hash in typographic quotes is the reader's own words echoed back (a search's query). A
  * hash inside a URL (its word holds `://`) is an address and stays; a hex run joined to a word by `-`, `_`, `.` or `+` is a part of a
  * name the user gave (an image's tag `sha-4f2a9c1`, a pseudo-version), not a hash the screen shows; in a link's or a button's text or
- * name a whole step of a path is a hash all the same, since the path names what the control opens (Q-UI-2567). What a screen reader names a thing by
+ * name a whole step of a path is a hash all the same, since the path names what the control opens (Q-UI-2567), and a gem's file whose name
+ * ends in a content address (`acme-1.0-a6fa4896.gem`) is one everywhere, since its upstream gave the name (Q-UI-2625). What a screen reader names a thing by
  * is read too: an `aria-label`, an image's `alt` and visually hidden text (a row's icon button was named "<hash>: Download"); a `title`
  * is a tooltip, a detail.
  */
@@ -2834,6 +2835,9 @@ export function hashPrimary(): LayoutFinding[] {
     new RegExp(`${before}(?=[0-9a-f]*\\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,11}(?:…|\\.\\.\\.)`, 'g'),
     new RegExp(String.raw`(?<![\w:])[0-9A-Fa-f]{4}(?:[  ][0-9A-Fa-f]{4}){3,}(?!\w)`, 'g'),
     new RegExp(String.raw`(?<![\w:])[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){7,}(?![\w:])`, 'g'),
+    // The content address after a gem's version, by which rubygems.org names a file built for one Ruby (formats/rubygems.md Q-GEMS-63);
+    // `acme-20251224.gem` is the version 20251224.
+    new RegExp(String.raw`(?<=-\d[0-9A-Za-z.]*-)[0-9a-f]{8,64}(?=\.gem(?:spec\.rz)?(?!\w))`, 'g'),
   ];
   /**
    * A hash that is a whole step of a path (`acme-net/2.4.1/_/_/<revision>/export/conanfile.py`): read in a link's or a button's text

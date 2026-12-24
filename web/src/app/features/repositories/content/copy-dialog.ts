@@ -42,6 +42,7 @@ import {
   targetCandidates,
   versionLine,
 } from './copy-model';
+import { fileTitle, pathTitle } from '../../../shared/blob-name';
 
 export interface CopyDialogData {
   readonly source: CopySource;
@@ -452,8 +453,8 @@ export class CopyDialog {
 
   protected readonly source = this.data.source;
   protected readonly move = !!this.data.move && this.data.source.kind === 'path';
-  /** The last segment of the path: what the title names. */
-  protected readonly name = this.source.kind === 'path' ? nameOf(this.source.path) : '';
+  /** What the title names: the last segment of the path, or what a file its upstream names by a content address is built for. */
+  protected readonly name = this.source.kind === 'path' ? fileTitle(this.source.path, this.source.label) : '';
   protected readonly lines = REPORT_LINES;
   protected readonly parentOf = parentOf;
   protected readonly joinPath = joinPath;
@@ -519,7 +520,7 @@ export class CopyDialog {
     if (s.kind !== 'path') return '';
     return this.chosen()?.files ? joinPath(this.folder(), nameOf(s.path)) : s.path;
   });
-  protected readonly preview = computed(() => `${this.chosen()?.ref ?? ''}/${this.targetPath()}`);
+  protected readonly preview = computed(() => `${this.chosen()?.ref ?? ''}/${pathTitle(this.targetPath(), this.source.kind === 'path' ? this.source.label : undefined)}`);
 
   /** The folders of one level of the chosen target, read when the folder changes; `missing` for a folder the copy would create. */
   protected readonly browse = resource({

@@ -5287,3 +5287,21 @@ on the development machine (`darwin/arm64`) [V].
 | Integration, `signatures` | `TestR_SIG_034_AnAttachmentWithoutAFileSaysWhichPackageItIsOf` | 0.4 s | one signature of about 120 bytes | 0.4 s in the job `integration` |
 
 With 25 formats nothing grows: the scope asks a format only for a path's package and version.
+
+## 207. What the last part of a gem's file name adds (SRF-GEMPLATFORM-1, 2026-12-24)
+
+A RubyGems remote serves files named by their content address or in the gem's own spelling of their platform (formats/rubygems.md
+Q-GEMS-63, Q-GEMS-64). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems/names`, `…/index` | `TestR_GEMS_003_TheLastPartOfAFileName`, five readings and seeds more in the table and the fuzz target of a full name, lines with `platform:` in `TestR_GEMS_005_InfoLinesAreReadAndWrittenAsRubyGemsOrgWritesThem` | under 0.01 s each | names and lines of a few hundred bytes | none measurable |
+| Unit, `internal/formats/rubygems` | the six tests of `last_part_test.go`, `TestR_GEMS_018_AVersionsFilesAreNamedByPlatformAndPlannedByName` | 0.05 s together | 20 gems of 4 KB built in the test | none measurable |
+| Unit, `internal/packages/view`, the web | one entry more in `TestR_GEMS_024_PlatformsComeFromTheFormatsMetadata` and in `rubygems-facts.spec.ts` | under 0.01 s each | maps | none measurable |
+| Unit, the labels of files at content addresses (Q-UI-2625): `internal/formats/rubygems`, `internal/api/v1` | `TestR_GEMS_024_AFileAtAContentAddressIsNamedByWhatItIsBuiltFor`, `TestR_UI_283_AFolderNamesAFileAtAContentAddress` | under 0.01 s each | rows of an in-memory store | none measurable |
+| Unit, the web | cases of the labels in `blob-name.spec.ts`, `package-version.spec.ts`, `files-views.spec.ts`, `search-files.spec.ts`, `copy-dialog.spec.ts` and `trash-model.spec.ts` | 0.4 s together | answers of a few hundred bytes | none measurable |
+| Layout check on a fixture page | one fixture of `hash-primary` with five rows, in three browsers | 0.1 s | a page of 1 KB | 0.1 s in the job `ui-layout-fixtures` |
+| Integration, `rubygemsremote`, `rubygemsvirtual` | one subtest of seven requests, two of them for the labels; one file more at the stub and two more requests in a subtest | 0.3 s, under 0.1 s | four gems of 4 KB | 0.4 s in the job `integration` |
+
+Measurements, run once and not kept: the reader over the 1,893,353 file names of rubygems.org's `versions`; the installs with `gem` and
+Bundler 4.1.4 through a remote and a virtual of rubygems.org. With 25 formats nothing grows.

@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/rows"
 )
 
@@ -37,6 +38,9 @@ type twin struct {
 	builds    map[int64]rows.Build
 	blobs     map[[32]byte][]byte
 	requested int
+	// repos are the qualified names a test gave repositories, by id; asked counts AddressFiles.
+	repos     map[int64]string
+	asked     int
 	onRequest func(repoID int64) error
 	clock     func() time.Time
 	claims    string
@@ -231,6 +235,27 @@ func (t *twin) ViewFiles(_ context.Context, versionIDs []int64, spec bool) ([]ro
 		}
 		slices.SortFunc(fs, func(a, b rows.ViewFile) int { return cmp.Compare(a.Platform, b.Platform) })
 		out = append(out, fs...)
+	}
+	return out, nil
+}
+
+// AddressFiles reads the files at a content address of the versions in the repositories the test named (repos), as they were published.
+func (t *twin) AddressFiles(_ context.Context, versions []rows.VersionRef) ([]rows.AddressFile, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.asked++
+	var out []rows.AddressFile
+	for _, f := range t.files {
+		ref := rows.VersionRef{Repo: t.repos[f.RepoID], Fold: f.Fold, Version: f.Version}
+		if !names.Address(f.Platform) || f.State == rows.StateDeleted || !slices.Contains(versions, ref) {
+			continue
+		}
+		var s struct {
+			Platform     string          `json:"platform"`
+			RequiredRuby json.RawMessage `json:"requiredRuby"`
+		}
+		_ = json.Unmarshal(f.Spec, &s)
+		out = append(out, rows.AddressFile{VersionRef: ref, Address: f.Platform, Platform: s.Platform, RequiredRuby: s.RequiredRuby})
 	}
 	return out, nil
 }

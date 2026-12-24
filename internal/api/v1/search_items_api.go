@@ -458,6 +458,13 @@ func (s *Server) fileHits(ctx context.Context, svc *files.Service, sc searchScop
 		mt := s.o.ContentTypes.Served(h.Path, h.MediaType) // the type a raw download serves the file with (R-OPS-034)
 		out[i] = fileHit(repo, h, mt, versions, links)
 	}
+	labels := make([]labelledFile, len(page))
+	for i, h := range page {
+		labels[i] = labelledFile{repo: sc.topo.Name(h.RepoID), path: h.Path, to: &out[i].Label}
+	}
+	if err := s.labelFiles(ctx, labels); err != nil {
+		return nil, err
+	}
 	return out, s.hitsMalware(ctx, sc, page, out)
 }
 
@@ -564,5 +571,9 @@ func (s *Server) suggestFiles(ctx context.Context, sr suggestRequest) (*gen.File
 			Project: repo.Name.Project, Repository: repo.Name.Key, Format: repo.Format, Path: h.Path, Name: h.Name, Match: nameMatch(h.Match),
 		})
 	}
-	return out, nil
+	labels := make([]labelledFile, len(page.Hits))
+	for i, h := range page.Hits {
+		labels[i] = labelledFile{repo: sc.topo.Name(h.RepoID), path: h.Path, to: &out.Items[i].Label}
+	}
+	return out, s.labelFiles(ctx, labels)
 }

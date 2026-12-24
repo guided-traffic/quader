@@ -38,7 +38,8 @@ type File struct {
 	RepoID int64
 	// Fold is the gem's key (names.Fold), Name its spelling.
 	Fold, Name string
-	// Version is the version as RubyGems writes it; Platform the platform of its file name, Ruby for a pure gem.
+	// Version is the version as RubyGems writes it; Platform the last part of its file name: Ruby for a pure gem, else its platform, or in
+	// a remote and in what was copied from one the upstream's own spelling of it or the file's content address (Q-GEMS-63).
 	Version, Platform string
 	SHA256            [32]byte
 	Size              int64
@@ -77,7 +78,7 @@ type YankChange struct {
 	Actor      string
 }
 
-// ViewFile is a live file of a package version as the screens read it (R-GEMS-024): its platform, the .gem's SHA-256 and size, whether
+// ViewFile is a live file of a package version as the screens read it (R-GEMS-024): the last part of its file name, the .gem's SHA-256 and size, whether
 // its push kept attestations, the version's yank, the specification's summary and, for a version's page, the kept specification as JSON
 // (nil for a list, which reads the summary alone).
 type ViewFile struct {
@@ -90,6 +91,20 @@ type ViewFile struct {
 	YankReason   string
 	Summary      string
 	Spec         []byte
+}
+
+// VersionRef is a version of a gem in a repository, by the repository's qualified name and the gem's fold.
+type VersionRef struct {
+	Repo, Fold, Version string
+}
+
+// AddressFile is a file whose name ends in a content address (names.Address) with what its specification says it is built for: the
+// platform and the required Ruby as JSON.
+type AddressFile struct {
+	VersionRef
+	Address      string
+	Platform     string
+	RequiredRuby []byte
 }
 
 // ShadowPair is a virtual repository and the remote member of it whose gem a first version shadows (R-REPO-048).

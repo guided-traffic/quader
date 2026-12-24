@@ -37,6 +37,8 @@ import {
   isChecksum,
 } from './file-search';
 import { Segment, highlight } from './highlight';
+import { fileTitle } from '../../shared/blob-name';
+import { HashDetails, HashFact, fileNameFact, realNameOf, sha256Fact } from '../../shared/ui/hash-details';
 
 /** Rows per page, with **Load more** (R-API-010), as every tab of the results page. */
 const PAGE = 25;
@@ -59,6 +61,7 @@ interface Chip extends ListChip {
 @Component({
   selector: 'quader-search-files',
   imports: [
+    HashDetails,
     ClientCommandMenu,
     DataTable,
     FilterCategory,
@@ -225,7 +228,7 @@ interface Chip extends ListChip {
                   ><a class="hit-folder" [routerLink]="folderLink(h)" [attr.aria-label]="folderLabel(h)"
                     ><span class="material-icons" aria-hidden="true">folder</span><span class="hit-folder-text">{{ folder ? folder + '/' : '/' }}</span></a
                   ><span class="hit-size">&ngsp;·&ngsp;{{ size(h.size) }}</span
-                  >@if (h.package; as p) {<span class="hit-package"
+                  >@if (h.label) {&ngsp;<quader-hash-details [hashes]="realName(h)" [label]="realNameOf(title(h))" />}@if (h.package; as p) {<span class="hit-package"
                       >&ngsp;·&ngsp;<a [routerLink]="versionLink(h)">{{ p.name }}&nbsp;{{ p.version }}</a></span
                     >}</span
                 >
@@ -262,7 +265,7 @@ interface Chip extends ListChip {
             @if (!system(h) && !h.disabled) {
               <quader-client-command-menu
                 format="generic"
-                [name]="h.name"
+                [name]="title(h)"
                 version=""
                 [repository]="h.project + '/' + h.repository"
                 [path]="h.path"
@@ -416,7 +419,17 @@ export class SearchFiles {
   }
 
   protected segments(h: FileHit): Segment[] {
-    return h.match && h.match !== 'similar' && !isChecksum(this.term()) ? highlight(h.name, this.term()) : [{ text: h.name, match: false }];
+    const name = this.title(h);
+    return h.match && h.match !== 'similar' && !isChecksum(this.term()) ? highlight(name, this.term()) : [{ text: name, match: false }];
+  }
+
+  /** The hit's name, or what a file its upstream names by a content address is built for (Q-UI-2625). */
+  protected title(h: FileHit): string {
+    return h.label ? fileTitle(h.path, h.label) : h.name;
+  }
+  protected readonly realNameOf = realNameOf;
+  protected realName(h: FileHit): HashFact[] {
+    return [fileNameFact(h.path), sha256Fact(h.sha256)];
   }
 
   protected fileLink(h: FileHit): string[] {

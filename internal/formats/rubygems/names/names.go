@@ -2,7 +2,7 @@
 // a gem name, the fold that keeps one spelling per name in a local repository, a file's full name and the paths a client asks:
 //
 //	full name   <name>-<version>              rack-3.2.9
-//	            <name>-<version>-<platform>   nokogiri-1.19.7-x86_64-linux-gnu
+//	            <name>-<version>-<last part>  nokogiri-1.19.7-x86_64-linux-gnu, prometheus-client-mmap-1.9.0-a6fa4896
 //	.gem        gems/<full>.gem
 //	.rz         quick/Marshal.4.8/<full>.gemspec.rz
 //	info        info/<name>
@@ -12,6 +12,7 @@ package names
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -58,14 +59,16 @@ func rule(name string) string {
 // are one gem there. The name as written stays the gem's identity in every path a client asks.
 func Fold(name string) string { return strings.ToLower(name) }
 
-// Full is a file of a gem version: the gem's name, the version as RubyGems writes it and the platform, [gemver.Ruby] for a pure gem.
+// Full is a file of a gem version: the gem's name, the version as RubyGems writes it and the last part of the file's name.
 type Full struct {
-	Name     string
-	Version  gemver.Version
+	Name    string
+	Version gemver.Version
+	// Platform is the file name's last part, [gemver.Ruby] for a pure gem's file, which has none: the platform, in a remote also the
+	// platform in the gem's own spelling or the file's content address (Address).
 	Platform string
 }
 
-// String is the file's full name (Gem::BasicSpecification#full_name): <name>-<version>, and -<platform> unless the platform is ruby.
+// String is the file's full name (Gem::BasicSpecification#full_name): <name>-<version>, and -<last part> unless the platform is ruby.
 func (f Full) String() string {
 	if f.Platform == "" || f.Platform == gemver.Ruby {
 		return f.Name + "-" + f.Version.String()
@@ -76,9 +79,31 @@ func (f Full) String() string {
 // IsRuby reports whether the file is a pure-Ruby gem's.
 func (f Full) IsRuby() bool { return f.Platform == "" || f.Platform == gemver.Ruby }
 
-// ParseFull reads full as a file's full name; ok is false where it is none. A name and a platform may both hold "-", so more than one
+// The forms of a file name's last part beside a platform as RubyGems writes it today (R-GEMS-003, Q-GEMS-63). A version holds no "-" and
+// begins with a digit, so a last part none of whose parts does gives no file name a second reading; the other two forms are bounded.
+var (
+	reAddress = regexp.MustCompile(`^[0-9a-f]{8,64}$`)
+	// reSpelled is a platform in a spelling of its own, as a gem of any age wrote it: mswin32, i386-mingw32, x86_64-darwin10.7.0.
+	reSpelled = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._]*(?:-[A-Za-z][A-Za-z0-9._]*)*$`)
+	// reRubyTail is a Windows platform of today with the one or two Ruby versions the file was built for: x64-mingw-ucrt-3.2-3.2.2.
+	reRubyTail = regexp.MustCompile(`^(?:x86-mingw32|x86-mswin32|x64-mingw32|x64-mingw-ucrt)(?:-[0-9]+(?:\.[0-9]+)+){1,2}$`)
+)
+
+// Address reports whether a file name's last part is a content address: 8 to 64 lower-case hexadecimal digits, by which rubygems.org
+// names a file built for one Ruby alone, the beginning of the file's SHA-256. It names no platform.
+func Address(part string) bool { return reAddress.MatchString(part) }
+
+// lastPart reports whether part may end a file's name after its version.
+func lastPart(part string) bool {
+	if _, err := gemver.ParsePlatform(part); err == nil {
+		return true
+	}
+	return Address(part) || len(part) <= gemver.MaxPlatformLength && (reSpelled.MatchString(part) || reRubyTail.MatchString(part))
+}
+
+// ParseFull reads full as a file's full name; ok is false where it is none. A name and a last part may both hold "-", so more than one
 // part of full may read as the version; the reading is the one with the shortest name whose rest is a version RubyGems writes as it
-// stands and, after it, no platform or one [gemver.ParsePlatform] takes: sorbet-static-0.5.1-universal-darwin-20 is sorbet-static 0.5.1 on
+// stands and, after it, nothing or a last part (lastPart): sorbet-static-0.5.1-universal-darwin-20 is sorbet-static 0.5.1 on
 // universal-darwin-20, never version 20 of sorbet-static-0.5.1-universal-darwin. Every reader of a path and of a full name reads it here,
 // and a gem whose own full name reads as another file's is not stored ([ReadsBack]).
 func ParseFull(full string) (f Full, ok bool) {
@@ -90,19 +115,16 @@ func ParseFull(full string) (f Full, ok bool) {
 		if rule(name) != "" {
 			continue
 		}
-		version, platform, hasPlatform := strings.Cut(rest, "-")
+		version, part, hasPart := strings.Cut(rest, "-")
 		v, err := gemver.Parse(version)
 		if err != nil || v.String() != version {
 			continue
 		}
-		if !hasPlatform {
+		if !hasPart {
 			return Full{Name: name, Version: v, Platform: gemver.Ruby}, true
 		}
-		if platform == gemver.Ruby {
-			continue
-		}
-		if _, err := gemver.ParsePlatform(platform); err == nil {
-			return Full{Name: name, Version: v, Platform: platform}, true
+		if part != gemver.Ruby && lastPart(part) {
+			return Full{Name: name, Version: v, Platform: part}, true
 		}
 	}
 	return Full{}, false
@@ -119,7 +141,10 @@ func ReadsBack(f Full) error {
 	as := "no gem file's name"
 	if ok {
 		as = "version " + r.Version.String() + " of the gem " + r.Name
-		if !r.IsRuby() {
+		switch {
+		case Address(r.Platform):
+			as += " with the content address " + r.Platform
+		case !r.IsRuby():
 			as += " for the platform " + r.Platform
 		}
 	}

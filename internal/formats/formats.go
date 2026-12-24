@@ -563,6 +563,9 @@ type Capabilities struct {
 	// ViewHolderMarks marks the copy of a version one repository holds (formats/terraform.md Q-TF-109); nil for a format whose copies
 	// carry no mark.
 	ViewHolderMarks ViewHolderMarker
+	// FileNames names a file its upstream names by a content address (formats/rubygems.md R-GEMS-024, R-UI-283); nil for a format none of
+	// whose files is.
+	FileNames FileNamer
 	// ViewCurrent names the version of a package a remote's stored upstream index lists as current (formats/cran.md Q-CRAN-120); nil for a
 	// format whose version list says no version is current.
 	ViewCurrent ViewCurrenter
@@ -676,6 +679,7 @@ func CapabilitiesOf(f Format) Capabilities {
 		c.ViewLatest = ln
 	}
 	c.ViewHolderMarks, _ = f.(ViewHolderMarker)
+	c.FileNames, _ = f.(FileNamer)
 	c.ViewCurrent, _ = f.(ViewCurrenter)
 	if sc, ok := f.(SignatureCoverage); ok {
 		c.SignatureCoverage = sc

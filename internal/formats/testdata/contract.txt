@@ -59,6 +59,7 @@ formats.Capabilities: field Deprecations DeprecationFinder
 formats.Capabilities: field Deprecator Deprecator
 formats.Capabilities: field DocumentRewriter DocumentRewriter
 formats.Capabilities: field DownloadPather DownloadPather
+formats.Capabilities: field FileNames FileNamer
 formats.Capabilities: field ImageScanned ImageScanned
 formats.Capabilities: field ItemLinker ItemLinker
 formats.Capabilities: field ItemsCopier ItemsCopier
@@ -292,6 +293,9 @@ formats.ExposureView: method Version(string, string) bool
 formats.FactsGate: method BeforeArtifactWith(context.Context, Host, *Request, Path, ServeFacts) (Digests, ServeFacts, error)
 formats.FileHandover: method Remote(context.Context, *Request, string) (*url.URL, error)
 formats.FileHandover: method ServeFile(http.ResponseWriter, *Request, string, string) error
+formats.FileNamer: method FileNames(context.Context, DataPorts, []FileRef) (map[FileRef]string, error)
+formats.FileRef: field Path string
+formats.FileRef: field Repo qname.Repo
 formats.FillDecision: type uint8
 formats.FillEvent: field Data any
 formats.FillEvent: field Digest [32]byte

@@ -10,7 +10,7 @@ import { Disclosure } from '../../../shared/ui/disclosure';
 import { formatCount } from '../../../shared/format-count';
 import { Count } from '../../../shared/ui/figure';
 import { HashDetails, HashFact, checksumsOf, sha256Fact } from '../../../shared/ui/hash-details';
-import { blobName } from '../../../shared/blob-name';
+import { blobName, pathWords } from '../../../shared/blob-name';
 import { formatSize } from '../../packages/format-size';
 import { fileSizeHelp } from '../../../shared/file-size';
 
@@ -62,11 +62,11 @@ export const DAMAGED_SHOWN = 20;
             <td class="item-cell">
               @if (b.items[0]; as i) {
                 @if (i.trashed) {
-                  <span translate="no">{{ i.project }}/{{ i.repository }}: {{ i.path }}</span>&ngsp;<span class="secondary" i18n="@@storage.damaged.trashed"
+                  <span translate="no">{{ i.project }}/{{ i.repository }}: {{ pathWords(i.path) }}</span>&ngsp;<span class="secondary" i18n="@@storage.damaged.trashed"
                     >(in the trash)</span
                   >
                 } @else {
-                  <a [routerLink]="itemLink(i)" translate="no">{{ i.project }}/{{ i.repository }}: {{ i.path }}</a>
+                  <a [routerLink]="itemLink(i)" translate="no">{{ i.project }}/{{ i.repository }}: {{ pathWords(i.path) }}</a>
                 }
                 @if (b.itemCount > 1) {
                   &ngsp;<span class="secondary" i18n="@@storage.damaged.more-items"
@@ -106,6 +106,7 @@ export const DAMAGED_SHOWN = 20;
   styleUrl: './storage-sections.scss',
 })
 export class DamagedBlobs {
+  protected readonly pathWords = pathWords;
   private readonly api = inject(StorageApi);
   private readonly notifier = inject(Notifier);
   private readonly failureToasts = inject(FailureToasts);

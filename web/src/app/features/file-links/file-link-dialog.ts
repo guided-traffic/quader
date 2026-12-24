@@ -16,12 +16,15 @@ import { Loading } from '../../shared/ui/loading';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { DESTINATIONS, RepositoryDestinations } from '../../views/packages/destinations';
 import { LinkAddress, linkAddresses, linkLive, linkShowable, linkStateReason, linkStateWord, linksInOrder } from './file-link-model';
+import { fileTitle } from '../../shared/blob-name';
 
 export interface FileLinkDialogData {
   /** The qualified name of the repository that holds the file. */
   readonly repository: string;
   /** The file's path in that repository. */
   readonly path: string;
+  /** What names the file where its upstream names it by a content address (Q-UI-2625). */
+  readonly label?: string;
 }
 
 /**
@@ -235,7 +238,7 @@ export class FileLinkDialog {
   private readonly notifier = inject(Notifier);
   private readonly destinationReads = inject(DESTINATIONS, { optional: true });
 
-  protected readonly name = this.data.path.split('/').at(-1) ?? this.data.path;
+  protected readonly name = fileTitle(this.data.path, this.data.label);
   protected readonly links = signal<readonly FileLink[] | null>(null);
   protected readonly listFailure = signal<ApiError | null>(null);
   protected readonly failure = signal<ApiError | null>(null);

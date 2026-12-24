@@ -4,7 +4,7 @@ import { ValueText } from '../value-list';
 import { formatSize } from '../../features/packages/format-size';
 import { buildLocale } from '../format-count';
 import { elapsedText } from '../duration-text';
-import { fileWords } from '../blob-name';
+import { fileWords, pathWords } from '../blob-name';
 import { Figure } from '../ui/figure';
 
 /*
@@ -53,7 +53,7 @@ export function byDigest(): string {
 export function subjectTitle(d: Pick<UpstreamDownload, 'name' | 'version' | 'path'>): string {
   const s = subjectOf(d);
   if (s.digest !== null) return s.detail === '' ? s.name : `${s.name} ${s.detail}`;
-  if (d.name === '') return d.path;
+  if (d.name === '') return pathWords(d.path);
   return d.version === '' ? d.name : `${d.name} ${d.version}`;
 }
 

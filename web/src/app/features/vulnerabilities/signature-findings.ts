@@ -15,6 +15,7 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { SignatureRefusals } from './signature-refusals';
 import { SignatureReleases } from './signature-releases';
 import { IDENTITY_MARKS, PartsText } from '../../shared/break-parts';
+import { fileWords, pathWords } from '../../shared/blob-name';
 
 /** One chip of a filter that is set, with the query change that removes it. */
 interface Chip extends ListChip {
@@ -279,7 +280,7 @@ export class SignatureFindings {
   protected artifactName(f: SignatureFinding): string {
     const item = f.items[0];
     if (item?.package) return item.package;
-    if (item?.path) return item.path.split('/').pop() ?? item.path;
+    if (item?.path) return fileWords(item.path);
     return f.subjectName ?? $localize`:@@sig.release.an-artifact:An artifact`;
   }
 
@@ -292,7 +293,7 @@ export class SignatureFindings {
   /** The path of the file under the name, where the name is the package's. */
   protected artifactPath(f: SignatureFinding): string | null {
     const item = f.items[0];
-    return item?.package && item.path ? item.path : null;
+    return item?.package && item.path ? pathWords(item.path) : null;
   }
 
   protected kindOf(f: SignatureFinding): string {

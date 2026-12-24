@@ -12,6 +12,64 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const rubyGemsAddressFiles = `-- name: RubyGemsAddressFiles :many
+SELECT k.repo::text AS repo, f.name_fold, f.version, f.platform AS address,
+       COALESCE(f.spec ->> 'platform', '')::text AS platform, COALESCE(f.spec ->> 'requiredRuby', '')::text AS required_ruby
+  FROM (SELECT DISTINCT unnest($1::text[]) AS repo, unnest($2::text[]) AS name_fold,
+               unnest($3::text[]) AS version) k
+  JOIN project rp ON rp.key = split_part(k.repo, '/', 1)
+  JOIN repositories r ON r.project_id = rp.id AND r.key = split_part(k.repo, '/', 2)
+  JOIN rubygems_files f ON f.repo_id = r.id AND f.name_fold = k.name_fold AND f.version = k.version
+ WHERE r.format = 'rubygems' AND f.state <> 'deleted' AND f.platform ~ '^[0-9a-f]{8,64}$'
+ ORDER BY f.published_at, f.platform
+`
+
+type RubyGemsAddressFilesParams struct {
+	Repos    []string
+	Folds    []string
+	Versions []string
+}
+
+type RubyGemsAddressFilesRow struct {
+	Repo         string
+	NameFold     string
+	Version      string
+	Address      string
+	Platform     string
+	RequiredRuby string
+}
+
+// The files at a content address of the given versions (the three arrays name one version each by their place: the repository's qualified
+// name, the gem's fold and the version), a trashed one too, with the platform and the required Ruby of the kept specification: what a
+// screen names such a file by (R-GEMS-024, R-UI-283). In the order of their publish and then of their address, which numbers two files
+// that would read alike. Read by the primary key, a prefix of it per version.
+func (q *Queries) RubyGemsAddressFiles(ctx context.Context, arg RubyGemsAddressFilesParams) ([]RubyGemsAddressFilesRow, error) {
+	rows, err := q.db.Query(ctx, rubyGemsAddressFiles, arg.Repos, arg.Folds, arg.Versions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RubyGemsAddressFilesRow{}
+	for rows.Next() {
+		var i RubyGemsAddressFilesRow
+		if err := rows.Scan(
+			&i.Repo,
+			&i.NameFold,
+			&i.Version,
+			&i.Address,
+			&i.Platform,
+			&i.RequiredRuby,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rubyGemsCopyFile = `-- name: RubyGemsCopyFile :execrows
 INSERT INTO rubygems_files (repo_id, name_fold, version, platform, sha256, size, prerelease, spec, info_line,
                             attestations, yanked, yank_reason, published_at)

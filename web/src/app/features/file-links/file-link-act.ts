@@ -3,6 +3,7 @@ import { AgentForms, rowConfirmation } from '../../shared/agent-fill';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { FileLinkDialog, FileLinkDialogData } from './file-link-dialog';
 import { FileLinkReach } from './file-link-reach';
+import { fileTitle } from '../../shared/blob-name';
 
 /**
  * **Share by link** of one stored file (R-UI-278): a quiet button with the link's icon at the end of a row (`size="row"`), or a button
@@ -47,6 +48,8 @@ export class FileLinkAct {
   readonly repository = input.required<string>();
   /** The file's path in that repository. */
   readonly path = input.required<string>();
+  /** What names the file where its upstream names it by a content address (Q-UI-2625). */
+  readonly label = input<string>();
   /** `row`: the icon at a row's end; `page`: the button with its word among the file's acts. */
   readonly size = input<'row' | 'page'>('row');
 
@@ -55,7 +58,7 @@ export class FileLinkAct {
     loader: ({ params }) => this.reach.mayLink(params),
   });
   protected readonly rowLabel = computed(() => {
-    const name = this.path().split('/').at(-1) ?? this.path();
+    const name = fileTitle(this.path(), this.label());
     return $localize`:@@file-links.share-file:Share ${name}:name: by link`;
   });
 
@@ -72,7 +75,7 @@ export class FileLinkAct {
   }
 
   protected open(): void {
-    const data: FileLinkDialogData = { repository: this.repository(), path: this.path() };
+    const data: FileLinkDialogData = { repository: this.repository(), path: this.path(), label: this.label() };
     this.dialog.open<FileLinkDialog, FileLinkDialogData>(FileLinkDialog, { data, width: '44rem', maxWidth: '95vw' });
   }
 }

@@ -304,17 +304,17 @@
         <span class="material-icons inline warn" aria-hidden="true">bug_report</span>
         @if (f.malware?.state === 'infected') {
           <span i18n="@@pkg.malware.found"
-            >Malware found in <code translate="no">{{ fileName(f.path) }}</code> (signature <span class="with-stop"><code translate="no">{{ f.malware.signature }}</code>).</span> Downloads are
+            >Malware found in <code translate="no">{{ fileTitle(f.path, f.label) }}</code> (signature <span class="with-stop"><code translate="no">{{ f.malware.signature }}</code>).</span> Downloads are
             refused.</span
           >
         } @else if (notCheckedWhy(f.malware); as why) {
           <!-- What passed is said in plain words (Q-UI-1204); the scanner's own name of it is on the file's fact, under Technical details. -->
           <span i18n="@@pkg.malware.not-checked-why"
-            ><code translate="no">{{ fileName(f.path) }}</code> could not be checked for malware: {{ why }}. Downloads are refused here.</span
+            ><code translate="no">{{ fileTitle(f.path, f.label) }}</code> could not be checked for malware: {{ why }}. Downloads are refused here.</span
           >
         } @else {
           <span i18n="@@pkg.malware.not-checked"
-            ><code translate="no">{{ fileName(f.path) }}</code> could not be checked for malware. Downloads are refused here.</span
+            ><code translate="no">{{ fileTitle(f.path, f.label) }}</code> could not be checked for malware. Downloads are refused here.</span
           >
         }
       </p>
@@ -1075,32 +1075,34 @@
                 }
               } @else {
                 <quader-data-table class="version-files" [caption]="tableCaptionFiles" [columns]="fileColumns()" [empty]="d.files.length === 0">
-                  @for (f of d.files; track f.path + ' ' + f.contentUrl) {
+                  @for (f of filesShown(); track f.path + ' ' + f.contentUrl) {
                     <tr>
                       <th scope="row" class="wrap-name">
                         <!-- The path is the file's download, as a package's files are in the reference (Q-UI-1051): a column of its own for
                              the word Download pushed the table into blocks at 1,024 px beside the widest signature badge. A file the malware
                              scan's gate or a repository's signature gate refuses offers none, its fact says why (Q-UI-882, R-SIG-074); nor
                              does a file of a system repository or of a disabled one (Q-UI-898, Q-UI-965), whose install panel says why. -->
+                        <!-- A file its upstream names by a content address is named by what it is built for; the link fetches it under its real
+                             name, which stands in its details (Q-UI-2625). -->
                         <!-- An image's file is its manifest document: named as what it is, not by the tag item's path (R-OCI-041). -->
                         @if (manifestFile() && offersDownload(f)) {
                           <a class="file-path" [href]="f.contentUrl" download quaderDownload [attr.title]="downloadTitle" i18n="@@pkg.file.manifest">Manifest</a>
                         } @else if (manifestFile()) {
                           <span class="file-path" i18n="@@pkg.file.manifest">Manifest</span>
                         } @else if (offersDownload(f)) {
-                          <a class="file-path" [href]="f.contentUrl" download quaderDownload [attr.title]="downloadTitle" translate="no">{{ f.path }}</a>
+                          <a class="file-path" [href]="f.contentUrl" download quaderDownload [attr.title]="downloadTitle" translate="no">{{ f.label ?? f.path }}</a>
                           <!-- Share by link, where the page offers it and a local repository holds the file (R-UI-278, views/acts.ts). -->
                           @if (linkInputs(f); as li) {
                             <ng-container *ngComponentOutlet="linkAct!.component; inputs: li" />
                           }
                         } @else {
-                          <span class="file-path" translate="no">{{ f.path }}</span>
+                          <span class="file-path" translate="no">{{ f.label ?? f.path }}</span>
                         }
                         <!-- The size under the path (Q-UI-1002); the file's SHA-256 and SHA-1 are a detail behind the checksums button at the end of
                              the size's line, each whole and with its copy action in the card (R-UI-283). -->
                         <span class="secondary file-size"
                           ><span [attr.title]="f.sizeBytes + ' B'">{{ size(f.sizeBytes) }}</span
-                          >&ngsp;<quader-hash-details [hashes]="fileHashes(f, manifestFile())" [label]="checksumsOf(manifestFile() ? manifestWord : f.path)"
+                          >&ngsp;<quader-hash-details [hashes]="fileHashes(f, manifestFile())" [label]="manifestFile() ? checksumsOf(manifestWord) : detailsOf(f)"
                         /></span>
                       </th>
                       @if (malwareShown()) {
