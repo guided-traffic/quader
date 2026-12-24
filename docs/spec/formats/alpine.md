@@ -197,7 +197,9 @@ A v2 `.apk` is read through the format's bounded reader (`untrusted`, R-ARCH-028
 
 - **Members.** Gzip members in order: zero to eight signature members (each one tar entry `.SIGN.<type>.<key>` of at most 64 KiB, as apk
   reads none larger [V-doc]), then the control member, then the data member. A member boundary is where a gzip member ends; a file
-  whose signature members follow its control member, or that has no control member, is refused (`apk_package_invalid`).
+  whose signature members follow its control member, or that has no control member, is refused (`apk_package_invalid`). So is a signature
+  or control member with a PAX global header, a sparse entry, an entry with two extension headers of a kind or an extension header without
+  its entry ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)).
 - **The control member** is a tar of at most the descriptor's limits (1,000 entries, 64 MiB uncompressed, 100:1), holding `.PKGINFO` of
   at most 1 MiB and the install scripts, which are kept and never run.
 - **`.PKGINFO`**: lines `key = value`, `#` comments. Read: `pkgname`, `pkgver`, `pkgdesc`, `url`, `builddate`, `packager`, `size`, `arch`,

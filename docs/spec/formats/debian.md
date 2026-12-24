@@ -385,7 +385,9 @@ Priority: **P2** · Covers: PKG-DEB-009, PKG-DEB-010
   member is `debian-binary` holding `2.<n>` and a newline; then `control.tar`, `control.tar.gz`, `control.tar.xz` or
   `control.tar.zst`; then `data.tar` with any compression; members whose names start with `_` (signatures of package signing
   tools) may follow and are not read. Another order, a duplicate or unknown member, or a control archive in another compression
-  answers 422 `deb_invalid_archive` or `deb_unsupported_compression`. The upload never decompresses the data archive: what it tells
+  answers 422 `deb_invalid_archive` or `deb_unsupported_compression`, and so does a control archive with a PAX global header, a sparse
+  entry or an entry with two extension headers of a kind
+  ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)). The upload never decompresses the data archive: what it tells
   (the changelog, the copyright, the file list) is read after the file is stored, by a job under bounds of its own (R-DEB-039,
   Q-DEB-140).
 - **Control file.** Only the member `./control` (or `control`) of the control archive is read; it must be a regular file. It is

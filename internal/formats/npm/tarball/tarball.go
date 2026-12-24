@@ -28,6 +28,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/npm/manifest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // Limits bound what a tarball may cost. A zero field takes its default
@@ -295,9 +296,7 @@ func Validate(ctx context.Context, r io.Reader, lim Limits) (*Result, error) {
 	zr.Multistream(false)
 	inflateCap := lim.MaxUnpackedBytes + int64(lim.MaxEntries)*entryOverhead + 1<<20
 	inflated := &inflatedReader{r: zr, st: st, limit: inflateCap, cr: cr, ratio: int64(lim.MaxTotalRatio)}
-	tr := tar.NewReader(inflated)
-
-	w := &walker{lim: lim, tr: tr, cr: cr, kinds: map[string]kind{}}
+	w := &walker{lim: lim, tr: untrusted.NewGuardedTar(inflated), cr: cr, kinds: map[string]kind{}}
 	if err := w.walk(); err != nil {
 		return nil, classify(st, err)
 	}
@@ -327,7 +326,10 @@ func classify(st *state, err error) error {
 	if st.err != nil {
 		return st.err
 	}
-	if _, ok := errs.As(err); ok {
+	if e, ok := errs.As(err); ok {
+		if e.Code == untrusted.CodeRefused { // the header blocks' guard
+			return manifest.BadPublish(e.Detail)
+		}
 		return err
 	}
 	var corrupt flate.CorruptInputError
@@ -363,7 +365,7 @@ func drainZeros(r io.Reader) error {
 // walker is the state of one pass over the tar entries.
 type walker struct {
 	lim Limits
-	tr  *tar.Reader
+	tr  *untrusted.GuardedTar
 	cr  *countReader
 
 	first     string
@@ -419,11 +421,6 @@ func (w *walker) entry(hdr *tar.Header) error {
 		k = kindLink
 	default:
 		return bad("entry %q has a type npm packages never use (%q)", shorten(hdr.Name), string(hdr.Typeflag))
-	}
-	for key := range hdr.PAXRecords {
-		if strings.HasPrefix(key, "GNU.sparse.") {
-			return bad("entry %q is a sparse file", shorten(hdr.Name))
-		}
 	}
 
 	first, install, err := splitName(hdr.Name, k == kindDir, w.lim.MaxNameBytes)

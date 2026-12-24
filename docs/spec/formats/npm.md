@@ -489,7 +489,9 @@ Processing:
    - further archive rules, so that two readers cannot resolve the archive differently (Q-NPM-18),
      each answering 400 `npm_bad_publish`: the file is one gzip member, with no byte after it, and
      the tar archive ends in nothing but zero padding; an entry is a regular file, a directory, a
-     symbolic link or a hard link (no device, FIFO, sparse file or PAX global header); a name is
+     symbolic link or a hard link (no device, FIFO, sparse file or PAX global header); before an
+     entry stands at most one PAX header, or one GNU long name and one GNU long link
+     ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)); a name is
      valid UTF-8 without control characters; a symbolic link has a relative target that stays
      inside the package, a hard link names another entry below the same first component, no
      entry lies below a link, and no link target passes through another link of the archive
@@ -658,7 +660,7 @@ Acceptance criteria:
   whose entries are named `./package/…`, and one holding both `package/package.json` and
   `other/package.json`.
 - A tarball with a symbolic link to `../../etc/passwd`, a hard link to `other/package.json`, an
-  entry below a link, a PAX global header, a `Package.json` next to `package.json`, bytes after
+  entry below a link, a PAX global header, an entry with two PAX headers, a `Package.json` next to `package.json`, bytes after
   its gzip stream or data after its tar end blocks answers 400 `npm_bad_publish`; a tarball
   whose `package.json` declares 2 GiB answers 413 `npm_too_large` without reading or allocating
   it, and so does one whose `package.json` compresses by more than 100:1.
@@ -3893,6 +3895,9 @@ carry `Makefile` and `makefile`, which install differently on each platform but 
 what Quader checks. Unicode normalization collisions are not checked (standard library only);
 this is the residual of the rule. The development agent would revisit (b) if a gate-row client
 publishes an archive it refuses.
+
+Extended on 2026-12-24 by [Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind): the reader
+runs behind the guard of `untrusted`, which refuses an entry whose extension headers two readers read differently.
 
 **Applied in the spec:** R-NPM-007 step 3 (the bullet on further archive rules) and its
 acceptance criterion. Code: `internal/formats/npm/tarball`.

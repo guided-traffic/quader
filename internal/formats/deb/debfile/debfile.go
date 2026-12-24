@@ -193,7 +193,7 @@ func controlFile(member io.Reader, ext string, lim untrusted.Limits) ([]byte, er
 		return nil, err
 	}
 	limited := untrusted.Limit(&ratioReader{out: dec, in: in, ratio: int64(lim.Ratio)}, lim.UncompressedBytes)
-	tr := tar.NewReader(limited)
+	tr := untrusted.NewGuardedTar(limited)
 	var file []byte
 	entries := 0
 	for {
@@ -234,10 +234,13 @@ func controlFile(member io.Reader, ext string, lim untrusted.Limits) ([]byte, er
 	return file, nil
 }
 
-// tarError keeps the 413 of a crossed bound and turns every other failure of the archive, a decompressor's refusal included, into 422
-// deb_invalid_archive.
+// tarError keeps the 413 of a crossed bound and turns every other failure of the archive into 422 deb_invalid_archive, which says what the
+// guard over the header blocks or a decompressor refused.
 func tarError(err error) error {
-	if e, ok := errs.As(err); ok && e.Code != untrusted.CodeRefused {
+	if e, ok := errs.As(err); ok {
+		if e.Code == untrusted.CodeRefused {
+			return invalid("the control archive cannot be read: " + e.Detail)
+		}
 		return err
 	}
 	return invalid("the control archive cannot be read")

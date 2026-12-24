@@ -1889,7 +1889,7 @@ var registry = []CodeInfo{
 	{CodeDebNoUpstreamKeys, NotFound, "No upstream keys", "The remote Debian repository has no deb.upstreamKeys, so it has no public keys to serve."},
 	{CodeDebVersionExists, Conflict, "Debian package version exists", "The package, version and architecture are stored with other bytes. A package file is immutable: delete the file first, or upload the changed package under a new version."},
 	{CodeDebFilenameConflict, Conflict, "Debian file name conflict", "Another version of the package has the same file name (versions that differ only by their epoch)."},
-	{CodeDebInvalidArchive, Unprocessable, "Invalid Debian package archive", "The upload is not an ar archive in the layout of deb(5), or a bound of the archive is crossed."},
+	{CodeDebInvalidArchive, Unprocessable, "Invalid Debian package archive", "The upload is not an ar archive in the layout of deb(5), its control archive does not read, or a bound of the archive is crossed. The detail names what failed."},
 	{CodeDebInvalidControl, Unprocessable, "Invalid Debian control file", "The control file breaks the strict syntax Quader copies into its indexes, or a required field is missing or outside its grammar. The detail names the field."},
 	{CodeDebUnsupportedCompression, Unprocessable, "Unsupported control archive compression", "The control archive is compressed with a method other than none, gzip, xz or zstd."},
 	{CodeDebUpstreamKeysRequired, Unprocessable, "Upstream keys required", "A mirror needs deb.upstreamKeys to verify the releases it keeps."},

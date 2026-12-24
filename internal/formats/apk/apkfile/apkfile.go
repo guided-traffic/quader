@@ -137,7 +137,7 @@ func ParseSignatureMember(b []byte) (Signature, error) {
 
 // nextMember begins the next member of m and reads its first tar header, its content cut at lim's uncompressed bytes and ratio; io.EOF when
 // m has ended.
-func nextMember(m *Members, lim untrusted.Limits) (*tar.Reader, *tar.Header, *bounded, error) {
+func nextMember(m *Members, lim untrusted.Limits) (*untrusted.GuardedTar, *tar.Header, *bounded, error) {
 	body, err := m.Next()
 	switch {
 	case errors.Is(err, io.EOF):
@@ -148,7 +148,7 @@ func nextMember(m *Members, lim untrusted.Limits) (*tar.Reader, *tar.Header, *bo
 		return nil, nil, nil, err
 	}
 	b := &bounded{r: body, m: m, max: lim.UncompressedBytes, ratio: int64(lim.Ratio)}
-	tr := tar.NewReader(b)
+	tr := untrusted.NewGuardedTar(b)
 	h, err := tr.Next()
 	if err != nil {
 		return nil, nil, nil, tarError(err, "a member holds no tar entry")
@@ -158,7 +158,7 @@ func nextMember(m *Members, lim untrusted.Limits) (*tar.Reader, *tar.Header, *bo
 
 // readSignature reads the one entry of a signature member and the rest of the member, which must hold no other entry, and places the
 // member in the file (Offset, Size); the member's digests are dropped.
-func readSignature(tr *tar.Reader, h *tar.Header, b *bounded) (Signature, error) {
+func readSignature(tr *untrusted.GuardedTar, h *tar.Header, b *bounded) (Signature, error) {
 	typ, key, ok := ParseSignatureName(h.Name)
 	if !ok {
 		return Signature{}, Invalid(fmt.Sprintf("%q is not a signature of a known type", shorten(h.Name)))
@@ -189,7 +189,7 @@ func readSignature(tr *tar.Reader, h *tar.Header, b *bounded) (Signature, error)
 }
 
 // readControl reads the control member whose first entry is h: .PKGINFO once, and the names of the scripts, within lim.
-func readControl(tr *tar.Reader, h *tar.Header, b *bounded, lim untrusted.Limits, pkg *Package) (*pkgInfo, error) {
+func readControl(tr *untrusted.GuardedTar, h *tar.Header, b *bounded, lim untrusted.Limits, pkg *Package) (*pkgInfo, error) {
 	var info *pkgInfo
 	for entries := 1; ; entries++ {
 		if entries > lim.Entries {
@@ -228,7 +228,7 @@ func readControl(tr *tar.Reader, h *tar.Header, b *bounded, lim untrusted.Limits
 	return info, nil
 }
 
-func readPkgInfo(tr *tar.Reader, h *tar.Header, lim untrusted.Limits) (*pkgInfo, error) {
+func readPkgInfo(tr *untrusted.GuardedTar, h *tar.Header, lim untrusted.Limits) (*pkgInfo, error) {
 	if h.Typeflag != tar.TypeReg {
 		return nil, Invalid(".PKGINFO is not a regular file")
 	}
@@ -316,10 +316,14 @@ func (b *bounded) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// tarError keeps a crossed bound and the failure of the source, and turns a broken archive or gzip stream into 422.
+// tarError keeps a crossed bound and the failure of the source, and turns a broken archive or gzip stream into 422, as it does what the guard
+// over the header blocks refused, with the guard's own sentence.
 func tarError(err error, detail string) error {
 	if untrusted.IsTooLarge(err) {
 		return err
+	}
+	if e, ok := errs.As(err); ok && e.Code == untrusted.CodeRefused {
+		return Invalid(e.Detail)
 	}
 	if Broken(err) {
 		return Invalid(detail)

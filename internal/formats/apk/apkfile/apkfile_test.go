@@ -16,6 +16,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -164,6 +165,71 @@ func TestR_APK_003_RefusedPackages(t *testing.T) {
 	}
 }
 
+// headerBlock is a header block of type typ with its content, padded: an extension header, which archive/tar does not write by hand.
+func headerBlock(t testing.TB, typ byte, name, body string) []byte {
+	t.Helper()
+	b := gunzip(t, member(t, []entry{{name, body}}, false))
+	sum, err := strconv.ParseInt(string(b[148:154]), 8, 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copy(b[148:], fmt.Sprintf("%06o", sum+int64(typ)-int64(b[156])))
+	b[156] = typ
+	return b
+}
+
+func gunzip(t testing.TB, b []byte) []byte {
+	t.Helper()
+	zr, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// TestR_APK_003_AMemberIsReadBehindTheGuard: a signature or control member whose header blocks two readers could read differently is
+// refused with the guard's sentence.
+func TestR_APK_003_AMemberIsReadBehindTheGuard(t *testing.T) {
+	zip := func(blocks ...[]byte) []byte {
+		var buf bytes.Buffer
+		zw := gzip.NewWriter(&buf)
+		_, _ = zw.Write(slices.Concat(blocks...))
+		_ = zw.Close()
+		return buf.Bytes()
+	}
+	plain := split(t, build(t, sigs(1), info(""), nil))
+	control, sig := gunzip(t, plain[1]), gunzip(t, plain[0])
+	const rename = "15 path=.other\n"
+	pax := headerBlock(t, tar.TypeXHeader, "x", rename)
+	const end = "the archive ends in an extension header"
+	for _, c := range []struct {
+		name, says string
+		file       []byte
+	}{
+		{
+			"a GNU long name beside a PAX header", `entry ".name" has a PAX header and a GNU long name`,
+			zip(headerBlock(t, tar.TypeGNULongName, "././@LongLink", ".name\x00"), pax, control),
+		},
+		{"a global header", "the archive holds a PAX global header", zip(headerBlock(t, tar.TypeXGlobalHeader, "g", "13 comment=c\n"), control)},
+		{"a sparse entry before another", "is a sparse file", zip(
+			headerBlock(t, tar.TypeXHeader, "x", "22 GNU.sparse.major=1\n22 GNU.sparse.minor=0\n25 GNU.sparse.realsize=9\n"),
+			headerBlock(t, tar.TypeReg, "s", "0\n"+strings.Repeat("\x00", 510)), control)},
+		{"an extension header of type X", `is an extension header of type "X"`, zip(headerBlock(t, 'X', "x", rename), control)},
+		{"one at the control member's end", end, zip(control, pax)},
+		{"one at a signature member's end", end, slices.Concat(zip(sig, pax), plain[1])},
+	} {
+		_, err := Read(bytes.NewReader(slices.Concat(c.file, plain[2])), limits)
+		var e *errs.Error
+		if !errors.As(err, &e) || e.Code != errs.CodeAPKPackageInvalid || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%s: %v, want %q", c.name, err, c.says)
+		}
+	}
+}
+
 // TestR_APK_003_ABuiltPackageReadsItsFields: a package with every field of .PKGINFO R-APK-003 reads, scripts and comments among
 // them, and its identity is the SHA-1 of its control member.
 func TestR_APK_003_ABuiltPackageReadsItsFields(t *testing.T) {
@@ -228,7 +294,7 @@ func TestR_APK_007_ASignatureMemberIsCut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr := tar.NewReader(body)
+	tr := untrusted.NewGuardedTar(body)
 	h, err := tr.Next()
 	if err != nil {
 		t.Fatal(err)

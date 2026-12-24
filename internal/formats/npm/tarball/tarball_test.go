@@ -14,6 +14,7 @@ import (
 	"math/rand"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -213,6 +214,24 @@ func TestPathRules(t *testing.T) {
 	for _, c := range cases {
 		t.Run("R-NPM-007 "+c.name+" answers 400 npm_bad_publish", func(t *testing.T) {
 			wantBad(t, build(t, c.ents...), Limits{})
+		})
+	}
+
+	path := rawBlock("PaxHeaders/p", tar.TypeXHeader, "29 path=package/package.json\n")
+	for _, c := range []struct {
+		headers []byte
+		says    string
+	}{
+		{slices.Concat(path, path), `entry "package/package.json" has two PAX headers`},
+		{slices.Concat(rawBlock("././@LongLink", tar.TypeGNULongName, "package/x\x00"), path), `entry "package/x" has a PAX header and a GNU long name`},
+		{rawBlock("PaxHeaders/p", tar.TypeXHeader, "8 size=\n"), `the PAX header of entry "package/package.json" holds an empty "size"`},
+	} {
+		t.Run("R-NPM-007 "+c.says+" answers 400 npm_bad_publish", func(t *testing.T) {
+			_, err := validate(t, gz(t, slices.Concat(c.headers, rawBlock("package/package.json", tar.TypeReg, pkgJSON), make([]byte, 1024))), Limits{})
+			wantError(t, err, 400, manifest.CodeBadPublish)
+			if !strings.Contains(err.Error(), c.says) {
+				t.Errorf("refused with %v", err)
+			}
 		})
 	}
 

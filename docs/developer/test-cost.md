@@ -5012,6 +5012,7 @@ two unpackers read differently (architecture.md Q-ARCH-1600). Measured on the de
 | Unit, `internal/formats/untrusted` | `TestR_ARCH_028_AnEntryHasOneExtensionHeaderOfAKind` (40 archives), `TestR_ARCH_028_TheExtensionHeadersOfRealWritersAreRead` | 0.02 s | archives below 8 KiB, built in the test; four fixtures of 200 to 330 bytes | none measurable |
 | Unit, `internal/formats/untrusted` | `TestR_ARCH_028_TheGuardKeepsStepWithTheReader` (300 archives) | 0.2 s | archives of a few KiB | none measurable |
 | Unit, `internal/formats/rubygems/gemfile` | two rows | under 0.01 s each | archives below 2 KiB | none measurable |
+| Unit, `internal/formats/npm/tarball`, `internal/formats/deb/debfile`, `internal/formats/apk/apkfile` | three rows; `TestR_DEB_007_TheControlArchiveIsReadBehindTheGuard` (4 archives); `TestR_APK_003_AMemberIsReadBehindTheGuard` (6 files) | under 0.01 s each | archives below 4 KiB | none measurable |
 
 Measurements, run once and not kept: the read of 7,101 real packages, whose counts are in Q-ARCH-1600, and the cost of the guard, the best of
 nine walks over an uncompressed archive:

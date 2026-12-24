@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"hash/crc32"
 	"io"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -235,6 +237,40 @@ func TestInvalidArchives(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+// headerBlock is a header block of type typ with its content, padded: an extension header, which archive/tar does not write by hand.
+func headerBlock(t testing.TB, typ byte, name, body string) []byte {
+	t.Helper()
+	b := tarOf(t, tarEntry{name: name, data: body})
+	b = b[:len(b)-1024] // without the archive's end
+	sum, err := strconv.ParseInt(string(b[148:154]), 8, 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copy(b[148:], fmt.Sprintf("%06o", sum+int64(typ)-int64(b[156])))
+	b[156] = typ
+	return b
+}
+
+// R-DEB-007: a control archive whose header blocks two readers could read differently is refused with the guard's sentence.
+func TestR_DEB_007_TheControlArchiveIsReadBehindTheGuard(t *testing.T) {
+	pax := headerBlock(t, tar.TypeXHeader, "x", "16 path=./other\n")
+	control := tarOf(t, tarEntry{name: "./control", data: goodControl})
+	for says, headers := range map[string][]byte{
+		`entry "./name" has a PAX header and a GNU long name`: slices.Concat(headerBlock(t, tar.TypeGNULongName, "././@LongLink", "./name\x00"), pax),
+		`the archive holds a PAX global header`:               headerBlock(t, tar.TypeXGlobalHeader, "g", "13 comment=c\n"),
+		`is a sparse file`: slices.Concat(headerBlock(t, tar.TypeXHeader, "x", "22 GNU.sparse.major=1\n22 GNU.sparse.minor=0\n25 GNU.sparse.realsize=9\n"),
+			headerBlock(t, tar.TypeReg, "s", "0\n"+strings.Repeat("\x00", 510))),
+		`entry "x" is an extension header of type "X"`: headerBlock(t, 'X', "x", "16 path=./other\n"),
+	} {
+		_, err := read(t, arOf(arMember{"debian-binary", "2.0\n"}, arMember{"control.tar", string(slices.Concat(headers, control))},
+			arMember{"data.tar.gz", string(compress(t, ".gz", tarOf(t)))}))
+		wantCode(t, err, errs.CodeDebInvalidArchive)
+		if !strings.Contains(err.Error(), says) {
+			t.Errorf("refused with %v, want %q", err, says)
+		}
+	}
 }
 
 // The crafted inputs of R-DEB-034, each refused with 413 within the time bound.

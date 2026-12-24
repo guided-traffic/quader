@@ -735,7 +735,7 @@ Errors are `*errs.Error` with the native npm codes `npm_bad_publish` (400), `npm
 
 | File | Responsibility |
 |---|---|
-| [tarball.go](../../internal/formats/npm/tarball/tarball.go) | `Validate`, `Limits`, `Result`; the reader stack; the walker with the path, link and duplicate rules |
+| [tarball.go](../../internal/formats/npm/tarball/tarball.go) | `Validate`, `Limits`, `Result`; the reader stack over `untrusted.NewGuardedTar` (Q-ARCH-1600); the walker with the path, link and duplicate rules |
 
 `Validate(ctx, r, limits)` reads a gzip-compressed tar once. The reader stack, outermost first: a source
 reader (context, compressed-bytes cap, count) feeds a tee into SHA-1 and SHA-512, then a buffered reader and a
