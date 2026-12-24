@@ -19,24 +19,31 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // claimsAccess is the decision point of this test, small enough to read: the
 // shared step of the API asks it for read and manage on a repository, the claims
-// handler asks it whether the caller holds repositories:write-config.
+// handler asks it whether the caller holds repositories:write-config or
+// repositories:read-config, and claimsDecider whether it holds manage.
 //
 //	admin  manage on every repository and repositories:write-config
 //	lead   manage, no write-config
+//	config repositories:read-config and read, no manage
 //	reader read only
 //	other  nothing: the repository does not exist for it
 type claimsAccess struct{}
 
+// claimsAdminID is the principal the test's authentication gives admin.
+const claimsAdminID = "0198a000-0000-7000-8000-00000000000a"
+
 func nameOf(ctx context.Context) string { return httpcaller.PrincipalFrom(ctx).Name }
 
 func (claimsAccess) Require(ctx context.Context, permission string) error {
-	if permission == string(authz.RepositoriesWrite) && nameOf(ctx) == "admin" {
+	switch {
+	case permission == string(authz.RepositoriesWrite) && nameOf(ctx) == "admin", permission == string(authz.RepositoriesRead) && nameOf(ctx) == "config":
 		return nil
 	}
 	return errs.E(errs.Forbidden, errs.CodeForbidden, "The operation is not permitted.")
@@ -53,10 +60,28 @@ func (claimsAccess) RequireAction(ctx context.Context, c authz.Coordinate) error
 		return errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "credentials required", errs.WithChallenge("Bearer"))
 	case name == "other":
 		return errs.E(errs.NotFound, errs.CodeNotFound, "not found")
-	case c.Actions[0] == authz.Manage && name == "reader":
+	case c.Actions[0] == authz.Manage && !claimsManager(name):
 		return errs.E(errs.Forbidden, errs.CodeForbidden, "The operation is not permitted.")
 	}
 	return nil
+}
+
+func claimsManager(name string) bool { return name == "admin" || name == "lead" }
+
+// claimsDecider answers the one question the read of the claims asks the decision point: does the caller hold manage. Any other
+// question ends the test, a decision that would audit a refusal included.
+type claimsDecider struct{ authz.Decider }
+
+func (claimsDecider) Begin(context.Context, authz.Subject, ...qname.Repo) (*authz.Index, error) {
+	return nil, nil
+}
+
+func (claimsDecider) CheckOn(_ *authz.Index, sub authz.Subject, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i] = it.Action == authz.Manage && claimsManager(sub.Name)
+	}
+	return out, nil
 }
 
 type claimsServer struct {
@@ -91,7 +116,7 @@ func (e *env) serveClaims(rep *replica) *claimsServer {
 			PageSizeDefault: 50, PageSizeMax: 500, IdempotencyRetention: time.Hour,
 			MaxRequestBodyBytes: config.MiB, MaxConfigurationBodyBytes: 4 * config.MiB,
 		}},
-		Repositories: v1.RepositoryServices{Service: rep.svc},
+		Repositories: v1.RepositoryServices{Service: rep.svc, Authz: claimsDecider{}},
 	}).Register(router)
 	resolver, err := httpserver.NewResolver(nil, url, nil)
 	if err != nil {
@@ -175,20 +200,20 @@ func (s *claimsServer) do(user, method, path, body string, hdr ...string) answer
 func TestClaimsAPI(t *testing.T) {
 	e := newEnv(t)
 	rep := e.newReplica("claims-http", replicaOpts{poll: 300 * time.Millisecond, catalog: pkgCatalog()})
-	rep.mustCreate("npm-local", "local", "pkgfmt", "")
+	rep.mustCreate("npm-local", "local", "pkgfmt", `"local":{"packageOwnership":"enforce"}`)
 	srv := e.serveClaims(rep)
 	const path = "/api/v1/projects/it/repositories/npm-local/claims"
 
 	t.Run("R-REPO-023 GET answers the claims with ETag claims_version", func(t *testing.T) {
 		srv := srv.at(t)
-		a := srv.do("reader", "GET", path, "")
+		a := srv.do("lead", "GET", path, "")
 		if a.status != 200 || a.header.Get("ETag") != `"1"` {
 			t.Fatalf("%d %q %s", a.status, a.header.Get("ETag"), a.body)
 		}
 		if claims, _ := a.json(t)["claims"].([]any); len(claims) != 0 {
 			t.Fatalf("claims = %v", claims)
 		}
-		if a := srv.do("reader", "GET", path, "", "If-None-Match", `"1"`); a.status != 304 {
+		if a := srv.do("lead", "GET", path, "", "If-None-Match", `"1"`); a.status != 304 {
 			t.Fatalf("If-None-Match: %d", a.status)
 		}
 	})
@@ -300,6 +325,45 @@ func TestClaimsAPI(t *testing.T) {
 		}
 		if n := e.scalar(`SELECT count(*) FROM namespace_claims WHERE pattern = 'fresh-name'`); n != 0 {
 			t.Fatal("the automatic claim remains")
+		}
+	})
+	t.Run("R-REPO-023 a reservation's owners go to who manages the repository or reads its configuration, never to a plain reader", func(t *testing.T) {
+		srv := srv.at(t)
+		e := e.at(t)
+		e.exec(`INSERT INTO principal (id, kind, name) VALUES (gen_random_uuid(), 'group', 'team-web'), ($1, 'user', 'admin')`, claimsAdminID)
+		put := srv.do("admin", "PUT", path, `{"claims":[{"pattern":"@acme/*","reservation":{"owners":["group:team-web"]}}]}`, "If-Match", "*")
+		tag := put.header.Get("ETag")
+		if put.status != 200 || !strings.Contains(string(put.body), `"owner":"group:team-web"`) {
+			t.Fatalf("PUT: %d %s", put.status, put.body)
+		}
+		for _, who := range []string{"admin", "lead", "config"} {
+			a := srv.do(who, "GET", path, "")
+			for _, want := range []string{`"owner":"group:team-web"`, `"display":"team-web"`, `"addedBy":"user:admin"`} {
+				if a.status != 200 || a.header.Get("ETag") != tag || !strings.Contains(string(a.body), want) {
+					t.Errorf("%s: %d %q %s, want %s and the tag %s", who, a.status, a.header.Get("ETag"), a.body, want, tag)
+				}
+			}
+		}
+		readerTag := strings.TrimSuffix(tag, `"`) + `-reader"`
+		a := srv.do("reader", "GET", path, "")
+		claim := a.json(t)["claims"].([]any)[0].(map[string]any)
+		res, _ := claim["reservation"].(map[string]any)
+		if owners, has := res["owners"]; !has || owners != nil || claim["pattern"] != "@acme/*" || strings.Contains(string(a.body), "team-web") ||
+			strings.Contains(string(a.body), "user:admin") {
+			t.Errorf("reader: %s, want the pattern and a reservation with owners null", a.body)
+		}
+		// The tag of the full form, as after the loss of a right, is no 304 on the reduced one.
+		if a := srv.do("reader", "GET", path, "", "If-None-Match", tag); a.status != 200 || a.header.Get("ETag") != readerTag {
+			t.Errorf("reader with the full form's tag: %d %q, want 200 and the tag %s", a.status, a.header.Get("ETag"), readerTag)
+		}
+		if a := srv.do("reader", "GET", path, "", "If-None-Match", readerTag); a.status != 304 {
+			t.Errorf("reader with its own tag: %d, want 304", a.status)
+		}
+		if a := srv.do("lead", "GET", path, "", "If-None-Match", readerTag); a.status != 200 {
+			t.Errorf("a manager with the reader's tag: %d, want 200 with the owners", a.status)
+		}
+		if a := srv.do("lead", "PUT", path, `{"claims":[]}`, "If-Match", readerTag); a.status != 412 {
+			t.Errorf("PUT with the reader's tag: %d %s, want 412", a.status, a.body)
 		}
 	})
 	t.Run("R-REPO-023 the audit trail records the claim changes", func(t *testing.T) {

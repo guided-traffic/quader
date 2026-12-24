@@ -1824,7 +1824,7 @@ API:
 
 | Method and path | Body / response | Permission |
 |---|---|---|
-| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | 200 `{"claims": [{"pattern": "@acme/*", "source": "manual", "scope": "global", "createdAt": …, "reservation": {"owners": [{"owner": "group:team-web", "display": "team-web", "addedAt": …, "addedBy": "user:lead-web"}]}}]}`, `reservation` `null` for a claim without one; `ETag: "<claims_version>"` | `read` on the repository |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | 200 `{"claims": [{"pattern": "@acme/*", "source": "manual", "scope": "global", "createdAt": …, "reservation": {"owners": [{"owner": "group:team-web", "display": "team-web", "addedAt": …, "addedBy": "user:lead-web"}]}}]}`, `reservation` `null` for a claim without one; `ETag: "<claims_version>"`. A caller who neither manages the repository nor reads its configuration gets `"reservation": {"owners": null}` and `ETag: "<claims_version>-reader"` ([Q-API-629](#q-api-629--for-whom-a-prefix-is-reserved-is-configuration)) | `read` on the repository |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `{"claims": [{"pattern": "@acme/*", "scope": "global", "reservation": {"owners": ["group:team-web"]}}]}`; `scope` defaults to `members`, `reservation` to none; replaces the manual claims and their reservations; auto claims stay unless listed under `"removeAuto"`; `If-Match: "<claims_version>"` required → 200 with the new `ETag`; 412 `precondition_failed` when stale; 428 `precondition_required` without it | `manage` on the repository for `members` claims; `repositories:write-config` when the request adds, keeps, narrows or removes a `global` claim; through a session, recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) |
 | `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}` | `{"virtual": {"pinning": {"rules": [...]}}}` with `If-Match: "<config_version>"` (R-REPO-011) | as update |
 
@@ -1878,7 +1878,8 @@ Acceptance criteria (counting stub upstream behind `npm-remote` and `nuget-remot
   `npm-all`. A holder of `deploy` on `npm-team-b` publishes `@acme/util@9.9.9` there: the publish
   succeeds, `GET …/repositories/npm-team-b/claims` lists no claim for `@acme/util`, and `npm view
   @acme/util versions --registry …/api/npm/web/npm-all/` lists only the versions in `npm-team-a`.
-- `npm-local` reserves `@acme/*` for `group:team-web`: `GET …/claims` lists its owner; a member of
+- `npm-local` reserves `@acme/*` for `group:team-web`: `GET …/claims` lists its owner to a holder of `manage` or
+  `repositories:read-config` and answers `owners: null` to a caller with `read` alone; a member of
   `team-mobile` with `deploy` gets `E403` `name_reserved` on `npm publish` of `@acme/new`, a member of
   `team-web` publishes it, and its owners read back `group:team-web` with the reason `reserved`
   ([authorization.md](authorization.md) R-AUTHZ-018). `PUT …/claims` with the owner `user:ghost` answers
@@ -15782,6 +15783,34 @@ failures only Quader can explain (R-UI-299).
 **Choice:** (a), under the throttle of [Q-CUR-19](remote-curation.md#q-cur-19--a-clients-failed-fetch-is-a-row-of-the-queue-aggregated-and-bounded).
 An answer that only says that the file lies at another path of the upstream (the generic format's redirect) is no failure: the format asks
 there. **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-011, [api-and-ui.md](api-and-ui.md) R-UI-299.
+
+### Q-API-629 · For whom a prefix is reserved is configuration
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-CLAIMOWNERS-1, SR-086) — selected from the options below; it
+stands until the owner objects. Built: `readsReservationOwners` and `toClaimsRep` of [claims_api.go](../../internal/api/v1/claims_api.go).
+Tests: `TestR_REPO_023_AReservationWithoutItsOwnersSaysNothingOfThem`, `TestR_REPO_023_WhoReadsTheOwnersOfAReservation` (unit,
+milliseconds), one case of `TestClaimsAPI` (integration `repository`).
+
+Context: `GET …/claims` needs `read`, which on a public repository an anonymous caller has. It named the owners of every reservation and who
+added them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The owners go to who manages the repository or reads its configuration (chosen) | The rule the page of a namespace has for the same data ([Q-UI-1292](api-and-ui.md#q-ui-1292--who-may-publish-is-shown-to-a-reader-of-the-configuration-in-plain-words-naming-no-principal)); one decision per request | A developer refused with `name_reserved` asks a manager, not this answer, for whom the prefix is reserved |
+| (b) Leave out `addedBy` only | Matches a package's own owners, which every reader sees (R-AUTHZ-019) | The names of accounts and groups still go to anonymous callers, and the page of a namespace stays stricter than the claims |
+
+**Choice:** (a). The pair "manages or reads the configuration" is the owner's rule for an upstream's address
+([Q-CUR-325](remote-curation.md#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)), and a reservation under
+which nothing was published names its owners nowhere else.
+
+| Caller | `reservation.owners` | `ETag` |
+|---|---|---|
+| Holds `manage` on the repository, `repositories:read-config` or `repositories:write-config`, or is an Owner of the project | The owners; `[]` when the last one was deleted | `"<claims_version>"` |
+| Any other reader, and one whose decision fails | `null`: not shown | `"<claims_version>-reader"` |
+
+Whoever may write the claims reads their owners, and no write takes the reader's tag, so a reduced answer is never saved back as a closed
+reservation; the section **Names** writes nothing from it. The pattern, the source, the scope and the time stay for every reader. The
+question is no refusal and is not audited. **Applied in the spec:** R-REPO-023.
 
 ## What this does not cover
 

@@ -8881,7 +8881,7 @@ The settings page follows the style guide's settings pages: one column of at mos
   | **Tombstones** (Ansible local) | `manage` (list and clear) | With `manage` |
   | **Mirror** status with **Run a pass now** (a remote that can mirror) | read-config, `manage` or Owner (status); write-config, `manage` or Owner (run) | With `manage`, while the status read says `mode: mirror`: the reduced view carries no mode, and the status is a read the API already answers that caller. **Pause**, **Resume** and the settings stay with editors |
   | **Import tasks** (Ansible local and virtual) | `read` | Every reader |
-  | **Names** (a local repository of a format with claims) | `read` (the claims); `manage` (the write), `repositories:write-config` while a claim applies in every virtual repository | With `manage` (a Maintainer) |
+  | **Names** (a local repository of a format with claims) | `read` (the claims; a reservation's owners with `manage` or the configuration, [Q-API-629](repositories-and-proxy.md#q-api-629--for-whom-a-prefix-is-reserved-is-configuration)); `manage` (the write), `repositories:write-config` while a claim applies in every virtual repository | With `manage` (a Maintainer) |
 - **Names** (*added on 2026-12-06*, the owner's #32-D1 "Option A",
   [Q-UI-1730](#q-ui-1730--a-repositorys-names-are-a-closed-section-of-its-settings-one-row-per-claim)): after **Access details**, on a
   local repository whose format has claims (`pinsAndClaims`: npm, NuGet, OCI, Ansible Galaxy, Debian and every later one that declares

@@ -3,7 +3,10 @@ import { ApiClient } from './client';
 import { Versioned, repositoryUrl } from './repositories-api';
 import { Schema } from './types';
 
-/** One namespace claim of a local repository (R-REPO-023), with its reservation (R-AUTHZ-018 rule 1) or `null`. */
+/**
+ * One namespace claim of a local repository (R-REPO-023), with its reservation (R-AUTHZ-018 rule 1) or `null`. The reservation's `owners`
+ * are `null` for a caller who neither manages the repository nor reads its configuration (Q-API-629), `[]` when none is left.
+ */
 export type RepositoryClaim = Schema<'RepositoryClaim'>;
 /** One owner of a reservation: its identity, its name when recorded, when and by whom. */
 export type ClaimReservationOwner = Schema<'ClaimReservationOwner'>;

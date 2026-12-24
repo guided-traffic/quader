@@ -19,7 +19,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { FormatName, perFormat } from '../../shared/per-format';
 import { Loading } from '../../shared/ui/loading';
 import { PrincipalField, choiceFromRef } from '../../shared/ui/principal-field';
-import { NameRow, RowField, autoCount, holdsGlobal, inputOf, newRow, rowFieldOf, rowsOf, sameClaims } from './names-model';
+import { NameRow, RowField, autoCount, holdsGlobal, holdsWithheld, inputOf, newRow, rowFieldOf, rowsOf, sameClaims } from './names-model';
 import { ownerPicker } from './owner-picker';
 import { repositoryWarningText } from './repository-warnings';
 import { ShadowingConfirm } from './shadowing-dialog';
@@ -342,7 +342,9 @@ export class RepositoryNamesSection {
   protected readonly canGlobal = computed(() => this.session.has('repositories:write-config'));
   /** A claim of scope `global` is stored and the caller may not keep it: every write would be refused (R-REPO-023). */
   protected readonly globalLocked = computed(() => this.canEdit() && !this.canGlobal() && holdsGlobal(this.claims() ?? []));
-  protected readonly editable = computed(() => this.canEdit() && !this.globalLocked());
+  /** The server did not tell the owners of a reservation here, which a write would replace (Q-API-629): nothing is edited. */
+  private readonly withheld = computed(() => holdsWithheld(this.rows()));
+  protected readonly editable = computed(() => this.canEdit() && !this.globalLocked() && !this.withheld());
   protected readonly autoClaimed = computed(() => autoCount(this.claims() ?? []));
   protected readonly patternHint = computed(() => {
     const example = perFormat(EXAMPLES, this.format(), null) ?? EXAMPLES.npm!;
@@ -426,15 +428,17 @@ export class RepositoryNamesSection {
   /** The manual claims take a fill as a whole, as the save writes them; the section opens for it (R-AGENT-011). */
   protected readonly marks = agentFill(
     'putRepositoryClaims',
-    { claims: { read: () => inputOf(this.rows()).claims, write: (v) => this.fillClaims(v) } },
+    { claims: { read: () => inputOf(this.rows())?.claims ?? [], write: (v) => this.fillClaims(v) } },
     {
-      values: () => inputOf(this.rows()),
+      values: () => inputOf(this.rows()) ?? {},
       closed: () =>
         !this.canEdit()
           ? 'Only a manager of the repository changes its names.'
           : this.globalLocked()
             ? 'A claim here applies in every virtual repository, so only an administrator changes the names of this repository.'
-            : null,
+            : this.withheld()
+              ? 'For whom a name here is reserved is not shown, so the names cannot be changed.'
+              : null,
       missing: (m) => (m === 'removeAuto' ? 'The section does not remove the names a first publish claimed.' : `The section has no field for ${m}.`),
       // A fill replaces the stored claims as the save writes them, so the section opens and reads them first.
       ready: () => this.readForFill(),
@@ -625,6 +629,7 @@ export class RepositoryNamesSection {
    */
   private async write(rows: readonly NameRow[]): Promise<Versioned<RepositoryClaims> | null> {
     const input = inputOf(rows);
+    if (input === null) return null;
     let etag = this.etag;
     for (let attempt = 0; ; attempt++) {
       try {
@@ -634,6 +639,7 @@ export class RepositoryNamesSection {
         if (error.status !== 412 || attempt > 0) throw e;
         const theirs = await this.api.get(this.ref());
         const stored = rowsOf(theirs.value.claims);
+        if (holdsWithheld(stored)) throw e; // what is stored cannot be compared
         if (sameClaims(stored, this.base())) {
           etag = theirs.etag;
           continue;

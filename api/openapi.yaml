@@ -22087,7 +22087,10 @@ paths:
         exact claim the first publish of a name created. `reservation` is the claim's reservation, `null`
         for a claim without one: only its owners, or a holder of `manage` or `content:bypass`, publish a
         new name under the pattern, and the name is claimed for them (R-AUTHZ-018 rule 1). A reservation
-        whose last owner was deleted lists no owners and stays closed. A repository that cannot hold claims
+        whose last owner was deleted lists no owners (`[]`) and stays closed. The owners are configuration: a
+        caller who holds `manage` on the repository, `repositories:read-config` or `repositories:write-config`, or
+        is an Owner of the project, gets them; any other reader gets `owners: null` and the tag
+        `"<claims_version>-reader"`, which no write takes. A repository that cannot hold claims
         (not local, or a format without package names) answers an empty list. Needs `read` on the repository.
       x-quader-permission:
         action: read
@@ -49531,13 +49534,16 @@ components:
       type: object
       description: >-
         A reservation of a manual claim (R-AUTHZ-018 rule 1, R-REPO-023): only its owners, or a holder of `manage` or
-        `content:bypass`, publish a new name under the pattern, and the name is claimed for its owners. No owners: the
-        reservation's last owner was deleted, or it was written with none; it stays closed.
+        `content:bypass`, publish a new name under the pattern, and the name is claimed for its owners.
       additionalProperties: false
       required: [owners]
       properties:
         owners:
-          type: array
+          description: >-
+            For whom the pattern is reserved. Empty: the reservation's last owner was deleted, or it was written with none; it
+            stays closed. `null`: the caller is not told them (`getRepositoryClaims`); a write's answer and the page of a
+            namespace always hold them.
+          type: [array, "null"]
           maxItems: 100
           items:
             $ref: "#/components/schemas/ClaimReservationOwner"

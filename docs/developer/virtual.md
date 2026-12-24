@@ -268,7 +268,7 @@ R-NPM-033 withhold every name any claim or pin rule covers).
 
 | Operation | Declaration | Behavior |
 |---|---|---|
-| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `read` on the repository | the claims sorted by pattern (byte order), `ETag: "<claims_version>"`, `304` on `If-None-Match`; a repository that cannot hold claims answers an empty list |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `read` on the repository | the claims sorted by pattern (byte order), `ETag: "<claims_version>"`, `304` on `If-None-Match`; a repository that cannot hold claims answers an empty list. `readsReservationOwners` decides whether a reservation carries its owners; without them they are `null` and the tag is `"<claims_version>-reader"` (Q-API-629) |
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `manage` on the repository, `x-quader-if-match: required` | replaces the manual set; `removeAuto` lists automatic claims to drop; 428 without `If-Match` (the shared step), 412 with `currentEtag` when stale |
 
 `Service.PutClaims(ctx, caller, key, pre, in, guard)` runs in one transaction under `(4, 5)` and the row `FOR NO KEY UPDATE`

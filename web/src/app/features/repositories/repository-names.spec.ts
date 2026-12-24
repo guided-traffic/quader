@@ -77,12 +77,23 @@ describe('The section Names of a repository (R-UI-087)', () => {
         claim({ pattern: 'left-pad', source: 'auto' }),
       ]);
       expect(rows.map((r) => r.pattern)).toEqual(['@acme/*', '@old/*', '@open/*']);
-      expect(inputOf(rows).claims.map((c) => c.reservation)).toEqual([{ owners: ['group:team-web'] }, { owners: [] }, null]);
+      expect(inputOf(rows)?.claims.map((c) => c.reservation)).toEqual([{ owners: ['group:team-web'] }, { owners: [] }, null]);
       expect(sameClaims(rows, rowsOf([]))).toBe(false);
-      expect(inputOf([{ ...newRow(), pattern: ' @x/* ' }]).claims).toEqual([{ pattern: '@x/*', scope: 'members', reservation: null }]);
+      expect(inputOf([{ ...newRow(), pattern: ' @x/* ' }])?.claims).toEqual([{ pattern: '@x/*', scope: 'members', reservation: null }]);
       expect(rowFieldOf('/claims/2/reservation/owners/0')).toEqual({ index: 2, field: 'reservation' });
       expect(rowFieldOf('/claims/0/pattern')).toEqual({ index: 0, field: 'pattern' });
       expect(rowFieldOf('/removeAuto/0')).toBeNull();
+    });
+
+    it('R-UI-087 a reservation whose owners are not told is withheld, not closed, and nothing is written from it', () => {
+      const rows = rowsOf([claim({ pattern: '@acme/*', reservation: { owners: null } }), claim({ pattern: '@open/*' })]);
+      expect(rows.map((r) => [r.pattern, r.owners, r.closed, r.withheld])).toEqual([
+        ['@acme/*', [], false, true],
+        ['@open/*', [], false, false],
+      ]);
+      expect(inputOf(rows)).toBeNull();
+      expect(inputOf(rows.slice(1))?.claims).toEqual([{ pattern: '@open/*', scope: 'members', reservation: null }]);
+      expect(sameClaims(rows, rows.slice(1))).toBe(false);
     });
   });
 
@@ -180,6 +191,15 @@ describe('The section Names of a repository (R-UI-087)', () => {
     saveButton(r.section).click();
     await settle(r.fixture);
     expect(r.claims.writes.at(-1)!.input.claims).toEqual([{ pattern: '@old/*', scope: 'members', reservation: null }]);
+  });
+
+  it('R-UI-087 a read that withholds the owners of a reservation leaves the section read-only: no save, and not "no owner is left"', async () => {
+    const r = await openNames({ claims: [claim({ pattern: '@acme/*', reservation: { owners: null } })] });
+    expect(r.section.querySelector<HTMLInputElement>('input[name="claim-pattern-0"]')!.readOnly).toBe(true);
+    expect(r.section.querySelector('[data-testid="names-closed"]')).toBeNull();
+    expect(r.section.querySelector('[data-testid="names-add"]')).toBeNull();
+    expect(r.section.querySelector('.row-tools')).toBeNull();
+    expect(r.claims.writes).toEqual([]);
   });
 
   it('R-UI-042 a 412 that only a first publish caused is written again on the new tag, without a dialog', async () => {

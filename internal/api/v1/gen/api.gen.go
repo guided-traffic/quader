@@ -18650,9 +18650,10 @@ type CiWarning struct {
 // CiWarningCode defines model for CiWarning.Code.
 type CiWarningCode string
 
-// ClaimReservation A reservation of a manual claim (R-AUTHZ-018 rule 1, R-REPO-023): only its owners, or a holder of `manage` or `content:bypass`, publish a new name under the pattern, and the name is claimed for its owners. No owners: the reservation's last owner was deleted, or it was written with none; it stays closed.
+// ClaimReservation A reservation of a manual claim (R-AUTHZ-018 rule 1, R-REPO-023): only its owners, or a holder of `manage` or `content:bypass`, publish a new name under the pattern, and the name is claimed for its owners.
 type ClaimReservation struct {
-	Owners []ClaimReservationOwner `json:"owners"`
+	// Owners For whom the pattern is reserved. Empty: the reservation's last owner was deleted, or it was written with none; it stays closed. `null`: the caller is not told them (`getRepositoryClaims`); a write's answer and the page of a namespace always hold them.
+	Owners *[]ClaimReservationOwner `json:"owners"`
 }
 
 // ClaimReservationInput defines model for ClaimReservationInput.

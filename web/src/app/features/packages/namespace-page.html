@@ -136,11 +136,11 @@
                   <ng-container i18n="@@ns.publishing.claim">Claims</ng-container>&ngsp;<code translate="no">{{ c.pattern }}</code
                   >&ngsp;({{ claimCovers(c) }}; {{ claimScope(c) }}; {{ claimSource(c) }})
                   <!-- A reservation's owners alone start a new name under it (R-AUTHZ-018 rule 1): the one place the page names principals. -->
-                  @if (c.reservation; as res) {
+                  @if (c.reservation?.owners; as owners) {
                     <span class="ns-reserved" data-testid="namespace-reservation">
-                      @if (res.owners.length > 0) {
+                      @if (owners.length > 0) {
                         <span class="ns-reserved-label" i18n="@@ns.publishing.reserved-for">Reserved for</span>
-                        @for (o of res.owners; track o.owner) {
+                        @for (o of owners; track o.owner) {
                           <quader-principal-line [choice]="ownerOf(o)" [compact]="true" />
                         }
                       } @else {

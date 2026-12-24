@@ -6,7 +6,8 @@ export type ClaimScope = RepositoryClaim['scope'];
 /**
  * One manual claim as the section **Names** edits it (R-UI-087, Q-UI-1730): the pattern, where it applies and whom it is reserved for. `closed`
  * is a stored reservation that has no owner left (its last owner was deleted, Q-AUTHZ-344): it stays reserved, written back with
- * `[]`, until the person lifts it or names an owner.
+ * `[]`, until the person lifts it or names an owner. `withheld` is a stored reservation whose owners the caller is not told
+ * (`owners: null`, Q-API-629): nothing is written from it, since that would replace the owners.
  */
 export interface NameRow {
   /** The row's identity in the screen; never sent. */
@@ -15,13 +16,14 @@ export interface NameRow {
   readonly scope: ClaimScope;
   readonly owners: readonly string[];
   readonly closed: boolean;
+  readonly withheld: boolean;
 }
 
 let nextRowId = 1;
 
 /** A new, empty row: no pattern, the scope `members`, which is the API's default and a value in the field. */
 export function newRow(): NameRow {
-  return { id: nextRowId++, pattern: '', scope: 'members', owners: [], closed: false };
+  return { id: nextRowId++, pattern: '', scope: 'members', owners: [], closed: false, withheld: false };
 }
 
 /** The manual claims of a read as rows, in the stored order; the automatic claims are not edited here. */
@@ -29,9 +31,21 @@ export function rowsOf(claims: readonly RepositoryClaim[]): NameRow[] {
   return claims
     .filter((c) => c.source === 'manual')
     .map((c) => {
-      const owners = c.reservation?.owners.map((o) => o.owner) ?? [];
-      return { id: nextRowId++, pattern: c.pattern, scope: c.scope, owners, closed: c.reservation !== null && owners.length === 0 };
+      const stored = c.reservation?.owners;
+      return {
+        id: nextRowId++,
+        pattern: c.pattern,
+        scope: c.scope,
+        owners: stored?.map((o) => o.owner) ?? [],
+        closed: stored?.length === 0,
+        withheld: stored === null,
+      };
     });
+}
+
+/** Whether a row holds a reservation whose owners the caller is not told; such a set of claims is not written. */
+export function holdsWithheld(rows: readonly NameRow[]): boolean {
+  return rows.some((r) => r.withheld);
 }
 
 /** The number of names a first publish claimed (`source: auto`, R-REPO-023). */
@@ -46,9 +60,11 @@ export function holdsGlobal(claims: readonly RepositoryClaim[]): boolean {
 
 /**
  * The body of the write (R-REPO-023): every row as a manual claim, the pattern trimmed. A row with owners is a reservation; a closed
- * row without owners keeps its reservation with `[]`; any other row has none (`null`).
+ * row without owners keeps its reservation with `[]`; any other row has none (`null`). Null when a row's owners are withheld: the write
+ * replaces every manual claim, so there is no body that keeps that reservation.
  */
-export function inputOf(rows: readonly NameRow[]): RepositoryClaimsInput {
+export function inputOf(rows: readonly NameRow[]): RepositoryClaimsInput | null {
+  if (holdsWithheld(rows)) return null;
   return {
     claims: rows.map((r) => ({
       pattern: r.pattern.trim(),

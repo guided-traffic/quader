@@ -5163,3 +5163,16 @@ development machine (`darwin/arm64`) [V].
 | Integration, `signatures` | one subtest over the three lists and one empty repository | 0.2 s | none | 0.2 s in the job `integration` |
 
 With 25 formats nothing grows: the lists hold every format's content.
+
+## 197. What the audience of a reservation's owners adds (SRL-CLAIMOWNERS-1, 2026-12-24)
+
+The claims of a repository name a reservation's owners only to who manages it or reads its configuration (repositories-and-proxy.md
+Q-API-629). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_REPO_023_AReservationWithoutItsOwnersSaysNothingOfThem`, `TestR_REPO_023_WhoReadsTheOwnersOfAReservation` (13 callers) | under 0.01 s each | none | none measurable |
+| Unit, `web` | two cases of `repository-names.spec.ts` | under 0.01 s, 0.05 s | none | none measurable |
+| Integration, `repository` | one case of `TestClaimsAPI` | 0.1 s | one claim | 0.1 s in the job `integration` |
+
+With 25 formats nothing grows: a claim is the same for every format and is tested without one's client.

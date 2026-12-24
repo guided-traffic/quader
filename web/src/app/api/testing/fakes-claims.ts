@@ -1,5 +1,5 @@
 import { Injectable, Provider } from '@angular/core';
-import { ClaimsApi, RepositoryClaim, RepositoryClaims, RepositoryClaimsInput } from '../claims-api';
+import { ClaimReservationOwner, ClaimsApi, RepositoryClaim, RepositoryClaims, RepositoryClaimsInput } from '../claims-api';
 import { ApiError } from '../problem';
 import { Versioned } from '../repositories-api';
 
@@ -9,7 +9,7 @@ export function claim(over: Partial<RepositoryClaim> = {}): RepositoryClaim {
 }
 
 /** A reservation's owner as the read answers it: its identity, its name, added by `user:priya`. */
-export function reservationOwner(owner: string): NonNullable<RepositoryClaim['reservation']>['owners'][number] {
+export function reservationOwner(owner: string): ClaimReservationOwner {
   const at = owner.indexOf(':');
   return { owner, display: at < 0 ? owner : owner.slice(at + 1), addedAt: '2026-12-01T09:00:00Z', addedBy: 'user:priya' };
 }
@@ -68,7 +68,7 @@ export class FakeClaimsApi extends ClaimsApi {
         reservation:
           owners === null
             ? null
-            : { owners: owners.map((o) => was?.reservation?.owners.find((w) => w.owner === o) ?? reservationOwner(o)) },
+            : { owners: owners.map((o) => was?.reservation?.owners?.find((w) => w.owner === o) ?? reservationOwner(o)) },
       };
     });
     this.claims.set(ref, [...manual, ...auto]);

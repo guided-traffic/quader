@@ -20,7 +20,9 @@ import (
 // (412) and writes. A claim of scope global also needs repositories:write-config,
 // which the handler asks the request's access holder for inside the write
 // transaction, because whether a global claim is involved can depend on the
-// stored claims (a replace that drops one).
+// stored claims (a replace that drops one). A reservation's owners are
+// configuration: the read gives them to who manages the repository or reads its
+// configuration, any other reader learns that the pattern is reserved (Q-API-629).
 
 // claimRep is a claim as the API shows it.
 type claimRep struct {
@@ -28,7 +30,8 @@ type claimRep struct {
 	Source    string    `json:"source"`
 	Scope     string    `json:"scope"`
 	CreatedAt time.Time `json:"createdAt"`
-	// Reservation is the claim's reservation (R-AUTHZ-018 rule 1), null for a claim without one.
+	// Reservation is the claim's reservation (R-AUTHZ-018 rule 1), null for a claim without one; its owners are null for a
+	// caller who is not told them.
 	Reservation *gen.ClaimReservation `json:"reservation"`
 }
 
@@ -38,36 +41,49 @@ type claimsRep struct {
 	Warnings *[]repository.Warning `json:"warnings,omitempty"`
 }
 
-func toClaimsRep(set repository.ClaimSet, withWarnings bool) claimsRep {
+// claimsReaderView is the view part of the ETag of a read whose reservations are answered without their owners.
+const claimsReaderView = "reader"
+
+// toClaimsRep is the read of the claims. Without owners a reservation says that it is one and not for whom: its owners are null,
+// never empty, which means that the last one was deleted (Q-API-629).
+func toClaimsRep(set repository.ClaimSet, owners bool) claimsRep {
 	rep := claimsRep{Claims: make([]claimRep, len(set.Claims))}
 	for i, c := range set.Claims {
-		rep.Claims[i] = claimRep{Pattern: c.Pattern, Source: c.Source, Scope: c.Scope, CreatedAt: c.CreatedAt.UTC(), Reservation: reservationRep(c.Reservation)}
-	}
-	if withWarnings {
-		w := set.Warnings
-		if w == nil {
-			w = []repository.Warning{}
+		res := reservationRep(c.Reservation)
+		if res != nil && !owners {
+			res = &gen.ClaimReservation{}
 		}
-		rep.Warnings = &w
+		rep.Claims[i] = claimRep{Pattern: c.Pattern, Source: c.Source, Scope: c.Scope, CreatedAt: c.CreatedAt.UTC(), Reservation: res}
 	}
 	return rep
 }
 
-// reservationRep is a claim's reservation as the API shows it (R-AUTHZ-018 rule 1), nil for a claim without one.
+// toWrittenClaimsRep is the answer of a write: the claims with the owners, as whoever may write them reads them, and the warnings.
+func toWrittenClaimsRep(set repository.ClaimSet) claimsRep {
+	rep := toClaimsRep(set, true)
+	w := set.Warnings
+	if w == nil {
+		w = []repository.Warning{}
+	}
+	rep.Warnings = &w
+	return rep
+}
+
+// reservationRep is a claim's reservation with its owners (R-AUTHZ-018 rule 1), nil for a claim without one.
 func reservationRep(r *repository.Reservation) *gen.ClaimReservation {
 	if r == nil {
 		return nil
 	}
-	out := &gen.ClaimReservation{Owners: make([]gen.ClaimReservationOwner, 0, len(r.Owners))}
+	owners := make([]gen.ClaimReservationOwner, 0, len(r.Owners))
 	for _, o := range r.Owners {
 		ow := gen.ClaimReservationOwner{Owner: o.Owner, Display: o.Display, AddedAt: o.AddedAt.UTC()}
 		if o.AddedBy != "" {
 			by := o.AddedBy
 			ow.AddedBy = &by
 		}
-		out.Owners = append(out.Owners, ow)
+		owners = append(owners, ow)
 	}
-	return out
+	return &gen.ClaimReservation{Owners: &owners}
 }
 
 // claimsBody is the body of a replace.
@@ -95,7 +111,7 @@ func (b claimsBody) input() repository.ClaimInput {
 	return in
 }
 
-// GetRepositoryClaims implements GET /api/v1/repositories/{repoKey}/claims.
+// GetRepositoryClaims implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims.
 func (s *Server) GetRepositoryClaims(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, _ gen.GetRepositoryClaimsParams) {
 	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
 	svc, err := s.repositoryService()
@@ -108,15 +124,41 @@ func (s *Server) GetRepositoryClaims(w http.ResponseWriter, r *http.Request, pro
 		httpserver.Problem(w, r, err)
 		return
 	}
-	tag := ETag(set.Version, "")
+	// The reduced form has a tag of its own, which no write takes: a caller whose rights change gets no 304 on the other form.
+	owners, view := s.readsReservationOwners(r.Context(), repoKey), ""
+	if !owners {
+		view = claimsReaderView
+	}
+	tag := ETag(set.Version, view)
 	if NotModified(w, r, tag) {
 		return
 	}
 	w.Header().Set("ETag", tag)
-	writeJSON(w, r, http.StatusOK, toClaimsRep(set, false))
+	writeJSON(w, r, http.StatusOK, toClaimsRep(set, owners))
 }
 
-// PutRepositoryClaims implements PUT /api/v1/repositories/{repoKey}/claims.
+// readsReservationOwners reports whether the caller is told for whom a prefix is reserved and who set it (R-REPO-023, Q-API-629): it
+// holds manage on the repository, so whoever may write the claims reads the owners it writes back, or it reads the repository's
+// configuration (repositories:read-config, repositories:write-config, an Owner of the project). A question: a refusal is not audited, and
+// a decision that fails withholds.
+func (s *Server) readsReservationOwners(ctx context.Context, key qname.Repo) bool {
+	ctx, acc, err := requestHolder(ctx, s.o.Repositories.Authz, key)
+	if err != nil {
+		return false
+	}
+	if acc != nil {
+		if ok, err := acc.Check([]authz.CheckItem{{Repository: key, Action: authz.Manage}}); err == nil && len(ok) == 1 && ok[0] {
+			return true
+		}
+	}
+	if cfg, err := s.readsConfig(ctx, key.Project); err == nil && cfg {
+		return true
+	}
+	held, err := s.holds(ctx, capabilityWriteConfig)
+	return err == nil && held
+}
+
+// PutRepositoryClaims implements PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims.
 func (s *Server) PutRepositoryClaims(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, params gen.PutRepositoryClaimsParams) {
 	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
 	svc, err := s.repositoryService()
@@ -144,7 +186,7 @@ func (s *Server) PutRepositoryClaims(w http.ResponseWriter, r *http.Request, pro
 		return
 	}
 	SetETag(w, set.Version, "")
-	writeJSON(w, r, http.StatusOK, toClaimsRep(set, true))
+	writeJSON(w, r, http.StatusOK, toWrittenClaimsRep(set))
 }
 
 // globalClaimGuard is the repository.GlobalGuard of the request: a global claim

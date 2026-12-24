@@ -50143,7 +50143,7 @@
     <unit id="repo.names.pattern">
       <notes>
         <note category="location">src/app/features/repositories/repository-names.ts:147,148</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:528</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:532</note>
       </notes>
       <segment>
         <source>Name or prefix</source>
@@ -50153,7 +50153,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-names.ts:161</note>
         <note category="location">src/app/features/repositories/repository-names.ts:169</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:530</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:534</note>
       </notes>
       <segment>
         <source>Applies</source>
@@ -50162,7 +50162,7 @@
     <unit id="repo.names.reserved-for">
       <notes>
         <note category="location">src/app/features/repositories/repository-names.ts:176,177</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:532</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:536</note>
       </notes>
       <segment>
         <source>Reserved for</source>
@@ -50226,7 +50226,7 @@
     </unit>
     <unit id="repo.names.pattern-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:349</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:351</note>
       </notes>
       <segment>
         <source>A name, or the start of names followed by * or **, such as <ph id="0" equiv="example" disp="example"/>.</source>
@@ -50234,7 +50234,7 @@
     </unit>
     <unit id="repo.names.auto-one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:367</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:369</note>
       </notes>
       <segment>
         <source>1 name was claimed by its first publish.</source>
@@ -50242,7 +50242,7 @@
     </unit>
     <unit id="repo.names.auto-many">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:368</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:370</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> names were claimed by their first publish.</source>
@@ -50250,7 +50250,7 @@
     </unit>
     <unit id="repo.names.row-new">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:522</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:526</note>
       </notes>
       <segment>
         <source>New name <ph id="0" equiv="n" disp="i + 1"/></source>
@@ -50258,7 +50258,7 @@
     </unit>
     <unit id="repo.names.problem.empty">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:556</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:560</note>
       </notes>
       <segment>
         <source>Enter a name or a prefix.</source>
@@ -50266,7 +50266,7 @@
     </unit>
     <unit id="repo.names.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:612</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:616</note>
       </notes>
       <segment>
         <source>Names saved.</source>
@@ -50274,7 +50274,7 @@
     </unit>
     <unit id="repo.names.conflict-reserved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:661</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:667</note>
       </notes>
       <segment>
         <source>Reserved for <ph id="0" equiv="owners" disp="names"/></source>
@@ -50282,7 +50282,7 @@
     </unit>
     <unit id="repo.names.conflict-closed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:662</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:668</note>
       </notes>
       <segment>
         <source>Reserved, no owner left</source>
