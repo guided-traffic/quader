@@ -200,6 +200,11 @@ logs); facts served about the build; tools a release runs on untrusted input.
 - **Severity / CWE:** Low / CWE-770
 - **Status:** Confirmed for the missing bound and the path from the query string to the statements; Suspicion for the
   size of the effect (the database's cost of a pattern of megabytes was reasoned from the code, not measured)
+- **Fixed:** 2026-12-24, by the change "a very long search text no longer keeps the database busy for seconds" (package
+  SRL-LISTTEXT-1; R-API-011, R-HA-013, Q-API-640). A list's search text holds at most 256 characters, more is `422` naming the
+  parameter, and a pattern above 1,024 code points matches nothing. By the builder's run a text of 50,000 characters is refused
+  in milliseconds, where the answer was `503` after about 5 s. With it the search fields of the UI cut a longer text and say so
+  (R-UI-095, Q-UI-2626). What stays: two fields have no bound of their own yet and show the server's refusal (SRF-FIELDBOUND-1).
 - **Module:** Shared format machinery and packages no module names
 - **Location:** `internal/api/v1/packages_api.go:261` (`packageFilter`, `q` and `keyword`), `:368` (`ListPackages`);
   `internal/api/edge/list.go:87` (`ParseList`, no bound on a filter's value); `internal/packages/view/service.go:583`
@@ -329,6 +334,8 @@ logs); facts served about the build; tools a release runs on untrusted input.
   U+0000; `service.go:636` binds the folded text as a text parameter; no code in `internal/meta/postgres`,
   `internal/errs` or `internal/httpserver` maps SQLSTATE 22021. Not verified, because nothing may be run: that
   PostgreSQL refuses the parameter and that the handler answers 500 with an error log line)
+- **Fixed:** 2026-12-24, by the same change as SR-205 (package SRL-LISTTEXT-1; R-API-011, Q-API-640): a filter with a NUL or
+  broken UTF-8 is refused with `400` naming the parameter; by the builder's run it ended in `500` before.
 - **Module:** Shared format machinery and packages no module names
 - **Location:** `internal/api/edge/list.go:88` (`ParseList`); `internal/api/v1/packages_api.go:261` (`packageFilter`);
   `internal/textfold/textfold.go` (`Fold`, `asciiLower`); `internal/packages/view/service.go:636`

@@ -163,6 +163,11 @@ paths in `serve`, where the embedding model's files come from and their integrit
 - **Severity / CWE:** Low / CWE-770
 - **Status:** Confirmed (order of the gate and the server's timeouts read; not verified: whether the chart's Ingress
   buffers request bodies before the pod, and how the timeouts act on HTTP/2 streams)
+- **Fixed:** 2026-12-24, by the change "a model endpoint or documentation search that sends without end is cut off, and slow
+  requests no longer block the documentation search" (package SRL-AGENT-1; R-AGENT-022, Q-AGENT-74). The public documentation
+  search reads the bounded body first and takes one of its 16 places only then, so a caller that sends slowly waits alone; the
+  server's read timeout bounds it. The builder's unit test sends a slow body beside a complete request. Not checked: whether an
+  edge in front of the documentation search buffers request bodies.
 - **Module:** CI federation, the assistant, documentation search
 - **Location:** `internal/docssearch/endpoint.go:210-241` (`gate.ServeHTTP`);
   `cmd/quader-docs-search/serve.go:236-246` (`newServer`); `internal/docssearch/limit.go:16-27` (defaults)
@@ -238,6 +243,14 @@ paths in `serve`, where the embedding model's files come from and their integrit
 - **Severity / CWE:** Low / CWE-770
 - **Status:** Confirmed (the loop, the endpoint client, the docs client, the outbound defaults and the two libraries'
   readers read; not verified: the pods' memory limits, and whether the library also reads an error body whole)
+- **Fixed:** 2026-12-24, by the same change as SR-174 (package SRL-AGENT-1; R-AGENT-001, R-AGENT-003, R-AGENT-020, Q-AGENT-73)
+  and by the change "a model endpoint can no longer use up a replica's memory with one event or an error, and the connection
+  test finds a model beyond the first thousand" (package SRF-AGENTEVENT-1; R-AGENT-007, Q-AGENT-75 to Q-AGENT-77). Quader reads
+  at most 64 MiB of the model endpoint in one turn or one connection test, 2 MiB and 16,384 values in one event, 2 MiB of text
+  and tool calls in one turn and 64 KiB of an error's body; one answer of the documentation search is read to 1 MiB, and at most
+  32 tool calls of one message run. The builders' tests lower the bounds; neither ran a real model server. What stays is H-5047:
+  what a turn holds is bounded and not charged to the replica's memory guard. What Quader's own tools and the documentation
+  search put into one turn is SRF-AGENTHELD-1's.
 - **Module:** CI federation, the assistant, documentation search
 - **Location:** `internal/agent/loop.go:329-362` (`call`: the accumulator grows with every chunk), `:268-276` (no
   bound on the tool calls of one model message); `internal/agent/model.go:36-63` (`endpointDoer`, `countedBody`

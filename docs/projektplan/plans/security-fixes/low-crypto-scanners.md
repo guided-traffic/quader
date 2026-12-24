@@ -89,7 +89,7 @@ the final name is:
 
 ### SRL-LISTTEXT-1: A search text in any list is at most 256 characters and can no longer make the database compile a pattern of megabytes, a filter with a broken character is refused instead of causing an internal error, and a SCIM list request with an absurd start index answers an empty page
 
-- **Findings:** SR-205, SR-222, SR-249
+- **Findings:** SR-205, SR-222, SR-249, SR-308. As built, with a second commit: the UI's search fields hold the bound themselves, cut a longer text and say so (Q-UI-2626).
 - **Size:** M (up to a day)
 - **Wave:** 1
 - **What is built (the part `crypto-scanners/SRL-LIST-1`):**

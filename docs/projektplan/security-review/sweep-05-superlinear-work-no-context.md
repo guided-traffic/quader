@@ -223,6 +223,10 @@ waits) is listed under Not covered in the file.
 - **Severity / CWE:** Low / CWE-770
 - **Status:** Confirmed for the missing bound on each path from the query string to `textfold.Pattern`;
   Suspicion for the size of the effect (the database's cost of a pattern of megabytes was not measured)
+- **Fixed:** 2026-12-24, by the change "a very long search text no longer keeps the database busy for seconds" (package
+  SRL-LISTTEXT-1; R-API-011, R-HA-013, R-VSX-010, Q-API-640). The bound of 256 characters stands where every list reads its
+  filters, so it holds for each of them; the Open VSX search bounds `query` and `category` at 511 characters, as the gallery's
+  search does.
 - **Module:** Sweep: Work that grows faster than the input (or runs per request over stored data) in a loop that
   never looks at the context
 - **Location:** `internal/api/edge/list.go:87` (`ParseList`, no bound on a filter's value) with the callers

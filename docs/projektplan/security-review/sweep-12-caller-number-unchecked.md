@@ -228,6 +228,9 @@ whether that feeds a circuit breaker.
 - **Status:** Confirmed by reading from the query to the statement's parameter. That PostgreSQL refuses a
   negative `OFFSET` is its documented behaviour and was not run here; how the error is mapped (an internal
   error is expected) was read only as far as `DBErr`.
+- **Fixed:** 2026-12-24, by the change "a very long search text no longer keeps the database busy for seconds" (package
+  SRL-LISTTEXT-1; R-AUTH-039): `startIndex` is held to what the database takes, and a page past the last user is empty. A unit
+  test and one request of the integration test hold it.
 - **Module:** Sweep: A number from a cursor, a query, a header or a file is used in arithmetic or as an index
   without a lower and upper bound
 - **Location:** `internal/scim/service.go:281-299` (`page`: `start = max(n, 1)`), `service.go:327` and

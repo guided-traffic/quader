@@ -186,6 +186,13 @@ member, several create operations, the remaining limiter and Bastion maps) are n
 - **Status:** Confirmed (`CreateTx`, `validate`, `enqueueRun`, `startQueued`, `CleanupRunsOpenCounts`,
   `CleanupRunsQueued` and the defaults read). Not verified: how the dispatch orders the rules of several
   repositories that come due in the same minute.
+- **Fixed:** 2026-12-24, by the change "one project's cleanup runs no longer keep the cleanup of other projects from starting"
+  (package SRL-CLEANQUEUE-1; R-STOR-040, Q-STOR-869). `cleanup.queue_size` counts the waiting runs of one project, the
+  instance-wide rules have places of their own, a free slot goes to the project with the fewest running cleanups, and the
+  dispatch reads the due rules in turns over the projects. Eight integration cases hold the order. Rules are still not counted.
+  What stays: a running run is not interrupted, so three long runs of one project hold the default slots until one ends, and
+  more than 100 projects with full queues can fill the places of a dispatch until their runs drain. Not run: thousands of due
+  rules.
 - **Module:** Sweep: Each item is bounded but their number or sum is not: multipart parts, batch members, rows per
   scope, cache entries counted not weighed
 - **Location:** `internal/cleanup/service.go:289` (`CreateTx`: no count of the repository's rules), `:483`

@@ -58,6 +58,14 @@ bodies) stand under "Not covered" in the result file.
 - **Status:** Confirmed (declarations, handlers, `DescribeItem`, `signatureOrigin`, the store's `upstreamAddress` and
   the sibling `failureReader` read). Not verified: which stage admits the anonymous caller on a public remote; the
   declarations are `action: read` and `public: true`, which the earlier findings of this class trace to that caller.
+- **Fixed:** 2026-12-24, by the change "the address a remote repository fetched a file from is shown only to who may see its
+  settings, unless it fetches from a well-known public registry" (package SRL-UPSTREAMADDR-1; R-STOR-016, R-SIG-010, R-SIG-035,
+  R-SIG-051, R-BAS-106, Q-CUR-344). A file's description and the origin of its signatures name the address only to who manages
+  the file's repository or reads its configuration, and to everybody where the upstream is a preset; the signed receipt names it
+  only for a preset. A unit table over six callers and four repositories holds it. What stays is H-5042, in three cases: a
+  copied file shows the address to the managers and configuration readers of the repository it lies in now, a remote changed
+  from an internal upstream to a preset shows the old addresses, and a receipt issued before keeps what it says
+  (SRF-ADDRSTORED-1).
 - **Module:** Sweep: An answer, error or cursor carries fields that reach beyond what the operation's permission covers
 - **Location:** `internal/api/edge/links.go:135-141` (`DescribeItem`, `UpstreamURL`),
   `internal/api/v1/items_api.go:86-100` (`GetItem`), `internal/api/v1/signatures_views.go:279-280`
