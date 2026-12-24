@@ -282,6 +282,12 @@ from the other module; take over the `quotaProject` -> `svc.Get` trace of the qu
 - **Status:** Suspicion (verified: the subject of a self explanation takes the endpoint of the question, an empty
   endpoint admits everything in `ExposureCeiling.Admits`; not verified: whether an endpoint with exposure rules
   serves `/api/v1/authz/explain` in a deployed configuration, and whether the spec decides this on purpose)
+- **Fixed:** 2026-12-24, by the change "Explain access no longer describes a repository that the endpoint it is asked on hides"
+  (package SRL-EXPLAINHIDDEN-1; R-AUTHZ-024, R-EP-014, Q-AUTHZ-472). The endpoint a request comes on decides whether the
+  repository exists for the asker, for every caller, administrators included, and for every kind of explanation; an `endpoint`
+  named in the question does not lift it. The builder's test compares the whole explanation of a hidden repository with that of
+  a missing one (five kinds of asker, four named endpoints, three questions); two HTTP answers were not compared. What stays is
+  H-4992: inside a repository the endpoint exposes, the explanation names what the endpoint hides in it (SRF-EXPLAINEP-1).
 - **Module:** Authorization core
 - **Location:** `internal/authz/explain_service.go:164-180` (`explainSubject`), `:269-272` (`Subject.explained`),
   `:117` (`readsRepository` on the explained subject), `internal/authz/exposure.go:475-478` (`Admits`)
@@ -318,6 +324,13 @@ from the other module; take over the `quotaProject` -> `svc.Get` trace of the qu
 - **Status:** Suspicion (verified: `evaluateWith` builds the gate coordinate without the part and skips the read
   on the virtual repository itself; not verified: that every wiki route of every format asks the supplying
   member with the part wiki before it serves, for example the NuGet README route on a virtual repository)
+- **Fixed:** 2026-12-24, by the change "a NuGet package's README is shown only to who may read the wiki of the repository that
+  holds it" (package SRL-WIKIGATE-1; R-AUTHZ-034, R-AUTHZ-035, R-NUGET-024, R-ANS-037, Q-AUTHZ-473). It held for NuGet's README
+  route: with a temporary probe the builder saw a reader of a virtual repository, and one whose only grant is on another package
+  of the repository, pass the dispatcher's wiki check. The handler now asks the wiki of the package in the repository that holds
+  it; a virtual repository passes a closed member over. Check 15 of the format kit serves the wiki routes too, so a later format
+  cannot forget it. The virtual repository's own wiki level decides nothing, against the recommendation below (Q-AUTHZ-274).
+  Shown by unit tests and the probe; no NuGet client was run.
 - **Module:** Authorization core
 - **Location:** `internal/authz/decide.go:609-651` (`evaluateWith`: gate at 613, `continue` at 645-650),
   `internal/api/dispatch/dispatcher.go:720-726` (`partOf`)

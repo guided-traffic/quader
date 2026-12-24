@@ -116,13 +116,13 @@ in its text what is left and the package that takes it. Fixed on 2026-12-23 and 
 Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010, SR-011, SR-012, SR-013, SR-014, SR-016, SR-017, SR-018, SR-019, SR-020,
 SR-021, SR-022, SR-023, SR-024, SR-025, SR-026, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034, SR-035, SR-036, SR-037,
 SR-038, SR-039, SR-040, SR-041, SR-042, SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049, SR-050, SR-051, SR-052, SR-053,
-SR-054, SR-055, SR-056, SR-057, SR-058, SR-060, SR-061 and SR-062) and 59 Low and Info (SR-063, SR-065, SR-066, SR-067, SR-068,
-SR-071, SR-079, SR-096, SR-098, SR-109, SR-111, SR-115, SR-119, SR-120, SR-122, SR-136, SR-150, SR-151, SR-152, SR-153, SR-154,
-SR-156, SR-162, SR-164, SR-167, SR-168, SR-170, SR-171, SR-186, SR-194, SR-198, SR-199, SR-201, SR-202, SR-203, SR-204, SR-206,
-SR-211, SR-212, SR-213, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-237, SR-238, SR-246, SR-250, SR-265, SR-271, SR-277,
-SR-281, SR-304, SR-311, SR-312, SR-321 and SR-326). Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not),
-SR-059 (every metadata file is examined, the zchunk lists are not) and SR-166. The plan of the fixes is
-[plans/security-fixes-plan.md](plans/security-fixes-plan.md).
+SR-054, SR-055, SR-056, SR-057, SR-058, SR-060, SR-061 and SR-062) and 66 Low and Info (SR-063, SR-065, SR-066, SR-067, SR-068,
+SR-071, SR-073, SR-074, SR-079, SR-096, SR-098, SR-109, SR-111, SR-115, SR-119, SR-120, SR-122, SR-136, SR-150, SR-151, SR-152,
+SR-153, SR-154, SR-156, SR-162, SR-164, SR-167, SR-168, SR-170, SR-171, SR-182, SR-186, SR-188, SR-194, SR-198, SR-199, SR-201,
+SR-202, SR-203, SR-204, SR-206, SR-211, SR-212, SR-213, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-237, SR-238, SR-245,
+SR-246, SR-247, SR-248, SR-250, SR-265, SR-271, SR-277, SR-281, SR-304, SR-311, SR-312, SR-321 and SR-326). Partly fixed: SR-015
+(its reader is bounded, the metadata renderer is not), SR-059 (every metadata file is examined, the zchunk lists are not) and
+SR-166. The plan of the fixes is [plans/security-fixes-plan.md](plans/security-fixes-plan.md).
 
 ## Second readings
 
@@ -214,8 +214,8 @@ group files name each.
 | [SR-070](security-review/module-02-authentication.md#sr-070) | Low | Confirmed | A group that marks its members external takes a role holder without roles:write | 2 | `internal/auth/principal/groups.go` |
 | [SR-071](security-review/module-03-authorization-core.md#sr-071) | Low | Fixed | An anonymous caller tells an existing project key from a missing one by GET /projects/{key} | 3 | `internal/api/v1/projects_api.go` |
 | [SR-072](security-review/module-03-authorization-core.md#sr-072) | Low | Confirmed | An Owner's policy write and validation tell another project's service account from a missing principal | 3 | `internal/authz/validate.go` |
-| [SR-073](security-review/module-03-authorization-core.md#sr-073) | Low | Suspicion | The explanation of a caller's own access is decided without the exposure of the endpoint it arrives on | 3 | `internal/authz/explain_service.go` |
-| [SR-074](security-review/module-03-authorization-core.md#sr-074) | Low | Suspicion | A wiki read addressed to a virtual repository is admitted by the artifacts gate alone | 3 | `internal/authz/decide.go` |
+| [SR-073](security-review/module-03-authorization-core.md#sr-073) | Low | Fixed | The explanation of a caller's own access is decided without the exposure of the endpoint it arrives on | 3 | `internal/authz/explain_service.go` |
+| [SR-074](security-review/module-03-authorization-core.md#sr-074) | Low | Fixed | A wiki read addressed to a virtual repository is admitted by the artifacts gate alone | 3 | `internal/authz/decide.go` |
 | [SR-075](security-review/module-03-authorization-core.md#sr-075) | Low | Confirmed | A holder of identities:write alone reaches the role Owner of a project through a member group | 3 | `internal/auth/principal/guards.go` |
 | [SR-076](security-review/module-03-authorization-core.md#sr-076) | Low | Confirmed | A stored default level public is given to new projects and repositories while public is unavailable | 3 | `internal/project/visibility.go` |
 | [SR-077](security-review/module-03-authorization-core.md#sr-077) | Low | Confirmed | An Owner's remote write tells the names of client certificates and outbound proxies, and a certificate's hosts | 3 | `internal/repository/outbound_proxy.go` |
@@ -323,13 +323,13 @@ group files name each.
 | [SR-179](security-review/module-16-sql-coordination-deployment-secrets.md#sr-179) | Low | Confirmed | The compose file runs Quader's own image by a movable tag | 16 | `deploy/compose/compose.yaml` |
 | [SR-180](security-review/module-16-sql-coordination-deployment-secrets.md#sr-180) | Low | Confirmed | The build stages of the release image are referenced by tag without a digest | 16 | `Containerfile` |
 | [SR-181](security-review/module-16-sql-coordination-deployment-secrets.md#sr-181) | Low | Suspicion | A file search glob may hold hundreds of wildcards, and its expression is matched against every file the caller reads | 16 | `internal/api/v1/search_items_api.go` |
-| [SR-182](security-review/module-16-sql-coordination-deployment-secrets.md#sr-182) | Low | Confirmed | An audit event whose details hold U+0000 is refused by the table and dropped | 16 | `internal/audit/row.go` |
+| [SR-182](security-review/module-16-sql-coordination-deployment-secrets.md#sr-182) | Low | Fixed | An audit event whose details hold U+0000 is refused by the table and dropped | 16 | `internal/audit/row.go` |
 | [SR-183](security-review/module-16-sql-coordination-deployment-secrets.md#sr-183) | Low | Suspicion | The release build of the Terraform provider compiles from a module cache restored without verification | 16 | `.github/workflows/build.yml` |
 | [SR-184](security-review/module-16-sql-coordination-deployment-secrets.md#sr-184) | Low | Confirmed | The SCIM connector can be named in a permission policy, and no guard refuses it | 16 | `internal/meta/postgres/migrations/00215_scim_connector.sql` |
 | [SR-185](security-review/module-16-sql-coordination-deployment-secrets.md#sr-185) | Low | Confirmed | A trash can restore or removal by entry id tells any signed-in caller the name of a repository it cannot see | 16 | `internal/api/v1/openapi.yaml` |
 | [SR-186](security-review/module-16-sql-coordination-deployment-secrets.md#sr-186) | Low | Fixed | Go module updates are merged and released on green CI without review or a waiting time | 16 | `renovate.json` |
 | [SR-187](security-review/module-16-sql-coordination-deployment-secrets.md#sr-187) | Low | Suspicion | The release job publishes files of a downloaded artifact without refusing symbolic links | 16 | `tools/publish-coverage-record.sh` |
-| [SR-188](security-review/module-16-sql-coordination-deployment-secrets.md#sr-188) | Low | Suspicion | A job's end and the upstream downloads list go to jsonb with U+0000 kept, and a refused write is repeated | 16 | `internal/jobs/worker.go` |
+| [SR-188](security-review/module-16-sql-coordination-deployment-secrets.md#sr-188) | Low | Fixed | A job's end and the upstream downloads list go to jsonb with U+0000 kept, and a refused write is repeated | 16 | `internal/jobs/worker.go` |
 | [SR-189](security-review/module-17-web-ui-and-untrusted-markup.md#sr-189) | Low | Confirmed | Client setup quotes a value as a bare shell word although the template places it inside a quoted string | 17 | `internal/api/v1/setup_snippets.go` |
 | [SR-190](security-review/module-17-web-ui-and-untrusted-markup.md#sr-190) | Low | Confirmed | Client setup takes any text with a pattern character as a package and substitutes placeholders in sequence | 17 | `internal/api/v1/packages_api.go` |
 | [SR-191](security-review/module-17-web-ui-and-untrusted-markup.md#sr-191) | Low | Confirmed | Client setup writes the package and the version unescaped into snippets of build and script languages | 17 | `internal/api/v1/setup_snippets.go` |
@@ -386,10 +386,10 @@ group files name each.
 | [SR-242](security-review/sweep-10-unescaped-value-in-generated-output.md#sr-242) | Low | Confirmed | The client setup holds `scope` to no grammar and writes it unquoted into .npmrc, .yarnrc.yml and APT sources | sweep 10 | `internal/api/v1/packages_api.go` |
 | [SR-243](security-review/sweep-10-unescaped-value-in-generated-output.md#sr-243) | Low | Confirmed | NuGet v2 entries join a dependency group's targetFramework, unchecked, into the `Dependencies` property | sweep 10 | `internal/formats/nuget/odata/write.go` |
 | [SR-244](security-review/sweep-10-unescaped-value-in-generated-output.md#sr-244) | Low | Confirmed | backup verify, the offline storage tool and the import's progress print foreign names to the terminal | sweep 10 | `cmd/quader/backup_verify.go` |
-| [SR-245](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-245) | Low | Confirmed | A Helm chart's annotations reach jsonb unsanitized, and one upstream entry fails the fill of a remote's index | sweep 11 | `internal/formats/helm/chart/chart.go` |
+| [SR-245](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-245) | Low | Fixed | A Helm chart's annotations reach jsonb unsanitized, and one upstream entry fails the fill of a remote's index | sweep 11 | `internal/formats/helm/chart/chart.go` |
 | [SR-246](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-246) | Low | Fixed | A PyPI remote stores the upstream's yank reason without a bound or a character rule | sweep 11 | `internal/formats/pypi/index/parse.go` |
-| [SR-247](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-247) | Low | Confirmed | Version facts and properties of PyPI, Cargo and RubyGems reach jsonb with U+0000 kept | sweep 11 | `internal/packages/writer.go` |
-| [SR-248](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-248) | Low | Confirmed | The shared dependency rows are cleaned for length only, so a NUL or a non-UTF-8 byte fails the write | sweep 11 | `internal/packages/dependents/dependents.go` |
+| [SR-247](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-247) | Low | Fixed | Version facts and properties of PyPI, Cargo and RubyGems reach jsonb with U+0000 kept | sweep 11 | `internal/packages/writer.go` |
+| [SR-248](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-248) | Low | Fixed | The shared dependency rows are cleaned for length only, so a NUL or a non-UTF-8 byte fails the write | sweep 11 | `internal/packages/dependents/dependents.go` |
 | [SR-249](security-review/sweep-12-caller-number-unchecked.md#sr-249) | Low | Confirmed | A SCIM list narrows startIndex to 32 bits without an upper bound | sweep 12 | `internal/scim/service.go` |
 | [SR-250](security-review/sweep-12-caller-number-unchecked.md#sr-250) | Low | Fixed | The Ollama manifest sums declared sizes without saturating, unlike the OCI manifest | sweep 12 | `internal/formats/ollama/manifest.go` |
 | [SR-251](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-251) | Low | Confirmed | A repository write moves a remote's upstream, weakens its gates or adds a Bastion without a recent sign-in | sweep 13 | `api/openapi.yaml` |

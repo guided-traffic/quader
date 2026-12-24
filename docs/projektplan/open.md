@@ -13,7 +13,7 @@ SR-002 as signed backups (Ed25519 and ML-DSA-65, both required; the key in the b
 fills (`backup.signing.existingSecret`, made with `quader backup keygen`), and a backup no trusted key signed is refused from
 then on.
 
-**The owner's installation** runs v0.398.1 (chain 8; read on 2026-12-24 at 02:58). **To check on it, on his word:** whether
+**The owner's installation** runs v0.398.2 (chain 9; read on 2026-12-24 at 04:47). **To check on it, on his word:** whether
 `user_identity` holds a row of the local administrator (SR-001's builder: a hit would mean the flaw was used or tried; the new
 trigger refuses new rows only). It needs a query in his database, so it is named to him first.
 
@@ -21,15 +21,15 @@ trigger refuses new rows only). It needs a query in his database, so it is named
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49 packages (about 52
 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds. Its queue
 runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at effort
-high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); fifty-five packages
-have landed, three are in work (SRL-EXPLAINHIDDEN-1, SRL-WIKIGATE-1, SRF-TEXT-2), and two are built and wait for his word on a
-preview (SRF-EROFS-2, SRF-KEEP-1; section 4), as ICON-3 of the pictures' plan does. Their options are decided before a builder
-starts, by his word of the same day ("Versuche die richtige Option für unsere Software selbstständig zu finden, wenn es nicht
+high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); fifty-nine packages
+have landed, two are in work (SRF-TARLINK-1, SRF-CONDAZSTD-1), and two are built and wait for his word on a preview
+(SRF-EROFS-2, SRF-KEEP-1; section 4), as ICON-3 of the pictures' plan does. Their options are decided before a builder starts,
+by his word of the same day ("Versuche die richtige Option für unsere Software selbstständig zu finden, wenn es nicht
 offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on the model he named for deciding, built by one on the model
 he named for building ([the decisions](plans/security-fixes-plan.md#the-decisions)); no question of the Medium findings waits
 for him. **The 154 Low findings no package took** were assessed by one agent and decided by a second on 2026-12-23, by his word
 of that day: 137 are fixed, in 92 packages of [the plan](plans/security-fixes-plan.md#the-low-findings), built as slots come
-free, eight of them landed; 11 are documented, 5 ride with a package of the first queue (three of them landed) and 1 falls
+free, ten of them landed; 11 are documented, 5 ride with a package of the first queue (four of them landed) and 1 falls
 (SR-241). No question of them is open; his answers of 2026-12-23: SR-226 "Option b" (SRL-ORIGIN-1, SRL-ORIGIN-2), SR-145 "Option
 A passt für mich" (SRL-SIGNKEY-1), SR-186 "7 Tage für Go-Module und GitHub Actions", "Ja, 7 Tage auch für Go-Version und
 versions.env Pins" and "Option A" for the pins without a release date (SRL-RENOVATE-1, landed); he released SRL-PROJECTREAD-1's
@@ -59,16 +59,17 @@ Then, in order:
   backup ends that for every later restore. The owner knows.
 - Then the other follow-ups of item 7.
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** the next are Q-ARCH from 1597 (1591, 1592 and 1595 are free below it), H from 4996, Q-HA from 592, Q-BAK
+- **Free identifiers:** the next are Q-ARCH from 1599 (1591, 1592 and 1595 are free below it), H from 5002, Q-HA from 592, Q-BAK
   from 155, Q-NUGET from 266, Q-OLL from 85, Q-UI from 2625, Q-STOR from 867, Q-REPO from 744, Q-TF from 121, Q-VULN from 403,
-  Q-AUTH from 705, Q-BAS from 599, Q-NPM from 140, Q-ANS from 176, Q-DEB from 308, Q-OCI from 371, Q-RPM from 214 (211 is free
-  below it), Q-APK from 85, Q-GEMS from 62, Q-CONAN from 81, Q-CONDA from 81 (78 is free below it), Q-CRAN from 124, Q-HF from
-  190, Q-API from 628, Q-AUTHZ from 474 (471 is free below it), ADR from 920, migrations from 00354 (the next to land takes it).
-  What the security fixes left unused below those stands in [security-fixes-plan.md](plans/security-fixes-plan.md#in-work), what
-  the pictures' plan holds in [icon-plan.md](plans/icon-plan.md). Unused from before: Q-ARCH-1520, 1521, 1525, 1527, 1538, 1540,
-  1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712, H-4713,
-  H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748, H-4752, Q-OCI-363, Q-DEB-304,
-  Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
+  Q-AUTH from 705, Q-BAS from 599, Q-NPM from 140, Q-ANS from 179, Q-DEB from 308, Q-OCI from 371, Q-RPM from 214 (211 is free
+  below it), Q-APK from 85, Q-GEMS from 62, Q-CONAN from 81, Q-CONDA from 83 (78 is free below it), Q-PUB from 60, Q-CRAN from
+  124, Q-HF from 190, Q-API from 628, Q-AUTHZ from 474 (471 is free below it), ADR from 920, migrations from 00354 (the next to
+  land takes it). What the security fixes left unused below those stands in
+  [security-fixes-plan.md](plans/security-fixes-plan.md#in-work), what the pictures' plan holds in
+  [icon-plan.md](plans/icon-plan.md). Unused from before: Q-ARCH-1520, 1521, 1525, 1527, 1538, 1540, 1547, 1552 and 1553,
+  H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712, H-4713, H-4717 to H-4721,
+  H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748, H-4752, Q-OCI-363, Q-DEB-304, Q-UI-2549, Q-UI-2556,
+  Q-UI-2561, Q-UI-2599 and Q-UI-2603.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -2702,10 +2703,19 @@ For his information, nothing to decide:
   `createrepo_c --baseurl` stops working through a remote; it worked only because its packages went past Quader.
 - **SRL-OIDCEMAIL-1** matters only where the e-mail address is read from another claim than `email`: from the next sign-in such
   an address counts as not verified.
-- **Five finds of the builders got a decision of their own** (2026-12-24): real packages Quader refuses (Ansible, Conda, pub,
-  Helm), an archive entry below a link, and a conda channel that points pixi at another repository; four are decided and queued,
-  one is still being decided (SRF-TARLINK-1) ([the plan](plans/security-fixes-plan.md#follow-ups-the-builders-reported)). None
-  waits for him.
+- **One red job in the CI run of chain 9** (51495917222, "UI layout checks (screens, part 6 of 6)"; v0.398.2 is released): the
+  walk of the backups' verification screen opens the first row and presses **Details** of the row below it while the first still
+  opens, so the button moves under the press. The fault is the walk's, not the screen's, which that chain did not touch; whether
+  it shows depends on the machine's speed. The fix is in work (FIX-WALK-BACKUPS).
+- One find about a third-party client waits for him in chat.
+- **SRF-ANSBOUNDS-1, for the release notes:** `community.general`, the most used Ansible collection, could be neither fetched
+  through a remote nor published, in any of its 15 majors; now it can. Ansible roles through a remote still fail (H-4996) until
+  SRF-TARGLOBAL-1 is built.
+- **Seven finds of the builders got a decision of their own** (2026-12-24): real packages Quader refuses (Ansible, Conda, pub,
+  Helm), what an archive's links and header blocks may say, and a conda channel that points pixi at another repository. One has
+  landed (SRF-ANSBOUNDS-1), two are in work, three are decided and queued (SRF-TARGLOBAL-1, SRF-CONDARELATIONS-1,
+  SRF-REALPKG-1), one is being decided (SRF-TARLOCAL-1) ([the
+  plan](plans/security-fixes-plan.md#follow-ups-the-builders-reported)). No decision among them is his.
 
 Acts only he can do:
 

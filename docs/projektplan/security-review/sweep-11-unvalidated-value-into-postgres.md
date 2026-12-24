@@ -60,8 +60,8 @@ casts behind plain-string path parameters, about a dozen formats' facts) are nam
   before the fix (SQLSTATE 23514). A result its row cannot hold becomes `malformed` with a reason (`held`,
   `internal/signatures/scheme/all`), a write the database refuses for its data costs that one row an attempt, and the search for
   signatures passes a file it cannot record. What stays is H-4805: a writer outside the signature check (a commit hook, a fill)
-  that records a signature with refused text still fails its own transaction; the plan's package SRF-TEXT-2 takes the known
-  ones.
+  that records a signature with refused text still fails its own transaction. SRF-TEXT-2, landed on 2026-12-24, cleaned what is
+  read out of a package; its report names no writer of a signature, so SRF-TEXT-3 looks at those.
 - **Module:** Sweep: A foreign text or number reaches a PostgreSQL parameter or cast in a form the database
   refuses, so a transaction, a batch or a sweep fails instead of the input being refused
 - **Location:** `internal/signatures/scheme/sigstore/bundle.go:61-71`, `:129-153`;
@@ -105,6 +105,10 @@ casts behind plain-string path parameters, about a dozen formats' facts) are nam
 
 - **Severity / CWE:** Low / CWE-20
 - **Status:** Confirmed (path read; the refusal by PostgreSQL not run)
+- **Fixed:** 2026-12-24, by the change "a package whose description, dependencies or annotations hold a NUL character is stored
+  instead of failing" (package SRF-TEXT-2; R-HELM-005, Q-ARCH-1596). `sanitize` cleans the names and values of the annotations
+  and keeps their line breaks; only U+0000 is reachable, since YAML refuses invalid UTF-8. The builder saw the upload answer 500
+  before and be accepted after; a remote's fill with such an entry was not run.
 - **Module:** Sweep: A foreign text or number reaches a PostgreSQL parameter or cast in a form the database
   refuses, so a transaction, a batch or a sweep fails instead of the input being refused
 - **Location:** `internal/formats/helm/chart/chart.go:83`, `:157-227`; `internal/formats/helm/chart/decode.go:187`,
@@ -165,6 +169,13 @@ casts behind plain-string path parameters, about a dozen formats' facts) are nam
 
 - **Severity / CWE:** Low / CWE-20
 - **Status:** Confirmed for the three formats named (path read; the refusal by PostgreSQL not run)
+- **Fixed:** 2026-12-24, by the change "a package whose description, dependencies or annotations hold a NUL character is stored
+  instead of failing" (package SRF-TEXT-2; R-ARCH-009, R-ARCH-028, Q-ARCH-1596): the shared writer cleans a version's attributes
+  and a file's properties, and the package's file stays as published. Two places the plan had missed are cleaned with it,
+  Cargo's own column of a crate's facts and PyPI's Requires-Python, beside the gem's specification. The builder uploaded such
+  packages of PyPI, Cargo and RubyGems through a real replica: 500 before, accepted after. A remote's fill was not run with such
+  text; it takes the same writer. What stays is H-4805, narrowed: no check finds a writer that forgets the rule. Texts above a
+  column's length still fail an upload (SRF-LONGTEXT-1).
 - **Module:** Sweep: A foreign text or number reaches a PostgreSQL parameter or cast in a form the database
   refuses, so a transaction, a batch or a sweep fails instead of the input being refused
 - **Location:** `internal/packages/writer.go:196-222`, `:312-330`, `:355-364`;
@@ -205,6 +216,10 @@ casts behind plain-string path parameters, about a dozen formats' facts) are nam
 - **Severity / CWE:** Low / CWE-20
 - **Status:** Confirmed for PyPI and for a Cargo remote (path read; the refusal by PostgreSQL not run); the
   other producers are listed under Not covered
+- **Fixed:** 2026-12-24, with SR-247, by the change "a package whose description, dependencies or annotations hold a NUL
+  character is stored instead of failing" (package SRF-TEXT-2; Q-ARCH-1596): `clean` of `dependents` and of `runtimes` puts
+  U+FFFD in the place of what the database refuses, before a text is measured and compared. A row is kept and not dropped,
+  against the recommendation below.
 - **Module:** Sweep: A foreign text or number reaches a PostgreSQL parameter or cast in a form the database
   refuses, so a transaction, a batch or a sweep fails instead of the input being refused
 - **Location:** `internal/packages/dependents/dependents.go:49-79`, `:94-127`;

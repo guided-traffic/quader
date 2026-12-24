@@ -3,201 +3,380 @@
 One part of [the plan of the security review's fixes](../security-fixes-plan.md#follow-ups-the-builders-reported): finds the
 builders reported whose option is a decision about security. On 2026-12-24 one agent read and ran each find, a second checked
 the facts again and decided. The order across the queue and what is in work stand in the plan; where this page and the plan
-differ, the plan holds.
+differ, the plan holds. A frame leaves this page when its package lands; what it decided stands then in the specification
+(SRF-ANSBOUNDS-1: Q-ANS-176 to Q-ANS-178 of [ansible.md](../../../spec/formats/ansible.md)).
 
-The commits the frames name (`7db69e12ed` SRF-CONDA-2, `499da55675` SRF-RPMBASE-1, `2987f2888a` SRF-ARCHIVE-1) are the builders'
-own; the three packages landed the same day, as did what the frames call the branch `landing-sr`, so "built, not on `main`" is
-out of date and every package below starts from `main`. "The decider" is the agent that decided, "the pre-assessment" the one
-that read first.
+The commits the frames name (`7db69e12ed` SRF-CONDA-2, `499da55675` SRF-RPMBASE-1, `2987f2888a` SRF-ARCHIVE-1, `69f422abb2`
+SRF-ANSBOUNDS-1) are the builders' own; the four packages landed the same day, as did what the frames call the branch
+`landing-sr`, so "built, not on `main`" is out of date and every package below starts from `main`. "The decider" is the agent
+that decided, "the pre-assessment" the one that read first.
 
-### SRF-ANSBOUNDS-1: community.general and other widely used Ansible collections are no longer refused for a test file that compresses well or for a large meta/runtime.yml
+### SRF-TARLINK-1: A package whose archive would write a file through one of its own links when it is unpacked is refused
 
-- **Findings:** none of the report; reported by the builder of SRF-ARCHIVE-1 ("community.general 14.1.0 is refused because its
-  meta/runtime.yml is over 64 KiB: by the code a Galaxy remote cannot serve it. theforeman.foreman 6.0.0 fails on the 100:1
-  compression ratio."). The find is larger than reported: community.general also fails the ratio, so the newest release of each
-  of its 15 majors is refused today, at a publish and in a remote's fill.
-- **Size:** S: one option on three tar readers, the reading of one optional file, one error mapping, their unit tests and the
-  pages that state the old numbers. No migration, no setting, no screen. Priority high: a Galaxy remote cannot serve the
-  collection behind about 18 % of the Galaxy's downloads.
+- **Findings:** none of the report; reported by the builder of SRF-ARCHIVE-1 (`2987f2888a`) as the gap H-4988 of
+  `docs/spec/architecture.md` ("live today for PyPI sdists, pub and Conda: an entry below a link (info/a -> ., then
+  info/a/index.json) can overwrite the metadata
+  file Quader read.").
+- **Size:** S: one rule in the shared tar reader with its bookkeeping (about 40 lines), one branch in pub's fill, tests of a
+  few hundred bytes, the pages that state what a link may do.
 - **What is built:**
-  1. **The compression ratio of a collection or role archive is the archive's, not an entry's.** The three passes that digest
-     or walk every member set `untrusted.PassBounds(0, 0)`: `collection.ReadArchive` (publish, a remote's fill, the reindex, the
-     documentation, the changelog, the signature store), `readCollection` of the signature check, and `checkRoleArchive`. The
-     number stays 100:1; it is held for the inflated bytes so far against the compressed bytes consumed so far, with the one
-     allowance of 128 KiB, as Q-ARCH-1401 decided for a pass that digests every entry. Unchanged: 10,000 entries, 2 GiB
-     inflated (`signatures.max_content_size` for the signature check), the deadline, the bytes read into memory, the ratio of
-     an entry for what is read into memory (`MANIFEST.json`, `FILES.json`) and for the zeros after the archive's end.
-     `internal/formats/untrusted/tar.go` is not changed.
-  2. **`meta/runtime.yml` never refuses an archive.** It is streamed through its digest like every other member and compared
-     with `FILES.json`, whatever its size. A file of at most 1 MiB (its declared size) is also kept, in a buffer sized once from
-     the header, as the tap keeps a member; so only the archive's ratio applies to it. Its `requires_ansible` is read when the
-     file holds at most 40,000 YAML indicators, counted by `yamlscan.Indicators` before the tree is built, and at most 20,000
-     nodes: the numbers of the documentation's YAML (R-ANS-031, Q-ANS-174), so the format has one set. A file past one of the
-     three leaves the field empty with a warning that names the bound, as an anchor, an alias or a tag does today, and the
-     archive is accepted. `collection.TapBytes` follows `MaxRuntimeBytes`: 46 MiB remain, above the generator's 40 MiB.
-  3. **A bound of Quader's that a remote's archive crosses is called Quader's.** `InspectFill` and `checkRoleArchive` raise a
-     crossed bound (`collection.Error.Bound`, `untrusted.IsTooLarge`) with the code `upstream_item_too_large` and a sentence
-     that begins with Quader's refusal and carries the reader's detail, as `unreadTarball` of Hex does: class `bound`, side
-     Quader, not retried. An archive refused for its structure or for a `FILES.json` that does not match keeps today's answer.
-  4. **What stays refused, and is said so:** an archive that as a whole compresses by more than 100:1 beyond the first
-     128 KiB (a small collection that ships a large file of zeros), more than 10,000 entries, more than 2 GiB inflated. H-851
-     is widened to name the first.
-- **Decisions** (the development agent's: a Q- block on `formats/ansible.md` that takes up Q-ANS-30's "Revisit if a real
-  collection is refused", and a note at Q-ARCH-1401):
+  1. **The rule.** An archive that is read with links admitted holds no entry an unpacker would write through one of its
+     links. Refused, at that entry, during the walk:
+     - an entry of any kind (a file, a folder, another link) whose name lies below an earlier link;
+     - a file or a folder whose name is an earlier link's name in another spelling.
+  2. **How names are compared:** as a client's file system may take them. The cleaned name, without a slash in front, with `\`
+     read as `/`, folded with the fold the reserved-name guard of SRF-ARCHIVE-1 uses (`foldName`: composed form, letter case,
+     the dots and spaces a name ends in, what follows a colon). A link whose cleaned name is the archive's own root is refused.
+  3. **What stays admitted:** a link beside its target; a link to a folder that holds files; a link whose target is another
+     link; a link that comes after the entries below its name (Ansible and Conan refuse that one with their own check at the
+     end of the walk, which stays); and a second link whose name differs from an earlier link's only in spelling. That last
+     one replaces the first link on a disk that folds names and writes through nothing; ncurses holds three such pairs.
+  4. **Where it is enforced:** in `admit` of `untrusted.TarReader`, as part of `ContainedSymlinks`. No new option and no line
+     in any format's reader: PyPI source distributions, pub, conda (`info/` of both file types), Hex (`contents.tar.gz` and the
+     docs tarball), Helm charts (also in OCI), Ansible collections, roles and the signature check, and Conan have it, and so
+     has every format that admits links later.
+  5. **What it costs.** The check is one pass over the entry's name (a tree of the links' folded segments, or something
+     equal), not one lookup per folder that hashes the whole prefix. What the rule keeps of the links' names counts against the
+     16 MiB of the names. An archive without a link pays nothing.
+  6. **The answer.** The refusal names the entry and the link (`entry "alias/x.dart" lies below the link "alias"`, `entry
+     "foo" is another spelling of the link "Foo"`), and each format answers as for any archive it does not read:
+     `invalid_distribution`, `422 pub_invalid_archive`, `conda_invalid_package`, `invalid_chart`, `400 conan_invalid_archive`,
+     Hex's and Ansible's own. The refusal carries a cause a caller can ask for, as `ErrWindow` does for a bound.
+  7. **At a remote.** conda, Hex, Ansible and Conan answer `502` and store nothing, as for any archive they refuse; PyPI
+     stores the file as it came and shows no facts of it, as for any distribution it does not read. **pub changes:** an
+     upstream's archive refused by this rule is `502 upstream_package_mismatch` and is not stored, with a sentence that says
+     Quader refused it and why. Every other archive Quader does not read keeps the row of its listing and `pub.unread`
+     (Q-PUB-41, Q-PUB-44).
+  8. **The gap is rewritten.** H-4988 is cut down to what remains (see Docs), and H-4051's wrong sentence is corrected.
+- **Decisions** (the development agent's: a Q- block on `architecture.md` for the rule, a Q- block on `formats/pub.md` that
+  narrows Q-PUB-41 and Q-PUB-44 for the remote):
 
-  *How the compression ratio is held for a collection or role archive*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) 100:1 over the whole stream so far, by `PassBounds(0, 0)` on the three passes (**chosen**) | admits every archive of the sample that the client installs: the 200 most downloaded collections need at most 21:1 as a whole [pre-assessment's run; five archives measured again by the decider]; the worst case stays what it is today, about 100 times the bytes sent [run]; stops the archive of many small files of zeros, which passes today (2.9 MB inflate to 1.18 GB in 1.7 s) [run]; no new mechanism, Q-ARCH-1401 decided the form | a small collection with one large file of zeros is still refused; one file may inflate far, where today the same total needs several entries |
-  | (b) A higher number per entry, 1,000:1 | every bound keeps its form | theforeman.foreman needs 769:1, so the margin is a third; 1,000:1 is near what deflate can reach and bounds little; the many-small-files archive stays open; a format would raise a default, which `Tighten` and R-ARCH-028 forbid |
-  | (c) The ratio of an entry only above an absolute size, for example 4 MiB | a one-line rule | 400 files of 4 MiB zeros in 1.6 MB pass and cost 1.68 GB [pre-assessment's run]; the floor is a number drawn from one collection; in `tar.go` it loosens every format |
-  | (d) The whole-stream ratio in `Stream` for every format | one rule for everything that is streamed and not kept | the form is not looser everywhere: an archive of several small, very compressible files that passes today would be refused, and no real package of pub, Terraform or RubyGems was measured; needs their areas |
-  | (e) No ratio for the pass, the 2 GiB and the deadline alone, as the client | nothing a client installs is refused | 1 MB sent costs 1 GiB and about 2.7 s of a core; Q-ARCH-1401 declined it |
-
-  *What bounds `meta/runtime.yml`*
+  *What is refused, and where*
 
   | Option | For | Against |
   |---|---|---|
-  | (a) Kept up to 1 MiB, read up to 40,000 indicators and 20,000 nodes, digested and ignored with a warning past any of them (**chosen**) | the largest real file is 229,667 bytes, 7,204 nodes and 4,177 indicators (community.general 8.6.11) [run]; an optional file from which one string of at most 256 characters is taken can no longer block a collection; the scan bounds the tree before it is built: 14 to 16 MB allocated for a hostile 1 MiB, against 132 MB without it and 8 MB for today's 64 KiB [run]; community.aws, community.azure and fortinet.fortimanager get their `requires_ansible` back | the tree of a hostile file costs about twice today's |
-  | (b) Higher numbers, and a larger file still refuses the archive (256 KiB, 10,000 nodes) | the smallest diff | community.general 8.6.11 is at 230 KB of 256 KB; the next larger file refuses a whole collection again for a field nobody needs to install it |
-  | (c) No tree: scan the text for the top-level key | no memory to bound | a second YAML reader of Quader's own, which Q-ANS-30 chose not to have |
-  | (d) Leave it | nothing to build | refuses community.general 5, 6, 7, 8 and 14 and community.network |
+  | (a) In the shared tar reader, with `ContainedSymlinks`: an entry below an earlier link, and a file or folder at a link's name in another spelling; a second link of another spelling stays admitted (**chosen**) | closes every write through a link at one place, for the twelve call sites of seven formats and every later one; Q-ANS-91 decided the rule together with the admission of links, and the formats that switched the option on later never got it; refuses none of 2,678 real packages and none of 40 link-heavy ones [run] | Conan's refusal of a member below an earlier link gets the shared sentence (one test row); a Linux-only package with a link `Foo` beside a file or folder `foo` is refused (none in 2,718) |
+  | (b) As (a), but every entry at a link's name in another spelling (the pre-assessment's rule) | one sentence shorter | refuses ncurses 6.6 of conda-forge wherever its whole tree is walked: three pairs of links that differ only in letter case [run]; a second link writes through nothing |
+  | (c) The rule per format, in PyPI, pub and conda | each format words its refusal | three more copies of a rule that exists three times (npm, Ansible, Conan); Hex stays open; a later format has to remember it |
+  | (d) Refuse only what reaches a file Quader reads, by resolving every entry through the links | the narrowest refusal | admits nothing real that (a) refuses; needs a bounded resolver; leaves every other write through a link open |
+  | (e) pub refuses every link | simplest for pub; the public registry is reported to take no link in a new package [read, not checked] | pub alone, the other formats still need (a); an older archive of the public registry with a harmless link would lose its page at a remote, or publish and fill get two rules; may follow later |
+  | (f) Keep it as a documented gap | nothing to build | Quader stores and serves an archive whose unpacking may write through its own links |
 
-  *How a crossed bound of a remote's archive is named*
+  *A pub remote and an upstream's archive this rule refuses*
 
   | Option | For | Against |
   |---|---|---|
-  | (a) The existing code `upstream_item_too_large`, class `bound`, the sentence beginning with Quader's refusal (**chosen**) | R-UI-299: a refusal of Quader's is never called the upstream's; Hex does it so (`unreadTarball`); no new code, no new words on a screen | the reader's refusal carries no number, so the Downloads tab shows the sentence and no limit and value |
-  | (b) Leave `upstream_failed` | nothing to build | after a `200` the queue classes it `upstream_invalid`, side upstream: the administrator is sent to the Galaxy for a bound of Quader's |
-  | (c) A key of its own per bound with limit and value (`errs.WithBound`) | the tab shows the numbers | the shared tar reader would have to hand out numbers for every format: a package of its own |
+  | (a) `502`, not stored, the sentence says why (**chosen**) | Quader hands no client an archive it knows to write through a link when unpacked; conda, Hex, Ansible and Conan answer so already; no real archive is hit (0 of 300 hold a link at all) | one exception to "stored as it came"; a version an upstream serves fails through Quader |
+  | (b) Stored as it came with `pub.unread`, as every unread archive (the pre-assessment's) | no code; Q-PUB-41 as it stands; a client without Quader gets the same bytes | the rule then protects a local repository only; Q-PUB-41 was decided for archives "every client installs", where a client refuses or skips by itself what Quader refuses; Quader does not rely on that for this one |
+  | (c) `502` for every archive Quader does not read | one rule | reverses Q-PUB-41 for real, harmless archives (a pubspec past a bound) |
 
-  **Chosen:** (a), (a) and (a).
+  **Chosen:** (a) and (a).
 
-  **Why:** Features come first (rules.md, hard rule 10), and a rule that refuses the most used collection of the ecosystem needs
-  a reason that the measurement does not give: the client installs these archives, and nothing in them is a bomb. The ratio
-  protects processor time only, since `Stream` keeps nothing; what counts for that is the total inflated per byte sent, and the
-  whole-stream form bounds exactly that. It is not looser in the worst case (today 5.9 MB inflate to 355 MiB without a refusal
-  when the zeros are spread over 25 entries) and it closes what the per-entry allowance leaves open. It is the form Q-ARCH-1401
-  already chose for "a pass that digests every entry"; Ansible's pass was built before `PassBounds` existed and never got it.
-  R-ARCH-028 is not changed: the format raises no default. For `meta/runtime.yml`, Q-ANS-30 already turns every other fault of
-  the file into an empty field and a warning; its size was the one fault that cost the collection, and Q-ANS-30 asks to revisit
-  when a real collection is refused. The bound protects the memory of a YAML tree, so it belongs in front of the tree
-  (Q-ANS-174's scan), not on the archive. Both parts must land together: with the runtime bound alone every refused archive
-  stays refused (the four the decider ran; 19 of 215 reads by the pre-assessment). Option (d) is not taken here because the
-  owner's rule that a decision at one format holds for every format (2026-11-19) cannot be met blind: the other formats' real
-  packages have to be measured first, as a package of its own.
+  **Why:** Quader admits links because real packages hold them (Q-ANS-91, Q-PUB-36), and the decision that admitted them said in
+  the same breath that nothing may lie below a link. The formats that took the option later got the admission without that rule;
+  putting it into the option itself is the owner's "a decision at one format holds for every format" (2026-11-19) for a rule
+  that already exists three times. It is not a new bound that refuses real packages: no builder tried writes such an entry
+  (setuptools, `dart pub publish`, conda-package-handling [pre-assessment]; `mix hex.build`, `helm package` [run]), and no real
+  package of 2,718 holds one. The reason to build it now is pub: a pub package runs no code at its install, so a write through
+  a link would be more than its publisher can do otherwise. For PyPI, conda and Hex the gain is smaller (their packages run the
+  publisher's code at the install) and is the one the gap named: what is unpacked may differ from the file Quader read. The
+  second link of another spelling is admitted because it writes through nothing and a real package holds it
+  (Q-ARCH-1586 kept `Makefile` beside `makefile` for the same reason). At the remote, Q-PUB-41's reason does not carry: it
+  was given for archives a client refuses or skips by itself, and Quader does not rely on that here. The development agent
+  revisits the fold if a real package is refused for a link beside a file or folder of its name in another letter case.
 
-  **Checked in the code by the decider** (main 798e441779; the built commit 2987f2888a read with `git show`):
-  - `MaxRuntimeBytes = 64 << 10` and `tr.ReadEntry(MaxRuntimeBytes)` in `ReadArchive`
-    (`internal/formats/ansible/collection/archive.go:35`, `:212`): a larger file is `ReasonBound` and refuses the archive.
-    `MaxRuntimeNodes = 1000` (`runtime.go:11`) is counted after `yaml.Unmarshal` has built the tree and only empties the field.
-  - `Stream` (`internal/formats/untrusted/tar.go:359`) holds `curRead > Ratio*(consumed since the entry began) + 128 KiB`
-    unless the reader was made with `PassBounds`, then `inflated > Ratio*consumed + 128 KiB` for the stream. `overRead` (`Read`,
-    `ReadEntry`) and `finish` keep the ratio of an entry in both cases. `PassBounds(0, 0)` changes the ratio's form and no
-    bound ("A bound that is not positive leaves the Limits' own"). Conan, CRAN and Hex set `PassBounds` today.
-  - The three passes without it: `archive.go:167`, `internal/formats/ansible/remote_fill.go:248` (`checkRoleArchive`),
-    `internal/signatures/scheme/openpgp/ansible.go:154` (`readCollection`). `collection.ReadFile` passes over members without
-    `Stream` and reads a README below the allowance, so it needs no change.
-  - `InspectFill` (`remote_fill.go:62`) and `checkRoleArchive` raise every refusal as `upstream_failed`; `codeRows` of
-    `internal/proxy/failure.go:435` marks that code unspecific, and `fromAnswer` (`:347`) classes it `upstream_invalid` after a
-    success. `upstream_item_too_large` has the class `bound` (`:486`). Read, not seen on the Downloads tab.
-  - The bounds are not from earlier fixes: the reader's ratio is from aaf077ef12 (2026-10-30), the 64 KiB and 1,000 nodes from
-    42f02e6bd2 (2026-11-10); `PassBounds` came with 301c93ea72 (2026-12-20). Q-ANS-30 and R-ANS-031 state the numbers,
-    R-ARCH-028 the ratio.
-  - By run, the real archives from galaxy.ansible.com against main's `ReadArchive` (a build overlay, nothing written to the
-    checkout; the archives deleted afterwards): community.general 14.1.0 (`runtime.yml` 84,208 bytes), 8.6.11 (229,667 bytes)
-    and community.network 5.1.0 (193,115 bytes) are refused for the file's size; theforeman.foreman 6.0.0 for
-    `tests/test_playbooks/data/large_file_repo.iso`; community.aws 12.1.0 is accepted without its `requires_ansible` (1,144
-    nodes). `ansible-galaxy` (core 2.15.8) installs theforeman.foreman 6.0.0 and community.general 14.1.0 from the same files.
-  - By run, a prototype of points 1 and 2 as an overlay: with the runtime bound alone all four stay refused, the three others
-    now for an entry's ratio (`iso_extract/files/test.iso`, `exos_fixtures/show_vlan`); with `PassBounds(0, 0)` all five are
-    accepted with their `requires_ansible`. As a whole the five need at most about 18:1, measured at the ends of their
-    entries. The unit tests of `ansible`, `ansible/collection` and `ansible/docgen` pass under the prototype.
-  - By run, crafted archives: 9,000 files of 128 KiB zeros (2.9 MB) are inflated to their end today, 1.7 s, and refused at the
-    second entry with the whole-stream ratio; one file of 512 MiB zeros is refused at once by both; 5 MiB of random bytes then
-    512 MiB of zeros are refused today and inflated in 0.7 s by the new form; 25 entries of 200 KiB random bytes and 14 MiB of
-    zeros (5.9 MB, 355 MiB inflated) pass the ratio in both forms in 0.27 s.
-  - By run, the YAML tree: 64 KiB of a dense list 8.1 MB allocated; 1 MiB of it 132 MB; 1 MiB held to 40,000 indicators 14 to
-    16 MB allocated and 8 MB live.
-  - Where the pre-assessment was wrong or is changed: (1) its one cost of the whole-stream form, "a bomb behind real content
-    inflates up to 100 times what came before it", is no new cost: today's form admits the same total once the zeros are spread
-    over entries. (2) It keeps `meta/runtime.yml` without saying how; read with `ReadEntry` it would keep the ratio of an entry
-    and could still refuse an archive, so the file is streamed and kept beside its digest. (3) The existing case "an oversized
-    file is a bound crossed" passes under the prototype by accident, because its filler compresses and the stream's ratio
-    refuses it: it has to be rebuilt with bytes that do not compress. (4) Its ratios of `test.iso` (133:1 to 144:1) are the
-    largest value while the entry is read; at the entry's end the decider measured 122:1 for 14.1.0 and 65:1 for 8.6.11. The
-    reader checks while it reads, and 8.6.11 is refused by run, so the statement stands. (5) It names no collision with the
-    branch `landing-sr`, which changes `internal/proxy/failure.go` and `internal/errs/bounds.go`. (6) Option (d) is not only
-    larger: it is not uniformly looser, see its row.
-  - Not checked by the decider: the counts of the sample (200 collections, the 15 majors; its raw rows were read and agree with
-    the five archives measured again); the signature check and `checkRoleArchive` with the option (by the code only); any real
-    role archive; the Downloads tab; collections below rank 200 and private ones.
+  **Checked in the code by the decider** (main `798e441779`, and `b3291c6718` for what changed since; `2987f2888a` by
+  `git show` and in a scratch copy):
+  - `admit` (`internal/formats/untrusted/tar.go`) checks a link's own target lexically (`containedTarget`) and a name used
+    twice, nothing about an entry below a link; every hard link is refused. Twelve call sites set `ContainedSymlinks`: Ansible
+    (three), the chart reader, Conan, conda (two), Hex (two), pub, PyPI, and the Ansible signature check.
+  - The rule exists three times: npm `place` ("lies below a file or a link"), Ansible `checkLinkSteps`, Conan `linked`. The
+    last two run after the walk and also refuse a link that comes after the entry. Q-ANS-91 names the rule as part of admitting
+    links; Conan resolves targets through other links on purpose, so that second rule of Q-ANS-91 cannot be shared.
+  - At a remote, read: conda `inspectFile` and Hex `unreadTarball` answer `502 upstream_package_mismatch`; Ansible's
+    collection and role fill `502`; Conan `502 upstream_integrity_mismatch`; pub `InspectFill` stores the archive with
+    `pub.unread`; PyPI `InspectFill` does read the source distribution and stores it without facts when the read fails; only
+    Helm's upload uses the strict chart reader.
+  - By run, Quader's readers at `2987f2888a`: the crafted link archives of PyPI, pub and conda read as good (pub's `a -> .` is
+    refused by pub's own rule). With the prototype rule each is refused, a package with links and nothing below them reads.
+  - By run, builders: `mix hex.build` and Helm 4.3.3's `helm package` write no entry below a link for a project with a
+    linked folder.
+  - By run, real packages: the readers with and without the rule over the pre-assessment's 2,678 files (1,743 source
+    distributions, 300 pub archives, 450 `.conda`, 185 `.tar.bz2`) give the same output: 2,671 read, 7 refused by other rules.
+    A scan of my own over their tar headers: links in 17 source distributions, no pub archive, 114 pkg members, 1 `info`
+    member and 32 `.tar.bz2`; no hard link; no entry at or below a link in any spelling. 40 link-heavy conda-forge packages,
+    fetched once and deleted, their pkg members walked whole (10,649 entries, 1,278 links): the chosen rule refuses none,
+    rule (b) refuses ncurses 6.6 at `share/terminfo/68/hp70092A`.
+  - By run, the unit tests of `untrusted`, `ansible/collection`, `pub/archive`, `pypi/dist`, `condapkg`, `hex/tarball` and
+    `chartarchive` pass with the prototype; `TestR_CONAN_012_AnArchiveConanDoesNotWriteIsRefused` fails on its sentence only.
+  - By run, the cost: a prototype with one lookup per folder takes 1.07 s against 0.19 s for 4,000 names of 4 KB, 2,040
+    folders deep, behind one link; the 16 MiB of the names allow no more. Hence point 5.
+  - Where the pre-assessment was wrong or is changed: PyPI's fill does read the source
+    distribution; "no entry has a link's name in another letter case" holds for its sample and not for ncurses, so its rule is
+    narrowed; a write through a link needs no link as a folder (a file at the link's name in another spelling is one); the
+    pub remote does not keep storing such an archive.
+  - Not checked by the decider: how each client unpacks on macOS or Windows; setuptools,
+    `dart pub publish` and conda-package-handling as builders; real Hex tarballs (H-4601 counts 85 without a link), charts,
+    collections, role archives and Conan packages; that the public registry refuses links (read, not checked); the
+    integration areas.
 - **Where:**
-  - `internal/formats/ansible/collection/archive.go`: `MaxRuntimeBytes`, the `RuntimeName` case of `ReadArchive`, the options
-    of `NewTarGz`, the comments of `DefaultLimits` and of the package.
-  - `internal/formats/ansible/collection/runtime.go`: `MaxRuntimeNodes`, the scan before `yaml.Unmarshal`, the warnings. The
-    package is a leaf: its comment and `internal/archtest` (`layers.go`, `imports.go`) get the import of `yamlscan`.
-  - `internal/formats/ansible/remote_fill.go`: `checkRoleArchive` (the option), the error of a crossed bound there and in
-    `InspectFill`.
-  - `internal/signatures/scheme/openpgp/ansible.go`: `readCollection` (the option).
-  - No change in `internal/formats/untrusted`.
-- **Tests:** unit only, archives built in the test from a few KB to a few hundred KB of compressed bytes, milliseconds each,
-  well under a second for all; they run in `make test` and add to no integration or client leg.
-  - `collection`: a member far past 100:1 behind ordinary content is accepted (64 KiB of random bytes, then 1 MiB of zeros);
-    many small members of zeros are refused as a bound; the existing 16 MiB of zeros stay refused; a `meta/runtime.yml` above
-    the old 64 KiB and 1,000 nodes gives its `requires_ansible`; one above 1 MiB of bytes that do not compress, one above the
-    indicators and one above the nodes are each ignored with their warning, the archive is accepted and the file's digest is
-    still compared with `FILES.json` (a wrong digest refuses). The case "an oversized file is a bound crossed" becomes these.
-    `TapBytes` keeps its equation.
-  - `openpgp`: one row, a collection with such a member verifies.
-  - `ansible` (`remote_fill_test.go`): a crossed bound of a collection archive and of a role archive carries
-    `upstream_item_too_large` and `proxy.Describe` classes it `bound`; a role archive with such a member is accepted; an
-    inconsistent archive keeps `upstream_failed`.
-  - No new integration case and no client case. A format added later costs nothing: the option is set by a format's own
-    reader, and a format that needs it adds one row to its own reader's table.
-- **What the builder proves with the real tool:** on a development instance, with `ansible-galaxy` of a current ansible-core:
-  (1) `ansible-galaxy collection install` of community.general (newest, and 8.6.11), theforeman.foreman and community.network
-  through a Galaxy remote: installed, the version's page shows Requires Ansible, the import or fill carries no warning.
-  (2) `ansible-galaxy collection publish` of the community.general archive into a local repository, then `install` and
-  `collection verify` from it. (3) A detached signature over that version's `MANIFEST.json`, posted, and `collection install
-  --keyring`: the signature check reads the archive. (4) `ansible-galaxy role install` of the five most used roles through the
-  remote, as before. (5) Once, not a test: the new reader over the newest version of the 200 most downloaded collections and
-  the 20 most downloaded roles; expected refused is only the archive whose `FILES.json` lists a file it does not hold; the
-  largest whole-stream ratio and the largest `meta/runtime.yml` go into the decision block. A real archive refused by the new
-  form is reported before the landing, not landed.
-- **Gate:** `ansiblelocal`, `ansibleremote`, `ansiblevirtual`, `signatures`, `conventions`
+  - `internal/formats/untrusted/tar.go`: `TarReader` (the links' names), `admit`, the comments of `ContainedSymlinks` and
+    `TarReader`; `errors.go` (the cause). `foldName` is in `reserved.go`.
+  - `internal/formats/pub/fill.go`: `InspectFill` (the one branch) and its comment. No change in `pub/archive`.
+  - `internal/formats/conan/archive/archive_test.go` (the row's sentence). `linked` and Ansible's `checkLinkSteps` stay as they
+    are. No change in the readers of PyPI, conda, Hex, Helm and Ansible.
+- **Tests:** unit only, archives below 1 KB, milliseconds; no CI leg gains a second.
+  - `untrusted` (`tar_links_test.go`, one table). Refused: a file, a folder and a link below a link; the same below a link in
+    another letter case; `a\x` and `/a/x` below the link `a`; a file and a folder at a link's name in another letter case; a
+    link at the root. Admitted: a link beside its target, a link to a folder that holds files, a link to a link, a link after
+    the entries below its name, a second link in another letter case. The links' names count against the bound of the names.
+  - `pub/archive`: one row in the refusal table, a link below a link. `pub` (`remote_test.go`): `InspectFill` of that archive
+    is `502 upstream_package_mismatch` with the cause, and the existing case of an unread archive keeps `pub.unread`.
+  - `conan/archive`: the row "a member beneath a link" expects the shared sentence, and a second row with the member before
+    the link holds Conan's own.
+  - No integration case and no client leg. A format added later adds nothing: the rule comes with the option.
+- **What the builder proves with the real tool:** (1) the pub client against a local Quader: the publish of an archive with a
+  link below a link is refused with the sentence; through a pub remote whose upstream serves it the download is `502`, nothing
+  is stored, and the download's page says why and whose refusal it is (R-UI-299). (2) Once, not a test: the readers with the
+  rule over a few hundred real packages per format that admits links, the whole trees of link-heavy packages among them
+  (ncurses must read), expected none refused; the numbers go into the decision block. (3) Once: the worst case of point 5,
+  with and without a link, written into `test-cost.md`. (4) conda-package-handling with a `.conda` whose pkg member holds
+  `info/index.json`, before H-4051's sentence is rewritten.
+- **Gate:** `pypilocal`, `pypiremote`, `publocal`, `pubremote`, `condalocal`, `condaremote`, `hexlocal`, `hexremote`,
+  `helmlocal`, `helmremote`, `ocilocal`, `ansiblelocal`, `ansibleremote`, `conanlocal`, `conanremote`, `signatures`,
+  `conventions`.
 - **Docs:**
-  - Spec: `formats/ansible.md` R-ANS-010 (the structure bullet: the ratio is the archive's; the `meta/runtime.yml` bullet),
-    R-ANS-020 (the role archive), R-ANS-031 (the row of the three documents, a row for the ratio, the sentence on an
-    upstream's crossed bound), Q-ANS-30 (a note that its revisit has come, pointing at the new block), a Q- block with the
-    three tables and the measured numbers, H-851 widened to the archive that compresses by more than 100:1 as a whole.
-    `architecture.md` R-ARCH-028 (Ansible beside Conan in the sentence on `PassBounds`) and a note at Q-ARCH-1401 that the
-    form also serves a gzip archive whose single files compress far better than the whole. `signatures.md` R-SIG-031 where it
-    names the reader's bounds.
-  - Security: `docs/security/ansible.md` (the paragraph on the reader: "the compression ratio of every entry", "more than
-    1,000 nodes"); `docs/security/ansible-remote.md` if it names the refusal of a filled archive.
-  - Developer: `docs/developer/ansible.md` (the reader's paragraph), `formats.md` (the readers' table, if it lists the ratio
-    per reader), `test-cost.md` (the new rows).
-  - Manual: `formats/ansible-collections.md`, one sentence where the remote is described: an archive Quader refuses for a
-    bound of its own is shown as Quader's in the downloads, with the bound. No new error code, so `reference/error-codes.md`
-    changes only if the catalogue's sentence does.
-- **Depends on / collides with:** after 2987f2888a (SRF-ARCHIVE-1, built, not on `main`), which rewrites `archive.go` and adds
-  `ReservedNames` to the same `NewTarGz` line: this package is built on top of it. After the branch `landing-sr` (SRF-PROXY-1
-  changes `describe` of `internal/proxy/failure.go` and `internal/errs/bounds.go`) if the builder touches either; with option
-  (a) of the third table it touches neither. No hunk shared with 7db69e12ed (SRF-CONDA-2) or 499da55675 (SRF-RPMBASE-1).
-  SRF-REALPKG-1 changes `tar.go`, which this package leaves alone. SRF-ANSMEM-1 (the generator's memory) and SRF-ANSROLES-1
-  (the readers of role documents, bound keys for two refusals) are in the same format and in other files; SRF-ANSROLES-1
-  should word its refusals as point 3 does. Follow-up, not part of this package: the streaming passes of pub, Terraform,
-  RubyGems and the ClamAV database hold the ratio of an entry; their most used packages are measured, and the rule becomes
-  the reader's for every format if the measurement allows it.
-- **What a user or administrator notices:** community.general in every major, theforeman.foreman and community.network
-  install through a Galaxy remote and can be published to a local repository; community.aws, community.azure and
-  fortinet.fortimanager show their Requires Ansible. A collection whose `meta/runtime.yml` is beyond the new bounds is stored,
-  with a warning and without that one field. An archive of the upstream that crosses a bound of Quader's is shown in the
-  downloads as refused by Quader, not as an error of the upstream, and is not tried again. Nothing to set.
-- **For the owner:** none. One line for the release notes: community.general, the most used collection, could not be served or
-  published in any major and now can.
+  - Spec: `architecture.md` R-ARCH-028 (what `ContainedSymlinks` admits and refuses), a Q- block with the tables and the runs,
+    and H-4988 cut down to what remains: outside npm and Ansible a link whose target passes through another link is admitted
+    and may point out of the package once it is made on a disk; nothing is written through it. `formats/pub.md` R-PUB-004,
+    R-PUB-016, the client's row on `extractTarGz`, the security note "An archive extracts safely", a Q- block and a note at
+    Q-PUB-41 and Q-PUB-44. `formats/conda.md` R-CONDA-004 and H-4051 (a `.conda` has the gap too, through its pkg member; the
+    reader is called today, not "dormant"). One clause each in `formats/pypi.md` R-PYPI-005, `hex.md` R-HEX-005, `helm.md`
+    R-HELM-005, `conan.md` R-CONAN-012 and `ansible.md` (R-ANS-031 for roles, a note at Q-ANS-91).
+  - Security: `docs/security/remote-repositories.md` (the row of what a fill inspects and refuses), `docs/security/ansible.md`
+    where it states the link rules.
+  - Developer: `formats.md` (the row of `tar.go` and the readers' table), `test-cost.md` (the new rows and the measurement).
+  - Manual: `formats/pub.md` (the row of `pub_invalid_archive`, one sentence on the remote), `formats/conda.md`, `hex.md` and
+    `conan.md` where they list refusals; `reference/error-codes.md` through the catalogue if a sentence changes.
+  - The pages and tests state Quader's rule only: they name no client and no client version, and give no archive beyond the
+    rule's own cases.
+- **Depends on / collides with:** after `2987f2888a` (SRF-ARCHIVE-1, built, not on `main`): the same function `admit`, where it
+  adds the reserved-name check, and the gap this package rewrites. SRF-REALPKG-1 (decided) changes `admit`, `Next` and `finish`
+  of the same file and R-PUB-004's text: whoever lands second rebases. SRF-ANSBOUNDS-1 changes Ansible's `NewTarGz` line, which
+  this package does not touch. No hunk shared with SRF-CONDA-2 (`7db69e12ed`) or SRF-RPMBASE-1 (`499da55675`), which change
+  neither the tar reader nor `pub/archive`, `pub/fill.go` or `conan/archive`. `main` moved to `b3291c6718` while this was
+  decided (the former branch `landing-sr` landed); of the files named here it changed none, and `internal/proxy/failure.go`,
+  which it did change, is touched only if the builder gives the pub refusal a class of its own. The branch `landing-sr` as it
+  stands now carries SRF-CONDA-2 and SRF-RPMBASE-1 again and none of these files. SRL-HELMFILL-1 later brings the rule to a Helm
+  remote's fill.
+- **What a user or administrator notices:** an upload of an archive with a file below one of its links is refused with a
+  sentence that names the entry and the link, in every format whose archives may hold links. A pub remote answers `502` for
+  such an archive of its upstream and stores nothing. No real package is known to be refused. Nothing to set.
+- **For the owner:** none.
+
+### SRF-TARGLOBAL-1: A role from Ansible Galaxy can be installed through a remote, and an archive whose global header would make an installer unpack other files than Quader checked is refused
+
+- **Findings:** none of the report; reported by the builder of SRF-ANSBOUNDS-1 (`69f422abb2`) as the gap H-4996 of
+  `docs/security/ansible-remote.md` ("`git archive` writes a PAX global header with the commit first, and the reader refuses an
+  entry of that type, so `ansible-galaxy role install` through a remote of the public Galaxy fails with `upstream_failed`"),
+  with a second part: the reader's option that would admit that header, `GlobalHeaders`, passes over the header's records, and
+  an unpacker that applies a global header's records to the entries after it, as POSIX describes, then reads another archive
+  than Quader does. The find holds, and the place of the header matters as much as its records.
+- **Size:** S: one rule in the shared tar reader (about 25 lines in place of a loop of 5), one option on the role check, the
+  test upstream's role generator, unit tests of archives below 2 KiB, the pages that describe the option. No migration, no
+  setting, no screen. Priority high: no role of the public Galaxy can be installed through a remote today.
+- **What is built:**
+  1. **The rule.** A reader made with `untrusted.GlobalHeaders` passes over one PAX global header (type `g`), and only in the
+     form `git archive` writes it:
+     - it is the first header of the archive: nothing stands before it, also no local extension header (PAX type `x`, a GNU long
+       name or long link);
+     - its records are exactly one, named `comment`, whatever its value;
+     - its records are at most one block (512 bytes).
+
+     It counts against `Limits.Entries` and is never handed out, as today.
+  2. **Refused, with the option set:** a global header with any other record beside or in place of `comment` (`path`,
+     `linkpath`, `size`, `mtime`, `uid`, `gid`, `uname`, `gname`, `atime`, `ctime`, `hdrcharset`, `GNU.sparse.*`, a vendor's own
+     key), one without a record, a second global header, a global header after an entry, one behind a local extension header,
+     and one whose records are larger than one block. The sentence names the record, or says that the header is not the first of
+     the archive. Without the option every global header stays refused as an entry of an unsupported type.
+  3. **How "first" is checked.** Quader's reader gets a global header from the tar reader below it without a local extension
+     header that stood before it, so "no entry seen yet" does not show the place. The reader checks the inflated bytes consumed
+     when the header is returned: at most 1,024, the header's block and one block of records. With exactly one record `comment`
+     the records are at least 12 bytes, so a block before the header pushes the count past 1,024. Both parts are needed
+     together: the count is exact only when the header holds a record [run]. The builder may check the place another way that is
+     as exact (the type of the archive's first block, read before the tar reader); the cases under Tests decide.
+  4. **Roles take the option.** `checkRoleArchive` adds `untrusted.GlobalHeaders()`. Nothing else of the role check changes:
+     links that stay in the role's directory, the bounds, the ratio of the archive.
+  5. **PyPI and Terraform get the rule without a change of their own.** The source distribution reader (`readTar`), the check of
+     an HTTPS module archive (`readRemoteArchive`) and the rewrite of GitHub's archive (`repackModule`) set the option already;
+     their comments say what it admits. What a refused archive costs stays what it is for every archive these readers refuse: a
+     role and a module of a remote answer `502` and nothing is stored; a PyPI upload answers `400 invalid_distribution`; a PyPI
+     remote stores the file as its upstream sent it, without its facts (R-PYPI-005). An uploaded Terraform module, npm and every
+     other format keep refusing every global header.
+  6. **The test upstream writes a role archive as GitHub does.** `ansiblegen.Role` writes the global header with a commit in its
+     comment first, as the Terraform test upstream does already. The integration case compares the served bytes with the
+     generator's, and the end-to-end case installs the test upstream's role with the real client, so both read the form GitHub
+     serves without a new case.
+  7. **The gaps.** The gap SRF-ANSBOUNDS-1 recorded for roles is removed with every link to it. What this package leaves open is
+     recorded as an H- gap where the shared reader's gaps stand (`docs/spec/architecture.md`), with a line in `open.md`, unless
+     its own package has landed first: two local extension headers before one entry, without any global header, are read
+     differently by Quader's reader and by other unpackers.
+- **Decisions** (the development agent's: a Q- block on `architecture.md` for the rule, which narrows what Q-TF-65 called
+  "passes over a global header"; a Q- block on `formats/ansible.md` that roles take the option; a note at Q-TF-65):
+
+  *Which global header the option admits*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) One header, first in the archive, the one record `comment`, at most one block; everything else refused (**chosen**) | every real global header measured has this form: 111 of 111 role archives and 7 of 7 module archives of three forges [pre-assessment], 24 of 24 role archives fetched again [run]; every unpacker and client run reads such an archive as Quader does [run]; it closes both ways the readers differ, the records and the place; the size bound falls out of the place check, no number of its own | refuses a global `mtime`, which changes no name and which `git archive` writes only for a commit dated after the year 2242 [pre-assessment, from git's source]; refuses a global header without records, which every reader ignores |
+  | (b) Any record but `comment` refused, at any place, any number of headers (the reporting builder's recommendation) | the smallest change | does not reach its aim: a `comment`-only global header behind a local extension header is read with another name by the unpackers that apply the local header, and a client then installs a file Quader did not check [run]; no real archive needs the freedom |
+  | (c) Also admit records that change no name, size or link (`mtime`, the owner fields) | admits the far-future `git archive` | a list to keep true for every unpacker (`hdrcharset` changes how names are decoded, an owner applies when root unpacks); no real archive holds one |
+  | (d) Hold the comment's value to what git writes (40 or 64 hex digits) | the narrowest rule | protects nothing: no reader acts on the value, and every reader run takes a record by its length; refuses a forge that writes another comment; the Terraform test upstream and the existing test write other values |
+  | (e) Leave the option as it is and let roles set it | one line | Quader's check and a client that applies the records then read two archives, also for roles [run]; a gap in a feature's own new behaviour is closed before the feature lands (rules.md, hard rule 10) |
+
+  *For which readers the rule holds*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) The option has one rule, for every reader that sets it: roles, PyPI source distributions, Terraform's HTTPS archives and its rewrite of GitHub's (**chosen**) | one rule in one place; PyPI has the disagreement today with a client that applies the records [run] and loses no real file: no source distribution carries a global header, 0 of 618 [pre-assessment] and 0 of 85 fetched again [run]; Terraform loses none of the 7 module archives; a decision at one format holds for every format (the owner, 2026-11-19) | for Terraform's HTTPS check it closes nothing a client shows today, since its client reads as Quader does [run], and an archive some tool wrote with another global record would be refused: none was measured |
+  | (b) A second, strict option for roles alone | no other format's rule changes; the smallest gate | two options for one header, the loose one without a real archive that needs it; the disagreement of the PyPI reader with its client stays and needs a gap of its own |
+  | (c) Strict for roles and PyPI, loose for Terraform | each format exactly its client's reading | two rules for one header; not every Terraform client was run; the freedom is used by no measured archive |
+  | (d) Rewrite the role archive as it arrives, as the Terraform remote does for GitHub's | check and client read the same whatever the headers say, also for the neighbouring case | much larger: a role holds links and modes that the rewrite would have to carry; helps roles only; PyPI cannot do it, its index names each file's digest |
+  | (e) Take the option away from PyPI | no source distribution measured carries a global header | refuses a file every client installs and every reader reads alike, for no gain once the rule is strict |
+
+  **Chosen:** (a) and (a).
+
+  **Why:** Features come first (rules.md, hard rule 10): roles through a remote of the public Galaxy do not work at all, and the
+  one header in the way has, in every real archive measured, a form that every unpacker reads alike. The reader exists so that
+  Quader and a client read one archive (R-ARCH-028: "archive entries that two readers could resolve differently" are refused),
+  and Q-NPM-18 had already named this header as such a case ("a global PAX header changes later entries in some readers").
+  Q-TF-65 opened the header for `git archive`, "the commit in its comment", and decided nothing about its records or its place:
+  the option was built wider than the case it was decided for. Narrowing it to that case costs no real package and makes the
+  option safe to give to roles, whose client applies a global header's records. The place belongs to the rule because Quader's
+  reader does not see a local extension header that stands before a global one, so a check of the records alone leaves the same
+  disagreement open. The rule goes to every reader that sets the option because a looser second option would have no archive
+  that needs it, and PyPI has the disagreement today. Q-TF-65's declined option (b), the header in every reader, stays declined:
+  a format asks for it. In a PyPI remote the rule does not keep such a file from a client; it keeps Quader from stating facts of
+  an archive it reads otherwise than the client, and a source distribution runs its publisher's code at the install anyway.
+  `mtime` and a header without records are not admitted because no real archive has them and the place check is exact only with
+  one record; the block is revisited if a real archive is refused. No decision of the owner is changed.
+
+  **Checked in the code by the decider** (the landing tip `7eb5b8a543`, which became `main` while this was decided; `69f422abb2`
+  for the role check; runs on 2026-12-24 in a scratch copy of `69f422abb2`, nothing written to the checkout):
+  - `GlobalHeaders` (`internal/formats/untrusted/tar.go:87-90`) and the loop in `Next` (`:198`): while the entry is of type `g`
+    the reader counts it and reads on. It never looks at `PAXRecords`, and it takes the header at any place and any number of
+    times up to `Limits.Entries`. Without the option `admit` refuses the type.
+  - The tar reader below Quader's (`archive/tar`, read in its source): a header of type `g` is handed out at once with its
+    records, which are applied to no later entry, and a local extension header read before it is not kept.
+  - Three readers set the option: `internal/formats/pypi/dist/metadata.go:154` (`readTar`, since `c13b1ea556`, the format's
+    first upload, one day after the option came with `499a8205aa`; no sentence of the PyPI pages names it),
+    `internal/formats/terraform/remote_modules.go:640` (the HTTPS archive, stored as served) and `module_repack.go:80`
+    (GitHub's, written anew without the header). `checkRoleArchive` (`internal/formats/ansible/remote_fill.go:257`, its reader
+    at `:260`, in `69f422abb2`) does not. `InspectFill` of PyPI's remote returns no inspection for a file its reader refuses,
+    and the file is stored (`remote_fill.go:35-46`). `moduledoc.FromTarGz` reads without the option, but only archives of a
+    local repository (`formatdata/terraform/reindex.go`), which hold no global header.
+  - By run, real archives (fetched once from their public hosts, deleted afterwards): the newest version of the 24 most
+    downloaded roles of the Galaxy's ranking each starts with one global header of 52 bytes of records, `comment` only, and
+    holds no local extension header; `checkRoleArchive` as built in `69f422abb2` accepts 0 of 24, with the option as it is today
+    24, with the rule 24. The newest source distribution (below 1.5 MB) of 85 well-known PyPI projects: none carries a global
+    header, 64 carry local `x` headers (`mtime`), none two extension headers before one entry; the PyPI reader reads 85 of 85
+    with and without the rule.
+  - By run, 21 crafted archives of at most 2 KiB through Quader's reader and four other unpackers. `comment` first, with 40 and
+    with 64 hex digits, is read alike by all. Quader's reader applies no record of a global header. An unpacker that applies
+    them reads: with `path` or `GNU.sparse.name` another name for every later entry, with `size` another size, with `linkpath`
+    another link target; `mtime`, `uid`, `uname` and `hdrcharset` changed no name and no size in the runs. A `comment`-only
+    global header behind a local extension header: the other unpackers apply the local header, Quader's reader does not.
+  - By run, four clients, each from local files without network: for `comment` first every one installs what Quader read. For
+    another record, and for a `comment`-only header behind a local extension header, the Ansible client and one PyPI installer
+    install a file under another name or with another size than Quader checked; a second PyPI installer and the Terraform client
+    read as Quader does. So PyPI has the disagreement today, and Terraform has none.
+  - By run, a prototype of the rule in the scratch copy (`Next`, 25 lines), with the option set for roles: of the 21 crafted
+    archives it reads the three that every reader reads alike (no global header; `comment` first with 40 and with 64 digits) and
+    the two local headers in a row, which no rule of this package reaches; it refuses the others naming the record or the place.
+    The unit tests of `untrusted`, `ansible` and its sub-packages, `pypi`, `pypi/dist`, `terraform`, the three formats' data
+    packages and both test upstreams pass.
+  - Where the pre-assessment was wrong or is changed: (1) the place check of its prototype was not exact for a global header
+    without records [run]; the rule is therefore "exactly one record, `comment`". (2) It compared names only; a global `size`
+    and `linkpath` are applied too by the unpackers that apply `path`. (3) The neighbouring case of two local headers in a row
+    was run by it through listings only; by the decider's run with the clients it holds for roles and source distributions, and
+    it is not closed here. (4) The decision's home is the shared reader's page with a note at Q-TF-65, not the Ansible and
+    Terraform pages alone. (5) One Terraform row is added to the tests, since that format's rule changes too. Confirmed of it by
+    the decider's own runs: the form of every real global header, no global header in source distributions, the four points of
+    the find.
+  - Not checked by the decider: the pre-assessment's counts (111 roles, 618 source distributions, 7 module archives; the 24 and
+    85 fetched again agree); `git archive`'s `mtime` record and a SHA-256 repository's 64 digits (read in the pre-assessment; a
+    header of 76 bytes of records was run); a second Terraform client; an install through a running Quader; the integration
+    areas and the end-to-end leg; collections with two local headers; extraction with the command-line unpackers (listings
+    only).
+- **Where:**
+  - `internal/formats/untrusted/tar.go`: `Next` (the loop over global headers becomes the one check, in front of the
+    `StopBefore` test as today), a small method for the rule, the comments of `GlobalHeaders` and of `TarReader`.
+  - `internal/formats/ansible/remote_fill.go`: `checkRoleArchive` (the option, its comment).
+  - `internal/formats/pypi/dist/metadata.go` (`readTar`), `internal/formats/terraform/remote_modules.go` (`readRemoteArchive`)
+    and `module_repack.go` (`repackModule`): comments only.
+  - `test/ansiblestub/ansiblegen/ansiblegen.go` (`Role`): the global header first.
+  - No change in `internal/malware/unpack` (it passes the type over and reads names as Quader's reader does) and none in npm's
+    own reader.
+- **Tests:** unit only, archives below 2 KiB built in the test, milliseconds each, well under a second for all; they run in
+  `make test` and add nothing to an integration or client leg. The archives with a local extension header are written block by
+  block, since the tar writer of the standard library writes none by hand.
+  - `untrusted` (`tar_global_test.go`): read with the option: `comment` first with 40 hex digits, with 64, and with the short
+    value of today's test; the header counts against the entries (today's case). Refused with the option, each with its
+    sentence: `comment` beside `mtime`; `path`, `linkpath`, `size`, `GNU.sparse.name` and `uid` alone; no record; two global
+    headers in a row; a global header after an entry; a local `x` header before it; a GNU long name before it; a local extension
+    header without content before a global header without records; a comment of 600 bytes. Without the option: refused as today.
+  - `ansible`: `checkRoleArchive` reads an archive as `git archive` writes it, with a link inside; one whose global header holds
+    `path` is `upstream_failed` and names the record. `ansiblegen`: the first header of a role archive is the global header with
+    the commit.
+  - `pypi/dist` (`TestR_PYPI_005_TheMetadataIsReadFromTheDistribution`, `TestR_PYPI_005_ArchivesTheReaderRefuses`): one row
+    each, `comment` first is read and another record is `invalid_distribution`.
+  - `terraform`: the forge's archive of today's test stays; one row, an HTTPS archive whose global header holds `path` is
+    refused with `502`.
+  - No new integration case and no client case: the changed generator puts the header into the existing `ansibleremote` case and
+    the existing end-to-end role install, at two blocks per archive. A format added later costs nothing; one that sets the
+    option adds one row to its own reader's table.
+- **What the builder proves with the real tool:** on a development instance, with `ansible-galaxy` of a current ansible-core:
+  (1) `ansible-galaxy role install` of the five most used roles (`geerlingguy.docker`, `geerlingguy.java`, `datadog.datadog`,
+  `geerlingguy.nginx`, `geerlingguy.pip`) through a remote of the public Galaxy: installed, the download shows no failure, a
+  second install costs the upstream no request. (2) Once, not a test: `checkRoleArchive` with the option over the newest version
+  of the 100 most downloaded roles; expected is none refused for its global header; the count goes into the decision block, and
+  a real archive the rule refuses is reported before the landing, not landed. (3) As before, because their reader's rule
+  changed: `pip install` of a source distribution through a PyPI remote and `twine upload` of one to a local repository;
+  `terraform init` of a module whose source is a GitHub repository through a Terraform remote.
+- **Gate:** `ansibleremote`, `ansiblevirtual`, `pypilocal`, `pypiremote`, `terraformremote`, `conventions`
+- **Docs:**
+  - Spec: `architecture.md` R-ARCH-028 (the sentence on `NewTarGz`: a PAX global header only where a format asks for it and only
+    in the one form) and a Q- block with the two tables and the measured numbers; `formats/ansible.md` R-ANS-020 (the bullet
+    "Archive": the header GitHub writes first is passed over, by the shared rule) and a Q- block that roles take the option;
+    `formats/terraform.md` Q-TF-65 (a note: what the option admits is now the shared block's) and R-TF-017 (the sentence on the
+    HTTPS archive's check); `formats/pypi.md` R-PYPI-005 (one sentence: a source distribution may start with the header of `git
+    archive`; the option is undocumented there today); the rows in `decisions.md`.
+  - Security: `ansible-remote.md`, the gap for the refused role archives removed, and its entry in `docs/security/README.md`;
+    `terraform.md` (the sentence "passes over only the PAX global header of `git archive`": first, `comment` only). The H- gap
+    of point 7 on `docs/spec/architecture.md`.
+  - Developer: `formats.md` (the option in the row of `tar.go`, the row "Entry types" of the readers' table),
+    `ansible-remote.md` (the row of `remote_fill.go`: the shape of a role archive; the generator's row), `terraform.md` (the
+    rows that name the header), `test-cost.md` (the new rows).
+  - Manual: `formats/ansible-collections.md` describes `ansible-galaxy role install geerlingguy.pip` through a remote as
+    working; it becomes true, and no sentence has to change unless it names the refusal.
+  - The pages and the tests state Quader's rule and name the records it refuses; they name no client's or library's version and
+    give no archive beyond the rule's own cases.
+- **Depends on / collides with:** `main` is `7eb5b8a543` since the landing of 2026-12-24. After SRF-ANSBOUNDS-1 (`69f422abb2`):
+  it changes the same line of `checkRoleArchive` and the bullet "Archive" of R-ANS-020, and it creates the gap this package
+  removes. After SRF-TARLINK-1: it changes `admit` and the comment of `ContainedSymlinks` in the same file, no hunk of `Next`.
+  Before SRF-REALPKG-1, which is larger and changes `finish`, `Next`, `admit`, `Read` and `Stream`: this package's hunk in
+  `Next` is the loop in front of the `StopBefore` test, and SRF-REALPKG-1 is built on top of it; if SRF-REALPKG-1 is already in
+  work, the two are built side by side and the second to land resolves that one hunk. There is no conflict of meaning: a global
+  header is never handed out and never a twin. SRF-ANSROLES-1 is in the same format and in other files. The neighbouring find
+  (two local extension headers before one entry) is a package of its own after this one: it concerns every caller of `NewTarGz`,
+  needs the real packages of each format measured, and needs the order of the header blocks, which the tar reader below Quader's
+  does not hand out; if it builds a guard over the header blocks, the place check of this package moves into it.
+- **What a user or administrator notices:** `ansible-galaxy role install` through a remote of Ansible Galaxy works; today every
+  role fails with `upstream_failed`. Nothing to set. An archive whose global header is not of the one admitted form is refused
+  with a sentence that names the record or the place: a role and a Terraform module of a remote answer `502` and nothing is
+  stored, a PyPI upload answers `400 invalid_distribution`, and a PyPI remote stores such a file without its facts. No real
+  package is known to be refused.
+- **For the owner:** none to decide. One line for the release notes: roles of Ansible Galaxy can be installed through a remote.
 
 ### SRF-CONDAZSTD-1: Conda packages written by older build tools, a large part of Anaconda's main channel among them, can be cached, uploaded and scanned
 

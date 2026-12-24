@@ -258,6 +258,11 @@ copy's target package and version are not in the key (its `TargetPath` is empty)
 - **Status:** Confirmed. The path from the request to the statement and the drop is traced in the code. That
   PostgreSQL refuses the escape `\u0000` in `jsonb` (SQLSTATE 22P05, class 22) is its documented behaviour;
   no statement was run.
+- **Fixed:** 2026-12-24, by the change "a refused request with a NUL character in its path is recorded in the audit trail"
+  (package SRF-TEXT-2; R-OPS-015, Q-ARCH-1596). An event's details are cleaned after the scrubber: U+0000, bytes that are no
+  UTF-8 and half a surrogate pair become U+FFFD. The journal entry of an event is refused instead, because a restore replays it.
+  Not taken: the shared authorization step still decides on such a coordinate before the handler refuses it. A number outside
+  what `numeric` holds still keeps an event out (SRF-TEXT-3).
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:**
   - `internal/audit/row.go:121` (`object`: checks size and JSON, scrubs secrets, removes no U+0000)
@@ -592,6 +597,11 @@ R-AUTHZ-016 and the note that round 1 of module 10 listed the trash routes' deci
 - **Severity / CWE:** Low / CWE-20, CWE-754 (improper check for exceptional conditions)
 - **Status:** Suspicion. The two writers and what follows a refused write are traced in the code. Not found:
   a producer that puts U+0000 into these texts today; the closed producers are listed below.
+- **Fixed:** 2026-12-24, by the change "a job whose error or result holds a NUL character ends with it recorded instead of
+  running until its lease is over" (package SRF-TEXT-2; R-ARCH-028, Q-ARCH-1596). A job's error, result and checkpoint and the
+  list of downloads are cleaned before the statement. The builder found no producer that puts such text there today. A refused
+  batch of downloads is still queued again as a whole. What stays: a job's arguments are not cleaned when it is queued
+  (SRF-TEXT-3).
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:**
   - `internal/jobs/worker.go:646` (`settle`), `:703` (the error body: `truncate(jobDetail(err), 2000)`),
