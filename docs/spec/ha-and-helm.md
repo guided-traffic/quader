@@ -363,8 +363,8 @@ The chart wires TLS through Quader's listeners and the platform's connections. `
   call no pod of Quader.
 - **Issued by the chart** ([Q-HA-347](#q-ha-347--tlscertmanager-issues-a-certificate-per-kind-tlsexistingsecrets-names-a-secret-per-kind-instead)).
   With `tls.certManager.issuerRef.name` the chart renders a cert-manager `Certificate` per kind, `<fullname>-tls-<kind>`, into the Secret of the
-  same name: the two names and the names of `tls.certManager.extraDnsNames` and `extraIpAddresses`, the usages above (and `key
-  encipherment` for an RSA key), `duration`, `renewBefore` and the private key of `tls.certManager`, with `rotationPolicy: Always`,
+  same name: the two names and the names of `tls.certManager.extraDnsNames` and `extraIpAddresses`, the usages above,
+  `duration` and `renewBefore`, and an ECDSA key of `tls.certManager.privateKey.size` (256 or 384) with `rotationPolicy: Always`,
   issued by `tls.certManager.issuerRef` (`kind` `ClusterIssuer` or `Issuer`, `group` `cert-manager.io`). Without an issuer, `tls.existingSecrets.<kind>`
   names an existing Secret per kind, which the chart never creates. The render fails while `tls.enabled` with neither
   `tls.certManager.issuerRef.name` nor a Secret for every kind the chart renders, with both, or with one Secret named for two kinds, and names
@@ -5442,9 +5442,8 @@ tls:
       group: cert-manager.io
     duration: 2160h                     # 90 days
     renewBefore: 720h                   # 30 days
-    privateKey:
-      algorithm: ECDSA                  # ECDSA | RSA; rotationPolicy is Always: a renewal changes the key too
-      size: 256                         # ECDSA: 256 | 384; RSA: 2048 | 3072 | 4096
+    privateKey:                         # always ECDSA, and a renewal changes the key too; for an issuer that signs RSA requests only, bring the pairs in existingSecrets
+      size: 256                         # 256 | 384
     extraDnsNames: []                   # names every pair carries besides its kind's, for a client that reaches a pod by port-forward; no check of the chart relies on them; example: [localhost]
     extraIpAddresses: []                # example: [127.0.0.1]
   minVersion: "1.2"                     # "1.2" | "1.3" (server.tls.min_version)
@@ -12984,6 +12983,17 @@ a name no check relies on. The names of the values follow the Bastion's chart (`
 rule does not exist. The
 development agent would revisit this when an operator needs a key the Certificate template does not offer (a subject, a CA bundle of
 trust-manager for the links).
+
+**Amended on 2026-12-24 by the development agent** (SRL-CHARTKEYS-1; it stands until the owner objects): the key's algorithm is no value.
+A later change had added RSA from 2048 bits to `tls.certManager.privateKey`, with sizes the schema did not hold to the algorithm.
+
+| Option | For | Against |
+|---|---|---|
+| The chart asks for ECDSA only, 256 or 384 bits; another pair comes through `tls.existingSecrets` (chosen) | No client of a listener needs an RSA certificate; the other charts ask for ECDSA already; one value and one unchecked pair fewer | With an issuer that signs RSA requests only, the operator brings the pairs |
+| RSA from 3072 bits | Such an issuer keeps working | RSA by Quader's own offer |
+| Leave it and name it an exception | No work | Two paths for a choice nobody is known to use |
+
+Ed25519 is not offered. The signing identity's key ([Q-SIG-428](signatures.md#q-sig-428--the-charts-certificate-asks-for-the-key-type-of-its-values-ecdsa-256-by-default)) is a choice of its own.
 
 **Applied in the spec:** R-HA-031, R-HA-063, R-HA-065; [endpoints.md](endpoints.md) R-EP-008.
 

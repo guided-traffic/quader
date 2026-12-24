@@ -615,8 +615,8 @@ Every kind of pod (api, packages, worker, vuln-scanner-grype or vuln-scanner-tri
 | `tls.certManager.issuerRef.group` | `cert-manager.io` |
 | `tls.certManager.duration` | `2160h`; 90 days |
 | `tls.certManager.renewBefore` | `720h`; 30 days |
-| `tls.certManager.privateKey.algorithm` | `ECDSA`; ECDSA \| RSA; rotationPolicy is Always: a renewal changes the key too |
-| `tls.certManager.privateKey.size` | `256`; ECDSA: 256 \| 384; RSA: 2048 \| 3072 \| 4096 |
+| `tls.certManager.privateKey` | always ECDSA, and a renewal changes the key too; for an issuer that signs RSA requests only, bring the pairs in existingSecrets |
+| `tls.certManager.privateKey.size` | `256`; 256 \| 384 |
 | `tls.certManager.extraDnsNames` | `[]`; names every pair carries besides its kind's, for a client that reaches a pod by port-forward; no check of the chart relies on them; example: \[localhost\] |
 | `tls.certManager.extraIpAddresses` | `[]`; example: \[127.0.0.1\] |
 | `tls.minVersion` | `"1.2"`; "1.2" \| "1.3" (server.tls.min\_version) |

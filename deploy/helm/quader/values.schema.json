@@ -5154,22 +5154,13 @@
             "privateKey": {
               "type": "object",
               "additionalProperties": false,
+              "description": "the keys of the pairs are ECDSA (ha-and-helm.md Q-HA-347); a pair of another key comes through tls.existingSecrets",
               "properties": {
-                "algorithm": {
-                  "type": "string",
-                  "enum": [
-                    "ECDSA",
-                    "RSA"
-                  ]
-                },
                 "size": {
                   "type": "integer",
                   "enum": [
                     256,
-                    384,
-                    2048,
-                    3072,
-                    4096
+                    384
                   ]
                 }
               }

@@ -714,9 +714,8 @@ tls:
       group: cert-manager.io
     duration: 2160h                     # 90 days
     renewBefore: 720h                   # 30 days
-    privateKey:
-      algorithm: ECDSA                  # ECDSA | RSA; rotationPolicy is Always: a renewal changes the key too
-      size: 256                         # ECDSA: 256 | 384; RSA: 2048 | 3072 | 4096
+    privateKey:                         # always ECDSA, and a renewal changes the key too; for an issuer that signs RSA requests only, bring the pairs in existingSecrets
+      size: 256                         # 256 | 384
     extraDnsNames: []                   # names every pair carries besides its kind's, for a client that reaches a pod by port-forward; no check of the chart relies on them; example: [localhost]
     extraIpAddresses: []                # example: [127.0.0.1]
   minVersion: "1.2"                     # "1.2" | "1.3" (server.tls.min_version)

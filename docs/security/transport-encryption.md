@@ -151,7 +151,7 @@ Every kind of pod has a pair and a name of its own ([R-HA-063](../spec/ha-and-he
 |---|---|---|
 | `tls.enabled` | `true` | renders the TLS wiring; with `true` and neither `tls.certManager.issuerRef.name` nor `tls.existingSecrets` the render fails |
 | `tls.certManager.issuerRef` (`kind`, `name`, `group`) | `ClusterIssuer`, `""`, `cert-manager.io` | renders a cert-manager `Certificate` `<fullname>-tls-<kind>` per kind (`api`, `packages`, `worker`, `scanner`) with the names `<fullname>-<kind>.<namespace>.svc` and `<fullname>-ops.<namespace>.svc`, `server auth`, and `client auth` for `worker` and `scanner` ([certificates.yaml](../../deploy/helm/quader/templates/certificates.yaml)) |
-| `tls.certManager.duration`, `renewBefore`, `privateKey`, `extraDnsNames`, `extraIpAddresses` | `2160h`, `720h`, ECDSA 256, `[]`, `[]` | the Certificates' lifetime and key (`rotationPolicy: Always`), and names every pair carries besides its own, which no check relies on |
+| `tls.certManager.duration`, `renewBefore`, `privateKey.size`, `extraDnsNames`, `extraIpAddresses` | `2160h`, `720h`, `256`, `[]`, `[]` | the Certificates' lifetime and the size of their key (256 or 384; always ECDSA, `rotationPolicy: Always`; a pair with an RSA key can only be brought, in `tls.existingSecrets`), and names every pair carries besides its own, which no check relies on |
 | `tls.existingSecrets.<kind>` | `""` | an existing Secret per kind instead of the issuer; refused together with the issuer and when two kinds name one Secret |
 | `tls.minVersion`, `tls.reloadInterval` | `"1.2"`, `10s` | `server.tls.min_version` and `reload_interval` |
 | `tls.clientCA.secretName` | `""` | when set, `server.tls.client_ca_file` and `client_auth` (`require` by default) |

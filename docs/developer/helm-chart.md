@@ -318,7 +318,7 @@ carries its own `tls` block.
 | `tls.enabled` | `true` | `false` renders no TLS wiring: HTTP probes, no `appProtocol`, no mount, no Certificate, no `server.tls` (plain HTTP inside the cluster, H-38) |
 | `tls.certManager.issuerRef.kind`, `.name`, `.group` | `ClusterIssuer`, `""`, `cert-manager.io` | the issuer of the Certificates; `name` is required while enabled unless `existingSecrets` names the pairs |
 | `tls.certManager.duration`, `.renewBefore` | `2160h`, `720h` | the Certificates' lifetime |
-| `tls.certManager.privateKey.algorithm`, `.size` | `ECDSA`, `256` | the key; `rotationPolicy: Always`; RSA adds the usage `key encipherment` |
+| `tls.certManager.privateKey.size` | `256` | the size of the key, 256 or 384; the key is always ECDSA, with `rotationPolicy: Always` |
 | `tls.certManager.extraDnsNames`, `.extraIpAddresses` | `[]`, `[]` | names every pair carries besides its own (the local profile: `localhost`, `127.0.0.1` for port-forwarded tests); no check relies on them |
 | `tls.existingSecrets.api`, `.packages`, `.worker`, `.vuln-scanner-grype`, `.vuln-scanner-trivy`, `.malware-scanner-clamav`, `.malware-updater-freshclam` | `""` | a Secret per kind with `tls.crt`, `tls.key`, `ca.crt`; refused together with the issuer, when a rendered kind has none, and when two kinds name one Secret |
 | `tls.minVersion` | `"1.2"` | `server.tls.min_version` (and `ops_tls` when rendered) |

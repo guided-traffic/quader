@@ -168,19 +168,22 @@ func TestTLS(t *testing.T) {
 				t.Errorf("%s carries IP addresses without extraIpAddresses", name)
 			}
 		}
-		_, rsa := render(t, required(), "tls.certManager.privateKey.algorithm=RSA", "tls.certManager.privateKey.size=3072",
+		_, larger := render(t, required(), "tls.certManager.privateKey.size=384",
 			"tls.certManager.extraDnsNames[0]=localhost", "tls.certManager.extraIpAddresses[0]=127.0.0.1", "config.vulnerabilities.images.enabled=false",
 			"config.malware.enabled=false")
-		c := ofKind(rsa, "Certificate")
+		c := ofKind(larger, "Certificate")
 		if len(c) != 3 {
 			t.Fatalf("%d Certificates with both scannings off, want three: no scanner", len(c))
 		}
-		if toStr(at(c[0], "spec", "usages")) != "- digital signature\n- key encipherment\n- server auth\n" ||
+		if toStr(at(c[0], "spec", "usages")) != "- digital signature\n- server auth\n" ||
+			toStr(at(c[0], "spec", "privateKey")) != "algorithm: ECDSA\nrotationPolicy: Always\nsize: 384\n" ||
 			toStr(at(c[0], "spec", "dnsNames")) != "- quader-api.default.svc\n- quader-ops.default.svc\n- localhost\n" ||
 			toStr(at(c[0], "spec", "ipAddresses")) != "- 127.0.0.1\n" {
-			t.Errorf("an RSA pair with extra names = %v", at(c[0], "spec"))
+			t.Errorf("a pair of 384 bits with extra names = %v", at(c[0], "spec"))
 		}
-		renderFails(t, required(), []string{"tls.certManager.privateKey.algorithm=DSA"}, "algorithm")
+		// The key is ECDSA whatever the values say: the choice of an algorithm is no value (Q-HA-347).
+		renderFails(t, required(), []string{"tls.certManager.privateKey.algorithm=RSA"}, "/tls/certManager/privateKey", "algorithm")
+		renderFails(t, required(), []string{"tls.certManager.privateKey.size=2048"}, "/tls/certManager/privateKey/size")
 	})
 
 	t.Run("R-HA-063 without an issuer every kind names a Secret of its own; neither, both or one Secret for two kinds fail", func(t *testing.T) {
