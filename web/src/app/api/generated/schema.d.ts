@@ -5998,7 +5998,8 @@ export interface paths {
          *     the format decides claims and package ownership for the caller. In the transaction each unit runs in a savepoint: a target
          *     item that holds the same bytes counts as `unchanged`, other bytes are `exists` unless `overwrite`, a folder where a file
          *     would go is `type_conflict`. `dryRun` runs the same transaction and rolls it back. Above `storage.delete.max_sync_items`
-         *     items the copy runs as the job `items-copy` (`202`). The audit records `artifact.copied` per file.
+         *     items the copy runs as the job `items-copy` (`202`); the same request by the same caller while it runs answers with that job,
+         *     any other request is a job of its own (Q-STOR-867). The audit records `artifact.copied` per file.
          */
         post: operations["copyContent"];
         delete?: never;
@@ -6609,7 +6610,8 @@ export interface paths {
          * @description Removes entries from the trash can for good (storage.md R-STOR-023): one deletion (`operationId`), entries by `ids`, or one
          *     repository's entries at a path and below it. What a request names is widened to whole units (Q-STOR-767): the files of one
          *     deletion that belong to one package, or one file of no package. Every file needs `delete` or `manage` on its path; one refused
-         *     answers `403` and nothing is removed. A format's version tombstones stay, so a version number stays reserved (R-STOR-022).
+         *     answers `403` and nothing is removed. An entry in a repository the caller cannot see is left out as an unknown id is, and a
+         *     request that names nothing else is the `404` of an unknown one (Q-STOR-868). A format's version tombstones stay, so a version number stays reserved (R-STOR-022).
          *     The audit records `artifact.purged` per file.
          */
         delete: operations["deleteTrashItems"];
@@ -6632,7 +6634,9 @@ export interface paths {
          * @description Brings entries back where they were (storage.md R-STOR-023, Q-STOR-747): one deletion (`operationId`), entries by `ids`, or
          *     one repository's entries at a path and below it (`source`). What a request names is widened to whole units (Q-STOR-767):
          *     the files of one deletion that belong to one package, an image's tag with its manifest and layers among them, or one file of
-         *     no package. Every file needs `deploy` and `delete` on its path; one refused answers `403` and nothing changes. The include and
+         *     no package. Every file needs `deploy` and `delete` on its path; one refused answers `403` and nothing changes. An entry in a
+         *     repository the caller cannot see is left out as an unknown id is, and a request that names nothing else is the `404` of an
+         *     unknown one (Q-STOR-868). The include and
          *     exclude patterns and the quota of the repository admit each unit, and a unit that gives a local repository whose format holds
          *     claims a package name's first version again passes the shadowing check of R-REPO-048 with the caller as publisher.
          *
@@ -6642,7 +6646,8 @@ export interface paths {
          *     `not_in_trash` when it left the trash can meanwhile, `not_admitted`, `quota_exceeded`, `shadows_remote_package`,
          *     `shadow_check_unavailable`, or a format's own code. The folders a file needs are created. The version row comes back with
          *     its attributes, and the format lifts the version's tombstone. Above `storage.delete.max_sync_items` files the restore runs as
-         *     the job `trash-restore` (`202`), which decides every batch again. The audit records `artifact.restored` per file.
+         *     the job `trash-restore` (`202`), which decides every batch again; the same request by the same caller while it runs answers
+         *     with that job (Q-STOR-867). The audit records `artifact.restored` per file.
          */
         post: operations["restoreTrash"];
         delete?: never;

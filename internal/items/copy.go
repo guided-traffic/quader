@@ -1191,8 +1191,8 @@ const (
 	MoveJobKind = "items-move"
 )
 
-// CopyJobSpec is the registration of both kinds: exclusive per source, path and target, so that the same request queued twice
-// answers with the job that runs.
+// CopyJobSpec is the registration of both kinds: exclusive per request and caller (jobs.RequestKey, Q-STOR-867), so that the same
+// request queued twice answers with the job that runs.
 func CopyJobSpec(h jobs.Handler) jobs.KindSpec {
 	return jobs.KindSpec{Handler: h, DedupMode: jobs.Exclusive}
 }

@@ -136,6 +136,8 @@ but `worker` and `all`, so a `web` replica's instance ID never reaches `job.lock
 
    `Exclusive`: no new job while one with the key is queued or running (Q-STOR-13). `Coalesce`: at most one waiting job while another
    runs; jobs with one key never run together. An enqueue with a mode and no key uses the kind's name. A key on a kind without a mode is an error.
+   A job that does what one request asked takes `jobs.RequestKey(kind, parts...)` over the whole request and its subject, never a text
+   put together from its paths (storage.md Q-STOR-867).
 
 5. Progress is `r.SaveProgress(ctx, done, total, jobs.UnitItems)`. A kind that counts something no `jobs.Unit` names adds the
    constant to [unit.go](../../internal/jobs/unit.go), its code to the enum `JobProgressUnit` of `api/openapi.yaml` and its two words to

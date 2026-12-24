@@ -2677,7 +2677,9 @@ Priority: **MVP** · Covers: ART-034, STOR-002
   `storage.delete.batch_size` items; a crash resumes with the remainder. The job removes only
   items the check saw (Q-STOR-143): one that is deployed into the subtree afterwards stays. A
   subtree that empties between the count and the check queues no job, and a job that names no
-  highest item id or no subject removes nothing (Q-STOR-192).
+  highest item id or no subject removes nothing (Q-STOR-192). The same delete by the same caller is
+  answered with its running job, any other gets a job of its own
+  ([Q-STOR-867](#q-stor-867--a-queued-file-operation-is-one-job-per-request-and-caller)).
 - The job acts for the caller only while a request of that caller would be allowed (Q-STOR-190). Every
   batch decides again, on what the caller holds when the batch begins, `delete` on each item it removes,
   the ownership question above for its files, and every path a storage hook cascades to: the principal
@@ -2959,7 +2961,9 @@ Content-Type: application/json
   ([operations-and-observability.md](operations-and-observability.md) R-OPS-037); a move records no `artifact.deleted`, and its
   `artifact.moved` journals the source's removal ([Q-STOR-801](#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved)).
 - Response `200`: `{"files": 12, "folders": 3, "unchanged": 0, "bytes": 81233920, "messages": [{"level": "error", "path": "tools/widget/2.3/a.bin", "code": "exists", "text": "target exists and overwrite is false"}], "versions": [], "unreadable": 0}`.
-  Above `storage.delete.max_sync_items` items the operation runs as a background job (`202`), whose result is this body.
+  Above `storage.delete.max_sync_items` items the operation runs as a background job (`202`), whose result is this body. The same request
+  by the same caller is answered with its running job; another option, another target or another caller is a job of its own
+  ([Q-STOR-867](#q-stor-867--a-queued-file-operation-is-one-job-per-request-and-caller)).
 - `versions` names each version the operation took or refused, in the order of the request's units: `package`, `version`,
   `targetPackage`, `targetVersion`, `outcome` (`done`, `unchanged` for a version the target held with the same content, `refused` with the
   `code` and `text` of its first error) and `files`, the number of the version's files (its closure's). It is empty where the units are
@@ -3303,8 +3307,9 @@ routes ([trash_api.go](../../internal/api/v1/trash_api.go)) and the job `trash-p
 PyPI, Helm, Go, Maven, Ansible, OCI and Ollama; every
 format's removal and restore the item store journals, and their replay withholds and lifts through the trash can ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can),
 [journal.go](../../internal/items/journal.go)). Tests: unit
-`TestR_STOR_023_ARestoreTakesWholeUnits`, `TestR_STOR_023_ARemovalsFilesAreCutIntoEntriesOnTheLastFileOfEachSlice`; the format contract's
-kit, check 9, replays a removal's entry and its restore for every format (milliseconds a format, no client); integration `TestR_STOR_023_RestoreAndPermanentRemoval` (`files`, about 2.3 s, nine files of at most
+`TestR_STOR_023_ARestoreTakesWholeUnits`, `TestR_STOR_023_ARemovalsFilesAreCutIntoEntriesOnTheLastFileOfEachSlice`,
+`TestR_STOR_023_AQueuedRestoreIsOneJobPerRequestAndCaller`, `TestR_AUTHZ_016_ATrashRequestTellsNothingOfAHiddenRepository`; the format contract's
+kit, check 9, replays a removal's entry and its restore for every format (milliseconds a format, no client); integration `TestR_STOR_023_RestoreAndPermanentRemoval` (`files`, about 2.3 s, eleven files of at most
 five bytes), `TestR_STOR_023_ARestoredNpmVersionIsListedAgain` (`npm`, about 3.5 s with the replica's start, two publishes),
 `TestR_NPM_047_APostRestoreShowsEveryVersionAsTheSourceDid` (`npm`, about 10 s, 14 tarballs of a few hundred bytes) and
 `TestR_STOR_023_ARestoredPackageFileStaysServedAfterABackupsReplay` (`deblocal`, about 2.5 s, one package).
@@ -3313,7 +3318,8 @@ five bytes), `TestR_STOR_023_ARestoredNpmVersionIsListedAgain` (`npm`, about 3.5
 flowchart LR
   R["POST /restorations<br/>operationId, ids or source"] --> U["units: the files of one deletion<br/>of one package, or one file"]
   U --> D{"deploy and delete<br/>on every path?"}
-  D -- no --> F["403, nothing changes"]
+  D -- "no, repository seen" --> F["403, nothing changes"]
+  D -- "no, repository hidden" --> N["left out;<br/>404 when nothing is left"]
   D -- yes --> A["patterns, quota,<br/>shadowing check per unit"]
   A --> T["one transaction, a savepoint per unit:<br/>restored whole, or skipped with a code"]
   A -- "above max_sync_items" --> J["job trash-restore,<br/>every batch decided again"]
@@ -3361,9 +3367,12 @@ flowchart LR
 - Restoring a trash operation restores exactly the items one delete call removed, so a folder
   comes back as it was. The audit records `artifact.restored` per file, and a permanent removal
   `artifact.purged` per file (Q-STOR-748).
-- Denied permissions answer `403`, before anything changes; a selection that names nothing in the trash can answers `404`. Above
-  `storage.delete.max_sync_items` files the restore runs as the job `trash-restore`, which plans the units again and decides every batch on
-  what the subject that asked holds then. A unit that fails with an error that is no refusal does not keep the others in the trash can: the
+- Denied permissions answer `403`, before anything changes; a selection that names nothing in the trash can answers `404`. What lies in a
+  repository the caller cannot see is not in the trash can for it: it is left out of the selection as an unknown id is
+  ([Q-STOR-868](#q-stor-868--what-lies-in-a-repository-the-caller-cannot-see-is-not-in-the-trash-can-for-it)).
+  Above `storage.delete.max_sync_items` files the restore runs as the job `trash-restore`, one per request and caller
+  ([Q-STOR-867](#q-stor-867--a-queued-file-operation-is-one-job-per-request-and-caller)), which plans the units again and decides every
+  batch on what the subject that asked holds then; a caller who sees none of it any more ends the job with that `404`. A unit that fails with an error that is no refusal does not keep the others in the trash can: the
   job restores the rest, fails with that unit's path, and its next attempt tries what is left (Q-STOR-859). `POST /api/v1/trash-can/purge`
   queues the job `trash-purge`, which purges every deletion as the
   expiry's purge does (Q-STOR-760), those whose pause is not over included, and records no per-file event; its result is
@@ -14533,8 +14542,9 @@ and the listing crosses every repository.
 | (b) A deletion listed when one of its items is visible | The spec's word | Every row of the listing reads its items |
 | (c) A refused path skips its unit | A partial restore | A caller learns paths it may not see through the messages |
 
-**Choice:** (a). A repository the caller cannot see is the `404` of a missing one. `POST /api/v1/trash-can/purge` is a system
-administrator's. **Applied in the spec:** R-STOR-022, R-STOR-023; [api-and-ui.md](api-and-ui.md) R-API-027.
+**Choice:** (a). A repository the caller cannot see is the `404` of a missing one, by its name and by an entry or a deletion in it
+([Q-STOR-868](#q-stor-868--what-lies-in-a-repository-the-caller-cannot-see-is-not-in-the-trash-can-for-it)).
+`POST /api/v1/trash-can/purge` is a system administrator's. **Applied in the spec:** R-STOR-022, R-STOR-023; [api-and-ui.md](api-and-ui.md) R-API-027.
 
 ### Q-STOR-769 · A restore is admitted as an upload and evaluated again
 
@@ -15801,6 +15811,55 @@ hides.
 **Choice:** (a). Readable is `read` on the file and in a listing, as a deploy by checksum asks (Q-STOR-783). A move asks `read` beside
 `delete`. A path that holds nothing, or only what the source keeps from the caller, is a `404`; before, it was an empty result.
 **Applied in the spec:** R-STOR-019.
+
+### Q-STOR-867 · A queued file operation is one job per request and caller
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-FILEJOBS-1) — selected from the options below; it stands until the
+owner objects. **Built:** `jobs.RequestKey` of [request_key.go](../../internal/jobs/request_key.go); unit
+`TestR_ARCH_016_ARequestKeyIsTheWholeRequest`, `TestR_STOR_018_AQueuedDeleteIsOneJobPerRequestAndCaller`,
+`TestR_STOR_019_AQueuedCopyIsOneJobPerRequestAndCaller`, `TestR_STOR_023_AQueuedRestoreIsOneJobPerRequestAndCaller`.
+
+Context: the jobs of a large copy, move, restore and delete are exclusive per key, and a request that meets a running job of its key is
+answered `202` with that job. The key named the paths alone, so a copy asked for during its own dry run, a restore with `overwrite`, or the
+same request by another person was accepted and never ran.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The key is the kind and the SHA-256 of the whole request and the caller (chosen) | One rule for every option, a later one included; no text of a path can pass for another's; a long path stays out of the key's indexes | Two different jobs may work on overlapping paths |
+| (b) `409` while a job of the same paths runs with other arguments | Never two jobs on one target | A new refusal, over a job the caller may not be able to read; one person's dry run still holds up another's copy |
+| (c) Documented, unchanged | No work | A `202` for what never runs |
+
+**Choice:** (a).
+
+| Job | What its key covers |
+|---|---|
+| `items-copy`, `items-move` | the request with its paths, names and options as they run, both repositories' ids, the caller |
+| `trash-restore` | the selection (all its ids, in any order), `overwrite`, the caller |
+| `items-delete` | the repository's id, the path, whether the trash can is asked for, the caller |
+
+The caller is the principal with its token or session and the endpoint ([authorization.md](authorization.md) Q-AUTHZ-260), because the job
+decides every batch on exactly that. Overlapping paths were possible before, with neighbouring ones, and each job decides per item.
+**Applied in the spec:** R-STOR-018, R-STOR-019, R-STOR-023.
+
+### Q-STOR-868 · What lies in a repository the caller cannot see is not in the trash can for it
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-FILEJOBS-1) — selected from the options below; it stands until the
+owner objects. **Built:** `decideTrash` of [files/trash.go](../../internal/files/trash.go); unit
+`TestR_AUTHZ_016_ATrashRequestTellsNothingOfAHiddenRepository`, `TestR_AUTHZ_016_ARestoreJobWhoseRepositoryIsHiddenByNowNamesItNot`,
+integration `TestR_STOR_023_RestoreAndPermanentRemoval`.
+
+Context: a restore or a removal that named entries or a deletion by id answered `403` with the repository's name, and `404` for an unknown
+id, so any signed-in caller could read the names of hidden repositories from a range of ids.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A refused unit in a repository the caller cannot see is left out, as an unknown id is; the `404` of an unknown id when nothing is left (chosen) | Hidden and missing read alike (R-AUTHZ-016), by name and by id | A mixed selection leaves such an entry out without a word, as it does an unknown id |
+| (b) The `403` without the name | One line | `403` against `404` still tells that the id exists, and who sees the repository no longer learns which one refused |
+| (c) `404` for the whole request | No silent part | A known entry beside a probed id tells the hidden from the unknown |
+
+**Choice:** (a). The caller sees a repository when it may read it, or holds `deploy` or `manage` on a file of the unit, which the listing
+shows it (R-STOR-022); a refused unit there stays the `403` with the name. The job of a large restore carries only the ids of the units it
+was queued for, and decides by the same rule. **Applied in the spec:** R-STOR-023, Q-STOR-768.
 
 ### Q-API-625 · A picture lives with its owner, and is neither scanned nor counted against a quota
 

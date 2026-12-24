@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -23,7 +23,8 @@ import (
 // The trash can's listing, restore and permanent removal (storage.md R-STOR-023, Q-STOR-767, Q-STOR-768): the item store cuts what a
 // request names into units and runs them; this layer decides. A deletion and an entry are visible where the caller holds `deploy` or
 // `manage` on their path, as if the item were live (R-STOR-022); a restore needs `deploy` and `delete` on every path it brings back, a
-// permanent removal `delete` or `manage`, and a refused path refuses the whole request with 403 before anything changes.
+// permanent removal `delete` or `manage`, and a refused path refuses the whole request with 403 before anything changes. What lies in a
+// repository the caller cannot see is not in the trash can for it (Q-STOR-868).
 
 // TrashStore is the part of the item store the trash can uses; *items.Store implements it.
 type TrashStore interface {
@@ -180,10 +181,15 @@ type trashRef struct {
 	path string
 }
 
-// trashVisible decides the visibility rule of R-STOR-022 for each ref: `deploy` or `manage` on its path, one decision of many paths per
-// repository and action.
+// trashVisible decides the visibility rule of R-STOR-022 for each ref: `deploy` or `manage` on its path.
 func (s *Service) trashVisible(ctx context.Context, c Caller, refs []trashRef) ([]bool, error) {
-	ok, err := s.trashAllowed(ctx, c, refs, authz.Deploy)
+	return s.trashEither(ctx, c, refs, authz.Deploy, authz.Manage)
+}
+
+// trashEither decides for each ref whether the caller holds one of two actions on its path, one decision of many paths per repository
+// and action; the second is asked only where the first is refused.
+func (s *Service) trashEither(ctx context.Context, c Caller, refs []trashRef, first, second authz.Action) ([]bool, error) {
+	ok, err := s.trashAllowed(ctx, c, refs, first)
 	if err != nil {
 		return nil, err
 	}
@@ -200,12 +206,12 @@ func (s *Service) trashVisible(ctx context.Context, c Caller, refs []trashRef) (
 	for j, i := range rest {
 		sub[j] = refs[i]
 	}
-	manage, err := s.trashAllowed(ctx, c, sub, authz.Manage)
+	other, err := s.trashAllowed(ctx, c, sub, second)
 	if err != nil {
 		return nil, err
 	}
 	for j, i := range rest {
-		ok[i] = manage[j]
+		ok[i] = other[j]
 	}
 	return ok, nil
 }
@@ -274,92 +280,162 @@ func (s *Service) RestoreTrash(ctx context.Context, c Caller, req TrashRestoreRe
 	if err != nil {
 		return TrashOutcome{}, err
 	}
-	plan, err := s.planTrash(ctx, store, req.Selection)
+	plan, err := s.planTrash(ctx, c, store, req.Selection, s.mayRestore)
 	if err != nil {
-		return TrashOutcome{}, err
-	}
-	if err := s.decideTrash(ctx, c, plan.Units, authz.Deploy, authz.Delete); err != nil {
 		return TrashOutcome{}, err
 	}
 	if err := s.refuseWrite(ctx); err != nil {
 		return TrashOutcome{}, err
 	}
 	if plan.Items > store.MaxSyncItems() {
-		job, err := s.enqueueRestore(ctx, c, store, req)
+		job, err := s.enqueueRestore(ctx, c, store, req, plan)
 		return TrashOutcome{Job: job}, err
 	}
 	res, err := s.runRestore(ctx, c, store, req, plan.Units, nil, "")
 	return TrashOutcome{Result: res}, err
 }
 
-// planTrash cuts the selection into units; a selection that names nothing in the trash can is the 404 of a missing entry.
-func (s *Service) planTrash(ctx context.Context, store TrashStore, sel items.TrashSelection) (items.TrashPlan, error) {
+// trashRight decides what an operation needs on each ref's path; it returns the action refused there, "" where the operation is allowed.
+type trashRight func(ctx context.Context, c Caller, refs []trashRef) ([]authz.Action, error)
+
+// mayRestore is the permission of a restore (R-STOR-023): `deploy` and `delete`.
+func (s *Service) mayRestore(ctx context.Context, c Caller, refs []trashRef) ([]authz.Action, error) {
+	refused := make([]authz.Action, len(refs))
+	for _, a := range []authz.Action{authz.Deploy, authz.Delete} {
+		ok, err := s.trashAllowed(ctx, c, refs, a)
+		if err != nil {
+			return nil, err
+		}
+		for i, allowed := range ok {
+			if !allowed && refused[i] == "" {
+				refused[i] = a
+			}
+		}
+	}
+	return refused, nil
+}
+
+// mayRemove is the permission of a permanent removal (R-STOR-023): `delete` or `manage`.
+func (s *Service) mayRemove(ctx context.Context, c Caller, refs []trashRef) ([]authz.Action, error) {
+	ok, err := s.trashEither(ctx, c, refs, authz.Delete, authz.Manage)
+	if err != nil {
+		return nil, err
+	}
+	refused := make([]authz.Action, len(refs))
+	for i, allowed := range ok {
+		if !allowed {
+			refused[i] = authz.Delete
+		}
+	}
+	return refused, nil
+}
+
+// planTrash cuts the selection into the units the caller may take; a selection that names nothing in the trash can, or nothing but what
+// lies in a repository the caller cannot see, is the 404 of a missing entry.
+func (s *Service) planTrash(ctx context.Context, c Caller, store TrashStore, sel items.TrashSelection, right trashRight) (items.TrashPlan, error) {
 	plan, err := store.PlanTrash(ctx, sel)
 	if err != nil {
 		return items.TrashPlan{}, err
 	}
-	if len(plan.Units) == 0 {
-		return items.TrashPlan{}, errs.E(errs.NotFound, errs.CodeNotFound, "Nothing in the trash can matches the request.")
+	units, err := s.decideTrash(ctx, c, plan.Units, right)
+	if err != nil {
+		return items.TrashPlan{}, err
 	}
-	return plan, nil
+	if len(units) == 0 {
+		return items.TrashPlan{}, nothingInTrash()
+	}
+	out := items.TrashPlan{Units: units}
+	for _, u := range units {
+		out.Items += len(u.Files)
+	}
+	return out, nil
 }
 
-// decideTrash decides every action on every file of the units (each, for a restore; any, for a permanent removal) and refuses the
-// whole request with 403 at the first path refused, naming the deletion's repository and never the refused entry.
-func (s *Service) decideTrash(ctx context.Context, c Caller, units []items.TrashUnit, actions ...authz.Action) error {
+// nothingInTrash is the one answer for an entry that is not in the trash can and for one the caller may not know of.
+func nothingInTrash() error {
+	return errs.E(errs.NotFound, errs.CodeNotFound, "Nothing in the trash can matches the request.")
+}
+
+// decideTrash decides the right on every file of the units. A unit it refuses in a repository the caller cannot see is left out, as an
+// unknown id is (Q-STOR-868); any other refused unit refuses the whole request with 403, naming the deletion's repository and never the
+// refused entry.
+func (s *Service) decideTrash(ctx context.Context, c Caller, units []items.TrashUnit, right trashRight) ([]items.TrashUnit, error) {
 	var refs []trashRef
 	for _, u := range units {
-		for _, f := range u.Files {
-			refs = append(refs, trashRef{repo: u.Repo, path: f.Path})
-		}
+		refs = append(refs, trashRefs(u)...)
 	}
-	for _, a := range actions {
-		ok, err := s.trashAllowed(ctx, c, refs, a)
-		if err != nil {
-			return err
-		}
-		for i, allowed := range ok {
-			if !allowed {
-				return errs.E(errs.Forbidden, errs.CodeForbidden,
-					"The action "+string(a)+" is not permitted on every entry the request names in "+refs[i].repo.Name.String()+".")
+	actions, err := right(ctx, c, refs)
+	if err != nil {
+		return nil, err
+	}
+	refused := make([]authz.Action, len(units)) // the first action refused on a file of the unit
+	var asked []trashRef
+	at := 0
+	for i, u := range units {
+		for _, a := range actions[at : at+len(u.Files)] {
+			if refused[i] == "" {
+				refused[i] = a
 			}
 		}
+		if refused[i] != "" {
+			asked = append(asked, refs[at:at+len(u.Files)]...)
+		}
+		at += len(u.Files)
 	}
-	return nil
+	if len(asked) == 0 {
+		return units, nil
+	}
+	listed, err := s.trashVisible(ctx, c, asked)
+	if err != nil {
+		return nil, err
+	}
+	sees := map[int64]bool{} // whether the caller sees a repository of which it holds nothing on the paths asked about
+	var kept []items.TrashUnit
+	at = 0
+	for i, u := range units {
+		if refused[i] == "" {
+			kept = append(kept, u)
+			continue
+		}
+		known := slices.Contains(listed[at:at+len(u.Files)], true)
+		at += len(u.Files)
+		if !known {
+			seen, ok := sees[u.Repo.ID]
+			if !ok {
+				if seen, err = s.seesTrashed(ctx, c, trashRefs(u)[0]); err != nil {
+					return nil, err
+				}
+				sees[u.Repo.ID] = seen
+			}
+			known = seen
+		}
+		if known {
+			return nil, errs.E(errs.Forbidden, errs.CodeForbidden,
+				"The action "+string(refused[i])+" is not permitted on every entry the request names in "+u.Repo.Name.String()+".")
+		}
+	}
+	return kept, nil
 }
 
-// decideRemoval decides `delete` or `manage` on every file of the units: the permission of a permanent removal (R-STOR-023).
-func (s *Service) decideRemoval(ctx context.Context, c Caller, units []items.TrashUnit) error {
-	var refs []trashRef
-	for _, u := range units {
-		for _, f := range u.Files {
-			refs = append(refs, trashRef{repo: u.Repo, path: f.Path})
-		}
+func trashRefs(u items.TrashUnit) []trashRef {
+	refs := make([]trashRef, len(u.Files))
+	for i, f := range u.Files {
+		refs[i] = trashRef{repo: u.Repo, path: f.Path}
 	}
-	del, err := s.trashAllowed(ctx, c, refs, authz.Delete)
-	if err != nil {
-		return err
+	return refs
+}
+
+// seesTrashed reports whether the caller may know the repository of a trashed file ([Caller.sees]); one that is gone is not there.
+func (s *Service) seesTrashed(ctx context.Context, c Caller, ref trashRef) (bool, error) {
+	repo, err := s.repos.ByID(ctx, ref.repo.ID)
+	if err == nil {
+		at := coordinate(repo.Name, ref.path, s.classify(repo, ref.path, false), authz.KindWrite, authz.Deploy)
+		err = c.sees(ctx, at, c.Access.Decide(ctx, at))
 	}
-	var rest []trashRef
-	for i, ok := range del {
-		if !ok {
-			rest = append(rest, refs[i])
-		}
+	if errs.KindOf(err) == errs.NotFound {
+		return false, nil
 	}
-	if len(rest) == 0 {
-		return nil
-	}
-	manage, err := s.trashAllowed(ctx, c, rest, authz.Manage)
-	if err != nil {
-		return err
-	}
-	for i, ok := range manage {
-		if !ok {
-			return errs.E(errs.Forbidden, errs.CodeForbidden,
-				"The action delete is not permitted on every entry the request names in "+rest[i].repo.Name.String()+".")
-		}
-	}
-	return nil
+	return err == nil, err
 }
 
 // runRestore admits the units and restores them in one transaction; hold, when set, runs first in it (a job's credential).
@@ -526,11 +602,8 @@ func (s *Service) PurgeTrash(ctx context.Context, c Caller, sel items.TrashSelec
 	if err != nil {
 		return 0, err
 	}
-	plan, err := s.planTrash(ctx, store, sel)
+	plan, err := s.planTrash(ctx, c, store, sel, s.mayRemove)
 	if err != nil {
-		return 0, err
-	}
-	if err := s.decideRemoval(ctx, c, plan.Units); err != nil {
 		return 0, err
 	}
 	if err := s.refuseWrite(ctx); err != nil {
@@ -563,30 +636,54 @@ type TrashJobArgs struct {
 	Subject json.RawMessage     `json:"subject"`
 }
 
-// enqueueRestore queues the job of a large restore; the same selection queued twice answers with the job that runs.
-func (s *Service) enqueueRestore(ctx context.Context, c Caller, store TrashStore, req TrashRestoreRequest) (items.DeleteResult, error) {
+// enqueueRestore queues the job of a large restore; the same request of the same caller is answered with the job that runs, any other gets
+// a job of its own (Q-STOR-867). The job carries of an id selection only what the caller's plan holds, so an id it was told nothing of
+// does not show in how the job ends either.
+func (s *Service) enqueueRestore(ctx context.Context, c Caller, store TrashStore, req TrashRestoreRequest, plan items.TrashPlan) (items.DeleteResult, error) {
 	subject, err := json.Marshal(c.Access.JobSubject())
 	if err != nil {
 		return items.DeleteResult{}, err
 	}
-	key := selectionKey(req.Selection)
+	asked := req
+	asked.Selection.IDs = slices.Compact(slices.Sorted(slices.Values(req.Selection.IDs)))
+	key, err := jobs.RequestKey(items.TrashJobKind, asked, json.RawMessage(subject))
+	if err != nil {
+		return items.DeleteResult{}, err
+	}
+	target := selectionTarget(asked.Selection)
+	req.Selection.IDs = heldIDs(req.Selection.IDs, plan.Units)
 	return store.EnqueueJob(ctx, jobs.EnqueueSpec{
-		Kind: items.TrashJobKind, DedupKey: items.TrashJobKind + ":" + key,
+		Kind: items.TrashJobKind, DedupKey: key,
 		Args:       TrashJobArgs{Request: req, Actor: c.Actor, Subject: subject},
-		TargetKind: "trash-can", TargetKey: key, CreatedBy: principal.IDOrEmpty(c.Actor.ID),
+		TargetKind: "trash-can", TargetKey: target, CreatedBy: principal.IDOrEmpty(c.Actor.ID),
 	})
 }
 
-// selectionKey names a selection in the job's dedup key and target.
-func selectionKey(sel items.TrashSelection) string {
+// heldIDs are those of ids that name a file of the units.
+func heldIDs(ids []int64, units []items.TrashUnit) []int64 {
+	held := map[int64]bool{}
+	for _, u := range units {
+		for _, f := range u.Files {
+			held[f.ID] = true
+		}
+	}
+	var out []int64
+	for _, id := range ids {
+		if held[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// selectionTarget names a selection, its ids sorted, for a person who reads the job; a long list of ids is cut.
+func selectionTarget(sel items.TrashSelection) string {
 	switch {
 	case sel.Operation != "":
 		return "operation:" + sel.Operation
 	case len(sel.IDs) > 0:
-		ids := append([]int64(nil), sel.IDs...)
-		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-		parts := make([]string, len(ids))
-		for i, id := range ids {
+		parts := make([]string, len(sel.IDs))
+		for i, id := range sel.IDs {
 			parts[i] = strconv.FormatInt(id, 10)
 		}
 		key := "ids:" + strings.Join(parts, ",")
@@ -606,8 +703,8 @@ type TrashJobAccess = CopyJobAccess
 // RestoreJob returns the handler of the job `trash-restore` (R-STOR-023): every attempt reads what the subject that asked holds now,
 // plans the units again and restores them in batches of storage.delete.batch_size files, each decided again on that standing in a
 // transaction of its own that holds the subject's credential. A unit restored before is no longer in the trash can, so a repeated
-// attempt continues where the last one stopped. A refusal or a withdrawn credential ends the job without a further attempt; a selection
-// that names nothing any more ends it as done.
+// attempt continues where the last one stopped. A refusal or a withdrawn credential ends the job without a further attempt, and so does a
+// caller who sees none of the repositories any more; a selection that names nothing any more ends it as done.
 func (s *Service) RestoreJob(begin TrashJobAccess, st Standings) jobs.Handler {
 	return func(ctx context.Context, run *jobs.Run) error {
 		var a TrashJobArgs
@@ -670,6 +767,7 @@ func (s *Service) runRestoreJob(ctx context.Context, run *jobs.Run, a TrashJobAr
 	hold := func(ctx context.Context, tx meta.Tx) error { return st.Hold(ctx, tx, j) }
 	res := items.RestoreResult{Messages: []items.CopyMessage{}}
 	batch, done, alone := store.BatchSize(), 0, 0 // the units before alone are restored one by one
+	seen := false
 	var failed jobs.Failures
 	for i := 0; i < len(plan.Units); {
 		if err := ctx.Err(); err != nil {
@@ -680,10 +778,15 @@ func (s *Service) runRestoreJob(ctx context.Context, run *jobs.Run, a TrashJobAr
 			n += len(plan.Units[end].Files)
 			end++
 		}
-		part := plan.Units[i:end]
-		if err := s.decideTrash(ctx, c, part, authz.Deploy, authz.Delete); err != nil {
+		part, err := s.decideTrash(ctx, c, plan.Units[i:end], s.mayRestore)
+		if err != nil {
 			return items.RestoreResult{}, err
 		}
+		if len(part) == 0 { // the caller lost sight of the repository since it asked
+			done, i = done+n, end
+			continue
+		}
+		seen = true
 		out, err := s.runRestore(ctx, c, store, a.Request, part, hold, run.ID)
 		if err != nil && len(part) > 1 && ctx.Err() == nil && !endsRestore(err) {
 			alone = end
@@ -698,6 +801,9 @@ func (s *Service) runRestoreJob(ctx context.Context, run *jobs.Run, a TrashJobAr
 			return items.RestoreResult{}, err
 		}
 		i = end
+	}
+	if !seen {
+		return items.RestoreResult{}, jobs.Permanent(nothingInTrash())
 	}
 	return res, failed.Err()
 }

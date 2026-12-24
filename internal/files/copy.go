@@ -698,7 +698,8 @@ type CopyJobArgs struct {
 	Subject  json.RawMessage `json:"subject"`
 }
 
-// enqueueCopy queues the job of a large copy or move.
+// enqueueCopy queues the job of a large copy or move; the same request of the same caller is answered with the job that runs, any other
+// gets a job of its own (Q-STOR-867).
 func (s *Service) enqueueCopy(ctx context.Context, c Caller, store CopyStore, op copyOp) (items.DeleteResult, error) {
 	subject, err := json.Marshal(c.Access.JobSubject())
 	if err != nil {
@@ -714,9 +715,13 @@ func (s *Service) enqueueCopy(ctx context.Context, c Caller, store CopyStore, op
 	if v := op.req.Version; v != nil {
 		what = v.Package + "@" + v.Version
 	}
+	key, err := jobs.RequestKey(kind, op.req, srcID, tgtID, json.RawMessage(subject))
+	if err != nil {
+		return items.DeleteResult{}, err
+	}
 	return store.EnqueueJob(ctx, jobs.EnqueueSpec{
 		Kind:       kind,
-		DedupKey:   fmt.Sprintf("%s:%d:%s:%d:%s", kind, srcID, what, tgtID, op.req.TargetPath),
+		DedupKey:   key,
 		Args:       CopyJobArgs{Request: op.req, SourceID: srcID, TargetID: tgtID, Actor: c.Actor, Subject: subject},
 		TargetKind: "item", TargetKey: op.source.Name.String() + "/" + what, CreatedBy: principal.IDOrEmpty(c.Actor.ID),
 	})

@@ -85,11 +85,13 @@ func (*sourceStore) MaxSyncItems() int { return 100 }
 func (*sourceStore) BatchSize() int    { return 10 }
 
 // rights answers the decision point per repository and action: denied are "<action> <repository key> <path prefix>", hidden the
-// repositories the caller may not know. A refused write is a 403 whatever else the caller holds, as in authz (R-AUTHZ-016).
+// repository the caller may not know, hides one whose refused read is hidden while other actions may be held. A refused write is a 403
+// whatever else the caller holds, as in authz (R-AUTHZ-016).
 type rights struct {
 	*access
 	denied []string
 	hidden string
+	hides  string
 }
 
 func (r *rights) allows(a authz.Action, repo qname.Repo, path string) bool {
@@ -109,7 +111,7 @@ func (r *rights) Decide(_ context.Context, c authz.Coordinate) authz.Decision {
 	for _, a := range c.Actions {
 		switch {
 		case r.allows(a, c.Repository, c.Path):
-		case a == authz.Read && c.Repository.Key == r.hidden:
+		case a == authz.Read && (c.Repository.Key == r.hidden || c.Repository.Key == r.hides):
 			return authz.Decision{Outcome: authz.DenyHidden}
 		default:
 			return authz.Decision{Outcome: authz.DenyVisible, Reason: authz.ReasonNoGrant}

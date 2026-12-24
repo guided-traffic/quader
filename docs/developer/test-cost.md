@@ -5360,3 +5360,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `cargolocal`, `terraformlocal` | two requests more in a case each has; the default endpoint of `terraformlocal` binds a second host | under 0.01 s each | none | none measurable |
 
 With 25 formats nothing grows: the rule is the dispatcher's and is tested with the format of its tests.
+
+## 212. What the key of a queued file operation and the hidden trash add (SRL-FILEJOBS-1, 2026-12-24)
+
+A queued copy, move, restore or delete is one job per request and caller, and an entry of a hidden repository is an unknown one (storage.md
+Q-STOR-867, Q-STOR-868). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/jobs`, `internal/items` | `TestR_ARCH_016_ARequestKeyIsTheWholeRequest`, `TestR_STOR_018_AQueuedDeleteIsOneJobPerRequestAndCaller` | under 0.01 s each | one path of 4 KiB | none measurable |
+| Unit, `internal/files` | the four tests of `queued_test.go` | under 0.01 s each | 52 rows in memory | none measurable |
+| Integration, `files` | one subtest of `TestR_STOR_023_RestoreAndPermanentRemoval` | 0.1 s | one empty repository, two files of one byte | 0.1 s in the job `integration` |
+
+With 25 formats nothing grows: the operations are the same for every format and are tested without one's client.

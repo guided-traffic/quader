@@ -1,0 +1,322 @@
+package files
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
+)
+
+// queueStore is a sourceStore whose every copy, move and restore is above the synchronous bound; queued are the jobs it was asked for.
+type queueStore struct {
+	sourceStore
+	queued []jobs.EnqueueSpec
+}
+
+func (*queueStore) MaxSyncItems() int { return 0 }
+
+func (s *queueStore) EnqueueJob(_ context.Context, e jobs.EnqueueSpec) (items.DeleteResult, error) {
+	s.queued = append(s.queued, e)
+	return items.DeleteResult{JobID: "job"}, nil
+}
+
+func (s *queueStore) keys() []string {
+	var out []string
+	for _, e := range s.queued {
+		if !slices.Contains(out, e.DedupKey) {
+			out = append(out, e.DedupKey)
+		}
+	}
+	return out
+}
+
+// asker is a caller's rights with the subject its jobs carry.
+type asker struct {
+	*rights
+	sub authz.JobSubject
+}
+
+func (a *asker) JobSubject() authz.JobSubject { return a.sub }
+
+func askerOf(sub authz.JobSubject, r *rights) Caller {
+	if r.access == nil {
+		r.access = &access{}
+	}
+	c := caller2(r)
+	c.Access = &asker{rights: r, sub: sub}
+	return c
+}
+
+var (
+	anna = authz.JobSubject{Kind: principal.KindUser, ID: "u-1", Name: "anna", SessionID: "s-1", Endpoint: "main"}
+	ben  = authz.JobSubject{Kind: principal.KindUser, ID: "u-2", Name: "ben", SessionID: "s-2", Endpoint: "main"}
+)
+
+// TestR_STOR_019_AQueuedCopyIsOneJobPerRequestAndCaller: two large copies share a job only when every option, both places and the caller
+// with its credential are the same (SR-177); a ':' in a path moves nothing from one place to the other, and the key holds no path. Unit
+// tier, two rows, microseconds.
+func TestR_STOR_019_AQueuedCopyIsOneJobPerRequestAndCaller(t *testing.T) {
+	base := CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open"), TargetPath: "new"}
+	with := func(f func(*CopyRequest)) CopyRequest {
+		r := base
+		f(&r)
+		return r
+	}
+	version := func(pkg, version string) CopyRequest {
+		return CopyRequest{Source: qr("held"), Target: qr("open"), Version: &items.CopyVersion{
+			Package: "ui", Version: "1.0.0", TargetPackage: pkg, TargetVersion: version,
+		}}
+	}
+	session := anna
+	session.SessionID = "s-9"
+	endpoint := anna
+	endpoint.Endpoint = "partners"
+	type ask struct {
+		req CopyRequest
+		sub authz.JobSubject
+	}
+	for name, tc := range map[string]struct {
+		a, b   ask
+		target string // the target's format, "generic" when empty
+		same   bool
+	}{
+		"the same request twice":        {a: ask{base, anna}, b: ask{base, anna}, same: true},
+		"the target path left out":      {a: ask{with(func(r *CopyRequest) { r.TargetPath = "" }), anna}, b: ask{with(func(r *CopyRequest) { r.TargetPath = "ui" }), anna}, same: true},
+		"a dry run":                     {a: ask{with(func(r *CopyRequest) { r.DryRun = true }), anna}, b: ask{base, anna}},
+		"overwrite":                     {a: ask{base, anna}, b: ask{with(func(r *CopyRequest) { r.Overwrite = true }), anna}},
+		"stopOnError":                   {a: ask{base, anna}, b: ask{with(func(r *CopyRequest) { r.StopOnError = true }), anna}},
+		"copyProperties":                {a: ask{base, anna}, b: ask{with(func(r *CopyRequest) { r.CopyProperties = true }), anna}},
+		"a move":                        {a: ask{base, anna}, b: ask{with(func(r *CopyRequest) { r.Move = true }), anna}},
+		"another person":                {a: ask{base, anna}, b: ask{base, ben}},
+		"another session":               {a: ask{base, anna}, b: ask{base, session}},
+		"another endpoint":              {a: ask{base, anna}, b: ask{base, endpoint}},
+		"a ':' on the other side":       {a: ask{with(func(r *CopyRequest) { r.SourcePath, r.TargetPath = "ui:2:b", "c" }), anna}, b: ask{with(func(r *CopyRequest) { r.SourcePath, r.TargetPath = "ui", "b:2:c" }), anna}},
+		"a version":                     {a: ask{version("", ""), anna}, b: ask{version("ui", "1.0.0"), anna}, target: "copier", same: true},
+		"a version to two names":        {a: ask{version("ui", "1.0.0"), anna}, b: ask{version("ui-next", "1.0.0"), anna}, target: "copier"},
+		"a version to two version nums": {a: ask{version("ui", "1.0.0"), anna}, b: ask{version("ui", "1.0.1"), anna}, target: "copier"},
+	} {
+		st := &queueStore{}
+		svc, src := heldSource(t, items.Item{ID: 1, Size: 1}, nil, func(r *repository.Repository) {
+			if tc.target != "" {
+				r.Format = tc.target
+			}
+		}, false, func(o *Options) { o.Items = st })
+		st.sourceStore = *src
+		for _, a := range []ask{tc.a, tc.b} {
+			if out, err := svc.Copy(t.Context(), askerOf(a.sub, &rights{}), a.req); err != nil || out.Job.JobID == "" {
+				t.Fatalf("%s: %+v, %v", name, out, err)
+			}
+		}
+		if got := len(st.keys()) == 1; got != tc.same {
+			t.Errorf("%s: one job %v, want %v (keys %v)", name, got, tc.same, st.keys())
+		}
+		for _, e := range st.queued {
+			if want := len(e.Kind) + 1 + 64; len(e.DedupKey) != want {
+				t.Errorf("%s: the key %q has %d characters, want the kind and a hash, %d", name, e.DedupKey, len(e.DedupKey), want)
+			}
+		}
+	}
+}
+
+// trashFake is a trash can of units, each a deletion of its own; ran are the units a restore or a removal was handed.
+type trashFake struct {
+	queueStore
+	units []items.TrashUnit
+	sync  int
+	ran   []items.TrashUnit
+}
+
+var _ TrashStore = (*trashFake)(nil)
+
+func (s *trashFake) MaxSyncItems() int { return s.sync }
+
+func (s *trashFake) PlanTrash(_ context.Context, sel items.TrashSelection) (items.TrashPlan, error) {
+	var p items.TrashPlan
+	for _, u := range s.units {
+		if u.Operation == sel.Operation || slices.ContainsFunc(u.Files, func(f items.TrashFile) bool { return slices.Contains(sel.IDs, f.ID) }) {
+			p.Units = append(p.Units, u)
+			p.Items += len(u.Files)
+		}
+	}
+	return p, nil
+}
+
+func (s *trashFake) Restore(_ context.Context, spec items.RestoreSpec) (items.RestoreResult, error) {
+	s.ran = append(s.ran, spec.Units...)
+	return items.RestoreResult{Restored: len(spec.Units)}, nil
+}
+
+func (s *trashFake) PurgeTrash(_ context.Context, spec items.PurgeSpec) (int, error) {
+	s.ran = append(s.ran, spec.Units...)
+	return len(spec.Units), nil
+}
+
+func (*trashFake) TrashOperations(context.Context, items.TrashOperationsQuery) ([]items.TrashOperation, error) {
+	return nil, nil
+}
+
+func (*trashFake) TrashEntries(context.Context, items.TrashEntriesQuery) ([]items.TrashEntry, error) {
+	return nil, nil
+}
+
+func (*trashFake) LivePackages(context.Context, int64, []string) (map[string]bool, error) {
+	return nil, nil
+}
+
+// trashed is a service whose trash can holds the files own/01 to own/50 of the repository "open" (ids firstOwn+1 to firstOwn+50) and secret/60 and
+// secret/61 of "held" (ids 60 and 61), each a unit of a deletion named "op-<id>".
+func trashed(t *testing.T, sync int) (*Service, *trashFake) {
+	t.Helper()
+	st := &trashFake{sync: sync}
+	unit := func(repo string, repoID, id int64, dir string) items.TrashUnit {
+		n := fmt.Sprintf("%02d", id%firstOwn)
+		return items.TrashUnit{Key: n, Repo: items.RepoRef{ID: repoID, Name: qr(repo), Class: "local"}, Operation: "op-" + n, Files: []items.TrashFile{{ID: id, Path: dir + n}}}
+	}
+	for _, id := range upTo(50) {
+		st.units = append(st.units, unit("open", 2, id, "own/"))
+	}
+	st.units = append(st.units, unit("held", 1, 60, "secret/"), unit("held", 1, 61, "secret/"))
+	svc, _ := heldSource(t, items.Item{ID: 1}, nil, nil, false, func(o *Options) { o.Items = st })
+	return svc, st
+}
+
+// firstOwn makes the ids of the own entries as long as those of a used installation: about 25 of them fill 200 characters.
+const firstOwn = 1000000
+
+// upTo are the ids of the first n own entries.
+func upTo(n int64) []int64 {
+	var out []int64
+	for i := int64(1); i <= n; i++ {
+		out = append(out, firstOwn+i)
+	}
+	return out
+}
+
+// TestR_STOR_023_AQueuedRestoreIsOneJobPerRequestAndCaller: two large restores share a job only when they name the same entries, whatever
+// their order, with the same overwrite and the same caller (SR-177): two selections of 40 ids that differ in the last id are two jobs.
+// Unit tier, 52 rows, microseconds.
+func TestR_STOR_023_AQueuedRestoreIsOneJobPerRequestAndCaller(t *testing.T) {
+	req := func(overwrite bool, ids ...int64) TrashRestoreRequest {
+		return TrashRestoreRequest{Selection: items.TrashSelection{IDs: ids}, Overwrite: overwrite}
+	}
+	forty := upTo(40)
+	turned := slices.Clone(forty)
+	slices.Reverse(turned)
+	last := append(upTo(39), firstOwn+41)
+	for name, tc := range map[string]struct {
+		b    TrashRestoreRequest
+		sub  authz.JobSubject
+		same bool
+	}{
+		"the same request": {b: req(false, forty...), sub: anna, same: true},
+		"another order":    {b: req(false, turned...), sub: anna, same: true},
+		"the last id":      {b: req(false, last...), sub: anna},
+		"overwrite":        {b: req(true, forty...), sub: anna},
+		"another person":   {b: req(false, forty...), sub: ben},
+		"a deletion by id": {b: TrashRestoreRequest{Selection: items.TrashSelection{Operation: "op-01"}}, sub: anna},
+	} {
+		svc, st := trashed(t, 0)
+		for _, a := range []struct {
+			req TrashRestoreRequest
+			sub authz.JobSubject
+		}{{req(false, forty...), anna}, {tc.b, tc.sub}} {
+			if out, err := svc.RestoreTrash(t.Context(), askerOf(a.sub, &rights{}), a.req); err != nil || out.Job.JobID == "" {
+				t.Fatalf("%s: %+v, %v", name, out, err)
+			}
+		}
+		if got := len(st.keys()) == 1; got != tc.same {
+			t.Errorf("%s: one job %v, want %v (keys %v)", name, got, tc.same, st.keys())
+		}
+	}
+}
+
+// TestR_AUTHZ_016_ATrashRequestTellsNothingOfAHiddenRepository: an entry or a deletion of a repository the caller cannot see is an
+// unknown one, for a restore and for a removal (SR-185): alone it is the 404 of an unknown id, beside others it is left out without a
+// word, in the result, in the choice between an answer and a job, and in the job's arguments. A caller who reads the repository, or whom
+// the listing shows an entry of the unit (`deploy` or `manage` on a path of it), gets the 403 that names it. Unit tier, 52 rows,
+// microseconds.
+func TestR_AUTHZ_016_ATrashRequestTellsNothingOfAHiddenRepository(t *testing.T) {
+	text := func(err error) string {
+		if e, ok := errs.As(err); ok {
+			return e.Code + ": " + e.Detail
+		}
+		return ""
+	}
+	hidden := func() Caller { return askerOf(anna, &rights{hidden: "held"}) }
+	type act func(c Caller, sel items.TrashSelection) (svc *Service, st *trashFake, err error)
+	acts := map[string]act{
+		"restore": func(c Caller, sel items.TrashSelection) (*Service, *trashFake, error) {
+			svc, st := trashed(t, 100)
+			_, err := svc.RestoreTrash(t.Context(), c, TrashRestoreRequest{Selection: sel})
+			return svc, st, err
+		},
+		"removal": func(c Caller, sel items.TrashSelection) (*Service, *trashFake, error) {
+			svc, st := trashed(t, 100)
+			_, err := svc.PurgeTrash(t.Context(), c, sel)
+			return svc, st, err
+		},
+	}
+	for name, do := range acts {
+		_, _, unknown := do(hidden(), items.TrashSelection{IDs: []int64{999}})
+		if errs.KindOf(unknown) != errs.NotFound {
+			t.Fatalf("%s of an unknown id: %v", name, unknown)
+		}
+		for _, sel := range []items.TrashSelection{{IDs: []int64{60}}, {IDs: []int64{60, 61, 999}}, {Operation: "op-60"}} {
+			if _, st, err := do(hidden(), sel); text(err) != text(unknown) || len(st.ran) != 0 {
+				t.Errorf("%s of %+v in a hidden repository: %v, of an unknown id: %v", name, sel, err, unknown)
+			}
+		}
+		_, st, err := do(hidden(), items.TrashSelection{IDs: []int64{firstOwn + 1, 60}})
+		if err != nil || len(st.ran) != 1 || st.ran[0].Files[0].ID != firstOwn+1 {
+			t.Errorf("%s of an own and a hidden entry: %v, ran %+v", name, err, st.ran)
+		}
+		// Who sees the repository, by its read or by what the listing shows, is told which one refused.
+		for who, r := range map[string]*rights{
+			"a reader":             {denied: []string{"deploy held", "delete held", "manage held"}},
+			"a deployer in hidden": {denied: []string{"read held", "delete held", "manage held"}, hides: "held"},
+		} {
+			_, st, err := do(askerOf(anna, r), items.TrashSelection{IDs: []int64{firstOwn + 1, 60}})
+			if errs.KindOf(err) != errs.Forbidden || !slices.Contains([]string{
+				"forbidden: The action deploy is not permitted on every entry the request names in " + qr("held").String() + ".",
+				"forbidden: The action delete is not permitted on every entry the request names in " + qr("held").String() + ".",
+			}, text(err)) || len(st.ran) != 0 {
+				t.Errorf("%s asks for a %s: %v, ran %+v", who, name, err, st.ran)
+			}
+		}
+	}
+
+	// One own entry at a bound of one is answered at once, whatever hidden entry stands beside it; two are a job whose arguments hold
+	// the own ones alone.
+	svc, st := trashed(t, 1)
+	if out, err := svc.RestoreTrash(t.Context(), hidden(), TrashRestoreRequest{Selection: items.TrashSelection{IDs: []int64{firstOwn + 1, 60, 61}}}); err != nil || out.Job.JobID != "" || out.Result.Restored != 1 {
+		t.Errorf("an own entry beside two hidden ones: %+v, %v", out, err)
+	}
+	if _, err := svc.RestoreTrash(t.Context(), hidden(), TrashRestoreRequest{Selection: items.TrashSelection{IDs: []int64{firstOwn + 2, 60, firstOwn + 1}}}); err != nil || len(st.queued) != 1 {
+		t.Fatalf("two own entries: %v, %d jobs", err, len(st.queued))
+	}
+	if a, ok := st.queued[0].Args.(TrashJobArgs); !ok || !slices.Equal(a.Request.Selection.IDs, []int64{firstOwn + 2, firstOwn + 1}) {
+		t.Errorf("the job's arguments: %+v", st.queued[0].Args)
+	}
+}
+
+// TestR_AUTHZ_016_ARestoreJobWhoseRepositoryIsHiddenByNowNamesItNot: a job whose caller lost sight of the repository since it asked ends
+// without a further attempt and without the repository's name in its error. Unit tier, one row, microseconds.
+func TestR_AUTHZ_016_ARestoreJobWhoseRepositoryIsHiddenByNowNamesItNot(t *testing.T) {
+	svc, st := trashed(t, 100)
+	begin := func(context.Context, authz.Subject, ...qname.Repo) (Access, error) {
+		return &rights{access: &access{}, hidden: "held"}, nil
+	}
+	a := TrashJobArgs{Request: TrashRestoreRequest{Selection: items.TrashSelection{IDs: []int64{60}}}}
+	_, err := svc.runRestoreJob(t.Context(), &jobs.Run{}, a, anna, begin, &standings{})
+	if errs.KindOf(err) != errs.NotFound || !jobs.IsPermanent(err) || len(st.ran) != 0 {
+		t.Errorf("%v, permanent %v, ran %+v", err, jobs.IsPermanent(err), st.ran)
+	}
+}

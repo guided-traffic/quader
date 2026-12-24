@@ -129,3 +129,29 @@ func TestBatchGuardOfTheDeleteJob(t *testing.T) {
 		}
 	})
 }
+
+// TestR_STOR_018_AQueuedDeleteIsOneJobPerRequestAndCaller: the key of a large delete's job is another for another repository, path or
+// caller and for the trash can or none (SR-177), and the same for the same delete. Unit tier, bytes, microseconds.
+func TestR_STOR_018_AQueuedDeleteIsOneJobPerRequestAndCaller(t *testing.T) {
+	key := func(repoID int64, path string, trash bool, subject string) string {
+		t.Helper()
+		k, err := deleteKey(repoID, DeleteSpec{Path: path, Trash: trash, Subject: json.RawMessage(subject)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return k
+	}
+	const anna, ben = `{"id":"u-1","sessionId":"s-1"}`, `{"id":"u-2","sessionId":"s-2"}`
+	base := key(5, "a/b", true, anna)
+	if again := key(5, "a/b", true, anna); again != base {
+		t.Errorf("the same delete: %s and %s", base, again)
+	}
+	for name, k := range map[string]string{
+		"another repository": key(6, "a/b", true, anna), "another path": key(5, "a/c", true, anna),
+		"no trash can": key(5, "a/b", false, anna), "another person": key(5, "a/b", true, ben),
+	} {
+		if k == base {
+			t.Errorf("%s has the key of the first delete", name)
+		}
+	}
+}

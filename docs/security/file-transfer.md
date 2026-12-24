@@ -322,7 +322,9 @@ flowchart LR
 
 Above `storage.delete.max_sync_items` items the jobs `items-copy` and `items-move` run it on the subject that asked, as the delete job
 does: each attempt finds both repositories by ID, plans and decides again on the subject's standing, and holds its credential in every
-batch's transaction (`Standings.Hold`), so a withdrawal stops the next batch (Q-STOR-755). The job outlives the credential's expiry as the
+batch's transaction (`Standings.Hold`), so a withdrawal stops the next batch (Q-STOR-755). A request is answered with a running job only
+when it is the same request by the same caller with the same credential, so nobody's operation is taken for another's
+([Q-STOR-867](../spec/storage.md#q-stor-867--a-queued-file-operation-is-one-job-per-request-and-caller)). The job outlives the credential's expiry as the
 delete job does (H-659).
 
 ## A delete keeps the content in the trash can
@@ -346,6 +348,8 @@ what was deleted, possibly because it was malicious, and the purge journals noth
 ```mermaid
 flowchart LR
   L["listing: deploy or manage<br/>on each path"] --> R["restore: deploy and delete<br/>on every path, else 403"]
+  R -- "refused in a hidden repository" --> H["left out, as an unknown id"]
+  X -- "refused in a hidden repository" --> H
   R --> A["patterns, quota, shadowing check;<br/>one savepoint per unit"]
   L --> X["removal: delete or manage<br/>on every path, else 403"]
   X --> P["purged; blob to the collection"]
@@ -354,9 +358,11 @@ flowchart LR
 
 The trash can's routes decide on the path of every entry as if the item were live (storage.md R-STOR-023, Q-STOR-768,
 [files/trash.go](../../internal/files/trash.go)). A listing shows a deletion where the caller holds `deploy` or `manage` on the path it
-named and an entry where it holds them on its own path; a repository it cannot see is the 404 of a missing one. A restore decides `deploy`
-and `delete` on every path of the units it takes, and a removal `delete` or `manage`, before anything changes: one refused path answers
-`403` without naming it, so a request never learns which entry it may not touch. A restore is admitted as an upload is: the repository's
+named and an entry where it holds them on its own path. A restore decides `deploy` and `delete` on every path of the units it takes, and a
+removal `delete` or `manage`, before anything changes: one refused path answers `403` with the repository's name and without the path, so
+a request never learns which entry it may not touch. A repository the caller cannot see is a missing one: by its name the `404`, and an
+entry or a deletion in it, named by id, is left out as an unknown id is, with the same `404` when nothing is left
+([Q-STOR-868](../spec/storage.md#q-stor-868--what-lies-in-a-repository-the-caller-cannot-see-is-not-in-the-trash-can-for-it)). A restore is admitted as an upload is: the repository's
 patterns, its quota, and in a format with claims the shadowing check of a first version, with the caller as publisher (Q-STOR-769); an
 occupant replaced with `overwrite` goes to the trash itself. The job `trash-restore` decides every batch again on the subject's standing
 and holds its credential, as the copy job does. Emptying the whole trash can is the system administrator's (`role: admin`) and records no

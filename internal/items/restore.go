@@ -39,7 +39,8 @@ const (
 	TrashPurgeJobKind = "trash-purge"
 )
 
-// TrashJobSpec is the registration of both kinds: exclusive per request, so the same request queued twice answers with the job that runs.
+// TrashJobSpec is the registration of both kinds: a restore is exclusive per request and caller (jobs.RequestKey, Q-STOR-867), emptying
+// the trash can is one job for everybody, so the same request queued twice answers with the job that runs.
 func TrashJobSpec(h jobs.Handler) jobs.KindSpec {
 	return jobs.KindSpec{Handler: h, DedupMode: jobs.Exclusive}
 }

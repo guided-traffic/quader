@@ -313,6 +313,8 @@ flowchart TD
 - `copySignatures` of items/copy.go copies a unit's signature attachments onto its target items (`CopySignatureAttachments`), forgets the
   installation trust rows they may change (`CopyForgetTrust`) and wakes `signature-trust` through `CopySpec.WakeTrust` (Q-STOR-764).
 - Properties: `CopyItemProperties` copies user keys with `copyProperties` and the format's own namespace in a version copy (Q-STOR-754).
+- `enqueueCopy` keys the job with `jobs.RequestKey` over the whole `CopyRequest` as `prepareCopy` left it, both ids and the `JobSubject`
+  (Q-STOR-867): a new option of the request is in the key without a change there. `enqueueRestore` and the store's `deleteKey` do the same.
 - The job re-plans on every attempt and holds the credential per batch with `Standings.Hold` (Q-STOR-755); copies found unchanged and
   sources already moved make a retry idempotent.
 
@@ -324,7 +326,7 @@ check of the seam, the job pattern of `CopyJob`.
 ```mermaid
 flowchart TD
   S["TrashSelection: operation, ids,<br/>or repository + path"] --> P["Store.PlanTrash: cutUnits<br/>(op + package, or op + path)"]
-  P --> D["decideTrash: deploy and delete<br/>on every path, else 403"]
+  P --> D["planTrash, decideTrash: deploy and delete<br/>on every path, else 403;<br/>a hidden repository's units left out"]
   D -- "more than max_sync_items" --> J["job trash-restore<br/>(RestoreJob: plan again, batches)"]
   D --> A["admitTrash (patterns, quota),<br/>shadowTrash (first version, claims)"]
   A --> R["Store.Restore: per unit LockRemoval, withoutRepublished,<br/>clearPath, UntrashItems, UntrashVersions, OnItemsRestored"]
@@ -337,6 +339,8 @@ flowchart TD
   and `vuln/evaluate` evaluates the restored versions again (Q-STOR-769).
 - `PurgeTrash` purges whole units with `purgeRows` and records `artifact.purged`; `items.EmptyTrash` (the job `trash-purge`) purges every
   operation as the expiry does and records nothing per file.
+- `decideTrash` takes the operation's right (`mayRestore`, `mayRemove`) and drops a refused unit when `Caller.sees` says that the caller may
+  not know its repository and the listing shows it no file of the unit (Q-STOR-868). `enqueueRestore` stores only the ids the plan holds.
 - A batch of the job that fails is restored again unit by unit, so one that cannot come back stays alone; the attempt fails at its end
   (`jobs.Failures`, Q-STOR-859). A refusal of the whole request ends it (`endsRestore`).
 - A listing filters rows by `trashVisible` (`deploy`, then `manage`, one `PathsAllowed` per repository and action) and reads at most
@@ -446,6 +450,7 @@ the request's index (`Decider.Begin(ctx, sub, key)`, R-ARCH-011 step 2, Q-ARCH-4
 | unit | [internal/files](../../internal/files/files_test.go), [internal/items](../../internal/items/items_test.go), [edge](../../internal/api/edge/) (`content_test.go`, `conditional_test.go`, `digest_test.go`, `links_test.go`), [rawfiles](../../internal/api/rawfiles/) (`rawfiles_test.go`, `access_test.go`), [httpserver/content_test.go](../../internal/httpserver/content_test.go) | the generic layer's decisions on one holder and the post-body re-check, the content response (R-ARCH-007 headers, 200/206/304/412/416, HEAD without an open, abort on a failed body, counting), range and conditional rules, `Repr-Digest`, the item description, the directory index escaping, invalid paths before everything else, one index per request, route parity with the document, the content header wrapper |
 | unit | [files/sidecars_test.go](../../internal/files/sidecars_test.go), [sidecar](../../internal/sidecar/sidecar_test.go), kit check 26 ([kit_sidecars_test.go](../../internal/formats/formattest/kit_sidecars_test.go)) | the checksum files: the path rule, the hex answer, the parse, both decisions, pending and recorded declarations; in memory, milliseconds |
 | unit | [files/copy_source_test.go](../../internal/files/copy_source_test.go) | every gate of a download refuses a copy and a move with its code, the writer's pass, what the source keeps, a replaced file, no message with an unreadable path, the target's upload limit, a hidden target and trash repository |
+| unit | [files/queued_test.go](../../internal/files/queued_test.go), [jobs/request_key_test.go](../../internal/jobs/request_key_test.go), [items/job_guard_test.go](../../internal/items/job_guard_test.go) | the key of a queued copy, move, restore and delete per option and caller, and the trash can's entries in a hidden repository; in memory, milliseconds |
 | unit | [files/copy_test.go](../../internal/files/copy_test.go), [items/copy_unit_test.go](../../internal/items/copy_unit_test.go), kit check 31 ([kit_copy_test.go](../../internal/formats/formattest/kit_copy_test.go)) | the copy's mode by the target's format, a refused item refusing its unit, the target paths of a folder's files, a rename only with a closure; the kit copies the test format's version into a second repository; milliseconds |
 | integration | [copy_test.go](../../test/integration/files/copy_test.go) (`TestR_STOR_019_CopyAndMove`) | a repeated copy unchanged without nesting and without an object-store request, dry runs without `deploy` and without `delete`, the quota, generic into a format (`not_a_package`), a move with `artifact.moved`, a move the source's format refuses, the job `items-copy`; under a second of subtests, files of a few bytes |
 | unit | [files/deploy_checksum_test.go](../../internal/files/deploy_checksum_test.go), [rawfiles/deploy_checksum_test.go](../../internal/api/rawfiles/deploy_checksum_test.go) | the deploy by checksum: a link, a hidden referrer answered as unknown content, a `sha-512` mismatch, the malformed explicit form, the upload limit and a virtual's target, the transparent form linked or uploaded, switched off; the header's forms |

@@ -23063,10 +23063,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-385 questions on [spec/storage.md](spec/storage.md).
+387 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 385 questions</summary>
+<summary>Q-STOR: 387 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23455,6 +23455,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-862](spec/storage.md#q-stor-862--a-copy-does-not-exchange-a-file-that-belongs-to-a-stored-one) | A copy does not exchange a file that belongs to a stored one | Decided by the development agent on 2026-12-23 | (a) Refuse the unit | — |
 | [Q-STOR-865](spec/storage.md#q-stor-865--a-copy-takes-only-what-the-caller-could-download-from-the-source-at-that-moment) | A copy takes only what the caller could download from the source at that moment | Decided by the development agent on 2026-12-23 | (a) All that a download asks, for a copy and a move | — |
 | [Q-STOR-866](spec/storage.md#q-stor-866--a-copy-counts-what-the-caller-may-not-read-and-names-none-of-it) | A copy counts what the caller may not read and names none of it | Decided by the development agent on 2026-12-23 | (a) `unreadable` counts them; a version that holds one is refused whole, and its messages name the readable files alone | — |
+| [Q-STOR-867](spec/storage.md#q-stor-867--a-queued-file-operation-is-one-job-per-request-and-caller) | A queued file operation is one job per request and caller | Decided by the development agent on 2026-12-24 | (a) The key is the kind and the SHA-256 of the whole request and the caller | — |
+| [Q-STOR-868](spec/storage.md#q-stor-868--what-lies-in-a-repository-the-caller-cannot-see-is-not-in-the-trash-can-for-it) | What lies in a repository the caller cannot see is not in the trash can for it | Decided by the development agent on 2026-12-24 | (a) A refused unit in a repository the caller cannot see is left out, as an unknown id is; the `404` of an unknown id when nothing is left | — |
 
 </details>
 

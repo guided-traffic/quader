@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strconv"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -22,8 +21,8 @@ import (
 )
 
 // DeleteJobKind is the job kind that removes a large subtree in batches
-// (R-STOR-018). It is exclusive per repository and path: a second delete of the
-// same subtree while the job runs answers with the same job.
+// (R-STOR-018). It is exclusive per request and caller (deleteKey): the same
+// delete asked again while the job runs answers with the same job.
 const DeleteJobKind = "items-delete"
 
 // DeleteJobSpec is the registration of the kind. The composition root registers
@@ -570,8 +569,12 @@ func (s *Store) enqueueDelete(ctx context.Context, repo RepoRef, spec DeleteSpec
 			// same subtree answers leaves none.
 			args.Trash = newTrashOp(repo, spec.Path, CauseDelete, spec.Actor).id
 		}
+		key, err := deleteKey(repo.ID, spec)
+		if err != nil {
+			return err
+		}
 		job, err := s.jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
-			Kind: DeleteJobKind, DedupKey: DeleteJobKind + ":" + strconv.FormatInt(repo.ID, 10) + ":" + spec.Path,
+			Kind: DeleteJobKind, DedupKey: key,
 			Args:       args,
 			TargetKind: "item", TargetKey: repo.Name.String() + "/" + spec.Path, CreatedBy: actorID(spec.Actor),
 		})
@@ -582,6 +585,11 @@ func (s *Store) enqueueDelete(ctx context.Context, repo RepoRef, spec DeleteSpec
 		return nil
 	})
 	return res, err
+}
+
+// deleteKey is the dedup key of a delete's job (Q-STOR-867): the repository, the path, whether the trash can is asked for, and who asks.
+func deleteKey(repoID int64, spec DeleteSpec) (string, error) {
+	return jobs.RequestKey(DeleteJobKind, repoID, spec.Path, spec.Trash, spec.Subject)
 }
 
 // RunDeleteJob is the handler of [DeleteJobKind]. The request that queued it decided every item up to DeleteArgs.MaxID; the job
