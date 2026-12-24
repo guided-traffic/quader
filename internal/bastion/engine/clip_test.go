@@ -1,26 +1,33 @@
 package engine
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"unicode/utf8"
 )
 
-// TestR_BAS_016_ADownloadEventClipsItsTextToTheDocumentsBound: the path and the user agent of a download event stay within the
-// interface document's bound (R-API-017), counted in characters and never cut inside one, so no long header has a batch refused.
-func TestR_BAS_016_ADownloadEventClipsItsTextToTheDocumentsBound(t *testing.T) {
-	for _, c := range []struct {
-		in   string
-		want int
+// TestR_BAS_016_ADownloadEventHoldsTextTheMainInstallationTakes: the path and the user agent of a download event stay within the
+// interface document's bound (R-API-017), counted in characters and never cut inside one, and hold no U+0000
+// (R-API-003), so no request of a Bastion's client has the batch refused that reports it.
+func TestR_BAS_016_ADownloadEventHoldsTextTheMainInstallationTakes(t *testing.T) {
+	h := newHarness(t, options{})
+	for name, c := range map[string]struct {
+		path, agent         string
+		wantPath, wantAgent string
 	}{
-		{"npm/10", 6},
-		{strings.Repeat("a", maxEventText), maxEventText},
-		{strings.Repeat("a", maxEventText+1), maxEventText},
-		{strings.Repeat("ä", maxEventText+7), maxEventText},
+		"plain":          {"/api/npm/web/npm/a.tgz", "npm/11", "/api/npm/web/npm/a.tgz", "npm/11"},
+		"at the bound":   {"/" + strings.Repeat("a", maxEventText-1), "npm/11", "/" + strings.Repeat("a", maxEventText-1), "npm/11"},
+		"past the bound": {"/" + strings.Repeat("%C3%A4", maxEventText+7), strings.Repeat("a", maxEventText+1), "/" + strings.Repeat("ä", maxEventText-1), strings.Repeat("a", maxEventText)},
+		"a decoded NUL":  {"/api/files/web/f/a%00b", "npm/11", "/api/files/web/f/a\uFFFDb", "npm/11"},
 	} {
-		got := clipText(c.in)
-		if n := utf8.RuneCountInString(got); n != c.want || !utf8.ValidString(got) || !strings.HasPrefix(c.in, got) {
-			t.Errorf("clipText of %d characters: %d characters, valid %v", utf8.RuneCountInString(c.in), n, utf8.ValidString(got))
+		r := httptest.NewRequest(http.MethodGet, c.path, nil)
+		r.Header.Set("User-Agent", c.agent)
+		h.e.downloadEvent(&rq{r: r}, "web/npm", "")
+		evs := h.dl.list()
+		if ev := evs[len(evs)-1]; ev.Path != c.wantPath || ev.UserAgent != c.wantAgent {
+			t.Errorf("%s: a path of %d characters and a user agent of %d", name, utf8.RuneCountInString(ev.Path), utf8.RuneCountInString(ev.UserAgent))
 		}
 	}
 }

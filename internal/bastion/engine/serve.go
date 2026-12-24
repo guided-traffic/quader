@@ -283,12 +283,14 @@ func (e *engine) downloadEvent(q *rq, repo, sha string) {
 }
 
 // maxEventText is the bound of the request path and the user agent of a download event in the interface's document (api-and-ui.md
-// R-API-017). A client's request line and header may be longer, and one longer value would have the whole batch refused, so the
-// Bastion clips them as the main installation's audit table does.
+// R-API-017). A client's request line and header may be longer, and a path's %00 is a U+0000, which the main installation takes in no
+// body (R-API-003). One such value would have the whole batch refused, so the Bastion cleans and cuts both (architecture.md Q-ARCH-1596).
 const maxEventText = 4096
 
-// clipText cuts s to at most maxEventText characters, never inside one.
+// clipText is s with U+FFFD for each U+0000, cut to at most maxEventText characters and never inside one. It is storedtext.Cut but for
+// bytes that are no UTF-8, which the JSON encoder replaces: a Bastion links no package of the main installation (R-BAS-001).
 func clipText(s string) string {
+	s = strings.ReplaceAll(s, "\x00", "\uFFFD")
 	if len(s) <= maxEventText {
 		return s
 	}

@@ -5752,6 +5752,7 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/bastionmain`, `internal/bastion/iface`, `internal/bastion/guard`, `internal/bastion/engine` | `TestR_BAS_015_ACursorTheFeedCannotHaveWrittenIsRefused`, `TestR_BAS_016_ABlocksReasonIsOneOfTheClosedList`, `TestR_BAS_016_AStatusTakesEveryReasonOfABlock`, `TestR_HF_034_AXorbsNumberIsDigitsAlone` (bastion.md Q-BAS-850, Q-BAS-851) | under 0.01 s each | strings, one of 10 KiB | none measurable |
+| Unit, `internal/api/v1`, `internal/bastion/engine` | `TestR_API_003_NoStringOfABodyHoldsANUL` (ten bodies refused, one accepted), `TestR_BAS_016_ADownloadEventHoldsTextTheMainInstallationTakes` in place of the test of `clipText` (api-and-ui.md Q-API-640) | under 0.01 s each | bodies below 100 bytes, two texts of 4 to 25 KiB | none measurable |
 | Integration, `bastioniface` | two cursors more in `TestR_BAS_015_TheFeedNamesIDsOnlyAndAMalformedCursorIsRefused` | two requests, under 0.01 s | none | none measurable |
 
 With 25 formats nothing grows.

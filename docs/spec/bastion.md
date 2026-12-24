@@ -1166,7 +1166,7 @@ most `bastions.downloads.max_batch` (owner, [Q-BAS-13](#q-bas-13--downloads-serv
 - **Events that cannot be recorded** ([Q-BAS-67](#q-bas-67--a-download-event-that-breaks-its-contract-is-dropped-and-counted-the-batch-is-refused-only-when-it-is-too-large)).
   An event that breaks its contract (no time, repository or path, a SHA-256 that is no digest) is dropped like one older than `max_age`;
   both are added to the count of `bastion.downloads.dropped`, which also names the parts (`reported`, `expired`, `invalid`). A batch above
-  `max_batch` is refused `422`.
+  `max_batch` is refused `422`, one with U+0000 in any text `400` ([api-and-ui.md](api-and-ui.md) R-API-003); neither is sent again.
 - **Whose address** (*added on 2026-11-30*, the security pass's D2; [Q-BAS-432](#q-bas-432--the-callers-address-a-check-names-counts-only-from-the-bastions-own-networks-too)).
   An event's `clientAddress` counts only when the batch came from the registration's networks (R-BAS-017); from any other address
   every event is recorded with the address the batch came from as `source_ip`, and every anonymous usage row is the usage of that
@@ -2779,7 +2779,8 @@ Priority: **MVP** · Covers: RMT-041
   installation counted as a download, a document included (the manifest of an OCI tag, Q-OCI-222), is reported when it is served
   from the cache, a hit, a check answered `304` or a caller that followed a fill
   ([Q-BAS-177](#q-bas-177--a-bastion-reports-a-hit-as-a-download-when-the-main-installation-counted-its-fill-as-one)); an artifact the main
-  installation did not count is not reported.
+  installation did not count is not reported. The event's path and user agent hold U+FFFD for each U+0000 and at most 4,096 characters, so
+  no client's request has a batch refused.
 - While the main installation is unreachable the buffer keeps growing up to its bound; an event that finds it full is dropped,
   counted in `quader_bastion_audit_events_dropped_total`, and reported in the next batch's `dropped`
   ([Q-BAS-45](#q-bas-45--downloads-are-buffered-in-memory-and-spooled-at-shutdown)).

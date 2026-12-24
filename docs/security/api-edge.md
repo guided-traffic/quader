@@ -99,7 +99,8 @@ The exports and the UI's content routes are exempt by `x-quader-duration` (Q-API
 
 A JSON body is read up to `api.max_request_body_bytes` (1 MiB by default, `413` beyond) and decoded strictly
 ([decode.go](../../internal/api/v1/decode.go)). The syntax walk that finds duplicate members is iterative and refuses a nesting
-deeper than 64 levels (`400 malformed_request`, code `depth`) before any decoder runs; it builds a JSON pointer only for the error
+deeper than 64 levels (`400 malformed_request`, code `depth`) and any string with U+0000, which the database would refuse as an internal
+error (reason `plain_text`, R-API-003), before any decoder runs; it builds a JSON pointer only for the error
 it reports, and so does the unknown-member walk. Without the bound, one anonymous `POST /api/v1/tokens/revoke` of 1 MiB of `[`
 held a frame and a pointer string per level, memory in proportion to the square of the body's length (Q-API-75;
 `TestR_API_017_BodyNesting` refuses that body with less than 1 MiB allocated).

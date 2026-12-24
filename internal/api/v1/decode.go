@@ -16,10 +16,10 @@ import (
 )
 
 // The request body rules of R-API-003 and R-API-017: JSON only, bounded in
-// size, strict. An unknown member, a duplicate member or a value of the wrong
-// type answers 400 `malformed_request` and names the member as a JSON pointer
-// (RFC 6901) in errors[0], so a client sees which field of a nested body is
-// wrong.
+// size, strict. An unknown member, a duplicate member, a value of the wrong
+// type or a string that holds U+0000 answers 400 `malformed_request` and names
+// the member as a JSON pointer (RFC 6901) in errors[0], so a client sees which
+// field of a nested body is wrong.
 
 // Media types of request bodies.
 const (
@@ -162,7 +162,8 @@ func (p jsonPath) pointer() string {
 }
 
 // checkSyntax validates the JSON syntax, finds duplicate keys, refuses a
-// nesting deeper than maxBodyDepth and rejects trailing data.
+// nesting deeper than maxBodyDepth and a string with U+0000, and rejects
+// trailing data.
 func checkSyntax(data []byte) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	if err := scanDocument(dec); err != nil {
@@ -178,6 +179,18 @@ func checkSyntax(data []byte) error {
 type scanFrame struct {
 	seen    map[string]bool // member names of an object; nil for an array
 	inValue bool            // an object member's name was read, its value is next
+}
+
+// noNUL refuses a string of a body, a value or a member's name, that holds
+// U+0000, which no text of the database takes (Q-API-640). at names the place of
+// the string, for a name the object it stands in, so that the answer itself
+// holds none. No other control character is judged here: the database takes
+// them, and the member's own rule decides.
+func noNUL(s string, at jsonPath, detail string) error {
+	if strings.IndexByte(s, 0) < 0 {
+		return nil
+	}
+	return malformed(at.pointer(), errs.ReasonPlainText, detail, nil)
 }
 
 // scanDocument reads one JSON value token by token without recursion, so
@@ -201,6 +214,9 @@ func scanDocument(dec *json.Decoder) error {
 				continue
 			}
 			key, _ := tok.(string)
+			if err := noNUL(key, path, "a member's name must hold no NUL character"); err != nil {
+				return err
+			}
 			path = append(path, pathToken{key: key})
 			if frames[n-1].seen[key] {
 				return malformedField(errs.Duplicate(path.pointer(), "the member appears twice"), nil)
@@ -208,6 +224,11 @@ func scanDocument(dec *json.Decoder) error {
 			frames[n-1].seen[key] = true
 			frames[n-1].inValue = true
 			continue
+		}
+		if text, ok := tok.(string); ok {
+			if err := noNUL(text, path, "must hold no NUL character"); err != nil {
+				return err
+			}
 		}
 		switch tok {
 		case json.Delim('{'), json.Delim('['):

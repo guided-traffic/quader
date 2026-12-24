@@ -219,6 +219,7 @@ Priority: **MVP** · Covers: API-001
 | Booleans | `true` / `false`, in query strings too (`?recursive=true`); `1` / `0` are rejected. |
 | Absent values | Every documented response field is present; "no value" is `null`; empty collections are `[]`. |
 | Unknown input | Strict decoding: an unknown field or a duplicate key answers 400 with a JSON pointer to it. Read-only fields (`createdAt`, `revision`, …) are accepted and ignored, so a body obtained by GET can be sent back. |
+| Text | No string of a JSON body, a value or a member's name, holds U+0000: 400 `malformed_request` at the member's pointer, reason `plain_text`; for a name the pointer is its object's ([Q-API-640](#q-api-640--a-search-text-holds-at-most-256-characters-in-every-list)). |
 | Secrets | Write-only. Responses never contain them; they show whether one is stored (`{"set": true}` or a reference), as the owning page defines. On PUT an omitted secret keeps its stored value, so GET-modify-PUT never wipes it; an explicit `null` clears it. |
 | URLs | Absolute URLs in responses (`downloadUrl`, `Location`, client URLs) come from the base URL rules of R-OPS-005, never from unvalidated request headers. |
 
@@ -48822,4 +48823,18 @@ the bound that holds. What reads its question elsewhere:
 | SCIM's `startIndex` (SR-249) | 2,147,483,647, what a page of a list can start at; more was an internal error | Read as that number: `200` with the total and no resources ([R-AUTH-039](identity-and-authentication.md)) |
 | `textfold.Pattern`, for a search no request's bound reached | 1,024 code points | The pattern that matches nothing. A text cut to the bound would find what it does not name |
 
-**Applied in the spec:** R-API-011; [formats/vsx.md](formats/vsx.md) R-VSX-010.
+**Bodies follow the same rule for a NUL** (SRI-BODYTEXT-1, SR-320, SR-323, decided on 2026-12-24 by the development agent; it stands until the
+owner objects). A text with U+0000 in a description, a reason or a Bastion's report ended in the same internal error, and a Bastion sends
+a report again after a 500.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The scan every JSON body of the management API passes refuses U+0000, and nothing else, in a value or a member's name (chosen) | One place for every present and later operation; it names the field; no client sends one | A handler's own answer to a NUL is never reached |
+| (b) It refuses every control character but the tab and the line breaks | Cleaner text in a terminal | The database takes them; passwords and key material would be judged by a rule for descriptions |
+| (c) `storedtext.Storable` over the raw body | An existing function | It names no field, and it refuses the half of an emoji that a browser sends when it cuts a text, which is stored as U+FFFD today |
+
+A Bastion's download event holds its client's path, in which `%00` is a U+0000, so the Bastion replaces it before it reports
+([architecture.md](architecture.md) Q-ARCH-1596). Built: `scanDocument` of [decode.go](../../internal/api/v1/decode.go); test:
+`TestR_API_003_NoStringOfABodyHoldsANUL` (unit).
+
+**Applied in the spec:** R-API-003, R-API-011; [formats/vsx.md](formats/vsx.md) R-VSX-010; [bastion.md](bastion.md) R-BAS-016, R-BAS-039.

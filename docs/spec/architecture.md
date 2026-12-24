@@ -20850,6 +20850,7 @@ statement: the upload answered `500`, and a remote never stored the file. A path
 | An audit event's details | `toRow` of [row.go](../../internal/audit/row.go), after the scrubber |
 | A job's error, result and checkpoint, the list of downloads | [run.go](../../internal/jobs/run.go), [worker.go](../../internal/jobs/worker.go), [store_pg.go](../../internal/fills/store_pg.go) |
 | The `User-Agent` of a session, a command-line login and a CI issuance ([Q-ARCH-1710](#q-arch-1710--a-user-agent-is-cleaned-by-the-writer-of-its-row)) | [session](../../internal/auth/session/store.go), [clilogin](../../internal/auth/clilogin/store.go), [exchange_tx.go](../../internal/ci/exchange_tx.go) |
+| The path and the user agent of a Bastion's download event, before it is sent | `clipText` of [serve.go](../../internal/bastion/engine/serve.go), a function of its own because a Bastion links no package of the main installation (R-BAS-001) |
 
 The journal entry of an audit event is refused, not cleaned (`journalEntry` of [recorder.go](../../internal/audit/recorder.go)): a restore
 replays it, and its sums are over its bytes. **Applied in the spec:** R-ARCH-009, R-ARCH-028, H-4805;

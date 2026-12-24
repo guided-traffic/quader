@@ -124,7 +124,7 @@ func TestR_CUR_010_AStartChecksWhatItNames(t *testing.T) {
 	long := func(n int) string { return strings.Repeat("a", n) }
 	for _, tc := range []struct{ name, body, pointer, code string }{
 		{"a name of 1,025 bytes", `"level":"package","name":"` + long(1025) + `"`, "/name", errs.CodeInvalidName},
-		{"a name with a control character", `"level":"package","name":"left\u0000pad"`, "/name", errs.CodeInvalidName},
+		{"a name with a control character", `"level":"package","name":"left\u0001pad"`, "/name", errs.CodeInvalidName},
 		{"a name with a wildcard", `"level":"package","name":"left-*"`, "/name", errs.CodeInvalidName},
 		{"a name the format does not take", `"level":"package","name":"@acme"`, "/name", errs.CodeInvalidName},
 		{"a version of 257 bytes", `"level":"version","name":"left-pad","version":"` + long(257) + `"`, "/version", errs.CodeInvalidVersion},

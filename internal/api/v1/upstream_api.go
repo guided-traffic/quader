@@ -90,6 +90,9 @@ func (s *Server) TestUpstream(w http.ResponseWriter, r *http.Request, _ string) 
 	if err == nil {
 		body, err = ReadBody(w, r, MediaJSON, int64(s.o.API.Config.MaxConfigurationBodyBytes))
 	}
+	if err == nil {
+		err = checkSyntax(body) // the service decodes the document itself
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

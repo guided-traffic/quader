@@ -1,10 +1,13 @@
 package v1
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -101,4 +104,42 @@ func TestR_API_017_BodyNesting(t *testing.T) {
 			t.Fatalf("%+v", f)
 		}
 	})
+}
+
+// TestR_API_003_NoStringOfABodyHoldsANUL: U+0000 in a value or a member's name, at any depth, answers 400 at its place, in every way a
+// body is read, a Bastion's report among them; the database takes it in no text, so it was an internal error. Every other character
+// passes: a tab, a line feed, an emoji and the half of one that a browser sends when it cuts a text.
+func TestR_API_003_NoStringOfABodyHoldsANUL(t *testing.T) {
+	asAny := func(b string) error { var v any; return StrictUnmarshal([]byte(b), &v) }
+	asReport := func(b string) error { var v iface.DownloadsRequest; return StrictUnmarshal([]byte(b), &v) }
+	asPatch := func(b string) error { _, err := MergePatch([]byte(`{}`), []byte(b)); return err }
+	asPatchBody := func(b string) error {
+		r := httptest.NewRequest(http.MethodPatch, "/api/v1/projects/web", strings.NewReader(b))
+		r.Header.Set("Content-Type", MediaMergePatch)
+		_, err := ReadMergePatch(httptest.NewRecorder(), r, 1<<10)
+		return err
+	}
+	for _, tc := range []struct {
+		name, body, pointer string
+		read                func(string) error
+	}{
+		{"a member", `{"description":"a\u0000b"}`, "/description", asAny},
+		{"a nested member", `{"remote":{"url":"\u0000"}}`, "/remote/url", asAny},
+		{"an element", `{"owners":["a","b\u0000"]}`, "/owners/1", asAny},
+		{"a member's name", `{"labels":{"a\u0000":1}}`, "/labels", asAny},
+		{"the document itself", `"\u0000"`, "", asAny},
+		{"a merge patch", `{"description":"\u0000"}`, "/description", asPatch},
+		{"the body of a PATCH", `{"description":"\u0000"}`, "/description", asPatchBody},
+		{"a served row's repository", `{"served":{"rows":[{"repository":"web/\u0000"}]}}`, "/served/rows/0/repository", asReport},
+		{"a handover's reason", `{"status":{"handovers":[{"failure":{"reason":"\u0000"}}]}}`, "/status/handovers/0/failure/reason", asReport},
+		{"a block's reason", `{"status":{"blocks":[{"reason":"\u0000"}]}}`, "/status/blocks/0/reason", asReport},
+	} {
+		st, code, f := problemOf(t, tc.read(tc.body))
+		if st != 400 || code != "malformed_request" || len(f) != 1 || f[0].Pointer != tc.pointer || f[0].Rule() != errs.ReasonPlainText.String() {
+			t.Errorf("%s: %d %s %+v", tc.name, st, code, f)
+		}
+	}
+	if err := asAny(`{"a\tb":"tab\t line\n escape\u001b emoji \ud83d\ude00 half \ud83d"}`); err != nil {
+		t.Errorf("other characters: %v", err)
+	}
 }
