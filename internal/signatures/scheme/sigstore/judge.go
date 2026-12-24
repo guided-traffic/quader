@@ -2,7 +2,6 @@ package sigstore
 
 import (
 	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -107,10 +106,14 @@ type Judgement struct {
 }
 
 // Judge verifies the bundle of ev against r (its certificate chain at the time a log entry or a timestamp of r proves, its log entries and
-// timestamps) with the artifact digest of ev, and matches the leaf's issuer and identity with id. It reads no content. An error is a
-// bundle that cannot be judged at all (it does not parse); a bundle r does not verify is a Judgement with Known false. A bundle signed
-// with a key, and one whose leaf no certificate authority of r issued (cosign with a private PKI, judged by CA anchors through
-// the evidence's chain), is not known.
+// timestamps) with the artifact digest of ev, and matches the leaf's issuer and identity with id. It reads no content.
+//
+// What the bundle must prove is r's to say, never the bundle's (Q-SIG-620): a proven time always, a verified log entry when r lists a
+// log, and a verified certificate timestamp (SCT) when r lists a certificate transparency log.
+//
+// An error is a bundle that cannot be judged at all (it does not parse); a bundle r does not verify is a Judgement with Known false. A
+// bundle signed with a key, and one whose leaf no certificate authority of r issued (cosign with a private PKI, judged by CA anchors
+// through the evidence's chain), is not known.
 func Judge(ev *scheme.SigstoreEvidence, r *Root, id Identity) (Judgement, error) {
 	if ev == nil || r == nil || r.tr == nil {
 		return Judgement{}, errors.New("sigstore: nothing to judge")
@@ -127,8 +130,11 @@ func Judge(ev *scheme.SigstoreEvidence, r *Root, id Identity) (Judgement, error)
 		return Judgement{}, nil
 	}
 	opts := []verify.VerifierOption{verify.WithObserverTimestamps(1)}
-	if knowsLog(b, r.tr) {
+	if len(r.tr.RekorLogs()) > 0 {
 		opts = append(opts, verify.WithTransparencyLog(1))
+	}
+	if len(r.tr.CTLogs()) > 0 {
+		opts = append(opts, verify.WithSignedCertificateTimestamps(1))
 	}
 	v, err := verify.NewVerifier(r.tr, opts...)
 	if err != nil {
@@ -165,18 +171,4 @@ func evidenceBundle(data json.RawMessage) (*bundle.Bundle, error) {
 		return nil, fmt.Errorf("sigstore: the evidence's bundle is not valid: %w", err)
 	}
 	return b, nil
-}
-
-// knowsLog reports whether r knows the log of a log entry of b: then the entry must verify and its integrated time proves the time.
-func knowsLog(b *bundle.Bundle, tr *root.TrustedRoot) bool {
-	entries, err := b.TlogEntries()
-	if err != nil {
-		return false
-	}
-	for _, e := range entries {
-		if _, ok := tr.RekorLogs()[hex.EncodeToString([]byte(e.LogKeyID()))]; ok {
-			return true
-		}
-	}
-	return false
 }

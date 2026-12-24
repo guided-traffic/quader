@@ -478,6 +478,61 @@ func TestR_SIG_007_ATimestampOfAKnownAuthorityProvesTheTimeAndAForeignOneIsInval
 	wantState(t, check(t, genericInput(t, f, bundleJSON(t, stamped), file)), signatures.StateInvalid, signatures.ReasonTimestampInvalid)
 }
 
+func TestR_SIG_008_TheTrustRootSaysWhatABundleMustProve(t *testing.T) {
+	f := newFixture(t)
+	file := []byte("tool.tar.gz")
+	at := time.Now().Add(-3 * time.Minute)
+	evidence := func(logged bool) *scheme.SigstoreEvidence {
+		b := f.co.messageBundle(t, file, at, true)
+		if !logged {
+			b.GetVerificationMaterial().TlogEntries = nil
+		}
+		out := check(t, genericInput(t, f, bundleJSON(t, b), file))
+		wantState(t, out, signatures.StateValid, "")
+		return out.Evidence.Sigstore
+	}
+	logged, unlogged := evidence(true), evidence(false)
+	// The fixture's root lists a log and a timestamp authority and no certificate transparency log; its leaves carry no SCT.
+	noLog := editedRoot(t, f.co.trustRoot, func(m map[string]any) { delete(m, "tlogs") })
+	withCT := editedRoot(t, f.co.trustRoot, func(m map[string]any) { m["ctlogs"] = m["tlogs"] })
+	for _, tc := range []struct {
+		name  string
+		ev    *scheme.SigstoreEvidence
+		root  []byte
+		proof string // "" for a signer the root does not know
+	}{
+		{"a root with a log, a bundle with its entry", logged, f.co.trustRoot, "log"},
+		{"a root with a log, a bundle with a timestamp alone", unlogged, f.co.trustRoot, ""},
+		{"a root without a log, a bundle with a timestamp alone", unlogged, noLog, "timestamp"},
+		{"a root with a CT log, a certificate without an SCT", logged, withCT, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			j, err := Judge(tc.ev, mustRoot(t, tc.root), Identity{Issuer: gitlabIssuer, Identity: gitlabIdentity})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if j.Known != (tc.proof != "") || (j.Known && j.Proof != tc.proof) {
+				t.Fatalf("judgement %+v, want the proof %q", j, tc.proof)
+			}
+		})
+	}
+}
+
+// editedRoot is a trusted_root.json with its members changed by edit.
+func editedRoot(t *testing.T, doc []byte, edit func(map[string]any)) []byte {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(doc, &m); err != nil {
+		t.Fatal(err)
+	}
+	edit(m)
+	out, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 func mustRoot(t *testing.T, doc []byte) *Root {
 	t.Helper()
 	r, err := LoadRoot(doc)

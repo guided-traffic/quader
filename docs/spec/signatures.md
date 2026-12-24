@@ -455,6 +455,8 @@ since is information in the details.
 - **Valid at its time:** a certificate's validity window holds the time; an OpenPGP key was created before and had not expired at the
   time; an npm key's `expires` lies after it (pacote compares it with the version's publish time; Quader with the time of this
   requirement). A certificate or key that expired since is a fact of the details ("certificate expired on …"), not a verdict.
+- **A proof of the time is not every proof a trust root asks for:** a root that lists a log knows no signature without an entry of it,
+  whatever timestamp the bundle carries ([Q-SIG-620](#q-sig-620--the-trust-root-says-what-a-sigstore-bundle-must-prove)).
 - **What a trust root knows** ([Q-SIG-114](#q-sig-114--a-trust-root-knows-a-log-by-its-key-id-and-an-authority-by-its-key)): a log by its
   key ID, a timestamp authority by its key (a token whose authority's leaf key, or a certificate its chain issued, verifies it). A token
   that only names an authority proves nothing and invalidates nothing. `proven_at` is the earliest time a root verified; `claimed_at` also
@@ -501,7 +503,8 @@ CREATE TABLE signature_trust (
   signature's time with the extended key use `codeSigning` (Go's `crypto/x509` with the anchor's certificates as roots and the stored
   chain as intermediates), and the subject restriction, when set, matches the leaf; an OpenPGP or public-key anchor when its key verifies
   the signature against the stored digest; a Sigstore identity when the bundle verified against the anchor's trust root and the leaf's
-  issuer and identity match its issuer and pattern.
+  issuer and identity match its issuer and pattern. The root says what the bundle must prove: a log entry where it lists a log, a
+  certificate timestamp where it lists a certificate transparency log ([Q-SIG-620](#q-sig-620--the-trust-root-says-what-a-sigstore-bundle-must-prove)).
 - **States:**
 
   | State | When | Shown as |
@@ -8983,6 +8986,34 @@ signature that gives it the state has the reason; a mix keeps **Scheme not suppo
 R-SIG-083's words. A Debian package's covering release follows the same rule. A file's fact shows no word until the details are read, and
 the state's own where they cannot be. The verifier's note and **Algorithm** ("RSA 2048 · SHA-1") stay in the technical details. **Applied
 in the spec:** R-SIG-003, R-SIG-009, R-SIG-035, R-SIG-062, R-SIG-068, [api-and-ui.md](api-and-ui.md) Q-UI-2582.
+
+### Q-SIG-620 · The trust root says what a Sigstore bundle must prove
+
+Status: **Decided by the development agent on 2026-12-24** in building package SRL-SIGSTORE-1; it stands until the owner objects. Built:
+`Judge` of [judge.go](../../internal/signatures/scheme/sigstore/judge.go); unit `TestR_SIG_008_TheTrustRootSaysWhatABundleMustProve`,
+`TestR_SIG_080_SampleprojectsProvenanceIsValidUnderThePublicRootAtItsLogTime` (a real bundle with both proofs).
+
+Context: `Judge` asked for a log entry only when the bundle carried one of a log the root knows. The bundle is the signer's document, so a
+signer who left the entry out switched the check off, and a timestamp was enough. The certificate's proof of its publication (its SCT)
+was never checked. What a verdict loses that way is the public record a stolen identity would be noticed by.
+
+| The trust root lists | The bundle must prove |
+|---|---|
+| a certificate authority | the chain to it, at a proven time |
+| a log (`tlogs`) | one verified entry of a listed log |
+| a certificate transparency log (`ctlogs`) | one SCT in the certificate that a listed log signed |
+| no log | the time by a timestamp of a listed authority |
+
+| Option | For | Against |
+|---|---|---|
+| (a) As the table says (chosen) | No setting; the signer's document relaxes nothing; what the reference verifiers ask of the public Sigstore | A company that pasted the public root and signs without the log takes the logs out of its document |
+| (b) The log entry, not the SCT | No certificate is refused for a missing SCT | A certificate made with a stolen authority key and never published stays unseen |
+| (c) Document it | No work | A gate that asks for verified signatures would rest on what the signer chose to show |
+
+**Choice:** (a). Checked before the build under the shipped root with both proofs required: PyPI's `sampleproject` 4.0.0, npm's
+`abbrev` 3.0.1, and the provenance of npm's `sigstore` 2.0.0 and two more public bundles of sigstore-go's test data and examples all
+verify. A signature that lacks a proof its root asks for is **Signed · signer not trusted**. **Applied in the spec:** R-SIG-007,
+R-SIG-008.
 
 ## What this does not cover
 

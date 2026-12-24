@@ -95,6 +95,10 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
 - **Time.** A certificate is judged at the time a verified log entry or a timestamp of a trusted authority proves, else at Quader's receipt
   (R-SIG-007, [Q-SIG-41](../spec/signatures.md#q-sig-41--a-time-proof-counts-only-from-a-log-or-an-authority-the-scope-trusts)): a
   timestamp of an authority the scope does not trust moves no expiry.
+- **A keyless Sigstore signature proves what its trust root asks for**, never what the signer chose to show: a root that lists a log wants
+  an entry of it, a root that lists a certificate transparency log wants the certificate's proof of publication, as the public root does
+  both. A timestamp alone counts only under a root without a log
+  ([Q-SIG-620](../spec/signatures.md#q-sig-620--the-trust-root-says-what-a-sigstore-bundle-must-prove)).
 - **A keyless scheme** (OpenPGP, npm's registry signature, a raw key) keeps the digest its signature commits to, computed by Quader over the
   content it stored (R-SIG-006, [Q-SIG-23](../spec/signatures.md#q-sig-23--a-keyless-scheme-keeps-the-digest-its-signature-commits-to)); a key
   added later checks against it. The digest is as trustworthy as the worker that computed it and the database row that holds it.

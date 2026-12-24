@@ -22810,10 +22810,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-279 questions on [spec/signatures.md](spec/signatures.md).
+280 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 279 questions</summary>
+<summary>Q-SIG: 280 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23096,6 +23096,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-540](spec/signatures.md#q-sig-540--a-signature-whose-text-the-row-cannot-hold-is-malformed) | A signature whose text the row cannot hold is malformed | Decided by the development agent on 2026-12-23 in building package SRF-TEXT-1 | (a), for every scheme in one place. | — |
 | [Q-SIG-541](spec/signatures.md#q-sig-541--a-verdict-the-database-refuses-is-a-check-that-could-not-run) | A verdict the database refuses is a check that could not run | Decided by the development agent on 2026-12-23 in building package SRF-TEXT-1 | (a) As a check that could not run | — |
 | [Q-SIG-542](spec/signatures.md#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause) | A weak algorithm is said in its own words, and the gate's sentence names it as a cause | Decided by the development agent on 2026-12-24 in building package SRF-GEMSHA1-1 | (a) of both tables: the signature, the artifact and a file's fact say the weak algorithm in words of their own; the gate's reason stays `not_checked`, and its sentence names the algorithm. | — |
+| [Q-SIG-620](spec/signatures.md#q-sig-620--the-trust-root-says-what-a-sigstore-bundle-must-prove) | The trust root says what a Sigstore bundle must prove | Decided by the development agent on 2026-12-24 in building package SRL-SIGSTORE-1 | (a) As the table says | — |
 
 </details>
 

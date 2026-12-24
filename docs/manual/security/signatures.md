@@ -50,14 +50,13 @@ The tab **Signatures** names the origin, then each signature with signer, time, 
 
 **Settings › Signatures** of a repository holds **Only artifacts with a verified signature can be downloaded from this repository** and the
 **Accepted trust anchors**: any anchor of the repository, the public Sigstore included, or those you tick. Before a change refuses anything,
-Quader asks, with numbers per reason and examples. **Set up client** names the accepted
-anchors.
+Quader asks, with numbers per reason and examples. **Set up client** names them.
 
 A refused download gets `signature_not_verified`; the version's page shows a banner with the reason, its tab **Files** says **Refused here**.
-An unsigned Ansible collection offers **Add signature** to whoever may publish it. A multi-platform image is decided
-per platform: one that passes is still served by its digest. A version still being checked makes the client retry.
+An unsigned Ansible collection offers **Add signature** to its publishers. A multi-platform image is decided
+per platform: a passing one is served by digest. A version still being checked makes the client retry.
 Whoever may push an image there may read it unsigned to sign it, audited. A holder of `vulnerabilities:triage` can
-**Release for this repository** with a reason; it holds until withdrawn, even if its signer is blocked later.
+**Release for this repository** with a reason; it holds until withdrawn, even if its signer is blocked.
 
 ## Under Security audit
 
@@ -69,7 +68,7 @@ request shows only to its deciders.
 
 ## Quader's receipt attestation
 
-With a signing identity, Quader signs a receipt of every artifact a repository receives: the bytes, when and from whom (only
+With a signing identity, Quader signs a receipt of every artifact it receives: the bytes, when and from whom (only
 a well-known registry's address), and the verdicts of signatures, malware scan and vulnerabilities. It never says who made the content,
 follows the first verdicts, or an hour, and is renewed with the malware verdict.
 
@@ -108,15 +107,17 @@ cluster's).
 | **CA certificate** | Your CA of code-signing certificates (Notation, NuGet, cosign with your PKI), or a pinned signer; optionally restricted by subject |
 | **OpenPGP key** | A release key that signs files, Debian indexes or Ansible collections |
 | **Public key** | A raw key, such as `cosign sign-blob --key`'s or a registry's npm key |
-| **Sigstore identity** | A CI job's keyless signature: the OIDC issuer, the identity or a pattern, the public or your own trust root |
+| **Sigstore identity** | A CI job's keyless signature: the OIDC issuer, the identity or a pattern, the public or your own trust root, whose logs must prove the signature |
+
+If your own Sigstore keeps no log, leave logs out of its trust root.
 
 cosign 3 with your CA's certificate writes a format neither `cosign verify` nor Quader reads (**Scheme not supported**): sign with
 `--new-bundle-format=false`, or use Notation.
 
-**Project owners may add trust anchors for their project** (off by default) lets each Owner do so under the project's
+**Project owners may add trust anchors for their project** (off by default) lets its Owners do so under
 **Settings › Trust anchors**. **Block signer** (fingerprint, issuer and serial, key ID or Sigstore
-identity, with a reason) makes that signer's signatures **Signed · signer not trusted** at once. **Withdraw these
-releases** withdraws its artifacts' releases too. Removing an anchor, blocking a signer or switching project anchors off first counts what it would refuse.
+identity; with a reason) makes its signatures **Signed · signer not trusted** at once. **Withdraw these
+releases** withdraws its artifacts' releases. Removing an anchor, blocking a signer or switching project anchors off first counts what it would refuse.
 
 ## Signing identity
 
@@ -128,9 +129,9 @@ Without one it signs nothing. Set it in the Helm values (`signing.identity.exist
 2. **Copy** or **Download** the **Certificate request** and have your CA issue a certificate with the use `codeSigning`.
 3. **Upload certificate** with its chain, root last. An unusable one is refused, naming the check.
 
-**Import key and certificate** under **More options** takes a pair. **Replace** starts a new key; the new identity
-is announced for 10 minutes, then signs. **Retire** a previous identity whose key you believe taken ([runbook](../operate/runbook.md#a-signing-key-believed-taken)).
-The configuration keys are under [`signatures`](../reference/configuration.md#signatures) and [`signing`](../reference/configuration.md#signing).
+**Import key and certificate** (**More options**) takes your CA's pair. **Replace** starts a new key,
+announced for 10 minutes before it signs. **Retire** a previous identity whose key you believe taken ([runbook](../operate/runbook.md#a-signing-key-believed-taken)).
+Configuration keys: [`signatures`](../reference/configuration.md#signatures), [`signing`](../reference/configuration.md#signing).
 
 The public Sigstore root and npm's keys refresh daily (**Checked** shows the last success), or come from the release's snapshot without
 internet; `signatures.trust_root.url` names a mirror.
