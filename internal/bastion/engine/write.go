@@ -25,8 +25,8 @@ func (e *engine) write(q *rq) {
 		e.refuse(q, errTooLarge(), metrics.RefusedReadOnly)
 		return
 	}
-	if q.form != nil && !e.stepCredentials(q) {
-		// The token service's form: its password is refused before anything is sent when it is malformed (R-BAS-051).
+	// The steps of a GET, in its order: what the Bastion refuses itself costs the main installation nothing (R-BAS-096, R-BAS-036).
+	if !e.stepCredentials(q) || !e.stepBudget(q) || !e.stepKeptInvalid(q) {
 		return
 	}
 	if !e.d.Link.Reachable() {
@@ -36,15 +36,16 @@ func (e *engine) write(q *rq) {
 	e.forwardWithBody(q)
 }
 
-// forwardWithBody forwards a read route that takes a body (R-BAS-095):
-// the caller's credential and the body, at most max_forwarded_body. The answer is pass: nothing is kept. The miss is admitted
-// before a byte of the body is read, so a refused miss costs no memory.
+// forwardWithBody forwards a read route that takes a body (R-BAS-095): the caller's credential and the body, at most
+// max_forwarded_body. The miss is admitted and charged before a byte of the body is read, so a refused one costs no memory. The
+// answer is pass: nothing of it is kept but what its marking says of the credential (recordSubject). Its shape and package are not
+// kept, because a refusal's status may differ between this method and a GET (Q-BAS-598).
 func (e *engine) forwardWithBody(q *rq) {
-	if q.form == nil && !e.stepCredentials(q) {
-		return
-	}
 	if v := e.d.Guard.Miss(q.ctx(), q.addr, guard.Credentialed(!q.cred.anonymous)); !v.Allowed {
 		e.refuseVerdict(q, v)
+		return
+	}
+	if !e.chargeUpstream(q) {
 		return
 	}
 	fr := e.forwardRequest(q)
@@ -60,6 +61,7 @@ func (e *engine) forwardWithBody(q *rq) {
 		return
 	}
 	fr.ContentLength = length
+	sent := e.now()
 	resp, err := e.d.Main.Do(q.ctx(), mainclient.Forward{
 		Request: fr, Class: e.budgetClass(q), Kind: mainclient.KindForward, ClientAddress: q.clientText, Body: body,
 	})
@@ -76,6 +78,9 @@ func (e *engine) forwardWithBody(q *rq) {
 	if err := e.locationError(resp.Header); err != nil {
 		e.mainError(q, err)
 		return
+	}
+	if resp.Marked {
+		e.recordSubject(q, resp, sent)
 	}
 	e.passThrough(q, resp, nil, metrics.ClassPass, metrics.ResultMiss)
 }

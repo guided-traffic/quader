@@ -5201,3 +5201,14 @@ An RPM remote passes the SQLite form of the package lists on as named, unread (f
 | Unit, `internal/formats/rpm` | `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed` | 0.04 s; 0.5 s as `make test` builds it (race detector, coverage) | one fixture of 2.4 KB, 104 KB decompressed | the unit leg about 0.5 s |
 
 The runs with dnf 4, dnf5 and zypper through a remote were measurements, run once; nothing of them is kept. With 25 formats nothing grows.
+
+## 200. What the budgets of a read with a body add (SRL-BASTIONBODY-1, 2026-12-24)
+
+A read route that takes a body is charged and its credential read like a `GET` (bastion.md Q-BAS-598). Measured on the development machine
+(`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | `TestR_BAS_096_AReadWithABodyIsChargedToItsSubjectLikeAGet` (4 cases), `TestR_BAS_096_ATokenLearnedFromAReadWithABodyIsChargedByItsKey` (2 routes), `TestR_BAS_036_ACredentialAReadWithABodyShowsInvalidIsAFailedAuthentication` (3 routes, 4 answers) | 0.02 s, below 0.01 s, 0.03 s | bodies of 20 to 100 bytes | none measurable |
+
+With 25 formats nothing grows: the rule is the engine's and is tested with one format's route and the token service's.

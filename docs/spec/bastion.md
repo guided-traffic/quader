@@ -2520,7 +2520,9 @@ Priority: **MVP** · Covers: quader-only
 
 - More than `maxFailures` failed authentications from one address within `windowSeconds` put the address into a timeout of
   `timeoutSeconds` (`limits.flood.failedAuth`). A failure is a credential the Bastion refuses itself (R-BAS-019)
-  or one the main installation answered `invalid`.
+  or one the main installation rejected on any read, one with a body included (a `401` marked `invalid`). An answer of the main
+  installation before it checked the credential, its throttle's `429` or an outage's `503`, is no failure and is not kept as the
+  credential's answer, whatever subject its marking states ([Q-BAS-598](#q-bas-598--a-read-with-a-body-takes-the-steps-of-a-get)).
 - During the timeout, a request with a credential for which the Bastion has no usable answer answers `429 auth_timeout` with
   `Retry-After` and is not sent to the main installation; a credential with a usable answer keeps working, so colleagues behind
   one address are not cut off ([Q-BAS-36](#q-bas-36--a-failed-authentication-timeout-refuses-unverified-credentials-only));
@@ -2551,6 +2553,8 @@ Acceptance criteria:
 - Unit (`TestR_BAS_035_R_BAS_036_AMalformedCredentialCountsInTheAnonymousRequestClass`, microseconds per request, at the small figures
   of R-BAS-035's criteria): 20 malformed credentials start the timeout; the 21st to the 40th are still `401 invalid_token`, while a
   well-formed unknown token of the same address is `429 auth_timeout` without a request.
+- Unit (`TestR_BAS_036_ACredentialAReadWithABodyShowsInvalidIsAFailedAuthentication`, 0.03 s): npm's audit, the token form and a `GET`
+  count a rejected credential once and refuse its next use without a request; `insufficient_scope`, a `429` and a `503` count nothing.
 
 ### R-BAS-037 · Blocking of flooding addresses and the shared block list
 Priority: **MVP** · Covers: quader-only
@@ -6091,10 +6095,14 @@ itself and names nothing of the main installation in the refusal (R-BAS-099). It
   credential (Hugging Face's Xet write token) leaves through a Bastion. Unit `TestR_BAS_095_AGetOfAWritingRouteIsRefused`
   (`internal/api/bastionmark`, milliseconds).
 - **Read routes that take a body** are the format's declaration: the handshake's format table lists them per format as `readWithBody`
-  (method and path pattern, below the wire). Today they are npm's bulk advisories and audits (`POST …/-/npm/v1/security/…`), Hugging
-  Face's `POST …/api/models/…/paths-info/{rev}` and `POST …/api/datasets/…/paths-info/{rev}`, and the registry root's `POST /v2/_token`. A request that matches an entry is forwarded with its body (at most `bastion.main.max_forwarded_body`, a larger body
-  `413 payload_too_large`) and the caller's credential, and its answer is `pass`; an anonymous `POST /v2/_token` is answered by the Bastion
-  (R-BAS-094). The miss limit is asked before a byte of the body is read. A body with `Content-Length` is streamed; a chunked one is held in
+  (method and path pattern, below the wire). Today they are npm's bulk advisories and audits (`POST …/-/npm/v1/security/…`), Composer's
+  security advisories, the VS Code gallery's `extensionquery`, Hugging Face's `POST …/api/models/…/paths-info/{rev}` and
+  `POST …/api/datasets/…/paths-info/{rev}`, and the registry root's `POST /v2/_token`. A request that matches an entry is forwarded with
+  its body (at most `bastion.main.max_forwarded_body`, a larger body `413 payload_too_large`) and the caller's credential, and its answer
+  is `pass`; an anonymous `POST /v2/_token` is answered by the Bastion (R-BAS-094). It takes the steps of a `GET` before and after the
+  forward, the budgets of R-BAS-096 and the credential answer of R-BAS-020 included; only its shape and package answers are not kept
+  ([Q-BAS-598](#q-bas-598--a-read-with-a-body-takes-the-steps-of-a-get)). The miss limit and the upstream requests are asked before a byte
+  of the body is read. A body with `Content-Length` is streamed; a chunked one is held in
   memory, and a replica holds at most four times `max_forwarded_body` of such bodies together: above that, `503 busy` with `Retry-After`.
 - **Before the first handshake** ([Q-BAS-577](#q-bas-577--a-replica-without-a-stored-format-table-starts-with-the-one-built-into-its-binary)).
   A replica applies the format table stored with its configuration (R-BAS-093), else the table built into its binary, the handshake's
@@ -6204,6 +6212,9 @@ The owner's choices (c) of [Q-LIM-305](usage-and-limits.md#q-lim-305--a-bastion-
 (a) of [Q-LIM-301](usage-and-limits.md#q-lim-301--audit-or-enforce-per-bastion). The model is the main installation's
 ([usage-and-limits.md](usage-and-limits.md)), counted at a place of its own (R-LIM-043).
 
+- **No read is exempt.** A read route that takes a body (R-BAS-095) is a request and an upstream request of its caller, since the main
+  installation answers each one ([Q-BAS-598](#q-bas-598--a-read-with-a-body-takes-the-steps-of-a-get)). A request that names no repository
+  (`/v2/`, the token service) counts in the budgets and makes no row in the usage, which is kept per repository.
 - **Flood protection stays per address**, an IPv6 address counted per `/64` (R-LIM-002's rule): the request and miss figures, the
   failed-authentication timeout and the blocks of R-BAS-035 to R-BAS-037, with their figures from the configuration (R-BAS-093). A third
   request class, `gui`, holds the web interface's pages per address
@@ -6350,7 +6361,9 @@ Acceptance criteria:
   `TestR_BAS_096_ASubjectOverItsCachedBytesIsRefusedAHitBeforeItStartsAndServedADocument` and
   `TestR_BAS_096_ATokenWhoseCallerIsLearnedFromTheAnswerIsCountedThenAndChargedByItsKey`; since Q-BAS-549
   `TestR_BAS_096_TheGetOfAColdHeadIsPaidFromTheCallersUncachedBytes` and
-  `TestR_BAS_096_TheConditionalGetOfAHeadIsPaidFromTheCallersUncachedBytes` (0.01 s each, documents of 1 KiB); since Q-BAS-555
+  `TestR_BAS_096_TheConditionalGetOfAHeadIsPaidFromTheCallersUncachedBytes` (0.01 s each, documents of 1 KiB); since Q-BAS-598
+  `TestR_BAS_096_AReadWithABodyIsChargedToItsSubjectLikeAGet` and
+  `TestR_BAS_096_ATokenLearnedFromAReadWithABodyIsChargedByItsKey` (0.02 s together, bodies of 20 bytes); since Q-BAS-555
   `TestR_BAS_096_ACallerInSeveralGroupsIsChargedTheFiguresTheMainInstallationComputes` (unit, `internal/bastionmain`, milliseconds,
   counters only: the main installation's resolution, the handshake's table and the marking's header feed the Bastion's budgets, which admit
   as many requests and upstream requests of the hour as the main installation computes, and combine all eleven figures alike),
@@ -19195,6 +19208,32 @@ per entry (Go 1.27, arm64, 30,000 to 100,000 entries), with what the store count
 
 At the defaults the answers hold at most about 400 MiB and the negative entries 200 MiB, beside the 256 MiB of
 `private_documents_max_bytes`, within the chart's memory limit of 2 GiB. **Applied in the spec:** R-BAS-020, R-BAS-024.
+
+### Q-BAS-598 · A read with a body takes the steps of a GET
+
+Status: **Decided by the development agent** on 2026-12-24 (SRL-BASTIONBODY-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-036, R-BAS-095, R-BAS-096. A read route that takes a body (an audit, an advisory query, the registry's token form) was
+forwarded outside its caller's budgets, and what the answer said of the credential was not read: such a request stood in no figure, and
+passwords could be tried there without a failed authentication.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The steps of a forwarded `GET` (chosen) | The request is charged once the credential is decided, the upstream request before a byte of the body is read; a marked answer teaches the caller, keeps the credential's answer and counts a rejected credential | The figures mean what R-BAS-096 says; no new rule, setting or figure; the default budgets are far above an audit per install | `npm install` sends its audit after its fetches, so a caller exactly at its budget sees that call refused |
+| (b) The two charges alone | Anonymous callers and tokens the Bastion knows are charged | Two lines | A token that sends only such reads is never learned and never charged, and the failed authentications stay uncounted |
+| (c) Document the exemption | A gap beside [H-2369](../security/usage-and-limits.md#h-2369--a-bastion-charges-a-caller-it-does-not-know-yet-only-after-the-main-installations-answer) | No code | The one read that always costs the main installation a request would be the one not counted |
+
+**Choice:** (a). R-BAS-096 says every request of the subject. The answer stays `pass`, and its shape and package answers are not kept,
+because a refusal's status may differ between a `POST` and a `GET`. Two details follow from keeping the credential's answer:
+
+- A kept `invalid` refuses the next request at the Bastion, as on a `GET`. Forwarded, it would pass the failed-authentication timeout,
+  which lets a credential with an answer through.
+- Only a `401` rejects a credential, on a `GET` too. The main installation's throttle (`429`) and an outage (`503`) answer before the
+  credential is checked and carry the subject `invalid`; kept, one failed audit would have refused a valid token everywhere for the answer
+  period.
+
+**Applied in the spec:** R-BAS-036, R-BAS-095, R-BAS-096.
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

@@ -13,9 +13,7 @@ import (
 // read is the read flow of R-BAS-018 step 6 (R-BAS-020 to R-BAS-025): the cache entry for the cache key and
 // the caller's answers decide between a hit, a check and a miss.
 func (e *engine) read(q *rq) {
-	if q.credAns != nil && q.credAns.Subject.Kind == iface.SubjectInvalid {
-		// A kept invalid answer: the caller costs the main installation one request per period (R-BAS-020).
-		e.refuse(q, e.errInvalidToken(q), metrics.RefusedInvalid)
+	if !e.stepKeptInvalid(q) {
 		return
 	}
 	for attempt := 0; attempt < 2; attempt++ {
@@ -27,6 +25,16 @@ func (e *engine) read(q *rq) {
 		// waiter its own request, never a queue (R-BAS-025).
 		q.collapsed = true
 	}
+}
+
+// stepKeptInvalid refuses a credential whose kept answer is invalid: it costs the main installation one request per period, and none
+// past the failed-authentication timeout, which lets a credential with an answer pass (R-BAS-020, R-BAS-036).
+func (e *engine) stepKeptInvalid(q *rq) bool {
+	if q.credAns == nil || q.credAns.Subject.Kind != iface.SubjectInvalid {
+		return true
+	}
+	e.refuse(q, e.errInvalidToken(q), metrics.RefusedInvalid)
+	return false
 }
 
 // attempt decides once; it reports true when a collapsed fetch ended and the decision is to be made again.

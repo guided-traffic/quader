@@ -263,7 +263,9 @@ Without Valkey every counter and block holds per replica at the configured value
 - Each refusal of a request limit, a miss limit or a timeout counts toward one threshold. Above it the address is blocked, for 15 minutes
   and twice as long for each further block within 24 h, up to `max_duration`. A blocked address costs the Bastion one comparison in memory
   and is answered `429 address_blocked`; its requests are not logged one by one, the block is, once.
-- The failed-authentication timeout refuses only a credential for which the Bastion holds no usable answer; a partner's known token
+- The failed-authentication timeout counts a credential the main installation rejects on any read, the token form, an audit and an
+  advisory query included ([Q-BAS-598](../spec/bastion.md#q-bas-598--a-read-with-a-body-takes-the-steps-of-a-get)), so passwords cannot
+  be tried there outside it. It refuses only a credential for which the Bastion holds no usable answer; a partner's known token
   behind the same address keeps working, and the guesser keeps anonymous access (Q-BAS-36). It cannot be used to cut a colleague off: the
   count is of the unverified credentials the address sent. A credential the Bastion refuses itself counts as a failure but is answered
   `401 invalid_token` during the timeout too, not `429`: it costs the main installation nothing, and its address's anonymous request

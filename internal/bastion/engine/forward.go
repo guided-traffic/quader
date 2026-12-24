@@ -286,10 +286,30 @@ func (e *engine) settleKey(q *rq, resp *mainclient.Response, bl *baseline) {
 	}
 }
 
-// recordAnswers keeps the credential, shape and package answers a marked response carries (R-BAS-020, R-BAS-084) and
-// counts the failed authentication of a credential the main installation called invalid (R-BAS-036). A package answer is
-// recorded only from a marking of the request's own repository and only while the caller's shape on it is partial: a full
-// shape covers every package.
+// recordSubject takes what a marked response says of the caller's credential, for a GET as for a read with a body: a token's caller is
+// charged (learnSubject) and its credential answer kept (R-BAS-020); a credential the main installation rejected is kept as invalid
+// and counted as a failed authentication (R-BAS-036). Only a 401 rejects one: an answer before the credential was checked, the main
+// installation's throttle or an outage, carries the subject invalid too and says nothing about the credential, and neither does the
+// registry's insufficient_scope (R-BAS-052).
+func (e *engine) recordSubject(q *rq, resp *mainclient.Response, sent time.Time) {
+	sub := resp.Marking.Subject
+	switch sub.Kind {
+	case iface.SubjectToken:
+		q.subject = sub
+		e.learnSubject(q, sub)
+		if !q.cred.anonymous && q.cred.keeps() {
+			e.answers.put(q.ctx(), answers.Credential, q.cred.key, &answerVal{Answer: answerBase(answers.Credential, sent, sub, ""), Subject: sub})
+		}
+	case iface.SubjectInvalid:
+		if resp.Status == http.StatusUnauthorized && !insufficientScope(resp.Status, resp.Header) {
+			e.keepInvalid(q, sent)
+		}
+	}
+}
+
+// recordAnswers keeps what a marked response says of the credential (recordSubject) and the shape and package answers it carries
+// (R-BAS-020, R-BAS-084). A package answer is recorded only from a marking of the request's own repository and only while the
+// caller's shape on it is partial: a full shape covers every package.
 func (e *engine) recordAnswers(q *rq, resp *mainclient.Response, sent time.Time) {
 	m, ctx := resp.Marking, q.ctx()
 	sub := m.Subject
@@ -297,21 +317,7 @@ func (e *engine) recordAnswers(q *rq, resp *mainclient.Response, sent time.Time)
 		e.recordLink(q, resp, sent)
 		return
 	}
-	switch sub.Kind {
-	case iface.SubjectToken:
-		q.subject = sub
-		e.learnSubject(q, sub)
-		if !q.cred.anonymous && q.cred.keeps() {
-			e.answers.put(ctx, answers.Credential, q.cred.key, &answerVal{Answer: answerBase(answers.Credential, sent, sub, ""), Subject: sub})
-		}
-	case iface.SubjectInvalid:
-		if insufficientScope(resp.Status, resp.Header) {
-			// The registry's insufficient_scope says nothing about the credential: replayed, no answer kept, no failed
-			// authentication counted (R-BAS-052).
-			break
-		}
-		e.keepInvalid(q, sent)
-	}
+	e.recordSubject(q, resp, sent)
 	if q.cred.keeps() && m.Read.Valid() && q.repo != "" && m.Repository == q.repo && (sub.Kind == iface.SubjectToken || sub.Kind == iface.SubjectAnonymous) {
 		read := capRead(q.cred, m.Read)
 		status := 0
