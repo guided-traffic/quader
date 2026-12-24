@@ -123,11 +123,11 @@ type Advisory struct {
 
 // DecodeNames reads a Names payload.
 func DecodeNames(b []byte, lim Limits) (*Names, error) {
-	budget := lim.Values
-	return decodeNames(b, &budget)
+	budget := lim.budget()
+	return decodeNames(b, budget)
 }
 
-func decodeNames(b []byte, budget *int) (*Names, error) {
+func decodeNames(b []byte, budget *budget) (*Names, error) {
 	m := &Names{}
 	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
@@ -150,10 +150,10 @@ func decodeNames(b []byte, budget *int) (*Names, error) {
 }
 
 // EachName reads a Names payload package by package and answers the repository it names: a caller that keeps a few fields of each holds
-// no second copy of the file. each sees packages before the rest of the payload is read, so what it kept counts only without an error.
+// no second copy of the file, and lim charges nothing for it. each sees packages before the rest of the payload is read, so what it kept counts only without an error.
 func EachName(b []byte, lim Limits, each func(p *NamesPackage)) (repository string, err error) {
-	budget := lim.Values
-	r := newReader(&budget)
+	budget := &budget{values: lim.Values}
+	r := newReader(budget)
 	_, err = r.walk(b, func(f field) (bool, error) {
 		switch f.num {
 		case 1:
@@ -161,7 +161,7 @@ func EachName(b []byte, lim Limits, each func(p *NamesPackage)) (repository stri
 			if err != nil {
 				return true, err
 			}
-			p, err := decodeNamesPackage(v, &budget)
+			p, err := decodeNamesPackage(v, budget)
 			if err != nil {
 				return true, err
 			}
@@ -179,7 +179,7 @@ func EachName(b []byte, lim Limits, each func(p *NamesPackage)) (repository stri
 	return repository, r.need(2)
 }
 
-func decodeNamesPackage(b []byte, budget *int) (*NamesPackage, error) {
+func decodeNamesPackage(b []byte, budget *budget) (*NamesPackage, error) {
 	m := &NamesPackage{}
 	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
@@ -221,14 +221,14 @@ func (m *NamesPackage) marshal() []byte {
 
 // DecodeVersions reads a Versions payload.
 func DecodeVersions(b []byte, lim Limits) (*Versions, error) {
-	budget := lim.Values
+	budget := lim.budget()
 	m := &Versions{}
-	r := newReader(&budget)
+	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
 		var err error
 		switch f.num {
 		case 1:
-			m.Packages, err = appendMessage(f, &budget, m.Packages, decodeVersionsPackage)
+			m.Packages, err = appendMessage(f, budget, m.Packages, decodeVersionsPackage)
 		case 2:
 			m.Repository, err = r.stringOnce(f)
 		default:
@@ -243,7 +243,7 @@ func DecodeVersions(b []byte, lim Limits) (*Versions, error) {
 	return m, r.need(2)
 }
 
-func decodeVersionsPackage(b []byte, budget *int) (*VersionsPackage, error) {
+func decodeVersionsPackage(b []byte, budget *budget) (*VersionsPackage, error) {
 	m := &VersionsPackage{}
 	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
@@ -252,9 +252,7 @@ func decodeVersionsPackage(b []byte, budget *int) (*VersionsPackage, error) {
 		case 1:
 			m.Name, err = r.stringOnce(f)
 		case 2:
-			var v []byte
-			v, err = repeatedBytes(f)
-			m.Versions = append(m.Versions, string(v))
+			m.Versions, err = r.strings(f, m.Versions)
 		case 3:
 			m.Retired, err = r.int32s(f, m.Retired)
 		case 5:
@@ -294,20 +292,20 @@ func (m *VersionsPackage) marshal() []byte {
 // DecodePackage reads a Package payload. Whether its name and repository are the ones asked for is the caller's to check
 // (R-HEX-016).
 func DecodePackage(b []byte, lim Limits) (*Package, error) {
-	budget := lim.Values
+	budget := lim.budget()
 	m := &Package{}
-	r := newReader(&budget)
+	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
 		var err error
 		switch f.num {
 		case 1:
-			m.Releases, err = appendMessage(f, &budget, m.Releases, decodeRelease)
+			m.Releases, err = appendMessage(f, budget, m.Releases, decodeRelease)
 		case 2:
 			m.Name, err = r.stringOnce(f)
 		case 3:
 			m.Repository, err = r.stringOnce(f)
 		case 4:
-			m.Advisories, err = appendMessage(f, &budget, m.Advisories, decodeAdvisory)
+			m.Advisories, err = appendMessage(f, budget, m.Advisories, decodeAdvisory)
 		default:
 			return false, nil
 		}
@@ -320,7 +318,7 @@ func DecodePackage(b []byte, lim Limits) (*Package, error) {
 	return m, r.need(2, 3)
 }
 
-func decodeRelease(b []byte, budget *int) (*Release, error) {
+func decodeRelease(b []byte, budget *budget) (*Release, error) {
 	m := &Release{}
 	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
@@ -355,7 +353,7 @@ func decodeRelease(b []byte, budget *int) (*Release, error) {
 	return m, r.need(1, 2)
 }
 
-func decodeRetirement(b []byte, budget *int) (*RetirementStatus, error) {
+func decodeRetirement(b []byte, budget *budget) (*RetirementStatus, error) {
 	m := &RetirementStatus{}
 	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
@@ -379,7 +377,7 @@ func decodeRetirement(b []byte, budget *int) (*RetirementStatus, error) {
 	return m, r.need(1)
 }
 
-func decodeDependency(b []byte, budget *int) (*Dependency, error) {
+func decodeDependency(b []byte, budget *budget) (*Dependency, error) {
 	m := &Dependency{}
 	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
@@ -409,7 +407,7 @@ func decodeDependency(b []byte, budget *int) (*Dependency, error) {
 	return m, r.need(1, 2)
 }
 
-func decodeAdvisory(b []byte, budget *int) (*Advisory, error) {
+func decodeAdvisory(b []byte, budget *budget) (*Advisory, error) {
 	m := &Advisory{}
 	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
@@ -437,9 +435,7 @@ func decodeAdvisory(b []byte, budget *int) (*Advisory, error) {
 		case 6:
 			m.APIURL, err = r.stringOnce(f)
 		case 7:
-			var v []byte
-			v, err = repeatedBytes(f)
-			m.Aliases = append(m.Aliases, string(v))
+			m.Aliases, err = r.strings(f, m.Aliases)
 		default:
 			return false, nil
 		}
@@ -564,7 +560,7 @@ func (m *Timestamp) marshal() []byte {
 }
 
 // appendMessage reads one element of a repeated message field into the slice.
-func appendMessage[T any](f field, budget *int, into []T, decode func([]byte, *int) (*T, error)) ([]T, error) {
+func appendMessage[T any](f field, budget *budget, into []T, decode func([]byte, *budget) (*T, error)) ([]T, error) {
 	v, err := repeatedBytes(f)
 	if err != nil {
 		return into, err

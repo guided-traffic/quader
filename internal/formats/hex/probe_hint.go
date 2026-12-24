@@ -11,7 +11,6 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/hex/registry"
-	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The connection test of a remote (R-HEX-018, Q-HEX-90, api-and-ui.md R-UI-288): the test asks names, the signed list of every package,
@@ -174,14 +173,18 @@ func probeNames(ctx context.Context, s Settings, lists registry.KeyListFiles, a 
 	if err != nil {
 		return formats.ProbeVerdict{Code: ReasonKeyMissing, Message: sentenceOf(err)}
 	}
-	release, err := workmem.Charge(ctx, decodeCost(int64(len(a.Body))))
+	work := readMeter(ctx)
+	defer work.Release()
+	lim, err := chargedRead(work, len(a.Body))
 	if err != nil {
 		return formats.ProbeVerdict{Err: err}
 	}
-	defer release()
 	freshness := oneLine(strings.Join(a.Header.Values(registry.FreshnessHeader), ", "))
-	n, err := readNames(s, lists, &freshness, a.Body, time.Now(), nil)
+	n, err := readNames(s, lists, &freshness, a.Body, time.Now(), lim, nil)
 	if err != nil {
+		if refused := lim.Refused(); refused != nil {
+			return formats.ProbeVerdict{Err: refused}
+		}
 		v := formats.ProbeVerdict{Code: namesReason(err), Message: sentenceOf(err)}
 		if v.Code == ReasonNamesUnverified {
 			v.Facts = []formats.ProbeFact{{Name: factExpectedKey, Value: keyName(keys)}}

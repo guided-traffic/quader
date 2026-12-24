@@ -422,17 +422,21 @@ func (k *KeyLists) Verify(m *Signed, r Resource, now time.Time) ([]byte, error) 
 }
 
 // Open unpacks a registry file of a repository with root keys and returns its verified payload. A file that is no gzip stream or
-// does not decode is ErrBadSignature, as hex_repo.erl reports it; a file past lim.Bytes keeps untrusted's TooLarge error.
+// does not decode is ErrBadSignature, as hex_repo.erl reports it; a file past lim.Bytes keeps untrusted's TooLarge error, and
+// the refusal of lim.Charge is answered as it is.
 func (k *KeyLists) Open(file []byte, r Resource, lim Limits, now time.Time) ([]byte, error) {
-	b, err := Gunzip(file, lim.Bytes)
+	b, err := gunzip(file, lim)
 	if err != nil {
-		if untrusted.IsTooLarge(err) {
+		if untrusted.IsTooLarge(err) || lim.Refused() != nil {
 			return nil, err
 		}
 		return nil, ErrBadSignature
 	}
 	m, err := DecodeSigned(b, lim)
 	if err != nil {
+		if refused := lim.Refused(); refused != nil {
+			return nil, refused
+		}
 		return nil, ErrBadSignature
 	}
 	return k.Verify(m, r, now)

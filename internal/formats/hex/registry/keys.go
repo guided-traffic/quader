@@ -251,16 +251,16 @@ func DecodeSignedKeys(b []byte, lim Limits) (*SignedKeys, error) {
 	if countEntries(b, 2, maxSignatures) > maxSignatures {
 		return nil, ErrMalformed
 	}
-	budget := lim.Values
+	budget := lim.budget()
 	m := &SignedKeys{}
-	r := newReader(&budget)
+	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
 		var err error
 		switch f.num {
 		case 1:
 			m.Payload, err = r.bytesOnce(f)
 		case 2:
-			m.Signatures, err = appendMessage(f, &budget, m.Signatures, decodeSignature)
+			m.Signatures, err = appendMessage(f, budget, m.Signatures, decodeSignature)
 		default:
 			return false, nil
 		}
@@ -284,9 +284,9 @@ func (m *SignedKeys) Marshal() []byte {
 
 // DecodeSigningKeys reads a SigningKeys payload.
 func DecodeSigningKeys(b []byte, lim Limits) (*SigningKeys, error) {
-	budget := lim.Values
+	budget := lim.budget()
 	m := &SigningKeys{}
-	r := newReader(&budget)
+	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
 		var err error
 		switch f.num {
@@ -297,9 +297,9 @@ func DecodeSigningKeys(b []byte, lim Limits) (*SigningKeys, error) {
 			v, err = r.varintOnce(f)
 			m.ExpiresAt = int64(v) //nolint:gosec // protobuf's int64 is the varint's 64 bits
 		case 3:
-			m.SigningKeys, err = appendMessage(f, &budget, m.SigningKeys, decodeKey)
+			m.SigningKeys, err = appendMessage(f, budget, m.SigningKeys, decodeKey)
 		case 4:
-			m.FreshnessKeys, err = appendMessage(f, &budget, m.FreshnessKeys, decodeKey)
+			m.FreshnessKeys, err = appendMessage(f, budget, m.FreshnessKeys, decodeKey)
 		default:
 			return false, nil
 		}
@@ -327,9 +327,9 @@ func (m *SigningKeys) Marshal() []byte {
 
 // DecodeIntermediateKeys reads an IntermediateKeys payload.
 func DecodeIntermediateKeys(b []byte, lim Limits) (*IntermediateKeys, error) {
-	budget := lim.Values
+	budget := lim.budget()
 	m := &IntermediateKeys{}
-	r := newReader(&budget)
+	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
 		var err error
 		switch f.num {
@@ -340,9 +340,9 @@ func DecodeIntermediateKeys(b []byte, lim Limits) (*IntermediateKeys, error) {
 			v, err = r.varintOnce(f)
 			m.ExpiresAt = int64(v) //nolint:gosec // protobuf's int64 is the varint's 64 bits
 		case 3:
-			m.IntermediateKeys, err = appendMessage(f, &budget, m.IntermediateKeys, decodeKey)
+			m.IntermediateKeys, err = appendMessage(f, budget, m.IntermediateKeys, decodeKey)
 		case 4:
-			m.RootKeys, err = appendMessage(f, &budget, m.RootKeys, decodeKey)
+			m.RootKeys, err = appendMessage(f, budget, m.RootKeys, decodeKey)
 		case 5:
 			m.MinSigningKeysVersion, err = r.varintOnce(f)
 		default:
@@ -373,7 +373,7 @@ func (m *IntermediateKeys) Marshal() []byte {
 	return append(b, m.Unknown...)
 }
 
-func decodeKey(b []byte, budget *int) (*Key, error) {
+func decodeKey(b []byte, budget *budget) (*Key, error) {
 	m := &Key{}
 	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {

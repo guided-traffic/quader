@@ -62,7 +62,7 @@ at the next period, not at once (Q-HEX-71).
 
 | File | Responsibility |
 |---|---|
-| [registry.go](../../internal/formats/hex/registry/registry.go) | The limits, the errors, the bounded `Gunzip` (Q-HEX-46) |
+| [registry.go](../../internal/formats/hex/registry/registry.go) | The limits, the errors, the bounded `Gunzip` (Q-HEX-46); `Limits.Charge`, which the unpacking asks before its buffer grows and a decode that answers a whole message per field (Q-HEX-170); nil charges nothing |
 | [wire.go](../../internal/formats/hex/registry/wire.go) | The field reader: a field twice, a wrong wire type, a group refused; unknown fields kept as their bytes (Q-HEX-44) |
 | [messages.go](../../internal/formats/hex/registry/messages.go) | `Names`, `Versions`, `Package` and their parts, written in hex_core's field order |
 | [signed.go](../../internal/formats/hex/registry/signed.go) | `Signed`, `Build` and `VerifyRSA` with one RSA key, the public key's PEM forms |
@@ -211,7 +211,7 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [remote.go](../../internal/formats/hex/remote.go) | The descriptor's facts of a remote (its `UpstreamEvidence`: the three key settings) and the adapter: the upstream's paths, the freshness line, `PrepareFill`, `OnFill` (the keys read again, `sameKeys`; a held release the upstream replaced removed through `FillEvent.DropFiles`, `replaceHeld`), the checksum announced before a tarball's fetch, the versions listed, the rows the cache's cleanup drops and, after a change of the keys, the key lists |
-| [verify.go](../../internal/formats/hex/verify.go) | Each check with its sentence, the bounds marked, the verified package as rows (R-HEX-016) |
+| [verify.go](../../internal/formats/hex/verify.go) | Each check with its sentence, the bounds marked, the verified package as rows (R-HEX-016); `readMeter` and `chargedRead`, with which every reader of a registry file charges the memory guard ([Memory of a read](formats.md)) and hands on its refusal as it is (Q-HEX-170) |
 | [remote_serve.go](../../internal/formats/hex/remote_serve.go) | `packages/<name>`, tarballs and documentation of a remote; the probe of a `HEAD` |
 | [fill.go](../../internal/formats/hex/fill.go) | A fetched tarball read and held to its release; the version, the row and the dependencies written with it; a documentation joined to the same version, whichever comes first (R-HEX-017) |
 | [settings.go](../../internal/formats/hex/settings.go), [presets.go](../../internal/formats/hex/presets.go) | The member `hex`, its keys parsed; the preset hex.pm with its root keys |

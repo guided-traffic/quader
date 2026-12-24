@@ -11,7 +11,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/hex/hexver"
 	"github.com/guided-traffic/quader/internal/formats/hex/registry"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
-	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The mirror's discovery (R-HEX-018, Q-HEX-92; repositories-and-proxy.md R-REPO-050 to R-REPO-052). The remote adapter implements
@@ -121,13 +120,14 @@ func upstreamNamesOf(ctx context.Context, u discover.Upstream, each func(name st
 	if !found {
 		return discover.ErrMethodUnavailable
 	}
-	release, err := workmem.Charge(ctx, decodeCost(int64(len(doc))))
+	work := readMeter(ctx)
+	defer work.Release()
+	lim, err := chargedRead(work, len(doc))
 	if err != nil {
 		return err
 	}
-	defer release()
 	_, file := splitFreshness(doc)
-	_, err = readNames(s, lists, nil, file, time.Now(), func(p *registry.NamesPackage) { each(p.Name) })
+	_, err = readNames(s, lists, nil, file, time.Now(), lim, func(p *registry.NamesPackage) { each(p.Name) })
 	return err
 }
 
@@ -163,13 +163,14 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name s
 	if err != nil || !found {
 		return plan, err
 	}
-	release, err := workmem.Charge(ctx, decodeCost(int64(len(doc))))
+	work := readMeter(ctx)
+	defer work.Release()
+	lim, err := chargedRead(work, len(doc))
 	if err != nil {
 		return plan, err
 	}
-	defer release()
 	_, file := splitFreshness(doc)
-	pkg, err := decodeUpstreamPackage(s, lists, name, nil, file)
+	pkg, err := decodeUpstreamPackage(s, lists, name, nil, file, lim)
 	if err != nil {
 		return plan, err
 	}

@@ -20774,10 +20774,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HEX
 
-102 questions on [spec/formats/hex.md](spec/formats/hex.md).
+103 questions on [spec/formats/hex.md](spec/formats/hex.md).
 
 <details>
-<summary>Q-HEX: 102 questions</summary>
+<summary>Q-HEX: 103 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20883,6 +20883,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HEX-130](spec/formats/hex.md#q-hex-130--the-e2e-stub-gives-out-its-root-keys-and-replaces-its-release-through-a-control-api) | The e2e stub gives out its root keys and replaces its release through a control API | Decided by the development agent on 2026-12-22 in building package HEX-13 | (a) A control API of the stub: `GET /-/stub/root-keys`, `POST /-/stub/replace`, `POST /-/stub/reset`, behind the token of the Secret `quader-hexstub`; the set's remote reads again after a second | — |
 | [Q-HEX-131](spec/formats/hex.md#q-hex-131--rebar3s-case-fetches-with-rebar3-get-deps-the-package-mix-published) | rebar3's case fetches with `rebar3 get-deps` the package Mix published | Decided by the development agent on 2026-12-22 in building package HEX-13 | (a) `rebar3 get-deps` of a consumer of `acme_hello`, then again from the lock with an empty cache | — |
 | [Q-HEX-132](spec/formats/hex.md#q-hex-132--the-set-writes-the-setups-lines-itself-until-the-snippets-exist) | The set writes the setup's lines itself until the snippets exist | Decided by the development agent on 2026-12-22 in building package HEX-13 | (a) The test writes R-HEX-022's lines: the key file, `mix hex.repo set hexpm --url … --public-key … --no-oauth-exchange`, `HEX_API_URL`, rebar3's global configuration | — |
+| [Q-HEX-170](spec/formats/hex.md#q-hex-170--a-read-of-a-registry-file-charges-what-it-unpacks-to-and-what-is-decoded-of-it) | A read of a registry file charges what it unpacks to and what is decoded of it | Decided by the development agent on 2026-12-24 | (a) The reader charges what it holds: the file, the room its unpacked bytes grow into before it grows, and 96 bytes and the copied texts per field of a message that is decoded whole; an entry handed on one by one charges nothing | — |
 
 </details>
 

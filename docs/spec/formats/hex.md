@@ -605,6 +605,11 @@ Status: **Built** (HEX-4: the verification, [keylists.go](../../../internal/form
   the name asked and to `hex.upstreamRepositoryName` (`hexpm` by default). A resource that fails any check is `502`
   `hex_upstream_unverified` (Q-HEX-75), whose sentence names the file, what is wrong and what helps (R-UI-299), and stores nothing;
   the remote keeps serving what it held (R-REPO-026). A file past a bound of Quader's is `502` `upstream_item_too_large` with the bound.
+- **What a read costs a replica** (R-ARCH-005): every read of an upstream's registry file (a fill, a mirror's pass, the search, the lookup of
+  a package, the connection test) charges the memory guard what it holds while it holds it: the file, what it unpacks to while it unpacks,
+  before any signature is checked, and what is decoded of it. A replica without room answers `503` `server_busy`, never the upstream's
+  failure, and stores nothing
+  ([Q-HEX-170](#q-hex-170--a-read-of-a-registry-file-charges-what-it-unpacks-to-and-what-is-decoded-of-it)).
 - **The keys of the settings** (Q-HEX-72): a remote needs root keys or a public key (field code `hex_upstream_key_required`); the root keys are
   used where both are set. A create from the preset's URL gets hex.pm's. A threshold is 2, or 1 for a single root key; the lowest version 3
   is hex.pm's keys' alone.
@@ -702,7 +707,7 @@ What a pass over all of hex.pm costs. hex.pm's `names` of 2026-12-21: 390,744 by
 
 | What | Cost |
 |---|---|
-| Memory of a page of 10,000 names | 7.1 MB allocated, about 1 MB kept, 16 ms [V]; the memory guard is charged 25 MB for the time of the read [derived] |
+| Memory of a page of 10,000 names | 7.1 MB allocated, about 1 MB kept, 16 ms [V]; the memory guard is charged 1.7 MB for the time of the read (Q-HEX-170) [derived; measured 1,743,367 bytes for a made file of 23,955 names, 432,647 bytes gzipped] |
 | Requests to list the names | one for `names` and two for the key lists, then again once per 600 s the pass runs [derived] |
 | Requests of the first pass | 23,955 `packages/<name>` and 190,140 tarballs [derived] |
 | Requests of a later full pass | 23,955 `packages/<name>` and the tarballs of new releases [derived] |
@@ -1675,7 +1680,8 @@ packages on 2026-12-21 [V-live].
 | (a) hex_core's bounds and at most 2,000,000 fields per message, nested ones counted (chosen) | What a client accepts; the values a file builds are bounded, eight times hex.pm's largest | A repository eight times hex.pm's size is refused |
 | (b) hex_core's bounds alone | The client's verdict exactly | 16 MiB of two-byte fields builds about eight million values |
 
-**Choice:** (a). **Applied in the spec:** R-HEX-004.
+**Choice:** (a). **Applied in the spec:** R-HEX-004. The bounds say what is refused; what a read charges the memory guard below them follows
+the file ([Q-HEX-170](#q-hex-170--a-read-of-a-registry-file-charges-what-it-unpacks-to-and-what-is-decoded-of-it)).
 
 ### Q-HEX-47 · The leaf also writes a repository with root keys
 
@@ -2639,6 +2645,36 @@ Context: R-HEX-022's snippets (HEX-12) are built beside HEX-13. The sets of othe
 | (b) Wait for HEX-12 | The set runs the snippets | HEX-13 lands later |
 
 **Choice:** (a). **Applied in the spec:** R-HEX-027.
+
+### Q-HEX-170 · A read of a registry file charges what it unpacks to and what is decoded of it
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-HEXMEM-1, SR-200) — selected from the options below; it stands
+until the owner objects.
+
+**Built:** `Limits.Charge`, `gunzip` and `budget` of [registry.go](../../../internal/formats/hex/registry/registry.go), `readMeter` and
+`chargedRead` of [verify.go](../../../internal/formats/hex/verify.go).
+
+Context: the guard was charged by a file's compressed size, at most 64 times it. A small file may unpack to 16 MiB (Q-HEX-46) before a
+signature is checked, and an ordinary file was charged far more than it takes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The reader charges what it holds: the file, the room its unpacked bytes grow into before it grows, and 96 bytes and the copied texts per field of a message that is decoded whole; an entry handed on one by one charges nothing (chosen) | Right for a small and for a large file; a refusal ends the unpacking | The leaf is handed a function that charges |
+| (b) A flat charge at the bounds | One line | Well over 100 MiB for every package of 2 KB: parallel reads would wait or answer `503` for nothing |
+
+Measured once on 2026-12-24 with made packages, the charge against the heap the decoded value keeps. At 64 bytes per field 1,100 releases of
+three fields were charged 212,430 bytes and kept 230,384; at 96 no shape of 850 to 20,000 releases kept more than its charge.
+
+| 10,000 releases | Kept | Charged at 96 bytes |
+|---|---|---|
+| The least a release holds | 1,597,664 | 2,890,194 |
+| Both checksums, a time, two dependencies | 4,482,984 | 14,739,084 |
+| Five empty dependencies | 10,563,096 | 17,290,194 |
+
+**Choice:** (a). The charge is taken in steps of 256 KiB, so a package of a few KB is one step. The key lists (64 KiB) are read without a
+charge of their own.
+
+**Applied in the spec:** R-HEX-016, Q-HEX-46, the figures of R-HEX-018.
 
 ## What this does not cover
 

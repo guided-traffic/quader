@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/hex/registry"
 	"github.com/guided-traffic/quader/internal/formats/hex/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // What a remote checks of its upstream's registry before it stores anything of it (R-HEX-016, Q-HEX-21, Q-HEX-45): with root keys the key
@@ -135,15 +136,14 @@ func noKeyList(path string) error {
 
 // openFile returns the payload of an upstream's registry file verified with the remote's keys, and until when its freshness says it is
 // current, the zero time where nothing says so. A nil freshness skips its check: the catalogue shows a person what a stored copy says,
-// whatever its age.
+// whatever its age. lim charges what the file unpacks to; a refusal of the guard is answered as it is, not as the upstream's failure.
 func openFile(
-	s Settings, lists registry.KeyListFiles, r registry.Resource, what string, freshness *string, file []byte, now time.Time,
+	s Settings, lists registry.KeyListFiles, r registry.Resource, what string, freshness *string, file []byte, now time.Time, lim registry.Limits,
 ) (payload []byte, until time.Time, err error) {
 	keys, err := keysOf(s)
 	if err != nil {
 		return nil, until, err
 	}
-	lim := registry.DefaultLimits()
 	var kl *registry.KeyLists
 	if keys.root != nil {
 		if kl, err = registry.LoadKeyLists(lists, *keys.root, now); err != nil {
@@ -158,6 +158,9 @@ func openFile(
 		payload, err = registry.OpenRSA(file, keys.rsa, lim)
 	}
 	if err != nil {
+		if refused := lim.Refused(); refused != nil {
+			return nil, until, refused
+		}
 		if b := pastBound(what, errs.BoundHexUpstreamBytes, lim.Bytes, err); b != nil {
 			return nil, until, b
 		}
@@ -182,30 +185,49 @@ func openFile(
 	return payload, until, nil
 }
 
+// chargeStep is how much of the replica's memory a read of a registry file asks the guard for at once: a package of a few KB is one step.
+const chargeStep = 256 << 10
+
+// readMeter charges the reads of registry files to the memory guard of ctx (R-ARCH-005). The caller releases it once it holds nothing of
+// what was read.
+func readMeter(ctx context.Context) *workmem.Meter { return workmem.NewMeter(ctx, chargeStep) }
+
+// chargedRead charges the file about to be read, size bytes of it, and returns the limits that charge what it unpacks to and what is
+// decoded of it while it is read (Q-HEX-170).
+func chargedRead(work *workmem.Meter, size int) (registry.Limits, error) {
+	lim := registry.DefaultLimits()
+	lim.Charge = work.Add
+	return lim, work.Add(int64(size))
+}
+
 // readUpstreamPackage checks a fetched Package and turns it into the rows a remote stores (R-HEX-016, Q-HEX-22).
-func readUpstreamPackage(ctx context.Context, st Store, repoID int64, s Settings, name string, doc []byte) (*rows.Upstream, error) {
+func readUpstreamPackage(ctx context.Context, st Store, repoID int64, s Settings, name string, doc []byte, lim registry.Limits) (*rows.Upstream, error) {
 	kept, err := st.KeyLists(ctx, repoID)
 	if err != nil {
 		return nil, err
 	}
 	freshness, file := splitFreshness(doc)
-	pkg, err := decodeUpstreamPackage(s, registry.KeyListFiles{Intermediate: kept.Intermediate, Signing: kept.Signing}, name, &freshness, file)
+	pkg, err := decodeUpstreamPackage(s, registry.KeyListFiles{Intermediate: kept.Intermediate, Signing: kept.Signing}, name, &freshness, file, lim)
 	if err != nil {
 		return nil, err
 	}
 	return upstreamRows(pkg)
 }
 
-// decodeUpstreamPackage verifies the file of a Package, decodes it and holds the package and the repository it names to those asked.
-func decodeUpstreamPackage(s Settings, lists registry.KeyListFiles, name string, freshness *string, file []byte) (*registry.Package, error) {
+// decodeUpstreamPackage verifies the file of a Package, decodes it and holds the package and the repository it names to those asked, what
+// it holds charged through lim.
+func decodeUpstreamPackage(
+	s Settings, lists registry.KeyListFiles, name string, freshness *string, file []byte, lim registry.Limits,
+) (*registry.Package, error) {
 	what := PackagePath(name)
-	payload, _, err := openFile(s, lists, registry.ResourcePackage, what, freshness, file, time.Now())
+	payload, _, err := openFile(s, lists, registry.ResourcePackage, what, freshness, file, time.Now(), lim)
 	if err != nil {
 		return nil, err
 	}
-	lim := registry.DefaultLimits()
 	pkg, err := registry.DecodePackage(payload, lim)
 	switch {
+	case err != nil && lim.Refused() != nil:
+		return nil, lim.Refused()
 	case errors.Is(err, registry.ErrTooManyValues):
 		return nil, tooManyBytes(what, errs.BoundHexUpstreamFields, int64(lim.Values), int64(lim.Values)+1, err)
 	case err != nil:
@@ -237,13 +259,14 @@ type upstreamNames struct {
 // readNames verifies the upstream's names file as a package's is, holds the repository it names to the settings and hands each package to
 // each. The names are read one by one, never decoded whole beside the file; what each kept counts only without an error.
 func readNames(
-	s Settings, lists registry.KeyListFiles, freshness *string, file []byte, now time.Time, each func(p *registry.NamesPackage),
+	s Settings, lists registry.KeyListFiles, freshness *string, file []byte, now time.Time, lim registry.Limits,
+	each func(p *registry.NamesPackage),
 ) (upstreamNames, error) {
-	payload, until, err := openFile(s, lists, registry.ResourceNames, fileNamesOf, freshness, file, now)
+	payload, until, err := openFile(s, lists, registry.ResourceNames, fileNamesOf, freshness, file, now, lim)
 	if err != nil {
 		return upstreamNames{}, err
 	}
-	out, lim := upstreamNames{Until: until}, registry.DefaultLimits()
+	out := upstreamNames{Until: until}
 	out.Repository, err = registry.EachName(payload, lim, func(p *registry.NamesPackage) {
 		out.Packages++
 		if each != nil {
@@ -264,13 +287,13 @@ func readNames(
 }
 
 // checkNames checks a fetched names file with the key lists the remote keeps.
-func checkNames(ctx context.Context, st Store, repoID int64, s Settings, doc []byte) error {
+func checkNames(ctx context.Context, st Store, repoID int64, s Settings, doc []byte, lim registry.Limits) error {
 	kept, err := st.KeyLists(ctx, repoID)
 	if err != nil {
 		return err
 	}
 	freshness, file := splitFreshness(doc)
-	_, err = readNames(s, registry.KeyListFiles{Intermediate: kept.Intermediate, Signing: kept.Signing}, &freshness, file, time.Now(), nil)
+	_, err = readNames(s, registry.KeyListFiles{Intermediate: kept.Intermediate, Signing: kept.Signing}, &freshness, file, time.Now(), lim, nil)
 	return err
 }
 

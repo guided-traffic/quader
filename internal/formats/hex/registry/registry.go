@@ -19,6 +19,7 @@ import (
 	"compress/gzip"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -32,6 +33,46 @@ type Limits struct {
 	// Values is the most fields one message may hold, its nested messages' included: what a decoder builds from the bytes is
 	// many times their size, and a file of tiny fields would build millions of values.
 	Values int
+	// Charge says that the reader is about to hold n more bytes: what a file unpacks to, and what a decode that answers a whole message
+	// builds of it (Q-HEX-170). Its error ends the read and is answered as it is, by Charge(0) too, as workmem.Meter.Add answers it. Nil
+	// charges nothing.
+	Charge func(n int64) error
+}
+
+// Refused is the error Charge ended a read with, nil when it ended none.
+func (l Limits) Refused() error {
+	if l.Charge == nil {
+		return nil
+	}
+	return l.Charge(0)
+}
+
+// fieldCost is what a decoded field is charged beside the bytes that are copied of it: its share of the message it stands in and of the
+// room its slice grew by.
+const fieldCost = 96
+
+// budget is what the decode of one payload may still take: the fields of Limits.Values, and memory charged as it is built.
+type budget struct {
+	values int
+	charge func(n int64) error
+}
+
+func (l Limits) budget() *budget { return &budget{values: l.Values, charge: l.Charge} }
+
+// field takes one field.
+func (b *budget) field() error {
+	if b.values--; b.values < 0 {
+		return ErrTooManyValues
+	}
+	return b.hold(fieldCost)
+}
+
+// hold charges n bytes that are copied out of the payload.
+func (b *budget) hold(n int) error {
+	if b.charge == nil {
+		return nil
+	}
+	return b.charge(int64(n))
 }
 
 // DefaultLimits are the bounds of a registry file: 16 MiB decompressed and 2,000,000 fields. hex.pm's versions, its largest
@@ -96,19 +137,47 @@ func expiry(err error, unix int64) error { return &ExpiryError{Err: err, At: tim
 // Gunzip decompresses a registry file of at most max bytes decompressed. A file past the bound is untrusted's TooLarge error, a
 // file that is no gzip stream an errs.Unprocessable; both are read before any signature is checked, so the bound applies to
 // unauthenticated bytes.
-func Gunzip(file []byte, max int64) ([]byte, error) {
+func Gunzip(file []byte, max int64) ([]byte, error) { return gunzip(file, Limits{Bytes: max}) }
+
+// gunzip is Gunzip within lim.Bytes, what it unpacks charged before it is held.
+func gunzip(file []byte, lim Limits) ([]byte, error) {
 	zr, err := gzip.NewReader(bytes.NewReader(file))
 	if err != nil {
 		return nil, untrusted.Refused("The registry file is not a gzip stream.", errs.WithCause(err))
 	}
-	out, err := untrusted.ReadAll(zr, max)
+	out, err := readCharged(untrusted.Limit(zr, lim.Bytes), lim)
 	if err != nil {
-		if untrusted.IsTooLarge(err) {
+		if untrusted.IsTooLarge(err) || lim.Refused() != nil {
 			return nil, err
 		}
 		return nil, untrusted.Refused("The registry file is not a gzip stream.", errs.WithCause(err))
 	}
 	return out, nil
+}
+
+// readCharged reads r, which ends within lim.Bytes or fails, into a buffer that doubles up to that bound, the room it grows by charged
+// before it grows.
+func readCharged(r io.Reader, lim Limits) ([]byte, error) {
+	var out []byte
+	for {
+		if len(out) == cap(out) {
+			grown := int(min(max(4<<10, 2*int64(cap(out))), lim.Bytes+1)) // one byte more, to see the end
+			if lim.Charge != nil {
+				if err := lim.Charge(int64(grown - cap(out))); err != nil {
+					return nil, err
+				}
+			}
+			out = append(make([]byte, 0, grown), out...)
+		}
+		n, err := r.Read(out[len(out):cap(out)])
+		out = out[:len(out)+n]
+		switch {
+		case errors.Is(err, io.EOF):
+			return out, nil
+		case err != nil:
+			return nil, err
+		}
+	}
 }
 
 // Gzip compresses an encoded message as a registry file.

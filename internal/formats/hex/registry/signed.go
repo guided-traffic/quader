@@ -37,9 +37,9 @@ func DecodeSigned(b []byte, lim Limits) (*Signed, error) {
 	if countEntries(b, 3, maxSignatures) > maxSignatures {
 		return nil, ErrMalformed
 	}
-	budget := lim.Values
+	budget := lim.budget()
 	m := &Signed{}
-	r := newReader(&budget)
+	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
 		var err error
 		switch f.num {
@@ -48,7 +48,7 @@ func DecodeSigned(b []byte, lim Limits) (*Signed, error) {
 		case 2:
 			m.Signature, err = r.bytesOnce(f)
 		case 3:
-			m.Signatures, err = appendMessage(f, &budget, m.Signatures, decodeSignature)
+			m.Signatures, err = appendMessage(f, budget, m.Signatures, decodeSignature)
 		default:
 			return false, nil
 		}
@@ -61,7 +61,7 @@ func DecodeSigned(b []byte, lim Limits) (*Signed, error) {
 	return m, r.need(1)
 }
 
-func decodeSignature(b []byte, budget *int) (*Signature, error) {
+func decodeSignature(b []byte, budget *budget) (*Signature, error) {
 	m := &Signature{}
 	r := newReader(budget)
 	unknown, err := r.walk(b, func(f field) (bool, error) {
@@ -103,7 +103,7 @@ func (m *Signature) marshal() []byte {
 
 // Unpack decompresses a registry file within lim.Bytes and decodes its Signed message.
 func Unpack(file []byte, lim Limits) (*Signed, error) {
-	b, err := Gunzip(file, lim.Bytes)
+	b, err := gunzip(file, lim)
 	if err != nil {
 		return nil, err
 	}
@@ -155,17 +155,21 @@ func (m *Signed) VerifyRSA(pub *rsa.PublicKey) ([]byte, error) {
 }
 
 // OpenRSA unpacks a registry file of a repository with one key and returns its verified payload. A file that is no gzip stream or
-// does not decode is ErrBadSignature, as a client reports it; a file past lim.Bytes keeps untrusted's TooLarge error.
+// does not decode is ErrBadSignature, as a client reports it; a file past lim.Bytes keeps untrusted's TooLarge error, and
+// the refusal of lim.Charge is answered as it is.
 func OpenRSA(file []byte, pub *rsa.PublicKey, lim Limits) ([]byte, error) {
-	b, err := Gunzip(file, lim.Bytes)
+	b, err := gunzip(file, lim)
 	if err != nil {
-		if untrusted.IsTooLarge(err) {
+		if untrusted.IsTooLarge(err) || lim.Refused() != nil {
 			return nil, err
 		}
 		return nil, ErrBadSignature
 	}
 	m, err := DecodeSigned(b, lim)
 	if err != nil {
+		if refused := lim.Refused(); refused != nil {
+			return nil, refused
+		}
 		return nil, ErrBadSignature
 	}
 	return m.VerifyRSA(pub)

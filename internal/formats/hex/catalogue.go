@@ -114,16 +114,17 @@ func (l *nameList) add(p *registry.NamesPackage) {
 func catalogueNames(ctx context.Context, u discover.Upstream) (*nameList, error) {
 	s := SettingsOf(u.Settings())
 	kept, found, err := discover.Kept(ctx, u, pathNames, "", func(doc []byte) (any, int64, error) {
-		release, err := workmem.Charge(ctx, decodeCost(int64(len(doc))))
-		if err != nil {
-			return nil, 0, err
-		}
-		defer release()
 		var l *nameList
 		_, file := splitFreshness(doc)
-		err = withKeyLists(ctx, u, s, func(lists registry.KeyListFiles) error {
+		err := withKeyLists(ctx, u, s, func(lists registry.KeyListFiles) error {
+			work := readMeter(ctx)
+			defer work.Release()
+			lim, err := chargedRead(work, len(doc))
+			if err != nil {
+				return err
+			}
 			l = &nameList{}
-			_, err := readNames(s, lists, nil, file, time.Now(), l.add)
+			_, err = readNames(s, lists, nil, file, time.Now(), lim, l.add)
 			return err
 		})
 		if err != nil {
@@ -159,7 +160,9 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, name stri
 	if !validName(name) {
 		return discover.PackageInfo{}, formats.NameShapeError("A Hex package's name is letters, digits and underscores, as jason or phoenix_html.")
 	}
-	pkg, err := cataloguePackage(ctx, u, name)
+	work := readMeter(ctx)
+	defer work.Release()
+	pkg, err := cataloguePackage(ctx, work, u, name)
 	if err != nil || pkg == nil {
 		return discover.PackageInfo{}, err
 	}
@@ -198,7 +201,9 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 	if !validName(name) {
 		return formats.Probe{}, false, nil
 	}
-	pkg, err := cataloguePackage(ctx, u, name)
+	work := readMeter(ctx)
+	defer work.Release()
+	pkg, err := cataloguePackage(ctx, work, u, name)
 	if err != nil || pkg == nil {
 		return formats.Probe{}, false, err
 	}
@@ -210,8 +215,8 @@ func (remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name
 
 // cataloguePackage reads the upstream's Package of a name through the lent upstream and verifies it as a fill does, but for the freshness:
 // the catalogue may show a stored copy of any age. Where the stored copy's key is none of the upstream's any more, the upstream's file of
-// now decides. nil where the upstream does not have the package.
-func cataloguePackage(ctx context.Context, u discover.Upstream, name string) (*registry.Package, error) {
+// now decides. nil where the upstream does not have the package. What the Package holds is charged to work, which the caller releases.
+func cataloguePackage(ctx context.Context, work *workmem.Meter, u discover.Upstream, name string) (*registry.Package, error) {
 	s := SettingsOf(u.Settings())
 	doc, found, err := u.Document(ctx, PackagePath(name), "")
 	if err != nil || !found {
@@ -220,8 +225,12 @@ func cataloguePackage(ctx context.Context, u discover.Upstream, name string) (*r
 	_, file := splitFreshness(doc)
 	var pkg *registry.Package
 	read := func(file []byte) error {
-		return withKeyLists(ctx, u, s, func(lists registry.KeyListFiles) (err error) {
-			pkg, err = decodeUpstreamPackage(s, lists, name, nil, file)
+		return withKeyLists(ctx, u, s, func(lists registry.KeyListFiles) error {
+			lim, err := chargedRead(work, len(file))
+			if err != nil {
+				return err
+			}
+			pkg, err = decodeUpstreamPackage(s, lists, name, nil, file, lim)
 			return err
 		})
 	}

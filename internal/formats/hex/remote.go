@@ -15,7 +15,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/hex/rows"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
-	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The class remote (formats/hex.md R-HEX-016, R-HEX-017): a remote reads a Hex repository below its upstream URL. The remote engine owns
@@ -219,7 +218,7 @@ func checkedWith(data any) (Settings, bool) {
 
 // PrepareFill checks a file of the upstream's registry before anything of it is stored (R-HEX-016, verify.go): a key list against the root
 // keys and the list kept before, a package by its signature, its freshness, its name and its repository, names likewise. An error is 502,
-// stores nothing and leaves what the remote stored before. The decoding's work memory is charged to the replica's memory guard first.
+// stores nothing and leaves what the remote stored before. What the read holds is charged to the replica's memory guard before it is held.
 func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	kind, name := upstreamKind(p)
 	limit, key := int64(MaxDocumentBytes), errs.BoundUpstreamDocumentBytes
@@ -238,11 +237,12 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 	if err != nil {
 		return formats.Prepared{}, err
 	}
-	release, err := workmem.Charge(ctx, decodeCost(size))
+	work := readMeter(ctx)
+	defer work.Release()
+	lim, err := chargedRead(work, int(size))
 	if err != nil {
 		return formats.Prepared{}, err
 	}
-	defer release()
 	doc := make([]byte, size)
 	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {
 		return formats.Prepared{}, err
@@ -259,20 +259,17 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 		return formats.Prepared{Data: list}, nil
 	case fileNames:
 		// The list writes no row: a pass reads it from the stored file (mirror.go).
-		if err := checkNames(ctx, st, repoID, settings, doc); err != nil {
+		if err := checkNames(ctx, st, repoID, settings, doc, lim); err != nil {
 			return formats.Prepared{}, err
 		}
 		return formats.Prepared{Data: &namesFill{keys: settings}}, nil
 	}
-	up, err := readUpstreamPackage(ctx, st, repoID, settings, name, doc)
+	up, err := readUpstreamPackage(ctx, st, repoID, settings, name, doc, lim)
 	if err != nil {
 		return formats.Prepared{}, err
 	}
 	return formats.Prepared{Data: &packageFill{up: up, keys: settings}}, nil
 }
-
-// decodeCost is the work memory of a registry file of size bytes: the file, what it decompresses to and what is decoded of it.
-func decodeCost(size int64) int64 { return min(64*size, 3*MaxDocumentBytes) }
 
 // OnFill writes what a checked file says as rows, in the transaction that stores the file (R-HEX-016): the key list, or the package's
 // releases, after the releases the upstream replaced (replaceHeld). A package that changed is announced to the merges of virtual

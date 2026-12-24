@@ -16,11 +16,11 @@ type field struct {
 
 // reader walks the fields of one message within the budget its decode shares with the nested messages.
 type reader struct {
-	budget *int
+	budget *budget
 	seen   map[protowire.Number]bool
 }
 
-func newReader(budget *int) *reader {
+func newReader(budget *budget) *reader {
 	return &reader{budget: budget, seen: map[protowire.Number]bool{}}
 }
 
@@ -54,14 +54,17 @@ func (r *reader) walk(b []byte, known func(f field) (bool, error)) ([]byte, erro
 			return nil, ErrMalformed
 		}
 		b = b[n:]
-		if *r.budget--; *r.budget < 0 {
-			return nil, ErrTooManyValues
+		if err := r.budget.field(); err != nil {
+			return nil, err
 		}
 		ok, err := known(f)
 		if err != nil {
 			return nil, err
 		}
 		if !ok {
+			if err := r.budget.hold(len(start) - len(b)); err != nil {
+				return nil, err
+			}
 			unknown = append(unknown, start[:len(start)-len(b)]...)
 		}
 	}
@@ -105,7 +108,25 @@ func (r *reader) bytesOnce(f field) ([]byte, error) {
 // stringOnce reads a singular string field. A string is kept as its bytes: names and versions are the caller's to check.
 func (r *reader) stringOnce(f field) (string, error) {
 	b, err := r.bytesOnce(f)
-	return string(b), err
+	if err == nil {
+		err = r.budget.hold(len(b))
+	}
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+// strings reads one element of a repeated string field into the slice.
+func (r *reader) strings(f field, into []string) ([]string, error) {
+	b, err := repeatedBytes(f)
+	if err == nil {
+		err = r.budget.hold(len(b))
+	}
+	if err != nil {
+		return into, err
+	}
+	return append(into, string(b)), nil
 }
 
 // varintOnce reads a singular varint field.
@@ -140,8 +161,8 @@ func (r *reader) varints(f field) ([]uint64, error) {
 			if n < 0 {
 				return nil, ErrMalformed
 			}
-			if *r.budget--; *r.budget < 0 {
-				return nil, ErrTooManyValues
+			if err := r.budget.field(); err != nil {
+				return nil, err
 			}
 			out = append(out, v)
 			b = b[n:]
