@@ -351,7 +351,7 @@ These are properties of [internal/bastion/engine](../../internal/bastion/engine)
 | The same repository key in two projects is two repositories: the read-shape answer is keyed by credential and the qualified name `<projectKey>/<repoKey>`, so a caller's answer for one is never used for the other | `shapeKey`, `classifyPath` | `TestR_BAS_018_TheAddressedRepositoryIsTheQualifiedName`, `TestR_BAS_018_ARepositoryOfAnotherProjectIsAnotherRepository` |
 | A malformed token, a `bst` token and an unknown prefix are refused without a request and counted as failed authentications; `X-NuGet-Apikey` and cookies are never read as credentials | `parseCredential` | `TestR_BAS_019_AMalformedTokenAnswers401WithoutARequest`, `TestR_BAS_019_TheNuGetAPIKeyIsNeverAReadCredential` |
 | A link is read from the path of `/files/-/` only: malformed it is refused without a request and counted, in `Authorization` it is refused like `bst`; every refusal of the route is the main installation's `404`, never a challenge | `parseLink`, `parseToken` | `TestR_BAS_139_ALinkIsServedAndKeptLikeAToken`, `TestR_BAS_139_TheRefusalIsTheMainInstallationsBytes` |
-| No answer is keyed by a token: the key is the SHA-256 of the token string, and the string lives in memory for the request | `credentialKey`, H-447 | `TestR_BAS_019_TheCredentialKeyIsTheSHA256AndNoTokenIsKept` |
+| No answer is keyed by a token: the key is the SHA-256 of the token string, with the scheme in front of it for a password (Basic or the token form), `Token` and a bare token, so a refused presentation is never the token's answer in another ([Q-BAS-601](../spec/bastion.md#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer)), and the string lives in memory for the request | `credentialKey`, H-447 | `TestR_BAS_019_TheCredentialKeyIsTheSHA256AndNoTokenIsKept`, `TestR_BAS_019_AnswersAreKeyedByThePresentation` |
 | A cached artifact or document is served only to a caller with a usable `full` answer or a usable URL answer `allowed`; every answer is judged at each use by the four rules of R-BAS-020, so one obtained before a revocation is never used after it, in memory or from Valkey | `fromEntry`, `answerStore.get` | `TestR_BAS_020_AnAnswerObtainedBeforeARevocationIsNeverUsedAfterIt` |
 | A forged or moved answer or negative record in Valkey is ignored and deleted by the store that signs and verifies them (the engine hands over plain records and never sees one that failed); an entry rewritten in the bucket is ignored and deleted by the cache | the Valkey `AnswerStore` (Q-BAS-93), `Cache.LookupEntry` through `loadEntry` | `TestR_BAS_034_*` in `test/integration/bastionshared`, `TestR_BAS_032_AnEntryRewrittenToPointAtOtherBytesIsIgnored`, `TestR_BAS_020_AnswersAreSharedThroughTheSharedStoreAndAnUnreadableRecordIsIgnored` |
 | A document filtered for a caller is kept in memory only, under that caller's key, and validated with a conditional request on every use; a narrowed reader never receives the shared document and never gets a negative entry; the one exception is a reader the main installation itself validated: its `304` to the shared entry's validator proves that the caller's document is those bytes, and they are served without renewing the entry (Q-BAS-107) | `onPrivate`, `fromNegative` | `TestR_BAS_023_APartialReaderNeverReceivesTheSharedDocumentAndTheSharedEntryStaysUntouched`, `TestR_BAS_024_APartialReaderAsksTheMainInstallationEveryTime` |
@@ -1704,6 +1704,16 @@ without Valkey and while its Valkey is unavailable or refused.
 
 *Kept on 2026-12-02 by the development agent (decision #56):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no chart rule
 requires it. The setup is visible (R-BAS-137, above).
+
+### H-5046 · Where passwords are switched off, a valid token as a password counts as a failed authentication
+
+Stage: the failed-authentication timeout (R-BAS-036). Subject: the availability of a Bastion for callers behind one address whose token it
+has not seen. Dormant by default: it needs `auth.clients.basic.enabled: false` at the main installation, which then refuses every password
+with the answer of an unknown token and counts nothing. A Bastion cannot tell the two apart, so each valid token presented as a password
+costs one request and counts one failure per answer period there. What makes it real: `maxFailures` (20) such tokens from one address within
+the window, for example registry clients that still try to sign in, start the timeout. What holds: a token the Bastion knows keeps working,
+the same token as Bearer keeps its own answers ([Q-BAS-601](../spec/bastion.md#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer)),
+and `timeoutSeconds` ends it.
 
 ### H-2451 · The mark refuses a mistaken Valkey, not an operator who means it
 

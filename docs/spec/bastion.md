@@ -1364,15 +1364,16 @@ without sessions:
   path and nothing else (R-BAS-139), while a link (`lnk`) in `Authorization` is refused like `bst`. `X-NuGet-ApiKey` is
   never a read credential: NuGet sends it on pushes, which the Bastion refuses without reading it (R-BAS-095). The cookie is ignored
   (R-BAS-003). On `/api/huggingface/…` a token in the Hub's spelling `hf_qdr<type><rest>` is the token it spells, with that token's
-  answers, and the header is forwarded unchanged; everywhere else that spelling fails the syntax step
+  answers in the same header, and the header is forwarded unchanged; everywhere else that spelling fails the syntax step
   ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-022, ADR-368; unit
   `TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt`). On `/api/<format>/…` the Galaxy clients' `Token <token>`
   is read and the main installation decides it ([Q-BAS-203](#q-bas-203--the-galaxy-clients-scheme-token-is-a-credential-of-the-protocol-family-keyed-apart));
   on `/api/cargo/…` and `/api/rubygems/…` alone a token without a scheme, as Cargo and RubyGems send it, is read, with the method
   `bare_token`, and everywhere else it is refused without a request ([formats/cargo.md](formats/cargo.md) R-CARGO-009,
   [formats/rubygems.md](formats/rubygems.md) R-GEMS-008, [Q-BAS-589](#q-bas-589--a-token-without-a-scheme-is-read-on-the-paths-of-the-formats-that-declare-it-keyed-apart)).
-  Both forms are forwarded unchanged and keyed apart from the same token under another scheme. The credential key of every answer is
-  the SHA-256 of the token string; the Bastion keeps no token in memory beyond the request, on disk or in Valkey.
+  Both forms are forwarded unchanged. **The credential key** of every answer is the SHA-256 of the token string as Bearer, of `Basic <token>` for
+  a password in Basic or in the token form ([Q-BAS-601](#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer)),
+  of `Token <token>` and of `Bare <token>`, so what the main installation says of one presentation is never the answer of another. The Bastion keeps no token in memory beyond the request, on disk or in Valkey.
 - **Before any request to the main installation:** a token that fails R-AUTH-022's syntax and checksum answers `401
   invalid_token` with the challenge of R-AUTH-002 for the path family and counts as a failed authentication (R-BAS-036). The
   types `pat`, `sat` and `cit` are accepted; below `/v2/` also the registry token `rgt` by its own syntax, which has no checksum
@@ -1411,7 +1412,7 @@ An answer is what the main installation said about a caller (owner,
 
 | Answer | Key | Holds | From |
 |---|---|---|---|
-| Credential | credential key | `kind`, token ID, principal ID, token expiry | the check, or `Quader-Bastion-Subject` of any marked response |
+| Credential | credential key (R-BAS-019) | `kind`, token ID, principal ID, token expiry | the check, or `Quader-Bastion-Subject` of any marked response |
 | Read shape | credential key, repository | `full`, `partial`, `none` with its status | the check, or `Quader-Bastion-Read` |
 | URL | credential key, cache key | allowed, for a document with the SHA-256 of the bytes the `304` confirmed, or the stored refusal (status, headers, body) | a forwarded or conditional request for that URL |
 | Package (R-BAS-084) | credential key, repository, package | `full` or `partial` | the check's `packages`, or `Quader-Bastion-Package-Read` of a marked response whose `Quader-Bastion-Repository` is the request's repository; recorded only while the caller's shape on the repository is not `full` |
@@ -3771,7 +3772,8 @@ repository ([Q-BAS-165](#q-bas-165--the-registry-root-is-a-path-family-of-the-ba
   token (R-OCI-004, R-OCI-005); the answer is `pass`, never kept and never collapsed, and its body is never logged. The token service
   checks `service` against the host of the response base URL, which for a recognized Bastion request is the Bastion's host (R-BAS-017).
   The Bastion reads the one credential the token service reads, for its own syntax check, slot class and limits, and keeps or logs
-  nothing of it: the Basic password of a `GET`, the form's `password` of a `POST`. A `POST` is a read route that takes a body: since interface
+  nothing of it: the Basic password of a `GET`, the form's `password` of a `POST`. Both have the password's key (R-BAS-019), so the two forms of
+  one sign-in share an answer. A `POST` is a read route that takes a body: since interface
   version 8 the format table names it (`readWithBody` of the entry with `registryRoot`, R-BAS-095) and the Bastion forwards it at once;
   up to version 7 its probe was answered `204` with `Quader-Bastion-Route: read-with-body` (R-BAS-014). The request carries the form (at most 16 KiB,
   within `bastion.main.max_forwarded_body`). A `POST` whose form holds a `password` takes an authenticated slot and the authenticated
@@ -13282,7 +13284,8 @@ collection was installable through a Bastion with a token.
 
 **Choice:** (a). The builder would revisit (b) with the next change of the interface. **Applied in the spec:** R-BAS-050, R-BAS-019;
 code: `authorization` and `parseCredential` in [credential.go](../../internal/bastion/engine/credential.go),
-`TestR_BAS_019_TheGalaxyTokenSchemeIsACredentialOfTheProtocolFamily`.
+`TestR_BAS_019_TheGalaxyTokenSchemeIsACredentialOfTheProtocolFamily`. A password is keyed apart too since 2026-12-24
+([Q-BAS-601](#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer)).
 
 ### Q-BAS-204 · The set oci runs in a profile of its own that carries the main installation's side of its Bastion
 
@@ -19129,7 +19132,7 @@ The Bastion refused every value without a scheme as unreadable.
 answer to one form is never another form's. A bare token on any other path, below `/files/` and below `/v2/` is `401 invalid_token`
 without a request and counts as a failed authentication (R-BAS-036). **Applied in the spec:** R-BAS-019. Test:
 `TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt` ([baretoken_test.go](../../internal/bastion/engine/baretoken_test.go),
-unit).
+unit). A password is keyed apart too since 2026-12-24 ([Q-BAS-601](#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer)).
 
 ### Q-BAS-590 · The main installation publishes its formats in the catalogue, and the Bastion's table goes
 
@@ -19393,6 +19396,39 @@ defaults (2026-12-24) [V]:
 **Applied in the spec:** R-BAS-020, R-BAS-025, R-BAS-034, R-BAS-036; code: `putInvalid` in
 [answerstore.go](../../internal/bastion/engine/answerstore.go), `rejectedMeanwhile` in [readflow.go](../../internal/bastion/engine/readflow.go),
 `SwapAnswer` in [valkey_bastion.go](../../internal/cluster/kv/valkey_bastion.go).
+
+### Q-BAS-601 · A token presented as a password is keyed apart from the token as Bearer
+
+Status: **Decided by the development agent** on 2026-12-24 (SRF-BASTIONCOUNT-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-019, R-BAS-020, R-BAS-051. Basic, the token form's password and Bearer shared the credential key. A main installation with
+`auth.clients.basic.enabled` off refuses a password with the answer an unknown token gets, before any lookup. The Bastion kept that as the
+token's answer, so the same valid token as Bearer was `401` for the answer period, also right after it had been served; and a token known as
+Bearer was served a cached document as a password, which the main installation refuses.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A password has a key of its own, SHA-256 of `Basic <token>`, shared by Basic and the token form; Bearer keeps the plain key (chosen) | Right in both directions without an interface change, as for `Token` ([Q-BAS-203](#q-bas-203--the-galaxy-clients-scheme-token-is-a-credential-of-the-protocol-family-keyed-apart)) and the bare token ([Q-BAS-589](#q-bas-589--a-token-without-a-scheme-is-read-on-the-paths-of-the-formats-that-declare-it-keyed-apart)); the two forms of one sign-in stay one request | A token used in both forms is asked once per form, and a stale one counts once per form; in the timeout a token known as Bearer is `429` at its first use as a password; with passwords off each valid one still counts ([H-5046](../security/bastion.md#h-5046--where-passwords-are-switched-off-a-valid-token-as-a-password-counts-as-a-failed-authentication)) |
+| (b) The handshake says that passwords are refused, and the Bastion refuses them itself | No request and no count for a password | An interface version for a switch that is on by default; an answer kept from before the handshake still refuses the Bearer without (a) |
+| (c) The marking says that the presentation was refused, not the token | Nothing false is kept | An interface change as large as (b); a password after Bearer is still served from the cache; each repeat is forwarded |
+| (d) (a) and (b) | Right from the first request | The cost of (b) now, for the count alone |
+
+**Choice:** (a). A read authenticates at the Bastion exactly as at the main installation (R-BAS-019), so what is said of one presentation is
+never the answer of another. (b) is revisited with the next change of the interface. A token in the Hub's spelling as a password has the key of
+the token it spells, as a password.
+
+Measured once with real clients, a main installation with `auth.clients.basic.enabled: false` and one Bastion replica as processes
+(2026-12-24) [V]:
+
+| Step | Before | With (a) |
+|---|---|---|
+| A registry client signs in with a valid token | `401`, one request | `401`, one request |
+| Then a package client installs 475 packages with the same token as Bearer | refused `401` without a request | installed |
+| On a new replica: 25 documents as Bearer, a sign-in as password, the 25 documents again | `200`, `401`, then all `401` | `200`, `401`, then all `200` from the cache |
+
+**Applied in the spec:** R-BAS-019, R-BAS-020, R-BAS-051; notes at Q-BAS-203 and Q-BAS-589; code: `parsePassword` in
+[credential.go](../../internal/bastion/engine/credential.go). Tests: [password_test.go](../../internal/bastion/engine/password_test.go), unit.
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

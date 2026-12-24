@@ -18,14 +18,15 @@ import (
 const anonymousKey = "anonymous"
 
 // credential is what a request presents (R-BAS-019). The token string is held for the duration of the request
-// only; every answer is keyed by [credential.key], the SHA-256 of the token string.
+// only; every answer is keyed by [credential.key], the SHA-256 of the token string, for every presentation but Bearer with the
+// presentation in front of it.
 type credential struct {
 	anonymous bool
 	token     string
 	key       string
 	// hint is the public prefix of the token (prefix and four characters), for logs.
 	hint string
-	// method is "bearer", "basic", "token" or "bare_token", for the request log.
+	// method is "bearer", "basic", "form", "token" or "bare_token", for the request log.
 	method string
 	// registry is a registry token below the registry root (R-BAS-052): checked by its form only, checked by the main
 	// installation on every use, its read shape at most partial. An anonymous registry token is no credential: it is
@@ -117,12 +118,12 @@ func authorization(h http.Header) (token, method string, present bool) {
 // decides whether the scheme is a credential on the route. Its answers are keyed apart from the same token's under
 // another scheme, so a refusal of the scheme on one route is never the token's answer on another (Q-BAS-203). On
 // /api/huggingface/… a Bearer token or Basic password in the Hub's spelling, hf_qdr<type><rest>, is the token it spells
-// (R-AUTH-022, ADR-368), as every route of that format reads it at the main installation; its answers are the token's, and
-// the header is forwarded unchanged. On every other path that spelling fails the syntax step. A value without a scheme,
-// which Cargo and RubyGems send, is read on /api/cargo/… and /api/rubygems/… only, the formats whose routes read it at the main
-// installation (R-CARGO-009, R-GEMS-008, ADR-740): checked like any token, keyed apart from the same token under another scheme
-// and forwarded unchanged; on every other path it is refused without a request, as the main installation refuses it without a
-// lookup.
+// (R-AUTH-022, ADR-368), as every route of that format reads it at the main installation; its answers are those of that token in the
+// same header, and the header is forwarded unchanged. On every other path that spelling fails the syntax step. A Basic password is
+// keyed apart from the token as Bearer (parsePassword). A value without a scheme, which Cargo and RubyGems send, is read on
+// /api/cargo/… and /api/rubygems/… only, the formats whose routes read it at the main installation (R-CARGO-009, R-GEMS-008,
+// ADR-740): checked like any token, keyed apart from the same token under another scheme and forwarded unchanged; on every other path
+// it is refused without a request, as the main installation refuses it without a lookup.
 func parseCredential(h http.Header, fam family, format string) (c credential, ok bool) {
 	token, method, present := authorization(h)
 	if !present {
@@ -162,7 +163,22 @@ func parseCredential(h http.Header, fam family, format string) (c credential, ok
 		}
 		return credential{token: token, key: credentialKey(token), hint: token[:hintLength], method: method, registry: true}, true
 	}
+	if method == "basic" {
+		return parsePassword(token, method)
+	}
 	return parseToken(token, method)
+}
+
+// parsePassword is parseToken for a token presented as a password, in a Basic header or in the token form. Its answers are keyed apart
+// from the token's as Bearer (Q-BAS-601): the main installation may refuse the presentation alone (auth.clients.basic.enabled) with the
+// answer an unknown token gets, so what it says of a password is never the token's answer as Bearer, nor the other way round. Both
+// forms of a password share the key, because the token service decides them alike (Q-OCI-57).
+func parsePassword(token, method string) (credential, bool) {
+	c, ok := parseToken(token, method)
+	if ok {
+		c.key = credentialKey("Basic " + token)
+	}
+	return c, ok
 }
 
 // signedRequest reads the signed token request of R-AUTH-050 on a GET of the token service (Q-BAS-563): an Authorization value

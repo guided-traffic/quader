@@ -11,9 +11,9 @@ import (
 )
 
 // TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt: on /api/huggingface/… a Bearer token or Basic password in the
-// Hub's spelling (R-AUTH-022, ADR-368) is the token it spells, with the token's own key, so its answers are the token's; on another
-// format's path, below /v2/ and with a wrong checksum it fails the syntax step, as at the main installation. The format the Bastion names
-// is the one whose routes declare the spelling.
+// Hub's spelling (R-AUTH-022, ADR-368) is the token it spells, with the key that token has in the same header, so its answers are the
+// token's; on another format's path, below /v2/ and with a wrong checksum it fails the syntax step, as at the main installation. The
+// format the Bastion names is the one whose routes declare the spelling.
 func TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt(t *testing.T) {
 	var declaring []string
 	for _, f := range formats.List() {
@@ -28,9 +28,9 @@ func TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt(t *test
 	hub := token.HubSpelling(raw)
 	header := func(v string) http.Header { return http.Header{"Authorization": {v}} }
 	basicOf := func(pw string) string { return "Basic " + base64.StdEncoding.EncodeToString([]byte("hf:"+pw)) }
-	for _, v := range []string{"Bearer " + hub, basicOf(hub)} {
+	for v, key := range map[string]string{"Bearer " + hub: credentialKey(raw), basicOf(hub): credentialKey("Basic " + raw)} {
 		c, ok := parseCredential(header(v), familyAPI, hubSpellingFormat)
-		if !ok || c.token != raw || c.key != credentialKey(raw) || c.hint != raw[:hintLength] {
+		if !ok || c.token != raw || c.key != key || c.hint != raw[:hintLength] {
 			t.Errorf("%s on the format's path: %+v %v, want the token %s", v[:6], c, ok, raw[:hintLength])
 		}
 	}
