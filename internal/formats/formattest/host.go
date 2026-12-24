@@ -124,6 +124,9 @@ type HostOptions struct {
 	// WikiDenied makes the Host answer as for a caller who reads the artifacts and not the wiki (R-AUTHZ-034): WikiReadable is
 	// false and Authorize refuses a target whose part is the wiki as a missing resource. Check 15 sets it.
 	WikiDenied bool
+	// WikiDeniedIn is WikiDenied for a request to one of these repositories alone: the members of a virtual repository whose wiki the
+	// caller may not read, while the other members' stays open.
+	WikiDeniedIn []qname.Repo
 	// Subject is who acts on every request the Host builds; the zero value is a
 	// subject without a name, which is neither anonymous nor authenticated.
 	Subject authz.Subject
@@ -560,7 +563,7 @@ func (h *Host) Authorize(_ context.Context, rq *formats.Request, t formats.Targe
 	refuse := h.refuse
 	h.mu.Unlock()
 	var err error
-	if refuse != nil && refuse(rq.Route.Name, t) {
+	if refuse != nil && refuse(rq.Route.Name, t) || t.Part == authz.PartWiki && h.wikiDenied(rq) {
 		err = refusal(t)
 	} else {
 		err = h.authorize(t)
@@ -584,9 +587,6 @@ func refusal(t formats.Target) error {
 }
 
 func (h *Host) authorize(t formats.Target) error {
-	if t.Part == authz.PartWiki && h.opts.WikiDenied {
-		return authz.NotFound()
-	}
 	if err := h.ceiling(t); err != nil {
 		return err
 	}
@@ -673,10 +673,19 @@ func (h *Host) ceiling(t formats.Target) error {
 	return h.exposure.Refusal(authz.Coordinate{Repository: h.repo.Name, Path: t.Path, Package: t.Package, Version: t.Version, Actions: t.Actions, Part: t.Part})
 }
 
+// wikiDenied reports whether the options close the wiki of the repository rq reads from; a nil rq reads from the Host's own.
+func (h *Host) wikiDenied(rq *formats.Request) bool {
+	repo := h.repo
+	if rq != nil && rq.Repo != nil {
+		repo = rq.Repo
+	}
+	return h.opts.WikiDenied || slices.Contains(h.opts.WikiDeniedIn, repo.Name)
+}
+
 // WikiReadable implements formats.Host: false when the options say the caller may not read the wiki, else what Allow says of
 // the target as a read. It is a question and records no Authorize call; it is one of the request's decisions (check 21).
-func (h *Host) WikiReadable(_ context.Context, _ *formats.Request, t formats.Target) bool {
-	ok := !h.opts.WikiDenied
+func (h *Host) WikiReadable(_ context.Context, rq *formats.Request, t formats.Target) bool {
+	ok := !h.wikiDenied(rq)
 	if ok {
 		t.Part, t.Actions = authz.PartWiki, []formats.Action{formats.ActionRead}
 		ok = h.ceiling(t) == nil && (h.opts.Allow == nil || h.opts.Allow(t) == nil)

@@ -102,8 +102,8 @@ func (f *Format) buildRoutes() []formats.Route {
 		// no download of the package.
 		route(routeEmbedded, http.MethodGet, "/v3/flatcontainer/{id}/{version}/{icon|license}", formats.Metadata, read,
 			flatFile(isEmbeddedArtifact), []string{leaf + "icon", leaf + "license"}, f.handleEmbedded),
-		// The README is wiki content (R-NUGET-024, R-AUTHZ-034): a caller who may read the package and not the wiki of the repository
-		// is refused before the handler runs.
+		// The README is wiki content (R-NUGET-024, R-AUTHZ-034): the dispatcher refuses a caller who may read nothing of the repository's
+		// wiki, and the handler asks the wiki of the package (embeddedIn).
 		wiki(route(routeReadme, http.MethodGet, "/v3/flatcontainer/{id}/{version}/readme", formats.Metadata, read,
 			flatFile(isReadme), []string{leaf + "readme"}, f.handleEmbedded)),
 

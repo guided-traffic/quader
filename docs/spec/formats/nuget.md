@@ -2217,9 +2217,12 @@ Packages may embed an icon, a license file and a README
   `Metadata` routes, documents and no downloads of the package
   ([Q-NUGET-136](#q-nuget-136--an-embedded-file-is-content-of-its-package-the-checks-of-its-download-decide-and-its-routes-are-metadata-routes)).
   The `readme` route is wiki content
-  ([authorization.md](../authorization.md) R-AUTHZ-034): it is declared with `Wiki: true`, so a caller who may read the package
-  but not the repository's wiki gets the 404 of a package without README, and a request without a credential the 401 with the
-  challenge. The icon and the license are artifacts metadata.
+  ([authorization.md](../authorization.md) R-AUTHZ-034): it is declared with `Wiki: true`, and its handler asks the wiki of the package
+  in the repository it reads from
+  ([Q-AUTHZ-473](../authorization.md#q-authz-473--a-wiki-route-decides-the-wiki-of-the-package-it-serves-and-the-kit-serves-it-to-a-caller-without-the-wiki)).
+  A caller who may read the package but not that wiki gets the 404 of a package without README, and a request without a credential to a
+  local or remote repository the 401 with the challenge; a virtual repository passes such a member over. The icon and the license are
+  artifacts metadata.
 - The checks of a download: an embedded file is content of the package it is read from. Each read decides the checks of a download
   of that `.nupkg` (`ItemStore.Check`: the malware gate of [malware-scanning.md](../malware-scanning.md) R-MAL-013, the vulnerability
   block of [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-015 and the signature gate of
@@ -2252,7 +2255,7 @@ Acceptance criteria:
 - Unit and kit (`internal/formats/nuget`, milliseconds, bytes): the icon, the license and the README of a pushed package with their
   media types and headers, `HEAD`, a `304`; a 404 for a version that embeds none without a read of the object store; a file outside
   the limits; the refusal of a check of the `.nupkg`; the links in registration, search and service index; a remote's cached and
-  uncached version; the walk of a virtual repository (`TestR_NUGET_024_*` in
+  uncached version; the walk of a virtual repository; the README by the wiki of a local and a remote repository and of each member (`TestR_NUGET_024_*` in
   [embedded_test.go](../../../internal/formats/nuget/embedded_test.go)); the verdict of the reading (a PNG, a JPEG, a GIF, a PNG of
   1 MiB and one a byte over, a license that is no UTF-8 text, `TestR_NUGET_024_TheReadingOfAPackageChecksTheLimitsOfItsEmbeddedFiles`)
   and the links of the registration and the search with and without it (`TestR_NUGET_024_TheCatalogEntryLinksAnEmbeddedFileOnlyWithinItsLimits`,
@@ -6801,11 +6804,12 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `nuget.flatcontainer.readme` is its own route; `icon` and `license` stay with `nuget.flatcontainer.embedded` (chosen) | The flag `Wiki` is per route, so the README can be refused before its handler runs | The dispatcher's coarse check answers the 404 or the 401 of R-NUGET-024 whatever the handler does; the kit's check 15 judges the route | The README is a Metadata route and not a Download route like the icon |
+| (a) `nuget.flatcontainer.readme` is its own route; `icon` and `license` stay with `nuget.flatcontainer.embedded` (chosen) | The flag `Wiki` is per route, so the README can be refused before its handler runs | The dispatcher's coarse check answers a caller without any read of the wiki before the handler runs; the kit's check 15 judges the route | The README is a Metadata route and not a Download route like the icon |
 | (b) One route for the three files, the handler asks the wiki check for `readme` | One route | No new name | A handler is the only guard, which is what check 15 exists to avoid |
 
-**Choice:** (a). The canonical path `.embedded/readme` classifies as metadata. The handler is still the P1 stub (R-NUGET-024) and
-answers 501 to a caller who may read the wiki.
+**Choice:** (a). The canonical path `.embedded/readme` classifies as metadata. The coarse check names no package, so the handler asks the
+wiki as well, and check 15 holds it to that
+([Q-AUTHZ-473](../authorization.md#q-authz-473--a-wiki-route-decides-the-wiki-of-the-package-it-serves-and-the-kit-serves-it-to-a-caller-without-the-wiki)).
 
 **Rationale:** Q-NUGET-122 decided that the README route is a wiki route; the route table is where that is declared.
 

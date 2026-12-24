@@ -190,8 +190,10 @@ type Route struct {
 	// format of the registry root.
 	UploadGrant bool
 	// Wiki marks a route that serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part
-	// wiki, so a caller who may read the artifacts and not the wiki is refused as for a missing resource. The kit (check 15)
-	// requires the Kind Metadata or Computed and the action read.
+	// wiki, so a caller who may read nothing of the wiki is refused as for a missing resource. That check names no package and, on a
+	// virtual repository, decides the artifacts gate alone, so the handler asks [Host.WikiReadable] for the package it serves, on a
+	// virtual repository for each member (Q-AUTHZ-473). The kit (check 15) holds it to that and requires the Kind Metadata or Computed
+	// and the action read.
 	Wiki bool
 	// Identity marks a route of the client's own login command (npm login and logout, R-AUTH-034, R-AUTH-035, ADR-334): the caller
 	// has no rights on the repository yet, so the dispatcher runs no coarse check and the handler answers through

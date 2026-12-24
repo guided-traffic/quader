@@ -422,6 +422,11 @@ const VaryNpmSession Option = "vary-npm-session"
 // which it puts in only for a caller whose Host.WikiReadable says it may read the wiki.
 const WithWiki Option = "with-wiki"
 
+// DeclaresWikiRoute declares the package document's route Wiki (formats.Route.Wiki), as a route that serves only wiki content is, beside
+// WithWiki. Its handler asks Host.WikiReadable, so the variant passes check 15; with LeaksWiki it is a Wiki route that does not ask and
+// relies on the dispatcher's coarse check, which names no package (authorization.md Q-AUTHZ-473), and check 15 fails it.
+const DeclaresWikiRoute Option = "declares-wiki-route"
+
 // DeclaresClientDigest declares on the tarball route that the format's client checks a digest (Route.ClientDigest, storage.md
 // R-STOR-071). The tarball is served through Host.Items().Serve under its content address, so the variant passes check 20.
 const DeclaresClientDigest Option = "declares-client-digest"
@@ -864,6 +869,7 @@ func (f Format) Routes() []formats.Route {
 		{
 			Name: "tf.doc.get", Method: http.MethodGet, Template: "/{package}", Examples: []string{"left-pad", "@scope/name", "@scope%2Fname"},
 			Action: formats.ActionRead, Kind: formats.Metadata, Match: matcher(nil, ""), Handler: f.docGet,
+			Wiki: f.has(string(DeclaresWikiRoute)),
 		},
 		{
 			Name: "tf.tarball.get", Method: http.MethodGet, Template: "/{package}/-/{file}",

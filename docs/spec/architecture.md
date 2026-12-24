@@ -1835,7 +1835,7 @@ type Route struct {
 	DownloadGrantTTL time.Duration // with DownloadGrant: the life of the grants the route's answers mint, at most MaxDownloadGrantTTL (24 h), never past the credential's expiry; zero is server.download_grant_ttl (R-EP-023)
 	XetToken bool // the route takes the Xet token of Host.XetTokens and no other registry token (on a write route the Xet token alone), and an expired grant on it answers 403 (formats/huggingface.md R-HF-029, R-HF-034, ADR-486, ADR-535); Register requires a GET or a POST outside the registry root, lets it declare RegistryTokenGrant and a grant's life outside "v2/", and a download grant on it a GET of the kind Download, Computed or Volatile
 	UploadGrant bool // a client writes to the route's URLs without its credential, at a URL another route's answer put the request's upload grant on (Host.UploadGrants, ADR-486): Hugging Face's LFS objects, their parts and their completion (formats/huggingface.md R-HF-028); the stage accepts an upload grant only there, from the dispatcher's own match, under the upload grant's own keys; Register requires a PUT or POST of the kind Upload, not beside DownloadGrant and outside the registry root
-	Wiki     bool     // the route serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part wiki; kit check 15 requires the kind Metadata or Computed and the action read
+	Wiki     bool     // the route serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part wiki for the repository as a whole, and its handler asks Host.WikiReadable for the package, on a virtual repository for each member (Q-AUTHZ-473); kit check 15 requires the kind Metadata or Computed and the action read
 	Identity bool     // a route of the client's own login command (npm login and logout, ADR-334): the dispatcher runs no coarse check, the handler answers through Host.Logins; Register requires the action read and the kind Volatile
 	AnswersAnonymous bool // a document whose handler answers an anonymous caller who may not read the repository with what logs in and nothing of the repository (terraform's discovery with login.v1 alone, ADR-550): the coarse check passes that caller on, every other refusal stands; Register requires a GET of the kind Computed with the action read
 	ClientDigest ClientDigest // whether every client checks the body against a digest it knew (storage.md R-STOR-071); the zero value streams
@@ -4566,10 +4566,14 @@ own tests:
     frozen real-record corpus) gives the expected results (Q-VULN-15).
 15. For a format whose catalog entry says it has wiki content (`Facts.Wiki`, [authorization.md](authorization.md) R-AUTHZ-034):
     every route declared `Wiki` is a `Metadata` or `Computed` route with the action `read`; every content case is served again
-    with the kit host's `WikiReadable` answering false and `Authorize` refusing a coordinate whose part is the wiki: a `Wiki`
-    route answers the refusal, and no other answer holds a byte of the fixture's wiki samples (`Fixture.WikiSamples`, the README
-    texts it seeds), but a file of an artifact that holds the text as written (`ContentCase.WikiInArtifact`, a `Download` route:
-    a Go module's zip, a PyPI wheel's core metadata, H-880). A format whose entry says it has none declares no `Wiki` route.
+    with the kit host's `WikiReadable` answering false and `Authorize` refusing a coordinate whose part is the wiki, and no
+    answer holds a byte of the fixture's wiki samples (`Fixture.WikiSamples`, the README texts it seeds), but a file of an artifact
+    that holds the text as written (`ContentCase.WikiInArtifact`, a `Download` route: a Go module's zip, a PyPI wheel's core
+    metadata, H-880). A `Wiki` route is served like every other: the dispatcher's coarse check before it names no package, and for a
+    virtual repository decides the artifacts gate only, so the handler asks the wiki itself
+    ([Q-AUTHZ-473](authorization.md#q-authz-473--a-wiki-route-decides-the-wiki-of-the-package-it-serves-and-the-kit-serves-it-to-a-caller-without-the-wiki)).
+    A case of each `Wiki` route answers a reader of the wiki with a sample, so that the check judges something. A format whose entry
+    says it has none declares no `Wiki` route.
     `Facts.Wiki` says that the format has wiki content, wherever it is shown (a README of the version's page counts, a protocol
     route need not serve one); it is the row of R-AUTHZ-034's table (`TestR_AUTHZ_034_EveryFormatSaysWhetherItHasWikiContentAsItsRowOfTheSpecification`).
 16. Download admission: [usage-and-limits.md](usage-and-limits.md) R-LIM-036.

@@ -91,6 +91,28 @@ func TestR_ARCH_010_Check15HoldsAFormatWithWikiContentToTheWikiRules(t *testing.
 			t.Errorf("a Metadata read declared Wiki is refused: %q", got)
 		}
 	})
+	// The dispatcher's coarse check does not keep every such caller from the handler of a Wiki route (Q-AUTHZ-473).
+	wikiRoute := func(defects ...string) formats.Format {
+		return testformat.New(append(defects, string(testformat.WithWiki), string(testformat.DeclaresWikiRoute))...)
+	}
+	t.Run("R-ARCH-010 a Wiki route whose handler asks Host.WikiReadable passes", func(t *testing.T) {
+		if got := check(wikiRoute(), wikiFixture()); got != "" {
+			t.Fatalf("%s", got)
+		}
+	})
+	t.Run("R-ARCH-010 a Wiki route whose handler does not ask fails", func(t *testing.T) {
+		got := check(wikiRoute(string(testformat.LeaksWiki)), wikiFixture())
+		if !strings.Contains(got, `(route "tf.doc.get") answered a caller who may not read the wiki with the wiki text`) {
+			t.Fatalf("got %q", got)
+		}
+	})
+	t.Run("R-ARCH-010 a Wiki route no case shows a wiki text of is judged on nothing and fails", func(t *testing.T) {
+		fx := wikiFixture()
+		fx.Content = slices.DeleteFunc(slices.Clone(fx.Content), func(c formattest.ContentCase) bool { return c.Name != "tarball" })
+		if got := check(wikiRoute(), fx); !strings.Contains(got, `no content case of the route "tf.doc.get"`) {
+			t.Fatalf("got %q", got)
+		}
+	})
 	t.Run("R-ARCH-010 only a file of an artifact may hold the wiki text it carries", func(t *testing.T) {
 		// The leak is in the package document, a Metadata route: naming it the wiki text of an artifact fails, and so does the leak
 		// it would hide; a tarball, a Download route, may name it and passes.

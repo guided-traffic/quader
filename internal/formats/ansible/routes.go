@@ -89,7 +89,8 @@ func (f *Format) buildRoutes() []formats.Route {
 			"v1/search/roles", "v1/search/roles/"),
 	}
 	for i := range all {
-		// The documentation of a version is the wiki of the repository (R-ANS-037, R-AUTHZ-034): the dispatcher refuses a caller who may not read it.
+		// The documentation of a version is the wiki of the repository (R-ANS-037, R-AUTHZ-034): the dispatcher refuses a caller who may read
+		// nothing of it, and the handlers ask it for the collection (wikigate.go).
 		all[i].Wiki = all[i].Name == routeDocs
 		if all[i].Name == routeArtifact {
 			all[i].ClientDigest = artifactClientDigest

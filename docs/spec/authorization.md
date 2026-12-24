@@ -505,15 +505,15 @@ check 15 holds the format's protocol answers to it.
 
   | Form | Asked by | Answer when refused |
   |---|---|---|
-  | `formats.Route.Wiki: true` on a protocol route that serves only wiki content | the dispatcher's coarse check, before the handler | the refusal of a read (R-AUTHZ-016) |
-  | `Host.WikiReadable(ctx, rq, formats.Target{Package, Version})` | a handler that puts a wiki member into a document whose artifacts it serves | `false`: the handler leaves the member out; nothing is audited |
+  | `formats.Route.Wiki: true` on a protocol route that serves only wiki content | the dispatcher's coarse check, before the handler, for the repository as a whole; the handler then asks the next form for the package | the refusal of a read (R-AUTHZ-016) |
+  | `Host.WikiReadable(ctx, rq, formats.Target{Package, Version})` | a handler that puts a wiki member into a document whose artifacts it serves; the handler of a `Wiki` route, for the package it serves and on a virtual repository for each member it reads from ([Q-AUTHZ-473](#q-authz-473--a-wiki-route-decides-the-wiki-of-the-package-it-serves-and-the-kit-serves-it-to-a-caller-without-the-wiki)) | `false`: the handler leaves the member out, answers the 404 of a missing resource or passes the repository's member over; nothing is audited |
   | `x-quader-part: wiki` on a management operation ([api-and-ui.md](api-and-ui.md) R-API-058), and `authz.ReadScope.MayReadWiki` for a wiki member of a management answer | the shared authorization step and the handler | the 404 of a missing resource; the member is absent |
 
 - **What a caller gets who reads the artifacts but not the wiki** ([Q-AUTHZ-271](#q-authz-271--a-caller-who-reads-the-artifacts-but-not-the-wiki-gets-the-refusal-of-a-read-on-a-wiki-route-and-documents-without-the-wiki-members)):
 
   | Where | Answer |
   |---|---|
-  | A protocol route that serves only wiki content | 404, byte-identical to a missing resource; 401 with the challenge for a request without a credential (R-AUTHZ-016) |
+  | A protocol route that serves only wiki content | 404, byte-identical to a missing resource; 401 with the challenge for a request without a credential (R-AUTHZ-016). Through a virtual repository: the content of the next member whose wiki the caller may read, 404 without one, also without a credential |
   | A protocol document that embeds wiki members | The members are absent: not empty, not a placeholder; every other member is unchanged |
   | The management API | The README and documentation operations answer the 404 of a missing README; `hasReadme` is `false`, and T-19's `metadata.docs` is absent |
   | The UI | The README tab and the documentation tabs are not shown (R-UI-057) |
@@ -526,8 +526,8 @@ check 15 holds the format's protocol answers to it.
   `docs` alone ([bastion.md](bastion.md) Q-BAS-416).
 - **The format kit holds every format to it** ([architecture.md](architecture.md) R-ARCH-010): a route with `Wiki: true` is a read
   (`Metadata` or `Computed`, action `read`); for each format with wiki content a kit test fetches every surface of this table
-  as a caller who reads the artifacts and not the wiki and finds no wiki byte in any answer but a file of an artifact that holds it as
-  written (a Go module's zip, a PyPI wheel's core metadata: H-880); a format whose package search finds by wiki
+  as a caller who reads the artifacts and not the wiki, the `Wiki` routes past the dispatcher's coarse check included, and finds no
+  wiki byte in any answer but a file of an artifact that holds it as written (a Go module's zip, a PyPI wheel's core metadata: H-880); a format whose package search finds by wiki
   text (`formats.ViewWikiFinder`) answers only stored versions of the repositories asked, and with the core's rule that caller finds
   nothing by the text while a reader of both does.
 
@@ -540,7 +540,10 @@ Acceptance criteria:
   and `…/readme` 404 and 200.
 - A NuGet local repository with the same levels: an anonymous `GET …/flatcontainer/acme.widgets/1.5.0/readme` answers 401 with
   the `Basic` challenge, and the same request with an internal user's token 200.
-- The format kit fails for a test format whose route serves README bytes without `Wiki: true`.
+- The format kit fails for a test format whose route serves README bytes without `Wiki: true`, and for one whose `Wiki` route does not
+  ask `Host.WikiReadable`.
+- A NuGet virtual repository over two members that hold the package, the wiki of the first closed to the caller: the README is the
+  second member's, the icon the first's (`TestR_NUGET_024_TheReadmeIsServedByTheWikiOfTheRepositoryThatHoldsThePackage`).
 - Unit (`internal/formats/all`, `TestR_AUTHZ_034_EveryFormatSaysWhetherItHasWikiContentAsItsRowOfTheSpecification`, milliseconds):
   every registered format has a row in the table above, and its `Facts.Wiki` is that row's.
 
@@ -580,7 +583,9 @@ func leveled(sub Subject, idx *Index, a Action, c Coordinate) bool {
    The gate of R-AUTHZ-009 rule 1 passes by a grant or a role on the virtual repository or by its
    artifacts level; each member is decided on its own level (rule 2), so a member the caller may not read is skipped. Rule 6
    keeps the anonymous subject to virtual repositories whose every member is `public`. A merged document takes its wiki
-   members from the member that supplies them and decides them on that member.
+   members from the member that supplies them and decides them on that member. The virtual repository's own wiki level decides
+   nothing: wiki content is decided on the member that holds it
+   ([Q-AUTHZ-473](#q-authz-473--a-wiki-route-decides-the-wiki-of-the-package-it-serves-and-the-kit-serves-it-to-a-caller-without-the-wiki)).
 6. **Remote repositories.** A read by a level passes the populate check of R-AUTHZ-008 when the repository's
    `cacheFillAction` is `read`; setting the artifacts of such a remote repository `public` answers with the warning
    `public_populates_remote` ([Q-AUTHZ-278](#q-authz-278--a-public-remote-repository-is-filled-by-anonymous-callers-and-the-write-that-opens-it-warns)).
@@ -9283,6 +9288,33 @@ byte for byte. What the explanation of an exposed repository still tells is
 [H-4992](../security/endpoints-and-exposure.md#h-4992--the-explanation-of-an-exposed-repository-names-what-the-endpoint-hides-in-it).
 **Applied in the spec:** R-AUTHZ-024; [endpoints.md](endpoints.md) R-EP-014. Test:
 `TestR_AUTHZ_024_AnEndpointThatHidesARepositoryExplainsItAsMissing` (unit).
+
+### Q-AUTHZ-473 · A Wiki route decides the wiki of the package it serves, and the kit serves it to a caller without the wiki
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-074) — selected from the options below; it stands until the owner
+objects. Built: `embeddedIn` of [handlers_embedded.go](../../internal/formats/nuget/handlers_embedded.go) and check 15
+([checks_wiki.go](../../internal/formats/formattest/checks_wiki.go)).
+
+Context: NuGet's README route relied on the dispatcher's coarse check, which asks the wiki of the repository and names no package. Two
+callers who read the artifacts by their level passed it without the wiki:
+
+| Caller | Why the coarse check passes |
+|---|---|
+| Any reader of a virtual repository | Its gate is the artifacts level (R-AUTHZ-035 rule 5, Q-AUTHZ-274); the member's wiki was not asked |
+| A reader with a grant on another package of the repository | A repository-level question matches every grant (Q-AUTHZ-455) |
+
+Check 15 left out the routes declared `Wiki`, so nothing showed it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The shared host carries the part for every `Wiki` route, through `Authorize` and the plan of a virtual repository | No handler has to remember | Touches every format's virtual path and the decision to fill a remote, where a wiki coordinate with `populate` is refused as a programming error |
+| (b) The handler asks `Host.WikiReadable` for the package, on a virtual repository for each member, and check 15 serves the `Wiki` routes too (chosen) | The rule Ansible Galaxy's documentation route already follows; a few lines, and the kit keeps the next format from forgetting it | A handler is a second place to get right |
+| (c) Name it as a gap in [visibility.md](../security/visibility.md) | No code; the README lies in the `.nupkg` as well (H-880) | A setting would silently not hold for one format |
+| (d) The gate of a virtual repository asks its own wiki level | That level would mean something | Contradicts Q-AUTHZ-274, and leaves the second caller |
+
+**Choice:** (b). The icon and the license stay artifacts metadata. **Applied in the spec:** R-AUTHZ-034, R-AUTHZ-035 rule 5;
+[architecture.md](architecture.md) R-ARCH-010 check 15; [formats/nuget.md](formats/nuget.md) R-NUGET-024;
+[formats/ansible.md](formats/ansible.md) R-ANS-037.
 
 ## What this does not cover
 

@@ -20,7 +20,8 @@ import (
 // that embeds none of the asked file is a 404 without a read of the object store. The file is content of the package it is read
 // from: the read decides the three checks of a download of that .nupkg (the malware gate, the vulnerability block, the signature
 // gate) and serves nothing they hold back (Q-NUGET-136). A remote repository serves the files of the packages its cache holds, and
-// a virtual repository those of the first member that holds the package (Q-NUGET-137).
+// a virtual repository those of the first member that holds the package (Q-NUGET-137). The README is wiki content: the repository it is
+// read from decides its wiki for the package (R-AUTHZ-034, Q-AUTHZ-473).
 
 // maxEmbedded is R-NUGET-024's bound of an embedded file: 1 MiB, the icon, the license and the README alike.
 const maxEmbedded = 1 << 20
@@ -63,11 +64,16 @@ func EmbeddedPath(lowerID, lowerVersion, file string) string {
 	return lowerID + "/" + lowerVersion + "/" + canonEmbedded + "/" + file
 }
 
+// embeddedTarget is the target the read of an embedded file is decided on, its wiki part included.
+func embeddedTarget(lowerID, ver, file string) formats.Target {
+	return formats.Target{Package: lowerID, Version: ver, Path: EmbeddedPath(lowerID, ver, file), Actions: []formats.Action{formats.ActionRead}}
+}
+
 // handleEmbedded serves an embedded file of a version in every class. The read is decided on the file's canonical path; an endpoint
 // with exposure rules that hides the version hides its files.
 func (f *Format) handleEmbedded(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	lowerID, ver, file := rq.Params.Get("id"), rq.Params.Get("version"), rq.Params.Get("file")
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: lowerID, Version: ver, Path: EmbeddedPath(lowerID, ver, file), Actions: []formats.Action{formats.ActionRead}}); err != nil {
+	if err := rq.Host.Authorize(ctx, rq, embeddedTarget(lowerID, ver, file)); err != nil {
 		return err
 	}
 	if hiddenVersion(rq, lowerID, ver) {
@@ -82,7 +88,8 @@ func (f *Format) handleEmbedded(ctx context.Context, rq *formats.Request, w http
 // virtualEmbedded walks the members that take part for the version's .nupkg, in resolution order, and answers with the first that
 // holds the package: its file, its 404 of a file the package does not embed, or a check's refusal, which ends the walk (R-REPO-019,
 // errs.IsMemberMiss). A member's miss goes on to the next member, and a member that could not be asked as well, whose failure is the
-// answer when no member holds the package. A remote member answers from its cache: no fetch is started for an embedded file.
+// answer when no member holds the package. A remote member answers from its cache: no fetch is started for an embedded file. A member whose
+// wiki the caller may not read is a miss for the README.
 func (f *Format) virtualEmbedded(ctx context.Context, rq *formats.Request, w http.ResponseWriter, lowerID, ver, file string) error {
 	p := formats.Path{Path: NupkgPath(lowerID, ver)}
 	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, f.Classify(p))
@@ -126,8 +133,12 @@ func (f *Format) virtualEmbedded(ctx context.Context, rq *formats.Request, w htt
 }
 
 // embeddedIn answers the file from the repository of rq, local or remote, or a member of a virtual repository whose read the plan
-// decided on the .nupkg's path.
+// decided on the .nupkg's path. The README asks the wiki of that repository first: the dispatcher's coarse check of the Wiki route names no
+// package, and on a virtual repository it decides the artifacts gate alone (Q-AUTHZ-473).
 func (f *Format) embeddedIn(ctx context.Context, rq *formats.Request, w http.ResponseWriter, lowerID, ver, file string) error {
+	if file == "readme" && !rq.Host.WikiReadable(ctx, rq, embeddedTarget(lowerID, ver, file)) {
+		return errNoSuchResource()
+	}
 	// A file of a version a remote's delivery rules refuse answers their refusal, held or not (R-NUGET-035, R-CUR-003); the serve
 	// decision of a held .nupkg below would refuse it as well.
 	if err := formats.Undelivered(rq, lowerID, ver, rules.KindArtifact); err != nil {

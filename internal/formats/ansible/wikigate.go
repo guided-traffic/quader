@@ -13,8 +13,8 @@ import (
 // Host.WikiReadable; this file is the one place the format meets it, so that every surface asks through [wikiReadable].
 //
 // The sites that ask it, one line each: the route docs-blob is declared Wiki in routes.go, so the dispatcher refuses a caller who may
-// not read the wiki before the handler runs; the handlers ask [wikiReadable] again for the repository they read from (a member of a
-// virtual repository); the management operations of internal/api/v1 are marked x-quader-part: wiki in api/openapi.yaml and ask
+// read nothing of the wiki before the handler runs; the handlers ask [wikiReadable] for the collection in the repository they read from
+// (a member of a virtual repository), which that check does not name (Q-AUTHZ-473); the management operations of internal/api/v1 are marked x-quader-part: wiki in api/openapi.yaml and ask
 // authz.ReadScope.MayReadWiki; the version details announce the documentation only to a caller who may read it.
 
 // wikiReadable asks the Host whether the subject of rq may read the wiki part of the repository rq addresses, for the target t. A

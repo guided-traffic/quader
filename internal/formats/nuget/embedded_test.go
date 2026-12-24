@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/nupkg"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -292,6 +294,70 @@ func TestR_NUGET_024_AVirtualServesTheFilesOfTheFirstMemberThatHoldsThePackage(t
 		if len(checked) != 1 || checked[0] != "holder" {
 			t.Errorf("refuse %v: the checks were asked of %v, want the member that holds the package alone", refuse, checked)
 		}
+	}
+}
+
+// TestR_NUGET_024_TheReadmeIsServedByTheWikiOfTheRepositoryThatHoldsThePackage: a caller who reads a package and not the wiki of the
+// repository that holds it gets for its README the 404 of a package without one, before a check or the stored package is read; through a
+// virtual repository such a member is passed over and the next one that holds the package answers (R-AUTHZ-034). The icon and the license
+// are artifacts metadata and are served as before. Unit, the kit's Host, a package of a few hundred bytes.
+func TestR_NUGET_024_TheReadmeIsServedByTheWikiOfTheRepositoryThatHoldsThePackage(t *testing.T) {
+	const holder, later = "holder", "later"
+	members := []repository.Repository{
+		{ID: "6", Name: qr(holder), Class: repository.Local, Format: string(ID)},
+		{ID: "7", Name: qr(later), Class: repository.Remote, Format: string(ID)},
+	}
+	plan := &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{
+		{Member: formats.RepoRef{Name: qr(holder)}, Tier: formats.TierLocal},
+		{Member: formats.RepoRef{Name: qr(later)}, Tier: formats.TierRemote, Position: 1},
+	}}
+	for _, c := range []struct {
+		name, file string
+		class      formats.Class
+		denied     []qname.Repo
+		from       string // the repository that answers, "" for the 404
+	}{
+		{"a local repository, its wiki closed", "readme", formats.Local, []qname.Repo{qr("main")}, ""},
+		{"a local repository, its wiki closed", "icon", formats.Local, []qname.Repo{qr("main")}, "main"},
+		{"a remote repository, its wiki closed", "readme", formats.Remote, []qname.Repo{qr("main")}, ""},
+		{"a virtual repository, every wiki open", "readme", formats.Virtual, nil, holder},
+		{"a virtual repository, the first member's wiki closed", "readme", formats.Virtual, []qname.Repo{qr(holder)}, later},
+		{"a virtual repository, the first member's wiki closed", "icon", formats.Virtual, []qname.Repo{qr(holder)}, holder},
+		{"a virtual repository, the first member's wiki closed", "license", formats.Virtual, []qname.Repo{qr(holder)}, holder},
+		{"a virtual repository, both members' wikis closed", "readme", formats.Virtual, []qname.Repo{qr(holder), qr(later)}, ""},
+	} {
+		t.Run(c.name+", "+c.file, func(t *testing.T) {
+			st, f := nugettest.New(), New()
+			var asked []string
+			h := formattest.NewHost(f, formattest.HostOptions{
+				Class: c.class, RepoKey: "main", Data: st, Resolver: &mergeResolver{f: f, plan: plan, scope: allScope()}, WikiDeniedIn: c.denied,
+				Check: func(_ context.Context, rq *formats.Request, _ formats.Item) error {
+					asked = append(asked, rq.Repo.Name.Key)
+					return nil
+				},
+			})
+			if c.class == formats.Virtual {
+				*h.Repo() = repository.Assemble(*h.Repo(), members, nil, 0)
+				seedCached(t, h, st, 6, embeddedOpts()...)
+				seedCached(t, h, st, 7, embeddedOpts()...)
+			} else {
+				seedCached(t, h, st, h.Ref().ID, embeddedOpts()...)
+			}
+			r := get(t, h, http.MethodGet, leafOfWidgets+c.file)
+			if c.from != "" {
+				if r.Code != http.StatusOK || !slices.Equal(asked, []string{c.from}) {
+					t.Errorf("%d from %v, want 200 from %s", r.Code, asked, c.from)
+				}
+				return
+			}
+			none := get(t, h, http.MethodGet, "v3/flatcontainer/acme.widgets/9.9.9/readme")
+			if r.Code != http.StatusNotFound || r.Body.String() != none.Body.String() {
+				t.Errorf("%d %q, want the 404 of a package without a README, %q", r.Code, r.Body, none.Body)
+			}
+			if n := st.PackageReads(); len(asked) != 0 || n != 0 {
+				t.Errorf("a README whose wiki is closed ran the checks of %v and read the stored package %d times", asked, n)
+			}
+		})
 	}
 }
 

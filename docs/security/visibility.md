@@ -202,9 +202,17 @@ The README is wiki content of every format that has one. npm's full document lea
 may not read the wiki of the repository that supplies the version `latest` points to; the validator and the rendition key carry the
 answer, and on a virtual repository the merge names the supplying member, so a cached merged document never carries a README to
 a caller without it ([npm.md](npm.md)). The read for a write (`?write=true`) is the client's to ask for, so it follows the same rule,
-except for a caller who may publish to the package: it sends the document back and would drop the README otherwise. The NuGet README has a route of its own, declared as a wiki route, so the dispatcher refuses
-a caller without the wiki before the handler runs. The package API drops `hasReadme`, the wiki members of the metadata and the README
-operation's answer for such a caller, per repository that holds the version; what a page takes from another copy of the same content
+except for a caller who may publish to the package: it sends the document back and would drop the README otherwise.
+
+A route that serves only wiki content is decided twice, since the dispatcher's check before the handler names no package and on a virtual
+repository opens by the artifacts level ([Q-AUTHZ-473](../spec/authorization.md#q-authz-473--a-wiki-route-decides-the-wiki-of-the-package-it-serves-and-the-kit-serves-it-to-a-caller-without-the-wiki)):
+
+| Route | Decided on |
+|---|---|
+| The NuGet README | the package in the repository that holds it; on a virtual repository at each member, and a member whose wiki the caller may not read is passed over |
+| The Ansible collection documentation (`docs-blob`, R-ANS-037) | the same |
+
+The package API drops `hasReadme`, the wiki members of the metadata and the README operation's answer for such a caller, per repository that holds the version; what a page takes from another copy of the same content
 (Q-UI-2411, Q-UI-2413) is read only from a repository whose wiki the caller may read, among the rows the caller reads, its content members as
 the caller may read that copy's files, and never over the described copy's held content; and the Ansible documentation operations skip a repository
 whose wiki the caller may not read (R-ANS-037). The shape of a repository for a Bastion is `full` only when the wiki is read as well.

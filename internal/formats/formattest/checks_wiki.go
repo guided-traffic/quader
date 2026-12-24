@@ -21,9 +21,12 @@ func (r *run) hasWiki() bool { return r.d.Wiki || len(r.fx.WikiSamples) > 0 }
 //     format whose facts say it has wiki content declares one.
 //   - A format with wiki content has wiki samples in its fixture, the texts its content cases seed.
 //   - Every content case is served again with the kit host answering as for a caller who reads the artifacts and not the wiki
-//     (HostOptions.WikiDenied): a Wiki route is refused by the dispatcher's coarse check before its handler runs, so the kit
-//     serves none; every other answer holds no byte of any sample, in its body or its headers, but a file of an artifact that holds
+//     (HostOptions.WikiDenied): no answer holds a byte of any sample, in its body or its headers, but a file of an artifact that holds
 //     the wiki text as written (ContentCase.WikiInArtifact, a Download route: H-880).
+//   - A Wiki route is served like every other, although the dispatcher's coarse check asks the wiki before its handler runs: that check
+//     names no package, so a grant on another package of the repository passes it, and on a virtual repository it decides the artifacts
+//     gate alone (R-AUTHZ-035 rule 5, Q-AUTHZ-473). The handler asks Host.WikiReadable for the package, and for each member it reads from.
+//     A case of the route answers a reader of the wiki with a sample, so that the denied answer is judged on something.
 //   - A format whose package search finds a version by its wiki text (formats.ViewWikiFinder, api-and-ui.md R-API-029) has wiki
 //     content and a WikiSearch case; see wikiSearch.
 //   - A format with a package view never finds a version by a wiki sample through its description search (ViewAdapter.Find): the
@@ -55,7 +58,7 @@ func (r *run) wiki() {
 		r.failf("%s: the fixture has no content case to serve for a caller who may not read the wiki", CheckWiki)
 		return
 	}
-	served, searched := 0, 0
+	served, searched, shown := 0, 0, map[string]bool{}
 	for _, c := range r.fx.Content {
 		h := r.contentHost(c, false, func(o *HostOptions) { o.WikiDenied = true })
 		if c.Seed != nil {
@@ -72,13 +75,13 @@ func (r *run) wiki() {
 		if err != nil {
 			continue // checks 1 and 7 report a case no route takes
 		}
-		if rq.Route.Wiki {
-			continue // refused by the coarse check before the handler runs
-		}
 		resp := h.ServeRequest(rq, false)
 		served++
 		if c.Seed != nil && r.wikiFind(h, "content case "+quoteName(c.Name), r.fx.WikiSamples) {
 			searched++
+		}
+		if rq.Route.Wiki && !shown[rq.Route.Name] {
+			shown[rq.Route.Name] = r.showsWiki(c, method)
 		}
 		if c.WikiInArtifact != "" {
 			if rq.Route.Kind != formats.Download {
@@ -86,14 +89,13 @@ func (r *run) wiki() {
 			}
 			continue
 		}
-		for _, s := range r.fx.WikiSamples {
-			if s == "" {
-				continue
-			}
-			if strings.Contains(resp.Body.String(), s) || strings.Contains(fmt.Sprint(resp.Header()), s) {
-				r.failf("%s: content case %q (route %q) answered a caller who may not read the wiki with the wiki text %q: a route that serves wiki content is declared Wiki, and a document that embeds it asks Host.WikiReadable first", CheckWiki, c.Name, rq.Route.Name, s)
-				break
-			}
+		if s := r.wikiSampleIn(resp); s != "" {
+			r.failf("%s: content case %q (route %q) answered a caller who may not read the wiki with the wiki text %q: a route that serves wiki content is declared Wiki, and its handler, like that of a document that embeds it, asks Host.WikiReadable for the package first, in a virtual repository for each member", CheckWiki, c.Name, rq.Route.Name, s)
+		}
+	}
+	for _, rt := range r.f.Routes() {
+		if rt.Wiki && !shown[rt.Name] {
+			r.failf("%s: no content case of the route %q, declared Wiki, answers a reader of the wiki with a wiki sample, so nothing shows that it keeps the wiki from a caller who may not read it", CheckWiki, rt.Name)
 		}
 	}
 	if served == 0 {
@@ -108,6 +110,26 @@ func (r *run) wiki() {
 	if r.f.View() != nil && searched == 0 {
 		r.failf("%s: no content case with a seed and no WikiSearch case was searched by a wiki sample, so the description search was judged on nothing", CheckWiki)
 	}
+}
+
+// showsWiki reports whether a content case answers a caller who may read the wiki with a wiki sample.
+func (r *run) showsWiki(c ContentCase, method string) bool {
+	h := r.contentHost(c, false, nil)
+	if c.Seed != nil && c.Seed(h) != nil {
+		return false
+	}
+	resp, err := h.Serve(context.Background(), method, c.Path, bytes.NewReader(c.Body), false)
+	return err == nil && r.wikiSampleIn(resp) != ""
+}
+
+// wikiSampleIn is the first wiki sample the body or the headers of an answer hold, "" for none.
+func (r *run) wikiSampleIn(resp *Response) string {
+	for _, s := range r.fx.WikiSamples {
+		if s != "" && (strings.Contains(resp.Body.String(), s) || strings.Contains(fmt.Sprint(resp.Header()), s)) {
+			return s
+		}
+	}
+	return ""
 }
 
 // viewBinder is a twin of a data port whose description search selects repositories by key and answers generic version ids, as the

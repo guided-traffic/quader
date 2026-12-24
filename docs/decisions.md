@@ -18267,10 +18267,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-199 questions on [spec/authorization.md](spec/authorization.md).
+200 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 199 questions</summary>
+<summary>Q-AUTHZ: 200 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18473,6 +18473,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-469](spec/authorization.md#q-authz-469--no-project-key-is-told-to-a-caller-without-a-credential-while-nothing-is-public) | No project key is told to a caller without a credential while nothing is public | Decided by the development agent on 2026-12-23 (SR-071) | (a) The gate before the lookup | — |
 | [Q-AUTHZ-470](spec/authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members) | A project names its people to an internal caller and to its members | Decided by the development agent on 2026-12-23 (SR-079) | (a) By who asks: the Owners, the creator and the last editor to an internal caller at the main installation's own door and to who may list the members; the pipeline to the latter only | — |
 | [Q-AUTHZ-472](spec/authorization.md#q-authz-472--the-endpoint-an-explanation-is-asked-on-decides-whether-the-repository-exists) | The endpoint an explanation is asked on decides whether the repository exists | Decided by the development agent on 2026-12-24 (SR-073) | (a) The request's endpoint decides existence, for every caller and every subject | — |
+| [Q-AUTHZ-473](spec/authorization.md#q-authz-473--a-wiki-route-decides-the-wiki-of-the-package-it-serves-and-the-kit-serves-it-to-a-caller-without-the-wiki) | A Wiki route decides the wiki of the package it serves, and the kit serves it to a caller without the wiki | Decided by the development agent on 2026-12-24 (SR-074) | (b) The handler asks `Host.WikiReadable` for the package, on a virtual repository for each member, and check 15 serves the `Wiki` routes too | — |
 
 </details>
 

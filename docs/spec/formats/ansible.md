@@ -1648,8 +1648,8 @@ is gated by the wiki check of R-AUTHZ-034, and what the Galaxy client and the UI
   wiki part in its descriptor; where T-18 enforces the check before the handler (the dispatcher, the OpenAPI-driven authorization), the marker is
   what it reads, and the call in the handler stays as the second layer.
 - **Virtual and remote.** The check is asked for the repository the documentation is **read from**: the remote itself for a remote repository; for a
-  virtual repository, for **the virtual repository addressed** (its own wiki level) **and** for the member the first-match plan picks among the
-  members the caller may read (R-ANS-022). Both must allow; a member the caller may not read the wiki of is skipped like a member the caller may not
+  virtual repository, for the member the first-match plan picks among the members the caller may read (R-ANS-022). The virtual repository's own
+  wiki level decides nothing (R-AUTHZ-035 rule 5). A member the caller may not read the wiki of is skipped like a member the caller may not
   read, and the member is never named. The documentation never mixes members (Q-ANS-61).
 - **What the UI sees** (Q-UI-244): `metadata.docs` absent, so the Documentation and Contents tabs are not shown and not requested; a 404 or the
   refusal of an operation removes the tab without a message.
