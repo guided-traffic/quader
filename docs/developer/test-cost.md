@@ -5563,3 +5563,14 @@ The address a file was fetched from is told to some readers only (remote-curatio
 | Integration, `signing` | two remotes with a file each in `TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState` | within the test's 11 s, not measurable apart | two files of bytes | none measurable |
 
 With 25 formats nothing grows: the rule asks a format only for its presets and is tested without one's client.
+
+## 227. What the silent question for the upstream's address adds (SRF-ADDRAUDIT-1, 2026-12-24)
+
+Whether a reader is told a file's upstream address is asked without a refusal in the audit log (authorization.md R-AUTHZ-029). Measured on
+the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_AUTHZ_029_WithholdingTheUpstreamsAddressRefusesNothing`: three callers, three answers, the real decision point | under 0.01 s | one item and three repositories in memory | none measurable |
+
+With 25 formats nothing grows: the question is the same for every format.

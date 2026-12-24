@@ -7201,6 +7201,8 @@ flowchart LR
 - **The receipt** is one signed document for every reader, so it names the address only where every reader is told it. It is decided when
   the receipt is issued; a receipt issued before is not signed again.
 - **A lookup that fails** withholds the address. A file without one asks nothing.
+- **An address withheld is no refusal.** Whether the caller manages the repository is asked as a question, which leaves no `authz.denied`
+  in the audit log and counts no decision ([authorization.md](authorization.md) R-AUTHZ-029).
 
 **Applied in the spec:** [storage.md](storage.md) R-STOR-016; [signatures.md](signatures.md) R-SIG-010, R-SIG-035, R-SIG-051;
 [bastion.md](bastion.md) R-BAS-106. Code: `tellsUpstreamAddress` of [upstream_address.go](../../internal/api/v1/upstream_address.go),
@@ -7208,8 +7210,8 @@ flowchart LR
 [catalog.go](../../internal/formats/catalog/catalog.go).
 What still shows is
 [H-5042](../security/remote-curation.md#h-5042--an-address-is-judged-by-the-repository-the-file-lies-in-now-not-by-the-remote-that-fetched-it).
-Tested by `TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView` and `TestR_SIG_051_AnUploadNamesItsPrincipalAndAFillItsUpstream`
-(unit) and by the receipts of `TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState` (integration area `signing`).
+Tested by `TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView`, `TestR_AUTHZ_029_WithholdingTheUpstreamsAddressRefusesNothing`
+and `TestR_SIG_051_AnUploadNamesItsPrincipalAndAFillItsUpstream` (unit) and by the receipts of `TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState` (integration area `signing`).
 
 ## What this does not cover
 

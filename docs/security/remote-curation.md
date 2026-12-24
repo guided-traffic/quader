@@ -139,8 +139,9 @@ who can make Quader download how much, and what is kept of content that no clien
   who manages the file's repository or reads its configuration is told it, every other reader only where the remote's upstream is a
   preset of its format. The upstream decides and not the address's host, so an organization's private path on a public host such as
   ghcr.io is withheld. One question, `tellsUpstreamAddress` of [upstream_address.go](../../internal/api/v1/upstream_address.go), answers
-  for the file's description and for the origin of its signatures; a receipt attestation, one signed document for every reader, names only
-  a preset's address (`originOf` of [attest.go](../../internal/signing/attest/attest.go)). Open:
+  for the file's description and for the origin of its signatures, and by itself leaves no refusal in the audit log; a receipt
+  attestation, one signed document for every reader, names only a preset's address (`originOf` of
+  [attest.go](../../internal/signing/attest/attest.go)). Open:
   [H-5042](#h-5042--an-address-is-judged-by-the-repository-the-file-lies-in-now-not-by-the-remote-that-fetched-it).
 - **The details of an attempt** (R-CUR-035, R-CUR-036; decided in
   [Q-CUR-314](../spec/remote-curation.md#q-cur-314--what-quader-knows-of-an-attempt-goes-to-every-reader-what-the-upstream-wrote-to-who-acts-on-it)).
