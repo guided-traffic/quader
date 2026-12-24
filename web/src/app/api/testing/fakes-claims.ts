@@ -15,7 +15,8 @@ export function reservationOwner(owner: string): ClaimReservationOwner {
 }
 
 /**
- * The claims of each repository in memory (R-REPO-023): a write needs the loaded `ETag` (`412` otherwise), replaces the manual claims,
+ * The claims of each repository in memory (R-REPO-023), manual and automatic; an answer lists the manual ones and counts the automatic
+ * ones, as the server's does, against `autoLimit`. A write needs the loaded `ETag` (`412` otherwise), replaces the manual claims,
  * keeps the automatic ones and moves the tag. `writes` records every write with its tag and confirmation; `failure` makes the next write
  * fail once; `beforeWrite` runs before a write is applied, to simulate a publish or another writer in between.
  */
@@ -25,6 +26,8 @@ export class FakeClaimsApi extends ClaimsApi {
   readonly versions = new Map<string, number>();
   readonly writes: { ref: string; input: RepositoryClaimsInput; etag: string; confirmShadowing: string | null }[] = [];
   reads = 0;
+  /** The most automatic claims a repository takes, set low by a test of the limit. */
+  autoLimit = 10_000;
   failure: ApiError | null = null;
   readFailure: ApiError | null = null;
   beforeWrite: ((ref: string) => void) | null = null;
@@ -35,10 +38,16 @@ export class FakeClaimsApi extends ClaimsApi {
     return `"${this.versions.get(ref) ?? 1}"`;
   }
 
+  private answer(ref: string): RepositoryClaims {
+    const all = structuredClone(this.claims.get(ref) ?? []);
+    const claims = all.filter((c) => c.source === 'manual');
+    return { claims, auto: { count: all.length - claims.length, limit: this.autoLimit } };
+  }
+
   override async get(ref: string): Promise<Versioned<RepositoryClaims>> {
     this.reads++;
     if (this.readFailure) throw this.readFailure;
-    return { value: { claims: structuredClone(this.claims.get(ref) ?? []) }, etag: this.etag(ref) };
+    return { value: this.answer(ref), etag: this.etag(ref) };
   }
 
   override async put(
@@ -75,7 +84,7 @@ export class FakeClaimsApi extends ClaimsApi {
     this.versions.set(ref, (this.versions.get(ref) ?? 1) + 1);
     const warnings = this.warnings;
     this.warnings = [];
-    return { value: { claims: structuredClone(this.claims.get(ref) ?? []), warnings }, etag: this.etag(ref) };
+    return { value: { ...this.answer(ref), warnings }, etag: this.etag(ref) };
   }
 }
 

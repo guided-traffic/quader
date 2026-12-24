@@ -3,6 +3,8 @@ package v1
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
@@ -37,17 +39,45 @@ type claimRep struct {
 
 // claimsRep is the representation of the claims resource.
 type claimsRep struct {
-	Claims   []claimRep            `json:"claims"`
-	Warnings *[]repository.Warning `json:"warnings,omitempty"`
+	Claims []claimRep `json:"claims"`
+	// Auto counts the automatic claims, which the default answer does not list: a screen reads it again while it is open, so it must
+	// not grow with them (Q-REPO-747).
+	Auto     gen.RepositoryAutoClaims `json:"auto"`
+	Warnings *[]repository.Warning    `json:"warnings,omitempty"`
 }
 
-// claimsReaderView is the view part of the ETag of a read whose reservations are answered without their owners.
-const claimsReaderView = "reader"
+// The view parts of the ETag of a read (Q-API-629, Q-REPO-747): one whose reservations are answered without their owners, and one that
+// lists the automatic claims.
+const (
+	claimsReaderView = "reader"
+	claimsAutoView   = "auto"
+)
+
+// claimsView is the view of a read. Each form has a tag of its own, so none is a 304 on another.
+func claimsView(owners, auto bool) string {
+	var parts []string
+	if !owners {
+		parts = append(parts, claimsReaderView)
+	}
+	if auto {
+		parts = append(parts, claimsAutoView)
+	}
+	return strings.Join(parts, "-")
+}
+
+// claimsPrecondition is the If-Match of a write: the tag of either form with the owners. Whoever removes automatic claims read the
+// form that lists them, and it holds everything the write replaces; the forms without the owners do not.
+func claimsPrecondition(p Precondition) repository.Precondition {
+	if rev, ok := p.Revision(claimsAutoView); ok && rev > 0 {
+		return repository.MatchVersion(rev)
+	}
+	return repositoryPrecondition(p)
+}
 
 // toClaimsRep is the read of the claims. Without owners a reservation says that it is one and not for whom: its owners are null,
 // never empty, which means that the last one was deleted (Q-API-629).
 func toClaimsRep(set repository.ClaimSet, owners bool) claimsRep {
-	rep := claimsRep{Claims: make([]claimRep, len(set.Claims))}
+	rep := claimsRep{Claims: make([]claimRep, len(set.Claims)), Auto: gen.RepositoryAutoClaims{Count: set.Auto, Limit: repository.MaxAutoClaims}}
 	for i, c := range set.Claims {
 		res := reservationRep(c.Reservation)
 		if res != nil && !owners {
@@ -112,24 +142,22 @@ func (b claimsBody) input() repository.ClaimInput {
 }
 
 // GetRepositoryClaims implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims.
-func (s *Server) GetRepositoryClaims(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, _ gen.GetRepositoryClaimsParams) {
+func (s *Server) GetRepositoryClaims(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, params gen.GetRepositoryClaimsParams) {
 	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
 	svc, err := s.repositoryService()
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	set, err := svc.Claims(r.Context(), repoKey)
+	auto := params.Include != nil && slices.Contains(*params.Include, gen.GetRepositoryClaimsParamsIncludeAuto)
+	set, err := svc.Claims(r.Context(), repoKey, auto)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
 	// The reduced form has a tag of its own, which no write takes: a caller whose rights change gets no 304 on the other form.
-	owners, view := s.readsReservationOwners(r.Context(), repoKey), ""
-	if !owners {
-		view = claimsReaderView
-	}
-	tag := ETag(set.Version, view)
+	owners := s.readsReservationOwners(r.Context(), repoKey)
+	tag := ETag(set.Version, claimsView(owners, auto))
 	if NotModified(w, r, tag) {
 		return
 	}
@@ -180,7 +208,7 @@ func (s *Server) PutRepositoryClaims(w http.ResponseWriter, r *http.Request, pro
 	// A claim removed or narrowed lets another member serve the names it kept: the write asks first (R-REPO-048, Q-REPO-502).
 	c := repositoryCaller(r)
 	c.ConfirmShadowing = confirmed(params.ConfirmShadowing)
-	set, err := svc.PutClaims(r.Context(), c, repoKey, repositoryPrecondition(pre), body.input(), s.globalClaimGuard)
+	set, err := svc.PutClaims(r.Context(), c, repoKey, claimsPrecondition(pre), body.input(), s.globalClaimGuard)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

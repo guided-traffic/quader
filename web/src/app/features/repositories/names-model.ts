@@ -26,21 +26,19 @@ export function newRow(): NameRow {
   return { id: nextRowId++, pattern: '', scope: 'members', owners: [], closed: false, withheld: false };
 }
 
-/** The manual claims of a read as rows, in the stored order; the automatic claims are not edited here. */
+/** The claims of a read, which are the manual ones, as rows in the stored order; the automatic claims are a count (Q-REPO-747). */
 export function rowsOf(claims: readonly RepositoryClaim[]): NameRow[] {
-  return claims
-    .filter((c) => c.source === 'manual')
-    .map((c) => {
-      const stored = c.reservation?.owners;
-      return {
-        id: nextRowId++,
-        pattern: c.pattern,
-        scope: c.scope,
-        owners: stored?.map((o) => o.owner) ?? [],
-        closed: stored?.length === 0,
-        withheld: stored === null,
-      };
-    });
+  return claims.map((c) => {
+    const stored = c.reservation?.owners;
+    return {
+      id: nextRowId++,
+      pattern: c.pattern,
+      scope: c.scope,
+      owners: stored?.map((o) => o.owner) ?? [],
+      closed: stored?.length === 0,
+      withheld: stored === null,
+    };
+  });
 }
 
 /** Whether a row holds a reservation whose owners the caller is not told; such a set of claims is not written. */
@@ -48,14 +46,9 @@ export function holdsWithheld(rows: readonly NameRow[]): boolean {
   return rows.some((r) => r.withheld);
 }
 
-/** The number of names a first publish claimed (`source: auto`, R-REPO-023). */
-export function autoCount(claims: readonly RepositoryClaim[]): number {
-  return claims.filter((c) => c.source === 'auto').length;
-}
-
 /** Whether the stored claims hold one of scope `global`, which only a holder of `repositories:write-config` keeps or changes. */
 export function holdsGlobal(claims: readonly RepositoryClaim[]): boolean {
-  return claims.some((c) => c.source === 'manual' && c.scope === 'global');
+  return claims.some((c) => c.scope === 'global');
 }
 
 /**

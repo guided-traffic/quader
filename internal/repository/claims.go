@@ -30,8 +30,11 @@ import (
 
 // Limits of R-REPO-023.
 const (
-	// MaxClaims is the number of claims of one repository, manual and automatic.
+	// MaxClaims is the number of manual claims of one repository.
 	MaxClaims = 1000
+	// MaxAutoClaims is the number of automatic claims of one repository, counted apart: the claims of first publishes never keep a
+	// person from claiming a prefix, and a first publish beyond them goes on without its claim (Q-REPO-106, Q-REPO-747).
+	MaxAutoClaims = 10000
 	// MaxClaimPatternLength is the length of a claim or pin-rule pattern in
 	// bytes: that of every pattern. No format's package name is longer
 	// (Q-REPO-746), so every name a local repository takes can be claimed.
@@ -326,7 +329,10 @@ type Claim struct {
 // ClaimSet is the claims of a repository with the revision they were read at
 // (the ETag of the resource) and, after a write, the warnings of the write.
 type ClaimSet struct {
-	Claims   []Claim
+	// Claims are the manual claims, with the automatic ones where the read asked for them.
+	Claims []Claim
+	// Auto is the number of the automatic claims, at most MaxAutoClaims but for a replay of the revocation journal.
+	Auto     int64
 	Version  int64
 	Warnings []Warning
 }
@@ -381,10 +387,11 @@ type claimsEventDetails struct {
 	Reservations *reservationEvent `json:"reservations,omitempty"`
 }
 
-// Claims implements GET .../claims: the claims of a repository from PostgreSQL
-// and their revision. A repository that cannot hold claims (not local, or of a
+// Claims implements GET .../claims: the manual claims of a repository from PostgreSQL,
+// the number of its automatic ones and their revision; includeAuto lists the automatic
+// ones too (Q-REPO-747). A repository that cannot hold claims (not local, or of a
 // format without claims) has none.
-func (s *Service) Claims(ctx context.Context, name qname.Repo) (ClaimSet, error) {
+func (s *Service) Claims(ctx context.Context, name qname.Repo, includeAuto bool) (ClaimSet, error) {
 	var out ClaimSet
 	err := s.run.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
@@ -398,21 +405,31 @@ func (s *Service) Claims(ctx context.Context, name qname.Repo) (ClaimSet, error)
 		if len(rows) == 0 {
 			return notFound(name)
 		}
-		claims, err := qs.ListRepositoryClaims(ctx, rows[0].ID)
-		if err != nil {
-			return err
-		}
-		owners, err := storedReservations(ctx, qs, rows[0].ID, claims)
-		if err != nil {
-			return err
-		}
-		out = ClaimSet{Claims: toClaims(claims, owners), Version: rows[0].ClaimsVersion}
-		return nil
+		out, err = claimSetOf(ctx, qs, rows[0].ID, includeAuto)
+		out.Version = rows[0].ClaimsVersion
+		return err
 	})
 	if err != nil {
 		return ClaimSet{}, err
 	}
 	return out, nil
+}
+
+// claimSetOf reads the claims of a repository with the owners of the reservations, and the number of the automatic claims.
+func claimSetOf(ctx context.Context, qs *q.Queries, repoID int64, includeAuto bool) (ClaimSet, error) {
+	claims, err := qs.ListRepositoryClaims(ctx, q.ListRepositoryClaimsParams{RepoID: repoID, IncludeAuto: includeAuto})
+	if err != nil {
+		return ClaimSet{}, err
+	}
+	auto, err := qs.CountAutoClaims(ctx, repoID)
+	if err != nil {
+		return ClaimSet{}, err
+	}
+	owners, err := storedReservations(ctx, qs, repoID, claims)
+	if err != nil {
+		return ClaimSet{}, err
+	}
+	return ClaimSet{Claims: toClaims(claims, owners), Auto: auto}, nil
 }
 
 // toClaims is the claims as the API shows them; owners are the owners of the reservations by pattern (storedReservations).
@@ -550,7 +567,7 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 		return ClaimSet{}, v.err()
 	}
 	want := parseClaimInput(s.cat, row.Format, in, v)
-	existing, err := qs.ListRepositoryClaims(ctx, row.ID)
+	existing, err := qs.ListRepositoryClaims(ctx, q.ListRepositoryClaimsParams{RepoID: row.ID, IncludeAuto: true})
 	if err != nil {
 		return ClaimSet{}, err
 	}
@@ -603,15 +620,9 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 			}
 		}
 	}
-	after, err := qs.ListRepositoryClaims(ctx, row.ID)
-	if err != nil {
-		return ClaimSet{}, err
-	}
-	owners, err := storedReservations(ctx, qs, row.ID, after)
-	if err != nil {
-		return ClaimSet{}, err
-	}
-	return ClaimSet{Claims: toClaims(after, owners), Version: version, Warnings: warnings}, nil
+	out, err := claimSetOf(ctx, qs, row.ID, false)
+	out.Version, out.Warnings = version, warnings
+	return out, err
 }
 
 // claimsBaseline is the routing before a write of claims that removes a claim or narrows one from global to members: the names it
@@ -651,17 +662,17 @@ func (s *Service) claimsBaseline(ctx context.Context, qs *q.Queries, row q.Repos
 	if err != nil {
 		return nil, shadowScope{}, err
 	}
-	var pats []ClaimPattern
+	var pats patSet[struct{}]
 	for _, p := range lost {
 		if cp, err := ParseClaimPattern(p); err == nil {
-			pats = append(pats, cp)
+			pats.add(cp, struct{}{})
 		}
 	}
 	sc := shadowScope{changed: []int64{row.ID}, cause: causeClaims, names: func(n string) bool {
 		if folded, ok := s.cat.NormalizeName(row.Format, n); ok {
 			n = folded
 		}
-		return slices.ContainsFunc(pats, func(cp ClaimPattern) bool { return cp.Match(n) })
+		return len(pats.matches(n)) > 0
 	}}
 	if global {
 		sc.format = row.Format
@@ -684,7 +695,9 @@ func splitClaims(existing []q.ListRepositoryClaimsRow) (manual map[string]string
 }
 
 // validateClaimWrite adds the violations of the removal of automatic claims and
-// of the claim limit to v.
+// of the claim limit to v. The automatic claims have a bound of their own and never
+// take the place of a manual one: a prefix claim is what protects the names a full
+// repository claims no longer (Q-REPO-747).
 func validateClaimWrite(v *validation, want wantClaims, auto map[string]bool) {
 	for i, p := range want.removeAuto {
 		switch {
@@ -694,13 +707,7 @@ func validateClaimWrite(v *validation, want wantClaims, auto map[string]bool) {
 			v.put(errs.Duplicate("/removeAuto/"+strconv.Itoa(i), "the pattern is also listed under claims"))
 		}
 	}
-	remaining := len(want.scope)
-	for p := range auto {
-		if want.scope[p] == "" && !slices.Contains(want.removeAuto, p) {
-			remaining++
-		}
-	}
-	if remaining > MaxClaims {
+	if len(want.scope) > MaxClaims {
 		v.put(errs.AtMost("/claims", MaxClaims, errs.UnitEntries))
 	}
 }
@@ -804,26 +811,51 @@ func (s *Service) claimOverlaps(ctx context.Context, qs *q.Queries, row q.Reposi
 		return nil, err
 	}
 	var out []Warning
-	for i, p := range want.order {
-		mine, err := ParseClaimPattern(p)
-		if err != nil {
-			continue
-		}
-		for _, o := range others {
-			theirs, err := ParseClaimPattern(o.Pattern)
-			if err != nil || !mine.Overlaps(theirs) {
-				continue
-			}
-			if want.scope[p] == ScopeGlobal || o.Scope == ScopeGlobal || o.SharesVirtual {
-				out = append(out, Warning{
-					Code: codeClaimOverlaps, Pointer: "/claims/" + strconv.Itoa(i),
-					Detail: "the pattern overlaps a claim of another repository; the more specific claim decides where a name resolves from",
-				})
-				break
-			}
+	for i, over := range overlapping(want, others) {
+		if over {
+			out = append(out, Warning{
+				Code: codeClaimOverlaps, Pointer: "/claims/" + strconv.Itoa(i),
+				Detail: "the pattern overlaps a claim of another repository; the more specific claim decides where a name resolves from",
+			})
 		}
 	}
 	return out, nil
+}
+
+// overlapping reports, for each wanted claim in their order, whether a claim of another repository in effect together with it covers
+// a name it covers. An exact claim, as every automatic one is, is looked up among the wanted ones: the write holds the configuration
+// lock of the claims, and each sibling may hold MaxAutoClaims of them.
+func overlapping(want wantClaims, others []q.ListOtherClaimsRow) []bool {
+	mine := make([]ClaimPattern, len(want.order))
+	var set patSet[int]
+	for i, p := range want.order {
+		pat, err := ParseClaimPattern(p) // folded and parsed by parseClaimInput
+		if err != nil {
+			continue
+		}
+		mine[i] = pat
+		set.add(pat, i)
+	}
+	over := make([]bool, len(mine))
+	for _, o := range others {
+		theirs, err := ParseClaimPattern(o.Pattern)
+		if err != nil {
+			continue
+		}
+		together := o.Scope == ScopeGlobal || o.SharesVirtual
+		if theirs.kind == claimExact {
+			for _, e := range set.matches(theirs.literal) {
+				over[e.val] = over[e.val] || together || want.scope[want.order[e.val]] == ScopeGlobal
+			}
+			continue
+		}
+		for i, pat := range mine {
+			if !over[i] && (together || want.scope[want.order[i]] == ScopeGlobal) && pat.Overlaps(theirs) {
+				over[i] = true
+			}
+		}
+	}
+	return over
 }
 
 // claimsEntry is the journal entry of repository.claims_changed (R-REPO-061, Q-REPO-250): the repository, who changed its

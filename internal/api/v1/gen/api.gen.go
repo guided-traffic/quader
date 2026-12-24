@@ -13711,6 +13711,21 @@ func (e ListCacheEntriesParamsKind) Valid() bool {
 	}
 }
 
+// Defines values for GetRepositoryClaimsParamsInclude.
+const (
+	GetRepositoryClaimsParamsIncludeAuto GetRepositoryClaimsParamsInclude = "auto"
+)
+
+// Valid indicates whether the value is a known member of the GetRepositoryClaimsParamsInclude enum.
+func (e GetRepositoryClaimsParamsInclude) Valid() bool {
+	switch e {
+	case GetRepositoryClaimsParamsIncludeAuto:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetClientSetupParamsCredentials.
 const (
 	GetClientSetupParamsCredentialsEnv         GetClientSetupParamsCredentials = "env"
@@ -27510,6 +27525,15 @@ type RepositoryHideExistence string
 // RepositoryLifecycle defines model for Repository.Lifecycle.
 type RepositoryLifecycle string
 
+// RepositoryAutoClaims The automatic claims of the repository, which have a limit of their own (R-REPO-023).
+type RepositoryAutoClaims struct {
+	// Count The names first publishes claimed.
+	Count int64 `json:"count"`
+
+	// Limit The most automatic claims a repository takes; at it a first publish no longer claims its name.
+	Limit int64 `json:"limit"`
+}
+
 // RepositoryBastion A Bastion that distributes the repository (R-BAS-134, Q-REPO-491). A read gives the object; a write names the Bastion by its
 // name, as a string or as the object a read returned, whose `addresses` and `disabled` are read-only and ignored.
 type RepositoryBastion struct {
@@ -27647,6 +27671,10 @@ type RepositoryClaimSource string
 
 // RepositoryClaims defines model for RepositoryClaims.
 type RepositoryClaims struct {
+	// Auto The automatic claims of the repository, which have a limit of their own (R-REPO-023).
+	Auto *RepositoryAutoClaims `json:"auto,omitempty"`
+
+	// Claims The manual claims, sorted by pattern; with `include=auto` the automatic ones among them.
 	Claims []RepositoryClaim `json:"claims"`
 
 	// Warnings Findings of the write that did not block it (`claim_overlaps`); present on a write.
@@ -36373,9 +36401,15 @@ type ListChildrenParams struct {
 
 // GetRepositoryClaimsParams defines parameters for GetRepositoryClaims.
 type GetRepositoryClaimsParams struct {
+	// Include `auto`: also list the automatic claims, each the exact name of a first publish.
+	Include *[]GetRepositoryClaimsParamsInclude `form:"include,omitempty" json:"include,omitempty"`
+
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
+
+// GetRepositoryClaimsParamsInclude defines parameters for GetRepositoryClaims.
+type GetRepositoryClaimsParamsInclude string
 
 // PutRepositoryClaimsParams defines parameters for PutRepositoryClaims.
 type PutRepositoryClaimsParams struct {
@@ -55607,6 +55641,19 @@ func (siw *ServerInterfaceWrapper) GetRepositoryClaims(w http.ResponseWriter, r 
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params GetRepositoryClaimsParams
+
+	// ------------- Optional query parameter "include" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include", r.URL.Query(), &params.Include, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include", Err: err})
+		}
+		return
+	}
 
 	headers := r.Header
 

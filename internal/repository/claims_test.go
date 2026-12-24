@@ -3,6 +3,7 @@ package repository
 import (
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -355,5 +356,101 @@ func TestPinIndexBest(t *testing.T) {
 	}
 	if _, ok := (*pinIndex)(nil).best("x"); ok {
 		t.Fatal("a repository without pin rules selected a rule")
+	}
+}
+
+// TestR_REPO_023_AFirstPublishDecidesOnTheManualClaimsItsExactClaimAndACount: the decision of an automatic claim outside every virtual
+// repository, where it asks nothing of the database.
+func TestR_REPO_023_AFirstPublishDecidesOnTheManualClaimsItsExactClaimAndACount(t *testing.T) {
+	manual := make([]string, MaxClaims)
+	for i := range manual {
+		manual[i] = "other-" + strconv.Itoa(i)
+	}
+	for name, tc := range map[string]struct {
+		st   q.AutoClaimStateRow
+		want AutoClaimResult
+	}{
+		"nothing claims it":                                 {q.AutoClaimStateRow{}, AutoClaimResult{Created: true, Pattern: "@acme/ui"}},
+		"a manual prefix covers it":                         {q.AutoClaimStateRow{Manual: []string{"@acme/*"}}, AutoClaimResult{Reason: AutoClaimCovered}},
+		"its exact claim is held":                           {q.AutoClaimStateRow{Held: true, AutoClaims: 1}, AutoClaimResult{Reason: AutoClaimCovered}},
+		"as many manual claims as there may be":             {q.AutoClaimStateRow{Manual: manual}, AutoClaimResult{Created: true, Pattern: "@acme/ui"}},
+		"one automatic claim below the limit":               {q.AutoClaimStateRow{AutoClaims: MaxAutoClaims - 1}, AutoClaimResult{Created: true, Pattern: "@acme/ui"}},
+		"as many automatic claims as there may be":          {q.AutoClaimStateRow{AutoClaims: MaxAutoClaims}, AutoClaimResult{Reason: AutoClaimLimit}},
+		"at the limit, under a manual prefix":               {q.AutoClaimStateRow{AutoClaims: MaxAutoClaims, Manual: []string{"@acme/*"}}, AutoClaimResult{Reason: AutoClaimCovered}},
+		"at the limit, a name that has its exact claim yet": {q.AutoClaimStateRow{AutoClaims: MaxAutoClaims, Held: true}, AutoClaimResult{Reason: AutoClaimCovered}},
+	} {
+		got, err := decideAutoClaim(t.Context(), nil, Repository{}, "@acme/ui", tc.st)
+		if err != nil || got != tc.want {
+			t.Errorf("%s: %+v, %v; want %+v", name, got, err, tc.want)
+		}
+	}
+}
+
+// TestR_REPO_023_AutomaticClaimsTakeNoPlaceOfAManualOne: the prefix claim that protects the names a full repository claims no longer is
+// accepted there, and only manual claims count against their limit.
+func TestR_REPO_023_AutomaticClaimsTakeNoPlaceOfAManualOne(t *testing.T) {
+	auto := make(map[string]bool, MaxAutoClaims)
+	for i := range MaxAutoClaims {
+		auto["n"+strconv.Itoa(i)] = true
+	}
+	write := func(n int) error {
+		in := ClaimInput{}
+		for i := range n {
+			in.Claims = append(in.Claims, ClaimEntry{Pattern: "acme-" + strconv.Itoa(i) + "-*"})
+		}
+		v := &validation{}
+		validateClaimWrite(v, parseClaimInput(npmCatalog(), "npmlike", in, v), auto)
+		return v.err()
+	}
+	for _, n := range []int{1, MaxClaims} {
+		if err := write(n); err != nil {
+			t.Errorf("%d manual claims beside %d automatic ones: %v", n, len(auto), err)
+		}
+	}
+	if err := write(MaxClaims + 1); err == nil {
+		t.Errorf("%d manual claims are accepted", MaxClaims+1)
+	}
+}
+
+// TestR_REPO_023_OverlappingClaimsAreThoseThatShareAName: the overlap a write warns of answers what a comparison of every pair answers,
+// for exact claims and prefixes of either side and every scope.
+func TestR_REPO_023_OverlappingClaimsAreThoseThatShareAName(t *testing.T) {
+	patterns := []string{"a", "a/b", "a/*", "a/**", "ab*", "b", "*", "**", `a\*`}
+	want := wantClaims{scope: map[string]string{}}
+	for i, p := range patterns {
+		want.order = append(want.order, p)
+		want.scope[p] = []string{ScopeMembers, ScopeGlobal}[i%2]
+	}
+	for _, p := range patterns {
+		for _, o := range []q.ListOtherClaimsRow{{Pattern: p, Scope: ScopeMembers}, {Pattern: p, Scope: ScopeMembers, SharesVirtual: true}, {Pattern: p, Scope: ScopeGlobal}} {
+			for i, over := range overlapping(want, []q.ListOtherClaimsRow{o}) {
+				mine := want.order[i]
+				inEffect := want.scope[mine] == ScopeGlobal || o.Scope == ScopeGlobal || o.SharesVirtual
+				if wanted := inEffect && mustPattern(t, mine).Overlaps(mustPattern(t, p)); over != wanted {
+					t.Errorf("%q (%s) and %+v overlap: %v, want %v", mine, want.scope[mine], o, over, wanted)
+				}
+			}
+		}
+	}
+}
+
+// TestR_REPO_061_AReplayNotesEachKindOfClaimAboveItsOwnLimit: the replay of the revocation journal stops at no limit and says which one
+// the repository passed.
+func TestR_REPO_061_AReplayNotesEachKindOfClaimAboveItsOwnLimit(t *testing.T) {
+	rows := func(manual, auto int) []q.ListRepositoryClaimsRow {
+		return append(slices.Repeat([]q.ListRepositoryClaimsRow{{Source: SourceManual}}, manual),
+			slices.Repeat([]q.ListRepositoryClaimsRow{{Source: SourceAuto}}, auto)...)
+	}
+	for _, tc := range []struct {
+		manual, auto int
+		want         string
+	}{
+		{MaxClaims, MaxAutoClaims, ""},
+		{MaxClaims + 1, 0, "web/full holds 1001 manual claims, above the limit of 1000"},
+		{0, MaxAutoClaims + 1, "web/full holds 10001 automatic claims, above the limit of 10000"},
+	} {
+		if got := aboveClaimLimit("web/full", rows(tc.manual, tc.auto)); (got == "") != (tc.want == "") || !strings.HasPrefix(got, tc.want) {
+			t.Errorf("%d manual, %d automatic: %q, want %q", tc.manual, tc.auto, got, tc.want)
+		}
 	}
 }

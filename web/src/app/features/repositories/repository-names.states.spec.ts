@@ -38,8 +38,20 @@ function seed(get: Get): void {
   ];
 }
 
-async function maintainerOff(): Promise<void> {
-  const fixture = await openInPage(RepositoryDetail, { project: PROJECT, key: KEY }, { capabilities: [], setup: seed });
+/** The same repository where first publishes claimed as many names as it takes: three here, 10,000 at a server (Q-REPO-747). */
+function seedFull(get: Get): void {
+  seed(get);
+  const claims = get(ClaimsApi) as FakeClaimsApi;
+  const ref = `${PROJECT}/${KEY}`;
+  claims.claims.set(ref, [
+    ...claims.claims.get(ref)!,
+    ...['accordion-panel', 'billing-adapter', 'checkout-widgets'].map((pattern) => claim({ pattern, source: 'auto' })),
+  ]);
+  claims.autoLimit = 3;
+}
+
+async function names(setup: (get: Get) => void): Promise<void> {
+  const fixture = await openInPage(RepositoryDetail, { project: PROJECT, key: KEY }, { capabilities: [], setup });
   const root = fixture.nativeElement as HTMLElement;
   const toggle = root.querySelector<HTMLButtonElement>('quader-repository-names quader-disclosure button.toggle');
   if (!toggle) throw new Error('the section Names did not show');
@@ -52,6 +64,10 @@ async function maintainerOff(): Promise<void> {
 
 describe("a repository's names in the reduced view in a browser (R-UI-087, R-REPO-010)", () => {
   it('a Maintainer of a repository with package ownership off: the sentence, Reserved for only on the kept reservation', async () => {
-    await expectState('names-maintainer-ownership-off', maintainerOff);
+    await expectState('names-maintainer-ownership-off', () => names(seed));
+  });
+
+  it('at the most names first publishes claim: the warning with the prefix that protects a new name', async () => {
+    await expectState('names-automatic-claims-full', () => names(seedFull));
   });
 });

@@ -8377,13 +8377,17 @@ export interface paths {
          *     which names the repository owns in the virtual repositories that contain it (scope `members`)
          *     or in every virtual repository of the format and, with remote refusal, in every remote
          *     repository (scope `global`). `source` is `manual` for a claim a person wrote and `auto` for the
-         *     exact claim the first publish of a name created. `reservation` is the claim's reservation, `null`
+         *     exact claim the first publish of a name created. `claims` lists the manual claims, at most 1,000;
+         *     `auto` says how many automatic ones the repository holds and how many it takes. At the limit a
+         *     first publish goes on and its name is not claimed: a manual claim of a prefix protects such names.
+         *     `include=auto` lists the automatic claims too, with the tag `"<claims_version>-auto"`, which a write
+         *     takes as it takes `"<claims_version>"`. `reservation` is the claim's reservation, `null`
          *     for a claim without one: only its owners, or a holder of `manage` or `content:bypass`, publish a
          *     new name under the pattern, and the name is claimed for them (R-AUTHZ-018 rule 1). A reservation
          *     whose last owner was deleted lists no owners (`[]`) and stays closed. The owners are configuration: a
          *     caller who holds `manage` on the repository, `repositories:read-config` or `repositories:write-config`, or
          *     is an Owner of the project, gets them; any other reader gets `owners: null` and the tag
-         *     `"<claims_version>-reader"`, which no write takes. A repository that cannot hold claims
+         *     `"<claims_version>-reader"` (`-reader-auto` with `include=auto`), which no write takes. A repository that cannot hold claims
          *     (not local, or a format without package names) answers an empty list. Needs `read` on the repository.
          */
         get: operations["getRepositoryClaims"];
@@ -8393,7 +8397,8 @@ export interface paths {
          *     unless their pattern is listed under `removeAuto`. A claim pattern is an exact name or a
          *     literal followed by one trailing `*` or `**` (`422 invalid_pattern` otherwise); it is folded
          *     with the format's name rule, and a claim of a pattern an automatic claim already holds turns
-         *     that claim into a manual one. `If-Match` with the `claims_version` of the last read is
+         *     that claim into a manual one. A repository holds at most 1,000 manual claims, whatever number of
+         *     automatic ones it has; the answer lists the manual claims. `If-Match` with the `claims_version` of the last read is
          *     required: `428` without it, `412` with `currentEtag` when stale (an automatic claim added by a
          *     publish also moves the tag, so read again, then write), `*` for a deliberate blind write.
          *     `manage` on the repository is enough for claims of scope `members`; a request that adds,
@@ -23565,9 +23570,24 @@ export interface components {
             addedBy: string | null;
         };
         RepositoryClaims: {
+            /** @description The manual claims, sorted by pattern; with `include=auto` the automatic ones among them. */
             claims: components["schemas"]["RepositoryClaim"][];
+            auto: components["schemas"]["RepositoryAutoClaims"];
             /** @description Findings of the write that did not block it (`claim_overlaps`); present on a write. */
             readonly warnings?: components["schemas"]["RepositoryWarning"][];
+        };
+        /** @description The automatic claims of the repository, which have a limit of their own (R-REPO-023). */
+        RepositoryAutoClaims: {
+            /**
+             * Format: int64
+             * @description The names first publishes claimed.
+             */
+            count: number;
+            /**
+             * Format: int64
+             * @description The most automatic claims a repository takes; at it a first publish no longer claims its name.
+             */
+            limit: number;
         };
         RepositoryClaimsInput: {
             /** @description The complete set of manual claims. */
@@ -49401,7 +49421,10 @@ export interface operations {
     };
     getRepositoryClaims: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `auto`: also list the automatic claims, each the exact name of a first publish. */
+                include?: "auto"[];
+            };
             header?: {
                 /** @description An ETag the client holds; a match answers `304` (R-API-012). */
                 "If-None-Match"?: components["parameters"]["IfNoneMatch"];
@@ -49441,15 +49464,12 @@ export interface operations {
                      *               }
                      *             ]
                      *           }
-                     *         },
-                     *         {
-                     *           "pattern": "left-pad",
-                     *           "source": "auto",
-                     *           "scope": "members",
-                     *           "createdAt": "2026-10-30T09:05:00.000Z",
-                     *           "reservation": null
                      *         }
-                     *       ]
+                     *       ],
+                     *       "auto": {
+                     *         "count": 214,
+                     *         "limit": 10000
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["RepositoryClaims"];

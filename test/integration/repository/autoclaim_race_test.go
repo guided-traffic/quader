@@ -202,27 +202,27 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-023 two first publishes of different names into a repository one claim below the limit create one claim", func(t *testing.T) {
+	t.Run("R-REPO-023 two first publishes of different names into a repository one automatic claim below the limit create one claim", func(t *testing.T) {
 		a := a.at(t)
 		e := e.at(t)
 		a.mustCreate("nearly-full", "local", "pkgfmt", "")
 		e.exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope)
-		        SELECT r.id, 'n' || i, 'auto', 'members' FROM repositories r, generate_series(1, $1::int) AS i WHERE r.key = 'nearly-full'`, repository.MaxClaims-1)
+		        SELECT r.id, 'n' || i, 'auto', 'members' FROM repositories r, generate_series(1, $1::int) AS i WHERE r.key = 'nearly-full'`, repository.MaxAutoClaims-1)
 		first, second := e.overtakeAutoClaims(a, "nearly-full", "last-slot-a", "nearly-full", "last-slot-b")
 		if !first.res.Created || second.res.Created || second.res.Reason != repository.AutoClaimLimit || second.attempts != 2 {
 			t.Fatalf("results %+v, %+v (the second in %d runs): want the first created and the second at the limit", first.res, second.res, second.attempts)
 		}
-		if n := e.scalar(`SELECT count(*) FROM namespace_claims c JOIN repositories r ON r.id = c.repo_id WHERE r.key = 'nearly-full'`); n != repository.MaxClaims {
-			t.Fatalf("%d claims, want %d", n, repository.MaxClaims)
+		if n := e.scalar(`SELECT count(*) FROM namespace_claims c JOIN repositories r ON r.id = c.repo_id WHERE r.key = 'nearly-full'`); n != repository.MaxAutoClaims {
+			t.Fatalf("%d claims, want %d", n, repository.MaxAutoClaims)
 		}
 	})
 
-	t.Run("R-REPO-023 two first publishes of different names into a repository one claim below the limit that both passed their checks create one claim", func(t *testing.T) {
+	t.Run("R-REPO-023 two first publishes of different names into a repository one automatic claim below the limit that both passed their checks create one claim", func(t *testing.T) {
 		a := a.at(t)
 		e := e.at(t)
 		a.mustCreate("nearly-full-2", "local", "pkgfmt", "")
 		e.exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope)
-		        SELECT r.id, 'n' || i, 'auto', 'members' FROM repositories r, generate_series(1, $1::int) AS i WHERE r.key = 'nearly-full-2'`, repository.MaxClaims-1)
+		        SELECT r.id, 'n' || i, 'auto', 'members' FROM repositories r, generate_series(1, $1::int) AS i WHERE r.key = 'nearly-full-2'`, repository.MaxAutoClaims-1)
 		// Both steps check and insert their claim before either raises the claims version (Q-REPO-624): the raise of the
 		// second finds the first's, and the count, past the limit, runs it again.
 		first, second := a.holdPastChecks("nearly-full-2", "both-checked-a"), a.holdPastChecks("nearly-full-2", "both-checked-b")
@@ -238,8 +238,8 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 		if !first.res.Created || second.res.Created || second.res.Reason != repository.AutoClaimLimit || second.attempts != 2 {
 			t.Fatalf("results %+v, %+v (the second in %d runs): want the first created and the second at the limit", first.res, second.res, second.attempts)
 		}
-		if n := e.scalar(`SELECT count(*) FROM namespace_claims c JOIN repositories r ON r.id = c.repo_id WHERE r.key = 'nearly-full-2'`); n != repository.MaxClaims {
-			t.Fatalf("%d claims, want %d", n, repository.MaxClaims)
+		if n := e.scalar(`SELECT count(*) FROM namespace_claims c JOIN repositories r ON r.id = c.repo_id WHERE r.key = 'nearly-full-2'`); n != repository.MaxAutoClaims {
+			t.Fatalf("%d claims, want %d", n, repository.MaxAutoClaims)
 		}
 	})
 

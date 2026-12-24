@@ -17,26 +17,42 @@ SELECT r.claims_version,
                  FROM virtual_members m
                  JOIN repositories v ON v.id = m.virtual_id
                 WHERE m.member_id = r.id AND v.format = r.format) AS is_member,
-       ARRAY(SELECT c.pattern FROM namespace_claims c WHERE c.repo_id = r.id ORDER BY c.pattern COLLATE "C")::text[] AS patterns
+       ARRAY(SELECT c.pattern FROM namespace_claims c WHERE c.repo_id = r.id AND c.source = 'manual' ORDER BY c.pattern COLLATE "C")::text[] AS manual,
+       EXISTS (SELECT 1 FROM namespace_claims c WHERE c.repo_id = r.id AND c.pattern = $1::text) AS held,
+       (SELECT count(*) FROM namespace_claims c WHERE c.repo_id = r.id AND c.source = 'auto')::bigint AS auto_claims
   FROM repositories r
- WHERE r.id = $1::bigint
+ WHERE r.id = $2::bigint
 `
+
+type AutoClaimStateParams struct {
+	Pattern string
+	RepoID  int64
+}
 
 type AutoClaimStateRow struct {
 	ClaimsVersion int64
 	IsMember      bool
-	Patterns      []string
+	Manual        []string
+	Held          bool
+	AutoClaims    int64
 }
 
 // What the decision of an auto claim reads, in one snapshot and with no lock (R-REPO-023,
 // Q-ARCH-1118): the claims version, whether a virtual repository of the repository's format
 // lists it as a member (only then can another repository's claim be in effect together with its
-// own; one of another format routes by no claim, Q-REPO-543), and the patterns of its claims in
-// byte order.
-func (q *Queries) AutoClaimState(ctx context.Context, repoID int64) (AutoClaimStateRow, error) {
-	row := q.db.QueryRow(ctx, autoClaimState, repoID)
+// own; one of another format routes by no claim, Q-REPO-543), the patterns of its manual claims in
+// byte order, whether it holds the exact claim of the name (pattern), and the number of its
+// automatic claims. An automatic claim is one exact name, so no list of them is read (Q-REPO-747).
+func (q *Queries) AutoClaimState(ctx context.Context, arg AutoClaimStateParams) (AutoClaimStateRow, error) {
+	row := q.db.QueryRow(ctx, autoClaimState, arg.Pattern, arg.RepoID)
 	var i AutoClaimStateRow
-	err := row.Scan(&i.ClaimsVersion, &i.IsMember, &i.Patterns)
+	err := row.Scan(
+		&i.ClaimsVersion,
+		&i.IsMember,
+		&i.Manual,
+		&i.Held,
+		&i.AutoClaims,
+	)
 	return i, err
 }
 
@@ -211,6 +227,18 @@ func (q *Queries) ClaimsStillHeld(ctx context.Context, arg ClaimsStillHeldParams
 	return items, nil
 }
 
+const countAutoClaims = `-- name: CountAutoClaims :one
+SELECT count(*)::bigint FROM namespace_claims WHERE repo_id = $1::bigint AND source = 'auto'
+`
+
+// The automatic claims of a repository, which have a bound of their own (R-REPO-023, Q-REPO-747).
+func (q *Queries) CountAutoClaims(ctx context.Context, repoID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countAutoClaims, repoID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countRepositoryClaims = `-- name: CountRepositoryClaims :one
 SELECT count(*)::bigint FROM namespace_claims WHERE repo_id = $1::bigint
 `
@@ -313,7 +341,7 @@ func (q *Queries) HoldExposureRowsForPublish(ctx context.Context, ids []int64) (
 
 const holdRepositoryForPublish = `-- name: HoldRepositoryForPublish :one
 SELECT r.id, r.config_version, r.claims_version,
-       (SELECT count(*) FROM namespace_claims c WHERE c.repo_id = r.id)::bigint AS claims
+       (SELECT count(*) FROM namespace_claims c WHERE c.repo_id = r.id AND c.source = 'auto')::bigint AS auto_claims
   FROM repositories r
  WHERE r.id = $1::bigint
    FOR KEY SHARE OF r
@@ -323,11 +351,11 @@ type HoldRepositoryForPublishRow struct {
 	ID            int64
 	ConfigVersion int64
 	ClaimsVersion int64
-	Claims        int64
+	AutoClaims    int64
 }
 
 // The row of a repository a first publish goes to, FOR KEY SHARE, in the publish's pre-commit step after the configuration locks
-// (4, 1) and (4, 5), with its configuration version, its claims version and the number of its claims: the FOR UPDATE of its own
+// (4, 1) and (4, 5), with its configuration version, its claims version and the number of its automatic claims: the FOR UPDATE of its own
 // update and of its delete waits for it, and nothing else does, so the first publishes into one repository do not wait for each other
 // here (Q-REPO-624). A change of a virtual repository's member list and a write of claims are ordered by the configuration locks,
 // which they take exclusively. The count includes the claims this transaction inserted before. Nothing is written.
@@ -338,7 +366,7 @@ func (q *Queries) HoldRepositoryForPublish(ctx context.Context, id int64) (HoldR
 		&i.ID,
 		&i.ConfigVersion,
 		&i.ClaimsVersion,
-		&i.Claims,
+		&i.AutoClaims,
 	)
 	return i, err
 }
@@ -571,12 +599,14 @@ SELECT c.repo_id, r.key AS repo_key, c.pattern, c.scope,
   FROM namespace_claims c
   JOIN repositories r ON r.id = c.repo_id
  WHERE r.format = $2::text AND c.repo_id <> $1::bigint AND r.lifecycle = 'active'
+   AND ($3::text = '' OR c.source = 'manual' OR c.pattern = $3::text)
  ORDER BY r.key, c.pattern COLLATE "C"
 `
 
 type ListOtherClaimsParams struct {
-	RepoID int64
-	Format string
+	RepoID      int64
+	Format      string
+	AutoPattern string
 }
 
 type ListOtherClaimsRow struct {
@@ -599,9 +629,11 @@ type ListOtherClaimsRow struct {
 // row (Q-REPO-106), but they decide no new claim, as they decide no shadowing check
 // (Q-REPO-530). Two repositories share a virtual repository also when one or both are reached through nested virtual repositories
 // (R-REPO-018): sharing holds the effective members of every virtual repository of the format that contains the repository.
+// An automatic claim is one exact name, so whoever asks for one name gives its exact claim as auto_pattern and reads no other
+// automatic claim (Q-REPO-747); an empty auto_pattern reads them all.
 // R-REPO-023, R-REPO-048.
 func (q *Queries) ListOtherClaims(ctx context.Context, arg ListOtherClaimsParams) ([]ListOtherClaimsRow, error) {
-	rows, err := q.db.Query(ctx, listOtherClaims, arg.RepoID, arg.Format)
+	rows, err := q.db.Query(ctx, listOtherClaims, arg.RepoID, arg.Format, arg.AutoPattern)
 	if err != nil {
 		return nil, err
 	}
@@ -630,9 +662,14 @@ func (q *Queries) ListOtherClaims(ctx context.Context, arg ListOtherClaimsParams
 const listRepositoryClaims = `-- name: ListRepositoryClaims :many
 SELECT pattern, source, scope, created_at, reserved
   FROM namespace_claims
- WHERE repo_id = $1::bigint
+ WHERE repo_id = $1::bigint AND ($2::boolean OR source = 'manual')
  ORDER BY pattern COLLATE "C"
 `
+
+type ListRepositoryClaimsParams struct {
+	RepoID      int64
+	IncludeAuto bool
+}
 
 type ListRepositoryClaimsRow struct {
 	Pattern   string
@@ -642,8 +679,10 @@ type ListRepositoryClaimsRow struct {
 	Reserved  bool
 }
 
-func (q *Queries) ListRepositoryClaims(ctx context.Context, repoID int64) ([]ListRepositoryClaimsRow, error) {
-	rows, err := q.db.Query(ctx, listRepositoryClaims, repoID)
+// The claims of a repository; without include_auto the manual ones alone, which are at most a tenth of what a full repository holds
+// (Q-REPO-747).
+func (q *Queries) ListRepositoryClaims(ctx context.Context, arg ListRepositoryClaimsParams) ([]ListRepositoryClaimsRow, error) {
+	rows, err := q.db.Query(ctx, listRepositoryClaims, arg.RepoID, arg.IncludeAuto)
 	if err != nil {
 		return nil, err
 	}

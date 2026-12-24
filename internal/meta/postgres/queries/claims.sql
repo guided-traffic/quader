@@ -22,13 +22,19 @@ SELECT r.*
    FOR NO KEY UPDATE OF r;
 
 -- name: ListRepositoryClaims :many
+-- The claims of a repository; without include_auto the manual ones alone, which are at most a tenth of what a full repository holds
+-- (Q-REPO-747).
 SELECT pattern, source, scope, created_at, reserved
   FROM namespace_claims
- WHERE repo_id = sqlc.arg(repo_id)::bigint
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND (sqlc.arg(include_auto)::boolean OR source = 'manual')
  ORDER BY pattern COLLATE "C";
 
 -- name: CountRepositoryClaims :one
 SELECT count(*)::bigint FROM namespace_claims WHERE repo_id = sqlc.arg(repo_id)::bigint;
+
+-- name: CountAutoClaims :one
+-- The automatic claims of a repository, which have a bound of their own (R-REPO-023, Q-REPO-747).
+SELECT count(*)::bigint FROM namespace_claims WHERE repo_id = sqlc.arg(repo_id)::bigint AND source = 'auto';
 
 -- name: ListOtherClaims :many
 -- The claims of the other repositories of a format with the two facts that decide
@@ -42,6 +48,8 @@ SELECT count(*)::bigint FROM namespace_claims WHERE repo_id = sqlc.arg(repo_id):
 -- row (Q-REPO-106), but they decide no new claim, as they decide no shadowing check
 -- (Q-REPO-530). Two repositories share a virtual repository also when one or both are reached through nested virtual repositories
 -- (R-REPO-018): sharing holds the effective members of every virtual repository of the format that contains the repository.
+-- An automatic claim is one exact name, so whoever asks for one name gives its exact claim as auto_pattern and reads no other
+-- automatic claim (Q-REPO-747); an empty auto_pattern reads them all.
 -- R-REPO-023, R-REPO-048.
 WITH RECURSIVE up(virtual_id) AS (
     SELECT m.virtual_id FROM virtual_members m WHERE m.member_id = sqlc.arg(repo_id)::bigint
@@ -63,6 +71,7 @@ SELECT c.repo_id, r.key AS repo_key, c.pattern, c.scope,
   FROM namespace_claims c
   JOIN repositories r ON r.id = c.repo_id
  WHERE r.format = sqlc.arg(format)::text AND c.repo_id <> sqlc.arg(repo_id)::bigint AND r.lifecycle = 'active'
+   AND (sqlc.arg(auto_pattern)::text = '' OR c.source = 'manual' OR c.pattern = sqlc.arg(auto_pattern)::text)
  ORDER BY r.key, c.pattern COLLATE "C";
 
 -- name: DeleteClaim :exec
@@ -126,12 +135,12 @@ SELECT v.id AS virtual_id, v.config_version AS virtual_version,
 
 -- name: HoldRepositoryForPublish :one
 -- The row of a repository a first publish goes to, FOR KEY SHARE, in the publish's pre-commit step after the configuration locks
--- (4, 1) and (4, 5), with its configuration version, its claims version and the number of its claims: the FOR UPDATE of its own
+-- (4, 1) and (4, 5), with its configuration version, its claims version and the number of its automatic claims: the FOR UPDATE of its own
 -- update and of its delete waits for it, and nothing else does, so the first publishes into one repository do not wait for each other
 -- here (Q-REPO-624). A change of a virtual repository's member list and a write of claims are ordered by the configuration locks,
 -- which they take exclusively. The count includes the claims this transaction inserted before. Nothing is written.
 SELECT r.id, r.config_version, r.claims_version,
-       (SELECT count(*) FROM namespace_claims c WHERE c.repo_id = r.id)::bigint AS claims
+       (SELECT count(*) FROM namespace_claims c WHERE c.repo_id = r.id AND c.source = 'auto')::bigint AS auto_claims
   FROM repositories r
  WHERE r.id = sqlc.arg(id)::bigint
    FOR KEY SHARE OF r;
@@ -167,14 +176,17 @@ SELECT p.name
 -- What the decision of an auto claim reads, in one snapshot and with no lock (R-REPO-023,
 -- Q-ARCH-1118): the claims version, whether a virtual repository of the repository's format
 -- lists it as a member (only then can another repository's claim be in effect together with its
--- own; one of another format routes by no claim, Q-REPO-543), and the patterns of its claims in
--- byte order.
+-- own; one of another format routes by no claim, Q-REPO-543), the patterns of its manual claims in
+-- byte order, whether it holds the exact claim of the name (pattern), and the number of its
+-- automatic claims. An automatic claim is one exact name, so no list of them is read (Q-REPO-747).
 SELECT r.claims_version,
        EXISTS (SELECT 1
                  FROM virtual_members m
                  JOIN repositories v ON v.id = m.virtual_id
                 WHERE m.member_id = r.id AND v.format = r.format) AS is_member,
-       ARRAY(SELECT c.pattern FROM namespace_claims c WHERE c.repo_id = r.id ORDER BY c.pattern COLLATE "C")::text[] AS patterns
+       ARRAY(SELECT c.pattern FROM namespace_claims c WHERE c.repo_id = r.id AND c.source = 'manual' ORDER BY c.pattern COLLATE "C")::text[] AS manual,
+       EXISTS (SELECT 1 FROM namespace_claims c WHERE c.repo_id = r.id AND c.pattern = sqlc.arg(pattern)::text) AS held,
+       (SELECT count(*) FROM namespace_claims c WHERE c.repo_id = r.id AND c.source = 'auto')::bigint AS auto_claims
   FROM repositories r
  WHERE r.id = sqlc.arg(repo_id)::bigint;
 

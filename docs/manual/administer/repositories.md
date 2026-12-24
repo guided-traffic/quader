@@ -32,13 +32,13 @@ are reserved.
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Description** | empty | Shown to every reader, at most 2,000 characters |
+| **Description** | empty | For every reader, at most 2,000 characters |
 | **Icon** | the format's icon | A picture, set like [your avatar](../get-started/sign-in-and-find-your-way.md#your-avatar); lists show the format on its corner |
-| **Administrator notes** | empty | Shown only to the project's Owner and holders of `repositories:read-config`, at most 8,000 characters |
+| **Administrator notes** | empty | Only for the project's Owner and holders of `repositories:read-config`, at most 8,000 characters |
 | **Include patterns**, **Exclude patterns** | empty: everything | What a local or virtual repository admits; an exclude wins. Up to 100 each; **Pattern syntax** explains `*`, `**`, `?` and `\` |
 | **Hide existence from callers without access** | the installation's setting | `404` instead of `403` to a refused read |
-| **Names** (local, not generic) | none | Claimed names and prefixes; only managers and those **Reserved for** names (hidden from plain readers) start new ones |
-| **Download links** | on | Off keeps every download streamed by Quader ([Download links](download-links.md#a-repositorys-opt-out)) |
+| **Names** (local, not generic) | none | Claimed names and prefixes; only managers and those **Reserved for** names (hidden from plain readers) start new ones. First publishes claim up to 10,000 names; then a prefix protects new ones |
+| **Download links** | on | Off streams every download through Quader ([Download links](download-links.md#a-repositorys-opt-out)) |
 | **Disable repository**, in **Advanced** | off | Serves and accepts nothing, keeps its content; virtual repositories skip it |
 
 A pattern matches paths of generic files and package or image names elsewhere (`@acme/*`, `team/*`). A remote repository has none: its
@@ -84,9 +84,9 @@ In a virtual repository with local and remote members, a public package could st
 
 | Defence | What it does |
 |---|---|
-| Namespace claim of a local repository | A claimed name resolves only from the claimant: in the virtual repositories containing it, or in all of the format and refused at its remotes, files they already stored included; a first publish claims it |
+| Namespace claim of a local repository | A claimed name resolves only from the claimant: in the virtual repositories containing it, or in all of the format and refused at its remotes, stored files included |
 | Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`). A change, switch-on, claim removal or delete that shadows lists the names first, audited |
-| Pin rule of a virtual repository | Package names come only from the listed members |
+| Pin rule of a virtual repository | Names come only from the listed members |
 
 A virtual repository with local and remote members, no pin rule, no claim and the first-publish claim off warns
 `dependency_confusion_unprotected`.
@@ -96,13 +96,13 @@ claimant and local members beside it.
 
 ## Settings that are set through the API
 
-Pin rules, package ownership and these members have no field. The closed section **API** shows the
-**Stored document**; change it with `PATCH` and `If-Match` ([Management API](../reference/api.md#repositories)).
+Pin rules, package ownership and these members have no field: change the **Stored document** of
+the closed section **API** with `PATCH` and `If-Match` ([Management API](../reference/api.md#repositories)).
 
 | Member | What it sets |
 |---|---|
 | `local.packageOwnership` | `enforce` (default with package names): after the first publish only owners, `manage` holders and administrators change a name |
-| `local.autoClaim` | Whether a first publish claims the name; on where packages have names |
+| `local.autoClaim` | Whether a first publish claims the name; on with package names |
 | `priorityMember` | A local or remote member asked first in every virtual repository |
 | `virtual.mergedMetadataTtlSeconds` | How long merged package documents are kept |
 | `remote.connectTimeoutMs`, `readTimeoutMs` | Timeouts of upstream requests |

@@ -878,7 +878,7 @@ func TestR_HA_054_AnEntryTheDatabaseRefusesDoesNotStopTheReplay(t *testing.T) {
 }
 
 // TestR_REPO_061_AForgedAutoClaimIsAnExactNameOfScopeMembers: an auto claim that is a wildcard pattern, a claim of scope global,
-// and a claim list that misses its added member are refused. The limit of 1000 claims does not stop a replayed claim, manual or
+// and a claim list that misses its added member are refused. The limit of 1000 manual claims does not stop a replayed claim, manual or
 // auto: a dropped claim would leave a name unclaimed, and the replay warns about a repository above the limit.
 func TestR_REPO_061_AForgedAutoClaimIsAnExactNameOfScopeMembers(t *testing.T) {
 	w := newNarrowWorld(t)
@@ -914,7 +914,7 @@ func TestR_REPO_061_AForgedAutoClaimIsAnExactNameOfScopeMembers(t *testing.T) {
 		want journal.Outcome
 	}{
 		"a wildcard auto claim": {wild, journal.Skipped}, "a global auto claim": {global, journal.Skipped}, "no added member": {noAdded, journal.Skipped},
-		"a manual claim past the limit": {over, journal.Applied}, "an auto claim past the limit": {autoOver, journal.Applied},
+		"a manual claim past the limit": {over, journal.Applied}, "an auto claim beside them": {autoOver, journal.Applied},
 	} {
 		if got := outcomeOf(t, sum, tc.id); got != tc.want {
 			t.Errorf("%s: %s, want %s", name, got, tc.want)
@@ -923,7 +923,7 @@ func TestR_REPO_061_AForgedAutoClaimIsAnExactNameOfScopeMembers(t *testing.T) {
 	if rst.claimList("internal") != "" || rst.disabledRepo("full") || rst.number("SELECT count(*) FROM namespace_claims WHERE repo_id = $1", fullID) != int64(repository.MaxClaims)+2 {
 		t.Errorf("claims of internal %q, full disabled %v: both claims are created past the limit", rst.claimList("internal"), rst.disabledRepo("full"))
 	}
-	if !strings.Contains(printed, "above the limit of") || len(sum.Warnings) == 0 {
+	if !strings.Contains(printed, "1001 manual claims, above the limit of 1000") || len(sum.Warnings) == 0 {
 		t.Errorf("no warning for a repository above the limit:\n%s", printed)
 	}
 }

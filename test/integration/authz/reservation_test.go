@@ -129,7 +129,7 @@ func TestR_AUTHZ_018_AReservationRefusesAndAdmits(t *testing.T) {
 			t.Fatal(err)
 		}
 		w.e.exec("DELETE FROM principal WHERE id = $1::uuid", erin.ID)
-		set, err := repos.Claims(ctx, qr("npm-internal"))
+		set, err := repos.Claims(ctx, qr("npm-internal"), true)
 		if err != nil {
 			t.Fatal(err)
 		}

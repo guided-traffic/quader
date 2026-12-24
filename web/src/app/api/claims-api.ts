@@ -10,8 +10,10 @@ import { Schema } from './types';
 export type RepositoryClaim = Schema<'RepositoryClaim'>;
 /** One owner of a reservation: its identity, its name when recorded, when and by whom. */
 export type ClaimReservationOwner = Schema<'ClaimReservationOwner'>;
-/** The claims of a repository; a write's answer carries its warnings. */
+/** The manual claims of a repository and the number of its automatic ones; a write's answer carries its warnings. */
 export type RepositoryClaims = Schema<'RepositoryClaims'>;
+/** How many names first publishes claimed, and the most a repository takes (Q-REPO-747). */
+export type RepositoryAutoClaims = Schema<'RepositoryAutoClaims'>;
 /** The complete set of manual claims a write stores. */
 export type RepositoryClaimsInput = Schema<'RepositoryClaimsInput'>;
 
@@ -22,7 +24,7 @@ export type RepositoryClaimsInput = Schema<'RepositoryClaimsInput'>;
  */
 @Injectable({ providedIn: 'root', useClass: forwardRef(() => HttpClaimsApi) })
 export abstract class ClaimsApi {
-  /** `GET …/repositories/{key}/claims`: every claim, manual and automatic, with the `ETag` a write takes. */
+  /** `GET …/repositories/{key}/claims`: the manual claims and the number of the automatic ones, with the `ETag` a write takes. */
   abstract get(ref: string): Promise<Versioned<RepositoryClaims>>;
   /**
    * `PUT …/repositories/{key}/claims`: replaces the manual claims; the automatic ones stay. `confirmShadowing` is the `confirmation` of

@@ -765,7 +765,7 @@ func (r *replayer) writeConfig() error {
 
 var errReplayLifecycle = errors.New("repository: the replay matched no active row although the row was locked")
 
-// claimsEntryBound is the most claims a valid entry lists.
+// claimsEntryBound is the most claims a valid entry lists: a write's manual claims, or the one claim of a first publish.
 const claimsEntryBound = MaxClaims
 
 // readClaims reads the entry of repository.claims_changed strictly.
@@ -797,8 +797,8 @@ func readClaims(o journal.Object) (e claimsEntry, id int64, why string) {
 
 // claims replays repository.claims_changed on a local repository of a format with claims: each added claim is created, or
 // widened to global; an auto claim follows the rule of a first publish; a manual claim that overlaps a claim in effect
-// together with it is created and its repository disabled (Q-REPO-250). The limit of 1000 claims does not stop a replayed
-// claim: a claim only narrows, and a dropped one would leave a name unclaimed. A repository left above it is noted.
+// together with it is created and its repository disabled (Q-REPO-250). The limits of the claims do not stop a replayed
+// claim: a claim only narrows, and a dropped one would leave a name unclaimed. A repository left above one is noted.
 func (r *replayer) claims() (journal.Result, error) {
 	e, id, why := readClaims(r.o)
 	if why != "" {
@@ -814,7 +814,7 @@ func (r *replayer) claims() (journal.Result, error) {
 	if why != "" {
 		return r.o.Malformed(why), nil
 	}
-	existing, err := r.qs.ListRepositoryClaims(r.ctx, r.id)
+	existing, err := r.qs.ListRepositoryClaims(r.ctx, q.ListRepositoryClaimsParams{RepoID: r.id, IncludeAuto: true})
 	if err != nil {
 		return journal.Result{}, err
 	}
@@ -838,11 +838,24 @@ func (r *replayer) claims() (journal.Result, error) {
 		r.applied("claims")
 	}
 	res, err := r.finish([]string{"claims"})
-	if n := len(cr.existing); err == nil && n > MaxClaims {
-		// A claim only narrows, and a dropped one leaves a name unclaimed, so the limit does not stop a replayed claim.
-		res.Note = fmt.Sprintf("%s holds %d claims, above the limit of %d: remove claims that are no longer needed", r.subject, n, MaxClaims)
+	if err == nil {
+		res.Note = aboveClaimLimit(r.subject, cr.existing)
 	}
 	return res, err
+}
+
+// aboveClaimLimit is the note of a repository a replay left with more manual or more automatic claims than its bound (Q-REPO-747), ""
+// below both: a claim only narrows, and a dropped one leaves a name unclaimed, so no limit stops a replayed claim.
+func aboveClaimLimit(repo string, claims []q.ListRepositoryClaimsRow) string {
+	manual := len(manualPatternsOf(claims))
+	n, limit, kind := manual, MaxClaims, "manual"
+	if n <= limit {
+		n, limit, kind = len(claims)-manual, MaxAutoClaims, "automatic"
+	}
+	if n <= limit {
+		return ""
+	}
+	return fmt.Sprintf("%s holds %d %s claims, above the limit of %d: remove claims that are no longer needed", repo, n, kind, limit)
 }
 
 // foldClaims folds the patterns of the added claims with the format's name rule, as an API write stores them, and says why
@@ -895,16 +908,18 @@ func (c *claimReplay) one(pattern, scope string) error {
 	return c.checkOverlap(pattern, scope)
 }
 
-// auto creates the claim of a first publish unless a claim in effect together with it covers the name.
+// auto creates the claim of a first publish unless a claim in effect together with it covers the name: a manual one of the
+// repository (one found no claim of the pattern itself), or one of another repository.
 func (c *claimReplay) auto(pattern string) error {
 	r := c.r
-	if ownClaimCovers(pattern, patternsOf(c.existing)) {
+	if ownClaimCovers(pattern, manualPatternsOf(c.existing)) {
 		return nil
 	}
-	if err := c.loadOthers(); err != nil {
+	others, err := r.qs.ListOtherClaims(r.ctx, q.ListOtherClaimsParams{RepoID: r.id, Format: r.format, AutoPattern: pattern})
+	if err != nil {
 		return err
 	}
-	if otherClaimCovers(pattern, c.others) {
+	if otherClaimCovers(pattern, others) {
 		return nil // as a first publish: another claim covers the name
 	}
 	n, err := r.qs.InsertAutoClaim(r.ctx, q.InsertAutoClaimParams{RepoID: r.id, Pattern: pattern})

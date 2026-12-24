@@ -875,8 +875,8 @@ type AutoClaimResult struct {
 	// the format has no claims), "covered" (a claim of the repository already
 	// covers the name), "skipped" (another repository's claim is in effect in a
 	// virtual repository that contains this one; the audit event of the deploy
-	// records autoClaim: skipped) or "limit" (the repository holds MaxClaims
-	// claims). Empty when Created.
+	// records autoClaim: skipped) or "limit" (the repository holds MaxAutoClaims
+	// automatic claims). Empty when Created.
 	Reason string
 }
 
@@ -903,10 +903,10 @@ const (
 // writes before the change log (Q-REPO-624). First publishes into one repository
 // therefore wait for each other for that raise and the commit only, and not at
 // all for each other's checks. A claim that committed in between and changes the
-// decision (a sibling member claimed the name, the repository reached MaxClaims,
+// decision (a sibling member claimed the name, the repository reached MaxAutoClaims,
 // a manual claim covers the name) runs the transaction again, and the next
 // attempt decides on it: two first publishes of one name into two members of a
-// virtual repository insert one claim, and a repository does not pass MaxClaims.
+// virtual repository insert one claim, and a repository does not pass MaxAutoClaims.
 // A rolled-back publish leaves no claim.
 //
 // A name whose exact claim no pattern holds is refused before any statement, also with local.autoClaim off (claimable).
@@ -941,13 +941,14 @@ func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, 
 	if err != nil {
 		return AutoClaimResult{}, err
 	}
-	st, err := qs.AutoClaimState(ctx, local.rid)
+	st, err := qs.AutoClaimState(ctx, q.AutoClaimStateParams{RepoID: local.rid, Pattern: exactClaim(norm)})
 	if err != nil {
 		return AutoClaimResult{}, err
 	}
 	// The claims this transaction decided to create in the repository already count as the repository's own.
 	pending, _ := tx.Value(pendingAutoClaimsKey{local.rid}).([]string)
-	st.Patterns = append(slices.Clip(st.Patterns), pending...)
+	st.Held = st.Held || slices.Contains(pending, exactClaim(norm))
+	st.AutoClaims += int64(len(pending))
 	res, err := decideAutoClaim(ctx, qs, local, norm, st)
 	if err != nil {
 		return res, err
@@ -1108,7 +1109,7 @@ func PendingAutoClaims(tx meta.Tx, repoID int64) []string {
 // decideAutoClaim is the decision of an auto claim on the claims of st and, for a member of a virtual repository, on the
 // claims of the other repositories as they are committed now.
 func decideAutoClaim(ctx context.Context, qs *q.Queries, local Repository, norm string, st q.AutoClaimStateRow) (AutoClaimResult, error) {
-	if ownClaimCovers(norm, st.Patterns) {
+	if ownStateCovers(norm, st) {
 		return AutoClaimResult{Reason: AutoClaimCovered}, nil
 	}
 	// A claim of another repository is in effect together with this one's only through a virtual repository that contains
@@ -1122,10 +1123,16 @@ func decideAutoClaim(ctx context.Context, qs *q.Queries, local Repository, norm 
 			return AutoClaimResult{Reason: AutoClaimSkipped}, nil
 		}
 	}
-	if len(st.Patterns) >= MaxClaims {
+	if st.AutoClaims >= MaxAutoClaims {
 		return AutoClaimResult{Reason: AutoClaimLimit}, nil
 	}
 	return AutoClaimResult{Created: true, Pattern: exactClaim(norm)}, nil
+}
+
+// ownStateCovers reports whether a claim of the repository covers the name: its exact claim, which every automatic one is, or a manual
+// one.
+func ownStateCovers(norm string, st q.AutoClaimStateRow) bool {
+	return st.Held || ownClaimCovers(norm, st.Manual)
 }
 
 // exactClaim is the pattern of the exact claim of a normalized name.
@@ -1181,11 +1188,11 @@ func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Reposit
 		return err
 	}
 	if held.ClaimsVersion != chk.version {
-		own, err := qs.ListRepositoryClaims(ctx, local.rid)
+		own, err := qs.AutoClaimState(ctx, q.AutoClaimStateParams{RepoID: local.rid, Pattern: exactClaim(norm)})
 		if err != nil {
 			return err
 		}
-		if ownClaimCovers(norm, patternsOf(own)) || len(own) >= MaxClaims {
+		if ownStateCovers(norm, own) || own.AutoClaims >= MaxAutoClaims {
 			return errClaimsChanged()
 		}
 	}
@@ -1197,7 +1204,7 @@ func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Reposit
 	if n == 0 { // a claim of the pattern that no read above saw, or one an open first publish of the name inserted and committed
 		return errClaimsChanged()
 	}
-	rt.raiseAutoClaims(tx, local, by).add(pattern, held.ClaimsVersion, held.Claims+1)
+	rt.raiseAutoClaims(tx, local, by).add(pattern, held.ClaimsVersion, held.AutoClaims+1)
 	return nil
 }
 
@@ -1206,7 +1213,7 @@ func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Reposit
 type autoClaimRaisesKey struct{ rid int64 }
 
 // autoClaimRaises are the auto claims a transaction inserted into one repository, in the order of its steps: the version the first
-// step read, the most claims a step counted after its insert, and the patterns. They live in the attempt's value slot and in the
+// step read, the most automatic claims a step counted after its insert, and the patterns. They live in the attempt's value slot and in the
 // closure of the raise, so a retried attempt starts empty; only the pre-commit steps write them, after the body and its savepoints.
 type autoClaimRaises struct {
 	version  int64
@@ -1214,7 +1221,7 @@ type autoClaimRaises struct {
 	patterns []string
 }
 
-// add records an inserted auto claim with the claims version and the number of claims its step read.
+// add records an inserted auto claim with the claims version and the number of automatic claims its step read.
 func (r *autoClaimRaises) add(pattern string, version, claims int64) {
 	if len(r.patterns) == 0 {
 		r.version = version
@@ -1241,7 +1248,7 @@ func (rt *Routing) raiseAutoClaims(tx meta.Tx, local Repository, by Caller) *aut
 // writes each claim's audit event with its version and its note (R-REPO-023, Q-REPO-624). The steps that inserted the claims shared
 // the configuration lock of the claims until the commit, so no write of manual claims committed since; a raise between the first
 // step's read and this one is another first publish's, which added one claim each. When the claims they and this transaction added
-// may pass MaxClaims, the claims are counted: a count above it runs the publish again (meta.ErrConcurrentChange), and the next
+// may pass MaxAutoClaims, the automatic claims are counted: a count above it runs the publish again (meta.ErrConcurrentChange), and the next
 // attempt decides on the limit, as two first publishes of different names into a repository one claim below the limit decide one
 // after the other.
 func (rt *Routing) raiseAtCommit(ctx context.Context, tx meta.Tx, local Repository, by Caller, r *autoClaimRaises) error {
@@ -1257,12 +1264,12 @@ func (rt *Routing) raiseAtCommit(ctx context.Context, tx meta.Tx, local Reposito
 	if err != nil {
 		return err
 	}
-	if others := version - r.version - k; others > 0 && r.claims+others > MaxClaims {
-		n, err := qs.CountRepositoryClaims(ctx, local.rid)
+	if others := version - r.version - k; others > 0 && r.claims+others > MaxAutoClaims {
+		n, err := qs.CountAutoClaims(ctx, local.rid)
 		if err != nil {
 			return err
 		}
-		if n > MaxClaims {
+		if n > MaxAutoClaims {
 			return errClaimsChanged()
 		}
 	}
@@ -1368,7 +1375,7 @@ func confirmChecks(ctx context.Context, tx meta.Tx, local Repository, ec *exposu
 	committed := &committedExposure{
 		qs: qs, local: local.rid, own: held.ConfigVersion, memberships: memberships, owners: claimOwners(bases...),
 	}
-	var own []string
+	var own *patSet[struct{}]
 	for _, c := range ec.checks {
 		ok, err := committed.confirms(ctx, c.basis)
 		if err != nil {
@@ -1378,13 +1385,18 @@ func confirmChecks(ctx context.Context, tx meta.Tx, local Repository, ec *exposu
 			continue
 		}
 		if own == nil {
-			rows, err := qs.ListRepositoryClaims(ctx, local.rid)
+			rows, err := qs.ListRepositoryClaims(ctx, q.ListRepositoryClaimsParams{RepoID: local.rid, IncludeAuto: true})
 			if err != nil {
 				return err
 			}
-			own = append(patternsOf(rows), pending...)
+			own = &patSet[struct{}]{}
+			for _, pattern := range append(patternsOf(rows), pending...) {
+				if p, err := ParseClaimPattern(pattern); err == nil {
+					own.add(p, struct{}{})
+				}
+			}
 		}
-		if !ownClaimCovers(c.norm, own) {
+		if len(own.matches(c.norm)) == 0 {
 			return errExposureChanged()
 		}
 	}
@@ -1401,10 +1413,10 @@ func errExposureChanged() error {
 		errs.WithRetryAfter(time.Second))
 }
 
-// otherClaimCoversNow reads the claims of the other repositories of the format as they are committed and reports whether
-// one that is in effect together with the repository covers the name.
+// otherClaimCoversNow reads the claims of the other repositories of the format that can cover the name, their manual ones and its
+// exact one, as they are committed and reports whether one that is in effect together with the repository covers it.
 func otherClaimCoversNow(ctx context.Context, qs *q.Queries, local Repository, norm string) (bool, error) {
-	others, err := qs.ListOtherClaims(ctx, q.ListOtherClaimsParams{RepoID: local.rid, Format: local.Format})
+	others, err := qs.ListOtherClaims(ctx, q.ListOtherClaimsParams{RepoID: local.rid, Format: local.Format, AutoPattern: exactClaim(norm)})
 	if err != nil {
 		return false, err
 	}
@@ -1419,8 +1431,8 @@ func errClaimsChanged() error {
 		errs.WithRetryAfter(time.Second), errs.WithCause(meta.ErrConcurrentChange))
 }
 
-// ownClaimCovers reports whether a claim of the repository itself covers the name: the first of the two checks of the auto
-// claim of a first publish (R-REPO-023).
+// ownClaimCovers reports whether one of the patterns covers the name: the manual claims of the repository, for the first of the two
+// checks of the auto claim of a first publish (R-REPO-023).
 func ownClaimCovers(norm string, patterns []string) bool {
 	for _, pattern := range patterns {
 		if p, err := ParseClaimPattern(pattern); err == nil && p.Match(norm) {
@@ -1428,6 +1440,17 @@ func ownClaimCovers(norm string, patterns []string) bool {
 		}
 	}
 	return false
+}
+
+// manualPatternsOf is the patterns of the manual claims among claim rows.
+func manualPatternsOf(rows []q.ListRepositoryClaimsRow) []string {
+	var out []string
+	for _, r := range rows {
+		if r.Source == SourceManual {
+			out = append(out, r.Pattern)
+		}
+	}
+	return out
 }
 
 // patternsOf is the patterns of claim rows.

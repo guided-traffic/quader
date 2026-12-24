@@ -179,7 +179,7 @@ func (r *replica) putClaims(key, token string, claims ...repository.ClaimEntry) 
 
 func (r *replica) claimPatterns(key string) []string {
 	r.t.Helper()
-	set, err := r.svc.Claims(context.Background(), qr(key))
+	set, err := r.svc.Claims(context.Background(), qr(key), true)
 	if err != nil {
 		r.t.Fatal(err)
 	}

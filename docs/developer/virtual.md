@@ -216,7 +216,7 @@ never to refuse a publish; its result is for the deploy's audit event. The spec 
 | `disabled` | `local.autoClaim` is false, or the format has no claims | `autoClaim: off` |
 | `covered` | a claim of the repository, of either scope, already covers the name (also a concurrent first publish that inserted it) | none |
 | `skipped` | a claim of another repository is in effect in a virtual repository that contains this one: a `members` claim of a repository that shares a virtual repository with it, or a `global` claim while it is a member of any virtual repository | `autoClaim: skipped` |
-| `limit` | the repository holds 1000 claims | `autoClaim: limit` |
+| `limit` | the repository holds `MaxAutoClaims` (10,000) automatic claims; the manual ones count apart (`MaxClaims`, 1,000; Q-REPO-747) | `autoClaim: limit` |
 
 The decision reads the committed claims in `tx` with no lock (`AutoClaimState`, and for a virtual member the other repositories'
 claims); a claim the transaction decided earlier counts as the repository's own. A `Created` claim is written by a pre-commit step
@@ -230,9 +230,9 @@ the first publishes into one repository share every lock of the step and wait fo
 
 | Step | Where | Lock | Reads |
 |---|---|---|---|
-| decide | the publish's body (`AutoClaim`) | none | `AutoClaimState`: `claims_version`, membership, own patterns; `ListOtherClaims` for a member |
-| check | pre-commit, stage of the work (`writeAutoClaim`) | `lockFirstPublish`: `(4, 5)` shared, then the repository locks (category 5) of the repository and of the virtual repositories above it (`VirtualsAbove`) shared, those of the format above a repository the transaction writes an auto claim into exclusively, read again until a read finds none it does not hold; then the repository row `FOR KEY SHARE` (`HoldRepositoryForPublish`, with `claims_version` and the count of the claims) | `checked` confirmed (see below), then (`checkOthersUnderLocks`) a new member runs again and, for a member, the other claims; the own claims when `claims_version` is not the one the decision read; `InsertAutoClaim` |
-| raise | pre-commit, stage of the repository's rows (`raiseAtCommit`, once per transaction and repository) | the repository row `FOR NO KEY UPDATE` by `RaiseClaimsVersion` (by the number of claims), to the commit | the count of the claims when other first publishes raised the version since and the limit could be passed; `recordClaims` per claim (audit with its version, journal, `claims` note) |
+| decide | the publish's body (`AutoClaim`) | none | `AutoClaimState`: `claims_version`, membership, the manual patterns, whether the exact claim of the name exists, the number of automatic claims; for a member `ListOtherClaims` with the exact claim as `auto_pattern`, which leaves out every other automatic claim |
+| check | pre-commit, stage of the work (`writeAutoClaim`) | `lockFirstPublish`: `(4, 5)` shared, then the repository locks (category 5) of the repository and of the virtual repositories above it (`VirtualsAbove`) shared, those of the format above a repository the transaction writes an auto claim into exclusively, read again until a read finds none it does not hold; then the repository row `FOR KEY SHARE` (`HoldRepositoryForPublish`, with `claims_version` and the count of the automatic claims) | `checked` confirmed (see below), then (`checkOthersUnderLocks`) a new member runs again and, for a member, the other claims; `AutoClaimState` when `claims_version` is not the one the decision read; `InsertAutoClaim` |
+| raise | pre-commit, stage of the repository's rows (`raiseAtCommit`, once per transaction and repository) | the repository row `FOR NO KEY UPDATE` by `RaiseClaimsVersion` (by the number of claims), to the commit | the count of the automatic claims (`CountAutoClaims`) when other first publishes raised the version since and the limit could be passed; `recordClaims` per claim (audit with its version, journal, `claims` note) |
 | confirm | pre-commit, stage of the work (`confirmExposure`), when nothing is written (`disabled`, `covered`, `skipped`, `limit`), once per transaction and repository | `lockFirstPublish`, then the row `FOR KEY SHARE` (`HoldRepositoryForPublish`) | every `checked` of the transaction confirmed; where one does not hold, the own claims (`ListRepositoryClaims`), which approve a name they cover |
 
 A check that fails returns `meta.ErrConcurrentChange` and `meta.InTx` runs the publish again, which then decides `covered`,
@@ -268,8 +268,8 @@ R-NPM-033 withhold every name any claim or pin rule covers).
 
 | Operation | Declaration | Behavior |
 |---|---|---|
-| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `read` on the repository | the claims sorted by pattern (byte order), `ETag: "<claims_version>"`, `304` on `If-None-Match`; a repository that cannot hold claims answers an empty list. `readsReservationOwners` decides whether a reservation carries its owners; without them they are `null` and the tag is `"<claims_version>-reader"` (Q-API-629) |
-| `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `manage` on the repository, `x-quader-if-match: required` | replaces the manual set; `removeAuto` lists automatic claims to drop; 428 without `If-Match` (the shared step), 412 with `currentEtag` when stale |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `read` on the repository | the manual claims sorted by pattern (byte order) and `auto` with `count` and `limit`, `ETag: "<claims_version>"`, `304` on `If-None-Match`; `include=auto` lists the automatic claims among them, with the tag `"<claims_version>-auto"` (`claimsView`); a repository that cannot hold claims answers an empty list. `readsReservationOwners` decides whether a reservation carries its owners; without them they are `null` and the tag is `"<claims_version>-reader"` or `-reader-auto` (Q-API-629) |
+| `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `manage` on the repository, `x-quader-if-match: required` | replaces the manual set; `removeAuto` lists automatic claims to drop; 428 without `If-Match` (the shared step), 412 with `currentEtag` when stale; the tag of either form with the owners is taken (`claimsPrecondition`) |
 
 `Service.PutClaims(ctx, caller, key, pre, in, guard)` runs in one transaction under `(4, 5)` and the row `FOR NO KEY UPDATE`
 (`LockRepositoryForClaims`, which a publish's key share does not hold back): compare `claims_version`, validate
@@ -296,8 +296,8 @@ added claim without a creator and bumps `claims_version`. An auto claim follows 
 in effect covers the name; a manual claim that overlaps one in effect together with it (the condition of `claim_overlaps`) is
 created and its repository disabled. The replay of a member removal disables the virtual repository when the removed local member
 holds a `members` claim and any other member stays (`replayer.membersRemoved`, `JournalMembersClaimHolders`); a pin rule is added
-only where no claim in effect and no other restored rule overlaps its pattern (`pinOverlaps`). The limit of 1000 claims does not stop a replayed claim (a dropped claim leaves a name unclaimed); the replay prints a warning for a
-repository that ends above it. An auto claim must be one exact name of scope `members`, and an entry without `added` is skipped.
+only where no claim in effect and no other restored rule overlaps its pattern (`pinOverlaps`). The limits do not stop a replayed claim (a dropped claim leaves a name unclaimed); the replay prints a warning for a
+repository that ends above the limit of one kind (`aboveClaimLimit`). An auto claim must be one exact name of scope `members`, and an entry without `added` is skipped.
 
 ## Patterns
 
@@ -327,6 +327,18 @@ flowchart LR
 
 A name of 1,022 bytes under 1,000 nested prefixes takes 0.10 ms, one that matches none of 1,000 lengths 0.02 ms (measured once on
 2026-12-24, `darwin/arm64`).
+
+Every change of a claim makes each replica load the index again (`ListNamespaceClaims`, `buildClaimIndex`), which `MaxAutoClaims` follows
+from: one full repository stays in the low tens of milliseconds (medians, measured once on 2026-12-24 on a loaded `darwin/arm64` host,
+names of about 40 bytes).
+
+| Automatic claims in the installation | Read | Built | Together |
+|---|---|---|---|
+| 10,000, one full repository | 14 ms | 14 ms | 27 ms |
+| 100,000, ten full repositories | 88 to 188 ms | 137 ms | 0.25 to 0.3 s |
+
+`AutoClaimState` of a repository with 10,000 automatic claims takes 3 ms, `ListOtherClaims` for one name 4 ms beside 10,000 and 12 ms
+beside 100,000 claims of other repositories.
 
 ## Deleting a repository
 

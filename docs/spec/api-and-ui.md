@@ -8934,7 +8934,10 @@ The settings page follows the style guide's settings pages: one column of at mos
   whose help sign says "Only these may publish a new name under the pattern; names that already have owners keep them." A stored
   reservation whose last owner was deleted says "No owner is left: only those who manage the repository publish a new name under it."
   with **Lift the reservation**, and is written back with `[]` until lifted (Q-AUTHZ-344). **Remove** per row, **Add a name**, one line
-  "N names were claimed by their first publish." when automatic claims exist, and with none "No name or prefix is claimed by hand yet." Where package ownership is off the section says "A reservation needs package ownership; it is off here." and offers **Reserved
+  "N names were claimed by their first publish." when automatic claims exist, and with none "No name or prefix is claimed by hand yet."
+  At the most automatic claims a repository takes, a warning stands in the place of that line: "The first publish of a new name no longer
+  claims it: this repository already holds 10,000 such names, the most it takes. A prefix claimed by hand, such as `@acme/*`, protects
+  every name under it." ([Q-REPO-747](repositories-and-proxy.md#q-repo-747--automatic-claims-have-a-bound-of-their-own-and-reaching-it-is-shown-where-claims-are-edited)). Where package ownership is off the section says "A reservation needs package ownership; it is off here." and offers **Reserved
   for** only on a row that holds a reservation, in the settings and in a Maintainer's reduced view alike, which carries `packageOwnership`
   ([Q-API-572](#q-api-572--the-reduced-view-of-a-local-repository-says-whether-package-ownership-is-on)). A caller without `repositories:write-config` while a claim of scope `global` is stored
   reads "A claim here applies in every virtual repository, so only an administrator changes the names of this repository." and no field
@@ -40262,7 +40265,7 @@ default, details on demand"; it stands until the owner objects. R-UI-087.
 | A stored `global` claim and a Maintainer | Every write keeps it, which needs `repositories:write-config`: the section says so once and is read-only, rather than offering a save the server refuses |
 | A reservation with no owner left | Kept closed (`[]`) until **Lift the reservation**: the empty field alone would otherwise write `null` and reopen the prefix by a save of another row |
 | Package ownership off | A sentence, and **Reserved for** only on rows that hold a reservation: a new one is refused there |
-| The automatic claims | One line with their number; they are not edited here (`removeAuto` stays an API matter) |
+| The automatic claims | One line with their number, from the read's `auto.count`; at their limit a warning in its place that says what still protects a new name (Q-REPO-747). They are not listed or edited here (`?include=auto` and `removeAuto` stay an API matter) |
 | A 412 | The claims are read again; where the manual claims are those the person began with, a publish's automatic claim moved the tag and the write goes again; otherwise the conflict dialog lists both sets |
 | A refused owner | The screen's sentence per rule (`outside_project`, `unknown`, `not_applicable` …) at its row, and in the summary |
 

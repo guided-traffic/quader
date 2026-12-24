@@ -5602,3 +5602,14 @@ Q-MAL-179). Measured on the development machine (`darwin/arm64`) [V].
 | Web unit | one case each of `malware-finds`, `signature-gate`, `repository-signature-gate`, `signature-settings` | 0.2 s together | one release each | 0.2 s in the job `web` |
 
 With 25 formats nothing grows: a release and a key have one representation for every format.
+
+## 230. What the bounds of the claims add (SRL-AUTOCLAIM-1, 2026-12-24)
+
+Manual and automatic claims are counted apart (repositories-and-proxy.md Q-REPO-747). Measured on the development machine
+(`darwin/arm64`) [V]; no case is per format.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_023_AFirstPublishDecidesOnTheManualClaimsItsExactClaimAndACount`, `TestR_REPO_023_AutomaticClaimsTakeNoPlaceOfAManualOne`, `TestR_REPO_023_OverlappingClaimsAreThoseThatShareAName`, `TestR_REPO_061_AReplayNotesEachKindOfClaimAboveItsOwnLimit` | under 0.01 s each | names in memory | none measurable |
+| Integration, `repository` | two new cases (1,000 manual claims beside a new name; the read's count, its two forms and their tags), the three cases at the limit now with 10,000 rows of `generate_series` | 0.05 s and 0.03 s; 0.14 to 0.17 s each | rows of under 50 bytes, no payload | about 0.5 s in the job `integration` |
+| Web unit, `repository-names.spec.ts`, `repository-names.states.spec.ts` | the warning at the limit and none below; one state | 0.25 s | a fake answer | about 0.3 s in the jobs of the web |

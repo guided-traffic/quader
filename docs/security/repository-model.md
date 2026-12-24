@@ -107,7 +107,9 @@ therefore which source a client's `npm install` trusts. It has four properties t
   name by omission (Q-REPO-105). The check runs inside the write transaction, after the revision compare, and a refusal changes
   nothing ([claims.go](../../internal/repository/claims.go) `PutClaims`, [claims_api.go](../../internal/api/v1/claims_api.go)).
 - **Every name a local repository takes can be claimed.** A first publish claims its name whatever its length (Q-REPO-746), so no long
-  private name is left open to a public package of the same name; only a repository at its 1000 claims goes on without (Q-REPO-106).
+  private name is left open to a public package of the same name; only a repository at its 10,000 automatic claims goes on without
+  ([H-5045](#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed)). A claim by hand has a bound of its own, 1,000, so the remedy
+  is never refused for the number of automatic ones (Q-REPO-747).
 - **An automatic claim cannot take a name.** The exact claim of a first publish is skipped when another repository's claim is in
   effect in a virtual repository that contains the publisher, and the deploy records `autoClaim: skipped`; the claim of a repository
   being deleted keeps no name, as its delete asked for the names it leaves (Q-REPO-530); taking a name over is
@@ -313,6 +315,22 @@ index skips it and logs `a stored claim does not parse and protects nothing` at 
 as unclaimed (tier order, then the remote members) until the row is fixed. The pattern of a repository document that does not compile,
 by contrast, disables the repository. What makes it real: a restore from a dump that was edited by hand. The remedy is to
 read the log line after a restore and to replace the claim through the API.
+
+### H-5045 · A name first published at the bound of the automatic claims is not claimed
+
+Component: the auto claim of a first publish ([routing.go](../../internal/repository/routing.go) `decideAutoClaim`, Q-REPO-747). Subject:
+the names first published into a local repository that already holds 10,000 automatic claims, where no manual claim covers them. Live, and
+rare: it needs more than 10,000 names in one repository. Such a publish goes on without a claim, and a virtual repository that also lists a
+remote member then offers a public package of that name beside the private one, once somebody registers it.
+
+| What holds | What does not |
+|---|---|
+| The shadowing check asks the remotes at the first publish (R-REPO-048) | It is not asked again for a public package registered later |
+| The names claimed before the bound, and every name under a manual claim | A new name outside both |
+| The deploy's audit event says `autoClaim: limit`, the section **Names** warns a manager | The publisher is not told |
+
+What closes it: a manual claim of the names' prefix, or a pin rule in the virtual repository. Names without a common prefix need a claim
+each, up to 1,000.
 
 ### H-3555 · A batch holds the locks of its entries until its last entry
 

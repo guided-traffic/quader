@@ -194,7 +194,7 @@ func (s *Service) deleteBaseline(ctx context.Context, qs *q.Queries, c Caller, r
 	if c.product.on || Class(row.Class) != Local {
 		return nil, shadowScope{}, nil
 	}
-	existing, err := qs.ListRepositoryClaims(ctx, row.ID)
+	existing, err := qs.ListRepositoryClaims(ctx, q.ListRepositoryClaimsParams{RepoID: row.ID, IncludeAuto: true})
 	if err != nil || len(existing) == 0 {
 		return nil, shadowScope{}, err
 	}

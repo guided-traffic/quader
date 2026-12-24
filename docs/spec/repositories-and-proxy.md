@@ -997,8 +997,8 @@ format without claims is `subject unknown`), for each added claim:
   `claim_overlaps`), the claim is created and the claiming repository is disabled, because the claim could take names from the
   other repository (Q-REPO-250).
 
-The limit of 1000 claims does not stop a replayed claim: a claim only narrows, and a dropped one leaves a name unclaimed. A
-repository that ends above the limit is listed in the replay output as a warning.
+The limits of the claims do not stop a replayed claim: a claim only narrows, and a dropped one leaves a name unclaimed. A
+repository that ends above the limit of its manual or of its automatic claims is listed in the replay output as a warning.
 
 An entry without its `added` member is skipped as malformed. A created claim has no creator, `claims_version` rises,
 and the change area `claims` is told. The outcome is `suspended` when the repository was disabled, `applied` when a claim was
@@ -1648,8 +1648,10 @@ patterns.
   deploy of a package name that no claim of that repository covers creates an exact claim with
   scope `members` in the same transaction. Claims are not removed when packages are deleted: the
   deleted case is exactly when protection matters. Patterns are stored in the folded form of the format's name rule.
-  A repository holds at most 1000 claims; an auto claim that would exceed the limit is not created, the deploy
-  proceeds and its audit event records `autoClaim: limit` ([Q-REPO-106](#q-repo-106--claim-and-pin-rule-patterns-are-stored-folded-a-manual-claim-replaces-an-automatic-one-and-the-limit-spares-the-deploy)).
+  A repository holds at most 1,000 manual and, counted apart, 10,000 automatic claims, and a manual claim is never refused for the
+  number of automatic ones. At the automatic limit the claim is not created, the deploy proceeds, its audit event records
+  `autoClaim: limit`, and the section **Names** says so and what protects the names
+  ([Q-REPO-747](#q-repo-747--automatic-claims-have-a-bound-of-their-own-and-reaching-it-is-shown-where-claims-are-edited)).
   A name's length never skips its claim: no format's name is longer than a pattern may be, and a publish of one that were is refused
   with that reason ([Q-REPO-746](#q-repo-746--every-name-a-local-repository-takes-fits-a-claim-whose-pattern-has-up-to-1024-bytes)).
 - An auto claim MUST NOT take a name from another repository. When a claim of another repository
@@ -1667,18 +1669,20 @@ patterns.
   publish during the deletion job claims the name as if the row were gone. Taking a name over on purpose is a manual claim, which
   needs `manage` and is reported as `claim_overlaps`. A manual claim of a pattern that an automatic claim of the same
   repository holds turns that claim into a manual one.
-- The decision of an auto claim is made on the committed claims, with no lock, and checked again when the publish commits.
+- The decision of an auto claim is made on the committed claims, with no lock, and checked again when the publish commits. An
+  automatic claim is one exact name, so the decision reads the manual patterns, the exact claim of the name and the number of
+  automatic claims, never their list.
   In the publish's pre-commit step the claim takes the configuration lock of the auto claims (`(4, 5)`, R-ARCH-017) shared,
   the repository locks (category 5) of the repository shared and of the virtual repositories of its format above it
   exclusively, and the repository's row `FOR KEY SHARE`; under them it reads again what a commit changed since the decision,
   the repository's membership included, and inserts the claim. The repository's `claims_version` is raised after that, in the stage of the pre-commit step that takes
-  the rows every write into the repository takes, last before the change log; there the claims are counted again when other
+  the rows every write into the repository takes, last before the change log; there the automatic claims are counted again when other
   first publishes raised the version since the step read it and the limit could be passed. A decision that such a commit
   overtook runs the publish's transaction again, and the new run decides on the new claims (R-ARCH-019). Two first publishes of
   one name into two members of one virtual repository therefore create one claim (the second records `autoClaim: skipped`), a
   repository that joins a virtual repository before the publish commits records `skipped` for a name another member claims
   there (a virtual repository with a remote member refuses the publish instead, R-REPO-048), and two first publishes into one
-  repository cannot pass the limit of 1000
+  repository cannot pass the automatic limit
   ([Q-REPO-285](#q-repo-285--the-decision-of-an-auto-claim-takes-the-auto-claim-configuration-lock-for-a-virtual-member-and-the-row-of-the-repository)).
   The locks are held from the pre-commit step to the commit, never across the rest of the publish; first publishes of
   different names into one repository share all of them, except the locks of the virtual repositories above it that an auto
@@ -1830,8 +1834,8 @@ API:
 
 | Method and path | Body / response | Permission |
 |---|---|---|
-| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | 200 `{"claims": [{"pattern": "@acme/*", "source": "manual", "scope": "global", "createdAt": …, "reservation": {"owners": [{"owner": "group:team-web", "display": "team-web", "addedAt": …, "addedBy": "user:lead-web"}]}}]}`, `reservation` `null` for a claim without one; `ETag: "<claims_version>"`. A caller who neither manages the repository nor reads its configuration gets `"reservation": {"owners": null}` and `ETag: "<claims_version>-reader"` ([Q-API-629](#q-api-629--for-whom-a-prefix-is-reserved-is-configuration)) | `read` on the repository |
-| `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `{"claims": [{"pattern": "@acme/*", "scope": "global", "reservation": {"owners": ["group:team-web"]}}]}`; `scope` defaults to `members`, `reservation` to none; replaces the manual claims and their reservations; auto claims stay unless listed under `"removeAuto"`; `If-Match: "<claims_version>"` required → 200 with the new `ETag`; 412 `precondition_failed` when stale; 428 `precondition_required` without it | `manage` on the repository for `members` claims; `repositories:write-config` when the request adds, keeps, narrows or removes a `global` claim; through a session, recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) |
+| `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | 200 `{"claims": [{"pattern": "@acme/*", "source": "manual", "scope": "global", "createdAt": …, "reservation": {"owners": [{"owner": "group:team-web", "display": "team-web", "addedAt": …, "addedBy": "user:lead-web"}]}}], "auto": {"count": 214, "limit": 10000}}`: the manual claims, and how many automatic ones there are; `reservation` `null` for a claim without one; `ETag: "<claims_version>"`. `?include=auto` lists the automatic claims too, `ETag: "<claims_version>-auto"` ([Q-REPO-747](#q-repo-747--automatic-claims-have-a-bound-of-their-own-and-reaching-it-is-shown-where-claims-are-edited)). A caller who neither manages the repository nor reads its configuration gets `"reservation": {"owners": null}` and `ETag: "<claims_version>-reader"`, with `?include=auto` `"<claims_version>-reader-auto"` ([Q-API-629](#q-api-629--for-whom-a-prefix-is-reserved-is-configuration)) | `read` on the repository |
+| `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `{"claims": [{"pattern": "@acme/*", "scope": "global", "reservation": {"owners": ["group:team-web"]}}]}`; `scope` defaults to `members`, `reservation` to none; replaces the manual claims and their reservations; auto claims stay unless listed under `"removeAuto"`; `If-Match: "<claims_version>"` (or the tag of `?include=auto`) required → 200 with the manual claims, `auto` and the new `ETag`; 412 `precondition_failed` when stale; 428 `precondition_required` without it | `manage` on the repository for `members` claims; `repositories:write-config` when the request adds, keeps, narrows or removes a `global` claim; through a session, recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) |
 | `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}` | `{"virtual": {"pinning": {"rules": [...]}}}` with `If-Match: "<config_version>"` (R-REPO-011) | as update |
 
 - The claims of a repository are one revisioned resource: `claims_version` increases with every
@@ -1852,8 +1856,8 @@ proxy:
     remote_refusal: true  # default (proposed), Q-REPO-4
 ```
 
-Limits: at most 1000 claims per repository and 200 pin rules per virtual repository; patterns at
-most 1,024 bytes (Q-REPO-746); at most 100 owners per reservation.
+Limits: at most 1,000 manual and 10,000 automatic claims per repository (Q-REPO-747) and 200 pin rules per virtual repository;
+patterns at most 1,024 bytes (Q-REPO-746); at most 100 owners per reservation.
 
 Acceptance criteria (counting stub upstream behind `npm-remote` and `nuget-remote`):
 
@@ -1882,7 +1886,7 @@ Acceptance criteria (counting stub upstream behind `npm-remote` and `nuget-remot
   `@partner/sdk` from that remote even though `npm-local` claims `@partner/*`.
 - `npm-team-a` (manual claim `@acme/*`, scope `members`) and `npm-team-b` are both members of
   `npm-all`. A holder of `deploy` on `npm-team-b` publishes `@acme/util@9.9.9` there: the publish
-  succeeds, `GET …/repositories/npm-team-b/claims` lists no claim for `@acme/util`, and `npm view
+  succeeds, `GET …/repositories/npm-team-b/claims?include=auto` lists no claim for `@acme/util`, and `npm view
   @acme/util versions --registry …/api/npm/web/npm-all/` lists only the versions in `npm-team-a`.
 - `npm-local` reserves `@acme/*` for `group:team-web`: `GET …/claims` lists its owner to a holder of `manage` or
   `repositories:read-config` and answers `owners: null` to a caller with `read` alone; a member of
@@ -8070,22 +8074,22 @@ Context: R-REPO-023 asks for `repositories:write-config` "when the request adds 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-REPO-023 leaves four details open. (1) A NuGet claim `Acme.*` and `acme.*` are one pattern for the matcher; the table key is the string. (2) A manual claim for a pattern that an automatic claim of the repository already holds hits the primary key `(repo_id, pattern)`. (3) The limit of 1000 claims per repository includes automatic claims, one per name, so a repository of 1,500 unscoped packages reaches it. (4) R-REPO-013 says the delete job removes claims in batches and notifies each batch; a batch-wise removal ends the protection of the names before the repository is gone.
+Context: R-REPO-023 leaves four details open. (1) A NuGet claim `Acme.*` and `acme.*` are one pattern for the matcher; the table key is the string. (2) A manual claim for a pattern that an automatic claim of the repository already holds hits the primary key `(repo_id, pattern)`. (3) A repository's automatic claims, one per name, have a limit (10,000, counted apart from the 1,000 manual ones since Q-REPO-747), and a repository of more unscoped packages reaches it. (4) R-REPO-013 says the delete job removes claims in batches and notifies each batch; a batch-wise removal ends the protection of the names before the repository is gone.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Folded storage; manual replaces automatic; at the limit the auto claim is skipped and the deploy goes on; claims go with the row | Patterns are stored in the format's folded form; a listed pattern of an auto claim becomes manual (the creator and time are the writer's); an auto claim at the limit is not created and the deploy's audit event records `autoClaim: limit`; the claims cascade with the repository row and the row's transaction notifies `claims` | One pattern, one row; a person's decision wins; no publish fails for a limit; names stay protected until the repository is gone | An auto claim is missing at the limit (the name is then protected only by the local tier); the displayed pattern is the folded form |
+| (a) Folded storage; manual replaces automatic; at the limit the auto claim is skipped and the deploy goes on; claims go with the row | Patterns are stored in the format's folded form; a listed pattern of an auto claim becomes manual (the creator and time are the writer's); an auto claim at the limit is not created and the deploy's audit event records `autoClaim: limit`; the claims cascade with the repository row and the row's transaction notifies `claims` | One pattern, one row; a person's decision wins; no publish fails for a limit; names stay protected until the repository is gone | An auto claim is missing at the limit, which the section **Names** shows ([H-5045](../security/repository-model.md#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed)); the displayed pattern is the folded form |
 | (b) Store as written | Case variants are two rows | Shows what was typed | Two claims for one name; the order of precedence between them is accidental |
-| (c) Refuse the deploy at the limit | 409 at the 1001st first publish | Never an unprotected name | A publish fails for a reason the publisher cannot fix; the fix is a manual claim `@scope/*` by someone else |
+| (c) Refuse the deploy at the limit | 409 at the first publish past it | Never an unprotected name | A publish fails for a reason the publisher cannot fix; the fix is a manual claim `@scope/*` by someone else |
 | (d) Batch-wise removal as written in R-REPO-013 | Claims go before the items | As specified | The names of a global claim are open to the upstream while the job runs |
 
 **Choice:** (a).
 
-**Rationale:** A claim that cannot be created must not turn a publish into an error, and a limit that is reached means a broad manual claim (`@scope/*`, `prefix-*`) is the right tool; the response of `GET .../claims` shows the count. The development agent would revisit the limit behavior if the raised audit value shows real installations hitting it, and would then offer (c) as a repository setting.
+**Rationale:** A claim that cannot be created must not turn a publish into an error, and a limit that is reached means a broad manual claim (`@scope/*`, `prefix-*`) is the right tool: it is accepted whatever the number of automatic claims, and the response of `GET .../claims` shows their count and limit. The development agent would revisit the limit behavior if the raised audit value shows real installations hitting it, and would then offer (c) as a repository setting.
 
 **Applied in the spec:** R-REPO-023 (limit, folded form, manual over auto), R-REPO-013 (claims go with the row). The limit is the count of
-claims alone: a long name is claimed like any other
-([Q-REPO-746](#q-repo-746--every-name-a-local-repository-takes-fits-a-claim-whose-pattern-has-up-to-1024-bytes)).
+the automatic claims alone, neither the manual ones ([Q-REPO-747](#q-repo-747--automatic-claims-have-a-bound-of-their-own-and-reaching-it-is-shown-where-claims-are-edited))
+nor a name's length ([Q-REPO-746](#q-repo-746--every-name-a-local-repository-takes-fits-a-claim-whose-pattern-has-up-to-1024-bytes)).
 
 ### Q-REPO-107 · Pin-rule edge cases: one pattern, one rule; an empty rule is a block; and a detach keeps it
 
@@ -10643,7 +10647,7 @@ a forged entry must not do (R-HA-054).
 The replay of a manual claim that overlaps a claim of another repository in effect together with it creates the claim and
 disables the claiming repository: a claim of a disabled repository stays in effect (`inEffect` in `internal/repository/routing.go`
 reads membership, not state), so the overlapping names answer 404 instead of moving to it. An auto claim follows the rule of the
-first publish and is not created where another repository's claim covers the name. The limit of 1000 claims does not stop a
+first publish and is not created where another repository's claim covers the name. The limits of the claims do not stop a
 replayed claim: a claim only narrows, and a dropped one leaves a name unclaimed, the case dependency confusion uses. The entry of
 an auto claim carries exactly one claim, and a repository that ends above the limit is noted in the replay output.
 **Choice:** (a).
@@ -14166,7 +14170,7 @@ owner objects. Built: `meta.Stage` and `Tx.BeforeAt` of [meta.go](../../internal
 [authz/store.go](../../internal/authz/store.go) and [project/store.go](../../internal/project/store.go), the answer of
 [idempotency.go](../../internal/api/v1/idempotency.go)). Tests: `TestR_REPO_023_ThePreCommitHooksRunStageByStage` and
 `TestR_REPO_023_AHookRegistersNoHookOfAnEarlierStage` (unit `meta`); in `TestAutoClaimConcurrentPublishes` (integration `repository`) "two first publishes of different names into a repository one
-claim below the limit that both passed their checks create one claim" and "first publishes of different names into one repository
+automatic claim below the limit that both passed their checks create one claim" and "first publishes of different names into one repository
 run their pre-commit checks side by side"; in `TestR_REPO_048_FirstPublishMeetsAConfigurationChange` "a write of the repository's own
 claims that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name".
 
@@ -15843,7 +15847,7 @@ characters.
 | Option | For | Against |
 |---|---|---|
 | (a) The bound is raised and the claim written (chosen) | The name stays protected against a public package of the same name | The index and Maven's layout change with it |
-| (b) Stored without a claim, as at 1000 claims (Q-REPO-106) | No migration | A private name is open to a public one in a virtual repository, and nobody is told; an exact claim by hand is refused too |
+| (b) Stored without a claim, as at the limit of the automatic claims (Q-REPO-106) | No migration | A private name is open to a public one in a virtual repository, and nobody is told; an exact claim by hand is refused too |
 | (c) A shorter prefix is claimed | No wider column | An automatic claim is one exact name: a holder of `deploy` would take names nobody published |
 | (d) The publish is refused at 256 | Small | Refuses names the formats' own rules allow |
 
@@ -15874,6 +15878,42 @@ index is a set by literal. The claim is what these private names need most, and 
 With the trie, a holder of `deploy` could make every replica hold 230 MiB per repository by publishing tiny files. The set answers as
 the general matcher does (compared on some 87,000 pairs in the unit test). **Applied in the spec:** R-REPO-023; Q-REPO-106's skip is for a
 repository at its limit alone.
+
+### Q-REPO-747 · Automatic claims have a bound of their own, and reaching it is shown where claims are edited
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-AUTOCLAIM-1, SR-130) — selected from the options below; it stands
+until the owner objects. Built: `MaxClaims`, `MaxAutoClaims` and `validateClaimWrite` of [claims.go](../../internal/repository/claims.go);
+`decideAutoClaim`, `writeAutoClaim` and `raiseAtCommit` of [routing.go](../../internal/repository/routing.go); `aboveClaimLimit` of
+[journal_replay.go](../../internal/repository/journal_replay.go); queries `AutoClaimState`, `CountAutoClaims`, `ListOtherClaims`
+([claims.sql](../../internal/meta/postgres/queries/claims.sql)); `claimsView` of [claims_api.go](../../internal/api/v1/claims_api.go);
+[repository-names.ts](../../web/src/app/features/repositories/repository-names.ts). Tests:
+`TestR_REPO_023_AFirstPublishDecidesOnTheManualClaimsItsExactClaimAndACount`, `TestR_REPO_023_AutomaticClaimsTakeNoPlaceOfAManualOne`,
+`TestR_REPO_061_AReplayNotesEachKindOfClaimAboveItsOwnLimit` (unit); cases of `TestClaims`, `TestAutoClaim`, `TestClaimsAPI`
+and `TestAutoClaimConcurrentPublishes` (integration `repository`).
+
+Context: one limit of 1,000 counted manual and automatic claims together. The 1,001st private name was published without a claim and
+without a word to anyone, and the remedy, a claim of a prefix, was refused for the same number.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Automatic claims have their own bound of 10,000, and reaching it is shown (chosen) | Realistic installations stay below it; no publish fails; a first publish reads less than before | Every change of a claim loads the index again, so a full repository costs each replica some 27 ms per change |
+| (b) Keep one limit and show it | Small | The protection still stops for whoever has the most private names |
+| (c) Refuse the publish at the limit | Never an unprotected name | The publisher cannot fix it, and an import stops in the middle (Q-REPO-106) |
+
+| Question | Answer |
+|---|---|
+| What a first publish reads | The manual patterns, the exact claim of the name and a count, of its own repository; of the others their manual claims and their exact claim of the name |
+| What `GET …/claims` answers | The manual claims and `auto` with `count` and `limit`: the section **Names** reads it every 30 s, so it must not grow with the names. `?include=auto` lists the automatic claims |
+| Which tag a write takes | That of either form with the owners, `"<v>"` or `"<v>-auto"`: whoever removes automatic claims read the second. No `-reader` form (Q-API-629) |
+| At the bound | The publish goes on with `autoClaim: limit`; **Names** warns that new names are no longer claimed and that a prefix claimed by hand protects them |
+| In a replay (R-REPO-061) | Each kind is compared with its own bound, and neither stops a claim |
+
+**Choice:** (a). The bound keeps an index and a document small; it is not there to decide who is protected, and for names without a common
+prefix (NuGet, PyPI) no manual claim replaces the automatic one. 10,000 follows from the measurement: listing the claims and building the
+index takes 27 ms with one full repository and about 0.3 s with ten
+([virtual.md](../developer/virtual.md#patterns)). What stays open past the bound is
+[H-5045](../security/repository-model.md#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed). **Applied in the spec:** R-REPO-023,
+R-REPO-061, Q-REPO-106, H-10; [api-and-ui.md](api-and-ui.md) R-UI-087, Q-UI-1730.
 
 ## What this does not cover
 
@@ -15951,6 +15991,10 @@ remains, live with the MVP:
   removed prefix claim, or the claims of a deleted repository, list only the names another local member holds, so a name under them
   that nobody else holds (an `@acme/` name not yet published, or one only the deleted repository held) reaches the remote members
   unasked.
+- **Unclaimed past the limit.** The first publish of a name into a repository that holds 10,000 automatic claims claims nothing, so a
+  public package registered later under that name is offered beside it
+  ([H-5045](../security/repository-model.md#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed)). A manual claim of a prefix is always accepted and
+  closes it for every name under the prefix.
 - **Offline remotes count as not serving.** A remote in offline mode (R-REPO-030, R-REPO-031) that
   holds no stored document of a name does not count. A name published while it is offline shadows
   that remote's package once it is back online.

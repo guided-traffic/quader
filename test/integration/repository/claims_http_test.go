@@ -328,10 +328,41 @@ func TestClaimsAPI(t *testing.T) {
 			t.Fatalf("1024 bytes: %d %s", a.status, a.body)
 		}
 	})
-	t.Run("R-REPO-023 removeAuto drops an automatic claim and keeps the manual set", func(t *testing.T) {
+	t.Run("R-REPO-023 the read counts the automatic claims and lists them only when asked, each form with its tag", func(t *testing.T) {
+		srv := srv.at(t)
+		plain, full := srv.do("lead", "GET", path, ""), srv.do("lead", "GET", path+"?include=auto", "")
+		for name, a := range map[string]answer{"the default": plain, "include=auto": full} {
+			auto, _ := a.json(t)["auto"].(map[string]any)
+			if a.status != 200 || auto["count"] != 1.0 || auto["limit"] != float64(repository.MaxAutoClaims) {
+				t.Errorf("%s: %d %v, want one automatic claim of at most %d", name, a.status, auto, repository.MaxAutoClaims)
+			}
+		}
+		if strings.Contains(string(plain.body), "fresh-name") || !strings.Contains(string(full.body), `"pattern":"fresh-name","source":"auto"`) {
+			t.Errorf("fresh-name is listed only with include=auto:\n%s\n%s", plain.body, full.body)
+		}
+		tag := plain.header.Get("ETag")
+		autoTag := strings.TrimSuffix(tag, `"`) + `-auto"`
+		if got := full.header.Get("ETag"); got != autoTag {
+			t.Errorf("the tag with include=auto is %s, want %s", got, autoTag)
+		}
+		if a := srv.do("lead", "GET", path+"?include=auto", "", "If-None-Match", tag); a.status != 200 {
+			t.Errorf("include=auto with the default form's tag: %d, want 200", a.status)
+		}
+		if a := srv.do("lead", "GET", path+"?include=auto", "", "If-None-Match", autoTag); a.status != 304 {
+			t.Errorf("include=auto with its own tag: %d, want 304", a.status)
+		}
+		readerTag := strings.TrimSuffix(tag, `"`) + `-reader-auto"`
+		if a := srv.do("reader", "GET", path+"?include=auto", ""); a.status != 200 || a.header.Get("ETag") != readerTag {
+			t.Errorf("a reader with include=auto: %d %s, want the tag %s", a.status, a.header.Get("ETag"), readerTag)
+		}
+		if a := srv.do("lead", "PUT", path, `{"claims":[]}`, "If-Match", readerTag); a.status != 412 {
+			t.Errorf("PUT with the reader's tag: %d, want 412", a.status)
+		}
+	})
+	t.Run("R-REPO-023 removeAuto drops an automatic claim and keeps the manual set, on the tag of the read that listed it", func(t *testing.T) {
 		srv := srv.at(t)
 		e := e.at(t)
-		tag := srv.do("lead", "GET", path, "").header.Get("ETag")
+		tag := srv.do("lead", "GET", path+"?include=auto", "").header.Get("ETag")
 		a := srv.do("lead", "PUT", path, `{"claims":[{"pattern":"@acme/*"}],"removeAuto":["fresh-name"]}`, "If-Match", tag)
 		if a.status != 200 {
 			t.Fatalf("%d %s", a.status, a.body)

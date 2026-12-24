@@ -83,11 +83,11 @@ func TestClaims(t *testing.T) {
 	claim := func(p, scope string) repository.ClaimEntry { return repository.ClaimEntry{Pattern: p, Scope: scope} }
 
 	t.Run("R-REPO-023 a new repository has no claims and claims_version 1", func(t *testing.T) {
-		set, err := a.svc.Claims(ctx, qr("team-a"))
+		set, err := a.svc.Claims(ctx, qr("team-a"), true)
 		if err != nil || len(set.Claims) != 0 || set.Version != 1 {
 			t.Fatalf("claims = %+v, %v", set, err)
 		}
-		_, err = a.svc.Claims(ctx, qr("ghost"))
+		_, err = a.svc.Claims(ctx, qr("ghost"), true)
 		wantCode(t, err, 404, errs.CodeRepositoryNotFound)
 	})
 
@@ -193,7 +193,7 @@ func TestClaims(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-023 more than 1000 claims are refused", func(t *testing.T) {
+	t.Run("R-REPO-023 more than 1000 manual claims are refused", func(t *testing.T) {
 		in := repository.ClaimInput{}
 		for i := range repository.MaxClaims + 1 {
 			in.Claims = append(in.Claims, claim("name-"+strconv.Itoa(i), ""))
@@ -306,7 +306,7 @@ func TestAutoClaim(t *testing.T) {
 		if claimsVersion(e, "team-b") != before+1 {
 			t.Fatal("claims_version did not move")
 		}
-		set, _ := a.svc.Claims(ctx, qr("team-b"))
+		set, _ := a.svc.Claims(ctx, qr("team-b"), true)
 		if !slices.Equal(claimPatterns(set), []string{"auto:members:left-pad"}) {
 			t.Fatalf("claims = %v", claimPatterns(set))
 		}
@@ -398,7 +398,7 @@ func TestAutoClaim(t *testing.T) {
 
 	t.Run("R-REPO-023 after an auto claim, a PUT with the tag read before answers 412 with the new tag", func(t *testing.T) {
 		a := a.at(t)
-		set, _ := a.svc.Claims(ctx, qr("team-b"))
+		set, _ := a.svc.Claims(ctx, qr("team-b"), true)
 		if _, err := a.autoClaim("team-b", "right-pad"); err != nil {
 			t.Fatal(err)
 		}
@@ -410,16 +410,19 @@ func TestAutoClaim(t *testing.T) {
 	})
 
 	t.Run("R-REPO-023 a PUT replaces the manual claims and keeps the automatic ones unless removeAuto names them", func(t *testing.T) {
-		set, _ := a.svc.Claims(ctx, qr("team-b"))
+		set, _ := a.svc.Claims(ctx, qr("team-b"), true)
 		got, err := a.svc.PutClaims(ctx, caller, qr("team-b"), repository.MatchVersion(set.Version),
 			repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@team-b/*"}}}, allowGlobal)
-		if err != nil || !slices.Equal(claimPatterns(got), []string{"manual:members:@team-b/*", "auto:members:left-pad", "auto:members:right-pad"}) {
+		if err != nil || got.Auto != 2 || !slices.Equal(claimPatterns(got), []string{"manual:members:@team-b/*"}) {
 			t.Fatalf("claims = %v, %v", claimPatterns(got), err)
 		}
 		got, err = a.svc.PutClaims(ctx, caller, qr("team-b"), repository.MatchVersion(got.Version),
 			repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@team-b/*"}}, RemoveAuto: []string{"right-pad"}}, allowGlobal)
-		if err != nil || !slices.Equal(claimPatterns(got), []string{"manual:members:@team-b/*", "auto:members:left-pad"}) {
-			t.Fatalf("claims = %v, %v", claimPatterns(got), err)
+		if err != nil || got.Auto != 1 || !slices.Equal(claimPatterns(got), []string{"manual:members:@team-b/*"}) {
+			t.Fatalf("claims = %v beside %d automatic ones, %v", claimPatterns(got), got.Auto, err)
+		}
+		if set, err := a.svc.Claims(ctx, qr("team-b"), true); err != nil || !slices.Equal(claimPatterns(set), []string{"manual:members:@team-b/*", "auto:members:left-pad"}) {
+			t.Fatalf("all claims = %v, %v", claimPatterns(set), err)
 		}
 		_, err = a.svc.PutClaims(ctx, caller, qr("team-b"), repository.MatchVersion(got.Version),
 			repository.ClaimInput{RemoveAuto: []string{"@team-b/*"}}, allowGlobal)
@@ -427,7 +430,7 @@ func TestAutoClaim(t *testing.T) {
 		// Listing an automatic claim's pattern as manual turns it into a manual claim (Q-REPO-106).
 		got, err = a.svc.PutClaims(ctx, caller, qr("team-b"), repository.MatchVersion(got.Version),
 			repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@team-b/*"}, {Pattern: "left-pad"}}}, allowGlobal)
-		if err != nil || !slices.Equal(claimPatterns(got), []string{"manual:members:@team-b/*", "manual:members:left-pad"}) {
+		if err != nil || got.Auto != 0 || !slices.Equal(claimPatterns(got), []string{"manual:members:@team-b/*", "manual:members:left-pad"}) {
 			t.Fatalf("claims = %v, %v", claimPatterns(got), err)
 		}
 	})
@@ -482,10 +485,38 @@ func TestAutoClaim(t *testing.T) {
 		e := e.at(t)
 		a.mustCreate("crowded", "local", "pkgfmt", "")
 		e.exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope)
-		        SELECT r.id, 'n' || i, 'auto', 'members' FROM repositories r, generate_series(1, $1::int) AS i WHERE r.key = 'crowded'`, repository.MaxClaims)
-		res, err := a.autoClaim("crowded", "one-more")
+		        SELECT r.id, 'n' || i, 'auto', 'members' FROM repositories r, generate_series(1, $1::int) AS i WHERE r.key = 'crowded'`, repository.MaxAutoClaims)
+		res, err := a.autoClaim("crowded", "acme-one-more")
 		if err != nil || res.Created || res.Reason != repository.AutoClaimLimit {
 			t.Fatalf("result = %+v, %v", res, err)
+		}
+		// The remedy is never refused for the number of automatic claims: the prefix protects the names from then on.
+		set, err := a.svc.PutClaims(ctx, caller, qr("crowded"), repository.MatchAny(),
+			repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "acme-*"}}}, allowGlobal)
+		if err != nil || !slices.Equal(claimPatterns(set), []string{"manual:members:acme-*"}) || set.Auto != repository.MaxAutoClaims {
+			t.Fatalf("a prefix claimed at the limit: %v and %d automatic claims, %v", claimPatterns(set), set.Auto, err)
+		}
+		if res, err := a.autoClaim("crowded", "acme-one-more"); err != nil || res.Reason != repository.AutoClaimCovered {
+			t.Fatalf("a name under the prefix: %+v, %v", res, err)
+		}
+	})
+
+	t.Run("R-REPO-023 a repository with as many manual claims as it may have claims a new name, and the read counts it", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
+		a.mustCreate("curated", "local", "pkgfmt", "")
+		e.exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope)
+		        SELECT r.id, 'm' || i || '-*', 'manual', 'members' FROM repositories r, generate_series(1, $1::int) AS i WHERE r.key = 'curated'`, repository.MaxClaims)
+		if res, err := a.autoClaim("curated", "left-pad"); err != nil || !res.Created {
+			t.Fatalf("result = %+v, %v", res, err)
+		}
+		set, err := a.svc.Claims(ctx, qr("curated"), false)
+		if err != nil || len(set.Claims) != repository.MaxClaims || set.Auto != 1 || slices.Contains(claimPatterns(set), "auto:members:left-pad") {
+			t.Fatalf("the read lists %d claims and counts %d automatic ones, %v", len(set.Claims), set.Auto, err)
+		}
+		set, err = a.svc.Claims(ctx, qr("curated"), true)
+		if err != nil || len(set.Claims) != repository.MaxClaims+1 || set.Auto != 1 || !slices.Contains(claimPatterns(set), "auto:members:left-pad") {
+			t.Fatalf("the read with the automatic claims lists %d and counts %d, %v", len(set.Claims), set.Auto, err)
 		}
 	})
 

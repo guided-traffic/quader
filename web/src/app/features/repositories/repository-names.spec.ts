@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { ApiError } from '../../api/problem';
@@ -44,6 +45,7 @@ interface Options {
   readonly repository?: Repository;
   readonly consumer?: boolean;
   readonly claims?: ReturnType<typeof claim>[];
+  readonly autoLimit?: number;
 }
 
 async function openNames(options: Options = {}) {
@@ -55,7 +57,9 @@ async function openNames(options: Options = {}) {
       repos.formatsResult = [GENERIC_FORMAT, NPM];
       repos.repositories.push(options.repository ?? NPM_LOCAL);
       repos.consumerOnly = options.consumer ?? false;
-      (get(ClaimsApi) as FakeClaimsApi).claims.set(REF, options.claims ?? []);
+      const claims = get(ClaimsApi) as FakeClaimsApi;
+      claims.claims.set(REF, options.claims ?? []);
+      claims.autoLimit = options.autoLimit ?? claims.autoLimit;
       (get(ProjectsApi) as FakeProjectsApi).memberLists['web'] = [
         { project: 'web', principal: 'user:alice', kind: 'user', name: 'alice', displayName: 'Alice Archer', id: 'a1', avatarUrl: null, role: 'developer' },
         { project: 'web', principal: 'group:team-web', kind: 'group', name: 'team-web', role: 'developer' },
@@ -74,7 +78,6 @@ describe('The section Names of a repository (R-UI-087)', () => {
         claim({ pattern: '@acme/*', reservation: { owners: [reservationOwner('group:team-web')] } }),
         claim({ pattern: '@old/*', reservation: { owners: [] } }),
         claim({ pattern: '@open/*' }),
-        claim({ pattern: 'left-pad', source: 'auto' }),
       ]);
       expect(rows.map((r) => r.pattern)).toEqual(['@acme/*', '@old/*', '@open/*']);
       expect(inputOf(rows)?.claims.map((c) => c.reservation)).toEqual([{ owners: ['group:team-web'] }, { owners: [] }, null]);
@@ -118,6 +121,23 @@ describe('The section Names of a repository (R-UI-087)', () => {
     // The administrator holds repositories:write-config: where a claim applies is a field of every row, its default a value in it.
     expect(rows[1]!.querySelector<HTMLSelectElement>('select')!.value).toBe('members');
     await expectAccessible(r.section);
+  });
+
+  it('R-REPO-023 at the most names first publishes claim, the section warns and names what protects a new one; below it, it only counts', async () => {
+    const auto = [claim({ pattern: 'left-pad', source: 'auto' }), claim({ pattern: 'right-pad', source: 'auto' })];
+    const full = await openNames({ claims: auto, autoLimit: 2 });
+    const warning = text(full.section.querySelector('[data-testid="names-auto-full"]')!);
+    expect(warning).toMatch(/no longer claims it: this repository already holds 2\s+such names/);
+    expect(warning).toContain('A prefix claimed by hand, such as @acme/*, protects every name under it.');
+    expect(full.section.querySelector('[data-testid="names-auto"]')).toBeNull();
+    await expectAccessible(full.section);
+    // The remedy is a claim like any other: the section stays editable.
+    expect(full.section.querySelector('[data-testid="names-add"]')).not.toBeNull();
+    TestBed.resetTestingModule();
+
+    const below = await openNames({ claims: auto, autoLimit: 3 });
+    expect(below.section.querySelector('[data-testid="names-auto-full"]')).toBeNull();
+    expect(text(below.section.querySelector('[data-testid="names-auto"]')!)).toMatch(/^2\s+names were claimed/);
   });
 
   it('R-UI-217 a closed section that has read nothing shows no spinner: it would turn forever, as nothing loads', async () => {
