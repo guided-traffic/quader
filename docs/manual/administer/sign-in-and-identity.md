@@ -227,7 +227,7 @@ Sign-ins are recorded (`auth.login.succeeded`, `auth.login.failed`); **Sign-in f
 | Reason | Cause |
 |---|---|
 | `flow_expired`, `browser_mismatch`, `provider_mismatch`, `issuer_mismatch` | The sign-in took over 10 minutes, or its callback is another browser's |
-| `id_token_invalid`, `id_token_expired`, `nonce_mismatch`, `userinfo_mismatch` | Compare `allowed_signing_algs`, `clock_skew` and the clocks |
+| `id_token_invalid`, `id_token_expired`, `nonce_mismatch`, `userinfo_mismatch` | Check `allowed_signing_algs`, `clock_skew`, clocks, repeated claims |
 | `username_invalid`, `username_taken`, `not_provisioned` | A missing or reserved username, another user's name, or `jit` off without a pre-provisioned user |
 | `pending_link_unverified` | See [Users from claims](#users-from-claims) |
 | `local_administrator` | The identity is linked to the local administrator: check the database |

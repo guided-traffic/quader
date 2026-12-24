@@ -19010,7 +19010,7 @@ export interface components {
              */
             algorithm: "ES256" | "EdDSA" | "RS256";
         };
-        /** @description Only the runtime members are writable; `ceilings` and `status` are accepted and ignored. A lifetime is at least 60 seconds. */
+        /** @description Only the runtime members are writable; `ceilings` and `status` are accepted and ignored. A lifetime is 60 to 3153600000 seconds (100 years); the configuration's ceiling may be lower. */
         AuthSettingsPatch: {
             tokens?: {
                 pat?: {

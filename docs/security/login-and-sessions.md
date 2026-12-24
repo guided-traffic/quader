@@ -63,7 +63,7 @@ lock or a rotation reaches every replica.
 
 - **Start** ([flow.go](../../internal/auth/oidc/flow.go), `StartFlow`; the route is `HandleStart` in [login.go](../../internal/api/login/login.go)): a known provider whose discovery succeeded;
   for `purpose=reauth` a live session; `state`, `nonce` and verifier from `crypto/rand`; `return_to` reduced to a `/ui/` path
-  of at most 1,024 bytes ([service.go](../../internal/auth/oidc/service.go), `SafeReturnTo`); the flow sealed into its cookie.
+  of at most 1,024 bytes without a dot segment ([service.go](../../internal/auth/oidc/service.go), `SafeReturnTo`); the flow sealed into its cookie.
   Nothing is written, so no number of addresses fills anything another sign-in needs ([Q-AUTH-611](../spec/identity-and-authentication.md#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser)).
 - **Rate limits** ([service.go](../../internal/auth/oidc/service.go), `allow` and `allowCallback`): `GET /auth/oidc/{providerId}/start`,
   `POST /auth/local/challenge` and `POST /auth/local/login` each take one count of the limiter `auth.flow_starts` per client address
@@ -85,7 +85,8 @@ lock or a rotation reaches every replica.
   base64url, a header that is a UTF-8 JSON object with unique member names and a `kid` of at most 256 characters;
   `RS*`, `PS*`, `ES256`, `ES384` within `allowed_signing_algs`; the key by `kid` from the provider's JWK Set, of the algorithm's
   type and curve, RSA at least 2048 bits, `use` absent or `sig`, `key_ops` absent or holding `verify`, its own `alg` absent or
-  the token's; a JWK that carries private key material is never used; `crit` refused; no key or URL from the token header; then `iss`, `aud` and `azp`, `exp`/`nbf` with
+  the token's; a JWK that carries private key material is never used; `crit` refused; no key or URL from the token header; a payload,
+  as the userinfo answer, that is one JSON object naming each member once (Q-AUTH-810); then `iss`, `aud` and `azp`, `exp`/`nbf` with
   `clock_skew`, `iat` within `max_id_token_age`, the nonce compared by hash in constant time, `sub` present (Q-AUTH-31).
 - **Claims and gates** ([claims.go](../../internal/auth/oidc/claims.go)): the username in NFC, lower case, with the prefix,
   against the pattern and the reserved names (the local administrator username among them); `require_verified_email`;

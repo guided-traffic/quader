@@ -210,11 +210,14 @@ type lifetimePatch struct {
 	MaxTTLSeconds     *int `json:"maxTTLSeconds"`
 }
 
+// duration is a member's number of seconds, cut to 0 and to one second above the longest lifetime before the product, which would wrap
+// into the bounds; the store refuses both ends (Q-AUTH-813).
 func duration(n *int) *time.Duration {
 	if n == nil {
 		return nil
 	}
-	d := time.Duration(*n) * time.Second
+	const above = int64(config.MaxTokenLifetime/time.Second) + 1
+	d := time.Duration(min(max(int64(*n), 0), above)) * time.Second
 	return &d
 }
 

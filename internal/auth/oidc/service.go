@@ -280,8 +280,8 @@ func (s *Service) LoginOptions(publicContent bool) LoginOptions {
 func (s *Service) BreakGlassRPID() string { return RPID(s.o.BaseURL) }
 
 // SafeReturnTo is the open-redirect defense of R-AUTH-005: a relative path that
-// starts with /ui/, without //, \, a scheme or control characters, of at most
-// [MaxReturnTo] bytes; anything else becomes /ui/.
+// starts with /ui/, without //, \, a dot segment, a scheme or control
+// characters, of at most [MaxReturnTo] bytes; anything else becomes /ui/.
 func SafeReturnTo(v string) string {
 	const fallback = "/ui/"
 	if !strings.HasPrefix(v, "/ui/") || len(v) > MaxReturnTo || strings.Contains(v, "//") || strings.Contains(v, `\`) {
@@ -293,10 +293,23 @@ func SafeReturnTo(v string) string {
 		}
 	}
 	u, err := url.Parse(v)
-	if err != nil || u.Scheme != "" || u.Host != "" || u.Opaque != "" {
+	if err != nil || u.Scheme != "" || u.Host != "" || u.Opaque != "" || hasDotSegment(v) {
 		return fallback
 	}
 	return v
+}
+
+// hasDotSegment reports whether the text of a redirect before its query holds the segment . or .., in a spelling the redirect or a
+// browser resolves. A fragment counts: http.Redirect cleans everything before the first '?' as a path.
+func hasDotSegment(v string) bool {
+	path, _, _ := strings.Cut(v, "?")
+	path = strings.ReplaceAll(strings.ReplaceAll(path, "%2e", "."), "%2E", ".")
+	for seg := range strings.SplitSeq(path, "/") {
+		if seg == "." || seg == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 // allow applies auth.flow_starts to the client address the chain resolved

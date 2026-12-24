@@ -927,7 +927,8 @@ built from it: npm tarball URLs, NuGet service-index resources, the OIDC redirec
   tokens to that host's root, and the session cookie would reach every service on it.
 - **Unset.** Allowed for development only. URLs are then derived from the request's `Host` and
   scheme, a warning is logged at startup and every hour, and system information reports
-  `baseUrlSource: request`. The Helm chart MUST require the value
+  `baseUrlSource: request`. An Ollama key does not sign in
+  ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-050). The Helm chart MUST require the value
   ([ha-and-helm.md](ha-and-helm.md)).
 - **Per-request override.** The forwarded scheme and host from an RFC 7239 `Forwarded` header, or
   from `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Forwarded-Port`, are used only when both

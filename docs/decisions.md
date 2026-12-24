@@ -18141,10 +18141,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-158 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+162 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 158 questions</summary>
+<summary>Q-AUTH: 162 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18306,6 +18306,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-702](spec/identity-and-authentication.md#q-auth-702--a-connect-starts-only-from-a-page-of-quaders-own-origin) | A connect starts only from a page of Quader's own origin | Decided by the development agent on 2026-12-24 (SR-065) | (a) The origin rule of R-AUTH-012 on the `GET`: an `Origin` of the base URL, or none and `Sec-Fetch-Site: same-origin` | — |
 | [Q-AUTH-703](spec/identity-and-authentication.md#q-auth-703--email_verified-vouches-only-for-the-claim-email) | `email_verified` vouches only for the claim `email` | Decided by the development agent on 2026-12-24 (SR-067) | (a) The flag counts only while `claims.email` is `email`; the start-up refuses `require_verified_email: true` with another claim | — |
 | [Q-AUTH-704](spec/identity-and-authentication.md#q-auth-704--rejected-credentials-and-ci-token-exchanges-count-an-ipv6-client-per-64) | Rejected credentials and CI token exchanges count an IPv6 client per `/64` | Decided by the development agent on 2026-12-24 (SR-066) | (a) One constructor builds the bucket, an IPv6 address as its `/64`; the stage, npm's legacy login and the recognition of a Bastion token take their throttle from it, and the CI token exchange counts on the same bucket | — |
+| [Q-AUTH-810](spec/identity-and-authentication.md#q-auth-810--a-claim-set-names-each-member-once) | A claim set names each member once | Decided by the development agent on 2026-12-24 (SR-261) | (a) One parser for every claim set: one JSON object in UTF-8, each member once at any depth, nothing after it | — |
+| [Q-AUTH-811](spec/identity-and-authentication.md#q-auth-811--a-signed-token-request-is-verified-only-against-a-configured-address) | A signed token request is verified only against a configured address | Decided by the development agent on 2026-12-24 (SR-262) | (a), before the signature and the key are looked at. | — |
+| [Q-AUTH-812](spec/identity-and-authentication.md#q-auth-812--a-return-address-with-a-dot-segment-becomes-ui) | A return address with a dot segment becomes `/ui/` | Decided by the development agent on 2026-12-24 (SR-263) | (a), wherever the segment stands, also where the cleaned path would stay below `/ui/`: one rule is easier to state than two. | — |
+| [Q-AUTH-813](spec/identity-and-authentication.md#q-auth-813--a-number-of-seconds-is-bounded-before-it-becomes-a-duration) | A number of seconds is bounded before it becomes a duration | Decided by the development agent on 2026-12-24 (SR-264) | (a) The handler cuts the number to just outside the bounds before the product, and the store refuses it as it refuses any other | — |
 
 </details>
 

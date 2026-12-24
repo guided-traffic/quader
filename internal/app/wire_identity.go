@@ -274,7 +274,7 @@ func (a *App) wireAuth(_ context.Context, id identityArea, lim limitsArea, ss se
 		Uses:    id.tokens,
 		Metrics: id.metrics, Log: a.log.With("component", "auth"),
 		// The scope of a route's challenge below /v2/ is the endpoint's enforcement point's (wire_registry.go).
-		Registry: signer, RegistryRealm: registryRealm, RegistryScope: a.registryScope,
+		Registry: signer, RegistryRealm: registryRealm, RegistryScope: a.registryScope, SignedOrigin: signedOrigin,
 		// A link to one stored file is the credential of its route's path (storage.md R-STOR-113).
 		Links: linkResolver{links: id.links},
 		// The grant of a download URL is checked against the host of the request's response base URL (R-EP-021).
@@ -329,6 +329,13 @@ func (a *App) credentialRules(rt *endpointRuntime) auth.EndpointRules {
 // service under the request's response base URL, which the chain resolved from the endpoint and the host (R-EP-003).
 func registryRealm(r *http.Request) (realm, service string) {
 	return registrytoken.Realm(httpserver.InfoFrom(r.Context()).BaseURL)
+}
+
+// signedOrigin is the origin Ollama's signed token request is verified over (R-AUTH-050 step 3): the base URL registryRealm names,
+// while it comes from the configuration. Without server.base_url it follows the request's Host header, which its sender chooses.
+func signedOrigin(r *http.Request) (origin string, ok bool) {
+	info := httpserver.InfoFrom(r.Context())
+	return info.BaseURL, info.BaseURL != "" && info.BaseURLSource == "config"
 }
 
 // wireShell is the shell area: the same stage over an empty token store, so the

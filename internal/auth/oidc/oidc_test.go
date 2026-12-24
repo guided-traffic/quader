@@ -92,6 +92,20 @@ func TestR_AUTH_006_IDTokenValidation(t *testing.T) {
 	})
 }
 
+// TestR_AUTH_006_AClaimSetNamesEachMemberOnce: the payload of an ID token and the userinfo answer are one JSON object without a
+// repeated member, read by the function that reads a CI token's. Unit, microseconds.
+func TestR_AUTH_006_AClaimSetNamesEachMemberOnce(t *testing.T) {
+	for _, in := range []string{`{"sub":"a","sub":"b"}`, `{"sub":"a","realm_access":{"roles":[],"roles":["admin"]}}`, `{"sub":"a"}{"sub":"b"}`, `null`} {
+		if c, err := decodeClaims([]byte(in)); err == nil {
+			t.Errorf("%s: read as %v", in, c)
+		}
+	}
+	c, err := decodeClaims([]byte(`{"sub":"a","iat":12345678901234567890}`))
+	if err != nil || c["iat"] != json.Number("12345678901234567890") {
+		t.Errorf("iat = %v, %v", c["iat"], err)
+	}
+}
+
 func TestR_AUTH_007_ClaimMapping(t *testing.T) {
 	now := time.Now()
 	base := func(mut func(claims)) validated {
@@ -267,6 +281,17 @@ func TestR_AUTH_005_SafeReturnTo(t *testing.T) {
 		"":                     "/ui/",
 		"/ui/x\r\nSet-Cookie:": "/ui/",
 		"javascript:alert(1)":  "/ui/",
+		// A dot segment, in each spelling the redirect or a browser resolves, the fragment included: http.Redirect cleans it as path.
+		"/ui/../api/v1":         "/ui/",
+		"/ui/%2e%2E/api/v1":     "/ui/",
+		"/ui/.%2e/x":            "/ui/",
+		"/ui/#/../../api/v1":    "/ui/",
+		"/ui/x/..":              "/ui/",
+		"/ui/./x":               "/ui/",
+		"/ui/en/x?q=a/../b":     "/ui/en/x?q=a/../b",
+		"/ui/x/.hidden/1.0..2":  "/ui/x/.hidden/1.0..2",
+		"/ui/p/@scope%2Fname":   "/ui/p/@scope%2Fname",
+		"/ui/p/@scope%2F..%2Fx": "/ui/p/@scope%2F..%2Fx", // an encoded slash separates no segment, for Go as for a browser
 	} {
 		if got := SafeReturnTo(in); got != want {
 			t.Errorf("R-AUTH-005 SafeReturnTo(%q) = %q, want %q", in, got, want)

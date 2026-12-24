@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -90,6 +89,9 @@ type Options struct {
 	// RegistryRealm names the realm and the service of the challenge below /v2/ for a request (R-OCI-004 step 1): the
 	// token service under the request's response base URL (R-EP-003). Nil answers the plain Bearer challenge of R-AUTH-002.
 	RegistryRealm func(*http.Request) (realm, service string)
+	// SignedOrigin is the configured origin (scheme, host and port) a request was made to, over which Ollama's signed token request is
+	// verified (R-AUTH-050 step 3); ok is false where the configuration names none. Nil verifies no signed request.
+	SignedOrigin func(*http.Request) (origin string, ok bool)
 	// RegistryScope names the scope entry of the challenge of a request below /v2/ (R-OCI-004 step 1): the action the
 	// request's route needs on its image name, "" for a route that names none. The registry root learns it from the
 	// dispatcher's match of the request, as APIKeyRoute does; nil adds no scope.
@@ -774,14 +776,19 @@ func (s *Stage) throttle(r *http.Request) token.Throttle {
 // byOllamaKey authenticates Ollama's signed token request (R-AUTH-050) in the order of its steps: the value parses, ts lies within
 // five minutes and the signature verifies over the URL the client built, none of which needs a database, so a forged request costs
 // no read; only then the key is looked up by the hash of its public key through the token cache of R-AUTH-023, and the endpoint's
-// rules apply as for a personal token presented itself. Every refusal is a 401 and a failed credential of the address (R-AUTH-038).
+// rules apply as for a personal token presented itself. Every refusal is a 401 and a failed credential of the address (R-AUTH-038),
+// but the one without a configured address, which checks no credential (Q-AUTH-811).
 func (s *Stage) byOllamaKey(r *http.Request, path string, ep EndpointRules, value string) (Result, error) {
 	ctx := r.Context()
 	rejectWith := func(reason, detail string) (Result, error) {
 		return s.fail(MethodOllamaKey, reason, s.unauthenticated(r, path, errs.CodeInvalidToken, detail, true))
 	}
 	reject := func(reason string) (Result, error) { return rejectWith(reason, "The token is not valid.") }
-	key, err := ollamakey.VerifyRequest(value, s.signedURL(r), r.URL.Query().Get("ts"), s.o.Now())
+	origin, ok := s.signedOrigin(r)
+	if !ok {
+		return rejectWith("no_base_url", "This installation has no server.base_url; an Ollama key's request is verified only against a configured address.")
+	}
+	key, err := ollamakey.VerifyRequest(value, signedURL(origin, r), r.URL.Query().Get("ts"), s.o.Now())
 	if err != nil {
 		s.countFailure(ctx, r)
 		return rejectWith(ollamaRejection(err), "The signed token request is not valid.")
@@ -813,21 +820,21 @@ func (s *Stage) byOllamaKey(r *http.Request, path string, ep EndpointRules, valu
 	return s.accept(r, ep, info, Credential{Method: MethodOllamaKey, ExpiresAt: info.ExpiresAt}, reject)
 }
 
-// signedURL is the URL Ollama signs a token request with (R-AUTH-050 step 3): the scheme and the host with its port of the realm
-// Quader issues for the request, the token service's path and the raw query as received, byte for byte. Ollama builds the URL from
-// the realm of the challenge, which names the request's response base URL (R-OCI-004); a Bastion's forward reaches this host with
-// the Bastion's base URL as its response base URL (bastion.md R-BAS-017), so the request a client signed for the Bastion's host
-// verifies here (Q-BAS-563). Without a realm the request's own host stands.
-func (s *Stage) signedURL(r *http.Request) string {
-	scheme, host := "https", r.Host
-	if s.o.RegistryRealm != nil {
-		if realm, _ := s.o.RegistryRealm(r); realm != "" {
-			if u, err := url.Parse(realm); err == nil && u.Scheme != "" && u.Host != "" {
-				scheme, host = u.Scheme, u.Host
-			}
-		}
+// signedOrigin is the configured origin the request was made to; ok is false without one. The request's own host never stands in for
+// it: a signature is bound to a host its sender cannot choose (Q-AUTH-811).
+func (s *Stage) signedOrigin(r *http.Request) (origin string, ok bool) {
+	if s.o.SignedOrigin == nil {
+		return "", false
 	}
-	out := scheme + "://" + host + registrytoken.TokenPath
+	return s.o.SignedOrigin(r)
+}
+
+// signedURL is the URL Ollama signs a token request with (R-AUTH-050 step 3): the origin of the realm Quader issues for the request,
+// the token service's path and the raw query as received, byte for byte. Ollama builds the URL from the realm of the challenge, which
+// names the request's response base URL (R-OCI-004); a Bastion's forward reaches this host with the Bastion's base URL as its response
+// base URL (bastion.md R-BAS-017), so the request a client signed for the Bastion's host verifies here (Q-BAS-563).
+func signedURL(origin string, r *http.Request) string {
+	out := strings.TrimSuffix(origin, "/") + registrytoken.TokenPath
 	if r.URL.RawQuery != "" {
 		out += "?" + r.URL.RawQuery
 	}

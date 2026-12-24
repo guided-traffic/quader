@@ -1,7 +1,6 @@
 package oidc
 
 import (
-	"bytes"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -9,6 +8,8 @@ import (
 	"math"
 	"slices"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/auth/jws"
 )
 
 // Reason codes of a failed login (R-AUTH-006, R-AUTH-007, R-AUTH-008,
@@ -70,20 +71,9 @@ func fail(reason string, cause error) *loginError { return &loginError{reason: r
 // claims is a decoded ID token or userinfo payload.
 type claims map[string]any
 
-// decodeClaims keeps numbers as json.Number so that a large iat is not
-// rounded.
-func decodeClaims(b []byte) (claims, error) {
-	dec := json.NewDecoder(bytes.NewReader(b))
-	dec.UseNumber()
-	var c claims
-	if err := dec.Decode(&c); err != nil {
-		return nil, err
-	}
-	if c == nil {
-		return nil, fmt.Errorf("the payload is not a JSON object")
-	}
-	return c, nil
-}
+// decodeClaims reads the payload of an ID token or a userinfo answer: one JSON object that names each member once
+// (Q-AUTH-810). Numbers stay json.Number, so a large iat is not rounded.
+func decodeClaims(b []byte) (claims, error) { return jws.DecodeObject(b) }
 
 // validated is what step 7 of R-AUTH-006 yields: the verified claims.
 type validated struct {

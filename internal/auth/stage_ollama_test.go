@@ -15,9 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"golang.org/x/crypto/ssh"
 
 	"github.com/guided-traffic/quader/internal/auth/ollamakey"
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -46,13 +48,18 @@ func (o *olkTokens) CheckSecretHash(_ context.Context, hash [32]byte, typ token.
 	return info, nil
 }
 
-// signedTokenRequest is Ollama's token request (server/auth.go): the realm with service, scope, ts and nonce, signed with the
-// server's key over "GET,<url>,<base64(hex(sha256("")))>" and sent as "Authorization: <key blob>:<signature>".
+// signedTokenRequest is Ollama's token request (server/auth.go) to the registry on host: the realm with service, scope, ts and nonce,
+// signed with the server's key over "GET,<url>,<base64(hex(sha256("")))>" and sent as "Authorization: <key blob>:<signature>".
 func signedTokenRequest(t *testing.T, priv ed25519.PrivateKey, ts time.Time) *http.Request {
 	t.Helper()
-	u, _ := url.Parse("https://models.test/v2/_token")
+	return signedTokenRequestTo(t, "models.test", priv, ts)
+}
+
+func signedTokenRequestTo(t *testing.T, host string, priv ed25519.PrivateKey, ts time.Time) *http.Request {
+	t.Helper()
+	u, _ := url.Parse("https://" + host + "/v2/_token")
 	v := u.Query()
-	v.Add("service", "models.test")
+	v.Add("service", host)
 	v.Add("scope", "repository:library/llama:pull")
 	v.Add("ts", strconv.FormatInt(ts.Unix(), 10))
 	v.Add("nonce", "bm9uY2Utb2YtdGhlLXRlc3Q=")
@@ -89,16 +96,22 @@ func TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest(t *testing.
 	}}}
 	lim := &countingLimiter{n: map[string]int{}}
 	signer := testSigner(t)
+	reg := prometheus.NewPedanticRegistry()
+	metrics, err := principal.NewMetrics(reg)
+	if err != nil {
+		t.Fatal(err)
+	}
 	s := New(Options{
-		Tokens: keys, Principals: fakeStore{}, Registry: signer, Now: func() time.Time { return regNow }, Limiter: lim,
+		Tokens: keys, Principals: fakeStore{}, Registry: signer, Now: func() time.Time { return regNow }, Limiter: lim, Metrics: metrics,
 		ClientAddr: func(*http.Request) netip.Addr { return netip.MustParseAddr("203.0.113.9") },
-		// The realm of the request's response base URL, as the chain resolves it from the host (R-EP-003); a Bastion's forward
-		// arrives on the main installation's host with the Bastion's base URL resolved (bastion.md R-BAS-017).
-		RegistryRealm: func(r *http.Request) (string, string) {
-			if r.Header.Get("Test-Base-Url") != "" {
-				return registrytoken.Realm(r.Header.Get("Test-Base-Url"))
+		// The configured origin of the request's host, as the chain resolves it (R-EP-003): an endpoint with two hosts. A Bastion's
+		// forward arrives on the main installation's host with the Bastion's base URL resolved (bastion.md R-BAS-017). Every other
+		// host is one the request alone names.
+		SignedOrigin: func(r *http.Request) (string, bool) {
+			if o := r.Header.Get("Test-Base-Url"); o != "" {
+				return o, true
 			}
-			return registrytoken.Realm("https://" + r.Host)
+			return "https://" + r.Host, r.Host == "models.test" || r.Host == "proxy.internal"
 		},
 		// An endpoint that names no page of the web interface (endpoints.md Q-EP-112) builds "".
 		Page: func(r *http.Request, route string) string {
@@ -150,6 +163,24 @@ func TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest(t *testing.
 		}
 		if lim.of("203.0.113.9") != 3 {
 			t.Fatalf("failures of the address: %d", lim.of("203.0.113.9"))
+		}
+	})
+	t.Run("without a configured address no signed request is verified, looked up or counted", func(t *testing.T) {
+		before := keys.lookups
+		failures := lim.of("203.0.113.9")
+		unset := New(Options{Tokens: keys, Principals: fakeStore{}, Registry: signer, Now: func() time.Time { return regNow }, Limiter: lim, Metrics: metrics})
+		for name, stage := range map[string]*Stage{"the request's own host": s, "no origin wired": unset} {
+			r := signedTokenRequestTo(t, "other.example", priv, regNow)
+			_, err := stage.AuthenticateTokenRequest(r, rules, PresentedFrom(r))
+			if e := wantErr(t, err, 401, errs.CodeInvalidToken); !strings.Contains(e.Detail, "server.base_url") {
+				t.Errorf("%s: detail %q", name, e.Detail)
+			}
+		}
+		if keys.lookups != before || lim.of("203.0.113.9") != failures {
+			t.Errorf("lookups %d to %d, failures %d to %d", before, keys.lookups, failures, lim.of("203.0.113.9"))
+		}
+		if got := attempts(t, reg)["ollama_key/failure/no_base_url"]; got != 2 {
+			t.Errorf("no_base_url counted %v times", got)
 		}
 	})
 	t.Run("an unknown key names its fingerprint and where it is added", func(t *testing.T) {

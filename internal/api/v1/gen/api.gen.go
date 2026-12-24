@@ -15746,7 +15746,7 @@ type AuthSettingsLifetimes struct {
 	MaxTTLSeconds     int `json:"maxTTLSeconds"`
 }
 
-// AuthSettingsPatch Only the runtime members are writable; `ceilings` and `status` are accepted and ignored. A lifetime is at least 60 seconds.
+// AuthSettingsPatch Only the runtime members are writable; `ceilings` and `status` are accepted and ignored. A lifetime is 60 to 3153600000 seconds (100 years); the configuration's ceiling may be lower.
 type AuthSettingsPatch struct {
 	Tokens *struct {
 		ExpiryNoticeSeconds *int `json:"expiryNoticeSeconds,omitempty"`

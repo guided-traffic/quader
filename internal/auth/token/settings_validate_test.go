@@ -19,6 +19,7 @@ func TestR_AUTH_040_ALifetimeOutsideItsBoundsNamesTheBoundsAtItsMember(t *testin
 	}{
 		{"below a minute", time.Second, errs.CodeInvalidTTL},
 		{"above the ceiling", 73 * time.Hour, errs.CodeExceedsCeiling},
+		{"above the longest lifetime", config.MaxTokenLifetime + time.Second, errs.CodeExceedsCeiling},
 	} {
 		v := c.v
 		e, ok := errs.As(s.validate(Settings{}, SettingsPatch{PATMaxTTL: &v}))
@@ -29,6 +30,9 @@ func TestR_AUTH_040_ALifetimeOutsideItsBoundsNamesTheBoundsAtItsMember(t *testin
 		if f.Pointer != "/tokens/pat/maxTTLSeconds" || f.Code != errs.FieldOutOfRange || f.Unit != errs.UnitSeconds || *f.Min != 60 || *f.Max != 72*3600 {
 			t.Errorf("%s: field = %+v", c.name, f)
 		}
+	}
+	if e, ok := errs.As(checkOverlap(RotateRequest{OverlapSeconds: 18446744074})); !ok || len(e.Fields) != 1 || *e.Fields[0].Max != 86400 {
+		t.Errorf("an overlap whose product with a second wraps to 0.29 s: %+v", e)
 	}
 	def := 20 * time.Hour
 	maxTTL := 10 * time.Hour

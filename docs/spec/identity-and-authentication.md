@@ -468,8 +468,9 @@ Every replica holds the key ring, so the callback may land on any replica and th
 ring opens, the active one seals. The flow cookie cannot carry `__Host-`, which requires `Path=/`; a sibling subdomain that
 plants one gains nothing, because the cookie is sealed and names the binding of the browser that started the flow.
 
-**`return_to`.** It MUST be a relative path of at most 1,024 bytes that starts with `/ui/`, contains no `//`, no `\` and no
-scheme. Any other value is replaced by `/ui/`. This is the open-redirect defense,
+**`return_to`.** It MUST be a relative path of at most 1,024 bytes that starts with `/ui/`, contains no `//`, no `\`, no
+scheme and, before its query, no segment `.` or `..` in any spelling, the fragment included
+([Q-AUTH-812](#q-auth-812--a-return-address-with-a-dot-segment-becomes-ui)). Any other value is replaced by `/ui/`. This is the open-redirect defense,
 [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) §4.11. The bound keeps a flow cookie under 2 KiB, so several flows in
 parallel tabs fit the request header limits of common proxies.
 
@@ -493,7 +494,9 @@ Acceptance criteria:
   succeed. With `server.replica_header: always`
   ([operations-and-observability.md](operations-and-observability.md)), the `X-Quader-Replica`
   headers show that start and callback of each login were served by different replicas.
-- `return_to=https://evil.test/` and `return_to=//evil.test` both end the login at `/ui/`.
+- `return_to=https://evil.test/` and `return_to=//evil.test` both end the login at `/ui/`, and so does one with a dot segment, plain,
+  percent-encoded or in the fragment; one whose query holds `a/../b` or whose segment holds `%2F` is kept
+  (`TestR_AUTH_005_SafeReturnTo`, unit).
 - A `return_to` of 1,024 bytes is kept and one of 1,025 bytes becomes `/ui/`; the flow cookie of the longest one, with the
   longest provider ID and key ID, takes under 2 KiB (`TestR_AUTH_005_TheFlowCookieOfTheLongestReturnPathStaysUnder2KiB`, unit).
 - Two logins started in one browser complete in the other order, each with its own verifier, nonce and return path, also
@@ -543,6 +546,7 @@ login with an error page (HTTP 400, or 502 for IdP errors) and the audit event
 | Form | JWS compact serialization; encrypted ID tokens are not supported | `id_token_invalid` |
 | `alg` | In `allowed_signing_algs`; `none` and `HS*` are always refused | `id_token_invalid` |
 | Signature | Verified with the JWKS key named by `kid` | `id_token_invalid` |
+| Payload | One JSON object in UTF-8 that names each member once, at any depth ([Q-AUTH-810](#q-auth-810--a-claim-set-names-each-member-once)) | `id_token_invalid` |
 | `iss` | Exactly the configured issuer | `id_token_invalid` |
 | `aud` | Contains `client_id`; every other value must be in `trusted_audiences` | `id_token_invalid` |
 | `azp` | If present, or if `aud` has more than one value, MUST equal `client_id` | `id_token_invalid` |
@@ -555,6 +559,7 @@ login with an error page (HTTP 400, or 502 for IdP errors) and the audit event
 
 8. If `use_user_info` is set and discovery lists a `userinfo_endpoint`, call it with the access
    token, using a 10 s timeout:
+   - The response is read as the ID token's payload is; one that names a member twice gives `userinfo_failed`.
    - The response's `sub` MUST equal the ID token's `sub`
      ([OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) §5.3.2).
      Otherwise `userinfo_mismatch`.
@@ -3906,13 +3911,17 @@ order; each failure answers 401 `UNAUTHORIZED` in the registry's error shape and
 2. `ts` is Unix seconds within 300 seconds of the server's clock either way
    ([Q-AUTH-682](#q-auth-682--the-timestamp-window-is-five-minutes-and-the-nonce-is-not-recorded)).
 3. The signature verifies with the presented key over `GET,<URL>,<base64(hex(sha256("")))>`, where `<URL>` is the URL the client
-   built: the scheme and the host with its port of the realm Quader issued (the response base URL, R-EP-003), the path `/v2/_token` and
+   built: the scheme and the host with its port of the realm Quader issued (the response base URL, R-EP-003), which MUST come from the
+   configuration ([Q-AUTH-811](#q-auth-811--a-signed-token-request-is-verified-only-against-a-configured-address)), the path `/v2/_token` and
    the raw query as received, byte for byte (Ollama signs `redirectURL.String()` after `values.Encode()`). A proxy that rewrites the
    query breaks it. A Bastion's forward arrives on the main installation's own host, and its realm is the Bastion's host (bastion.md
    R-BAS-017, Q-BAS-563), so the request a client signed for a Bastion verifies.
 4. Only then is the key looked up: its fingerprint names an active `olk` row (R-AUTH-049), through the cache of R-AUTH-023 as a token's
    hash. An unknown key answers 401 whose message names the fingerprint and says where the user adds it (`/user-settings/ollama-keys`, R-UI-284).
 5. The query's `service` and `scope` are read as in R-OCI-004; the registry token names the key as the credential it narrows (R-OCI-005).
+
+Without a configured address (`server.base_url` unset, R-OPS-005) the request is refused before step 1 with a 401 that names the
+setting. That refusal checks no credential and is not counted against the address.
 
 A forged request costs no database read: the checks before step 4 need none. The `nonce` is not recorded
 ([H-3117](#h-3117--a-signed-token-request-can-be-replayed-for-five-minutes)).
@@ -3924,8 +3933,9 @@ Acceptance criteria:
 - Unit (`internal/auth`): the stage yields the key's owner for Ollama's request; a changed query, a late `ts` and a rewritten host are
   refused without a lookup and counted against the address; an unknown key's 401 names its fingerprint and the page that adds it; an
   endpoint without `olk` refuses it; on a repository route the value is no credential; the registry token issued for the key is checked by
-  the key's hash; a request signed for a Bastion's host verifies on the main installation's host with the Bastion's base URL
-  (`TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest`).
+  the key's hash; a request signed for a Bastion's host verifies on the main installation's host with the Bastion's base URL; without a
+  configured address a request signed for its own `Host` is refused, neither looked up nor counted
+  (`TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest`; the wiring: `TestR_AUTH_050_ASignedRequestIsVerifiedOverAConfiguredOrigin`).
 
 ## Anonymous access and abuse protection
 
@@ -4386,7 +4396,8 @@ token with `admin: true`; `If-Match` with the `ETag` of the `GET`, Q-AUTH-50) ac
 
 - Each value must be at least a minute and at most its YAML ceiling, and each default at most its maximum. Otherwise
   422 `invalid_ttl`, 422 `exceeds_ceiling` or 422 `default_above_maximum`, each with an `out_of_range` entry at the member that
-  names its bounds in seconds (`min`, `max`), so that the screen says them at the field (R-API-009).
+  names its bounds in seconds (`min`, `max`), so that the screen says them at the field (R-API-009). This holds for every number of
+  seconds ([Q-AUTH-813](#q-auth-813--a-number-of-seconds-is-bounded-before-it-becomes-a-duration)).
 - Every change writes `settings.auth.changed` with the before and after values, and records
   itself in the change area `auth` in the same transaction, so every replica applies it within
   the revocation bound of R-AUTH-023. Its journal entry carries the two runtime maxima
@@ -8464,6 +8475,74 @@ budget from each of its addresses. Tokens cannot be guessed; what went unbounded
 **Choice:** (a). `auth.rate_limit.exempt_cidrs` and `ci.exchange.rate_limit.exempt_cidrs` are judged on the full address, before the
 fold, so a list may name one host of a `/64`. **Applied in the spec:** R-AUTH-038,
 [ci-federation.md](ci-federation.md) R-CI-021.
+
+### Q-AUTH-810 · A claim set names each member once
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-261) — selected from the options below; it stands until the owner
+objects. Built: `decodeClaims` of [idtoken.go](../../internal/auth/oidc/idtoken.go), `DecodeObject` of
+[parse.go](../../internal/auth/jws/parse.go).
+
+Context: an ID token's header and a CI token were read by a parser that refuses a repeated member; the ID token's payload and the userinfo
+answer by one that keeps the last. [RFC 7519](https://www.rfc-editor.org/rfc/rfc7519) §4 allows both.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One parser for every claim set: one JSON object in UTF-8, each member once at any depth, nothing after it (chosen) | One rule for both sign-in paths, less code | A provider that repeats a claim signs nobody in; none is known |
+| (b) Keep the last of two | No provider is refused | Two readers of the same kind of document |
+
+**Choice:** (a). The reasons stay `id_token_invalid` and `userinfo_failed`; the log names the cause. **Applied in the spec:** R-AUTH-006
+steps 7 and 8.
+
+### Q-AUTH-811 · A signed token request is verified only against a configured address
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-262) — selected from the options below; it stands until the owner
+objects. Built: `Stage.signedOrigin` of [stage.go](../../internal/auth/stage.go), `signedOrigin` of
+[wire_identity.go](../../internal/app/wire_identity.go).
+
+Context: an Ollama key's signature covers the URL the client asked. Without `server.base_url`, which only development allows (R-OPS-005),
+Quader took that URL's host from the request itself, so the signature was bound to no host.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Without a configured address the request answers 401 and names the setting (chosen) | The host a signature is bound to is never the sender's choice; no setting | Trying Ollama keys locally needs `server.base_url` |
+| (b) Document it | No code | The documentation costs as much as the fix |
+| (c) Refuse to register a key without `server.base_url` | The user learns it earlier | A key registered under an earlier configuration stays usable |
+
+**Choice:** (a), before the signature and the key are looked at. The refusal is not a failed credential of the address: nothing was
+checked, and a count would lock a developer's other clients out. Its metric reason is `no_base_url`. **Applied in the spec:** R-AUTH-050,
+[operations-and-observability.md](operations-and-observability.md) R-OPS-005.
+
+### Q-AUTH-812 · A return address with a dot segment becomes `/ui/`
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-263) — selected from the options below; it stands until the owner
+objects. Built: `SafeReturnTo` of [service.go](../../internal/auth/oidc/service.go).
+
+Context: the redirect after a sign-in cleans its path and a browser resolves `.` and `..`, also percent-encoded, so a `return_to` below
+`/ui/` could end elsewhere on the same origin.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A segment `.` or `..` before the query, with `%2e` read as `.`, gives `/ui/`; nothing else is decoded (chosen) | What the redirect and a browser resolve, the fragment included, which the redirect cleans as path | None found: the web interface builds no such address |
+| (b) Compare the decoded path with its cleaned form and refuse encoded separators | Closes the path | Misses the fragment and refuses a page address with a scoped package name |
+
+**Choice:** (a), wherever the segment stands, also where the cleaned path would stay below `/ui/`: one rule is easier to state than two.
+The connect flow of R-AUTH-047 takes the same function. **Applied in the spec:** R-AUTH-005.
+
+### Q-AUTH-813 · A number of seconds is bounded before it becomes a duration
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-264) — selected from the options below; it stands until the owner
+objects. Built: `duration` of [authsettings_api.go](../../internal/api/v1/authsettings_api.go), `checkOverlap` of
+[rotate.go](../../internal/auth/token/rotate.go).
+
+Context: a lifetime above about 9.2 billion seconds wrapped when it was turned into nanoseconds, and a wrapped value inside the bounds was
+stored in place of the refusal.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The handler cuts the number to just outside the bounds before the product, and the store refuses it as it refuses any other (chosen) | At the conversion, the only place that can wrap; the refusal and its bounds exist | The store relies on its caller for the conversion |
+| (b) The settings carry whole seconds down to the store | One order of steps in one place | The type changes at every caller, for no other effect |
+
+**Choice:** (a). The API description states 60 to 3,153,600,000 seconds. **Applied in the spec:** R-AUTH-040.
 
 ## What this does not cover
 
