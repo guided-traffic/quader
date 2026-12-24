@@ -1,6 +1,7 @@
 package dependents
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -29,5 +30,26 @@ func TestR_API_086_ARowIsKeptOnceWithinTheBoundsOfTheTable(t *testing.T) {
 	}
 	if n := len(clean(many)); n != maxPerItem {
 		t.Fatalf("%d rows, want %d", n, maxPerItem)
+	}
+}
+
+// TestR_ARCH_028_TheTextOfADependencyIsCleaned: U+0000 and bytes that are no UTF-8, which the table's text columns refuse, become U+FFFD
+// before a row is measured and compared: two spellings that clean to one row are one, and a range is cut to the table's characters. Unit,
+// bytes, microseconds.
+func TestR_ARCH_028_TheTextOfADependencyIsCleaned(t *testing.T) {
+	got := clean([]Dependency{
+		{Name: "a\x00", Kind: "k\xff", Range: "@ https://e.test/\x00"},
+		{Name: "a\xff", Kind: "k\x00", Range: "@ https://e.test/\xe9"},
+		{Name: strings.Repeat("\x00", maxName)},
+		{Name: strings.Repeat("\x00", maxName+1)},
+		{Name: "c", Range: strings.Repeat("\x00", maxRange+1)},
+	})
+	want := []Dependency{
+		{Name: "a\uFFFD", Kind: "k\uFFFD", Range: "@ https://e.test/\uFFFD"},
+		{Name: strings.Repeat("\uFFFD", maxName)},
+		{Name: "c", Range: strings.Repeat("\uFFFD", maxRange)},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("clean = %+v\nwant    %+v", got, want)
 	}
 }

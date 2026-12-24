@@ -251,7 +251,8 @@ live replica runs a release below its `requires-app` (the contract guard), and o
 9. **Foreign text is made storable before its write** ([architecture.md](../spec/architecture.md) Q-ARCH-1564): U+0000, bytes that are no
    UTF-8 and, in `jsonb`, half a surrogate pair or a number outside `numeric` fail the whole statement. The writer takes
    [storedtext](../../internal/storedtext/storedtext.go): `Cut` for a text with a bound, `Clean` without one, `JSON` for a document;
-   `Storable` where a changed text would be a false one, to refuse the value. A length CHECK on such a column gets the same bound in Go.
+   `Storable` where a changed text would be a false one, to refuse the value. What is read out of a package is cleaned at the statement that
+   writes it, once for a publish and a remote's fill (Q-ARCH-1596). A length CHECK on such a column gets the same bound in Go.
    A run or a batch over rows of several owners sets aside the one row `postgres.IsDataError` names and goes on (`store.Refused` of the
    signatures, `writePart` of [the usage buffer](../../internal/limits/usage/buffer.go)). No check finds a write that skips this (H-4805).
 

@@ -1,11 +1,18 @@
 package chart
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 const v2Chart = `apiVersion: v2
@@ -165,5 +172,40 @@ func TestR_HELM_005_AnAliasBombIsRefused(t *testing.T) {
 	_, err := Parse([]byte(b.String()))
 	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "nodes") {
 		t.Errorf("Parse(alias bomb) = %v, want the budget of nodes", err)
+	}
+}
+
+// TestR_HELM_005_AnAnnotationIsStoredAsWrittenButForWhatTheDatabaseRefuses: U+0000 in an annotation's name or value becomes U+FFFD, of two
+// names that are one afterwards the first in their order stays, and the image list beside them keeps its line breaks and reads; the same
+// of an entry of an upstream's index. Unit, a chart of a few lines read twenty times, a few milliseconds.
+func TestR_HELM_005_AnAnnotationIsStoredAsWrittenButForWhatTheDatabaseRefuses(t *testing.T) {
+	const images = "- name: gateway\n  image: registry.example.com/gateway:2.4.1\n"
+	text := v2Chart[:strings.Index(v2Chart, "somethingHelmDoesNotKnow")] +
+		"  \"note\\0\": \"a\\0b\\n\\tc\"\n  key\uFFFD: second\n  \"key\\0\": first\n"
+	want := map[string]string{"artifacthub.io/images": images, "note\uFFFD": "a\uFFFDb\n\tc", "key\uFFFD": "first"}
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+		t.Fatal(err)
+	}
+	for range 20 { // a map's order differs between two walks
+		m, err := Parse([]byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, _, err := NewReader("index.yaml", 1000).Entry(doc.Content[0], "entry")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for what, m := range map[string]*Metadata{"a Chart.yaml": m, "an index entry": e} {
+			if !maps.Equal(m.Annotations, want) {
+				t.Fatalf("%s: annotations %q\nwant %q", what, m.Annotations, want)
+			}
+			if got := chartarchive.ImagesOf(m.Annotations); got.Invalid || len(got.List) != 1 {
+				t.Fatalf("%s: the image list reads %+v", what, got)
+			}
+			if b, err := json.Marshal(m); err != nil || !storedtext.Storable(b) {
+				t.Fatalf("%s: jsonb does not take %s (%v)", what, b, err)
+			}
+		}
 	}
 }

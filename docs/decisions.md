@@ -17605,10 +17605,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-480 questions on [spec/architecture.md](spec/architecture.md).
+481 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 480 questions</summary>
+<summary>Q-ARCH: 481 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18092,6 +18092,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1590](spec/architecture.md#q-arch-1590--a-cargo-remote-reads-an-index-file-of-up-to-64-mib) | A Cargo remote reads an index file of up to 64 MiB | Decided by the development agent on 2026-12-23 | (a) 64 MiB, as a RubyGems remote | — |
 | [Q-ARCH-1593](spec/architecture.md#q-arch-1593--a-foreign-json-value-quader-passes-on-is-refused-where-two-parsers-read-it-differently) | A foreign JSON value Quader passes on is refused where two parsers read it differently | Decided by the development agent on 2026-12-23 | (a) A second reader refuses the three at every level and names the place | — |
 | [Q-ARCH-1594](spec/architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib) | The head of an answer is read up to 256 KiB | Decided by the development agent on 2026-12-24 | (a) A constant of 256 KiB in the one place that builds transports | — |
+| [Q-ARCH-1596](spec/architecture.md#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written) | What Quader reads out of a package is cleaned where it is written | Decided by the development agent on 2026-12-24 | (a) Clean: U+FFFD in the shown fact, the file itself untouched | — |
 
 </details>
 

@@ -237,7 +237,9 @@ annotation, `ImagesOf` of [images.go](../../../internal/formats/chartarchive/ima
 - **`Chart.yaml`** is read with Helm's field names, Helm's reading of YAML (Q-HELM-26) and Helm's validation (Q-HELM-11): `apiVersion`
   `v1` or `v2`, none is `v1`; `name` by R-HELM-003; `version` by R-HELM-004; `type` empty, `application` or `library`; no null maintainer or
   dependency, an alias of `[a-zA-Z0-9_-]`, and no name or alias twice; text with white space made a space and what does not print removed,
-  as Helm's validation leaves it. A `requirements.yaml` is read over it, as Helm's loader reads it over a chart of any `apiVersion`. A
+  as Helm's validation leaves it, but annotations as written, with U+FFFD for what the database refuses
+  ([Q-ARCH-1596](../architecture.md#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written)).
+  A `requirements.yaml` is read over it, as Helm's loader reads it over a chart of any `apiVersion`. A
   chart that Helm's index would skip or Helm's loader refuse is refused with `400` naming the field. The lists stay within R-OCI-042's bounds (64 keywords,
   32 sources, 64 maintainers, 128 dependencies, 128 annotations); a chart beyond them is refused, so that the index never differs from
   the archive.

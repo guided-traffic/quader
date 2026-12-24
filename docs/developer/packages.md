@@ -201,6 +201,10 @@ the same way with `package_runtime_reads`. A writer `W` with the facts and the t
 
 `F` claims its batch in version order and a writer marks one version, so the two never wait for each other in a circle.
 
+**Text the database refuses** is cleaned by the writers, not by an extractor or a format: `attributes` and `properties` of
+[writer.go](../../internal/packages/writer.go), `clean` of `dependents` and of `runtimes`. A format that keeps such text in a column of its
+own cleans it in its store's `Put` ([architecture.md](../spec/architecture.md) Q-ARCH-1596).
+
 **The marks** (Q-API-456 as revised, Q-API-490). The first statement chooses the page of at most 50 dependents by name and counts them,
 as before. The second reads, for those dependents alone, each distinct relation `(kind, via, range)` with the newest visible version that
 carries it, and every relation of those versions: the newest version whose range holds the version on the page is among them, because a

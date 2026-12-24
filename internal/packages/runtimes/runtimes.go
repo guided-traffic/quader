@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/storedtext"
 	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
 )
 
@@ -83,15 +84,14 @@ func FactProductsOf(format string) []string {
 	return nil
 }
 
-// clean drops the needs that are no rows of the table (an empty or overlong product or declaration), trims them and keeps each once, at
-// most maxPerItem of them.
+// clean makes every text storable (Q-ARCH-1596) and trims it, drops the needs that are no rows of the table (an empty or overlong product
+// or declaration) and keeps each once, at most maxPerItem of them.
 func clean(in []Need) []Need {
 	seen := map[Need]bool{}
 	out := make([]Need, 0, len(in))
 	for _, n := range in {
-		n.Product, n.Declared = strings.TrimSpace(n.Product), strings.TrimSpace(n.Declared)
-		if n.Product == "" || n.Declared == "" || len(n.Product) > maxProduct || utf8.RuneCountInString(n.Declared) > maxDeclared ||
-			!utf8.ValidString(n.Declared) || seen[n] {
+		n.Product, n.Declared = strings.TrimSpace(storedtext.Clean(n.Product)), strings.TrimSpace(storedtext.Clean(n.Declared))
+		if n.Product == "" || n.Declared == "" || len(n.Product) > maxProduct || utf8.RuneCountInString(n.Declared) > maxDeclared || seen[n] {
 			continue
 		}
 		seen[n] = true

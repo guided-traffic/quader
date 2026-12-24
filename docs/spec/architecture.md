@@ -4310,7 +4310,8 @@ type PackageStore interface {
 }
 
 // PackageWriter writes the generic package rows inside a storage transaction. It is bound to the
-// transaction of the hook or of Host.Write that handed it out (Q-ARCH-212).
+// transaction of the hook or of Host.Write that handed it out (Q-ARCH-212). It cleans attributes and properties of what jsonb refuses
+// (Q-ARCH-1596): a format that wants to refuse such text checks before it calls.
 type PackageWriter interface {
 	EnsureLocked(ctx context.Context, repo RepoRef, name, displayName string) (pkg PackageRef, created bool, err error)
 	// SetDisplayName renames what the screens show of an existing package; the normalized name stays (ADR-285).
@@ -7831,8 +7832,9 @@ Priority: **MVP** · Covers: quader-only
   entity is expanded. An XML document is read as UTF-8; one declared US-ASCII is read only where every byte is ASCII, so it reads
   the same ([remote-curation.md](remote-curation.md) Q-CUR-290, [ADR-752](../decisions.md#adr-752--the-xml-reader-of-untrusted-documents-reads-one-declared-us-ascii-whose-bytes-are-ascii)).
 - Foreign text the database would refuse never fails a transaction, a batch or a run: `internal/storedtext` cleans it, or its value is
-  refused, before the write ([Q-ARCH-1564](#q-arch-1564--foreign-text-is-cleaned-or-refused-before-it-reaches-the-database); where that is
-  not so yet: H-4805).
+  refused, before the write ([Q-ARCH-1564](#q-arch-1564--foreign-text-is-cleaned-or-refused-before-it-reaches-the-database); what is read
+  out of a package is cleaned by the writer of its row, [Q-ARCH-1596](#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written); where
+  that is not so yet: H-4805).
 - A panic in a format handler, a storage hook, `Rewrite`, `Merge` or a job handler is recovered. The
   request answers `500` and the job is retried. The process never crashes, and the log names the
   format and route.
@@ -20757,6 +20759,37 @@ head crosses the bound; a longer head, or one value above it, ends as a broken c
 since it cannot be told from a real one. **Applied in the spec:** R-ARCH-022, [repositories-and-proxy.md](repositories-and-proxy.md)
 R-REPO-029, [remote-curation.md](remote-curation.md) R-CUR-034.
 
+### Q-ARCH-1596 · What Quader reads out of a package is cleaned where it is written
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-TEXT-2, SR-182, SR-188, SR-245, SR-247, SR-248) — selected from the
+options below; it stands until the owner objects. Built: the writers of the table below. Tests:
+`TestR_ARCH_028_WhatAPackageSaysOfItselfIsStoredCleaned` and `TestR_OPS_015_AnEventTheTableRefusesDoesNotCostTheOthers` (integration), one
+unit case per writer, among them `TestR_ARCH_028_VersionFactsAndPropertiesAreCleaned`, `TestR_ARCH_028_WhatAJobStoresIsCleaned`,
+`TestR_HELM_005_AnAnnotationIsStoredAsWrittenButForWhatTheDatabaseRefuses`, `TestR_OPS_015_DetailsAreCleanedAndAJournalEntryIsRefused`.
+
+Context: a summary, a dependency's range or a chart's annotation with U+0000 passed `json.Valid` and `json.Marshal` and failed at the
+statement: the upload answered `500`, and a remote never stored the file. A path with U+0000 kept its own refusal out of the audit trail.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Clean: U+FFFD in the shown fact, the file itself untouched (chosen) | A client installs what was published; one place per table, for a publish and a remote's fill alike | The page does not show the exact bytes |
+| (b) Refuse at the writer | The publisher learns of it | A remote's file stays unfetchable for good because of its description, against [R-UI-299](api-and-ui.md#r-ui-299--a-failed-download-from-a-remote-says-why-with-its-technical-details-on-demand); the refusal comes after the bytes are stored and names no field |
+
+**Choice:** (a). A format that wants to refuse an upload keeps its own check before the writer.
+
+| Written | By |
+|---|---|
+| A version's attributes, a file's properties | [writer.go](../../internal/packages/writer.go) |
+| Dependencies, declared runtimes | `clean` of [dependents](../../internal/packages/dependents/dependents.go) and [runtimes](../../internal/packages/runtimes/runtimes.go), before a text is measured and compared |
+| A crate's facts, a gem's specification, a Python file's Requires-Python, each in a column of its format | `PutVersion` and `PutFile` of [cargo](../../internal/formatdata/cargo/store.go), [rubygems](../../internal/formatdata/rubygems/store.go), [pypi](../../internal/formatdata/pypi/store.go) |
+| A chart's annotations | `sanitize` of [chart.go](../../internal/formats/helm/chart/chart.go): U+FFFD alone. Helm's validation leaves annotations as written, and without its line breaks the image list is no YAML list. Of two names equal once cleaned the first in sorted order stays, so the index's sum stays the same |
+| An audit event's details | `toRow` of [row.go](../../internal/audit/row.go), after the scrubber |
+| A job's error, result and checkpoint, the list of downloads | [run.go](../../internal/jobs/run.go), [worker.go](../../internal/jobs/worker.go), [store_pg.go](../../internal/fills/store_pg.go) |
+
+The journal entry of an audit event is refused, not cleaned (`journalEntry` of [recorder.go](../../internal/audit/recorder.go)): a restore
+replays it, and its sums are over its bytes. **Applied in the spec:** R-ARCH-009, R-ARCH-028, H-4805;
+[operations-and-observability.md](operations-and-observability.md) R-OPS-015; [formats/helm.md](formats/helm.md) R-HELM-005.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
@@ -21047,6 +21080,7 @@ or fewer bytes per set.
 
 Component: every writer of a `text` or `jsonb` column whose value a client, an upstream or an artifact chose. Subject: the transaction,
 the batch or the run that carries it. `internal/storedtext` holds the rule
-([Q-ARCH-1564](#q-arch-1564--foreign-text-is-cleaned-or-refused-before-it-reaches-the-database)); the results of the signature checks and a
-sign-in's skipped group names go through it. Live for a writer that neither calls it nor has a rule of its own: one such value fails its
+([Q-ARCH-1564](#q-arch-1564--foreign-text-is-cleaned-or-refused-before-it-reaches-the-database)); the results of the signature checks, a
+sign-in's skipped group names and what [Q-ARCH-1596](#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written)
+lists go through it. Live for a writer that neither calls it nor has a rule of its own: one such value fails its
 write. What would close it: a type that only `storedtext` makes, taken by the statements that write such columns.

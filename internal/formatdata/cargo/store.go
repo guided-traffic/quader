@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // The table is data (R-BAK-004): a restore brings back the versions' rows with their items, and with them the tombstones of the deleted
@@ -114,15 +115,21 @@ func (s *Store) Spelling(ctx context.Context, tx meta.Tx, repoID int64, canonica
 
 // PutVersion implements the port.
 func (s *Store) PutVersion(ctx context.Context, tx meta.Tx, v rows.Version) error {
+	p := versionRow(v)
+	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.CargoPutVersion(ctx, p) })
+}
+
+// versionRow is the row of a version as the statement takes it: its facts are cleaned of what jsonb refuses (Q-ARCH-1596), its line and
+// its README are bytes and stay as published.
+func versionRow(v rows.Version) q.CargoPutVersionParams {
 	readme := v.Readme.Text
 	if readme == nil {
 		readme = []byte{}
 	}
-	p := q.CargoPutVersionParams{
+	return q.CargoPutVersionParams{
 		RepoID: v.RepoID, NameCanon: v.Canonical, Name: v.Name, VersionCanon: v.VersionCanon, Version: v.Version, Cksum: v.Cksum[:],
-		Line: v.Line, Yanked: v.Yanked, Facts: v.Facts, Readme: readme, ReadmeCut: v.Readme.Cut,
+		Line: v.Line, Yanked: v.Yanked, Facts: storedtext.JSON(v.Facts), Readme: readme, ReadmeCut: v.Readme.Cut,
 	}
-	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.CargoPutVersion(ctx, p) })
 }
 
 // RemoveVersion implements the port.

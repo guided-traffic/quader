@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // bumpsKey is the slot of meta.Tx.Value that holds the revisions this
@@ -322,11 +323,11 @@ func (w *Writer) SetProperties(ctx context.Context, item int64, props map[string
 		return err
 	}
 	if len(props) > 0 {
-		raw, err := json.Marshal(props)
+		doc, err := properties(props)
 		if err != nil {
 			return err
 		}
-		if err := w.qs.InsertItemProperties(ctx, q.InsertItemPropertiesParams{ItemID: item, Props: string(raw)}); err != nil {
+		if err := w.qs.InsertItemProperties(ctx, q.InsertItemPropertiesParams{ItemID: item, Props: doc}); err != nil {
 			return err
 		}
 	}
@@ -350,7 +351,7 @@ func (w *Writer) BumpRevision(ctx context.Context, pkg Ref) (rev int64, at time.
 	return rev, at, err
 }
 
-// attributes validates a JSON object and returns it as text; nothing is an empty
+// attributes validates a JSON object and returns it as text, cleaned of what the database refuses (Q-ARCH-1596); nothing is an empty
 // object.
 func attributes(raw json.RawMessage) (string, error) {
 	raw = bytes.TrimSpace(raw)
@@ -360,5 +361,14 @@ func attributes(raw json.RawMessage) (string, error) {
 	if raw[0] != '{' || !json.Valid(raw) {
 		return "", errs.E(errs.Internal, errs.CodeInternal, "packages: attributes are a JSON object")
 	}
-	return string(raw), nil
+	return string(storedtext.JSON(raw)), nil
+}
+
+// properties is the properties of an item as the JSON object the statement takes, cleaned as attributes are.
+func properties(props map[string]string) (string, error) {
+	raw, err := json.Marshal(props)
+	if err != nil {
+		return "", err
+	}
+	return string(storedtext.JSON(raw)), nil
 }

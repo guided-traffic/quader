@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // The table is data (R-BAK-004): a restore brings back the rows of the stored files with their items, and with them the tombstones of
@@ -120,9 +121,15 @@ func (s *Store) File(ctx context.Context, tx meta.Tx, repoID int64, project, fil
 
 // PutFile implements the port.
 func (s *Store) PutFile(ctx context.Context, tx meta.Tx, f rows.File) error {
+	p := fileRow(f)
+	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.PyPIPutFile(ctx, p) })
+}
+
+// fileRow is the row of a file as the statement takes it: its Requires-Python is cleaned of what a text column refuses (Q-ARCH-1596).
+func fileRow(f rows.File) q.PyPIPutFileParams {
 	p := q.PyPIPutFileParams{
 		RepoID: f.RepoID, Project: f.Project, Filename: f.Filename, Version: f.Version, Kind: f.Kind,
-		Sha256: f.SHA256[:], Size: f.Size, RequiresPython: f.RequiresPython,
+		Sha256: f.SHA256[:], Size: f.Size, RequiresPython: storedtext.Clean(f.RequiresPython),
 	}
 	if f.CoreMetadata != nil {
 		p.CoreMetadataSha256 = f.CoreMetadata[:]
@@ -130,7 +137,7 @@ func (s *Store) PutFile(ctx context.Context, tx meta.Tx, f rows.File) error {
 	if f.Provenance != nil {
 		p.ProvenanceSha256 = f.Provenance[:]
 	}
-	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.PyPIPutFile(ctx, p) })
+	return p
 }
 
 // RemoveFile implements the port.

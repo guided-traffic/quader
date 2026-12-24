@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // Reader is the version of the extractors: a version whose dependencies an older one read is read again by the task describe.
@@ -44,8 +45,8 @@ type Dependency struct {
 	Provides bool
 }
 
-// clean drops the rows that are no rows of the table (an empty or overlong name or kind), cuts an overlong range, and keeps each row
-// once, at most maxPerItem of them.
+// clean makes every text storable (Q-ARCH-1596), drops the rows that are no rows of the table (an empty or overlong name or kind), cuts
+// an overlong range, and keeps each row once, at most maxPerItem of them.
 func clean(in []Dependency) []Dependency {
 	type key struct {
 		name, kind, rng string
@@ -54,7 +55,8 @@ func clean(in []Dependency) []Dependency {
 	seen := map[key]bool{}
 	out := make([]Dependency, 0, len(in))
 	for _, d := range in {
-		d.Name, d.Kind, d.Range = strings.TrimSpace(d.Name), strings.TrimSpace(d.Kind), cut(strings.TrimSpace(d.Range), maxRange)
+		d.Name, d.Kind = strings.TrimSpace(storedtext.Clean(d.Name)), strings.TrimSpace(storedtext.Clean(d.Kind))
+		d.Range = storedtext.Cut(strings.TrimSpace(d.Range), maxRange)
 		if d.Name == "" || utf8.RuneCountInString(d.Name) > maxName || utf8.RuneCountInString(d.Kind) > maxKind {
 			continue
 		}
@@ -68,15 +70,6 @@ func clean(in []Dependency) []Dependency {
 		}
 	}
 	return out
-}
-
-// cut shortens s to at most n characters.
-func cut(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	r := []rune(s)
-	return string(r[:n])
 }
 
 // Queries returns the statements of the transaction tx.

@@ -15,11 +15,14 @@ package chart
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/helm/names"
 	"github.com/guided-traffic/quader/internal/formats/helm/version"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // The bounds of R-HELM-005: the two texts, those of the reader of chart archives, and the lists of R-OCI-042. A chart beyond a bound
@@ -62,8 +65,8 @@ func (e *Error) Error() string {
 func (e *Error) Is(target error) bool { return target == ErrInvalid }
 
 // Metadata is what Helm reads of `Chart.yaml`, the fields of Helm's `chart.Metadata` but the deprecated `engine`. Strings are as Helm's
-// validation leaves them: white space made a space, characters that do not print removed. Its JSON, in Helm's field names, is what a
-// store keeps of a version (R-HELM-005).
+// validation leaves them: white space made a space, characters that do not print removed, and annotations as written. Its JSON, in Helm's
+// field names, is what a store keeps of a version (R-HELM-005).
 type Metadata struct {
 	APIVersion   string            `json:"apiVersion,omitempty"`
 	Name         string            `json:"name,omitempty"`
@@ -207,7 +210,8 @@ func (m *Metadata) validate() error {
 	return nil
 }
 
-// sanitize is Helm's `sanitizeString` (chartarchive.Sanitize) over the fields Helm's validation applies it to.
+// sanitize is Helm's `sanitizeString` (chartarchive.Sanitize) over the fields Helm's validation applies it to. Helm leaves annotations as
+// written, line breaks included, so they get the database's rule alone (storableAnnotations).
 func (m *Metadata) sanitize() {
 	clean := chartarchive.Sanitize
 	for _, s := range []*string{&m.Name, &m.Description, &m.Home, &m.Icon, &m.Condition, &m.Tags, &m.AppVersion, &m.KubeVersion} {
@@ -224,6 +228,23 @@ func (m *Metadata) sanitize() {
 		d.Name, d.Version, d.Repository, d.Condition = clean(d.Name), clean(d.Version), clean(d.Repository), clean(d.Condition)
 		sanitizeAll(d.Tags)
 	}
+	m.Annotations = storableAnnotations(m.Annotations)
+}
+
+// storableAnnotations is in with every name and value as a text column takes it (Q-ARCH-1596). Of two names that are the same once
+// cleaned the first in sorted order stays, so that a chart reads the same each time.
+func storableAnnotations(in map[string]string) map[string]string {
+	if len(in) == 0 {
+		return in
+	}
+	out := make(map[string]string, len(in))
+	for _, name := range slices.Sorted(maps.Keys(in)) {
+		clean := storedtext.Clean(name)
+		if _, taken := out[clean]; !taken {
+			out[clean] = storedtext.Clean(in[name])
+		}
+	}
+	return out
 }
 
 func sanitizeAll(ss []string) {

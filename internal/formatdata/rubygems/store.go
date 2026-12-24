@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // The tables are data (R-BAK-004): a restore brings back the gems' and files' rows with their items, and with them the tombstones of the
@@ -133,11 +134,7 @@ func (s *Store) Files(ctx context.Context, tx meta.Tx, repoID int64, fold string
 
 // PutFile implements the port.
 func (s *Store) PutFile(ctx context.Context, tx meta.Tx, f rows.File) error {
-	p := q.RubyGemsPutFileParams{
-		RepoID: f.RepoID, NameFold: f.Fold, Version: f.Version, Platform: f.Platform,
-		Sha256: f.SHA256[:], Size: f.Size, Prerelease: f.Prerelease, Spec: f.Spec, InfoLine: f.Line, Attestations: f.Attestations,
-		Yanked: f.Yanked, YankReason: f.YankReason, PublishedAtUs: f.PublishedAt.UnixMicro(),
-	}
+	p := fileRow(f)
 	return s.run(ctx, tx, func(qs *q.Queries) error {
 		n, err := qs.RubyGemsPutFile(ctx, p)
 		if err == nil && n == 0 {
@@ -145,6 +142,15 @@ func (s *Store) PutFile(ctx context.Context, tx meta.Tx, f rows.File) error {
 		}
 		return err
 	})
+}
+
+// fileRow is the row of a file as the statement takes it: its specification is cleaned of what jsonb refuses (Q-ARCH-1596).
+func fileRow(f rows.File) q.RubyGemsPutFileParams {
+	return q.RubyGemsPutFileParams{
+		RepoID: f.RepoID, NameFold: f.Fold, Version: f.Version, Platform: f.Platform,
+		Sha256: f.SHA256[:], Size: f.Size, Prerelease: f.Prerelease, Spec: storedtext.JSON(f.Spec), InfoLine: f.Line, Attestations: f.Attestations,
+		Yanked: f.Yanked, YankReason: f.YankReason, PublishedAtUs: f.PublishedAt.UnixMicro(),
+	}
 }
 
 // SetInfoMD5 implements the port.

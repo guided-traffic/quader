@@ -1,6 +1,8 @@
 package packages
 
 import (
+	"encoding/json"
+	"maps"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/meta"
@@ -24,5 +26,33 @@ func TestR_STOR_019_ARefusedUnitsRaiseIsForgotten(t *testing.T) {
 	}
 	if bumpsOf(tx).rev[1] != 5 {
 		t.Fatalf("the accepted unit's raise: %v", bumpsOf(tx).rev)
+	}
+}
+
+// TestR_ARCH_028_VersionFactsAndPropertiesAreCleaned: attributes and properties read out of a package reach their statements without what
+// jsonb refuses, U+0000, bytes that are no UTF-8 and half a surrogate pair; attributes with nothing to clean stay byte for byte. A table
+// of bytes, microseconds.
+func TestR_ARCH_028_VersionFactsAndPropertiesAreCleaned(t *testing.T) {
+	for _, tc := range []struct{ name, in, want string }{
+		{"nothing to clean", `{"summary":"a\nb","n":1.50}`, `{"summary":"a\nb","n":1.50}`},
+		{"U+0000", `{"summary":"a\u0000b"}`, `{"summary":"a\ufffdb"}`},
+		{"half a surrogate pair", `{"summary":"a\ud83d"}`, `{"summary":"a\ufffd"}`},
+		{"bytes that are no UTF-8", "{\"author\":\"Caf\xe9\"}", "{\"author\":\"Caf\uFFFD\"}"},
+		{"none", ``, `{}`},
+	} {
+		if got, err := attributes(json.RawMessage(tc.in)); err != nil || got != tc.want {
+			t.Errorf("%s: attributes(%q) = %q, %v, want %q", tc.name, tc.in, got, err, tc.want)
+		}
+	}
+	doc, err := properties(map[string]string{"pypi.author": "Caf\xe9", "pypi.summary": "a\x00b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]string
+	if err := json.Unmarshal([]byte(doc), &got); err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{"pypi.author": "Caf\uFFFD", "pypi.summary": "a\uFFFDb"}; !maps.Equal(got, want) {
+		t.Errorf("properties = %q, want %q", got, want)
 	}
 }
