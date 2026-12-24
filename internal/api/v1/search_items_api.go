@@ -37,6 +37,9 @@ const (
 	searchNameMin = 2
 	searchNameMax = 100
 	searchGlobMax = 1024
+	// searchGlobStars bounds the star wildcards of a glob (`**/`, `**` and `*` one each): every one is a repetition of the expression,
+	// which PostgreSQL holds against the path of each file the other filters leave (Q-API-631, docs/security/search.md).
+	searchGlobStars = 32
 	// searchPropertiesMax bounds the properties of one search: each is a join of item_properties in every statement.
 	searchPropertiesMax = 10
 )
@@ -231,7 +234,8 @@ type glob struct {
 
 // compileGlob compiles a path glob (R-API-028): `*` any characters within a segment, `**` any segments, `?` one character, every other
 // character literal and case-sensitive. Every literal of the regular expression is written as a \u escape and every literal of the
-// LIKE pattern escaped, so no character of the glob reaches the database as an operator.
+// LIKE pattern escaped, so no character of the glob reaches the database as an operator; a glob of more than searchGlobStars star
+// wildcards is refused.
 func compileGlob(raw string) (glob, error) {
 	if len(raw) > searchGlobMax || strings.ContainsRune(raw, 0) || !utf8.ValidString(raw) {
 		return glob{}, refusedParam(errs.InvalidValue("pathGlob", errs.ReasonSyntax, "must be valid UTF-8 of at most 1024 bytes"))
@@ -249,16 +253,20 @@ func compileGlob(raw string) (glob, error) {
 	}
 	var re strings.Builder
 	re.WriteString("^")
+	stars := 0
 	for i := 0; i < len(raw); {
 		switch {
 		case strings.HasPrefix(raw[i:], "**/"):
-			re.WriteString("(.*/)?")
+			re.WriteString("(?:.*/)?")
+			stars++
 			i += 3
 		case strings.HasPrefix(raw[i:], "**"):
 			re.WriteString(".*")
+			stars++
 			i += 2
 		case raw[i] == '*':
 			re.WriteString("[^/]*")
+			stars++
 			i++
 		case raw[i] == '?':
 			re.WriteString("[^/]")
@@ -268,6 +276,9 @@ func compileGlob(raw string) (glob, error) {
 			re.WriteString(textfold.RegexpLiteral(string(r)))
 			i += size
 		}
+	}
+	if stars > searchGlobStars {
+		return glob{}, refusedParam(errs.InvalidValue("pathGlob", errs.ReasonSyntax, "must hold at most 32 wildcards (**/, ** and * count one each)"))
 	}
 	re.WriteString("$")
 	g.regexp = re.String()

@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // TestR_API_028_TheChecksumForms: every form of a checksum the file search reads, and the texts it refuses.
@@ -85,6 +86,31 @@ func TestR_API_028_AGlobCompiles(t *testing.T) {
 	}
 	if _, err := compileGlob(strings.Repeat("a", 1025)); err == nil {
 		t.Fatal("a glob of 1025 bytes")
+	}
+	if g, err := compileGlob("**/x"); err != nil || g.regexp != "^(?:.*/)?"+textfold.RegexpLiteral("x")+"$" {
+		t.Errorf("a leading **/ compiles to a group without a capture: %+v %v", g, err)
+	}
+	// Each star wildcard is a repetition of the expression, "**/", "**" and "*" one each: 32 at most, whichever they are. "?" repeats
+	// nothing and is not counted.
+	for raw, ok := range map[string]bool{
+		strings.Repeat("*a", 32):                                  true,
+		strings.Repeat("*a", 33):                                  false,
+		strings.Repeat("**/", 32) + "a.msi":                       true,
+		strings.Repeat("**/", 32) + "*.msi":                       false,
+		strings.Repeat("**", 32) + "a":                            true,
+		strings.Repeat("**", 33) + "a":                            false,
+		strings.Repeat("**/", 11) + strings.Repeat("**a*b", 11):   false,
+		strings.Repeat("?", 40) + strings.Repeat("*a", 32) + "??": true,
+	} {
+		_, err := compileGlob(raw)
+		var e *errs.Error
+		switch {
+		case ok && err != nil:
+			t.Errorf("%s: %v", raw, err)
+		case !ok && (!errors.As(err, &e) || e.Code != errs.CodeValidation || len(e.Fields) != 1 || e.Fields[0].Pointer != "pathGlob" ||
+			e.Fields[0].Code != errs.FieldInvalid || !strings.Contains(e.Fields[0].Detail, "at most 32")):
+			t.Errorf("%s: %v", raw, err)
+		}
 	}
 }
 

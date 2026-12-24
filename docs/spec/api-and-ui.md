@@ -1740,7 +1740,7 @@ stored copy, in the repository that holds it. A remote repository's files are fo
 | Parameter | Meaning |
 |---|---|
 | `name` | A text of the file name, 2 to 100 characters after trimming, folded (Q-HA-511), matched on the ladder of [Q-API-500](#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar) |
-| `pathGlob` | Glob over the path, case-sensitive: `*` within a segment, `**` across segments, `?` one character; at most 1024 bytes |
+| `pathGlob` | Glob over the path, case-sensitive: `*` within a segment, `**` across segments, `?` one character; at most 1024 bytes and 32 star wildcards (`**/`, `**` and `*` count one each), above that `422 validation_failed` with `invalid_value` ([Q-API-631](#q-api-631--a-path-glob-holds-at-most-32-star-wildcards)) |
 | `checksum` | Hexadecimal of 32 (MD5), 40 (SHA-1), 64 (SHA-256) or 128 (SHA-512) characters in either case, `sha256:<hex>`, or an npm integrity `sha512-<base64>` or `sha1-<base64>` |
 | `property` | `key=value`, repeated, at most 10 distinct pairs: a file whose properties (R-STOR-020) hold every pair, the value matched exactly; cut at the first `=`, never split at a comma ([Q-API-559](#q-api-559--a-property-selects-files-by-itself-every-pair-exactly)) |
 | `repository`, `class`, `format` | Restrict the scope; `repository` takes the qualified name `<projectKey>/<repoKey>`, repeated; a virtual repository stands for its members, each file decided as a read through it and shown under the member that holds it; `class` is `local` or `remote` |
@@ -24777,6 +24777,27 @@ Status: **Decided by the development agent** on 2026-12-06 (plan of the file sea
 **Choice:** (a). The order `relevance` without a name is the order of the name. A descending `name` or `relevance` answers 400. The
 Bastion has no file search: its GUI's scope is the owner's "public images and their vulnerabilities" and the documentation per
 repository, and a visitor browses a public generic repository's folders there already (bastion principles, 2026-11-26).
+
+**Applied in the spec:** R-API-028.
+
+### Q-API-631 · A path glob holds at most 32 star wildcards
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-GLOB-1) — it stands until the owner objects. Built: `compileGlob` of
+[search_items_api.go](../../internal/api/v1/search_items_api.go). Test: `TestR_API_028_AGlobCompiles`.
+
+Context: a glob's only bound was 1024 bytes, which hold 341 `**/`. Its expression runs against the path of every file the other filters
+leave, for any caller who may search.
+
+| Option | For | Against |
+|---|---|---|
+| (a) At most 32 star wildcards (`**/`, `**` and `*` count one each, `?` none), refused as the glob's other faults are; the group of `**/` captures nothing (chosen) | A count in the one function every glob passes; a glob a person writes has fewer than ten, the UI's own one | One more documented number |
+| (b) A literal in every segment | An index narrows more often | Refuses what people type, such as `*/*/name*.jar`, and changes Q-API-503 |
+| (c) Only document the statement timeout and the rate class | Nothing to build; both bounds hold | An absurd glob ends in a timeout instead of a sentence that names the bound |
+
+**Choice:** (a). **Rationale:** `database.request_statement_timeout` already bounds the harm of one statement, so the smallest bound where
+the expression is built is enough. Runs of `**/` are not collapsed, and PostgreSQL's refusal of a too complex expression is not handled:
+none of the measured globs met it. The numbers and what stays are in
+[search.md](../security/search.md#h-5027--a-long-path-glob-still-costs-up-to-ninety-times-a-usual-one).
 
 **Applied in the spec:** R-API-028.
 

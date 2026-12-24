@@ -60,9 +60,11 @@ what the browser keeps.
   length of the text and of the column only (Q-HA-511). The trigram statements take a `LIKE` pattern whose `%`, `_` and escape
   character are escaped (`textfold.Contains`), a word's start as a fixed bracket of separators followed by the text's code points as
   escapes (`textfold.WordStart`), the text of the similarity operator `%` over the vocabulary as a value, and the similar words as
-  escapes between fixed separators (`textfold.WholeWords`); a glob of the file search becomes an
-  anchored expression whose only operators are the glob's own (`[^/]*`, `[^/]`, `(.*/)?`), every literal an escape, at most 1,024 bytes
-  (`compileGlob` in [search_items_api.go](../../internal/api/v1/search_items_api.go)).
+  escapes between fixed separators (`textfold.WholeWords`).
+- A glob of the file search becomes an anchored expression whose only operators are the glob's own (`(?:.*/)?`, `.*`, `[^/]*`, `[^/]`),
+  every literal an escape. It holds at most 1,024 bytes and 32 repetitions, one per `**/`, `**` or `*`; more is refused before any
+  statement (`compileGlob` in [search_items_api.go](../../internal/api/v1/search_items_api.go), `TestR_API_028_AGlobCompiles`, Q-API-631).
+  What such an expression costs is under [H-5027](#h-5027--a-long-path-glob-still-costs-up-to-ninety-times-a-usual-one).
 - The package statements are planned for their text (`SET LOCAL plan_cache_mode = force_custom_plan` in their transaction): a
   generic plan of a prepared statement walked every package for a rare word.
 
@@ -144,6 +146,24 @@ repository in order and the decision drops those it may not list, at most 10,000
 short with a cursor, depends on how many hidden files sort before the next listable one. The answer's rows do not. Live wherever such
 a grant exists; the same kind of gap as H-985. What makes it real: a caller who times many searches against a repository he reads in
 part, which tells him roughly how many files there match a name he may not list.
+
+### H-5027 · A long path glob still costs up to ninety times a usual one
+
+Stage: the file search (R-API-028), for any caller of it, without a credential where a public repository exists. The bound of 32 star
+wildcards (Q-API-631) leaves the other characters to the 1,024 bytes, and each `?` or literal behind a `**` is one more state the
+expression can be in. Measured once on 2026-12-24 (PostgreSQL 18.7 of the integration stack's image, the expression alone over 100,000
+paths of 59 characters on average, one process, best of three, other builds beside it):
+
+| Glob | Time for 100,000 paths |
+|---|---|
+| `**/*.msi` | 0.05 s |
+| 32 star wildcards and a short literal | 0.4 to 0.7 s |
+| The dearest found that is accepted: 32 `**/` or `**?`, then `?` or literals up to 1,024 bytes | 3.7 to 4.2 s |
+| 340 `**/`, refused since Q-API-631 (one run) | 38 to 42 s |
+
+Over paths with a name of about 245 characters it took 2.5 s for 10,000. Live wherever the file search is. What bounds it:
+`database.request_statement_timeout` (5 s) per statement and the `read` or `anonymous` rate class. What makes it real: many such searches
+at once on an installation where the caller reads hundreds of thousands of files.
 
 ### H-985 · The time of a suggestion, and which names fit its bound, depend on names the caller cannot read
 

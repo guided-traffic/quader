@@ -5212,3 +5212,16 @@ A read route that takes a body is charged and its credential read like a `GET` (
 | Unit, `internal/bastion/engine` | `TestR_BAS_096_AReadWithABodyIsChargedToItsSubjectLikeAGet` (4 cases), `TestR_BAS_096_ATokenLearnedFromAReadWithABodyIsChargedByItsKey` (2 routes), `TestR_BAS_036_ACredentialAReadWithABodyShowsInvalidIsAFailedAuthentication` (3 routes, 4 answers) | 0.02 s, below 0.01 s, 0.03 s | bodies of 20 to 100 bytes | none measurable |
 
 With 25 formats nothing grows: the rule is the engine's and is tested with one format's route and the token service's.
+
+## 201. What the bound on a path glob's wildcards adds (SRL-GLOB-1, 2026-12-24)
+
+A path glob of the file search holds at most 32 star wildcards (api-and-ui.md Q-API-631). Measured on the development machine
+(`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | nine globs more in `TestR_API_028_AGlobCompiles`: at and above the bound for each star wildcard, `?` not counted, the group of `**/` | below 0.01 s | globs below 200 bytes | none measurable |
+
+The cost of the dearest globs in PostgreSQL was measured once and is no test; its numbers stand in
+[search.md](../security/search.md#h-5027--a-long-path-glob-still-costs-up-to-ninety-times-a-usual-one). With 25 formats nothing
+grows: the file search is one for every format.

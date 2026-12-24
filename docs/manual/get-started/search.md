@@ -48,7 +48,7 @@ version; the terminal sign at the row's end shows its download address and comma
 
 ![The tab Files for setup: the closest names first, the match bold, each with its folder, size, where it is and its malware scan](../shots/search-files.light.webp)
 
-**Filters** narrows by **Path** (`*` within a folder, `**` across folders), **Property** (`key=value`, which also finds files on its own,
+**Filters** narrows by **Path** (`*` within a folder, `**` across folders, at most 32 of them), **Property** (`key=value`, which also finds files on its own,
 [Properties](../use/properties.md#find-files-by-a-property)), project, repository, format and dates; each filter is a chip
 you remove with ×. The headers **Name** and **Last change** sort. A folder's filter that has not seen every entry offers **Search every
 file in this folder**.

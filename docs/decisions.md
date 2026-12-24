@@ -17253,10 +17253,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-262 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+263 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 262 questions</summary>
+<summary>Q-API: 263 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17522,6 +17522,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-628](spec/api-and-ui.md#q-api-628--a-wait-for-a-number-the-unit-has-not-been-given-ends-at-once) | A wait for a number the unit has not been given ends at once | Decided by the development agent on 2026-12-24 | (a) The wait ends at once when the number lies above the unit's `changeSeq`, with `200` and the state, as a wait that ran out | — |
 | [Q-API-629](spec/repositories-and-proxy.md#q-api-629--for-whom-a-prefix-is-reserved-is-configuration) | For whom a prefix is reserved is configuration | Decided by the development agent on 2026-12-24 | (a) The owners go to who manages the repository or reads its configuration | — |
 | [Q-API-630](spec/api-and-ui.md#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one) | A filter by a repository no one has is the empty page of a hidden one | Decided by the development agent on 2026-12-24 (SR-083, SR-091) | (a) An empty page for both | — |
+| [Q-API-631](spec/api-and-ui.md#q-api-631--a-path-glob-holds-at-most-32-star-wildcards) | A path glob holds at most 32 star wildcards | Decided by the development agent on 2026-12-24 | (a) At most 32 star wildcards (`**/`, `**` and `*` count one each, `?` none), refused as the glob's other faults are; the group of `**/` captures nothing | — |
 
 </details>
 

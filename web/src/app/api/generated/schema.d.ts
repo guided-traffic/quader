@@ -55536,7 +55536,8 @@ export interface operations {
                 /**
                  * @description A glob over the path, case-sensitive: `*` any characters within a segment, `**` any segments, `?` one character. It is
                  *     selective with a literal first segment and `repository`, or with a literal of 3 characters or more in its last segment
-                 *     (`**\/*.msi`); at most 1024 characters.
+                 *     (`**\/*.msi`). At most 1024 bytes and 32 wildcards (`**\/`, `**` and `*` count one each, `?` none); more answers
+                 *     `422 validation_failed` with `invalid_value`.
                  */
                 pathGlob?: string;
                 /**
