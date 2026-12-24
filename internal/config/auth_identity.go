@@ -156,7 +156,7 @@ type AuthClientBasic struct {
 
 // AuthRateLimit holds the brute-force limits of R-AUTH-038.
 type AuthRateLimit struct {
-	FailuresPerAddress int           `yaml:"failures_per_address" default:"300" validate:"min=1" doc:"Rejected credentials per minute and client address, cluster-wide; a per-replica share while Valkey is unavailable."`
+	FailuresPerAddress int           `yaml:"failures_per_address" default:"300" validate:"min=1" doc:"Rejected credentials per minute and client address (an IPv6 address as its /64), cluster-wide; a per-replica share while Valkey is unavailable."`
 	StartsPerAddress   int           `yaml:"starts_per_address" default:"30" validate:"min=1" doc:"Requests per minute and address, cluster-wide, to the unauthenticated endpoints that start a sign-in, create rows or run the password hash."`
 	DeviceCodeFailures int           `yaml:"device_code_failures" default:"5" validate:"min=1" doc:"Wrong device user codes per user within auth.cli_login.ttl, cluster-wide."`
 	RecentTokenWindow  time.Duration `yaml:"recent_token_window" default:"10m" validate:"min=1s,max=1h" doc:"Throttle exemption of a credential validated on any replica."`

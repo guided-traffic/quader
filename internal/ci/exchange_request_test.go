@@ -2,6 +2,7 @@ package ci
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -58,7 +59,7 @@ func TestR_CI_007_TheParametersOfARequest(t *testing.T) {
 // is counted and recorded like a denial.
 func TestR_CI_021_TheAddressLimiterAndItsExemptNetworks(t *testing.T) {
 	x := newTestExchange(t)
-	x.s.o.Config.Exchange.RateLimit.ExemptCIDRs = []string{"10.20.0.0/16", "192.0.2.7"}
+	x.s.o.Config.Exchange.RateLimit.ExemptCIDRs = []string{"10.20.0.0/16", "192.0.2.7", "2001:db8:1:2::a"}
 	s, err := NewExchange(x.s.o)
 	if err != nil {
 		t.Fatal(err)
@@ -81,6 +82,24 @@ func TestR_CI_021_TheAddressLimiterAndItsExemptNetworks(t *testing.T) {
 	if !errors.As(err, &ee) || ee.Reason != reason.RateLimited || ee.RetryAfter <= 0 {
 		t.Fatalf("err = %v", err)
 	}
+
+	// An IPv6 client is its /64; an exempt entry is judged on the full address, before the fold.
+	lim = &countingLimiter{allow: 1}
+	s.o.AddressLimiter = lim
+	for _, c := range []struct {
+		addr    string
+		refused bool
+	}{
+		{"2001:db8:1:2::a", false}, {"2001:db8:1:2::1", false}, {"2001:db8:1:2:ffff::2", true}, {"2001:db8:1:2::a", false},
+	} {
+		if err := s.CheckAddress(t.Context(), audit.Source{ClientAddr: c.addr}); (err != nil) != c.refused {
+			t.Errorf("%s: err = %v, want refused %v", c.addr, err, c.refused)
+		}
+	}
+	if want := []string{"2001:db8:1:2::/64", "2001:db8:1:2::/64"}; !slices.Equal(lim.buckets, want) {
+		t.Errorf("buckets %v, want %v", lim.buckets, want)
+	}
+
 	bad := x.s.o
 	bad.Config.Exchange.RateLimit.ExemptCIDRs = []string{"not-a-network"}
 	if _, err := NewExchange(bad); err == nil {

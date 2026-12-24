@@ -203,7 +203,8 @@ unchanged), so a fill that raced a revocation serves one request and is not cach
   a `tokseen` marker (`kv.TokenSeen`, validated from PostgreSQL on any replica within
   `auth.rate_limit.recent_token_window`) is still validated; any other gets 429. The marker only lets the lookup run.
 - Every rejection of a presented credential is counted (malformed, unknown, revoked, expired); a disabled owner and a
-  storage failure are not. The throttle trips at the budget, not above it (Q-AUTH-20): 300 failures per minute mean 300
+  storage failure are not. `NewAddressThrottle` builds every throttle's bucket (an IPv6 address as its `/64`, Q-AUTH-704); `Stage.throttle`
+  is the stage's one call of it. The throttle trips at the budget, not above it (Q-AUTH-20): 300 failures per minute mean 300
   validations.
 - `auth.LocalLimiter` is a per-replica implementation with the sliding-window arithmetic and the share
   `burst ÷ live replicas`; the unit and integration tests build their stages on it, and the app does not wire it. A replica with

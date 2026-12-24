@@ -2480,11 +2480,12 @@ bounded:
 - Rate limits (Q-CI-14). Both limiters use the cluster scope of
   [architecture.md](architecture.md) R-ARCH-034, so one budget holds whatever the number of `web`
   replicas, and every replica gives the same answer (INV-18):
-  - `ci_exchange_address`: per client address, checked first for every request to the endpoint,
-    before the body is read. The address comes from the trusted-proxy handling of
-    [architecture.md](architecture.md) R-ARCH-006. Addresses in `exempt_cidrs` skip this limiter.
-    An installation whose runners reach Quader through a few NAT addresses lists the runner
-    networks there, because one address then carries every job of the fleet.
+  - `ci_exchange_address`: per client address, an IPv6 address as its `/64`
+    ([Q-AUTH-704](identity-and-authentication.md#q-auth-704--rejected-credentials-and-ci-token-exchanges-count-an-ipv6-client-per-64)),
+    checked first for every request to the endpoint, before the body is read. The address comes from
+    the trusted-proxy handling of [architecture.md](architecture.md) R-ARCH-006. Addresses in
+    `exempt_cidrs`, judged on the full address, skip this limiter. An installation whose runners reach
+    Quader through a few NAT addresses lists the runner networks there, because one address then carries every job of the fleet.
   - `ci_exchange_subject`: per CI issuer and subject, checked after the subject token has passed
     R-CI-004 and before the exchange transaction (R-CI-007). The subject is the value of the
     first claim of the issuer's `pin_claims` that the token carries (`project_id` for GitLab,

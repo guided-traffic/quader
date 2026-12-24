@@ -110,8 +110,7 @@ func (l *LocalLimiter) Count(_ context.Context, bucket string) {
 	}
 }
 
-// addrThrottle is the token.Throttle of one request: the client address is the
-// bucket, and an exempt address is never throttled (auth.rate_limit.exempt_cidrs).
+// addrThrottle is the token.Throttle of one request on the bucket [NewAddressThrottle] built.
 type addrThrottle struct {
 	l      FailureLimiter
 	bucket string
@@ -120,8 +119,9 @@ type addrThrottle struct {
 func (t addrThrottle) Exceeded(ctx context.Context) bool { return t.l.Exceeded(ctx, t.bucket) }
 func (t addrThrottle) Count(ctx context.Context)         { t.l.Count(ctx, t.bucket) }
 
-// NewAddressThrottle returns the failed-credential throttle of one client address (R-AUTH-038): the address is
-// the bucket, and an address in auth.rate_limit.exempt_cidrs is never throttled. scope, when it is not empty,
+// NewAddressThrottle returns the failed-credential throttle of one client address (R-AUTH-038): its
+// [AddressBucket] is the bucket, and an address in auth.rate_limit.exempt_cidrs, judged on the full address before
+// the fold, is never throttled. No other place builds the bucket (Q-AUTH-704). scope, when it is not empty,
 // prefixes the bucket, so that the failures of one kind of credential count against a budget of their own: the
 // recognition of a Bastion token (R-BAS-008) counts rejected Bastion tokens apart from the rejected credentials
 // of the authentication stage. It is nil when there is no limiter or no valid address, which every user of a
@@ -130,11 +130,11 @@ func NewAddressThrottle(l FailureLimiter, addr netip.Addr, exemptCIDRs []netip.P
 	if l == nil || !addr.IsValid() || exempt(addr, exemptCIDRs) {
 		return nil
 	}
-	return addrThrottle{l: l, bucket: scope + addr.String()}
+	return addrThrottle{l: l, bucket: scope + AddressBucket(addr.String())}
 }
 
-// AddressBucket is the bucket of a client address in auth.flow_starts
-// (R-AUTH-038, Q-AUTH-90): an IPv4 address as it is, an IPv6 address as its
+// AddressBucket is the bucket of a client address in the limits counted per
+// address (R-AUTH-038, R-CI-021, Q-AUTH-90, Q-AUTH-704): an IPv4 address as it is, an IPv6 address as its
 // /64. One host commonly holds a whole /64, so counting each IPv6 address on its
 // own would let a single client take as many budgets as it has addresses. A
 // value that is no address is its own bucket.

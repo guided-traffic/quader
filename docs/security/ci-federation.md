@@ -276,7 +276,7 @@ anonymous caller can cause is bounded by the order of the checks: each step is c
 
 | Step | What an anonymous request costs here | The bound |
 |---|---|---|
-| the address budget `ci_exchange_address` | one counter in Valkey, before the body is read | 600 per minute and address, burst 100, cluster-wide; per-replica shares of it while Valkey is unavailable ([R-ARCH-034](../spec/architecture.md)); an address in `exempt_cidrs` skips it and is bounded by `server.max_in_flight` until its token is valid |
+| the address budget `ci_exchange_address` | one counter in Valkey, before the body is read | 600 per minute and address (an IPv6 address as its `/64`), burst 100, cluster-wide; per-replica shares of it while Valkey is unavailable ([R-ARCH-034](../spec/architecture.md)); an address in `exempt_cidrs` skips it and is bounded by `server.max_in_flight` until its token is valid |
 | the body and the parameters | `ci.exchange.max_body_bytes` (64 KiB), the content type, a parameter twice, the pure checks of the parameters | a `ttl` below `ci.token.min_ttl` and an empty `subject_token` are refused here ([Q-CI-41](../spec/ci-federation.md#q-ci-41--the-reason-of-a-request-that-cannot-succeed-by-its-own-parameters)) |
 | the structure of the subject token | `ci.exchange.max_subject_token_bytes` (16 KiB), the JWS and JSON rules ([subject.go](../../internal/ci/subject/subject.go)) | no lookup |
 | the issuer | the in-process copy of every issuer | an unknown `iss` costs at most one read of the issuers per replica and `cluster.epoch_poll_interval` ([above](#what-a-forged-kid-costs)) |

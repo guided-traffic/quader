@@ -135,8 +135,8 @@ func (e *ExchangeError) Unwrap() error { return e.Err }
 // CheckAddress before it reads the body, Refused for a refusal of its own decoding and Exchange after it
 // parsed the body.
 type Exchanger interface {
-	// CheckAddress is the limiter ci_exchange_address (R-CI-021): per client address (src.ClientAddr),
-	// cluster scope, addresses in ci.exchange.rate_limit.exempt_cidrs skip it. It makes no database
+	// CheckAddress is the limiter ci_exchange_address (R-CI-021): per client address (src.ClientAddr, an IPv6 address
+	// as its /64), cluster scope, addresses in ci.exchange.rate_limit.exempt_cidrs skip it. It makes no database
 	// access. The error is an *ExchangeError with reason rate_limited and a Retry-After; the refusal is
 	// counted and recorded like every denial.
 	CheckAddress(ctx context.Context, src audit.Source) error

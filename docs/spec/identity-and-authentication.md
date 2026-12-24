@@ -4014,7 +4014,7 @@ the replica's own memory, as `server.max_in_flight` does.
 
 | Limiter | Bucket | Counts | Rate and burst |
 |---|---|---|---|
-| `auth.credential_failures` | client address | rejected credentials (count-only: checked before validation, counted after a rejection) | `failures_per_address` per minute |
+| `auth.credential_failures` | client address; an IPv6 address counts as its `/64` ([Q-AUTH-704](#q-auth-704--rejected-credentials-and-ci-token-exchanges-count-an-ipv6-client-per-64)) | rejected credentials (count-only: checked before validation, counted after a rejection) | `failures_per_address` per minute |
 | `auth.flow_starts` | client address; an IPv6 address counts as its `/64` (Q-AUTH-90) | every request to the endpoints listed below | `starts_per_address` per minute |
 | `auth.token_revocations` | client address, as `auth.flow_starts` | every `POST /api/v1/tokens/revoke`, apart from the sign-in's budget so a flood of revocations from a shared address never blocks its sign-ins | `starts_per_address` per minute |
 | `auth.flow_callbacks` | client address, as `auth.flow_starts` | every `GET /auth/oidc/*/callback` of a known provider, before its flow cookie is opened; apart from the start's budget, so a sign-in whose start was admitted is never refused at its callback by that start's count | `starts_per_address` per minute |
@@ -4072,7 +4072,8 @@ The per-node counting weakness of the catalog's suspension mechanism does not ap
   replica's own cache (R-AUTH-023), so a marker never authenticates anyone.
 - While Valkey is unavailable, only the replica's own cache exempts a credential, and the
   limiter's per-replica share applies (above).
-- Addresses in `exempt_cidrs` are never throttled.
+- Addresses in `exempt_cidrs` are never throttled. The list is asked with the full address, before an IPv6 address is folded to its
+  `/64`, and a rejection of an exempt address counts nothing.
 - The scan listener of `packages` ([architecture.md](architecture.md) R-ARCH-037) neither consults nor counts this throttle. Its one
   credential is a scan token ([formats/oci.md](formats/oci.md) R-OCI-037), which is refused or accepted by its MAC with no query, so a
   refused one costs an HMAC and nothing the throttle protects; and its one caller, the scanner, must not lock itself out after a clock
@@ -6027,7 +6028,8 @@ addresses as it likes and fills the cap for everyone (503 `too_many_pending_logi
 **Rationale:** the limiter exists to bound unauthenticated row creation per client, and an IPv6 client is a network. The cap
 stayed fillable by many distinct networks; that residual was H-211, closed by [Q-AUTH-611](#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser).
 
-**Applied in the spec:** R-AUTH-038 (the bucket of `auth.flow_starts`, the endpoint list).
+**Applied in the spec:** R-AUTH-038 (the bucket of `auth.flow_starts`, the endpoint list). [Q-AUTH-704](#q-auth-704--rejected-credentials-and-ci-token-exchanges-count-an-ipv6-client-per-64)
+makes the same bucket the rule for rejected credentials and the CI token exchange.
 
 ### Q-AUTH-171 · A local administrator attempt is counted before it is verified
 
@@ -8443,6 +8445,24 @@ for a value the provider never checked, and at a public issuer that pair claims 
 **Choice:** (a). With a mapped claim, users show an unverified address, and an account created ahead at a public issuer is linked by its
 subject only. The start-up refuses the pair because every sign-in would fail with `email_unverified`. **Applied in the spec:** R-AUTH-007,
 Q-AUTH-667.
+
+### Q-AUTH-704 · Rejected credentials and CI token exchanges count an IPv6 client per `/64`
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-066) — selected from the options below; it stands until the owner
+objects. Built: `NewAddressThrottle` and `AddressBucket` of [limiter.go](../../internal/auth/limiter.go), `throttle` of
+[stage.go](../../internal/auth/stage.go) and `CheckAddress` of [exchange_service.go](../../internal/ci/exchange_service.go).
+
+Context: `auth.credential_failures` and `ci_exchange_address` counted the full address, so a client with an IPv6 `/64` got a fresh
+budget from each of its addresses. Tokens cannot be guessed; what went unbounded was the cost of refusing them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One constructor builds the bucket, an IPv6 address as its `/64`; the stage, npm's legacy login and the recognition of a Bastion token take their throttle from it, and the CI token exchange counts on the same bucket (chosen) | The rule of the sign-in and the anonymous limits (Q-AUTH-90, R-LIM-002); the next place cannot forget the fold | In a cloud subnet of one `/64` a client with a stale token can throttle its neighbours ([H-82](../security/tokens-and-credentials.md#h-82--rejected-credentials-of-one-address-are-counted-together)) |
+| (b) Document the gap | No code | An unauthenticated flood without a bound is what the limiter exists for |
+
+**Choice:** (a). `auth.rate_limit.exempt_cidrs` and `ci.exchange.rate_limit.exempt_cidrs` are judged on the full address, before the
+fold, so a list may name one host of a `/64`. **Applied in the spec:** R-AUTH-038,
+[ci-federation.md](ci-federation.md) R-CI-021.
 
 ## What this does not cover
 

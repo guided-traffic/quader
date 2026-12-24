@@ -104,10 +104,7 @@ func (s *Stage) byLink(r *http.Request, ep EndpointRules, raw string) (Result, e
 	if s.o.Links == nil {
 		return refused(LinkUnavailable)
 	}
-	req := token.Request{Source: sourceOf(r, s.clientAddr(r)), RetryAfter: failureWindow}
-	if addr := s.clientAddr(r); s.o.Limiter != nil && addr.IsValid() && !exempt(addr, s.o.ExemptCIDRs) {
-		req.Throttle = addrThrottle{l: s.o.Limiter, bucket: addr.String()}
-	}
+	req := s.tokenRequest(r)
 	l, err := s.o.Links.ResolveLink(ctx, token.Hash(secret), req)
 	var creator *LinkCreator
 	if err == nil {

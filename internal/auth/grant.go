@@ -78,11 +78,7 @@ func (s *Stage) byGrant(r *http.Request, path string, ep EndpointRules) (Result,
 	if !ok {
 		return counted("unknown")
 	}
-	req := token.Request{Source: sourceOf(r, s.clientAddr(r)), RetryAfter: failureWindow}
-	if addr := s.clientAddr(r); s.o.Limiter != nil && addr.IsValid() && !exempt(addr, s.o.ExemptCIDRs) {
-		req.Throttle = addrThrottle{l: s.o.Limiter, bucket: addr.String()}
-	}
-	info, err := iv.CheckID(ctx, id, req)
+	info, err := iv.CheckID(ctx, id, s.tokenRequest(r))
 	if err != nil {
 		return s.mapGrantTokenErr(r, path, err, reject)
 	}

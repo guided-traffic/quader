@@ -139,15 +139,15 @@ the row (`ON DELETE CASCADE`).
 ## Throttle, markers and rate limits
 
 The failed-credential throttle counts every rejected credential per client address (`auth.rate_limit.failures_per_address`
-per minute, the address after the trusted-proxy rule), cluster-wide: the counter is the limiter `auth.credential_failures` of
-the cluster limiter set, registered by `wireLimits` ([wire_api.go](../../internal/app/wire_api.go)) and counted in
+per minute, the address after the trusted-proxy rule, an IPv6 address as its `/64`), cluster-wide: the
+counter is the limiter `auth.credential_failures` of the cluster limiter set, registered by `wireLimits` ([wire_api.go](../../internal/app/wire_api.go)) and counted in
 Valkey. It is consulted only for a credential that is not in the replica's
 cache. In throttled mode a credential validated from PostgreSQL on any replica within `auth.rate_limit.recent_token_window`
 carries a Valkey marker (`tokseen:v1:<hash of the secret hash>`, constant value, mandatory expiry) and is still validated;
 anything else gets 429 with `Retry-After`. A marker only lets the lookup run: validation still reads PostgreSQL or the
 replica's cache, so a forged or stale marker authenticates nobody. Without Valkey only the replica's own cache exempts a
-credential, and the limiter falls back to per-replica shares (the burst divided by the live replicas of the role). Addresses in `auth.rate_limit.exempt_cidrs` are
-never throttled.
+credential, and the limiter falls back to per-replica shares (the burst divided by the live replicas of the role).
+Addresses in `auth.rate_limit.exempt_cidrs`, judged on the full address, are never throttled.
 
 ## Principals, groups and the login seam
 
@@ -478,8 +478,8 @@ The gaps of the spec pages whose mechanism this page describes:
 
 ### H-82 · Rejected credentials of one address are counted together
 
-Component: the stage and the throttle. Subject: users behind a shared address (NAT gateway, build farm). Dormant until one
-client keeps sending a revoked, expired or malformed token (a damaged NuGet API key among them). Every rejection counts toward the address's budget, so a fleet of
+Component: the stage and the throttle. Subject: users behind a shared address (NAT gateway, build farm) or in one IPv6 `/64`
+(a cloud subnet), which counts as one address. Dormant until one client keeps sending a revoked, expired or malformed token (a damaged NuGet API key among them). Every rejection counts toward the address's budget, so a fleet of
 CI jobs with a stale token can put the shared address into throttled mode; the markers exempt only credentials validated
 within `recent_token_window`, so colleagues whose tokens are not cached on the replica they reach and were not validated in
 that window get 429 until the count falls. What makes it real: more than `failures_per_address` rejections per minute from

@@ -736,7 +736,7 @@
             },
             "failures_per_address": {
               "default": 300,
-              "description": "Rejected credentials per minute and client address, cluster-wide; a per-replica share while Valkey is unavailable.",
+              "description": "Rejected credentials per minute and client address (an IPv6 address as its /64), cluster-wide; a per-replica share while Valkey is unavailable.",
               "minimum": 1,
               "type": "integer",
               "x-quader-env": "QUADER_AUTH_RATE_LIMIT_FAILURES_PER_ADDRESS"
@@ -1844,7 +1844,7 @@
                 },
                 "per_client_ip_per_minute": {
                   "default": 600,
-                  "description": "Limiter ci_exchange_address: requests per client address and minute, cluster-wide.",
+                  "description": "Limiter ci_exchange_address: requests per client address (an IPv6 address as its /64) and minute, cluster-wide.",
                   "minimum": 1,
                   "type": "integer",
                   "x-quader-env": "QUADER_CI_EXCHANGE_RATE_LIMIT_PER_CLIENT_IP_PER_MINUTE"

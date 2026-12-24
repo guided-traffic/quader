@@ -544,11 +544,7 @@ func (s *Stage) validate(ctx context.Context, r *http.Request, raw string) (toke
 	if !ok {
 		return s.o.Tokens.Validate(ctx, raw)
 	}
-	req := token.Request{Source: sourceOf(r, s.clientAddr(r)), RetryAfter: failureWindow}
-	if addr := s.clientAddr(r); s.o.Limiter != nil && addr.IsValid() && !exempt(addr, s.o.ExemptCIDRs) {
-		req.Throttle = addrThrottle{l: s.o.Limiter, bucket: addr.String()}
-	}
-	return tv.Check(ctx, raw, req)
+	return tv.Check(ctx, raw, s.tokenRequest(r))
 }
 
 func (s *Stage) clientAddr(r *http.Request) netip.Addr {
@@ -568,9 +564,8 @@ func sourceOf(r *http.Request, addr netip.Addr) audit.Source {
 
 // countFailure counts a malformed credential, which never reaches the validator.
 func (s *Stage) countFailure(ctx context.Context, r *http.Request) {
-	addr := s.clientAddr(r)
-	if s.o.Limiter != nil && addr.IsValid() && !exempt(addr, s.o.ExemptCIDRs) {
-		s.o.Limiter.Count(ctx, addr.String())
+	if t := s.throttle(r); t != nil {
+		t.Count(ctx)
 	}
 }
 
@@ -767,11 +762,13 @@ func (s *Stage) byRegistryToken(r *http.Request, path string, ep EndpointRules, 
 
 // tokenRequest is the request's source and failed-credential throttle as the token service's validation takes them.
 func (s *Stage) tokenRequest(r *http.Request) token.Request {
-	req := token.Request{Source: sourceOf(r, s.clientAddr(r)), RetryAfter: failureWindow}
-	if addr := s.clientAddr(r); s.o.Limiter != nil && addr.IsValid() && !exempt(addr, s.o.ExemptCIDRs) {
-		req.Throttle = addrThrottle{l: s.o.Limiter, bucket: addr.String()}
-	}
-	return req
+	return token.Request{Source: sourceOf(r, s.clientAddr(r)), Throttle: s.throttle(r), RetryAfter: failureWindow}
+}
+
+// throttle is the failed-credential throttle of the request's client address, nil for none. Every place of the stage that asks or
+// counts takes it from here, so they agree on the bucket (R-AUTH-038).
+func (s *Stage) throttle(r *http.Request) token.Throttle {
+	return NewAddressThrottle(s.o.Limiter, s.clientAddr(r), s.o.ExemptCIDRs, "")
 }
 
 // byOllamaKey authenticates Ollama's signed token request (R-AUTH-050) in the order of its steps: the value parses, ts lies within

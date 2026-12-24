@@ -109,7 +109,7 @@ type CIExchange struct {
 
 // CIRateLimit holds the two cluster-wide limiters of the exchange (R-CI-021, Q-CI-14).
 type CIRateLimit struct {
-	PerClientIPPerMinute int      `yaml:"per_client_ip_per_minute" default:"600" validate:"min=1" doc:"Limiter ci_exchange_address: requests per client address and minute, cluster-wide."`
+	PerClientIPPerMinute int      `yaml:"per_client_ip_per_minute" default:"600" validate:"min=1" doc:"Limiter ci_exchange_address: requests per client address (an IPv6 address as its /64) and minute, cluster-wide."`
 	PerClientIPBurst     int      `yaml:"per_client_ip_burst" default:"100" validate:"min=1" doc:"Burst of the per-address limiter."`
 	PerSubjectPerMinute  int      `yaml:"per_subject_per_minute" default:"300" validate:"min=1" doc:"Limiter ci_exchange_subject: exchanges per CI issuer and subject (the first pin claim, usually project_id) and minute, cluster-wide."`
 	PerSubjectBurst      int      `yaml:"per_subject_burst" default:"100" validate:"min=1" doc:"Burst of the per-subject limiter."`

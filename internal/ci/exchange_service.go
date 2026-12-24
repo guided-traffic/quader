@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/ci/claims"
@@ -130,12 +131,13 @@ func (s *ExchangeService) Stop(context.Context) error {
 
 func (s *ExchangeService) now() time.Time { return s.o.Now() }
 
-// CheckAddress is the limiter ci_exchange_address (R-CI-021).
+// CheckAddress is the limiter ci_exchange_address (R-CI-021): an IPv6 address counts as its /64, and an exempt network is judged on
+// the full address, before the fold (Q-AUTH-704).
 func (s *ExchangeService) CheckAddress(ctx context.Context, src audit.Source) error {
 	if s.o.AddressLimiter == nil || s.isExempt(src.ClientAddr) {
 		return nil
 	}
-	v := s.o.AddressLimiter.Take(ctx, src.ClientAddr)
+	v := s.o.AddressLimiter.Take(ctx, auth.AddressBucket(src.ClientAddr))
 	if v.Allowed {
 		return nil
 	}

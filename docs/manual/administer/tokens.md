@@ -123,7 +123,7 @@ Token events (`token.created`, `token.rotated`, `token.revoked`, `token.expiring
 
 ## Protection against guessing
 
-Rejected credentials are counted per client address across all replicas. Above `auth.rate_limit.failures_per_address` (300 a
-minute) an address gets `429 rate_limited` for credentials not seen recently, while tokens validated within
+Rejected credentials are counted per client address (an IPv6 address as its `/64`) across all replicas. Above
+`auth.rate_limit.failures_per_address` (300 a minute) an address gets `429 rate_limited` for credentials not seen recently, while tokens validated within
 `recent_token_window` keep working. List a build farm behind one address in `auth.rate_limit.exempt_cidrs`. A token as the password of
 HTTP Basic works while `auth.clients.basic.enabled` is on (the default).

@@ -799,6 +799,88 @@ func TestR_AUTH_038_RandomWellFormedTokensAreValidatedAtMost300Times(t *testing.
 	})
 }
 
+// addrFromRequest is the client address a test writes into RemoteAddr, without a port.
+func addrFromRequest(r *http.Request) netip.Addr { return netip.MustParseAddr(r.RemoteAddr) }
+
+// TestR_AUTH_038_AnIPv6NetworkSharesOneBudgetOfRejectedCredentials: whatever kind of credential three addresses of one /64 had
+// rejected, a fourth address of it is refused without a lookup at each place that asks the throttle, and a neighbouring /64 is not.
+// An exempt address is judged by its full address, before the fold.
+func TestR_AUTH_038_AnIPv6NetworkSharesOneBudgetOfRejectedCredentials(t *testing.T) {
+	const network, neighbour = "2001:db8:1:2::", "2001:db8:1:3::"
+	c := newGrantCast(t)
+	rules := grantRules(nil)
+	rules.TokenTypes = append(rules.TokenTypes, token.TypeLNK)
+	newCase := func(exemptCIDRs ...netip.Prefix) (*Stage, *fakeLinks) {
+		links := &fakeLinks{}
+		return New(Options{
+			Tokens: c.tokens, Uses: c.ft, Grants: c.signer, Links: links, Principals: creators(alice), BasicEnabled: true,
+			Limiter: NewLocalLimiter(3, time.Minute, nil, nil), ClientAddr: addrFromRequest, ExemptCIDRs: exemptCIDRs,
+		}), links
+	}
+	bearer := func() *http.Request {
+		return req("GET", "/api/npm/x/y", "Authorization", "Bearer "+newToken(t, token.TypePAT))
+	}
+	malformed := func() *http.Request { return req("GET", "/api/npm/x/y", "Authorization", "Bearer qdr_pat_short") }
+	grant := func() *http.Request {
+		return req("GET", c.grantURL(grantHostName, grantArchive, grantArchive, "t-revoked"))
+	}
+	link := func() *http.Request { return req("GET", LinkPrefix+newToken(t, token.TypeLNK)+"/x.msi") }
+	// ask sends the request from the address and reports whether the throttle refused it, and whether it was looked up.
+	ask := func(t *testing.T, s *Stage, links *fakeLinks, r *http.Request, addr string) (throttled, lookedUp bool) {
+		t.Helper()
+		r.RemoteAddr = addr
+		before := c.ft.calls.Load() + int64(links.lookups)
+		res, err := s.Authenticate(r, rules)
+		lookedUp = c.ft.calls.Load()+int64(links.lookups) != before
+		if l := res.Credential.Link; l != nil {
+			return l.Refusal == LinkThrottled, lookedUp
+		}
+		e, ok := errs.As(err)
+		if !ok {
+			t.Fatalf("%s from %s: %v, want a refusal", r.URL.Path, addr, err)
+		}
+		return e.Status() == http.StatusTooManyRequests, lookedUp
+	}
+	asked := map[string]func() *http.Request{"a token": bearer, "a grant": grant, "a link": link}
+	for counted, send := range map[string]func() *http.Request{"tokens": bearer, "malformed tokens": malformed, "grants": grant, "links": link} {
+		t.Run("R-AUTH-038 rejected "+counted, func(t *testing.T) {
+			s, links := newCase()
+			for _, addr := range []string{network + "1", network + "2", "2001:db8:1:2:ffff:ffff:ffff:ffff"} {
+				if throttled, _ := ask(t, s, links, send(), addr); throttled {
+					t.Fatalf("%s: throttled within the budget", addr)
+				}
+			}
+			for name, next := range asked {
+				if throttled, lookedUp := ask(t, s, links, next(), network+"4"); !throttled || lookedUp {
+					t.Errorf("%s from a fourth address of the /64: throttled %v, looked up %v", name, throttled, lookedUp)
+				}
+			}
+			if throttled, lookedUp := ask(t, s, links, bearer(), neighbour+"1"); throttled || !lookedUp {
+				t.Errorf("the neighbouring /64: throttled %v, looked up %v", throttled, lookedUp)
+			}
+		})
+	}
+	t.Run("R-AUTH-038 an exempt address of a throttled network", func(t *testing.T) {
+		s, links := newCase(netip.MustParsePrefix(network + "a/128"))
+		for range 4 {
+			if throttled, _ := ask(t, s, links, bearer(), network+"a"); throttled {
+				t.Fatal("the exempt address was throttled")
+			}
+		}
+		for _, host := range []string{"1", "2", "3"} {
+			if throttled, _ := ask(t, s, links, bearer(), network+host); throttled {
+				t.Fatalf("%s: the exempt address's rejections were counted against its network", host)
+			}
+		}
+		if throttled, _ := ask(t, s, links, bearer(), network+"4"); !throttled {
+			t.Fatal("the network is not throttled above its budget")
+		}
+		if throttled, _ := ask(t, s, links, bearer(), network+"a"); throttled {
+			t.Fatal("the exempt address was throttled with its network")
+		}
+	})
+}
+
 func TestR_AUTH_038_LocalLimiterSlidingWindow(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	l := NewLocalLimiter(10, time.Minute, nil, func() time.Time { return now })
