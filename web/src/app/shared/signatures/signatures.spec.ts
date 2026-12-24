@@ -13,11 +13,13 @@ import {
   certificateWords,
   entryBadgeState,
   entryKind,
+  entrySentence,
   knownKindsSentence,
   originWords,
   schemeWords,
   signatureBadge,
   signatureStateWord,
+  unsupportedWords,
 } from '../../views/signatures/signature-words';
 
 @Component({
@@ -180,6 +182,60 @@ describe('The details of the signatures (R-SIG-035)', () => {
       'Publisher not compared. Its attestation names a publisher of a kind Quader does not compare, so it carries no badge.',
     );
     expect(text(root.querySelector('[data-testid="signature-published-from"]')!)).toBe('ActiveState');
+  });
+
+  /** A gem's signature over SHA-1, as the check of gem-x509 records it (formats/rubygems.md R-GEMS-027). */
+  const weakGem = (over: Partial<SignatureEntry> = {}) =>
+    sigstoreEntry({
+      scheme: 'gem-x509',
+      state: 'unsupported',
+      reason: 'weak_algorithm',
+      trust: null,
+      signer: 'CN=dev, DC=example, DC=com',
+      identity: 'dev@example.com',
+      oidcIssuer: undefined,
+      ci: undefined,
+      algorithm: 'RSA 2048',
+      hashAlgorithm: 'SHA-1',
+      ...over,
+    });
+
+  it('R-SIG-035 a signature with a weak algorithm says so, at the artifact and at its entry, and no hash as its name; passes axe', async () => {
+    const root = await report(repositoryReport({ state: 'unsupported', signatures: [weakGem()] }), 'rubygems');
+    const state = root.querySelector('[data-testid="signature-state"]')!;
+    expect(text(state)).toBe('Weak signature algorithm. Its signature is made with a weak algorithm, which Quader does not accept, so it carries no badge.');
+    expect(state.querySelector('[data-testid="signature-badge"]')).toBeNull();
+    const entry = root.querySelector('[data-testid="signature-entry"]')!;
+    expect(text(entry.querySelector('.sig-sentence')!)).toBe(
+      'Quader does not accept this signature: it is made with a weak algorithm (SHA-1, or RSA below 2048 bits).',
+    );
+    expect(entry.querySelector('[data-testid="signature-badge"]')).toBeNull();
+    await expectAccessible(root);
+  });
+
+  it('R-SIG-035 the words name the weak algorithm only where every signature that gives the state has one; an unread scheme keeps its own', () => {
+    const unread = weakGem({ scheme: 'unknown', reason: 'scheme_unknown' });
+    const weak = 'Weak signature algorithm';
+    const cases: [string, readonly SignatureEntry[], string][] = [
+      ['one weak signature', [weakGem()], weak],
+      ['two weak ones, of the publisher and of the build', [weakGem(), weakGem({ role: 'provenance' })], weak],
+      ['a weak one beside a scheme Quader does not read', [weakGem(), unread], 'Scheme not supported'],
+      ['a weak one beside an object that does not parse', [weakGem(), weakGem({ state: 'malformed', reason: null })], 'Scheme not supported'],
+      ["a weak one beside a registry's of an unread version", [weakGem(), weakGem({ role: 'registry', reason: 'version_unsupported' })], weak],
+      ['an unread scheme', [unread], 'Scheme not supported'],
+      ['a publisher Quader does not compare beside a weak one', [weakGem(), weakGem({ reason: 'publisher_unknown' })], 'Publisher not compared'],
+      ['no signature listed', [], 'Scheme not supported'],
+    ];
+    for (const [name, signatures, word] of cases) expect(unsupportedWords(signatures).word, name).toBe(word);
+    for (const reason of ['scheme_unknown', 'version_unsupported']) expect(entrySentence(weakGem({ reason })), reason).toBe('Scheme not supported.');
+  });
+
+  it('R-SIG-030 a covering release signed with a weak algorithm says so', async () => {
+    const covering = { release: 'dists/squeeze/Release', suite: 'squeeze', date: '2016-02-29T00:00:00Z', state: 'unsupported' as const };
+    let root = await report(repositoryReport({ state: 'none', signatures: [], covering: [{ ...covering, signatures: [weakGem({ scheme: 'openpgp' })] }] }), 'deb');
+    expect(text(root.querySelector('[data-testid="signature-covering"]')!)).toContain('Weak signature algorithm');
+    root = await report(repositoryReport({ state: 'none', signatures: [], covering: [{ ...covering, signatures: [weakGem({ reason: 'version_unsupported' })] }] }), 'deb');
+    expect(text(root.querySelector('[data-testid="signature-covering"]')!)).toContain('Scheme not supported');
   });
 
   it('R-SIG-035 a signature carries text, never markup', async () => {

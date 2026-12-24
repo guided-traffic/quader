@@ -78,7 +78,7 @@ import { imageScannerDatabases } from './scanners';
 import { threeRoles } from './role-replicas';
 import { workerLoad } from './worker-load';
 import { gradeDetailsWaiting, vulnScanningSettings } from './vuln-scanning';
-import { attestedFiles, signedFile, signedImage, signedVersions } from './signatures';
+import { attestedFiles, signedFile, signedImage, signedVersions, weakGem } from './signatures';
 import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './receipts';
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
@@ -5383,6 +5383,27 @@ async function* pypiSignatures(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * A gem signed over SHA-1 (R-GEMS-027, R-SIG-035): its tab **Signatures** at the local repository and the virtual one that serves it,
+ * the technical details opened with the check's note; the version refused by a gate, whose banner names the algorithm (R-SIG-068; the
+ * member `refused` is the server's answer changed in the browser); the gem's file, whose fact says the same words.
+ */
+async function* weakGemSignature(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="signature-entry"]').first()).toBeVisible();
+  yield '';
+  await openTechnical(page);
+  yield 'technical';
+  const refused: Schema<'SignatureStatus'> = { state: 'unsupported', stale: false, refused: true, refusedReason: 'not_checked' };
+  const details = `**/api/v1/packages/*/versions/${weakGem.version}`;
+  await answerWith<'PackageVersion'>(page, details, (b) => ({ ...b, signatures: refused, files: b.files.map((f) => ({ ...f, signatures: refused })) }));
+  await expect(page.locator('main [data-testid="signature-banner"]').first()).toBeVisible();
+  yield 'refused';
+  await page.unroute(details);
+  await page.goto(`${O}/repositories/${weakGem.repo}/files/${weakGem.path}`);
+  await expect(page.locator('main [data-testid="signature-fact"]')).toBeVisible();
+  yield 'file';
+}
+
+/**
  * Set up client of a VS Code extension remote (formats/vsx.md R-VSX-024, R-VSX-005): VSCodium as it opens with the level line and VS Code's
  * sentence; VSCodium's product.json opened; code-server, which sends the token and has no level line; Kiro's policy; Devin Desktop marked
  * as not tested; every section of the guide open.
@@ -7413,6 +7434,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-rubygems-many', path: `${ver(O, rubygemsRails, rubygemsRails.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-rubygems-development', path: `${ver(O, rubygemsTeamGem, rubygemsTeamGem.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-rubygems-yanked', path: ver(O, rubygemsGem, rubygemsGem.yanked), kinds: ['plain'], de: true },
+  // A gem whose signature is over SHA-1 (R-GEMS-027, R-SIG-035): the words of a weak algorithm, the gate's banner, the file's fact.
+  { id: 'package-version-rubygems-weak', path: `${ver(O, weakGem, weakGem.version)}?tab=signatures`, kinds: ['plain'], walk: weakGemSignature, de: true },
   // A Composer version (formats/composer.md R-COMPOSER-025, composer.ts): the README first; the block Package with the PHP it needs and the
   // archive's SHA-1 as a detail with its copy action, require and require-dev with the platform packages apart, one held here and linked,
   // what it provides, five conflicts and what it suggests; the package's versions.

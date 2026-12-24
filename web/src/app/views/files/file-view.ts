@@ -32,6 +32,7 @@ import {
   registrySignatureMark,
   registrySignatureWhose,
   signatureStateWord,
+  unsupportedWords,
 } from '../signatures/signature-words';
 import { fileTitle } from '../../shared/blob-name';
 import { fileNameFact } from '../../shared/ui/hash-details';
@@ -146,8 +147,10 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
                 ><span [class]="r.tone"><span class="material-icons" aria-hidden="true">{{ r.icon }}</span>{{ r.word }}</span
                 >&ngsp;<span class="muted">{{ r.whose }}</span></span
               >
+            } @else if (factWord(); as word) {
+              <span class="muted">{{ word }}</span>
             } @else {
-              <span class="muted">{{ factWord(sig.state) }}</span>
+              <quader-loading [inline]="true" i18n="@@files.signatures.loading">Loading the signatures.</quader-loading>
             }
           </dd>
         }
@@ -277,12 +280,12 @@ export class FileView {
   private readonly signatureReads = inject(SignatureReads);
   protected readonly signaturesOpen = signal(false);
   /**
-   * The fact of a file without a badge names a registry's signature its details list (Q-UI-2582), so the details are read at once for
-   * it; for any other file once the section is open.
+   * The fact of a file without a badge says what only its details hold, a registry's signature they list (Q-UI-2582) or why the signature
+   * is not supported (Q-SIG-542), so the details are read at once for it; for any other file once the section is open.
    */
   private readonly factReads = computed(() => {
     const sig = this.item().signatures;
-    return sig?.state === 'none' && sig.refused !== true;
+    return (sig?.state === 'none' || sig?.state === 'unsupported') && sig.refused !== true;
   });
   private readonly reportAsked = computed(
     () =>
@@ -300,7 +303,7 @@ export class FileView {
    * None until the details are read, and none where they list no registry's signature; the fact then keeps Q-SIG-530's words.
    */
   protected readonly registryFact = computed(() => {
-    if (!this.factReads()) return null;
+    if (!this.factReads() || this.item().signatures?.state !== 'none') return null;
     const e = registryEntryOf(valueOf(this.signatureReport)?.signatures ?? []);
     return e ? { ...registrySignatureMark(e.state), whose: registrySignatureWhose(e) } : null;
   });
@@ -312,11 +315,17 @@ export class FileView {
   /**
    * The fact's word of a state without a badge. The member carries no hint of what the details list, and a registry's signature, this
    * installation's own or a receipt may stand there (Q-SIG-235), so `none` says what is missing, the publisher's signature, and never
-   * "No signature" above a listed one (Q-SIG-530).
+   * "No signature" above a listed one (Q-SIG-530). `unsupported` says why in the details' words (Q-SIG-542), and is null while they load,
+   * so that no word stands there that is then taken back; where they cannot be read it is the state's own.
    */
-  protected factWord(state: SignatureBadgeState): string {
-    return state === 'none' ? noPublisherSignature().word : signatureStateWord(state);
-  }
+  protected readonly factWord = computed(() => {
+    const state = this.item().signatures?.state ?? 'none';
+    if (state === 'none') return noPublisherSignature().word;
+    if (state !== 'unsupported') return signatureStateWord(state);
+    const report = valueOf(this.signatureReport);
+    if (report) return unsupportedWords(report.signatures).word;
+    return this.signatureReport.isLoading() ? null : signatureStateWord(state);
+  });
   protected signaturesHint(state: SignatureBadgeState): string {
     return state === 'none'
       ? $localize`:@@files.signatures-hint-no-publisher:No signature of the publisher, and who uploaded the file or where it was fetched from.`

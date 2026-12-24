@@ -20184,10 +20184,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-63 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+64 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 63 questions</summary>
+<summary>Q-GEMS: 64 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20254,6 +20254,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-65](spec/formats/rubygems.md#q-gems-65--a-key-may-be-binary-text-as-a-value-may) | A key may be `!binary` text, as a value may | Decided by the development agent on 2026-12-24 (package SRF-GEMREFUSED-1) | (a) Every key is read as a string value is, and compared decoded | — |
 | [Q-GEMS-66](spec/formats/rubygems.md#q-gems-66--a-nil-among-the-e-mail-addresses-keeps-its-place) | A nil among the e-mail addresses keeps its place | Decided by the development agent on 2026-12-24 (package SRF-GEMREFUSED-1) | (a) In `email` the nil keeps its place; in `authors` and `licenses` it is left out; in `cert_chain` it refuses the gem | — |
 | [Q-GEMS-67](spec/formats/rubygems.md#q-gems-67--one-cr-lf-may-end-a-gem) | One CR LF may end a gem | Decided by the development agent on 2026-12-24 (package SRF-GEMREFUSED-1) | (a) Exactly CR LF as the file's last two bytes, for a gem alone | — |
+| [Q-GEMS-68](spec/formats/rubygems.md#q-gems-68--a-genuine-signature-over-sha-1-is-a-weak-algorithm-not-an-invalid-signature) | A genuine signature over SHA-1 is a weak algorithm, not an invalid signature | Decided by the development agent on 2026-12-24 in building package SRF-GEMSHA1-1 | (a) `unsupported`, `weak_algorithm`: recognised by a second try over SHA-1, named, never accepted | — |
 
 </details>
 
@@ -22797,10 +22798,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-278 questions on [spec/signatures.md](spec/signatures.md).
+279 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 278 questions</summary>
+<summary>Q-SIG: 279 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23082,6 +23083,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-539](spec/signatures.md#q-sig-539--hexs-port-signs-only-with-the-key-the-etag-named) | Hex's port signs only with the key the ETag named | Decided by the development agent on 2026-12-21 in building package SIGN-PORT | (a) The format passes the PEM; the port compares the opened key with it and signs nothing for another, `rows.ErrSigningKeyChanged`, which the format answers `503` with `Retry-After` | [ADR-910](#adr-910--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key) |
 | [Q-SIG-540](spec/signatures.md#q-sig-540--a-signature-whose-text-the-row-cannot-hold-is-malformed) | A signature whose text the row cannot hold is malformed | Decided by the development agent on 2026-12-23 in building package SRF-TEXT-1 | (a), for every scheme in one place. | — |
 | [Q-SIG-541](spec/signatures.md#q-sig-541--a-verdict-the-database-refuses-is-a-check-that-could-not-run) | A verdict the database refuses is a check that could not run | Decided by the development agent on 2026-12-23 in building package SRF-TEXT-1 | (a) As a check that could not run | — |
+| [Q-SIG-542](spec/signatures.md#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause) | A weak algorithm is said in its own words, and the gate's sentence names it as a cause | Decided by the development agent on 2026-12-24 in building package SRF-GEMSHA1-1 | (a) of both tables: the signature, the artifact and a file's fact say the weak algorithm in words of their own; the gate's reason stays `not_checked`, and its sentence names the algorithm. | — |
 
 </details>
 

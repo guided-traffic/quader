@@ -13,7 +13,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { HashDetails, HashFact, fingerprintFact, fingerprintsOf, keyIdFact, revisionFact } from '../../shared/ui/hash-details';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { EXTERNAL_REL } from '../../features/packages/package-links';
-import { publishedFrom, unknownPublisherState } from './publisher-words';
+import { publishedFrom } from './publisher-words';
 import { SignatureBadge } from './signature-badge';
 import {
   anchorScopeWords,
@@ -38,6 +38,7 @@ import {
   signatureStateWord,
   signatureTime,
   timeProofWords,
+  unsupportedWords,
 } from './signature-words';
 import { pathWords } from '../../shared/blob-name';
 
@@ -136,16 +137,13 @@ export class SignatureReport {
     const r = this.report();
     return r.state === 'none' && (r.signatures.length > 0 || this.receipts().length > 0);
   });
-  /** Not supported only because an attestation names a publisher of a kind Quader does not compare (R-SIG-083): the words say so. */
-  private readonly publisherNotCompared = computed(() => {
+  /** The words of a state without a badge that its signatures refine: a publisher not compared (R-SIG-083), a weak algorithm (Q-SIG-542). */
+  private readonly refined = computed(() => {
+    if (this.listedWithoutPublisher()) return noPublisherSignature();
     const r = this.report();
-    return r.state === 'unsupported' && r.signatures.some((e) => e.reason === 'publisher_unknown');
+    return r.state === 'unsupported' ? unsupportedWords(r.signatures) : null;
   });
-  protected readonly sentence = computed(() => {
-    if (this.listedWithoutPublisher()) return noPublisherSignature().sentence;
-    if (this.publisherNotCompared()) return unknownPublisherState().sentence;
-    return signatureStateSentence(this.report().state);
-  });
+  protected readonly sentence = computed(() => this.refined()?.sentence ?? signatureStateSentence(this.report().state));
   /**
    * The block that decides an untrusted badge (R-SIG-020): every signature that counts for the badge and reads not trusted is a blocked
    * signer's, so the badge's sentence names the block instead of saying that no anchor knows the signer.
@@ -159,11 +157,7 @@ export class SignatureReport {
     if (counting.length === 0 || counting.some((e) => e.trust?.state !== 'blocked')) return null;
     return counting.find((e) => e.trust?.block)?.trust?.block ?? null;
   });
-  protected readonly stateWord = computed(() => {
-    if (this.listedWithoutPublisher()) return noPublisherSignature().word;
-    if (this.publisherNotCompared()) return unknownPublisherState().word;
-    return signatureStateWord(this.report().state);
-  });
+  protected readonly stateWord = computed(() => this.refined()?.word ?? signatureStateWord(this.report().state));
 
   /** The kinds the format declares that count for the badge (R-SIG-009), read only for an artifact without a signature. */
   private readonly formats = resource({
@@ -210,7 +204,10 @@ export class SignatureReport {
     return [e.algorithm, e.hashAlgorithm].filter((v): v is string => !!v).join(' · ');
   }
 
-  protected readonly wordOf = signatureStateWord;
+  /** The state of a covering release without a badge, by why its signatures were not accepted, as the artifact's own (Q-SIG-542). */
+  protected coveringWord(c: SignatureCovering): string {
+    return c.state === 'unsupported' ? unsupportedWords(c.signatures).word : signatureStateWord(c.state);
+  }
   protected readonly malwareWords = receiptMalwareWords;
   protected readonly vulnerabilityWords = receiptVulnerabilityWords;
   protected readonly served = servedWords;

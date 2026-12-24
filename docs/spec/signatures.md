@@ -165,7 +165,7 @@ that. The formats declare (R-SIG-022; sources read 2026-11-21, marked where a fa
 | Conda | none: CEP-27 and CEP-50 describe Sigstore attestations a channel serves beside a file (`<file>.sigs`), named in the file's record by `attestations_sha256`, which rattler can check and conda and mamba do not; no channel in use publishes them (conda-forge's records name none, read 2026-12-17); the `signatures` member of a classic `repodata.json` is Anaconda's own and CEP-36 says to ignore it. A remote passes an upstream record's `attestations_sha256` unchanged and serves no `.sigs` ([formats/conda.md](formats/conda.md) H-4047) | — | none | — | [formats/conda.md](formats/conda.md) R-CONDA-024 |
 | Cargo | none: neither crates.io nor Cargo knows a signature of a crate; Cargo checks a `.crate` against the SHA-256 `cksum` of its index line, and Quader checks a remote's `.crate` files against the same line ([formats/cargo.md](formats/cargo.md) R-CARGO-017), which is no signature | — | none | — | [formats/cargo.md](formats/cargo.md) R-CARGO-026 |
 | Composer | none: neither Packagist nor Composer knows a signature of a package; Composer checks an archive against the SHA-1 `shasum` of its metadata entry, which the archives of version-control hosts leave empty, and Quader checks a remote's archive against a given `shasum` ([formats/composer.md](formats/composer.md) R-COMPOSER-016), which is no signature | — | none | — | [formats/composer.md](formats/composer.md) R-COMPOSER-028 |
-| RubyGems | the X.509 signatures `gem cert` makes inside a `.gem`: `metadata.gz.sig`, `data.tar.gz.sig` and `checksums.yaml.gz.sig`, each the signer's RSA or ECDSA signature over the SHA-256 of its entry, the chain in the specification's `cert_chain` (scheme `gem-x509`, trusted by a public-key anchor of the signer's key, since RubyGems' certificates carry no extended key use, [formats/rubygems.md](formats/rubygems.md) Q-GEMS-27); the Sigstore bundles `gem push --attestation` sends beside the `.gem` (`sigstore-bundle`), kept beside the `.gem` as `gems/<full>.gem.attestations.json` | the `.gem`, through its signed entries | `publisher` (`gem-x509`), `provenance` (the bundles) | inside the `.gem`; RubyGems checks it only under a trust policy (`gem install -P MediumSecurity`, `bundle install --trust-policy`) against the certificates `gem cert --add` trusted; the bundles through Quader's API | [formats/rubygems.md](formats/rubygems.md) R-GEMS-027 |
+| RubyGems | the X.509 signatures `gem cert` makes inside a `.gem`: `metadata.gz.sig`, `data.tar.gz.sig` and `checksums.yaml.gz.sig`, each the signer's RSA or ECDSA signature over the SHA-256 of its entry (over its SHA-1 before RubyGems 2.7, recognised and not accepted), the chain in the specification's `cert_chain` (scheme `gem-x509`, trusted by a public-key anchor of the signer's key, since RubyGems' certificates carry no extended key use, [formats/rubygems.md](formats/rubygems.md) Q-GEMS-27); the Sigstore bundles `gem push --attestation` sends beside the `.gem` (`sigstore-bundle`), kept beside the `.gem` as `gems/<full>.gem.attestations.json` | the `.gem`, through its signed entries | `publisher` (`gem-x509`), `provenance` (the bundles) | inside the `.gem`; RubyGems checks it only under a trust policy (`gem install -P MediumSecurity`, `bundle install --trust-policy`) against the certificates `gem cert --add` trusted; the bundles through Quader's API | [formats/rubygems.md](formats/rubygems.md) R-GEMS-027 |
 | Conan | none Quader verifies: a package signing plugin (experimental in Conan 2, its methods the plugin's own) writes `metadata/sign/pkgsign-manifest.json`, the SHA-256 of each file of a revision, and `metadata/sign/pkgsign-signatures.json`, each signature's `method` and `provider` with the plugin's files; Conan downloads them with the revision and checks the files against the first and the signatures through the plugin. Quader keeps and serves them as the revision's metadata files and shows the revision with **Scheme not supported** and the plugin's method and provider ([formats/conan.md](formats/conan.md) Q-CONAN-34, H-4349) | a recipe revision or a package revision, by its `conanmanifest.txt` | `publisher` | `metadata/sign/` of the revision, downloaded with it | [formats/conan.md](formats/conan.md) R-CONAN-029 |
 | Dart and Flutter (pub) | none: neither pub.dev nor `dart pub` knows a signature of a package; the client checks an archive against the SHA-256 `archive_sha256` of its listing and records it in `pubspec.lock`, and Quader checks a remote's archive against the same value ([formats/pub.md](formats/pub.md) R-PUB-016), which is no signature; the repository specification's optional attestation is sent by no client of the SDK 3.14.4 | — | none | — | [formats/pub.md](formats/pub.md) R-PUB-023 |
 | VS Code extensions (`vsx`) | Open VSX's registry signature (scheme `openvsx-ed25519`): Ed25519 (RFC 8032) over the whole `.vsix`, the 64 bytes of `.signature.sig` in the version's `.sigzip`, beside `.signature.manifest` and an empty `.signature.p7s`; the key a PEM `SubjectPublicKeyInfo` at `api/-/public-key/<uuid>` of the registry (Open VSX 1.5.0's `ExtensionVersionIntegrityService`, read 2026-12-20); the remote checks it at the fill and refuses a `.vsix` it does not verify ([formats/vsx.md](formats/vsx.md) R-VSX-015). The editors check none: VS Code's own check wants Microsoft's chain, VSCodium and code-server switch it off | the `.vsix` | `registry` | `files.signature` and `files.publicKey` of Open VSX's version document; the gallery API carries neither ([formats/vsx.md](formats/vsx.md) Q-VSX-13) | [formats/vsx.md](formats/vsx.md) R-VSX-015 |
@@ -252,7 +252,7 @@ CREATE INDEX signatures_invalid ON signatures (checked_at) WHERE state = 'invali
   | `valid` | the signature matches its subject; the trust step decides the rest | by the trust step |
   | `no_key` | the signature carries no key (OpenPGP, `npm-registry`, `public-key`, `apk-rsa`, and a Sigstore bundle or an older cosign signature made with a key and no certificate) and no anchor or announced key with the signer's ID is known; the signature cannot be matched with the content yet | "Signed · signer not trusted" |
   | `invalid` | the signature does not match its subject, or a part the scheme requires is broken (a digest mismatch, a payload that names another digest, a certificate chain that does not sign the signature, a log entry that does not verify) | "Invalid signature" |
-  | `unsupported` | a scheme, an algorithm or a version Quader does not read, or a weak algorithm (`weak_algorithm`: SHA-1, RSA below 2048 bits; an apk package's `RSA` signature over SHA-1 is read, [Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | no icon; "Scheme not supported" |
+  | `unsupported` | a scheme, an algorithm or a version Quader does not read, or a weak algorithm (`weak_algorithm`: SHA-1, RSA below 2048 bits; an apk package's `RSA` signature over SHA-1 is read, [Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | no icon; "Scheme not supported", and for `weak_algorithm` "Weak signature algorithm" ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause)) |
   | `malformed` | the object does not parse within the bounds of R-SIG-013 | no icon; "Signature could not be read" |
   | `failed` | the check could not run `max_attempts` times (the object store, a subject that went) | no icon; "Not checked yet" |
 
@@ -382,7 +382,7 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
 | `npm-registry` | the ECDSA signature verifies with a known key over `<name>@<version>:<integrity>` (`crypto.createVerify('SHA256')` in npm's pacote, read 2026-11-21) | none |
 | `public-key` | the signature verifies with a known key over the subject's digest | none |
 | `apk-rsa` | the RSA PKCS #1 v1.5 signature of the member `.SIGN.<type>.<key>` verifies with a known RSA key over the hash its type names (`RSA` SHA-1, `RSA256` SHA-256, `RSA512` SHA-512; `DSA` is `unsupported`, `scheme_unknown`) of the package's compressed control member, and the data member's SHA-256 equals the control member's `datahash` (else `invalid`, `digest_mismatch`); the key name of the member is a hint, every known RSA key is tried ([Q-SIG-512](#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)) | the package once |
-| `gem-x509` | every `<entry>.sig` of the `.gem` verifies with the signer's RSA or ECDSA key over the SHA-256 of the SHA-256 of its entry (RubyGems signs the entry's digest [V-run]), `metadata.gz` and `data.tar.gz` are signed (else `malformed`), and each entry's digest equals `checksums.yaml.gz`'s (else `invalid`, `digest_mismatch`); an Ed25519 signer is `unsupported`, `version_unsupported`; trust by a public-key anchor of the signer's key, since no CA anchor knows a RubyGems certificate ([Q-SIG-117](#q-sig-117--a-ca-anchors-leaf-carries-codesigning-explicitly), [formats/rubygems.md](formats/rubygems.md) Q-GEMS-27) | the `.gem` once, under the format's size limits |
+| `gem-x509` | every `<entry>.sig` of the `.gem` verifies with the signer's RSA or ECDSA key over the SHA-256 of the SHA-256 of its entry (RubyGems signs the entry's digest [V-run]), `metadata.gz` and `data.tar.gz` are signed (else `malformed`), and each entry's digest equals `checksums.yaml.gz`'s (else `invalid`, `digest_mismatch`); a gem whose every signature the key made, one of them over SHA-1 as RubyGems before 2.7 signed, is `unsupported`, `weak_algorithm` ([formats/rubygems.md](formats/rubygems.md) Q-GEMS-68); an Ed25519 signer is `unsupported`, `version_unsupported`; trust by a public-key anchor of the signer's key, since no CA anchor knows a RubyGems certificate ([Q-SIG-117](#q-sig-117--a-ca-anchors-leaf-carries-codesigning-explicitly), [formats/rubygems.md](formats/rubygems.md) Q-GEMS-27) | the `.gem` once, under the format's size limits |
 | `openvsx-ed25519` | the Ed25519 signature (RFC 8032, not pre-hashed) of the `.sigzip`'s `.signature.sig` verifies with a known Ed25519 key over the whole `.vsix`, every key tried while the `.vsix` streams once; no key verifies it: `no_key`, as `public-key`'s; a signature of 64 bytes whose S is not canonical: `invalid`, `signature_mismatch`; a `.sigzip` that does not read or holds no signature of 64 bytes: `malformed` ([formats/vsx.md](formats/vsx.md) Q-VSX-66) | the `.vsix` once, under `signatures.max_content_size` |
 | `pep740` | as `sigstore-bundle` for the converted bundle; the statement is an in-toto v1 statement of the predicate `https://docs.pypi.org/attestations/publish/v1` or SLSA provenance v1 with one subject, whose SHA-256 is the subject's and whose name is the `subject_name`, compared as the format parses its file names; the certificate carries what a publisher statement requires (R-SIG-080) | none |
 
@@ -407,10 +407,12 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
 - An `invalid` verdict records `signature.invalid` once per signature and counts in `quader_signatures_invalid` (R-SIG-039).
 - **The first step that fails decides** ([Q-SIG-112](#q-sig-112--the-first-step-of-the-check-that-fails-decides)): the object is found and
   parsed within the bounds; the read; a weak algorithm; the subject or the digest; the chain; the signature; the log entries and
-  timestamps; the publisher statement (R-SIG-080). An OpenPGP signature whose committed digest does not begin with the packet's hash tag is `invalid` (`digest_mismatch`)
-  without any key; a `public-key` signature names no key, so a file replaced under it stays `no_key` (no known key verifies it) rather
-  than `invalid` ([Q-SIG-115](#q-sig-115--what-a-keyless-check-can-tell-without-a-key)); an Ed25519 raw signature signs the message, not a
-  digest, so a `no_key` one is not decided later from the stored digest.
+  timestamps; the publisher statement (R-SIG-080). A gem's signature tells its hash only once it verified, so a weak one is known at the
+  signature's step and not before: a changed gem signed over SHA-1 is `invalid`, a genuine one `weak_algorithm` (Q-GEMS-68). An OpenPGP
+  signature whose committed digest does not begin with the packet's hash tag is `invalid` (`digest_mismatch`) without any key; a
+  `public-key` signature names no key, so a file replaced under it stays `no_key` (no known key verifies it) rather than `invalid`
+  ([Q-SIG-115](#q-sig-115--what-a-keyless-check-can-tell-without-a-key)); an Ed25519 raw signature signs the message, not a digest, so a
+  `no_key` one is not decided later from the stored digest.
 - **Every NuGet part checks the primary signature and the package**
   ([Q-SIG-116](#q-sig-116--every-nuget-part-checks-the-primary-signature-and-the-package)): a countersignature vouches only for a primary
   signature that covers the bytes stored.
@@ -550,16 +552,19 @@ four visible states, and the icon stands for what proves the publisher's origin.
   3. one `untrusted` or `blocked`: **Signed · signer not trusted**;
   4. one `invalid`: **Invalid signature**;
   5. otherwise no icon, and the details say which: **Not checked yet** (`pending`, `failed`), **Scheme not supported** (`unsupported`,
-     `malformed`), or **No signature** with the schemes the format knows ("Signatures this format knows: Notation, cosign.") or "This
-     format has no signatures of the publisher.", each kind in the reader's language
+     `malformed`), **Weak signature algorithm** in its place where every publisher's and provenance signature of these two states has the
+     reason `weak_algorithm`
+     ([Q-SIG-542](#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause)), or **No signature**
+     with the schemes the format knows ("Signatures this format knows: Notation, cosign.") or "This format has no signatures of the
+     publisher.", each kind in the reader's language
      ([Q-SIG-464](#q-sig-464--a-kinds-name-is-worded-by-the-screen-keyed-by-the-descriptors-english-name)). Where the details list a
      registry's signature, this installation's own or a receipt, the state reads **No signature of the publisher**
-     ([Q-SIG-235](#q-sig-235--no-badge-beside-listed-signatures-reads-no-signature-of-the-publisher)); a file's fact **Signature** reads
-     it for every file of the state `none` whose details list no registry's signature
-     ([Q-SIG-530](#q-sig-530--a-registrys-signature-alone-never-reads-as-no-signature-above-it)), and for one that lists it, what its
-     check found and whose it is: **Registry signature verified** "from Open VSX, not from the publisher"
-     ([Q-UI-2582](api-and-ui.md#q-ui-2582--a-files-fact-names-a-registrys-signature-by-its-check-and-whose-it-is)). The signature's entry
-     in the details carries the same mark, and the trust's badge only where an anchor knows its signer or an administrator blocked it
+     ([Q-SIG-235](#q-sig-235--no-badge-beside-listed-signatures-reads-no-signature-of-the-publisher)); a file's fact **Signature** reads it
+     for every file of the state `none` whose details list no registry's signature
+     ([Q-SIG-530](#q-sig-530--a-registrys-signature-alone-never-reads-as-no-signature-above-it)), and for one that lists it, what its check
+     found and whose it is: **Registry signature verified** "from Open VSX, not from the publisher"
+     ([Q-UI-2582](api-and-ui.md#q-ui-2582--a-files-fact-names-a-registrys-signature-by-its-check-and-whose-it-is)). The signature's entry in
+     the details carries the same mark, and the trust's badge only where an anchor knows its signer or an administrator blocked it
      ([Q-UI-2590](api-and-ui.md#q-ui-2590--a-registrys-signature-says-at-its-own-entry-what-its-check-found)).
 - An invalid signature beside a better one does not change the badge; it is listed in the details with its reason, records its event and
   stands on the page Signatures under Security audit (R-SIG-038): it alarms and blocks nothing.
@@ -1860,7 +1865,9 @@ default, details on demand" ([CLAUDE.md](../../CLAUDE.md)): the plain user sees 
   when it was signed and what proves it ("proven by the transparency log", "proven by a timestamp", "received by Quader"), the trust anchor
   and its scope, the certificate's validity ("valid for 10 minutes at signing; covered by the log entry", "expired on 30 Apr 2027"), for a CI
   job its project, ref and pipeline, and **Download** of the original; a state's sentence ("The signature matches the content. No trust
-  anchor knows this signer.", at a registry's signature the first sentence alone, "The signature does not match the content.", "No signature found. Signatures this format knows: Notation,
+  anchor knows this signer.", at a registry's signature the first sentence alone, "The signature does not match the content.", "Quader does
+  not accept this signature: it is made with a weak algorithm (SHA-1, or RSA below 2048 bits)." for the reason `weak_algorithm` and
+  "Scheme not supported." for every other of `unsupported` (Q-SIG-542), "No signature found. Signatures this format knows: Notation,
   cosign."). A block shows its date and reason.
 - **Origin:** the file's and version's details carry **Uploaded by** (a user, a service account, or "CI job <project path> · <ref> ·
   pipeline <id>" with `ref_protected`) or **Fetched from** the remote's upstream and time (R-SIG-010). The commit a CI job built from
@@ -3378,7 +3385,7 @@ Priority: **P1** · Covers: BEYOND-019
   | trust `untrusted`, or integrity `no_key` (**Signed · signer not trusted**) | does not pass | does not pass | `untrusted` |
   | trust `blocked` (**Signed · signer not trusted**, blocked) | does not pass | does not pass | `blocked` |
   | integrity `invalid` (**Invalid signature**) | does not pass | does not pass | `invalid` |
-  | integrity `unsupported`, `malformed` (**Scheme not supported**), or `failed` | does not pass | does not pass | `not_checked` |
+  | integrity `unsupported`, `malformed` (**Scheme not supported**, **Weak signature algorithm**), or `failed` | does not pass | does not pass | `not_checked` |
   | integrity `pending`, or `valid` without a trust row of the scope yet (**Not checked yet**) | pending | pending | — (R-SIG-067) |
   | none at all (**No signature**) | — | — | `missing`; pending while a fetch of the remote is due (R-SIG-067) |
 
@@ -3875,7 +3882,7 @@ repositories have no gate (R-SIG-061).
   | `not_chosen` | "Quader refused `<artifact>` of `<project>/<repo>`: its publisher's or its build's signature is verified only by trust anchors this repository does not accept." |
   | `invalid` | "Quader refused `<artifact>` of `<project>/<repo>`: its publisher's or its build's signature does not match its content." |
   | `blocked` | "Quader refused `<artifact>` of `<project>/<repo>`: an administrator blocked the signer of its publisher's or its build's signature." |
-  | `not_checked` | "Quader refused `<artifact>` of `<project>/<repo>`: its publisher's or its build's signature could not be checked: Quader cannot read it, or its check failed." |
+  | `not_checked` | "Quader refused `<artifact>` of `<project>/<repo>`: its publisher's or its build's signature could not be checked: Quader cannot read it, does not accept its algorithm, or its check failed." |
   | (pending) | "Quader is checking the signatures of `<artifact>`. Try again in a minute." |
 
   Every refusal adds "Details: <the address of the version's or the file's page>".
@@ -8924,6 +8931,45 @@ Context: Q-SIG-540 refuses what is known to fail a write. A case nobody foresaw 
 
 **Choice:** (a). An error that is not of the data (a lost connection, a statement timeout) ends the run as before: it would fail the next
 row as well. **Applied in the spec:** R-SIG-011.
+
+### Q-SIG-542 · A weak algorithm is said in its own words, and the gate's sentence names it as a cause
+
+Status: **Decided by the development agent on 2026-12-24** in building package SRF-GEMSHA1-1; it stands until the owner objects. Built:
+`unsupportedWords` and `entrySentence` of [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts), `factWord` of
+[file-view.ts](../../web/src/app/views/files/file-view.ts), `reasonText` of [gate.go](../../internal/signatures/gate/gate.go),
+`gateReasonSentence` of [gate-words.ts](../../web/src/app/views/signatures/gate-words.ts) and the two banners of
+[package-version-view.html](../../web/src/app/views/packages/package-version-view.html). Tests:
+`TestR_SIG_068_ANotCheckedRefusalNamesTheAlgorithmAsACause`; `signatures.spec.ts`, `repository-signatures.spec.ts`, `gate-words.spec.ts`
+and `repository-signature-gate.spec.ts` (web unit); rendered: `package-version-rubygems-weak`.
+
+Context: every `unsupported` signature read **Scheme not supported**, also one of a scheme Quader reads whose algorithm it does not accept: an
+OpenPGP or NuGet signature over SHA-1, an RSA key below 2048 bits, and since
+[Q-GEMS-68](formats/rubygems.md#q-gems-68--a-genuine-signature-over-sha-1-is-a-weak-algorithm-not-an-invalid-signature) a gem's signature
+over SHA-1.
+
+What the screens say:
+
+| Option | For | Against |
+|---|---|---|
+| (a) Words of their own by the reason `weak_algorithm`: the signature's sentence, the artifact's state and its sentence, a file's fact (chosen) | True for every scheme with a weak algorithm; the precedent of `publisher_unknown` (R-SIG-083); the plain word first, the exact cause in the technical details | One more word among the states without a badge; a file's page reads the details at once for `unsupported` too |
+| (b) The signature's own sentence alone | The least | The artifact's state above it and a file's fact still blame a scheme Quader reads |
+| (c) Every `unsupported` signature's sentence carries its reason | One rule; `limits_exceeded` and `version_unsupported` are said too | More sentences for a find about one |
+| (d) As before | No screen changes | "in a scheme Quader does not read" is untrue of a signature Quader read and matched |
+
+What the gate says:
+
+| Option | For | Against |
+|---|---|---|
+| (a) The reason stays `not_checked`, its sentence names the algorithm as a cause (chosen) | True for every scheme; one clause; the address in the refusal leads to the exact words | The reason itself stays coarse |
+| (b) A reason `weak_algorithm` | Exact in the answer, the refused downloads and the previews | An API value, a column's value, a metric's label and a count of the preview for one cause of `not_checked` |
+| (c) As before | Nothing to build | "cannot read it, or its check failed" is untrue of a signature Quader read and matched |
+
+**Choice:** (a) of both tables: the signature, the artifact and a file's fact say the weak algorithm in words of their own; the gate's reason
+stays `not_checked`, and its sentence names the algorithm. The artifact's state says **Weak signature algorithm** only where every
+signature that gives it the state has the reason; a mix keeps **Scheme not supported**, and a publisher Quader does not compare keeps
+R-SIG-083's words. A Debian package's covering release follows the same rule. A file's fact shows no word until the details are read, and
+the state's own where they cannot be. The verifier's note and **Algorithm** ("RSA 2048 · SHA-1") stay in the technical details. **Applied
+in the spec:** R-SIG-003, R-SIG-009, R-SIG-035, R-SIG-062, R-SIG-068, [api-and-ui.md](api-and-ui.md) Q-UI-2582.
 
 ## What this does not cover
 

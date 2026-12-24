@@ -41,7 +41,7 @@ export function gateReasonSentence(reason: SignatureGateRefusedReason): string {
     case 'blocked':
       return $localize`:@@sig.gate.sentence.blocked:An administrator blocked the signer of its publisher's or its build's signature.`;
     case 'not_checked':
-      return $localize`:@@sig.gate.sentence.not-checked:Its publisher's or its build's signature could not be checked: Quader cannot read it, or its check failed.`;
+      return $localize`:@@sig.gate.sentence.not-checked:Its publisher's or its build's signature could not be checked: Quader cannot read it, does not accept its algorithm, or its check failed.`;
     default:
       return $localize`:@@sig.gate.sentence.pending:Its signatures are not checked yet.`;
   }

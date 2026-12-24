@@ -28761,8 +28761,8 @@ type SignatureBacklog struct {
 // SignatureBadgeState The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
 // reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
 // signer not trusted** (no anchor knows the signer, no key of it is known, or it is blocked), `invalid` **Invalid signature**
-// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, or
-// an object that could not be read) and `none` (no signature).
+// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
+// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
 type SignatureBadgeState string
 
 // SignatureBlock A blocked signer (R-SIG-020).
@@ -28823,8 +28823,8 @@ type SignatureCovering struct {
 	// State The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
 	// reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
 	// signer not trusted** (no anchor knows the signer, no key of it is known, or it is blocked), `invalid` **Invalid signature**
-	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, or
-	// an object that could not be read) and `none` (no signature).
+	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
+	// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
 	State SignatureBadgeState `json:"state"`
 
 	// Suite The document's name in the format's words (a release's suite, the SHA256SUMS' file name).
@@ -28954,8 +28954,8 @@ type SignatureEntry struct {
 
 	// State The state of a signature's read and integrity check (R-SIG-003): `pending` not checked yet, `valid` the signature matches its
 	// subject (the trust decides the rest), `no_key` no key of the signer is known, `invalid` it does not match (`reason`),
-	// `unsupported` a scheme, algorithm or version Quader does not read, `malformed` the object does not parse, `failed` the check
-	// could not run.
+	// `unsupported` a scheme or version Quader does not read or an algorithm it does not accept (`reason` `weak_algorithm`: SHA-1, or
+	// RSA below 2048 bits), `malformed` the object does not parse, `failed` the check could not run.
 	State             SignatureIntegrityState `json:"state"`
 	StatementSubjects *[]string               `json:"statementSubjects,omitempty"`
 
@@ -29016,8 +29016,8 @@ type SignatureFileReport struct {
 	// State The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
 	// reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
 	// signer not trusted** (no anchor knows the signer, no key of it is known, or it is blocked), `invalid` **Invalid signature**
-	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, or
-	// an object that could not be read) and `none` (no signature).
+	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
+	// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
 	State SignatureBadgeState `json:"state"`
 }
 
@@ -29228,8 +29228,8 @@ type SignatureImpactRequestChange string
 
 // SignatureIntegrityState The state of a signature's read and integrity check (R-SIG-003): `pending` not checked yet, `valid` the signature matches its
 // subject (the trust decides the rest), `no_key` no key of the signer is known, `invalid` it does not match (`reason`),
-// `unsupported` a scheme, algorithm or version Quader does not read, `malformed` the object does not parse, `failed` the check
-// could not run.
+// `unsupported` a scheme or version Quader does not read or an algorithm it does not accept (`reason` `weak_algorithm`: SHA-1, or
+// RSA below 2048 bits), `malformed` the object does not parse, `failed` the check could not run.
 type SignatureIntegrityState string
 
 // SignatureIssuedBy The signing identity of this installation that made the signature (R-SIG-054, R-SIG-055): present only on a signature Quader
@@ -29475,8 +29475,8 @@ type SignatureRepositoryReport struct {
 	// State The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
 	// reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
 	// signer not trusted** (no anchor knows the signer, no key of it is known, or it is blocked), `invalid` **Invalid signature**
-	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, or
-	// an object that could not be read) and `none` (no signature).
+	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
+	// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
 	State SignatureBadgeState `json:"state"`
 }
 
@@ -29532,8 +29532,8 @@ type SignatureStatus struct {
 	// State The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
 	// reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
 	// signer not trusted** (no anchor knows the signer, no key of it is known, or it is blocked), `invalid` **Invalid signature**
-	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, or
-	// an object that could not be read) and `none` (no signature).
+	// (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
+	// algorithm it does not accept, or an object that could not be read) and `none` (no signature).
 	State SignatureBadgeState `json:"state"`
 }
 

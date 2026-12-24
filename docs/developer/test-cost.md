@@ -5517,3 +5517,18 @@ tier shows it. Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `cleanup` | eight cases of `TestR_STOR_040_DeleteRulesTimesAndTheGate`, on its replica: the waiting places, the slot of a run that ends (completed, stopped, failed, lost worker, three slots, no other project), a dispatch of two rules and of two rules with due marks | 1.0 s together, at most 0.3 s each | four empty repositories, two files of a byte | 1 s in the job `integration` |
 
 With 25 formats nothing grows: a run's turn does not depend on its format.
+
+## 224. What a gem's signature over SHA-1 adds (SRF-GEMSHA1-1, 2026-12-24)
+
+A gem signed over SHA-1 reads a weak algorithm, and the screens and the gate's sentence say so (formats/rubygems.md Q-GEMS-68,
+signatures.md Q-SIG-542). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/scheme/gemx509` | `TestR_GEMS_027_SignatureOverSHA1IsWeak` (8 forms, each with RSA 3072 and P-384), `TestR_GEMS_027_GemSignedOverSHA1IsWeak` | 0.1 s, under 0.01 s | gems of 4 KB built in the test, one fixture of 8.5 KB | none measurable |
+| Unit, `internal/signatures/gate` | `TestR_SIG_068_ANotCheckedRefusalNamesTheAlgorithmAsACause` | under 0.01 s | one sentence | none measurable |
+| Unit, the web | eight cases in `signatures.spec.ts`, `repository-signatures.spec.ts`, `gate-words.spec.ts` and `repository-signature-gate.spec.ts` | 0.5 s together | answers of a few hundred bytes | none measurable |
+| Renders | `package-version-rubygems-weak` in English and German, four states | 13 s | one row of the seed | none in a push that leaves RubyGems' code alone |
+
+The check of 16 gems of rubygems.org and the pushes and downloads with `gem` 4.0.16 were measurements, run once; nothing of them is kept.
+With 25 formats nothing grows: the words and the gate's sentence are the same for every format.

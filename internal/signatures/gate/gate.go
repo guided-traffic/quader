@@ -612,7 +612,7 @@ func reasonText(r Reason) string {
 	case ReasonBlocked:
 		return "an administrator blocked the signer of its publisher's or its build's signature."
 	case ReasonNotChecked:
-		return "its publisher's or its build's signature could not be checked: Quader cannot read it, or its check failed."
+		return "its publisher's or its build's signature could not be checked: Quader cannot read it, does not accept its algorithm, or its check failed."
 	}
 	return "it has no signature of its publisher or its build, and this repository serves only artifacts with a verified signature."
 }

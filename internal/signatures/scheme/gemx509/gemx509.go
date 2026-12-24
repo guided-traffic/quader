@@ -7,6 +7,9 @@
 //	chain    the specification's cert_chain, PEM, root first and signer last: the signer's key verifies each <entry>.sig over the
 //	         SHA-256 digest of its entry, hashed with SHA-256 again as RubyGems' Gem::Security::Signer#sign hands the digest to
 //	         OpenSSL::PKey#sign; metadata.gz and data.tar.gz must be signed
+//	weak     RubyGems before 2.7 signed the same way over SHA-1. A .sig names its hash to nobody who has not verified it, so the check
+//	         tries SHA-1 after SHA-256: a gem whose every signature the key made, one of them over SHA-1, is unsupported for its weak
+//	         algorithm, and never invalid, which says that the content is not the signed one (formats/rubygems.md Q-GEMS-68)
 //	trust    by a public-key anchor holding the signer's key (the evidence's key): a gem's certificate carries no extended key use, so no
 //	         CA anchor knows it (signatures.md Q-SIG-117); the chain and its validity are shown, not judged (formats/rubygems.md H-4233)
 package gemx509
@@ -18,7 +21,8 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/rsa"
-	"crypto/sha256"
+	_ "crypto/sha1" //nolint:gosec // signedOver recognises a signature over SHA-1 to refuse it as weak
+	_ "crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/pem"
@@ -75,20 +79,42 @@ func check(ctx context.Context, in scheme.Input, rd *pki.Reading) (scheme.Output
 		return scheme.Output{}, err
 	}
 	keyID := pki.KeyID(leaf.PublicKey)
-	rd.Signer.KeyID, rd.Signer.HashAlgorithm = keyID, pki.HashName(crypto.SHA256)
+	rd.Signer.KeyID = keyID
 	rd.AddKeyID(keyID)
 	shown(chain, in, rd)
-	for _, name := range signedEntries(g) {
-		if _, ok := rawkey.Verify(kind, leaf.PublicKey, "sha256", signedDigest(g, name), g.Signatures[name]); !ok {
-			return scheme.Output{}, pki.Invalid(signatures.ReasonSignatureMismatch, "the signer's key does not verify %s.sig", name)
-		}
+	if err := verifyEntries(g, kind, leaf.PublicKey, rd); err != nil {
+		return scheme.Output{}, err
 	}
-	rd.SignedDigest, rd.DigestAlg = signedDigest(g, gemfile.Data), "sha256"
+	rd.SignedDigest, rd.DigestAlg = signedDigest(g, gemfile.Data, crypto.SHA256), "sha256"
 	ev := &scheme.Evidence{
 		Chain: pki.DERs(chain),
 		Key:   &scheme.KeyEvidence{Kind: kind, Signature: g.Signatures[gemfile.Data], KeyID: keyID, Hash: "sha256"},
 	}
 	return pki.Answer(rd, signatures.StateValid, ev), nil
+}
+
+// verifyEntries verifies every signature of the gem with the signer's key and sets the signer's hash, which only a signature that verified
+// tells. One the key did not make is a mismatch, whatever the others are; one over SHA-1 beside none of those is a weak algorithm.
+func verifyEntries(g gemfile.Gem, kind string, pub crypto.PublicKey, rd *pki.Reading) error {
+	weak := ""
+	for _, name := range signedEntries(g) {
+		switch signedOver(g, name, kind, pub) {
+		case crypto.SHA256:
+		case crypto.SHA1:
+			if weak == "" {
+				weak = name
+			}
+		default:
+			return pki.Invalid(signatures.ReasonSignatureMismatch, "the signer's key does not verify %s.sig", name)
+		}
+	}
+	if weak != "" {
+		rd.Signer.HashAlgorithm = pki.HashName(crypto.SHA1)
+		return pki.Unsupported(signatures.ReasonWeakAlgorithm,
+			"the signer's key verifies %s.sig over SHA-1, as RubyGems before 2.7 signed; Quader accepts a gem's signature over SHA-256 only", weak)
+	}
+	rd.Signer.HashAlgorithm = pki.HashName(crypto.SHA256)
+	return nil
 }
 
 // readGem reads the subject as a push reads a .gem: an entry whose digest is not the one checksums.yaml.gz names is digest_mismatch, a
@@ -202,19 +228,34 @@ func signedEntries(g gemfile.Gem) []string {
 	return out
 }
 
-// signedDigest is the digest a signer's key signs for an entry: the SHA-256 of the entry's SHA-256 digest, as OpenSSL::PKey#sign hashes
-// the digest RubyGems hands it.
-func signedDigest(g gemfile.Gem, name string) []byte {
+// signedOver is the hash the signer's key verifies an entry's signature over: SHA-256, else SHA-1, else 0.
+func signedOver(g gemfile.Gem, name, kind string, pub crypto.PublicKey) crypto.Hash {
+	for _, h := range []crypto.Hash{crypto.SHA256, crypto.SHA1} {
+		if _, ok := rawkey.Verify(kind, pub, pki.HashKey(h), signedDigest(g, name, h), g.Signatures[name]); ok {
+			return h
+		}
+	}
+	return 0
+}
+
+// signedDigest is the digest a signer's key signs for an entry with the hash h, SHA-256 or SHA-1: h of the entry's digest by h, as
+// OpenSSL::PKey#sign hashes the digest RubyGems hands it.
+func signedDigest(g gemfile.Gem, name string, h crypto.Hash) []byte {
+	alg := gemfile.SHA256
+	if h == crypto.SHA1 {
+		alg = gemfile.SHA1
+	}
 	for _, e := range g.Entries {
 		if e.Name != name {
 			continue
 		}
-		d, err := hex.DecodeString(e.Digests[gemfile.SHA256])
+		d, err := hex.DecodeString(e.Digests[alg])
 		if err != nil {
 			return nil
 		}
-		s := sha256.Sum256(d)
-		return s[:]
+		s := h.New()
+		s.Write(d)
+		return s.Sum(nil)
 	}
 	return nil
 }

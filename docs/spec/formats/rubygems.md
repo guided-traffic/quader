@@ -86,6 +86,7 @@ the requirement names.
 | RubyGems reads a `!binary` key as its text, keeps a nil in `email`, reads an empty platform as `ruby` and reads a tar up to its first empty header | [V-doc] Psych's `visitors/to_ruby.rb`; `specification.rb` `yaml_initialize`, `platform.rb`, `package/tar_reader.rb`; [V-run] 877 gems with RubyGems 4.0.16 | R-GEMS-004, R-GEMS-006 |
 | A gem name matches `[a-zA-Z0-9._-]+`, holds a letter and does not start with `.`, `-` or `_`; a version matches `[0-9]+(\.[0-9a-zA-Z]+)*(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?`, is a pre-release when it holds a letter; requirements are `=`, `!=`, `>`, `<`, `>=`, `<=`, `~>` | [V-doc] `specification_policy.rb`, `version.rb`, `requirement.rb` | R-GEMS-003 |
 | A signed gem carries `<entry>.sig` beside `metadata.gz`, `data.tar.gz` and `checksums.yaml.gz`: the signer's key over the SHA-256 digest of the entry, the chain in the specification's `cert_chain` (PEM, root first, signer last); `gem cert` certificates carry `basicConstraints CA:FALSE`, key usage without extended key use; RubyGems checks them only under `-P LowSecurity` to `HighSecurity` against the certificates `gem cert --add` trusted | [V-doc] `package.rb`, `security.rb`, `security/policy.rb` | R-GEMS-027 |
+| RubyGems before 2.7 signed the same way over SHA-1; of 590 signed gems of rubygems.org, one release per upload year of about 260 names, 308 are signed so: nearly all uploaded through 2016, most of 2017, some until 2019, none from 2020 on. The library verifies over SHA-256 alone (`DIGEST_NAME`, `security.rb`; `Policy#verify`, `security/policy.rb`), so RubyGems 4.0.16 refuses such a gem under every policy that verifies, and installs it without one | [V-run] the 590 gems, `Gem::Package#verify`; [V-doc] the source | R-GEMS-027, Q-GEMS-68 |
 | index.rubygems.org: `versions` 25,000,282 bytes, a header `created_at: 2026-12-01T00:00:04Z` and `---`, `cache-control: max-age=60, public`, an `ETag` of its MD5, `repr-digest: sha-256="…"` and `digest`, `accept-ranges: bytes`, no `Content-Encoding` with `Accept-Encoding: gzip`; it grew by 625 bytes between two requests the same day; `info/rack` 23,159 bytes, its MD5 the `ETag` and the last `rack` line's of `versions`; an unknown gem's `info` `404 text/plain` | [V-live] | R-GEMS-015, R-GEMS-016 |
 | rubygems.org: `api/v1/dependencies` answers `404` "The dependency API has gone away"; `specs.4.8.gz` 6,499,250 bytes, `latest_specs.4.8.gz` 1,707,036, `prerelease_specs.4.8.gz` 495,236 and `quick/Marshal.4.8/rack-3.2.9.gemspec.rz` 731, each `max-age=31536000`; `gems/rack-3.2.9.gem` `200`, 123,904 bytes, no redirect; an absent `.gem` `403 application/xml`; the yanked `rest-client-1.6.13.gem` `403` and absent from `info/rest-client` | [V-live] | R-GEMS-015, R-GEMS-016, R-GEMS-017 |
 | gem.coop serves `versions` with the same content, `info`, `gems` and `quick/Marshal.4.8`, and answers `specs.4.8.gz` with `404` | [V-live] | Q-GEMS-22 |
@@ -1129,7 +1130,11 @@ The Bastion's facts are GEMS-4's ([bastion.go](../../../internal/formats/rubygem
 - **The gem's own signatures** (R-SIG-002's row; Q-GEMS-27): a `.gem` with `.sig` entries is detected at its commit, with the scheme
   `gem-x509`, the role `publisher`, `embedded`. The read takes the chain from the specification's `cert_chain` (at most R-SIG-013's
   bounds), the signer from its last certificate; the check verifies each `.sig` with the signer's key over the SHA-256 of its entry, and
-  requires `metadata.gz` and `data.tar.gz` to be signed. Trust comes from a **public-key** anchor holding the signer's key (R-SIG-015):
+  requires `metadata.gz` and `data.tar.gz` to be signed. A `.sig` that does not verify so is tried over SHA-1, as RubyGems before 2.7
+  signed ([Q-GEMS-68](#q-gems-68--a-genuine-signature-over-sha-1-is-a-weak-algorithm-not-an-invalid-signature)): a gem whose every
+  signature the signer's key made, at least one of them over SHA-1, is `unsupported`, `weak_algorithm`, its signer shown with the hash
+  SHA-1 and nothing of it kept for a trust; a signature the key made over neither is `invalid`, `signature_mismatch`, and names no hash.
+  Trust comes from a **public-key** anchor holding the signer's key (R-SIG-015):
   RubyGems' certificates carry no extended key use [V-doc], so no CA anchor knows them (Q-SIG-117 [V]); the chain and its validity are
   shown, not judged (H-4233).
 - **The push's attestations** (R-GEMS-009) are `sigstore-bundle` signatures of the `.gem` with the role `provenance`, judged by a Sigstore
@@ -1141,7 +1146,12 @@ Acceptance criteria:
 
 - Unit (`signatures/scheme/gemx509`, milliseconds, gems signed by the test with an RSA 3072 and a P-384 key as `gem cert` makes them,
   and one signed by `gem build` 4.0.20 committed as `testdata`): `valid`; a changed `data.tar.gz` `digest_mismatch`; a `.sig` by another key
-  `signature_mismatch`; a `metadata.gz` without its `.sig` `malformed`; a chain of 9 certificates cut.
+  `signature_mismatch` without a hash; a `metadata.gz` without its `.sig` `malformed`; a chain of 9 certificates cut.
+- Unit (the same package, the same two keys, `TestR_GEMS_027_SignatureOverSHA1IsWeak`): signed over SHA-1, with `checksums.yaml.gz`,
+  without it, and in one entry of three alone: `unsupported`, `weak_algorithm`, the hash SHA-1, no evidence, no key ID and no signed
+  digest; over SHA-1 by another key, with the signature of another entry, or with `data.tar.gz` changed and the checksums removed:
+  `invalid`, `signature_mismatch`, no hash; `data.tar.gz` changed under its checksums `digest_mismatch`; `metadata.gz` unsigned
+  `malformed`. A gem signed over SHA-1 with OpenSSL as RubyGems 2.6 signed, committed as `testdata`, reads `weak_algorithm`.
 - Integration (`rubygemslocal`): a signed gem's signature is attached and judged `internal` under a public-key anchor of the signer.
 
 ## Tests
@@ -2238,6 +2248,29 @@ shared tar reader takes nothing but zeros after an archive (R-ARCH-028). The sam
 **Choice:** (a). Any other byte, a line feed alone, a second CR LF and anything after the first stay refused. **Applied in the spec:**
 R-GEMS-004, R-ARCH-028.
 
+### Q-GEMS-68 · A genuine signature over SHA-1 is a weak algorithm, not an invalid signature
+
+Status: **Decided by the development agent on 2026-12-24** in building package SRF-GEMSHA1-1; it stands until the owner objects. Built:
+`verifyEntries` and `signedOver` of [gemx509.go](../../../internal/signatures/scheme/gemx509/gemx509.go). Tests:
+`TestR_GEMS_027_SignatureOverSHA1IsWeak`, `TestR_GEMS_027_GemSignedOverSHA1IsWeak`, `TestR_GEMS_027_SignatureByAnotherKeyIsMismatch`.
+
+Context: RubyGems before 2.7 signed the SHA-1 of each entry's SHA-1. The check verified over SHA-256 alone and called every such gem
+`invalid`: the red badge, the audit event `signature.invalid`, the alert `QuaderSignatureInvalid` and a row under Security audit for a gem
+nobody changed. A `.sig` tells its hash only to who verifies it: an ECDSA signature names none, an RSA signature names it under the key. The
+sample is 590 signed gems of rubygems.org, one release per upload year of about 260 names [V-run].
+
+| Option | Of the 590 | For | Against |
+|---|---|---|---|
+| (a) `unsupported`, `weak_algorithm`: recognised by a second try over SHA-1, named, never accepted (chosen) | 281 `valid`, 308 `unsupported`, 1 `invalid` | R-SIG-003 as written, and what the OpenPGP and NuGet checks answer; `invalid` means "does not match" again; RubyGems itself verifies over SHA-256 alone | A gate refuses such a gem as before; an old signed release needs a release by hand (H-5041) |
+| (b) `valid`, as apk's SHA-1 is (Q-SIG-512) | 589 `valid`, 1 `invalid` | Old signed gems pass a gate whose anchor holds the signer's key | Quader would call verified what RubyGems no longer verifies; apk itself verifies SHA-1 and holds an apk's data by a SHA-256, a gem of that age holds it by the SHA-1 it signs |
+| (c) A state or a gate reason of its own | as (a) | The gate's answer would name the algorithm | A database constraint, an API value, a metric's label and the previews' counts, for what `reason` already carries |
+| (d) The check stays, the sentence of `invalid` says an old gem may be meant | 281 `valid`, 5 `unsupported`, 304 `invalid` | The least code | 303 genuine signatures keep the badge, the event and the alert; nobody can tell a changed gem from an old one although the check can |
+
+**Choice:** (a). The second try softens no changed gem: `invalid` becomes `unsupported` only where the certificate's key made every signature.
+The one gem left `invalid` carries signatures its certificate's key did not make. SHA-512 and an entry signed without the second hash
+are not tried, since none of the 590 is signed so. A verdict stored before is not rewritten. **Applied in the spec:** R-GEMS-027,
+[signatures.md](../signatures.md) R-SIG-006.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -2267,6 +2300,15 @@ Component: signatures (R-GEMS-027). Subject: a signed gem. Live since GEMS-5. Tr
 validity, expiry and the certificate's subject are read and shown, but a CA anchor cannot vouch for a RubyGems certificate, and an
 administrator pastes the key, not the certificate. What makes it real: an organization that signs gems with certificates of an internal
 CA and expects the CA to make them trusted.
+
+### H-5041 · A repository's gate refuses every gem signed over SHA-1, and some have no newer release
+
+Component: the signature check of a gem and the repository's gate (R-GEMS-027, Q-GEMS-68,
+[signatures.md](../signatures.md) R-SIG-062). Subject: a gem signed by RubyGems before 2.7 in a repository that serves only artifacts with a
+verified signature. Live since GEMS-5. Its signature is genuine and its algorithm not accepted, so no anchor makes it pass, the signer's
+own key included: the download is refused with `not_checked`. For some of these gems, `pdf-inspector` 1.3.0 among them, no newer release
+existed on 2026-12-24. The way is **Release for this repository** by a holder of `vulnerabilities:triage` (R-SIG-070), one version at a
+time. What makes it real: the gate switched on over a remote of rubygems.org whose clients lock gems of 2017 and before.
 
 ### H-4234 · The month's recalculation of rubygems.org's `versions` costs one whole fetch
 

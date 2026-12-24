@@ -81,7 +81,7 @@
           }
           &ngsp;<quader-signature-badge [state]="c.state" />
           @if (c.state === 'not_checked' || c.state === 'unsupported') {
-            <span class="muted">{{ wordOf(c.state) }}</span>
+            <span class="muted">{{ coveringWord(c) }}</span>
           }
           <!-- A release's signer by its user ID, else as an unknown key; the fingerprint behind the button (R-UI-283). -->
           @for (s of c.signatures; track s.id) {

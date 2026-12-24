@@ -108,3 +108,25 @@ latest = release.group_by { |s| [s.name, s.original_platform] }.map { |_, v| v.m
   File.binwrite(File.join(out, "#{name}"), data)
   Zlib::GzipWriter.open(File.join(out, "#{name}.gz")) { |gz| gz.mtime = 0; gz.write(data) }
 end
+
+# A gem signed as RubyGems before 2.7 signed: its writer and signer are those of today with the digest of then, DIGEST_NAME "SHA1", so every
+# <entry>.sig is OpenSSL::PKey#sign with SHA-1 of the entry's SHA-1 digest and checksums.yaml.gz names SHA1 and SHA512.
+dir = File.join(work, "quaderdemo-0.4.0")
+FileUtils.mkdir_p(File.join(dir, "lib"))
+File.write(File.join(dir, "lib/quaderdemo.rb"), "puts 'Hello from Quader'\n")
+gemspec(dir, <<~RUBY)
+  Gem::Specification.new do |s|
+    s.name = "quaderdemo"
+    s.version = "0.4.0"
+    s.summary = "Signed over SHA-1"
+    s.authors = ["Quader Test"]
+    s.email = "dev@example.com"
+    s.files = ["lib/quaderdemo.rb"]
+    s.licenses = ["MIT"]
+    s.signing_key = "#{ENV.fetch("GEM_KEY")}"
+    s.cert_chain = ["#{ENV.fetch("GEM_CERT")}"]
+  end
+RUBY
+Gem::Security.send(:remove_const, :DIGEST_NAME)
+Gem::Security.const_set(:DIGEST_NAME, "SHA1")
+Dir.chdir(dir) { Gem::Package.build(Gem::Specification.load("g.gemspec"), false, false, File.join(out, "quaderdemo-0.4.0.gem")) }

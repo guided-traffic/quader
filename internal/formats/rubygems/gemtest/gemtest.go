@@ -11,6 +11,7 @@ import (
 	"compress/gzip"
 	"crypto"
 	"crypto/rand"
+	"crypto/sha1" //nolint:gosec // the form RubyGems before 2.7 signed in, for the tests of its check
 	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/x509"
@@ -148,6 +149,8 @@ type Signing struct {
 	Chain []string
 	// Unsigned names entries the signer leaves without their .sig, a gem RubyGems refuses.
 	Unsigned []string
+	// SHA1 signs as RubyGems before 2.7 did: every entry over SHA-1 of its SHA-1 digest, and checksums.yaml.gz names SHA1 and SHA512.
+	SHA1 bool
 }
 
 // binaryText is s as Psych writes a string it holds as bytes.
@@ -172,7 +175,11 @@ func Signed(s Spec, sg Signing) []byte {
 	if s.BinarySums {
 		text = binaryText
 	}
-	sums := "---\n" + text("SHA256") + ":\n  metadata.gz: " + text(sum256(meta)) + "\n  data.tar.gz: " + text(sum256(body)) + "\n" +
+	sign, short, sum := Sign, "SHA256", sum256
+	if sg.SHA1 {
+		sign, short, sum = SignSHA1, "SHA1", sum1
+	}
+	sums := "---\n" + text(short) + ":\n  metadata.gz: " + text(sum(meta)) + "\n  data.tar.gz: " + text(sum(body)) + "\n" +
 		text("SHA512") + ":\n  metadata.gz: " + text(sum512(meta)) + "\n  data.tar.gz: " + text(sum512(body)) + "\n"
 	var b bytes.Buffer
 	tw := tar.NewWriter(&b)
@@ -186,7 +193,7 @@ func Signed(s Spec, sg Signing) []byte {
 	}{{"metadata.gz", meta}, {"data.tar.gz", body}, {"checksums.yaml.gz", gz(sums)}} {
 		add(e.name, e.body)
 		if sg.Key != nil && !slices.Contains(sg.Unsigned, e.name) {
-			add(e.name+".sig", Sign(sg.Key, e.body))
+			add(e.name+".sig", sign(sg.Key, e.body))
 		}
 	}
 	_ = tw.Close()
@@ -198,6 +205,17 @@ func Sign(key crypto.Signer, entry []byte) []byte {
 	d := sha256.Sum256(entry)
 	dd := sha256.Sum256(d[:])
 	sig, err := key.Sign(rand.Reader, dd[:], crypto.SHA256)
+	if err != nil {
+		panic(err)
+	}
+	return sig
+}
+
+// SignSHA1 is key's signature of an entry as RubyGems before 2.7 made it: over SHA-1 of the entry's SHA-1 digest.
+func SignSHA1(key crypto.Signer, entry []byte) []byte {
+	d := sha1.Sum(entry) //nolint:gosec // see the import
+	dd := sha1.Sum(d[:]) //nolint:gosec // see the import
+	sig, err := key.Sign(rand.Reader, dd[:], crypto.SHA1)
 	if err != nil {
 		panic(err)
 	}
@@ -271,6 +289,11 @@ func gz(s string) []byte {
 	_, _ = zw.Write([]byte(s))
 	_ = zw.Close()
 	return b.Bytes()
+}
+
+func sum1(b []byte) string {
+	s := sha1.Sum(b) //nolint:gosec // see the import
+	return hex.EncodeToString(s[:])
 }
 
 func sum256(b []byte) string {

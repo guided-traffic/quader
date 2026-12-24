@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { manyVersionsPackage } from './advisories';
 import { Api, expectStatus, lit, mainProject, nugetPackage, otherProject, patient, psql, publicDownloads, repoId } from './seed';
 import { attestedWheel, pypiProject, pypiRepos } from './pypi';
+import { rubygemsRepos, rubygemsTeamGem } from './rubygems';
 import { anchorMaterial } from './signature-material';
 
 /**
@@ -9,7 +10,8 @@ import { anchorMaterial } from './signature-material';
  * a block, and signatures in each of the four visible states and the three without a badge, on an npm version with a registry signature
  * and a provenance, an image with a Notation and a Sigstore signature, a provenance attestation and an SBOM, a NuGet author signature, a
  * generic file with three signature files beside it uploaded by a pipeline with its claims, PyPI attestations held to their publisher
- * statements (R-SIG-083: held, held to another publisher, a kind Quader does not compare), and findings of both kinds.
+ * statements (R-SIG-083: held, held to another publisher, a kind Quader does not compare), a gem signed over SHA-1, and findings of
+ * both kinds.
  *
  * The anchors and the block go through the API, which checks their material as an installation's (the material is public and made
  * once, signature-material.ts). No signing key exists in the profile, so the signatures are written into its database (`psql`), keyed
@@ -227,6 +229,9 @@ const assets = { project: mainProject, repo: signedFile.repo } as const;
 const manifestOf = (image: string, tag: string): string => `${image}/_tags/${tag}`;
 const registryKey = 'SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA';
 
+const gems = { project: otherProject, repo: rubygemsRepos.local } as const;
+/** The team's gem whose signature is over SHA-1. */
+export const weakGem = { ...rubygemsTeamGem, path: `gems/${rubygemsTeamGem.name}-${rubygemsTeamGem.version}.gem` } as const;
 const pypi = { project: otherProject, repo: pypiRepos.local } as const;
 /** The wheel and the sdist of acme-client 2.1.3 that carry attestations, and 2.0.4's wheel: each of bytes no other file shares. */
 export const attestedFiles = {
@@ -626,6 +631,33 @@ const signatures: readonly Seeded[] = [
     location: `${publicDownloads.file}.sigstore.json`,
     trust: { state: 'internal', anchors: ['company-sigstore'] },
   },
+  // RubyGems (R-GEMS-027): the team's gem signed over SHA-1, as RubyGems before 2.7 signed: Weak signature algorithm, without a badge.
+  {
+    name: 'gem-weak',
+    ...gems,
+    subjectPath: weakGem.path,
+    role: 'publisher',
+    scheme: 'gem-x509',
+    mediaType: '',
+    state: 'unsupported',
+    reason: 'weak_algorithm',
+    signer: {
+      subject: 'CN=billing, DC=example-company, DC=com',
+      identity: 'billing@example-company.com',
+      issuer: 'CN=billing, DC=example-company, DC=com',
+      serial: '1',
+      certificateNotBefore: iso(at(3700 * 24)),
+      certificateNotAfter: iso(at(3335 * 24)),
+      chain: ['CN=billing, DC=example-company, DC=com'],
+      algorithm: 'RSA 2048',
+      hashAlgorithm: 'SHA-1',
+      detail:
+        "the signer's certificate was not valid when the gem was received; the signer's key verifies checksums.yaml.gz.sig over SHA-1, as RubyGems before 2.7 signed; Quader accepts a gem's signature over SHA-256 only",
+    },
+    hoursAgo: 40,
+    source: 'embedded',
+    location: weakGem.path,
+  },
   // PyPI (R-SIG-083, R-PYPI-030): acme-client 2.1.3's CPython 3.13 wheel with a publish attestation and an SLSA provenance of the public
   // Sigstore, held to the GitHub workflow its provenance names; its sdist's attestation signed by another workflow (publisher_mismatch);
   // 2.0.4's wheel held to a kind of publisher Quader does not compare (publisher_unknown).
@@ -670,6 +702,7 @@ function attachmentName(s: Seeded): string {
   if (s.repo === manyVersionsPackage.repo) return lit(manyVersionsPackage.name);
   if (s.repo === nugetPackage.repo) return lit(nugetPackage.name);
   if (s.repo === pypiRepos.local) return lit(pypiProject.name);
+  if (s.repo === rubygemsRepos.local) return lit(rubygemsTeamGem.name);
   return 'NULL';
 }
 

@@ -1,5 +1,5 @@
 import { SignatureImpact } from '../../api/signatures-api';
-import { impactItems, impactQuestion } from './gate-words';
+import { gateReasonSentence, impactItems, impactQuestion } from './gate-words';
 
 const impact = (artifacts: number, repositories: number, more: SignatureImpact['byRepository'] = []): SignatureImpact => ({
   artifacts,
@@ -23,5 +23,13 @@ describe('the question of a signature change (R-SIG-071)', () => {
     expect(impactQuestion(impact(132, 3))).toBe('This change makes 132\u00a0artifacts in 3\u00a0repositories that serve only verified artifacts refused:');
     expect(impactItems(impact(5, 2, [{ repository: 'web/docker-local', artifacts: 5 }]))).toEqual(['web/docker-local (5)', 'and 1\u00a0more repository']);
     expect(impactItems(impact(5, 3, [{ repository: 'web/docker-local', artifacts: 5 }]))).toEqual(['web/docker-local (5)', 'and 2\u00a0more repositories']);
+  });
+});
+
+describe('the reasons of a refusal (R-SIG-068)', () => {
+  it('R-SIG-068 a signature the gate counts as not checked may be one whose algorithm Quader does not accept, and the sentence says so', () => {
+    expect(gateReasonSentence('not_checked')).toBe(
+      "Its publisher's or its build's signature could not be checked: Quader cannot read it, does not accept its algorithm, or its check failed.",
+    );
   });
 });

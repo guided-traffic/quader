@@ -345,7 +345,7 @@
                   <span i18n="@@pkg.gate.banner.blocked-unnamed">Downloads are refused: the repository serves only artifacts with a verified signature, and <code translate="no">{{ f.name }}</code> is signed by a signer an administrator blocked.</span>
                 }
                 @default {
-                  <span i18n="@@pkg.gate.banner.not-checked-unnamed">Downloads are refused: the repository serves only artifacts with a verified signature, and <code translate="no">{{ f.name }}</code> has a signature of its publisher or its build that Quader cannot read or could not check.</span>
+                  <span i18n="@@pkg.gate.banner.not-checked-unnamed">Downloads are refused: the repository serves only artifacts with a verified signature, and <code translate="no">{{ f.name }}</code> has a signature of its publisher or its build that Quader cannot read, does not accept because of its algorithm, or could not check.</span>
                 }
               }
             } @else {
@@ -366,7 +366,7 @@
                 <span i18n="@@pkg.gate.banner.blocked">Downloads are refused in <span class="with-stop"><code translate="no">{{ f.repository }}</code>:</span> it serves only artifacts with a verified signature, and <code translate="no">{{ f.name }}</code> is signed by a signer an administrator blocked.</span>
               }
               @default {
-                <span i18n="@@pkg.gate.banner.not-checked">Downloads are refused in <span class="with-stop"><code translate="no">{{ f.repository }}</code>:</span> it serves only artifacts with a verified signature, and <code translate="no">{{ f.name }}</code> has a signature of its publisher or its build that Quader cannot read or could not check.</span>
+                <span i18n="@@pkg.gate.banner.not-checked">Downloads are refused in <span class="with-stop"><code translate="no">{{ f.repository }}</code>:</span> it serves only artifacts with a verified signature, and <code translate="no">{{ f.name }}</code> has a signature of its publisher or its build that Quader cannot read, does not accept because of its algorithm, or could not check.</span>
               }
             }
             }

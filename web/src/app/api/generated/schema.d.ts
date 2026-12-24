@@ -25756,8 +25756,8 @@ export interface components {
          * @description The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
          *     reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
          *     signer not trusted** (no anchor knows the signer, no key of it is known, or it is blocked), `invalid` **Invalid signature**
-         *     (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, or
-         *     an object that could not be read) and `none` (no signature).
+         *     (only invalid signatures); without a badge `not_checked` (pending or failed), `unsupported` (a scheme Quader does not read, an
+         *     algorithm it does not accept, or an object that could not be read) and `none` (no signature).
          * @enum {string}
          */
         SignatureBadgeState: "verified_internal" | "verified_public" | "untrusted" | "invalid" | "not_checked" | "unsupported" | "none";
@@ -25782,8 +25782,8 @@ export interface components {
         /**
          * @description The state of a signature's read and integrity check (R-SIG-003): `pending` not checked yet, `valid` the signature matches its
          *     subject (the trust decides the rest), `no_key` no key of the signer is known, `invalid` it does not match (`reason`),
-         *     `unsupported` a scheme, algorithm or version Quader does not read, `malformed` the object does not parse, `failed` the check
-         *     could not run.
+         *     `unsupported` a scheme or version Quader does not read or an algorithm it does not accept (`reason` `weak_algorithm`: SHA-1, or
+         *     RSA below 2048 bits), `malformed` the object does not parse, `failed` the check could not run.
          * @enum {string}
          */
         SignatureIntegrityState: "pending" | "valid" | "invalid" | "no_key" | "unsupported" | "malformed" | "failed";

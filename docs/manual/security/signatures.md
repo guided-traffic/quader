@@ -1,6 +1,6 @@
 # Signatures
 
-Read who signed an artifact and whether a trust anchor knows the signer, serve only verified artifacts, and set Quader's own signing identity.
+Read who signed an artifact and whether an anchor knows the signer, serve only verified artifacts, and set Quader's signing identity.
 
 A signature says who signed an artifact, not that it is safe: the [malware scan](malware-scanning.md) and
 [vulnerability findings](vulnerabilities.md) check that.
@@ -18,9 +18,9 @@ A signed version carries a badge beside its number and in its page's head; a sig
 | **Signed** | No anchor knows the signer or its key yet, or an administrator blocked it (**Signed · signer not trusted**) |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
-Without a badge the details say **Not checked yet**, **Scheme not supported**, **No signature** or, beside a registry's signature
-or a receipt, **No signature of the publisher**. A registry's signature is no badge; a file's **Signature** and
-the signature's entry name it: **Registry signature verified**.
+Without a badge the details say **Not checked yet**, **Scheme not supported**, **Weak signature algorithm** (SHA-1, RSA below 2048 bits)
+or **No signature**; beside a registry's signature or a receipt, **No signature of the publisher**. A registry's signature is no badge; a
+file's **Signature** and its entry name it: **Registry signature verified**.
 
 The tab **Signatures** names the origin, then each signature with signer, time, certificate, anchor and CI job
 (**Published from**). A virtual repository lists each readable member.
@@ -35,7 +35,7 @@ The tab **Signatures** names the origin, then each signature with signer, time, 
 | Ansible Galaxy | A signature a CI job posted, or the upstream's |
 | Helm | The chart's provenance file `.prov` |
 | Maven | A file's OpenPGP signature `.asc` |
-| RubyGems | The `.gem`'s X.509 signature; `gem push --attestation`'s Sigstore attestation |
+| RubyGems | The `.gem`'s X.509 signature (RubyGems 2.7 or later); `gem push --attestation`'s Sigstore attestation |
 | Terraform | A provider's `SHA256SUMS` signature, the publisher's and the registry's |
 | [VS Code extensions](../formats/vsx.md#signature-advisories-and-malware) | Open VSX's signature |
 | Alpine, CRAN, RPM | The package's own signature |
@@ -113,8 +113,8 @@ The receipt has no log entry or timestamp, hence the `--insecure-ignore-…` fla
 cosign 3 with your CA's certificate writes a format neither `cosign verify` nor Quader reads (**Scheme not supported**): sign with
 `--new-bundle-format=false`, or use Notation.
 
-**Project owners may add trust anchors for their project** (off by default) lets each Owner add anchors for the project's repositories under
-its **Settings › Trust anchors**. **Block signer** (fingerprint, issuer and serial, key ID or Sigstore
+**Project owners may add trust anchors for their project** (off by default) lets each Owner do so under the project's
+**Settings › Trust anchors**. **Block signer** (fingerprint, issuer and serial, key ID or Sigstore
 identity, with a reason) makes that signer's signatures **Signed · signer not trusted** at once. **Withdraw these
 releases** withdraws its artifacts' releases too. Removing an anchor, blocking a signer or switching project anchors off first counts what it would refuse.
 
@@ -126,10 +126,9 @@ Without one it signs nothing. Set it in the Helm values (`signing.identity.exist
 1. **Create signing key** with a common name and the installation's address; the key never leaves Quader. **Key type** under
    **More options** offers P-384 and RSA 3072; only the default P-256 signs npm packages.
 2. **Copy** or **Download** the **Certificate request** and have your CA issue a certificate with the use `codeSigning`.
-3. **Upload certificate** with its chain, root last. One without `codeSigning`, or otherwise unusable, is refused, naming the
-   check.
+3. **Upload certificate** with its chain, root last. An unusable one is refused, naming the check.
 
-**Import key and certificate** under **More options** takes a pair your CA issued together. **Replace** starts a new key; the new identity
+**Import key and certificate** under **More options** takes a pair. **Replace** starts a new key; the new identity
 is announced for 10 minutes, then signs. **Retire** a previous identity whose key you believe taken ([runbook](../operate/runbook.md#a-signing-key-believed-taken)).
 The configuration keys are under [`signatures`](../reference/configuration.md#signatures) and [`signing`](../reference/configuration.md#signing).
 

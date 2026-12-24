@@ -158,10 +158,90 @@ func TestR_GEMS_027_ChangedDataIsDigestMismatch(t *testing.T) {
 func TestR_GEMS_027_SignatureByAnotherKeyIsMismatch(t *testing.T) {
 	cert, _ := gemtest.Certificate(rsaKey(), "dev@example.com", false, nil, nil)
 	gem := gemtest.Signed(spec, gemtest.Signing{Key: ecKey(), Chain: []string{cert}})
-	out, _ := run(t, input(t, gem))
+	out, s := run(t, input(t, gem))
 	want(t, out, signatures.StateInvalid, signatures.ReasonSignatureMismatch)
 	if len(out.Result.KeyIDs) == 0 {
 		t.Error("an invalid signature keeps the key IDs it was read with")
+	}
+	if s.HashAlgorithm != "" {
+		t.Errorf("no signature verified, and the signer names the hash %q", s.HashAlgorithm)
+	}
+}
+
+// TestR_GEMS_027_SignatureOverSHA1IsWeak checks the form RubyGems before 2.7 signed in, SHA-1 of the entry's SHA-1 digest, with the keys
+// of both kinds: a gem whose every signature the certificate's key made is unsupported for its weak algorithm as soon as one is over SHA-1,
+// with the signer shown and nothing an anchor or a block could judge it by; what the key did not make stays invalid, and the steps before
+// the signatures keep their answers.
+func TestR_GEMS_027_SignatureOverSHA1IsWeak(t *testing.T) {
+	const sum, sig = "checksums.yaml.gz", ".sig"
+	for _, k := range []struct {
+		name, algorithm string
+		key, other      crypto.Signer
+	}{{"rsa", "RSA 3072", rsaKey(), ecKey()}, {"ecdsa", "ECDSA P-384", ecKey(), rsaKey()}} {
+		cert, _ := gemtest.Certificate(k.key, "dev@example.com", false, nil, nil)
+		old := gemtest.Signed(spec, gemtest.Signing{Key: k.key, Chain: []string{cert}, SHA1: true})
+		current := signed(k.key)
+		changed := replace(t, old, gemfile.Data, gzipped("lib/other.rb"))
+		for _, c := range []struct {
+			name   string
+			gem    []byte
+			state  signatures.State
+			reason string
+			hash   string
+			weak   string // the entry the verifier's note names
+		}{
+			{"as RubyGems before 2.7 signed", old, signatures.StateUnsupported, signatures.ReasonWeakAlgorithm, "SHA-1", sum},
+			{"without checksums, as RubyGems 1 signed", without(t, old, sum, sum+sig), signatures.StateUnsupported, signatures.ReasonWeakAlgorithm, "SHA-1", gemfile.Data},
+			{
+				"one entry over SHA-1", replace(t, current, gemfile.Metadata+sig, gemtest.SignSHA1(k.key, entry(t, current, gemfile.Metadata))),
+				signatures.StateUnsupported, signatures.ReasonWeakAlgorithm, "SHA-1", gemfile.Metadata,
+			},
+			{
+				"by another key", gemtest.Signed(spec, gemtest.Signing{Key: k.other, Chain: []string{cert}, SHA1: true}),
+				signatures.StateInvalid, signatures.ReasonSignatureMismatch, "", "",
+			},
+			{
+				"of another entry", replace(t, old, gemfile.Data+sig, gemtest.SignSHA1(k.key, entry(t, old, gemfile.Metadata))),
+				signatures.StateInvalid, signatures.ReasonSignatureMismatch, "", "",
+			},
+			{"data changed", changed, signatures.StateInvalid, signatures.ReasonDigestMismatch, "", ""},
+			{"data changed, checksums removed", without(t, changed, sum, sum+sig), signatures.StateInvalid, signatures.ReasonSignatureMismatch, "", ""},
+			{"metadata unsigned", without(t, old, gemfile.Metadata+sig), signatures.StateMalformed, signatures.ReasonContentUnreadable, "", ""},
+		} {
+			t.Run(k.name+"/"+c.name, func(t *testing.T) {
+				out, s := run(t, input(t, c.gem))
+				want(t, out, c.state, c.reason)
+				if s.HashAlgorithm != c.hash {
+					t.Errorf("the signer names the hash %q, want %q", s.HashAlgorithm, c.hash)
+				}
+				if out.Evidence != nil || out.Result.Evidence != nil {
+					t.Error("a signature Quader does not accept carries evidence a trust row would be judged by")
+				}
+				if c.state != signatures.StateUnsupported {
+					return
+				}
+				if s.Identity != "dev@example.com" || s.Algorithm != k.algorithm || !strings.Contains(s.Detail, c.weak+".sig over SHA-1") {
+					t.Errorf("the signer is %+v", s)
+				}
+				if len(out.Result.KeyIDs) != 0 || out.Result.SignedDigest != nil || out.Result.DigestAlg != "" {
+					t.Errorf("an unsupported signature keeps key IDs %v or a signed digest %q", out.Result.KeyIDs, out.Result.DigestAlg)
+				}
+			})
+		}
+	}
+}
+
+// TestR_GEMS_027_GemSignedOverSHA1IsWeak checks the gem RubyGems' own writer signed with the digest it had before 2.7 (gemfile's testdata):
+// the form of the test's helper is the one OpenSSL::PKey#sign makes.
+func TestR_GEMS_027_GemSignedOverSHA1IsWeak(t *testing.T) {
+	gem, err := os.ReadFile("../../../formats/rubygems/gemfile/testdata/quaderdemo-0.4.0.gem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, s := run(t, input(t, gem))
+	want(t, out, signatures.StateUnsupported, signatures.ReasonWeakAlgorithm)
+	if s.Identity != "dev@example.com" || s.Algorithm != "RSA 3072" || s.HashAlgorithm != "SHA-1" {
+		t.Errorf("the signer is %+v", s)
 	}
 }
 
@@ -240,6 +320,36 @@ func must2[A, B any](a A, b B, err error) (A, B) {
 // replace rewrites a gem's entry name with body, keeping every other entry: checksums.yaml.gz and the .sig entries then name the old one.
 func replace(t *testing.T, gem []byte, name string, body []byte) []byte {
 	t.Helper()
+	return rewrite(t, gem, func(entry string, data []byte) ([]byte, bool) {
+		if entry == name {
+			return body, true
+		}
+		return data, true
+	})
+}
+
+// without is a gem without the entries named.
+func without(t *testing.T, gem []byte, names ...string) []byte {
+	t.Helper()
+	return rewrite(t, gem, func(entry string, data []byte) ([]byte, bool) { return data, !slices.Contains(names, entry) })
+}
+
+// entry is the content of a gem's entry.
+func entry(t *testing.T, gem []byte, name string) []byte {
+	t.Helper()
+	var out []byte
+	rewrite(t, gem, func(entry string, data []byte) ([]byte, bool) {
+		if entry == name {
+			out = data
+		}
+		return data, true
+	})
+	return out
+}
+
+// rewrite passes a gem's entries through edit, which answers each one's content and whether it stays.
+func rewrite(t *testing.T, gem []byte, edit func(name string, data []byte) ([]byte, bool)) []byte {
+	t.Helper()
 	tr := tar.NewReader(bytes.NewReader(gem))
 	var b bytes.Buffer
 	tw := tar.NewWriter(&b)
@@ -251,9 +361,9 @@ func replace(t *testing.T, gem []byte, name string, body []byte) []byte {
 		if err != nil {
 			t.Fatal(err)
 		}
-		data := must(io.ReadAll(tr))
-		if h.Name == name {
-			data = body
+		data, keep := edit(h.Name, must(io.ReadAll(tr)))
+		if !keep {
+			continue
 		}
 		h.Size = int64(len(data))
 		if err := tw.WriteHeader(h); err != nil {

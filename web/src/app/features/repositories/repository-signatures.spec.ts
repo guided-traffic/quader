@@ -1,5 +1,6 @@
 import { Item } from '../../api/files-api';
-import { SignaturesApi } from '../../api/signatures-api';
+import { ApiError } from '../../api/problem';
+import { SignatureFileReport, SignaturesApi } from '../../api/signatures-api';
 import { FakeSignaturesApi, fileReport, sigstoreEntry } from '../../api/testing/fakes-signatures';
 import { FakeRepositoriesApi, GENERIC_FORMAT } from '../../api/testing/fakes-catalog';
 import { FormatDescriptor, RepositoriesApi } from '../../api/repositories-api';
@@ -93,6 +94,44 @@ describe('The signatures at a file (R-SIG-035, R-SIG-032)', () => {
     await settle(second.fixture);
     expect(text(second.root.querySelector('[data-testid="signature-fact"]')!)).toBe('No signature of the publisher');
   });
+
+  it('R-SIG-035 the fact of a signature that is not supported says why once the details are read, and nothing before that it takes back', async () => {
+    const weak = sigstoreEntry({ scheme: 'gem-x509', state: 'unsupported', reason: 'weak_algorithm', trust: null, oidcIssuer: undefined, ci: undefined });
+    const { fixture, root, get } = await renderScreen(RepositoryFile, {
+      inputs: { item: file('gems/tool-1.0.0.gem', { signatures: { state: 'verified_internal', stale: false } }), format: 'rubygems' },
+    });
+    // The screen is stable first: its details are then asked for and held.
+    let answer: (r: SignatureFileReport) => void = () => undefined;
+    const read = vi.spyOn(get(SignaturesApi), 'file').mockReturnValue(new Promise((r) => (answer = r)));
+    fixture.componentRef.setInput('item', file('gems/tool-1.0.0.gem', { signatures: { state: 'unsupported', stale: false } }));
+    fixture.detectChanges();
+    const fact = () => text(root.querySelector('[data-testid="signature-fact"]')!);
+    expect(root.querySelector('[data-testid="signature-fact"] quader-loading')).not.toBeNull();
+    expect(fact()).toContain('Loading the signatures.');
+    expect(fact()).not.toContain('Scheme not supported');
+    answer(fileReport({ state: 'unsupported', signatures: [weak] }));
+    await settle(fixture);
+    expect(fact()).toBe('Weak signature algorithm');
+    expect(root.querySelector('[data-testid="signature-fact"] quader-loading')).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+    await expectAccessible(root);
+  });
+
+  for (const [details, answer] of [
+    ['of a scheme Quader does not read', () => Promise.resolve(fileReport({ state: 'unsupported', signatures: [sigstoreEntry({ scheme: 'unknown', state: 'unsupported', reason: 'scheme_unknown', trust: null })] }))],
+    ['that cannot be read', () => Promise.reject(new ApiError(503, null, 'rid-sig-503'))],
+  ] as const) {
+    it(`R-SIG-035 the fact keeps the state's own word with details ${details}`, async () => {
+      const { fixture, root } = await renderScreen(RepositoryFile, {
+        inputs: { item: file('tools/other.bin', { signatures: { state: 'unsupported', stale: false } }) },
+        setup: (g) => {
+          vi.spyOn(g(SignaturesApi), 'file').mockImplementation(answer);
+        },
+      });
+      await settle(fixture);
+      expect(text(root.querySelector('[data-testid="signature-fact"]')!)).toBe('Scheme not supported');
+    });
+  }
 
   it('R-SIG-032 a generic signature file says whose signature it is, by its longest suffix', async () => {
     const { root } = await renderScreen(RepositoryFile, { inputs: { item: file('tools/tool.tar.gz.jws.sig'), format: 'generic' } });

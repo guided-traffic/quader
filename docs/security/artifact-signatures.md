@@ -103,6 +103,12 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
   provenance, an RPM package's header and an apk package's control member each name the rest by its digest; the check compares it before
   any key, so a signed part in front of other content is `invalid`, `digest_mismatch`, and never passes a gate (Q-SIG-473, Q-SIG-510,
   Q-SIG-512).
+- **SHA-1 is not accepted, but for an apk package** (H-4164). An OpenPGP or a CMS signature names its hash and is refused before it is
+  verified; a gem's names none, so the check verifies it over SHA-256, then over SHA-1, and answers `unsupported`, `weak_algorithm` only
+  where the signer's key made every signature. A changed gem stays `invalid`, whatever hash it was signed over
+  ([Q-GEMS-68](../spec/formats/rubygems.md#q-gems-68--a-genuine-signature-over-sha-1-is-a-weak-algorithm-not-an-invalid-signature)). A
+  gate refuses such a gem, and some have no newer release
+  ([H-5041](../spec/formats/rubygems.md#h-5041--a-repositorys-gate-refuses-every-gem-signed-over-sha-1-and-some-have-no-newer-release)).
 - **A read that breaks off is retried, not judged.** A failure of the object store inside a NuGet package or an Ansible collection, or a
   stream that ends before the blob's recorded size, is a check that could not run (R-SIG-006, its attempts); only a damaged archive is
   `malformed`. So is an object a format names before it stores it, a signature manifest a referrers tag lists: the object's commit makes

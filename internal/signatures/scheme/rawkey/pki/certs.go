@@ -241,7 +241,8 @@ func HashKey(h crypto.Hash) string {
 }
 
 // HashOf is the hash a name of HashKey stands for, 0 for none. SHA-1 stands only in the evidence of apk-rsa, whose type RSA signs with it
-// (signatures.md Q-SIG-512): every other scheme refuses it before it writes evidence.
+// (signatures.md Q-SIG-512): every other scheme refuses it before it writes evidence, gem-x509 once it verified, which is how it learns a
+// gem's hash (formats/rubygems.md Q-GEMS-68).
 func HashOf(name string) crypto.Hash {
 	switch name {
 	case "sha1":

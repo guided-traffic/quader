@@ -47961,8 +47961,10 @@ checked. Q-SIG-530 kept the fact to the member `signatures`, which carries the s
 | (c) Words only, as Q-SIG-530 | Nothing more is read | Cannot say whose signature it is or what its check found |
 
 **Choice:** (a). The registry is named where the scheme is one registry's own (Open VSX, npm), else "not from the publisher" alone. A
-signature this installation made (`issuedBy`) is not named: Q-SIG-235's words stand for it. **Applied in the spec:** R-SIG-009,
-Q-SIG-530.
+signature this installation made (`issuedBy`) is not named: Q-SIG-235's words stand for it. A file of the state `unsupported` reads the
+details at once in the same way, for the words of a weak algorithm
+([Q-SIG-542](signatures.md#q-sig-542--a-weak-algorithm-is-said-in-its-own-words-and-the-gates-sentence-names-it-as-a-cause)).
+**Applied in the spec:** R-SIG-009, Q-SIG-530.
 
 ### Q-UI-2583 · A list that stands as cards for a header's word names the word, and a header breaks at its soft hyphen in every engine
 

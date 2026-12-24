@@ -9,7 +9,7 @@ import {
   SignatureStatus,
 } from '../../api/signatures-api';
 import { malwareStateWord } from '../../shared/malware/malware-words';
-import { publisherSentence } from './publisher-words';
+import { publisherSentence, unknownPublisherState } from './publisher-words';
 
 /**
  * The words of the signatures (R-SIG-009, R-SIG-035): one place for what each state, role, scheme and anchor is called, so that a
@@ -126,6 +126,25 @@ export function noPublisherSignature(): { readonly word: string; readonly senten
     word: $localize`:@@sig.state.no-publisher:No signature of the publisher`,
     sentence: $localize`:@@sig.sentence.no-publisher:What is listed below confirms where the artifact was published or received, not who built it.`,
   };
+}
+
+/**
+ * The words of the state `unsupported` by why its signatures were not accepted (R-SIG-009 rule 5): a publisher Quader does not compare
+ * (R-SIG-083), a weak algorithm where every signature that gives the state has one (Q-SIG-542), else the state's own. "Scheme not
+ * supported" would blame a scheme Quader reads.
+ */
+export function unsupportedWords(signatures: readonly Pick<SignatureEntry, 'role' | 'state' | 'reason'>[]): { readonly word: string; readonly sentence: string } {
+  if (signatures.some((e) => e.reason === 'publisher_unknown')) return unknownPublisherState();
+  const deciding = signatures.filter(
+    (e) => (e.role === 'publisher' || e.role === 'provenance') && (e.state === 'unsupported' || e.state === 'malformed'),
+  );
+  if (deciding.length > 0 && deciding.every((e) => e.reason === 'weak_algorithm')) {
+    return {
+      word: $localize`:@@sig.state.weak:Weak signature algorithm`,
+      sentence: $localize`:@@sig.sentence.weak:Its signature is made with a weak algorithm, which Quader does not accept, so it carries no badge.`,
+    };
+  }
+  return { word: signatureStateWord('unsupported'), sentence: signatureStateSentence('unsupported') };
 }
 
 /** The mark of a registry's signature (role `registry`, R-SIG-001): what its check found, in a word, its icon and its tone. */
@@ -469,7 +488,9 @@ export function entrySentence(e: SignatureEntry): string {
         : $localize`:@@sig.entry.invalid:The signature does not match the content.`;
     }
     case 'unsupported':
-      return $localize`:@@sig.entry.unsupported:Scheme not supported.`;
+      return e.reason === 'weak_algorithm'
+        ? $localize`:@@sig.entry.weak:Quader does not accept this signature: it is made with a weak algorithm (SHA-1, or RSA below 2048\u00a0bits).`
+        : $localize`:@@sig.entry.unsupported:Scheme not supported.`;
     case 'malformed':
       return $localize`:@@sig.entry.malformed:The signature could not be read.`;
     default:

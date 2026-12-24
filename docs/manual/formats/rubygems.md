@@ -73,6 +73,10 @@ A remote marks what it could not check, in the **Details** of the file under **S
 named no checksum for, `gem.unread` one that breaks the rules Quader reads a gem by. No version lists an unread gem. When a newer Quader
 reads it, delete the cached file: the next download gives the gem its version.
 
+A gem signed by RubyGems 2.6 or older reads **Weak signature algorithm** in the tab **Signatures**, and a repository that serves only
+verified artifacts refuses it, whatever its trust anchors: a holder of `vulnerabilities:triage` can
+[release it for the repository](../security/signatures.md#repositories-that-serve-only-verified-artifacts).
+
 A yanked version carries **Yanked**; it leaves the index, and a `Gemfile.lock` that pinned it fails as it would against rubygems.org.
 Quader answers a refusal with one line, `<code>: <sentence>`, which `gem` and Bundler print; the guide's **Troubleshooting** lists every
 code.
