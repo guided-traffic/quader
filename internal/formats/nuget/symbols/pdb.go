@@ -55,8 +55,12 @@ func FilePath(lowerID, lowerVersion, entryPath string) string {
 // IsPDB reports whether an entry of a symbol package is a .pdb by its name.
 func IsPDB(entryPath string) bool { return strings.EqualFold(path.Ext(entryPath), ".pdb") }
 
-// portableAge is the age segment of every Portable PDB's key (SSQP key conventions: UInt32.MaxValue in its place).
-const portableAge = "ffffffff"
+// portableAge is the age segment of every Portable PDB's key (SSQP key conventions: UInt32.MaxValue in its place). A Windows PDB of
+// that age ([reservedAge]) would take a Portable PDB's key, so none is read.
+const (
+	portableAge = "ffffffff"
+	reservedAge = 0xFFFFFFFF
+)
 
 // Identify reads the identity of the .pdb in r, size bytes long. A file that is no PDB of either kind, or whose streams
 // break their layout, is [ErrUnparseable]; an error of r is returned as it is, so that a caller tells a broken file from a
@@ -244,6 +248,9 @@ func windows(_ context.Context, r io.ReaderAt, size int64) (Identity, error) {
 		if binary.LittleEndian.Uint32(dbi[0:4]) == 0xFFFFFFFF { // VersionSignature -1: a valid DBI header
 			age = binary.LittleEndian.Uint32(dbi[8:12])
 		}
+	}
+	if age == reservedAge {
+		return Identity{}, unparseable("the age is the value the key conventions keep for a Portable PDB")
 	}
 	return Identity{Kind: Windows, Index: guidN(info[12:28]) + fmt.Sprintf("%x", age)}, nil
 }

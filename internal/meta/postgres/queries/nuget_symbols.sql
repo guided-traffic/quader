@@ -77,9 +77,10 @@ SELECT (SELECT count(*) FROM done) > 0 AS set_now FROM pkg;
 
 -- name: NuGetSymbolFiles :many
 -- The files of a symbol key in one repository (R-NUGET-021): the key's PDB in every version whose symbol package is indexed
--- without an error and not in the trash (the PDB goes there with it), the newest version first (by precedence, the sort key of
--- R-NUGET-004), so that the serving picks the newest one the caller may read and whose checksum the request names. A key a
--- debugger asks for is in a handful of versions; the bound keeps a key pushed in every version of a long history cheap.
+-- without an error and not in the trash (the PDB goes there with it), the symbol package pushed first in front, so that no later
+-- one replaces a file another package's users are served (Q-NUGET-267). checksums are the SHA-256 checksums the request names, NULL for a
+-- request without checksums: a Portable PDB of another checksum is left out before the bound counts, so that no number of them hides the
+-- right one. A key a debugger asks for is in a handful of versions; the bound keeps a key pushed in every version of a long history cheap.
 SELECT p.name AS lower_id,
        pv.version AS lower_version,
        i.path,
@@ -87,14 +88,14 @@ SELECT p.name AS lower_id,
        sf.checksum
   FROM nuget_symbol_file sf
   JOIN nuget_symbol_package sp ON sp.item_id = sf.package_item_id
-  JOIN nuget_version nv ON nv.version_id = sp.version_id
   JOIN package_versions pv ON pv.id = sp.version_id
   JOIN packages p ON p.id = pv.package_id
   JOIN items i ON i.id = sf.item_id
  WHERE sf.repository_id = sqlc.arg(repository_id)::bigint AND sf.symbol_key = sqlc.arg(symbol_key)::text
    AND sp.indexed_at IS NOT NULL AND sp.index_error IS NULL
    AND pv.trashed_at IS NULL AND i.trashed_at IS NULL
- ORDER BY nv.sort_key DESC
+   AND (sqlc.narg(checksums)::bytea[] IS NULL OR sf.pdb_kind <> 'portable' OR sf.checksum = ANY(sqlc.narg(checksums)::bytea[]))
+ ORDER BY sp.item_id
  LIMIT 100;
 
 -- name: NuGetItemPropertyValue :many

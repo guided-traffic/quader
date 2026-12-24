@@ -592,8 +592,8 @@ func (s *Store) CopySymbols(_ context.Context, tx formats.Tx, in rows.CopyInput)
 }
 
 // AddSymbolFile records a PDB the indexing job would have extracted (R-NUGET-021): the file of a lower-cased key in a
-// repository. Files of one key are answered in the order they were added, which a test gives newest first, as the database
-// store orders them.
+// repository. Files of one key are answered in the order they were added, as the database store answers them in the order of the
+// pushes.
 func (s *Store) AddSymbolFile(repoID int64, key string, f rows.SymbolFile) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -605,10 +605,13 @@ func (s *Store) AddSymbolFile(repoID int64, key string, f rows.SymbolFile) {
 }
 
 // SymbolFiles implements the symbol server's read (nuget.SymbolReader).
-func (s *Store) SymbolFiles(_ context.Context, repoID int64, key string) ([]rows.SymbolFile, error) {
+func (s *Store) SymbolFiles(_ context.Context, repoID int64, key string, checksums [][]byte) ([]rows.SymbolFile, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return slices.Clone(s.symbolFiles[symbolKey{repoID, key}]), nil
+	return slices.DeleteFunc(slices.Clone(s.symbolFiles[symbolKey{repoID, key}]), func(f rows.SymbolFile) bool {
+		return checksums != nil && f.Kind == "portable" &&
+			!slices.ContainsFunc(checksums, func(sum []byte) bool { return bytes.Equal(sum, f.Checksum) })
+	}), nil
 }
 
 // symbolKey is a key in a repository.

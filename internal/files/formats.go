@@ -20,6 +20,9 @@ type PathClass struct {
 	Kind    authz.RequestKind
 	Package string
 	Version string
+	// RoutingName is the name the format derives for an artifact that belongs to no package (R-REPO-003). The refusal of a globally
+	// claimed name reads it (kept), a permission and the patterns do not.
+	RoutingName string
 	// ByName says the format's include and exclude patterns match package names
 	// (its pattern subject): they are applied to Package, and a path the format
 	// places in no package is package-less and admitted, as a protocol request

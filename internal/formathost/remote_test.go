@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
@@ -133,6 +135,75 @@ func TestR_REPO_023_ARemoteRepositoryRefusesANameAGlobalClaimCoversEvenWhenAddre
 	ref.failure = errs.E(errs.Unavailable, errs.CodeUnavailable, "claims not loaded")
 	if err := h.Authorize(t.Context(), remoteRq(), formats.Target{Package: "lodash", Actions: read}); errs.KindOf(err) != errs.Unavailable {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// routedFormat places the paths below "sym/" in no package and derives a routing name for them, the name of the folder; every other path
+// belongs to the package of its first segment, or, at the root, to none.
+type routedFormat struct{ portFormat }
+
+func (routedFormat) Classify(p formats.Path) formats.PathInfo {
+	first, rest, nested := strings.Cut(p.Path, "/")
+	switch {
+	case !nested:
+		return formats.PathInfo{Kind: formats.PathMetadata}
+	case first == "sym":
+		name, _, _ := strings.Cut(rest, "/")
+		return formats.PathInfo{Kind: formats.Content, RoutingName: name}
+	}
+	return formats.PathInfo{Kind: formats.Content, Package: first}
+}
+
+// allowingDecider allows every path of a listing.
+type allowingDecider struct{ fakeDecider }
+
+func (*allowingDecider) PathsAllowedOn(_ context.Context, _ *authz.Index, _ authz.Subject, _ authz.Coordinate, _ authz.Action, paths []string, _ authz.Classifier) ([]bool, error) {
+	return slices.Repeat([]bool{true}, len(paths)), nil
+}
+
+// TestR_REPO_023_ARemoteRefusesAFileOfNoPackageByItsRoutingName: a file that belongs to no package is refused by the routing name its format
+// derives (R-REPO-003), by Authorize and by the listing form alike, and each name is asked once per listing; a path without a routing name,
+// a write and a repository of another class ask nothing.
+func TestR_REPO_023_ARemoteRefusesAFileOfNoPackageByItsRoutingName(t *testing.T) {
+	d := &allowingDecider{}
+	h := newTestHost(t, d)
+	h.o.Formats = func(string) (formats.Format, bool) { return routedFormat{}, true }
+	ref := &refuser{names: map[string]bool{"acme.widgets": true}}
+	h.o.Refusal = ref
+	rq := testRequest(formats.Download)
+	rq.Repo.Class = repository.Remote
+	read := []formats.Action{formats.ActionRead}
+
+	if err := h.Authorize(t.Context(), rq, formats.Target{Path: "sym/acme.widgets/1", Actions: read}); errs.KindOf(err) != errs.NotFound {
+		t.Errorf("a claimed routing name: %v", err)
+	}
+	if d.got.Package != "" {
+		t.Errorf("the decision point was asked for the package %q: a routing name is no package", d.got.Package)
+	}
+	if err := h.Authorize(t.Context(), rq, formats.Target{Path: "sym/lodash/1", Actions: read}); err != nil {
+		t.Errorf("an unclaimed routing name: %v", err)
+	}
+	ref.asked = nil
+	got, err := h.PathsAllowed(t.Context(), rq, formats.ActionRead, []string{"sym/acme.widgets/1", "sym/acme.widgets/2", "sym/lodash/1", "index.json", "acme.widgets/1"})
+	if err != nil || !slices.Equal(got, []bool{false, false, true, true, false}) {
+		t.Errorf("the listing form = %v, %v", got, err)
+	}
+	if !slices.Equal(ref.asked, []string{"acme.widgets", "lodash"}) {
+		t.Errorf("the listing asked for %q", ref.asked)
+	}
+
+	ref.asked = nil
+	if err := h.Authorize(t.Context(), rq, formats.Target{Path: "index.json", Actions: read}); err != nil {
+		t.Errorf("a path without a routing name: %v", err)
+	}
+	if err := h.Authorize(t.Context(), rq, formats.Target{Path: "sym/acme.widgets/1", Actions: []formats.Action{formats.ActionDelete}}); err != nil {
+		t.Errorf("a removal: %v", err)
+	}
+	if err := h.Authorize(t.Context(), testRequest(formats.Download), formats.Target{Path: "sym/acme.widgets/1", Actions: read}); err != nil {
+		t.Errorf("a local repository: %v", err)
+	}
+	if len(ref.asked) != 0 {
+		t.Errorf("asked %q", ref.asked)
 	}
 }
 

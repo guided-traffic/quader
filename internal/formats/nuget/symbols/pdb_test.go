@@ -221,6 +221,7 @@ func TestR_NUGET_021_ABrokenPdbIsUnparseable(t *testing.T) {
 		{"a portable root cut short", []byte("BSJB\x01\x00")},
 		{"a portable version length out of bounds", set([]byte("BSJB\x01\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"), 12, 4096)},
 		{"no PDB at all", []byte("MZ\x90\x00 not a pdb")},
+		{"a Windows PDB with the age of a Portable PDB's key", msfFile([16]byte{1}, 0xFFFFFFFF, nil)},
 	} {
 		_, err := symbols.Identify(context.Background(), bytes.NewReader(c.file), int64(len(c.file)))
 		if !errors.Is(err, symbols.ErrUnparseable) {

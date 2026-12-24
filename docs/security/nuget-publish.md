@@ -119,6 +119,10 @@ beyond the compression ratio of the archive rules, so a crafted `.pdb` costs no 
 PDBs on a `worker` (R-NUGET-021), and a reindex (`manage` on the repository, R-NUGET-025) only queues that job again; its re-parse of the stored packages reads them with the push's reader and bounds and writes rows, never stored bytes (Q-NUGET-182). The symbol push reads its body in full before the permission on the ID is decided, like the package push
 ([H-334](#h-334--a-push-is-read-in-full-before-the-permission-on-its-id-can-be-decided)).
 
+A symbol key names a file and a build, not a package, so several packages may hold it. The symbol package pushed first answers, and a request
+that names checksums gets only a Portable PDB that has one of them: a later push neither replaces nor hides a file
+([Q-NUGET-267](../spec/formats/nuget.md#q-nuget-267--of-several-files-under-one-symbol-key-the-one-pushed-first-answers)).
+
 ## What the audit and the journal record
 
 The events are written in the transaction of the change, so no change exists without its record (R-OPS-015): `package.published` with the file list and the
@@ -168,3 +172,18 @@ What makes it real: a principal with `deploy` on the repository but no right to 
 replica the spool up to the repository's upload limit, the read of the central directory and the `.nuspec`, and ends in a 403, without a stored blob and
 without a row. The cost is bounded by the upload size limit and the spool budget (503 with `Retry-After` of at most 30 s when it is exhausted); a repository where
 `deploy` is granted to many principals widens it.
+
+### H-5033 · A symbol key is not bound to the package whose assembly it names
+
+Stage: the lookup of a symbol key in a local NuGet repository (`localSymbol` of
+[handlers_symbols_serve.go](../../internal/formats/nuget/handlers_symbols_serve.go), `NuGetSymbolFiles` of
+[nuget_symbols.sql](../../internal/meta/postgres/queries/nuget_symbols.sql)), addressed directly or as a member of a virtual repository.
+
+Subject: a request without `SymbolChecksum`, and every request for a Windows PDB, which has no checksum; the packages of a local repository
+in which several principals hold `deploy`.
+
+Live today. A symbol package may hold a PDB of any name and any ID; nothing compares it with an assembly of the package it belongs to.
+
+What makes it real: a principal with `deploy` on an ID of its own pushes a file under another package's key before that package's symbols are
+pushed, for example while a package waits for its promotion into the repository. The key then answers with that file until its symbol package is
+deleted. A request that names the checksum of the right Portable PDB still gets the right one.

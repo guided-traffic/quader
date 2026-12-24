@@ -200,7 +200,8 @@ Priority: **P2** · Covers: PKG-DEB-002, PKG-DEB-013
   (release documents, index files, by-hash files, `signing-key.asc`) belongs to no package: it is a coordinate of the
   repository without a package name, which only grants without package patterns cover (R-DEB-004, Q-DEB-20). A pool path whose
   file name does not follow the form has no package and gets the part of its file name before the first `_` as its routing
-  name, so that patterns and claims still protect it (R-REPO-003).
+  name, so that patterns and claims still protect it (R-REPO-003), on a remote addressed directly too: one whose routing name a
+  `global` claim covers, or that is no Debian package name, answers 404 there ([nuget.md](nuget.md) Q-NUGET-266).
 - Classification is by path and file name only, never by stored state (R-ARCH-008): a `.deb` in a flat directory is a package
   file, an index name in a flat directory an index file.
 - **The flat root.** For `deb <repo URL> ./` APT requests `<repo URL>/./InRelease` (verified, see

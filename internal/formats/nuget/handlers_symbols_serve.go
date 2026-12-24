@@ -44,8 +44,9 @@ const symbolChecksumHeader = "SymbolChecksum"
 // interface beside [Store], as [EmbeddedReader] is; the bound value and the twin of nugettest implement both.
 type SymbolReader interface {
 	// SymbolFiles reads the files of a lower-cased key in one repository: the PDB of every version whose symbol package is
-	// indexed without an error and whose version and file are not in the trash, the newest version first.
-	SymbolFiles(ctx context.Context, repoID int64, key string) ([]rows.SymbolFile, error)
+	// indexed without an error and whose version and file are not in the trash, the symbol package pushed first in front. checksums
+	// are the SHA-256 checksums a request names, of which a Portable PDB must have one; nil is a request that names no checksum.
+	SymbolFiles(ctx context.Context, repoID int64, key string, checksums [][]byte) ([]rows.SymbolFile, error)
 }
 
 func symbolPortOf(ports formats.DataPorts) (SymbolReader, error) {
@@ -150,6 +151,21 @@ func (c symbolChecksums) admits(kind string, sha256 []byte) bool {
 	return slices.ContainsFunc(c, func(x symbolChecksum) bool { return x.alg == "sha256" && bytes.Equal(x.sum, sha256) })
 }
 
+// sha256 are the SHA-256 checksums among them, the only ones the index holds: nil for a request without checksums, not nil and empty for
+// one that names none of SHA-256.
+func (c symbolChecksums) sha256() [][]byte {
+	if len(c) == 0 {
+		return nil
+	}
+	out := [][]byte{}
+	for _, x := range c {
+		if x.alg == "sha256" {
+			out = append(out, x.sum)
+		}
+	}
+	return out
+}
+
 // header writes the checksums as a debugger sends them, "SHA256:<HEX>" entries joined by ";": the form a symbol server is
 // forwarded (R-NUGET-022).
 func (c symbolChecksums) header() string {
@@ -251,10 +267,11 @@ func serveSymbol(ctx context.Context, rq *formats.Request, w http.ResponseWriter
 	return rq.Host.Items().Serve(ctx, rq, mediaTypeWriter{ResponseWriter: w, mediaType: nupkgMediaType}, it, formats.ServeMayRevalidate)
 }
 
-// localSymbol finds the newest file of the key in the repository rq addresses (a local member of a virtual repository
-// through [formats.Request.Member]) that the request's checksums admit and the caller may read, whose version the endpoint
-// exposes (R-NUGET-034, Q-NUGET-177). The read is decided on the file's version as for a package download (R-NUGET-013).
-// found is false when no file answers; the refusal of the newest file the caller may not read is returned when no other
+// localSymbol finds the file of the key in the repository rq addresses (a local member of a virtual repository through
+// [formats.Request.Member]) that the request's checksums admit and the caller may read, whose version the endpoint exposes
+// (R-NUGET-034, Q-NUGET-177): of several the one whose symbol package was pushed first, so that a later push replaces none
+// (Q-NUGET-267). The read is decided on the file's version as for a package download (R-NUGET-013).
+// found is false when no file answers; the refusal of the first file the caller may not read is returned when no other
 // does, so that an anonymous caller is challenged as on a download (R-NUGET-012).
 func (f *Format) localSymbol(ctx context.Context, rq *formats.Request, key string, sums symbolChecksums) (it formats.Item, found bool, err error) {
 	port, err := symbolPortOf(rq.Host)
@@ -262,7 +279,7 @@ func (f *Format) localSymbol(ctx context.Context, rq *formats.Request, key strin
 		return formats.Item{}, false, err
 	}
 	repo := rq.RepoRef()
-	files, err := port.SymbolFiles(ctx, repo.ID, key)
+	files, err := port.SymbolFiles(ctx, repo.ID, key, sums.sha256())
 	if err != nil {
 		return formats.Item{}, false, err
 	}
@@ -295,14 +312,18 @@ func (f *Format) localSymbol(ctx context.Context, rq *formats.Request, key strin
 }
 
 // remoteSymbols serves a key through a remote repository addressed directly (R-NUGET-022): from its cache, or fetched from
-// nuget.symbolServerUrl through the remote request path. The remote's include and exclude patterns see the key's routing name
-// (R-NUGET-015), so a protected assembly name is never asked for upstream. On an endpoint with exposure rules a remote's symbol
-// file belongs to no version the rules could expose, and answers 404 (Q-NUGET-177).
+// nuget.symbolServerUrl through the remote request path, which decides nothing itself. The read is decided at the file's canonical path as
+// one of no package (R-NUGET-013), and the refusal of a globally claimed name sees the key's routing name (R-NUGET-015, Q-NUGET-266), so a
+// protected assembly name is never asked for upstream. On an endpoint with exposure rules a remote's symbol file belongs to no version
+// the rules could expose, and answers 404 (Q-NUGET-177).
 func (f *Format) remoteSymbols(ctx context.Context, rq *formats.Request, w http.ResponseWriter, key string, sums symbolChecksums) error {
 	if viewOf(rq) != nil || !rq.Repo.Admits(routingName(key), false) {
 		return errNoSymbolFile()
 	}
 	p := formats.Path{Path: SymbolCachePath(key, sums)}
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: p.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+		return err
+	}
 	err := rq.Host.Remote().Artifact(ctx, rq, p, formats.Digests{}, mediaTypeWriter{ResponseWriter: w, mediaType: nupkgMediaType})
 	return symbolMiss(err, sums)
 }

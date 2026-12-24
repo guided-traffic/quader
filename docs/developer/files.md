@@ -80,7 +80,7 @@ question; every read of the package takes its item through it (`look`, `live`) a
 | Kept | Asked | From whom |
 |---|---|---|
 | what a request's examination stored in a remote (R-CUR-015) | `remotecuration.Withheld` | who does not decide the requests (`manage`); a system subject reads it |
-| the files of a name a global claim keeps from a remote (R-REPO-023, Q-REPO-739) | `Router.RemoteRefused` | everyone; a holder of `manage` is shown them by the item API on the remote itself |
+| the files of a name a global claim keeps from a remote (R-REPO-023, Q-REPO-739), a file of no package by its `RoutingName` (Q-NUGET-266) | `Router.RemoteRefused` | everyone; a holder of `manage` is shown them by the item API on the remote itself |
 | content whose digest the endpoint's rules do not expose (R-EP-014, Q-EP-119) | `Formats.Unexposed`, then the format's `PathExposer` | everyone on that endpoint |
 
 ```mermaid

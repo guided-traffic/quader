@@ -448,7 +448,7 @@ func (s *FilesSeam) Classify(repo repository.Repository, p repository.Cleaned) f
 	}
 	info := f.Classify(p)
 	return files.PathClass{
-		Kind: info.Kind.RequestKind(), Package: info.Package, Version: info.Version,
+		Kind: info.Kind.RequestKind(), Package: info.Package, Version: info.Version, RoutingName: info.RoutingName,
 		ByName: f.Descriptor().PatternSubject == formats.SubjectName,
 	}
 }

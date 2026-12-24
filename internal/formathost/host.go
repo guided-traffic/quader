@@ -353,10 +353,10 @@ func (h *Host) Authorize(ctx context.Context, rq *formats.Request, t formats.Tar
 		}
 		return authz.NotFound()
 	}
-	if rq.Repo.Class == repository.Remote && t.Package != "" && h.o.Refusal != nil && !writes(t.Actions) {
+	if name := h.claimedName(rq, t); name != "" {
 		// R-REPO-025 step 2: a name a global claim covers is not asked of a remote
 		// repository, whatever its cache holds, and the answer is a missing resource.
-		refused, err := h.o.Refusal.RemoteRefused(ctx, *rq.Repo, t.Package, nil)
+		refused, err := h.o.Refusal.RemoteRefused(ctx, *rq.Repo, name, nil)
 		if err != nil {
 			return err
 		}
@@ -433,13 +433,13 @@ func (h *Host) rules(ctx context.Context, rq *formats.Request, a formats.Action,
 			out[i] = false
 			continue
 		}
-		if rq.Repo.Class == repository.Remote && t.Package != "" && h.o.Refusal != nil && !writes(actions) {
-			r, seen := refused[t.Package]
+		if name := h.claimedName(rq, t); name != "" {
+			r, seen := refused[name]
 			if !seen {
-				if r, err = h.o.Refusal.RemoteRefused(ctx, *rq.Repo, t.Package, nil); err != nil {
+				if r, err = h.o.Refusal.RemoteRefused(ctx, *rq.Repo, name, nil); err != nil {
 					return nil, err
 				}
-				refused[t.Package] = r
+				refused[name] = r
 			}
 			out[i] = !r
 		}
@@ -496,6 +496,23 @@ func (h *Host) patternSubject(rq *formats.Request, t formats.Target) (string, bo
 		return t.Package, t.Package != ""
 	}
 	return t.Path, t.Path != ""
+}
+
+// claimedName is the name the refusal of a globally claimed name (R-REPO-023) is asked about for a target: its package, or for a target
+// that names none the routing name the format derives for its path (R-REPO-003). Empty where nothing is asked: a write, a repository that
+// is not remote, a path without either name, a host without the refusal.
+func (h *Host) claimedName(rq *formats.Request, t formats.Target) string {
+	if rq.Repo.Class != repository.Remote || h.o.Refusal == nil || writes(t.Actions) {
+		return ""
+	}
+	if t.Package != "" || t.Path == "" {
+		return t.Package
+	}
+	f, ok := h.o.lookup(rq.Repo.Format)
+	if !ok {
+		return ""
+	}
+	return f.Classify(formats.Path{Path: t.Path}).RoutingName
 }
 
 // writes reports whether any action changes state.

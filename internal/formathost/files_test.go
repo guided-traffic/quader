@@ -66,6 +66,8 @@ func seamOf(own Ownership) *FilesSeam {
 			return namedFormat{}, true
 		case "raw":
 			return rawFormat{}, true
+		case "routed":
+			return routedFormat{}, true
 		}
 		return nil, false
 	}
@@ -77,6 +79,9 @@ func TestR_EP_014_FilesSeamClassifiesForTheGenericLayer(t *testing.T) {
 	got := s.Classify(repository.Repository{Format: "named"}, repository.Cleaned{Path: "left-pad/-/left-pad-1.0.0.tgz"})
 	if got.Package != "left-pad" || got.Version != "1.0.0" || !got.ByName || got.Kind != authz.KindArtifact {
 		t.Fatalf("class = %+v", got)
+	}
+	if got := s.Classify(repository.Repository{Format: "routed"}, repository.Cleaned{Path: "sym/acme.widgets/1"}); got.Package != "" || got.RoutingName != "acme.widgets" {
+		t.Fatalf("a file of no package: %+v", got)
 	}
 	if got := s.Classify(repository.Repository{Format: "raw"}, repository.Cleaned{Path: "a/b"}); got.ByName || got.Package != "" {
 		t.Fatalf("a path format: %+v", got)

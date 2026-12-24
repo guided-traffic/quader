@@ -98,21 +98,23 @@ func TestR_NUGET_021_TheKeyAndTheChecksumsOfARequestAreRead(t *testing.T) {
 	}
 }
 
-// TestR_NUGET_021_ALocalRepositoryServesTheNewestFileTheChecksumsAdmit: the key's file of the newest version is served, as
-// an octet stream naming SymbolChecksum in Vary; a checksum picks the version whose PDB it is; a checksum of no version, a
-// compressed (.pd_) probe and a key of another shape answer 404.
-func TestR_NUGET_021_ALocalRepositoryServesTheNewestFileTheChecksumsAdmit(t *testing.T) {
+// TestR_NUGET_021_ALocalRepositoryServesTheFirstPushedFileTheChecksumsAdmit: of the files of a key the one of the symbol package pushed
+// first is served, whatever the versions, as an octet stream naming SymbolChecksum in Vary; a checksum picks the PDB it is of, and a
+// Windows PDB, which has none, answers in its place; a checksum of no file, a compressed (.pd_) probe and a key of another shape answer 404.
+func TestR_NUGET_021_ALocalRepositoryServesTheFirstPushedFileTheChecksumsAdmit(t *testing.T) {
 	h := newWriteHost(t, formattest.HostOptions{})
 	key := "acme.widgets.pdb/0123456789abcdef0123456789abcdefffffffff/acme.widgets.pdb"
-	newer, older := bytes.Repeat([]byte{0xaa}, 32), bytes.Repeat([]byte{0xbb}, 32)
+	winKey := "acme.widgets.pdb/0123456789abcdef0123456789abcdef1/acme.widgets.pdb"
+	first, later := bytes.Repeat([]byte{0xbb}, 32), bytes.Repeat([]byte{0xaa}, 32)
 	for _, v := range []struct {
 		version string
 		sum     []byte
-	}{{"1.1.0", newer}, {"1.0.0", older}} {
+	}{{"1.0.0", first}, {"1.1.0", later}} {
 		h.mustPush(t, "Acme.Widgets", v.version)
 		p := "acme.widgets/" + v.version + "/.symbols/lib/net8.0/Acme.Widgets.pdb"
 		h.PutItem(p, "application/octet-stream", []byte("BSJB "+v.version))
 		h.st.AddSymbolFile(h.Ref().ID, key, rows.SymbolFile{LowerID: "acme.widgets", LowerVersion: v.version, Path: p, Kind: "portable", Checksum: v.sum})
+		h.st.AddSymbolFile(h.Ref().ID, winKey, rows.SymbolFile{LowerID: "acme.widgets", LowerVersion: v.version, Path: p, Kind: "windows"})
 	}
 	ask := func(path, sums string) *formattest.Response {
 		return get(t, h.Host, http.MethodGet, "v3/symbols/"+path, func(r *http.Request) {
@@ -126,10 +128,12 @@ func TestR_NUGET_021_ALocalRepositoryServesTheNewestFileTheChecksumsAdmit(t *tes
 		status           int
 		body             string
 	}{
-		{"no checksum: the newest", key, "", 200, "BSJB 1.1.0"},
-		{"upper-case key", strings.ToUpper(key[:16]) + key[16:], "", 200, "BSJB 1.1.0"},
-		{"the older version's checksum", key, "SHA256:" + hex.EncodeToString(older), 200, "BSJB 1.0.0"},
-		{"a checksum of no version", key, "SHA256:" + strings.Repeat("cc", 32), 404, ""},
+		{"no checksum: the first push", key, "", 200, "BSJB 1.0.0"},
+		{"upper-case key", strings.ToUpper(key[:16]) + key[16:], "", 200, "BSJB 1.0.0"},
+		{"the later push's checksum", key, "SHA256:" + hex.EncodeToString(later), 200, "BSJB 1.1.0"},
+		{"a checksum of no file", key, "SHA256:" + strings.Repeat("cc", 32), 404, ""},
+		{"a checksum of another algorithm", key, "SHA384:" + strings.Repeat("cc", 48), 404, ""},
+		{"a Windows PDB is not checked", winKey, "SHA256:" + strings.Repeat("cc", 32), 200, "BSJB 1.0.0"},
 		{"a compressed probe", "acme.widgets.pd_/0123456789abcdef0123456789abcdefffffffff/acme.widgets.pd_", "", 404, ""},
 		{"no key shape", "acme.widgets.pdb/0123", "", 404, ""},
 	} {
@@ -142,6 +146,42 @@ func TestR_NUGET_021_ALocalRepositoryServesTheNewestFileTheChecksumsAdmit(t *tes
 		}
 		if c.status == 200 && r.Header().Get("Content-Type") != "application/octet-stream" {
 			t.Errorf("%s: Content-Type %q", c.name, r.Header().Get("Content-Type"))
+		}
+	}
+}
+
+// TestR_NUGET_022_ARemotesSymbolFileIsDecidedBeforeItIsAskedFor: a remote decides a symbol file at its canonical path, as a read of no
+// package (R-NUGET-013). A caller the path is refused gets the 404 of a missing file, or the challenge, and neither the cache nor the
+// symbol server is asked; any other caller gets the file.
+func TestR_NUGET_022_ARemotesSymbolFileIsDecidedBeforeItIsAskedFor(t *testing.T) {
+	const sums = "SHA256:00ff"
+	key := "acme.widgets.pdb/0123456789abcdef0123456789abcdefffffffff/acme.widgets.pdb"
+	path := SymbolCachePath(key, parseSymbolChecksums(sums))
+	for name, c := range map[string]struct {
+		refusal error
+		status  int
+	}{
+		"allowed":           {nil, 200},
+		"refused":           {errs.NotFoundBecause("refused"), 404},
+		"anonymous, denied": {errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "sign in"), 401},
+	} {
+		remote := &formattest.MemRemote{Artifacts: map[string][]byte{path: []byte("BSJB")}}
+		h := newHost(t, formattest.HostOptions{Class: formats.Remote, Remote: remote, Allow: func(tg formats.Target) error {
+			if strings.HasPrefix(tg.Path, ".symbols/") {
+				return c.refusal
+			}
+			return nil
+		}})
+		r := get(t, h, http.MethodGet, "v3/symbols/"+key, func(r *http.Request) { r.Header.Set("SymbolChecksum", sums) })
+		if r.Code != c.status || r.Header().Get("Vary") != "SymbolChecksum" {
+			t.Errorf("%s: %d, Vary %q", name, r.Code, r.Header().Get("Vary"))
+		}
+		if asked := remote.Asked(); (len(asked) == 0) != (c.refusal != nil) {
+			t.Errorf("%s: asked for %q", name, asked)
+		}
+		calls := h.Authorizations()
+		if len(calls) != 1 || calls[0].Target.Path != path || calls[0].Target.Package != "" {
+			t.Errorf("%s: decided on %+v", name, calls)
 		}
 	}
 }

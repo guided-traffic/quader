@@ -427,8 +427,8 @@ func (r *remote) admits(ctx context.Context, rq *formats.Request, f formats.Form
 	if !patternsAdmit(*rq.Repo, f, file) {
 		return false
 	}
-	if pkg := f.Classify(file).Package; pkg != "" && r.h.o.Refusal != nil {
-		refused, err := r.h.o.Refusal.RemoteRefused(ctx, *rq.Repo, pkg, nil)
+	if name := r.h.claimedName(rq, formats.Target{Package: f.Classify(file).Package, Path: file.Path}); name != "" {
+		refused, err := r.h.o.Refusal.RemoteRefused(ctx, *rq.Repo, name, nil)
 		if err != nil || refused {
 			return false
 		}

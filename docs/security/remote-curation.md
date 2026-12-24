@@ -513,8 +513,9 @@ The address the limit counts is not kept. What makes it real: an upstream accoun
 Component: the delivery decision of a file of a remote (`undeliveredFile` of [delivery_file.go](../../internal/formathost/delivery_file.go))
 and the Debian path classification ([paths.go](../../internal/formats/deb/paths.go) `classifyFile`). Subject: a Debian remote with delivery
 rules, mode `onlyAllowed` included. A file name that is not `<package>_<version>_<arch>.<ext>` gives a routing name and no package, and a
-path without a package is decided by no rule, so an upstream that serves a package's file under another spelling (`Hello_1.0_amd64.deb`,
-`hello_1.0_amd64.DEB` on a server that ignores case) delivers it past every rule. Dormant against the Debian and Ubuntu archives, whose
+path without a package is decided by no rule, so an upstream that serves a package's file under another spelling (`hello_1.0_amd64.DEB` on
+a server that ignores case) delivers it past every rule. A spelling whose first part is no Debian name (`Hello_1.0_amd64.deb`) is refused
+before ([Q-NUGET-266](../spec/formats/nuget.md#q-nuget-266--a-remotes-symbol-file-is-decided-before-it-is-asked-for-and-a-global-claim-covers-its-routing-name)). Dormant against the Debian and Ubuntu archives, whose
 servers are case-sensitive and whose pool names follow the form. What makes it real: an upstream that answers such spellings, and a client
 that asks for them.
 

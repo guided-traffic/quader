@@ -17,7 +17,8 @@ import (
 // checksum, its description, a listing, a search, a deploy by checksum, the hold of a version's content). Three things keep an item:
 //
 //   - a request's examination stored it in a remote and no allow delivers it (remote-curation.md R-CUR-015, Q-CUR-283),
-//   - a global claim covers its package name in a remote (repositories-and-proxy.md R-REPO-023, Q-REPO-739),
+//   - a global claim covers its package name in a remote, or the routing name of a file of no package (repositories-and-proxy.md
+//     R-REPO-023, Q-REPO-739, formats/nuget.md Q-NUGET-266),
 //   - the endpoint's rules do not expose the content its digest names (endpoints.md R-EP-014, Q-EP-119).
 //
 // A kept item answers as a path that holds nothing: a read is the 404 of a missing path, a listing and a search leave it out. [kept.look]
@@ -202,6 +203,11 @@ func (k *kept) named(ctx context.Context, path string, folder bool) (bool, error
 	}
 	pc := k.s.classify(k.repo, path, folder)
 	if pc.Package == "" {
+		if pc.RoutingName != "" {
+			if refused, err := k.refuses(ctx, pc.RoutingName); err != nil || refused {
+				return refused, err
+			}
+		}
 		if !folder || !k.claimed && !k.withheld.Above(path) {
 			return false, nil
 		}

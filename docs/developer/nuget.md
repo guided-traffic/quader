@@ -397,7 +397,7 @@ gauge (R-NUGET-025, R-NUGET-028, Q-NUGET-181).
 | File | Responsibility |
 |---|---|
 | [handlers_symbols.go](../../internal/formats/nuget/handlers_symbols.go) | `readSymbols` (the archive and `.nuspec` rules, the `SymbolsPackage` type, then `symbols.Validate`), `handleSymbolPush` (the spool, the permission on the declared ID, the lookup of the version, the replay or the 409, the commit), `commitSymbols` (the `OnCommit` of the `.snupkg`: package row lock, the live version, the claim, the link to the version, the symbol row) |
-| [symbols](../../internal/formats/nuget/symbols/symbols.go) | A leaf: the allowed entry extensions, the `.pdb` signatures (`Sniff`: `BSJB`, `Microsoft C/C++ MSF 7.00`), `Validate` over an opened archive; [pdb.go](../../internal/formats/nuget/symbols/pdb.go) `Identify`: the key's index of a Portable PDB (the `#Pdb` stream's PDB ID, `ffffffff`) and its checksum (SHA-256 with the PDB ID zeroed), of a Windows PDB (the MSF directory, the info stream's GUID, the DBI stream's age), every offset checked against the file; `FilePath`, the path of an extracted PDB. Its testdata is a symbol package and its assembly a .NET 10 SDK built (12 KB) |
+| [symbols](../../internal/formats/nuget/symbols/symbols.go) | A leaf: the allowed entry extensions, the `.pdb` signatures (`Sniff`: `BSJB`, `Microsoft C/C++ MSF 7.00`), `Validate` over an opened archive; [pdb.go](../../internal/formats/nuget/symbols/pdb.go) `Identify`: the key's index of a Portable PDB (the `#Pdb` stream's PDB ID, `ffffffff`) and its checksum (SHA-256 with the PDB ID zeroed), of a Windows PDB (the MSF directory, the info stream's GUID, the DBI stream's age, `ffffffff` refused), every offset checked against the file; `FilePath`, the path of an extracted PDB. Its testdata is a symbol package and its assembly a .NET 10 SDK built (12 KB) |
 | [nupkg/head.go](../../internal/formats/nuget/nupkg/head.go) | `Archive.Head`: the first bytes of one entry, held to the compression ratio, not counted against the read budget |
 | [internal/formatdata/nuget/symbols.go](../../internal/formatdata/nuget/symbols.go) | The job kind `nuget-symbol-index` (`RegisterIndexJob`, queue `index`, exclusive; the handler built by [wire_nuget_symbols.go](../../internal/app/wire_nuget_symbols.go) on a replica that claims jobs), the enqueue in the transaction of `Store.InsertSymbolPackage`, `Indexer.Run`, and `Store.SymbolFiles`, the server's read; the statements are [nuget_symbols.sql](../../internal/meta/postgres/queries/nuget_symbols.sql) |
 | [internal/formatdata/nuget/nuspec_job.go](../../internal/formatdata/nuget/nuspec_job.go) | The job kind `nuget-nuspec-extract` (`RegisterNuspecJob`, queue `index`, exclusive per version; the handler built by [wire_nuget_symbols.go](../../internal/app/wire_nuget_symbols.go)), enqueued by `Store.CopyVersion` for a copy that took no `.nuspec`, five seconds ahead when the store has an extractor bound; `NuspecExtractor.Run` reads the entry from the stored `.nupkg` and commits it through the item store with the payload `rows.ExtractedNuspec`, which `commitExtractedNuspec` of [hooks.go](../../internal/formats/nuget/hooks.go) links to the version (Q-NUGET-193); the statement is `NuGetNuspecTarget` of [nuget_copy.sql](../../internal/meta/postgres/queries/nuget_copy.sql) |
@@ -425,7 +425,7 @@ package_versions ──< nuget_symbol_package (item_id = the .snupkg) ──< nu
 
 A statement that asks for the version's symbol package joins the live item (`trashed_at IS NULL`).
 
-The twin (`nugettest.Store`) logs the rows in `SymbolJobs`, and answers `SymbolFiles` from `AddSymbolFile`.
+The twin (`nugettest.Store`) logs the rows in `SymbolJobs`, and answers `SymbolFiles` from `AddSymbolFile`, the file added first in front.
 
 How an indexing run goes (`Indexer.Run`): it reads the symbol package's row (gone, or indexed already, ends it); opens the stored
 `.snupkg` with ranged reads (`nupkg.Open` over the blob reader); for each `.pdb` entry spools it from `Archive.Stream`, reads its identity
@@ -473,7 +473,9 @@ once per `metrics.db_gauge_interval` through the partial index `nuget_symbol_pac
 indexing job that waits is `QuaderJobsStuck`'s.
 
 How a request is answered (`handleSymbols`): the key is validated and lower-cased, `SymbolChecksum` read; a local repository serves the
-newest file the checksums admit and the caller may read (`localSymbol`); a remote asks the engine for `SymbolCachePath(key, sums)`, which
+first pushed file the checksums admit and the caller may read (`localSymbol`, Q-NUGET-267; the statement asks the checksums too, before its
+bound of 100); a remote decides `read` of `SymbolCachePath(key, sums)` with `Host.Authorize`, which also refuses a claimed routing name
+(Q-NUGET-266), and asks the engine for it, which
 `UpstreamRequest` turns into `<symbolServerUrl>/<key>` with the checksums, and its fill hook holds a Portable PDB to them
 (`inspectSymbolFill`); a virtual repository walks its local members itself, then hands the cache path to the core's walk for its remote
 members. Every answer names `SymbolChecksum` in `Vary`.

@@ -361,15 +361,16 @@ func (x *Indexer) finish(ctx context.Context, st ItemStore, t indexTarget, publi
 }
 
 // SymbolFiles implements the symbol server's read (R-NUGET-021): the files of a lower-cased key in one repository, from every
-// version whose symbol package is indexed without an error, the newest version first.
-func (s *Store) SymbolFiles(ctx context.Context, repoID int64, key string) ([]rows.SymbolFile, error) {
+// version whose symbol package is indexed without an error, the symbol package pushed first in front; with checksums, which are nil for
+// a request that names none, without the Portable PDBs of another checksum.
+func (s *Store) SymbolFiles(ctx context.Context, repoID int64, key string, checksums [][]byte) ([]rows.SymbolFile, error) {
 	var out []rows.SymbolFile
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
 		if err != nil {
 			return err
 		}
-		found, err := qs.NuGetSymbolFiles(ctx, q.NuGetSymbolFilesParams{RepositoryID: repoID, SymbolKey: key})
+		found, err := qs.NuGetSymbolFiles(ctx, q.NuGetSymbolFilesParams{RepositoryID: repoID, SymbolKey: key, Checksums: checksums})
 		if err != nil {
 			return err
 		}

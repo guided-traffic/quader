@@ -1723,7 +1723,10 @@ patterns.
 - **Remote refusal.** With `proxy.claims.remote_refusal: true`, every remote repository of the format,
   also when addressed directly, answers 404 for a name covered by a `global` claim and does not
   serve cached copies of it, unless the request comes through a virtual repository whose pin rule
-  names that remote repository for n. A name the format's name rule cannot fold is refused by every
+  names that remote repository for n. The name of a file that belongs to no package is its routing name (R-REPO-003; NuGet's symbol
+  files, a Debian pool file of an unusual name;
+  [formats/nuget.md](formats/nuget.md#q-nuget-266--a-remotes-symbol-file-is-decided-before-it-is-asked-for-and-a-global-claim-covers-its-routing-name) Q-NUGET-266).
+  A name the format's name rule cannot fold is refused by every
   remote repository whatever the switch says: no claim can be looked up for what is no name, and
   looking it up as written would miss the claim on its folded form (Q-REPO-123). The same holds for the files the remote stored of the
   name ([Q-REPO-739](#q-repo-739--the-stored-files-of-a-globally-claimed-name-are-served-to-nobody-and-shown-to-who-manages-the-remote)):
@@ -3439,7 +3442,7 @@ For a request with descriptor d (R-REPO-003) to remote repository R by caller c,
 execute these steps in order:
 
 1. R disabled → 404 `repository_disabled`.
-2. d's package name refused because of a claim (R-REPO-023) → 404, no upstream request. (A remote has no patterns; its delivery
+2. d's package name, or its routing name where it has no package, refused because of a claim (R-REPO-023) → 404, no upstream request. (A remote has no patterns; its delivery
    rules decide at step 4 for a stored item and at step 5a for a miss, [remote-curation.md](remote-curation.md) R-CUR-003.)
 3. c lacks `read` on R for d → 401, 403 or 404 per [R-AUTHZ-016](authorization.md).
 4. Look up the cache entry (R, path, variant). An artifact entry, or a metadata entry that is fresh
@@ -15614,7 +15617,8 @@ items operations and the search served and listed them. A claim removes no store
 
 A folder of no package above such files, or above files an examination stored (R-CUR-015), is read for one that is shown, at most 200 files:
 where none of them is, the folder is hidden. A folder with a shown file only after the first 200 is hidden too, while the file still
-answers at its own path; showing a folder nothing was found in would say that something is kept there. **Applied in the spec:** R-REPO-023,
+answers at its own path; showing a folder nothing was found in would say that something is kept there. A file of no package is asked by
+its routing name ([formats/nuget.md](formats/nuget.md) Q-NUGET-266). **Applied in the spec:** R-REPO-023,
 R-REPO-005.
 
 ### Q-REPO-742 · The smallest document limit applies, and an artifact's stays the repository's

@@ -1517,8 +1517,9 @@ time (R-REPO-043) apply. The NuGet plug-in classifies requests into descriptors 
   the package after the assembly by default
   ([pack target](https://learn.microsoft.com/en-us/nuget/reference/msbuild-targets#pack-target)).
   Every key shape therefore gets a routing name; none is forwarded unprotected. The routing name
-  serves patterns, claims, pin rules and the gone rule below only; authorization of an upstream
-  symbol file stays repository-level (R-NUGET-013).
+  serves patterns, claims, pin rules and the gone rule below only, a global claim also on the remote addressed directly
+  ([Q-NUGET-266](#q-nuget-266--a-remotes-symbol-file-is-decided-before-it-is-asked-for-and-a-global-claim-covers-its-routing-name));
+  authorization of an upstream symbol file stays repository-level (R-NUGET-013).
 - **Gone IDs** (R-REPO-029, [Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)).
   The version list `{lower_id}/index.json` is the ID's package document. When the upstream answers 404 or 410 for it, the ID is
   marked gone: what the cache holds of the ID (the stored version list and registrations, the cached `.nupkg` and `.nuspec`, from
@@ -1972,7 +1973,7 @@ Protocol ([SSQP](https://github.com/dotnet/symstore/blob/main/docs/specs/Simple_
 | PDB kind | Index part of the key | Taken from |
 |---|---|---|
 | Portable PDB | GUID (32 lowercase hex) followed by `FFFFFFFF` | the PDB ID in the `#Pdb` stream |
-| Windows PDB | GUID (32 lowercase hex) followed by the age in hex without leading zeros | the GUID of the PDB info stream (stream 1) of the MSF container, the age of its DBI stream (stream 3) when that stream's header is valid, else the info stream's, as dotnet/symstore's key generator reads them ([Q-NUGET-179](#q-nuget-179--a-symbol-packages-pdbs-are-generated-items-of-its-version-published-one-by-one-and-served-once-indexed_at-is-set)) |
+| Windows PDB | GUID (32 lowercase hex) followed by the age in hex without leading zeros | the GUID of the PDB info stream (stream 1) of the MSF container, the age of its DBI stream (stream 3) when that stream's header is valid, else the info stream's, as dotnet/symstore's key generator reads them ([Q-NUGET-179](#q-nuget-179--a-symbol-packages-pdbs-are-generated-items-of-its-version-published-one-by-one-and-served-once-indexed_at-is-set)). The age `FFFFFFFF` is the Portable PDB's: a Windows PDB that carries it is `unparseable` (Q-NUGET-267) |
 
 The GUID is written as .NET's `Guid.ToString("N")` writes it: the first three fields as little-endian integers, then the last
 eight bytes. Verified against the assembly and the symbol package a .NET 10 SDK built: the key and the checksum read from the
@@ -2010,12 +2011,14 @@ eight bytes. Verified against the assembly and the symbol package a .NET 10 SDK 
   - Until its symbol package is indexed, a key answers 404. Proposed bound: a key is servable
     within 30 s at p99 after the symbol push's 201, under the reference load of
     [architecture.md](../architecture.md) R-ARCH-027.
-- Keys are compared case-insensitively. When several versions hold the same key, the newest
-  version's file is served: the newest by precedence whose PDB the request's checksums admit, that the caller may read and that
-  the endpoint exposes.
+- Keys are compared case-insensitively. When several versions or packages hold the same key, the file of the symbol package pushed
+  first is served, of those whose PDB the request's checksums admit, that the caller may read and that the endpoint exposes. A
+  later symbol package therefore neither replaces nor hides a file
+  ([Q-NUGET-267](#q-nuget-267--of-several-files-under-one-symbol-key-the-one-pushed-first-answers)).
 - When the request carries a `SymbolChecksum` header (`SHA256:<hex>`, several separated by `;`, the algorithm and the hex read
   without regard to case; an entry that does not read is left out)
-  and the PDB is portable, the file is served only if one listed checksum matches; otherwise 404.
+  and the PDB is portable, the file is served only if one listed checksum matches; otherwise 404. The index is asked for the
+  checksums, so however many other files hold the key, the right one is found.
 - Response: 200 `application/octet-stream` with `Vary: SymbolChecksum`, so a cache in front of the repository (a Bastion's, bastion.md
   R-BAS-021) keeps the answers apart per checksum; 404 for unknown keys, including the compressed
   (`.pd_`) and pointer (`file.ptr`) probes debuggers send, and for a key that is not three segments.
@@ -2097,12 +2100,14 @@ Priority: **P1** · Covers: PKG-NUGET-031, PKG-NUGET-032
   hides the file from a request with another, and a probe without checksums never hides it from a request with them. A Portable
   PDB fetched for a set of checksums is stored only when one of them is its checksum (502 `upstream_package_mismatch` otherwise,
   nothing stored), so a cached file is served only to requests whose checksum it matches (R-NUGET-021).
-- Patterns, claims and pin rules see the routing name of a symbol request (the key's first segment
-  without its last extension, R-NUGET-015). A remote with `excludePatterns: ["Acme.*"]`, or a
-  virtual repository in which `Acme.*` is claimed or pinned to local members, never asks the
-  upstream symbol server for `acme.widgets.pdb` (nor for its `.pd_` probe); a remote with `includePatterns: ["Newtonsoft.*"]` serves
-  `newtonsoft.json.pdb` and nothing else. An internal assembly whose name no protecting pattern
-  covers is still requested upstream when a local member does not hold it (Security notes).
+- Claims, pin rules and a virtual repository's patterns see the routing name of a symbol request (the key's first segment
+  without its last extension, R-NUGET-015). A virtual repository in which `Acme.*` is claimed or pinned to local members never asks
+  the upstream symbol server for `acme.widgets.pdb` (nor for its `.pd_` probe). A `global` claim holds on the remote addressed
+  directly too, for what its cache holds as well: 404 without an upstream request (R-REPO-023 "Remote refusal"). An internal
+  assembly whose name nothing covers is still requested upstream when a local member does not hold it (Security notes).
+- Addressed directly, a remote decides `read` at the file's canonical path, as a file of no package (R-NUGET-013), before the cache
+  or the symbol server is asked. A grant or a token that names packages only, or that leaves out `.symbols/**`, reads none
+  ([Q-NUGET-266](#q-nuget-266--a-remotes-symbol-file-is-decided-before-it-is-asked-for-and-a-global-claim-covers-its-routing-name)).
 - Symbol packages cannot be pushed into a remote repository (405).
 - A virtual repository answers symbol requests from its members in tier order: local symbol
   files first, then remote caches, then remote upstreams, and names the member that answered in `Quader-Resolved-From`
@@ -8709,6 +8714,60 @@ Measured once by hand (2026-12-23, plain JSON, the text itself counted in the ch
 
 1,536 leaves over 24 pages are read and converted in 107 ms, 114 ms before. A search's answer (at most 8 MiB, Q-NUGET-90) and a mirror's
 catalog and search documents are not charged. Test: `TestR_ARCH_005_WhatIsReadOfARegistrationIsCharged`.
+
+### Q-NUGET-266 · A remote's symbol file is decided before it is asked for, and a global claim covers its routing name
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-NUGETSYM-1, SR-106) — selected from the options below; it stands
+until the owner objects. **Built:** `remoteSymbols` of
+[handlers_symbols_serve.go](../../../internal/formats/nuget/handlers_symbols_serve.go), `claimedName` of
+[host.go](../../../internal/formathost/host.go), `named` of [kept.go](../../../internal/files/kept.go). R-NUGET-015, R-NUGET-022,
+R-REPO-023, R-REPO-025.
+
+Context: a remote addressed directly handed a symbol request to the engine, which decides no permission and no claim. The refusal of a
+claimed name asked for the package alone, and a symbol file belongs to none.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The handler decides `read` at the file's path; the host asks the refusal for the package or, where a path has none, for the routing name of `Classify` (chosen) | One rule for every format that derives a routing name, also in the listing form; a Debian pool file of an unusual name is covered too | A read without a package classifies its path once more |
+| (b) The handler passes the routing name as the package | One file | An assembly name is no package ID (Q-NUGET-177, R-NUGET-013): a grant on `Acme.*` would read `acme.widgets.pdb`; Debian stays open |
+
+**Choice:** (a). The refusal belongs where every road reads it, so it holds for the stored file as well: `/files/`, a deploy by checksum
+and the item API treat it as a claimed package's (Q-REPO-739).
+
+| Request on a remote | Answer |
+|---|---|
+| a file whose routing name a `global` claim covers | 404, no upstream request |
+| a file whose routing name the format's name rule cannot fold, such as a key with a space in its file name | 404, as through a virtual repository (Q-REPO-123) |
+| a file with neither a package nor a routing name | decided without a claim |
+
+Only NuGet and Debian derive a routing name. Measured once on 2026-12-24: none of the 309,124 file names in the indexes of 40 public APT
+archives has a routing name Debian's rule cannot fold, and none of the 138 PDBs of 56 nuget.org packages a file name that is no NuGet ID.
+Tests: `TestR_NUGET_022_ARemotesSymbolFileIsDecidedBeforeItIsAskedFor`,
+`TestR_REPO_023_ARemoteRefusesAFileOfNoPackageByItsRoutingName`, `TestR_REPO_023_AFileOfNoPackageIsKeptByItsRoutingName` (unit), and the
+claim in `TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers` (integration).
+
+### Q-NUGET-267 · Of several files under one symbol key the one pushed first answers
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-NUGETSYM-1, SR-113) — selected from the options below; it stands
+until the owner objects. **Built:** `NuGetSymbolFiles` of
+[nuget_symbols.sql](../../../internal/meta/postgres/queries/nuget_symbols.sql), `windows` of
+[pdb.go](../../../internal/formats/nuget/symbols/pdb.go). R-NUGET-021.
+
+Context: a key is looked up over every package of the repository. The newest version's file answered, so a later symbol package of another
+ID replaced a file; and the checksum was compared after the first 100 rows, so enough foreign files hid the right one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The symbol package pushed first answers, and the request's checksums are asked in the statement, before its bound (chosen) | A later push changes no answer; one assembly shipped in two packages keeps working; no table, no refusal | Who pushes a key first answers it ([H-5033](../../security/nuget-publish.md#h-5033--a-symbol-key-is-not-bound-to-the-package-whose-assembly-it-names)) |
+| (b) One package owns a key, and another's file is refused at indexing | Nothing is ambiguous | Refuses one assembly shipped in two packages; who comes first blocks the rightful package for good |
+| (c) Write the gap down | No code | The checksum stays avoidable |
+
+**Choice:** (a). Honest files under one key are the same build output, so it does not matter which version serves them. A Windows PDB has no
+checksum to compare and passes, so it must not reach a Portable PDB's key: one of the age `FFFFFFFF`, which the key conventions keep for
+Portable PDBs, is `unparseable`. Measured once on 2026-12-24: 20 symbol packages of much used nuget.org packages hold 89 PDBs, all Portable;
+36 older packages with PDBs inside hold 37 Windows PDBs, of ages 1 to 44. Tests:
+`TestR_NUGET_021_ALocalRepositoryServesTheFirstPushedFileTheChecksumsAdmit`, `TestR_NUGET_021_ABrokenPdbIsUnparseable` (unit),
+`TestR_NUGET_021_ALaterSymbolPackageNeitherReplacesNorHidesAFile` (integration).
 
 ## What this does not cover
 

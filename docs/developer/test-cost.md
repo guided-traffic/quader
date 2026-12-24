@@ -5332,3 +5332,18 @@ development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/bastionmark`, `internal/api/registry` | `TestR_BAS_013_TheAuthenticationStagesRefusalStatesInvalidAndTheStatusSaysWhy`, `TestR_BAS_013_TheTokenServiceStatesInvalidOnItsVerdictOnly` (3 answers each) | under 0.01 s each | no body | none measurable |
 
 The sign-ins with Docker, Podman and Helm were a measurement, run once; nothing of them is kept. With 25 formats nothing grows.
+
+## 210. What the decision of a symbol request adds (SRL-NUGETSYM-1, 2026-12-24)
+
+A remote's symbol file is decided before it is asked for, and the first pushed file of a key answers (formats/nuget.md Q-NUGET-266,
+Q-NUGET-267). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost`, `internal/files` | `TestR_REPO_023_ARemoteRefusesAFileOfNoPackageByItsRoutingName`, `TestR_REPO_023_AFileOfNoPackageIsKeptByItsRoutingName`, one assertion of `TestR_EP_014_FilesSeamClassifiesForTheGenericLayer` | under 0.01 s each | rows in memory | none measurable |
+| Unit, `internal/formats/nuget` | `TestR_NUGET_022_ARemotesSymbolFileIsDecidedBeforeItIsAskedFor`, one case of `TestR_NUGET_021_ABrokenPdbIsUnparseable` | under 0.01 s each | bytes | none measurable |
+| Integration, `nuget` | `TestR_NUGET_021_ALaterSymbolPackageNeitherReplacesNorHidesAFile` | 3.7 s, most of it two pushes and their indexing jobs | two packages of a few KB, 101 rows by SQL | 3.7 s in the job `integration` |
+| Integration, `nuget` | one claim and one request in `TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers` | under 0.1 s | none | 0.1 s in the job `integration` |
+
+The two measurements over public packages and archives (Q-NUGET-266, Q-NUGET-267) were run once; nothing of them is kept. With 25 formats
+nothing grows: the refusal by a routing name is tested without a format's client.

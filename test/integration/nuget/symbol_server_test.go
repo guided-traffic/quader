@@ -146,6 +146,68 @@ func TestR_NUGET_021_ADebuggerGetsThePdbOfAnIndexedSymbolPackageByItsKey(t *test
 	}
 }
 
+// TestR_NUGET_021_ALaterSymbolPackageNeitherReplacesNorHidesAFile: a package pushed later, at a higher version, holds a PDB of the same file
+// name and GUID. Without a checksum and with the first one's, the file of the symbol package pushed first answers; the later one answers
+// its own checksum. In the other repository 101 older files of another package hold the key with another checksum: a request that names the
+// genuine file's still gets it, because the checksum is asked before the 100 rows of one lookup are counted.
+func TestR_NUGET_021_ALaterSymbolPackageNeitherReplacesNorHidesAFile(t *testing.T) {
+	e := newWriteEnv(t)
+	a := e.replica("web-a")
+	nup, sym := symbolTestdata(t, "Acme.Symbols.1.0.0.nupkg"), symbolTestdata(t, "Acme.Symbols.1.0.0.snupkg")
+	first := pdbIn(t, sym)
+	later := bytes.Clone(first)
+	later[len(later)-1] ^= 0xff // another file with the same PDB ID, so of the same key
+
+	// The older files of another package, before the genuine one: 101 symbol packages of one version, written by SQL.
+	e.mustPush(a, "nuget-hard", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Other", version: "9.0.0"}))
+	e.st.Exec(`WITH v AS (
+			SELECT i.repo_id, i.version_id, i.blob_sha256, i.size FROM items i JOIN repositories r ON r.id = i.repo_id
+			 WHERE r.key = 'nuget-hard' AND i.path = 'acme.other/9.0.0/acme.other.9.0.0.nupkg'
+		), it AS (
+			INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size, generated, version_id)
+			SELECT repo_id, 'acme.other/9.0.0/.symbols/' || n, 'acme.other/9.0.0/.symbols', 'file', blob_sha256, size, true, version_id
+			  FROM v, generate_series(1, 101) n
+			RETURNING id, repo_id, version_id
+		), sp AS (
+			INSERT INTO nuget_symbol_package (version_id, item_id, indexed_at) SELECT version_id, id, now() FROM it
+			RETURNING item_id
+		)
+		INSERT INTO nuget_symbol_file (repository_id, symbol_key, package_item_id, item_id, pdb_kind, checksum)
+		SELECT it.repo_id, $1, it.id, it.id, 'portable', decode(repeat('00', 32), 'hex') FROM it JOIN sp ON sp.item_id = it.id`, symKey)
+
+	for _, repo := range []string{"nuget-local", "nuget-hard"} {
+		e.mustPush(a, repo, e.tokDev, nup)
+		if ans := e.pushSymbols(a, repo, e.tokDev, sym); ans.Status != 201 {
+			t.Fatalf("%s: %d %s", repo, ans.Status, ans.Body)
+		}
+	}
+	e.mustPush(a, "nuget-local", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Other", version: "9.0.0"}))
+	other := snupkg(t, "Acme.Other", "9.0.0", "", map[string]string{"lib/net10.0/Acme.Symbols.pdb": string(later)})
+	if ans := e.pushSymbols(a, "nuget-local", e.tokDev, other); ans.Status != 201 {
+		t.Fatalf("the later package: %d %s", ans.Status, ans.Body)
+	}
+	e.st.Start(t, testenv.ReplicaOptions{Name: "worker-a", Role: "worker"})
+	testenv.WaitFor(t, "the indexing jobs", 60*time.Second, func() bool { return e.indexJobs("succeeded") == 3 })
+	laterChecksum := "SHA256:" + e.st.Text(`SELECT encode(sf.checksum, 'hex') FROM nuget_symbol_file sf JOIN items i ON i.id = sf.item_id
+		JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'nuget-local' AND i.path LIKE 'acme.other/%'`)
+
+	for _, c := range []struct {
+		name, repo string
+		hdr        []string
+		want       []byte
+	}{
+		{"no checksum", "nuget-local", nil, first},
+		{"the first one's checksum", "nuget-local", []string{"SymbolChecksum", symChecksum}, first},
+		{"the later one's checksum", "nuget-local", []string{"SymbolChecksum", laterChecksum}, later},
+		{"behind 101 older files of another checksum", "nuget-hard", []string{"SymbolChecksum", symChecksum}, first},
+	} {
+		ans := e.st.Do(a, "GET", "/api/nuget/it/"+c.repo+"/v3/symbols/"+symKey, e.tokReader, nil, c.hdr...)
+		if ans.Status != 200 || !bytes.Equal(ans.Body, c.want) {
+			t.Errorf("%s: %d, %d bytes, which are the first package's: %v", c.name, ans.Status, len(ans.Body), bytes.Equal(ans.Body, first))
+		}
+	}
+}
+
 // symbolUpstream is a symbol server in front of the test upstream: the PDB of symKey to a request that names its checksum, 403 to a
 // request without SymbolChecksum whatever the key (nuget.org's answer, measured on 2026-12-07), 404 otherwise. It counts what it was
 // asked.
@@ -178,7 +240,7 @@ func (s *symbolUpstream) wrap(next http.Handler) http.Handler {
 // request's checksums and keeps the file, so the second request is served from its cache; a key the symbol server does not have is
 // asked once within the not-found period; a request without checksums that the symbol server refuses is the debugger's 404. Through a
 // virtual repository the remote member's cached file is served and named, a key whose name a local member claims never reaches the
-// symbol server, and a key the local member holds is served from it first.
+// symbol server, nor does one a global claim covers when the remote is addressed directly, and a key the local member holds is served from it first.
 func TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers(t *testing.T) {
 	up := &symbolUpstream{pdb: pdbIn(t, symbolTestdata(t, "Acme.Symbols.1.0.0.snupkg"))}
 	e := newRemoteEnv(t, remoteOptions{Valkey: true, Wrap: up.wrap})
@@ -186,6 +248,7 @@ func TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers(t
 	e.st.Repository("nuget-sym", "remote", "nuget", withMember(t, e.remoteConfig(300, content), "nuget", map[string]any{"symbolServerUrl": e.srv.URL + "/symbols"}))
 	e.mixedVirtual("nuget-symall", `{}`, rLocal, "nuget-sym")
 	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'contoso.*', 'manual', 'members' FROM repositories WHERE key = $1`, rLocal)
+	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'fabrikam.*', 'manual', 'global' FROM repositories WHERE key = $1`, rLocal)
 	a := e.start(1)[0]
 	get := func(repo, key string, hdr ...string) testenv.Answer {
 		return e.st.Do(a, "GET", "/api/nuget/it/"+repo+"/v3/symbols/"+key, e.tokAdmin, nil, hdr...)
@@ -213,6 +276,8 @@ func TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers(t
 	}
 	claimed := strings.ReplaceAll(symKey, "acme.symbols", "contoso.secret")
 	step("a claimed name through the virtual repository", "nuget-symall", claimed, []string{"SymbolChecksum", symChecksum}, 404, 3)
+	// R-REPO-023: a global claim holds on the remote itself.
+	step("a globally claimed name, the remote addressed directly", "nuget-sym", strings.ReplaceAll(symKey, "acme.symbols", "fabrikam.secret"), []string{"SymbolChecksum", symChecksum}, 404, 3)
 	// The local member's own symbol package, once a worker indexed it, comes first: served and named without the symbol server.
 	// The package before its symbol package, which needs it: a slice, since a map's order is random.
 	for _, p := range []struct{ path, file string }{{"package", "Acme.Symbols.1.0.0.nupkg"}, {"symbolpackage", "Acme.Symbols.1.0.0.snupkg"}} {

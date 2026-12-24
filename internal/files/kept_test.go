@@ -235,6 +235,53 @@ func keptFixture(t *testing.T, o Options) *Service {
 	return svc
 }
 
+// routedSeam places every path in no package, a path below ".symbols/<name>" under that routing name.
+type routedSeam struct{ packageSeam }
+
+func (*routedSeam) Classify(_ repository.Repository, p repository.Cleaned) PathClass {
+	pc := PathClass{Kind: authz.KindArtifact, ByName: true}
+	if rest, ok := strings.CutPrefix(p.Path, ".symbols/"); ok {
+		pc.RoutingName = rest
+		if i := strings.LastIndex(rest, "/-/"); i >= 0 {
+			pc.RoutingName = rest[:i]
+		}
+	}
+	return pc
+}
+
+// TestR_REPO_023_AFileOfNoPackageIsKeptByItsRoutingName: what a remote stored of a globally claimed routing name (a symbol file, which
+// belongs to no package) is hidden with its folder as a package's files are (Q-REPO-739), and shown on the management API's roads to who
+// manages the remote; a file of another routing name and one of none stay.
+func TestR_REPO_023_AFileOfNoPackageIsKeptByItsRoutingName(t *testing.T) {
+	svc := keptFixture(t, Options{Formats: &routedSeam{}, Router: claimRouter{}})
+	remote, err := svc.repos.ByName(t.Context(), qr("pkg-remote"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := []items.Child{
+		{Abs: ".symbols/@acme/widgets.pdb/-/1", Kind: items.KindFile},
+		{Abs: ".symbols/@acme/widgets.pdb", Kind: items.KindFolder},
+		{Abs: ".symbols/@corp/lib.pdb/-/1", Kind: items.KindFile},
+		{Abs: "index.json", Kind: items.KindFile},
+	}
+	for _, c := range []struct {
+		name    string
+		road    road
+		manages bool
+		want    []bool
+	}{
+		{"served", serves, true, []bool{false, false, true, true}},
+		{"shown to a reader", shows, false, []bool{false, false, true, true}},
+		{"shown to who manages the remote", shows, true, []bool{true, true, true, true}},
+	} {
+		got := slices.Repeat([]bool{true}, len(rows))
+		k := svc.keptFrom(caller2(&manager{access: &access{allow: true}, decides: c.manages}), remote, nil, c.road)
+		if err := k.clear(t.Context(), rows, got); err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, %v, want %v", c.name, got, err, c.want)
+		}
+	}
+}
+
 // keptRoad is a read of a file: whether it finds the file at the path.
 type keptRoad struct {
 	name string
