@@ -7566,8 +7566,18 @@ Priority: **P1** · Covers: RET-011, RET-012, RET-018
   `cleanup.max_concurrent_runs` run across the replicas**: every start of a waiting run happens in a transaction that first locks the
   one row of `cleanup_run_gate` and counts the running runs, from the transaction that queues a run, from a run's end and from the
   dispatch; a run beyond the limit waits as `queued` ([Q-STOR-550](#q-stor-550--a-full-gate-leaves-a-run-queued-and-its-start-comes-from-a-runs-end-or-the-dispatch)).
-  Beyond `cleanup.queue_size` waiting runs a person's trigger answers `429 cleanup_queue_full`, the dispatch puts the rule off to its
-  next minute and logs it.
+- **The projects take turns** ([Q-STOR-869](#q-stor-869--the-projects-take-turns-at-the-cleanups-waiting-places-slots-and-dispatch)):
+  one project's runs keep no other project's from starting. The instance-wide rules together count as one project.
+
+  | Where | Rule |
+  |---|---|
+  | Waiting | `cleanup.queue_size` runs wait per project. Beyond them a person's trigger answers `429 cleanup_queue_full`, which names the project; the dispatch puts the rule off to its next minute and logs it |
+  | A free slot | It goes to the waiting run whose project has the fewest running runs, then to the oldest. A run that just ended still counts for its project, so another project's cleanup starts at the next free slot |
+  | A dispatch | It takes 100 due rules, and 100 rules with due marks: every project's longest due first, then every project's second |
+
+  A project with several waiting runs gets its turn again and again, the oldest first, and every free slot while no other project waits.
+  What remains: a running run is not interrupted, so three long runs of one project hold the default slots until one ends, at most
+  `cleanup.max_run_duration`.
 - **Bounds.** A run stops `stopped-limit` at `cleanup.max_run_duration` (from its first start) or after `cleanup.max_versions_per_run`
   removed or marked versions (selected, for a preview); it stops `failed` when `cleanup.error_threshold_percent` of its removals failed
   after at least 100 attempts. Every batch of `cleanup.batch_size` is a transaction of its own; what it removed stays removed and the
@@ -7587,7 +7597,7 @@ Configuration ([cleanup.go](../../internal/config/cleanup.go), [Q-STOR-552](#q-s
 cleanup:
   min_schedule_interval: 6h      # default
   max_concurrent_runs: 3         # default
-  queue_size: 10                 # default
+  queue_size: 10                 # default; runs that wait, per project
   max_versions_per_run: 100000   # default
   max_kept_items_per_run: 10000  # default; kept versions a run lists as items, R-STOR-042
   max_run_duration: 2h           # default
@@ -7601,6 +7611,8 @@ Acceptance criteria (built, test/integration/cleanup):
 
 - `0 * * * *` answers 422 with the reason `too_frequent`, `0 */6 * * *` is accepted, `0 3 * * 7` answers the reason `cron`.
 - With `cleanup.max_concurrent_runs: 1` and a run running, a second rule's run answers `202` with `queued` and runs once the first ended.
+- With one slot and two places per project, a project with a running and two waiting runs gets `429 cleanup_queue_full` for its next one;
+  another project's run is queued and starts when the running one ends, whether that completed, was stopped, failed or lost its worker.
 
 ### R-STOR-041 · Marks, Keep, execution, stop and disable all
 Priority: **P1** · Covers: RET-014, RET-015, RET-016, RET-017
@@ -13227,7 +13239,7 @@ releases a job without counting only at a shutdown (R-ARCH-016).
 
 | Option | For | Against |
 |---|---|---|
-| (a) A run gets its job only when a slot is free: the transaction that queues a run, a run's end and the dispatch each lock the gate's row, count the running runs and start the oldest waiting ones (chosen) | No change of the job framework; no job ever waits for a slot; the count and the start are one transaction under one lock, so two replicas cannot take one slot | A slot that frees without a run's end (a lost worker) is taken at the next dispatch, within a minute |
+| (a) A run gets its job only when a slot is free: the transaction that queues a run, a run's end and the dispatch each lock the gate's row, count the running runs and start waiting ones, the projects in turns ([Q-STOR-869](#q-stor-869--the-projects-take-turns-at-the-cleanups-waiting-places-slots-and-dispatch)) (chosen) | No change of the job framework; no job ever waits for a slot; the count and the start are one transaction under one lock, so two replicas cannot take one slot | A slot that frees without a run's end (a lost worker) is taken at the next dispatch, within a minute |
 | (b) A release-without-attempt in the job framework | As specified | A change of R-ARCH-016 for one user |
 
 **Choice:** (a).
@@ -15860,6 +15872,40 @@ id, so any signed-in caller could read the names of hidden repositories from a r
 **Choice:** (a). The caller sees a repository when it may read it, or holds `deploy` or `manage` on a file of the unit, which the listing
 shows it (R-STOR-022); a refused unit there stays the `403` with the name. The job of a large restore carries only the ids of the units it
 was queued for, and decides by the same rule. **Applied in the spec:** R-STOR-023, Q-STOR-768.
+
+### Q-STOR-869 · The projects take turns at the cleanup's waiting places, slots and dispatch
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-CLEANQUEUE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `CleanupRunsWaiting`, `CleanupRunsQueued`, `CleanupRulesDue` and `CleanupRulesWithDueMarks` of
+[cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql), `enqueueRun` and `startQueued` of
+[service.go](../../internal/cleanup/service.go); integration `TestR_STOR_040_DeleteRulesTimesAndTheGate`, "each project has its turn".
+
+Context: ten places for waiting runs served the whole installation, the oldest run first. The rules of one project could fill them, and
+every other project's cleanup answered `429` or was put off.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `cleanup.queue_size` places per project; a free slot goes to the project with the fewest running runs, then to the oldest run; the dispatch reads the due rules in turns over the projects (chosen) | Whatever number of rules or repositories one project has, no other waits for them; also where one project has an honest backlog | The queries are more involved; a running run still holds its slot |
+| (b) The same turns, but one project may take half of one shared queue | The total stays bounded by one number | Two projects of one Owner fill it |
+| (c) At most 50 rules per repository, and a quarter of the queue per repository | Small | An Owner with several repositories gets around it; an honest 51st rule is refused |
+| (d) A documented gap | No code | It also happens without intent |
+
+**Choice:** (a). The unit is the project, not the repository, because an Owner has many repositories; the instance-wide rules are one unit
+of their own. No bound on the number of rules and no new setting: the waiting rows stay bounded by one open run per rule.
+
+**Who gets the slot of a run that ends.** The rule above alone does not keep its promise. Run with one slot, a project with two waiting
+runs and a second project with a younger one: the ended run no longer counted, both projects had no running run, and the first project's
+older run started again. The same tie arises with three slots that three projects hold.
+
+| Option | For | Against |
+|---|---|---|
+| (A) The run that just ended still counts for its project while its slot is given away; then the fewest running, then the oldest (chosen) | Another project's cleanup starts at the next free slot, with one slot and with three; no migration | None of weight: where only its own project waits, its next run starts |
+| (B) The rule alone | Simpler | The promise is false where it matters most, with one slot |
+| (C) A tie goes to the project whose last run started longest ago | Strict turns | A migration and an index over the finished runs, for a case (A) covers |
+
+**Choice:** (A). It narrows the start order of (a) and replaces nothing of it. It holds for every end of a run: completed, stopped, failed
+and a lost worker's.
+**Applied in the spec:** R-STOR-040.
 
 ### Q-API-625 · A picture lives with its owner, and is neither scanned nor counted against a quota
 

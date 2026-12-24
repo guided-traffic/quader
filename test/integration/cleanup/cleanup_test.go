@@ -563,6 +563,8 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 			t.Fatalf("%d events cleanup.rules.disabled with two stopped runs", n)
 		}
 	})
+
+	t.Run("each project has its turn", e.projectTurns)
 }
 
 // npmBody is the publish document of one npm version with its tarball.

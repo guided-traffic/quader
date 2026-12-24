@@ -365,12 +365,12 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `cleanup.error_threshold_percent` `QUADER_CLEANUP_ERROR_THRESHOLD_PERCENT` | integer, 1 to 100; default `10` | A run stops as failed when this share of its removals failed, after at least 100 attempts. |
 | `cleanup.history_retention` `QUADER_CLEANUP_HISTORY_RETENTION` | duration, at least 24h; default `2160h` | How long a finished cleanup run is kept. |
 | `cleanup.item_detail_retention` `QUADER_CLEANUP_ITEM_DETAIL_RETENTION` | duration, at least 1h; default `720h` | How long the versions a run selected, marked or removed are kept; the run's CSV report is read from them. |
-| `cleanup.max_concurrent_runs` `QUADER_CLEANUP_MAX_CONCURRENT_RUNS` | integer, 1 to 100; default `3` | Cleanup runs (previews, applications and executions of marks) that run at the same time across the replicas; further runs wait as queued. |
+| `cleanup.max_concurrent_runs` `QUADER_CLEANUP_MAX_CONCURRENT_RUNS` | integer, 1 to 100; default `3` | Cleanup runs (previews, applications and executions of marks) that run at the same time across the replicas; further runs wait as queued, and a free slot goes to the project with the fewest running runs. |
 | `cleanup.max_kept_items_per_run` `QUADER_CLEANUP_MAX_KEPT_ITEMS_PER_RUN` | integer, 1 to 10000000; default `10000` | Kept versions (or files) one run lists as its items with why a protection kept them; it counts every one, and the ones past this bound only in keptUnlisted. |
 | `cleanup.max_run_duration` `QUADER_CLEANUP_MAX_RUN_DURATION` | duration, 1m to 24h; default `2h` | How long one cleanup run may run, counted from its first start; it then stops with stopped-limit and the next run goes on. |
 | `cleanup.max_versions_per_run` `QUADER_CLEANUP_MAX_VERSIONS_PER_RUN` | integer, 1 to 10000000; default `100000` | Versions (or files) one run removes or marks before it stops with stopped-limit; the next run goes on from what is left. It also bounds the audit events of one run. |
 | `cleanup.min_schedule_interval` `QUADER_CLEANUP_MIN_SCHEDULE_INTERVAL` | duration, 1m to 720h; default `6h` | The shortest time between two runs a permanent cleanup rule's schedule may name; a schedule two of whose fire times in the four years after its save lie closer answers 422 schedule\_too\_frequent. |
-| `cleanup.queue_size` `QUADER_CLEANUP_QUEUE_SIZE` | integer, 1 to 10000; default `10` | Cleanup runs that may wait; a person's further run answers 429 cleanup\_queue\_full and a scheduled one is put off to the next dispatch. |
+| `cleanup.queue_size` `QUADER_CLEANUP_QUEUE_SIZE` | integer, 1 to 10000; default `10` | Cleanup runs of one project that may wait; the instance-wide rules have as many places of their own. A person's further run answers 429 cleanup\_queue\_full and a scheduled one is put off to the next dispatch. |
 
 </details>
 

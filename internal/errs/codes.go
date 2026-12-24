@@ -525,7 +525,7 @@ const (
 	//
 	// CodeCleanupRunActive: a run of the rule is queued or running; the answer names it (409, R-STOR-040).
 	CodeCleanupRunActive = "cleanup_run_active"
-	// CodeCleanupQueueFull: cleanup.queue_size runs wait already (429, R-STOR-040).
+	// CodeCleanupQueueFull: cleanup.queue_size runs of the project, or of the instance-wide rules, wait already (429, R-STOR-040).
 	CodeCleanupQueueFull = "cleanup_queue_full"
 	// CodeRuleDisabled: a run that changes content of a disabled cleanup rule (409, R-STOR-041).
 	CodeRuleDisabled = "rule_disabled"
@@ -1730,7 +1730,7 @@ var registry = []CodeInfo{
 	{CodeTooManyRequests, RateLimited, "Too many open requests", "You hold the most open requests you may in this repository (proxy.delivery.open_requests_per_person). Withdraw one, or wait for a decision."},
 	{CodeDelivered, Conflict, "Delivered", "The repository's delivery rules deliver the version, so it is not held for examination and is not discarded. Remove it as any cached item, or block it first."},
 	{CodeCleanupRunActive, Conflict, "Cleanup run active", "A run of this cleanup rule is queued or running; the answer names it. Wait for it to end, or stop it."},
-	{CodeCleanupQueueFull, RateLimited, "Cleanup queue full", "As many cleanup runs wait as the installation allows (cleanup.queue_size). Try again once runs have ended."},
+	{CodeCleanupQueueFull, RateLimited, "Cleanup queue full", "As many cleanup runs of the project, or of the instance-wide rules, wait as cleanup.queue_size allows. Try again once runs have ended."},
 	{CodeRuleDisabled, Conflict, "Rule disabled", "The cleanup rule is disabled: it can be previewed, edited and deleted, but a run that changes content needs it enabled."},
 	// <<< remote curation
 	//

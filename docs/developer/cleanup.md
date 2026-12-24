@@ -34,6 +34,9 @@ flowchart LR
   format's protections read again after the lock. An execution of marks removes only marked units the rule still selects.
 - **Runs are rows, jobs only carry them.** A run gets its job only when a slot under `cleanup.max_concurrent_runs` is free; the start
   happens under the lock of `cleanup_run_gate`, in the transaction that queues a run, at a run's end and in the dispatch.
+- **The projects take turns** (Q-STOR-869) at the waiting places (`CleanupRunsWaiting`), at a free slot (`CleanupRunsQueued`) and in a
+  dispatch (`CleanupRulesDue`, `CleanupRulesWithDueMarks`); the order is the statements', the instance-wide rules are one project more.
+  Code that ends a run passes its ID to `startQueued`, so that the slot goes to another project first.
 - **A remote repository is eligible** (the owner's O2 "b"): `cleanup.Eligible` is the one function that decides which repositories have
   rules. A rule reaching a remote carries the warning `remote_cache`.
 
@@ -62,8 +65,8 @@ flowchart LR
 ## A run
 
 1. A trigger (a person's `POST …/runs` or `…/execute`, the dispatch, a one-time rule due at its creation) inserts a `queued` run with
-   the rule's snapshot, records `cleanup.run.started` or `cleanup.marks.executed`, locks the gate and starts the oldest waiting runs a
-   slot is free for: each gets its job `cleanup-run` and the status `running`.
+   the rule's snapshot, records `cleanup.run.started` or `cleanup.marks.executed`, locks the gate and starts the waiting runs a
+   slot is free for, the projects in turns: each gets its job `cleanup-run` and the status `running`.
 2. The job's handler (`RunJob`) reads the run, builds the executor from the snapshot and walks the repositories the rule reaches
    (one, or every eligible repository the instance-wide selectors and formats name). A rule with `notDownloadedForDays` first asks whether
    a Bastion leaves the repository's downloads unknown (`skipServed`); if so the run writes one `skipped` item with the reason and goes on
@@ -103,7 +106,7 @@ document, nil for none.
 | [kept_test.go](../../internal/cleanup/kept_test.go): a kept version of every reason kind in a preview, an apply and an execution; a withheld version matched in the order of all; a module's file with its version's reasons; the unsaved preview's kept sample; the format asked once per page (`TestR_STOR_042_*`) | unit | milliseconds | none |
 | [cachedtags_test.go](../../internal/cleanup/cachedtags_test.go): a remote OCI or Ollama repository's cached tags selected by fetch date, last pull and keep newest (Ollama's unranked), kept by an exception; what a removed tag takes (its manifest, an index's or a list's children, OCI's attachments, a blob only it names, the rows that go) and keeps (a shared layer, another tag's manifest, a pin by digest, a file the eviction keeps); an Ollama row without its item holds nothing (`TestR_STOR_039_*`) | unit | milliseconds | none |
 | [validate_test.go](../../internal/cleanup/validate_test.go): the defaults, the required condition, schedules, executions per lifetime, conditions per format, scopes, the reserved key, the remote warning | unit | milliseconds | none |
-| [test/integration/cleanup](../../test/integration/cleanup): preview, mark, the badge on a version and on its tarball's read and folder, Keep, the execution with a download since; a deleting rule, a mark whose time came through the dispatch, the gate at one run, a generic repository, one in the Maven 2 layout (keep the newest two, the latest-version lookup), an instance-wide rule, disable-all with a queued and a running run; the kept latest version with its reasons in the items and the report, the exception after Keep | integration | about 25 s with two replica starts | 11 npm versions and 11 files of a few hundred bytes at most |
+| [test/integration/cleanup](../../test/integration/cleanup): preview, mark, the badge on a version and on its tarball's read and folder, Keep, the execution with a download since; a deleting rule, a mark whose time came through the dispatch, the gate at one run, a generic repository, one in the Maven 2 layout (keep the newest two, the latest-version lookup), an instance-wide rule, disable-all with a queued and a running run; the turns of the projects ([turns_test.go](../../test/integration/cleanup/turns_test.go)): places, slots after every end of a run, the dispatch at two rules; the kept latest version with its reasons in the items and the report, the exception after Keep | integration | about 25 s with two replica starts | 11 npm versions and 11 files of a few hundred bytes at most |
 | [test/integration/ociremote/cleanup_test.go](../../test/integration/ociremote/cleanup_test.go), [test/integration/ollamaremote/cleanup_test.go](../../test/integration/ollamaremote/cleanup_test.go): a rule on a remote OCI or Ollama repository previews, marks and removes the older of two cached tags; the scheduled figure counts the marked tag's manifest; the shared layer stays, the other tag is served from the cache with its manifest as lead file, the removed tag is fetched again | integration | about 10 to 20 s each with one replica start | two images or models of a few hundred bytes |
 
 ## The screens

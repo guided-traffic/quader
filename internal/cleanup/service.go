@@ -80,6 +80,8 @@ type Options struct {
 	Metrics  Metrics
 	Now      func() time.Time
 	Log      *slog.Logger
+	// DispatchRules bounds the due rules, and the rules with due marks, one dispatch takes; 0 means 100.
+	DispatchRules int
 }
 
 // Service is the engine.
@@ -97,6 +99,9 @@ func New(o Options) (*Service, error) {
 	}
 	if o.Remover == nil {
 		o.Remover = func() Remover { return nil }
+	}
+	if o.DispatchRules == 0 {
+		o.DispatchRules = 100
 	}
 	if o.Jobs == nil {
 		o.Jobs = func() Enqueuer { return nil }
@@ -499,9 +504,14 @@ func (s *Service) Trigger(ctx context.Context, cur Rule, c Caller, kind string) 
 	return run, err
 }
 
-// queueFull is the answer of a full queue: a person's run answers 429, the dispatch tries the rule again at its next run.
-func queueFull(size int) error {
-	return errs.E(errs.RateLimited, errs.CodeCleanupQueueFull, "As many cleanup runs wait as cleanup.queue_size allows ("+strconv.Itoa(size)+
+// queueFull is the answer when a project's waiting places are taken, or those of the instance-wide rules (project ""): a person's run
+// answers 429, the dispatch tries the rule again at its next run.
+func queueFull(project string, size int) error {
+	whose := "of the project " + project
+	if project == "" {
+		whose = "of the instance-wide rules"
+	}
+	return errs.E(errs.RateLimited, errs.CodeCleanupQueueFull, "As many cleanup runs "+whose+" wait as cleanup.queue_size allows ("+strconv.Itoa(size)+
 		"); try again once runs have ended.", errs.WithRetryAfter(time.Minute))
 }
 
@@ -511,17 +521,18 @@ func isQueueFull(err error) bool {
 	return ok && e.Code == errs.CodeCleanupQueueFull
 }
 
-// enqueueRun queues a run of the rule and starts the waiting runs a slot is free for, all under the gate's lock (R-STOR-040).
+// enqueueRun queues a run of the rule while its project has a waiting place (the instance-wide rules share places of their own) and
+// starts the waiting runs a slot is free for, all under the gate's lock (R-STOR-040).
 func (s *Service) enqueueRun(ctx context.Context, tx meta.Tx, qs *q.Queries, r Rule, kind, trigger string, c Caller) (Run, error) {
 	if _, err := qs.CleanupGateLock(ctx); err != nil {
 		return Run{}, err
 	}
-	counts, err := qs.CleanupRunsOpenCounts(ctx)
+	places, err := qs.CleanupRunsWaiting(ctx, r.RepoID)
 	if err != nil {
 		return Run{}, err
 	}
-	if int(counts.Queued) >= s.o.Settings().QueueSize {
-		return Run{}, queueFull(s.o.Settings().QueueSize)
+	if size := s.o.Settings().QueueSize; int(places.Waiting) >= size {
+		return Run{}, queueFull(places.Project, size)
 	}
 	snap, err := json.Marshal(SnapshotOf(r))
 	if err != nil {
@@ -564,9 +575,10 @@ type RunArgs struct {
 	Run string `json:"run"`
 }
 
-// startQueued starts the waiting runs, the oldest first, while fewer than cleanup.max_concurrent_runs run: each gets its job, in the
-// transaction that holds the gate's lock.
-func (s *Service) startQueued(ctx context.Context, tx meta.Tx, qs *q.Queries) error {
+// startQueued starts waiting runs, the projects in turns (CleanupRunsQueued), while fewer than cleanup.max_concurrent_runs run: each gets
+// its job, in the transaction that holds the gate's lock. ended are the runs that ended in this transaction: their slots go to another
+// project first when one waits (Q-STOR-869).
+func (s *Service) startQueued(ctx context.Context, tx meta.Tx, qs *q.Queries, ended ...string) error {
 	jq := s.o.Jobs()
 	if jq == nil {
 		return nil
@@ -574,15 +586,15 @@ func (s *Service) startQueued(ctx context.Context, tx meta.Tx, qs *q.Queries) er
 	if _, err := qs.CleanupGateLock(ctx); err != nil {
 		return err
 	}
-	counts, err := qs.CleanupRunsOpenCounts(ctx)
+	running, err := qs.CleanupRunsRunning(ctx)
 	if err != nil {
 		return err
 	}
-	free := s.o.Settings().MaxConcurrentRuns - int(counts.Running)
-	if free <= 0 || counts.Queued == 0 {
+	free := s.o.Settings().MaxConcurrentRuns - int(running)
+	if free <= 0 {
 		return nil
 	}
-	ids, err := qs.CleanupRunsQueued(ctx, int32(free)) //nolint:gosec // bounded by max_concurrent_runs
+	ids, err := qs.CleanupRunsQueued(ctx, q.CleanupRunsQueuedParams{EndedIds: ended, MaxRows: int32(free)}) //nolint:gosec // bounded by max_concurrent_runs
 	if err != nil {
 		return err
 	}

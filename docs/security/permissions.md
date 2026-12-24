@@ -568,7 +568,8 @@ A cleanup rule deletes, so writing one takes more than reading ([storage.md](../
 
 A repository hidden from the caller answers `404` for its rules as for its content (`hiddenOr`). The run removes as the system subject
 `system:cleanup` through the item store, so every removal is audited with that actor and the format's own events, and the rule's
-`cleanup.*` events name the person who wrote, triggered, stopped or kept.
+`cleanup.*` events name the person who wrote, triggered, stopped or kept. Whoever may run one project's rules cannot hold up another
+project's: the projects take turns ([Q-STOR-869](../spec/storage.md#q-stor-869--the-projects-take-turns-at-the-cleanups-waiting-places-slots-and-dispatch)).
 
 ## Database footprint
 

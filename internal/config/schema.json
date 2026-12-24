@@ -2301,7 +2301,7 @@
         },
         "max_concurrent_runs": {
           "default": 3,
-          "description": "Cleanup runs (previews, applications and executions of marks) that run at the same time across the replicas; further runs wait as queued (R-STOR-040).",
+          "description": "Cleanup runs (previews, applications and executions of marks) that run at the same time across the replicas; further runs wait as queued, and a free slot goes to the project with the fewest running runs (R-STOR-040).",
           "maximum": 100,
           "minimum": 1,
           "type": "integer",
@@ -2345,7 +2345,7 @@
         },
         "queue_size": {
           "default": 10,
-          "description": "Cleanup runs that may wait; a person's further run answers 429 cleanup_queue_full and a scheduled one is put off to the next dispatch (R-STOR-040).",
+          "description": "Cleanup runs of one project that may wait; the instance-wide rules have as many places of their own. A person's further run answers 429 cleanup_queue_full and a scheduled one is put off to the next dispatch (R-STOR-040).",
           "maximum": 10000,
           "minimum": 1,
           "type": "integer",

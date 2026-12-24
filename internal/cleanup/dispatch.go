@@ -48,10 +48,11 @@ func (s *Service) Dispatch(ctx context.Context) (DispatchResult, error) {
 	var due, marks []string
 	if err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) error {
 		var err error
-		if due, err = qs.CleanupRulesDue(ctx, now.UnixMicro()); err != nil {
+		limit := int32(s.o.DispatchRules) //nolint:gosec // 100, or a test's few
+		if due, err = qs.CleanupRulesDue(ctx, q.CleanupRulesDueParams{NowUs: now.UnixMicro(), MaxRows: limit}); err != nil {
 			return err
 		}
-		marks, err = qs.CleanupRulesWithDueMarks(ctx, now.UnixMicro())
+		marks, err = qs.CleanupRulesWithDueMarks(ctx, q.CleanupRulesWithDueMarksParams{NowUs: now.UnixMicro(), MaxRows: limit})
 		return err
 	}); err != nil {
 		return res, err
@@ -85,10 +86,15 @@ func (s *Service) Dispatch(ctx context.Context) (DispatchResult, error) {
 	return res, errors.Join(failed.Err(), err)
 }
 
-// lost fails the runs whose job ended without them, with cleanup.run.finished.
+// lost fails the runs whose job ended without them, with cleanup.run.finished, and gives their slots away as a run's own end does. The
+// gate is locked before the runs' rows: a trigger holds it while it waits for the row of its rule's open run.
 func (s *Service) lost(ctx context.Context, now time.Time, res *DispatchResult) error {
-	var ended []Run
+	var ended []string
 	err := s.inTx(ctx, func(tx meta.Tx, qs *q.Queries) error {
+		ended = nil
+		if _, err := qs.CleanupGateLock(ctx); err != nil {
+			return err
+		}
 		docs, err := qs.CleanupRunsLost(ctx, now.UnixMicro())
 		if err != nil {
 			return err
@@ -101,9 +107,12 @@ func (s *Service) lost(ctx context.Context, now time.Time, res *DispatchResult) 
 			if err := s.runEvent(ctx, tx, Caller{Actor: SystemActor}, audit.EventCleanupRunFinished, run); err != nil {
 				return err
 			}
-			ended = append(ended, run)
+			ended = append(ended, run.ID)
 		}
-		return nil
+		if len(ended) == 0 {
+			return nil
+		}
+		return s.startQueued(ctx, tx, qs, ended...)
 	})
 	if err != nil {
 		return err

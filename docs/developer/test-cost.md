@@ -5506,3 +5506,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/agent` | `TestR_AGENT_001_TheEndpointTestReadsAModelsListOfAnyLength` (8 lists, with a key and without), `TestR_AGENT_001_TheModelsListGetsTheKeyOnTheEndpointsOriginOnly`, two cases of `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages` | 0.03 s, under 0.01 s, 0.01 s | a list of 120 KB | none measurable |
 
 The memory a turn takes was a measurement, run once; no test asserts it. With 25 formats nothing grows: the assistant knows no format.
+
+## 223. What the turns of the projects in the cleanup add (SRL-CLEANQUEUE-1, 2026-12-24)
+
+One project's cleanup runs keep no other project's from starting (storage.md Q-STOR-869). The order lives in the statements, so no cheaper
+tier shows it. Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `cleanup` | eight cases of `TestR_STOR_040_DeleteRulesTimesAndTheGate`, on its replica: the waiting places, the slot of a run that ends (completed, stopped, failed, lost worker, three slots, no other project), a dispatch of two rules and of two rules with due marks | 1.0 s together, at most 0.3 s each | four empty repositories, two files of a byte | 1 s in the job `integration` |
+
+With 25 formats nothing grows: a run's turn does not depend on its format.

@@ -47,6 +47,11 @@ removable. Whoever manages that repository finds the rule's name beside the badg
 stays. The button and its texts name the rule's unit: **Delete scheduled tags now** for an OCI or Ollama repository, **Delete scheduled
 files now** for a generic one.
 
+By default three runs run at the same time in the installation; further ones wait as **Queued**. Ten may wait per project, and the
+instance-wide rules have ten places of their own: a further **Run now** or **Preview** is refused (`cleanup_queue_full`) and a scheduled run
+comes some minutes later. The projects take turns: another project's cleanup starts at the next free slot, and a project with several
+waiting runs gets its turn again after it. An operator changes the numbers with `cleanup.max_concurrent_runs` and `cleanup.queue_size`.
+
 Every run is listed with its counts and a **Report (CSV)** of what it selected, scheduled, deleted or kept. A version the rule matched
 but one of the protections above keeps is counted as kept; **Details** of a run lists them behind **N versions kept**, each with why:
 

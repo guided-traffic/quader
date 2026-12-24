@@ -1260,7 +1260,7 @@ func (s *Service) finish(ctx context.Context, run Run, status, code, detail stri
 		if err := s.runEvent(ctx, tx, Caller{Actor: SystemActor}, audit.EventCleanupRunFinished, ended); err != nil {
 			return err
 		}
-		return s.startQueued(ctx, tx, qs)
+		return s.startQueued(ctx, tx, qs, run.ID)
 	})
 	if err == nil && ended.ID != "" && s.o.Metrics.RunFinished != nil {
 		s.o.Metrics.RunFinished(ended.Status)

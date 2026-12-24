@@ -34073,8 +34073,9 @@ paths:
       description: |
         Queues a run of the rule (R-STOR-041): with `dryRun: true` a preview that changes nothing and lists what the rule selects with the
         bytes its removal would free; otherwise the rule's action (delete, or mark for a scheduled deletion). The run starts once fewer
-        than `cleanup.max_concurrent_runs` run. A preview is allowed on a disabled rule; a run that changes content of a disabled rule
-        answers `409 rule_disabled`; an open run of the rule `409 cleanup_run_active`; a full queue `429 cleanup_queue_full`. Writes
+        than `cleanup.max_concurrent_runs` run, the projects in turns. A preview is allowed on a disabled rule; a run that changes content of
+        a disabled rule answers `409 rule_disabled`; an open run of the rule `409 cleanup_run_active`; one more than the
+        `cleanup.queue_size` waiting runs of the project `429 cleanup_queue_full`. Writes
         `cleanup.run.started`. Needs `manage` and `delete` on the repository, or the system role `admin`.
       x-quader-permission:
         authenticated: true
@@ -34126,7 +34127,8 @@ paths:
         The button "Delete scheduled versions now" (R-STOR-041): queues the execution of every mark of the rule, whatever its time. Each
         marked version is evaluated again against the rule and the protections; one the rule no longer selects (downloaded since, now the
         latest, kept) loses its mark and stays, so an execution only ever deletes less than the marks said. A disabled rule answers
-        `409 rule_disabled`, an open run `409 cleanup_run_active`, a full queue `429 cleanup_queue_full`. Writes `cleanup.marks.executed`.
+        `409 rule_disabled`, an open run `409 cleanup_run_active`, one more than the project's `cleanup.queue_size` waiting runs
+        `429 cleanup_queue_full`. Writes `cleanup.marks.executed`.
         Needs `manage` and `delete` on the repository, or the system role `admin`.
       x-quader-permission:
         authenticated: true

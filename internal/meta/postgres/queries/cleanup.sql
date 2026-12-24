@@ -65,20 +65,28 @@ SELECT to_jsonb(r.*)::text AS doc
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: CleanupRulesDue :many
--- The enabled rules whose next run came, at most 100 per dispatch, the longest due first (cleanup_rules_due).
-SELECT id::text AS id
-  FROM cleanup_rules
- WHERE enabled AND next_run_at <= to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0)
- ORDER BY next_run_at, id
- LIMIT 100;
+-- The enabled rules whose next run came (cleanup_rules_due), in turns over the projects: every project's longest due rule, then every
+-- project's second. The instance-wide rules (project_id NULL) are one project more (R-STOR-040, Q-STOR-869).
+SELECT d.id::text AS id
+  FROM (SELECT c.id, c.next_run_at, row_number() OVER (PARTITION BY r.project_id ORDER BY c.next_run_at, c.id) AS turn
+          FROM cleanup_rules c
+          LEFT JOIN repositories r ON r.id = c.repo_id
+         WHERE c.enabled AND c.next_run_at <= to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0)) d
+ ORDER BY d.turn, d.next_run_at, d.id
+ LIMIT sqlc.arg(max_rows)::int;
 
 -- name: CleanupRulesWithDueMarks :many
--- The enabled rules that hold a mark whose time came (cleanup_marks_due), at most 100 per dispatch.
-SELECT DISTINCT m.rule_id::text AS id
-  FROM cleanup_marks m
-  JOIN cleanup_rules r ON r.id = m.rule_id
- WHERE m.execute_at <= to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0) AND r.enabled
- LIMIT 100;
+-- The enabled rules that hold a mark whose time came (cleanup_marks_due), by their longest due mark, in the turns of CleanupRulesDue.
+SELECT d.id::text AS id
+  FROM (SELECT m.rule_id AS id, min(m.execute_at) AS due_at,
+               row_number() OVER (PARTITION BY r.project_id ORDER BY min(m.execute_at), m.rule_id) AS turn
+          FROM cleanup_marks m
+          JOIN cleanup_rules c ON c.id = m.rule_id
+          LEFT JOIN repositories r ON r.id = c.repo_id
+         WHERE m.execute_at <= to_timestamp(sqlc.arg(now_us)::bigint / 1000000.0) AND c.enabled
+         GROUP BY m.rule_id, r.project_id) d
+ ORDER BY d.turn, d.due_at, d.id
+ LIMIT sqlc.arg(max_rows)::int;
 
 -- name: CleanupRulesDisableAll :execrows
 -- Disables every enabled rule, of every scope (R-STOR-041).
@@ -121,19 +129,33 @@ SELECT to_jsonb(r.*)::text AS doc
 -- The lock of the one row of the gate: the start of runs across replicas is serialised behind it (R-STOR-040).
 SELECT id FROM cleanup_run_gate WHERE id = 1 FOR UPDATE;
 
--- name: CleanupRunsOpenCounts :one
--- The runs that run and the runs that wait.
-SELECT count(*) FILTER (WHERE status IN ('running', 'stopping'))::int AS running,
-       count(*) FILTER (WHERE status = 'queued')::int AS queued
-  FROM cleanup_runs
- WHERE status IN ('queued', 'running', 'stopping');
+-- name: CleanupRunsRunning :one
+-- The runs that hold a slot.
+SELECT count(*)::int AS running FROM cleanup_runs WHERE status IN ('running', 'stopping');
+
+-- name: CleanupRunsWaiting :one
+-- The runs that wait in the project of a repository, with the project's key; repo_id 0: the instance-wide rules' (R-STOR-040).
+SELECT count(*)::int AS waiting,
+       COALESCE((SELECT p.key FROM repositories r JOIN project p ON p.id = r.project_id WHERE r.id = sqlc.arg(repo_id)::bigint), '')::text AS project
+  FROM cleanup_runs c
+  LEFT JOIN repositories o ON o.id = c.repo_id
+ WHERE c.status = 'queued' AND (c.scope = 'instance') = (sqlc.arg(repo_id)::bigint = 0)
+   AND (c.scope = 'instance' OR o.project_id = (SELECT r.project_id FROM repositories r WHERE r.id = sqlc.arg(repo_id)::bigint));
 
 -- name: CleanupRunsQueued :many
--- The runs that wait, the oldest first.
-SELECT id::text AS id
-  FROM cleanup_runs
- WHERE status = 'queued'
- ORDER BY queued_at, id
+-- The waiting runs in the order they start: the next one is of the project with the fewest running runs, those picked before it
+-- counted, then the oldest. A run in ended_ids has just ended and still counts as running, so its slot goes to another project that
+-- waits. The instance-wide runs are one project more, and so are the runs whose repository is gone (scope 'repository' without a
+-- project), which fail as they start (R-STOR-040, Q-STOR-869).
+SELECT w.id::text AS id
+  FROM (SELECT c.id, c.status, c.queued_at,
+               count(*) FILTER (WHERE c.status <> 'queued') OVER (PARTITION BY c.scope, r.project_id)
+               + row_number() OVER (PARTITION BY c.scope, r.project_id, c.status = 'queued' ORDER BY c.queued_at, c.id) AS turn
+          FROM cleanup_runs c
+          LEFT JOIN repositories r ON r.id = c.repo_id
+         WHERE c.status IN ('queued', 'running', 'stopping') OR c.id = ANY(sqlc.arg(ended_ids)::text[]::uuid[])) w
+ WHERE w.status = 'queued'
+ ORDER BY w.turn, w.queued_at, w.id
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: CleanupRunStart :execrows
