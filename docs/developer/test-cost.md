@@ -5628,3 +5628,21 @@ Q-AUTH-810 to Q-AUTH-813, architecture.md Q-ARCH-1710, ci-federation.md Q-CI-260
 | Integration, `login`, `ci` | one step each in `TestR_AUTH_042_LoginJourneyOverTheAPI` (two sign-ins), `TestR_AUTH_034_NpmWebLoginOnTwoReplicas` and `TestR_CI_007_AnExchangeIssuesACIToken`: the refusal is the database's, so no cheaper tier shows it | 0.03 s, 0.01 s, 0.01 s | headers of up to 514 bytes | 0.05 s in the job `integration` |
 
 With 25 formats nothing grows.
+
+## 232. What the fixes to keys, signatures, pins, release jobs and logins add (BUNDLE-CRYPTO-1, 2026-12-24)
+
+debian.md Q-DEB-380, signatures.md Q-SIG-620, architecture.md Q-ARCH-1680 to Q-ARCH-1683, authorization.md Q-AUTHZ-550. Measured on the
+development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/openpgp` | the three tests of `strength_test.go` | under 0.01 s each | two DSA keys and two signatures of GnuPG, 2.8 KB | none measurable |
+| Unit, `internal/signatures/scheme/sigstore` | `TestR_SIG_008_TheTrustRootSaysWhatABundleMustProve` (4 cases) | 0.01 s | bundles made in the test, a few KB | none measurable |
+| Unit, `internal/tools/ciworkflows` | `TestR_HA_033_EveryImageOfTheContainerfileIsPinnedByDigest`, `TestTheComposeSetupsQuaderReleaseMovesWithItsDigest`, `TestAJobThatPublishesRestoresNoSharedCache`, `TestAJobWithTheAppsTokenRunsNoInstallScripts` | 0.03 s or less each | files of the repository | none measurable |
+| Unit, `internal/tools/ciworkflows` | `TestPublishCoverageRecordFollowsNoLinkOfAnArtifact` | 1.7 s, beside the package's other tests | a git repository of five commits, two zips below 1 KB | none measurable |
+| Chart | a stricter expression in `compose_test.go`, a refused render in `tls_test.go` | none measurable | none | none measurable |
+| Integration, `identity` | `TestR_AUTHZ_011_AnotherLoginOnAnAccountInUseNeedsRolesWrite` | 0.9 s | eleven users, eleven requests | 0.9 s in the job `integration` |
+
+The release job of the Terraform provider downloads its modules itself: 950 files in 30 s, once a release. The image build, the start of
+the Docker Compose setup and the release tooling without install scripts were run once; nothing of them is kept. With 25 formats nothing
+grows.

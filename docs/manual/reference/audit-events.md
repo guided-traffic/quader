@@ -116,7 +116,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `user.groups.synced` | with the change | `added`, `externalAdded`, `provider`, `removed` |
 | `user.rename_conflict` | with the change | `source`, `wanted` |
 | `user.renamed` | with the change | `from`, `source`, `to` |
-| `user.updated` | with the change | `fields`, `source` |
+| `user.updated` | with the change | `fields`, `identitiesAdded`, `source` |
 
 </details>
 

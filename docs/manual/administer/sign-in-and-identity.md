@@ -12,15 +12,15 @@ People sign in through a provider (Keycloak, Dex, GitLab); machines use service-
 |---|---|---|
 | Providers, claims, group synchronization | `auth.oidc` | When a replica starts; a client secret file when it changes |
 | Sessions, sign-in page, local administrator | `auth.sessions`, `auth.login_page`, `auth.break_glass` | When a replica starts |
-| Default and restricted visibility levels | **Admin area › Settings › General** | For every level set from then on |
+| Default and restricted visibility levels | **Admin area › Settings › General** | For levels set later |
 | Token lifetimes | **Admin area › Settings › Authentication** | Within seconds, on every replica |
-| Users, groups, service accounts | **Admin area › Identity** | Within seconds, on every replica |
+| Users, groups, service accounts | **Admin area › Identity** | Likewise |
 
 Every key and default: [`auth`](../reference/configuration.md#auth).
 
 ## Connect an OpenID Connect provider
 
-**Who:** the operator, in the configuration or the Helm values
+**Who:** the operator, in the configuration
 
 1. Set `server.base_url` to the address people use.
 2. At the provider, create a confidential client for the authorization code flow with the redirect URI
@@ -203,7 +203,7 @@ opens without a sign-in and offers **Continue without signing in**.
 
 **Internal** admits every signed-in person and every token, but external users with their tokens. An external user reads what it
 is a member of, what a policy grants it and what is **Public**. A user is external when its own **External user** is ticked or it
-is in a group with **Members are external**. Tick it on the provider's partners group: they are external from their first sign-in.
+is in a group with **Members are external**. Tick it on the provider's partners group: they start external.
 
 ![A group's page with Members are external ticked](../shots/admin-group-external.light.webp)
 
@@ -213,11 +213,12 @@ is in a group with **Members are external**. Tick it on the provider's partners 
 
 | Screen | What you do |
 |---|---|
-| **Users** | Sorted by shown name; search finds username and email. An unverified address shows **Not verified**. **New user** pre-provisions an account with a pending link; a user's page corrects name and e-mail, has **Add to group** and **End all sessions** (and command-line logins awaiting a token), and under **Advanced** disables (**Also revoke all tokens of this user**), unlocks or deletes |
-| **Groups** | **New group**; **Add a member** from a search. A group with **Every user joins this group automatically** holds no role and joins no project |
+| **Users** | Search finds username and email. An unverified address shows **Not verified**. **New user** pre-provisions an account with a pending link; a user's page corrects name and e-mail, has **Add to group** and **End all sessions** (and command-line logins awaiting a token), and under **Advanced** disables (**Also revoke all tokens of this user**), unlocks or deletes |
+| **Groups** | **New group**, **Add a member**. A group with **Every user joins this group automatically** holds no role and joins no project |
 | **Service accounts** | Accounts of no project, `sa:<name>`, with their technical tokens ([Tokens](tokens.md#tokens-of-users-and-service-accounts)); project accounts are their Owners' ([Projects](projects.md#policies-and-service-accounts-of-a-project)) |
 
-Nobody disables or deletes themself. The provider no longer fills a
+Another login for someone who already signs in (a link, or a pending link's address or subject) needs `roles:write`; **User
+changed** names it. Nobody disables or deletes themself. The provider no longer fills a
 group a restore marks **detached** until **Attach to group synchronization again**.
 
 `quader admin` recovers through the database: `break-glass unlock`, `sessions end`, `service-account create`, `user disable`.

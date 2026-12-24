@@ -4,12 +4,17 @@ package identity
 
 import (
 	"context"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/test/integration/idapi"
 )
 
 // The guards between the identity operations and the role bindings: who may
@@ -114,6 +119,98 @@ func TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles(t *testing.T) {
 		rp := s.call(patch, "/api/v1/groups/platform-admins/members", fx.adminToken, map[string]any{"add": []string{"mallory"}})
 		want(t, rp, 200, "")
 	})
+}
+
+// TestR_AUTHZ_011_AnotherLoginOnAnAccountInUseNeedsRolesWrite (Q-AUTHZ-550): once a user has a linked login identity, a caller with
+// identities:write and not roles:write gives it no other way to sign in: no link at a second provider, no subject for a pending link and
+// no other address while a pending link waits to be claimed by it. What is stored already, a first login and a removed pending link stay
+// that caller's; an administrator adds the login, and the event names it.
+func TestR_AUTHZ_011_AnotherLoginOnAnAccountInUseNeedsRolesWrite(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("a", replicaOpts{valkey: vkDead})
+	ctx := context.Background()
+	fx := e.newFixture(a)
+	_, secPAT := e.securityAdministrator(a)
+	auth := idapi.AuthConfig(a.tokenCfg)
+	const corp, open = "https://login.example.com/realms/acme", "https://accounts.google.com"
+	auth.OIDC.Providers["open"] = config.AuthOIDCProvider{DisplayName: "Open", Issuer: open}
+	h := idapi.Handler(t, idapi.Components{
+		Name: a.name, DB: a.db, Changes: a.changes, Stage: a.stage, Manager: a.manager, Tokens: a.tokens, Settings: a.settings,
+		Recorder: a.recorder, Auth: auth, BaseURL: baseURL,
+	})
+	s := &served{replica: a, srv: httptest.NewServer(h)}
+	t.Cleanup(s.srv.Close)
+
+	linked := principal.PendingIdentity{Provider: "corp", Issuer: corp, Subject: "sub-of-the-person"}
+	waiting := principal.PendingIdentity{Provider: "open", Issuer: open, PublicIssuer: true}
+	user := func(name string, ids ...principal.PendingIdentity) principal.User {
+		t.Helper()
+		for i := range ids {
+			if ids[i].Subject != "" {
+				ids[i].Subject += "-" + name
+			}
+		}
+		u, err := a.manager.CreateUser(ctx, admin, principal.NewUser{Name: name, Email: name + "@example.com", EmailVerified: true, Identities: ids})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	link := func(provider string, subject any) map[string]any {
+		return map[string]any{"provider": provider, "subject": subject}
+	}
+	stored := func(id string) string {
+		t.Helper()
+		var got string
+		if err := e.admin.QueryRow(ctx, `SELECT coalesce(u.email, '') || ' ' || coalesce((SELECT string_agg(i.provider_id || '=' || coalesce(i.subject, 'pending'), ',' ORDER BY i.provider_id)
+			FROM user_identity i WHERE i.user_id = u.principal_id), '') FROM app_user u WHERE u.principal_id = $1::uuid`, id).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	for _, c := range []struct {
+		name    string
+		ids     []principal.PendingIdentity
+		body    map[string]any
+		refused bool
+	}{
+		{"second-provider", []principal.PendingIdentity{linked}, map[string]any{"identities": []any{link("open", nil)}}, true},
+		{"second-subject", []principal.PendingIdentity{linked}, map[string]any{"identities": []any{link("open", "sub-of-another")}}, true},
+		{"subject-of-a-pending-link", []principal.PendingIdentity{linked, waiting}, map[string]any{"identities": []any{link("open", "sub-of-another")}}, true},
+		{"address-while-a-link-waits", []principal.PendingIdentity{linked, waiting}, map[string]any{"email": "another@example.com"}, true},
+		{"address-with-the-stored-links", []principal.PendingIdentity{linked, waiting}, map[string]any{"email": "another@example.com", "identities": []any{link("open", nil)}}, true},
+		{"stored-again", []principal.PendingIdentity{linked, waiting}, map[string]any{"email": "stored-again@example.com", "identities": []any{link("corp", "sub-of-the-person-stored-again"), link("open", nil)}}, false},
+		{"address-and-the-pending-link-removed", []principal.PendingIdentity{linked, waiting}, map[string]any{"email": "another@example.com", "identities": []any{}}, false},
+		{"address-without-a-pending-link", []principal.PendingIdentity{linked}, map[string]any{"email": "another@example.com"}, false},
+		{"first-login", nil, map[string]any{"identities": []any{link("open", "sub-of-the-first")}}, false},
+		{"first-pending-link", nil, map[string]any{"identities": []any{link("open", nil)}}, false},
+	} {
+		u := user(c.name, slices.Clone(c.ids)...)
+		before := stored(u.ID)
+		rp := s.call(patch, "/api/v1/users/"+c.name, secPAT, c.body, "If-Match", "*")
+		if !c.refused {
+			want(t, rp, 200, "")
+			continue
+		}
+		wantGuard(t, rp)
+		if d, _ := rp.json(t)["detail"].(string); !strings.Contains(d, "already signs in") {
+			t.Errorf("%s: the refusal does not say what it is about: %s", c.name, d)
+		}
+		if after := stored(u.ID); after != before {
+			t.Errorf("%s: the refused patch changed %q to %q", c.name, before, after)
+		}
+	}
+
+	u := user("by-an-administrator", linked)
+	want(t, s.call(patch, "/api/v1/users/"+u.Name, fx.adminToken, map[string]any{"identities": []any{link("open", "sub-of-the-second")}}, "If-Match", "*"), 200, "")
+	if got := stored(u.ID); got != "by-an-administrator@example.com corp=sub-of-the-person-by-an-administrator,open=sub-of-the-second" {
+		t.Errorf("the administrator's link was not stored: %q", got)
+	}
+	evs := a.rec.named(audit.EventUserUpdated)
+	if d := string(evs[len(evs)-1].Details); !strings.Contains(d, `"identitiesAdded":[{"provider":"open","subject":"sub-of-the-second"}]`) {
+		t.Errorf("the event does not name the login that was added: %s", d)
+	}
 }
 
 // TestR_AUTHZ_022_TheLastAdministratorGoesLikeAnyOther: no identity operation

@@ -1182,7 +1182,8 @@ answers 401 `reauthentication_required`.
 The round trip sends no `prompt` parameter, so an IdP with a live session answers silently. It
 still re-confirms at the IdP that the account is active, so a stolen session cannot mint tokens
 after the user was deactivated there. Forcing a fresh credential entry (`max_age=0`) is
-deferred together with the authentication-strength check (H-18).
+deferred together with the authentication-strength check (H-18). The start is a plain navigation, so any site the user opens can begin it
+(H-18).
 
 Acceptance criteria:
 
@@ -1750,7 +1751,7 @@ API (administrator unless stated; read operations also accept the system scope
 | `GET /api/v1/users/{username}` | — | User record (below) | 200, 404 |
 | `GET /api/v1/users/me` | — | Own record; any authenticated user | 200, 401 |
 | `POST /api/v1/users` | `{"username", "email", "displayName", "external", "identities": [{"provider": "corp", "subject": null}]}`; `external` is `false` when absent (R-AUTH-044) | User with origin `admin`; a `subject` links the identity at once, `null` or none is a pending link (R-AUTH-007) | 201, 400, 409 `already_exists`, 409 `identity_already_linked` (the subject is another user's), 422 `reserved_name` (reserved username, R-AUTH-007), 422 `subject_or_email_required` (a pending link at a public issuer for a user without `email`, Q-AUTH-667) |
-| `PATCH /api/v1/users/{username}` | Any of `displayName`, `email` (the IdP overwrites both at the next login), `identities` (replace the pending links; an entry with a `subject` links that identity at once and so completes the pending link, Q-AUTH-671), `external` (R-AUTH-044); recent authentication (R-API-007) | User | 200, 400, 404, 409 (local administrator), 409 `identity_already_linked` (the subject is another user's, or the user's identity at the provider is linked to another subject), 412, 422 `subject_or_email_required` (the patch leaves a pending link at a public issuer on a user without `email`), 428 |
+| `PATCH /api/v1/users/{username}` | Any of `displayName`, `email` (the IdP overwrites both at the next login), `identities` (replace the pending links; an entry with a `subject` links that identity at once and so completes the pending link, Q-AUTH-671), `external` (R-AUTH-044); recent authentication (R-API-007) | User | 200, 400, 403 (another login for a user who already signs in, without `roles:write`, [Q-AUTHZ-550](authorization.md#q-authz-550--another-login-on-an-account-in-use-needs-roleswrite)), 404, 409 (local administrator), 409 `identity_already_linked` (the subject is another user's, or the user's identity at the provider is linked to another subject), 412, 422 `subject_or_email_required` (the patch leaves a pending link at a public issuer on a user without `email`), 428 |
 | `POST /api/v1/users/{username}/disable` | `{"reason": "…", "revokeTokens": true}` | — | 204, 404, 409 (local administrator) |
 | `POST /api/v1/users/{username}/enable` | — (recent authentication, R-API-007) | — | 204, 401, 404, 409 (local administrator) |
 | `DELETE /api/v1/users/{username}` | — | — | 204, 404, 409 (local administrator) |
@@ -1781,6 +1782,7 @@ API (administrator unless stated; read operations also accept the system scope
   linked identity is never removed. The removed providers are part of the journal entry of `user.updated` (R-AUTH-041), so a
   restore to a point before the removal does not let the provider's account of that name take the user over through the link
   again ([Q-AUTH-205](#q-auth-205--userupdated-carries-the-pending-identity-links-it-removed-and-the-replay-removes-them)).
+  The identities a patch adds stand in the event's `identitiesAdded`, with the subject when one was given.
 
 Acceptance criteria:
 
@@ -8020,7 +8022,8 @@ deleted and created again to be linked.
 a subject replaces the user's pending link of that provider with the linked identity; the same subject again changes nothing; a subject
 that is another user's, or a provider at which the user is linked to another subject, answers `409 identity_already_linked`. The
 replaced pending link is named in `pendingLinksRemoved` of `user.updated` (Q-AUTH-205), so a replay after a restore removes the link
-the administrator narrowed to one subject rather than bringing back the claim by address.
+the administrator narrowed to one subject rather than bringing back the claim by address. On a user who has a linked identity
+already, the subject needs `roles:write` ([Q-AUTHZ-550](authorization.md#q-authz-550--another-login-on-an-account-in-use-needs-roleswrite)).
 **Rationale:** the stranger learns nothing that changes what they can do: the link still needs the mailbox or the subject.
 **Applied in the spec:** R-AUTH-007 (first login, acceptance criteria), R-AUTH-016 (the `PATCH` row), Q-AUTH-21's refusals. Code:
 `claimPendingLink` in [pending.go](../../internal/auth/principal/pending.go), `patchIdentity` in
@@ -8598,6 +8601,12 @@ Quader accepts any successful IdP authentication. It neither requests nor valida
 `amr`, and it does not force fresh credential entry. Whether a user passed MFA is entirely the
 IdP's policy. An IdP that allows password-only login for the Quader client therefore yields
 password-only access to Quader, including token minting.
+
+Any site a signed-in user opens can also start a sign-in or a re-authentication, which is a plain navigation. Where the IdP answers
+silently, the user's own browser gets a new session with a new sign-in time, and the old one ends, its connected CI accounts with it.
+The site gains no request of its own: the guarded writes keep their CSRF check (R-AUTH-012). A check of the origin on
+`purpose=reauth` alone would close nothing, since a plain start ends in a new session as well, and a refusal of every start from
+another site would break the tile of an IdP's portal that links to it (SR-256, decided by the development agent on 2026-12-24).
 
 *Not built, decided on 2026-12-02 by the development agent (decision #24):* the IdP decides the authentication strength of its Quader
 client, as every enterprise IdP can, and a requirement of `acr` per provider would be a setting nobody asked for. The manual's provider

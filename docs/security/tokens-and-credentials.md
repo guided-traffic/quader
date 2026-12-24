@@ -183,7 +183,8 @@ the declarations are in `api/openapi.yaml` (Q-AUTH-43).
   of a token created through the API.
 - **No impersonation.** A PAT is created for the caller (an `owner` naming anyone else is `403 forbidden`, administrators included), and
   another user's PAT is never rotated, only revoked. A service-account token is created by an administrator, or by a token of that account
-  under the derivation rule; the answer for anyone else is the same `403` whether the account exists or not.
+  under the derivation rule; the answer for anyone else is the same `403` whether the account exists or not. Nor does `identities:write`
+  reach a person's account by a second login: on an account in use that needs `roles:write` ([permissions.md](permissions.md), Q-AUTHZ-550).
 - **A session that mints a credential or widens rights proves a recent sign-in.** Creating a PAT or SAT, rotating through a session,
   changing the authentication settings, and every write that hands a principal more declare `x-quader-recent-auth: true`: a role
   binding, a group's members or a user's groups (a group may carry a role or a project membership), a change of a user (pending links,

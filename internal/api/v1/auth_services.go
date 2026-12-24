@@ -112,7 +112,8 @@ func (s *Server) identityReady(w http.ResponseWriter, r *http.Request) bool {
 
 // caller is who acts and from where, for the audit events of a domain call. Its
 // RoleHolders asks the decision point for roles:write only when the domain finds
-// that the principal it changes holds a system role (R-AUTHZ-011, Q-AUTHZ-69),
+// that the principal it changes holds a system role (R-AUTHZ-011, Q-AUTHZ-69), and NewLogins only when the change gives a user who
+// already signs in another login (Q-AUTHZ-550),
 // so a refusal is decided, and audited, only where it applies; a token's scope
 // is its ceiling as for any other permission. A CI token never changes such a principal, whatever it holds (authorization.md
 // Q-AUTHZ-446): a provisioning pipeline that could add a member to a group bound to admin would make anyone an administrator.
@@ -129,6 +130,18 @@ func (s *Server) caller(r *http.Request) principal.Caller {
 				return errs.E(errs.Forbidden, errs.CodeForbidden, "The permission roles:write is required.")
 			}
 			return s.o.Access.Require(ctx, string(authz.RolesWrite))
+		},
+		// No case for a CI token: updateUser, the one operation that asks, admits none (Q-AUTHZ-448).
+		NewLogins: func(ctx context.Context) error {
+			err := errs.E(errs.Forbidden, errs.CodeForbidden, "The account already signs in: another login for it needs the permission roles:write.")
+			if s.o.Access == nil {
+				return err
+			}
+			refused := s.o.Access.Require(ctx, string(authz.RolesWrite))
+			if e, ok := errs.As(refused); ok && e.Code == errs.CodeForbidden {
+				return err
+			}
+			return refused
 		},
 	}
 }

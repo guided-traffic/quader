@@ -1517,6 +1517,9 @@ The `auditor` role is MVP (owner, [Q-AUTHZ-172](#q-authz-172--the-auditor-reads-
     holder of `admin` without a binding, and nobody changes it through these operations
     ([Q-AUTHZ-465](#q-authz-465--the-role-holder-guard-counts-the-local-administrator),
     [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-014);
+  - a user who has a linked login identity, whatever it holds, is given another way to sign in only with `roles:write`: an identity at
+    another provider, a subject for a pending link, or another e-mail address while a pending link waits. A new user's first login
+    stays with `identities:write` ([Q-AUTHZ-550](#q-authz-550--another-login-on-an-account-in-use-needs-roleswrite));
   - a token exercises `roles:write` only when its scope holds it (R-AUTHZ-013), so a token of an
     administrator scoped to `identities:write` is refused the same way.
 - `security-admin` also triages vulnerability findings (`vulnerabilities:triage`,
@@ -9315,6 +9318,37 @@ Check 15 left out the routes declared `Wiki`, so nothing showed it.
 **Choice:** (b). The icon and the license stay artifacts metadata. **Applied in the spec:** R-AUTHZ-034, R-AUTHZ-035 rule 5;
 [architecture.md](architecture.md) R-ARCH-010 check 15; [formats/nuget.md](formats/nuget.md) R-NUGET-024;
 [formats/ansible.md](formats/ansible.md) R-ANS-037.
+
+### Q-AUTHZ-550 · Another login on an account in use needs roles:write
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-IDLINK-1) — selected from the options below; it stands until the
+owner objects. It extends [Q-AUTHZ-69](#q-authz-69--what-identitieswrite-may-change-on-a-principal-that-holds-a-system-role). Built:
+`guardNewLogin` of [guards.go](../../internal/auth/principal/guards.go), `Caller.NewLogins` set in
+[auth_services.go](../../internal/api/v1/auth_services.go). Test: `TestR_AUTHZ_011_AnotherLoginOnAnAccountInUseNeedsRolesWrite`
+(integration, area `identity`).
+
+Context: Q-AUTHZ-69 protects the holders of a system role. Everybody else, a project's Owner for example, could be given a second login
+identity by a holder of `identities:write` who then signed in as that person (SR-254). The same went for the subject of a pending link,
+and for the e-mail address a pending link at a public issuer is claimed by.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Once a user has a linked identity, another way to sign in needs `roles:write` (chosen) | One rule at the act that does the harm, whatever the user holds | An administrator moves people to a second provider, not a security administrator |
+| (b) Extend the role-holder guard to project roles, package owners, `manage` entries and CI delegations | Protects each of these holders | A security administrator could no longer correct or disable most users, and the next kind of right escapes the list |
+| (c) Document it and name the subject in the event | No refusal | `identities:write` stays an impersonation |
+
+| A patch of a user with a linked identity | Asks for `roles:write` |
+|---|---|
+| names a provider at which the user has no identity, with or without a subject | yes |
+| gives the subject of a pending link | yes |
+| changes the address to another one while a pending link remains | yes |
+| repeats what is stored, removes a pending link, changes the display name, `external`, or the address with no pending link | no |
+
+**Choice:** (a). The check runs in the transaction of the change; the refusal is a `403` that names `roles:write`. SCIM and
+`quader admin` are not asked, as in Q-AUTHZ-69, and no CI token reaches the operation (Q-AUTHZ-448). `user.updated` names each identity
+the change added in `identitiesAdded`: the provider, and the subject when one was given. A user who never signed in stays with whoever
+manages identities ([H-2881](../security/login-and-sessions.md#h-2881--at-a-private-issuer-whoever-the-provider-gives-the-name-claims-the-pending-account)).
+**Applied in the spec:** R-AUTHZ-011; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016, Q-AUTH-671.
 
 ## What this does not cover
 

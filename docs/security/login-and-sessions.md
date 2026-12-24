@@ -299,7 +299,8 @@ The gaps of the spec pages whose mechanism this page describes:
 
 - [H-16](../spec/identity-and-authentication.md#h-16--idp-side-deactivation-without-scim): a deactivation at the identity provider does not reach Quader without SCIM, or for a user SCIM does not provision; open sessions run until their timeout.
 - [H-17](../spec/identity-and-authentication.md#h-17--without-a-declared-security-key-the-local-administrator-signs-in-with-the-password-alone): without a declared security key the local administrator signs in with the password alone. Since R-AUTH-048 the gap is narrowed to installations that declare no key.
-- [H-18](../spec/identity-and-authentication.md#h-18--authentication-strength-at-the-idp-is-not-checked): the authentication strength at the IdP is not checked.
+- [H-18](../spec/identity-and-authentication.md#h-18--authentication-strength-at-the-idp-is-not-checked): the authentication strength at the IdP is not checked, and any
+  site can start a sign-in or a re-authentication that the IdP answers silently in the user's own browser.
 
 ### H-91 · Provisioning and the session commit in two transactions
 
@@ -439,3 +440,9 @@ makes it real: a provider marked private whose users choose or change their name
 the provider, or a provider administrator who renames an account. Q-AUTH-667 keeps the name here on purpose: Entra ID and other private
 providers send no `email_verified`, so a verified-address rule would stop their pending links. An administrator who knows the subject
 closes it for one user by giving it at the creation or by a patch of the pending user (Q-AUTH-671).
+
+Whoever holds `identities:write` decides in the same way who the first login of such a user is, also of one who is already an Owner of a
+project: the guard of Q-AUTHZ-550 begins with the first linked identity
+([permissions.md](permissions.md)). Live wherever a security administrator or a token with `identities:write` alone exists and people get
+their rights before their first sign-in. `user.updated` names the identity that was added. What closes it for one user: the subject given
+at the creation.

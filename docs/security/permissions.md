@@ -356,6 +356,13 @@ is administrator without a binding, is changed by no caller at all
 ([login-and-sessions.md](login-and-sessions.md#the-local-administrator-and-the-login-providers)). Ending sessions and
 revoking tokens stay with `identities:write` and `tokens:revoke`; they only take access away.
 
+A user who already signs in is given another login only by a caller that may bind roles, whatever the user holds
+([Q-AUTHZ-550](../spec/authorization.md#q-authz-550--another-login-on-an-account-in-use-needs-roleswrite)). `guardNewLogin` asks for `roles:write` when a change adds an
+identity at another provider, gives the subject of a pending link, or changes the e-mail address while a pending link waits; without it,
+`identities:write` would sign its holder in as any project's Owner (`TestR_AUTHZ_011_AnotherLoginOnAnAccountInUseNeedsRolesWrite`). The
+first login of a new user stays with `identities:write`
+([H-2881](login-and-sessions.md#h-2881--at-a-private-issuer-whoever-the-provider-gives-the-name-claims-the-pending-account)).
+
 No change is refused because it ends the role `admin` for its last holder ([Q-AUTHZ-360](../spec/authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)): unbinding
 it through the API or the values file, disabling or deleting a holder, the dormancy task's disable, deleting its group, removing it
 from the group and the identity provider's group sync all succeed whether an administrator is left or not

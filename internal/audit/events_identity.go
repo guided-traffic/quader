@@ -94,7 +94,9 @@ func init() {
 	ident(EventUserCreated, NoJournal, `{"type":"object","properties":{`+userSource+`,"provider":{"type":"string"}}}`)
 	// Every update carries the providers whose pending identity link it removed, an empty list when it removed none: a
 	// type that cannot be written without its entry cannot drop a narrowing by a bug (Q-AUTH-205).
-	ident(EventUserUpdated, JournalRevocation, `{"type":"object","properties":{`+userSource+`,"fields":`+eventSchemaNames+`}}`)
+	// identitiesAdded names each login an administrator's change added: the provider, and the subject when one was given (Q-AUTHZ-550).
+	ident(EventUserUpdated, JournalRevocation, `{"type":"object","properties":{`+userSource+`,"fields":`+eventSchemaNames+`,`+
+		`"identitiesAdded":{"type":"array","maxItems":100,"items":{"type":"object","required":["provider"],"properties":{"provider":{"type":"string"},"subject":{"type":"string"}}}}}}`)
 	ident(EventUserRenamed, NoJournal, `{"type":"object","properties":{`+userSource+`,"from":{"type":"string"},"to":{"type":"string"}}}`)
 	ident(EventUserRenameConflict, NoJournal, `{"type":"object","properties":{`+userSource+`,"wanted":{"type":"string"}}}`)
 	ident(EventUserDisabled, JournalRevocation, `{"type":"object","properties":{`+userSource+`,`+

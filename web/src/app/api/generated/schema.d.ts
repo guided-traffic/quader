@@ -1644,6 +1644,9 @@ export interface paths {
          *     managed_by_scim` to a change of `displayName`, `email` or `identities`: the identity provider owns them (R-AUTH-039).
          *     A patch that leaves a pending link at a provider with a public issuer on a user without `email` answers `422
          *     subject_or_email_required` (Q-AUTH-667).
+         *     On a user who has a linked identity, another way to sign in needs `roles:write` and answers `403 forbidden` without it
+         *     (Q-AUTHZ-550): an identity at another provider, the `subject` of a pending link, or another `email` while a pending link
+         *     remains. A patch that repeats what is stored needs nothing more.
          */
         patch: operations["updateUser"];
         trace?: never;

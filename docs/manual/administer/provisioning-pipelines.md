@@ -109,7 +109,7 @@ its single call with the same permission and audit event. At most `repositories.
 | | With **All configuration** | With **Only these projects** |
 |---|---|---|
 | Creates and changes | Projects, repositories, members, groups, service accounts, policies, CI mappings, limits, endpoints, webhooks, settings | The same inside the projects it names; creates only a project whose key matches |
-| Never | Reads or writes artifacts beyond what it also reads, issues a token or a link, binds a role, writes a CI issuer or a provisioning choice, changes the security settings, reads the audit, runs maintenance | The same, and nothing outside its projects |
+| Never | Reads or writes artifacts beyond what it also reads, issues a token or a link, creates or changes a person's account or its logins, binds a role, writes a CI issuer or a provisioning choice, changes the security settings, reads the audit, runs maintenance | The same, and nothing outside its projects |
 
 Every audit event the token causes names the job: the issuer, the repository, the ref, the environment, the pipeline and job IDs.
 
