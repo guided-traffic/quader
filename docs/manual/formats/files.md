@@ -141,7 +141,7 @@ The link's random part is the secret, so it also works for a private repository,
 | **Paused** | The person who made it can no longer upload there: it opens nothing until they can again |
 | Found one somewhere | Hand it in at `POST /api/v1/tokens/revoke`, as a leaked token: it is revoked, no sign-in needed |
 
-- A link has no expiry; whoever holds it can pass it on. Revoke it when it should end.
+- A link has no expiry and can be passed on: revoke it to end it.
 - A link works only while the person who made it may upload to the file. Removed from the project or disabled, their links pause.
 - Replacing the file keeps its links: they serve the new bytes.
 
@@ -149,6 +149,6 @@ The link's random part is the secret, so it also works for a private repository,
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-A generic local repository has **Unlisted** and the advanced **Module layout**: with **Maven 2 layout**, a
+A local repository has **Unlisted** and the advanced **Module layout**: with **Maven 2 layout**, a
 [cleanup rule](../administer/cleanup-rules.md) keeps each module's newest versions, and `…/generic/latest-version?module=org.acme:app`
-answers its latest. A remote has **Reach private addresses** ([Generic remote and virtual repositories](files-remote-and-virtual.md#a-remote-of-an-http-server)); every repository's settings are on [Managing repositories](../administer/repositories.md). Behind exposure rules, uploads and deletes answer `403 endpoint_read_only`: upload through the installation's main address.
+answers its latest, or `404` when 100 folder listings show none. A remote has **Reach private addresses** ([Generic remote and virtual repositories](files-remote-and-virtual.md#a-remote-of-an-http-server)); the other settings: [Managing repositories](../administer/repositories.md). Behind exposure rules, uploads and deletes answer `403 endpoint_read_only`: use the main address.

@@ -20204,10 +20204,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-44 questions on [spec/formats/generic.md](spec/formats/generic.md).
+45 questions on [spec/formats/generic.md](spec/formats/generic.md).
 
 <details>
-<summary>Q-GENERIC: 44 questions</summary>
+<summary>Q-GENERIC: 45 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20255,6 +20255,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-49](spec/formats/generic.md#q-generic-49--the-latest-version-lookup-is-a-format-operation-that-reads-the-modules-folders-as-files-lists-them) | The latest-version lookup is a format operation that reads the module's folders as `/files/` lists them | Decided by the development agent on 2026-12-14 | (a) `GET …/generic/latest-version?module=` lists the module's version folders through the files service, tries them highest first and answers the first with a file of the module the caller may read | [ADR-523](#adr-523--a-format-without-package-names-reads-modules-by-a-layout-its-repositorys-setting-names) |
 | [Q-GENERIC-50](spec/formats/generic.md#q-generic-50--a-stated-digest-is-read-by-the-question-of-the-name-and-answered-by-a-head-alone) | A stated digest is read by the question of the name and answered by a `HEAD` alone | Decided by the development agent on 2026-12-14 | (a), answered as `Repr-Digest`, the one form Quader answers for a stored file, and never checked against the fill. | — |
 | [Q-GENERIC-51](spec/formats/generic.md#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest) | The question of a name follows the redirect to another host for the digest | Decided by the development agent on 2026-12-15 (the sweep plan, H-3600) | (a) The engine follows the redirect once more, as the `GET` would, with no credential, and hands the format that answer | — |
+| [Q-GENERIC-52](spec/formats/generic.md#q-generic-52--a-latest-version-lookup-makes-at-most-100-listings) | A latest-version lookup makes at most 100 listings | Decided by the development agent on 2026-12-24 (package SRL-SLOWREADS-1) | (a) One budget of 100 listings, pages of 1,000 entries, for the whole lookup: the pages of the version folders and of the folders it tries | — |
 
 </details>
 

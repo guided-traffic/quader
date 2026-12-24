@@ -29362,9 +29362,11 @@ paths:
         The latest version of a module in a generic local repository whose `generic.moduleLayout` names a layout (formats/generic.md
         R-GENERIC-012): the highest release by the layout's order of versions (Maven Resolver's for `maven`), else the highest
         pre-release, among the version folders that hold at least one file of the module the caller may read, as `/files/` would
-        serve it. A script fetches the module's file from `folder` below the repository's file URL. Needs `read` on the repository; a
-        module without such a version answers `404`, a `module` the layout does not read `400`. A repository of another format or
-        class, or one whose `generic.moduleLayout` is `none`, answers `422 not_applicable`.
+        serve it. A script fetches the module's file from `folder` below the repository's file URL. One lookup makes at most 100
+        listings of up to 1,000 entries, the version folders and the files of the folders it tries together (Q-GENERIC-52). Needs
+        `read` on the repository; a module without such a version answers `404`, and so does a lookup that found none within its
+        listings, whose `detail` says so. A `module` the layout does not read answers `422 validation_failed`. A repository of
+        another format or class, or one whose `generic.moduleLayout` is `none`, answers `422 not_applicable`.
       x-quader-permission:
         action: read
         repository: path.repoKey

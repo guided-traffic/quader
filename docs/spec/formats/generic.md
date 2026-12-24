@@ -1142,7 +1142,10 @@ nothing about storage or resolution.
   takes files alone; a repository whose setting went back to `none` is noted `skipped` by its rules that name versions.
 - **Latest-version lookup.** `GET /api/v1/projects/{p}/repositories/{r}/generic/latest-version?module=<groupId>:<artifactId>` answers
   the highest release, else the highest pre-release, among the module's version folders that hold a file of that module and version the
-  caller may read through `/files/` (Q-GENERIC-49). A script fetches its file from `folder`.
+  caller may read through `/files/` (Q-GENERIC-49). A script fetches its file from `folder`. One lookup makes at most 100 listings of
+  up to 1,000 entries, the pages of the version folders and of the folders it tries together; when they are spent it answers
+  `404 not_found` with a sentence that says so
+  ([Q-GENERIC-52](#q-generic-52--a-latest-version-lookup-makes-at-most-100-listings)).
 
 ```mermaid
 flowchart LR
@@ -1160,6 +1163,8 @@ Acceptance criteria:
 - A rule decides over a module's versions as over a package's and selects every file of a selected version, none outside the layout
   (`TestR_GENERIC_012_AModuleLayoutGivesFilesTheVersionsOfTheirModules`); keep the newest N is refused on a repository with `none` and in
   an instance-wide rule (`TestR_STOR_037_ARuleIsValidatedInItsScope`).
+- 5,000 version folders without a file of the module, and 150 pages of version folders, each end at 100 listings with the `404` that says
+  so; a file in the second newest folder is found with three (`TestR_GENERIC_012_ALookupMakesAtMostAHundredListings`, unit).
 - Through the stack, in a repository with `maven`: the lookup answers `1.10` above `1.9` and a snapshot to a reader, `404` for an
   unknown module, `422` for a string that names none and `422 not_applicable` on a repository with `none`; a deleting rule
   `keepNewest: 2` leaves the newest two versions of `org.acme:app`, the one version of `org.acme:lib`, a `maven-metadata.xml` and a file
@@ -1977,7 +1982,7 @@ repository keeps no rows of modules or versions [V].
 
 | Option | For | Against |
 |---|---|---|
-| (a) `GET …/generic/latest-version?module=` lists the module's version folders through the files service, tries them highest first and answers the first with a file of the module the caller may read (chosen) | No new table; the caller's reads and the repository's patterns decide exactly as at `/files/`; usually two listings of one level | A module with many empty or unreadable version folders costs a listing each |
+| (a) `GET …/generic/latest-version?module=` lists the module's version folders through the files service, tries them highest first and answers the first with a file of the module the caller may read (chosen) | No new table; the caller's reads and the repository's patterns decide exactly as at `/files/`; usually two listings of one level | A module with many empty or unreadable version folders costs a listing each, since 2026-12-24 at most 100 in all (Q-GENERIC-52) |
 | (b) Module and version rows written at every deploy | One query | A write path, a migration and a reindex for a setting that can change after the files are stored |
 | (c) A token in the `/files/` path that resolves to the latest version | A script needs one request | A path that is no file breaks R-GENERIC-002's free-form paths and the checksum files beside it |
 
@@ -2023,6 +2028,26 @@ that redirect already (R-REPO-039) [V].
 them: it reads a statement Quader never trusts (Q-GENERIC-50 (d)), and a signed address needs none. It is a hop of the question's
 exchange, not a fetch: it neither fails the question nor moves the circuit. **Applied in the spec:** R-GENERIC-013, R-GENERIC-021,
 [architecture.md](../architecture.md) R-ARCH-008 (`RedirectNamer`).
+
+### Q-GENERIC-52 · A latest-version lookup makes at most 100 listings
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRL-SLOWREADS-1) — selected from the options below; it stands until
+the owner objects. Built: `lister` of [generic_latest.go](../../../internal/api/v1/generic_latest.go). Test:
+`TestR_GENERIC_012_ALookupMakesAtMostAHundredListings`.
+
+Context: the lookup of Q-GENERIC-49 read every page of a module's version folders and then listed each folder until one held a file of the
+module. A deployer could prepare thousands of folders without one, and every lookup of any reader then listed until
+`api.handler_timeout` [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) One budget of 100 listings, pages of 1,000 entries, for the whole lookup: the pages of the version folders and of the folders it tries (chosen) | One counter bounds the request, the paging of the names included; no table, no setting; a module of thousands of versions with the file in the newest needs a dozen | A module whose newest folders hold no file of it answers `404` although an older version exists; the answer says why |
+| (b) Only the 100 newest folders are tried | The same for the folders tried | Paging the names still grows with their number |
+| (c) A row per module's latest version, kept at every deploy | One query | Declined in Q-GENERIC-49 (b); a row cannot follow the caller's reads |
+| (d) Document the cost | No code | The bound is a few lines |
+
+**Choice:** (a). The spent budget is `404 not_found` with its own sentence, no new code. A listing that meets entries the caller may not
+read reads up to 100,000 rows for its page, as every listing does. **Applied in the spec:** R-GENERIC-012, Q-GENERIC-49.
 
 ## What this does not cover
 
