@@ -1,6 +1,7 @@
 package helm
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -156,7 +157,8 @@ func provAbsent(ctx context.Context, rq *formats.Request, p string, row rows.Ver
 	return nil
 }
 
-// readProvUpload spools the provenance file of POST api/prov: the part prov of a multipart form, or the whole body.
+// readProvUpload spools the provenance file of POST api/prov: the part prov of a multipart form, held to the upload limit as readUpload's
+// is, or the whole body.
 func readProvUpload(ctx context.Context, rq *formats.Request) (formats.Spooled, error) {
 	mt, params, err := mime.ParseMediaType(rq.Header.Get("Content-Type"))
 	if err != nil || mt != "multipart/form-data" {
@@ -165,7 +167,11 @@ func readProvUpload(ctx context.Context, rq *formats.Request) (formats.Spooled, 
 	if params["boundary"] == "" {
 		return nil, malformed("A multipart/form-data upload names its boundary, as the push plugin and curl -F send it.")
 	}
-	pre := &limited{r: rq.Body, left: maxPreamble}
+	body, err := rq.Host.Ingest().Bound(ctx, rq, rq.Body, rq.ContentLength)
+	if err != nil {
+		return nil, err
+	}
+	pre := &limited{r: body, left: maxPreamble}
 	mr := multipart.NewReader(pre, params["boundary"])
 	var sp formats.Spooled
 	rest := int64(maxFormBytes)
@@ -175,7 +181,7 @@ func readProvUpload(ctx context.Context, rq *formats.Request) (formats.Spooled, 
 			break
 		}
 		if err != nil {
-			return nil, readError(ctx, err)
+			return nil, readError(ctx, cmp.Or(pre.failed, err))
 		}
 		pre.left = -1
 		if part.FormName() == fieldProv {

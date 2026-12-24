@@ -384,11 +384,13 @@ cm-push` or with `curl`, both against ChartMuseum's API, which Quader serves for
 
 - **`POST <repo>api/charts`** with `multipart/form-data`, the archive in the field `chart` and optionally its provenance file in the field
   `prov`; or the archive as the whole body (`curl --data-binary @<archive>`). A chunked body is read as any other.
+- **A form is held to the upload limit as a whole** (R-STOR-004), here and at `api/prov`: `413` before a byte for a longer declared length,
+  else where it crosses the limit ([Q-HELM-110](#q-helm-110--an-uploads-form-is-held-to-the-upload-limit-as-a-whole)).
 - **`POST <repo>api/prov`** with the field `prov` or the whole body: a provenance file for a version the repository holds, by
   who may publish the chart (R-AUTHZ-018, asked again in the commit).
 - **Checks**, before anything is stored: the caller's `deploy` on the chart's archive path (R-AUTHZ-005, the claims of R-REPO-023); the
   archive by R-HELM-005; the version once (R-HELM-010); a provenance file by R-HELM-023.
-- **Answers**: `201` with `{"saved": true}`; `409`, `400` and `403` with `{"error": "<detail>"}`. `?force` changes nothing (R-HELM-010).
+- **Answers**: `201` with `{"saved": true}`; `409`, `413`, `400` and `403` with `{"error": "<detail>"}`. `?force` changes nothing (R-HELM-010).
 - The push plugin finds `api/charts` through `serverInfo.contextPath` of the index (Q-HELM-8): with the repository's own path it posts to
   `<repo>api/charts`.
 
@@ -1743,6 +1745,24 @@ because the answer names the path the archive belongs at; so has `POST api/chart
 as before, the ownership included.
 
 **Applied in the spec:** R-HELM-011.
+
+### Q-HELM-110 · An upload's form is held to the upload limit as a whole
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-FORMS-1, SR-137) — selected from the options below; it stands
+until the owner objects. **Built:** `readUpload` and `readError` of [upload.go](../../../internal/formats/helm/upload.go), `readProvUpload` of
+[upload_prov.go](../../../internal/formats/helm/upload_prov.go). Test:
+`TestR_HELM_009_AFormIsReadNoFurtherThanAnUploadMayBeLong` (unit). R-HELM-009, R-STOR-004.
+
+Context: the upload limit held each file of the form, and 1 MiB held the bodies of all other parts. Part headers counted toward neither, so a
+form of empty parts was read without an end.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The form is read through the bound an upload has (`Ingestor.Bound`), as Pub and RubyGems read theirs (chosen)** | A rule the formats have already; holds whatever the form is made of | An archive of exactly the limit is refused in a form, whose frame counts too |
+| (b) One form reader for every format, with a budget for everything beside the files | An archive of exactly the limit passes | A change of four formats that closes nothing more |
+| (c) Write it down as a gap | No code | The bound is a few lines |
+
+**Choice:** (a). Empty parts up to the limit cost less than the archive the same request may send.
 
 ## What this does not cover
 

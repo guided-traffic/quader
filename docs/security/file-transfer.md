@@ -103,6 +103,11 @@ the package ownership of R-AUTHZ-018 is asked for each package under its row loc
 
 ## The order of the checks on a write
 
+The multipart forms of Helm, Pub, RubyGems and Ansible are bounded as a whole besides the limit of their file, so a form of empty or
+repeated parts ends too: at the upload limit, for Ansible at twice its archive limit and 1 MiB because its client sends the archive as
+base64 ([Q-HELM-110](../spec/formats/helm.md#q-helm-110--an-uploads-form-is-held-to-the-upload-limit-as-a-whole),
+[Q-ANS-251](../spec/formats/ansible.md#q-ans-251--the-multipart-body-of-a-publish-ends-at-twice-the-archive-limit-and-1-mib)).
+
 A `PUT` is checked in this order, and each step refuses before the next one costs anything:
 
 1. the path (400), then `deploy` on it, before the body is read: a refused request sends no `100 Continue` and reads nothing;

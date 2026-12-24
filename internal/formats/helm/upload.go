@@ -2,6 +2,7 @@ package helm
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -158,7 +159,8 @@ type uploadForm struct {
 	prov     formats.Spooled
 }
 
-// readUpload spools the files of an upload: the parts chart and prov of a multipart form, or the archive as the whole body.
+// readUpload spools the files of an upload: the parts chart and prov of a multipart form, or the archive as the whole body. The form as a
+// whole is held to the upload limit, whatever its parts are: 413 before a byte for a longer declared length, else where it crosses it.
 func readUpload(ctx context.Context, rq *formats.Request) (uploadForm, error) {
 	mt, params, err := mime.ParseMediaType(rq.Header.Get("Content-Type"))
 	if err != nil || mt != "multipart/form-data" {
@@ -171,7 +173,11 @@ func readUpload(ctx context.Context, rq *formats.Request) (uploadForm, error) {
 	if params["boundary"] == "" {
 		return uploadForm{}, malformed("A multipart/form-data upload names its boundary, as the push plugin and curl -F send it.")
 	}
-	pre := &limited{r: rq.Body, left: maxPreamble}
+	body, err := rq.Host.Ingest().Bound(ctx, rq, rq.Body, rq.ContentLength)
+	if err != nil {
+		return uploadForm{}, err
+	}
+	pre := &limited{r: body, left: maxPreamble}
 	mr := multipart.NewReader(pre, params["boundary"])
 	var form uploadForm
 	rest := int64(maxFormBytes)
@@ -181,7 +187,7 @@ func readUpload(ctx context.Context, rq *formats.Request) (uploadForm, error) {
 			break
 		}
 		if err != nil {
-			return uploadForm{}, readError(ctx, err)
+			return uploadForm{}, readError(ctx, cmp.Or(pre.failed, err))
 		}
 		// The part's own reads go through the parser, whose buffer has read ahead of the limit already; the limit applies to the
 		// preamble alone.
@@ -454,10 +460,14 @@ func invalidChart(detail string) error { return errs.E(errs.Invalid, errs.CodeIn
 
 func malformed(detail string) error { return errs.E(errs.Invalid, errs.CodeInvalid, detail) }
 
-// readError classifies a failed read of the form: a cancelled request is a failure to retry, anything else a malformed body.
+// readError classifies a failed read of the form: a cancelled request is a failure to retry, the upload limit's refusal stays what it is,
+// anything else is a malformed body.
 func readError(ctx context.Context, err error) error {
 	if cerr := ctx.Err(); cerr != nil {
 		return ioError(cerr)
+	}
+	if _, ok := errs.As(err); ok {
+		return err
 	}
 	return malformed("The multipart body of the upload is malformed: " + err.Error() + ".")
 }
@@ -477,6 +487,9 @@ func ioError(err error) error {
 type limited struct {
 	r    io.Reader
 	left int64
+	// failed is what the reads below ended with, unless that is the end of the body: the parser drops it where it falls into a part's
+	// header and calls the header malformed.
+	failed error
 }
 
 func (l *limited) Read(p []byte) (int, error) {
@@ -489,6 +502,9 @@ func (l *limited) Read(p []byte) (int, error) {
 		}
 	}
 	n, err := l.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		l.failed = err
+	}
 	if l.left >= 0 {
 		l.left -= int64(n)
 	}

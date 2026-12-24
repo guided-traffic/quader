@@ -394,7 +394,9 @@ query parameter `sha256`) for a scripted publish with `curl --data-binary`, with
    inspected**: a mismatch is 400 `sha256_mismatch` and nothing is stored. Without the part the upload is accepted (a plain `PUT`
    has none). ansible-core sends the `file` part base64-encoded with `Content-Transfer-Encoding: base64`, in lines of 76 characters
    ([Q-ANS-53](#q-ans-53--a-file-part-with-content-transfer-encoding-base64-is-decoded-while-it-is-spooled)), so the handler decodes such a part while it spools it; the digest, the size limits and the stored archive are those of the decoded
-   bytes. A part without the header is the raw archive (curl, the documentation).
+   bytes. A part without the header is the raw archive (curl, the documentation). The multipart body as a whole ends at twice
+   `ansible.max_archive_bytes` and 1 MiB (413, before a byte for a longer declared length), `sha256` comes once (400), and the parts
+   Quader does not know hold 1 MiB together (413) ([Q-ANS-251](#q-ans-251--the-multipart-body-of-a-publish-ends-at-twice-the-archive-limit-and-1-mib)).
 2. **Inspection** (R-ANS-010) reads identity and metadata from the archive. An archive that cannot be a collection archive is
    recorded as a **failed import task** (R-ANS-009), not as an HTTP error, so that the client prints Galaxy's own failure text.
 3. **Authorization** of the identity the archive declares (`deploy` on `<ns>.<name>` and the archive path), ownership of the name
@@ -5210,6 +5212,23 @@ or a pin it then kept nothing away.
 | (b) Refuse an upper-case letter in a pattern | Nothing typed is changed | An exact name with capitals is folded without an error, so names and patterns would differ |
 
 **Choice:** (a). The kit takes a pattern as it stands where the format's rule does not know one (npm, whose names keep their case).
+
+### Q-ANS-251 · The multipart body of a publish ends at twice the archive limit and 1 MiB
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-FORMS-1, SR-137) — selected from the options below; it stands
+until the owner objects. **Built:** `maxPublishForm`, `readPublish` and `discard` of
+[publish.go](../../../internal/formats/ansible/publish.go). Test: `TestR_ANS_008_AFormIsReadNoFurtherThanItsArchiveAllows` (unit). R-ANS-008.
+
+Context: the archive's limit counts the decoded bytes of the part `file`. Part headers, repeated parts, the rest of an unknown part and the
+line breaks of a base64 part counted toward nothing, so one request could be read without an end.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A bound of raw bytes over the whole form, twice the archive limit and 1 MiB (chosen)** | Holds whatever the form is made of; base64 in lines is 1.37 times the archive, so no real publish meets it | A second number beside the archive limit, fixed and not a setting |
+| (b) The upload limit over the whole form, as Helm, Pub and RubyGems ([Q-HELM-110](helm.md#q-helm-110--an-uploads-form-is-held-to-the-upload-limit-as-a-whole)) | One rule for every form | A repository limit close to an archive's size would refuse the archive as the client encodes it |
+| (c) One form reader for every format, with a budget for everything beside the file | One loop instead of several | A change of four formats that closes nothing more |
+
+**Choice:** (a). The archive keeps its own limit and its own answer; the bound of the form only ends what is no archive.
 
 ## What this does not cover
 

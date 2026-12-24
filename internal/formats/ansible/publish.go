@@ -1,6 +1,7 @@
 package ansible
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/hex"
@@ -28,6 +29,14 @@ const maxPreamble = 64 << 10
 
 // maxDigestPart bounds the part sha256 of a publish.
 const maxDigestPart = 128
+
+// maxOtherParts bounds what is read of all the parts a publish does not know, together, and is the frame a form may have around its archive.
+const maxOtherParts = 1 << 20
+
+// maxPublishForm is what is read of a multipart body whose archive may hold archiveLimit bytes: twice that, because the client sends the
+// archive as base64 in lines, 1.37 times as long, and the frame. It bounds what the archive's own limit does not count: part headers,
+// parts without an end and the line breaks of a base64 part.
+func maxPublishForm(archiveLimit int64) int64 { return 2*archiveLimit + maxOtherParts }
 
 const archiveMediaType = "application/gzip"
 
@@ -113,7 +122,8 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 // archive) and sha256 (its hex digest), in either order: the client sends sha256 first, the documentation shows file first. Any other
 // body is the archive itself, for a scripted publish with curl, with the digest optionally in the query. declared is the digest the
 // client sent, lower case, or "". A declared digest that is not 64 hexadecimal digits is refused as soon as it is read, before the
-// archive when it comes first, so the mismatch answer only ever echoes hexadecimal digits.
+// archive when it comes first, so the mismatch answer only ever echoes hexadecimal digits. The multipart body as a whole ends at
+// maxPublishForm: 413 before a byte for a longer declared length, else where it crosses it.
 func (f *Format) readPublish(ctx context.Context, rq *formats.Request, rep *replica) (sp formats.Spooled, declared string, err error) {
 	opts := formats.IngestOptions{MediaType: archiveMediaType, MaxSize: int64(rep.cfg.MaxArchiveBytes)}
 	mt, params, perr := mime.ParseMediaType(rq.Header.Get("Content-Type"))
@@ -134,15 +144,20 @@ func (f *Format) readPublish(ctx context.Context, rq *formats.Request, rep *repl
 		return nil, "", invalidRequest("The multipart body of a publish has no boundary.")
 	}
 	opts.Length = -1
-	pre := &limited{r: rq.Body, left: maxPreamble}
+	form := maxPublishForm(opts.MaxSize)
+	if rq.ContentLength > form {
+		return nil, "", errFormTooLarge()
+	}
+	pre := &limited{r: &limited{r: rq.Body, left: form + 1, over: errFormTooLarge}, left: maxPreamble, over: errPreamble}
 	mr := multipart.NewReader(pre, boundary)
+	rest, digests := int64(maxOtherParts), 0
 	for {
 		part, err := mr.NextPart()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			return nil, "", invalidRequest("The multipart body of a publish is malformed.", errs.WithCause(err))
+			return nil, "", formError(cmp.Or(pre.failed, err))
 		}
 		// The part's own reads go through the parser, whose buffer has read ahead of the limit already; the limit applies to the
 		// preamble and the part headers only.
@@ -156,16 +171,15 @@ func (f *Format) readPublish(ctx context.Context, rq *formats.Request, rep *repl
 				return nil, "", ioError(err)
 			}
 		case "sha256":
-			b, err := io.ReadAll(io.LimitReader(part, maxDigestPart+1))
-			if err != nil || len(b) > maxDigestPart {
-				return nil, "", invalidRequest("The part sha256 of the publish is not a hexadecimal digest.")
+			if digests++; digests > 1 {
+				return nil, "", invalidRequest("The publish has the part sha256 twice.")
 			}
-			if declared = strings.ToLower(strings.TrimSpace(string(b))); declared != "" && !isHexDigest(declared) {
-				return nil, "", invalidRequest("The part sha256 of the publish is not 64 hexadecimal digits.")
+			if declared, err = readDigest(part); err != nil {
+				return nil, "", err
 			}
 		default:
-			if _, err := io.Copy(io.Discard, io.LimitReader(part, 1<<16)); err != nil {
-				return nil, "", invalidRequest("The multipart body of a publish is malformed.", errs.WithCause(err))
+			if err := discard(part, &rest); err != nil {
+				return nil, "", formError(err)
 			}
 		}
 	}
@@ -174,6 +188,45 @@ func (f *Format) readPublish(ctx context.Context, rq *formats.Request, rep *repl
 	}
 	return sp, declared, nil
 }
+
+// readDigest reads the part sha256: 64 hexadecimal digits, lower case, or "" for an empty part.
+func readDigest(part io.Reader) (string, error) {
+	b, err := io.ReadAll(io.LimitReader(part, maxDigestPart+1))
+	if err != nil {
+		return "", formError(err)
+	}
+	if len(b) > maxDigestPart {
+		return "", invalidRequest("The part sha256 of the publish is not a hexadecimal digest.")
+	}
+	d := strings.ToLower(strings.TrimSpace(string(b)))
+	if d != "" && !isHexDigest(d) {
+		return "", invalidRequest("The part sha256 of the publish is not 64 hexadecimal digits.")
+	}
+	return d, nil
+}
+
+// discard reads past a part the publish does not know, within what is left of the bound of all of them.
+func discard(part io.Reader, rest *int64) error {
+	n, err := io.Copy(io.Discard, io.LimitReader(part, *rest+1))
+	if *rest -= n; err == nil && *rest < 0 {
+		err = errs.E(errs.TooLarge, errs.CodeTooLarge, "The parts of the publish besides file and sha256 are larger than 1 MiB.")
+	}
+	return err
+}
+
+// formError is the answer of a form that does not read: a refusal of a bound stays what it is, anything else is a malformed body.
+func formError(err error) error {
+	if _, ok := errs.As(err); ok {
+		return err
+	}
+	return invalidRequest("The multipart body of a publish is malformed.", errs.WithCause(err))
+}
+
+func errFormTooLarge() error {
+	return errs.E(errs.TooLarge, errs.CodeTooLarge, "The multipart body of the publish is longer than the largest archive the server accepts can make it.")
+}
+
+func errPreamble() error { return errors.New("the multipart preamble is too long") }
 
 // filePartBody is the bytes of the file part. ansible-core sends the archive base64-encoded with Content-Transfer-Encoding: base64
 // (prepare_multipart of ansible.module_utils.urls, verified with the clients of the e2e set), lines of 76 characters; the multipart
@@ -198,22 +251,29 @@ func invalidRequest(detail string, opts ...errs.Option) error {
 	return errs.E(errs.Invalid, errs.CodeAnsibleInvalidRequest, detail, opts...)
 }
 
-// limited fails a read once left bytes were consumed; a negative left lifts the limit.
+// limited fails a read with over once left bytes were consumed; a negative left lifts the limit.
 type limited struct {
 	r    io.Reader
 	left int64
+	over func() error
+	// failed is what the reads below ended with, unless that is the end of the body: the parser drops it where it falls into a part's
+	// header and calls the header malformed.
+	failed error
 }
 
 func (l *limited) Read(p []byte) (int, error) {
 	if l.left >= 0 {
 		if l.left == 0 {
-			return 0, errors.New("the multipart preamble is too long")
+			return 0, l.over()
 		}
 		if int64(len(p)) > l.left {
 			p = p[:l.left]
 		}
 	}
 	n, err := l.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		l.failed = err
+	}
 	if l.left >= 0 {
 		l.left -= int64(n)
 	}
