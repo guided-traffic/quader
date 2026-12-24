@@ -27,8 +27,8 @@ const connectedAccountsPage = "/ui/user-settings/connected-accounts"
 const revocationBudget = 15 * time.Second
 
 // HandleConnectStart is GET /auth/connect/{provider}/start?return_to=/ui/…: it redirects to the provider's authorization with the
-// flow cookie. A request another site started (Sec-Fetch-Site cross-site or same-site) is refused, so no page elsewhere connects an
-// account for the user.
+// flow cookie. Only a request of Quader's own origin starts a connect (session.SameOrigin, Q-AUTH-702): a link in a mail, another
+// site's page and a client that sends neither Origin nor Sec-Fetch-Site return to the UI with connect=failed.
 func (h *Handler) HandleConnectStart(w http.ResponseWriter, r *http.Request) {
 	provider := r.PathValue("provider")
 	w.Header().Set("Cache-Control", "no-store")
@@ -36,7 +36,7 @@ func (h *Handler) HandleConnectStart(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, outcome(connectedAccountsPage, account.OutcomeFailed, provider), http.StatusFound)
 		return
 	}
-	if site := r.Header.Get("Sec-Fetch-Site"); site == "cross-site" || site == "same-site" {
+	if !session.SameOrigin(r, h.o.Origin(r)) {
 		http.Redirect(w, r, outcome(connectedAccountsPage, account.OutcomeFailed, provider), http.StatusFound)
 		return
 	}

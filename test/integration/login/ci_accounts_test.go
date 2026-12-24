@@ -71,10 +71,12 @@ func ciEnv(t *testing.T, mut ...func(*config.Auth)) (*env, *cistub.Stub) {
 	return e, stub
 }
 
-// connect runs a connect through the browser and returns where it ended.
+// connect runs a connect through the browser, from Quader's own page as a browser marks it, and returns where it ended.
 func (b *browser) connect(provider string) *url.URL {
 	b.t.Helper()
-	resp, body := b.get(b.e.baseURL + "/auth/connect/" + provider + "/start?return_to=/ui/user-settings/connected-accounts")
+	req, _ := http.NewRequest(http.MethodGet, b.e.baseURL+"/auth/connect/"+provider+"/start?return_to=/ui/user-settings/connected-accounts", nil)
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	resp, body := b.do(req)
 	if resp.StatusCode != http.StatusFound {
 		b.t.Fatalf("start: %d %s", resp.StatusCode, body)
 	}

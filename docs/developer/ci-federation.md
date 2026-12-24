@@ -823,7 +823,7 @@ user of `Service.Open` and `Service.Used`.
 | [account/flow.go](../../internal/ci/account/flow.go) | the connect's flow cookie (`__Secure-qdr_ci_flow_…`, path the callback, sealed with "quader ci-account flow v1") |
 | [account/declared.go](../../internal/ci/account/declared.go), [account/clients.go](../../internal/ci/account/clients.go) | `ApplyDeclared` of `quader migrate`; the HTTP client per connection (purpose `ci_provider`) |
 | [secrets/session_seal.go](../../internal/secrets/session_seal.go) | `RegisterSessionBound`, `SessionSealer` (Q-AUTH-613) |
-| [api/login/connect.go](../../internal/api/login/connect.go) | `/auth/connect/{provider}/start|callback`, the revocation after a logout |
+| [api/login/connect.go](../../internal/api/login/connect.go) | `/auth/connect/{provider}/start|callback` (the start only from Quader's own origin, Q-AUTH-702), the revocation after a logout |
 | [api/v1/ci_accounts_api.go](../../internal/api/v1/ci_accounts_api.go) | the seven operations; `accountCaller` refuses every credential but a UI session (`session_required`) |
 | [test/cistub](../../test/cistub/cistub.go) | the provider REST double: OAuth (PKCE and client authentication checked), revocation, `/user`, a call log |
 
@@ -836,6 +836,7 @@ To add a provider kind: a `config.CIProvider*` constant and its defaults (`Effec
 | `TestR_AUTH_047_SessionSealedAccess` ([session_seal_test.go](../../internal/secrets/session_seal_test.go)) | unit | milliseconds, none |
 | `TestR_AUTH_047_ProviderTokensAreScrubbed` ([redact_provider_test.go](../../internal/observability/redact_provider_test.go)) | unit | milliseconds, none |
 | `TestR_AUTH_047_OnlyAUISessionReachesAConnectedAccount` ([ci_accounts_api_test.go](../../internal/api/v1/ci_accounts_api_test.go)) | unit | milliseconds, none |
+| `TestR_AUTH_047_AConnectStartsOnlyFromQuadersOwnPages` ([connect_test.go](../../internal/api/login/connect_test.go)) | unit | milliseconds, none |
 | `TestR_AUTH_047_TheDoubleChecksPKCEAndTheClient` ([cistub_test.go](../../test/cistub/cistub_test.go)) | unit | milliseconds, none |
 | `TestR_CI_037_ProviderConnectionsFromTheConfiguration` ([ci_test.go](../../internal/config/ci_test.go)) | unit | milliseconds, none |
 | `TestR_AUTH_047_TheAccessIsSealedToTheSession`, `…TheAccessEndsWithTheSession`, `…DisconnectPasteAndRemoval` ([ci_accounts_test.go](../../test/integration/login/ci_accounts_test.go)) | integration, area `login`, two replicas | about 4 s, 9 s (a session of 4 s runs out) and 8 s; bytes |

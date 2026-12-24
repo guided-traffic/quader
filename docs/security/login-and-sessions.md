@@ -199,7 +199,8 @@ Tested by `TestR_AUTH_014_NoLoginProviderReachesTheLocalAdministrator`, which pl
 
 [csrf.go](../../internal/auth/session/csrf.go): an unsafe request authenticated by the cookie needs the `X-CSRF-Token` header
 whose SHA-256 is the session's (constant-time compare) and an `Origin` equal to the base URL's origin, or no `Origin` and
-`Sec-Fetch-Site: same-origin`; `null` and both headers absent are refused. The local login applies the origin rule alone.
+`Sec-Fetch-Site: same-origin`; `null` and both headers absent are refused. The local login and the start of a connect at a CI provider
+([connected-accounts.md](connected-accounts.md#who-can-start-a-connect)) apply the origin rule alone.
 `POST /auth/logout` passes both; `GET /auth/logout` is not routed and answers 405. The error page and the redirects send
 `Cache-Control: no-store`; the error page also `frame-ancestors 'none'`. The local login's origin check is made at the edge
 ([login.go](../../internal/api/login/login.go), `HandleLocalLogin`, and `HandleLocalChallenge` for its challenge), before anything else; the flow-start limit and the usable-account check

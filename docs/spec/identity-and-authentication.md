@@ -4313,8 +4313,10 @@ sequenceDiagram
   (`by` user, admin or configuration), `ci_account.used` and `ci_account.provider_revocation` (`outcome` revoked, failed or
   unsupported).
 - Browser routes: `GET /auth/connect/{provider}/start?return_to=/ui/…` and `GET /auth/connect/{provider}/callback`
-  ([endpoints.md](endpoints.md)); both answer with a redirect, back into the UI with `connect=connected|denied|expired|failed`. A start
-  that another site began (`Sec-Fetch-Site` cross-site or same-site) and a start of the break-glass session are refused
+  ([endpoints.md](endpoints.md)); both answer with a redirect, back into the UI with `connect=connected|denied|expired|failed`. A connect
+  starts only from a page of Quader: the start applies the origin rule of R-AUTH-012 (check 2) and otherwise returns with
+  `connect=failed` and no flow cookie ([Q-AUTH-702](#q-auth-702--a-connect-starts-only-from-a-page-of-quaders-own-origin)). A start of the
+  break-glass session is refused
   ([Q-AUTH-614](#q-auth-614--connecting-needs-no-recent-sign-in-the-break-glass-session-connects-nothing-and-a-re-authentication-drops-the-access)).
 - API: `GET /api/v1/users/me/ci-providers` (the connections and whether the section is offered), `GET|POST /api/v1/users/me/ci-accounts`,
   `DELETE /api/v1/users/me/ci-accounts/{id}`, `GET /api/v1/users/{username}/ci-accounts` (`identities:read`), `DELETE
@@ -4327,6 +4329,7 @@ Built (package P4 of the CI plan): [account](../../internal/ci/account/) (`Servi
 [session_seal.go](../../internal/secrets/session_seal.go) (`RegisterSessionBound`, `SessionSealer`), the routes in
 [connect.go](../../internal/api/login/connect.go), the API in [ci_accounts_api.go](../../internal/api/v1/ci_accounts_api.go), migration
 00201 (the trigger `ui_session_end_ci_access`). Tests: `TestR_AUTH_047_SessionSealedAccess` (unit, the seal),
+`TestR_AUTH_047_AConnectStartsOnlyFromQuadersOwnPages` (unit, the start's origin rule),
 `TestR_AUTH_047_TheAccessIsSealedToTheSession`, `TestR_AUTH_047_TheAccessEndsWithTheSession`,
 `TestR_AUTH_047_DisconnectPasteAndRemoval` (integration area `login`, against the provider double `test/cistub`).
 
@@ -4334,6 +4337,7 @@ Built (package P4 of the CI plan): [account](../../internal/ci/account/) (`Servi
 
 - After connecting, a second session of the same user cannot open the first session's access and is sent through the connect flow.
 - Logout deletes the access and calls the provider's revocation; a failed revocation does not fail the logout.
+- The start's address opened from a mail or from another site connects nothing and lands on Connected accounts with `connect=failed`.
 - A personal access token at `/api/v1/users/me/ci-accounts` answers 403 `session_required`.
 
 ## Settings and audit
@@ -8385,6 +8389,34 @@ before; a deadlock there is repeated by the database layer (R-ARCH-019). It sets
 transaction, and a poll that began before the withdrawal would still read a later expiry and mint. What it does not reach is
 [H-4981](../security/command-line-login.md#h-4981--an-approval-given-while-the-approvers-credentials-are-withdrawn-still-mints-its-token).
 **Applied in the spec:** R-AUTH-010, R-AUTH-015, R-AUTH-016, R-AUTH-029, R-AUTH-034, R-AUTH-036.
+
+### Q-AUTH-702 · A connect starts only from a page of Quader's own origin
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-065) — selected from the options below; it stands until the owner
+objects. Built: `HandleConnectStart` of [connect.go](../../internal/api/login/connect.go).
+
+Context: `GET /auth/connect/{provider}/start` begins a connect for the session of the cookie, which travels with any link a person
+opens. It refused only `Sec-Fetch-Site: cross-site` and `same-site`, so a link opened from a mail (`none`), or a client that sends no
+such header, started one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The origin rule of R-AUTH-012 on the `GET`: an `Origin` of the base URL, or none and `Sec-Fetch-Site: same-origin` (chosen) | One condition with an existing function, the rule the local login applies | An address opened by hand connects nothing |
+| (b) A `POST` with the CSRF token | The textbook form of a request that changes state | The UI's policy `form-action 'self'` may stop the redirect to the provider, so it needs an opening per provider or an answer that names the address; more code for the same protection |
+
+**Choice:** (a). A refused start returns to Connected accounts with `connect=failed`, where one click on **Connect** works. A browser
+sends `Sec-Fetch-Site` only to HTTPS and localhost, which costs nothing: the session cookie is `Secure`.
+
+What browsers send, run on 2026-12-24 with the UI, a provider double and Playwright's Chromium 156, Firefox 157 and WebKit 27.2:
+
+| Start | `Sec-Fetch-Site` | Outcome |
+|---|---|---|
+| **Connect** on Connected accounts; the mapping editor's **Pick from GitHub…** | `same-origin` | connected |
+| **Connect** opened in a new tab (⌘ or Ctrl and a click) | `same-origin`; WebKit `none` | connected; WebKit `failed` |
+| The address opened directly | `none` | failed |
+| A link on another site's page | `cross-site` | failed |
+
+**Applied in the spec:** R-AUTH-047; [security/connected-accounts.md](../security/connected-accounts.md#who-can-start-a-connect).
 
 ## What this does not cover
 

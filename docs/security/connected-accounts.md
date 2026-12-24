@@ -37,6 +37,21 @@ where the provider has an API (GitHub, GitLab). The sealed column is registered 
 key ring's own `Open` refuses it, and the start-up check, the key-ring status, the re-encryption job and the backup never count it, so
 a row under a key the ring lost is an access that no longer opens, not a replica that cannot start.
 
+## Who can start a connect
+
+`GET /auth/connect/{provider}/start` changes state for the session cookie, which a link from anywhere carries (`SameSite=Lax`). So it
+applies the origin rule of the CSRF check ([login-and-sessions.md](login-and-sessions.md#csrf)) before it reads the session
+([Q-AUTH-702](../spec/identity-and-authentication.md#q-auth-702--a-connect-starts-only-from-a-page-of-quaders-own-origin)):
+
+| The request comes from | `Sec-Fetch-Site` | Result |
+|---|---|---|
+| a page of Quader | `same-origin` | the flow cookie and the redirect to the provider |
+| a mail, a document, the address bar | `none` | `connect=failed`, no flow cookie |
+| another site, or another host of the same site | `cross-site`, `same-site` | the same |
+| a client that sends neither `Origin` nor `Sec-Fetch-Site` | — | the same |
+
+`TestR_AUTH_047_AConnectStartsOnlyFromQuadersOwnPages` (unit) holds each row. What is left is H-4983.
+
 ## Who can use or read the access
 
 | Who | Can use or read it | Why | What proves it |
@@ -73,3 +88,13 @@ real: control of a running `api` replica during a user's session. What bounds it
 read-only scopes fixed per provider, an access token's life of hours (bounded by the session's absolute end), and the audit events of
 each connect and use. Calls from the browser straight to the provider would avoid it, at the cost of a CSP opening per provider and
 CORS that not every provider offers.
+
+### H-4983 · A link in a text a publisher wrote starts a connect from Quader's own page
+
+Component: the connect start of R-AUTH-047 and the README renderer ([untrusted-markup.md](untrusted-markup.md)). Subject: a signed-in
+user who clicks a link in a README, a changelog or another rendered text whose target is the start's full address on this Quader.
+Live on an installation with a provider connection that has an app. The renderer keeps absolute `https` links, those to Quader's own
+origin included, and the browser marks the click `same-origin`, `rel="noreferrer"` or not. What makes it real: such a text, the click,
+and a provider that grants an app it granted before without asking. The effect is the user's own provider account connected to their
+own session, visible on Connected accounts and in the audit trail; whoever wrote the text gets nothing. A renderer that drops links to
+Quader's own `/auth/` would close it.
