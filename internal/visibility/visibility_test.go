@@ -89,6 +89,38 @@ func TestR_AUTHZ_037_WhoMayChooseALevel(t *testing.T) {
 	}
 }
 
+// TestR_AUTHZ_033_TheDefaultThatApplies: a stored default public counts as the highest level at or below internal the caller may
+// choose while public is unavailable, and every other default applies as stored (Q-AUTHZ-540).
+func TestR_AUTHZ_033_TheDefaultThatApplies(t *testing.T) {
+	for _, c := range []struct {
+		def        string
+		restricted []string
+		publicOK   bool
+		admin      bool
+		want       string
+	}{
+		{Public, nil, true, false, Public},
+		{Public, []string{Internal}, true, false, Public},
+		{Public, nil, false, false, Internal},
+		{Public, []string{Internal}, false, false, Private},
+		{Public, []string{Internal}, false, true, Internal},
+		{Public, []string{Private, Internal}, false, false, ""},
+		{Internal, nil, false, false, Internal},
+		{Private, []string{Internal}, false, false, Private},
+	} {
+		if got := (Rules{Default: c.def, Restricted: c.restricted}).CreateDefault(c.publicOK, c.admin); got != c.want {
+			t.Errorf("default %s, restricted %v, public available %v, administrator %v: %q, want %q", c.def, c.restricted, c.publicOK, c.admin, got, c.want)
+		}
+		shown := c.want
+		if shown == "" {
+			shown = Internal
+		}
+		if got := (Rules{Default: c.def, Restricted: c.restricted}).choices(c.publicOK, c.admin).DefaultLevel; got != shown {
+			t.Errorf("R-API-076 the forms preselect %q, want %q", got, shown)
+		}
+	}
+}
+
 // TestR_API_075_APatchOfTheRestrictedLevels: the set is normalized, a value that is no level is 422 at its index, and the default
 // is never restricted, at the member that makes it so (Q-AUTHZ-284, Q-API-331).
 func TestR_API_075_APatchOfTheRestrictedLevels(t *testing.T) {

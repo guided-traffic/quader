@@ -2809,6 +2809,9 @@ The forms that choose the level of a project or a repository show a level the ca
 
 *(example answer of a project's Owner)*
 
+- `defaultLevel` is the level a project created without one takes for this caller: the stored default, and while `public` is
+  unavailable at most `internal` ([Q-AUTHZ-540](authorization.md#q-authz-540--while-public-is-unavailable-the-default-level-counts-as-at-most-internal)).
+  The stored default stands in the administrator's settings (R-API-056).
 - `mayChooseRestricted` is `true` for a caller who holds `security-settings:write` for the request, its token's scope included
   ([Q-AUTHZ-283](authorization.md#q-authz-283--an-administrator-is-whoever-holds-security-settingswrite-for-the-request)). The read writes no audit event.
 - It is read from PostgreSQL on every call and has no `ETag`: a form reads it once when it opens.

@@ -26,22 +26,31 @@ type Lowered struct {
 }
 
 // chosenLevel returns the level a project is created with: the one the client names, else the installation's default
-// (R-AUTHZ-033 rule 1, read in the creating transaction), which is never restricted (Q-AUTHZ-284). A level that is no level is
-// 422, public while the default endpoint admits no request without a credential is 409 (rule 5), and a restricted level named by
+// (R-AUTHZ-033 rule 1, read in the creating transaction), which is never restricted (Q-AUTHZ-284) and counts as at most internal
+// while public is unavailable (Q-AUTHZ-540). A level that is no level is 422, public while the default endpoint admits no request without a credential is 409 (rule 5), and a restricted level named by
 // a caller who is not an administrator is 403 (R-AUTHZ-037).
 func (s *service) chosenLevel(ctx context.Context, qs *q.Queries, named string, admin bool) (string, error) {
 	rules, err := visibility.ReadRules(ctx, qs)
 	if err != nil {
 		return "", err
 	}
+	return createLevel(rules, named, s.publicAvailable(), admin)
+}
+
+// createLevel decides the level a project is created with.
+func createLevel(rules visibility.Rules, named string, publicOK, admin bool) (string, error) {
 	if named == "" {
-		return rules.Default, nil
+		level := rules.CreateDefault(publicOK, admin)
+		if level == "" {
+			return "", visibility.LevelRestricted(visibility.Internal, "/visibility")
+		}
+		return level, nil
 	}
 	if !visibility.Valid(named) {
 		return "", errs.E(errs.Invalid, errs.CodeValidation, "The level is one of private, internal and public.",
 			errs.WithFields(visibility.InvalidLevel("/visibility")))
 	}
-	if named == visibility.Public && !s.publicAvailable() {
+	if named == visibility.Public && !publicOK {
 		return "", visibility.PublicNotAllowed()
 	}
 	if !rules.Allows(named, admin) {

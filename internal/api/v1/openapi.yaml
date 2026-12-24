@@ -40027,8 +40027,8 @@ components:
         visibility:
           $ref: "#/components/schemas/VisibilityLevel"
           description: |
-            On create, the project's level; absent takes the installation's `defaultLevel` (R-AUTHZ-033). Ignored on replace: the
-            level changes through `PUT /api/v1/projects/{projectKey}/visibility` only.
+            On create, the project's level; absent takes the installation's `defaultLevel` (R-AUTHZ-033), at most `internal` while
+            the default endpoint admits no request without a credential. Ignored on replace: the level changes through `PUT /api/v1/projects/{projectKey}/visibility` only.
         owners:
           type: array
           description: On create, the references (`user:<name>`, `group:<name>`) that become the first Owners of the project in the transaction of the create (Q-AUTHZ-229); a reference that is no user or group answers `422 principal_not_allowed`, one that does not exist `404`. Ignored on replace.
@@ -44879,7 +44879,9 @@ components:
       description: |
         The levels the caller may choose for a project or a part of a repository (R-API-076): what the forms read to show an
         option disabled with its reason. `mayChooseRestricted` is `true` for an administrator, a caller who holds
-        `security-settings:write` (Q-AUTHZ-283); for everyone else a level in `restrictedLevels` cannot be chosen anew.
+        `security-settings:write` (Q-AUTHZ-283); for everyone else a level in `restrictedLevels` cannot be chosen anew. `defaultLevel`
+        is the level a project created without one takes for the caller: the installation's default, at most `internal` while
+        `publicAvailable` is `false`.
       additionalProperties: false
       required: [defaultLevel, restrictedLevels, mayChooseRestricted, publicAvailable]
       properties:

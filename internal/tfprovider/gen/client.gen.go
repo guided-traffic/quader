@@ -3288,8 +3288,8 @@ type ProjectInput struct {
 	UpdatedBy       *string      `json:"updatedBy,omitempty"`
 	Version         *int64       `json:"version,omitempty"`
 
-	// Visibility On create, the project's level; absent takes the installation's `defaultLevel` (R-AUTHZ-033). Ignored on replace: the
-	// level changes through `PUT /api/v1/projects/{projectKey}/visibility` only.
+	// Visibility On create, the project's level; absent takes the installation's `defaultLevel` (R-AUTHZ-033), at most `internal` while
+	// the default endpoint admits no request without a credential. Ignored on replace: the level changes through `PUT /api/v1/projects/{projectKey}/visibility` only.
 	Visibility *VisibilityLevel `json:"visibility,omitempty"`
 }
 

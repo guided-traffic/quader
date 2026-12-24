@@ -137,6 +137,16 @@ func (r Rules) Highest(ceiling string, admin bool) string {
 	return ""
 }
 
+// CreateDefault is the level a create takes for an object it names no level for (R-AUTHZ-033 rule 1): the stored default, and while
+// public is unavailable at most internal (rule 5): the highest level at or below internal the caller may choose, "" when there is
+// none (Q-AUTHZ-540). The stored default is left as it is and applies again when public is available again.
+func (r Rules) CreateDefault(publicOK, admin bool) string {
+	if publicOK || r.Default != Public {
+		return r.Default
+	}
+	return r.Highest(Internal, admin)
+}
+
 // Settings is the installation's visibility settings as the API shows them.
 type Settings struct {
 	DefaultLevel string
@@ -162,8 +172,8 @@ type Patch struct {
 	RestrictedLevels *[]string
 }
 
-// Choices are the levels a caller may choose, as the forms of a project and a repository read them (R-API-076): the default
-// level, the restricted levels, whether the caller is exempt from them, and whether public can be set at all.
+// Choices are the levels a caller may choose, as the forms of a project and a repository read them (R-API-076): the level a create
+// without one stores for the caller (Rules.CreateDefault; internal, which the create refuses, where it is none), the restricted levels, whether the caller is exempt from them, and whether public can be set at all.
 type Choices struct {
 	DefaultLevel        string
 	RestrictedLevels    []string
@@ -262,10 +272,18 @@ func (s *Service) Choices(ctx context.Context, admin bool) (Choices, error) {
 		if err != nil {
 			return err
 		}
-		out = Choices{DefaultLevel: r.Default, RestrictedLevels: r.Restricted, MayChooseRestricted: admin, PublicAvailable: s.publicAvailable()}
+		out = r.choices(s.publicAvailable(), admin)
 		return nil
 	})
 	return out, err
+}
+
+func (r Rules) choices(publicOK, admin bool) Choices {
+	level := r.CreateDefault(publicOK, admin)
+	if level == "" {
+		level = Internal
+	}
+	return Choices{DefaultLevel: level, RestrictedLevels: r.Restricted, MayChooseRestricted: admin, PublicAvailable: publicOK}
 }
 
 // CheckPatch validates the members a patch names: each a level. The restricted levels come back without duplicates, in the order

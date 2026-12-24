@@ -25993,8 +25993,8 @@ type ProjectInput struct {
 	UpdatedBy       *string      `json:"updatedBy,omitempty"`
 	Version         *int64       `json:"version,omitempty"`
 
-	// Visibility On create, the project's level; absent takes the installation's `defaultLevel` (R-AUTHZ-033). Ignored on replace: the
-	// level changes through `PUT /api/v1/projects/{projectKey}/visibility` only.
+	// Visibility On create, the project's level; absent takes the installation's `defaultLevel` (R-AUTHZ-033), at most `internal` while
+	// the default endpoint admits no request without a credential. Ignored on replace: the level changes through `PUT /api/v1/projects/{projectKey}/visibility` only.
 	Visibility *VisibilityLevel `json:"visibility,omitempty"`
 }
 
@@ -33396,7 +33396,9 @@ type VirtualSettings struct {
 
 // VisibilityChoices The levels the caller may choose for a project or a part of a repository (R-API-076): what the forms read to show an
 // option disabled with its reason. `mayChooseRestricted` is `true` for an administrator, a caller who holds
-// `security-settings:write` (Q-AUTHZ-283); for everyone else a level in `restrictedLevels` cannot be chosen anew.
+// `security-settings:write` (Q-AUTHZ-283); for everyone else a level in `restrictedLevels` cannot be chosen anew. `defaultLevel`
+// is the level a project created without one takes for the caller: the installation's default, at most `internal` while
+// `publicAvailable` is `false`.
 type VisibilityChoices struct {
 	// DefaultLevel A visibility level (R-AUTHZ-033), from the most restrictive: `private` reads for the members of the project and the
 	// principals a grant names; `internal` besides for every internal subject (R-AUTHZ-030); `public` besides for every

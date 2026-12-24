@@ -127,3 +127,34 @@ func TestR_AUTHZ_037_TheLevelsAWriteStores(t *testing.T) {
 		})
 	}
 }
+
+// TestR_AUTHZ_033_NoLevelOfACreateIsPublicWhilePublicIsUnavailable: the installation's default and the project are public from the time
+// before the anonymous door closed. A create without a level stores at most internal, one that names public is refused, and an update
+// keeps the level it has (rule 5, Q-AUTHZ-540).
+func TestR_AUTHZ_033_NoLevelOfACreateIsPublicWhilePublicIsUnavailable(t *testing.T) {
+	public := &Visibility{Artifacts: visibility.Public, Wiki: visibility.Public}
+	for _, c := range []struct {
+		name       string
+		restricted []string
+		cur        *Visibility
+		named      Visibility
+		want       string // the stored levels "artifacts/wiki", or the code of the refusal
+	}{
+		{name: "no level", want: "internal/internal"},
+		{name: "no level, internal restricted", restricted: []string{visibility.Internal}, want: "private/private"},
+		{name: "public named", named: Visibility{Artifacts: visibility.Public}, want: errs.CodePublicNotAllowed},
+		{name: "public named for both parts", named: *public, want: errs.CodePublicNotAllowed},
+		{name: "an update of a public repository", cur: public, named: Visibility{Artifacts: visibility.Public}, want: "public/public"},
+	} {
+		o, err := levelChoice{
+			rules: visibility.Rules{Default: visibility.Public, Restricted: c.restricted}, projectLevel: visibility.Public, cur: c.cur, named: c.named,
+		}.decide()
+		got := o.out.Artifacts + "/" + o.out.Wiki
+		if e, ok := errs.As(err); ok {
+			got = e.Code
+		}
+		if got != c.want || len(o.fields) > 0 {
+			t.Errorf("%s: %s %v, want %s", c.name, got, o.fields, c.want)
+		}
+	}
+}

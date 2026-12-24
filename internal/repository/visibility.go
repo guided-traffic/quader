@@ -43,8 +43,8 @@ type levelOutcome struct {
 // the container are field errors (422); a level that becomes public while public is unavailable is 409 public_not_allowed; a
 // restricted level that the caller chooses and may not is 403 visibility_level_restricted.
 //
-// For a create an absent artifacts level is the lower of the installation's default and the project's level, and an absent wiki
-// level the lower of that and the artifacts level; each is lowered further to the highest level the caller may choose
+// For a create an absent artifacts level is the lower of the installation's default and the project's level, at most internal while
+// public is unavailable (Q-AUTHZ-540), and an absent wiki level the lower of that and the artifacts level; each is lowered further to the highest level the caller may choose
 // (Q-AUTHZ-286), and refused when there is none. For an update an absent level stays as stored, so a PUT without the member
 // changes no level, and a named level equal to the stored one is no choice (Q-AUTHZ-285).
 func (lc levelChoice) decide() (levelOutcome, error) {
@@ -52,7 +52,13 @@ func (lc levelChoice) decide() (levelOutcome, error) {
 	if lc.productLevel != "" {
 		def = lc.productLevel
 	}
-	baseline := Visibility{Artifacts: visibility.Lower(def, lc.projectLevel)}
+	ceiling := visibility.Lower(def, lc.projectLevel)
+	if !lc.publicOK {
+		// Public is no level a create gives while it is unavailable, also where the default and the project are public from before
+		// (R-AUTHZ-033 rule 5, Q-AUTHZ-540). A named public then rises above the baseline and is refused.
+		ceiling = visibility.Lower(ceiling, visibility.Internal)
+	}
+	baseline := Visibility{Artifacts: ceiling}
 	baseline.Wiki = baseline.Artifacts
 	if lc.cur != nil {
 		baseline = *lc.cur

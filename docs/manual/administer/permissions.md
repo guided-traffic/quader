@@ -111,7 +111,7 @@ A project has one level; a repository one for its **artifacts** and one for its 
 - An administrator sets a project's level; its Owner or a holder of `repositories:write-config` a repository's. A level never
   allows a write.
 - The project list and a project's **Settings** show its level as an icon; the switcher does not.
-- **Public** needs `auth.anonymous: true` on the default endpoint (`409 public_not_allowed` otherwise).
+- **Public** needs `auth.anonymous: true` on the default endpoint (else `409 public_not_allowed`, and default **Public** means internal).
 - Anyone may fill a public remote's cache; `cacheFillAction: deploy` closes that.
 - External users: [Sign-in and identities](sign-in-and-identity.md#internal-and-external-users).
 
@@ -121,7 +121,7 @@ A project has one level; a repository one for its **artifacts** and one for its 
 
 1. **Admin area › Settings › General**, section **Visibility**.
 2. Under **Restricted visibility levels**, tick **Public**: only administrators can then choose it.
-3. **Save changes**. **Public now** lists what stays public until you lower it.
+3. **Save changes**. **Public now** lists what stays public until lowered.
 
 **Default project visibility**, in the same section, cannot be a restricted level.
 

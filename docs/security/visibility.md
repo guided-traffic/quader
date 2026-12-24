@@ -135,10 +135,10 @@ do, so what it issued stays external. A credential never reads wider than before
 
 | Decision | Who | Bound |
 |---|---|---|
-| Whether requests without a credential are admitted at all | The operator: an endpoint's `auth.anonymous` in the configuration file | The default endpoint's value is the ceiling of `public`: while it is `false` no level can be set to `public` (409 `public_not_allowed`, Q-AUTH-232) |
+| Whether requests without a credential are admitted at all | The operator: an endpoint's `auth.anonymous` in the configuration file | The default endpoint's value is the ceiling of `public`: while it is `false` no level can be set to `public` (409 `public_not_allowed`, Q-AUTH-232), and a create that names no level stores at most `internal`, whatever the default (Q-AUTHZ-540) |
 | The level of a project | An administrator (`projects:write`), with recent authentication | At most `public`, subject to the line above; a restricted level only with `security-settings:write` |
 | The levels of a repository | Its project's Owner or `repositories:write-config`, with recent authentication to raise | Artifacts at most the project's level, wiki at most the artifacts' (422; the database refuses the state with `AI008` and a check constraint); a restricted level only with `security-settings:write` (403) |
-| The installation's default and its restricted levels | `security-settings:write`, with recent authentication | Decide only later writes; the default is never restricted (a check constraint) |
+| The installation's default and its restricted levels | `security-settings:write`, with recent authentication | Decide only later writes; the default is never restricted (a check constraint); a default `public` counts as `internal` while `public` is unavailable |
 | Whether a user is external | `identities:write`, with recent authentication: the user's own flag, and the switch `membersExternal` of any group | Who is a member of a marked group is the membership's source, the identity provider's group claim included; no claim or SCIM attribute sets the flag. There is no window between a partner's first sign-in and an administrator's flag (R-AUTH-044) where the identity provider carries the partners in a group, since the sign-in writes the membership in the transaction that creates the user, before its first request |
 
 No policy entry, role binding, project membership or owner record can name `anonymous` or `authenticated` (422

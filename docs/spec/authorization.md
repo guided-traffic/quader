@@ -378,7 +378,9 @@ Where a level is set and who sets it ([Q-AUTHZ-264](#q-authz-264--a-level-is-sto
 | Beyond the network, through a Bastion | the projects a Bastion allows (`/api/v1/bastions/{name}/projects`), then `bastions` of the repository document ([bastion.md](bastion.md) R-BAS-134, [Q-REPO-491](repositories-and-proxy.md#q-repo-491--the-projects-owner-chooses-per-repository-the-bastions-that-distribute-it)) | the projects: `endpoints:write`; a repository's Bastions among them: the project's Owner, or `repositories:write-config` | no project allowed, no Bastion chosen |
 
 1. **Stored, not inherited.** A level is stored on its object. Nothing inherits a level when a request is decided; the
-   installation's default is read once, in the transaction that creates a project or a repository.
+   installation's default is read once, in the transaction that creates a project or a repository. While `public` is unavailable
+   (rule 5) a create that names no level takes at most `internal`, also where the default and the project are `public`
+   ([Q-AUTHZ-540](#q-authz-540--while-public-is-unavailable-the-default-level-counts-as-at-most-internal)).
 2. **Never more open than the container** ([Q-AUTHZ-265](#q-authz-265--a-repository-is-never-more-open-than-its-project-and-lowering-a-project-lowers-its-repositories),
    [Q-AUTHZ-266](#q-authz-266--the-wiki-of-a-repository-is-never-more-open-than-its-artifacts)). A repository's artifacts level
    is never above its project's level, and its wiki level never above its artifacts level. A write that would break either
@@ -396,7 +398,7 @@ Where a level is set and who sets it ([Q-AUTHZ-264](#q-authz-264--a-level-is-sto
 5. **`public` needs an anonymous door.** `public` can be set only while the default endpoint admits requests without a
    credential (`endpoints.default.auth.anonymous`, [endpoints.md](endpoints.md) R-EP-010); otherwise every write that sets it
    answers 409 `public_not_allowed`, and `GET /api/v1/settings/visibility` reports `"publicAvailable": false`. A level that
-   was set to `public` before the endpoint's setting changed stays stored, opens nothing without a credential while the
+   was set to `public` before the endpoint's setting changed, the installation's default among them, stays stored, opens nothing without a credential while the
    endpoint refuses such requests, and is listed by `GET /api/v1/settings/visibility` (`publicObjects`).
 6. **Read only.** A level never grants a write, a role, a capability or an owner record; it is `read` for its audience on its
    part of the repository (R-AUTHZ-035).
@@ -699,7 +701,8 @@ Rules:
    level is a choice: the Owner may lower a restricted level to any level it may choose, but not choose a restricted one, also when
    that is lower than the level it leaves, and it cannot return to the level it left.
 3. **A create that names no level** ([Q-AUTHZ-286](#q-authz-286--a-create-that-names-no-level-takes-the-highest-level-the-caller-may-choose-and-is-refused-when-there-is-none)). A project created
-   without `visibility` takes the default, which is never restricted. A repository created without a part's level would take the
+   without `visibility` takes the default, which is never restricted; while `public` is unavailable a default `public` counts as
+   `internal` here and for a repository, and falls the same way (Q-AUTHZ-540). A repository created without a part's level would take the
    lower of the default and the project's level (R-AUTHZ-033); when that is restricted and the caller is not an administrator, the
    part takes the highest lower level the caller may choose, and when there is none the create answers 403
    `visibility_level_restricted` at the part. The creation form reads the result from the repository defaults (R-REPO-063), so the
@@ -7820,7 +7823,8 @@ owner's brief asked to decide between the next lower level and a refusal, with t
 | (c) Take the restricted level, because nobody chose it | The administrator chose the project's level | No fallback | An Owner gets, without choosing, the level the restriction keeps from it; the restriction is bypassed by leaving the field empty |
 
 **Choice:** (a). It applies to each absent part of a repository create, the wiki after the artifacts; a project create without a
-level takes the default, which is never restricted (Q-AUTHZ-284). The refusal names the level the part would have taken.
+level takes the default, which is never restricted (Q-AUTHZ-284), and falls back the same way only while `public` is unavailable
+([Q-AUTHZ-540](#q-authz-540--while-public-is-unavailable-the-default-level-counts-as-at-most-internal)). The refusal names the level the part would have taken.
 
 **Rationale:** the fallback moves only towards `private`, so it never opens what the restriction keeps closed, and it keeps the
 creation form's plain path free of a level (CLAUDE.md, "simple by default"). (c) would make the restriction depend on whether the
@@ -9349,6 +9353,24 @@ and for the e-mail address a pending link at a public issuer is claimed by.
 the change added in `identitiesAdded`: the provider, and the subject when one was given. A user who never signed in stays with whoever
 manages identities ([H-2881](../security/login-and-sessions.md#h-2881--at-a-private-issuer-whoever-the-provider-gives-the-name-claims-the-pending-account)).
 **Applied in the spec:** R-AUTHZ-011; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-016, Q-AUTH-671.
+
+### Q-AUTHZ-540 · While public is unavailable, the default level counts as at most internal
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-VISDEFAULT-1, SR-076) — selected from the options below; it stands
+until the owner objects. **Built:** `Rules.CreateDefault` of [visibility.go](../../internal/visibility/visibility.go), `createLevel` of
+[internal/project](../../internal/project/visibility.go), `levelChoice.decide` of [internal/repository](../../internal/repository/visibility.go).
+
+Context: an installation whose default is `public` and whose operator then switched anonymous access off kept creating public
+repositories, and public projects for an API create without a level. The dialog, which names the default, got a 409.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The default counts as the highest level at or below `internal` the caller may choose; a named `public` answers 409 (chosen)** | The plain create keeps working and opens no more than was asked, as in Q-AUTHZ-286 | The stored default and the applied one differ meanwhile, so the choices (R-API-076) answer the applied one |
+| (b) 409 also for a create without a level | The literal rule | Whoever chose nothing gets an error only an administrator can end |
+| (c) Lower the stored default when anonymous access goes off | One value | The configuration file would write a setting an administrator owns, and the default would not come back |
+
+**Choice:** (a). Stored levels and the stored default stay. **Applied in the spec:** R-AUTHZ-033 rules 1 and 5, R-AUTHZ-037 rule 3;
+[api-and-ui.md](api-and-ui.md) R-API-076.
 
 ## What this does not cover
 
