@@ -96,6 +96,8 @@ Rules for code:
   field that holds an outcome, stays readable; the scrubber redacts its value after the header's name (not the offer `accept; …`) and a bare
   value by its start `eyJsaW5rIjoi`. The other `Quader-Bastion-*` headers carry no secret.
 - Never log bodies or headers other than `User-Agent`, `Content-Type`, `Content-Length`, `Accept`.
+- A stored JSON record passes `ScrubJSON` ([redact_json.go](../../internal/observability/redact_json.go)): it decodes the document and runs
+  `Scrub` over every string, so a new rule of the scrubber needs nothing there (Q-OPS-551). It takes one valid document, or nothing.
 - Span attributes are scrubbed again right before export (`scrubExporter`), so a missed call site cannot leak.
 
 ### Support bundles (R-OPS-027)

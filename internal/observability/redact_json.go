@@ -3,32 +3,17 @@ package observability
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 )
 
-// scrubTriggers are the substrings, lower-cased, without which Scrub changes nothing: a Quader token in either spelling, an Authorization value, the
-// user information or query of an address, the path and query of a login, a handover, a CI provider's token.
-var scrubTriggers = [][]byte{
-	[]byte("qdr_"), []byte("hf_qdr"), []byte("bearer"), []byte("basic"), []byte("@"), []byte("?"), []byte("/auth/cli/"), []byte("id_token_hint"), []byte("andover"), []byte("eyjsaw5rijoi"),
-	[]byte("ghu_"), []byte("gho_"), []byte("ghs_"), []byte("ghr_"), []byte("ghp_"), []byte("github_pat_"), []byte("glpat-"), []byte("atatt"),
-}
-
-// scrubTriggered reports whether raw holds a substring the scrubber acts on.
-func scrubTriggered(raw []byte) bool {
-	lower := bytes.ToLower(raw)
-	for _, t := range scrubTriggers {
-		if bytes.Contains(lower, t) {
-			return true
-		}
-	}
-	return false
-}
-
 // ScrubJSON runs Scrub over every string value of a JSON document, at any depth, for a stored record that holds an error text or
-// a detail from another system (R-OPS-013): an audit event's details, a backup run's error and report. A document without a
-// substring the scrubber acts on is answered as it is; any other is encoded again, numbers keeping their text, keys as written and
-// sorted, HTML not escaped. raw must be valid JSON.
+// a detail from another system (R-OPS-013): an audit event's details, a backup run's error and report. The scrubber alone decides,
+// on the decoded values, so it finds what a producer wrote as an escape too (Q-OPS-551). A document whose strings all stay is
+// answered as it is; any other is encoded again, numbers keeping their text, keys as written and sorted, HTML not escaped. raw must
+// be one valid JSON document or empty.
 func ScrubJSON(raw []byte) ([]byte, error) {
-	if len(raw) == 0 || !scrubTriggered(raw) {
+	if len(raw) == 0 {
 		return raw, nil
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -37,27 +22,40 @@ func ScrubJSON(raw []byte) ([]byte, error) {
 	if err := dec.Decode(&v); err != nil {
 		return nil, err
 	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return nil, errors.New("text after the JSON document")
+	}
+	v, changed := scrubValue(v)
+	if !changed {
+		return raw, nil
+	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
-	if err := enc.Encode(scrubValue(v)); err != nil {
+	if err := enc.Encode(v); err != nil {
 		return nil, err
 	}
 	return bytes.TrimSpace(buf.Bytes()), nil
 }
 
-func scrubValue(v any) any {
+// scrubValue scrubs every string of v in place and reports whether one changed.
+func scrubValue(v any) (_ any, changed bool) {
 	switch x := v.(type) {
 	case string:
-		return Scrub(x)
+		s := Scrub(x)
+		return s, s != x
 	case map[string]any:
 		for k, e := range x {
-			x[k] = scrubValue(e)
+			if n, c := scrubValue(e); c {
+				x[k], changed = n, true
+			}
 		}
 	case []any:
 		for i, e := range x {
-			x[i] = scrubValue(e)
+			if n, c := scrubValue(e); c {
+				x[i], changed = n, true
+			}
 		}
 	}
-	return v
+	return v, changed
 }

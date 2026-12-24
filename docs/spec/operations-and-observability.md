@@ -2266,7 +2266,9 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
    ([H-121](../security/audit.md#h-121--a-secret-the-scrubber-does-not-recognise-is-stored-in-event-details)).
 9. **Stored failure texts.** A record that keeps the error text of another system's answer or of a transport passes the scrubber where
    the row is written, whichever producer made the text: a job's error (the worker), the signature database's failure, an image
-   scan's failure detail, a blob copy's last error, a backup run's error and report (`ScrubJSON` for a JSON record). A producer that
+   scan's failure detail, a blob copy's last error, a backup run's error and report. Of a JSON record (`ScrubJSON`, the audit details of
+   rule 8 too) every string value passes it, decoded, however the producer escaped it
+   ([Q-OPS-551](#q-ops-551--the-scrubber-reads-the-decoded-strings-of-a-stored-record-and-nothing-decides-before-it)). A producer that
    names an address in a stricter form (rule 7) still does so itself.
 
 **Acceptance criteria:** a test suite logs in, publishes with `npm publish` and with
@@ -8867,6 +8869,22 @@ promise a record for every request and every event.
 
 **Choice:** (a). `compHandler.Enabled` of [logger.go](../../internal/observability/logger.go). The upstream log keeps its levels: a quiet
 probe is `DEBUG` and a refused address `WARN` on purpose. **Applied in the spec:** R-OPS-010, R-OPS-012, R-OPS-015.
+
+### Q-OPS-551 · The scrubber reads the decoded strings of a stored record, and nothing decides before it
+
+Status: **Decided by the development agent** on 2026-12-24 (finding SR-290) — selected from the options below; it stands until the owner
+objects.
+
+`ScrubJSON` ran the scrubber only on a document whose bytes held one of a list of substrings. The list lacked `&` and `;`, behind which the
+scrubber redacts a query parameter, and a JSON escape (`&` is `\u0026` as Go writes it) hides any substring from it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Every document is decoded and every string passes the scrubber; a document in which nothing changed is stored as it came (chosen)** | One list of rules; a new rule of the scrubber holds for stored records at once; no question of escaping | A cost for every event, measured on 2026-12-24 (Apple M1 Ultra, one run): 34 µs instead of 2 µs for details of 313 bytes, 5.7 ms instead of 0.3 ms for a report of 64 KiB |
+| (b) Complete the list | No added cost | Two lists that must agree, and one of them reads escaped text |
+
+**Choice:** (a). Details with an `@` or a `?`, every scoped npm name among them, paid that cost already.
+[redact_json.go](../../internal/observability/redact_json.go). **Applied in the spec:** R-OPS-013.
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 

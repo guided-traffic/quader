@@ -5646,3 +5646,21 @@ development machine (`darwin/arm64`) [V].
 The release job of the Terraform provider downloads its modules itself: 950 files in 30 s, once a release. The image build, the start of
 the Docker Compose setup and the release tooling without install scripts were run once; nothing of them is kept. With 25 formats nothing
 grows.
+
+## 233. What seven small rules of backup, import, log and CI add (BUNDLE-BACKUP-1, 2026-12-24)
+
+What a restore reads of a table file (Q-BAK-190, Q-BAK-191), post-quantum recipients (Q-BAK-192), the identity of an imported archive
+(Q-IMP-50), the streams no log level silences and the scrubber on stored records (Q-OPS-550, Q-OPS-551), the anchor of a template and the
+quotes of a snippet (Q-CI-200, Q-CI-201). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/backup` | `TestR_BAK_003_ATableFileIsReadUpToTheManifestsSizes` (takes the cases of a removed test over), `TestR_BAK_031_AnInflatedStorageKeysFileIsNotRead` | 0.02 s together | one file that would decompress to 1 MiB, the others bytes | none measurable |
+| Unit, `internal/backup/create` | `TestR_BAK_006_CheckExistingCopiesOverAnObjectOfAnotherChecksum` | 0.01 s | bytes | none measurable |
+| Unit, `internal/backup/format`, `create`, `restore`, `verify` | the existing tests of `R-BAK-027` with hybrid keys, two refused key kinds more | under 0.02 s each | keys of 2 KB | none measurable |
+| Unit, `internal/importer` | `TestR_IMP_004_AnArchiveOfAnotherIdentityIsNotSent` (12 cases) | 0.02 s | archives of under 1 KiB | none measurable |
+| Unit, `internal/observability` | `TestR_OPS_010_TheRequestLogAndTheAuditCopyFollowNoLevel` (3 cases), five cases more in `TestR_OPS_013_ScrubJSONScrubsEveryStringValue` | under 0.01 s | bytes | none measurable |
+| Unit, `internal/ci`, `internal/ci/claims` | `TestR_CI_027_AStoredValueIsOneQuotedScalarOfTheSnippet` (nine values in three files), five rows more in `TestR_CI_014_TheAnchorOfARepositoriesTemplate` | 0.01 s | texts of 4 KB | none measurable |
+
+No integration or end-to-end test was added. With 25 formats nothing grows but the importer's table, by one or two rows for a format whose
+target takes the identity from the archive.

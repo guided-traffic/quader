@@ -21,7 +21,7 @@ its event types here.
 | [recorder.go](../../internal/audit/recorder.go) | `Writer`, `New`, `RecordTx` and `RecordAllTx` (the transactional path, in batches), the journal rule, the PostgreSQL sink |
 | [async.go](../../internal/audit/async.go) | `Record` (the asynchronous path), the bounded buffer, the batch loop, the backoff, `Flush` |
 | [dedup.go](../../internal/audit/dedup.go) | deduplication of `authz.denied` and `token.rejected`, the switches for anonymous denials and downloads |
-| [row.go](../../internal/audit/row.go) | `Event` to table row: validation, truncation, UUID and address handling, the error sentinels; details are cleaned of what the database refuses, while a journal entry that holds such text is refused by `journalEntry` of recorder.go (Q-ARCH-1596) |
+| [row.go](../../internal/audit/row.go) | `Event` to table row: validation, truncation, UUID and address handling, the error sentinels; every string of the details and of a journal entry passes the scrubber (`observability.ScrubJSON`); details are cleaned of what the database refuses, while a journal entry that holds such text is refused by `journalEntry` of recorder.go (Q-ARCH-1596) |
 | [logcopy.go](../../internal/audit/logcopy.go) | the `log: audit` record |
 | [store.go](../../internal/audit/store.go) | `Store`: `Query`, `Get`, `Maintain`, `PartitionsReady`, `Prepare`, `SyncRetention`, `CheckExportRange` |
 | [rows.go](../../internal/audit/rows.go) | `Store.Rows` and `Store.GroupItems`: the rows of the screen, one act of several items (a download, a push or a publish, a delete, the data keys, the allowed writes) as one row (R-OPS-055, R-OPS-056); `GroupedEvents`, `ActOf`, `DownloadGap`, `DownloadPreview`, `DownloadReadLimit` |

@@ -182,13 +182,14 @@ login, or, in single-role mode, the runtime credential.
 
 ### H-121 · A secret the scrubber does not recognise is stored in event details
 
-Stage: `RecordTx` and `Record` ([row.go](../../internal/audit/row.go), `object`, used for details and journal entries). Details and a
-journal entry that hold a substring the log scrubber acts on are decoded and every string value runs through `observability.Scrub`
-([redact.go](../../internal/observability/redact.go), R-OPS-013) before the row is built, so a Quader token, an `Authorization` value,
+Stage: `RecordTx` and `Record` ([row.go](../../internal/audit/row.go), `object`, used for details and journal entries). Every string value of
+the details and of a journal entry runs, decoded, through `observability.Scrub` ([redact.go](../../internal/observability/redact.go),
+[redact_json.go](../../internal/observability/redact_json.go), R-OPS-013) before the row is built, so a Quader token, an `Authorization` value,
 user information and a signed query value never reach `audit_event`, its export or `revocation_outbox`.
 
 Live today for what the scrubber does not recognise: a bare password, a hash or a third-party token without a scheme that a producer puts
-into `details`. Keys are not judged by name (a dozen detail keys such as `tokenId` or `credential` carry no secret). What makes it real: a
+into `details`, and the first parameter of a form body quoted in a text, which has no `?`, `&` or `;` before its name (a log line has the
+same limit). Keys are not judged by name (a dozen detail keys such as `tokenId` or `credential` carry no secret). What makes it real: a
 producer change that adds a field carrying such a value.
 
 ### H-122 · A crashed replica loses the buffered asynchronous events and its open summaries
