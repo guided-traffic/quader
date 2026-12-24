@@ -1467,6 +1467,10 @@ exceptions. This requirement fixes what an npm remote fetches and how it is chec
   equals `v` and every `versions[v].name` equals the name; every `dist.tarball` is an absolute
   `http` or `https` URL; every `dist.integrity` parses as SRI; one `versions` member with at most 50,000 versions, a bound of Quader's
   own that a failed download names as `upstream_list_entries` ([remote-curation.md](../remote-curation.md) R-CUR-034, [Q-NPM-139](#q-npm-139--what-npm-reads-of-a-foreign-document-is-counted)).
+- A key of `versions` that is no SemVer version in its canonical form (build metadata, a leading `v`, free text) is no version of the
+  remote: its entry is read past before anything of it is checked, leaves no record and is in no document Quader serves, the merged one of
+  a virtual repository included. It counts in the bound. The dist-tags and `time` stay as the upstream wrote them
+  ([Q-NPM-180](#q-npm-180--a-key-of-an-upstreams-versions-that-is-no-canonical-version-is-not-listed)).
 - A received document whose `time.modified` is older than that of the stored document is a stale
   copy (a lagging CDN edge or mirror). It does not replace the stored document, marks no version
   removed (R-NPM-026), renews the stored entry's freshness as a 304 would, and increments
@@ -1559,7 +1563,7 @@ Priority: **MVP** · Covers: PKG-NPM-038, PKG-NPM-062, RMT-022
 
 - In every document a remote serves, each `dist.tarball` is rewritten at serving time to the
   conventional URL under the **serving** repository's registry URL,
-  `<registry URL><name>/-/<basename>-<v>.tgz`; through a virtual repository the virtual's URL is
+  `<registry URL><name>/-/<basename>-<v>.tgz`, `<v>` a canonical version and escaped as one path segment; through a virtual repository the virtual's URL is
   used (R-REPO-043). Clients then fetch every tarball through Quader with credentials, and Yarn 2+
   keeps lockfiles registry-agnostic (R-NPM-042). `dist.attestations.url` and every other URL pass
   through unchanged (R-NPM-027).
@@ -5256,7 +5260,8 @@ document, which some registries still serve, has `_attachments["<file>"].length`
 
 **Choice:** (a). A version key that is no SemVer, or whose text differs from its canonical form (build metadata, a leading `v`), is
 not planned: `GET {name}/-/{basename}-{version}.tgz` with such a version answers 404 (R-NPM-015), so no client could request the
-artifact the plan would name.
+artifact the plan would name. Since [Q-NPM-180](#q-npm-180--a-key-of-an-upstreams-versions-that-is-no-canonical-version-is-not-listed)
+no document of a remote lists it either.
 
 **Rationale:** the contract says the size is what the upstream announced; an estimate is not that. The development agent could
 not verify that any registry still emits `_attachments` in the documents the full variant stores; the field costs nothing
@@ -6565,6 +6570,29 @@ and 0.1.10, which their own platform field stops. Through a remote of npmjs.com 
 details name the authors, the licence and the install script of its entry, and no README.
 
 **Applied in the spec:** R-NPM-025, Q-NPM-91, Q-NPM-141, H-5019, Q-ARCH-1597.
+
+### Q-NPM-180 · A key of an upstream's versions that is no canonical version is not listed
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-NPMVER-1, SR-108) — selected from the options below; it stands
+until the owner objects.
+
+**Built:** `semver.ParseCanonical` of [version.go](../../../internal/formats/npm/semver/version.go), `readVersions` of
+[check.go](../../../internal/formats/npm/remote/check.go), `Parse` of [document.go](../../../internal/formats/npm/remote/document.go),
+`Entry` and `attestationsAt` of [rewrite.go](../../../internal/formats/npm/remote/rewrite.go).
+
+Context: a version of an upstream's document was only compared with its own entry, and its text went into the addresses of the served
+document as it was. The tarball route takes canonical versions only (R-NPM-015), so any other was listed and answered 404.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Such a version is read past at the fill and in every document, and the addresses escape the version all the same (chosen) | The listing and the tarball route agree; one odd old version costs the package nothing | Who compares with the upstream finds a version missing |
+| (b) The document is refused | Shortest | One odd old version blocks a real package |
+| (c) Only the addresses escape it | A few lines | Versions no client can fetch stay listed |
+
+**Choice:** (a). It is the rule of the mirror's plan ([Q-NPM-74](#q-npm-74--what-the-plan-announces-for-size-and-which-versions-it-plans))
+for a request too. A dist-tag that names such a version passes as the upstream wrote it (R-NPM-027), as one that names no version does.
+
+**Applied in the spec:** R-NPM-024, R-NPM-025, Q-NPM-74.
 
 ## What this does not cover
 

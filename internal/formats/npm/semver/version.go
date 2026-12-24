@@ -59,6 +59,13 @@ func Parse(s string) (Version, error) {
 	return ParseNode(s, false)
 }
 
+// ParseCanonical parses a version in the form Quader stores, compares and serves it by: SemVer 2.0.0 as written, without build metadata,
+// so that Canonical gives the text back. No other text is the version of a tarball a client can fetch (R-NPM-015).
+func ParseCanonical(s string) (Version, bool) {
+	v, err := Parse(s)
+	return v, err == nil && v.Canonical() == s
+}
+
 // ParseNode parses s as node-semver's "new SemVer(s, {loose})" does.
 func ParseNode(s string, loose bool) (Version, error) {
 	if utf8.RuneCountInString(s) > maxLength {

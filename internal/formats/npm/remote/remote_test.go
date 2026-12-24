@@ -193,6 +193,62 @@ func TestR_NPM_025_RewriteSetsTheTarballOfEveryVersionAndKeepsTheRest(t *testing
 	}
 }
 
+// TestR_NPM_024_AKeyThatIsNoCanonicalVersionIsNoVersion (Q-NPM-180): a key of versions that is no SemVer version in its canonical form
+// names a tarball no client can fetch (R-NPM-015). Its entry is read past, whatever it holds, and no document lists it. The addresses
+// are built from an escaped version whatever they are asked for. Unit, a few hundred bytes, microseconds.
+func TestR_NPM_024_AKeyThatIsNoCanonicalVersionIsNoVersion(t *testing.T) {
+	const prefix, hostile = "https://quader.example/api/npm/t/r/p/-/", "/../x?y#z"
+	raw := doc(t, "p", []string{"1.0.0", "1.0.0+b", "v2.0.0", hostile}, func(m map[string]any) {
+		m["versions"].(map[string]any)["3"] = "no object"
+	})
+	d, err := remote.Check(bytes.NewReader(raw), "p")
+	if err != nil || len(d.Versions) != 1 || d.Versions[0].Version != "1.0.0" || len(d.Tarballs) != 1 {
+		t.Fatalf("Check: %+v, %v", d, err)
+	}
+	p, err := remote.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, errFull := p.Full("p", prefix, "")
+	short, errShort := p.Abbreviated("p", prefix, false)
+	for name, served := range map[string][]byte{"full": full, "abbreviated": short} {
+		var m struct {
+			Versions map[string]json.RawMessage `json:"versions"`
+		}
+		if err := json.Unmarshal(served, &m); errFull != nil || errShort != nil || err != nil || len(m.Versions) != 1 || m.Versions["1.0.0"] == nil {
+			t.Errorf("the %s document lists %d versions: %v, %v, %v", name, len(m.Versions), errFull, errShort, err)
+		}
+	}
+	for _, v := range []string{"1.0.0+b", "v2.0.0", hostile, "3"} {
+		if _, ok, err := p.Version("p", prefix, v); ok || err != nil {
+			t.Errorf("the version %q is served, %v", v, err)
+		}
+	}
+
+	e, err := remote.Entry(json.RawMessage(`{"dist":{"attestations":{"url":"https://r.example/x"}}}`), prefix, "p", hostile, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Dist struct {
+			Tarball      string `json:"tarball"`
+			Attestations struct {
+				URL string `json:"url"`
+			} `json:"attestations"`
+		} `json:"dist"`
+	}
+	if err := json.Unmarshal(e, &got); err != nil {
+		t.Fatal(err)
+	}
+	escaped := url.PathEscape(hostile)
+	if want := prefix + "p-" + escaped + ".tgz"; got.Dist.Tarball != want {
+		t.Errorf("tarball %s, want %s", got.Dist.Tarball, want)
+	}
+	if want := "https://quader.example/api/npm/t/r/-/npm/v1/attestations/p@" + escaped; got.Dist.Attestations.URL != want {
+		t.Errorf("attestations %s, want %s", got.Dist.Attestations.URL, want)
+	}
+}
+
 func TestR_NPM_025_RewriteIsDeterministicAndIdempotent(t *testing.T) {
 	b := doc(t, "left-pad", []string{"1.3.0", "1.0.0", "1.2.0-beta.1", "1.2.0"}, nil)
 	prefix := "https://t.example/api/npm/r/left-pad/-/"

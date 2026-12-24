@@ -27,6 +27,9 @@ func TestR_NPM_024_ADocumentOfTooManyVersionsIsRefused(t *testing.T) {
 	if b, ok := errs.BoundOf(err); !ok || b != (errs.Bound{Key: errs.BoundUpstreamListEntries, Limit: 2, Value: 3}) {
 		t.Errorf("the bound of the refusal: %+v, %v", b, ok)
 	}
+	if _, err := check(strings.NewReader(`{"name":"p",`+two+`,"no version":{}}}`), "p", 2); err == nil {
+		t.Error("an entry that is read past does not count")
+	}
 	if _, err := check(strings.NewReader(`{"name":"p",`+two+`},"versions":{}}`), "p", 2); err == nil {
 		t.Error("a document with two versions members was read")
 	}

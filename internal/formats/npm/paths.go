@@ -77,8 +77,7 @@ func VersionOfFile(n name.Name, file, suffix string) (string, bool) {
 // canonicalVersion reports whether s is a version in the canonical form that
 // quader stores and compares: SemVer 2.0.0 as written, without build metadata.
 func canonicalVersion(s string) (string, bool) {
-	v, err := semver.Parse(s)
-	if err != nil || v.Canonical() != s {
+	if _, ok := semver.ParseCanonical(s); !ok {
 		return "", false
 	}
 	return s, true

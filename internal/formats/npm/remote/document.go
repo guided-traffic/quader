@@ -12,7 +12,8 @@ import (
 
 // Parsed is a full package document decoded to its top level, with every version
 // entry kept as the raw JSON it came as (D-8): only what a rendering changes is ever
-// decoded further. Top holds every member but versions.
+// decoded further. Top holds every member but versions; Versions holds the canonical
+// versions alone (Q-NPM-180).
 type Parsed struct {
 	Top      map[string]json.RawMessage
 	Versions map[string]json.RawMessage
@@ -63,7 +64,9 @@ func Parse(doc []byte) (*Parsed, error) {
 			if err := dec.Decode(&raw); err != nil {
 				return nil, invalid("it is not valid JSON")
 			}
-			p.Versions[v] = raw
+			if _, ok := semver.ParseCanonical(v); ok {
+				p.Versions[v] = raw
+			}
 		}
 		if _, err := dec.Token(); err != nil {
 			return nil, invalid("it is not valid JSON")

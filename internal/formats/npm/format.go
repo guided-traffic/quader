@@ -228,7 +228,7 @@ func (f *Format) Classify(p formats.Path) formats.PathInfo {
 	info := formats.PathInfo{Kind: formats.PathMetadata, Package: n.String()}
 	switch {
 	case len(rest) == 1: // a version or a dist-tag
-		if v, err := semver.Parse(rest[0]); err == nil && v.Canonical() == rest[0] {
+		if _, ok := semver.ParseCanonical(rest[0]); ok {
 			info.Version = rest[0]
 		}
 	case len(rest) == 2 && rest[0] == "-": // a tarball or a provenance bundle

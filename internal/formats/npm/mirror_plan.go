@@ -45,8 +45,8 @@ func (remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, pkg st
 	}
 	var versions []entry
 	for text := range parsed.Versions {
-		v, err := semver.Parse(text)
-		if err != nil || v.Canonical() != text {
+		v, ok := semver.ParseCanonical(text)
+		if !ok {
 			continue
 		}
 		versions = append(versions, entry{text, v})

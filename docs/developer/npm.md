@@ -624,7 +624,7 @@ Code: [internal/formats/npm/semver](../../internal/formats/npm/semver/).
 
 | File | Responsibility |
 |---|---|
-| [version.go](../../internal/formats/npm/semver/version.go) | `Version`, `Parse`, `ParseNode`, `Clean`, `Compare`, `CompareBuild`, `Sort`, `Rsort`, `OrderTexts`, error codes |
+| [version.go](../../internal/formats/npm/semver/version.go) | `Version`, `Parse`, `ParseCanonical` (the one rule for a version Quader stores, lists and serves, Q-NPM-180), `ParseNode`, `Clean`, `Compare`, `CompareBuild`, `Sort`, `Rsort`, `OrderTexts`, error codes |
 | [range.go](../../internal/formats/npm/semver/range.go) | `Options`, `ParseRange`, `Range.Satisfies`, `Validate`, `ParseForExposure`, `MaxSatisfying`, `MaxSatisfyingStrings`; the port of node-semver's `Range.parseRange` |
 | [tokens.go](../../internal/formats/npm/semver/tokens.go) | node-semver's token grammar as Go regular expressions (compiled on first use), the ECMAScript whitespace set |
 | [tag.go](../../internal/formats/npm/semver/tag.go) | `ValidateTag`: the dist-tag name rule |

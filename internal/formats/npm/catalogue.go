@@ -271,8 +271,8 @@ func (remoteAdapter) Package(ctx context.Context, u discover.Upstream, pkg strin
 	}
 	var es []entry
 	for text := range parsed.Versions {
-		v, err := semver.Parse(text)
-		if err != nil || v.Canonical() != text {
+		v, ok := semver.ParseCanonical(text)
+		if !ok {
 			continue
 		}
 		es = append(es, entry{v, text})

@@ -58,7 +58,7 @@ func Entry(raw json.RawMessage, prefix, pkg, version string, fields []string) (j
 			return nil, invalid("the dist of version %s is not an object", quote(version))
 		}
 	}
-	tarball, _ := json.Marshal(prefix + basename(pkg) + "-" + version + ".tgz")
+	tarball, _ := json.Marshal(prefix + basename(pkg) + "-" + url.PathEscape(version) + ".tgz")
 	dist["tarball"] = tarball
 	if att, ok := dist["attestations"]; ok {
 		dist["attestations"] = attestationsAt(att, prefix, pkg, version)
@@ -88,7 +88,7 @@ func attestationsAt(raw json.RawMessage, prefix, pkg, version string) json.RawMe
 	if _, ok := att["url"]; !ok {
 		return raw
 	}
-	u, _ := json.Marshal(registryOf(prefix, pkg) + "-/npm/v1/attestations/" + pkg + "@" + version)
+	u, _ := json.Marshal(registryOf(prefix, pkg) + "-/npm/v1/attestations/" + pkg + "@" + url.PathEscape(version))
 	att["url"] = u
 	return objectOf(att)
 }

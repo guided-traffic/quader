@@ -24,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/npm/manifest"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
+	"github.com/guided-traffic/quader/internal/formats/npm/semver"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -76,7 +77,8 @@ type distEntry struct {
 // The checks: valid JSON, a top-level object whose name equals the requested name,
 // every versions[v].version equal to v and every versions[v].name equal to the name,
 // every dist.tarball an absolute http or https URL, every dist.integrity a
-// subresource integrity string, and at most [MaxVersions] versions.
+// subresource integrity string, and at most [MaxVersions] versions. A key of versions
+// that is no canonical version is read past, whatever its entry holds (Q-NPM-180).
 func Check(r io.Reader, name string) (*Doc, error) { return check(r, name, MaxVersions) }
 
 func check(r io.Reader, name string, maxVersions int) (*Doc, error) {
@@ -204,16 +206,22 @@ func readVersions(dec *json.Decoder, name string, max int, tarballs, publishers 
 	}
 	var out []rows.RemoteVersion
 	seen := map[string]bool{}
-	for dec.More() {
+	for n := 0; dec.More(); n++ {
 		keyTok, err := dec.Token()
 		if err != nil {
 			return nil, invalid("it is not valid JSON")
 		}
 		v, _ := keyTok.(string)
-		if len(out) == max {
+		if n == max {
 			return nil, errs.E(errs.UpstreamFailed, errs.CodeNPMInvalidUpstreamDocument,
 				fmt.Sprintf("The upstream package document lists more than %d versions, the most an npm remote reads.", max),
 				errs.WithBound(errs.BoundUpstreamListEntries, int64(max), int64(max)+1))
+		}
+		if _, ok := semver.ParseCanonical(v); !ok {
+			if err := untrusted.SkipValue(dec); err != nil {
+				return nil, invalid("it is not valid JSON")
+			}
+			continue
 		}
 		var e versionEntry
 		if err := dec.Decode(&e); err != nil {

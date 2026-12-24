@@ -59,10 +59,10 @@ A GitLab job publishes without a stored token by [trusted publishing](../use/npm
 | Class | What a client meets |
 |---|---|
 | Local | A name and version is published once (`409 npm_version_exists`); an unpublished number stays blocked (`409 npm_version_unpublished`). `latest` can be moved, never removed |
-| Remote | No writes (`405 npm_class_not_writable`); a package document is asked again after its metadata period |
+| Remote | No writes (`405 npm_class_not_writable`); a package document is asked again after its metadata period; versions named like `v1.2.0` or `1.2.0+build` are not listed |
 | Virtual | Publish, dist-tags and unpublish go to the deployment target; without one `405 no_deploy_target`. pnpm below 11.28.12 and 12.20.0 cannot unpublish or deprecate through it (`400 npm_virtual_rev`, naming the target): run them at the target |
 
-`npm search` finds a package by the start of each word of its name, keywords and description, as soon as it is published, and lists only what you may read:
+`npm search` finds a package by the start of each word of its name, keywords and description, once published, and lists only what you may read:
 
 | Class | What the search lists |
 |---|---|
@@ -72,7 +72,7 @@ A GitLab job publishes without a stored token by [trusted publishing](../use/npm
 
 A package whose `latest` a rule hides shows the newest version you may see.
 
-A search with more than 50,000 matches to check one by one answers `400`; add a word.
+A search with more than 50,000 matches to check answers `400`; add a word.
 
 ### Publish without the npm client
 
@@ -98,13 +98,13 @@ Through a Bastion the snippet adds `replace-registry-host=always`, so one lockfi
 
 `npm audit` is answered as the repository's **Security audit** says ([below](#settings)); a local repository without Quader's advisory data answers `501 npm_audit_unavailable`.
 
-`npm audit signatures` checks registry signatures and provenance. A remote serves its upstream's keys and attestations. A provenance you publish (`npm publish --provenance --access public`) is kept with the version, shown on its page, and served when the public Sigstore verifies it. Once Quader has verified it, the package document names it, and the command checks it. While an administrator has set up a signing identity ([Signatures](../security/signatures.md)), Quader signs every version of a local repository shortly after its publish, and a virtual repository serves its members' keys with Quader's. Without one, a local repository serves no keys and the command reports your own packages unsigned. npm asks the public Sigstore service for keys first, so the machine needs to reach it.
+`npm audit signatures` checks registry signatures and provenance. A remote serves its upstream's keys and attestations. A provenance you publish (`npm publish --provenance --access public`) is kept with the version, shown on its page, and served when the public Sigstore verifies it. Once Quader has verified it, the package document names it, and the command checks it. While an administrator has set up a signing identity ([Signatures](../security/signatures.md)), Quader signs every version of a local repository shortly after its publish, and a virtual repository serves its members' keys with Quader's. Without one, a local repository serves no keys and the command reports your own packages unsigned. npm asks the public Sigstore service for keys first, so the machine must reach it.
 
 ## Settings
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-A remote starts at **npm public registry** (`https://registry.npmjs.org/`), with a metadata period of 7,200 seconds and a remembered "not found" of 1,800 seconds. It refuses a tarball that differs from the integrity its package document announces (`502 upstream_integrity_mismatch`) and stores any other as the registry serves it. A very old version whose tarball Quader cannot read installs as usual and shows the registry's facts, without a README. The format's settings are in **npm settings**:
+A remote starts at **npm public registry** (`https://registry.npmjs.org/`), with a metadata period of 7,200 seconds and a remembered "not found" of 1,800 seconds. It refuses a tarball that differs from the integrity its package document announces (`502 upstream_integrity_mismatch`) and stores any other as the registry serves it. A very old version whose tarball Quader cannot read still installs and shows the registry's facts, without a README. The format's settings are in **npm settings**:
 
 ![The npm settings of a virtual repository: the latest and dist-tag strategies and the security audit](../shots/settings-npm.light.webp)
 

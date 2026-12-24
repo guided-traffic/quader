@@ -21367,10 +21367,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-125 questions on [spec/formats/npm.md](spec/formats/npm.md).
+126 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 125 questions</summary>
+<summary>Q-NPM: 126 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21499,6 +21499,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-139](spec/formats/npm.md#q-npm-139--what-npm-reads-of-a-foreign-document-is-counted) | What npm reads of a foreign document is counted | Decided by the development agent on 2026-12-23 | (a), with constants far above the largest documents found. | — |
 | [Q-NPM-141](spec/formats/npm.md#q-npm-141--a-tarball-with-one-reading-is-read-a--inside-a-name-an-equal-copy-of-a-file-the-header-of-git-archive) | A tarball with one reading is read: a `./` inside a name, an equal copy of a file, the header of git archive | Decided by the development agent on 2026-12-24 | (a) A `.` after the first component is left out, for a folder also at the end; the first component stays literal; `..`, an empty component and `.` at a file's end stay refused; (a) A `.` after the first component is left out, for a folder also at the end; the first component stays literal; `..`, an empty component and `.` at a file's end stay refused; (a) A `.` after the first component is left out, for a folder also at the end; the first component stays literal; `..`, an empty component and `.` at a file's end stay refused | — |
 | [Q-NPM-142](spec/formats/npm.md#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came) | An npm remote stores an upstream's tarball as it came | Decided by the development agent on 2026-12-24 | (a) Stored and served as it came, held to the announced digest alone; the job reads it afterwards; (a) Stored and served as it came, held to the announced digest alone; the job reads it afterwards; (a) Stored and served as it came, held to the announced digest alone; the job reads it afterwards | — |
+| [Q-NPM-180](spec/formats/npm.md#q-npm-180--a-key-of-an-upstreams-versions-that-is-no-canonical-version-is-not-listed) | A key of an upstream's versions that is no canonical version is not listed | Decided by the development agent on 2026-12-24 | (a) Such a version is read past at the fill and in every document, and the addresses escape the version all the same | — |
 
 </details>
 
