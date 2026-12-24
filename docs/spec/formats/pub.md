@@ -243,8 +243,8 @@ flowchart LR
   package inflates to (Q-PUB-50; a header past it is refused before its content is inflated), and within the other bounds of R-ARCH-028.
   Refused, as the client's extraction refuses them (`io.dart` `extractTarGz` [V-doc]): a path used twice after normalizing, a path outside
   the package (`..`, absolute), a file named `.`; and a link whose target leaves the package or is its own folder, which the client skips.
-  Refused beyond the client (Q-PUB-36): a name with `\` or `:` (on Windows the client reads it as another path), a hard link and a
-  device, which `untrusted` refuses for every format. A symbolic link inside the package is kept. Every entry streams through; only four files at the
+  Refused beyond the client (Q-PUB-36): a name with `\` or `:` (on Windows the client reads it as another path), a second spelling of
+  `pubspec.yaml` such as `Pubspec.yaml`, a link included (Q-ARCH-1586), a hard link and a device, which `untrusted` refuses for every format. A symbolic link inside the package is kept. Every entry streams through; only four files at the
   root are kept.
 - **`pubspec.yaml`** at the root is a file, required, at most 256 KiB, and parsed as a YAML node tree with `go.yaml.in/yaml/v3`'s node API
   ([go.mod](../../../go.mod) [V]), never decoded into Go values by tag (Q-PUB-7): at most 100,000 nodes (an alias counted as the nodes it
@@ -280,7 +280,7 @@ Acceptance criteria:
   1.2 KB with their pubspecs as yaml 3.1.3 writes them, 296 documents as yaml 3.1.3 reads them, and archives built in the test): a package
   and a Flutter plugin read with their pubspecs as JSON byte for byte; every document of the 296 written as yaml 3.1.3 writes it or
   refused; an alias bomb, a depth of 40, a duplicate key, `.nan`, a pubspec of 256 KiB and a byte, a missing pubspec, a duplicate entry,
-  a `../x` path and a link to `/etc` are refused with their reasons; every bound at its edge, the 100 MiB streamed.
+  a `Pubspec.yaml` beside `pubspec.yaml`, a `../x` path and a link to `/etc` are refused with their reasons; every bound at its edge, the 100 MiB streamed.
 
 ### R-PUB-005 · Errors: JSON, the Bearer challenge and the upload's XML
 Priority: **P2** · Covers: PKG-PUB-003

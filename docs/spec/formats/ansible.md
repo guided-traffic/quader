@@ -475,7 +475,10 @@ for gzip-compressed tar archives (`formattest.InspectTarGz`) is the crafted-inpu
   `ansible-galaxy collection build` writes it, a file with the digest of its target, and that digest is compared with the target's. A
   link counts against the entries' bound like any entry; the stored archive is served byte for byte. Names with `..`, an absolute name or a name
   that leaves the archive are refused; the number of entries, the total expanded size, the size of one entry and the compression ratio
-  are bounded by `untrusted.Limits` (the format tightens the defaults, R-ANS-031). The archive is never extracted to disk.
+  are bounded by `untrusted.Limits` (the format tightens the defaults, R-ANS-031). The archive is never extracted to disk. A second
+  spelling of `MANIFEST.json`, `FILES.json` or `meta/runtime.yml` (`Manifest.json`) refuses it (Q-ARCH-1586).
+- **The two documents are read by exact member names**, as `ansible-galaxy` reads them; a member used twice is refused (Q-ARCH-1587), and so
+  is anything in `collection_info`, which the repository's own answers pass on, that two parsers read differently (Q-ARCH-1593).
 - **`MANIFEST.json`** (at most 1 MiB): `collection_info{namespace,name,version,authors,readme,tags,description,license,license_file,
   dependencies,repository,documentation,homepage,issues}`, `file_manifest_file{name,ftype,chksum_type,chksum_sha256,format}` and
   `format`. The identity `<namespace>.<name>` and the version are validated by R-ANS-002 and **must equal** the file name of the
@@ -504,6 +507,9 @@ Acceptance criteria:
 - An archive with a symlink member whose target is absolute or leaves the archive, a hard link, a member `../x`, a `FILES.json` whose
   digest differs from `file_manifest_file`, or an unlisted member: publish ends in a failed task, each with its own message; the repository
   holds nothing.
+- An archive with a second spelling of one of the three documents, and a `MANIFEST.json` or `FILES.json` with a member twice, are refused
+  (`TestR_ANS_031_CraftedArchivesAreRefusedEachForItsReason`); a member `Name` beside `name` is not read
+  (`TestR_ANS_010_TheDocumentsAreReadByExactNames`; both unit).
 - An archive with a symbolic link beside its target, listed in `FILES.json` with the target's digest (as `ansible.posix` 2.2.2 holds ten),
   is accepted through a publish and through a remote, and its archive is served unchanged.
 - An archive built by `ansible-galaxy collection build` of the ansible-core 2.17.14 and 2.21.6 images is accepted.

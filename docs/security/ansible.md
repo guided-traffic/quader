@@ -33,9 +33,10 @@ text of the error and nothing of the request.
 
 An uploaded archive is untrusted until the reader has accepted it ([collection](../../internal/formats/ansible/collection/archive.go), R-ANS-010,
 R-ANS-031). It is read once, as a stream, never extracted: names with `..`, absolute names and backslashes, hard links, devices, sparse files, repeated
-names and data after the archive's end are refused; the entry count, the inflated bytes, the compression ratio of every entry and the size of the three documents it
+names, a second spelling of one of the three documents and data after the archive's end are refused; the entry count, the inflated bytes, the compression ratio of every entry and the size of the three documents it
 keeps are bounded, and the reader ends with the context's deadline. The archive must be consistent: `MANIFEST.json` names the digest of `FILES.json`,
-`FILES.json` lists every file with its digest and no file of the archive is missing from it or unlisted. `meta/runtime.yml` is decoded into a node tree and
+`FILES.json` lists every file with its digest and no file of the archive is missing from it or unlisted. Both are read by exact member names, and a
+member used twice is refused. `meta/runtime.yml` is decoded into a node tree and
 walked for one scalar: an anchor, an alias, a tag, a merge key or more than 1,000 nodes ignore the field, and nothing of it is ever decoded into Go
 values. A refusal is a failed import task the client prints and stores nothing; a publish that fails before the inspection (a missing credential, a wrong
 `sha256`, a body over the limit) is an HTTP error; a declared `sha256` that is not 64 hexadecimal digits is refused before the raw body is read, so the

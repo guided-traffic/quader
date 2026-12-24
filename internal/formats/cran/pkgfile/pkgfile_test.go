@@ -458,6 +458,8 @@ func TestR_CRAN_004_Refusals(t *testing.T) {
 		{"a symbolic link", TarGz, plus(ms, member{name: "acmehello/R/link", link: "hello.R"}), RuleArchive, "", `entry "acmehello/R/link" is a link`},
 		{"a hard link", TarGz, plus(ms, member{name: "acmehello/R/link", link: "acmehello/R/hello.R", hard: true}), RuleArchive, "", "is a hard link"},
 		{"a name used twice", TarGz, plus(ms, member{name: "acmehello/R/hello.R", body: "hello\n"}), RuleArchive, "", "is used by two entries"},
+		{"a DESCRIPTION in two letter cases", TarGz, plus(pkg{name: "acmehello", desc: acmeDesc}.members(), member{name: "acmehello/Description", body: acmeDesc}), RuleArchive, "", `entry "acmehello/Description" is another spelling of */DESCRIPTION`},
+		{"a DESCRIPTION in two letter cases, a zip", Zip, plus(pkg{name: "acmehello", desc: acmeDesc + built}.members(), member{name: "acmehello/Description", body: acmeDesc}), RuleArchive, "", `entry "acmehello/Description" is another spelling of */DESCRIPTION`},
 		{"a DESCRIPTION above 1 MiB", TarGz, []member{{name: "acmehello/DESCRIPTION", size: 1<<20 + 1}}, RuleBound, "acmehello/DESCRIPTION", "is larger than 1048576 bytes"},
 		{"a signature above 64 KiB", TarGz, plus(ms, member{name: "acmehello/SHA256.sig", size: 64<<10 + 1}), RuleBound, "acmehello/SHA256.sig", "is larger than 65536 bytes"},
 		{"an R 4.6 binary whose SHA256 fails", TarXz, with(pkg{name: "acmehello", desc: acmeDesc + built, files: [][2]string{{"R/x", "x"}}, sha256: true}.members(), "acmehello/R/x", "y"), RuleSums, "acmehello/R/x", "SHA256 sum is not the one"},

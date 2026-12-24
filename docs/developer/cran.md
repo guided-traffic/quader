@@ -300,7 +300,7 @@ flowchart LR
 
 | Rule | Refused when | `Rule` |
 |---|---|---|
-| the archive | it does not read: a damaged stream, a link, a name used twice, data after its end | `RuleArchive` |
+| the archive | it does not read: a damaged stream, a link, a name used twice, a second spelling of `<pkg>/DESCRIPTION`, data after its end | `RuleArchive` |
 | the bounds | 100,000 members, 2 GiB inflated; DESCRIPTION 1 MiB, `SHA256` and `MD5` 16 MiB each, `SHA256.sig` 64 KiB | `RuleBound` (413) |
 | the layout | a member outside the one top directory, a name not clean or with a backslash, no `<pkg>/DESCRIPTION`, `Package` not the top directory | `RuleLayout` |
 | the DESCRIPTION | R's DCF refuses it (Q-CRAN-38); `Package` or `Version` missing or not R's | `RuleDescription` |

@@ -61,6 +61,10 @@ const (
 	md5File         = "MD5"
 )
 
+// reserved is the member the package is read from; it has one spelling in the archive (Q-ARCH-1586). The top directory is known only from
+// the first member, and place refuses a second one.
+var reserved = untrusted.Reserve("*/" + descriptionFile)
+
 // Archive is the archive a package file is, named by its extension.
 type Archive int
 
@@ -166,7 +170,7 @@ func Read(ctx context.Context, ra io.ReaderAt, size int64, a Archive, l untruste
 func ReadTar(ctx context.Context, r io.Reader, a Archive, l untrusted.Limits) (*Package, error) {
 	ctx, cancel := l.Context(ctx)
 	defer cancel()
-	opts := []untrusted.TarOption{untrusted.PassBounds(bounds.members, bounds.inflated)}
+	opts := []untrusted.TarOption{untrusted.PassBounds(bounds.members, bounds.inflated), untrusted.ReservedNames(reserved)}
 	switch a {
 	case TarGz, Tgz:
 	case TarXz:
@@ -204,6 +208,9 @@ func ReadZip(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits
 	l.Entries, l.StreamBytes = bounds.members, bounds.inflated
 	z, err := untrusted.NewZipDeclared(ctx, ra, size, l)
 	if err != nil {
+		return nil, refusal(ctx, "", err)
+	}
+	if err := z.CheckNames(reserved); err != nil {
 		return nil, refusal(ctx, "", err)
 	}
 	c := newCollector(Zip)

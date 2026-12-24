@@ -186,6 +186,8 @@ func TestR_PUB_004_PathsAndLinksAsTheClientExtracts(t *testing.T) {
 		"the pubspec a link":        {[]entry{file("lib/p.yaml", spec), symlink(PubspecFile, "lib/p.yaml")}, "pubspec.yaml is a link"},
 		"no pubspec":                {[]entry{file("README.md", "x")}, "it holds no pubspec.yaml at its root"},
 		"the pubspec in a folder":   {[]entry{dir("pkg"), file("pkg/pubspec.yaml", spec)}, "it holds no pubspec.yaml at its root"},
+		"the pubspec in two cases":  {[]entry{file(PubspecFile, spec), file("Pubspec.yaml", spec)}, `"Pubspec.yaml" is another spelling of pubspec.yaml`},
+		"a link in another case":    {[]entry{file(PubspecFile, spec), file("lib/a", "x"), symlink("pubspec.YAML", "lib/a")}, `"pubspec.YAML" is another spelling of pubspec.yaml`},
 		"the pubspec a folder":      {[]entry{dir(PubspecFile), file("pubspec.yaml/x", spec)}, "it holds no pubspec.yaml at its root"},
 		"a pubspec of no name":      {[]entry{file(PubspecFile, "version: 1.0.0\n")}, "pubspec.yaml names no name"},
 		"a pubspec of an alias bomb": {

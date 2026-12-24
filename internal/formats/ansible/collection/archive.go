@@ -23,6 +23,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -46,11 +47,15 @@ const (
 	RuntimeName  = "meta/runtime.yml"
 )
 
+// reserved are these documents: each has one spelling in the archive (Q-ARCH-1586).
+var reserved = untrusted.Reserve(ManifestName, FilesName, RuntimeName)
+
 // The reasons of an [Error], stable strings that the format maps to the codes of R-ANS-007 and to the messages of a failed import task
 // (R-ANS-009).
 const (
 	// ReasonUnreadable: the content is no gzip-compressed tar archive, or holds a structure no reader should be asked to resolve (a
-	// hard link, a symbolic link with an absolute target or one that leaves the archive, a device, a repeated name, data after the end).
+	// hard link, a symbolic link with an absolute target or one that leaves the archive, a device, a repeated name, another spelling of one
+	// of the archive's own documents, data after the end).
 	ReasonUnreadable = "unreadable_archive"
 	// ReasonBound: a bound was crossed (entries, bytes, a document, the compression ratio).
 	ReasonBound = "bound_exceeded"
@@ -164,7 +169,7 @@ func ReadArchive(ctx context.Context, r io.Reader, lim untrusted.Limits, opts ..
 	}
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
-	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ContainedSymlinks())
+	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
 	var (
 		manifest, files, runtime []byte
 		haveRuntime              bool
@@ -341,51 +346,96 @@ func short(s string) string {
 	return s
 }
 
-// manifestDoc is MANIFEST.json (R-ANS-010).
-type manifestDoc struct {
-	CollectionInfo   map[string]json.RawMessage `json:"collection_info"`
-	FileManifestFile struct {
-		Name         string `json:"name"`
-		FType        string `json:"ftype"`
-		ChksumType   string `json:"chksum_type"`
-		ChksumSHA256 string `json:"chksum_sha256"`
-	} `json:"file_manifest_file"`
+// invalidDoc is the refusal of one of the two documents for what its reader met: a bound as a bound, anything else with reason and what
+// the reader says of it.
+func invalidDoc(reason, name string, err error) error {
+	if untrusted.IsTooLarge(err) {
+		return fromStream(err)
+	}
+	return &Error{Reason: reason, Detail: name + ": " + sentence(err), cause: err}
 }
 
-func readManifest(doc []byte, filesDigest string, lim untrusted.Limits) (*Archive, error) {
-	var m manifestDoc
-	if err := untrusted.UnmarshalJSON(doc, lim, &m); err != nil {
-		if untrusted.IsTooLarge(err) {
-			return nil, fromStream(err)
-		}
-		return nil, refuse(ReasonManifestInvalid, "%s is not a JSON document of the expected shape", ManifestName)
+// fileEntry is a file as FILES.json lists it, and as MANIFEST.json names FILES.json.
+type fileEntry struct {
+	name, ftype              string
+	chksumType, chksumSHA256 *string
+}
+
+// readFileEntry reads an entry by the exact names of its members, each at most once, as ansible-galaxy does (Q-ARCH-1587).
+func readFileEntry(raw json.RawMessage, lim untrusted.Limits) (fileEntry, error) {
+	var e fileEntry
+	m, err := untrusted.JSONObject(raw, lim, "name", "ftype", "chksum_type", "chksum_sha256")
+	if err != nil {
+		return e, err
 	}
-	if m.CollectionInfo == nil {
+	for _, f := range [...]struct {
+		member string
+		into   any
+	}{{"name", &e.name}, {"ftype", &e.ftype}, {"chksum_type", &e.chksumType}, {"chksum_sha256", &e.chksumSHA256}} {
+		if v, ok := m[f.member]; ok {
+			if err := json.Unmarshal(v, f.into); err != nil {
+				return e, untrusted.Refused(f.member+" of an entry is not a string", errs.WithCause(err))
+			}
+		}
+	}
+	return e, nil
+}
+
+// sum is the entry's SHA-256, ok false where it names none.
+func (e fileEntry) sum() (hexSum string, ok bool) {
+	if e.chksumType == nil || *e.chksumType != "sha256" || e.chksumSHA256 == nil {
+		return "", false
+	}
+	return *e.chksumSHA256, true
+}
+
+// readManifest reads MANIFEST.json (R-ANS-010) by the exact names of its members (Q-ARCH-1587). collection_info, of which members go on
+// into the version's documents, holds nothing two parsers read differently (Q-ARCH-1593).
+func readManifest(doc []byte, filesDigest string, lim untrusted.Limits) (*Archive, error) {
+	invalid := func(err error) error { return invalidDoc(ReasonManifestInvalid, ManifestName, err) }
+	m, err := untrusted.JSONObject(doc, lim, "collection_info", "file_manifest_file")
+	if err != nil {
+		return nil, invalid(err)
+	}
+	if m["collection_info"] == nil {
 		return nil, refuse(ReasonManifestInvalid, "%s has no collection_info", ManifestName)
 	}
-	f := m.FileManifestFile
-	if f.Name != FilesName || f.FType != "file" || f.ChksumType != "sha256" {
+	compact, err := untrusted.CompactJSON(m["collection_info"], lim)
+	if err != nil {
+		return nil, invalid(err)
+	}
+	info, err := untrusted.JSONObject(compact, lim)
+	if err != nil {
+		return nil, invalid(err)
+	}
+	var f fileEntry
+	if raw, ok := m["file_manifest_file"]; ok {
+		if f, err = readFileEntry(raw, lim); err != nil {
+			return nil, invalid(err)
+		}
+	}
+	sum, ok := f.sum()
+	if f.name != FilesName || f.ftype != "file" || !ok {
 		return nil, refuse(ReasonManifestInvalid, "file_manifest_file of %s does not describe %s with a sha256 digest", ManifestName, FilesName)
 	}
-	if !strings.EqualFold(f.ChksumSHA256, filesDigest) || len(f.ChksumSHA256) != sha256.Size*2 {
+	if !strings.EqualFold(sum, filesDigest) || len(sum) != sha256.Size*2 {
 		return nil, refuse(ReasonFilesChecksum, "the sha256 of %s is not the one %s holds", FilesName, ManifestName)
 	}
 	a := &Archive{}
-	var err error
-	if a.Namespace, err = stringField(m.CollectionInfo, "namespace"); err != nil || !ValidPart(a.Namespace) {
+	if a.Namespace, err = stringField(info, "namespace"); err != nil || !ValidPart(a.Namespace) {
 		return nil, refuse(ReasonInvalidName, "the namespace %q is not valid: 1 to 64 characters of a-z, 0-9 and _, not starting with _, with a letter", short(a.Namespace))
 	}
-	if a.Name, err = stringField(m.CollectionInfo, "name"); err != nil || !ValidPart(a.Name) {
+	if a.Name, err = stringField(info, "name"); err != nil || !ValidPart(a.Name) {
 		return nil, refuse(ReasonInvalidName, "the collection name %q is not valid: 1 to 64 characters of a-z, 0-9 and _, not starting with _, with a letter", short(a.Name))
 	}
-	if a.Version, err = stringField(m.CollectionInfo, "version"); err != nil || !version.Valid(a.Version) {
+	if a.Version, err = stringField(info, "version"); err != nil || !version.Valid(a.Version) {
 		return nil, refuse(ReasonInvalidVersion, "the version %q is not a semantic version 2.0.0", short(a.Version))
 	}
-	if a.Dependencies, err = dependencies(m.CollectionInfo["dependencies"]); err != nil {
+	if a.Dependencies, err = dependencies(info["dependencies"]); err != nil {
 		return nil, err
 	}
-	a.Info = reduceInfo(m.CollectionInfo)
-	if r, e := stringField(m.CollectionInfo, "readme"); e == nil {
+	a.Info = reduceInfo(info)
+	if r, e := stringField(info, "readme"); e == nil {
 		if n, e := cleanName(r); e == nil {
 			a.ReadmeName = n
 		}
@@ -433,7 +483,7 @@ func dependencies(raw json.RawMessage) (map[string]string, error) {
 	return out, nil
 }
 
-// reduceInfo keeps the members of collection_info that a version document's metadata has, in the order of [InfoKeys].
+// reduceInfo keeps the members of collection_info, compacted, that a version document's metadata has, in the order of [InfoKeys].
 func reduceInfo(info map[string]json.RawMessage) json.RawMessage {
 	var b bytes.Buffer
 	b.WriteByte('{')
@@ -448,66 +498,38 @@ func reduceInfo(info map[string]json.RawMessage) json.RawMessage {
 		kb, _ := json.Marshal(k)
 		b.Write(kb)
 		b.WriteByte(':')
-		if err := json.Compact(&b, raw); err != nil {
-			b.WriteString("null")
-		}
+		b.Write(raw)
 	}
 	b.WriteByte('}')
 	return json.RawMessage(b.Bytes())
 }
 
-// filesDoc is FILES.json (R-ANS-010).
-type filesDoc struct {
-	Files []struct {
-		Name         string  `json:"name"`
-		FType        string  `json:"ftype"`
-		ChksumType   *string `json:"chksum_type"`
-		ChksumSHA256 *string `json:"chksum_sha256"`
-	} `json:"files"`
-}
-
-// checkFiles holds FILES.json against the archive: every listed file is a member with the listed digest, and every member is listed.
-// A file that is a link is listed with the digest of the file it points at, as ansible-galaxy collection build writes it: the target is
-// found among the members by its name, and its digest, taken when the target itself was read, is compared (Q-ANS-91).
+// checkFiles holds FILES.json (R-ANS-010), read by exact names (Q-ARCH-1587), against the archive: every listed file is a member with the
+// listed digest, and every member is listed.
 func checkFiles(doc []byte, members, links map[string]string, lim untrusted.Limits) error {
-	var f filesDoc
-	if err := untrusted.UnmarshalJSON(doc, lim, &f); err != nil {
-		if untrusted.IsTooLarge(err) {
-			return fromStream(err)
-		}
-		return refuse(ReasonFilesInvalid, "%s is not a JSON document of the expected shape", FilesName)
+	m, err := untrusted.JSONObject(doc, lim, "files")
+	if err != nil {
+		return invalidDoc(ReasonFilesInvalid, FilesName, err)
 	}
-	listed := make(map[string]bool, len(f.Files))
-	for _, e := range f.Files {
-		name, err := cleanName(e.Name)
+	listed := map[string]bool{}
+	if raw := m["files"]; raw != nil && string(raw) != "null" {
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		err := untrusted.WalkArray(dec, untrusted.DefaultLimits().Tighten(lim).JSONMembers, func() error {
+			var raw json.RawMessage
+			if err := dec.Decode(&raw); err != nil {
+				return untrusted.Refused("the list of files does not parse", errs.WithCause(err))
+			}
+			e, err := readFileEntry(raw, lim)
+			if err != nil {
+				return err
+			}
+			return checkListed(e, listed, members, links)
+		})
 		if err != nil {
-			return err
-		}
-		if listed[name] && name != "" {
-			return refuse(ReasonFilesInvalid, "%s lists %q twice", FilesName, short(e.Name))
-		}
-		listed[name] = true
-		switch e.FType {
-		case "dir":
-		case "file":
-			if name == "" || e.ChksumType == nil || *e.ChksumType != "sha256" || e.ChksumSHA256 == nil {
-				return refuse(ReasonFilesInvalid, "%s lists the file %q without a sha256 digest", FilesName, short(e.Name))
+			if errors.As(err, new(*Error)) {
+				return err
 			}
-			have, ok := members[name]
-			if _, isLink := links[name]; isLink {
-				target, resolved := untrusted.ResolveLink(links, name)
-				if have, ok = members[target]; !resolved || !ok {
-					return refuse(ReasonMemberMissing, "%s lists %q, a link to %q, which is no file of the archive", FilesName, short(e.Name), short(links[name]))
-				}
-			}
-			switch {
-			case !ok || name == FilesName:
-				return refuse(ReasonMemberMissing, "%s lists the file %q, which the archive does not hold", FilesName, short(e.Name))
-			case !strings.EqualFold(have, *e.ChksumSHA256):
-				return refuse(ReasonMemberChecksum, "the sha256 of %q is not the one %s lists", short(e.Name), FilesName)
-			}
-		default:
-			return refuse(ReasonFilesInvalid, "%s lists %q with the type %q; only file and dir are accepted", FilesName, short(e.Name), short(e.FType))
+			return invalidDoc(ReasonFilesInvalid, FilesName, err)
 		}
 	}
 	var unlisted []string
@@ -524,6 +546,45 @@ func checkFiles(doc []byte, members, links map[string]string, lim untrusted.Limi
 	if len(unlisted) > 0 {
 		sort.Strings(unlisted)
 		return refuse(ReasonUnlistedMember, "the archive holds %q, which %s does not list", short(unlisted[0]), FilesName)
+	}
+	return nil
+}
+
+// checkListed holds one entry of FILES.json against the archive and marks it in listed. A file that is a link is listed with the digest
+// of the file it points at, as ansible-galaxy collection build writes it: the target is found among the members by its name, and its
+// digest, taken when the target itself was read, is compared (Q-ANS-91).
+func checkListed(e fileEntry, listed map[string]bool, members, links map[string]string) error {
+	name, err := cleanName(e.name)
+	if err != nil {
+		return err
+	}
+	if listed[name] && name != "" {
+		return refuse(ReasonFilesInvalid, "%s lists %q twice", FilesName, short(e.name))
+	}
+	listed[name] = true
+	switch e.ftype {
+	case "dir":
+		return nil
+	case "file":
+	default:
+		return refuse(ReasonFilesInvalid, "%s lists %q with the type %q; only file and dir are accepted", FilesName, short(e.name), short(e.ftype))
+	}
+	sum, ok := e.sum()
+	if name == "" || !ok {
+		return refuse(ReasonFilesInvalid, "%s lists the file %q without a sha256 digest", FilesName, short(e.name))
+	}
+	have, ok := members[name]
+	if _, isLink := links[name]; isLink {
+		target, resolved := untrusted.ResolveLink(links, name)
+		if have, ok = members[target]; !resolved || !ok {
+			return refuse(ReasonMemberMissing, "%s lists %q, a link to %q, which is no file of the archive", FilesName, short(e.name), short(links[name]))
+		}
+	}
+	switch {
+	case !ok || name == FilesName:
+		return refuse(ReasonMemberMissing, "%s lists the file %q, which the archive does not hold", FilesName, short(e.name))
+	case !strings.EqualFold(have, sum):
+		return refuse(ReasonMemberChecksum, "the sha256 of %q is not the one %s lists", short(e.name), FilesName)
 	}
 	return nil
 }

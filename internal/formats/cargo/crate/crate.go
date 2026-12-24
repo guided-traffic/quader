@@ -50,21 +50,22 @@ type Crate struct {
 func (c Crate) Cksum() string { return hex.EncodeToString(c.SHA256[:]) }
 
 // Read reads the .crate in r to its end within l tightened to the bounds of R-CARGO-007, and checks it against want: every entry below
-// <name>-<version>/, no link, Cargo.toml there once, its [package] naming want (R-CARGO-007). A .crate it does not read is
-// 400 cargo_invalid_crate naming the entry and the rule, a manifest that names something else 400 cargo_manifest_mismatch; the end of
-// ctx and a failure of r pass through.
+// <name>-<version>/, no link, Cargo.toml there once and in one spelling, its [package] naming want (R-CARGO-007). A .crate it does not
+// read is 400 cargo_invalid_crate naming the entry and the rule, a manifest that names something else 400 cargo_manifest_mismatch; the
+// end of ctx and a failure of r pass through.
 func Read(ctx context.Context, r io.Reader, l untrusted.Limits, want Want) (Crate, error) {
 	l = l.Tighten(untrusted.Limits{Entries: MaxEntries, ManifestEntryBytes: MaxManifestBytes})
 	ctx, cancel := l.Context(ctx)
 	defer cancel()
 	h := sha256.New()
 	counted := &counter{r: io.TeeReader(r, h)}
-	c, manifest, err := walk(ctx, untrusted.NewTarGz(ctx, counted, l), want)
+	reserved := untrusted.ReservedNames(untrusted.ReserveName(manifestPath(want)))
+	c, manifest, err := walk(ctx, untrusted.NewTarGz(ctx, counted, l, reserved), want)
 	if err != nil {
 		return Crate{}, refusal(ctx, err)
 	}
 	if manifest == nil {
-		return Crate{}, invalidCrate("it holds no %s/Cargo.toml", folder(want))
+		return Crate{}, invalidCrate("it holds no %s", manifestPath(want))
 	}
 	if c.Manifest, err = ParseManifest(manifest); err != nil {
 		return Crate{}, err
@@ -78,7 +79,7 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits, want Want) (Crat
 }
 
 func walk(ctx context.Context, tr *untrusted.TarReader, want Want) (Crate, []byte, error) {
-	root := folder(want)
+	root, wanted := folder(want), manifestPath(want)
 	var manifest []byte
 	for {
 		e, err := tr.Next()
@@ -95,7 +96,7 @@ func walk(ctx context.Context, tr *untrusted.TarReader, want Want) (Crate, []byt
 		if name == root && !e.Dir || name != root && (!strings.HasPrefix(name, root+"/") || path.Clean(name) != name) {
 			return Crate{}, nil, invalidCrate("the entry %q is not below %s/", cut(e.Name), root)
 		}
-		if name == root+"/Cargo.toml" && !e.Dir {
+		if name == wanted && !e.Dir {
 			if manifest, err = tr.ReadEntry(MaxManifestBytes); err != nil {
 				return Crate{}, nil, err
 			}
@@ -104,6 +105,9 @@ func walk(ctx context.Context, tr *untrusted.TarReader, want Want) (Crate, []byt
 }
 
 func folder(want Want) string { return want.Name + "-" + want.Version }
+
+// manifestPath is the one Cargo.toml read; it has one spelling in the .crate (Q-ARCH-1586).
+func manifestPath(want Want) string { return folder(want) + "/Cargo.toml" }
 
 // refusal turns a bound or a structure the tar reader refuses into 400 cargo_invalid_crate; the format's own refusals, the end of the
 // context and a failure of the source pass through.

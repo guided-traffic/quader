@@ -99,6 +99,12 @@ func Uncompressed() TarOption { return func(t *TarReader) { t.plain = true } }
 // that it never hands out (a conda .tar.bz2 read up to the end of its info/ entries, formats/conda.md Q-CONDA-26).
 func StopBefore(stop func(name string) bool) TarOption { return func(t *TarReader) { t.stop = stop } }
 
+// ReservedNames refuses an archive in which a name of r has another spelling than its own (Q-ARCH-1586), at the entry that spells it:
+// Next returns the refusal instead of the entry, whichever of the two comes first. It is [ZipReader.CheckNames] for a tar, whose entries
+// are not known before the walk; an entry the walk does not reach ([StopBefore]) is not seen. A format that reads members by name finds
+// them by their cleaned name (path.Clean), as the guard does.
+func ReservedNames(r Reserved) TarOption { return func(t *TarReader) { t.reserved = r.seen() } }
+
 // SourceSize names the length of the source, as its store recorded it: a source that ends before that many bytes broke off, and the
 // reader answers that failure instead of a refusal of the archive. Without it only an error other than io.EOF counts as one.
 func SourceSize(n int64) TarOption { return func(t *TarReader) { t.src.size = n } }
@@ -124,8 +130,9 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 // [Bzip2Compressed] or [XzCompressed]) within the limits of R-ARCH-028.
 // It refuses what two readers could resolve differently: a name used twice (a
 // directory's trailing slash does not make a second name), a link (a contained
-// symbolic link only when [ContainedSymlinks] admits it), a device, a sparse file
-// and data after the archive's end. It never writes anything: an
+// symbolic link only when [ContainedSymlinks] admits it), a device, a sparse file,
+// another spelling of a name the format reserves ([ReservedNames]) and data after
+// the archive's end. It never writes anything: an
 // entry name is a label, not a file-system path.
 type TarReader struct {
 	ctx context.Context
@@ -150,6 +157,7 @@ type TarReader struct {
 	regular  int
 	names    map[string]struct{}
 	nameTot  int64
+	reserved *reservedSeen // ReservedNames
 
 	targetTot int64 // the targets of the links so far, each by the longer of its two forms
 	targetMax int64 // maxTargetTotal; a test lowers it
@@ -289,6 +297,11 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 		return Entry{}, TooLarge("the entry names are larger than " + fmt.Sprint(maxNameTotal) + " bytes")
 	}
 	t.names[key] = struct{}{}
+	if t.reserved != nil {
+		if err := t.reserved.check(key, path.Clean(strings.ReplaceAll(h.Name, `\`, "/"))); err != nil {
+			return Entry{}, err
+		}
+	}
 	if h.Size < 0 {
 		return Entry{}, Refused(fmt.Sprintf("entry %q has a negative size", shorten(h.Name)))
 	}

@@ -415,7 +415,8 @@ the upload that reads it, [upload.go](../../../internal/formats/composer/upload.
   Nothing is extracted.
 - **`composer.json`** is found as Composer finds it [V-doc]: at the archive's root, else in its only top-level directory, entries such as
   `__MACOSX/` and `.DS_Store` ignored; none, or more than one top-level entry without a root file, is refused `422` with Composer's
-  sentence. It is UTF-8 JSON of at most 1 MiB within R-ARCH-028's JSON bounds, an object, no key named twice in one object. Every
+  sentence. A second spelling of the one found (`Composer.json` beside it) refuses the archive; one in another folder does not
+  (Q-ARCH-1586). It is UTF-8 JSON of at most 1 MiB within R-ARCH-028's JSON bounds, an object, no key named twice in one object. Every
   refusal of this requirement, a bound of the untrusted reader included, is `422 composer_invalid_archive`.
 - **Checked** (Composer's `ValidatingArrayLoader` [V-doc], Q-COMPOSER-33) on `version` and the members the entry keeps (Q-COMPOSER-15):
   the loader's errors refuse the archive naming each member in Composer's words (`name : must be present`, `require.acme/lib : invalid
@@ -434,7 +435,7 @@ the upload that reads it, [upload.go](../../../internal/formats/composer/upload.
 Acceptance criteria:
 
 - Unit (`composer/archive`, `composer/entry`): a root `composer.json`; one in the only top-level directory beside `__MACOSX/`; two
-  top-level entries without a root file refused; a `composer.json` of 1 MiB + 1 byte refused (Composer 2.11.4's `ZipTest` cases rebuilt
+  top-level entries without a root file refused; `Composer.json` beside `composer.json` refused, `Tests/Composer.json` not; a `composer.json` of 1 MiB + 1 byte refused (Composer 2.11.4's `ZipTest` cases rebuilt
   in the test); each kind of bad member named (its `ValidatingArrayLoaderTest` providers as tables). Archives built in the test, under
   1 KB each.
 

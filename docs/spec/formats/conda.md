@@ -260,7 +260,7 @@ Quader reads a package file it stores (an upload, a remote's fill, a copy) with 
 
 - **What it reads** of `info/`: `index.json` (required), `run_exports.json`, `about.json`, each a regular file of at most 1 MiB and a JSON
   object within R-ARCH-028's bounds. Every entry the walk passes is held to the tar reader's rules: a name used twice (`./info/index.json`
-  beside `info/index.json` included), a name outside the package, a hard link and a link out of the package are refused (H-4053).
+  beside `info/index.json` included), a second spelling of one of the three (`info/Index.json`, Q-ARCH-1586), a name outside the package, a hard link and a link out of the package are refused (H-4053).
 - **What it checks**: `index.json` names `name`, `version`, `build`, `build_number` (an integer from 0) and `subdir`, each valid by
   R-CONDA-003; `depends` and `constrains` are lists of strings and `license` a string where present; `noarch` is read as conda's
   `NoarchType` (`python`, `generic`, `true` as `generic`, `false` or null as none). The other members the clients' readers type are of
@@ -273,7 +273,7 @@ Acceptance criteria:
 
 - Unit (`conda/condapkg`): a `.conda` and a `.tar.bz2` that conda-package-handling 2.6.0 wrote ([make-fixtures.sh](../../../internal/formats/conda/condapkg/testdata/make-fixtures.sh)),
   each read; `.conda` files built in the test: an info member deflated, a fourth member, a missing one, format version 1, an info file
-  above its bound or past the ratio, `index.json` twice or missing, an entry outside `info/` or the package, a link out of it, an info
+  above its bound or past the ratio, `index.json` twice, in another letter case or missing, an entry outside `info/` or the package, a link out of it, an info
   member past 64 MiB; `.tar.bz2` files Python's `tarfile` wrote: `info/` last, `index.json` twice and missing, a walk past its bound; the
   hard links conda-package-handling writes: a content file that is one with a file of `info/` read in both forms, two files of `info/`
   that are one refused in both; an index that names another file, another subdir, or `noarch` in `linux-64`. Fuzz targets for both readers.

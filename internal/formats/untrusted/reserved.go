@@ -16,24 +16,53 @@ import (
 // Quader read. The other names of an archive may differ in letter case alone: real packages hold Makefile beside makefile.
 type Reserved struct{ patterns [][]reservedSegment }
 
-// reservedSegment is one segment of a reserved name, as written and folded.
-type reservedSegment struct{ exact, folded string }
+// reservedSegment is one segment of a reserved name, as written and folded: a pattern, or with literal the segment itself.
+type reservedSegment struct {
+	exact, folded string
+	literal       bool
+}
 
 // Reserve builds the guard of the names given, each a whole name in which * stands for any part of one segment, as path.Match reads
 // it: extension/package.json, */PKG-INFO. A pattern path.Match cannot read is a mistake of the program and panics.
+//
+// A folder above a reserved name has one spelling only where the name spells it out. A * takes every folder as it is written, so of two
+// folders that differ only in letter case the guard refuses the second PKG-INFO alone: a format that reserves a name so refuses a second
+// folder by a rule of its own.
 func Reserve(names ...string) Reserved {
 	var r Reserved
 	for _, name := range names {
 		if _, err := path.Match(name, ""); err != nil {
 			panic(fmt.Sprintf("untrusted: the reserved name %q: %v", name, err))
 		}
-		var p []reservedSegment
-		for _, s := range strings.Split(name, "/") {
-			p = append(p, reservedSegment{exact: s, folded: foldSegment(s)})
-		}
-		r.patterns = append(r.patterns, p)
+		r.patterns = append(r.patterns, segmentsOf(name, false))
 	}
 	return r
+}
+
+// ReserveName builds the guard of one name that is no pattern: one an archive or a request spells, whose folder may be named a[b].
+func ReserveName(name string) Reserved {
+	return Reserved{patterns: [][]reservedSegment{segmentsOf(name, true)}}
+}
+
+func segmentsOf(name string, literal bool) []reservedSegment {
+	var p []reservedSegment
+	for _, s := range strings.Split(name, "/") {
+		p = append(p, reservedSegment{exact: s, folded: foldSegment(s), literal: literal})
+	}
+	return p
+}
+
+// is reports whether a segment is the reserved one as written, takes whether it is after folding.
+func (r reservedSegment) is(segment string) bool { return r.match(r.exact, segment) }
+
+func (r reservedSegment) takes(segment string) bool { return r.match(r.folded, foldSegment(segment)) }
+
+func (r reservedSegment) match(want, segment string) bool {
+	if r.literal {
+		return want == segment
+	}
+	ok, _ := path.Match(want, segment) // Reserve has read the pattern
+	return ok
 }
 
 // reservedSeen is the guard over one archive: the reserved names it has met, each by its folded form.
@@ -77,10 +106,10 @@ func match(p []reservedSegment, segments []string) (hit, other bool) {
 		if i == len(segments) {
 			return false, other
 		}
-		if ok, _ := path.Match(want.exact, segments[i]); ok {
+		if want.is(segments[i]) {
 			continue
 		}
-		if ok, _ := path.Match(want.folded, foldSegment(segments[i])); !ok {
+		if !want.takes(segments[i]) {
 			return false, other
 		}
 		other = true

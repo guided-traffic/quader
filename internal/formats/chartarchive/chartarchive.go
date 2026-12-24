@@ -45,6 +45,12 @@ const (
 	Requirements
 )
 
+// The files of ChartYAML and Requirements.
+const (
+	chartFile        = "Chart.yaml"
+	requirementsFile = "requirements.yaml"
+)
+
 // The bounds of the walk.
 const (
 	// MaxFileBytes bounds the README and values.yaml each: the rest is cut, as an npm or NuGet README is (64 KiB).
@@ -74,12 +80,20 @@ type Files struct {
 	Err error
 }
 
+// reserved are the two files the Helm format reads a chart from; the strict walk admits one spelling of each (Q-ARCH-1586), and helmName
+// one top directory.
+var reserved = untrusted.Reserve("*/"+chartFile, "*/"+requirementsFile)
+
 // Read reads the members want names at the root of the chart archive in r. A file below the root (a subchart's charts/<dep>/README.md,
 // a templates/README.md) is not the chart's.
 func Read(ctx context.Context, r io.Reader, want Member) Files {
 	w := walk{want: want, strict: want&(ChartYAML|Requirements) != 0}
 	lim := untrusted.DefaultLimits().Tighten(untrusted.Limits{Entries: maxEntries, StreamBytes: maxDeclared, UncompressedBytes: readBound(want)})
-	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ContainedSymlinks())
+	opts := []untrusted.TarOption{untrusted.ContainedSymlinks()}
+	if w.strict {
+		opts = append(opts, untrusted.ReservedNames(reserved))
+	}
+	tr := untrusted.NewTarGz(ctx, r, lim, opts...)
 	for !w.done() {
 		e, err := tr.Next()
 		if errors.Is(err, io.EOF) {
@@ -113,8 +127,8 @@ func readBound(want Member) int64 {
 //
 // strict is the walk of a caller that indexes what it reads: every entry but a directory must be a name Helm's loader
 // (pkg/chart/loader/archive) reads as the walk does, one top directory dropped and a clean rest, so that no file Helm would load
-// (a second Chart.yaml under another top directory, a requirements.yaml spelled web/./requirements.yaml) is passed over; and the walk
-// goes to the archive's end, since Helm reads every entry.
+// (a second Chart.yaml under another top directory, a requirements.yaml spelled web/./requirements.yaml) is passed over; no other
+// spelling of the two is admitted; and the walk goes to the archive's end, since Helm reads every entry.
 type walk struct {
 	want   Member
 	strict bool
@@ -148,11 +162,11 @@ func (w *walk) entry(tr *untrusted.TarReader, e untrusted.Entry) error {
 		return nil
 	}
 	switch {
-	case base == "Chart.yaml" && w.want&ChartYAML != 0:
+	case base == chartFile && w.want&ChartYAML != 0:
 		data, err := tr.ReadEntry(MaxChartYAML)
 		w.out.ChartYAML = withoutBOM(data)
 		return err
-	case base == "requirements.yaml" && w.want&Requirements != 0:
+	case base == requirementsFile && w.want&Requirements != 0:
 		data, err := tr.ReadEntry(MaxRequirementsYAML)
 		w.out.RequirementsYAML = withoutBOM(data)
 		return err

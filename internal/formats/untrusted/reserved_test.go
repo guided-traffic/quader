@@ -1,11 +1,14 @@
 package untrusted_test
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"hash/crc32"
+	"io"
 	"strings"
 	"testing"
 
@@ -86,6 +89,53 @@ func TestR_ARCH_028_AReservedNameHasOneSpelling(t *testing.T) {
 	} {
 		if err := openNamed(t, namedZip(t, c.entries...)).CheckNames(reserved); untrusted.IsRefused(err) != c.refused || !c.refused && err != nil {
 			t.Errorf("%s: %v, want refused %v", c.name, err, c.refused)
+		}
+	}
+}
+
+// R-ARCH-028: a tar whose entry spells a reserved name another way is refused at that entry, whichever of the two comes first and
+// whatever kind it is; a name taken from an archive is no pattern. Unit, archives of a few hundred bytes.
+func TestR_ARCH_028_AReservedNameHasOneSpellingInATar(t *testing.T) {
+	info := untrusted.Reserve("info/index.json", "*/PKG-INFO")
+	for _, c := range []struct {
+		name     string
+		reserved untrusted.Reserved
+		entries  []string // the last is refused where refused says so; one written "name=>target" is a link
+		refused  bool
+	}{
+		{"the reserved names", info, []string{"./info/", "./info/index.json", "a-1/PKG-INFO"}, false},
+		{"two other names in two cases", info, []string{"info/Makefile", "info/makefile", "a/b/pkg-info", "Index.json"}, false},
+		{"another letter case, after it", info, []string{"info/index.json", "info/Index.json"}, true},
+		{"another letter case, before it", info, []string{"info/Index.json"}, true},
+		{"a folder above in another letter case", info, []string{"info/index.json", "INFO/"}, true},
+		{"a link", info, []string{"info/index.json", "info/INDEX.json=>x"}, true},
+		{"a backslash", info, []string{`info\index.json`}, true},
+		{"a pattern in two folders of one name", info, []string{"a-1/PKG-INFO", "A-1/PKG-INFO"}, true},
+		{"a name that looks like a pattern", untrusted.ReserveName("a[b]*/x"), []string{"a[b]*/x", "ab/X", "a[b]*/y"}, false},
+		{"such a name in another letter case", untrusted.ReserveName("a[b]*/x"), []string{"a[b]*/x", "a[b]*/X"}, true},
+	} {
+		tr := untrusted.NewTarGz(context.Background(), bytes.NewReader(tarGz(t, func(tw *tar.Writer) {
+			for _, n := range c.entries {
+				name, target, link := strings.Cut(n, "=>")
+				switch {
+				case link:
+					symlink(t, tw, name, target, tar.TypeSymlink)
+				case strings.HasSuffix(name, "/"):
+					symlink(t, tw, name, "", tar.TypeDir)
+				default:
+					file(t, tw, name, "")
+				}
+			}
+		})), untrusted.Limits{}, untrusted.ContainedSymlinks(), untrusted.ReservedNames(c.reserved))
+		read, err := 0, error(nil)
+		for ; err == nil; read++ {
+			_, err = tr.Next()
+		}
+		switch {
+		case !c.refused && (!errors.Is(err, io.EOF) || untrusted.IsRefused(err)):
+			t.Errorf("%s: %v, want read", c.name, err)
+		case c.refused && (!untrusted.IsRefused(err) || !strings.Contains(err.Error(), "another spelling") || read != len(c.entries)):
+			t.Errorf("%s: %v at entry %d, want the last refused", c.name, err, read)
 		}
 	}
 }

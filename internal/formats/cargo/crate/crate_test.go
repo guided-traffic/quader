@@ -158,6 +158,9 @@ func TestR_CARGO_007_ACrateIsReadWithinItsBounds(t *testing.T) {
 			return pack(t, entry{name: "Acme_Core-0.1.0+build.7/Cargo.toml", body: manifest},
 				entry{name: "Acme_Core-0.1.0+build.7/a", link: "Acme_Core-0.1.0+build.7/Cargo.toml", hard: true})
 		}, want, errs.CodeCargoInvalidCrate, "is a hard link"},
+		{"a Cargo.toml in another letter case", func(t *testing.T) []byte {
+			return pack(t, entry{name: "Acme_Core-0.1.0+build.7/Cargo.toml", body: manifest}, entry{name: "Acme_Core-0.1.0+build.7/cargo.toml", body: "x"})
+		}, want, errs.CodeCargoInvalidCrate, `"Acme_Core-0.1.0+build.7/cargo.toml" is another spelling of Acme_Core-0.1.0+build.7/Cargo.toml`},
 		{"a missing Cargo.toml", func(t *testing.T) []byte {
 			return pack(t, entry{name: "Acme_Core-0.1.0+build.7/src/lib.rs", body: "x"})
 		}, want, errs.CodeCargoInvalidCrate, "holds no Acme_Core-0.1.0+build.7/Cargo.toml"},

@@ -60,6 +60,10 @@ const (
 		"level, so it's an invalid archive. Top level paths found were: "
 )
 
+func twin(entry, of string) string {
+	return "The archive is not one Quader reads: entry \"" + entry + "\" is another spelling of " + of + "."
+}
+
 // R-COMPOSER-010: composer.json is found where Composer finds it, by the cases of tests/Composer/Test/Util/ZipTest.php at Composer's
 // tag 2.11.4, each fixture's entries (listed from its zip) rebuilt in the test, and Quader's own.
 func TestR_COMPOSER_010_ComposerJSONIsFoundAsComposerFindsIt(t *testing.T) {
@@ -95,6 +99,13 @@ func TestR_COMPOSER_010_ComposerJSONIsFoundAsComposerFindsIt(t *testing.T) {
 		{"metadata names/2", []string{".fseventsd", ".Spotlight-V100", ".Trashes", "p/composer.json"}, "p/composer.json", ""},
 		{"a backslash", []string{`pkg\composer.json`}, "", noJSON},
 		{"a directory named composer.json", []string{"composer.json/", "composer.json/composer.json"}, "composer.json/composer.json", ""},
+		// The file read has one spelling; another composer.json than the one Composer reads may be spelled as it likes. A top folder is a
+		// name, not a pattern.
+		{"root beside a test's", []string{"composer.json", "Tests/Composer.json"}, "composer.json", ""},
+		{"a folder of pattern characters", []string{"a[b]*/composer.json", "a[b]*/x"}, "a[b]*/composer.json", ""},
+		{"two cases at the root", []string{"composer.json", "Composer.json"}, "", twin("Composer.json", "composer.json")},
+		{"two cases in the folder", []string{"pkg/composer.json", "pkg/Composer.json"}, "", twin("pkg/Composer.json", "pkg/composer.json")},
+		{"two cases in such a folder", []string{"a[b]/composer.json", "a[b]/Composer.json"}, "", twin("a[b]/Composer.json", "a[b]/composer.json")},
 	} {
 		data := build(t, "", c.entries...)
 		if len(data) >= 1024 {

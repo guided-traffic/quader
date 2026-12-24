@@ -232,7 +232,8 @@ annotation, `ImagesOf` of [images.go](../../../internal/formats/chartarchive/ima
   the chart's root, `Chart.yaml` (at most 128 KiB) and `requirements.yaml` (at most 64 KiB, whatever the `apiVersion`, as Helm's loader
   reads it), each refusing the read above its bound and never cut, and the README and `values.yaml` (each cut at 64 KiB and marked, as
   R-OCI-042's), a UTF-8 byte order mark removed as Helm's archive reader removes it. Every entry but a directory is a clean path below
-  the one top directory, without a backslash, else the read is refused: no file Helm's loader reads is passed over.
+  the one top directory, without a backslash, else the read is refused: no file Helm's loader reads is passed over. An upload that spells one of the two
+  files a second way (`chart.yaml` beside `Chart.yaml`) is refused (Q-ARCH-1586); the chart page of an OCI repository shows such a chart.
 - **`Chart.yaml`** is read with Helm's field names, Helm's reading of YAML (Q-HELM-26) and Helm's validation (Q-HELM-11): `apiVersion`
   `v1` or `v2`, none is `v1`; `name` by R-HELM-003; `version` by R-HELM-004; `type` empty, `application` or `library`; no null maintainer or
   dependency, an alias of `[a-zA-Z0-9_-]`, and no name or alias twice; text with white space made a space and what does not print removed,
@@ -252,7 +253,7 @@ Acceptance criteria:
 
 - Unit (`chartarchive`, `helm/chart`): archives of a few hundred bytes built in the test: a v2 chart, a v1 chart with `requirements.yaml`,
   a chart of `type: operator`, two dependencies with one alias, a link out of the archive, a `Chart.yaml` of 128 KiB plus one byte, 129
-  dependencies, a name Helm's loader reads otherwise (a second top directory, `web/./requirements.yaml`); the file name check.
+  dependencies, a name Helm's loader reads otherwise (a second top directory, `web/./requirements.yaml`), a `chart.yaml` beside `Chart.yaml`; the file name check.
 
 ## The index
 

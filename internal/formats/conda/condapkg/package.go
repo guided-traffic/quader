@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -31,6 +32,9 @@ const (
 	aboutJSON      = "info/about.json"
 	infoDir        = "info/"
 )
+
+// reserved are the info files; each has one spelling in the package (Q-ARCH-1586).
+var reserved = untrusted.Reserve(indexJSON, runExportsJSON, aboutJSON)
 
 // Source is a stored package file as the reader takes it; formats.Spooled is one.
 type Source interface {
@@ -192,10 +196,11 @@ func checkMetadata(z *untrusted.ZipReader, e untrusted.ZipEntry) error {
 }
 
 // walkInfo walks a .conda's info member to its end: every entry lies below info/, the info files Quader reads are regular files read
-// whole, and the tar reader's rules hold for every entry (a name used twice, a link that leaves the archive, a hard link).
+// whole, and the tar reader's rules hold for every entry (a name used twice, a second spelling of an info file Quader reads, a link that
+// leaves the archive, a hard link).
 func walkInfo(ctx context.Context, r io.Reader, l untrusted.Limits) (infoFiles, error) {
 	lim := l.Tighten(untrusted.Limits{StreamBytes: MaxInfoBytes, ManifestEntryBytes: MaxInfoFileBytes})
-	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ZstdCompressed(), untrusted.ContainedSymlinks())
+	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ZstdCompressed(), untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
 	var fs infoFiles
 	for {
 		e, err := tr.Next()
@@ -235,7 +240,7 @@ func readTarBz2(ctx context.Context, src Source, l untrusted.Limits) (infoFiles,
 	inRun := false
 	runEnds := func(name string) bool { return inRun && !inInfo(strings.TrimPrefix(name, "./")) }
 	tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.Bzip2Compressed(), untrusted.ContainedSymlinks(),
-		untrusted.SourceSize(src.Size()), untrusted.StopBefore(runEnds))
+		untrusted.SourceSize(src.Size()), untrusted.StopBefore(runEnds), untrusted.ReservedNames(reserved))
 	var fs infoFiles
 	for {
 		e, err := tr.Next()
@@ -276,17 +281,22 @@ func readWanted(tr *untrusted.TarReader, e untrusted.Entry, name string, l untru
 	return fs.keep(name, data, l)
 }
 
-// entryName is an entry's name without a leading "./", refused when it leaves the archive: an absolute name, a ".." segment or a
-// backslash, which conda-package-handling's extraction refuses too.
+// entryName is an entry's name cleaned, so info/./index.json is the info/index.json it unpacks to, and "" for the root "./". It is
+// refused when it leaves the archive: an absolute name, a ".." segment or a backslash, which conda-package-handling's extraction refuses
+// too.
 func entryName(n string) (string, error) {
 	n = strings.TrimPrefix(n, "./")
 	if strings.HasPrefix(n, "/") || strings.ContainsRune(n, '\\') {
 		return "", invalid("the entry %s lies outside the archive", quote(n))
 	}
-	for _, s := range strings.Split(strings.TrimSuffix(n, "/"), "/") {
+	n = strings.TrimSuffix(n, "/")
+	for _, s := range strings.Split(n, "/") {
 		if s == ".." {
 			return "", invalid("the entry %s lies outside the archive", quote(n))
 		}
 	}
-	return n, nil
+	if n == "" {
+		return "", nil
+	}
+	return path.Clean(n), nil
 }

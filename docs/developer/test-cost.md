@@ -4909,3 +4909,17 @@ on the development machine (`darwin/arm64`) [V].
 
 The runs with conda, two mambas and pixi and the pass over 36 public indexes were measurements, run once; nothing of them is kept. With 25
 formats nothing grows.
+
+## 179. What one spelling of a package's metadata file adds (SRF-ARCHIVE-1, 2026-12-24)
+
+Eight formats reserve the name of the member they read (architecture.md Q-ARCH-1586), and Ansible's documents are read by exact names
+(formats/ansible.md R-ANS-010). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_AReservedNameHasOneSpellingInATar` | under 0.01 s | ten tars of a few hundred bytes | none measurable |
+| Unit, the readers of PyPI, Cargo, pub, CRAN, Composer, Helm and Conda | one to five rows more in the refusal test each has | under 0.01 s each | archives under 1 KB | none measurable |
+| Unit, `internal/formats/ansible/collection` | `TestR_ANS_010_TheDocumentsAreReadByExactNames`, twelve rows in `TestR_ANS_031_CraftedArchivesAreRefusedEachForItsReason` | under 0.01 s | archives under 1 KB | none measurable |
+
+The read of real packages of the public registries was a measurement, run once; nothing of it is kept. With 25 formats a format adds a
+row to its own refusal table: the guard is tested once.

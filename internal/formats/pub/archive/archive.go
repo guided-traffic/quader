@@ -47,6 +47,9 @@ const (
 	licenseFile   = "LICENSE"
 )
 
+// reserved is the file the version is read from; it has one spelling in the archive (Q-ARCH-1586).
+var reserved = untrusted.Reserve(PubspecFile)
+
 // licenseLike is the name of a license file the client's validator takes (validator/license.dart): LICENSE or COPYING with an optional
 // prefix of letters and digits and "-" or "_", or UNLICENSE, each with an optional extension. Dart's "." matches no line terminator.
 var licenseLike = regexp.MustCompile(`^(([a-zA-Z0-9]+[-_])?(LICENSE|COPYING)|UNLICENSE)(\.[^\n\r\x{2028}\x{2029}]*)?$`)
@@ -96,7 +99,7 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits) (Archive, error)
 	defer cancel()
 	h := sha256.New()
 	counted := &counter{r: io.TeeReader(&bounded{r: r, left: MaxArchiveBytes}, h)}
-	tr := untrusted.NewTarGz(ctx, counted, l, untrusted.ContainedSymlinks())
+	tr := untrusted.NewTarGz(ctx, counted, l, untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
 	a, doc, err := walk(ctx, tr)
 	if err != nil {
 		return Archive{}, refusal(ctx, err)

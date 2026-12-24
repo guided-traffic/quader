@@ -142,6 +142,8 @@ func TestR_HELM_005_AMemberAboveItsBoundOrAnAmbiguousNameRefusesTheRead(t *testi
 		"a path cleaning changes": {{name: "web/Chart.yaml", body: "name: web\n"}, {name: "web/./requirements.yaml", body: "dependencies: []\n"}},
 		"a backslash":             {{name: "web/Chart.yaml", body: "name: web\n"}, {name: `web\requirements.yaml`, body: "dependencies: []\n"}},
 		"a file at the top":       {{name: "Chart.yaml", body: "name: web\n"}},
+		"a Chart.yaml twice":      {{name: "web/Chart.yaml", body: "name: web\n"}, {name: "web/chart.yaml", body: "name: other\n"}},
+		"requirements.yaml twice": {{name: "web/Chart.yaml", body: "name: web\n"}, {name: "web/requirements.yaml"}, {name: "web/Requirements.yaml"}},
 	} {
 		if got := Read(context.Background(), archive(t, a...), helm); !refused(got.Err) {
 			t.Errorf("%s: %v, want refused", name, got.Err)

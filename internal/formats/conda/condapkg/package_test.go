@@ -87,6 +87,15 @@ func TestR_CONDA_004_AConda(t *testing.T) {
 		{"index.json twice", func() source {
 			return condaOf(t, stem, append(info, entry{name: "./info/index.json", body: indexHello}))
 		}, "used by two entries"},
+		{"index.json in another letter case", func() source {
+			return condaOf(t, stem, append(info, entry{name: "info/Index.json", body: indexHello}))
+		}, `"info/Index.json" is another spelling of info/index.json`},
+		{"run_exports.json in another letter case", func() source {
+			return condaOf(t, stem, append(info, entry{name: "info/RUN_EXPORTS.json", body: "{}"}))
+		}, `"info/RUN_EXPORTS.json" is another spelling of info/run_exports.json`},
+		{"about.json in another letter case", func() source {
+			return condaOf(t, stem, append(info, entry{name: "info/About.json", body: "{}"}))
+		}, `"info/About.json" is another spelling of info/about.json`},
 		{"no index.json", func() source { return condaOf(t, stem, info[1:]) }, "info/index.json is not a JSON object"},
 		{"an entry outside info/", func() source {
 			return condaOf(t, stem, append(info, entry{name: "share/acme/hello.txt", body: "hello\n"}))
@@ -106,6 +115,10 @@ func TestR_CONDA_004_AConda(t *testing.T) {
 	}
 	if _, err := read(t, condaOf(t, stem, info), helloConda, "noarch"); err != nil {
 		t.Fatalf("the built package: %v", err)
+	}
+	if p, err := read(t, condaOf(t, stem, []entry{info[0], {name: "info/.//run_exports.json", body: info[1].body}}), helloConda, "noarch"); err != nil ||
+		p.RunExports == nil {
+		t.Fatalf("run_exports.json behind /.//, which conda unpacks to its place: %s, %v", p.RunExports, err)
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

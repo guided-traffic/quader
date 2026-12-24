@@ -130,5 +130,5 @@ The client prints Quader's sentence for a refused publish, a `401` and a `403`.
 | `pub_version_exists` | this version is published with other bytes, is in the trash or was deleted less than 90 days ago: publish a new version |
 | `no_deploy_target` | the virtual repository takes no publish: publish to a local repository |
 | `pub_name_taken` | the repository holds the name in another spelling of case |
-| `pub_invalid_archive` | the archive cannot be read, or its `pubspec.yaml` is missing or invalid |
+| `pub_invalid_archive` | the archive cannot be read, or its `pubspec.yaml` is missing, invalid or there twice in another letter case |
 | `pub_invalid_name`, `pub_invalid_version` | the name or the version breaks pub's rules |

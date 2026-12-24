@@ -118,6 +118,9 @@ func readZip(ctx context.Context, ra io.ReaderAt, size int64, f File, l untruste
 	if err != nil {
 		return nil, err
 	}
+	if err := z.CheckNames(reserved(f.Kind)); err != nil {
+		return nil, err
+	}
 	var found *untrusted.ZipEntry
 	entries := z.Entries()
 	for i := range entries {
@@ -148,7 +151,8 @@ func readZip(ctx context.Context, ra io.ReaderAt, size int64, f File, l untruste
 // readTar reads a tar.gz source distribution to its end: its one `{dir}/PKG-INFO` is kept, and every entry is held to the archive's
 // rules, so that an archive with a second PKG-INFO or an entry outside it is refused wherever that entry lies.
 func readTar(ctx context.Context, r io.Reader, l untrusted.Limits) ([]byte, error) {
-	t := untrusted.NewTarGz(ctx, r, l, untrusted.ContainedSymlinks(), untrusted.GlobalHeaders())
+	t := untrusted.NewTarGz(ctx, r, l, untrusted.ContainedSymlinks(), untrusted.GlobalHeaders(),
+		untrusted.ReservedNames(reserved(Sdist)))
 	var raw []byte
 	var first string
 	for {
@@ -180,8 +184,22 @@ func readTar(ctx context.Context, r io.Reader, l untrusted.Limits) ([]byte, erro
 	return raw, nil
 }
 
-// entryName is an entry's name without a leading "./", refused when it leaves the archive: an absolute name, a ".." segment or a
-// backslash, which an extraction on Windows reads as a separator.
+// The metadata file has one spelling in its archive (Q-ARCH-1586), in whichever top folder it lies: a second folder's is refused as a
+// second metadata file.
+var (
+	reservedWheel = untrusted.Reserve("*" + distInfo + "/" + wheelMetadata)
+	reservedSdist = untrusted.Reserve("*/" + sdistMetadata)
+)
+
+func reserved(k Kind) untrusted.Reserved {
+	if k == Wheel {
+		return reservedWheel
+	}
+	return reservedSdist
+}
+
+// entryName is an entry's name cleaned, so x//PKG-INFO is the x/PKG-INFO it unpacks to. It is refused when it leaves
+// the archive: an absolute name, a ".." segment or a backslash, which an extraction on Windows reads as a separator.
 func entryName(n string) (string, error) {
 	n = strings.TrimPrefix(n, "./")
 	if strings.HasPrefix(n, "/") || strings.ContainsRune(n, '\\') || strings.ContainsRune(n, 0) {
@@ -192,7 +210,7 @@ func entryName(n string) (string, error) {
 			return "", untrusted.Refused(fmt.Sprintf("the entry %s lies outside the archive", quote(n)))
 		}
 	}
-	return n, nil
+	return path.Clean(n), nil
 }
 
 // isMetadata reports whether an entry is the metadata file of a distribution of kind: `<dir>.dist-info/METADATA` of a wheel,

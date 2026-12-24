@@ -94,6 +94,25 @@ func TestR_ANS_026_ReadFileReturnsOneMemberForAScreen(t *testing.T) {
 	}
 }
 
+// R-ANS-010: MANIFEST.json and FILES.json are read by exact names, as ansible-galaxy reads them: a name in another letter case is another
+// name and changes nothing. Microseconds; archives of kilobytes.
+func TestR_ANS_010_TheDocumentsAreReadByExactNames(t *testing.T) {
+	replace := func(doc []byte, old, text string) []byte {
+		out := bytes.Replace(doc, []byte(old), []byte(text), 1)
+		if bytes.Equal(out, doc) {
+			t.Fatalf("the document holds no %s", old)
+		}
+		return out
+	}
+	es := collectiontest.Entries(spec())
+	files := replace(es[1].Body, `"name":".","ftype":"dir"`, `"name":".","Name":"ghost","ftype":"dir","FTYPE":"file"`)
+	es = collectiontest.Refile(es, replace(files, `],"format":1}`, `],"FILES":[],"format":1}`))
+	es[0].Body = replace(es[0].Body, `"name":"FILES.json"}`, `"name":"FILES.json","NAME":"x"},"Collection_Info":{"name":"other"},"File_Manifest_File":{"name":"x"}`)
+	if a, err := read(t, collectiontest.Pack(es)); err != nil || a.Name != "tools" {
+		t.Fatalf("%+v, %v", a, err)
+	}
+}
+
 func TestR_ANS_010_NoRuntimeFileMeansNoRequiresAnsible(t *testing.T) {
 	s := spec()
 	delete(s.Files, "meta/runtime.yml")
@@ -188,6 +207,26 @@ func TestR_ANS_031_CraftedArchivesAreRefusedEachForItsReason(t *testing.T) {
 			m["files"] = mutate(m["files"].([]any))
 			b, _ := json.Marshal(m)
 			return collectiontest.Refile(es, b)
+		})
+	}
+	beside := func(name string) []byte { // a valid archive with one more file
+		s := spec()
+		s.Files[name] = "{}"
+		return collectiontest.Build(s)
+	}
+	// replaced edits the first text old of a document, for what no map of Go holds: a member named twice.
+	replaced := func(doc, old, text string) []byte {
+		return edit(func(es []collectiontest.Entry) []collectiontest.Entry {
+			i := collectiontest.Find(es, doc)
+			body := bytes.Replace(es[i].Body, []byte(old), []byte(text), 1)
+			if bytes.Equal(body, es[i].Body) {
+				t.Fatalf("%s holds no %s", doc, old)
+			}
+			if doc == "FILES.json" {
+				return collectiontest.Refile(es, body)
+			}
+			es[i].Body = body
+			return es
 		})
 	}
 	cases := []struct {
@@ -310,6 +349,18 @@ func TestR_ANS_031_CraftedArchivesAreRefusedEachForItsReason(t *testing.T) {
 		{"a FILES.json that is not JSON", edit(func(es []collectiontest.Entry) []collectiontest.Entry {
 			return collectiontest.Refile(es, []byte("[1,2"))
 		}), collection.ReasonFilesInvalid},
+		{"a MANIFEST.json in two letter cases, both listed", beside("Manifest.json"), collection.ReasonUnreadable},
+		{"a FILES.json in two letter cases, both listed", beside("files.json"), collection.ReasonUnreadable},
+		{"a meta/runtime.yml in two letter cases, both listed", beside("meta/Runtime.yml"), collection.ReasonUnreadable},
+		{"collection_info twice", replaced("MANIFEST.json", `{"collection_info":`, `{"collection_info":{},"collection_info":`), collection.ReasonManifestInvalid},
+		{"file_manifest_file twice", replaced("MANIFEST.json", `"file_manifest_file":`, `"file_manifest_file":{},"file_manifest_file":`), collection.ReasonManifestInvalid},
+		{"collection_info under another name alone", replaced("MANIFEST.json", `"collection_info":`, `"Collection_Info":`), collection.ReasonManifestInvalid},
+		{"the digest of FILES.json twice", replaced("MANIFEST.json", `"chksum_type":`, `"chksum_type":"md5","chksum_type":`), collection.ReasonManifestInvalid},
+		{"the name twice", replaced("MANIFEST.json", `"namespace":`, `"namespace":"other","namespace":`), collection.ReasonManifestInvalid},
+		{"a description that is no UTF-8", replaced("MANIFEST.json", `"description":"`, `"description":"`+"\xff"), collection.ReasonManifestInvalid},
+		{"files twice", replaced("FILES.json", `"files":`, `"files":[],"files":`), collection.ReasonFilesInvalid},
+		{"files under another name alone", replaced("FILES.json", `"files":`, `"FILES":`), collection.ReasonUnlistedMember},
+		{"a file's digest twice", replaced("FILES.json", `"chksum_sha256":`, `"chksum_sha256":null,"chksum_sha256":`), collection.ReasonFilesInvalid},
 		{"a manifest nested 100,000 deep", edit(func(es []collectiontest.Entry) []collectiontest.Entry {
 			es[0].Body = []byte(strings.Repeat("[", 100_000))
 			return es

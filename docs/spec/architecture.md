@@ -7817,8 +7817,8 @@ Priority: **MVP** · Covers: quader-only
   the format's `Inspect`; the format pages define the rule per archive type.
 - A member a format finds by name has one spelling in its archive. The format reserves the names (`untrusted.Reserve`), and an entry a
   client could write to the same place under another spelling refuses the archive: another letter case, a backslash, an Info-ZIP
-  Unicode Path field ([Q-ARCH-1586](#q-arch-1586--a-member-a-format-reads-by-name-has-one-spelling-in-its-archive)). Built for zip archives
-  (`ZipReader.CheckNames`) and used by `.vsix` files.
+  Unicode Path field ([Q-ARCH-1586](#q-arch-1586--a-member-a-format-reads-by-name-has-one-spelling-in-its-archive)). Built for zip
+  archives (`ZipReader.CheckNames`) and tar archives (the option `ReservedNames`); the decision lists the names each format reserves.
 - A document held in memory is capped by the smallest of the format's `MaxDocumentBytes`, `proxy.max_metadata_bytes` and the
   repository's `limits.maxMetadataBytes` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040). `Register` refuses a remote
   format that declares no `MaxDocumentBytes`. A stored remote document a format reads as a
@@ -7878,7 +7878,8 @@ Acceptance criteria:
   `TestR_ARCH_028_TheDictionariesOfAnXZStreamAreBoundedTogether`, unit). The architecture test names a file outside `untrusted` that opens
   an xz, LZMA or Zstandard decoder and is not listed with its reason (`TestR_ARCH_028_DecodersAreOpenedThroughUntrustedAlone`).
 - A zip whose entry spells a reserved name another way is refused, one whose other names differ only in letter case is read
-  (`TestR_ARCH_028_AReservedNameHasOneSpelling`, `TestR_ARCH_028_AUnicodePathOfEitherHeaderIsAName`, unit); `JSONObject` takes names
+  (`TestR_ARCH_028_AReservedNameHasOneSpelling`, `TestR_ARCH_028_AUnicodePathOfEitherHeaderIsAName`, unit), and so is a tar
+  (`TestR_ARCH_028_AReservedNameHasOneSpellingInATar`, unit); `JSONObject` takes names
   exactly and refuses one used twice (`TestR_ARCH_028_JSONObject`, unit).
 - `storedtext` cleans and refuses exactly what PostgreSQL refuses: a table of texts and documents (unit, microseconds), and the same
   documents cast by the database (`TestR_ARCH_028_StorableIsWhatJsonbTakes`, area `conventions`, about 0.04 s beside its database).
@@ -20556,8 +20557,9 @@ coordinate list was compared with its bound after a loop that searched the resul
 ### Q-ARCH-1586 · A member a format reads by name has one spelling in its archive
 
 Status: **Decided by the development agent on 2026-12-23** (package SRF-VSX-1) — selected from the options below; it stands until the
-owner objects. Built: `Reserve` of [reserved.go](../../internal/formats/untrusted/reserved.go), `ZipReader.CheckNames` and `ZipEntry.Names`
-of [zip.go](../../internal/formats/untrusted/zip.go). Used by `.vsix` files ([formats/vsx.md](formats/vsx.md) Q-VSX-118).
+owner objects; extended to eight more formats on 2026-12-24 (package SRF-ARCHIVE-1). Built: `Reserve` and `ReserveName` of
+[reserved.go](../../internal/formats/untrusted/reserved.go), `ZipReader.CheckNames` and `ZipEntry.Names` of
+[zip.go](../../internal/formats/untrusted/zip.go), `ReservedNames` of [tar.go](../../internal/formats/untrusted/tar.go).
 
 Context: the readers of zip and tar archives refuse a name used twice, compared as written. Two spellings a client writes to one file
 passed: Quader checked the one, the client kept the other (SR-058).
@@ -20588,14 +20590,54 @@ ecosystems demand.
 The Unicode Path field alone refuses nothing: `zip` writes it for names outside ASCII. An entry to which such fields give two different
 names is refused in every zip, as one whose two headers name it differently.
 
-**Applied in the spec:** R-ARCH-028; [formats/vsx.md](formats/vsx.md) R-VSX-014, R-VSX-028.
+| Format | Names reserved |
+|---|---|
+| `.vsix` | `extension/package.json`, `extension.vsixmanifest` |
+| PyPI | `*.dist-info/METADATA` of a wheel, `*/PKG-INFO` of a source distribution |
+| Cargo | `<name>-<version>/Cargo.toml` |
+| pub | `pubspec.yaml` |
+| CRAN | `*/DESCRIPTION` |
+| Composer | the one `composer.json` Composer's rule found, with its folder, as a literal name (`ReserveName`): `Tests/Composer.json` beside a `composer.json` at the root stays free |
+| Helm, an upload | `*/Chart.yaml`, `*/requirements.yaml` |
+| Ansible | `MANIFEST.json`, `FILES.json`, `meta/runtime.yml` |
+| Conda | `info/index.json`, `info/run_exports.json`, `info/about.json` |
+
+The folders above a member are held to one spelling only where the reserved name spells them out. A `*` matches every spelling of a
+folder, so of two such folders the guard refuses the second metadata file alone; a twin of the folder itself is refused by the reader's own
+rule: PyPI takes one metadata file, CRAN and Helm one top directory, Composer one top-level directory.
+
+The other formats that read an archive need no reserved name:
+
+| Format | Why |
+|---|---|
+| npm, NuGet, Go | npm refuses a second `package.json` in any letter case; NuGet and Go fold the whole archive |
+| Conan | Takes no fact from a member by its name: every member is digested and compared with the revision's manifest |
+| Maven | Reads a JAR's `META-INF/maven/plugin.xml` and class versions; Java reads a JAR in place and unpacks nothing |
+| RubyGems | The outer tar holds `metadata.gz`, `data.tar.gz`, `checksums.yaml.gz` and their signatures alone; `data.tar.gz` is digested, not read |
+| Hex | The outer tar holds its four members alone; of `contents.tar.gz` a README is read, to be shown |
+| Terraform | The identity comes from the request; of the archive Quader reads names, the `h1` hash, the executable and a README |
+
+Debian's `control` and apk's `.PKGINFO` are read by their exact name and are not reserved: their tools install on Linux, whose usual file
+systems tell letter case apart (not run).
+
+Read once on 2026-12-24 with the readers before and after the change, from the public registries: 400 files of PyPI, 300 crates, 225 pub
+packages, 317 CRAN files (78 of them Windows binaries), 296 zipballs of Packagist packages, the same repacked without their top directory
+and 20 that `composer archive` wrote, 315 Helm charts, 323 collections and 480 conda packages (`.conda` and `.tar.bz2`). The guard refuses
+none; the nine that are refused were refused before, by other rules.
+
+**Applied in the spec:** R-ARCH-028; [formats/vsx.md](formats/vsx.md) R-VSX-014, R-VSX-028; [formats/pypi.md](formats/pypi.md) R-PYPI-005;
+[formats/cargo.md](formats/cargo.md) R-CARGO-007; [formats/pub.md](formats/pub.md) R-PUB-004; [formats/cran.md](formats/cran.md) R-CRAN-004;
+[formats/composer.md](formats/composer.md) R-COMPOSER-010; [formats/helm.md](formats/helm.md) R-HELM-005;
+[formats/ansible.md](formats/ansible.md) R-ANS-010; [formats/conda.md](formats/conda.md) R-CONDA-004. An entry below a link is
+[H-4988](#h-4988--an-entry-below-a-link-can-replace-a-member-quader-read).
 
 ### Q-ARCH-1587 · A document Quader decides on is read by exact names
 
 Status: **Decided by the development agent on 2026-12-23** (package SRF-VSX-1) — selected from the options below; it stands until the
 owner objects. Built: `JSONObject` of [json.go](../../internal/formats/untrusted/json.go), on the standard library's `encoding/json/jsontext`.
-Used by `package.json` of a `.vsix` ([formats/vsx.md](formats/vsx.md) Q-VSX-118) and by `index.json` and an upstream's record of a conda
-package ([formats/conda.md](formats/conda.md) Q-CONDA-76, Q-CONDA-77).
+Used by `package.json` of a `.vsix` ([formats/vsx.md](formats/vsx.md) Q-VSX-118), by `index.json` and an upstream's record of a conda
+package ([formats/conda.md](formats/conda.md) Q-CONDA-76, Q-CONDA-77) and by `MANIFEST.json` and `FILES.json` of an Ansible collection
+([formats/ansible.md](formats/ansible.md) R-ANS-010).
 
 Context: `encoding/json` takes `Publisher` for `publisher` and the last of two members. A client in JavaScript or Python reads exact
 names, so a document could name one thing to Quader and another to the client (SR-238).
@@ -20675,7 +20717,7 @@ what it keeps of it to the replica's memory (Q-ARCH-1566), and a file above the 
 Status: **Decided by the development agent on 2026-12-23** (package SRF-CONDA-1) — selected from the options below; it stands until the
 owner objects. Built: `CompactJSON` of [json.go](../../internal/formats/untrusted/json.go), on `encoding/json/jsontext`, a part of the
 standard library in Go 1.27.5 without an experiment flag. Used by the records of a conda channel ([formats/conda.md](formats/conda.md)
-Q-CONDA-76, Q-CONDA-77).
+Q-CONDA-76, Q-CONDA-77) and by the `collection_info` of an Ansible collection ([formats/ansible.md](formats/ansible.md) R-ANS-010).
 
 Context: some formats write a value of an uploaded or an upstream's document into a document every client of the repository reads.
 `encoding/json` accepts, and `json.Compact` keeps, a text that is no UTF-8, half a surrogate pair and a name used twice; other parsers
@@ -20725,6 +20767,18 @@ object-store credentials and the stored-secret key ring. R-ARCH-028 bounds memor
 expansion, and Go's memory safety rules out a class of exploits. Neither confines a flaw to the
 format. No sandbox is specified: no separate process, no seccomp profile, no reduced credentials
 for parsing.
+
+### H-4988 · An entry below a link can replace a member Quader read
+
+Component: the tar readers that admit a symbolic link inside the package (R-ARCH-028, `ContainedSymlinks`). Subject: a PyPI source
+distribution, a pub package and a conda package. Ansible and Conan refuse an entry below a link; Cargo and CRAN refuse links.
+
+Live today on every upload and every fill of these three. With a link `info/a` to `.` and then an entry `info/a/index.json`, Quader reads
+`info/index.json`, and an unpacker that follows links writes the later entry over it, on any file system. Measured once with the `tarfile`
+of Python 3.12.13 on macOS, filters `data` and `tar`; not run with pip, conda or the Dart client.
+
+What makes it real: a publisher who may deploy the package, or an upstream, crafts such an archive. The client then unpacks another
+metadata file than the one Quader read, listed and checked rules on. The content of the package is the publisher's own either way.
 
 ### H-2 · The upload spool is not encrypted by Quader
 

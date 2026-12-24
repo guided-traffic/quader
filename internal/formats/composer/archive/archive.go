@@ -30,9 +30,9 @@ var reMetadata = regexp.MustCompile(`^(?:\._.*|\.DS_Store|__MACOSX|\.AppleDouble
 
 // ComposerJSON opens the zip in ra, size bytes long, within l, and returns its composer.json and the entry's name: the entry named
 // composer.json at the root, else the one in the archive's only top-level directory. The bytes are at most MaxComposerJSON long and
-// are not parsed. An archive the untrusted reader refuses or that crosses a bound, one without a composer.json where Composer looks,
-// and one with more than one top-level entry and no composer.json at the root are 422 composer_invalid_archive, the last two with
-// Composer's sentence; the end of ctx and a failure of the source pass through.
+// are not parsed. An archive the untrusted reader refuses or that crosses a bound, one that spells that entry a second way, one without
+// a composer.json where Composer looks, and one with more than one top-level entry and no composer.json at the root are 422
+// composer_invalid_archive, the last two with Composer's sentence; the end of ctx and a failure of the source pass through.
 func ComposerJSON(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) ([]byte, string, error) {
 	z, err := untrusted.NewZip(ctx, ra, size, l)
 	if err != nil {
@@ -41,6 +41,10 @@ func ComposerJSON(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.L
 	e, err := locate(z.Entries())
 	if err != nil {
 		return nil, "", err
+	}
+	// Only the file read is reserved: a flat archive may hold a Tests/Composer.json, which nobody takes for the package's (Q-ARCH-1586).
+	if err := z.CheckNames(untrusted.ReserveName(e.Name)); err != nil {
+		return nil, "", refusal(ctx, err)
 	}
 	data, err := z.ReadEntry(e, MaxComposerJSON)
 	if err != nil {
