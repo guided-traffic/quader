@@ -26,7 +26,7 @@ FOR UPDATE;
 
 -- name: RubyGemsFiles :many
 -- Every file of a gem, in any state, without its specification: the push's checks (R-GEMS-010), the info file (R-GEMS-005), the yank.
-SELECT g.name, f.version, f.platform, f.original_platform, f.sha256, f.size, f.prerelease, f.info_line, f.attestations, f.yanked,
+SELECT g.name, f.version, f.platform, f.sha256, f.size, f.prerelease, f.info_line, f.attestations, f.yanked,
        f.yank_reason, f.state, f.published_at, f.removed_at
 FROM rubygems_files f
 JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
@@ -36,14 +36,14 @@ ORDER BY f.version, f.platform;
 -- name: RubyGemsPutFile :execrows
 -- Records a stored .gem as live, published at the time of the commit in microseconds since the epoch. A row of the same name, version and platform that is no longer live (a tombstone the format checked
 -- under the gem's lock) becomes live again with the new push's fields.
-INSERT INTO rubygems_files (repo_id, name_fold, version, platform, original_platform, sha256, size, prerelease, spec, info_line,
+INSERT INTO rubygems_files (repo_id, name_fold, version, platform, sha256, size, prerelease, spec, info_line,
                             attestations, yanked, yank_reason, published_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(name_fold)::text, sqlc.arg(version)::text, sqlc.arg(platform)::text,
-        sqlc.arg(original_platform)::text, sqlc.arg(sha256)::bytea, sqlc.arg(size)::bigint, sqlc.arg(prerelease)::boolean,
+        sqlc.arg(sha256)::bytea, sqlc.arg(size)::bigint, sqlc.arg(prerelease)::boolean,
         sqlc.arg(spec)::jsonb, sqlc.arg(info_line)::text, sqlc.arg(attestations)::boolean, sqlc.arg(yanked)::boolean,
         sqlc.arg(yank_reason)::text, timestamptz 'epoch' + sqlc.arg(published_at_us)::bigint * interval '1 microsecond')
 ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
-   SET original_platform = EXCLUDED.original_platform, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
+   SET sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
        prerelease = EXCLUDED.prerelease, spec = EXCLUDED.spec, info_line = EXCLUDED.info_line, attestations = EXCLUDED.attestations,
        yanked = EXCLUDED.yanked, yank_reason = EXCLUDED.yank_reason, published_at = EXCLUDED.published_at, changed_at = now(),
        state = 'live', removed_at = NULL
@@ -65,7 +65,7 @@ UPDATE rubygems_files
 -- name: RubyGemsListed :many
 -- The files a repository lists, the live files of unyanked versions, with their gems' spellings and info MD5s, by the gem's name in bytes:
 -- versions, names and the specs files (R-GEMS-005, R-GEMS-006).
-SELECT g.name_fold, g.name, g.info_md5, f.version, f.platform, f.original_platform, f.prerelease
+SELECT g.name_fold, g.name, g.info_md5, f.version, f.platform, f.prerelease
 FROM rubygems_files f
 JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
 WHERE f.repo_id = sqlc.arg(repo_id)::bigint AND f.state = 'live' AND NOT f.yanked
@@ -73,7 +73,7 @@ ORDER BY g.name, f.version, f.platform;
 
 -- name: RubyGemsSpec :many
 -- A live file with its kept specification, for its .rz (R-GEMS-006).
-SELECT g.name, f.original_platform, f.sha256, f.size, f.prerelease, f.spec::text AS spec, f.info_line, f.attestations, f.yanked,
+SELECT g.name, f.sha256, f.size, f.prerelease, f.spec::text AS spec, f.info_line, f.attestations, f.yanked,
        f.yank_reason, f.published_at
 FROM rubygems_files f
 JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
@@ -157,15 +157,15 @@ UPDATE rubygems_files
 -- Records a file a copy stored in the target repository (R-GEMS-013, Q-GEMS-39): the source's live row with its specification, its info
 -- line and its publish time, under the target, with the yank the format decided. The format checked under the gem's lock that the target
 -- holds no live row of the file and that a tombstone there keeps the same bytes; no row is written when the source holds no live row.
-INSERT INTO rubygems_files (repo_id, name_fold, version, platform, original_platform, sha256, size, prerelease, spec, info_line,
+INSERT INTO rubygems_files (repo_id, name_fold, version, platform, sha256, size, prerelease, spec, info_line,
                             attestations, yanked, yank_reason, published_at)
-SELECT sqlc.arg(to_repo_id)::bigint, s.name_fold, s.version, s.platform, s.original_platform, s.sha256, s.size, s.prerelease, s.spec,
+SELECT sqlc.arg(to_repo_id)::bigint, s.name_fold, s.version, s.platform, s.sha256, s.size, s.prerelease, s.spec,
        s.info_line, s.attestations, sqlc.arg(yanked)::boolean, sqlc.arg(yank_reason)::text, s.published_at
 FROM rubygems_files s
 WHERE s.repo_id = sqlc.arg(from_repo_id)::bigint AND s.name_fold = sqlc.arg(name_fold)::text AND s.version = sqlc.arg(version)::text
   AND s.platform = sqlc.arg(platform)::text AND s.state = 'live'
 ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
-   SET original_platform = EXCLUDED.original_platform, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
+   SET sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
        prerelease = EXCLUDED.prerelease, spec = EXCLUDED.spec, info_line = EXCLUDED.info_line, attestations = EXCLUDED.attestations,
        yanked = EXCLUDED.yanked, yank_reason = EXCLUDED.yank_reason, published_at = EXCLUDED.published_at, changed_at = now(),
        state = 'live', removed_at = NULL

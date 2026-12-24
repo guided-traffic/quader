@@ -13,15 +13,15 @@ import (
 )
 
 const rubyGemsCopyFile = `-- name: RubyGemsCopyFile :execrows
-INSERT INTO rubygems_files (repo_id, name_fold, version, platform, original_platform, sha256, size, prerelease, spec, info_line,
+INSERT INTO rubygems_files (repo_id, name_fold, version, platform, sha256, size, prerelease, spec, info_line,
                             attestations, yanked, yank_reason, published_at)
-SELECT $1::bigint, s.name_fold, s.version, s.platform, s.original_platform, s.sha256, s.size, s.prerelease, s.spec,
+SELECT $1::bigint, s.name_fold, s.version, s.platform, s.sha256, s.size, s.prerelease, s.spec,
        s.info_line, s.attestations, $2::boolean, $3::text, s.published_at
 FROM rubygems_files s
 WHERE s.repo_id = $4::bigint AND s.name_fold = $5::text AND s.version = $6::text
   AND s.platform = $7::text AND s.state = 'live'
 ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
-   SET original_platform = EXCLUDED.original_platform, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
+   SET sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
        prerelease = EXCLUDED.prerelease, spec = EXCLUDED.spec, info_line = EXCLUDED.info_line, attestations = EXCLUDED.attestations,
        yanked = EXCLUDED.yanked, yank_reason = EXCLUDED.yank_reason, published_at = EXCLUDED.published_at, changed_at = now(),
        state = 'live', removed_at = NULL
@@ -58,7 +58,7 @@ func (q *Queries) RubyGemsCopyFile(ctx context.Context, arg RubyGemsCopyFilePara
 }
 
 const rubyGemsFiles = `-- name: RubyGemsFiles :many
-SELECT g.name, f.version, f.platform, f.original_platform, f.sha256, f.size, f.prerelease, f.info_line, f.attestations, f.yanked,
+SELECT g.name, f.version, f.platform, f.sha256, f.size, f.prerelease, f.info_line, f.attestations, f.yanked,
        f.yank_reason, f.state, f.published_at, f.removed_at
 FROM rubygems_files f
 JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
@@ -72,20 +72,19 @@ type RubyGemsFilesParams struct {
 }
 
 type RubyGemsFilesRow struct {
-	Name             string
-	Version          string
-	Platform         string
-	OriginalPlatform string
-	Sha256           []byte
-	Size             int64
-	Prerelease       bool
-	InfoLine         string
-	Attestations     bool
-	Yanked           bool
-	YankReason       string
-	State            string
-	PublishedAt      pgtype.Timestamptz
-	RemovedAt        pgtype.Timestamptz
+	Name         string
+	Version      string
+	Platform     string
+	Sha256       []byte
+	Size         int64
+	Prerelease   bool
+	InfoLine     string
+	Attestations bool
+	Yanked       bool
+	YankReason   string
+	State        string
+	PublishedAt  pgtype.Timestamptz
+	RemovedAt    pgtype.Timestamptz
 }
 
 // Every file of a gem, in any state, without its specification: the push's checks (R-GEMS-010), the info file (R-GEMS-005), the yank.
@@ -102,7 +101,6 @@ func (q *Queries) RubyGemsFiles(ctx context.Context, arg RubyGemsFilesParams) ([
 			&i.Name,
 			&i.Version,
 			&i.Platform,
-			&i.OriginalPlatform,
 			&i.Sha256,
 			&i.Size,
 			&i.Prerelease,
@@ -187,7 +185,7 @@ func (q *Queries) RubyGemsInsertGem(ctx context.Context, arg RubyGemsInsertGemPa
 }
 
 const rubyGemsListed = `-- name: RubyGemsListed :many
-SELECT g.name_fold, g.name, g.info_md5, f.version, f.platform, f.original_platform, f.prerelease
+SELECT g.name_fold, g.name, g.info_md5, f.version, f.platform, f.prerelease
 FROM rubygems_files f
 JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
 WHERE f.repo_id = $1::bigint AND f.state = 'live' AND NOT f.yanked
@@ -195,13 +193,12 @@ ORDER BY g.name, f.version, f.platform
 `
 
 type RubyGemsListedRow struct {
-	NameFold         string
-	Name             string
-	InfoMd5          string
-	Version          string
-	Platform         string
-	OriginalPlatform string
-	Prerelease       bool
+	NameFold   string
+	Name       string
+	InfoMd5    string
+	Version    string
+	Platform   string
+	Prerelease bool
 }
 
 // The files a repository lists, the live files of unyanked versions, with their gems' spellings and info MD5s, by the gem's name in bytes:
@@ -221,7 +218,6 @@ func (q *Queries) RubyGemsListed(ctx context.Context, repoID int64) ([]RubyGemsL
 			&i.InfoMd5,
 			&i.Version,
 			&i.Platform,
-			&i.OriginalPlatform,
 			&i.Prerelease,
 		); err != nil {
 			return nil, err
@@ -255,14 +251,14 @@ func (q *Queries) RubyGemsLockGem(ctx context.Context, arg RubyGemsLockGemParams
 }
 
 const rubyGemsPutFile = `-- name: RubyGemsPutFile :execrows
-INSERT INTO rubygems_files (repo_id, name_fold, version, platform, original_platform, sha256, size, prerelease, spec, info_line,
+INSERT INTO rubygems_files (repo_id, name_fold, version, platform, sha256, size, prerelease, spec, info_line,
                             attestations, yanked, yank_reason, published_at)
 VALUES ($1::bigint, $2::text, $3::text, $4::text,
-        $5::text, $6::bytea, $7::bigint, $8::boolean,
-        $9::jsonb, $10::text, $11::boolean, $12::boolean,
-        $13::text, timestamptz 'epoch' + $14::bigint * interval '1 microsecond')
+        $5::bytea, $6::bigint, $7::boolean,
+        $8::jsonb, $9::text, $10::boolean, $11::boolean,
+        $12::text, timestamptz 'epoch' + $13::bigint * interval '1 microsecond')
 ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
-   SET original_platform = EXCLUDED.original_platform, sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
+   SET sha256 = EXCLUDED.sha256, size = EXCLUDED.size,
        prerelease = EXCLUDED.prerelease, spec = EXCLUDED.spec, info_line = EXCLUDED.info_line, attestations = EXCLUDED.attestations,
        yanked = EXCLUDED.yanked, yank_reason = EXCLUDED.yank_reason, published_at = EXCLUDED.published_at, changed_at = now(),
        state = 'live', removed_at = NULL
@@ -270,20 +266,19 @@ ON CONFLICT (repo_id, name_fold, version, platform) DO UPDATE
 `
 
 type RubyGemsPutFileParams struct {
-	RepoID           int64
-	NameFold         string
-	Version          string
-	Platform         string
-	OriginalPlatform string
-	Sha256           []byte
-	Size             int64
-	Prerelease       bool
-	Spec             json.RawMessage
-	InfoLine         string
-	Attestations     bool
-	Yanked           bool
-	YankReason       string
-	PublishedAtUs    int64
+	RepoID        int64
+	NameFold      string
+	Version       string
+	Platform      string
+	Sha256        []byte
+	Size          int64
+	Prerelease    bool
+	Spec          json.RawMessage
+	InfoLine      string
+	Attestations  bool
+	Yanked        bool
+	YankReason    string
+	PublishedAtUs int64
 }
 
 // Records a stored .gem as live, published at the time of the commit in microseconds since the epoch. A row of the same name, version and platform that is no longer live (a tombstone the format checked
@@ -294,7 +289,6 @@ func (q *Queries) RubyGemsPutFile(ctx context.Context, arg RubyGemsPutFileParams
 		arg.NameFold,
 		arg.Version,
 		arg.Platform,
-		arg.OriginalPlatform,
 		arg.Sha256,
 		arg.Size,
 		arg.Prerelease,
@@ -422,7 +416,7 @@ func (q *Queries) RubyGemsSetYank(ctx context.Context, arg RubyGemsSetYankParams
 }
 
 const rubyGemsSpec = `-- name: RubyGemsSpec :many
-SELECT g.name, f.original_platform, f.sha256, f.size, f.prerelease, f.spec::text AS spec, f.info_line, f.attestations, f.yanked,
+SELECT g.name, f.sha256, f.size, f.prerelease, f.spec::text AS spec, f.info_line, f.attestations, f.yanked,
        f.yank_reason, f.published_at
 FROM rubygems_files f
 JOIN rubygems_gems g ON g.repo_id = f.repo_id AND g.name_fold = f.name_fold
@@ -438,17 +432,16 @@ type RubyGemsSpecParams struct {
 }
 
 type RubyGemsSpecRow struct {
-	Name             string
-	OriginalPlatform string
-	Sha256           []byte
-	Size             int64
-	Prerelease       bool
-	Spec             string
-	InfoLine         string
-	Attestations     bool
-	Yanked           bool
-	YankReason       string
-	PublishedAt      pgtype.Timestamptz
+	Name         string
+	Sha256       []byte
+	Size         int64
+	Prerelease   bool
+	Spec         string
+	InfoLine     string
+	Attestations bool
+	Yanked       bool
+	YankReason   string
+	PublishedAt  pgtype.Timestamptz
 }
 
 // A live file with its kept specification, for its .rz (R-GEMS-006).
@@ -468,7 +461,6 @@ func (q *Queries) RubyGemsSpec(ctx context.Context, arg RubyGemsSpecParams) ([]R
 		var i RubyGemsSpecRow
 		if err := rows.Scan(
 			&i.Name,
-			&i.OriginalPlatform,
 			&i.Sha256,
 			&i.Size,
 			&i.Prerelease,

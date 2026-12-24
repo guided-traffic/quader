@@ -88,7 +88,7 @@ func TestR_GEMS_006_TheSpecsFilesAreRubys(t *testing.T) {
 	var release, pre []Tuple
 	for _, full := range []string{"Acme_Tools-1.0", "quaderdemo-0.1.0", "quaderdemo-0.2.0.rc1-x86_64-linux"} {
 		s := spec(t, full)
-		tuple := Tuple{Name: s.Name, Version: s.Version, Platform: s.OriginalPlatform}
+		tuple := Tuple{Name: s.Name, Version: s.Version, Platform: s.Platform}
 		if s.Version.Prerelease() {
 			pre = append(pre, tuple)
 		} else {

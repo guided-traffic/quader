@@ -38,11 +38,10 @@ type File struct {
 	RepoID int64
 	// Fold is the gem's key (names.Fold), Name its spelling.
 	Fold, Name string
-	// Version is the version as RubyGems writes it; Platform the platform of its file name, Ruby for a pure gem; OriginalPlatform the
-	// platform as its specification names it, which the specs files list.
-	Version, Platform, OriginalPlatform string
-	SHA256                              [32]byte
-	Size                                int64
+	// Version is the version as RubyGems writes it; Platform the platform of its file name, Ruby for a pure gem.
+	Version, Platform string
+	SHA256            [32]byte
+	Size              int64
 	// Prerelease is the version's: a version with a letter.
 	Prerelease bool
 	// Spec is the kept specification as JSON (gemfile.Spec); set where it is written and where Spec reads it, nil elsewhere.
@@ -61,9 +60,9 @@ type File struct {
 
 // Listed is a file of a version the repository lists: a live file of an unyanked version, with its gem's spelling and info MD5.
 type Listed struct {
-	Fold, Name, InfoMD5                 string
-	Version, Platform, OriginalPlatform string
-	Prerelease                          bool
+	Fold, Name, InfoMD5 string
+	Version, Platform   string
+	Prerelease          bool
 }
 
 // YankChange is a change of a version's yank: every live file of the version takes it. Actor is the principal of the change, RepoKey

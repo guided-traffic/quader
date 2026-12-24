@@ -239,6 +239,28 @@ func TestR_GEMS_004_AnOldSpecificationReads(t *testing.T) {
 	}
 }
 
+// The original platform is kept where it is a platform RubyGems maps to the gem's, for the .rz alone; anything else written there is not
+// kept, and no gem is refused for it.
+func TestR_GEMS_004_TheOriginalPlatformIsKeptWhereItMapsToTheGems(t *testing.T) {
+	for _, c := range []struct{ name, doc, platform, original string }{
+		{"a platform RubyGems renamed", "platform: i686-linux\n", "x86-linux", "i686-linux"},
+		{"a legacy constant", "platform: mswin32\n", "x86-mswin32", "mswin32"},
+		{"the member as gem build writes it", "platform: x86-linux\noriginal_platform: i686-linux\n", "x86-linux", "i686-linux"},
+		{"another platform's member", "platform: ruby\noriginal_platform: x86_64-linux\n", "ruby", "ruby"},
+		{"a member with a slash", "platform: x86-linux\noriginal_platform: x86-/../linux\n", "x86-linux", "x86-linux"},
+		{"a member of other bytes", "platform: x86-linux\noriginal_platform: !binary aTY4Ni1saW51eAo=\n", "x86-linux", "x86-linux"},
+		{"a member that is no string", "platform: x86-linux\noriginal_platform: [i686-linux]\n", "x86-linux", "x86-linux"},
+		{"the platform of any machine as the member", "platform: ruby\noriginal_platform: current\n", "ruby", "ruby"},
+		{"a platform written with a slash", "platform: x86-/../linux\n", "x86-linux", "x86-linux"},
+		{"a member too long", "platform: x86-linux\noriginal_platform: i686-linux" + strings.Repeat("-", 70) + "\n", "x86-linux", "x86-linux"},
+	} {
+		g, err := read(t, gem(t, minimal+c.doc))
+		if err != nil || g.Spec.Platform != c.platform || g.Spec.OriginalPlatform != c.original {
+			t.Errorf("%s: %q, original %q, %v; want %q, %q", c.name, g.Spec.Platform, g.Spec.OriginalPlatform, err, c.platform, c.original)
+		}
+	}
+}
+
 func TestR_GEMS_004_AHostileGemIsRefused(t *testing.T) {
 	sum := sha256.Sum256(data)
 	bomb := minimal + "a: &a [x, x, x, x, x, x, x, x, x]\n"

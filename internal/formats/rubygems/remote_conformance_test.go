@@ -101,7 +101,7 @@ func holdRefused(h *formattest.Host) error {
 			return err
 		}
 		return st.PutFile(ctx, tx, rows.File{
-			RepoID: h.Ref().ID, Fold: kitGem, Name: kitGem, Version: kitRefused, Platform: rows.Ruby, OriginalPlatform: rows.Ruby,
+			RepoID: h.Ref().ID, Fold: kitGem, Name: kitGem, Version: kitRefused, Platform: rows.Ruby,
 			SHA256: sha256.Sum256(gem), Size: int64(len(gem)), Spec: []byte(`{}`), Line: kitLine(kitRefused), State: rows.StateLive,
 		})
 	})

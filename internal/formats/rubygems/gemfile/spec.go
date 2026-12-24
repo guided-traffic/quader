@@ -13,7 +13,8 @@ type Spec struct {
 	// Platform is the platform as RubyGems writes it in a file name, [gemver.Ruby] for a pure gem.
 	Platform string `json:"platform"`
 	// OriginalPlatform is the platform the gem was built for as its specification names it (original_platform), which differs from
-	// Platform only for platforms RubyGems renamed since; the specs files list it.
+	// Platform only for platforms RubyGems renamed since: a spelling RubyGems maps to Platform, Platform itself otherwise. A version's .rz
+	// writes it; no other document does.
 	OriginalPlatform string `json:"originalPlatform"`
 
 	Summary     *string `json:"summary"`

@@ -62,7 +62,7 @@ func seedMemberGem(h *formattest.Host, name string, versions ...string) error {
 	}
 	for _, v := range versions {
 		f := rows.File{
-			RepoID: 7, Fold: fold, Name: name, Version: v, Platform: gemver.Ruby, OriginalPlatform: gemver.Ruby,
+			RepoID: 7, Fold: fold, Name: name, Version: v, Platform: gemver.Ruby,
 			Line: v + " |checksum:" + strings.Repeat("ab", 32),
 		}
 		if err := t.PutFile(ctx, nil, f); err != nil {

@@ -195,3 +195,11 @@ func renderEntries(entries []infoEntry) []byte {
 	}
 	return b.Bytes()
 }
+
+// platformOf is the platform of a line of the compact index or of a specification: ruby where it names none.
+func platformOf(p string) string {
+	if strings.TrimSpace(p) == "" {
+		return gemver.Ruby
+	}
+	return p
+}

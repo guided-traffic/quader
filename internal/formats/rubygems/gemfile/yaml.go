@@ -271,8 +271,9 @@ func readSpec(root *yaml.Node) (Spec, error) {
 }
 
 // readPlatform reads platform and original_platform as Gem::Specification#yaml_initialize does: platform is the platform the gem was
-// built for, as written, and goes through Gem::Specification#platform=, which maps RubyGems' legacy constants and writes the rest as
-// Gem::Platform writes it; original_platform, written where the two differ, replaces what was written.
+// built for, as written, and goes through Gem::Specification#platform= (mappedPlatform); original_platform, written where the two differ,
+// replaces what was written. It is kept only where it is a platform RubyGems maps to the gem's (isOriginal), the gem's own platform
+// otherwise: nothing else a gem writes there reaches a .rz, and no gem is refused for it.
 func readPlatform(s *Spec, m map[string]*yaml.Node) error {
 	raw := gemver.Ruby
 	if n := m["platform"]; !isNull(n) {
@@ -285,43 +286,50 @@ func readPlatform(s *Spec, m map[string]*yaml.Node) error {
 	if raw == currentPlatform {
 		return invalidGem("the platform is %q, which names the platform of whatever machine reads it", currentPlatform)
 	}
-	s.OriginalPlatform, s.Platform = raw, raw
-	if mapped, ok := legacyPlatform(raw); ok {
-		s.Platform = mapped
-	} else if raw != gemver.Ruby {
-		s.Platform = gemver.NewPlatform(raw).String()
-	}
+	s.Platform = mappedPlatform(raw)
 	if _, err := gemver.ParsePlatform(s.Platform); err != nil {
 		return err
 	}
-	if n := m["original_platform"]; !isNull(n) {
-		p, err := platform(n)
-		if err != nil {
-			return err
-		}
-		s.OriginalPlatform = p
+	s.OriginalPlatform = s.Platform
+	if isOriginal(raw, s.Platform) {
+		s.OriginalPlatform = raw
 	}
-	if len(s.OriginalPlatform) > gemver.MaxPlatformLength {
-		return invalidGem("the original_platform is longer than %d bytes", gemver.MaxPlatformLength)
+	if n := m["original_platform"]; !isNull(n) {
+		if p, err := platform(n); err == nil && isOriginal(p, s.Platform) {
+			s.OriginalPlatform = p
+		}
 	}
 	return nil
 }
+
+// isOriginal reports whether raw is a spelling of the platform mapped: ASCII letters, digits, ".", "_" and "-", at most
+// gemver.MaxPlatformLength characters, that RubyGems maps to it.
+func isOriginal(raw, mapped string) bool {
+	return raw != "" && len(raw) <= gemver.MaxPlatformLength && raw != currentPlatform &&
+		strings.Trim(raw, platformChars) == "" && mappedPlatform(raw) == mapped
+}
+
+// platformChars are the characters a platform's name has.
+const platformChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-"
 
 // currentPlatform is the platform Gem::Specification#platform= maps to the platform of the machine that runs it
 // (Gem::Platform::CURRENT).
 const currentPlatform = "current"
 
-// legacyPlatform is the platform Gem::Specification#platform= maps a legacy constant's name to.
-func legacyPlatform(raw string) (string, bool) {
+// mappedPlatform is the platform Gem::Specification#platform= makes of raw: ruby as it stands, RubyGems' legacy constants by their
+// mapping, the rest as Gem::Platform writes it.
+func mappedPlatform(raw string) string {
 	switch raw {
+	case gemver.Ruby:
+		return gemver.Ruby
 	case "mswin32":
-		return "x86-mswin32", true
+		return "x86-mswin32"
 	case "i586-linux":
-		return "x86-linux", true
+		return "x86-linux"
 	case "powerpc-darwin":
-		return "ppc-darwin", true
+		return "ppc-darwin"
 	}
-	return "", false
+	return gemver.NewPlatform(raw).String()
 }
 
 func platform(n *yaml.Node) (string, error) {

@@ -74,7 +74,7 @@ func (fx *buildFixture) publish(name string, versions ...string) {
 	}
 	for _, v := range versions {
 		f := rows.File{
-			RepoID: blID, Fold: fold, Name: name, Version: v, Platform: gemver.Ruby, OriginalPlatform: gemver.Ruby,
+			RepoID: blID, Fold: fold, Name: name, Version: v, Platform: gemver.Ruby,
 			Line: v + " |checksum:" + strings.Repeat("ab", 32),
 		}
 		if err := fx.t.PutFile(ctx, nil, f); err != nil {
@@ -221,7 +221,7 @@ func TestR_GEMS_020_ANameWhoseServedInfoDiffersCarriesTheZeroMD5(t *testing.T) {
 	fx := newBuildFixture(t, []rules.Rule{{Kind: rc.KindVersion, Name: "rails", Version: "8.0.0", Effect: rc.Block}})
 	fx.upstream(upHeader + "rack 3.0.0 " + upMD5 + "\nrails 7.0.0,8.0.0 " + upMD5 + "\nsinatra 4.0.0 " + upMD5 + "\n")
 	held := rows.File{
-		RepoID: brID, Fold: "sinatra", Name: "sinatra", Version: "3.0.0", Platform: gemver.Ruby, OriginalPlatform: gemver.Ruby,
+		RepoID: brID, Fold: "sinatra", Name: "sinatra", Version: "3.0.0", Platform: gemver.Ruby,
 		Line: "3.0.0 |checksum:" + strings.Repeat("cd", 32),
 	}
 	if _, err := fx.t.LockGem(context.Background(), nil, brID, "sinatra", "sinatra"); err != nil {

@@ -119,7 +119,7 @@ func (s *Store) Files(ctx context.Context, tx meta.Tx, repoID int64, fold string
 		out = make([]rows.File, len(rs))
 		for i, r := range rs {
 			f := rows.File{
-				RepoID: repoID, Fold: fold, Name: r.Name, Version: r.Version, Platform: r.Platform, OriginalPlatform: r.OriginalPlatform,
+				RepoID: repoID, Fold: fold, Name: r.Name, Version: r.Version, Platform: r.Platform,
 				Size: r.Size, Prerelease: r.Prerelease, Line: r.InfoLine, Attestations: r.Attestations, Yanked: r.Yanked,
 				YankReason: r.YankReason, State: r.State, PublishedAt: r.PublishedAt.Time, RemovedAt: r.RemovedAt.Time,
 			}
@@ -134,7 +134,7 @@ func (s *Store) Files(ctx context.Context, tx meta.Tx, repoID int64, fold string
 // PutFile implements the port.
 func (s *Store) PutFile(ctx context.Context, tx meta.Tx, f rows.File) error {
 	p := q.RubyGemsPutFileParams{
-		RepoID: f.RepoID, NameFold: f.Fold, Version: f.Version, Platform: f.Platform, OriginalPlatform: f.OriginalPlatform,
+		RepoID: f.RepoID, NameFold: f.Fold, Version: f.Version, Platform: f.Platform,
 		Sha256: f.SHA256[:], Size: f.Size, Prerelease: f.Prerelease, Spec: f.Spec, InfoLine: f.Line, Attestations: f.Attestations,
 		Yanked: f.Yanked, YankReason: f.YankReason, PublishedAtUs: f.PublishedAt.UnixMicro(),
 	}
@@ -194,7 +194,7 @@ func (s *Store) Listed(ctx context.Context, repoID int64) ([]rows.Listed, error)
 		for i, r := range rs {
 			out[i] = rows.Listed{
 				Fold: r.NameFold, Name: r.Name, InfoMD5: r.InfoMd5, Version: r.Version, Platform: r.Platform,
-				OriginalPlatform: r.OriginalPlatform, Prerelease: r.Prerelease,
+				Prerelease: r.Prerelease,
 			}
 		}
 		return err
@@ -213,7 +213,7 @@ func (s *Store) Spec(ctx context.Context, repoID int64, fold, version, platform 
 		}
 		r := rs[0]
 		out = rows.File{
-			RepoID: repoID, Fold: fold, Name: r.Name, Version: version, Platform: platform, OriginalPlatform: r.OriginalPlatform,
+			RepoID: repoID, Fold: fold, Name: r.Name, Version: version, Platform: platform,
 			Size: r.Size, Prerelease: r.Prerelease, Spec: []byte(r.Spec), Line: r.InfoLine, Attestations: r.Attestations,
 			Yanked: r.Yanked, YankReason: r.YankReason, State: rows.StateLive, PublishedAt: r.PublishedAt.Time,
 		}

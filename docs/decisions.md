@@ -20116,10 +20116,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-56 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+57 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 56 questions</summary>
+<summary>Q-GEMS: 57 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20179,6 +20179,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-58](spec/formats/rubygems.md#q-gems-58--a-line-of-an-upstreams-versions-that-does-not-read-is-left-out-never-sent-past-a-view) | A line of an upstream's `versions` that does not read is left out, never sent past a view | Decided by the development agent on 2026-12-23 | (a) Pass an over-long line to its end and read on, with a warning in the job's log that names the member and the gem; leave a line that does not read out for a caller with hidden versions | — |
 | [Q-GEMS-59](spec/formats/rubygems.md#q-gems-59--a-state-that-does-not-read-costs-one-whole-run) | A state that does not read costs one whole run | Decided by the development agent on 2026-12-23 | (a) Content that does not read is no old build: the run goes on as a reindex does, with a warning in the log; a failure of the store or the end of the job ends the run | — |
 | [Q-GEMS-60](spec/formats/rubygems.md#q-gems-60--a-gem-files-name-has-one-reading-a-gem-whose-name-reads-otherwise-is-refused) | A gem file's name has one reading; a gem whose name reads otherwise is refused | Decided by the development agent on 2026-12-24 | (a) One reading, the shortest name whose rest is a version and a platform that starts with a letter; a gem whose own name does not read back is refused | — |
+| [Q-GEMS-61](spec/formats/rubygems.md#q-gems-61--the-specs-files-name-the-platform-a-file-is-served-at) | The specs files name the platform a file is served at | Decided by the development agent on 2026-12-24 | (a) The served platform in the tuples; the original platform in the `.rz` alone, where it maps to the gem's | — |
 
 </details>
 

@@ -117,8 +117,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	row := rows.File{
 		RepoID: c.Repo.ID, Fold: names.Fold(name), Name: name, Version: version, Platform: g.spec.Platform,
-		OriginalPlatform: platformOf(g.spec.OriginalPlatform), Size: c.Size, Prerelease: g.spec.Version.Prerelease(), Spec: g.specJSON,
-		State: rows.StateLive, PublishedAt: at,
+		Size: c.Size, Prerelease: g.spec.Version.Prerelease(), Spec: g.specJSON, State: rows.StateLive, PublishedAt: at,
 	}
 	copy(row.SHA256[:], c.Digests.SHA256)
 	props := properties(g.spec)

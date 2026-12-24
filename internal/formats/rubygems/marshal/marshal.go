@@ -355,8 +355,8 @@ func SpecRZ(s gemfile.Spec) []byte {
 	return b.Bytes()
 }
 
-// Tuple is an entry of a specs file: a file's name, version and platform, the platform as the specification names it
-// (original_platform), gemver.Ruby for a pure gem.
+// Tuple is an entry of a specs file: a file's name, version and platform as its file name has them, gemver.Ruby for a pure
+// gem.
 type Tuple struct {
 	Name     string
 	Version  gemver.Version

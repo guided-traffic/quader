@@ -85,7 +85,7 @@ func (f *Format) commitGem(ctx context.Context, tx formats.Tx, c formats.CommitE
 	}
 	row := rows.File{
 		RepoID: c.Repo.ID, Fold: in.fold, Name: in.name(), Version: in.version(), Platform: in.spec.Platform,
-		OriginalPlatform: platformOf(in.spec.OriginalPlatform), SHA256: in.gem.SHA256, Size: c.Size,
+		SHA256: in.gem.SHA256, Size: c.Size,
 		Prerelease: in.spec.Version.Prerelease(), Spec: in.specJSON, Attestations: in.attestations != nil, State: rows.StateLive,
 		PublishedAt: at,
 	}

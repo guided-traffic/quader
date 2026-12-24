@@ -277,10 +277,12 @@ A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fi
   `licenses`, `metadata` (string to string, at most 64 pairs), `required_ruby_version`, `required_rubygems_version`, `date`, the runtime and
   development dependencies with their requirements, `cert_chain`, `rubygems_version` and `specification_version`. These are the fields
   `_dump` writes (R-GEMS-006) and the facts of the version's page (R-GEMS-024).
-- **The platform** is read as `Gem::Specification#platform=` reads it [V-doc]: the platform as written is the original platform, the legacy
+- **The platform** is read as `Gem::Specification#platform=` reads it [V-doc]: the legacy
   names `mswin32`, `i586-linux` and `powerpc-darwin` become `x86-mswin32`, `x86-linux` and `ppc-darwin`, any other is written as
   `Gem::Platform` writes it (`i686-darwin8` is `x86-darwin-8`), and `current`, the platform of whatever machine reads it, refuses the
-  gem. **The date** is its day, as `Gem::Specification#date=` keeps it; a day before 1900 or one the calendar lacks
+  gem. **The original platform** is the member `original_platform`, else the platform as written, and is kept for the `.rz` alone: only
+  ASCII letters, digits, `.`, `_` and `-`, and only where RubyGems maps it to the gem's platform; otherwise it is the gem's platform. No
+  gem is refused for it. **The date** is its day, as `Gem::Specification#date=` keeps it; a day before 1900 or one the calendar lacks
   refuses the gem [I], and a specification without a date, which `gem build` never writes, gets `1980-01-02`.
 - **`checksums.yaml.gz`**, when present, names digests by algorithm (RubyGems 4 writes SHA256 and SHA512 [V-run], RubyGems 2 wrote SHA1
   and SHA512 [I]); every digest it names must equal the entry's as read, as `Gem::Package#verify_checksums` requires [V-doc]. A
@@ -357,7 +359,7 @@ of the acceptance criteria is GEMS-11's, not built).
   request from the kept specification, a few kilobytes written in microseconds, and answered as immutable; nothing is stored beside the
   `.gem`.
 - **`specs.4.8.gz`**, **`latest_specs.4.8.gz`**, **`prerelease_specs.4.8.gz`**: gzip of `Marshal.dump` of an array of
-  `[name, Gem::Version, platform]` (the platform a string), for every
+  `[name, Gem::Version, platform]` (the platform a string, the one the file is served at; Q-GEMS-61), for every
   unyanked release file, the newest release of each name and platform, and every pre-release file. Rendered per request,
   `application/octet-stream`, with an `ETag` and `304`.
 - **No index maintenance and no operation.** The files follow the rows at once; there is nothing to reindex, and R-REPO-016's
@@ -372,6 +374,7 @@ Acceptance criteria:
   as the indexer gem `rubygems-generate_index` does [I]), committed as `testdata` of under 4 KB [V-run]; the bytes compared are the
   inflated ones, since Go's deflate and zlib's choose other blocks for the same bytes [V-run]; a field outside the permitted set is
   refused at compile time (a closed type).
+- Unit: a gem built for `i686-linux` is listed as `x86-linux`, and the `.rz` and the `.gem` of that tuple answer `200`.
 - Integration (`rubygemslocal`): the three specs files list the expected tuples; `.rz` answers for every file of a version, `404` for a
   yanked one.
 - e2e (`rubygems`): `gem install` from the virtual loads the `.rz` (R-GEMS-028).
@@ -2010,6 +2013,23 @@ version and platform are valid by R-GEMS-003 reads back under (a). 10,845 of the
 of those wrongly. The other 1,979 files have a name (23) or a platform (1,956, H-4974) R-GEMS-003 refused before.
 
 **Choice:** (a). **Applied in the spec:** R-GEMS-002, R-GEMS-003, R-GEMS-017.
+
+### Q-GEMS-61 · The specs files name the platform a file is served at
+
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
+Built: SRL-GEMNAMES-1.
+
+Context: `Gem::Indexer` writes the `original_platform` into a tuple, and so did Quader. `gem` asks the `.rz` of the tuple: for a gem built
+for `i686-linux` it asked `legacy-1.0-i686-linux.gemspec.rz`, while the file is `legacy-1.0-x86-linux`. The member was also listed as the
+gem wrote it, whatever it held.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The served platform in the tuples; the original platform in the `.rz` alone, where it maps to the gem's (chosen) | `gem fetch` finds the `.rz` and the `.gem` [V-run, gem 4.0.16]; the specs files and the compact index name one file alike | The tuples differ from the indexer's for a renamed platform |
+| (b) The original platform, and the `.rz` at both addresses | The indexer's bytes | Two addresses of one file, each to be decided and read |
+| (c) A gem with a renamed platform is refused | One spelling everywhere | Old gems that install today cannot be pushed |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-004, R-GEMS-006.
 
 ## What this does not cover
 

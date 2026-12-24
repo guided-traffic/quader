@@ -38,7 +38,7 @@ import (
 // unchanged, and zeroMD5 where the remote appends held lines or its rules remove lines, an MD5 no info file has (Q-GEMS-25).
 
 // buildRenderVersion is part of a build's configuration: a change of what a build writes raises it, and the next run builds every name.
-const buildRenderVersion = 2
+const buildRenderVersion = 3
 
 // zeroMD5 is the MD5 of a name whose served info differs from its member's upstream file (Q-GEMS-25): no file has it, so Bundler asks the
 // info on every run and gets 304 from its ETag.
@@ -175,7 +175,7 @@ func fingerprint(r BuildRepo, claims string, ms []mstate) (fp, cfg string) {
 	put(cfg)
 	for _, s := range ms {
 		for _, l := range s.listed {
-			put(l.Name, l.InfoMD5, l.Version, l.Platform, l.OriginalPlatform)
+			put(l.Name, l.InfoMD5, l.Version, l.Platform)
 		}
 		put("|", strconv.FormatBool(s.hasVersions), hex.EncodeToString(s.versions.SHA256[:]), strconv.FormatInt(s.versions.Size, 10))
 	}
@@ -825,7 +825,7 @@ func listedOfServed(names []string, next map[string]*servedName) []rows.Listed {
 			if p == "" {
 				p = gemver.Ruby
 			}
-			out = append(out, rows.Listed{Name: n, Version: e.Version, Platform: p, OriginalPlatform: p, Prerelease: v.Prerelease()})
+			out = append(out, rows.Listed{Name: n, Version: e.Version, Platform: p, Prerelease: v.Prerelease()})
 		}
 	}
 	return out

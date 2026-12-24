@@ -13,6 +13,10 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/gemver"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/index"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/marshal"
+	"github.com/guided-traffic/quader/internal/formats/rubygems/names"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -87,5 +91,24 @@ func TestR_GEMS_003_AGemWhoseFileReadsAsAnotherIsRefused(t *testing.T) {
 	a := remoteAdapter{f: New()}
 	if ins, err := a.InspectFill(ctx, formats.RemoteContext{}, formats.Path{Path: p}, formattest.Spool(gem)); codeOf(err) != errs.CodeUpstreamPackageMismatch {
 		t.Errorf("fill: %+v %v", ins, err)
+	}
+}
+
+// TestR_GEMS_006_ASpecsFileNamesTheServedFile: a gem built for a platform RubyGems writes otherwise since (i686-linux) is listed under the
+// platform its file is served at, so the .rz a client asks from the tuple answers.
+func TestR_GEMS_006_ASpecsFileNamesTheServedFile(t *testing.T) {
+	s := gemtest.Spec{Name: "legacy", Version: "1.0", Platform: "i686-linux"}
+	h := formattest.NewHost(New(), hostOptions())
+	if err := pushed(s)(h); err != nil {
+		t.Fatal(err)
+	}
+	want := marshal.Tuple{Name: "legacy", Version: gemver.MustParse("1.0"), Platform: "x86-linux"}
+	if got := served(t, h, fileSpecs); !bytes.Equal(got, marshal.SpecsGz([]marshal.Tuple{want})) {
+		t.Errorf("%s does not list %+v", fileSpecs, want)
+	}
+	served(t, h, names.SpecPath(names.Full(want)))
+	served(t, h, names.GemPath(names.Full(want)))
+	if info := string(served(t, h, "info/legacy")); !strings.HasPrefix(info, index.Separator+"\n1.0-x86-linux ") {
+		t.Errorf("info %q", info)
 	}
 }

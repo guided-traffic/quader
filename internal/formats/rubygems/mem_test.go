@@ -168,7 +168,7 @@ func (t *twin) Listed(_ context.Context, repoID int64) ([]rows.Listed, error) {
 		}
 		g := t.gems[t.gem(repoID, f.Fold)]
 		out = append(out, rows.Listed{
-			Fold: f.Fold, Name: g.Name, InfoMD5: g.InfoMD5, Version: f.Version, Platform: f.Platform, OriginalPlatform: f.OriginalPlatform,
+			Fold: f.Fold, Name: g.Name, InfoMD5: g.InfoMD5, Version: f.Version, Platform: f.Platform,
 			Prerelease: f.Prerelease,
 		})
 	}
