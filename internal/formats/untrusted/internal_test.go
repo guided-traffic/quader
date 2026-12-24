@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -102,5 +103,32 @@ func TestR_ARCH_028_TheScanAndTheStandardLibraryListTheSameEntries(t *testing.T)
 		if sameDirectory(other, zr.File) {
 			t.Errorf("another %s is taken for the same directory", name)
 		}
+	}
+}
+
+// TestR_ARCH_028_TheExtraFieldsAndCommentsOfAZipAreBounded: archive/zip keeps the extra field and the comment of every entry, so together
+// they are held to 16 MiB before it reads the directory. An archive of two entries, below 400 bytes; the budget is spent up to the bytes
+// the two need, then to one byte less.
+func TestR_ARCH_028_TheExtraFieldsAndCommentsOfAZipAreBounded(t *testing.T) {
+	var b bytes.Buffer
+	zw := zip.NewWriter(&b)
+	for _, h := range []zip.FileHeader{{Name: "a", Comment: "the first"}, {Name: "b", Extra: []byte{0xFE, 0xCA, 2, 0, 1, 2}}} {
+		if _, err := zw.CreateHeader(&h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	const kept = int64(len("the first") + 6)
+	scan := func(left int64) error {
+		_, err := scanCentral(t.Context(), bytes.NewReader(b.Bytes()), int64(b.Len()), DefaultLimits(), &nameBudget{extras: maxExtraTotal - left})
+		return err
+	}
+	if err := scan(kept); err != nil {
+		t.Fatalf("as many bytes as the bound: %v", err)
+	}
+	if err := scan(kept - 1); !IsTooLarge(err) || !strings.Contains(err.Error(), "the extra fields and comments of the entries are larger than 16777216 bytes") {
+		t.Fatalf("one byte more than the bound: %v", err)
 	}
 }

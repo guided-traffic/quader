@@ -21,6 +21,13 @@ const (
 	MaxLineBytes     = 64 << 10
 )
 
+// MaxEntries bounds the entries of a distribution, folders included, in place of the 10,000 of R-ARCH-028 (Q-PYPI-380): real ones hold up
+// to 62,448. Of an entry whose content is not read the readers keep its name alone, and what they keep is bounded on its own.
+const MaxEntries = 150_000
+
+// maxEntries is the bound a read applies; a test lowers it to cross it with a few entries.
+var maxEntries = MaxEntries
+
 // The names of the metadata files.
 const (
 	wheelMetadata = "METADATA"
@@ -61,11 +68,11 @@ type Source interface {
 	ReaderAt() (io.ReaderAt, error)
 }
 
-// Read reads the core metadata of the distribution f names from its archive within l (R-ARCH-028): a wheel's one
-// `{name}-{version}.dist-info/METADATA` at the top of its zip, a source distribution's one `{dir}/PKG-INFO` at the top of its tar.gz or
-// zip. It checks that the metadata names the project and the version the file name does (Q-PYPI-7). An archive it cannot read, an
-// entry beyond its bound or outside the archive, a missing or second metadata file and a metadata file without its fields are
-// errs.Invalid invalid_distribution; a metadata file that names another project or version is errs.Invalid invalid_filename. A
+// Read reads the core metadata of the distribution f names from its archive within l (R-ARCH-028), whose bound of entries [MaxEntries]
+// replaces: a wheel's one `{name}-{version}.dist-info/METADATA` at the top of its zip, a source distribution's one `{dir}/PKG-INFO` at
+// the top of its tar.gz or zip. It checks that the metadata names the project and the version the file name does (Q-PYPI-7). An archive
+// it cannot read, an entry beyond its bound or outside the archive, a missing or second metadata file and a metadata file without its
+// fields are errs.Invalid invalid_distribution; a metadata file that names another project or version is errs.Invalid invalid_filename. A
 // cancelled context and a failure of the source pass through.
 func Read(ctx context.Context, src Source, f File, l untrusted.Limits) (Metadata, error) {
 	raw, err := readRaw(ctx, src, f, l)
@@ -114,7 +121,9 @@ func readRaw(ctx context.Context, src Source, f File, l untrusted.Limits) ([]byt
 
 // readZip finds the one metadata file of a wheel or a zip source distribution in its central directory and reads it.
 func readZip(ctx context.Context, ra io.ReaderAt, size int64, f File, l untrusted.Limits) ([]byte, error) {
-	z, err := untrusted.NewZip(ctx, ra, size, l)
+	l = untrusted.DefaultLimits().Tighten(l)
+	l.Entries = maxEntries
+	z, err := untrusted.NewZipDeclared(ctx, ra, size, l)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +163,7 @@ func readZip(ctx context.Context, ra io.ReaderAt, size int64, f File, l untruste
 // alike counts once, a PKG-INFO too: a real package's archive, pyarrow's, holds its license so (Q-HELM-46).
 func readTar(ctx context.Context, r io.Reader, l untrusted.Limits) ([]byte, error) {
 	t := untrusted.NewTarGz(ctx, r, l, untrusted.ContainedSymlinks(), untrusted.GlobalHeaders(),
-		untrusted.ReservedNames(reserved(Sdist)), untrusted.EqualCopiesAndModes())
+		untrusted.ReservedNames(reserved(Sdist)), untrusted.EqualCopiesAndModes(), untrusted.PassBounds(maxEntries, 0))
 	var raw []byte
 	var first string
 	for {

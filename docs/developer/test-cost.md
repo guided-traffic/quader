@@ -5717,3 +5717,15 @@ The read of three real source distributions and a wheel from pypi.org was a meas
 | `django-6.1.4.tar.gz`, 11 MB | `15426d60693e8d1cdeb73cbbb776a2222a6953cf9e16de32e303bd9581e3cbef` | 10,315 | refused: more than 10,000 entries | the same |
 
 No integration case and no e2e leg. With 25 formats nothing grows.
+
+## 237. What a Python distribution of many files adds (SRF-PYENTRIES-1, 2026-12-25)
+
+PyPI's reader takes up to 150,000 entries (formats/pypi.md R-PYPI-005, Q-PYPI-380). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pypi/dist` | `TestR_PYPI_005_ADistributionOfManyFilesIsRead` | 0.05 s; 1.0 s with the race detector and coverage | a tar.gz of 10,002 empty files, 60 KB; three archives below 1 KB; the 98 bytes that end a zip of 150,001 entries | 1 s in the job `unit` |
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_TheExtraFieldsAndCommentsOfAZipAreBounded` | under 0.01 s | a zip of two entries, below 400 bytes | none measurable |
+
+The read of 59 real files from pypi.org and the memory of a read were measurements, run once (Q-PYPI-380); nothing of them is kept. No
+integration case and no e2e leg. With 25 formats nothing grows.

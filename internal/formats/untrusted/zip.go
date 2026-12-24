@@ -581,12 +581,23 @@ type centralReader struct {
 	consumed int64
 }
 
-// nameBudget bounds the bytes of the names a reader keeps of one archive.
-type nameBudget struct{ total int64 }
+// maxExtraTotal bounds the extra fields and the comments of a central directory together.
+const maxExtraTotal = maxNameTotal
+
+// nameBudget bounds the bytes a reader keeps of one archive's headers: the names, and on their own the extra fields and the comments of
+// the central directory, which archive/zip keeps for every entry.
+type nameBudget struct{ total, extras int64 }
 
 func (b *nameBudget) add(n int) error {
 	if b.total += int64(n); b.total > maxNameTotal {
 		return TooLarge("the entry names are larger than " + fmt.Sprint(maxNameTotal) + " bytes")
+	}
+	return nil
+}
+
+func (b *nameBudget) addExtras(n int) error {
+	if b.extras += int64(n); b.extras > maxExtraTotal {
+		return TooLarge("the extra fields and comments of the entries are larger than " + fmt.Sprint(maxExtraTotal) + " bytes")
 	}
 	return nil
 }
@@ -600,6 +611,9 @@ func (c *centralReader) next() (cdRecord, error) {
 	nameLen, extraLen, commentLen := int(le.Uint16(h[28:])), int(le.Uint16(h[30:])), int(le.Uint16(h[32:]))
 	if nameLen == 0 || nameLen > MaxNameBytes {
 		return cdRecord{}, Refused("an entry name is empty or longer than " + fmt.Sprint(MaxNameBytes) + " bytes")
+	}
+	if err := c.budget.addExtras(extraLen + commentLen); err != nil {
+		return cdRecord{}, err
 	}
 	name, extra := make([]byte, nameLen), make([]byte, extraLen)
 	if _, err := io.ReadFull(c.br, name); err != nil {

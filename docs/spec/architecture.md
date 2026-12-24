@@ -7791,7 +7791,8 @@ Priority: **MVP** · Covers: quader-only
   - a compression ratio of 100:1 per entry, over the whole stream so far for a pass of `PassBounds`;
   - 1 MiB per manifest entry;
   - 16 MiB for the entry names of a tar together, what the reader keeps of its links' names included, and as much for the targets of
-    its links ([formats/conan.md](formats/conan.md) Q-CONAN-80);
+    its links ([formats/conan.md](formats/conan.md) Q-CONAN-80); for a zip 16 MiB for the names and as much for the extra fields and the
+    comments of its central directory ([formats/pypi.md](formats/pypi.md) Q-PYPI-380);
   - a 30 s context deadline.
 - The bounds the list leaves open have defaults of their own, which a format can only tighten
   (Q-ARCH-217): JSON nesting of 64 levels and 2,000,000 values per document, XML nesting of 64
@@ -7850,9 +7851,10 @@ Priority: **MVP** · Covers: quader-only
   R-NUGET-005), and runs within the same deadline. A pass that digests each entry as it streams sets them on the tar reader with
   `PassBounds` (its entries and inflated bytes; its ratio holds over the whole stream so far, since xz and Zstandard decode ahead of the
   entry that is read, Q-ARCH-1401; what it reads into memory stays bounded as above, [formats/conan.md](formats/conan.md) Q-CONAN-39;
-  conda sets the entries alone, for a walk that keeps three files of `info/`, [formats/conda.md](formats/conda.md) Q-CONDA-86;
+  conda sets the entries alone, for a walk that keeps three files of `info/`, [formats/conda.md](formats/conda.md) Q-CONDA-86, and so does
+  PyPI, which keeps the one metadata file, [formats/pypi.md](formats/pypi.md) Q-PYPI-380;
   Ansible and pub set the ratio's form alone, [formats/ansible.md](formats/ansible.md) Q-ANS-176, [formats/pub.md](formats/pub.md)
-  Q-PUB-64), and on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46).
+  Q-PUB-64), and on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46, Q-PYPI-380).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
   place of a manifest, ZIP central-directory and local-header names that disagree) are rejected by
   the format's `Inspect`; the format pages define the rule per archive type. A file held twice with equal content has one reading: a

@@ -233,7 +233,7 @@ Status: **Built** (PY-1, PY-2): the file names by `Parse`, `ParseFor`, `Tags` an
 `TestR_PYPI_005_FileNamesFollowTheWheelAndSdistGrammars`, `TestR_PYPI_005_AFileNameIsReadForItsProject`,
 `TestR_PYPI_005_BuildTagsOrderAsTheWheelFormatSays`, `TestR_PYPI_005_TheMetadataIsReadFromTheDistribution`,
 `TestR_PYPI_005_TheFieldsOfTheMetadata`, `TestR_PYPI_005_AMetadataThatDisagreesWithTheFileNameIsRefused`,
-`TestR_PYPI_005_ArchivesTheReaderRefuses`, `TestR_PYPI_005_AnEqualSecondCopyOfAnSdistsFileCountsOnce`, and the kit's archive checks. A wheel whose `.dist-info` directory names another project or
+`TestR_PYPI_005_ArchivesTheReaderRefuses`, `TestR_PYPI_005_AnEqualSecondCopyOfAnSdistsFileCountsOnce`, `TestR_PYPI_005_ADistributionOfManyFilesIsRead`, and the kit's archive checks. A wheel whose `.dist-info` directory names another project or
 version is refused as `invalid_distribution`, before its `METADATA` is compared; a file reached by a path of the layout (a restore, the
 kit) is refused by `Inspect` with `422 content_refused`, as every format's is (R-ARCH-028).
 
@@ -246,7 +246,8 @@ kit) is refused by `Inspect` with `422 content_refused`, as every format's is (R
   metadata's `Name` and `Version` must be one project (normalized) and one version (canonical); a file whose name follows neither
   grammar or is longer than 255 bytes (Q-PYPI-22), an egg, an `.exe`, an `.msi` or a `.tar.bz2` is refused with `400 invalid_filename`.
   There is no switch: an index whose names disagree with its metadata gives pip a file it skips.
-- **What is read** of the metadata, within the bounds of R-ARCH-028 and a metadata file of at most 4 MiB: `Metadata-Version`, `Name`,
+- **What is read** of the metadata, within the bounds of R-ARCH-028, but at most 150,000 entries (Q-PYPI-380), and a metadata file of at
+  most 4 MiB: `Metadata-Version`, `Name`,
   `Version`, `Summary`, `Requires-Python`, `Requires-Dist`, `Provides-Extra`, `License-Expression` (else `License`, else the
   `License ::` classifiers), `Classifier`, `Keywords`, `Project-URL`, `Home-page`, `Author`, `Maintainer`, `Description` with
   `Description-Content-Type`. The rest stays in the file. A wheel's three tags are read from its name.
@@ -2089,6 +2090,56 @@ commit checks the ownership again, as before. It is an earlier refusal, not a bo
 
 **Applied in the spec:** R-PYPI-011.
 
+### Q-PYPI-380 · A distribution holds at most 150,000 entries
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-PYENTRIES-1) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `MaxEntries`, `readZip` and `readTar` of [metadata.go](../../../internal/formats/pypi/dist/metadata.go), `addExtras` of
+[zip.go](../../../internal/formats/untrusted/zip.go); tests `TestR_PYPI_005_ADistributionOfManyFilesIsRead`,
+`TestR_ARCH_028_TheExtraFieldsAndCommentsOfAZipAreBounded`.
+
+Context: the 10,000 entries of R-ARCH-028 refused real distributions at the upload, and a remote stored them without their facts. Of 59
+files of 32 projects read from pypi.org on 2026-12-25, each project's current release, 19 hold more [V-live]:
+
+| Entries, source distribution / wheel | Unpacked | Largest entry |
+|---|---|---|
+| homeassistant 2026.12.3: 62,448 / 59,585 | 279 / 281 MB | 3 / 7 MB |
+| ansible 15.1.0: 58,215 / 19,866 | 336 / 208 MB | 6 / 3 MB |
+| msgraph-beta-sdk 1.69.0: 29,714 / 29,714 | 236 / 241 MB | 72 / 72 MB |
+| datadog-api-client 2.64.0: 28,138 / 11,850 | 99 / 33 MB | 12 / 2 MB |
+| oci 2.195.1: 18,570 / 18,178 | 224 / 224 MB | 3 / 3 MB |
+| home-assistant-frontend 20261223.0: 17,528 / 17,469 | 309 / 310 MB | 1 / 2 MB |
+| tensorflow-cpu 2.22.1: none / 17,364 | 1,320 MB | 814 MB |
+| msgraph-sdk 1.68.0: 17,154 / 17,154 | 133 / 136 MB | 39 / 39 MB |
+| mkdocs-material 9.8.3: 14,593 / 14,591 | 13 / 15 MB | 1 / 2 MB |
+| torch 2.16.0 (macOS): none / 13,238 | 525 MB | 378 MB |
+| django 6.1.4: 10,315 / 3,697 | 47 / 24 MB | 1 / 0.4 MB |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep 10,000 | Nothing to build | The 19 files stay refused at an upload and without facts in a remote |
+| (b) 150,000 for a wheel and a source distribution, a bound of the pass as conda's ([Q-CONDA-86](conda.md#q-conda-86--what-info-holds-is-bounded-as-a-pass-that-keeps-nothing-in-both-forms)) (chosen) | 2.4 times the most seen | What the readers keep of an entry is charged to no memory guard, as before: the figures below |
+| (c) No bound of entries | Never refuses a package for its files | An entry costs memory beside its name, which the bound of the names does not hold |
+
+**Choice:** (b). The bound protects the memory of the names, not the content: one file is read, of at most 4 MiB. The inflated total (2 GiB),
+the ratio, the 16 MiB of names and the 30 seconds stay. All 59 files are read within them, at an upload and at a remote's fill; the
+longest read took 2.2 s.
+
+An entry costs about 170 to 260 bytes of memory in a `.tar.gz` (its name, and the SHA-256 that tells an equal copy) and about 270 in a zip,
+the name besides. The largest heap a read held, measured once on a development machine:
+
+| | homeassistant | 10,000 entries, 16 MiB of names | 150,000 entries, short names | 150,000 entries, 16 MiB of names |
+|---|---|---|---|---|
+| `.tar.gz` | 19 MiB | 19 MiB | 32 MiB | 48 MiB |
+| wheel | 31 MiB | 87 MiB, 16 MiB of comments among it | 62 MiB | 131 MiB, 16 MiB of comments among it |
+
+One thing a zip's reader keeps had no bound: the extra field and the comment of every entry, up to 128 KiB each. Comments of 62 MiB held 125 MiB.
+They are now held to 16 MiB together, for every format, before the standard library reads the directory. None of the 26 wheels with
+1,000 entries or more has any.
+
+**Applied in the spec:** R-PYPI-005, [R-ARCH-028](../architecture.md#r-arch-028--resource-limits-for-untrusted-package-content).
+
 ## What this does not cover
 
 ### H-3770 · A copy out of a remote the upstream does not answer lists a wheel without core metadata
@@ -2167,7 +2218,7 @@ real: a removal for malware that the scanner's signatures do not know yet. Delet
 ### H-3273 · A remote's file is described by metadata Quader reads from the file, not by the page
 
 Component: the fill's read of a cached file's core metadata (R-PYPI-013, [remote_fill.go](../../../internal/formats/pypi/remote_fill.go)).
-Subject: a wheel or sdist whose metadata the reader refuses (an archive over the bounds of R-ARCH-028, metadata that names another
+Subject: a wheel or sdist whose metadata the reader refuses (an archive over the bounds of R-PYPI-005, metadata that names another
 project or version than the file name). Live since PY-4. Such a file is stored as the upstream sent it, bound by the page's SHA-256, with
 no facts: no summary, no Requires-Python, and its version is matched against advisories by its name and version alone. What makes it
 real: an upstream file whose metadata disagrees with its name, which pypi.org refuses at upload and a private index may not.

@@ -6,7 +6,9 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/binary"
 	"io"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -261,4 +263,66 @@ func TestR_PYPI_005_AnEqualSecondCopyOfAnSdistsFileCountsOnce(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestR_PYPI_005_ADistributionOfManyFilesIsRead: a distribution of more entries than the 10,000 of R-ARCH-028 is read up to the format's
+// own bound of 150,000, whatever the caller's limits say of them (Django's source distribution holds 10,315); one above it is refused
+// with the bound in the sentence. A tar.gz of 10,002 empty files (60 KB), a wheel of 4 entries under a caller's bound of 2, and for the
+// refusals the end of a zip that declares 150,001 entries (98 bytes) and a tar.gz of 4 entries with the bound lowered to 3.
+func TestR_PYPI_005_ADistributionOfManyFilesIsRead(t *testing.T) {
+	const sdist, wheel = "six-1.0.tar.gz", "six-1.0-py3-none-any.whl"
+	meta := metadata("six", "1.0")
+	many := [][2]string{entry("six-1.0/PKG-INFO", meta)}
+	for i := range untrusted.DefaultLimits().Entries + 1 {
+		many = append(many, entry("six-1.0/tests/"+strconv.Itoa(i), ""))
+	}
+	four := func(folder, file string) [][2]string {
+		return [][2]string{entry("a.py", ""), entry("b.py", ""), entry("c.py", ""), entry(folder+"/"+file, meta)}
+	}
+	two := untrusted.DefaultLimits()
+	two.Entries = 2
+	for name, c := range map[string]struct {
+		file string
+		body []byte
+		lim  untrusted.Limits
+	}{
+		"an sdist of 10,002 entries":      {sdist, tarGzOf(t, many...), untrusted.DefaultLimits()},
+		"a wheel past the caller's bound": {wheel, zipOf(t, four("six-1.0.dist-info", "METADATA")...), two},
+		"limits the caller left unset":    {wheel, zipOf(t, four("six-1.0.dist-info", "METADATA")...), untrusted.Limits{}},
+	} {
+		if m, err := Read(t.Context(), source(c.body), mustParse(t, c.file), c.lim); err != nil || m.Name != "six" {
+			t.Errorf("%s (%d bytes): read %q, %v", name, len(c.body), m.Name, err)
+		}
+	}
+
+	refused := func(file string, body []byte, want string) {
+		t.Helper()
+		_, err := Read(t.Context(), source(body), mustParse(t, file), untrusted.DefaultLimits())
+		wantCode(t, err, errs.CodeInvalidDistribution)
+		if e, _ := errs.As(err); e.Detail != want {
+			t.Errorf("%s: %q, want %q", file, e.Detail, want)
+		}
+	}
+	refused(wheel, zipEndOf(150_001), "The archive holds more than 150000 entries.")
+	defer func(n int) { maxEntries = n }(maxEntries)
+	maxEntries = 3
+	refused(sdist, tarGzOf(t, four("six-1.0", "PKG-INFO")...), "The archive holds more than 3 entries.")
+}
+
+// zipEndOf is the end of a zip that declares n entries, in a zip64 record, and holds none: a reader refuses the number before it looks
+// for one of them.
+func zipEndOf(n uint64) []byte {
+	le := binary.LittleEndian
+	b := le.AppendUint64([]byte("PK\x06\x06"), 44) // the zip64 record, its size without the first 12 bytes
+	b = le.AppendUint32(b, 45<<16|45)              // the versions
+	b = le.AppendUint64(b, 0)                      // two disk numbers
+	b = le.AppendUint64(le.AppendUint64(b, n), n)
+	b = le.AppendUint64(le.AppendUint64(b, 0), 0) // the directory's size and offset
+	b = append(b, "PK\x06\x07"...)                // its locator
+	b = le.AppendUint32(b, 0)
+	b = le.AppendUint32(le.AppendUint64(b, 0), 1)
+	b = append(b, "PK\x05\x06"...) // the end record, every field of it all ones
+	b = le.AppendUint32(b, 0)
+	b = le.AppendUint64(le.AppendUint32(b, 1<<32-1), 1<<64-1)
+	return le.AppendUint16(b, 0)
 }

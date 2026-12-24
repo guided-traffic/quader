@@ -22240,10 +22240,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-51 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+52 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 51 questions</summary>
+<summary>Q-PYPI: 52 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22298,6 +22298,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-110](spec/formats/pypi.md#q-pypi-110--everything-of-an-uploads-body-but-the-file-counts-against-the-forms-16-mib) | Everything of an upload's body but the file counts against the form's 16 MiB | Decided by the development agent on 2026-12-24 | (a) The reader under the form's parser counts every byte that is not the file's own against the 16 MiB the form has, at most 64 KiB of them before a part's content | — |
 | [Q-PYPI-111](spec/formats/pypi.md#q-pypi-111--an-upload-is-decided-before-its-file-when-the-form-names-it-first) | An upload is decided before its file when the form names it first | Decided by the development agent on 2026-12-24 | (a) Decide when `content` begins, if the form has named the action, the protocol, the name and the version by then; else after the file | — |
 | [Q-PYPI-112](spec/formats/pypi.md#q-pypi-112--a-deploy-through-files-is-decided-on-its-file-name-before-its-body-is-taken) | A deploy through `/files/` is decided on its file name before its body is taken | Decided by the development agent on 2026-12-24 | (a) The gate of [Q-PYPI-111](spec/formats/pypi.md#q-pypi-111--an-upload-is-decided-before-its-file-when-the-form-names-it-first) decides on the parsed name before the body | — |
+| [Q-PYPI-380](spec/formats/pypi.md#q-pypi-380--a-distribution-holds-at-most-150000-entries) | A distribution holds at most 150,000 entries | Decided by the development agent on 2026-12-25 | (b) 150,000 for a wheel and a source distribution, a bound of the pass as conda's ([Q-CONDA-86](spec/formats/conda.md#q-conda-86--what-info-holds-is-bounded-as-a-pass-that-keeps-nothing-in-both-forms)) | — |
 
 </details>
 
