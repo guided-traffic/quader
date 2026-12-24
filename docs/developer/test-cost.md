@@ -5550,3 +5550,16 @@ development machine (`darwin/arm64`) [V].
 
 The requests with a text of 50,000 characters, before and after, were a measurement, run once. With 25 formats nothing grows: the rule holds
 by the filter's name, whatever format the repository has.
+
+## 226. What the rule for the upstream's address adds (SRL-UPSTREAMADDR-1, 2026-12-24)
+
+The address a file was fetched from is told to some readers only (remote-curation.md Q-CUR-344). Measured on the development machine
+(`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView`: six callers, four repositories, the description and the signatures' origin | under 0.01 s | five items in memory | none measurable |
+| Unit, `internal/api/edge`, `internal/signing/attest` | one subtest of the item description, three cases more of `TestR_SIG_051_AnUploadNamesItsPrincipalAndAFillItsUpstream` | under 0.01 s | none | none measurable |
+| Integration, `signing` | two remotes with a file each in `TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState` | within the test's 11 s, not measurable apart | two files of bytes | none measurable |
+
+With 25 formats nothing grows: the rule asks a format only for its presets and is tested without one's client.

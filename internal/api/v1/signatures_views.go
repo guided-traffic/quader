@@ -259,8 +259,9 @@ func sigCIRep(c *signatures.SignerCI) *gen.SignatureCertificateCI {
 // ---- origin (R-SIG-010)
 
 // signatureOrigin is the origin of a stored file: the recorded upload, else the remote's upstream and the fill's time, else the
-// principal the item names (an item stored before the origins were recorded); nil for none.
-func signatureOrigin(ctx context.Context, sv SignatureServices, it items.Item) (*gen.SignatureOrigin, error) {
+// principal the item names (an item stored before the origins were recorded); nil for none. address says whether the reader is told the
+// address the file was fetched from (tellsUpstreamAddress); without it the origin says that it was fetched, and when.
+func signatureOrigin(ctx context.Context, sv SignatureServices, it items.Item, address bool) (*gen.SignatureOrigin, error) {
 	if it.ID == 0 {
 		return nil, nil
 	}
@@ -277,7 +278,11 @@ func signatureOrigin(ctx context.Context, sv SignatureServices, it items.Item) (
 		}
 		return out, nil
 	case it.UpstreamURL != "":
-		return &gen.SignatureOrigin{Kind: gen.Fetched, UpstreamUrl: &it.UpstreamURL, At: optionalTime(at)}, nil
+		out := &gen.SignatureOrigin{Kind: gen.Fetched, At: optionalTime(at)}
+		if address {
+			out.UpstreamUrl = &it.UpstreamURL
+		}
+		return out, nil
 	case it.CreatedBy != "":
 		kind, name, found := strings.Cut(it.CreatedBy, ":")
 		if !found {
@@ -609,7 +614,7 @@ func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices,
 		}
 		rep.Covering = append(rep.Covering, cov...)
 	}
-	origin, err := signatureOrigin(ctx, sv, first)
+	origin, err := signatureOrigin(ctx, sv, first, s.tellsUpstreamAddress(ctx, first))
 	rep.Origin = origin
 	return rep, err
 }
@@ -827,7 +832,7 @@ func (s *Server) fileSignatureReport(ctx context.Context, sv SignatureServices, 
 	if out.Gate, err = gateViewRep(ctx, sv, repo, nil, []gateFile{{holder: repo, path: it.Path, blob: it.Digest}}, nil); err != nil {
 		return out, err
 	}
-	out.Origin, err = signatureOrigin(ctx, sv, it)
+	out.Origin, err = signatureOrigin(ctx, sv, it, s.tellsUpstreamAddress(ctx, it))
 	return out, err
 }
 

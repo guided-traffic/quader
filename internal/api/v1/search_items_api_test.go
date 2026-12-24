@@ -205,7 +205,7 @@ func TestR_STOR_016_TheDescriptionNamesTheFilesPackageAsTheSearchDoes(t *testing
 	v := items.HitVersion{Format: "nuget", Name: "acme.widget", DisplayName: "Acme.Widget", Version: "1.4.0"}
 	p := filePackage(v)
 	it := items.Item{Repository: qname.Repo{Project: "web", Key: "nuget-local"}, Path: "acme.widget/1.4.0/acme.widget.1.4.0.nupkg", Kind: items.KindFile}
-	described := edge.DescribeItem(it, edge.Links{Base: "https://quader.example.com"}, nil)
+	described := edge.DescribeItem(it, edge.Links{Base: "https://quader.example.com"}, nil, false)
 	raw, _ := json.Marshal(described)
 	if !strings.Contains(string(raw), `"package":null`) {
 		t.Fatalf("a description the caller gave no package: %s", raw)

@@ -50,5 +50,5 @@ func writeSidecar(w http.ResponseWriter, r *http.Request, l edge.Links, types *i
 		})
 		return
 	}
-	edge.WriteJSON(w, r, http.StatusCreated, edge.DescribeItem(res.Item, l, types))
+	edge.WriteJSON(w, r, http.StatusCreated, edge.DescribeItem(res.Item, l, types, false))
 }

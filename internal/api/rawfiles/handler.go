@@ -528,7 +528,7 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Calle
 	if res.Item.Kind == items.KindFile {
 		w.Header().Set("ETag", res.Item.ETag())
 	}
-	edge.WriteJSON(w, r, status, edge.DescribeItem(res.Item, l, h.types))
+	edge.WriteJSON(w, r, status, edge.DescribeItem(res.Item, l, h.types, false))
 }
 
 // formatDeploy hands a PUT through /files/ to the format dispatcher when the repository's format publishes the file itself
@@ -586,7 +586,7 @@ func (h *Handler) deployed(w http.ResponseWriter, r *http.Request, repo qname.Re
 	}
 	w.Header().Set("Location", l.File(repo, it.Path, false))
 	w.Header().Set("ETag", it.ETag())
-	edge.WriteJSON(w, r, status, edge.DescribeItem(it, l, h.types))
+	edge.WriteJSON(w, r, status, edge.DescribeItem(it, l, h.types, false))
 	return nil
 }
 

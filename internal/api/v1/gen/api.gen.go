@@ -21864,7 +21864,10 @@ type Item struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 
 	// UpstreamUrl The address a remote repository fetched the file from, without user information, also for a file a copy took from a remote
-	// into a local repository (R-STOR-019); null for an uploaded file and for a folder.
+	// into a local repository (R-STOR-019); null for an uploaded file and for a folder. It is told to a caller who manages the
+	// file's repository or reads its configuration (`repositories:read-config`, or an Owner of its project), and to every other
+	// reader only where the repository is a remote whose configured upstream is one of its format's well-known public
+	// registries; null for the others (Q-CUR-344).
 	UpstreamUrl *string `json:"upstreamUrl"`
 }
 
@@ -29270,7 +29273,10 @@ type SignatureOrigin struct {
 	Kind          SignatureOriginKind `json:"kind"`
 	PrincipalKind *string             `json:"principalKind,omitempty"`
 	PrincipalName *string             `json:"principalName,omitempty"`
-	UpstreamUrl   *string             `json:"upstreamUrl,omitempty"`
+
+	// UpstreamUrl The address the remote fetched the artifact from, told to the readers `Item.upstreamUrl` is told to; absent for the others
+	// and for an upload (Q-CUR-344).
+	UpstreamUrl *string `json:"upstreamUrl,omitempty"`
 }
 
 // SignatureOriginKind defines model for SignatureOrigin.Kind.

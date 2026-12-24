@@ -6053,7 +6053,7 @@ export interface paths {
          * Describe a file or folder
          * @description The metadata of an item (R-STOR-016): digests, size, media type, who created and last changed
          *     it, the content status, `package: null` for a generic repository (R-GENERIC-006), the upstream's address of a file a
-         *     remote repository fetched (`upstreamUrl`, null otherwise), and the URLs. A folder carries `kind: folder`, `explicit` and the URL of its
+         *     remote repository fetched (`upstreamUrl`, for the readers that member names), and the URLs. A folder carries `kind: folder`, `explicit` and the URL of its
          *     listing, and no children. Needs `read` on the path; a path the caller may not read answers
          *     `404`, like a missing one. A repository that is disabled is described as well; the items that
          *     its include and exclude patterns leave out are visible here (R-GENERIC-007). Through a virtual
@@ -21216,7 +21216,10 @@ export interface components {
             package: components["schemas"]["FilePackage"] | null;
             /**
              * @description The address a remote repository fetched the file from, without user information, also for a file a copy took from a remote
-             *     into a local repository (R-STOR-019); null for an uploaded file and for a folder.
+             *     into a local repository (R-STOR-019); null for an uploaded file and for a folder. It is told to a caller who manages the
+             *     file's repository or reads its configuration (`repositories:read-config`, or an Owner of its project), and to every other
+             *     reader only where the repository is a remote whose configured upstream is one of its format's well-known public
+             *     registries; null for the others (Q-CUR-344).
              */
             upstreamUrl: string | null;
             /** @description Files only. */
@@ -26139,6 +26142,10 @@ export interface components {
             /** Format: date-time */
             at?: string;
             ci?: components["schemas"]["SignatureOriginCI"];
+            /**
+             * @description The address the remote fetched the artifact from, told to the readers `Item.upstreamUrl` is told to; absent for the others
+             *     and for an upload (Q-CUR-344).
+             */
             upstreamUrl?: string;
         };
         /** @description What one repository shows of a version's signatures (R-SIG-034), and its gate while it is on (R-SIG-073). */

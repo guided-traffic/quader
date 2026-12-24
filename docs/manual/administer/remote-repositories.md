@@ -1,6 +1,6 @@
 # Remote repositories
 
-Point a remote repository at its upstream, test the connection, tune its cache, mirror the upstream and choose what it delivers.
+Point a remote repository at its upstream, test the connection, tune its cache, mirror it and choose what it delivers.
 
 ![The upstream of a new OCI remote: the well-known registries, the installation's own, and GitLab chosen with an account](../shots/remote-upstream-test.light.webp)
 
@@ -50,11 +50,14 @@ A change of the URL, the hosts or the credential discards the cached metadata an
 **Invalidate cache** (section **Cache**, `manage`) does this by hand, narrowed in **Advanced** to a path prefix, metadata or misses
 ([refused files](../operate/troubleshooting.md#a-remotes-file-is-refused) too).
 
+**Who sees the address.** A fetched file's **Origin** names it to everyone for a well-known registry, else only to readers of the
+configuration and managers.
+
 **A password from a mounted file.** Through the API, a holder of `repositories:write-config` may name a file the operator mounted,
 `{"secretRef": {"file": "partner.example/token"}}` *(example)*, instead of a value. It goes only to `partner.example` and the hosts
 below it ([Configure](../operate/configuration.md#mounted-secrets-of-remote-repositories)); a redirect elsewhere fails with
 `502 upstream_secret_unavailable`. A file a replica cannot use is a warning above the repository's settings with the replica and the
-reason, a log line and `quader_remote_secret_unresolved{repo} = 1`, before a client meets the 502.
+reason, a log line and `quader_remote_secret_unresolved{repo} = 1`.
 
 ## Test connection
 
@@ -118,7 +121,7 @@ A mirror of a well-known registry's address needs a bound: patterns that each st
 
 ### The status of a mirror
 
-**Mirror status** heads the open section and reads itself again, every 5 seconds while a pass runs:
+**Mirror status** heads the section and refreshes itself:
 
 | State | Meaning |
 |---|---|
@@ -130,8 +133,7 @@ A mirror of a well-known registry's address needs a bound: patterns that each st
 | **Bound reached** | The storage limit, a quota or the store's capacity stops additions |
 | **Failing** | Three or more passes in a row failed |
 
-Under it: the pass in progress (for Debian, package lists read), last and next pass, last error, rate-limit
-waits and bound. With
+Under it: the running, last and next pass, last error, rate-limit waits, bound. With
 `repositories:write-config` or as the project's Owner, **Pause**, **Resume** and **Run a pass now** act at once; its arrow offers **Run
 a full pass**. A Maintainer gets **Run a pass now** without **Pause**; without the right to read the configuration, the status stands
 under the repository's facts. Anyone without `repositories:write-config` may ask 10 minutes after the last pass ended

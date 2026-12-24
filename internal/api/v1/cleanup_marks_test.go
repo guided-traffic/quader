@@ -109,7 +109,7 @@ func TestR_STOR_041_AGenericFilesReadAndItsFolderCarryItsMark(t *testing.T) {
 		ID: 21, Repository: repo, Path: "builds/41/app.tar.gz", Kind: items.KindFile, Size: 512, CreatedAt: at, ModifiedAt: at, UpdatedAt: at,
 		ContentStatus: "ok",
 	}
-	file := itemRep{ItemView: edge.DescribeItem(it, edge.Links{Base: "https://quader.example.com"}, nil), Cleanup: scheduledDeletion(marks[it.ID])}
+	file := itemRep{ItemView: edge.DescribeItem(it, edge.Links{Base: "https://quader.example.com"}, nil, false), Cleanup: scheduledDeletion(marks[it.ID])}
 	if file.Cleanup == nil || file.Cleanup.Rule != "old-builds" || !file.Cleanup.ExecuteAt.Equal(execute) {
 		t.Fatalf("the file's read carries %+v", file.Cleanup)
 	}
@@ -192,7 +192,7 @@ func TestR_STOR_041_AFileOfAPackageVersionCarriesItsVersionsMark(t *testing.T) {
 	if err != nil || got == nil || got.Version == nil || got.Version.Version != "1.0.0" || len(fake.calls) != 2 {
 		t.Fatalf("the tarball's read carries %+v (%v), asked %v", got, err, fake.calls)
 	}
-	file := itemRep{ItemView: edge.DescribeItem(it, edge.Links{Base: "https://quader.example.com"}, nil), Cleanup: got}
+	file := itemRep{ItemView: edge.DescribeItem(it, edge.Links{Base: "https://quader.example.com"}, nil, false), Cleanup: got}
 	checkAnswer(t, "/api/v1/projects/web/repositories/npm-internal/items?path=@acme/w/-/w-1.0.0.tgz", file)
 
 	if err := childrenCleanup(context.Background(), fake, reps[:1]); err != nil || len(fake.calls) != 2 {

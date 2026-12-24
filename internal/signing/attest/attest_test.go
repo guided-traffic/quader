@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	_ "github.com/guided-traffic/quader/internal/formats/all" // registers the formats whose presets decide
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/signing/statement"
 )
@@ -56,16 +57,25 @@ func TestR_SIG_053_ANewAttestationLooksAgainSoonThenLessOftenAndNeverAfterItsBou
 }
 
 // TestR_SIG_051_AnUploadNamesItsPrincipalAndAFillItsUpstream: the origin of an upload carries the principal and the CI claims the
-// record kept, the one of a remote's item the URL it was fetched from and when. Unit, microseconds.
+// record kept. A fill's says when it was fetched, and the URL only where the remote's upstream is a preset of its format, since the
+// signed document serves every reader of the file: none for a path of its own on a preset's host, nor for a copy in a local repository.
+// Unit, microseconds.
 func TestR_SIG_051_AnUploadNamesItsPrincipalAndAFillItsUpstream(t *testing.T) {
 	at := time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC)
 	up := item{SigningAttestItemRow: q.SigningAttestItemRow{Class: "local", PrincipalKind: "ci_mapping", PrincipalName: "gitlab", Ci: `{"issuer":"gitlab","ref":"main"}`}, receivedAt: at}
 	if o := originOf(up); o.Kind != statement.OriginUpload || o.PrincipalName != "gitlab" || o.CI["ref"] != "main" {
 		t.Errorf("upload: %+v", o)
 	}
-	fill := item{SigningAttestItemRow: q.SigningAttestItemRow{Class: "remote", UpstreamUrl: "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz"}, receivedAt: at}
-	if o := originOf(fill); o.Kind != statement.OriginFill || o.Upstream == "" || !o.FetchedAt.Equal(at) {
-		t.Errorf("fill: %+v", o)
+	const from = "https://ghcr.io/v2/acme-internal/app/blobs/sha256:aa"
+	for name, c := range map[string]struct{ class, remote, want string }{
+		"a remote of a preset":                  {"remote", "https://ghcr.io/", from},
+		"a remote of a path on a preset's host": {"remote", "https://ghcr.io/acme-internal/", ""},
+		"a copy in a local repository":          {"local", "", ""},
+	} {
+		fill := item{SigningAttestItemRow: q.SigningAttestItemRow{Format: "oci", Class: c.class, RemoteUrl: c.remote, UpstreamUrl: from}, receivedAt: at}
+		if o := originOf(fill); o.Kind != statement.OriginFill || o.Upstream != c.want || !o.FetchedAt.Equal(at) {
+			t.Errorf("%s: %+v, want a fill at %v from %q", name, o, at, c.want)
+		}
 	}
 }
 

@@ -131,14 +131,17 @@ func nonEmpty(s string) *string {
 }
 
 // DescribeItem renders the description of the item. Its media type is the one a raw download serves it with, by the table of content
-// types (types.Served, R-OPS-034); a nil table is Quader's own part.
-func DescribeItem(it items.Item, l Links, types *items.ContentTypes) ItemView {
+// types (types.Served, R-OPS-034); a nil table is Quader's own part. address says whether the reader is told the address a remote
+// fetched the file from (remote-curation.md Q-CUR-344); without it upstreamUrl is null.
+func DescribeItem(it items.Item, l Links, types *items.ContentTypes, address bool) ItemView {
 	v := ItemView{
 		Repository: it.Repository, Path: it.Path, Kind: it.Kind,
 		Created:   Stamp{At: it.CreatedAt, By: nonEmpty(it.CreatedBy)},
 		Modified:  Stamp{At: it.ModifiedAt, By: nonEmpty(it.ModifiedBy)},
 		UpdatedAt: it.UpdatedAt, ItemURL: l.Item(it.Repository, it.Path),
-		UpstreamURL: nonEmpty(it.UpstreamURL),
+	}
+	if address {
+		v.UpstreamURL = nonEmpty(it.UpstreamURL)
 	}
 	if it.Kind == items.KindFolder {
 		ex := it.Explicit

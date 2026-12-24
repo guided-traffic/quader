@@ -165,7 +165,10 @@ identity neither signs nor waits to.
 
 **What a signature of Quader proves, and what it does not.** npm's signature proves that this installation's local repository serves the
 version with that integrity. The receipt attestation proves that this installation received the bytes of that digest, when, from which
-uploader or upstream, and what its checks said then, with the dates of those checks. Neither proves who made the content, that the uploader's
+uploader or that it was fetched, and what its checks said then, with the dates of those checks. The upstream's address stands in it only
+where the remote's upstream is a preset of its format, because every reader of the file reads the same signed document
+([Q-CUR-344](../spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)); a receipt
+issued before that rule keeps what it says ([H-5042](remote-curation.md#h-5042--an-address-is-judged-by-the-repository-the-file-lies-in-now-not-by-the-remote-that-fetched-it)). Neither proves who made the content, that the uploader's
 account was not taken over, or that the content is safe today: the uploader's pipeline claims are the claims Quader verified at the upload
 (R-SIG-010), and the malware and vulnerability states are snapshots (R-SIG-051).
 

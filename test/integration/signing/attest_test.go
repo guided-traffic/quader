@@ -63,6 +63,9 @@ func newAttestFixture(t *testing.T, name string) *attestFixture {
 	// docker-local serves only verified artifacts: the gate's readers must never count Quader's receipt as a publisher's signature.
 	st.Repository("docker-local", "local", "oci", `{"signatures":{"onlyVerified":true}}`)
 	st.Repository("npm-local", "local", "npm", "{}") // its client setup's tab verify
+	// Two remotes nothing is asked of: the preset GitHub, and a path of its own on the preset's host.
+	st.Repository("hub", "remote", "generic", remoteConfig(t, "https://github.com/"))
+	st.Repository("private", "remote", "generic", remoteConfig(t, "https://github.com/acme-internal/"))
 	rita := st.User("rita")
 	st.Bind("admin", rita)
 	e := &env{t: t, st: st, admin: st.Token(rita, scope.Scope{Inherit: true, Admin: true})}
@@ -136,7 +139,9 @@ type receipt struct {
 		Database string `json:"database"`
 	} `json:"malware"`
 	Origin struct {
-		Kind string `json:"kind"`
+		Kind      string `json:"kind"`
+		Upstream  string `json:"upstream"`
+		FetchedAt string `json:"fetchedAt"`
 	} `json:"origin"`
 	Artifact struct {
 		Name      string `json:"name"`
@@ -215,7 +220,8 @@ func (f *attestFixture) verdict(digest [32]byte, state, database string) {
 // rescan with the same verdict changes nothing; the bundle verifies against the trusted root the API serves for the identity's URI; the
 // client setup shows the tab verify with the cosign command, and npm's client npm audit signatures before it; deleting the file removes
 // the attestation; a file overwritten in place gets the attestation of its new bytes (Q-SIG-508); a file copied in the repository gets its
-// own attestation for the current identity from the copy's work (Q-SIG-507). Integration, about 8 s, files of 16 bytes.
+// own attestation for the current identity from the copy's work (Q-SIG-507); the receipt of a file a remote fetched names its address only
+// where the remote's upstream is a preset (R-SIG-051, Q-CUR-344). Integration, about 8 s, files of 16 bytes.
 func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(t *testing.T) {
 	f := newAttestFixture(t, "attestfile")
 	body := []byte("a file of bytes.")
@@ -241,9 +247,22 @@ func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(
 	if a := f.st.Do(f.web, "PUT", pathB, f.admin, []byte("b's first bytes.")); a.Status/100 != 2 {
 		t.Fatalf("PUT b: %d %s", a.Status, a.Body)
 	}
+	fetched := map[string]string{"hub": "https://github.com/acme/tool/a.bin", "private": "https://github.com/acme-internal/tool/a.bin"}
+	for repo, from := range fetched {
+		f.fetched(repo, "tool/a.bin", "a fetched file: "+repo, from)
+	}
 	raw, p := f.await("the attestation at the bound of wait_for_checks", "files", "tools/a.bin", func(raw []byte, p receipt) bool { return raw != nil })
 	if p.Malware.State != statement.MalwarePending || p.Origin.Kind != statement.OriginUpload || p.Artifact.Name != "tools/a.bin" {
 		t.Fatalf("the first attestation: %+v", p)
+	}
+	for repo, from := range fetched {
+		if repo == "private" {
+			from = ""
+		}
+		_, got := f.await("the attestation of the file "+repo+" fetched", repo, "tool/a.bin", func(raw []byte, _ receipt) bool { return raw != nil })
+		if o := got.Origin; o.Kind != statement.OriginFill || o.Upstream != from || o.FetchedAt == "" {
+			t.Errorf("the receipt of a file %s fetched has the origin %+v, want a fill with its time from %q", repo, o, from)
+		}
 	}
 	f.await("b's first attestation", "files", "tools/b.bin", func(raw []byte, _ receipt) bool { return raw != nil })
 	second := []byte("b's other bytes.")
@@ -377,11 +396,19 @@ func (f *attestFixture) gateIgnoresTheReceipt(img [32]byte) {
 	}
 }
 
-// seedOCI commits a file of the local OCI repository as a push stores it (oci.SeededItem; the rows are the test's) and returns its digest.
-func (f *attestFixture) seedOCI(path, body, mediaType string) [32]byte {
+// fetched commits a file of a remote repository as its fill stores it, from the address from.
+func (f *attestFixture) fetched(repo, path, body, from string) {
+	f.t.Helper()
+	f.commit(repo, body, items.CommitSpec{
+		Path: repository.Cleaned{Path: path}, MediaType: "application/octet-stream", Origin: items.OriginFill, UpstreamURL: from, MayOverwrite: true,
+	})
+}
+
+// commit stores body in the repository as spec says.
+func (f *attestFixture) commit(repo, body string, spec items.CommitSpec) {
 	f.t.Helper()
 	ctx := context.Background()
-	rp, err := f.web.App.Repositories().ByName(ctx, qname.Repo{Project: testenv.DefaultProject, Key: "docker-local"})
+	rp, err := f.web.App.Repositories().ByName(ctx, qname.Repo{Project: testenv.DefaultProject, Key: repo})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -390,12 +417,19 @@ func (f *attestFixture) seedOCI(path, body, mediaType string) [32]byte {
 		f.t.Fatal(err)
 	}
 	defer sp.Close()
-	if _, err := f.web.App.Items().Commit(ctx, items.CommitSpec{
-		Repo: rp, Path: repository.Cleaned{Path: path}, Spooled: sp, MediaType: mediaType, Origin: items.OriginUpload, MayOverwrite: true,
-		Payload: oci.SeededItem{}, Actor: audit.Actor{Kind: "user", Name: "rita"},
-	}); err != nil {
-		f.t.Fatalf("commit %s: %v", path, err)
+	spec.Repo, spec.Spooled = rp, sp
+	if _, err := f.web.App.Items().Commit(ctx, spec); err != nil {
+		f.t.Fatalf("commit %s/%s: %v", repo, spec.Path.Path, err)
 	}
+}
+
+// seedOCI commits a file of the local OCI repository as a push stores it (oci.SeededItem; the rows are the test's) and returns its digest.
+func (f *attestFixture) seedOCI(path, body, mediaType string) [32]byte {
+	f.t.Helper()
+	f.commit("docker-local", body, items.CommitSpec{
+		Path: repository.Cleaned{Path: path}, MediaType: mediaType, Origin: items.OriginUpload, MayOverwrite: true,
+		Payload: oci.SeededItem{}, Actor: audit.Actor{Kind: "user", Name: "rita"},
+	})
 	return sha256.Sum256([]byte(body))
 }
 

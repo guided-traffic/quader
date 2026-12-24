@@ -69,9 +69,9 @@ request shows only to its deciders.
 
 ## Quader's receipt attestation
 
-With a signing identity, Quader signs a receipt of every artifact a repository receives: the bytes, when and from whom, and
-the verdicts of signatures, malware scan and vulnerabilities. It says nothing of who made the content, follows the
-first verdicts, or an hour, and is renewed when the malware verdict changes.
+With a signing identity, Quader signs a receipt of every artifact a repository receives: the bytes, when and from whom (only
+a well-known registry's address), and the verdicts of signatures, malware scan and vulnerabilities. It never says who made the content,
+follows the first verdicts, or an hour, and is renewed with the malware verdict.
 
 **Set up client**'s step **Verify** shows the command; no internet is needed:
 
@@ -87,8 +87,8 @@ cosign verify-attestation --trusted-root root.json \
   quader.example.com/web/docker-local/app@sha256:<digest>
 ```
 
-The receipt has no log entry or timestamp, hence the `--insecure-ignore-…` flags. What it must say is your policy (cosign's
-`--policy`, your cluster's policy engine).
+The receipt has no log entry or timestamp, hence the `--insecure-ignore-…` flags. What it must say is your policy (`--policy`, your
+cluster's).
 
 ## Trust anchors
 

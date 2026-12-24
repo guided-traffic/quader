@@ -866,12 +866,7 @@ type failureReader struct {
 // reads the repository's configuration (repositories:read-config or the Owner of its project, the full document of R-REPO-010). A
 // decision that fails withholds them.
 func (s *Server) failureReader(ctx context.Context, t downloadTarget, upstream bool) failureReader {
-	addresses := upstream
-	if !addresses {
-		cfg, err := s.readsConfig(ctx, t.Key.Project)
-		addresses = err == nil && cfg
-	}
-	return failureReader{upstream: upstream, addresses: addresses, name: presetName(t.Format, t.Upstream), remote: t.Upstream}
+	return failureReader{upstream: upstream, addresses: upstream || s.readsAddresses(ctx, t.Key.Project), name: presetName(t.Format, t.Upstream), remote: t.Upstream}
 }
 
 // failureFor is the failure of a row or a bulk that startedBy started, for the caller, in the form whole or the list's; nil for none.

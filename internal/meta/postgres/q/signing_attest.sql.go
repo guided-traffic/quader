@@ -56,6 +56,7 @@ SELECT i.id, i.repo_id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS si
        COALESCE(i.upstream_url, '')::text AS upstream_url,
        to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS created_at,
        b.sha512, r.key AS repo_key, p.key AS project_key, r.format, r.class,
+       COALESCE(r.config -> 'remote' ->> 'url', '')::text AS remote_url,
        EXISTS (SELECT 1 FROM upstream_repository u WHERE u.repository_id = r.id AND u.kind = 'system')::boolean AS system_repo,
        COALESCE(o.principal_kind, '')::text AS principal_kind, COALESCE(o.principal_name, '')::text AS principal_name,
        COALESCE(o.ci::text, '')::text AS ci
@@ -82,6 +83,7 @@ type SigningAttestItemRow struct {
 	ProjectKey    string
 	Format        string
 	Class         string
+	RemoteUrl     string
 	SystemRepo    bool
 	PrincipalKind string
 	PrincipalName string
@@ -93,8 +95,8 @@ type SigningAttestItemRow struct {
 // verdict, an older signature tag or a retirement writes. The signature and its attachment with the source issued are written through
 // the signature store's RecordIssued, as npm's registry signature is. A time travels as RFC 3339 text in UTC with microseconds (” for
 // none), as the other statements of the signing do.
-// An item the job attests: its path, blob, size and digests, when and how it arrived, its repository, and the origin of an upload
-// (R-SIG-010). No row: the item is gone or is no file.
+// An item the job attests: its path, blob, size and digests, when and how it arrived, its repository with the upstream address a remote
+// is configured with (” for another class), and the origin of an upload (R-SIG-010). No row: the item is gone or is no file.
 func (q *Queries) SigningAttestItem(ctx context.Context, itemID int64) ([]SigningAttestItemRow, error) {
 	rows, err := q.db.Query(ctx, signingAttestItem, itemID)
 	if err != nil {
@@ -119,6 +121,7 @@ func (q *Queries) SigningAttestItem(ctx context.Context, itemID int64) ([]Signin
 			&i.ProjectKey,
 			&i.Format,
 			&i.Class,
+			&i.RemoteUrl,
 			&i.SystemRepo,
 			&i.PrincipalKind,
 			&i.PrincipalName,

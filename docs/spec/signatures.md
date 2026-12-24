@@ -604,7 +604,9 @@ uploaded, for an upload from CI the verified claims of the pipeline, and shows i
   `ci` holds the issuer's name and kind and the normalised identity of the issuance record ([ci-federation.md](ci-federation.md)
   R-CI-020, R-CI-031): `repository_path`, `repository_id`, `tenant_id`, `run_id`, `job_id`, `ref`, `ref_type`, `ref_protected`,
   `event`, `environment`, `sha`, `actor_login`, `workflow`; never an e-mail address. A remote's fill writes no row: its origin is the remote's upstream and the
-  fill's time, which the screens read from the item (R-SIG-035).
+  fill's time, which the screens read from the item (R-SIG-035). The origin names the upstream's address only to who reads it at the item
+  (R-STOR-016, [Q-CUR-344](remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view));
+  that it was fetched, and when, stays for every reader.
 - Every file a client sent records it, the bytes a format stores out of the client's package as an ordinary item included (NuGet's
   `.nuspec`, PyPI's `.metadata`); a generated item records none
   ([Q-SIG-52](#q-sig-52--the-origin-is-recorded-at-every-file-a-client-sent)).
@@ -1870,7 +1872,8 @@ default, details on demand" ([CLAUDE.md](../../CLAUDE.md)): the plain user sees 
   "Scheme not supported." for every other of `unsupported` (Q-SIG-542), "No signature found. Signatures this format knows: Notation,
   cosign."). A block shows its date and reason.
 - **Origin:** the file's and version's details carry **Uploaded by** (a user, a service account, or "CI job <project path> · <ref> ·
-  pipeline <id>" with `ref_protected`) or **Fetched from** the remote's upstream and time (R-SIG-010). The commit a CI job built from
+  pipeline <id>" with `ref_protected`) or **Fetched from** the remote's upstream and time (R-SIG-010); to a reader the address is not told
+  to, the line reads "Fetched from the remote's upstream" with the time. The commit a CI job built from
   stands as the word "commit" with its hash behind the button "Commit of the build", never cut into the line ([api-and-ui.md](api-and-ui.md)
   R-UI-283).
 - **OCI:** the image's section lists signatures and, apart, **Attestations and SBOMs** with their types and sizes (R-SIG-024).
@@ -2717,7 +2720,8 @@ with its database, the vulnerability scan's state". Each fact is weighed by whet
 }
 ```
 
-A remote's fill has `"origin": {"kind": "fill", "upstream": "https://registry.npmjs.org/", "fetchedAt": "…"}`; a repository without the
+A remote's fill has `"origin": {"kind": "fill", "upstream": "https://registry.npmjs.org/", "fetchedAt": "…"}`, `upstream` only where the
+remote's upstream is a preset of its format; a repository without the
 malware scanning `"malware": {"state": "not_scanned"}`; an OCI subject is the manifest's digest under the name
 `<host>/<project>/<repository>/<image>`, and its `artifact` names the image, the tag that brought it and the media type.
 
@@ -2743,7 +2747,11 @@ malware scanning `"malware": {"state": "not_scanned"}`; an OCI subject is the ma
 - **Built** ([internal/signing/statement](../../internal/signing/statement/statement.go), the facts read by
   [internal/signing/attest](../../internal/signing/attest/attest.go)): the statement and its bounds; more than 16 KiB leaves out signatures and
   counts them in `signaturesOmitted`. A fill's `upstream` is the URL the item was fetched from
-  ([Q-SIG-189](#q-sig-189--a-fills-upstream-is-the-url-the-item-was-fetched-from)); an image's `artifact` names the image and the media type
+  ([Q-SIG-189](#q-sig-189--a-fills-upstream-is-the-url-the-item-was-fetched-from)). One signed document serves every reader of the
+  repository, so it names that URL only where every reader may read it: in a remote whose upstream, as configured when the receipt is
+  issued, is a preset of its format
+  ([Q-CUR-344](remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)). A receipt
+  issued before stays as it was signed. An image's `artifact` names the image and the media type
   and no tag (Q-SIG-181); an image's malware state is the worst verdict of its config and layers; the vulnerability snapshot is the report's
   evaluation of the version in its repository ([Q-SIG-190](#q-sig-190--the-vulnerability-snapshot-is-the-reports-evaluation-read-over-every-repository)).
 

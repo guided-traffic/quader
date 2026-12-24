@@ -6996,7 +6996,8 @@ sentence, the line and a bulk's line (Q-CUR-168, whose name came only from the f
 `manage` (R-REPO-086), so they withhold no address. **Applied in the spec:** R-CUR-012, R-CUR-018, R-CUR-036. Code: `failureReader`,
 `failureView` and `withheldDetail` of [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go),
 `Failure.Sentence` of [sentence.go](../../internal/remotecuration/sentence.go), `failureSentence` of
-[download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts).
+[download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts). The address at a stored file, at its signatures
+and in its receipt follows the same rule by [Q-CUR-344](#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view).
 
 
 ### Q-CUR-330 · A bound is named by a key of a closed list, and worded by the screen
@@ -7165,6 +7166,51 @@ R-CUR-012, R-CUR-027; [formats/generic.md](formats/generic.md) R-GENERIC-018. Wh
 [H-4859](../security/remote-curation.md#h-4859--a-reader-of-some-names-learns-that-others-exist). Tested by the cases R-CUR-005, R-CUR-009 and
 R-CUR-012 name.
 
+### Q-CUR-344 · The address a file was fetched from follows the configuration's consumer view
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-UPSTREAMADDR-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a remote's settings and a failed download name an internal upstream only to who manages the repository or reads its
+configuration ([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)). Three places left out named
+the full address to every reader of a stored file: the file's description (`upstreamUrl`, R-STOR-016), the origin of its signatures
+(R-SIG-035) and its receipt attestation (R-SIG-051).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The address goes to who manages the file's repository or reads its configuration; every other reader is told it only where the remote's configured upstream is a preset of its format (chosen)** | One rule for the upstream's address everywhere; a public registry's address stays, also at a Bastion (R-BAS-106); no new member, no change of a screen | A reader who reports a problem with a file cannot quote the address |
+| (b) As (a), but the host of the address decides | No read of the repository | ghcr.io, registry.gitlab.com and github.com are hosts of presets, so the private path of an organization there would show |
+| (c) Withhold it from every other reader and name the preset in a new member | The strictest | A new member and its words; the Bastion's pages lose the public addresses |
+| (d) No code, a documented gap | Nothing to build | The settings hide what the file shows |
+
+**Choice:** (a).
+
+```mermaid
+flowchart LR
+  F["a file with an address"] --> M{"the caller manages its<br/>repository or reads its<br/>configuration?"}
+  M -- yes --> S["the address"]
+  M -- no --> P{"a remote whose upstream<br/>is a preset?"}
+  P -- yes --> S
+  P -- no --> N["none: null, or the member left out"]
+```
+
+- **The repository** is the one the file lies in: the member behind a virtual one. A copy in a local repository keeps its address
+  (R-STOR-019) for who reads that repository's configuration.
+- **What stays for everyone:** the file, that it was fetched, and when. Only a detail of the configuration is withheld; who reads the file
+  is decided by the repository alone.
+- **The receipt** is one signed document for every reader, so it names the address only where every reader is told it. It is decided when
+  the receipt is issued; a receipt issued before is not signed again.
+- **A lookup that fails** withholds the address. A file without one asks nothing.
+
+**Applied in the spec:** [storage.md](storage.md) R-STOR-016; [signatures.md](signatures.md) R-SIG-010, R-SIG-035, R-SIG-051;
+[bastion.md](bastion.md) R-BAS-106. Code: `tellsUpstreamAddress` of [upstream_address.go](../../internal/api/v1/upstream_address.go),
+`originOf` of [attest.go](../../internal/signing/attest/attest.go); both ask `PresetFor` of
+[catalog.go](../../internal/formats/catalog/catalog.go).
+What still shows is
+[H-5042](../security/remote-curation.md#h-5042--an-address-is-judged-by-the-repository-the-file-lies-in-now-not-by-the-remote-that-fetched-it).
+Tested by `TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView` and `TestR_SIG_051_AnUploadNamesItsPrincipalAndAFillItsUpstream`
+(unit) and by the receipts of `TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState` (integration area `signing`).
+
 ## What this does not cover
 
 - [H-1720](../security/remote-curation.md#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for) to
@@ -7189,6 +7235,8 @@ R-CUR-012 name.
   [H-2203](#h-2203--a-collections-readme-reads-its-whole-docs-blob): what the tab Upstream shows of a package not stored (R-CUR-028).
 - [H-4859](../security/remote-curation.md#h-4859--a-reader-of-some-names-learns-that-others-exist): what a reader of some names still learns
   of the others (Q-CUR-343).
+- [H-5042](../security/remote-curation.md#h-5042--an-address-is-judged-by-the-repository-the-file-lies-in-now-not-by-the-remote-that-fetched-it):
+  whose address a copied file, or a file from before a change of the upstream, shows (Q-CUR-344).
 - [H-2022](#h-2022--a-switchs-row-shows-the-servers-answer-for-at-most-30-s-while-the-catalogue-lags): a row shows a switch's answer
   for at most 30 s while the catalogue's read of the replica's snapshot does not agree with it yet.
 - [H-2023](#h-2023--the-summary-counts-against-the-replicas-snapshot-allow-stored-against-the-stored-rules): the dialog's count and

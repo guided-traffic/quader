@@ -50,6 +50,11 @@ What `public` gives the anonymous subject includes, since the owner's decision o
 versions it reads, and the advisories of those findings; not the triage, not a dismissed or resolved finding, not the installation's
 reasons ([vulnerability-scanning.md](vulnerability-scanning.md#what-an-anonymous-caller-reads)).
 
+A level gives the artifacts, not the repository's configuration. The address a remote fetched a file from is part of the configuration: a
+reader who neither manages the repository nor reads its configuration is told it only where the remote's upstream is a well-known public
+registry ([Q-CUR-344](../spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view),
+[remote-curation.md](remote-curation.md)). That the file was fetched, and when, every reader is told.
+
 A project that is seen names its people by who asks ([Q-AUTHZ-470](../spec/authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members)):
 their sign-in names are what password guessing and phishing start from.
 

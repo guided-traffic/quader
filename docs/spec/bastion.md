@@ -7448,6 +7448,10 @@ Every JSON document passes the strip (`catalogue.Prepare`, W-35's B.10) before i
 | a value that is a principal's reference (`user:…`, `sa:…`, `ci:…`, `bastion:…`), such as npm's publisher of a version published to a local repository | `null` ([Q-BAS-364](#q-bas-364--a-principals-reference-is-no-value)) |
 | `nextCursor` of a list | taken out |
 
+The main installation gives the builder, which reads as a caller without a credential, no address of a remote whose upstream is no preset
+([Q-CUR-344](remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)); the
+row of `upstreamUrl` judges the host of what is left.
+
 The members of a document are written in name order. A Debian package's contents carry no changelog or copyright while `docs` is off.
 
 *Built on 2026-11-26 (W-35's P6):* [prepare.go](../../internal/bastionmain/catalogue/prepare.go).

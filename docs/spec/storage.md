@@ -2575,6 +2575,17 @@ version, a folder and a deploy's answer ([api-and-ui.md](api-and-ui.md)
 [files/search.go](../../internal/files/search.go) in `GetItem` of [items_api.go](../../internal/api/v1/items_api.go), unit
 `TestR_STOR_016_TheDescriptionNamesTheFilesPackageAsTheSearchDoes`, integration area `search`. `upstreamUrl` is the address a remote
 fetched the file from, also on a copy of such a file in a local repository (R-STOR-019 carries it along), and `null` for an upload.
+It is part of the configuration of the repository the file lies in, a virtual's member included, so who reads it follows that repository
+([Q-CUR-344](remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)):
+
+| The file lies in | Who manages the repository or reads its configuration | Every other reader |
+|---|---|---|
+| a remote whose upstream is a preset of its format | the address | the address |
+| any other remote | the address | `null` |
+| a local repository (a copy) | the address | `null` |
+
+The answer of a deploy names no upstream: an upload has none. Built: `tellsUpstreamAddress` of
+[upstream_address.go](../../internal/api/v1/upstream_address.go), unit `TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView`.
 `cleanup`, present while a cleanup rule has the file scheduled for deletion, is a version's member of R-STOR-041: the file's own mark in a
 format without versions ([Q-STOR-798](#q-stor-798--a-marks-read-is-the-row-or-the-file-it-marks-each-repository-its-own)), else its
 version's with `version` ([Q-STOR-803](#q-stor-803--a-file-carries-the-mark-of-its-version-and-every-mark-names-its-repository)).
@@ -9365,7 +9376,7 @@ Context: the proxy stores the artifact of a remote repository as an item of that
 | (b) Only an upload writes it; a fill stores `upstream_url` on the item and the proxy raises its own event (chosen) | The audit row is part of the commit for `OriginUpload` | The event means what R-OPS-014 says; the item still names where its bytes came from | The proxy owns the fill's event |
 
 **Choice:** (b). The `upstream_url` column of the item is written by the insert and the replace of a file and read into `items.Item.UpstreamURL`;
-the item description (`upstreamUrl`) shows it for a cached item and `null` for an uploaded one. The store removes any user info from the URL before it stores or reports it.
+the item description (`upstreamUrl`) shows it for a cached item, to the readers R-STOR-016 names, and `null` for an uploaded one. The store removes any user info from the URL before it stores or reports it.
 
 **Rationale:** an audit trail records what a person or a credential did. The development agent would revisit it if an audit requirement for
 fills appears.
