@@ -241,7 +241,7 @@ services:
   # here, because the server would run with the malware scan off beside a running ClamAV.
   malware-scan-volumes:
     profiles: [malware-scan]
-    image: docker.io/clamav/clamav-debian:1.5.5_base@sha256:739c5ec70212e2d3e0c7719af2fba8776fb435f9932d7d3a3de2a95fcd6adde7
+    image: docker.io/clamav/clamav-debian:1.5.5_base@sha256:393e35d9bfa0bad89732073c2cff6d9ea73a31bb80d85207672b26fbf29c02de
     user: "0:0"
     network_mode: none
     entrypoint: ["/bin/sh", "-c"]
@@ -288,7 +288,7 @@ services:
 
   malware-scanner-clamav-clamd:
     profiles: [malware-scan]
-    image: docker.io/clamav/clamav-debian:1.5.5_base@sha256:739c5ec70212e2d3e0c7719af2fba8776fb435f9932d7d3a3de2a95fcd6adde7
+    image: docker.io/clamav/clamav-debian:1.5.5_base@sha256:393e35d9bfa0bad89732073c2cff6d9ea73a31bb80d85207672b26fbf29c02de
     user: "65532:65532"
     read_only: true
     cap_drop: [ALL]
@@ -335,7 +335,7 @@ services:
 
   malware-updater-freshclam-freshclam:
     profiles: [malware-scan]
-    image: docker.io/clamav/clamav-debian:1.5.5_base@sha256:739c5ec70212e2d3e0c7719af2fba8776fb435f9932d7d3a3de2a95fcd6adde7
+    image: docker.io/clamav/clamav-debian:1.5.5_base@sha256:393e35d9bfa0bad89732073c2cff6d9ea73a31bb80d85207672b26fbf29c02de
     user: "65532:65532"
     read_only: true
     cap_drop: [ALL]
