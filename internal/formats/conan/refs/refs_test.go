@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -214,6 +215,7 @@ func TestR_CONAN_003_TheSearchPatternIsConans(t *testing.T) {
 		{"z[!a-ce-z]ib", true, nil},
 		{"[a-cx-z]lib*", true, []string{"zlib/1.3.1", "zlib/1.3.1@acme/stable", "zlib-ng/2.0"}},
 		{"[!a-cx-z]*", true, []string{"hello/1.0.0@acme", "libpng/1.6.44@k-x/testing"}},
+		{"[b-a!-z]*", true, []string{"hello/1.0.0@acme", "boost/1.86.0", "libpng/1.6.44@k-x/testing"}},
 		// Quader's cases: no pattern answers every recipe, as the reference server does; a pattern of more characters than a
 		// reference has matches none.
 		{"", true, all},
@@ -266,6 +268,88 @@ func TestR_CONAN_003_TheSearchPatternIsConans(t *testing.T) {
 	}{{"", false, true}, {"False", true, false}, {"false", true, false}, {"FALSE", true, false}, {"True", true, true}, {"0", true, true}, {"", true, true}} {
 		if got := IgnoreCase(c.value, c.given); got != c.want {
 			t.Errorf("IgnoreCase(%q, %v) = %v", c.value, c.given, got)
+		}
+	}
+}
+
+// written is a set as it is written: its characters and its ranges, asked one by one.
+type written struct {
+	negate bool
+	chars  string
+	ranges [][2]rune
+}
+
+func (w written) has(c rune, ignoreCase bool) bool {
+	fold := []rune{c}
+	for f := unicode.SimpleFold(c); ignoreCase && f != c; f = unicode.SimpleFold(f) {
+		fold = append(fold, f)
+	}
+	in := func(f rune) bool {
+		return strings.ContainsRune(w.chars, f) || slices.ContainsFunc(w.ranges, func(r [2]rune) bool { return r[0] <= f && f <= r[1] })
+	}
+	return slices.ContainsFunc(fold, in) != w.negate
+}
+
+// R-CONAN-003: a set answers every character of a reference as its characters and ranges asked one by one do. What each set holds is
+// Python 3.14's reading of it; its re also takes U+0130 and U+0131 for a case of i, which Unicode's simple case folding does not.
+func TestR_CONAN_003_ASetMatchesTheCharactersItIsWrittenWith(t *testing.T) {
+	for _, c := range []struct {
+		set  string
+		want written
+	}{
+		{"[abz]", written{chars: "abz"}},
+		{"[AbZ]", written{chars: "AbZ"}},
+		{"[!abZ]", written{negate: true, chars: "abZ"}},
+		{"[a-fX-Z0-3_]", written{chars: "_", ranges: [][2]rune{{'a', 'f'}, {'X', 'Z'}, {'0', '3'}}}},
+		{"[!a-f.]", written{negate: true, chars: ".", ranges: [][2]rune{{'a', 'f'}}}},
+		{"[+-z]", written{ranges: [][2]rune{{'+', 'z'}}}},
+		{"[a-c-e]", written{chars: "-e", ranges: [][2]rune{{'a', 'c'}}}},
+		{"[-a]", written{chars: "-a"}},
+		{"[a-]", written{chars: "a-"}},
+		{"[!-a]", written{negate: true, chars: "-a"}},
+		{"[]a]", written{chars: "]a"}},
+		{"[!]-a]", written{negate: true, ranges: [][2]rune{{']', 'a'}}}},
+		{"[^a]", written{chars: "^a"}},
+		{"[\u00e9-\u2100]", written{ranges: [][2]rune{{'\u00e9', '\u2100'}}}}, // across the long s
+		{"[a\u017f-\u0180]", written{chars: "a", ranges: [][2]rune{{'\u017f', '\u0180'}}}},
+		{"[!z-\uffff]", written{negate: true, ranges: [][2]rune{{'z', '\uffff'}}}},
+		{"[\u212a]", written{chars: "\u212a"}}, // the Kelvin sign
+		{"[!\u212a1]", written{negate: true, chars: "\u212a1"}},
+		{"[\u00e9]", written{}},
+		{"[b-a]", written{}},
+		{"[xb-ay]", written{chars: "xy"}},
+		{"[!b-a]", written{negate: true}},
+		{"[!]]", written{negate: true, chars: "]"}},
+		// A dropped range may leave a "!" at the start, which negates.
+		{"[b-a!z]", written{negate: true, chars: "z"}},
+		{"[b-a!-z]", written{negate: true, chars: "-z"}},
+		{"[b-a!-z0-3]", written{negate: true, chars: "-z", ranges: [][2]rune{{'0', '3'}}}},
+	} {
+		for _, ignoreCase := range []bool{true, false} {
+			p := CompilePattern(c.set, ignoreCase)
+			if len(p.tokens) != 1 {
+				t.Errorf("%q is %d tokens", c.set, len(p.tokens))
+				continue
+			}
+			for r := rune(0); r <= unicode.MaxASCII; r++ {
+				if got, want := p.one(p.tokens[0], r), c.want.has(r, ignoreCase); got != want {
+					t.Errorf("CompilePattern(%q, %v) matches %q: %v, want %v", c.set, ignoreCase, r, got, want)
+				}
+			}
+		}
+	}
+}
+
+// R-CONAN-003: a set of any length is one table, that of its distinct characters.
+func TestR_CONAN_003_ALongSetIsTheSetOfItsDistinctCharacters(t *testing.T) {
+	const long = 50_000
+	for _, c := range []struct{ short, more string }{{"Bx1", "1xB"}, {"!Bx1", "1xB"}, {"a-cX1", "a-cX1"}} {
+		for _, ignoreCase := range []bool{true, false} {
+			want := CompilePattern("*["+c.short+"]", ignoreCase)
+			got := CompilePattern("*["+c.short+strings.Repeat(c.more, long/len(c.more))+"]", ignoreCase)
+			if !slices.Equal(got.tokens, want.tokens) {
+				t.Errorf("[%s] and %d characters more of it (%v) are another set", c.short, long, ignoreCase)
+			}
 		}
 	}
 }

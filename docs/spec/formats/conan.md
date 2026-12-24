@@ -204,13 +204,14 @@ Status: **Built** (CONAN-1: the rule, its two forms, the version text and the se
 - **The recipe search's pattern** (Q-CONAN-18) is the reference server's [V-doc]: Python's `fnmatch` (`*`, `?`, `[seq]`, `[!seq]`, no
   escape) matched whole against each prefix of the reference that ends after one of its tokens, `zlib`, `zlib/`, `zlib/1.3.1`,
   `zlib/1.3.1@`, `zlib/1.3.1@acme`, `zlib/1.3.1@acme/` and `zlib/1.3.1@acme/stable`; letters match either case unless the client sends
-  `ignorecase=False`; no pattern matches every reference.
+  `ignorecase=False`; no pattern matches every reference. A set costs the same per reference whatever its length (Q-CONAN-83).
 
 Acceptance criteria:
 
 - Unit (`conan/refs`): Conan's valid and invalid examples of `loads` and `validate_ref`, a 201-character reference, a user without a
   channel, a channel without a user, the version text of every form and its parse back, the order of version texts; the search's
-  pattern over every prefix, each case checked against Python's `fnmatch` and `re`.
+  pattern over every prefix, each case checked against Python's `fnmatch` and `re`; every form of a set over all of ASCII, and a set of
+  50,000 characters.
 
 ### R-CONAN-004 · Versions, version ranges and their order
 Priority: **P2** · Covers: PKG-CONAN-007
@@ -960,7 +961,7 @@ Priority: **P2** · Covers: quader-only
 
 Status: **Built** (CONAN-2: the recipe reader, [recipe.go](../../../internal/formats/conan/recipe/recipe.go),
 [tokens.go](../../../internal/formats/conan/recipe/tokens.go), [literal.go](../../../internal/formats/conan/recipe/literal.go), unit
-`TestR_CONAN_027_*`; CONAN-9: the facts kept per recipe revision, the view data, the search, the deprecation, the dependencies,
+`TestR_CONAN_027_*`, fuzz target `FuzzR_CONAN_027_Read` (Q-CONAN-82); CONAN-9: the facts kept per recipe revision, the view data, the search, the deprecation, the dependencies,
 [view.go](../../../internal/formats/conan/view.go), [dependencies.go](../../../internal/formats/conan/dependencies.go),
 [cleanup.go](../../../internal/formats/conan/cleanup.go), [facts.go](../../../internal/formatdata/conan/facts.go), unit
 `TestR_CONAN_027_*` of the format and of `formatdata/conan`, the kit's ranges and lines, integration
@@ -2347,6 +2348,49 @@ against no bound.
 The count of the targets holds in the shared tar reader, so for every format whose archives may hold links. A target counts by the longer of
 its spelling and the path it resolves to, since a caller may keep either. **Applied in the spec:** R-CONAN-012, R-CONAN-018, H-4355;
 [architecture.md](../architecture.md) R-ARCH-028.
+
+### Q-CONAN-82 · A line of a recipe without a token is no line
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRL-CONANPARSE-1) — selected from the options below; it stands until
+the owner objects. Built: `lexer.end` of [tokens.go](../../../internal/formats/conan/recipe/tokens.go). Tests:
+`TestR_CONAN_027_AnEmptyContinuationLineIsABlankLine`, `FuzzR_CONAN_027_Read` (unit).
+
+Context: white space and a backslash before an empty line are a blank line to Python. In the recipe's class the reader took them for a
+statement without tokens and panicked: the upload answered `500`, and a remote fetched the file again for every request.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The lexer hands on only a line with a token; a fuzz target asserts that no input panics (chosen) | Closed at the root for every reader of a line; the fuzz target looks for the next gap | Another, unknown panic of the reader is still a `500` |
+| (b) (a), and a panic of the reader contained as "no facts" | A reader's bug costs the facts and not the upload (Q-CONAN-41) | The revision stays without facts for good, and the bug shows as a log line alone |
+
+**Choice:** (a). The facts of the 4,139 `conanfile.py` of conan-center-index are the same before and after [V]. **Applied in the spec:**
+R-CONAN-027.
+
+### Q-CONAN-83 · A set of the search's pattern is a table of ASCII
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRL-CONANPARSE-1) — selected from the options below; it stands until
+the owner objects. Built: `ascii`, `bracket` and `class` of [pattern.go](../../../internal/formats/conan/refs/pattern.go). Tests:
+`TestR_CONAN_003_ASetMatchesTheCharactersItIsWrittenWith`, `TestR_CONAN_003_ALongSetIsTheSetOfItsDistinctCharacters` (unit).
+
+Context: a pattern matches nothing past 200 characters, a set counting as one, however long. Each character of a reference was compared
+with every character of the set, for every reference of the repository; only the request line bounds the set.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A set compiled once into 128 bits, case fold and negation included (chosen) | No new bound and no refusal; Conan's rule stays exact; the cost per reference does not depend on the query | Holds for ASCII alone, which every reference is (R-CONAN-003) |
+| (b) A bound on the pattern's length | One line | One more number to document; a wrong answer for a long valid set, and hundreds of comparisons a character within the bound |
+
+**Choice:** (a). The pattern is compiled in one pass: a text of many `[` without a `]` was read to its end for each. A set whose dropped
+range leaves `!-` at its start (`[b-a!-z]`, which Python reads as neither `-` nor `z`) answered `500` and is read as Python reads it.
+Measured once on a developer machine, a query of 60,000 characters:
+
+| Query | Before | After |
+|---|---|---|
+| `*` and one set, against one reference of 200 characters | 14 ms | 4 µs |
+| `[` alone, compiled | 0.9 s | 9 ms |
+
+217,793 random sets answer all of ASCII as Python 3.14's `fnmatch` does, but for one letter: Python's `re` also takes `İ` and
+`ı` (U+0130, U+0131) for a case of `i`, which Unicode's simple case folding does not. **Applied in the spec:** R-CONAN-003.
 
 ## What this does not cover
 

@@ -23,16 +23,42 @@ const (
 	anyChar
 	literal
 	set
-	nothing
 )
 
 type token struct {
-	kind   tokenKind
-	r      rune
-	negate bool
-	runes  []rune    // a set's single characters
-	ranges [][2]rune // a set's ranges, lo <= hi
+	kind tokenKind
+	r    rune
+	in   ascii // a set's characters
 }
+
+// ascii is a set of ASCII characters, a bit each, so that asking for one costs the same whatever text the set was written as. No other
+// character is in one: the matcher sees the text of a [Ref] alone, which [New] admits in ASCII only.
+type ascii [2]uint64
+
+func (a *ascii) has(c rune) bool { return c <= unicode.MaxASCII && a[c>>6]>>(c&63)&1 != 0 }
+
+// add adds the ASCII characters from lo to hi.
+func (a *ascii) add(lo, hi rune) {
+	for w := range a {
+		first := rune(w) << 6
+		if from, to := max(lo, first), min(hi, first+63); from <= to {
+			a[w] |= ^uint64(0) >> (63 - (to - from)) << (from - first)
+		}
+	}
+}
+
+// foldsToASCII is, for each letter from a to z, the character beyond ASCII of its case fold, 0 for none (the Kelvin sign for k).
+var foldsToASCII = func() (beyond ['z' - 'a' + 1]rune) {
+	for i := range beyond {
+		c := 'a' + rune(i)
+		for f := unicode.SimpleFold(c); f != c; f = unicode.SimpleFold(f) {
+			if f > unicode.MaxASCII {
+				beyond[i] = f
+			}
+		}
+	}
+	return beyond
+}()
 
 // IgnoreCase reads the search's parameter ignorecase as the reference server does: only "false", in any case, turns the fold off; no
 // parameter is true.
@@ -42,6 +68,10 @@ func IgnoreCase(value string, given bool) bool { return !given || !strings.Equal
 func CompilePattern(q string, ignoreCase bool) Pattern {
 	p := Pattern{all: q == "", ignoreCase: ignoreCase}
 	rs := []rune(q)
+	last := len(rs) - 1
+	for last >= 0 && rs[last] != ']' {
+		last--
+	}
 	fixed := 0
 	for i := 0; i < len(rs); {
 		c := rs[i]
@@ -56,7 +86,7 @@ func CompilePattern(q string, ignoreCase bool) Pattern {
 			p.tokens = append(p.tokens, token{kind: anyChar})
 		case '[':
 			var t token
-			t, i = bracket(rs, i)
+			t, i = bracket(rs, i, last, ignoreCase)
 			p.tokens = append(p.tokens, t)
 		default:
 			p.tokens = append(p.tokens, token{kind: literal, r: c})
@@ -68,97 +98,107 @@ func CompilePattern(q string, ignoreCase bool) Pattern {
 }
 
 // bracket is fnmatch's translation of "[" at rs[i-1] (Python 3.14's _translate): a "[" without its "]" is a literal; else the set's
-// text is split into chunks at the hyphens that make ranges, a range whose start is after its end is dropped with its hyphen, and
-// what is left is a regular expression's character class. It returns the token and the index after it.
-func bracket(rs []rune, i int) (token, int) {
-	j := i
+// characters stand for themselves, but for the hyphens between two characters, which make ranges. last is the index of the last "]" of
+// rs, -1 for none, so that a text of many "[" is not read to its end for each. It returns the token and the index after it.
+func bracket(rs []rune, i, last int, ignoreCase bool) (token, int) {
+	j, hyphen := i, i+1 // the set's end; where the next range's hyphen may stand
 	if j < len(rs) && rs[j] == '!' {
-		j++
+		j, hyphen = j+1, hyphen+1
 	}
 	if j < len(rs) && rs[j] == ']' {
 		j++
 	}
-	for j < len(rs) && rs[j] != ']' {
-		j++
-	}
-	if j >= len(rs) {
+	if j > last {
 		return token{kind: literal, r: '['}, i
 	}
-	stuff := rs[i:j]
-	var chunks [][]rune
-	if !containsRune(stuff, '-') {
-		chunks = [][]rune{stuff}
-	} else {
-		k := i + 1
-		if rs[i] == '!' {
-			k = i + 2
-		}
-		start := i
-		for {
-			k = indexRune(rs, '-', k, j)
-			if k < 0 {
-				break
-			}
-			chunks = append(chunks, rs[start:k])
-			start = k + 1
-			k += 3
-		}
-		if start < j {
-			chunks = append(chunks, rs[start:j])
-		} else {
-			last := len(chunks) - 1
-			chunks[last] = append(append([]rune{}, chunks[last]...), '-')
-		}
-		for k := len(chunks) - 1; k > 0; k-- {
-			if a, b := chunks[k-1], chunks[k]; a[len(a)-1] > b[0] {
-				chunks[k-1] = append(append([]rune{}, a[:len(a)-1]...), b[1:]...)
-				chunks = append(chunks[:k], chunks[k+1:]...)
-			}
-		}
+	for rs[j] != ']' {
+		j++
 	}
-	return classOf(chunks), j + 1
+	c := class{ignoreCase: ignoreCase}
+	for {
+		hyphen = indexRune(rs, '-', hyphen, j-1) // the set's last character makes no range
+		if hyphen < 0 {
+			break
+		}
+		c.chars(rs[i : hyphen-1])
+		c.span(rs[hyphen-1], rs[hyphen+1])
+		i = hyphen + 2
+		hyphen += 3
+	}
+	c.chars(rs[i:j])
+	return token{kind: set, in: c.table()}, j + 1
 }
 
-// classOf is the character class "c0-c1-…-cn" of fnmatch's chunks: the last character of one chunk and the first of the next make a
-// range, every other character stands for itself. A class that is empty matches nothing; "!" alone matches any character; a leading
-// "!" negates.
-func classOf(chunks [][]rune) token {
-	flat := 0
-	for _, c := range chunks {
-		flat += len(c)
+// class gathers the characters and ranges of a set in their order.
+type class struct {
+	in                        ascii
+	begun, negate, ignoreCase bool
+}
+
+func (c *class) chars(rs []rune) {
+	for _, r := range rs {
+		if !c.leads(r) {
+			c.add(r, r)
+		}
 	}
+}
+
+// span adds the range from lo to hi. One whose start is after its end is dropped, as fnmatch drops it with its hyphen; one that starts
+// with the "!" that leads what is left is no range but the negation, the hyphen and hi.
+func (c *class) span(lo, hi rune) {
 	switch {
-	case flat == 0 && len(chunks) <= 1:
-		return token{kind: nothing}
-	case len(chunks) == 1 && len(chunks[0]) == 1 && chunks[0][0] == '!':
-		return token{kind: anyChar}
+	case lo > hi:
+	case c.leads(lo):
+		c.add('-', '-')
+		c.add(hi, hi)
+	default:
+		c.add(lo, hi)
 	}
-	t := token{kind: set}
-	if chunks[0][0] == '!' {
-		t.negate = true
-		chunks[0] = chunks[0][1:]
-	}
-	for n, c := range chunks {
-		from, to := 0, len(c)
-		if n > 0 {
-			from = 1 // the end of the range before
-		}
-		if n < len(chunks)-1 {
-			to = len(c) - 1 // the start of the range after
-			t.ranges = append(t.ranges, [2]rune{c[len(c)-1], chunks[n+1][0]})
-		}
-		if from < to {
-			t.runes = append(t.runes, c[from:to]...)
-		}
-	}
-	return t
 }
 
-func containsRune(rs []rune, r rune) bool { return indexRune(rs, r, 0, len(rs)) >= 0 }
+// leads reports whether r is the first of what the class holds and a "!", which negates it.
+func (c *class) leads(r rune) bool {
+	first := !c.begun
+	c.begun = true
+	if first && r == '!' {
+		c.negate = true
+		return true
+	}
+	return false
+}
+
+func (c *class) add(lo, hi rune) {
+	c.in.add(lo, hi)
+	if !c.ignoreCase {
+		return
+	}
+	for i, f := range foldsToASCII {
+		if letter := 'a' + rune(i); f != 0 && lo <= f && f <= hi {
+			c.in.add(letter, letter)
+		}
+	}
+}
+
+// table is the set of the characters the class matches: an empty class matches none, "!" alone any.
+func (c *class) table() ascii {
+	in := c.in
+	if c.ignoreCase {
+		for r := 'a'; r <= 'z'; r++ {
+			if up := unicode.ToUpper(r); c.in.has(r) || c.in.has(up) {
+				in.add(r, r)
+				in.add(up, up)
+			}
+		}
+	}
+	if c.negate {
+		in[0], in[1] = ^in[0], ^in[1]
+	}
+	return in
+}
 
 // indexRune is str.find(r, from, to) over runes.
 func indexRune(rs []rune, r rune, from, to int) int {
-	for k := max(from, 0); k < min(to, len(rs)); k++ {
+	for k := from; k < to; k++ {
 		if rs[k] == r {
 			return k
 		}
@@ -256,31 +296,17 @@ func (p Pattern) one(t token, c rune) bool {
 	case anyChar:
 		return true
 	case literal:
-		return t.r == c || p.ignoreCase && folds(c, func(f rune) bool { return f == t.r })
+		return t.r == c || p.ignoreCase && folds(c, t.r)
 	case set:
-		return (t.in(c) || p.ignoreCase && folds(c, t.in)) != t.negate
+		return t.in.has(c)
 	}
 	return false
 }
 
-// folds reports whether ok holds for a character of c's case fold other than c (K, k and the Kelvin sign K are one fold).
-func folds(c rune, ok func(rune) bool) bool {
+// folds reports whether r is a character of c's case fold other than c (K, k and the Kelvin sign K are one fold).
+func folds(c, r rune) bool {
 	for f := unicode.SimpleFold(c); f != c; f = unicode.SimpleFold(f) {
-		if ok(f) {
-			return true
-		}
-	}
-	return false
-}
-
-func (t token) in(c rune) bool {
-	for _, r := range t.runes {
-		if r == c {
-			return true
-		}
-	}
-	for _, rg := range t.ranges {
-		if rg[0] <= c && c <= rg[1] {
+		if f == r {
 			return true
 		}
 	}

@@ -186,6 +186,57 @@ func TestR_CONAN_027_StringsSideBySideAtTheBoundAreJoinedInLinearTime(t *testing
 	}
 }
 
+// emptyLines are recipes whose class has a line of nothing but white space and a backslash before an empty line, or before the file's end:
+// a line Python takes for a blank one.
+func emptyLines() map[string]string {
+	const class = "class P(ConanFile):\n"
+	return map[string]string{
+		"the body's first line":          class + "    \\\n\n    name = \"p\"\n    version = \"1\"\n",
+		"deeper than the body it opens":  class + "        \\\n\n    name = \"p\"\n    version = \"1\"\n",
+		"between two attributes":         class + "    name = \"p\"\n    \\\n\n    version = \"1\"\n",
+		"two backslashes":                class + "    name = \"p\"\n    \\\n  \\\n\n    version = \"1\"\n",
+		"a comment after the backslash":  class + "    name = \"p\"\n    \\\n    # c\n    version = \"1\"\n",
+		"Windows line ends":              class + "    name = \"p\"\r\n    \\\r\n\r\n    version = \"1\"\r\n",
+		"the file's end":                 class + "    name = \"p\"\n    version = \"1\"\n    \\\n",
+		"the file's end after an indent": class + "    name = \"p\"\n    version = \"1\"\n    \\\n    ",
+		"without an indentation":         class + "    name = \"p\"\n\\\n\n    version = \"1\"\n",
+	}
+}
+
+func TestR_CONAN_027_AnEmptyContinuationLineIsABlankLine(t *testing.T) {
+	for name, src := range emptyLines() {
+		t.Run(name, func(t *testing.T) {
+			f, err := Read([]byte(src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if f.Name != "p" || f.Version != "1" {
+				t.Errorf("name = %q, version = %q, want p and 1", f.Name, f.Version)
+			}
+		})
+	}
+}
+
+// Whatever the bytes, the reader gives facts or one of its two errors.
+func FuzzR_CONAN_027_Read(f *testing.F) {
+	for _, src := range emptyLines() {
+		f.Add([]byte(src))
+	}
+	for _, name := range []string{"zlib-1.3.1-conanfile.py", "acme-facts-conanfile.py"} {
+		data, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(data)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		facts, err := Read(data)
+		if (facts == nil) != (errors.Is(err, ErrTooLarge) || errors.Is(err, ErrSyntax)) {
+			t.Errorf("Read = %+v, %v", facts, err)
+		}
+	})
+}
+
 func TestR_CONAN_027_TheReaderIsBounded(t *testing.T) {
 	for _, c := range []struct {
 		name string

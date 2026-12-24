@@ -5225,3 +5225,16 @@ A path glob of the file search holds at most 32 star wildcards (api-and-ui.md Q-
 The cost of the dearest globs in PostgreSQL was measured once and is no test; its numbers stand in
 [search.md](../security/search.md#h-5027--a-long-path-glob-still-costs-up-to-ninety-times-a-usual-one). With 25 formats nothing
 grows: the file search is one for every format.
+
+## 202. What a recipe's empty continuation line and a long set of a Conan search add (SRL-CONANPARSE-1, 2026-12-24)
+
+A line of a recipe without a token is no line, and a set of the search's pattern is a table (formats/conan.md Q-CONAN-82, Q-CONAN-83).
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conan/recipe` | `TestR_CONAN_027_AnEmptyContinuationLineIsABlankLine` (9 recipes), the 11 seeds of `FuzzR_CONAN_027_Read` | under 0.01 s each | recipes below 100 bytes, the two fixtures | none measurable |
+| Unit, `internal/formats/conan/refs` | `TestR_CONAN_003_ASetMatchesTheCharactersItIsWrittenWith` (25 sets), `TestR_CONAN_003_ALongSetIsTheSetOfItsDistinctCharacters` (6 patterns), one row | under 0.01 s each | sets below 20 bytes; 50 KB a long set, whose length is what is tested | none measurable |
+
+Measurements, run once and not kept: 90 seconds of the fuzz target (5.9 million inputs, no failure), the facts of the 4,139 recipes of
+conan-center-index, 217,793 random sets against Python's `fnmatch`. With 25 formats nothing grows.

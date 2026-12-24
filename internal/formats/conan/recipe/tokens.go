@@ -42,7 +42,8 @@ type pyString struct {
 	computed bool // an f-string with a replacement field, or a t-string: a value only running the recipe gives
 }
 
-// logicalLine is one of Python's logical lines: its indentation in columns and its tokens. Blank lines and comments make none.
+// logicalLine is one of Python's logical lines: its indentation in columns and its tokens, at least one. Blank lines and
+// comments make none.
 type logicalLine struct {
 	indent int
 	toks   []token
@@ -84,16 +85,23 @@ func lex(s string, each func(logicalLine)) error {
 			return err
 		}
 		if start {
-			l.each(l.line)
+			l.end()
 		}
 	}
 	if len(l.open) > 0 {
 		return syntax(l.lineAt(l.i), "a bracket %q is not closed", string(l.open[len(l.open)-1]))
 	}
 	if !start {
-		l.each(l.line)
+		l.end()
 	}
 	return nil
+}
+
+// end hands the logical line that ended to the reader, one without a token (a backslash before an empty line) to nobody.
+func (l *lexer) end() {
+	if len(l.line.toks) > 0 {
+		l.each(l.line)
+	}
 }
 
 // indentation reads the indentation of a physical line, tabs to the next multiple of eight as Python counts them; blank is true for

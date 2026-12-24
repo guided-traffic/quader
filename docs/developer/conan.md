@@ -256,12 +256,12 @@ The leaves hold Conan's own rules and import nothing of Quader but `errs`, `untr
 
 | Leaf | What it answers |
 |---|---|
-| `refs` | References, their two forms, the search's pattern, the order of versions with a user and channel (R-CONAN-003), a requirement and whether a version holds it |
+| `refs` | References, their two forms, the search's pattern (a set is a table of ASCII, `pattern.go`, Q-CONAN-83), the order of versions with a user and channel (R-CONAN-003), a requirement and whether a version holds it |
 | `version` | Conan's versions and ranges (R-CONAN-004) |
 | `manifest` | `conanmanifest.txt` and the recipe revision as its hash (R-CONAN-012) |
 | `conaninfo` | `conaninfo.txt` and the package ID as its hash |
 | `archive` | The members of a `.tgz`, `.txz` or `.tzst` held to the manifest in one pass, nothing unpacked; its links resolved within a budget of work (`resolver`, Q-CONAN-80) |
-| `recipe` | The facts of a `conanfile.py`, read as written and never run (R-CONAN-027) |
+| `recipe` | The facts of a `conanfile.py`, read as written and never run (R-CONAN-027); its lexer hands on only lines with a token (Q-CONAN-82) |
 | `pkgsign` | The method and provider of each signature in a signing plugin's `pkgsign-signatures.json`, read within bounds; `internal/signatures/scheme/conanplugin` shows them |
 
 ## The tables
@@ -285,7 +285,7 @@ The migrations [00323_conan.sql](../../internal/meta/postgres/migrations/00323_c
 
 | Tier | Where | Data |
 |---|---|---|
-| Unit, the leaves | `TestR_CONAN_003_*`, `TestR_CONAN_004_*`, `TestR_CONAN_012_*`, `TestR_CONAN_027_*` in the leaves | fixtures of a few kilobytes in `testdata` |
+| Unit, the leaves | `TestR_CONAN_003_*`, `TestR_CONAN_004_*`, `TestR_CONAN_012_*`, `TestR_CONAN_027_*` in the leaves, the seeds of `FuzzR_CONAN_027_Read` | fixtures of a few kilobytes in `testdata` |
 | Kit | `TestR_CONAN_001_Conformance` ([conformance_test.go](../../internal/formats/conan/conformance_test.go)) over the in-memory twin of the data port ([mem_test.go](../../internal/formats/conan/mem_test.go)). Only the two login routes stand in `NoContent`: check 21 compares every read of the Bastion's reader | `conantest` |
 | Unit, the write path | [upload_test.go](../../internal/formats/conan/upload_test.go): each refusal, the checks, two uploads at once, a complete revision, a pending file | `conantest` |
 | Unit, the read path | [reads_test.go](../../internal/formats/conan/reads_test.go): every body byte for byte, what is not held, the search with its order and bound, what a caller may read, an endpoint with rules | `conantest`; 10,001 rows without files |
