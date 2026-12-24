@@ -15,8 +15,8 @@ import (
 // The rules of F-156 and F-158 (docs/developer/releasing.md#what-the-jobs-fetch-and-what-is-cached): what does not change
 // between runs comes from the GitHub Actions cache or from the job image of the run, and a download that is left is bounded.
 
-// goModulesExempt are the jobs that set up Go without building anything of go.sum, with the reason: they skip the module
-// cache, which would cost a restore of the whole download cache for nothing.
+// goModulesExempt are the jobs that set up Go without the module cache, with the reason: they build nothing of go.sum, so a restore
+// of the whole download cache would be for nothing, or they publish what they build (Q-ARCH-1682).
 var goModulesExempt = map[string]string{
 	"release.yml/image":             "make image builds in Docker; the job's Go runs only `go env` for the Makefile",
 	"release.yml/container-scan":    "make image builds in Docker; the job's Go runs only `go env` for the Makefile",
@@ -27,6 +27,89 @@ var goModulesExempt = map[string]string{
 	"performance.yml/image":         "make image builds in Docker; the job's Go runs only `go env` for the Makefile",
 	"release.yml/client-images":     "builds the forwarder for the key, which imports the standard library alone; the images build in Docker",
 	"performance.yml/client-images": "builds the forwarder for the key, which imports the standard library alone; the images build in Docker",
+	"build.yml/terraform-provider":  "publishes what it builds: it downloads the modules itself, checked against go.sum",
+}
+
+// publishingJobs are the jobs that can publish: they hold contents, id-token or pages to write, or the token of the organisation's
+// GitHub App with which release.yml/semantic-release makes the release.
+func publishingJobs(t *testing.T) map[string]job {
+	t.Helper()
+	jobs := map[string]job{}
+	for file, w := range loadWorkflows(t) {
+		for name, j := range w.Jobs {
+			if j.Permissions["contents"] == "write" || j.Permissions["id-token"] == "write" || j.Permissions["pages"] == "write" ||
+				(file == "release.yml" && name == "semantic-release") {
+				jobs[file+"/"+name] = j
+			}
+		}
+	}
+	return jobs
+}
+
+// A job that publishes restores nothing from a cache that a test job can write (Q-ARCH-1682, H-80): the Go module cache, the caches of
+// the Go tools and builds, and what a setup action or actions/cache restores. The two actions it may use read the repository's pins, and
+// check a cached archive against one of them.
+func TestAJobThatPublishesRestoresNoSharedCache(t *testing.T) {
+	t.Parallel()
+	checked := []string{"./.github/actions/load-pins", "./.github/actions/install-buildx"}
+	jobs := publishingJobs(t)
+	for _, name := range []string{"build.yml/terraform-provider", "release.yml/semantic-release"} {
+		if _, ok := jobs[name]; !ok {
+			t.Errorf("%s is not read as a job that publishes: this test misses the jobs it is about", name)
+		}
+	}
+	for where, j := range jobs {
+		for _, s := range j.Steps {
+			switch {
+			case strings.HasPrefix(s.Uses, "./") && !slices.Contains(checked, s.Uses):
+				t.Errorf("%s step %q uses %s: a job that publishes takes nothing a test job can write unless it checks it against a pin", where, s.Name, s.Uses)
+			case strings.HasPrefix(s.Uses, "actions/cache"):
+				t.Errorf("%s step %q restores a cache a test job can write", where, s.Name)
+			case strings.HasPrefix(s.Uses, "actions/setup-") && s.With["cache"] != "" && s.With["cache"] != "false":
+				t.Errorf("%s step %q restores the cache %q of its setup action, which a test job can write", where, s.Name, s.With["cache"])
+			}
+		}
+	}
+}
+
+// A job that holds the token of the organisation's GitHub App installs npm packages without their install scripts (Q-ARCH-1683), so that
+// npm audit signatures checks them before any of their code runs. The job release-tooling installs the same set the same way through
+// make, so a package that needs its script goes red there and not in the release.
+func TestAJobWithTheAppsTokenRunsNoInstallScripts(t *testing.T) {
+	t.Parallel()
+	install := regexp.MustCompile(`(?m)\bnpm (?:ci|install|i)\b.*$`)
+	installs := map[string]int{}
+	for file, w := range loadWorkflows(t) {
+		for name, j := range w.Jobs {
+			if stepIndex(j, func(s step) bool { return strings.HasPrefix(s.Uses, "actions/create-github-app-token@") }) < 0 {
+				continue
+			}
+			where := file + "/" + name
+			for _, s := range j.Steps {
+				for _, line := range install.FindAllString(s.Run, -1) {
+					installs[where]++
+					if !strings.Contains(line, " --ignore-scripts") {
+						t.Errorf("%s step %q: %q runs the packages' install scripts beside the App's token", where, s.Name, line)
+					}
+				}
+			}
+		}
+	}
+	if installs["release.yml/semantic-release"] == 0 {
+		t.Error("release.yml/semantic-release installs nothing beside the App's token: this test checks nothing")
+	}
+	_, recipe, ok := strings.Cut(readRepoFile(t, "Makefile"), "\ntest-release-tooling:")
+	recipe, _, _ = strings.Cut(recipe, "\n\n")
+	_, recipe, _ = strings.Cut(recipe, "\n")
+	lines := install.FindAllString(recipe, -1)
+	if !ok || len(lines) == 0 {
+		t.Fatal("make test-release-tooling installs nothing")
+	}
+	for _, line := range lines {
+		if !strings.Contains(line, " --ignore-scripts") {
+			t.Errorf("make test-release-tooling: %q runs the packages' install scripts; the release installs without them", line)
+		}
+	}
 }
 
 // stepIndex is the index of the first step of the job that match accepts, or -1.

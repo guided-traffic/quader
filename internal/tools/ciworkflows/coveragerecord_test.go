@@ -102,6 +102,9 @@ func (f *apiFixture) runs(t *testing.T, workflow string, runs ...recordedRun) {
 	writeJSON(t, filepath.Join(f.dir, "runs-"+workflow), map[string]any{"workflow_runs": list})
 }
 
+// linkTo marks the content of an artifact's file as the target of a symbolic link that the zip holds under the file's name.
+const linkTo = "link to "
+
 func (f *apiFixture) zip(t *testing.T, id int, name, content string) {
 	t.Helper()
 	var buf bytes.Buffer
@@ -114,7 +117,13 @@ func (f *apiFixture) zip(t *testing.T, id int, name, content string) {
 		files = map[string]string{"coverage.json": content}
 	}
 	for n, c := range files {
-		fw, err := w.Create(n)
+		h := &zip.FileHeader{Name: n}
+		h.SetMode(0o644)
+		if target, link := strings.CutPrefix(c, linkTo); link {
+			h.SetMode(os.ModeSymlink | 0o777)
+			c = target
+		}
+		fw, err := w.CreateHeader(h)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -553,6 +562,33 @@ func TestPublishCoverageRecordFromTheNearestRun(t *testing.T) {
 	})
 	if after := gitIn(t, bare, "rev-parse", "main"); after != mainBefore {
 		t.Errorf("main moved from %s to %s", mainBefore, after)
+	}
+}
+
+// The record and the badge come from artifacts of test jobs, and the job that publishes them holds the release's token (Q-ARCH-1682,
+// H-80): a link in an artifact is not followed, so nothing of the runner's files reaches the branch. The record's link becomes the text
+// of its target; the badge's is no badge and is not published.
+func TestPublishCoverageRecordFollowsNoLinkOfAnArtifact(t *testing.T) {
+	t.Parallel()
+	h := newHistory(t)
+	bare := t.TempDir()
+	gitIn(t, bare, "init", "-q", "--bare")
+	gitIn(t, h.dir, "remote", "add", "origin", bare)
+	secret := filepath.Join(t.TempDir(), "a-file-of-the-runner")
+	writeFile(t, secret, badgeOf("a value of the runner"))
+	f := newAPIFixture(t)
+	f.runs(t, "release.yml", recordedRun{
+		id: 1, sha: h.sha["c3"], artifacts: map[string]string{"coverage-evidence": linkTo + secret, "coverage-badge": linkTo + secret},
+	})
+	status, out, _ := runScript(t, h, f, "publish-coverage-record.sh", nil)
+	if status != 0 || !strings.Contains(out, "published to coverage: ") {
+		t.Fatalf("exit %d, or no line that it published:\n%s", status, out)
+	}
+	if got := gitIn(t, bare, "show", "coverage:docs/coverage/implemented.txt"); got != secret {
+		t.Errorf("implemented.txt on the branch is %q, want the text of the link's target", got)
+	}
+	if files := gitIn(t, bare, "ls-tree", "-r", "--name-only", "coverage"); strings.Contains(files, "badges/") {
+		t.Errorf("the branch holds a badge that was a link: %q", files)
 	}
 }
 

@@ -3763,9 +3763,11 @@ jobs:
         with:
           node-version-file: web/.nvmrc
 
+      # Without install scripts: no code of a package runs beside the App's token before the next step has checked the registry's
+      # signatures (Q-ARCH-1683). make test-release-tooling installs the same way.
       - name: Install dependencies
         timeout-minutes: 5
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Verify the integrity of provenance attestations and registry signatures for installed dependencies
         run: npm audit signatures

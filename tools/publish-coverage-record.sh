@@ -96,16 +96,24 @@ newer() {
   [ "$1" != "$2" ] && git merge-base --is-ancestor "$2" "$1"
 }
 
+# The files of the record's artifact, and of the branch.
+record_files=(implemented.txt checklist.md README.md)
+
+# fetch <artifact id> <directory> <name>...: the named files of the artifact, and nothing else of it. A test job wrote the archive, so
+# it is not unpacked: `unzip -p` writes the content of one entry, a link in the archive becomes the text of its target and is not
+# followed, and no other entry or path of the archive reaches the disk (Q-ARCH-1682). A name the archive lacks fails the fetch.
 fetch() {
-  local id="$1" into="$2"
+  local id="$1" into="$2" name
+  shift 2
   mkdir -p "$into"
-  call -o "$tmp/artifact.zip" "$api/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" && unzip -q -o "$tmp/artifact.zip" -d "$into"
+  call -o "$tmp/artifact.zip" "$api/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" || return 1
+  for name in "$@"; do unzip -p "$tmp/artifact.zip" "$name" > "$into/$name" || return 1; done
 }
-if [ -n "$record_id" ] && ! { fetch "$record_id" "$tmp/record" && [ -s "$tmp/record/implemented.txt" ] && [ -s "$tmp/record/checklist.md" ] && [ -s "$tmp/record/README.md" ]; }; then
+if [ -n "$record_id" ] && ! { fetch "$record_id" "$tmp/record" "${record_files[@]}" && [ -s "$tmp/record/implemented.txt" ] && [ -s "$tmp/record/checklist.md" ] && [ -s "$tmp/record/README.md" ]; }; then
   echo "::warning::the record of run $record_run could not be read whole; it is not published"
   record_id=""
 fi
-if [ -n "$badge_id" ] && ! { fetch "$badge_id" "$tmp/badge" && jq -e '.schemaVersion and .message' "$tmp/badge/coverage.json" >/dev/null 2>&1; }; then
+if [ -n "$badge_id" ] && ! { fetch "$badge_id" "$tmp/badge" coverage.json && jq -e '.schemaVersion and .message' "$tmp/badge/coverage.json" >/dev/null 2>&1; }; then
   echo "::warning::the badge of run $badge_run could not be read; it is not published"
   badge_id=""
 fi
@@ -116,7 +124,6 @@ version="$(git tag --points-at "$head" --list 'v*' | head -n1)"
 
 # The files of the branch, each at its path there (Q-ARCH-1040). The pages are written by the evidence job with -links-at, so their
 # links to the specification point at the record's commit on GitHub; implemented.txt is what the evidence job reads as -previous.
-record_files=(implemented.txt checklist.md README.md)
 record_dir=docs/coverage
 badge_path=badges/coverage.json
 

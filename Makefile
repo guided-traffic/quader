@@ -606,8 +606,8 @@ malware-scan: malware-scan-db ## clamscan of CLAMAV_IMAGE over the source tree; 
 	@echo "no malware in the source tree"
 
 .PHONY: test-release-tooling
-test-release-tooling: ## Release tooling: npm ci, npm audit signatures, and the release notes of .releaserc.json rendered (CI: release-tooling; needs node and npm)
-	npm ci --no-fund
+test-release-tooling: ## Release tooling: npm ci without install scripts, as the release installs it, npm audit signatures, and the release notes of .releaserc.json rendered (CI: release-tooling; needs node and npm)
+	npm ci --no-fund --ignore-scripts
 	npm audit signatures
 	node hack/verify-release-tooling.mjs
 

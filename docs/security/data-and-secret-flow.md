@@ -474,6 +474,15 @@ in its place (the input `job-token: 'false'` of [install-buildx](../../.github/a
 request on the header's presence (Q-ARCH-356), so the writing token is in no download step's environment. Should github.com start to
 check the header, that one download fails, and only when the runner lacks the pinned plugin. The token is never printed or written to a file. Without a token (a local run) the same download is unauthenticated. The digest of the archive, not the request, decides what is used.
 
+**What a release job takes from a test job.** Nothing unchecked. A job that publishes restores no shared cache, since any test job can
+write one; the one archive it does take from a cache, Docker Buildx, is checked against its pinned digest. `Release the Terraform
+provider` downloads its Go modules itself, checked against `go.sum`. `Semantic Release` reads the evidence record's and the badge's files
+by name out of their artifacts and unpacks nothing
+([Q-ARCH-1682](../spec/architecture.md#q-arch-1682--a-job-that-publishes-takes-nothing-from-a-test-job-unchecked)). It installs its npm
+packages without their install scripts and checks the registry's signatures before any of their code runs beside the App's token
+([Q-ARCH-1683](../spec/architecture.md#q-arch-1683--the-release-tooling-is-installed-without-install-scripts)); a package
+that is signed and bad still runs in the release step.
+
 No job runs in a GitHub environment with protection rules, so the secrets are bound to nothing but the job that names them.
 
 ## What this does not cover

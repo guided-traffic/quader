@@ -21269,6 +21269,44 @@ requests, the limit.
 **Choice:** (a). The update is a `chore`: the file ships in no image and no chart, and a `fix` would start a release whose only content is
 the number of the one before.
 
+### Q-ARCH-1682 · A job that publishes takes nothing from a test job unchecked
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-RELEASEJOBS-1) — selected from the options below; it stands until
+the owner objects. Built: the job `terraform-provider` of [build.yml](../../.github/workflows/build.yml), `fetch` of
+[publish-coverage-record.sh](../../tools/publish-coverage-record.sh). Tests: `TestAJobThatPublishesRestoresNoSharedCache`,
+`TestPublishCoverageRecordFollowsNoLinkOfAnArtifact` (unit).
+
+Context: test jobs run the code of every branch and write the shared caches and artifacts of the repository
+([H-80](ha-and-helm.md#h-80--self-hosted-runners-build-the-code-of-every-pull-request)). Two release jobs took files from there without a
+check. The provider's build restored the shared Go module cache, which Go does not compare with `go.sum` again (SR-183). The publish of
+the evidence record unpacked an artifact and followed a link in it, beside the token that makes the release (SR-187).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The publishing job fills a cache of its own, and reads an artifact's files by name without unpacking it (chosen) | Removes the trust; one rule a test holds for every later release job | About half a minute per release, and the module proxy has to answer at that moment (the download is bounded) |
+| (b) Restore and check: `go mod verify`, a test that a file is no link | Keeps the cache | Every new job has to remember the check |
+| (c) Document it under H-80 | No work | Leads from a test runner to a release |
+
+**Choice:** (a). A job that publishes holds `contents`, `id-token` or `pages` to write, or the App's token (`Semantic Release`). It uses
+no `actions/cache`, no cache of a setup action, and of the repository's own actions only `load-pins` and `install-buildx`, which checks a
+cached archive against its pinned digest.
+
+### Q-ARCH-1683 · The release tooling is installed without install scripts
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-RELEASEJOBS-1) — selected from the options below; it stands until
+the owner objects. Built: `Semantic Release` of [release.yml](../../.github/workflows/release.yml), `test-release-tooling` of the
+[Makefile](../../Makefile). Test: `TestAJobWithTheAppsTokenRunsNoInstallScripts` (unit).
+
+Context: `npm ci` ran before `npm audit signatures`, so the install script of a package would have run beside the App's token before
+anything had checked the package (SR-302). No package of the lock file has such a script today.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `npm ci --ignore-scripts`, in the release and in the job that tests the tooling (chosen) | The signatures are checked before any package's code runs; a package that needs its script goes red in the test job | A package that is signed and bad still runs in the release step |
+| (b) The token only in the steps that need it | Shorter reach of the token | After (a) no foreign code runs before the release step, which holds the token anyway; only a real release could test it |
+
+**Choice:** (a).
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

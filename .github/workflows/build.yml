@@ -776,9 +776,19 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      - name: Download the Go modules of go.sum
+      # Not the shared module cache of .github/actions/go-modules, which any test job can write: this job publishes what it compiles, so
+      # it fills an empty cache of its own, and go checks every module against go.sum (Q-ARCH-1682). -modcacherw lets the runner
+      # delete the directory afterwards.
+      - name: Download the Go modules of go.sum into a cache of this job
         timeout-minutes: 10
-        uses: ./.github/actions/go-modules
+        env:
+          GOFLAGS: -modcacherw
+        run: |
+          set -euo pipefail
+          GOMODCACHE="$(mktemp -d "$RUNNER_TEMP/go-mod.XXXXXX")"
+          export GOMODCACHE
+          echo "GOMODCACHE=$GOMODCACHE" >> "$GITHUB_ENV"
+          .github/scripts/go-mod-download.sh
 
       # The tag becomes the provider's version: it must be a plain vX.Y.Z (the text is not echoed).
       - name: Check the release tag

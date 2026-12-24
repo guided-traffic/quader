@@ -15476,6 +15476,9 @@ design.
   the image, is named in [build.yml](../../.github/workflows/build.yml) alone, which a published release starts
   (`TestOnlyThePublishingWorkflowHoldsTheWritingRegistryToken`). Code that a pull request brings into a test job (a changed
   test, a dependency of an update) finds the read-only token in that job and no other.
+- **Narrowed on 2026-12-24:** nothing a test job writes reaches a release unchecked by way of a shared cache or an artifact. A job that
+  publishes restores no shared cache, and the job that publishes the evidence record reads the named files of its artifact and follows no
+  link ([Q-ARCH-1682](architecture.md#q-arch-1682--a-job-that-publishes-takes-nothing-from-a-test-job-unchecked)).
 - **What makes it real:** a pull request can change the workflow file of its own branch, and the changed file can name any
   secret GitHub passes to the run. Whoever can push a branch to this repository can therefore still read `DOCKERHUB_PAT` and
   the GitHub App's key from a job, by writing them into a workflow. A job's own code cannot push such a branch: the workflows
