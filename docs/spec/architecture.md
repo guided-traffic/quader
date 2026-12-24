@@ -6702,7 +6702,8 @@ Listener side:
   verifying certificate is refused in the handshake). A `client_auth` other than `none` needs `client_ca_file`,
   and `client_ca_file` with `none` is refused. Mutual TLS lets a proxy connect to Quader (Q-ARCH-32); it is off by default.
 - Minimum TLS 1.2 (default) or 1.3, TLS 1.3 preferred. TLS 1.2 is offered with ECDHE key exchange and AES-GCM or
-  ChaCha20-Poly1305 only. HTTP/2 is negotiated over TLS with ALPN (`h2`, `http/1.1`).
+  ChaCha20-Poly1305 only. HTTP/2 is negotiated over TLS with ALPN (`h2`, `http/1.1`). What the default of 1.2 and an RSA pair
+  leave open, and the strict setting, is [H-5029](../security/transport-encryption.md#h-5029--a-listener-accepts-tls-12-and-an-rsa-certificate-by-default).
 - A reloader checks both files every `server.tls.reload_interval` (default `10s`). It compares the
   content, not the file times, and a change is loaded into a new `tls.Config.GetCertificate` lookup, so
   the new certificate serves every new handshake at once. Connections already open keep the certificate

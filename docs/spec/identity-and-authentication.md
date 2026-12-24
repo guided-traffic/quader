@@ -1552,7 +1552,8 @@ auth:
 ```
 
 - At most 16 keys. The public key is a P-256 key (ES256), an Ed25519 key (EdDSA) or an RSA key of at least 2048 bits (RS256); the
-  key's type decides the algorithm, so there is no `alg` field. Every violation stops the replica and names its key in the one-pass
+  key's type decides the algorithm, so there is no `alg` field. The registration page asks for ES256 and EdDSA first; RS256 is admitted
+  for an authenticator that offers nothing else ([Q-AUTH-750](#q-auth-750--an-rsa-security-key-stays-admitted-as-a-stated-exception)). Every violation stops the replica and names its key in the one-pass
   report ([operations-and-observability.md](operations-and-observability.md) R-OPS-028).
 - **Relying party ID.** The RP ID is the host of `server.base_url`, without the port, derived and not a setting
   ([Q-AUTH-619](#q-auth-619--the-relying-party-id-is-the-host-of-the-base-url-the-registration-page-is-public-and-a-removed-key-ends-its-sessions)).
@@ -8546,6 +8547,22 @@ stored in place of the refusal.
 | (b) The settings carry whole seconds down to the store | One order of steps in one place | The type changes at every caller, for no other effect |
 
 **Choice:** (a). The API description states 60 to 3,153,600,000 seconds. **Applied in the spec:** R-AUTH-040.
+
+### Q-AUTH-750 · An RSA security key stays admitted, as a stated exception
+
+Status: **Decided by the development agent** on 2026-12-24 (finding SR-069) — selected from the options below; it stands until the owner
+objects.
+
+The local administrator's key may be an RSA key of at least 2048 bits (RS256), beside P-256 (ES256) and Ed25519 (EdDSA).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Keep RS256, asked for last (chosen)** | An authenticator that signs with RSA alone can be registered; the operator writes the public key into the values, so nobody else brings one in | RSA stays in the sign-in of the most powerful account |
+| (b) Refuse an RSA key and take RS256 out of the verifier, the registration page and the test authenticator | No exception, less code | May refuse an administrator's own device |
+
+**Choice:** (a). The page's list is ES256, EdDSA, RS256 in the order of preference WebAuthn gives an authenticator
+([security-key.ts](../../web/src/app/core/security-key.ts)). Which devices offer RS256 alone was not tested. Whoever wants no RSA declares
+ES256 or EdDSA keys only. **Applied in the spec:** R-AUTH-048.
 
 ## What this does not cover
 

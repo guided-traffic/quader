@@ -230,7 +230,10 @@ declared, a security key ([breakglass.go](../../internal/auth/oidc/breakglass.go
   authenticator data and the SHA-256 of the client data. Then the challenge's SHA-256 is claimed in `break_glass_challenge_used` in one
   statement, so an assertion signs in once, on whichever replica it reaches; a replayed one is refused. Only then is the attempt reserved
   and the password verified. User verification is not required: the password is the knowledge factor (Q-AUTH-617). The signature counter
-  is not read ([H-2588](#h-2588--a-cloned-security-key-is-not-detected)).
+  is not read ([H-2588](#h-2588--a-cloned-security-key-is-not-detected)). An RSA key of at least 2048 bits is admitted as an exception, for
+  an authenticator that offers neither ES256 nor EdDSA
+  ([Q-AUTH-750](../spec/identity-and-authentication.md#q-auth-750--an-rsa-security-key-stays-admitted-as-a-stated-exception)). It is dormant
+  until an operator declares such a key; declaring ES256 or EdDSA keys only avoids it.
 - **A refused key costs nothing a guesser could use.** It is not counted toward the lockout and takes no Argon2id slot: forging an
   assertion is infeasible, so counting would protect nothing and would let anyone lock the account
   ([H-210](#h-210--anyone-who-reaches-the-local-login-can-keep-the-local-administrator-locked)), and a flood without a key costs no

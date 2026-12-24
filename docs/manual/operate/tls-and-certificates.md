@@ -27,7 +27,12 @@ flowchart LR
 | Upstreams of remote repositories | `proxy.outbound.tls`, `trustedCA` | System roots, TLS 1.2 or later |
 
 Plaintext to a data service needs an explicit switch (`allow_insecure`, `allow_insecure_endpoint`). A `ca` of an object-store connection
-becomes its whole trust store. Every key: [Configuration keys](../reference/configuration.md), [Helm values](../reference/helm-values.md).
+becomes its whole trust store.
+
+The listeners prefer TLS 1.3 and accept TLS 1.2, where some package clients end (`nuget.exe` on Mono), and any key type your CA issues, RSA
+included. To be strict, set `tls.minVersion: "1.3"` and use ECDSA certificates (the default with cert-manager); such clients are then refused.
+
+Every key: [Configuration keys](../reference/configuration.md), [Helm values](../reference/helm-values.md).
 
 ## Certificates in the Helm chart
 

@@ -38,7 +38,8 @@ would have no effect. The defaults and refusals are in the `Validate` functions 
 The listener's TLS is built by [httpserver/tls.go](../../internal/httpserver/tls.go) from a `server.tls` block
 (`ListenerTLS`). The block is served when `certificates` is not empty; with none, the listener is plain HTTP.
 
-- Versions: `min_version` `1.2` (default) or `1.3`. TLS 1.3 is preferred either way.
+- Versions: `min_version` `1.2` (default) or `1.3`. TLS 1.3 is preferred either way
+  ([H-5029](#h-5029--a-listener-accepts-tls-12-and-an-rsa-certificate-by-default)).
 - TLS 1.2 suites: ECDHE with AES-GCM or ChaCha20-Poly1305 only. No CBC suites and no RSA key exchange. The list keeps the
   AES-128-GCM suites HTTP/2 requires ([tls.go](../../internal/httpserver/tls.go), `cipherSuites`).
 - ALPN: `h2` and `http/1.1`.
@@ -346,3 +347,20 @@ add or distrust reaches Quader with the first release built on a newer digest: u
 What makes it real: a root added or distrusted upstream before the publisher's new digest has passed Renovate, CI and a release (a few days
 when CI is green; longer when it is red or a run fails). For the outbound clients `use_system_roots: false` with the administrator's own
 bundle in `ca_files` (or the chart's `trustedCA`) replaces the set.
+
+### H-5029 · A listener accepts TLS 1.2 and an RSA certificate by default
+
+Stage: the handshake on the client, endpoint and operations listeners ([httpserver/tls.go](../../internal/httpserver/tls.go), `tlsVersion`,
+`cipherSuites`). Subject: the confidentiality of one client's connection and the listener's proof of its name.
+
+Live by default for a client that offers nothing newer: `server.tls.min_version` is `1.2`, because package clients exist whose TLS ends
+there (`nuget.exe` on Mono, [e2e.md](../developer/e2e.md)). Such a connection has no post-quantum key exchange, so whoever records it can
+read it once a quantum computer breaks elliptic curves. An RSA certificate is served when the operator loads one: the issuing CA decides
+the type of the key, and Quader checks none. The chart asks cert-manager for ECDSA P-256 (`tls.certManager.privateKey`).
+
+What holds anyway: TLS 1.3 is preferred, with the toolchain's hybrid post-quantum key exchange (X25519MLKEM768 and its kin) for every
+client that offers it; TLS 1.2 is forward secret and AEAD only; no suite exchanges its key with RSA.
+
+What makes it real: a recorded TLS 1.2 connection and a quantum computer, or a CA that issues weak RSA keys. The strict setting is
+`server.tls.min_version: "1.3"` (`tls.minVersion` of the chart) with an ECDSA certificate; it shuts out every client that ends at TLS 1.2,
+`nuget.exe` on Mono among them.
