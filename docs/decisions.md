@@ -19239,10 +19239,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-122 questions on [spec/ci-federation.md](spec/ci-federation.md).
+124 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 122 questions</summary>
+<summary>Q-CI: 124 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19367,6 +19367,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-149](spec/ci-federation.md#q-ci-149--a-package-binding-may-name-the-repository-the-client-publishes-to) | A package binding may name the repository the client publishes to | Decided by the development agent on 2026-12-21 | (a). | [ADR-909](#adr-909--ovsxs-trusted-publishing-runs-through-the-ci-exchange-npms-port-lifted-into-the-format-contract) |
 | [Q-CI-150](spec/ci-federation.md#q-ci-150--what-a-provisioning-choice-administers-is-compared-as-a-set-of-texts) | What a provisioning choice administers is compared as a set of texts | Decided by the development agent on 2026-12-23 | (a) Compare the member as sets of texts, and test that no member is forgotten | — |
 | [Q-CI-151](spec/ci-federation.md#q-ci-151--a-provisioning-choice-without-ordinary-grants-narrows-like-any-other) | A provisioning choice without ordinary grants narrows like any other | Decided by the development agent on 2026-12-23 | (a) An empty grant narrows on a choice, and on no other mapping | — |
+| [Q-CI-200](spec/ci-federation.md#q-ci-200--the-anchor-of-a-repositories-template-is-judged-within-its-part) | The anchor of a repositories template is judged within its part | Decided by the development agent on 2026-12-24 (finding SR-173) | (a). | — |
+| [Q-CI-201](spec/ci-federation.md#q-ci-201--a-ci-snippet-quotes-every-stored-value) | A CI snippet quotes every stored value | Decided by the development agent on 2026-12-24 (finding SR-175) | (a). | — |
 | [Q-CI-260](spec/ci-federation.md#q-ci-260--a-ci-issuers-lifetime-is-compared-in-seconds) | A CI issuer's lifetime is compared in seconds | Decided by the development agent on 2026-12-24 (SR-325) | (a) Compare whole seconds, as a mapping and a delegation do | — |
 
 </details>

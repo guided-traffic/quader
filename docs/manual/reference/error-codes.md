@@ -110,7 +110,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `repository_outside_project` | **Repository outside the project.** A project policy, a CI mapping of a project or a virtual repository of a project names a repository that is not in the project; a key that does not exist answers the same. |
 | `secret_value_required` | **Secret value required.** A stored secret stays only while everything that decides where it goes stays: with another address, or a new host that receives it or that it can reach, give it again or remove it. A project Owner gives an upstream secret as a value: a secret reference is the installation's. |
 | `template_invalid` | **Template invalid.** The template has a syntax error, an unknown filter or source, or a bad argument. |
-| `template_unanchored` | **Template unanchored.** A template in repositories needs literal text next to every substitution, so a claim value alone cannot select a repository. |
+| `template_unanchored` | **Template unanchored.** A template in repositories needs literal text next to every substitution, within the same part of project/key, so a claim value alone cannot select a project or a repository. |
 | `unconfirmed_write_unpinned` | **Unconfirmed write unpinned.** The CI system confirms no branch protection: a write mapping pins the repository and the exact branch (and the environment where the system has one), or, where the token names no repository or branch, its identity, each with equals. |
 | `unknown_group` | **Unknown group.** A mapping names a group that does not exist. |
 | `unknown_login_provider` | **Unknown login provider.** The triggering user of a mapping names a login provider that auth.oidc.providers does not configure. |

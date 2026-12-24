@@ -1636,7 +1636,8 @@ system mapping the project part and the key part of `<project>/<key>` count sepa
 `web/{{ … }}-releases` or `acme-{{ … }}/npm-releases`); the wildcards `*` and `?` do not count, because `{{ … }}*` lets
 the value alone select a repository (Q-CI-29). Without that rule, a claim value alone (such as a GitLab subgroup that a
 group member names `npm-internal`, or a project key in `{{ … }}/npm-releases`) could select an arbitrary existing
-repository or project. The save fails with 422 `template_unanchored`. A `repositories` template with a substitution never starts with
+repository or project. The save fails with 422 `template_unanchored`; the `/` between the parts is no anchor
+([Q-CI-200](#q-ci-200--the-anchor-of-a-repositories-template-is-judged-within-its-part)). A `repositories` template with a substitution never starts with
 `@`, since templating never produces a class selector ([authorization.md](authorization.md)
 R-AUTHZ-004): 422 `template_invalid`.
 
@@ -2917,6 +2918,10 @@ other answers 422 with the reason `not_for_kind`, and a recipe's job side is a p
 - the closing step that revokes the CI token through `DELETE /api/v1/tokens/current`
   (R-CI-017).
 
+Every stored value the snippet writes into the file as YAML (the audience, a pinned branch, a pinned environment) is a double-quoted
+scalar, the examples it writes in their place too, for example `aud: "https://packages.example.com"` and `branches: ["main"]`
+([Q-CI-201](#q-ci-201--a-ci-snippet-quotes-every-stored-value)).
+
 The snippet contains no secret. Required permission: system administrator, or the delegate who
 owns the mapping (`?tier=delegation:<id>`, the declaration's `ciDelegation`, as the delegation's dry run).
 
@@ -3712,7 +3717,7 @@ variables:
 .quader:
   id_tokens:
     QUADER_ID_TOKEN:
-      aud: https://packages.example.com                # must be an allowed audience of the CI issuer
+      aud: "https://packages.example.com"              # must be an allowed audience of the CI issuer
   before_script:
     - |
       if ! command -v jq >/dev/null || ! command -v curl >/dev/null; then
@@ -7080,6 +7085,36 @@ into the bounds was stored and shown. The tokens kept the installation's limit.
 | (b) Also a maximum in the API description | Visible in the reference | The bound is the installation's configuration, which the description names; a second number to keep in step |
 
 **Choice:** (a). The answer stays `422` with `out_of_range` at `/maxTtlSeconds`. **Applied in the spec:** R-CI-016.
+
+### Q-CI-200 · The anchor of a repositories template is judged within its part
+
+Status: **Decided by the development agent** on 2026-12-24 (finding SR-173) — selected from the options below; it stands until the owner
+objects.
+
+R-CI-014 asks for literal text beside a claim substitution within its own part of `<project>/<key>`. The save counted the `/` as that text,
+so `web/{{ … }}` and `{{ … }}/npm-releases` were saved and a claim alone chose the repository or the project.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The neighbouring text is cut at the nearest `/` before it is judged (chosen)** | The written rule, enforced at the save with the refusal there is; `web/{{ … }}-releases` and `acme-{{ … }}/npm-releases` stay possible | A mapping saved in the refused form is not converted; the stage rule owes none |
+| (b) Change the rule to what the save did | No template is refused | A subgroup a group member names decides which repository a job may publish to |
+
+**Choice:** (a). `Template.Anchored` of [template.go](../../internal/ci/claims/template.go). **Applied in the spec:** R-CI-014.
+
+### Q-CI-201 · A CI snippet quotes every stored value
+
+Status: **Decided by the development agent** on 2026-12-24 (finding SR-175) — selected from the options below; it stands until the owner
+objects.
+
+The branch and the environment a mapping pins and the issuer's audience are free text and stood in the snippet's YAML as they are stored. A
+branch may hold `,`, `#` or `]`, which breaks the file or changes what it says.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each is a double-quoted scalar, GitLab's whole `if` text too, and so are the examples written in their place (chosen)** | One rule for every value and every CI system; unusual branch names work; nothing is refused | The snippet shows quotes the CI systems' own examples lack |
+| (b) (a), and a refusal of control characters | A second line | Nothing is left to defend, and a snippet that cannot be shown helps nobody |
+
+**Choice:** (a). `yamlString` of [mappings_snippet.go](../../internal/ci/mappings_snippet.go) is the one place. **Applied in the spec:** R-CI-027.
 
 ## What this does not cover
 

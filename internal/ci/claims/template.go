@@ -344,8 +344,9 @@ func (t *Template) ClaimNames() []string {
 
 // Anchored reports whether every substitution has literal text next to it, the rule of the
 // `repositories` context (R-CI-014). Only a claim substitution needs an anchor (a string source is
-// fixed), and the anchor is literal text right before or after it that holds a character other than
-// the wildcards `*` and `?`: `{{ x }}*` lets the claim value alone select a repository (Q-CI-29).
+// fixed), and the anchor is literal text right before or after it, within the same part of
+// <project>/<key>, that holds a character other than the wildcards `*` and `?`: `{{ x }}*` lets the
+// claim value alone select a repository (Q-CI-29), `{{ x }}/npm-releases` a project (Q-CI-200).
 func (t *Template) Anchored() bool {
 	if t == nil {
 		return true
@@ -354,18 +355,26 @@ func (t *Template) Anchored() bool {
 		if p.expr == nil || p.expr.claim == "" {
 			continue
 		}
-		if !t.anchorAt(i-1) && !t.anchorAt(i+1) {
+		before := t.literalAt(i - 1)
+		after, _, _ := strings.Cut(t.literalAt(i+1), "/")
+		if !anchors(before[strings.LastIndexByte(before, '/')+1:]) && !anchors(after) {
 			return false
 		}
 	}
 	return true
 }
 
-func (t *Template) anchorAt(i int) bool {
+// literalAt is the literal piece i, "" for a substitution and past the ends.
+func (t *Template) literalAt(i int) string {
 	if i < 0 || i >= len(t.pieces) || t.pieces[i].expr != nil {
-		return false
+		return ""
 	}
-	return strings.ContainsFunc(t.pieces[i].literal, func(r rune) bool { return r != '*' && r != '?' })
+	return t.pieces[i].literal
+}
+
+// anchors reports whether the text holds a character other than the wildcards.
+func anchors(literal string) bool {
+	return strings.ContainsFunc(literal, func(r rune) bool { return r != '*' && r != '?' })
 }
 
 // unconstrained reports whether a claim substitution has no `require` filter, the warning

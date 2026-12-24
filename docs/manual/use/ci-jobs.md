@@ -103,7 +103,7 @@ publish-npm:
   image: node:24-bookworm                             # example
   id_tokens:
     QUADER_ID_TOKEN:
-      aud: https://quader.example.com                 # example: Quader's base URL, one service only
+      aud: "https://quader.example.com"               # example: Quader's base URL, one service only
   rules:
     - if: $CI_COMMIT_TAG && $CI_COMMIT_REF_PROTECTED == "true"
   script:
@@ -211,7 +211,7 @@ Each recipe was checked against the example token of the system's documentation,
 # .forgejo/workflows/publish.yml
 on:
   push:
-    branches: [main]                                  # example
+    branches: ["main"]                                # example
 jobs:
   publish:
     runs-on: docker                                   # example

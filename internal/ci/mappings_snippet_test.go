@@ -1,8 +1,12 @@
 package ci
 
 import (
+	"encoding/json"
+	"maps"
 	"net/url"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -161,8 +165,8 @@ func TestR_CI_027_TheGitHubAndBitbucketSnippets(t *testing.T) {
 		!strings.Contains(gh, "::add-mask::") {
 		t.Errorf("github-actions:\n%s", gh)
 	}
-	if !strings.Contains(bb, "oidc: true") || !strings.Contains(bb, "$BITBUCKET_STEP_OIDC_TOKEN") || !strings.Contains(bb, "    release:") ||
-		!strings.Contains(bb, "- https://packages.example.com") || !strings.Contains(bb, "npm publish --registry https://packages.example.com/api/npm/web/npm-internal/") {
+	if !strings.Contains(bb, "oidc: true") || !strings.Contains(bb, "$BITBUCKET_STEP_OIDC_TOKEN") || !strings.Contains(bb, "    \"release\":") ||
+		!strings.Contains(bb, "- \"https://packages.example.com\"") || !strings.Contains(bb, "npm publish --registry https://packages.example.com/api/npm/web/npm-internal/") {
 		t.Errorf("bitbucket-pipelines:\n%s", bb)
 	}
 }
@@ -402,4 +406,83 @@ func joined(v any) string {
 		b.WriteString(l.(string) + "\n")
 	}
 	return b.String()
+}
+
+// TestR_CI_027_AStoredValueIsOneQuotedScalarOfTheSnippet: a pinned branch, an environment and an audience whose text means something in
+// YAML give the three files the keys plain values give them, and read back as they are stored.
+//
+// Unit: the renderers, no store; milliseconds, bytes.
+func TestR_CI_027_AStoredValueIsOneQuotedScalarOfTheSnippet(t *testing.T) {
+	render := func(kind, value string) (doc map[string]any) {
+		t.Helper()
+		raw, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		roles := Issuer{Kind: kind}.Profile().Roles
+		match := claims.Node{All: []claims.Node{{Claim: roles.Ref.Top(), Equals: raw}}}
+		if !roles.Environment.IsZero() {
+			match.All = append(match.All, claims.Node{Claim: roles.Environment.Top(), Equals: raw})
+		}
+		text := renderKind(Issuer{Kind: kind}.Profile().Snippet, snippetInput{
+			BaseURL: "https://quader.example.com", Audience: value, Issuer: "ci", Format: FormatTerraform, Provisioning: true, Roles: roles,
+			Mapping: Mapping{Name: "platform", Tier: TierProvisioning, Match: match},
+		})
+		if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+			t.Fatalf("%s with %q is not YAML: %v\n%s", kind, value, err, text)
+		}
+		return doc
+	}
+	at := func(doc any, path ...any) any {
+		for _, p := range path {
+			switch k := p.(type) {
+			case string:
+				m, _ := doc.(map[string]any)
+				doc = m[k]
+			case int:
+				l, _ := doc.([]any)
+				if k >= len(l) {
+					return nil
+				}
+				doc = l[k]
+			}
+		}
+		return doc
+	}
+	for _, value := range []string{"main", "a\nscript: b", "a: b", "a #b", "a, b", "a] b", `a"b\c`, "a\u007fb", "<ä>&"} {
+		gl := render(KindGitLab, value)
+		gh := render(KindGitHub, value)
+		bb := render(KindBitbucket, value)
+		for name, got := range map[string]any{
+			"gitlab-ci aud":                  at(gl, ".quader", "id_tokens", "QUADER_ID_TOKEN", "aud"),
+			"gitlab-ci environment":          at(gl, "provision-terraform", "environment"),
+			"github-actions branch":          at(gh, "on", "push", "branches", 0),
+			"github-actions environment":     at(gh, "jobs", "provision", "environment"),
+			"bitbucket-pipelines audience":   at(bb, "options", "oidc", "audiences", 0),
+			"bitbucket-pipelines branch key": firstKey(at(bb, "pipelines", "branches")),
+		} {
+			if got != value {
+				t.Errorf("%s = %q, want %q", name, got, value)
+			}
+		}
+		if got, want := at(gl, "provision-terraform", "rules", 0, "if"), "$CI_COMMIT_BRANCH == "+strconv.Quote(value); got != want {
+			t.Errorf("gitlab-ci rule = %q, want %q", got, want)
+		}
+		for kind, doc := range map[string]map[string]any{KindGitLab: gl, KindGitHub: gh, KindBitbucket: bb} {
+			plain := render(kind, "main")
+			if got, want := slices.Sorted(maps.Keys(doc)), slices.Sorted(maps.Keys(plain)); !slices.Equal(got, want) {
+				t.Errorf("%s with %q has the keys %q, want %q", kind, value, got, want)
+			}
+		}
+	}
+}
+
+// firstKey is the key of a mapping of one entry, nil for any other.
+func firstKey(v any) any {
+	if m, _ := v.(map[string]any); len(m) == 1 {
+		for k := range m {
+			return k
+		}
+	}
+	return nil
 }

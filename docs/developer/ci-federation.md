@@ -341,7 +341,7 @@ policy's principal list),
 | [mappings_write.go](../../internal/ci/mappings_write.go) | `Create(In)`, `Replace(In)`, `Delete(In)`, `DeleteForIssuerTx`, the revocation, the principal's status; a Maintainer's bound (`tierRef.rights`, `withinOwnRights` on the body, `storedWithinOwnRights` on the mapping a replace or a delete changes) |
 | [mappings_bind.go](../../internal/ci/mappings_bind.go) | the policies and groups of a save, `applyBindings`, the project's repositories |
 | [mappings_evaluate.go](../../internal/ci/mappings_evaluate.go) | `Evaluate`, `EvaluateIn` |
-| [mappings_snippet.go](../../internal/ci/mappings_snippet.go) | `Snippet`, `renderSnippet` |
+| [mappings_snippet.go](../../internal/ci/mappings_snippet.go) | `Snippet`, `renderSnippet`; `yamlString` writes every stored value that stands in the file as YAML (Q-CI-201) |
 | [select.go](../../internal/ci/select.go) | `Select`, `Selection`, `Contribution`, `TraceEntry` (moved out of exchange.go) |
 | [subject/times.go](../../internal/ci/subject/times.go) | `CheckTimes`, step 8 of R-CI-004 for a claim set, called by the dry run |
 | [ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go), [ci_snippets_api.go](../../internal/api/v1/ci_snippets_api.go), [ci_project_api.go](../../internal/api/v1/ci_project_api.go) | the handlers; the condition goes through `claims.ParseCondition`, so the pointers of a violation are the body's |

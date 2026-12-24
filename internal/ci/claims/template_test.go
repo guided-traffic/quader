@@ -214,6 +214,12 @@ func TestR_CI_014_TheAnchorOfARepositoriesTemplate(t *testing.T) {
 		{"{{ x }}-{{ y }}", true},
 		{`{{ "npm" }}`, true},
 		{"npm-internal", true},
+		// The anchor stands within the substitution's own part of <project>/<key>: the slash is none.
+		{"{{ x }}/npm-releases", false},
+		{"web/{{ x }}", false},
+		{"{{ x }}/{{ y }}", false},
+		{"acme-{{ x }}/npm-releases", true},
+		{"web/{{ x }}-releases", true},
 	}
 	for _, c := range cases {
 		t.Run("R-CI-014 "+c.template, func(t *testing.T) {

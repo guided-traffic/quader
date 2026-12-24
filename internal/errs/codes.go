@@ -1626,7 +1626,7 @@ var registry = []CodeInfo{
 	{CodeUnpinnedWrite, Invalid, "Unpinned write", "A write granted through a policy or a group needs a pin on an immutable ID claim; an inline grant with ownership bind_project is the exception on a private issuer."},
 	{CodeEmptyGrant, Invalid, "Empty grant", "A mapping needs at least one policy, group, inline grant, service account or claim group."},
 	{CodeTemplateInvalid, Invalid, "Template invalid", "The template has a syntax error, an unknown filter or source, or a bad argument."},
-	{CodeTemplateUnanchored, Invalid, "Template unanchored", "A template in repositories needs literal text next to every substitution, so a claim value alone cannot select a repository."},
+	{CodeTemplateUnanchored, Invalid, "Template unanchored", "A template in repositories needs literal text next to every substitution, within the same part of project/key, so a claim value alone cannot select a project or a repository."},
 	{CodeUnknownPolicy, Invalid, "Unknown policy", "A mapping names a permission policy that does not exist."},
 	{CodeUnknownGroup, Invalid, "Unknown group", "A mapping names a group that does not exist."},
 	{CodeMappingLimitReached, Invalid, "Mapping limit reached", "The issuer holds ci.mappings.max_per_issuer mappings, or the project's tier holds ci.mappings.max_per_project mappings of the issuer."},

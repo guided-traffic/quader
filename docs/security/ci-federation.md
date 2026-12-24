@@ -163,7 +163,9 @@ hand an anonymous caller more than its author meant:
   whom may read it: a holder of `ci:read`, or a project's Owner for the project's own mappings; anyone else learns that a CI
   mapping of the installation depends on the policy, and nothing of it;
 - `manage` is never grantable, to a CI token or through a group that holds it (`action_not_allowed`);
-- a template that a claim value alone can turn into a repository selector is refused (`template_unanchored`), and a render failure
+- a template that a claim value alone can turn into a repository selector is refused (`template_unanchored`): the literal text beside a
+  substitution must stand in the same part of `<project>/<key>`, so a claim alone names neither
+  ([Q-CI-200](../spec/ci-federation.md#q-ci-200--the-anchor-of-a-repositories-template-is-judged-within-its-part)); a render failure
   at the exchange never falls through to a broader mapping of the tier: a failure of the system tier fails the exchange, a failure of
   a project's tier drops that tier's contribution ([Q-CI-47](../spec/ci-federation.md#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token));
 - a condition is bounded in size (a literal 1,024 characters, a claim name 256, a path 16 members, the whole 64 KiB) and a project's
@@ -258,6 +260,8 @@ A job whose token ended fails at its next package request and is run again; it e
 **The dry run** takes a claim set and never a token; it issues nothing, records no `jti` and writes no event. A project
 administrator's trace shows its tier only. It reads no policy, which the answer says when a `scope` item depends on one
 ([Q-CI-36](../spec/ci-federation.md)). **The snippet** holds the variables of the job and no token, and the revocation as its last step.
+The audience, the branch and the environment it takes from stored data are quoted YAML scalars, so no text of theirs adds a line or a key to
+a pipeline file ([Q-CI-201](../spec/ci-federation.md#q-ci-201--a-ci-snippet-quotes-every-stored-value)).
 
 **Every write** records an event with the record before and after (`ci.mapping.*`, category `identity`, the project in the details);
 `.updated`, `.disabled` and `.deleted` also enter the revocation journal with the mapping's ID, issuer, name, tier, priority and the

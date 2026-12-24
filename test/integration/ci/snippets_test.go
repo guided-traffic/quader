@@ -38,7 +38,7 @@ func TestR_API_035_TheGitLabCISnippetOfAMapping(t *testing.T) {
 
 	npm := snippet("")
 	for _, want := range []string{
-		"id_tokens:", "QUADER_ID_TOKEN:", "aud: " + snippetBase, // the issuer's first allowed audience
+		"id_tokens:", "QUADER_ID_TOKEN:", `aud: "` + snippetBase + `"`, // the issuer's first allowed audience
 		`QUADER_URL: "` + snippetBase + `"`,
 		"printf '%s' \"$QUADER_ID_TOKEN\" | curl -sS --retry 3", "subject_token@-",
 		"grant_type=urn:ietf:params:oauth:grant-type:token-exchange", "subject_token_type=urn:ietf:params:oauth:token-type:id_token",

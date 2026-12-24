@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/ci/claims"
@@ -165,6 +166,10 @@ func renderKind(kind string, in snippetInput) string {
 	return renderSnippet(in)
 }
 
+// yamlString is a stored value, or a text that holds one, as a double-quoted YAML scalar, so that no text of an audience, a branch or an
+// environment is read as YAML (Q-CI-201). Go's quoted form is one: every escape it writes is an escape of YAML too.
+func yamlString(s string) string { return strconv.Quote(s) }
+
 type snippetInput struct {
 	BaseURL  string
 	Audience string
@@ -227,7 +232,7 @@ func renderSnippet(in snippetInput) string {
 	w(".quader:")
 	w("  id_tokens:")
 	w("    QUADER_ID_TOKEN:")
-	w("      aud: %s", in.Audience)
+	w("      aud: %s", yamlString(in.Audience))
 	w("  before_script:")
 	w("    - |")
 	lines(&b, "      ", installTools())
@@ -318,7 +323,7 @@ func provisioningRules(in snippetInput, w func(string, ...any)) {
 		return
 	}
 	w("  rules:")
-	w("    - if: %s   # the choice's pins", strings.Join(cond, " && "))
+	w("    - if: %s   # the choice's pins", yamlString(strings.Join(cond, " && ")))
 }
 
 func jobRules(in snippetInput, w func(string, ...any)) {
@@ -408,7 +413,7 @@ func writeTerraformJob(w func(string, ...any), in snippetInput) {
 	script := terraformScript(in)
 	if in.Provisioning {
 		if env := pinnedEnvironment(in); env != "" {
-			w("  environment: %s   # the choice pins it; the ID token names it", env)
+			w("  environment: %s   # the choice pins it; the ID token names it", yamlString(env))
 		}
 		provisioningRules(in, w)
 		script = provisioningScript(in)

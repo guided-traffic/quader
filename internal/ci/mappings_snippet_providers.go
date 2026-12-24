@@ -222,9 +222,9 @@ func renderGitHubSnippet(in snippetInput) string {
 	}
 	branch := pinnedBranch(in)
 	if branch == "" {
-		branch = "[main]   # example"
+		branch = "[" + yamlString("main") + "]   # example"
 	} else {
-		branch = "[" + branch + "]"
+		branch = "[" + yamlString(branch) + "]"
 	}
 	w("# Quader: CI snippet for %s %q of the CI issuer %q (%s), a GitHub Actions workflow.", in.what(), in.Mapping.Name, in.Issuer, in.Format)
 	w("# It holds no secret. The ID token and the CI token exist only inside the job; the CI token is revoked as its last step.")
@@ -241,7 +241,7 @@ func renderGitHubSnippet(in snippetInput) string {
 	w("  %s:", in.workflow())
 	w("    runs-on: ubuntu-latest")
 	if env := pinnedEnvironment(in); env != "" && in.Provisioning {
-		w("    environment: %s   # the choice pins it; the ID token names it", env)
+		w("    environment: %s   # the choice pins it; the ID token names it", yamlString(env))
 	}
 	if in.Mapping.Match.RequiresTrue(in.Roles.Protection) {
 		w("    if: github.ref_protected   # the mapping requires a protected ref")
@@ -284,9 +284,9 @@ func renderBitbucketSnippet(in snippetInput) string {
 	}
 	branch := pinnedBranch(in)
 	if branch == "" {
-		branch = "main:   # example"
+		branch = yamlString("main") + ":   # example"
 	} else {
-		branch += ":"
+		branch = yamlString(branch) + ":"
 	}
 	image := "node:24-bookworm"
 	switch in.Format {
@@ -300,7 +300,7 @@ func renderBitbucketSnippet(in snippetInput) string {
 	w("options:")
 	w("  oidc:")
 	w("    audiences:")
-	w("      - %s", in.Audience)
+	w("      - %s", yamlString(in.Audience))
 	w("pipelines:")
 	w("  branches:")
 	w("    %s", branch)

@@ -320,7 +320,7 @@ func checkRepositories(list []string, ptr string, in qname.Context, templates ma
 		case t.classLike():
 			return refuse(reason.TemplateInvalid, p, "a template never renders a class selector (@…); write the class without a substitution")
 		case !t.Anchored():
-			return refuse(reason.TemplateUnanchored, p, "a repositories template needs literal text other than * and ? next to every claim substitution, for example {{ … }}-releases, so a claim value alone cannot select a repository")
+			return refuse(reason.TemplateUnanchored, p, "a repositories template needs literal text other than * and ? next to every claim substitution, within the same part of project/key, for example {{ … }}-releases, so a claim value alone cannot select a project or a repository")
 		}
 		if !t.IsLiteral() {
 			// The shape of the rendered selector is checked with a stand-in for every substitution: a
