@@ -113,16 +113,17 @@ number is never less severe than a higher one.
 
 A fixed finding keeps its text; its row below says `Fixed` and its text names the change. A row that says `Partly fixed` names
 in its text what is left and the package that takes it. Fixed on 2026-12-23 and 2026-12-24: the four High (SR-001 to SR-004), 57
-Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010, SR-011, SR-012, SR-013, SR-014, SR-016, SR-017, SR-018, SR-019, SR-020,
-SR-021, SR-022, SR-023, SR-024, SR-025, SR-026, SR-027, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034, SR-035, SR-036,
-SR-037, SR-038, SR-039, SR-040, SR-041, SR-042, SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049, SR-050, SR-051, SR-052,
-SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 71 Low and Info (SR-063, SR-065, SR-066,
-SR-067, SR-068, SR-071, SR-073, SR-074, SR-079, SR-084, SR-089, SR-096, SR-098, SR-109, SR-111, SR-115, SR-119, SR-120, SR-122,
-SR-136, SR-150, SR-151, SR-152, SR-153, SR-154, SR-156, SR-162, SR-164, SR-167, SR-168, SR-170, SR-171, SR-182, SR-186, SR-188,
-SR-194, SR-198, SR-199, SR-201, SR-202, SR-203, SR-204, SR-206, SR-211, SR-212, SR-213, SR-216, SR-217, SR-218, SR-219, SR-220,
-SR-221, SR-237, SR-238, SR-245, SR-246, SR-247, SR-248, SR-250, SR-257, SR-265, SR-271, SR-277, SR-281, SR-304, SR-311, SR-312,
-SR-321, SR-326, SR-328 and SR-329). Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not) and SR-166. The
-plan of the fixes is [plans/security-fixes-plan.md](plans/security-fixes-plan.md).
+Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010, SR-011, SR-012, SR-013, SR-014, SR-016, SR-017, SR-018, SR-019,
+SR-020, SR-021, SR-022, SR-023, SR-024, SR-025, SR-026, SR-027, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034,
+SR-035, SR-036, SR-037, SR-038, SR-039, SR-040, SR-041, SR-042, SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049,
+SR-050, SR-051, SR-052, SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 75 Low and
+Info (SR-063, SR-065, SR-066, SR-067, SR-068, SR-071, SR-073, SR-074, SR-079, SR-083, SR-084, SR-086, SR-089, SR-091, SR-096,
+SR-098, SR-109, SR-111, SR-115, SR-119, SR-120, SR-122, SR-123, SR-136, SR-150, SR-151, SR-152, SR-153, SR-154, SR-156,
+SR-162, SR-164, SR-167, SR-168, SR-170, SR-171, SR-182, SR-186, SR-188, SR-194, SR-198, SR-199, SR-201, SR-202, SR-203,
+SR-204, SR-206, SR-211, SR-212, SR-213, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-237, SR-238, SR-245, SR-246,
+SR-247, SR-248, SR-250, SR-257, SR-265, SR-271, SR-277, SR-281, SR-304, SR-311, SR-312, SR-321, SR-326, SR-328 and SR-329).
+Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not) and SR-166. The plan of the fixes is
+[plans/security-fixes-plan.md](plans/security-fixes-plan.md).
 
 ## Second readings
 
@@ -224,15 +225,15 @@ group files name each.
 | [SR-080](security-review/module-04-management-api-a-to-m.md#sr-080) | Low | Confirmed | The cleanup run report (CSV) is written without formula protection | 4 | `internal/api/v1/cleanup_api.go` |
 | [SR-081](security-review/module-04-management-api-a-to-m.md#sr-081) | Low | Confirmed | Posting or removing an Ansible version's signature skips the package ownership rule | 4 | `internal/api/v1/ansible_signatures.go` |
 | [SR-082](security-review/module-04-management-api-a-to-m.md#sr-082) | Low | Confirmed | One Ansible import task of a virtual repository's deployment target is read without a read decision on the target | 4 | `internal/api/v1/ansible_upload.go` |
-| [SR-083](security-review/module-04-management-api-a-to-m.md#sr-083) | Low | Confirmed | The repository filter of the malware finds tells an existing hidden repository from a missing one | 4 | `internal/api/v1/malware_api.go` |
+| [SR-083](security-review/module-04-management-api-a-to-m.md#sr-083) | Low | Fixed | The repository filter of the malware finds tells an existing hidden repository from a missing one | 4 | `internal/api/v1/malware_api.go` |
 | [SR-084](security-review/module-04-management-api-a-to-m.md#sr-084) | Low | Fixed | The latest-version lookup of a generic repository lists every version folder without a bound | 4 | `internal/api/v1/generic_latest.go` |
 | [SR-085](security-review/module-04-management-api-a-to-m.md#sr-085) | Low | Confirmed | A limit rule's `who` resolves technical tokens and CI projects of other projects for a project Owner | 4 | `internal/api/v1/limits_api.go` |
-| [SR-086](security-review/module-04-management-api-a-to-m.md#sr-086) | Low | Confirmed | The claims of a repository name a reservation's owners and who added them to every reader | 4 | `internal/api/v1/claims_api.go` |
+| [SR-086](security-review/module-04-management-api-a-to-m.md#sr-086) | Low | Fixed | The claims of a repository name a reservation's owners and who added them to every reader | 4 | `internal/api/v1/claims_api.go` |
 | [SR-087](security-review/module-04-management-api-a-to-m.md#sr-087) | Low | Confirmed | A project Owner creates limit rules without a bound on their number, and every limits call loads all of them | 4 | `internal/api/v1/limits_api.go` |
 | [SR-088](security-review/module-04-management-api-a-to-m.md#sr-088) | Low | Confirmed | The rule list of a repository shows an instance-wide cleanup rule whole, with its selectors and totals | 4 | `internal/api/v1/cleanup_api.go` |
 | [SR-089](security-review/module-04-management-api-a-to-m.md#sr-089) | Low | Fixed | The index state wait takes a change number the unit never reaches, so any reader holds a request and polls | 4 | `internal/api/v1/index_state.go` |
 | [SR-090](security-review/module-05-management-api-n-to-z.md#sr-090) | Low | Confirmed | The verify snippet of the client setup writes the package name unquoted into a shell command | 5 | `internal/api/v1/setup_verify.go` |
-| [SR-091](security-review/module-05-management-api-n-to-z.md#sr-091) | Low | Confirmed | Signature list filters tell any signed-in caller whether a repository exists | 5 | `internal/api/v1/signatures_findings.go` |
+| [SR-091](security-review/module-05-management-api-n-to-z.md#sr-091) | Low | Fixed | Signature list filters tell any signed-in caller whether a repository exists | 5 | `internal/api/v1/signatures_findings.go` |
 | [SR-092](security-review/module-05-management-api-n-to-z.md#sr-092) | Low | Confirmed | The place filter of the limit blocks tells a project Owner whether a repository of another project exists | 5 | `internal/api/v1/usage_api.go` |
 | [SR-093](security-review/module-05-management-api-n-to-z.md#sr-093) | Low | Confirmed | A project Owner tells users of the instance from missing ones through the project's usage subject detail | 5 | `internal/api/v1/usage_api.go` |
 | [SR-094](security-review/module-05-management-api-n-to-z.md#sr-094) | Low | Confirmed | Trust anchors, signer blocks, outbound proxies, repository signing keys and support bundles need no recent sign-in | 5 | `internal/api/v1/openapi.yaml` |
@@ -264,7 +265,7 @@ group files name each.
 | [SR-120](security-review/module-08-os-and-infrastructure-formats.md#sr-120) | Low | Fixed | Ansible MANIFEST.json and FILES.json are decoded with case-insensitive, merging member names | 8 | `internal/formats/ansible/collection/archive.go` |
 | [SR-121](security-review/module-08-os-and-infrastructure-formats.md#sr-121) | Low | Confirmed | apk v3 indexes are signed with RSA, and an RPM remote takes SHA-1 as a file's only binding | 8 | `internal/formats/apk/adb/sign.go` |
 | [SR-122](security-review/module-08-os-and-infrastructure-formats.md#sr-122) | Low | Fixed | Zstandard streams of upstream metadata are decoded with the window their frame declares | 8 | `internal/formats/untrusted/zstd.go` |
-| [SR-123](security-review/module-08-os-and-infrastructure-formats.md#sr-123) | Low | Suspicion | A conda remote without a shard index scans its whole classic index for every file it has not stored | 8 | `internal/formats/conda/remote.go` |
+| [SR-123](security-review/module-08-os-and-infrastructure-formats.md#sr-123) | Low | Fixed | A conda remote without a shard index scans its whole classic index for every file it has not stored | 8 | `internal/formats/conda/remote.go` |
 | [SR-124](security-review/module-08-os-and-infrastructure-formats.md#sr-124) | Low | Confirmed | Text of an Ansible upstream or upload reaches PostgreSQL with NUL characters and an unbounded content name | 8 | `internal/formats/ansible/roles.go` |
 | [SR-125](security-review/module-08-os-and-infrastructure-formats.md#sr-125) | Low | Confirmed | Text of an apk package, a conda about file and an RPM's SOURCERPM reaches PostgreSQL unchecked | 8 | `internal/formats/apk/apkfile/pkginfo.go` |
 | [SR-126](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-126) | Low | Confirmed | A `sendCredentials` host pattern may be a bare wildcard, so the credential follows any host an upstream names | 9 | `internal/repository/validate_remote.go` |

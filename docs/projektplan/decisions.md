@@ -5,6 +5,21 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-24 · Microsoft updates (W-42): the result recorded, the build after the security fixes
+
+Given the result of the proof P0 with three options, the owner: "Ergebnis in den Plan, W-42 bleibt geparkt, danach setzen wir es
+um. Bitte alle Testergebnisse sauber dokumentieren", and he ordered a build plan. So the result is recorded in full
+([w42-p0-results.md](plans/w42-p0-results.md)), W-42 stays parked while the security fixes run, and it is built after them by
+[its plan](plans/w42-plan.md). The plan's three questions for him ([its section J](plans/w42-plan.md#j-decisions-for-the-owner))
+are asked one at a time when it leaves parking. This ends the state of 2026-12-02
+([below](#2026-12-02--microsoft-updates-for-isolated-windows-servers-w-42-parked)), in which the build waited for his word.
+
+## 2026-12-24 · The way from a finished package to the push stays as it is
+
+He had ordered proposals for more builders at a time and a shorter way to the push, with their effects explained and nothing
+built. They were worked out from measurements of the last chains and shown to him. The owner: "Wir lassen erstmal alles wie es
+ist." The lander's gate, the lander's steps, the builders' own gates and the cap of four builders stay.
+
 ## 2026-12-23 · The security review: collected first, then the four High
 
 The owner's words of the day, in their order. "Jetzt also erstmal alles Sammeln ohne direkt zu fixen.": the review collects and

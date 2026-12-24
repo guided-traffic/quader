@@ -160,6 +160,12 @@ that exists today and that no other module's scope names (list the directory).
 - **Severity / CWE:** Low / CWE-203
 - **Status:** Confirmed (the three query builders and their declarations read; the 400 and the empty 200 follow
   from the code, no run was made)
+- **Fixed:** 2026-12-24, by the change "filtering the malware finds or the signature lists by a repository no longer tells a
+  hidden repository from one that does not exist" (package SRL-REPOFILTER-1; R-AUTHZ-016, R-API-011, R-SIG-034, R-SIG-073,
+  Q-API-630). The signature findings, the refused downloads and the releases read the filter through the one helper of
+  [SR-083](module-04-management-api-a-to-m.md#sr-083), so a missing name and a hidden one get the same empty page. The
+  integration area `signatures` holds one case over the three lists. The security audit, opened with the address of a deleted
+  repository, shows an empty list instead of an error.
 - **Module:** Management API handlers, files n to z
 - **Location:** `internal/api/v1/signatures_findings.go:77` (`signatureFindingsQuery`),
   `internal/api/v1/signatures_gate_lists.go:78` (`refusalsQuery`),

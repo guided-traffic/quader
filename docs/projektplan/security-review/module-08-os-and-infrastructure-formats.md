@@ -1046,6 +1046,14 @@ RSA 4096 of repokeys/rsa.go), and the kept one alone holds the RPM SHA-1 half; t
   the stored classic index record by record until the file's name or the end; not verified: whether the
   engine's negative entry of a path stops a repeated request before the gate, and the CPU time of one
   scan)
+- **Fixed:** 2026-12-24, by the change "a conda remote whose upstream has no shard index reads that upstream's package list
+  once, not again for every package" (package SRL-CONDACACHE-1; R-CONDA-014, Q-CONDA-85). A replica keeps of each file a stored
+  classic index lists the hash of its name, its `sha256` and its size: at most 250,000 files of one index and 1,000,000 of all
+  of them together, 64 MB. The read is charged to the replica's memory at 160 bytes a record; without room it answers `503
+  server_busy` and keeps nothing. A changed index is read anew, and requests that arrive during the read wait for it. The
+  builder measured `linux-64` of a large public channel, 180,554 records: 1.5 to 1.7 s for a read, at a peak of 31 to 33 MB
+  against 28.9 MB charged. No real conda client was run. What stays is H-5015: an index past the first bound is read for every
+  file, and indexes that together pass the second are read again.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/conda/remote.go:472` (`BeforeArtifact`), line 619 (`fetchFor`), line 758
   (`classicRecord`), line 396 (`classicReader`, up to `StreamBytes` decompressed)

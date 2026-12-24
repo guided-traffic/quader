@@ -9,13 +9,14 @@
 > sixth error shape of the Bastion's own answers); the format contract's version does not change. No question for the owner is open. A
 > package that lands is deleted here in the same commit.
 
-Written by the development agent on 2026-12-19 against `main` at `f5ad9cc8e`, for the owner's order of the same day (the second of three
-new formats, after every other task, at low priority). Marks: **[V]** read in this repository's code or a test's record; **[V-doc]**
-read in the source of pub at the revision the Dart SDK 3.14.4 pins (`eca8f8ada939be70f0be3189db31e421dd0be7fd`, its
-`doc/repository-spec-v2.md` and `lib/src/`), of pub_semver 2.2.0 and yaml 3.1.3 (the versions that revision locks) or of
-`flutter_tools` 3.50.3; **[V-live]** one request to the upstream named, on 2026-12-19; **[V-run]** `dart pub` 3.14.4 in the official image
-`dart:3.14.4` (`linux/arm64`) run on 2026-12-19 against a stand-in repository that logged every request; **[I]** computed or inferred.
-Builder-days and the seconds of tests to come are estimates [I].
+Written by the development agent on 2026-12-19 against `main` at `f5ad9cc8e`, for the owner's order of the same day (the second
+of three new formats, after every other task, at low priority). Marks: **[V]** read in this repository's code or a test's
+record; **[V-doc]** read in the source of pub at the revision the Dart SDK 3.14.4 pins
+(`eca8f8ada939be70f0be3189db31e421dd0be7fd`, its `doc/repository-spec-v2.md` and `lib/src/`), of pub_semver 2.2.1 (corrected on
+2026-12-24, Q-PUB-61) and yaml 3.1.3 (the version that revision locks) or of `flutter_tools` 3.50.3; **[V-live]** one request to
+the upstream named, on 2026-12-19; **[V-run]** `dart pub` 3.14.4 in the official image `dart:3.14.4` (`linux/arm64`) run on
+2026-12-19 against a stand-in repository that logged every request; **[I]** computed or inferred. Builder-days and the seconds
+of tests to come are estimates [I].
 
 ## pub in one flow
 

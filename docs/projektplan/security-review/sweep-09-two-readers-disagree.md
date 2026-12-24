@@ -175,7 +175,7 @@ client behaviour each finding assumes was not run.
 - **Status:** Confirmed for the server path (read: `Rewrite`, `PrepareFill`, `snapshotChecksum`, `parsePrimary`,
   `remoteRow`, the virtual's rule at `virtual_build.go:454`). Not run: that dnf and zypper fetch a package from the
   `xml:base` of its `location` (it is what `createrepo_c --baseurl` writes it for).
-- **Fixed:** by two changes. 2026-12-24, by the change "an RPM repository whose metadata send dnf to another server is refused
+- **Fixed:** by three changes. 2026-12-24, by the change "an RPM repository whose metadata send dnf to another server is refused
   instead of passed on" (package SRF-RPMBASE-1; R-RPM-015, R-RPM-016, R-RPM-019, Q-RPM-212, Q-RPM-213). A `repomd.xml` or a
   metadata file whose location has an `xml:base`, or is an address, is refused with 502 `upstream_error` and not stored; the
   stored snapshot stays served. The builder ran dnf 4.20.0, dnf5 and zypper 1.14.102 against a bare repository. Rocky,
@@ -185,8 +185,13 @@ client behaviour each finding assumes was not run.
   every other, and one that sends dnf to another server is refused" (package SRF-RPMZCK-1; R-RPM-016, R-RPM-019, Q-RPM-214,
   Q-RPM-215; H-4987 closed). A bounded reader takes what `createrepo_c` and `zck` write by default and refuses the rest of the
   format; metadata compressed as `.lzma` are refused too. The builder read the lists of Fedora 43, its updates and Rawhide once:
-  each decompresses to the `open-checksum` of its `repomd.xml`, and none is refused. Not run: dnf5 and zypper through Quader
-  itself. What stays is H-5002: nothing compares `primary` with `primary_zck`; SRF-RPMZCKSAME-1 takes it.
+  each decompresses to the `open-checksum` of its `repomd.xml`, and none is refused. 2026-12-24, for the two forms against each
+  other, by the change "an RPM repository whose zchunk package list is another list than its plain one is no longer passed on
+  unnoticed" (package SRF-RPMZCKSAME-1; R-RPM-015, R-RPM-016, Q-RPM-216). Where a root names both forms of `primary`, the text
+  of each is held at its fill to one checksum the root states; the form that is another text is 502 with the reason and not
+  stored. The builder ran dnf5 5.4.6 through a remote of Fedora 45 and its updates, and 20 of 20 files of ten Fedora roots pass.
+  What stays is H-5002: a form stored while no snapshot held it is served as stored. The SQLite form of the lists is passed on
+  unread (SRF-RPMPRIMARYDB-1 writes that down).
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/rpm/remote.go:176` (`Rewrite`: unchanged), `remote.go:116` (`PrepareFill`: the

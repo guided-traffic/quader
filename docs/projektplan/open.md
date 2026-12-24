@@ -13,30 +13,33 @@ SR-002 as signed backups (Ed25519 and ML-DSA-65, both required; the key in the b
 fills (`backup.signing.existingSecret`, made with `quader backup keygen`), and a backup no trusted key signed is refused from
 then on.
 
-**The owner's installation** runs v0.398.4 (chain 11; read on 2026-12-24 at 07:27). **To check on it, on his word:** whether
-`user_identity` holds a row of the local administrator (SR-001's builder: a hit would mean the flaw was used or tried; the new
-trigger refuses new rows only). It needs a query in his database, so it is named to him first.
+**The owner's installation** runs v0.399.0 (chain 13; read on 2026-12-24 at 11:27); the CI run of chain 13 ended green. **To
+check on it, on his word:** whether `user_identity` holds a row of the local administrator (SR-001's builder: a hit would
+mean the flaw was used or tried; the new trigger refuses new rows only). It needs a query in his database, so it is named to
+him first.
 
 **Planned on 2026-12-23** (the owner: "Lass uns gleich die nächsten Finding-fixes planen"):
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49 packages (about 52
-builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds. Its queue
-runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at effort
-high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); sixty-nine packages
-have landed, all 49 of the Medium findings among them, and four are in work (SRF-REFETCH-1, SRF-NPMDOT-1, SRF-GEMPLATFORM-1,
-SRL-CONDACACHE-1). Their options are decided before a builder starts, by his word of the same day ("Versuche die richtige Option
-für unsere Software selbstständig zu finden, wenn es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on
-the model he named for deciding, built by one on the model he named for building ([the
-decisions](plans/security-fixes-plan.md#the-decisions)); no question of the Medium findings waits for him. **The 154 Low
-findings no package took** were assessed by one agent and decided by a second on 2026-12-23, by his word of that day: 137 are
-fixed, in 92 packages of [the plan](plans/security-fixes-plan.md#the-low-findings), built as slots come free, eleven of them
-landed; 11 are documented, 5 ride with a package of the first queue (four of them landed) and 1 falls (SR-241). No question of
-them is open; his answers of 2026-12-23: SR-226 "Option b" (SRL-ORIGIN-1, SRL-ORIGIN-2), SR-145 "Option A passt für mich"
-(SRL-SIGNKEY-1), SR-186 "7 Tage für Go-Module und GitHub Actions", "Ja, 7 Tage auch für Go-Version und versions.env Pins" and
-"Option A" for the pins without a release date (SRL-RENOVATE-1, landed); he released SRL-PROJECTREAD-1's screens with "Vorschau
-Projektnamen freigeben" and SRF-COPY-1's dialog with "Vorschau Kopieren-Dialog freigeben", and on 2026-12-24, with "Vorschauen
-ICON-3, KEEP-1 und EROFS-2 freigeben", the icons of projects and repositories, SRF-KEEP-1's key fields and SRF-EROFS-2's label.
-npm's publisher is still shown after SRL-ORIGIN-1 until SRL-ORIGIN-2 lands, whose frame is written then.
-Then, in order:
+builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds. Its
+queue runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder
+at effort high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); eighty
+packages have landed, all 49 of the Medium findings among them. **SRF-GEMPLATFORM-1 is built and waits for his look**: its
+preview shows how the files of a gem are named. SRF-TFSYMLINK-1 is built and lands with chain 15; in work are
+SRF-RPMPRIMARYDB-1, SRF-GEMREFUSED-1 and SRL-BASTIONBODY-1; SRF-PUBWALK-1 is decided and waits for a slot. Their options are
+decided before a builder starts, by his word of the same day ("Versuche die richtige Option für unsere Software selbstständig
+zu finden, wenn es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on the model he named for
+deciding, built by one on the model he named for building ([the decisions](plans/security-fixes-plan.md#the-decisions)); no
+question of the Medium findings waits for him. **The 154 Low findings no package took** were assessed by one agent and
+decided by a second on 2026-12-23, by his word of that day: 137 are fixed, in 92 packages of [the
+plan](plans/security-fixes-plan.md#the-low-findings), built as slots come free, fourteen of them landed; 11 are documented, 5
+ride with a package of the first queue (four of them landed) and 1 falls (SR-241). No question of them is open; his answers
+of 2026-12-23: SR-226 "Option b" (SRL-ORIGIN-1, SRL-ORIGIN-2), SR-145 "Option A passt für mich" (SRL-SIGNKEY-1), SR-186 "7
+Tage für Go-Module und GitHub Actions", "Ja, 7 Tage auch für Go-Version und versions.env Pins" and "Option A" for the pins
+without a release date (SRL-RENOVATE-1, landed); he released SRL-PROJECTREAD-1's screens with "Vorschau Projektnamen
+freigeben" and SRF-COPY-1's dialog with "Vorschau Kopieren-Dialog freigeben", and on 2026-12-24, with "Vorschauen ICON-3,
+KEEP-1 und EROFS-2 freigeben", the icons of projects and repositories, SRF-KEEP-1's key fields and SRF-EROFS-2's label, and
+with "Vorschau REPOFILTER-1 freigeben" the empty list of SRL-REPOFILTER-1. npm's publisher is still shown after SRL-ORIGIN-1
+until SRL-ORIGIN-2 lands, whose frame is written then. Then, in order:
 
 - **KEY-LIST** (the owner, 2026-12-23: "KEY-LIST soll in der nächsten Session umgesetzt werden"): a backup asks only for the keys it needs.
   Read in the code on 2026-12-23:
@@ -60,17 +63,18 @@ Then, in order:
   backup ends that for every later restore. The owner knows.
 - Then the other follow-ups of item 7.
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** the next are Q-ARCH from 1602 (1591, 1592, 1595 and 1601 are free below it), H from 5020 (4999, 5004,
-  5006, 5008, 5009 and 5011 are free below it), Q-HA from 592, Q-BAK from 155, Q-NUGET from 266, Q-OLL from 85, Q-UI from 2626,
-  Q-STOR from 867, Q-REPO from 744, Q-TF from 121, Q-VULN from 403, Q-AUTH from 705, Q-BAS from 599, Q-NPM from 143 (140 is free
-  below it), Q-ANS from 181 (180 is free below it), Q-DEB from 308 (304 to 307 are free below it), Q-OCI from 371, Q-RPM from
-  217 (211 is free below it), Q-APK from 86 (85 is free below it), Q-GEMS from 65, Q-CONAN from 81, Q-CONDA from 87 (78 is free
-  below it), Q-PUB from 63, Q-GENERIC from 53, Q-CRAN from 124, Q-HF from 190, Q-API from 630 (629 is free below it), Q-AUTHZ
-  from 474 (471 is free below it), ADR from 920, migrations from 00354 (the next to land takes it). What the security fixes left
-  unused below those stands in [security-fixes-plan.md](plans/security-fixes-plan.md#in-work). Unused from before: Q-ARCH-1520,
-  1521, 1525, 1527, 1538, 1540, 1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703,
-  H-4706, H-4707, H-4712, H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748,
-  H-4752, Q-OCI-363, Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
+- **Free identifiers:** the next are Q-ARCH from 1602 (1591, 1592 and 1595 are free below it), H from 5026 (4999, 5003, 5004,
+  5006, 5008, 5009, 5011, 5014 and 5017 are free below it), Q-HA from 592, Q-BAK from 155, Q-NUGET from 266, Q-OLL from 85,
+  Q-UI from 2626, Q-STOR from 867, Q-REPO from 746, Q-TF from 123, Q-VULN from 403, Q-AUTH from 705, Q-BAS from 599, Q-NPM
+  from 143 (140 is free below it), Q-ANS from 181 (180 is free below it), Q-DEB from 308 (304 to 307 are free below it),
+  Q-OCI from 371, Q-RPM from 218 (211 is free below it), Q-APK from 86 (85 is free below it), Q-GEMS from 68, Q-CONAN from
+  81, Q-CONDA from 88 (78 is free below it), Q-PUB from 63 (62 is free below it), Q-HELM from 47, Q-GENERIC from 53, Q-CRAN
+  from 124, Q-HF from 190, Q-API from 631, Q-AUTHZ from 474 (471 is free below it), ADR from 920, migrations from 00354 (the
+  next to land takes it). What the security fixes left unused below those stands in
+  [security-fixes-plan.md](plans/security-fixes-plan.md#in-work). Unused from before: Q-ARCH-1520, 1521, 1525, 1527, 1538,
+  1540, 1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707,
+  H-4712, H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748, H-4752,
+  Q-OCI-363, Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -2663,13 +2667,6 @@ Open since 2026-12-23:
   about a week, until the dated half follows ([releasing.md](../developer/releasing.md#renovate)).
 - **The Info findings no package of [the plan](plans/security-fixes-plan.md) takes:** he has said nothing yet.
 
-Open since 2026-12-24:
-
-- **Whether W-42 leaves parking after its proof P0** (Microsoft updates for isolated Windows Servers; [the
-  result](plans/w42-plan.md#p0-the-result-2026-12-24)). The development agent's reading: the two answers that mattered, D.1
-  (scan, download, install) and D.2 (content over HTTPS), carry design 2; the late first byte and the malware gate are design
-  work before a build. Without his word it stays parked.
-
 For his information, nothing to decide:
 
 - **SRF-CLAIM-1:** a local repository that neither claims a name itself, nor shares a virtual repository with the one that does,
@@ -2693,10 +2690,12 @@ For his information, nothing to decide:
   through a remote nor published, in any of its 15 majors; now it can. Ansible roles through a remote follow with chain 13.
 - **For the release notes of chain 12:** (SRF-CONDAZSTD-1) packages written by older conda build tools, a large part of
   Anaconda's main channel, can be cached, uploaded and scanned; the builder read 174 of 175 old packages and ran no install of
-  one through a running Quader. (SRF-CONDARELATIONS-1) A conda channel served by Quader no longer tells a client to read another
-  repository as well; whoever used a channel that builds on another names both, or uses a virtual repository. (SRF-TARLINK-1) An
-  archive that would write a file through one of its own links is refused at the upload in every format, and by a remote of pub,
-  Conda, Hex, Ansible and Conan; none of about 3,050 real packages is.
+  one through a running Quader. That says nothing of how many stay refused: about 2,750 files of 39 names on the presets'
+  channels are, for the size of their `info/` (counted on `linux-64` and `noarch`), and SRF-CONDAINFO-1 reads them since chain 14.
+  (SRF-CONDARELATIONS-1) A conda channel served by Quader no longer tells a client to read another repository as well; whoever
+  used a channel that builds on another names both, or uses a virtual repository. (SRF-TARLINK-1) An archive that would write a
+  file through one of its own links is refused at the upload in every format, and by a remote of pub, Conda, Hex, Ansible and
+  Conan; none of about 3,050 real packages is.
 - **For the release notes of chain 13:** (SRF-RPMZCK-1) the package lists Fedora serves in the zchunk format are examined like
   every other; RPM metadata compressed as `.lzma` are refused, and no repository of the presets has any. (SRF-PUBVERSION-1) Old
   pub packages whose pubspec writes the version with a leading zero can be fetched through a remote. (SRL-SLOWREADS-1) Two reads
@@ -2708,20 +2707,46 @@ For his information, nothing to decide:
   the hosts they reach change, and a well-known repository's stored password is not sent to a new address. (SRF-EROFS-2) An
   image whose layers the vulnerability scan cannot read as a container runtime would is held as unreadable instead of passing
   with no finding.
+- **For the release notes of chain 14:** after a restore, a Debian, RPM or Alpine index that names a deleted package is no
+  longer served in the moment its rebuild finishes. (SRL-CONDACACHE-1) A conda remote of a channel without a shard index,
+  Anaconda's among them, reads the channel's package list once and not again for every package. (SRF-REFETCH-1) A file Quader
+  refuses is no longer downloaded from the upstream again at every attempt of a client, and it is listed as a failed download.
+  (SRF-NPMDOT-1) npm packages that name a file with `./` inside, hold a file twice alike or were packed by `git archive` can be
+  published, the current `@rollup` plugins, `busboy` and `ssh2` among them. (SRF-REALPKG-1) Older pub and npm
+  packages whose archive ends in zeros can be published and show their README from a remote; charts whose dependency is packed
+  twice, such as rook-ceph, openebs and elastic-agent, can be uploaded. (SRF-PUBLOCALVERSION-1) A Dart package published with a
+  version such as 2026.01.05 is listed as 2026.1.5, as pub.dev lists it, and gets its advisories. (SRF-RPMZCKSAME-1) An RPM
+  repository whose zchunk package list is another list than its plain one is no longer passed on unnoticed; Fedora's pass.
+  (SRL-CLAIMOWNERS-1) For whom a name prefix is reserved, and who set it, is shown only to those who manage the repository or
+  read its configuration. (SRF-CONDAINFO-1) Conda packages with a large test suite in `info/`, builds of transformers, biopython
+  and pytorch 2.8 to 2.12 among them, can be cached and uploaded; conda 4.11.0 and 4.12.0 stay refused. (SRL-REPOFILTER-1) The
+  lists of malware finds, signature findings, refused downloads and releases answer a repository that does not exist like one
+  the caller cannot see, with an empty list.
+- **Chain 12's CI run was red in one integration shard**, for two reasons that chain 12 did not bring; both are fixed with chain
+  14. One was a defect of the product: a package index that names a deleted package could be served in the instant its rebuild
+  after a restore finished (Debian, RPM and Alpine); it answers 503 now. The other was a defect of a test, which counted an
+  audit event of its own refused requests.
+- **The unit tests were red on `main` from 2026-12-24, 10:00 UTC**, for a test of conda that depended on the day it ran: it set
+  its own clock to 2026-12-17, and the seven days a replaced file stays served had passed by the real one. Nothing in the product
+  was wrong; fixed in this chain, 14. SRF-TESTCLOCK-1 looks at the tests its builder did not run.
+- **A client that asks a remote for a part of a file not stored yet waits for the whole download.** Seen with dnf5: a package
+  list of 36 MB from an upstream that took 92 s ended its first three attempts after 30 s each; the fourth was served. A slower
+  upstream can cost a host its first `makecache`. The queue holds it (SRF-RANGEWAIT-1).
+- **SRF-GEMREFUSED-1, once it lands:** a RubyGems remote that already holds one of the gems it teaches Quader to read (current
+  releases of csv, date, racc, strscan and webrick among them) shows it without a version until its cached file is removed: his
+  act on his installation, or his word for it.
 - **SRF-EROFS-2 holds one kind of artifact that passed before:** one pushed under an image's configuration type with a
   configuration that names no layers (by knowledge, not checked: how a policy bundle is pushed with ORAS). Where a repository
   blocks images without data it is no longer pulled; pushed with the empty configuration type it is no image and passes.
 - **Not checked of the icons of projects and repositories:** Firefox and WebKit, and the weight of a list full of photo icons
   (about 105 KB each by estimate).
-- **To examine: `info.virtual_package_detectors` of a conda channel's index**, which a remote passes on as it came. The answer
-  decides whether Quader writes an index's `info` from a list of known members (SRF-CONDADETECT-1).
-- **Fourteen finds of the builders got a decision of their own** (2026-12-24): real packages Quader refuses (Ansible, Conda,
-  pub, Helm, npm, RubyGems), what an archive's links and header blocks may say, a conda channel that names another repository,
-  an RPM list in two forms, and what a remote does with a file it refused. Seven have landed (SRF-ANSBOUNDS-1, SRF-TARLINK-1,
-  SRF-CONDAZSTD-1, SRF-CONDARELATIONS-1, SRF-PUBVERSION-1, SRF-TARGLOBAL-1, SRF-TARLOCAL-1), three are in work (SRF-REFETCH-1,
-  SRF-NPMDOT-1, SRF-GEMPLATFORM-1), four are decided and queued (SRF-PUBLOCALVERSION-1, SRF-REALPKG-1, SRF-RPMZCKSAME-1,
-  SRF-PUBWALK-1) ([the plan](plans/security-fixes-plan.md#follow-ups-the-builders-reported)). No decision among them is his;
-  SRF-GEMPLATFORM-1 changes what two lines of the UI show and comes to him as a preview before it lands.
+- **Twenty packages from finds of the builders got a decision of their own** (2026-12-24): real packages Quader refuses
+  (Ansible, Conda, pub, Helm, npm, RubyGems, Terraform), what an archive's links and header blocks may say, what Quader
+  passes on unread (npm tarballs, RPM's SQLite lists, a conda channel's detectors), an RPM list in two forms, and what a
+  remote does with a file it refused. Fifteen have landed, SRF-REFETCH-1, SRF-NPMDOT-1, SRF-REALPKG-1, SRF-NPMREMOTELINK-1,
+  SRF-PUBLOCALVERSION-1, SRF-RPMZCKSAME-1, SRF-CONDAINFO-1 and SRF-CONDADETECT-1 the last; two are built, two in work, one is
+  decided and queued ([the plan](plans/security-fixes-plan.md#follow-ups-the-builders-reported)). No decision among them is
+  his; SRF-GEMPLATFORM-1 changes what the UI shows of a gem's files and lies with him as a preview.
 
 Acts only he can do:
 
@@ -2762,10 +2787,13 @@ Acts only he can do:
   [H-850](../spec/formats/ansible.md#h-850--each-replica-exchanges-the-refresh-token-for-itself)).
 - **His cluster**: a second store connection and a measurement against his provider's bucket come later ("Machen wir ggf.
   später.", 2026-11-22: one run of `quader admin storage check`).
-- **Microsoft updates, W-42** ([plans/w42-plan.md](plans/w42-plan.md),
-  [decisions.md](decisions.md#2026-12-02--microsoft-updates-for-isolated-windows-servers-w-42-parked)): the build stays parked
-  until his word, which is asked for above. Its proof P0 ran in the night of 2026-12-23 on his own hardware; what it made there
-  was removed, three small statistics files apart, which were named to him.
+- **Microsoft updates, W-42** ([plans/w42-plan.md](plans/w42-plan.md), [the record of its proof](plans/w42-p0-results.md)): he
+  decided on 2026-12-24 that the result goes into the plan, that W-42 stays parked until the security fixes are through and is
+  then built by the plan, and that every test result is documented
+  ([decisions.md](decisions.md#2026-12-24--microsoft-updates-w-42-the-result-recorded-the-build-after-the-security-fixes)). The
+  plan's three questions for him ([its section J](plans/w42-plan.md#j-decisions-for-the-owner)) are asked one at a time when
+  W-42 leaves parking. What the proof made on his own hardware was removed, three small statistics files apart, which were named
+  to him.
 - **Later, by his word**: the upload limit figures
   ([Q-LIM-27](../spec/usage-and-limits.md#q-lim-27--uploads-stay-under-package_write-in-enforce-until-the-upload-figures-exist));
   the logo requests to npm, Inc. and Red Hat ([decisions.md](decisions.md#2026-11-20--format-logos)); vulnerability checks for

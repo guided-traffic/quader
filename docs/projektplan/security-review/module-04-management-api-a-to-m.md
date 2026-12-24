@@ -176,6 +176,12 @@ characters.
 - **Severity / CWE:** Low / CWE-203
 - **Status:** Confirmed (declaration `authenticated`; `malwareFindsQuery` read whole; the lookup runs before
   any decision)
+- **Fixed:** 2026-12-24, by the change "filtering the malware finds or the signature lists by a repository no longer tells a
+  hidden repository from one that does not exist" (package SRL-REPOFILTER-1; R-AUTHZ-016, R-API-011, R-MAL-022, Q-API-630). A
+  name no repository has becomes an ID that matches nothing and the list runs as for a hidden one: both answer 200 with no
+  items. A text that is no `<project>/<key>` stays refused. The integration area `malware` holds one case. The time of the
+  first request for a name is not promised to be equal (Q-AUTHZ-152). Read by the builder and not run: a repository the
+  caller reads only in part (SRF-FINDPLACE-1).
 - **Module:** Management API handlers, files a to m
 - **Location:** `internal/api/v1/malware_api.go:350` (`malwareFindsQuery`, the `repository` filter)
 - **Description:** `GET /api/v1/malware/finds` is open to every signed-in caller and filters its rows by
@@ -282,6 +288,12 @@ characters.
 - **Status:** Confirmed (declaration `action: read`, handler, `Service.Claims`, `toClaims` and
   `reservationRep` read: no narrowing by the caller). Not verified: whether the UI shows the owners to an
   anonymous reader; the API answers them in any case.
+- **Fixed:** 2026-12-24, by the change "for whom a name prefix is reserved, and who set it, is shown only to those who manage
+  the repository or read its configuration" (package SRL-CLAIMOWNERS-1; R-REPO-023, R-UI-087, Q-API-629). Every other reader
+  gets `owners: null`, which says that they are not shown, and an ETag of its own that no write takes (`412`); the pattern, the
+  source, the scope and the time stay. The section **Names** of the web is read-only then. The builder's HTTP test uses a
+  stand-in for the rights engine, and the integration area `repository` holds one case with the real one. A manager whose rights
+  cannot be read at that moment sees the section read-only without a reason (SRF-NAMESWHY-1).
 - **Module:** Management API handlers, files a to m
 - **Location:** `internal/api/v1/claims_api.go:99` (`GetRepositoryClaims`), `:57` (`reservationRep`:
   `Owner`, `Display`, `AddedBy`); `internal/repository/claims.go:382` (`Service.Claims`),

@@ -37,7 +37,7 @@ the final name is:
   - The rule afterwards: the stored classic index of a subdir is walked once per version of it and replica, whatever number of package files is asked for.
   1. A cache on the Format beside `indexCache`, keyed by repository, subdir and the digest of the stored classic document (the `.zst`, else the plain one): for each file the index lists, by name and section, whether its record has a sha256 of 64 hex digits, the sha256 and the size, exactly what `classicFacts` gives today. The first record of a name wins, as the scan returns the first today.
   2. `classicRecord` asks the cache; on a miss one walk to the end of the document fills it. Calls for the same key that arrive during the walk wait for it and do not start their own; a walk whose caller went away does not fail the others (one of them walks).
-  3. Bound: 250,000 files over all cached indexes, the least recently used index dropped first, about 60 bytes a file kept as fixed-size values (a 16-byte hash of the name, the sha256, the size). An index that lists more than the bound is remembered by its key as too large and scanned per request as today. Decision: no lock around those scans, because it would let one caller's invented names hold up every other install; the rest is a documented gap.
+  3. Bounds, decided again on 2026-12-24 after a measurement: 250,000 files of one index and 1,000,000 of all kept indexes of a replica, 64 MB at most, the least recently used index dropped first, 64 bytes a file kept as fixed-size values (a 16-byte hash of the name, the sha256, the size). The read is charged to the replica's memory at 160 bytes a record; a refused charge is `503 server_busy` and keeps nothing. An index that lists more than the bound is remembered by its key as too large and scanned per request as today. Decision: no lock around those scans, because it would let one caller's invented names hold up every other install; the rest is a documented gap.
   4. A file the index does not list still announces no digest and is stored unverified (Q-CONDA-10): the answer of the cache is the answer of the scan.
   5. A changed document has a new digest and so a new key: nothing is ever stale, no time to live, no setting.
 - **Where:** internal/formats/conda/remote.go (`classicRecord`, `fetchFor`, the cache beside `indexCache`), the Format's fields in internal/formats/conda/format.go
@@ -60,7 +60,7 @@ the final name is:
   **Chosen:** Package SRL-CONDA-1, option A without the lock for oversized indexes. A cache beside `indexCache`, keyed like it
   (repository, subdir, digest of the stored classic document): for each file the index lists, whether it has a sha256, the
   sha256 and the size. One walk to the end fills it; calls for the same key that arrive during the walk wait for that walk. It
-  holds at most 250,000 files over all its indexes; an index with more files is remembered as too large and scanned per request
+  holds at most 250,000 files of one index and 1,000,000 of all its indexes (one bound of 250,000 let the two platforms of one large channel drop each other); an index with more files is remembered as too large and scanned per request
   as today, written down as a gap.
 
   **Why:** It removes the repeated work instead of queueing it: a caller can no longer buy a full decompression and walk with

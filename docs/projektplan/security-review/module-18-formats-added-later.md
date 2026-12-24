@@ -483,8 +483,9 @@ asymmetric use).
   whose own name does not read back is refused: 422 `rubygems_invalid_name` at an upload, 502 at a remote's fill. Measured by
   the builder on rubygems.org's `versions` of 2026-12-24: 1,893,232 files, each valid one reads back; 10,845 files of 295 gems
   have two readings, and the old rule read all of them wrongly. What stays: H-4973, a gem whose name ends in a version and a
-  platform is neither stored nor proxied, and H-4974, 1,956 files with an old spelling of their platform cannot be fetched
-  through a remote (so before the fix too).
+  platform is neither stored nor proxied, and H-4974, 1,956 files that a remote cannot fetch (so before the fix too): some spell
+  their platform the old way, and 489 are named by their content address, as current gems are. SRF-GEMPLATFORM-1, built
+  and not landed, takes it.
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/rubygems/names/names.go:83` (`ParseFull`), `internal/formats/rubygems/routes.go:83`
   (`matchFull`, `fs[0]` at `:93`), `:202` (`Classify`, `fs[0]` at `:207`, `:211`, `:215`),
