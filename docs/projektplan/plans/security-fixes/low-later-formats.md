@@ -47,7 +47,7 @@ the final name is:
 - **Gate:** conanlocal, conanremote, conanvirtual
 - **Docs:** docs/spec/formats/conan.md: R-CONAN-003 (one clause: a set costs the same whatever its length) and the status line of R-CONAN-027 (the fuzz target); docs/developer/conan.md (the rows of recipe and of refs/pattern.go, where they describe the lexer and the matcher).
 - **Depends on / collides with, by its decider:** None. SRF-CONANLINK-1 (conan/archive/archive.go, untrusted/tar.go) and SRF-LISTS-1 (conan/mirror.go) change other files of the format. SR-207 of another group lies in conan/search.go and query.go, which this package does not touch.
-- **What a user or administrator notices:** A conanfile.py with a line of only indentation and a backslash in its class uploads and is proxied with its facts instead of answering 500. A search answers exactly as before.
+- **What a user or administrator notices:** A conanfile.py with a line of only indentation and a backslash in its class uploads and is proxied with its facts instead of answering 500. A search answers exactly as before, but for a pattern such as `[b-a!-z]`, which failed with a 500 and is read now (as built).
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-196** (holds as reported): Conan recipe reader panics on a class-body line that holds no token

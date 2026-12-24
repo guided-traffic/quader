@@ -135,7 +135,7 @@ the final name is:
 - **Gate:** Integration areas search, conventions.
 - **Docs:** docs/spec/api-and-ui.md R-API-028 (the row of pathGlob: at most 1024 bytes and 32 wildcards), docs/security/search.md (the expression's bound and the measured number), docs/manual where the file search's glob is described.
 - **Depends on / collides with, by its decider:** None. api/openapi.yaml is touched by several packages in separate places; the later landing rebases.
-- **What a user or administrator notices:** A glob with more than 32 '*' answers 400 naming the bound.
+- **What a user or administrator notices:** A glob with more than 32 '*' answers 422 naming the bound, as every refused parameter of this search does (as built).
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-181** (holds differently): A file search glob may hold hundreds of wildcards, and its expression is matched against every file the caller reads

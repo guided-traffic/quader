@@ -404,6 +404,14 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
 - **Severity / CWE:** Low / CWE-770
 - **Status:** Suspicion (the reads and the bounds are in the code; the peak was not measured, and how large
   an analysis a crafted image yields from Trivy or Syft was not tried)
+- **Fixed:** 2026-12-24, by the change "an image with an enormous package list can no longer exhaust the memory of the worker
+  that receives its analysis" (package SRL-ANALYSIS-1; R-VULN-041, R-VULN-043, Q-VULN-403, Q-VULN-404). The worker keeps the
+  scanner's gzip as it arrives, at most 64 MiB, and checks the document as a stream; one token may have at most 4 MiB. The
+  builder measured the heap of one answer, one run each: 900,000 packages of 215 MiB decoded took 788 MiB before and 59 MiB now,
+  still accepted; one string of 200 MiB 793 and 13 MiB, refused. The analyses of two real large images stay far below every
+  bound. Against the plan: the bound of a token covers white space and the member names on the path to a value too, and a call
+  holds up to three times 64 MiB for a moment, not twice, since the database driver copies the gzip at the write (read, not
+  measured). Not verified: the memory of a whole worker pod, and how large an analysis an image can be made to yield.
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/vuln/imagescan/client.go:258-290` (`readAnalysis`, `io.ReadAll` of up to 256 MiB),
   `internal/vuln/imagescan/service.go:500-600` (`analyse`: `CheckAnalysis`, `gzipBytes`),

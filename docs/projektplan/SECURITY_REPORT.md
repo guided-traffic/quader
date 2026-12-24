@@ -113,16 +113,16 @@ number is never less severe than a higher one.
 
 A fixed finding keeps its text; its row below says `Fixed` and its text names the change. A row that says `Partly fixed` names
 in its text what is left and the package that takes it. Fixed on 2026-12-23 and 2026-12-24: the four High (SR-001 to SR-004), 57
-Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010, SR-011, SR-012, SR-013, SR-014, SR-016, SR-017, SR-018, SR-019,
-SR-020, SR-021, SR-022, SR-023, SR-024, SR-025, SR-026, SR-027, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034,
-SR-035, SR-036, SR-037, SR-038, SR-039, SR-040, SR-041, SR-042, SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049,
-SR-050, SR-051, SR-052, SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 75 Low and
-Info (SR-063, SR-065, SR-066, SR-067, SR-068, SR-071, SR-073, SR-074, SR-079, SR-083, SR-084, SR-086, SR-089, SR-091, SR-096,
-SR-098, SR-109, SR-111, SR-115, SR-119, SR-120, SR-122, SR-123, SR-136, SR-150, SR-151, SR-152, SR-153, SR-154, SR-156,
-SR-162, SR-164, SR-167, SR-168, SR-170, SR-171, SR-182, SR-186, SR-188, SR-194, SR-198, SR-199, SR-201, SR-202, SR-203,
-SR-204, SR-206, SR-211, SR-212, SR-213, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-237, SR-238, SR-245, SR-246,
-SR-247, SR-248, SR-250, SR-257, SR-265, SR-271, SR-277, SR-281, SR-304, SR-311, SR-312, SR-321, SR-326, SR-328 and SR-329).
-Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not) and SR-166. The plan of the fixes is
+Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010, SR-011, SR-012, SR-013, SR-014, SR-016, SR-017, SR-018, SR-019, SR-020,
+SR-021, SR-022, SR-023, SR-024, SR-025, SR-026, SR-027, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034, SR-035, SR-036,
+SR-037, SR-038, SR-039, SR-040, SR-041, SR-042, SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049, SR-050, SR-051, SR-052,
+SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 83 Low and Info (SR-063, SR-065, SR-066,
+SR-067, SR-068, SR-071, SR-073, SR-074, SR-079, SR-083, SR-084, SR-086, SR-089, SR-091, SR-096, SR-098, SR-109, SR-111, SR-115,
+SR-119, SR-120, SR-122, SR-123, SR-136, SR-139, SR-150, SR-151, SR-152, SR-153, SR-154, SR-155, SR-156, SR-162, SR-164, SR-167,
+SR-168, SR-169, SR-170, SR-171, SR-181, SR-182, SR-186, SR-188, SR-194, SR-196, SR-197, SR-198, SR-199, SR-201, SR-202, SR-203,
+SR-204, SR-206, SR-210, SR-211, SR-212, SR-213, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-231, SR-237, SR-238, SR-245,
+SR-246, SR-247, SR-248, SR-250, SR-257, SR-265, SR-271, SR-277, SR-281, SR-304, SR-311, SR-312, SR-321, SR-326, SR-328 and
+SR-329). Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not) and SR-166. The plan of the fixes is
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md).
 
 ## Second readings
@@ -281,7 +281,7 @@ group files name each.
 | [SR-136](security-review/module-10-stored-content-and-file-serving.md#sr-136) | Low | Fixed | A copy's messages name source files the caller may not read | 10 | `internal/files/copy.go` |
 | [SR-137](security-review/module-10-stored-content-and-file-serving.md#sr-137) | Low | Confirmed | The multipart uploads of Ansible and Helm have no bound over the whole body | 10 | `internal/formats/ansible/publish.go` |
 | [SR-138](security-review/module-10-stored-content-and-file-serving.md#sr-138) | Low | Confirmed | The STS endpoint of a storage connection is accepted over plain http | 10 | `internal/config/storage_connections.go` |
-| [SR-139](security-review/module-10-stored-content-and-file-serving.md#sr-139) | Low | Confirmed | The package suggestions name a package that a request's examination withholds | 10 | `internal/packages/view/suggest.go` |
+| [SR-139](security-review/module-10-stored-content-and-file-serving.md#sr-139) | Low | Fixed | The package suggestions name a package that a request's examination withholds | 10 | `internal/packages/view/suggest.go` |
 | [SR-140](security-review/module-10-stored-content-and-file-serving.md#sr-140) | Low | Confirmed | A ranged download that starts after byte 0 leaves no download event, no statistics and no link use | 10 | `internal/api/edge/content.go` |
 | [SR-141](security-review/module-10-stored-content-and-file-serving.md#sr-141) | Low | Confirmed | The download statistics of a file name its last downloader to every reader of the file | 10 | `internal/files/children.go` |
 | [SR-142](security-review/module-10-stored-content-and-file-serving.md#sr-142) | Low | Confirmed | The orphan sweep aborts multipart uploads at keys outside Quader's layout | 10 | `internal/blob/sweep.go` |
@@ -297,7 +297,7 @@ group files name each.
 | [SR-152](security-review/module-12-bastion.md#sr-152) | Low | Fixed | The Bastion's badge state cache keys on request strings of any length, also for unknown addresses | 12 | `internal/bastion/gui/badges.go` |
 | [SR-153](security-review/module-12-bastion.md#sr-153) | Low | Fixed | A kept copy of a private-class document ignores the answer's Vary | 12 | `internal/bastion/engine/forward.go` |
 | [SR-154](security-review/module-12-bastion.md#sr-154) | Low | Fixed | The anonymous URL answer for a document is not bound to the bytes it confirmed | 12 | `internal/bastion/engine/forward.go` |
-| [SR-155](security-review/module-12-bastion.md#sr-155) | Low | Confirmed | Read routes with a body are forwarded outside the subject's budgets | 12 | `internal/bastion/engine/request.go` |
+| [SR-155](security-review/module-12-bastion.md#sr-155) | Low | Fixed | Read routes with a body are forwarded outside the subject's budgets | 12 | `internal/bastion/engine/request.go` |
 | [SR-156](security-review/module-12-bastion.md#sr-156) | Low | Fixed | A caller's Via header is forwarded, and the installation's own loop mark in it pins a remote's stale document | 12 | `internal/bastion/engine/forward.go` |
 | [SR-157](security-review/module-13-backup-import-configuration-logging-cli.md#sr-157) | Low | Confirmed | The audit log copy and the request log are INFO records that log.level warn or error silences | 13 | `internal/app/wire_audit.go` |
 | [SR-158](security-review/module-13-backup-import-configuration-logging-cli.md#sr-158) | Low | Confirmed | A restore sends requests signed with its blob-store or journal credential to the endpoint the manifest names | 13 | `cmd/quader/backup_restore.go` |
@@ -311,7 +311,7 @@ group files name each.
 | [SR-166](security-review/module-13-backup-import-configuration-logging-cli.md#sr-166) | Low | Partly fixed | A create run reads the target marker and the previous manifest without a size bound | 13 | `internal/backup/create/preflight.go` |
 | [SR-167](security-review/module-14-scanners-processes-format-host.md#sr-167) | Low | Fixed | A tar inside a tar is split by the malware scanner without a depth bound | 14 | `internal/malware/unpack/unpack.go` |
 | [SR-168](security-review/module-14-scanners-processes-format-host.md#sr-168) | Low | Fixed | The image layer check does not count the holes of sparse tar entries | 14 | `internal/vuln/imagescan/layout.go` |
-| [SR-169](security-review/module-14-scanners-processes-format-host.md#sr-169) | Low | Suspicion | The worker holds a scanner's whole analysis in memory, 256 MiB per run and two runs at a time | 14 | `internal/vuln/imagescan/client.go` |
+| [SR-169](security-review/module-14-scanners-processes-format-host.md#sr-169) | Low | Fixed | The worker holds a scanner's whole analysis in memory, 256 MiB per run and two runs at a time | 14 | `internal/vuln/imagescan/client.go` |
 | [SR-170](security-review/module-14-scanners-processes-format-host.md#sr-170) | Low | Fixed | The split of a large tar computes an entry's end without an overflow check and plans ranges outside the blob | 14 | `internal/malware/modelcheck/tar.go` |
 | [SR-171](security-review/module-14-scanners-processes-format-host.md#sr-171) | Low | Fixed | Properties sent with a format upload that reads its body first are admitted by a repository-level annotate decision | 14 | `internal/formathost/properties.go` |
 | [SR-172](security-review/module-14-scanners-processes-format-host.md#sr-172) | Low | Confirmed | A remote RPM repository passes any other upstream file through a Metadata route, past the malware gate | 14 | `internal/formats/rpm/routes.go` |
@@ -323,7 +323,7 @@ group files name each.
 | [SR-178](security-review/module-16-sql-coordination-deployment-secrets.md#sr-178) | Low | Confirmed | The Helm push plugin and four dev charts are downloaded without a digest held in the repository | 16 | `Makefile` |
 | [SR-179](security-review/module-16-sql-coordination-deployment-secrets.md#sr-179) | Low | Confirmed | The compose file runs Quader's own image by a movable tag | 16 | `deploy/compose/compose.yaml` |
 | [SR-180](security-review/module-16-sql-coordination-deployment-secrets.md#sr-180) | Low | Confirmed | The build stages of the release image are referenced by tag without a digest | 16 | `Containerfile` |
-| [SR-181](security-review/module-16-sql-coordination-deployment-secrets.md#sr-181) | Low | Suspicion | A file search glob may hold hundreds of wildcards, and its expression is matched against every file the caller reads | 16 | `internal/api/v1/search_items_api.go` |
+| [SR-181](security-review/module-16-sql-coordination-deployment-secrets.md#sr-181) | Low | Fixed | A file search glob may hold hundreds of wildcards, and its expression is matched against every file the caller reads | 16 | `internal/api/v1/search_items_api.go` |
 | [SR-182](security-review/module-16-sql-coordination-deployment-secrets.md#sr-182) | Low | Fixed | An audit event whose details hold U+0000 is refused by the table and dropped | 16 | `internal/audit/row.go` |
 | [SR-183](security-review/module-16-sql-coordination-deployment-secrets.md#sr-183) | Low | Suspicion | The release build of the Terraform provider compiles from a module cache restored without verification | 16 | `.github/workflows/build.yml` |
 | [SR-184](security-review/module-16-sql-coordination-deployment-secrets.md#sr-184) | Low | Confirmed | The SCIM connector can be named in a permission policy, and no guard refuses it | 16 | `internal/meta/postgres/migrations/00215_scim_connector.sql` |
@@ -338,8 +338,8 @@ group files name each.
 | [SR-193](security-review/module-17-web-ui-and-untrusted-markup.md#sr-193) | Low | Confirmed | A hashed file of the UI is served with the type of its extension and without a Content-Security-Policy | 17 | `internal/webui/webui.go` |
 | [SR-194](security-review/module-17-web-ui-and-untrusted-markup.md#sr-194) | Low | Fixed | The shared JSON reader accepts duplicate member names and matches members without regard to letter case | 17 | `internal/formats/untrusted/json.go` |
 | [SR-195](security-review/module-17-web-ui-and-untrusted-markup.md#sr-195) | Low | Confirmed | README text and names reach the page with bidirectional controls, and the UI isolates none | 17 | `internal/packages/readme/render.go` |
-| [SR-196](security-review/module-18-formats-added-later.md#sr-196) | Low | Confirmed | Conan recipe reader panics on a class-body line that holds no token | 18 | `internal/formats/conan/recipe/recipe.go` |
-| [SR-197](security-review/module-18-formats-added-later.md#sr-197) | Low | Confirmed | Conan search bounds the pattern's token count but not the size of a character set | 18 | `internal/formats/conan/refs/pattern.go` |
+| [SR-196](security-review/module-18-formats-added-later.md#sr-196) | Low | Fixed | Conan recipe reader panics on a class-body line that holds no token | 18 | `internal/formats/conan/recipe/recipe.go` |
+| [SR-197](security-review/module-18-formats-added-later.md#sr-197) | Low | Fixed | Conan search bounds the pattern's token count but not the size of a character set | 18 | `internal/formats/conan/refs/pattern.go` |
 | [SR-198](security-review/module-18-formats-added-later.md#sr-198) | Low | Fixed | A RubyGems full name with two readings is decided on a gem the file may not belong to | 18 | `internal/formats/rubygems/names/names.go` |
 | [SR-199](security-review/module-18-formats-added-later.md#sr-199) | Low | Fixed | VS Code extension REST search and query panic on an offset near the largest integer | 18 | `internal/formats/vsx/localsearch.go` |
 | [SR-200](security-review/module-18-formats-added-later.md#sr-200) | Low | Confirmed | Hex remote charges the memory guard by the compressed size of a registry file | 18 | `internal/formats/hex/remote.go` |
@@ -352,7 +352,7 @@ group files name each.
 | [SR-207](security-review/sweep-01-gate-skipped-on-sibling-path.md#sr-207) | Low | Confirmed | A Conan recipe search of a remote addressed directly is passed to the upstream without the search guard | sweep 1 | `internal/formats/conan/search.go` |
 | [SR-208](security-review/sweep-01-gate-skipped-on-sibling-path.md#sr-208) | Low | Confirmed | A VS Code extension search of a remote addressed directly is passed to the upstream without the search guard | sweep 1 | `internal/formats/vsx/restsearch.go` |
 | [SR-209](security-review/sweep-01-gate-skipped-on-sibling-path.md#sr-209) | Low | Confirmed | A Go remote addressed directly asks its upstream for a branch's .info and a checksum lookup before its rules | sweep 1 | `internal/formats/go/handlers_remote.go` |
-| [SR-210](security-review/sweep-01-gate-skipped-on-sibling-path.md#sr-210) | Low | Confirmed | The malware finds list names a file a request's examination stored to a reader who does not decide | sweep 1 | `internal/api/v1/malware_api.go` |
+| [SR-210](security-review/sweep-01-gate-skipped-on-sibling-path.md#sr-210) | Low | Fixed | The malware finds list names a file a request's examination stored to a reader who does not decide | sweep 1 | `internal/api/v1/malware_api.go` |
 | [SR-211](security-review/sweep-03-existence-oracle-before-decision.md#sr-211) | Low | Fixed | A copy or move tells any signed-in caller the existence, class and format of a hidden target repository | sweep 3 | `internal/files/copy.go` |
 | [SR-212](security-review/sweep-03-existence-oracle-before-decision.md#sr-212) | Low | Fixed | A trash-can request by repository tells any signed-in caller whether the repository exists | sweep 3 | `internal/files/trash.go` |
 | [SR-213](security-review/sweep-03-existence-oracle-before-decision.md#sr-213) | Low | Fixed | The owner filter of the token list tells a service account of another project from a missing one | sweep 3 | `internal/api/v1/tokens_api.go` |
@@ -373,7 +373,7 @@ group files name each.
 | [SR-228](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-228) | Low | Confirmed | The limits explanation resolves the path of any CI project for a project Owner | sweep 6 | `internal/api/v1/usage_api.go` |
 | [SR-229](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-229) | Low | Confirmed | The cursors of the malware finds and of the signature findings carry the position of a hidden entry | sweep 6 | `internal/api/v1/malware_api.go` |
 | [SR-230](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-230) | Low | Confirmed | The cursors of the trash lists carry the id and time of a deletion the caller is not shown | sweep 6 | `internal/files/trash.go` |
-| [SR-231](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-231) | Low | Confirmed | The status badge's refusal cache on the main installation counts entries, and its key holds a version of any length | sweep 7 | `internal/api/v1/status_badges_api.go` |
+| [SR-231](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-231) | Low | Fixed | The status badge's refusal cache on the main installation counts entries, and its key holds a version of any length | sweep 7 | `internal/api/v1/status_badges_api.go` |
 | [SR-232](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-232) | Low | Confirmed | A VS Code extension remote does not hold a page of versions to the page size it asked for | sweep 7 | `internal/formats/vsx/documents.go` |
 | [SR-233](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-233) | Low | Confirmed | A project Owner creates permission policies without a bound on their number, and every replica compiles each | sweep 7 | `internal/api/v1/project_policies_api.go` |
 | [SR-234](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-234) | Low | Confirmed | Cleanup rules of one repository are not counted, and their runs fill the installation's one run queue | sweep 7 | `internal/cleanup/service.go` |

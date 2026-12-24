@@ -338,6 +338,13 @@ KiB preamble limit lifted at the first part, Go's 10 MiB of headers per part, no
 - **Status:** Confirmed (traced from the route to the answer; the examination's stored version is an
   ordinary `package_versions` row, as `Withheld` of `internal/remotecuration/requests/list.go:203-258`
   reads it; not run against a stack)
+- **Fixed:** 2026-12-24, by the change "the search field no longer suggests a package that waits for a decision on a request in
+  a remote repository" (package SRL-SUGGEST-1; R-API-061, R-API-064, R-CUR-015, Q-API-632). The suggestions leave out, by their
+  ids, the versions a request's examination withholds, as the package list does; who decides the remote's requests is still
+  suggested everything. The integration case, written first, failed as the finding says: the suggestion named the package,
+  `more` counted it, and the deprecation mark followed the withheld version. A caller who reads a remote without deciding its
+  requests costs two statements more, and one for each such remote with a pending name (read in the code, not measured).
+  Withheld tags of OCI and Ollama were read and not run.
 - **Module:** Stored content and file serving
 - **Location:** `internal/packages/view/suggest.go:82-151` (`Suggest`, `readable`), `:155-176`
   (`suggestRepos`), `:387-407` (`suggestWithheld`); `internal/api/v1/search_api.go:340-375`

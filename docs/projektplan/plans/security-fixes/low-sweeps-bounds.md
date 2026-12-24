@@ -98,7 +98,7 @@ the final name is:
 - **What is built:**
   - SR-231:
   1. Rule: the refusal cache of the status badges holds no caller's string. Its key is the SHA-256 over repository ID, subject and version, each length-prefixed, computed once in `keptBadge` after `badgeVisible`.
-  2. `StatusBadgeServices.Refusals` becomes `*cache.Cache[[32]byte, struct{}]`; the registration in `wire_status_badges.go` keeps `MaxEntries` 16384, which is now a memory bound of about 2 MB. The comment at `statusBadgeRefusals` says so.
+  2. `StatusBadgeServices.Refusals` becomes `*cache.Cache[[32]byte, struct{}]`; the registration in `wire_status_badges.go` keeps `MaxEntries` 16384, which is now a memory bound of about 2 MB (3.3 MB, as measured once it was built). The comment at `statusBadgeRefusals` says so.
   3. The picture cache `status_badge` keeps its key: it holds only addresses that name something public.
   4. `path` of `getStatusBadge` in `api/openapi.yaml` is documented with `maxLength` 4096, what `CheckItemPath` accepts. No length is enforced: with the hash it does not matter for memory, and no code knows a longest version.
   - SR-242:

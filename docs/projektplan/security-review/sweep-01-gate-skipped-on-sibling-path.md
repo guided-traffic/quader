@@ -221,6 +221,15 @@ exposure matrix beyond the remote handlers, stands under Not covered.
   file of them names the withheld set, but their stores were not read. Not verified either: under which settings
   an examination keeps a file whose scan ends `infected`; H-3701 says a stored copy with malware exists, and the
   states `unscannable` and `failed` are finds too.
+- **Fixed:** 2026-12-24, by the change "the malware finds, the signature findings and the refused downloads no longer show a
+  reader what was fetched to examine a request nobody has decided" (package SRL-FINDS-1; R-CUR-015, R-MAL-022, R-SIG-034,
+  R-SIG-038, R-SIG-070, R-SIG-072, R-SIG-073, Q-MAL-178). The scope the lists share reads once per request what an open
+  request's examination withholds and drops it for a caller who does not decide the remote's requests; content held only by such
+  files answers `404`. The suspicion about the signature lists held: the builder's test failed on every surface named here.
+  Covered too are a signature's original and the signature gate's preview and releases. An instance auditor and a security
+  administrator without `manage` no longer see these rows either, as Q-CUR-283 decided. Not run: a real remote with an open
+  request; the unit tests use fakes for what is withheld. What stays is H-5032 (SRF-IMAGEWITHHELD-1): a layer of an image names
+  no tag, so it is shown by its digest while another tag of its image is delivered.
 - **Module:** Sweep: A read or serve gate is applied on the main route and missing on a sibling path to the same
   bytes or names
 - **Location:** `internal/api/v1/malware_api.go:308` (`ListMalwareFinds`), `:380` (`malwareFindsPage`), `:212`

@@ -397,6 +397,13 @@ asymmetric use).
 - **Severity / CWE:** Low / CWE-129
 - **Status:** Confirmed by reading (lexer path and the unguarded index traced, the three callers and the panic
   containment read; not executed)
+- **Fixed:** 2026-12-24, by the change "a Conan recipe with an empty continuation line uploads again, and a search with a very
+  long character set costs no more than any other" (package SRL-CONANPARSE-1; R-CONAN-027, Q-CONAN-82). The lexer hands on only
+  a line that holds a token, at both places, and a fuzz target holds that no input makes the reader panic. The regression test,
+  written first, failed with the panic the finding names. By the builder's run the facts of the 4,139 recipes of the public
+  recipe index are the same before and after, and none is refused; 90 s of fuzzing, 5.9 million inputs, found nothing. A panic
+  of the reader is still not contained as "no facts", as decided: an unknown one would again be a `500`. Read and not run: the
+  `500` over HTTP, and a remote that fetches the same recipe on every request. No run with a real client.
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/conan/recipe/recipe.go:172` (`reader.classLine`),
   `internal/formats/conan/recipe/tokens.go:162` (`lexer.next`, the backslash case) and `:71` (`lex`),
@@ -435,6 +442,12 @@ asymmetric use).
 - **Severity / CWE:** Low / CWE-407
 - **Status:** Confirmed by reading (compile, match and the row scan traced); the cost figures are derived from the
   loop bounds and were not measured
+- **Fixed:** 2026-12-24, by the same change as SR-196 (package SRL-CONANPARSE-1; R-CONAN-003, Q-CONAN-83). A set is compiled
+  once into a table of 128 bits, so a search costs the same for each reference however long a set is; no pattern is refused, and
+  no bound was added. The builder measured once: a set of 60,000 characters against a reference of 200 characters went from 14
+  ms to 4 µs. Two more points of the same function are fixed with it: compiling was not linear in the query (60,000 times `[`
+  took 0.9 s, now 9 ms), and a pattern whose dropped range leaves `!-` at a set's start panicked. 217,793 random sets answer as
+  Python's `fnmatch` does, but for the dotted and the dotless form of `i`, which no reference can hold (Q-CONAN-83).
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/conan/refs/pattern.go:42` (`CompilePattern`, `p.never = fixed > MaxLength` at `:66`),
   `:73` (`bracket`), `:125` (`classOf`), `:276` (`token.in`), `Pattern.one`, `Pattern.matches`, `Pattern.Match`;
@@ -484,8 +497,8 @@ asymmetric use).
   the builder on rubygems.org's `versions` of 2026-12-24: 1,893,232 files, each valid one reads back; 10,845 files of 295 gems
   have two readings, and the old rule read all of them wrongly. What stays: H-4973, a gem whose name ends in a version and a
   platform is neither stored nor proxied, and H-4974, 1,956 files that a remote cannot fetch (so before the fix too): some spell
-  their platform the old way, and 489 are named by their content address, as current gems are. SRF-GEMPLATFORM-1, built
-  and not landed, takes it.
+  their platform the old way, and 489 are named by their content address, as current gems are. SRF-GEMPLATFORM-1, landed since,
+  serves all but 64 of them (H-4974, rewritten).
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/rubygems/names/names.go:83` (`ParseFull`), `internal/formats/rubygems/routes.go:83`
   (`matchFull`, `fs[0]` at `:93`), `:202` (`Classify`, `fs[0]` at `:207`, `:211`, `:215`),

@@ -212,6 +212,14 @@ copy's target package and version are not in the key (its `TargetPath` is empty)
 - **Status:** Suspicion (traced: the glob's only bound is 1024 bytes, each wildcard becomes an operator, the
   statement applies the expression to every row the other filters leave, the route is public; not measured:
   how long PostgreSQL needs to compile such an expression and to run it per row, so the factor is an estimate)
+- **Fixed:** 2026-12-24, by the change "a file search refuses a path pattern with more than 32 wildcards instead of running it
+  against every file" (package SRL-GLOB-1; R-API-028, Q-API-631). `**/`, `**` and `*` count one each, `?` none; more is `422
+  validation_failed` with `invalid_value` before any statement. The builder measured the expression alone once, on PostgreSQL
+  18.7 over 100,000 made-up paths: `**/*.msi` 0.05 s, 32 wildcards and a short literal 0.4 to 0.7 s, the dearest accepted glob
+  found 3.7 to 4.2 s, 340 `**/`, which are refused now, 38 to 42 s. The whole search was not measured on a large installation.
+  What stays is H-5027: the bound limits the cost and does not make it small, so a dear glob can still reach the statement
+  timeout of 5 s where the caller reads hundreds of thousands of files. The builder recommends leaving it, since that timeout
+  and the rate class bound the harm.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:** `internal/api/v1/search_items_api.go:235` (`compileGlob`; `searchGlobMax` at line 39),
   `internal/meta/postgres/queries/file_search.sql:36`, `:92`, `:169` (`i.path ~ sqlc.arg(path_re)::text` of

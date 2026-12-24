@@ -450,6 +450,20 @@ secrets on the bastion's disk.
   `stepBudget` only in `request.go:187`, `request.go:199`, `linkflow.go:136` and `chargeUpstream` only in
   `forward.go:43`). Not verified: no test was run; no statement in the spec or the security pages was found
   that exempts these routes.
+- **Fixed:** 2026-12-24, by the change "a Bastion counts audits, advisory queries and registry sign-ins against the caller's
+  limits, and wrong tokens tried there against its address" (package SRL-BASTIONBODY-1; R-BAS-036, R-BAS-095, R-BAS-096,
+  Q-BAS-598). A read with a body takes the credential and budget steps of a `GET`, and its upstream request is charged before a
+  byte of the body is read; the mode Audit only counts. The builder's tests failed before the change: such a read stood in no
+  figure, and a rejected credential counted no failed authentication. By the builder's run against a real main installation the
+  answers to npm's bulk advisories, Composer's advisories, the VS Code gallery, Hugging Face's path queries and `POST
+  /v2/_token` carry the marking the Bastion reads; with the limit at 3 the fourth unknown token gets `429` and is not forwarded.
+  Three points go beyond the plan. A credential kept as invalid is refused at the Bastion on these routes, as on a `GET`. Only a
+  `401` rejects a credential, on a `GET` too: the main installation marks its throttle and an outage as invalid as well, so one
+  audit during an outage would have made a valid token refused for five minutes. A malformed credential on these routes gets
+  `401` instead of `503` while the main installation is unreachable. A token request counts in the budgets and makes no usage
+  row, since it names no repository. Not run: a real client against an exhausted budget. What stays: the registry's core routes
+  (`GET` and `HEAD` of `/v2/`, `/v2/_token` and `/v2/_catalog`) forward a credential already kept as invalid; SRF-BASTIONCORE-1
+  takes it.
 - **Module:** Bastion
 - **Location:** `internal/bastion/engine/request.go:181` (`ServeHTTP`, default branch at 197),
   `internal/bastion/engine/write.go:19` (`write`), `internal/bastion/engine/write.go:42` (`forwardWithBody`),

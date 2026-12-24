@@ -1,336 +1,44 @@
 # Security fixes · Follow-ups with a decision of their own
 
 One part of [the plan of the security review's fixes](../security-fixes-plan.md#follow-ups-the-builders-reported): finds the
-builders reported whose option is a decision about security. On 2026-12-24 one agent read and ran each find, a second
-checked the facts again and decided. The order across the queue and what is in work stand in the plan; where this page and
-the plan differ, the plan holds. A frame leaves this page when its package lands; what it decided stands then in the
-specification: SRF-ANSBOUNDS-1 in Q-ANS-176 to Q-ANS-178 of [ansible.md](../../../spec/formats/ansible.md); SRF-TARLINK-1 in
-Q-ARCH-1597 of [architecture.md](../../../spec/architecture.md) and Q-PUB-59 of [pub.md](../../../spec/formats/pub.md);
-SRF-CONDAZSTD-1 in Q-ARCH-1598, and Q-CONDA-81 and Q-CONDA-82 of [conda.md](../../../spec/formats/conda.md);
-SRF-CONDARELATIONS-1 in Q-CONDA-83 and Q-CONDA-84 there; SRF-PUBVERSION-1, whose frame never stood here, in Q-PUB-60 of
-[pub.md](../../../spec/formats/pub.md); SRF-TARGLOBAL-1 in Q-ARCH-1599 of [architecture.md](../../../spec/architecture.md)
-and in Q-ANS-179 of [ansible.md](../../../spec/formats/ansible.md); SRF-TARLOCAL-1, whose frame never stood here, in
-Q-ARCH-1600 and Q-GEMS-62; SRF-REFETCH-1 in Q-REPO-744 and Q-REPO-745 of
-[repositories-and-proxy.md](../../../spec/repositories-and-proxy.md); SRF-NPMDOT-1 in Q-NPM-141 of
-[npm.md](../../../spec/formats/npm.md) and SRF-NPMREMOTELINK-1 in Q-NPM-142 there; SRF-REALPKG-1 in Q-ARCH-1601 and in
-Q-HELM-46 of [helm.md](../../../spec/formats/helm.md); SRF-PUBLOCALVERSION-1 in Q-PUB-61; SRF-RPMZCKSAME-1 in Q-RPM-216 of
-[rpm.md](../../../spec/formats/rpm.md); SRF-CONDAINFO-1 in Q-CONDA-86 and SRF-CONDADETECT-1 in Q-CONDA-87 of
-[conda.md](../../../spec/formats/conda.md).
+builders reported whose option is a decision about security. On 2026-12-24 one agent read and ran each find, a second checked
+the facts again and decided. The order across the queue and what is in work stand in the plan; where this page and the plan
+differ, the plan holds. A frame leaves this page when its package lands; what it decided stands then in the specification:
+SRF-ANSBOUNDS-1 in Q-ANS-176 to Q-ANS-178 of [ansible.md](../../../spec/formats/ansible.md); SRF-TARLINK-1 in Q-ARCH-1597 of
+[architecture.md](../../../spec/architecture.md) and Q-PUB-59 of [pub.md](../../../spec/formats/pub.md); SRF-CONDAZSTD-1 in
+Q-ARCH-1598, and Q-CONDA-81 and Q-CONDA-82 of [conda.md](../../../spec/formats/conda.md); SRF-CONDARELATIONS-1 in Q-CONDA-83 and
+Q-CONDA-84 there; SRF-PUBVERSION-1, whose frame never stood here, in Q-PUB-60 of [pub.md](../../../spec/formats/pub.md);
+SRF-TARGLOBAL-1 in Q-ARCH-1599 of [architecture.md](../../../spec/architecture.md) and in Q-ANS-179 of
+[ansible.md](../../../spec/formats/ansible.md); SRF-TARLOCAL-1, whose frame never stood here, in Q-ARCH-1600 and Q-GEMS-62;
+SRF-REFETCH-1 in Q-REPO-744 and Q-REPO-745 of [repositories-and-proxy.md](../../../spec/repositories-and-proxy.md); SRF-NPMDOT-1
+in Q-NPM-141 of [npm.md](../../../spec/formats/npm.md) and SRF-NPMREMOTELINK-1 in Q-NPM-142 there; SRF-REALPKG-1 in Q-ARCH-1601
+and in Q-HELM-46 of [helm.md](../../../spec/formats/helm.md); SRF-PUBLOCALVERSION-1 in Q-PUB-61; SRF-RPMZCKSAME-1 in Q-RPM-216
+of [rpm.md](../../../spec/formats/rpm.md); SRF-CONDAINFO-1 in Q-CONDA-86 and SRF-CONDADETECT-1 in Q-CONDA-87 of
+[conda.md](../../../spec/formats/conda.md); SRF-TFSYMLINK-1 in Q-TF-121 and Q-TF-122 of
+[terraform.md](../../../spec/formats/terraform.md); SRF-RPMPRIMARYDB-1 in Q-RPM-217 of [rpm.md](../../../spec/formats/rpm.md);
+SRF-GEMPLATFORM-1 in Q-GEMS-63 and Q-GEMS-64, and SRF-GEMREFUSED-1 in Q-GEMS-65 to Q-GEMS-67 of
+[rubygems.md](../../../spec/formats/rubygems.md).
 
 The commits the frames name (`7db69e12ed` SRF-CONDA-2, `499da55675` SRF-RPMBASE-1, `2987f2888a` SRF-ARCHIVE-1, `69f422abb2`
 SRF-ANSBOUNDS-1, `8b107a9332` SRF-TARLINK-1, `f84a9ca03b` SRF-RPMZCK-1, `bd9461e477` SRF-PUBVERSION-1, `5831852091`
 SRF-TARGLOBAL-1, `f0f3462ce7` and `e45e147f60` SRF-TARLOCAL-1, `a26a1c6ecd` SRF-REFETCH-1, `083a208bdb` SRF-NPMDOT-1,
 `4c49decbfe` and `0a75478aae` SRF-REALPKG-1, `31418a0eea` SRF-PUBLOCALVERSION-1, `6b280e5d5b` SRF-RPMZCKSAME-1, `c2dffcd59f`
-SRL-CONDACACHE-1, `fe72a6857e` SRF-NPMREMOTELINK-1, `c7abb27637` SRF-CONDAINFO-1, `f699227c11` SRF-CONDADETECT-1) are the
+SRL-CONDACACHE-1, `fe72a6857e` SRF-NPMREMOTELINK-1, `c7abb27637` SRF-CONDAINFO-1, `f699227c11` SRF-CONDADETECT-1, `a8e674d2e6`
+SRL-BASTIONBODY-1, `1909eef0bf` SRF-TFSYMLINK-1, `f769b772d9` SRF-GEMPLATFORM-1, `a6f5e595a8` SRF-GEMREFUSED-1) are the
 builders' own; these packages landed the same day, as did what the frames call the branch `landing-sr`, so "built, not on
-`main`" is out of date and every package below starts from `main`. `cfab4f996b` is the first build of SRF-GEMPLATFORM-1,
-replaced by `f769b772d9`, which is not landed. "The decider" is the agent that decided, "the pre-assessment" the one that
-read first.
-
-### SRF-GEMPLATFORM-1: Gems named by their content address or under an old platform spelling can be fetched through a remote
-
-- **Findings:** none of the report; the gap H-4974 of `formats/rubygems.md`, seen by run by the decider of SRF-PUBVERSION-1
-  (`hpricot-0.6-mswin32`, `hpricot-0.8.3-i386-mswin32`). The find holds and is wider than its name. Of the 1,956 files of the
-  public registry a remote has no path for, 489 are no old spellings: they are files the registry names by their content address
-  (`prometheus-client-mmap-1.9.0-a6fa4896.gem`), a naming its Compact Index API guide describes and that gems published since
-  2026-08 use. By the gem client's public source, a client that knows content addresses prefers such a file when it matches
-  the running Ruby and has no second name to ask for; a Quader remote answers `404` for it. The other 1,467 are what the gap
-  describes: a platform as the gem itself spelled it (`mswin32`, `i386-mingw32`, `jruby`, `i686-linux`, `x86_64-netbsd`).
-- **Size:** M: about 70 lines in the reader and the fill (the decider's prototype of `names/names.go` and `hooks_remote.go`:
-  64 in, 8 out), about as much again for the index line's field, the catalogue, the mirror plan, the built specs files and the
-  view, two lines outside the format, unit tests with gems of about 4 KB, two integration cases extended, the pages. No
-  migration, no setting, no new error code, no new screen element or sentence.
-- **What is built:**
-  1. **The rule: what the last part of a file name may be.** A gem's file is `<name>-<version>.gem` or
-     `<name>-<version>-<last part>.gem`. `names.ParseFull` keeps its one reading (the shortest name whose rest is a version and
-     a last part it accepts, Q-GEMS-60) and accepts as the last part:
-     - a platform as RubyGems writes it today (unchanged, `gemver.ParsePlatform`);
-     - a content address: 8 to 64 lower-case hexadecimal digits;
-     - a platform in a spelling of its own: at most 64 characters of letters, digits, `.`, `_` and `-`, in which every part
-       between hyphens begins with a letter (`mswin32`, `i386-mingw32`, `jruby`, `x86_64-darwin10.7.0`, `x86_64-netbsd`,
-       `universal-hpux`);
-     - one closed family with a number part: `x86-mingw32`, `x86-mswin32`, `x64-mingw32` or `x64-mingw-ucrt`, followed by one
-       or two Ruby versions of dotted numbers (`x86-mingw32-1.9.1`, `x64-mingw-ucrt-3.2-3.2.2`).
-
-     `gemver.ParsePlatform` stays as strict as it is for a specification, a dependency and a push. The same reading serves the
-     `.gem`, its `quick/Marshal.4.8/….gemspec.rz`, `Classify` (package and version of a path for access, delivery rules and
-     exposure), `UpstreamRequest`, `BeforeArtifact` and `ReadsBack`, in every class.
-  2. **What the fill holds a fetched file to** (`InspectFill`). Name and version of the specification are the path's, as
-     today. The last part of the path is one of:
-     - the specification's platform (today's check);
-     - the platform as the specification itself wrote it (`gemfile.Spec.OriginalPlatform`), character for character;
-     - a content address that is the beginning of the SHA-256 of the file's own bytes, on a gem that is not a pure gem.
-
-     Everything else stays `502 upstream_package_mismatch` with today's sentence and nothing stored: another gem, another
-     version, another platform, another spelling of the same platform than the gem's own (`i386-mswin32` for a gem that wrote
-     `mswin32`), an address of other bytes, of another gem's or another version's file, an address on a pure gem. A file
-     Quader does not read (Q-GEMS-42) is still stored as it came, but one at an address path is held to the address first: its
-     SHA-256 begins with it, or it is `502`.
-  3. **A name the upstream does not list stays `404` at the gate**, without a fetch: `acme-1.0-x86-mswin32.gem` where the
-     upstream lists `1.0-mswin32`. A client that asks today's spelling first and the gem's own name after the failure depends
-     on that `404`; it holds today and must keep holding.
-  4. **What is recorded.** The file's row keeps the last part of the path in `platform`, which is how the upstream's `info`
-     file lists the file (`mswin32`, `6a6bdd36`), and the line keeps the upstream's bytes, `platform:` included. Every join of
-     the remote is by that text: the held lines of the served `info`, the gate's line of `BeforeArtifact`, delete, restore and
-     copy. The line Quader writes itself when the stored `info` does not list the file (`index.FromSpec`) names the path's last
-     part and, for an address, the key `platform:` with the specification's platform. No migration: the column takes 1 to 64
-     characters and is defined as the platform the file is served at.
-  5. **The index line knows `platform:`.** `index.InfoLine` reads the key and writes it back as it stood, before
-     `created_at`, so a line that Quader renders again (a version copied into a local, a virtual's `info`, a remote with rules)
-     keeps it. Without the key a client no longer recognises the row as a content-addressed file.
-  6. **An address is never shown as a platform** (R-UI-283). The version's view (`platforms`, a dependency's platforms),
-     `include=platforms` and the remote's catalogue name a file at an address by its real platform: the specification's for a
-     stored file, the line's `platform:` value for the catalogue. A file under a spelling of its own is named as the upstream
-     lists it. Each name stands once in the two lines that join them (the gem page's platforms of a version, the version
-     page's fact **Platforms**). The version's lead file, whose summary, license, yank state and required Ruby stand for the
-     version, is the pure gem, else the first file that is not at an address, else the first.
-  7. **Specs files Quader builds or renders leave files at an address out**, as the public registry's do (`listedOfServed`,
-     `specs.go`). `versions` and `info` keep them: that is where a client finds them.
-  8. **The mirror plan and the version probe leave out a line whose file name does not read as that gem's file.** On main
-     `MirrorPlan` builds a path of every `info` line unchecked; after this package that concerns the few lines of point 9.
-  9. **What stays refused**, written as the H- gap that replaces H-4974: 64 of the 1,893,317 files the public registry listed on
-     2026-12-24, in ten gems. Their last part holds a part that begins with a digit and is no platform of today
-     (`universal-rubinius-1.2`, `universal-ruby-1.8.7`, `java-17`, `1.1.1`, `universal-.net-2.0`), so the name reads as another
-     gem's (62) or not at all (2, `universal-.net`). Two more read and are refused by the fill: `asciidoctor-reducer`
-     `1.0.0-beta.1` and `1.0.0-rc.1`, versions the registry lists with a hyphen; that is a find of its own (SRF-GEMHYPHEN-1).
-  10. **Not built here**, each a row of the plan (SRF-GEMLOCAL-1, SRF-GEMLABEL-1): a local repository takes one file per
-      platform and version, so several builds of one platform, one per Ruby, cannot be pushed to it; a local stores platforms
-      the gem library reads as unknown under one name (`x86_64-windows` and `x86_64-netbsd` both as `x86_64-unknown`); a label
-      "platform, Ruby" per file in the version's list of files; an e2e case, which waits for a client image whose RubyGems knows
-      content addresses.
-- **Decisions** (the development agent's: Q- blocks on `formats/rubygems.md`, applied in R-GEMS-002 to R-GEMS-006, R-GEMS-015
-  and R-GEMS-024):
-
-  *How a remote comes to serve a file whose name does not end in a platform of today*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) Read the last part from the path by a rule, and hold the fetched file to what its name says (**chosen**) | one reader and one check for every class and every place that reads a path; the core keeps deciding package and version from the path alone; no lookup, no contract change, no migration; prototype of 64 lines run over 125 real files and every listed file name [run] | the key column `platform` holds an address or an old spelling for such a file, so every place that shows a platform must be looked at (points 6 and 7) |
-  | (b) Content addresses only; old spellings stay a gap | the half that fails for a current client and grows | leaves 1,403 real files refused that the same function reads for a few lines more; the gap needs its text, its test and a second visit |
-  | (c) Take the split of a file name from the upstream's `info` file instead of the path | the registry's own answer; could serve all 1,956 | `Classify` and the route's package decide access, delivery rules and exposure from the path before any document is read; it needs a contract change and a lookup per candidate name, which Q-GEMS-60 weighed and left; gains 64 files over (a) |
-  | (d) Keep the gap and correct its text | nothing to build | a version with address files cannot be installed through a remote on a matching Ruby, and their number grows; hiding the lines would change the upstream's `info` and still break a lock file that names an address |
-
-  *Which last parts the reader accepts* (every file name of the registry's `versions` read back, 1,893,317 files)
-
-  | Option | Right | Reads as another gem | No reading | Read rightly on main, now wrong | Against |
-  |---|---|---|---|---|---|
-  | main: a platform of today | 1,891,338 | 91 | 1,865 | – | the gap |
-  | (a) plus address and a closed pattern of old spellings (the pre-assessment's) | 1,893,178 | 62 | 54 | 0 | a list to maintain that knows only the public registry's history; refuses `x86_64-netbsd`, `x86_64-windows`, `universal-hpux` and the Windows files with a Ruby version, 52 files |
-  | (b) plus address and any spelling whose OS the gem library knows | 1,893,181 | 63 | 50 | 2 | breaks a gem that works today (`shopify-proxy-2-jit`) |
-  | (c) plus address, every spelling whose parts begin with a letter, and the Windows platforms with a Ruby version (**chosen**) | 1,893,230 | 62 | 2 | 0 | a gem named `foo-1.0` in a version of eight or more digits reads as `foo` 1.0 at an address (the address's cost, the same in (a)); none is listed |
-  | (d) plus anything that begins with a letter | 1,892,987 | 307 | 0 | 302 | breaks 302 files that work today |
-
-  *What the fill holds the last part to*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) The specification's platform, the specification's own spelling of it exactly, or an address that begins the file's SHA-256 on a platform gem (**chosen**) | what the registry does: it names the file by the specification's original platform; holds for 113 of 113 real platform gems read [run]; one file has one name, so no second path can store the same file under another row | none seen |
-  | (b) Any spelling RubyGems maps to the specification's platform (the pre-assessment's) | no reliance on the registry's naming | accepts `i386-mswin32` for a gem that wrote `mswin32`, a file the upstream does not have under that name; cannot tell `x86_64-netbsd` from `x86_64-windows`, which both map to `x86_64-unknown` [run] |
-  | (c) Name and version only; the line's checksum binds the rest | least code | the checksum is the same upstream's word, and a file without a line has none; the check exists so that an upstream cannot serve another platform's file under a path |
-
-  *What is recorded and shown for such a file*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) The row keeps the path's last part; a label is that part, and for an address the real platform (**chosen**) | the row's key is the upstream's line and the served path, so held lines, delete, restore and copy join without a mapping [read, run]; several address files of one platform are several rows; no migration | each place that shows a platform is checked once (points 6 and 7) |
-  | (b) The row keeps the specification's platform | the column always reads as a platform | 24 address files of one version on six platforms would be six rows; the served path and the upstream's line no longer name the row [read] |
-  | (c) A second column for the last part | both texts side by side | a migration and a wider key for what the specification the row keeps already says; the migration that dropped `original_platform` defined `platform` as the one the file is served at |
-
-  *Whether a local repository takes such files by a push in this package*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) No: finds of their own (**chosen**) | a push stores a gem under today's spelling, and line, path and file agree [run]; publishing by content address is a feature with choices of its own (the key of a row, the `409` of a second file, what `gem push` answers), which the public registry itself keeps behind a switch per account | a local still answers `409` to a second build of one platform for another Ruby |
-  | (b) Content-addressed publishing to a local, here | one behaviour in every class | size L; holds up the remote's fix for a case nobody reported |
-
-  **Chosen:** (a), (c), (a), (a) and (a).
-
-  **Why:** Features come first (rules.md, hard rule 10), and these are real files the public registry serves and a client
-  installs; refusing them protects nothing, because the path names them and the fill still binds the file to its name. The
-  content addresses are the urgent half: they are current, they grow, and a client has no fallback for them. The old spellings
-  come with the same two functions. The reading is the place to be careful, because package and version of a path decide
-  access and delivery rules, and Q-GEMS-60 holds that a path has one reading. The chosen rule is not a list of what the public
-  registry happened to collect but a property that can be proven: a true file name is name, version and last part, a version
-  holds no hyphen and begins with a digit, so a shorter name can only be read when the last part swallows the true version; a
-  last part none of whose parts begins with a digit therefore never gives a name a second reading. That is why it reads more
-  real files than the closed list and breaks none, also for another gem server's spellings. Only the address and the closed
-  Windows family can coincide with a version, and both are bounded: the address by its form, the family by four platforms. The
-  fill is exact where the pre-assessment mapped: the registry names a file by the gem's own spelling, all 113 real platform
-  gems agree, and an exact check leaves one path per file. The row keeps the path's part because everything a remote joins is
-  the upstream's text. It is the development agent's decision: it refines the agent's own Q-GEMS-60 and R-GEMS-003, follows
-  the owner's rule that a hash is a detail, and changes no decision of the owner.
-
-  **Checked in the code by the decider** (main `d37cd97c9f`, by reading and in a scratch copy of its tree;
-  `internal/formats/rubygems` and `formats/rubygems.md` are the same in the landing tip `6cb0470b66` and in `f84a9ca03b`):
-  - Read, why the path is refused. `names.ParseFull` is the one reader of a file name; the last part must pass
-    `gemver.ParsePlatform`, which wants a letter first and `NewPlatform(s).String() == s`. `matchFull` (`routes.go`) then has
-    no route, and `Classify`, `classifyRemote`, `UpstreamRequest`, `BeforeArtifact` and `ReadsBack` share the reader.
-    `InspectFill` compares `names.GemPath(spec.Full())` with the path, and the specification's platform is already mapped
-    (`mappedPlatform`, `gemfile/yaml.go`), so a file at an old spelling or an address would be `502` even with a route.
-    `gemfile.Spec.OriginalPlatform` keeps the gem's own spelling.
-  - Read, what joins by the row's platform: `commitFill` and `upstreamLine` (`hooks_remote.go`), the held lines (`held.go`),
-    `copy.go` (the target path is parsed and compared with `r.Platform`), `delete.go` (`gemPathOf(r)`), `push.go`
-    (`fileKey.platform`). `rubygems_files.platform` is `text` of 1 to 64 characters in the key. `index.ParseInfoLine` skips
-    unknown keys and `RenderInfo` writes only the known ones. `MirrorPlan` makes `names.GemPath` of every line.
-    `describe` (`view.go`) takes the pure gem as lead, else the first row by platform text, which for a version with address
-    files is an address file and its pinned Ruby; `platformsOf` and `dependenciesOf` name `f.Platform`. `Package`
-    (`catalogue.go`) lists each line's suffix as a platform. `listedOfServed` (`build.go`) puts every entry's suffix into the
-    specs files. `Runtimes` (`internal/formatdata/rubygems/facts.go`) is a union over the files and a version is graded on
-    "cannot run on any supported release" (R-VULN-038), so an address file's pinned Ruby can only add a need, never narrow
-    the version: no change there.
-  - By run, the registry's `versions` on 2026-12-24 (25,434,631 bytes, 1,893,317 live files of 200,515 gems, 23 with a name
-    R-GEMS-003 refuses) through main's reader and through nine variants of the rule: the table above. Refused on main: 1,956
-    in 68 spellings: 489 content addresses (15 gems: `pico_phone` 160, `re2` 90, `rubydex` 60, `lobzique` 52,
-    `gitlab-glfm-markdown` 30, `prometheus-client-mmap` 24, `kobako` 21), 1,356 old spellings whose OS the gem library knows
-    (188 gems), 106 whose OS it reads as unknown (22 gems), 5 with a digit first. By spelling: `mswin32` 380, `i386-mingw32`
-    305, `i386-mswin32` 288, `jruby` 218, `i686-linux` 49, `universal-rubinius-1.2` 38, `i586-linux` 25,
-    `x86_64-darwin10.7.0` 15, `x86_64-windows` 12, `i486-linux` 11, `x86_64-netbsd` 9. The chosen rule reads 1,892 of the
-    1,956; the 64 left are `libnotify` 19, `rbx-require-relative` 11, `rbx-trepanning` 11, `rbx-linecache` 7, `version_test`
-    4, `rbx-tracer` 3, `test1234567890` 3, `rb8-trepanning` 2, `iron-term-ansicolor` 3, `ji2p` 1. The Windows family is 14
-    files (`iseq` 12, `wxruby3` 2). The pre-assessment's counts reproduce.
-  - By run, real files of the public registry, fetched once and deleted: 125 in two samples (25 picked, 7 address files among
-    them; 100 at random among the refused, at most 200 KB each, over more than 60 spellings). Main stores none as a gem: 94
-    have no route, 30 are `502` at the fill, 1 reads as another gem and is stored unread. For every platform gem Quader reads,
-    113 files, the path's last part is `OriginalPlatform` exactly. With the prototype 103 are stored, each held to its line's
-    checksum where a line exists; 4 of them unread by Q-GEMS-42 (a YAML tag, an invalid dependency name twice, `1-2-3-4`);
-    refused are the files of point 9.
-  - By run, the prototype (64 lines in, 8 out, in the reader and the fill): every unit test of
-    `./internal/formats/rubygems/...` passes except one assertion that must change (`names_test.go:57` lists
-    `gems/rack-1.0-i686-linux.gem` as no path), and one test call takes the new argument (`remote_bound_test.go`). Crafted
-    gems of 4 KB. Stored: an address of 8, 12 and 64 digits, a platform of today, the gem's
-    own `mswin32`, `i686-linux` and `x86_64-netbsd`, and `x86-mswin32` for a gem that wrote `mswin32`. No route: an address of
-    7 digits that begins with a digit. `502`: an address in upper case, of other bytes, of another gem, of another version, on
-    a pure gem; `i386-mswin32` for a gem that wrote `mswin32`; `i586-linux` for an `i686-linux` gem; an old spelling on a pure
-    gem, on another platform's file, another gem's, another version's; `x86_64-netbsd` for an `x86_64-windows` gem. Readings
-    kept: `jruby-jars-9.4.0`, `mswin32-tools-1.0`, `shopify-proxy-2-jit-3.6.5-aarch64-linux-musl`,
-    `sorbet-static-0.5.1-universal-darwin-20`, `foo-2-deadbeef-1.0`. Changed, as the tables say: `foo-1.0-20261224` reads as
-    `foo` 1.0 at an address.
-  - By run, over the in-memory host: a remote whose upstream lists a pure gem, a platform gem, an address file and a `mswin32`
-    file stores and serves the four, each held to its line; the rows keep `ruby`, `arm64-darwin`, `6a6bdd36` and `mswin32` and
-    the upstream's line; `info` is the upstream's bytes; after the upstream drops three lines the held lines are served with
-    `platform:`; `gems/acme-1.0-x86-mswin32.gem` is `404` at the gate; both `.rz` paths route; `Classify` names package `acme`
-    and version `1.0` for the address path. A local on the same code (its push is not touched): `mswin32` is stored as
-    `1.0-x86-mswin32`, `jruby` as `1.0-java`, `x86_64-windows` as `1.0-x86_64-unknown`, then `x86_64-netbsd` is `409`, and a
-    second `arm64-darwin` build for another Ruby is `409`.
-  - Read in public sources and by one request each on 2026-12-24. The Compact Index API guide
-    (guides.rubygems.org/rubygems-org-compact-index-api): the part after the version is a suffix, "for a content-addressable
-    gem it is the content address", and "the platform key is present only for content-addressable gems"; such rows pin one
-    Ruby with `ruby:~> X.Y.0` and require `rubygems:>= 4.1.0.a`. The registry's public source (`app/models/version.rb`,
-    `pusher.rb`): the address is `[0-9a-f]{8,64}`, the first eight hexadecimal digits of the SHA-256, longer until unique; a
-    file is named by the specification's original platform; pushes by content address stand behind a switch per account. The
-    live `info/prometheus-client-mmap`: version 1.9.0 has 24 address lines beside six platform lines and the pure gem, each
-    address the beginning of its line's checksum. In 8 `info` files with such lines, 210 `platform:` values, all plain. The
-    live `latest_specs.4.8.gz` (203,453 entries) and `prerelease_specs.4.8.gz` (96,456): no address, and old spellings as the
-    gem wrote them (`mswin32` 85, `i386-mswin32` 35, `i386-mingw32` 24). The gem client's public source
-    (`content_address.rb`, `resolver/api_specification.rb`, `remote_fetcher.rb`): a row is content-addressed when its suffix
-    has the address's form, `platform:` is present and one Ruby is pinned; such a file built for the running Ruby ranks first;
-    a download asks `gems/<full name>.gem`, and after a failure the original name, where the platform was written otherwise,
-    and nothing where the file is content-addressed. Bundler's public source: a lock file lists the addresses.
-  - Read, the gem library's platform rules (`Gem::Platform`, its public source) against the 68 refused spellings: Quader's
-    `NewPlatform` and `mappedPlatform` give the library's reading for every one. By those rules an `x86_64-netbsd` gem and a
-    NetBSD machine both read as `x86_64-unknown` and match, so "nobody can install it by platform" does not hold for these
-    files.
-  - Where the pre-assessment was wrong or is changed. Its trace, its counts and its prototype's behaviour hold wherever I
-    checked them. Changed: (1) the closed pattern of old spellings becomes the rule of parts that begin with a letter, plus the
-    Windows family: 52 more real files, no reading broken, and no list of one registry's history. (2) The fill's `Maps` (any
-    spelling RubyGems maps to the platform) becomes the gem's own spelling exactly. (3) "The files with an unknown OS match no
-    platform properly" is wrong for `x86_64-netbsd` and its like. (4) It names the display of platforms but missed the
-    version's lead file, and it proposed only a test for the mirror plan, which needs the filter of point 8. (5) Its "three
-    lines write `platform:= arm64-darwin`" I did not see in 210 values; the field is kept as written, so both pass. (6) "By
-    its source the registry leaves address files out of its specs files" now holds by the two live files. (7) Size M, not S
-    to M.
-  - Not checked by the decider: a gem client or Bundler through Quader, which is the builder's proof below; the integration
-    areas and PostgreSQL; the mirror engine (that a planned path without a route fails its gem's pass is read in
-    `internal/mirror/fill.go` by the pre-assessment); a virtual and a remote with rules by run; delete, restore and copy of
-    such rows by run; the registry's download counts and publish dates (the pre-assessment: 526 of the 1,956 files are of the
-    last five years, 489 of them addresses; downloads of the old files are all-time sums that say nothing of today); the
-    registry's `specs.4.8.gz`; upstreams other than the public registry; the parts of the package the prototype does not hold
-    (points 4's own line, 5 to 8, and the address check of an unread file), which are derived from the reading above.
-- **Where:**
-  - `internal/formats/rubygems/names/names.go`: `ParseFull`, a new exported `Address`, the two rules; the comments of
-    `ReadsBack` and `ParseGemPath`.
-  - `internal/formats/rubygems/hooks_remote.go`: `InspectFill` (the check, also for an unread file at an address),
-    `filledGem`, `commitFill`, `upstreamLine`, the line of `index.FromSpec`.
-  - `internal/formats/rubygems/index/index.go`: `InfoLine` (the key `platform:`), `ParseInfoLine`, the writer, `FromSpec`.
-  - `internal/formats/rubygems/catalogue.go` (`catalogueLine`, `Package`, `VersionProbe`), `mirror.go` (`MirrorPlan`),
-    `build.go` (`listedOfServed`), `specs.go`, `view.go` (`describe`, `platformsOf`, `dependenciesOf`).
-  - `internal/packages/view/service.go` (`platformsOf`: each name once) and
-    `web/src/app/views/packages/rubygems-facts.ts` (`rubygemsPlatforms`: each name once).
-  - No change in `gemver/platform.go`, `gemfile`, `push.go`, `internal/formatdata/rubygems/facts.go`, the queries, the
-    migrations, `internal/proxy`, `internal/errs`, or `web/src/app/api/rubygems-api.ts` (the upload dialog's reading of a
-    file name is SRF-GEMPATHUI-1's).
-- **Tests:** at the cheapest tier; gems of `gemtest`, about 4 KB each, milliseconds per case. The builder measures and writes
-  each into `test-cost.md`; estimated: the unit packages gain well under a second, each integration area a second or two, no
-  e2e leg anything, and a format added later adds nothing.
-  - Unit, `names`: one table. Read: addresses of 8, 12 and 64 digits, one of digits only; spellings of their own (`mswin32`,
-    `i386-mingw32`, `jruby`, `x86_64-darwin10.7.0`, `x86_64-netbsd`, `Ruby`); the Windows family with one and two Ruby
-    versions; `rack-1.0-i686-linux` moves from "no path" to "read". No path or another reading, as stated: 7 digits, upper
-    case with a digit first, 65 digits, `universal-rubinius-1.2`, `java-17`, `universal-.net`. Readings kept: the five names
-    of the run above. The existing fuzz of the round trip covers the new parts.
-  - Unit, the remote (`remote_test.go`): the crafted cases of the run above as one table, stored against `502`; the rows and
-    lines keep the path's part; the held line keeps `platform:` after the upstream dropped it; today's spelling of a file the
-    upstream lists under the gem's own is `404` without a fetch; an unread file at an address of other bytes is `502`; the
-    line Quader writes itself names the path's part and `platform:`.
-  - Unit, `index`: a line with `platform:` reads and writes back byte for byte, also `platform:= x`.
-  - Unit, copy, virtual and reading (`copy_test.go`, `virtual_test.go`, `reading_test.go`): a version copied into a local
-    keeps its address file's name and `platform:`; a virtual's `info` keeps the key; a delivery rule on a gem holds for its
-    file at an address of digits only.
-  - Unit, mirror and catalogue: every planned path reads as the planned gem's file, and a line of point 9 is left out; the
-    catalogue names each platform once and no address.
-  - Unit, view and built specs: lead file, platforms and dependency platforms of a version with a pure gem, two platform
-    files and three address files; the built specs files hold no address and keep `mswin32`.
-  - Unit, web: `rubygemsPlatforms` names a platform once.
-  - Integration: `rubygemsremote`, one address file and one file under its own spelling at the stub, in the existing case of
-    a fetched gem (rows, served `info`, the two `404` and `502` that need the real statements); `rubygemsvirtual`, the address
-    file through the virtual in an existing case. No new area, no new e2e case.
-- **What the builder proves with the real tool:** with a gem client and a Bundler that know content addresses, through a
-  remote of the public registry on a build of main with the package: the install of one version that has address files on a
-  matching Ruby (`content_addressable_test` has files of 4 KB; else `prometheus-client-mmap` 1.9.0), a Bundler install that
-  writes a lock file with the addresses, and the locked install from an empty cache; a fetch by platform for one file
-  under its own spelling (`camcapture` is 6 KB; the first name `404`, the gem's own `200`); the same install through a virtual
-  over the remote; a mirror pass of one tiny gem with address files, complete without a failed item. Pictures of the gem's
-  page, the version's page and the remote's catalogue for that gem from that run, both schemes, wide and narrow, with the
-  render check `hash-primary` clean. And once, not a test: the reader over the registry's `versions`, with the numbers of the
-  table into the Q- block.
-- **Gate:** `rubygemsremote`, `rubygemsvirtual`, `rubygemslocal`, `mirror`, `conventions`; the web's unit tests and the render
-  checks for the one function.
-- **Docs:**
-  - Spec: `formats/rubygems.md` R-GEMS-002 (the layout: the last part of a file name), R-GEMS-003 (what the last part may
-    be; a specification's platform stays strict), R-GEMS-004 (what the fill holds a file to), R-GEMS-005 and R-GEMS-006 (the
-    key `platform:` of an `info` line; specs files without address files), R-GEMS-015 (the remote), R-GEMS-024 (the view: the
-    lead file, an address is no platform), the remote's mirror and catalogue requirements where they say which files are
-    planned and listed; Q-GEMS-60's sentence of the measurement; a note at Q-GEMS-61 (in a remote the platform a file is
-    served at is the upstream's spelling, and a file at an address stands in no specs file); Q- blocks with the five tables
-    and the numbers; H-4974 rewritten to the 64 files and the two hyphen versions; H-4973 widened by its two new cases (a gem
-    named `foo-1.0` in a version of eight or more digits; a gem whose name ends in a version and a Windows platform); an H-
-    gap for the local (several builds of one platform). The row in `docs/decisions.md`.
-  - Developer: `docs/developer/rubygems.md` (the rows of `names`, `hooks_remote.go`, `index`, `view.go`, the table's column),
-    `test-cost.md`.
-  - Manual: `docs/manual/formats/rubygems.md` and the guide pages `what-remote.md`, `troubleshooting.md` and `lockfiles.md`
-    of `internal/formats/rubygems/guide`: a remote serves files named by content address and by a gem's own platform
-    spelling; what the `404` of today's spelling means; which files stay refused.
-  - Security: `docs/security/remote-repositories.md`, the two rows "a `.gem`: its specification against its path" say what
-    the path's last part is held to.
-  - Plan: the package's rows; `security-fixes-plan.md` and `security-review/module-18-formats-added-later.md` where they cite
-    H-4974; the finds of point 10 as lines of `open.md`.
-- **Depends on / collides with:** nothing it must wait for; it starts from main. No file is shared with the landing chain,
-  SRF-RPMZCK-1, the tar reader's packages, SRF-PUBVERSION-1, SRF-PUBWALK-1 or SRF-REFETCH-1. SRF-GEMSMEM-1 (queued) changes
-  how `build.go` holds the lists of the specs files; whichever lands second carries the one filter over. SRF-GEMPATHUI-1
-  changes the upload dialog's reading of a file name in the web and should take this package's rule for the last part.
-  SRF-RATIO-1 and SRF-LONGTEXT-1 touch the gem's reader and the properties, not these lines. All of them share the page
-  `formats/rubygems.md`.
-- **What a user or administrator notices:** a version that the public registry offers with files named by content address
-  (`prometheus-client-mmap` 1.9.0, `gitlab-glfm-markdown` 0.1.9, `opendal` 0.2.0, `rubydex`, `kobako`, `pico_phone`) installs
-  through a RubyGems remote and through a virtual over it with a client that picks such a file; until now that install ended in
-  `404`. A lock file that names content addresses installs. Old platform files such as `hpricot-0.6-mswin32.gem` or
-  `pry-0.10.1-i386-mingw32.gem` are fetched; until now a client got `404`. A mirror pass of such a gem no longer fails on these
-  files. A gem's and a version's page name each platform once and never a content address; the address stands in the file's
-  name. Nothing to set.
-- **For the owner:** none. One line for the release notes: gems named by their content address, and gems under an old platform
-  spelling, can be fetched through a remote.
+`main`" is out of date and every package below starts from `main`. SRF-GEMSHA1-1's frame names SRF-GEMPLATFORM-1's change in the
+form SRF-GEMREFUSED-1 was built on, `8c9c3bc205`. Built and not landed is `a27d7b8004` SRF-PUBWALK-1. "The decider" is the agent
+that decided, "the pre-assessment" the one that read first.
 
 ### SRF-PUBWALK-1: A pub remote stores an upstream's archive only when Quader read it to its end
 
+- **State:** built on 2026-12-24 (`a27d7b8004`; Q-PUB-62, Q-PUB-63, H-5026) and held back. Its builder ran the fill over 370
+  real archives of 241 packages, 22 of them over 16 MiB, the largest 90.8 MB: 368 are read, and `flutter_pdfview` 1.3.2 and
+  `flutter_soloud` 1.0.0 are refused, each for one test file that compresses by more than 100:1 while the archive compresses by
+  1.4 to 1.6:1. On `main` both are stored with `pub.unread`. So "none of 1,783 real archives is refused" holds for those
+  archives and not in general. SRF-RATIO-1's part for pub is built on this commit, corrects its pages and lands in the same
+  chain; a prototype with it reads all 370. The failed download's sentence for a bound is wrong until SRF-BOUNDSENTENCE-1; the
+  owner sees a preview after that. The gap H-4998 stands on `main` until this package removes it.
 - **Findings:** none of the report; reported by the builder of SRF-TARLINK-1 as the gap H-4998 of `docs/spec/formats/pub.md`
   ("Quader stops at the first [rule] and stores the archive as it came with `pub.unread`, so the entry after it is not seen").
   The find is wider than reported: not only a harmless rule ends the read before such an entry. Every rule and every bound of
@@ -381,7 +89,7 @@ read first.
 
   | Option | For | Against |
   |---|---|---|
-  | (a) Only the pubspec may be unread: the walk goes to the archive's end, a refusal of the pubspec's content alone is stored with `pub.unread`, every other refusal is `502` (**chosen**) | what is stored was read to its end, so nothing hides behind the first broken rule, whichever rule it is, also one the shared reader gets later (SRF-TARLOCAL-1 adds one); one pass, no second reader, nothing asked of a reader after it refused; refuses none of 1,783 real archives once the padding of SRF-REALPKG-1 is read [run: 578 the decider's, 1,205 the pre-assessment's]; keeps Q-PUB-41 for the case it names first, a pubspec past a bound; conda, Hex, Ansible, CRAN, apk, Go, Terraform and VSX answer `502` for what their reader refuses [read: Hex by the decider, the others by the pre-assessment] | narrows Q-PUB-41 and Q-PUB-44: a real archive past a bound or a rule other than the pubspec's fails through Quader instead of losing its README; without SRF-REALPKG-1 that is one archive in nine [run]; the nearest bound is the 10,000 entries (6,828 seen) |
+  | (a) Only the pubspec may be unread: the walk goes to the archive's end, a refusal of the pubspec's content alone is stored with `pub.unread`, every other refusal is `502` (**chosen**) | what is stored was read to its end, so nothing hides behind the first broken rule, whichever rule it is, also one the shared reader gets later (SRF-TARLOCAL-1 adds one); one pass, no second reader, nothing asked of a reader after it refused; refuses none of the 1,783 real archives read before the build, once the padding of SRF-REALPKG-1 is read [run: 578 the decider's, 1,205 the pre-assessment's], and two of the 370 its builder read; keeps Q-PUB-41 for the case it names first, a pubspec past a bound; conda, Hex, Ansible, CRAN, apk, Go, Terraform and VSX answer `502` for what their reader refuses [read: Hex by the decider, the others by the pre-assessment] | narrows Q-PUB-41 and Q-PUB-44: a real archive past a bound or a rule other than the pubspec's fails through Quader instead of losing its README; without SRF-REALPKG-1 that is one archive in nine [run]; the nearest bound is the 10,000 entries (6,828 seen) |
   | (b) A second, tolerant pass over a refused archive that looks at names, types and links alone; `502` only for an entry through a link | Q-PUB-41 stands for every other refusal; no real archive lost | a second reader of the same archive that must take the widest reading wherever two readers of an archive may differ and must follow the first reader for good; the pre-assessment's prototype of it misses one of the decider's archives [run]; it needs bounds of its own and a `502` for what it cannot finish, so the exception is not even whole; a refused archive is inflated twice; the next rule whose point is the unpacker is open again |
   | (c) `502` for every archive the reader refuses | the least code: `pub.unread`, its row and the branch of `commitFill` go | a version whose pubspec alone Quader does not take is lost although every entry was read: the case Q-PUB-41 was decided for; no protection beyond (a) |
   | (d) The shared reader goes on after a refusal and collects what it refused | one pass, Q-PUB-41 in full | the reader's state after a refusal is not defined; going on past a bound is what the bound forbids; it changes the reader of every format for one fill |
@@ -402,15 +110,16 @@ read first.
   only if "stored without being read" is kept for archives whose walk ended well. Option (a) states exactly that and needs no
   list of the ways to stop a reader early, which is why it also holds for the rules the shared reader gets after this one. The
   price is the safety net of Q-PUB-41: a rule of Quader's that turns out too strict for real archives no longer costs a README,
-  it costs the download. The measurement says what that is today: none of 1,783 real archives of the public registry once the
-  zero padding is read, no link, no hard link, no name used twice and no name outside the package in any of them, and the public
-  registry's own check of a new package refuses those too. Where a real archive is refused after all, the answer is the one this
-  queue gave twice already (SRF-ANSBOUNDS-1, SRF-REALPKG-1): the rule that refuses it is revisited, and the refusal is loud,
-  with the entry and the rule in the failed download, instead of a silent missing README, which is how the padded archives, one
-  in six of a sample, stayed unread until a builder looked. A second reader, option (b), pays with a permanent twin of code
-  that guards the unpacker, for an exception no real archive of the sample needs. Option (c) gives up a harmless version for
-  nothing. The codes follow R-UI-299: the refusal is Quader's and is called so. It is the development agent's decision: it
-  narrows the agent's own Q-PUB-41, Q-PUB-44 and Q-PUB-59, and no decision of the owner.
+  it costs the download. The measurement says what that is today: none of the 1,783 real archives of the public registry read
+  before the build once the zero padding is read (two of the builder's 370 are, for the ratio of one file), no link, no hard
+  link, no name used twice and no name outside the package in any of them, and the public registry's own check of a new package
+  refuses those too. Where a real archive is refused after all, the answer is the one this queue gave twice already
+  (SRF-ANSBOUNDS-1, SRF-REALPKG-1): the rule that refuses it is revisited, and the refusal is loud, with the entry and the rule
+  in the failed download, instead of a silent missing README, which is how the padded archives, one in six of a sample, stayed
+  unread until a builder looked. A second reader, option (b), pays with a permanent twin of code that guards the unpacker, for
+  an exception no real archive of the sample needs. Option (c) gives up a harmless version for nothing. The codes follow
+  R-UI-299: the refusal is Quader's and is called so. It is the development agent's decision: it narrows the agent's own
+  Q-PUB-41, Q-PUB-44 and Q-PUB-59, and no decision of the owner.
 
   **Checked in the code by the decider** (the worktree's commit `8b107a9332` on `7eb5b8a543`, by reading and in a scratch copy
   of its tree):
@@ -516,698 +225,1048 @@ read first.
   - Manual: `docs/manual/formats/pub.md` (what a remote refuses and with which code; what the mark of an unread archive
     means), `reference/error-codes.md` through the catalogue.
   - Plan: the package's rows.
-- **Depends on / collides with:** after SRF-TARLINK-1 (`8b107a9332`, built, not on `main`): the same branch of `InspectFill`,
-  its test and Q-PUB-59. After SRF-REALPKG-1, landed since, as a hard condition: without its padding rule this package answers
-  `502` for about one real archive in nine (60 of 550; 212 of 1,205 in the pre-assessment's sample). No hunk shared with
-  SRF-TARGLOBAL-1 and SRF-TARLOCAL-1, which change the shared reader and not `pub/archive` or `pub/fill.go`; their new refusals
-  are `502` at a pub remote through this rule, and none of 420 real pub archives holds what SRF-TARLOCAL-1 refuses (its
-  decider's run). After SRF-REFETCH-1, landed since, whose failed download of a client it shows. SRF-PUBVERSION-1, landed since,
-  changed the comparison of the path in `InspectFill`. SRL-COPYREAD-1 reads `pub.unread` at a copy and stays true.
-  SRL-HELMFILL-1 gives the Helm fill a reader and stores what it refuses: what a chart gets that the link rule refuses is to be
-  stated there.
+- **Depends on / collides with:** lands in one chain with pub's part of SRF-RATIO-1, which is built on it. After SRF-TARLINK-1
+  (`8b107a9332`, landed since): the same branch of `InspectFill`, its test and Q-PUB-59. After SRF-REALPKG-1, landed since, as a
+  hard condition: without its padding rule this package answers `502` for about one real archive in nine (60 of 550; 212 of
+  1,205 in the pre-assessment's sample). No hunk shared with SRF-TARGLOBAL-1 and SRF-TARLOCAL-1, which change the shared reader
+  and not `pub/archive` or `pub/fill.go`; their new refusals are `502` at a pub remote through this rule, and none of 420 real
+  pub archives holds what SRF-TARLOCAL-1 refuses (its decider's run). After SRF-REFETCH-1, landed since, whose failed download
+  of a client it shows. SRF-PUBVERSION-1, landed since, changed the comparison of the path in `InspectFill`. SRL-COPYREAD-1
+  reads `pub.unread` at a copy and stays true. SRL-HELMFILL-1 gives the Helm fill a reader and stores what it refuses: what a
+  chart gets that the link rule refuses is to be stated there.
 - **What a user or administrator notices:** a pub remote answers `502` for an upstream's archive that breaks a rule or a bound
   of Quader's, with a sentence that says Quader refused it and which entry and rule; the Downloads tab shows the refusal as
   Quader's, not retried. Until now such an archive was stored and marked, without README, changelog and license. An archive
-  whose `pubspec.yaml` alone Quader does not read is stored and marked as before. No real archive of 1,783 is refused. Nothing
-  to set.
+  whose `pubspec.yaml` alone Quader does not read is stored and marked as before. Of the builder's 370 real archives two are
+  refused until pub's part of SRF-RATIO-1 is in. Nothing to set.
 - **For the owner:** none. One line for the release notes: a pub remote no longer stores an archive it could not read to its
   end.
 
-### SRF-RPMPRIMARYDB-1: The pages say which package lists of an RPM remote Quader reads, and that the SQLite databases beside them are passed on unread
+### SRF-RATIO-1: Packages with one file that compresses very well, flutter_pdfview among them, are no longer refused, and 24 old npm versions can be published
 
-- **Findings:** none of the report; noted by the decider of SRF-RPMZCKSAME-1 on 2026-12-24: 47 of 75 real RPM roots name the
-  SQLite form of the package list in `repomd.xml` (`primary_db`, with `filelists_db` and `other_db`), a remote passes these
-  files on unread while it reads and checks the XML form, and whether a client Quader serves reads them was not known. The facts
-  hold. By their public sources the clients of R-RPM-023 (dnf 4, dnf5, `yum` as a link to dnf, zypper) download the lists they
-  name by type, and the SQLite form is not among them; `dnf reposync --download-metadata`, by its documentation, downloads all
-  repository metadata. What is missing is a written sentence, not a check: two sentences of the pages are wider than what the
-  code does, and the SQLite form is named nowhere.
-- **Size:** S: no change of behaviour. Comments in two Go files, one unit test over a 2.3 KB database the real tool wrote, one
-  line of the fixture script, the pages. No migration, no setting, no screen, no error code, nothing in
-  `internal/formatdata/rpm`, the parse job or the engine.
+- **Findings:** none of the report; reported by the builder of SRF-ANSBOUNDS-1 from reading (its frame left "the streaming
+  passes of pub, Terraform, RubyGems and the ClamAV database" for a measurement), and by runs of the builders of SRF-REALPKG-1
+  and SRF-PUBWALK-1 and of SRF-NPMOLD-1's decider. The find falls apart by format:
+  - **pub: it holds and is wider than reported.** The reader refuses 80 of 1,397 real archives [pre-assessment's run]: 62
+    versions of `flutter_pdfview` (every release from 1.0.0+10 of December 2019 up to 2.0.0 of 2026-12-11), 17 of
+    `flutter_soloud` (1.0.0 to 2.0.2) and `flutter_taglib` 1.3.1, each for one PDF or WAV file of its example or test folder.
+    As archives they compress by 1.4:1 to 5.9:1. The two packages count 494,577 and 252,522 downloads in 30 days (the public
+    registry's score, read on 2026-12-24). SRF-PUBWALK-1 turns each refusal into a `502` of a remote.
+  - **npm: the 28 refused versions hold, the named cause does not.** npm's reader holds the ratio over the whole tarball
+    already (Q-NPM-54); what refuses them is its allowance of 8 MiB.
+  - **Terraform and the ClamAV database: the per-file form is there and refuses no real package** (0 of 998 module archives, 0
+    of 3 databases [pre-assessment's run]). What it leaves open is the other side: a small archive of many small files of zeros
+    inflates to the format's whole bound.
+  - **RubyGems: it does not hold.** A `.gem` is read as a plain tar, so no ratio can be crossed.
+- **Size:** two parts. Part 1 (pub) is S: one option on one call, three unit rows, the pages. Part 2 (the shared reader, npm) is
+  M: 4 lines in and 8 out in `tar.go` and one constant (the decider's prototype), four call sites that lose an option, tests in
+  five packages, the pages of five formats and `architecture.md`. No migration, no setting, no screen.
 - **What is built:**
-  1. **The rule, written down.** An RPM remote reads and checks the XML lists of a root, in their plain and their zchunk form.
-     The SQLite form of the lists (`primary_db`, `filelists_db`, `other_db`) is passed on as the file `repomd.xml` names: held
-     to the digest its name carries and to the checksum `repomd.xml` states, and not read.
-  2. **What Quader decides, it decides from the XML list alone:** the check for another server (Q-RPM-212), the rows of a
-     remote, the package list before anything is cached, the shadowing check and the digest of a package's fill. The SQLite form
-     is a complete second list with columns of its own for name, arch, epoch, version, release, checksum, location and base
-     address [read in three real files]; nothing Quader reads ties it to the XML list.
-  3. **Quader's own roots name no database** (unchanged, Q-RPM-5): a local and a virtual repository write `primary`, `filelists`
-     and `other` and the attached documents. So a virtual repository over a remote serves a root without the form.
-  4. **Whom the statement is made for.** The clients of R-RPM-023. R-RPM-023 and the manual gain the sentence that the yum of
-     Enterprise Linux 7 and older is not served, which today stands only in the table of Q-RPM-5.
-  5. **The gap.** An H- gap on `formats/rpm.md`: a remote passes the SQLite form of the lists on without reading it; who reads
-     it, what makes it matter, what would end it (text under Docs).
-  6. **Two sentences made exact.** Q-RPM-215's "No metadata file a client reads is passed on unexamined", and the head comment
-     of `remote_addresses.go`, "Every form of a file is examined".
-  7. **One unit case** that holds the behaviour with a database createrepo_c wrote (Tests).
-  8. **Not built:** no refusal of the files, no edit of `repomd.xml`, no reader of the form, no hint on a screen.
-- **Decisions** (the development agent's: a Q- block on `formats/rpm.md`, applied in R-RPM-016 and R-RPM-023):
+  1. **The rule, for every tar reader.** What a reader streams and does not keep is held to the archive's ratio: the bytes
+     inflated so far against 100 times the compressed bytes consumed so far, beyond 128 KiB. What it reads into memory keeps the
+     ratio of an entry. The number stays 100:1. This is Q-ARCH-1401's form, which Conan, CRAN, Hex and, since Q-ANS-176, Ansible
+     have; this package makes it the reader's own instead of an option a format has to remember.
 
-  *What a remote does with the SQLite form of the lists*
+     | Reader | Ratio after this package | What a pass keeps in memory | Entries | Inflated | Time |
+     |---|---|---|---|---|---|
+     | pub, `archive.Read` (publish, deploy, upload, a remote's fill) | the archive's; an entry's for `pubspec.yaml` and for the first 512 KiB of README, CHANGELOG and license | 256 KiB and three texts of 512 KiB | 10,000 | 256 MiB, and 100 MiB as sent | 30 s |
+     | Terraform module, tar.gz (upload, a remote's rewrite and inspection, the reindex) | the archive's | the READMEs and `.tf` files within the caps of R-TF-022 | 10,000 | 1 GiB | 30 s |
+     | Terraform module and provider, zip | an entry's declared ratio, unchanged: a zip compresses each entry by itself | unchanged | 10,000; 64 for a provider | 1 GiB; 2 GiB for a provider | 30 s |
+     | ClamAV database (`cvd.ReadMembers`) | the archive's; a crossed bound costs the member list, never the database | the index, at most 1 MiB | 1,000 | 2 GiB | 5 min |
+     | RubyGems `.gem` | none can hold: the tar is not compressed, `data.tar.gz` is digested as stored and never inflated | `metadata.gz` 1 MiB as stored and 4 MiB inflated, `checksums.yaml.gz` 64 KiB | 16 | not inflated | 30 s |
+     | npm tarball (`tarball.Validate`) | the archive's already (Q-NPM-54), its allowance 64 MiB in place of 8 MiB; an entry's for `package.json` | `package.json`, 64 KiB of README, the names | 100,000 | 2 GiB | the request's |
 
-  | Option | For | Against |
-  |---|---|---|
-  | (a) It passes the files on as `repomd.xml` names them, held to their checksum and unread, and the gap is written (**chosen**) | no client Quader serves downloads the form to install a package [the clients' public sources, read by the decider; the builder's run through Quader proves it]; 0 of 75 real roots change; `dnf reposync --download-metadata` through a remote keeps giving a whole copy; `repomd.xml` stays byte for byte, so the upstream's signature still fits (18 of the 47 roots answer one); it is the one option under which nothing that works today stops working | a second list of the packages goes through Quader unread, and a copy made through a remote carries it on |
-  | (b) It refuses the three files at their fill (`502`) | nothing unread passes in this form; about 10 lines (a prototype); no storage for the files (1.57 GB over the 47 roots, if every one were asked for) | 141 files of 47 of 75 roots answer `502`, 23 roots of four presets among them (Rocky 3, AlmaLinux 3, Fedora 11, EPEL 6); a served client loses a documented command: `dnf reposync --download-metadata`, which by its documentation downloads all repository metadata, cannot complete a copy of these roots; a working feature is taken away to close what no served client reads |
-  | (c) It serves a `repomd.xml` without the three entries | the served clients need none of the three entries, and a copy holds what the document names; the served root looks like Quader's own | gives up the byte-for-byte rule of a remote (R-RPM-015, Q-RPM-18), the reason Q-RPM-216 gave against the same for the zchunk entries (its option (e)); 47 of 75 documents edited; for the 18 that have a signature it no longer fits, all six Rocky and AlmaLinux roots among them, presets that carry keys; limited to unsigned roots it serves 29 roots one way and 18 another; the files stay fetchable by name |
-  | (d) It reads `primary_db` and holds it to the XML list | the one option that would make the form as checked as the XML list, for any client; in each of 29 real roots compared (77,392 packages) the database lists the packages of the XML list, so none would be refused | a reader of a database file beside the client's database library, and a reader beside a client's has to read at least as widely (Q-RPM-213): Quader would have to read every structure of the file that the library reads; the file needs random access, so it is spooled decompressed (69 MB for Rocky 8 AppStream's `primary_db` [measured], more than a GiB for the largest [derived]); the XML list has to be fetched and parsed before a database is served; `filelists_db` and `other_db` stay unread or cost the same again; all of it for a client Quader does not serve |
+  2. **Part 1, pub alone, a package of its own that lands with SRF-PUBWALK-1.** `untrusted.PassBounds(0, 0)` on the one
+     `NewTarGz` call of `archive.Read`. It changes the form of the ratio and no bound. Publish, deploy, upload and a remote's
+     fill change together, since all read through that call. A refusal reads "the archive compresses by more than 100:1 at
+     entry …", the sentence Ansible and Conan answer.
+  3. **Part 2, the reader's rule.** `TarReader.Stream` holds the archive's ratio in every reader; the field `pass` and the
+     branch for an entry's ratio in `Stream` go. `PassBounds` keeps what its name says, the bounds of entries and of inflated
+     bytes; the four calls `PassBounds(0, 0)` (pub's of part 1, Ansible's three) are removed, since they then do nothing.
+     Terraform's three tar passes and the ClamAV database get the form without a line of their own, and together, so a reindex
+     cannot refuse what the upload took. `Read`, `ReadEntry` and the zeros after an archive's end keep the ratio of an entry.
+     RubyGems changes in nothing: on a plain tar the inflated bytes are the consumed bytes.
+  4. **Part 2, npm.** `totalRatioSlack` of `npm/tarball` goes from 8 MiB to 64 MiB. 24 of the 28 refused versions are then
+     read: 16 of `jsdom`, 7 of `fast-csv` and `forever` 0.9.0. The four of `mongodb` (0.9.1 to 0.9.4: 1.9 MB that inflate to
+     1.5 GB, a database's data files) stay refused. This answers the first question of SRF-NPMOLD-1.
+  5. **What stays refused, and is said so** on each format's page:
+     - an archive that as a whole compresses by more than 100:1 beyond the first 128 KiB at some point of the read. The read
+       order counts: a large file of zeros among the first entries of a small archive is refused, the same file behind enough
+       other content is not. The nearest real archive is `flutter_pdfview` 1.0.0+11, which reaches 67.6:1 while its PDF is read
+       [run]; the same PDF at about twice its size would be refused;
+     - a README, CHANGELOG, license or `pubspec.yaml` of a pub package that by itself compresses by more than 100:1 beyond
+       128 KiB (kept in memory, so an entry's ratio; none of 1,397 real archives);
+     - a Terraform module packed as zip with one such file, which the same module packed as tar.gz no longer is;
+     - the four `mongodb` versions at an npm publish; an npm remote serves them, since it inspects no tarball at its fill.
+  6. **Not built here**, each a find of its own (SRF-RATIOSLACK-1, SRF-RATIOPASSED-1 and SRF-TFPROVIDERZIP-1): the allowance of
+     128 KiB of the archive's ratio, which was sized for an entry; entries a walk passes over without streaming them, which no
+     ratio holds; the bound of 64 entries of a provider's zip, which refuses a real provider.
+- **Decisions** (the development agent's: a Q- block on `formats/pub.md`; a Q- block on `architecture.md` that narrows
+  Q-ARCH-1401's last sentence, with notes at Q-ANS-176 and on `formats/terraform.md`; a Q- block on `formats/npm.md` that takes
+  up Q-NPM-54's "revisit when a legitimate package is refused"):
 
-  *For which clients "what a client reads is what Quader examined" is said*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) The clients of R-RPM-023; the yum of Enterprise Linux 7 and older stays not served, and R-RPM-023 and the manual say so (**chosen**) | it is Q-RPM-5's decision, which stands: Quader's own roots are zstd lists without databases; RHEL 7 and its rebuilds are past the end of their general support [from memory, not checked]; the statement is true for every client the e2e set and the spec's runs cover | such a host can still read a remote, which passes the upstream's bytes; nothing but the pages tells its administrator that Quader checks for the clients it serves only |
-  | (b) Every client that can read a remote's bytes | a sentence without an exception | needs option (d) above; would serve that client through a remote alone, while a local and a virtual repository stay unreadable for it (zstd lists [derived, not run]) |
-
-  *How the behaviour is held*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) One unit case over a database createrepo_c wrote (**chosen**) | the cheapest tier that shows it; holds what option (b) of the first table would have broken (every file `repomd.xml` names that is no list is served as named); milliseconds, 2.3 KB | one more committed fixture |
-  | (b) The existing row of placeholder text alone (`"primary_db": false` in `TestR_RPM_016_AListThatIsNoXMLIsRefused`) | nothing to add | opens no real file in a decompressor, and says nothing of the checksum or of `repomd.xml` |
-  | (c) A case with `dnf reposync` in the e2e set | the real command | a leg's seconds for what the unit tier shows (CLAUDE.md, "Once, at the cheapest tier") |
-
-  **Chosen:** (a), (a) and (a).
-
-  **Why:** the question the find left open was who reads the form, and the answer is: none of the clients Quader serves. The
-  zchunk form was the opposite case, read by dnf5 and zypper, so it got a reader (Q-RPM-214). Here every option but (a) takes
-  something that works away from somebody: (b) a documented command of dnf 4 and dnf5 on 47 of 75 real roots, four presets
-  among them; (c) the signature of 18 roots, or one rule for signed roots and another for unsigned ones, and an earlier
-  decision with it (Q-RPM-18; Q-RPM-216 turned the same idea down two packages ago); (d) is a large reader of a further binary
-  format, built for a client Quader does not serve. Features come first (rules.md, hard rule 10), and
-  no installation is in use, so no gap counts as live (the owner, 2026-11-12): the gap is stated with who reaches it and what
-  would end it. What would change the answer is a decision to serve clients older than RHEL 8, and that would start at
-  Q-RPM-5, not here. It is the development agent's decision: it keeps Q-RPM-5 and Q-RPM-18, applies Q-RPM-212's sentence to
-  the clients it was made for, and changes no decision of the owner. The pages are corrected because a page that says "no
-  metadata file a client reads is passed on unexamined" promises more than the code does (rules.md, hard rule 6: honest about
-  gaps).
-
-  **Checked in the code by the decider** (the tree of `b4f69e4bc5`, an earlier form of SRF-RPMZCKSAME-1's `6b280e5d5b`; it
-  stands on `58f8cc6930` of the landing chain; `main` is `6cb0470b66`):
-  - Read, `repomd.xml`: `takeSnapshot` -> `checkPair` -> `readRepoMD` (`internal/formats/rpm/remote_snapshot.go`, `remote.go`)
-    -> `repodata.ReadRepoMD` (`repodata/upstream.go`). A data element of any type passes when its location is a metadata file
-    of the root's `repodata/` and its checksum is SHA-1 or SHA-2 in hex. `Rewrite` returns the document unchanged.
-  - Read, a database file: `IsList` is true for `primary`, `filelists`, `other` and their `_zck` forms only, so `Named` is the
-    zero value for a `_db` type. `CheckAddresses` (`repodata/addresses.go`) decompresses by the extension (`Decompress` reads
-    `.zst`, `.xz`, `.gz`, `.bz2`), reads to the first byte that is no white space, finds no `<` and returns nil, because the
-    file is no list. Its comment names "a database". `BeforeArtifact` announces the digest of the name and the checksum of the
-    snapshot; `PrepareFill` hashes a file whose name carries none against the snapshot's checksum.
-  - Read, what Quader decides from: `readPrimary` (`internal/formatdata/rpm/remote_parse.go`) and a virtual repository's
-    `merge` and `follow` (`virtual_build.go`) walk `md.Lists(...)`, which is the plain form, then the zchunk form; `attached`
-    reads `updateinfo`, the group types and `modules`. Nothing walks every data element to fetch it, so a remote stores a
-    database only when a client asks for it. `primariesOf` (`remote_catalogue.go`) counts `primary_db` as a stored form of an
-    offline remote, which then answers "not known" (fail-closed).
-  - By run, a test of the decider's in the tree's copy, over four real roots fetched on 2026-12-24 and deleted (GitHub CLI,
-    RPM Fusion nonfree updates 43, EPEL 10 testing, NVIDIA CUDA for RHEL 9): ten database files in the four compressions real
-    roots use (`.bz2`, `.xz`, `.zst`, `.gz`; 0.9 KB to 1.1 MB). `repomd.xml` is served `200` and byte-equal, with its three
-    entries; `Named` is the zero value for each file; `InspectFill` returns nil; a `GET` through the in-memory twin gives the
-    upstream's bytes; the same bytes under a name without a digest pass `PrepareFill`, and with one bit changed they are `502
-    upstream_integrity_mismatch`. `TestR_RPM_016_AListThatIsNoXMLIsRefused` passes.
-  - By run, `sqlite3` over three of the `primary_db` files: 4, 101 and 623 packages; the table `packages` has `location_href`,
-    `location_base`, `checksum_type` and `pkgId` among its 26 columns; no row names a base or an absolute address; each file
-    holds 11 tables, 14 indexes and one trigger.
-  - By run, the pre-assessment's count script over its 75 `repomd.xml` files: 47 name all three databases, none names one
-    without the others or without an XML `primary`; the databases are `.bz2` in 20 roots, `.xz` in 13, `.zst` in 13 and `.gz`
-    in one; the XML `primary` of the 47 is `.gz` in 27, `.zst` in 14, `.xz` in 6; 23 of the 47 are roots of four presets. Its
-    numbers hold. The 18 answers for `repomd.xml.asc` are the pre-assessment's count, not fetched again.
-  - Which client asks for the form: not run by the decider; it is the builder's proof below. What the clients' public sources
-    and documentation say is the next point.
-  - Read in public sources on 2026-12-24 (fetched once, deleted). createrepo_c `src/cmd_parser.c`: `--database` is deprecated,
-    `--no-database` the default. libdnf `libdnf/repo/Repo.cpp`: the list of what is downloaded is `primary` and the optional
-    types by name, and `downloadMetadata` sets `LR_RPMMD_FULL`. dnf5 `libdnf5/repo/repo_downloader.cpp`: `LR_RPMMD_FULL` only
-    where all metadata are asked for. The reposync pages of dnf-plugins-core and dnf5: `--download-metadata`, "Download all
-    repository metadata."
-  - Where the pre-assessment was wrong or is changed. Its trace and its numbers hold wherever I checked them. Changed: (1)
-    "Manual: nothing needed" does not hold: the manual names the clients and says what a remote refuses, so the sentence of
-    what it passes on unread and of the client that is not supported belongs there (the owner, 2026-12-20: every fix updates
-    `docs/manual`). (2) Q-RPM-215's sentence is not made true by "no client Quader serves": that block decides compressions,
-    and a database is opened and passes because it is no XML. The sentence is cut down to what the block decides, and the
-    statement about clients goes into the new block. (3) Option (d) fails on more than its size: see its row. (4) Its
-    neighbour find holds by reading (`merge` and `follow`: `if len(lists) == 0 { continue }`) and stays a find of its own.
-  - Not checked by the decider: any client, which is the builder's proof below; libzypp's source; the real engine, the database
-    and the object store (the adapter and the in-memory twin were run); the 18 largest roots' databases against their XML lists,
-    and `filelists_db` and `other_db` of any root; what a client older than those of R-RPM-023 does.
-- **Where:**
-  - `internal/formats/rpm/remote_addresses.go`: the head comment. "Every form of a file is examined" becomes what is true: the
-    XML forms and the zchunk forms are read; the SQLite form of a list is passed on as named, held to its checksum, unread (the
-    Q- block, the H- gap). One line of its diagram for `primary_db`.
-  - `internal/formats/rpm/repodata/addresses.go`: the comment of `CheckAddresses` names "a database" already; it gains the
-    Q- block and the gap.
-  - `internal/formats/rpm/remote_addresses_test.go`: the new case (Tests).
-  - `internal/formats/rpm/testdata/build-in-image.sh` (run by `make-fixtures.sh`): one more run of createrepo_c with
-    `--database`, of which `primary.sqlite.bz2` is kept as `testdata/createrepo/primary.sqlite.bz2`.
-  - No change in `internal/formatdata/rpm`, `internal/proxy`, `internal/errs`, the database or `web/`.
-  - The pre-assessment's prototype of option (b) is not used.
-- **Tests:** one unit case, `formats/rpm`, milliseconds, a fixture of 2.3 KB; no CI leg gains a measurable second, and a
-  format added later adds nothing.
-  - `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed` (the builder may name it better), beside
-    `TestR_RPM_016_TheTwoFormsOfPrimaryAreOneText`, over the adapter and the in-memory twin: a root whose `repomd.xml` names
-    `primary` and the three `_db` types. `repomd.xml` is served `200` and byte-equal with its entries. The database createrepo_c
-    wrote passes under each of the three types, under a name with its digest (`InspectFill`) and without (`PrepareFill`); with
-    one byte changed under a name without a digest it is `502 upstream_integrity_mismatch`; `BeforeArtifact` announces the
-    digest of its name and the checksum of the snapshot. The same database as `.gz` (the test's `gzipped`), and as `.zst` and
-    `.xz` where the package's tests already have a writer, passes too: the four compressions real roots use. No new dependency
-    for the test.
-  - The row `"primary_db": false` of `TestR_RPM_016_AListThatIsNoXMLIsRefused` stays.
-  - No integration case and no e2e case: nothing of a fill changes.
-- **What the builder proves with the real tool:** (1) the fixture is the file createrepo_c wrote with `--database` in the pinned
-  image of `make-fixtures.sh`, not one made by hand. (2) Once, not a test: through an RPM remote of the builder's own instance
-  whose upstream is a small root built with `createrepo_c --database`, each of the three client images the e2e set pins
-  (AlmaLinux 10, Fedora, openSUSE Leap 16) installs one package, and the remote then stores no database; `dnf reposync
-  --download-metadata` of the AlmaLinux and the Fedora image ends with exit 0, its copy holds the three databases with the
-  digests their names carry, and the remote stores them. The result goes into the spec's table of client behaviour with the
-  page's tags. (3) No run with a client older than RHEL 8: it is not served.
-- **Gate:** the unit packages `./internal/formats/rpm/...`; `go run ./internal/tools/coverage -check` and `-links`; the test
-  that holds the manual's pages; the white-label scan. No integration area: no behaviour of a fill, a route or a stored
-  document changes. The commit carries a test and a fixture, so it is `test:` without `[skip ci]`, not `docs:`; no release
-  follows from it and none is needed.
-- **Docs:**
-  - Spec, `formats/rpm.md`:
-    - The table "Client behaviour this page relies on": one row for who asks for the SQLite form (no client of R-RPM-023 for an
-      install, a file lookup or a changelog; `dnf reposync --download-metadata` fetches every file `repomd.xml` names and fails
-      when one is refused), tagged by the builder's run; one row [V-doc] for createrepo_c's `--database` (deprecated, off by
-      default).
-    - R-RPM-016, the bullet "No other server": "A file whose content is no XML passes" names the SQLite form of the lists as
-      such a file, held to its name and to the checksum `repomd.xml` states, not read, with the Q- block and the gap; its line
-      in the status paragraph; one acceptance criterion (the unit case).
-    - R-RPM-023: one sentence below the table: the yum of Enterprise Linux 7 and older is not served (Q-RPM-5).
-    - A Q- block "The SQLite form of a list is passed on as named, not read", with the three tables, the counts over the 75
-      roots (47 name the form; 23 roots of four presets; what each option changes), and who asks for the form.
-    - Q-RPM-215, option (a), "For": "No metadata file a client reads is passed on unexamined" becomes what the block decides:
-      no file of `repodata/` passes because Quader could not open its compression.
-    - Security notes, "A remote sends its clients nowhere else": the clause that the SQLite form of the lists, which no client
-      of R-RPM-023 reads, is passed on unread (the gap).
-    - The H- gap, after H-5002: "A remote passes the SQLite form of the package lists on without reading it". Component: the
-      examination of a remote's metadata (R-RPM-016, the Q- block). Subject: `primary_db`, `filelists_db` and `other_db` of a
-      root whose `repomd.xml` names them, 47 of 75 real roots. Each is the file the upstream names (its name's digest, the
-      snapshot's checksum); its content is not read, so the check for another server, the rows, the shadowing check and the
-      comparison with the XML list do not reach it. No client of R-RPM-023 reads it; `dnf reposync --download-metadata` copies
-      it. Live. What makes it real: a client older than those of R-RPM-023, which Quader does not serve, together with an
-      upstream that means harm or forged metadata where nothing but TLS protects them (H-4001). What would end it: a decision to
-      serve those clients, with a reader that holds the form to the XML list; for one installation, a virtual repository over
-      the remote, whose root Quader writes and which names no database.
-    - `docs/decisions.md`: the block's row.
-  - Security: `docs/security/remote-repositories.md`, the `rpm` row of what a fill inspects: its last column gains the SQLite
-    form of the lists, unread, with the link to the gap; the page's list of gaps where it names the RPM ones.
-  - Developer: `docs/developer/rpm.md` (the row of `remote_addresses.go` and `repodata/addresses.go`; the new fixture where
-    the page lists those of `testdata/createrepo`; the test table); `test-cost.md` (the case: unit, milliseconds, 2.3 KB).
-  - Manual: `docs/manual/formats/rpm.md`, after "It also does for a package list whose zchunk form is another list than the
-    plain one.", three short sentences: a remote passes the SQLite databases some upstreams offer beside their package lists
-    on as they are and does not read them; dnf and zypper do not use them, and `dnf reposync --download-metadata` copies them;
-    the yum of Enterprise Linux 7 and older is not supported.
-  - Plan: the package's rows.
-- **Depends on / collides with:** after SRF-RPMZCKSAME-1 (`6b280e5d5b`, landed), which stands on SRF-RPMZCK-1 (`58f8cc6930`, in
-  the landing chain `9c90e3089a`): it rewrote every place this package edits (R-RPM-016, Q-RPM-215's neighbours, the comments of
-  `CheckAddresses` and `remote_addresses.go`, H-5002, the `rpm` row of `remote-repositories.md`, the manual's two sentences,
-  `remote_addresses_test.go`). With the waiting packages it shares only `docs/decisions.md` and `docs/developer/test-cost.md`
-  (every one of them, other rows) and `docs/security/remote-repositories.md` (`a26a1c6ecd`, `cfab4f996b`: other rows and a new
-  section) [read: the files each commit names]. No file of `internal/formats/rpm` is touched by the landing chain or by a
-  waiting package other than SRF-RPMZCKSAME-1. SRF-RPMSTAGE-1 and SRF-REFUSEDDOC-1 (queued) are not touched: no signature and no
-  refusal changes.
-- **What a user or administrator notices:** nothing in what Quader does. An RPM remote serves every root as before, the
-  databases included. The manual and the security page now say that a remote does not read the SQLite databases, that dnf and
-  zypper do not use them, and that the yum of Enterprise Linux 7 and older is not supported.
-- **For the owner:** none.
-
-### SRF-GEMREFUSED-1: Gems the gem client installs, current releases of csv, date, racc, strscan and webrick among them, can be pushed and get their version in a remote
-
-- **Findings:** none of the report; reported by the builder of the shared tar reader's header guard on 2026-12-24 ("9 of 557
-  real gems are refused by existing rules"). Its list of files was not kept. The pre-assessment and the decider found the causes
-  again on larger samples: four, all in the one reader of a `.gem`.
-- **Size:** S. About 90 lines in the gem reader, one option of the shared tar reader, the e-mail list of the `.rz` writer; unit
-  tests; the pages that state the old rules. One commit.
-- **What is built:**
-  1. **A key may be written as Psych's `!binary` text.** `fields` of the gem reader reads a mapping's key as it reads a string
-     value: YAML's string, or `!binary` (and `!!binary`) decoded. Keys are compared decoded, so one key in both spellings is a
-     key given twice and refuses the gem, as two equal keys do today. It holds for every mapping the reader reads: the algorithm
-     names and the member names of `checksums.yaml.gz`, the specification, its metadata. A key that is a number, a list or
-     broken base64 stays refused. The digest check is unchanged: an algorithm other than SHA1, SHA256 and SHA512 is refused, a
-     digest that differs is `ErrChecksum`.
-  2. **A nil among the e-mail addresses keeps its place.** `email` may be a list that holds nil at some places. The
-     specification Quader keeps records those places, the `.rz` of a local repository writes nil there, and the version's page
-     lists the addresses alone. A nil entry of `authors` or `licenses` is left out. `cert_chain` stays strict: a nil there
-     refuses the gem. How the places are kept in `gemfile.Strings` is the builder's; the form must be one that cannot contradict
-     itself (the decider's prototype kept indexes beside the strings, which a stored row could get wrong), and the writer never
-     fails on a stored row.
-  3. **An empty platform is `ruby`.** `platform: ""` is read as the pure gem's platform, as R-GEMS-004 already says the platform
-     is read ("as `Gem::Specification#platform=` reads it"). The original platform of such a gem is `ruby` too.
-  4. **One CR LF may end a gem.** A new option of the shared tar reader, set by `gemfile.Read` and `gemfile.ReadSignatures` and
-     by no other format: after the zeros that end a plain tar, exactly the two bytes CR LF and then the end of the file are
-     admitted. Everything else stays refused with today's sentence: any other byte, a lone LF, CR LF twice, CR LF followed by
-     zeros or by anything else. Without the option nothing changes for any format.
-  5. **The sentences that call an unread gem an old one are corrected.** R-GEMS-017, Q-GEMS-42 and the comment of `InspectFill`
-     say a gem Quader does not read is "an old one whose specification `gem build` no longer writes". The specification of csv
-     3.3.9 names RubyGems 4.0.20 as its builder. They say afterwards what is true: a gem the reader's bounds or grammar refuse.
-  6. **What stays as it is.** Every other rule of R-GEMS-004 and Q-GEMS-35: the closed list of tags, the bounds, the entries a
-     gem may hold, no extension header, one gzip member per entry with nothing after it, the platform `current`, the date, the
-     three checksum algorithms. Q-GEMS-42 stays: a gem a remote cannot read is stored without a version, with `gem.unread`.
-- **Decisions** (the development agent's: three Q- blocks on `formats/rubygems.md`; the empty platform needs none, it is
-  R-GEMS-004 as written). The counts: "the 4,104" are the pre-assessment's distinct real gems (the latest, the first and one
-  older version of the 640 most downloaded names, and 1,849 files drawn from all listed ones), "the 1,339" the decider's (the
-  latest release of 639 of those names, 638 files drawn with another seed from the 1,893,442 listed, and the 71 files the
-  pre-assessment named). By the gem library's public source each of the four forms is one it reads (below).
-
-  *A key written as `!binary`*
-
-  | Option | Refuses of the samples | For | Against |
-  |---|---|---|---|
-  | (a) Every key is read as a string value is, `!binary` decoded and compared decoded (**chosen**) | 0 | one rule for keys and values; `str` reads `!binary` values already; a key in both spellings is refused as a key given twice is | a metadata key can hold bytes that are no text, as a value can today; the stored specification is cleaned of them in one place |
-  | (b) Only in `checksums.yaml.gz` | 0 (by a scan of the 46 files, not run) | the narrowest change that reads the sample | two rules for one YAML reader; a metadata key written so by the same old Psych stays refused, with no gain |
-  | (c) Keep the refusal | 46 of the 4,104; 12 of the decider's 1,277 drawn files (9 of 638 random ones, 1.4 %) | nothing to build | refuses about one gem file in seventy, built 2013 to 2018: jwt 1.5.4, diff-lcs 1.2.5, mime-types 2.1, open4 1.3.4, systemu 2.6.5; a signed one is "malformed" to the signature check |
-
-  *A nil among the entries of a list of texts*
-
-  | Option | Refuses of the samples | For | Against |
-  |---|---|---|---|
-  | (a) In `email` the nil keeps its place, in `authors` and `licenses` it is left out, in `cert_chain` it refuses (**chosen**) | 0 | the place carries meaning: csv 3.3.9 names two authors and, as their addresses, nil and one address; the `.rz` holds the list as the gem does, which Q-GEMS-36 promises for a gem a current RubyGems built | a few lines more in the kept specification and the `.rz` writer |
-  | (b) Left out everywhere but `cert_chain` (the pre-assessment's) | 0 | the least code | the `.rz` of a local pairs the one address with the first author; Q-GEMS-36's sentence is no longer true for current releases of five gems Ruby ships |
-  | (c) Read as an empty string | 0 | keeps the place without a new field | an address that is no address on the page and in the `.rz`; not what the gem holds |
-  | (d) Keep the refusal | 14 of the 4,104; 5 of the 639 latest releases; 177 of the 193 versions of csv, date, racc, strscan and webrick | nothing to build | current releases of gems every Ruby installation holds cannot be pushed and have no version in a remote |
-
-  *Bytes after the end of the tar*
-
-  | Option | Refuses of the samples | For | Against |
-  |---|---|---|---|
-  | (a) Exactly one CR LF as the file's last two bytes, for a gem only (**chosen**) | 0 | the five real files end in exactly 1,024 zeros and CR LF; two fixed bytes have one reading and no room for a second format; every other format keeps "only zeros" | one more option on the shared reader, for gems of 2005 to 2007 |
-  | (b) Any rest shorter than one tar block | 0 | a structural reason instead of two named bytes | admits what no real gem holds, and bytes no reader of Quader looks at |
-  | (c) Stop at the end marker and ignore the rest | 0 | refuses nothing the client reads | bytes no reader of Quader looks at; what R-ARCH-028 exists to refuse |
-  | (d) Keep the refusal | 5 of the 4,104 (escape 0.0.1 and 0.0.4, mocha 0.5.1, rspec 0.5.6, meta_project 0.4.13) | no shared code touched | escape 0.0.4 is the latest release of one of the 640 most downloaded gems; two bytes that no tar reader reads protect nothing |
-
-  **Chosen:** (a), (a) and (a), and the empty platform as R-GEMS-004 says, in one package.
-
-  **Why:** a real, installable gem that Quader refuses is a defect unless the rule protects something that matters more, and
-  none of these four does. The rules on keys and on list entries were never decided: R-GEMS-004 does not state them, it names
-  SHA1 of older RubyGems as accepted, and `str` reads `!binary` values, so only keys were left out. The empty platform
-  contradicts the page as written. What the rules are for stays: a key twice in any spelling is refused, the digests are
-  compared as before, a nil certificate is refused, and after a gem's end two fixed bytes are admitted and nothing else. The nil
-  keeps its place because it is information (which author has no address) and because the format page promises Ruby's bytes for
-  a gem a current RubyGems built; leaving it out would be the cheaper code and the wrong `.rz`. The weight of the package is on
-  the remote side: today every version of webrick, csv, date, racc and strscan is stored without a version, so no version page,
-  no licence, no dependency and no vulnerability block of a stored download reaches it.
-
-  **Checked in the code by the decider** (a scratch copy of 9c90e3089a with the code of cfab4f996b and the tar reader of
-  4c49decbfe; both apply without a conflict):
-  - One reader: `gemfile.Read` is called by the push, the deploy and the screen's upload (`push.go:254`), `Inspect`
-    (`format.go:120`), a remote's fill (`hooks_remote.go:70`) and the signature scheme (`gemx509.go:113`); `ReadSignatures`
-    (`gemfile.go:143`) walks the tar a second time for `signatures.go:75`. No other code walks a `.gem`.
-  - Keys: `fields` (`gemfile/yaml.go:152`) admits only a key tagged `!!str`; `str` (`:182`) decodes `!binary` for values.
-    `verify` (`gemfile.go:282`, `:295`) reads the algorithms and the members through `fields`. In open4 1.3.4, diff-lcs 1.2.5
-    and jwt 1.5.4 the algorithm name is `!binary "U0hBMQ=="` and each digest `!binary |-`; jwt has SHA1 in `!binary` and SHA512
-    plain in one file. A scan of the 46 such gems of the 4,104: every one has a `!binary` algorithm name, none a `!binary`
-    member name, none a `!binary` key in `metadata.gz`.
-  - Nil entries: `strings1` (`yaml.go:223`) calls `str` on every entry; `authors`, `licenses` and `cert_chain` share it through
-    `strs`. csv 3.3.9 (its specification names RubyGems 4.0.20) holds a nil and one address in `email`, webrick 1.9.2 (3.6.9)
-    two nils and one address beside three authors, date 3.7.1 a nil alone, racc 1.8.1 and strscan 3.2.1 a nil first. `Strings`
-    (`spec.go:47`) is read by the `.rz` writer (`marshal.go:289`) and the page (`view.go:233`) only; the stored specification is
-    cleaned as a whole (`formatdata/rubygems/store.go:151`).
-  - The end of the tar: `finish` of 4c49decbfe (`untrusted/tar.go:470`) refuses the first byte after the zeros that is not zero;
-    Q-ARCH-1601 there says "after a plain tar … no byte may follow". All five gems parsed: each ends in 1,024 zeros and CR LF,
-    built by RubyGems 0.8.11 to 0.9.2, dated 2005 to 2007.
-  - The empty platform: `mappedPlatform("")` (`yaml.go:321`) falls to `gemver.NewPlatform("")`, whose last line gives the os
-    `unknown` (`platform.go:121`). In a remote `servedAs` (`hooks_remote.go:102`) then compares the path's `ruby` with `unknown`
-    and `InspectFill` answers `502 upstream_package_mismatch` (`:86`). faker 0.1.0, polyglot 0.1.0 and googlereader 0.0.3 hold
-    `platform: ""`, written by RubyGems 0.9.5 in late 2007. `yank.go:194` returns before `canonicalPlatform` for an empty
-    platform, and `marshal.go:247` gets stored platforms only.
-  - A remote and an unread gem: `InspectFill` turns a `422` of the reader into `gem.unread` (`:72` to `:77`), `commitFill`
-    records only the properties (`:133`). `Enforcer.Decide` returns the empty block for version 0
-    (`vuln/enforce/enforce.go:140`), and a stored file's download asks it with the item's version (`files/download.go:198`,
-    `formathost/signature_gate.go:136`).
-  - By run, before: of the 639 latest releases 9 are refused (csv 3.3.9, date 3.7.1, racc 1.8.1, strscan 3.2.1, webrick 1.9.2;
-    open4 1.3.4, polyglot 0.3.5, systemu 2.6.5; escape 0.0.4), of the 638 random files 9, all for `!binary` names; of the 71
-    named files 65 are refused and 3 named `-unknown`. A remote's fill stores the 65 unread and turns the 3 away with `502`.
-  - By run, the prototype (93 lines in): 0 of the 1,339 refused, every fill stored with its version, the three empty platforms
-    under their own names. Three files are still stored by a push under another name, as Q-GEMS-64 says (ed25519 `jruby`, pry
-    `i386-mswin32`, rjb `mswin32`). The unit tests of `./internal/formats/rubygems/...`, `./internal/formats/untrusted/` and
-    `./internal/signatures/scheme/gemx509/` pass unchanged. The pre-assessment's 16 crafted cases behave as it says: a lone LF,
-    CR LF twice, CR LF then zeros or a second gem, a stray `x`, one algorithm in both spellings, MD5, broken base64, a nil
-    certificate and a number as a key are refused; a wrong digest under a `!binary` name is still `ErrChecksum`.
-  - Read, the gem client's public source: `Gem::Platform.new` maps `ruby`, nil and the empty string to `ruby`; the five gems
-    with CR LF at their end are read; `yaml_initialize` sets the members as the YAML holds them, so a nil in `email` stays a
-    nil; `authors=` keeps strings only and `license=` stores what it is given; `Gem::Package#verify_checksums` looks each
-    algorithm up by its name; Psych decodes `!binary`, also for a key. So the library reads each of the four forms.
-  - The `.rz`: with the nil places kept, the prototype writes the e-mail list of csv 3.3.9 as nil and the address, in the order
-    of its two authors; with the nil left out the address would stand at the first author's place.
-  - Where the pre-assessment was wrong or is changed: a nil e-mail entry is kept, not dropped (its option A would write a `.rz`
-    that pairs an address with the wrong author); three Q- blocks, not two; meta_project 0.4.13 ends as the other four do, now
-    parsed whole; the gems with CR LF are of 2005 to 2007, not "about 2007"; the strictness of `cert_chain` is a parameter (its
-    prototype tested the field's label, as it said itself). Its counts, its trace and its four causes hold: 20, 13 and 4
-    refusals in the first set, 26, 1 and 1 in the second, and 177 of 193 versions of the five gems.
-  - Not checked by the decider: the builder's own nine files; a gem client against a running Quader (the builder's proof below);
-    the integration areas; the 4,104 files themselves (only the results of their read); gems over 12 MB (one of the 640) and
-    random files over 1.5 MB (62 of 700); a nil in `authors` or `licenses` in a real gem (none in either sample); the years of
-    the gems with `!binary` names beyond three files (2013, 2014 and 2016; "2013 to 2018" is the pre-assessment's); that the
-    gate before a remote's first fetch decides by name and version, as the pre-assessment read.
-- **Where:** `internal/formats/rubygems/gemfile/yaml.go` (`fields`, `strings1` and `strs` with what a nil entry is,
-  `mappedPlatform`), `spec.go` (`Strings`), `gemfile.go` (the option in `Read` and `ReadSignatures`, the package comment);
-  `internal/formats/rubygems/marshal/marshal.go` (`email`); `internal/formats/rubygems/view.go` only if the form of `Strings`
-  changes; `internal/formats/rubygems/hooks_remote.go` (the comment of `InspectFill`); `internal/formats/untrusted/tar.go` (a
-  `TarOption`, `finish`). No migration: the stored specification gains an optional member.
-- **Tests:** unit only, gems under 1 KB built in the test and two files the real tool made; milliseconds each, under a second
-  for all; no integration case, no client leg, nothing per format.
-  - `rubygems/gemfile`, read: `!binary` algorithm names with the right digests, in the exact form of the real files; a nil
-    first, a nil between and only a nil in `email`, with the places kept; a nil in `authors` and in `licenses` left out;
-    `platform: ""` is `ruby` with the original platform `ruby`; a gem that ends in CR LF, through `Read` and `ReadSignatures`.
-  - `rubygems/gemfile`, refused: a wrong digest under a `!binary` name (`ErrChecksum`); one algorithm, and one specification
-    member, in both spellings ("twice"); a `!binary` key of broken base64; a nil in `cert_chain`; LF alone, CR LF twice, CR LF
-    and zeros, CR LF and a second gem. The rows "a key that is no string" and "data after the tar" stay as they are.
-  - `rubygems/gemfile/testdata`: one gem `gem build` wrote from a specification with `email = [nil, "dev@example.com"]`
-    (`make.rb` extended, about 4 KB) joins `TestR_GEMS_004_TheGemsOfTestdataRead`.
-  - `rubygems/marshal`: the `.rz` of that gem equals the one Ruby wrote (a fixture of a few hundred bytes beside the others).
-  - `untrusted` (`tar_end_test.go` of 4c49decbfe): CR LF after a plain tar is refused without the option and admitted with it;
-    with it one byte more, CR LF before the zeros, and CR LF after a gzip-compressed tar are refused.
-  - `rubygems` (`last_part_test.go` of cfab4f996b): a remote stores a gem with an empty platform at the pure gem's path; a gem
-    with `!binary` names gets its version and no `gem.unread`.
-  - `signatures/scheme/gemx509`: one row, a signed gem whose `checksums.yaml.gz` uses `!binary` names is read.
-  - Cost: the unit tier gains under a second in every CI leg that runs it. With 25 formats nothing more: the option is off for
-    every other format.
-- **What the builder proves with the real tool:** against its own instance, with the gem client.
-  1. Through a remote of rubygems.org: install webrick 1.9.2, open4 1.3.4, escape 0.0.4 and faker 0.1.0. Each installs, each has
-     its version's page and no `gem.unread`; faker answered `502` before.
-  2. Into a local repository: `gem push` the same four files and csv 3.3.9 as downloaded (`422` before for four of them), then
-     install each from the local. The local's `.rz` of csv 3.3.9 holds the e-mail list with its nil place, as the gem does.
-  3. A signed gem with `!binary` names (diff-lcs 1.2.5) pushed to a local: its signatures are detected and judged, not
-     "malformed".
-  4. Once, not a test: the reader over the latest release of at least the 500 most downloaded gems and over every version of
-     csv, date, racc, strscan and webrick; none refused is expected, and the counts go into the decision blocks. A refusal for a
-     fifth cause is reported before the landing, not landed around.
-- **Gate:** `rubygemslocal`, `rubygemsremote`, `rubygemsvirtual`, `conventions`. The other formats read through the shared
-  reader with the option off; their unit tests in `make test` cover them.
-- **Docs:**
-  - Spec `formats/rubygems.md`: R-GEMS-004 (a key or a value may be `!binary` text; a nil place in `email`, a nil left out of
-    `authors` and `licenses`; the empty platform; one CR LF at the end; the acceptance rows); R-GEMS-006 (`email` in the `.rz`
-    with its nil places); R-GEMS-017 and Q-GEMS-42 (the sentence on old gems); the table of client behaviour (the four facts,
-    with their source); three Q- blocks; one H- gap: a gem a remote stored unread has no version, so the vulnerability block of
-    a stored download does not reach it, with H-4239's last sentence pointing there.
-  - Spec `architecture.md`: R-ARCH-028 (the sentence on `NewTarGz`: a gem's reader admits one CR LF) and the sentence of
-    Q-ARCH-1601 on a plain tar.
-  - `docs/decisions.md` (the rows); `docs/developer/rubygems.md` (the reader's rules); `docs/developer/formats.md` (the row
-    "After the archive" of the readers' table); `docs/developer/test-cost.md` (the new rows).
-  - Security: `docs/security/remote-repositories.md` where it speaks of a RubyGems remote's unread gem.
-  - Manual `formats/rubygems.md`: the sentence on `gem.unread` (what such a gem is, and that removing the cached file reads it
-    again after an upgrade). The guide's troubleshooting page only if it names one of these refusals.
-- **Depends on / collides with:** built on the tip that holds chain 13 (9c90e3089a: the header guard, `NoExtensionHeaders`),
-  SRF-GEMPLATFORM-1 (cfab4f996b, and its rework for the Files tab) and SRF-REALPKG-1 (4c49decbfe, which rewrites `finish` and
-  adds `tar_end_test.go`; 083a208bdb stands below it). Shared files: `internal/formats/untrusted/tar.go` and `tar_end_test.go`
-  (4c49decbfe; SRF-TFSYMLINK-1 if it touches the reader's options), `hooks_remote.go` and
-  `last_part_test.go` (cfab4f996b), `docs/spec/formats/rubygems.md`, `docs/spec/architecture.md`, `docs/decisions.md`,
-  `docs/developer/test-cost.md`, `docs/developer/rubygems.md`, `docs/manual/formats/rubygems.md`. SRF-REFETCH-1 (a26a1c6ecd) is
-  no collision: what a replica remembers of a refusal is gone with the restart of an upgrade.
-- **What a user or administrator notices:** `gem push`, a deploy and the screen's upload take csv, date, racc, strscan and
-  webrick in their current releases, gems built from 2013 to 2018 whose checksums are written as `!binary`, and a few gems of
-  2005 to 2007; until now `422 rubygems_invalid_gem`. In a remote these gems get their version: its page, licence, dependencies,
-  cleanup and the vulnerability block of later downloads; a version an advisory blocks is then refused where it was served.
-  faker 0.1.0 and gems like it install through a remote (`502` before) and are stored by a push under their own file name. No
-  screen and no setting changes. A gem a remote stored unread before the upgrade stays so until its cached file is removed.
-- **For the owner:** nothing to decide. An installation whose RubyGems remote already holds one of these gems shows it without a
-  version until the cached file is removed there. One line for the release notes: real gems that were refused or left without a
-  version are read.
-
-### SRF-TFSYMLINK-1: Terraform modules whose repository holds symbolic links, such as Google's `vm`, `lb-http` and `cloud-nat` and IBM's modules, can be installed through a remote
-
-- **Findings:** none of the report; reported by the builder of the shared tar reader's guard ("4 of 300 real Terraform modules
-  are refused for symbolic links"). The find holds and is larger than reported. Of the 300 most downloaded modules of the public
-  Terraform registry, latest version each, Quader refuses 20 of the 299 that could be fetched, and 34 of 599 of the first 600:
-  every one for a symbolic link, none for another reason [pre-assessment's sample; eight of its archives fetched and read again
-  by the decider]. The first refused module stands at rank 36. The obvious fix, to admit the links and hand them on, is wrong:
-  the clients create no link when they unpack an archive, so such a module would arrive with an empty file in the place of every
-  link.
-- **Size:** M: a resolver of links (about 250 lines) for the two writers, a second pass in the rewrite of GitHub's and
-  Mercurial's archive, the Git tree's case, one option on two readers, unit tests with archives below 2 KiB, the pages. No
-  migration, no setting, no screen. One commit. Priority high: one in fifteen of the most used modules cannot be installed
-  through a remote, and a client has no way past the remote (Q-TF-100).
-- **What is built:**
-  1. **A link becomes what it names, in the archives Quader writes itself.** These are three: the rewrite of GitHub's archive,
-     the rewrite of a Mercurial archive (both `repackModule`) and the archive of a Git commit's tree (`writeTree`). A relative
-     link is resolved against its own folder, step by step and through other links, at most 40 links on the way. A link to a
-     file is stored as a regular file with that file's content and mode. A link to a folder is stored as that folder with
-     everything below it, the links below it resolved the same way. The stored archive holds no link, so the rule of a stored
-     archive that Quader wrote stays "regular files and directories only".
-  2. **Refused**, `502 upstream_failed`, nothing stored. The sentence names the entry as the repository names it, without
-     GitHub's top directory, and the link's target:
-     - a link with an absolute target, and one that leaves the repository. "Inside" is measured from the repository's root: in
-       GitHub's and Mercurial's archive that is the top directory, not the archive's root, so `../y` in a link at the
-       repository's root is refused;
-     - a link to a folder that holds the link itself (its parent, an ancestor, the root);
-     - a link at the name of another entry, and an entry below a link (the shared reader's rule, Q-ARCH-1597);
-     - a link whose target the archive does not hold, when the link's name is that of a configuration file (`*.tf`, `*.tf.json`,
-       `*.tofu`, `*.tofu.json`). The sentence says that the archive does not hold the target and that a Git submodule's files
-       are not part of it.
-  3. **Left out.** Any other link whose target the archive does not hold is left out of the stored archive: a target that is
-     missing, a link to itself, a ring of links, a chain of more than 40. One log line per archive names how many links were
-     left out and the first of them.
-  4. **The bounds hold for the copies.** The copies count with the archive's own entries against the format's 10,000 entries and
-     1 GiB of expanded bytes, and they are counted before the first copy is written, so links that double a folder again and
-     again end at the bound and not in the store. `writeTree` counts every byte it writes against the same 1 GiB, also for a
-     tree without a link: today it has no bound of bytes, and a tree may name one large blob under 10,000 names.
-  5. **How the rewrite reaches a link's target.** The upstream's body is a stream, and a link may stand before or after what it
-     names. The rewrite keeps the upstream's compressed bytes while they pass, up to 64 MiB, the bound the Git path already
-     holds in memory (`defaultGitBounds.Bytes`). The first pass writes every file and folder as today and notes the links. Only
-     if the archive holds a link a second pass reads the kept bytes and writes the copies. An archive without a link gives the
-     bytes it gives today, and one above 64 MiB streams through as today with nothing kept. An archive above 64 MiB that holds a
-     link is refused with a sentence that says so. The content of a target is held once for all its copies and counts against
-     the reader's bound of bytes in memory. The builder may reach the targets another way that is bounded as tightly; the cases
-     under Tests decide.
-  6. **The same upstream bytes give the same stored bytes**, with links as without: the copies are written in a fixed order.
-  7. **The Git tree.** An entry of mode `120000` is a blob whose content is the target. The commit's objects are in memory, so
-     the target is looked up in the tree and written in the link's place, by the same resolver and the same rules. A submodule
-     and a `.git` entry stay refused.
-  8. **An archive stored as its upstream served it may hold contained links.** This is the archive of an HTTPS address, of an S3
-     or a GCS object, and a `tar.xz` or `tar.bz2` that Quader only compresses again. `readRemoteArchive` reads it with
-     `untrusted.ContainedSymlinks()`: a relative link that stays inside the archive is admitted and the archive is stored
-     unchanged; an absolute link, one that leaves the archive, a hard link and an entry below a link stay refused. Quader never
-     follows a link when it reads: `tarNames` gets a case for a link, which has no content, and a README or a configuration file
-     that is a link is not shown and not counted on the module's page. A link in a zip stays refused: the shared zip reader has
-     no option for it.
-  9. **An upload stays refused, with a sentence that says what to do:** "The archive is refused: "modules/net/variables.tf" is a
-     symbolic link. Terraform and OpenTofu create no link when they unpack an archive. Pack the files the links name (tar -h;
-     zip without -y)." It is `422 terraform_invalid_archive` as today, for a tar and for a zip, also through a virtual
-     repository.
-  10. **The reindex reads what a fill stored.** `moduledoc.FromTarGz` takes `untrusted.GlobalHeaders()` and
-      `untrusted.ContainedSymlinks()`: a version copied from a remote into a local repository may hold the header `git archive`
-      writes first, and now a contained link. Without the options the reindex documents such a version as nothing.
-  11. **The gap.** One H- gap on `docs/security/terraform.md`, with a line in `open.md`: what Quader stores of a GitHub
-      repository is not its clone in two points. The files of a Git submodule are not in GitHub's archive (that holds today, for
-      every repository with a submodule), and a link whose target the archive does not hold is left out. A note at H-4988 of
-      `architecture.md`: a Terraform archive stored as served may hold a link whose target passes through another link; the
-      format's clients create no link, a person who unpacks the archive by hand does.
-- **Decisions** (the development agent's: a Q- block on `formats/terraform.md` that a link of a repository becomes a copy, with
-  the first, the second and the fourth table; a Q- block there for the archives stored as served and the upload, with the third
-  table; notes at R-TF-004, R-TF-017, Q-TF-60, Q-TF-61, Q-TF-102 and Q-TF-110):
-
-  *What a link of a repository becomes in an archive Quader writes*
+  *How the ratio is held for a pub archive (part 1)*
 
   | Option | For | Against |
   |---|---|---|
-  | (a) A copy of what it names: a file for a link to a file, the folder with everything below it for a link to a folder (**chosen**) | at every path the client reads what it reads in a clone [run: a crafted module and two real ones install at a path below a linked folder]; refuses 0 of the 34 [pre-assessment's prototype; 7 of them run again by the decider]; the stored archive keeps the rule "no link", so the scan, the reindex, the copy and the page need no rule for links; Quader writes these archives itself already (Q-TF-61, Q-TF-102), so no upstream bytes are given up; the page shows the README, the inputs and the outputs of a linked file as those of its target | the largest option; the rewrite keeps the upstream's body until its end; the archive grows by the copies (0 to 23 % in the sample [pre-assessment]) |
-  | (b) Kept as a link (`ContainedSymlinks`, a link entry written) | the smallest change; refuses 0 of the 34; the option seven other formats' readers set | the clients create no link from an archive: a link in a tar is unpacked as an empty file [read in the unpacker's public source; run with the client]. 16 of the 34 hold links that lead somewhere: a path below a linked folder cannot be installed, a linked configuration file is empty. The install reports nothing and the configuration fails later, or a file read by a template is empty: worse than today's refusal, and against Q-TF-60 |
-  | (c) Refused as today, with a sentence that names the file and the reason | very small; no wrong module can be served | 20 of 299 and 34 of 599 of the most used modules stay refused, and a client cannot go past the remote (Q-TF-100); the reason for the refusal can be removed |
-  | (d) Every link left out | small; no link in the store | a linked configuration file is missing without a word: 691 of the 768 links are named as configuration files; a path below a linked folder is not found |
+  | (a) 100:1 over the whole archive read so far, by `PassBounds(0, 0)` on pub's one call (**chosen**) | reads all 1,397 real archives, where 80 are refused [pre-assessment's run; nine archives read again by the decider, the five refused ones among them]; one line, no change of the shared reader, so SRF-PUBWALK-1 does not wait; the form Q-ARCH-1401 decided and Q-ANS-176 took; stops the small archive of many small files of zeros, which passes today and inflates to the bound of 256 MiB [run]; the worst case stays 100 times the bytes sent, up to 256 MiB | the read order counts: the nearest real archive is at 67.6:1 of 100 [run]; three small files of one repeated pattern, 192 KiB in all, are refused, where each passed by itself [run] |
+  | (b) 100:1 against the archive's whole length, which every caller knows since the archive is spooled | the order no longer counts; the nearest real archive would be at 15.4:1 [pre-assessment's run]; the same worst case | needs a change of the shared reader and of `Read`'s signature with three callers; a second form beside the one Ansible, Conan, CRAN and Hex have; Terraform's rewrite streams an answer of unknown length and could not take it; no real archive needs it today |
+  | (c) No ratio for pub's pass, the 256 MiB and 100 MiB alone | refuses nothing the public registry accepts; for pub the ratio guards little: 250 MiB of zeros inflate in about 0.1 s [run] | a format may only tighten a default (R-ARCH-028); Q-ARCH-1401 and Q-ANS-176 declined it; a new option of the shared reader for one format |
+  | (d) A higher number per file | every bound keeps its form | `corrupted.pdf` of `flutter_pdfview` compresses by 297:1 [run], so the number would have to be near what deflate can reach at all; the archive of many small files of zeros stays open; a format may not raise a default |
+  | (e) Leave it, with the gap stated (H-5026 of SRF-PUBWALK-1) | nothing to build | with SRF-PUBWALK-1 a remote answers `502` for every release of `flutter_pdfview` between December 2019 and 2026-12-11 |
 
-  *A link whose target the archive does not hold*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) Left out and logged; refused when its name is that of a configuration file (**chosen**) | 19 of the 34 hold such links, 55 in all, and none is a configuration file: 18 modules of `terraform-ibm-modules` link `Makefile`, `ci` and `.pre-commit-config.yaml` into a Git submodule that GitHub's archive leaves out, one module links a notes file; Terraform reads none of them; a missing configuration file is the one case that can change a plan without an error, and it is refused with the reason | a difference from the clone stays for these files (the H- gap); a module with such a link to a configuration file in a folder nobody uses is refused: none in the sample |
-  | (b) Refused always | never serves an archive that lacks an entry the repository has | 10 of 299 and 19 of 599 stay refused for a Makefile and a CI folder; GitHub's archive already lacks a submodule's files today, so the strictness holds a line Quader does not hold |
-  | (c) Left out always | no refusal at all | a configuration file whose target lies in a submodule is in the clone and would be missing here: the plan can lose resources without an error |
-  | (d) Written as an empty file | what a client makes of a link in an archive | states content the repository does not have; an empty configuration file hides the same loss as (c) |
-
-  *An archive stored as its upstream served it, and an upload*
+  *Where the rule lives for the other passes that stream (part 2)*
 
   | Option | For | Against |
   |---|---|---|
-  | (a) Stored as served with contained links admitted, never followed by Quader and not shown on the page; an upload refused with a sentence that says what to do (**chosen**) | the client gets from Quader the bytes it gets from the upstream, and makes the same of them, so Q-TF-60's rule holds without a rewrite; a module that installs directly is no longer refused; an upload's publisher can act before the immutable version exists (R-TF-003), with one flag of the packer | two rules in one format, which the pages show as one table; no real archive of this kind was measured: all 600 locations of the public registry are GitHub's |
-  | (b) Both admitted | one rule | a published version with links is immutable and installs with empty files, and nobody is told; the publisher is the one who could have packed it right |
-  | (c) Both refused as today, with a better sentence | no link in the store at all | refuses an upstream's archive that a client installs directly, for a rule that changes nothing of what the client gets |
-  | (d) Copies in these too | one behaviour for every source | the stored bytes are no longer the upstream's or the publisher's: a location's `checksum=` and the digest answered to the publisher would name other bytes, and a client would install other content through Quader than directly |
+  | (a) In the reader: `Stream` holds the archive's ratio for every format; `PassBounds` sets bounds only (**chosen**) | the form follows what is done with the bytes, kept or not, which is what Q-ARCH-1401 meant; Ansible, pub and Terraform were built without the option, and Ansible and pub refused real packages until someone measured; the next format cannot forget it; Terraform's three passes change in one place, and no file of SRF-TFSYMLINK-1 is touched; refuses no real package: 0 of 998 Terraform modules before and after, the three ClamAV databases, 200 gems [pre-assessment's run, whose switch was this very rule]; the unit tests of `terraform`, `clamav`, `rubygems/gemfile`, `pub`, `hex` and the format kit pass under it [run]; closes the small archive of small files of zeros for Terraform and ClamAV, which inflates to the format's whole bound and costs a remote's rewrite seconds [run] | changes the shared reader; Terraform's margin for real modules falls from about 7 to 3.7 (27.2:1, `terraform-aws-modules/security-group` 6.0.0) [run], since many alike small files compress well together; two tests of `untrusted` pin the old form; four calls of `PassBounds(0, 0)` go, so the areas of Ansible and pub join the gate |
+  | (b) The option on Terraform's three passes; ClamAV and RubyGems unchanged (the pre-assessment's) | no change of the shared reader | the three have to be kept alike by hand; collides with the rewrite SRF-TFSYMLINK-1 built (`module_repack.go`, `archive.go`, `moduledoc.go`); the last reader with the entry's form, ClamAV's, stays for no reason; the next format starts without the option again |
+  | (c) The option on every reader the find names, RubyGems included | one sweep | the line on RubyGems would do nothing and suggest a protection that is not there |
+  | (d) Leave Terraform and ClamAV: no real package is refused | nothing to build | the owner's rule that a decision at one format holds for every format (2026-11-19), which Q-ANS-176 put off only until the measurement existed; the entry's form admits 128 KiB of free inflation for each of up to 10,000 entries |
 
-  *How the rewrite reaches a link's target*
+  *npm's allowance (part 2)*
 
   | Option | For | Against |
   |---|---|---|
-  | (a) The upstream's compressed bytes are kept while they pass, up to 64 MiB; a second pass only when the archive holds a link (**chosen**) | no second request; an archive without a link gives today's bytes; the bound is the one the Git path holds in memory already; the largest of the 600 archives is 9.7 MB and the largest with a link 0.9 MB, the median 43 KB [pre-assessment's sample] | the rewrite no longer keeps nothing: up to 64 MiB per running fill |
-  | (b) Fetch the archive a second time | nothing kept | a second request per module with links; at a branch or a tag the second answer may be another tree |
-  | (c) Keep every file's content until the archive's end | one pass | up to the format's 1 GiB in memory |
-  | (d) Fetch a repository with links over Git instead | the Git path has the objects in memory | the links are known only after the first fetch; the Git path refuses a submodule, which 18 of the 34 hold |
+  | (a) 64 MiB (**chosen**) | 24 of 28 read; the largest allowance a real version needs is 30.5 MiB (`fast-csv` 0.2.3) [run], so the margin is two; costs nothing that counts: a publish may inflate 2 GiB anyway (20 MB sent), 64 MiB are 3 % of it and about 50 ms [pre-assessment's run] | the test's archive of zeros grows from 64 to 80 MiB |
+  | (b) 32 MiB (the pre-assessment's) | 24 of 28 read; the test's archive stays | `fast-csv` passes with 1.5 MiB to spare, 5 %: a default fitted to one package refuses the next |
+  | (c) The ratio against the tarball's whole length, 8 MiB | no new number | reads 17 of 28 [pre-assessment's run]: `fast-csv` stays refused |
+  | (d) A higher ratio, or a configuration key | reads `mongodb` too at 1,000:1 | Q-NPM-54 declined both: a deflate stream cannot pass about 1,032:1, and a key lets an installation weaken a bound |
+  | (e) Leave it | nothing to build | 24 versions the registry serves cannot be published, and after SRL-COPYMARK-1 not promoted |
+
+  *Whether pub's part is a package of its own*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) Yes: part 1 is built on SRF-PUBWALK-1's commit and lands with it in one chain (**chosen**) | one line and its pages; SRF-PUBWALK-1's pages already hold the sentences to correct (Q-PUB-62's count, H-5026, the row of R-PUB-016, the manual's row), so one builder corrects them and nothing is rebased twice | the line is removed again by part 2 |
+  | (b) Part 1 first on `main`, SRF-PUBWALK-1 rebased onto it | no commit ever answers `502` for these archives | SRF-PUBWALK-1's builder has to change five places and resolve the hunk of `archive.Read` |
+  | (c) The whole package before SRF-PUBWALK-1 | one landing | SRF-PUBWALK-1 waits for a change of the shared reader and for the gate of six formats |
 
   **Chosen:** (a), (a), (a) and (a).
 
-  **Why:** Features come first (rules.md, hard rule 10), and a module the public registry serves and the client installs must
-  not be refused unless the rule protects more than it costs. It did protect something. Q-TF-60 states the rule: "Quader serves
-  a version itself only when what it serves is the tree the client would have fetched from the location", and "the translation
-  must never change what a configuration installs". For a `git::` location the client clones, and the clone holds the links;
-  Quader answers with an archive, and the client creates no link from an archive [read, run]. So a link handed on would break
-  the module at the user, without a word at the install. The refusal avoided that by taking the whole module away. A copy
-  removes the reason instead of the module: at every path of the tree the client finds the bytes it finds in the clone. It costs
-  no principle, because Quader writes these archives itself since Q-TF-61 and Q-TF-102. A link without a target is left out
-  because every one in the sample is a file Terraform never reads, and refusing there would keep half of the defect; the one
-  exception is a configuration file, whose absence can change a plan silently, and no module of the sample has that case. An
-  archive stored as served is no translation: refusing it protects nothing the client would not get anyway. An upload is the one
-  place where a person can still act, and where a silent result would be immutable, so it keeps the refusal and gets the reason
-  and the remedy in its sentence. The shared option `ContainedSymlinks` exists for formats whose own client creates the links
-  and checks them (Q-ANS-91); Terraform's clients create none, so the same rule would be the wrong one here, and the owner's
-  rule that a decision at one format holds for every format (2026-11-19) is met by its reason, not by its letter. No decision of
-  the owner is changed: Q-TF-100 and Q-TF-101 stand. R-TF-004's link rule, Q-TF-60, Q-TF-61 and Q-TF-102 are the development
-  agent's; this package keeps the first for uploads and for what Quader writes, and replaces "a symbolic link is refused" of
-  Q-TF-102.
+  **Why:** Features come first (rules.md, hard rule 10), and a rule that refuses seven years of releases of a package with half
+  a million downloads a month needs a reason. The measurement gives none: nothing in these archives is a bomb, and the public
+  registry serves each. In a gzip tar the unit of compression is the stream, not the file. A file's "own" compressed bytes are
+  an artifact of where the inflater stood, while the total inflated per byte sent is what a pass that keeps nothing costs, and
+  the archive's ratio bounds exactly that. Its worst case is not larger than today's: the entry's form adds 128 KiB of free
+  inflation for every entry, the archive's form once. For pub this is a form already decided and one line, so it goes first and
+  SRF-PUBWALK-1 never lands without it.
 
-  **Checked in the code by the decider** (the tree the package is built on; runs on 2026-12-24 in a copy of it):
-  - Which rule refuses: R-TF-004 ("regular files and directories only (no symbolic or hard link, no device)"), repeated in
-    R-TF-017 for every stored archive and for a Git tree, and in Q-TF-102. In the code: `TarReader.admit`
-    (`internal/formats/untrusted/tar.go`, the case `tar.TypeSymlink` without the option: `entry "…" is a link`); `writeTree`
-    (`internal/formats/terraform/git_pack.go`, mode `120000`, a sentence of its own); the shared zip reader for a zip.
-  - `repackModule` (`module_repack.go`) reads with `GlobalHeaders` only and writes to a pipe as it reads: nothing of the
-    upstream is kept. GitHub's and Mercurial's archive go through it (`acceptModuleArchive` of `remote_modules.go`).
-    `readRemoteArchive` reads every stored archive of a remote again, whatever its source, through `tarNames` with
-    `GlobalHeaders` or through `zipNames`, and drops the names: a remote's archive needs no configuration file at its root.
-    `hasRootConfig` is called by the upload alone. A `tar.xz` and a `tar.bz2` are only compressed again (`transcodeArchive`), so
-    their links reach `readRemoteArchive` as an HTTPS archive's do.
-  - `tarNames` (`archive.go`) has no case for a link: with the option alone it calls `Stream` for a link and the reader answers
-    "the current entry has no content" [run on seven real archives]. `moduledoc.FromTarGz` skips a link already and sets no
-    option; the reindex of a local repository calls it (`internal/formatdata/terraform/reindex.go`). The copy of a version links
-    files and reads no byte (`copy.go`).
-  - `treeArchive` and `writeTree` bound the entries (10,000) and the depth (64), and no bytes: a file is written once per name
-    that names its blob. What comes before the stored archive's check is then bounded only by what the engine takes of a fill,
-    which the decider did not read.
-  - The shared reader's link rules (`tar_links.go`, `Entry.Linkname`, `Entry.Mode`, `ErrThroughLink`) are on `main` already; it
-    measures a link's target from the archive's root, so in GitHub's archive a link `../y` at the repository's root counts as
-    inside [run: the pre-assessment's prototype leaves it out as missing]. The scan's unpacker passes a link over
-    (`internal/malware/unpack/unpack.go`, `carriesContent`).
-  - By reading the clients' unpacker (go-getter's public source, `decompress_tar.go` and `decompress_zip.go`): a tar entry that
-    is no directory is written with `copyReader(path, tarR, mode, …)`, whatever its type, so a link, which has no content,
-    becomes an empty regular file; a zip entry's bytes are written, which for a link are the target's path.
-  - By run, the real reader over eight real archives, fetched once from `codeload.github.com` at the commits the registry's
-    download answers name and deleted afterwards: `repackModule` refuses `terraform-google-modules/vm/google` 15.4.1,
-    `terraform-ibm-modules/cbr/ibm` 1.37.8, `kube-hetzner/kube-hetzner/hcloud` 3.4.0, `chainguard-dev/common/infra` 1.132.4,
-    `claranet/detectors/signalfx` 1.35.0, `fpco/foundation/aws` 0.9.16 and `moritzzimmer/lambda/aws` 8.7.0, each with `entry "…"
-    is a link`, and reads `terraform-aws-modules/kms/aws` 4.2.2. The sizes are those of the pre-assessment's sample. The `502`
-    cuts the entry's name at 80 bytes, behind GitHub's top directory of some 60, so the sentence does not show which file it is.
-  - By run, the pre-assessment's two prototypes over the same eight: with the links kept none is refused and the page of
-    `claranet/detectors` counts 3,161 inputs of its submodules; with copies none is refused, every written archive passes
-    today's strict check without any option, the same page counts 3,905, `cbr` gets 5 copies and leaves 3 links out,
-    `fpco/foundation` gets 524 copies (610 to 750 KB), and the archive without a link has the same length as today's.
-  - By run, the Terraform client against a file server on the loopback address and a local Git repository, a module of five
-    entries with `modules/net/variables.tf -> ../../shared/variables.tf` and `profiles -> modules`: from the tar.gz with links
-    both links are unpacked as empty regular files, the install fails on the caller's argument for the linked variable, and
-    `//profiles/net` is not found; from the tar.gz with copies and from the clone the module is valid at both paths, and the
-    clone keeps the links. The same client on the prototypes' archives of two real modules: `//profiles/fscloud` of `cbr` and
-    `//tf-modules/ami-ubuntu` of `fpco/foundation` fail with the links kept (`Makefile`, `ci` and `tf-modules` are empty files)
-    and install with copies, the profile of `cbr` with its sources `../../modules/…` resolved.
-  - By the pre-assessment's kept sample (its tables recomputed by the decider): 600 modules, 189 MB, all 600 locations of the
-    form `git::https://github.com/…?ref=<commit>`, one not fetched (`404` at GitHub). 768 links in 34 modules: 710 to a file, 3
-    to a folder, 55 without a target; all relative and inside the repository, none absolute, no hard link; 174 lead through
-    another link; 691 are named as configuration files, and none of those lacks its target. Links below `modules/`, `profiles/`
-    or `common/`, or a linked folder at the root, in four modules (`chainguard-dev/common`, `claranet/detectors`,
-    `fpco/foundation`, `cbr`); in the others in `test/`, `examples/` or at the root. 18 of the 600 hold a `.gitmodules`, all
-    among the 34. The 20 of the first 300 carry 3.1 % of its downloads.
-  - Where the pre-assessment was wrong or is changed: (1) "it needs the link rules of the shared tar reader from that chain":
-    the link rules are on `main`; the chain brings the guard over the header blocks and changes comments and sentences in the
-    files this package edits. (2) "init reports success, then validate fails": in the decider's run of the same shape the
-    install itself fails; either way the module is broken. (3) "`hasRootConfig` ignores links" is needed nowhere: only the
-    upload calls it, and the upload keeps refusing links. (4) "user-visible sentences with a German form": the guide is embedded
-    English Markdown and the error catalogue's text is English; no German form of either was found. (5) "a remembered refusal
-    may outlive the update": the package that remembers refusals keeps them five minutes in a replica's memory, and a restart
-    asks the upstream again (its commit message). (6) Its prototype writes no folder entry for a linked folder and leaves `../y`
-    at the repository's root out as missing; the frame asks for the folder and for the refusal. (7) Added: `writeTree` has no
-    bound of bytes, which the counter of point 4 closes. (8) The fourth table is added: the pre-assessment set the kept body
-    without options.
-  - Not checked by the decider: the counts of the 600 beyond the eight fetched again; the pre-assessment's look at 100 provider
-    zips (386 entries, no link); OpenTofu (no binary on the machine; its unpacker is the same library by the spec's table of
-    client behaviour); an install through a running Quader; the Git tree's form and the kept body, which no prototype built;
-    whether a Mercurial archive holds links as a tar's links; a real HTTPS archive with a link; an as-served archive whose link
-    stands after entries below its name, which the shared reader admits and the client would fail on; what the engine bounds of
-    a fill's body before the inspection.
+  For the other formats the measurement that Q-ANS-176 waited for now exists, and it allows the rule everywhere: no real
+  Terraform module, ClamAV database or gem is refused under either form. Then the question is only where the rule lives. An
+  option that a format's author has to know was left out three times, and twice real packages paid for it. `Stream` is by
+  its contract the pass that keeps nothing, so the form belongs to the method. That also takes Terraform's three passes out of
+  each other's way and out of the files SRF-TFSYMLINK-1 rewrote. The price is a smaller margin for one shape, many alike small
+  files, which is Terraform's own shape: 3.7 where it was about 7. That is enough, and it is stated.
+
+  npm has the archive's form already. Q-NPM-54 says what to do when a legitimate package is refused: a measured default, not a
+  removal. The measure is 30.5 MiB for the largest real version; 32 MiB would sit 5 % above it, and the cost of the allowance is
+  not what limits it, since any publish may inflate 2 GiB for 20 MB sent. So the number is the next power of two with a real
+  margin. The `mongodb` versions are what the cap is for and stay refused.
+
+  It is the development agent's decision throughout: it applies Q-ARCH-1401 and Q-ANS-176, takes up Q-NPM-54's own revisit
+  clause, changes no screen and no setting, and no decision of the owner.
+
+  **Checked in the code by the decider** (`main` at `fc16546f1d`; SRF-PUBWALK-1 read at `a27d7b8004`, SRF-TFSYMLINK-1 at
+  `1909eef0bf`; runs in a scratch copy of `fc16546f1d`, nothing written to a checkout):
+  - Read, the shared reader (`internal/formats/untrusted/tar.go`): `Stream` holds `curRead > Ratio*(consumed since the entry
+    began) + 128 KiB` unless the reader was made with `PassBounds`, then `inflated > Ratio*consumed + 128 KiB`; the field
+    `pass` is read nowhere else. `Read`, `ReadEntry` (`overRead`) and `finish` hold the entry's form in both cases.
+    `PassBounds(0, 0)` changes no bound. What `Next` passes over is counted by the inflated cap alone.
+  - Read, every caller of `Stream` outside `untrusted`: Terraform (`archive.go`, `module_repack.go`, `moduledoc.go`), pub,
+    ClamAV (`cvd/members.go`) and RubyGems (`gemfile.go`) without `PassBounds`; Ansible (three), Conan, CRAN and Hex with it.
+    So after part 1 the reader's rule changes Terraform and ClamAV and nothing else. On a plain tar (`Uncompressed`: a `.gem`,
+    a `.cld`, Hex's outer tar) the inflated count is the consumed count, so neither form can refuse.
+  - Read, pub: one `NewTarGz` call in `archive.Read`; callers `read` of `publish.go`, `InspectFill` of `fill.go`, `Inspect` of
+    `format.go`, each on a spooled archive. `keep` reads the three texts through `Read` (entry's ratio) and streams their rest
+    and every other file. `pubspec.yaml` goes through `ReadEntry`.
+  - Read, npm (`npm/tarball/tarball.go`): `inflatedReader` refuses at `inflated > MaxTotalRatio*consumed + totalRatioSlack`
+    (100, 8 MiB); the entry's ratio holds `package.json` alone. Callers: the publish, the reindex, the description of a
+    remote's cached version.
+  - Read, RubyGems: both readers pass `Uncompressed()`; `data.tar.gz` goes through `Stream` into the digests as stored;
+    `gunzip` bounds `metadata.gz` at 4 MiB and `checksums.yaml.gz` at 64 KiB.
+  - By run, nine real pub archives fetched once from the public registry: `flutter_pdfview`
+    1.0.0+11 and 1.3.2, `flutter_soloud` 1.0.0 and `flutter_taglib` 1.3.1 are refused as built, each for one file, and read
+    with the archive's ratio; `flutter_pdfview` 2.8.0, `html` 0.15.8, `http` 1.2.2, `ludo_engine` 0.4.0 and
+    `path_provider_android` 2.3.2 are read both ways. Sizes and verdicts equal the pre-assessment's rows of the same files.
+  - By run, the running ratio at every check of the reader, not only at an entry's end: `flutter_pdfview` 1.0.0+11 reaches
+    67.6:1 while `example/assets/corrupted.pdf` is read (976,291 bytes, 297:1 by itself, 13.6 KB consumed before it) and is
+    then 603 KiB below the bound. The pre-assessment's 53.6:1 is measured at the ends of entries and too low.
+  - By run, crafted pub archives: a small archive of many small files of zeros that inflates to 250 MiB is read as built in
+    120 ms and refused at once with the archive's ratio; one file of 250 MiB of zeros behind a hundredth of its size in noise
+    is refused as built and read in 87 ms with it; 20 KB of noise and then 1 MiB of zeros are read with it, the same file in
+    front is refused; a `README.md` of 400 KiB of zeros is refused in both forms with the entry's sentence; three files of
+    64 KiB of a 16-byte pattern are read as built and refused with it.
+  - By run, Terraform, crafted: a small archive of many small files of zeros that inflates to 1,000 MiB passes the upload's
+    pass in 0.39 s and the remote's rewrite in 2.2 s as built and is refused at the second file with the archive's ratio; one
+    file of 1,000 MiB of zeros behind a hundredth of its size in noise is refused as built and rewritten in 1.8 s with it.
+    The reindex (`moduledoc.FromTarGz`) reads the first archive in 0.35 s in both forms: it passes over the entries it does
+    not want, so no ratio is asked there.
+  - By run, five real module archives as a remote reads them (the rewrite, then the stored archive): all read in both forms;
+    the highest running ratio is 27.2:1 (`terraform-aws-modules/security-group` 6.0.0), then 23.6:1 and 19.2:1.
+  - By run, the reader's rule as a switch in the copy: the unit tests of `terraform/...`, `clamav/...`, `rubygems/gemfile`,
+    `pub/...`, `hex/...` and `formattest/...` pass; in `untrusted` two fail as they must,
+    `TestR_ARCH_028_StreamKeepsNothingAndStaysBounded` (its three files of a pattern) and
+    `TestR_ARCH_028_APassHoldsTheRatioOfTheWholeStream` (its first assertion, the entry by itself).
+  - By run, npm, four of the 28 fetched once: the allowance a running 100:1 needs is 30.5 MiB for `fast-csv` 0.2.3, 23.4 MiB
+    for `jsdom` 0.1.22, 9.8 MiB for `jsdom` 0.2.8 and 8.2 MiB for `forever` 0.9.0; all four are refused at 8 MiB and read at
+    32 and at 64 MiB. Unit tests of `npm/tarball`: at 32 MiB the row of 16 MiB of zeros at a ratio of 10 fails; at 64 MiB the
+    archive of 64 MiB of zeros is read too, so it has to grow.
+  - Read, SRF-PUBWALK-1 (`a27d7b8004`, which stands on `fc16546f1d`): its two rows "an entry past the ratio" and "a pubspec
+    past its bound and the ratio" assert the words "compresses by more than 100:1", which both sentences hold, and both
+    archives (2 MiB of one byte) cross the archive's ratio too. So no row fails; their names want the new wording. Not run
+    by the decider; the pre-assessment ran pub's unit tests on that commit with the option.
+  - Read, SRF-TFSYMLINK-1 (`1909eef0bf`): it rewrites `module_repack.go` and changes `archive.go` and `moduledoc.go`, and no
+    file of `internal/formats/untrusted`.
+  - Where the pre-assessment was wrong or is changed: (1) the margin of pub's nearest archive is 67.6:1, not 53.6:1.
+    (2) "Current" packages: the refused versions are not the newest of their packages, which are read as built; they are
+    every release of `flutter_pdfview` from 1.0.0+10 of December 2019 up to 2.0.0 of 2026-12-11. (3) It takes the option per
+    call and leaves ClamAV; its own
+    measurement was run with a switch in the reader, which is the rule chosen here. (4) "The three Terraform passes have to
+    change together" holds for the option, not for the rule; and the reindex asks no ratio for what it passes over. (5) npm:
+    32 MiB leaves 5 % over `fast-csv`; 64 MiB is taken. (6) It names no collision with SRF-TFSYMLINK-1. Confirmed of it: the
+    counts of the nine pub and four npm files read again, npm's form, RubyGems, the 72 entries of the provider zip (by a
+    range request of its end record).
+  - Not checked by the decider: the counts over 1,397 pub archives, 998 modules, 299 provider zips, 200 gems and three
+    ClamAV databases (the pre-assessment's records were read, not run again); the 24 npm versions not fetched; any integration
+    area; any client; the Downloads tab; modules from other forges than GitHub; pub archives over 30 MiB.
 - **Where:**
-  - `internal/formats/terraform/module_repack.go`: `repackModule` (the option, the links noted, the second pass),
-    `stripTopDirectory` and `acceptGitHubArchive` (the kept body, the log line), the head comment ("The rewrite streams: nothing
-    is kept in memory…" no longer holds). A new file beside it, for example `module_links.go`: the resolver, used by both
-    writers: names, types and link targets in; for each link the entries it stands for, "not held", or a refusal out.
-  - `internal/formats/terraform/git_pack.go`: `writeTree` (mode `120000`, the count of bytes), `treeArchive`, the head comment.
-  - `internal/formats/terraform/archive.go`: `tarNames` (a link has no content), the upload's sentence in `readArchive` or
-    `archiveError`. `remote_modules.go`: `readRemoteArchive` (the option, the comment).
-  - `internal/formats/terraform/moduledoc/moduledoc.go`: `FromTarGz` (the two options).
-  - `test/terraformstub/corpus.go` and `test/gitstub/gitstub.go`: one link each (the Git test server writes no mode `120000`
-    today).
-  - No change in `internal/formats/untrusted`, `provider_zip.go`, `providerdocs/read.go`, `virtual_*.go`, `copy.go`, `web/`.
-- **Tests:** unit for everything new: about 45 rows, archives below 2 KiB and packs below 4 KiB built in the test, milliseconds
-  each, well under a second for all; they run in `make test`. No new integration case and no new client case; with 25 formats
-  the cost is the same, since the rule is Terraform's own.
-  - `terraform`, the rewrite (a table over `repackModule`): a link to a file before and after its target; to a folder with a
-    subfolder (the folder entries are written); through another link, and a path that steps through a linked folder; a link
-    without a target, to itself, a ring of two, a chain of 41: left out, the rest stored; the same four named `x.tf`: refused,
-    the sentence names the entry and the target; absolute, `../../y`, and `../y` at the repository's root: refused, the sentence
-    without the top directory; a link to its parent and to the root; a link at the name of a folder with entries; an entry below
-    a link; folders that double through links, refused at the entry bound; copies past a lowered byte bound; a kept body above a
-    lowered bound with a link (refused with its sentence) and without one (stored as today); two runs give the same bytes; an
-    archive without a link gives the bytes of today's fixture; Mercurial's skipped record with a link beside it.
-  - `terraform`, the Git tree (the table of `git_source_test.go`): a link to a blob, to a tree, through another link, without a
-    target, without a target and named `x.tf`, leaving the root, to its ancestor; one blob under many names past a lowered byte
-    bound. Today's row "a symbolic link" (`git_source_test.go:235`) changes.
-  - `terraform`, stored as served: an HTTPS tar.gz with a contained link is stored unchanged; its linked README is not shown and
-    its linked `.tf` not counted; an absolute link, one that leaves and an entry below a link answer `502`; a zip with a link
-    answers `502` as today (`remote_location_test.go:347` stays). Today's rows `remote_modules_test.go:604` and `:613` change.
-  - `terraform`, the upload: a tar and a zip with a link answer `422` with the new sentence (`archive_test.go:74` and `:76`,
-    `upload_test.go:85`).
-  - The page's data: the README and the inputs of a linked file in a rewritten archive are those of its target.
-  - `moduledoc`: `FromTarGz` reads an archive that starts with the header of `git archive` and holds a contained link.
-  - Integration, no new case: one module of the test upstream's corpus gets a link to a file that its caller needs (the monorepo
-    module `modules/subnet`, with a configuration file that is a link into `../shared`), and one repository of the Git test
-    server gets one; the existing cases of `terraformremote` compare the served archive. End-to-end, no new case: both clients
-    already install that monorepo module in the set `terraform`, and the install fails without the copy. One more entry per
-    archive, no seconds.
-- **What the builder proves with the real tool:** on a development instance, with the pinned Terraform and OpenTofu, through a
-  remote of `registry.terraform.io`:
-  1. One configuration that uses `terraform-google-modules/vm/google` 15.4.1, `terraform-ibm-modules/cbr/ibm//profiles/fscloud`
-     1.37.8, `fpco/foundation/aws//tf-modules/ami-ubuntu` 0.9.16, `kube-hetzner/kube-hetzner/hcloud` 3.4.0 and
-     `claranet/detectors/signalfx` 1.35.0 (one of its submodules): the install of the modules succeeds with both clients, a
-     second install costs the upstream no request, and each version's page shows its README and inputs.
-  2. The same configuration installed directly from the registry, and the two module folders compared with links followed: the
-     differences are the `.git` folder, the files of a submodule and the links left out, nothing else. This is the proof of
-     Q-TF-60's rule; a difference beyond these is reported before the landing.
-  3. Once, not a test: the new rewrite over the latest version of the 600 most downloaded modules (the registry's search sorted
-     by downloads); expected is none refused, 16 modules with copies and 19 with links left out (one module with both). The
-     counts go into the decision block; a real module that is refused is reported before the landing, not landed.
-  4. `curl -T` of a module packed with a link: `422` with the sentence; packed with `tar -h`: `201`, and both clients install
-     it.
-- **Gate:** `terraformremote`, `terraformlocal`, `terraformvirtual`, `conventions`
+  - Part 1: `internal/formats/pub/archive/archive.go` (the `NewTarGz` call of `Read`, the package comment).
+  - Part 2: `internal/formats/untrusted/tar.go` (`Stream`, `PassBounds`, the field `pass`, the comments of `TarOption`,
+    `Stream` and `overRead`); the option removed in `pub/archive/archive.go`, `ansible/collection/archive.go`,
+    `ansible/remote_fill.go` and `internal/signatures/scheme/openpgp/ansible.go`, with the comments that name it; the
+    comments on the ratio in `terraform/archive.go`, `terraform/module_repack.go`, `terraform/moduledoc/moduledoc.go` and
+    `clamav/cvd/members.go`; `internal/formats/npm/tarball/tarball.go` (`totalRatioSlack` and its comment).
+  - No change in Terraform's or ClamAV's code beyond comments, none in `rubygems`, none in `internal/proxy`.
+- **Tests:** unit only, archives of a few KB as sent, milliseconds each; no integration case, no client case, no CI leg gains
+  a second but for npm's one archive; a format added later adds nothing.
+  - Part 1, `pub/archive` (`archive_test.go`), three rows: 64 KiB of noise and then a file of 1 MiB of zeros is read; forty
+    files of 127 KiB of zeros are refused with "the archive compresses by more than 100:1"; a `README.md` of 400 KiB of
+    zeros stays refused with the entry's sentence. In `pub` (`remote_test.go`) SRF-PUBWALK-1's two rows get names that say
+    "archive".
+  - Part 2, `untrusted`: the two tests above become one table. `Stream` without any option reads a well-compressing entry
+    behind noise and refuses several small entries that cross together, for gzip and for Zstandard; `ReadEntry` of the same
+    entry refuses with the entry's sentence. The fixture of `StreamKeepsNothingAndStaysBounded` becomes bytes that do not
+    compress.
+  - Part 2, `terraform` and `terraform/moduledoc`: one table over the upload, the rewrite and the reindex with the two
+    archives of part 1's rows: the first is read by all three, the second refused by the upload (`413`) and by the rewrite.
+  - Part 2, `clamav/cvd`: one row, a database of small members of zeros has no member list (`Read` false).
+  - Part 2, `npm/tarball`: the subtest "S-4" builds 80 MiB of zeros in place of 64 MiB and reads 48 MiB of zeros in place of
+    4 MiB; the row at a ratio of 10 reads the large archive. The subtest takes 0.6 s today without the race detector [run];
+    the builder says what it takes after, and writes the two archives with gzip's fastest level if that is more than a
+    second longer under the race detector.
+  - The builder greps `test/integration` and `web/e2e` for "compresses by more than" and "expands by more than".
+- **What the builder proves with the real tool:**
+  - Part 1: (1) the pub client fetches `flutter_pdfview` 1.3.2 and `flutter_soloud` 1.0.0 through a pub remote of the public
+    registry on a development instance: installed, stored, the README on the version's page, no `pub.unread`. (2) The
+    archive of `flutter_pdfview` 1.3.2 uploaded into a local pub repository and installed from it. (3) Once, not a test: the
+    reader over the archives the pre-assessment read, or a sample of several hundred with the 80 among them; expected none
+    refused. The count and the highest running ratio go into the Q- block; a real archive that is refused is reported before
+    the landing, not landed.
+  - Part 2: (1) the Terraform client installs `terraform-aws-modules/security-group/aws` through a Terraform remote, which
+    rewrites GitHub's archive. (2) Once: the upload's pass, the rewrite and the reindex over several hundred of the most
+    used module archives; expected none refused for the ratio; the highest running ratio goes into the Q- block. (3) The
+    database update on a development instance reads `main`, `daily` and `bytecode` with their member lists. (4) The npm
+    client publishes the registry's tarballs of `fast-csv` 0.2.3, `jsdom` 0.2.8 and `forever` 0.9.0 into a local repository
+    and installs them from it; `mongodb` 0.9.4 answers `413` with the sentence. (5) Once: the 28 versions; expected 24 read.
+- **Gate:** part 1: `publocal`, `pubremote`, `conventions`. Part 2: `terraformlocal`, `terraformremote`, `malware`, `npm`,
+  `publocal`, `pubremote`, `ansiblelocal`, `ansibleremote`, `signatures`, `conventions`.
 - **Docs:**
-  - Spec, `formats/terraform.md`: R-TF-004 (the link rule is the upload's, with its sentence); R-TF-017 (the bullet "The
-    archive": links become copies in the three archives Quader writes, an archive stored as served may hold contained links, the
-    sentence "Every stored archive is checked as an uploaded one is" reworded, the table of what is refused and what is left
-    out; the acceptance criteria); R-TF-022 (what the page shows of a link: the target's content in a written archive, nothing
-    in one stored as served); the two Q- blocks with the four tables and the sample's numbers; notes at Q-TF-60, Q-TF-61 (the
-    body is kept up to the bound), Q-TF-102 (links resolved, bytes bounded) and Q-TF-110. `architecture.md`: the subject of
-    H-4988. The rows in `decisions.md`.
-  - Security: `docs/security/terraform.md`, "The archive" (links: the upload's rule and its reason) and "A remote's modules"
-    (the three written archives, the Git fetch's sentence "no submodule (refused, as is a symbolic link…)", the archives stored
-    as served); the H- gap of point 11 with its entry in `docs/security/README.md`.
-  - Developer: `docs/developer/terraform.md` (the rows of `module_repack.go`, `git_pack.go`, `archive.go`, the new file),
-    `test-cost.md` (the new rows).
-  - Manual: `formats/terraform.md` (the row of the upload's refusals with what to do; one sentence at the remote: a repository's
-    links are stored as the files they name). The guide: `guide/publish.md` (the bullet on a module's archive) and
-    `guide/troubleshooting.md` (the row of the `502`). The text of `terraform_invalid_archive` in `internal/errs/codes.go` and
-    with it `reference/error-codes.md`.
-  - The pages state Quader's rule, what its own code does and what real modules hold. What the clients do with a link of an
-    archive is said in general words with their unpacker's public source as the source; no client's version with a result of a
-    run.
-- **Depends on / collides with:** built on the landing chain's tip, which changes comments of `module_repack.go` and
-  `remote_modules.go` and the same bullet of R-TF-017; the link rules it uses are on `main`. No code shared with the packages
-  that wait for the next chain: the two commits of SRF-REALPKG-1 that change `internal/formats/untrusted/tar.go` touch a file
-  this package does not edit, and the option for equal copies is not set for modules. SRF-REFETCH-1, which remembers refusals,
-  changes one sentence of "A remote's modules" in `docs/security/terraform.md`: a text conflict in one paragraph, either order;
-  its memory needs nothing here, since this package's refusals are built as the existing ones (`invalidArchive`, the reader's
-  refusals and bounds), so a download's failure names Quader as the one that refused. Every package adds rows to `decisions.md`
-  and `test-cost.md`. No migration.
-- **What a user or administrator notices:** `terraform init` and `tofu init` through a remote install modules whose repository
-  holds symbolic links; today they answer `502`. Among the 300 most used modules these are eight of `terraform-google-modules`
-  (`vm`, `lb-http`, `cloud-nat`, `cloud-dns`, `address`, `log-export`, `container-vm`, `vpc-service-controls`),
-  `GoogleCloudPlatform/lb-http`, nine of `terraform-ibm-modules`, `kube-hetzner` and `chainguard-dev/common`. A version's page
-  shows the README, the inputs and the outputs of a linked file. A link whose target GitHub's archive does not hold (a link into
-  a Git submodule) is not part of the stored module. An HTTPS archive with links inside it is stored and served as it is. An
-  upload with a link is refused as before, and the answer now says why and how to pack the module. Nothing to set.
-- **For the owner:** none to decide. One line for the release notes: Terraform modules whose repository holds symbolic links can
-  be installed through a remote. One thing to know: for such a module Quader stores the repository's tree with the linked files
-  in the links' places, and without the links that point into a Git submodule; that difference from a clone is recorded as a
-  gap.
+  - Part 1, on the pages as SRF-PUBWALK-1 leaves them. Spec `formats/pub.md`: R-PUB-004 (the ratio is the archive's; an
+    entry's for what is kept), the row of R-PUB-016 ("100:1" becomes "100:1 over the whole archive"), a Q- block with the
+    first table and the counts, Q-PUB-62 (its paragraph "the fill 2 of a second sample of 370" becomes none), H-5026 (dormant
+    for the ratio; what makes it real is point 5's first two cases, with the 67.6:1). `architecture.md`: R-ARCH-028 names pub
+    beside Ansible. Manual `formats/pub.md`: "a file that compresses by more than 100:1" becomes the archive as a whole.
+    Developer `pub.md` and `test-cost.md`: the rows of the new tests.
+  - Part 2. Spec `architecture.md`: R-ARCH-028 (the bullet of the ratio and the sentence on `PassBounds`: what is streamed
+    holds the archive's ratio, what is read into memory an entry's; no list of formats any more), a Q- block with the second
+    table, a note at Q-ARCH-1401. `formats/ansible.md`: Q-ANS-176's "Built" line. `formats/pub.md`: the same line of part
+    1's block. `formats/terraform.md`: R-TF-004 and R-TF-017 where they name the bounds, a note with the 998 modules, an H-
+    gap for the module packed as zip and for the archive that compresses by more than 100:1 as a whole.
+    `formats/clamav.md` R-CLAMAV-003 and `malware-scanning.md` where they name the bounds of the member read.
+    `formats/npm.md`: R-NPM-007 step 3, a Q- block with the third table and a note at Q-NPM-54, the table of the 84 refused
+    versions under Q-NPM-142 (28 become 4), an H- gap for the four.
+  - Security: `docs/security/terraform.md` ("a compression ratio of 100 per entry" and the paragraph on the fetched
+    archive); `docs/security/npm.md` and `clamav-definitions.md` if they name the number.
+  - Developer: `formats.md` (the row "Ratio" of the readers' table, the row of `tar.go`, and in the checklist "How to add a
+    format" nothing to remember any more), `ansible.md` (the sentence that names `PassBounds(0, 0)`), `npm.md` ("plus
+    8 MiB"), `terraform.md`, `test-cost.md`.
+  - Manual: `formats/terraform.md` and `formats/npm.md` only where they name the ratio; `reference/error-codes.md` does not
+    change, since no code and no catalogue sentence does.
+  - Plan: the row of SRF-RATIO-1 (its sentence names RubyGems, which drops out), the row of SRF-NPMOLD-1 (the ratio is
+    settled: 24 of 28), and the three finds of point 6.
+- **Depends on / collides with:**
+  - Part 1 is built on `a27d7b8004` (SRF-PUBWALK-1, which stands on `fc16546f1d`) and lands in the same chain; SRF-PUBWALK-1
+    never lands without it. If it is built on `main` first instead, SRF-PUBWALK-1's builder changes Q-PUB-62, H-5026, the
+    row of R-PUB-016, the manual's row and the names of its two test rows, and resolves the hunk of `archive.Read`.
+  - Part 2 comes after part 1, and after SRF-TFSYMLINK-1 (`1909eef0bf`, chain 15) for the pages and tests of Terraform only:
+    no code file is shared. It changes `Stream` and the field list of `tar.go`. SRF-GEMREFUSED-1 (`a6f5e595a8`) adds an
+    option, a field and a branch of `finish` there: no line of `Stream`, a neighbouring hunk in the field list at most.
+    SRL-BASTIONBODY-1 (`a8e674d2e6`) touches none of these files [read: the commits' stats].
+  - SRF-PUBENTRIES-1 will give pub's call `PassBounds(n, 0)` for its bound of entries: the same line as part 1; after part 2
+    it sets the bound alone.
+  - SRF-NPMOLD-1: its first question is answered here; its other rules (a `package.json` that is no JSON, a first component
+    `.`, and so on) stay its own. SRL-COPYMARK-1 then refuses the promotion of 4 versions for the ratio, not 28.
+- **What a user or administrator notices:** `flutter_pdfview` in every release, the early releases of `flutter_soloud` and
+  other pub packages with a test file that compresses very well can be fetched through a pub remote and published to a local
+  repository. 24 old npm versions that the registry serves (`jsdom`, `fast-csv`, `forever`) can be published and promoted. A
+  refused archive names the archive, not a file: "the archive compresses by more than 100:1 at entry …". A Terraform module
+  or a ClamAV database made of many small files of zeros is refused where it was read. Nothing to set.
+- **For the owner:** none. One line for the release notes: flutter_pdfview, a Flutter package with half a million downloads
+  a month, could not be published in any release between December 2019 and this month; it now reads, also through a remote.
+
+### SRF-BASTIONCORE-1: A token a Bastion already knows as rejected is refused there at `docker login` too, and no longer cuts off colleagues behind the same address
+
+- **Findings:** none of the report; two points reported by the builder of SRL-BASTIONBODY-1 (`a8e674d2e6`, Q-BAS-598).
+  (1) holds, and is wider and heavier than reported. `GET` and `HEAD` of `/v2/`, `/v2/_token` and `/v2/_catalog` forward a
+  credential whose kept answer is `invalid`, every time, also while the address is in the failed-authentication timeout. It is
+  no way to guess tokens: another unknown token is refused `429 auth_timeout`. The harm is the count: each repeat is one request
+  at the main installation (R-BAS-020 promises one per answer period) and one more failed authentication, so one stale token
+  in a client's credential store puts the whole address into the timeout, and a colleague behind it whose token that Bastion
+  has not seen yet gets `429`. The refusal SRL-BASTIONBODY-1 gave the token form is bypassed by registry clients that send the
+  form first and then the `GET` with Basic (`formats/oci.md`, Q-OCI-52 and Q-OCI-57, records that they do).
+  (2) holds in half. The main installation does state the subject `invalid` on the authentication stage's `429` (a throttled
+  address) and `503` (the token store fails) on every route the chain's stage authenticates. On the token service it states
+  `anonymous` there, not `invalid`. Neither is a defect of the marking: the subject says whom the main installation accepted,
+  the status says what it decided. The defect was the Bastion's reading on `main`, which SRL-BASTIONBODY-1 corrects.
+- **Size:** S: two lines of code in `internal/bastion/engine` and comments in three files, five unit tests of milliseconds, two
+  pinning tests on the main installation's side, the pages. No interface version, no setting, no migration, no stored format,
+  no screen.
+- **What is built:**
+  1. **The rule.** A credential whose kept answer is `invalid` is refused at the Bastion on every route that reads a credential,
+     for the answer period: `401 invalid_token` with the challenge of the path family, no request to the main installation, no
+     further failed authentication. The registry's version check, its token service by `GET` and its catalog now follow the rule
+     every read and, with SRL-BASTIONBODY-1, every read with a body follow already.
+  2. **Where the step stands.** `ServeHTTP` runs `stepCredentials`, `stepBudget` and `stepKeptInvalid` for every `GET` and
+     `HEAD` before it branches to `core` or `read`, the three steps `write` runs for a read with a body. The call inside `read`
+     goes; `read` has no other caller. The link route keeps its own check with the route's `404`.
+  3. **Who is not touched.** A request without a credential (the Bastion's own challenge, its anonymous token and catalog, the
+     token service's `405` to `HEAD`), a credential with a usable answer, a signed token request, a download grant and a Xet
+     token: none of them holds a kept `invalid` answer. A rejected registry token and the Quader token a client then signs in
+     with are two credentials with two keys.
+  4. **The main installation's marking stays as it is, and the rule of its reading is written down.** `Quader-Bastion-Subject`
+     names the caller the main installation accepted. `invalid` means that it accepted none. Only the status tells why: a `401`
+     that is not `insufficient_scope` (on the link route the `404`) is a rejected credential; every other status says nothing
+     about the credential, a throttled address's `429` and an outage's `503` included. On the token service the subject before
+     its verdict is the chain's caller, `anonymous`. The Bastion keeps `invalid` and counts a failed authentication on that
+     `401` alone (Q-BAS-598, `recordSubject`; `recordLink` for a link).
+  5. **Not built here** (SRF-BASICOFF-1 takes both): a valid token sent once as Basic to a main installation whose Basic switch
+     is off is kept as `invalid` under the key it has as Bearer (the scheme `Token` and the bare form have keys of their own for
+     this reason, Q-BAS-203); a kept `invalid` answer names no token, so no feed entry ends it when an owner is enabled again.
+- **Decisions** (the development agent's: a Q- block on `bastion.md` that names Q-BAS-598 as its precedent, a note at Q-BAS-71
+  and at Q-BAS-187, and H-442 widened; no new H- gap):
+
+  *What a core route of the registry does with a credential whose kept answer is invalid*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) Refuse it at the Bastion, as every read does (**chosen**) | R-BAS-020's one request per period and R-BAS-036's count hold on every route [run: 5 repeats cost 1 request and 1 failure instead of 5 and 5]; a stale token no longer puts its address into the timeout [run, the real guard at its defaults: a colleague's token answers 200 where it answered `429`]; `GET` and `POST` of the token service answer alike; the client reads the same status and challenge as before [run, against the double] | a token that becomes valid again within the period (its owner is enabled) is no longer accepted at once by a `GET` sign-in: it waits up to the answer period, 5 minutes at the default, as on every read [run] |
+  | (b) Forward it, but hold it to the timeout like a credential without an answer | a sign-in still repairs a token that became valid again | the first 20 repeats are still forwarded and counted, so the address still reaches the timeout and the colleague still gets `429` [derived from `keepInvalid`; the pre-assessment's run]; `GET` behaves differently from `POST` and from every read |
+  | (c) Forward it and count it once per period | the colleague is not cut off; a sign-in repairs at once | one request at the main installation per attempt stays, bounded only by the request and miss figures; a third behaviour for one credential state; the repair holds for registry clients only, a token of any other format waits the period anyway |
+  | (d) Document it as a gap | no code | SRL-BASTIONBODY-1's refusal stays bypassed by a client's own second attempt; one stale token cuts off an address; the fix is one line |
+
+  *Where the step stands*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) In `ServeHTTP`, for every `GET` and `HEAD` before the branch (**chosen**) | one place for both flows, the order `write` has; a core route added later cannot leave it out; `read` loses its own call | `ServeHTTP` grows by one condition |
+  | (b) In `core`, as the builder proposed | the smallest change | two places hold the step for a `GET`, and the next flow that branches off before `read` forgets it again, which is how this find arose |
+
+  *Whether the main installation's marking changes*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) No: the subject names the accepted caller, the status is the verdict, and the specification says so (**chosen**) | it is what the link route does since it was built (R-BAS-139: "a throttled address and an outage, which the Bastion keeps nothing of") and what H-442 already says of every `401`; the Bastion's own guard has to stay whatever the main installation states (Q-BAS-198); no interface version, no change on the wire | the value `invalid` means "rejected" only together with the status; the token service's `anonymous` before its verdict is said of a request that carried a credential |
+  | (b) Leave the header out when nothing was decided about the credential (the pre-assessment's option B) | the header states only what is known; R-BAS-013's table becomes literally true | a `401` to a caller without a credential stays `invalid` (H-442), so a reader needs the status and its own request anyway; Q-BAS-187 declined the omission once; an interface version, a new edge function for the token service and changed tests on both sides for no difference a client, an administrator or the Bastion's flow can observe [derived: every reader that acts on `invalid` checks the status] |
+  | (c) A third value on the wire for "not decided" | explicit | as (b), and a value an older Bastion refuses as a malformed marking |
+  | (d) Only the token service: `invalid` instead of `anonymous` before its verdict | one line; the two routes agree | a changed statement on the wire that no reader acts on; it would make `invalid` on a `429` more common, not rarer |
+
+  **Chosen:** (a), (a) and (a).
+
+  **Why:** the owner decided how long a Bastion keeps what the main installation said (Q-BAS-8: "widening a right may take the
+  period"), and R-BAS-020 applies it to a rejected credential: "a refused caller costs the main installation one request per
+  period". The core routes were the one place where that did not hold, by omission and not by a decision: no block gives them
+  an exemption, and Q-BAS-598 already closed the same gap for the token form. The cost of (a) is real and is said: after an
+  owner is enabled again, a sign-in through a Bastion answers `401` for up to the answer period. It is the cost every other
+  format's client has today, and R-BAS-020 names it. Against it stands a failure that needs no attacker: a pull loop with a
+  stale token is enough to cut off everybody behind one NAT whose token the Bastion has not seen, which Q-BAS-36 chose the
+  timeout's form to prevent. No real package or image is refused that was served: only a credential the main installation
+  itself rejected within the period is answered earlier. For the marking, the weight of the specification is on the Bastion's
+  side already: the link route reads the status, H-442 says that the header cannot tell why a `401` is `invalid`, and
+  Q-BAS-198 gives the Bastion its own guard against a marking that would put a puller into the timeout. A header that stays
+  silent on a `429` would still be `invalid` on an anonymous caller's `401`, so it would not free any reader from the status.
+  What is wrong is the text: R-BAS-013's table says "`invalid` on a `401` for a rejected credential" while Q-BAS-71 gives every
+  request that never reached a successful authentication the subject `invalid`, and the comment at `iface.SubjectInvalid` lists
+  rejections only. The text is corrected. It is the development agent's decision: it revises none of the owner's and follows
+  his rule of Q-BAS-8.
+
+  **Checked in the code by the decider** (`main` at `9c90e3089a` and the builder's commit `a8e674d2e6`, by reading and in
+  scratch copies of both trees; unit level, the engine's double of the main installation, the real guard where said, the
+  real authentication stage and Mark stage with a token store that returns the errors):
+  - Read: `ServeHTTP` (`request.go`) runs `stepCredentials` and `stepBudget` for `GET` and `HEAD` and branches to `core` or
+    `read`. `stepCredentials` returns before `Guard.AuthTimeout` when any credential answer is held, an `invalid` one included.
+    `core` goes to `passCore` (`registry.go`), `forward`, `process`, `recordAnswers` and `keepInvalid`, which keeps the answer
+    again and calls `FailedAuth`. On `a8e674d2e6` `stepKeptInvalid` is called in `read` and in `write`, not in `core`; `read`
+    has one caller.
+  - By run, as it is (`9c90e3089a` and `a8e674d2e6` alike), one rejected credential five times, `GET` and `HEAD` of `/v2/`,
+    `/v2/_token` and `/v2/_catalog`, as a Basic password and on `/v2/` and the catalog as a registry token: 5 requests at the
+    main installation and 5 failed authentications each; in the timeout the same credential is forwarded once more and another
+    unknown token is `429`. An npm document for comparison: 1 and 1, and none in the timeout.
+  - By run, with the step before the branch: 1 request and 1 failed authentication on each of them; in the timeout none; another
+    unknown token still `429`. The repeat answers `401` with the challenge the first answer carried (Bearer with
+    `error="invalid_token"` on `/v2/` and the catalog, Basic on the token service) and the distribution's error body, which now
+    has a `detail.code`. The whole package `internal/bastion/engine` passes with it (6.6 s).
+  - By run, a sign-in whose form is refused and that is tried again as a `GET`, twice: on `main` 2 requests and 1 failed
+    authentication each time; on `a8e674d2e6` 2 and 2, then 1 and 1; with the step 1 and 1, then none.
+  - By run, the real guard at its defaults (20 failures in 600 s, 900 s): after 25 `GET /v2/_token` or `GET /v2/` with one stale
+    token (25 requests at the main installation), a colleague's valid token that the Bastion has not seen answers `429
+    auth_timeout`; with the step 1 request and the colleague's `200`.
+  - By run, a rejected registry token on `/v2/` and then the token service with the valid Quader token: `GET` and `POST` answer
+    `200` before and after. A valid token, 15 requests on the three routes: 15 forwards and no failure, before and after.
+    Without a credential `/v2/`, `GET` and `HEAD` of the token service answer `401`, `200` and `405`, before and after.
+  - By run, a token the main installation rejected and accepts again: before, a document is still `401`, a `GET` of the token
+    service `200`, and the document `200` at once after it; with the step all three are `401` until 5 minutes have passed.
+  - By run, the main installation's marking: on the catalog an unknown token and a disabled owner are `401` `invalid`, a
+    throttled address `429` `invalid`, a failing token store `503` `invalid`. On the token service, `GET` and `POST`, the `401`
+    is `invalid`, the `429` and the `503` are `anonymous`, and a `HEAD` is `405` `anonymous`. Read why: `Stage.Authenticate`
+    returns the anonymous caller for `/v2/_token`, `caller.Stage` notes it, and `token.go` calls `NoteCaller` only after its own
+    authentication succeeded; `state.marking` (`mark.go`) forces `invalid` on a `401` that is not `insufficient_scope`.
+  - By run, what such a marking does at the Bastion: on `main` one `429` or `503` marked `invalid` on a document makes the valid
+    token's next read `401` and counts a failed authentication; on `a8e674d2e6`, with and without the step, the next request is
+    `200` and nothing is counted, on all four routes. On `main` the same marking on `/v2/` is kept as well and only the next
+    forward of a core route repaired it. So this package must not land before SRL-BASTIONBODY-1's status check.
+  - Read: who reads the subject. `recordSubject` (a `401` only, since `a8e674d2e6`), `recordLink` (`invalid` only with the
+    route's `404`), `learnShape` (skips `429` and `5xx` and needs an accepted subject or a request sent without a credential),
+    `stepBudget` and `learnSubject` (a token subject only). The check has kinds of its own (`throttled`, `anonymous_refused`).
+    No other product code reads `SubjectInvalid`.
+  - Read: the interface guard (`surface_test.go`) parses the package without comments, so the corrected comment at
+    `iface.SubjectInvalid` moves no interface version. `ParseMarking` accepts a marking without a subject today.
+  - Read: `auth.clients.basic.enabled` is on by default, and its own description says that off gives no OCI registry client a
+    token. By run with a double that refuses every Basic request: a valid token as Basic is `401`, then as Bearer a document is
+    `401` on `main` too and `/v2/` is `200`; with the step `/v2/` is `401` as well. No sign-in that works today is lost by it.
+  - Read: the landing branch (`fc16546f1d`) changes nothing under `internal/bastion`, `internal/api/bastionmark`,
+    `internal/api/registry`, `internal/bastionmain`, `internal/auth` or the Bastion's pages.
+  - Where the pre-assessment was wrong or is changed: its trace and its numbers held wherever the decider ran them again. It
+    left open whether the interface guard records comments (it does not). It ties this package to SRL-BASTIONBODY-1 by the
+    function it calls; the tie is the status check (above). It proposes to change the subject of the token form's throttle and
+    outage rows in SRL-BASTIONBODY-1's test to `anonymous`; the rows are added and the `invalid` rows stay, because the
+    Bastion's guard is against a marking the main installation does not give today. Its option C was not run again.
+  - Not checked by the decider: any integration area; a real registry client; a real throttled address or a stopped database
+    (the token store returned the errors); the main installation's real `401` body against the Bastion's own (compared against
+    the double only); the step with Valkey and several replicas, where a kept `invalid` answer is shared; whether the grace
+    period of an unreachable main installation extends a kept `invalid` answer; `make lint`, `make cyclo`, the race detector;
+    the second attempt by `GET` after a refused form in a client (read in `formats/oci.md`, not observed).
+- **Where:**
+  - `internal/bastion/engine/request.go`: `ServeHTTP` (the third step of the `GET` and `HEAD` branch) and the comment of `core`.
+    `internal/bastion/engine/readflow.go`: `read` loses its call; the comment of `stepKeptInvalid` names the core routes.
+    `internal/bastion/engine/registry.go`: the comment of `passCore`.
+  - Comments only: `internal/bastion/iface/marking.go` (`SubjectInvalid`: no caller was accepted; a rejection only on a `401`,
+    on the link route a `404`), `internal/api/bastionmark/mark.go` (the state's first subject and `NoteCaller`: what stands
+    before the token service's verdict).
+  - Nothing under `web/`, nothing in `api/openapi.yaml`, no chart value.
+- **Tests:** all unit, milliseconds each, bodies of bytes, the harness's clock; no CI leg gains a second, a format added later
+  adds nothing.
+  - `internal/bastion/engine`, beside `TestR_BAS_036_ACredentialAReadWithABodyShowsInvalidIsAFailedAuthentication`: one table
+    over `GET` and `HEAD` of `/v2/`, `/v2/_token` and `/v2/_catalog`, a Basic password and a registry token: a rejected
+    credential costs one request and one failed authentication, its repeat is `401` with the route's own challenge and no
+    request, also while the guard is in the timeout; a valid token is forwarded each time; a `429` and a `503` marked `invalid`
+    or `anonymous` leave the token usable.
+  - The same file: a form refused `401` followed by a `GET` with the same password costs one request together; a rejected
+    registry token on `/v2/` does not refuse the Quader token at the token service; with the real guard at its defaults 25
+    repeats of one stale token leave a colleague's unseen token served.
+  - In SRL-BASTIONBODY-1's table the token form gains the rows of a throttle and an outage with the subject `anonymous`, which
+    is what the main installation states there; the `invalid` rows stay.
+  - `internal/api/bastionmark`: the real authentication stage behind the Mark stage with a throttled address and a failing
+    token store: `429` and `503` state `invalid`, an unknown token `401` `invalid`.
+  - `internal/api/registry` (`bastion_test.go`): the token service's `401` states `invalid`, its `429` and `503` `anonymous`,
+    with `auth.Stage` as the chain's stage and as the token service's.
+  - Integration: no new case.
+- **What the builder proves with the real tool:** nothing of a third party's format is read here, so one run, not a test: a
+  registry client's sign-in through a Bastion (the Bastion case of the set `oci`, on a kind cluster with a name of its own)
+  with a revoked token twice, then with a valid token from the same address, and a pull. The builder reads
+  `quader_bastion_main_requests_total` by `kind` before and after: the second sign-in adds no forward, the valid sign-in and
+  the pull work. The numbers go into the decision block.
+- **Gate:** `internal/bastion/...`, `internal/api/bastionmark`, `internal/api/registry` as packages; the integration areas
+  `bastion`, `bastionshared` and `conventions`, as SRL-BASTIONBODY-1 (`images_test.go` replays both pull sequences through a
+  Bastion). A test that expects a rejected credential to be forwarded again on a core route states the behaviour this package
+  changes: it is reported with its name and changed with the specification's sentence, not bent.
+- **Docs:**
+  - Spec `bastion.md`: R-BAS-013 (the table's row of the subject and the details: `invalid` means that no caller was accepted,
+    a rejection is the `401`, on the link route the `404`; before the token service's verdict the subject is the chain's
+    caller); R-BAS-036 (a kept `invalid` credential is refused on every route, the core routes named); R-BAS-051 (the version
+    check, the token service and the catalog forward a credential unless its kept answer is `invalid`); H-442 (widened: also a
+    `429` and a `503` of the authentication stage state `invalid`); a note at Q-BAS-71 and at Q-BAS-187; a Q- block with the
+    three tables and the runs; its row in `docs/decisions.md`.
+  - Developer `bastion.md`: the step table (a step of its own after the budgets for every `GET`, `HEAD` and read with a body,
+    so row 5 no longer names it for the read with a body alone), the row on a token answer's subject (what it states on a
+    `429` and a `503`).
+    `test-cost.md`: the rows of the new tests.
+  - Security `bastion.md`: the failed-authentication timeout (a rejected token is counted once per answer period on every
+    route, so a stale token cannot put its address into the timeout by itself) and the line on the subject header.
+  - Manual `bastion/limits-and-blocking.md`: one sentence: a token the installation rejected is refused by the Bastion for the
+    answer period, also at sign-in; a token whose owner was enabled again works there at the latest after that period.
+  - Plan: the package's rows.
+- **Depends on / collides with:** after SRL-BASTIONBODY-1 (`a8e674d2e6`, landed since), never before it: it calls that commit's
+  `stepKeptInvalid`, and without its status check one `429` on `/v2/` would refuse a valid token on the core routes for the
+  period. It changes that package's hunk in `readflow.go`, its test table in `budget_test.go` and the same paragraphs of
+  R-BAS-036, the developer page's step table, the security page and the manual page: built on it, in the same chain or the next,
+  not side by side. With the other packages that wait (SRF-PUBWALK-1, SRF-GEMREFUSED-1) and the landing branch only
+  `docs/decisions.md` (the generated index) and `docs/developer/test-cost.md` are shared.
+- **What a user or administrator notices:** a client that signs in again through a Bastion with a token the installation has
+  just rejected gets the same `401` at once, from the Bastion, with the plain sentence "The token is not valid."; the
+  installation's own sentence (a disabled owner, the hint for a dormant account) is in the first answer only. The main
+  installation sees one request per token and answer period instead of one per attempt. An address behind which one client
+  keeps trying a stale token no longer runs into the timeout after failed sign-ins, so colleagues with new tokens are not
+  refused `429`. A token whose owner was enabled again works through a Bastion at the latest after the answer period (5
+  minutes by default, `bastion.answers.period`), now also for `docker login`; until now a `GET` sign-in worked at once while
+  every other read waited. Nothing to set.
+- **For the owner:** none to decide. One line for the release notes: a rejected token is refused by a Bastion at registry
+  sign-in as on every other read, and one client's stale token no longer blocks sign-ins of others behind the same address.
+  To know: after an account is enabled again, its tokens work through a Bastion after up to the answer period, sign-in
+  included.
+
+### SRF-GEMSHA1-1: A gem signed in the older SHA-1 form is no longer called an invalid signature; its page says the signature uses a weak algorithm
+
+- **Findings:** none of the report; reported by the builder of SRF-GEMREFUSED-1 on 2026-12-24 ("of 33 signed real gems, 5 carry
+  a genuine signature made with SHA-1", which Quader calls `invalid`). The pre-assessment and the decider found it again on two
+  larger samples: of 590 signed real gems, 308 are signed over SHA-1, and 303 of them read `invalid`, `signature_mismatch`.
+- **Size:** S, with screens. About 40 lines in the gem's signature check, one field of the test helper, about 40 lines of words
+  in the web application with their translations, one clause in the gate's sentence; unit tests; renders; the pages that state
+  the rule. One commit. No migration, no new state, no new reason, no change of an API value.
+- **What is built:**
+  1. **The check recognises a signature over SHA-1.** `gemx509.check` verifies each `<entry>.sig` with the signer's key over
+     SHA-256 of the entry's SHA-256 digest, as today, and when that does not verify, over SHA-1 of the entry's SHA-1 digest (the
+     gem's reader already takes both digests in its one pass; `rawkey.Verify` already knows `sha1`). Then:
+     - an entry whose signature verifies over neither: `invalid`, `signature_mismatch`, as today, whatever the others are;
+     - every entry verifies, and at least one only over SHA-1: `unsupported`, `weak_algorithm`. The signer is shown as read (the
+       certificate, the identity, the key's algorithm), its hash reads "SHA-1", and the verifier's note names the entry. No key
+       ID, no signed digest, no evidence and no trust row are kept, as for every `unsupported` signature (`pki.Refused`);
+     - every entry verifies over SHA-256: `valid`, as today.
+     SHA-512 and the digest without the second hash are not tried: none of the 590 gems is signed so. The steps before are
+     unchanged and still come first: an entry that is not the one `checksums.yaml.gz` names (`invalid`, `digest_mismatch`), a
+     gem that does not sign `metadata.gz` and `data.tar.gz` (`malformed`), a key or a certificate of the chain that is weak
+     (`unsupported`, `weak_algorithm`), an Ed25519 signer (`unsupported`, `version_unsupported`).
+  2. **An invalid signature claims no hash.** `Signer.HashAlgorithm` is set once a signature verified, not before: today an
+     `invalid` gem is shown with "SHA-256" although nothing verified.
+  3. **The screens say that the algorithm is weak, for every scheme.** Today every `unsupported` signature reads "Scheme not
+     supported", also one of a scheme Quader reads (an OpenPGP or NuGet signature over SHA-1, an RSA key below 2048 bits). By
+     the reason `weak_algorithm`, as R-SIG-083 does by `publisher_unknown`:
+     - a signature's own sentence in the details (`entrySentence`): "Quader does not accept this signature: it is made with a
+       weak algorithm (SHA-1, or RSA below 2048 bits)." Every other reason keeps "Scheme not supported.";
+     - the artifact's state without a badge, when every signature that gives it the state `unsupported` has the reason
+       `weak_algorithm`: the word **Weak signature algorithm** and the sentence "Its signature is made with a weak algorithm,
+       which Quader does not accept, so it carries no badge." A mix of reasons keeps today's words;
+     - a file's fact **Signature** says the same word: for the state `unsupported` the file's page reads the details at once, as
+       it does for `none` (Q-UI-2582), and takes the report's word; it shows no word that it then takes back;
+     - the exact cause stays where it is, one click away: the verifier's note and **Algorithm** ("RSA 2048 · SHA-1") in the
+       technical details.
+     The words are the decider's proposal in English; the builder writes the German ones, renders both, and they go to the owner
+     with the renders.
+  4. **The gate's sentence names the cause.** A gate refuses such an artifact as before, with the reason `not_checked`. Its
+     sentence gains one clause, in the four places that say it (`reasonText` of the gate, `gateReasonSentence`, the two banners
+     of the version's page): "… could not be checked: Quader cannot read it, does not accept its algorithm, or its check
+     failed." The reason, the status, the error code, the metric's label and the previews' counts are unchanged.
+  5. **What stays as it is.** The states and the closed reasons of R-SIG-003 and R-SIG-006; the badge rule (no icon for
+     `unsupported`); the gate's table of R-SIG-062; apk's SHA-1 by Q-SIG-512; the alert `QuaderSignatureInvalid` and its text,
+     which is true again once these gems no longer count for it. No stored verdict is rewritten: a gem checked before the
+     upgrade keeps `invalid` until its signature is checked again (no installation exists; the commit's body says so).
+- **Decisions** (the development agent's: one Q- block on `formats/rubygems.md` for the state, one Q- block on `signatures.md`
+  for the words and the gate's sentence). The counts: "the 481" are the pre-assessment's signed gems (one release per upload
+  year of about 130 names, files up to 3 MB), "the 109" the decider's (the same draw over 132 other names, 1,380 releases, files
+  up to 2 MB; 11 signed files above it left out), 590 together.
+
+  *What a genuine signature over SHA-1 is*
+
+  | Option | Of the 590 signed gems | For | Against |
+  |---|---|---|---|
+  | (a) `unsupported`, `weak_algorithm`: recognised by a second try, named, never accepted (**chosen**) | 281 `valid`, 308 `unsupported`, 1 `invalid` | it is R-SIG-003 as written ("a weak algorithm: SHA-1, RSA below 2048 bits"), and what the OpenPGP and NuGet checks answer; `invalid` means "does not match" again; the gem library itself verifies over SHA-256 alone; no migration, no API change | a gate refuses such a gem as before; an old signed release needs a release by hand |
+  | (b) `valid`, as apk's SHA-1 is accepted | 589 `valid`, 1 `invalid` | old signed gems pass a gate whose anchor holds the signer's key, without a release | Quader would call verified what the gem library no longer verifies; apk's exception stands because apk itself verifies SHA-1 and every Alpine package uses it, and an apk's data is held by a SHA-256, a gem's by SHA-1 alone; a second exception in R-SIG-003 and a second gap beside H-4164 |
+  | (c) A state of its own (`weak`), or a gate reason of its own | as (a) | the gate's answer to a client would name the algorithm | a database constraint, an API value, the badge rule, the previews' counts and the metric's labels, for what `reason` already carries; a second way to say what R-SIG-003 calls `unsupported` |
+  | (d) The check stays, the sentence of `invalid` says an old gem may be meant | 281 `valid`, 5 `unsupported`, 304 `invalid` | the least code | 303 genuine signatures keep the red badge, the audit event `signature.invalid`, the alert and a row under Security audit; a reader cannot tell a changed gem from an old one although the check can |
+
+  *What the screens say of a signature with a weak algorithm*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) Words of their own by the reason `weak_algorithm`: the signature's sentence, the artifact's state word and sentence, a file's fact (**chosen**) | true for every scheme with a weak algorithm; R-SIG-083's precedent ("Scheme not supported would blame the scheme, which Quader reads"); the reason word exists and is translated; plain word first, the exact cause in the technical details | a fifth word among the states without a badge; a file's page reads the details at once for `unsupported` |
+  | (b) Only the signature's own sentence changes | the least | the artifact's state above it, and a file's fact, still say "Scheme not supported" of a scheme Quader reads |
+  | (c) Every `unsupported` signature's sentence carries its reason, whichever (the pre-assessment's) | one rule; `limits_exceeded` and `version_unsupported` would be said too | four more sentences to word, translate and look at for a find about one; "Quader does not verify this signature" is not true of a gem whose signature did verify over SHA-1 |
+  | (d) No change of words | no screen changes | after the fix a signed gem reads "Scheme not supported. A signature was found in a scheme Quader does not read", which is untrue |
+
+  *What the gate says*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) The reason stays `not_checked`; its sentence names the algorithm as a cause (**chosen**) | true for every scheme; one clause; the details' address in the refusal leads to the exact words | the reason itself stays coarse |
+  | (b) A reason `weak_algorithm` | exact in the answer, the refused downloads and the previews | an API value, a column's value, a metric's label and a count of the preview for one cause among those of `not_checked` |
+  | (c) Nothing changes | nothing to build | a client reads "Quader cannot read it, or its check failed" of a signature Quader read and matched |
+  | (d) The gate keeps `invalid` for these gems | the refusal a client sees does not change | "does not match its content" is false; the gate would decide by another state than the one stored |
+
+  **Chosen:** (a), (a) and (a), in one package.
+
+  **Why:** this is a deviation from the page, not an open design question. R-SIG-003 defines `unsupported` as "a weak algorithm
+  (`weak_algorithm`: SHA-1, …)", and every scheme that can see the hash before it verifies answers so. The gem check cannot: an
+  ECDSA signature names no hash, and an RSA signature names it only under the key, so it learns the hash by verifying. Trying
+  SHA-1 separates the two cases exactly: over the 590 gems the only one left `invalid` is the one whose signatures no key of its
+  certificate made. Accepting SHA-1 is not right for gems: by its source the format's own tool verifies over SHA-256 alone, so
+  under a verifying policy it does not verify these signatures either, and a gate that refuses them takes away nothing such a
+  policy would allow; without a gate Quader serves them. What the old verdict cost is real: more than half of the sampled signed
+  gems raise an audit event and an alert that say the content was changed or the signature forged. The words go with the fix
+  because the state is what a person reads, and "Scheme not supported" under a gem's signature is the next false sentence. The
+  second try cannot soften a changed gem: it turns `invalid` into `unsupported` only when the certificate's key made every
+  signature.
+
+  **Checked in the code by the decider** (a scratch copy of a6f5e595a8, the commit of SRF-GEMREFUSED-1; `gemx509.go` there is
+  the file of 9c90e3089a):
+  - The check: `check` sets `rd.Signer.HashAlgorithm` to SHA-256 before it verifies (`gemx509.go:78`), verifies each entry with
+    `rawkey.Verify(kind, key, "sha256", …)` and returns `Invalid(signature_mismatch)` at the first that fails (`:81` to `:85`);
+    `signedDigest` (`:207`) knows SHA-256 only. `gemfile` takes SHA1, SHA256 and SHA512 of every entry (`gemfile.go:348`).
+    `pki.HashOf` knows `sha1` (`certs.go:247`), and `rawkey.Verify` verifies an ECDSA signature over the digest's bytes and an
+    RSA one with the hash named (`rawkey.go:179`).
+  - A certificate: `CheckCertificate` (`certs.go:48`) does not judge the signature of a self-signed certificate, so a gem's own
+    certificate signed with SHA-1 does not make the chain weak; one signed by another with SHA-1 does.
+  - What follows the state: `invalid` records `signature.invalid` (`job/job.go:610`), counts for the alert
+    `QuaderSignatureInvalid` (`_rules.tpl:315`, on `quader_signatures_checks_total{result="invalid"}`), gives the red badge
+    (`badge.go`, `badgeOf`) and a row of the page Signatures under Security audit; `unsupported` gives no badge. The gate:
+    `invalid` refuses with `invalid`, `unsupported` with `not_checked` (`gate/decide.go:125` to `:131`); neither passes.
+  - The words: `entrySentence` answers "Scheme not supported." for `unsupported` without its reason
+    (`signature-words.ts:471`), though `signatureReason` has "a weak algorithm (SHA-1, or RSA below 2048 bits)" (`:426`); the
+    state's sentence is "A signature was found in a scheme Quader does not read, or it could not be read." (`:111`). The
+    precedent: `publisherSentence` and `unknownPublisherState` (`publisher-words.ts:74`, `:91`), read by `publisherNotCompared`
+    of `signature-report.ts:140`. A file's fact takes `signatureStateWord` (`file-view.ts:318`) and reads the details at once
+    only for `none` (`:283`). The gate's sentence: `gate.go:615`, `gate-words.ts:44`, `package-version-view.html:348` and
+    `:369`.
+  - By run, before, over the decider's 109 signed gems (fetched once from the public registry): 62 `valid`, 47 `invalid`,
+    `signature_mismatch`. An oracle beside the check tried every entry with the certificate's key over SHA-1, SHA-256 and
+    SHA-512, each as the digest's digest and as the digest alone: all 47 verify over SHA-1 of the SHA-1 digest in every entry
+    (37 with three signed entries, 10 of RubyGems 1 with two and no `checksums.yaml.gz`), none in another form. OpenSSL recovers
+    the DigestInfo of SHA-1 from the signatures of multi_json 1.13.1, pdf-inspector 1.3.0 and loofah 0.4.1.
+  - By upload year, the 109: through 2017 all 39 over SHA-1; 2018, 7 of 8; 2019, 1 of 5; from 2020 none of 57. Every gem signed
+    over SHA-1 names RubyGems 1.3.5 to 2.6.14 as its builder, every one over SHA-256 2.7.6 or later (in the pre-assessment's
+    log two gems that name 2.6.12 are signed over SHA-256). Among them: multi_json 1.8.2 to 1.13.1, mongo 1.9.2 to 2.5.0.beta,
+    bson 2.0.0 to 4.3.0, capybara 2.2.0, xpath 2.0.0, twitter 5.4.1, brakeman 2.6.3, attr_encrypted 3.1.0, loofah 0.4.1,
+    rex-core 0.1.13, metasploit-credential 3.0.2 and pdf-inspector 1.3.0, the newest release of its gem.
+  - By run, the prototype (86 lines of diff): the 47 read `unsupported`, `weak_algorithm`, hash "SHA-1"; the 62 stay
+    `valid`. Twenty crafted gems, RSA 3072 and ECDSA P-384: genuine SHA-1, the same
+    without `checksums.yaml.gz`, and a gem with one entry over SHA-1 and the others over SHA-256 read `unsupported`,
+    `weak_algorithm`, without evidence, key IDs or a signed digest; SHA-1 by another key, a SHA-1 signature of another entry,
+    and changed data with the checksums removed stay `invalid`, `signature_mismatch`, with no hash; changed data alone stays
+    `digest_mismatch`; `metadata.gz` without its signature stays `malformed`. The unit tests of `scheme/gemx509`,
+    `scheme/rawkey/...` and `formats/rubygems/...` pass with it.
+  - Read, the gem client's public source: `Gem::Security::DIGEST_NAME` is `SHA256` (`security.rb`);
+    `Gem::Security::Policy#verify` takes only the digests of that name, raises when a policy that verifies data finds none, and
+    checks the signer's certificate against the present time (`security/policy.rb`); `Gem::Package` computes the digests
+    `checksums.yaml.gz` names. So under a verifying policy the library verifies no signature over SHA-1. What the gems hold: 37
+    of the 47 name SHA1 and SHA512 alone in `checksums.yaml.gz`, the other 10 have none.
+  - The pre-assessment's results: of the 481, 219 `valid`, 257 `invalid` (256 genuine over SHA-1, and net-ssh-multi 1.2.1,
+    which verifies in no form), 5 `unsupported`. With its prototype 261 `unsupported`, 1 `invalid`.
+  - The other schemes, by reading unless a run is named:
+
+    | Scheme | A genuine signature with an algorithm Quader does not accept | Today |
+    |---|---|---|
+    | `gem-x509` | over SHA-1 | `invalid`: wrong, this package |
+    | `gem-x509` | an RSA key below 2048 bits, a certificate signed by another with SHA-1 or MD5, another curve | `unsupported`, `weak_algorithm`: right |
+    | `openpgp` | SHA-1, MD5 or RIPEMD as the packet's hash, DSA, an RSA key below 2048 bits | `unsupported`, `weak_algorithm`, before the content is hashed (`verify.go:104`, `openpgp.go:127`): right |
+    | `nuget-cms` | SHA-1 as digest or in the signature algorithm, DSA; RSASSA-PSS | `unsupported`, `weak_algorithm`; `version_unsupported` (`cms.go:497` to `:519`): right |
+    | `apk-rsa` | `RSA` over SHA-1; `DSA` | accepted by Q-SIG-512 (H-4164); `unsupported`, `scheme_unknown` (`apkrsa.go:66`): as decided |
+    | `notation-jws`, `notation-cose` | an algorithm Notation's library does not read | `unsupported`, `version_unsupported` (`notation.go:95`): right |
+    | `sigstore-bundle`, `cosign-legacy`, `pep740` | a certificate signed with SHA-1, an RSA key below 2048 bits; another message digest | `unsupported`, `weak_algorithm` (`integrity.go:71`, `:88`); `version_unsupported`: right |
+    | `sigstore-bundle`, `cosign-legacy` | ECDSA P-384 or P-521 | `invalid`, `signature_mismatch` (run, keys made by the test): wrong, and a find of its own, since the algorithm is strong |
+    | `npm-registry` | a key other than ECDSA named by the `keyid` | `invalid`; no genuine case known, not looked up |
+    | `public-key` | another hash than SHA-256 | `no_key`, which claims nothing: right |
+    | `openvsx-ed25519` | none, one algorithm | no such case |
+    | Conan's plugin file | never verified | `unsupported`, `scheme_unknown`: right |
+
+  - Where the pre-assessment was wrong or is changed: of its 5 gems that already read `unsupported`, 4 do so for a certificate
+    signed by another with SHA-1 and one for a 1024-bit key, not all 5 for a short key. The builder's RubyGems version is nearly
+    a clean boundary (2.6 and older against 2.7 and newer, two exceptions), though the check must not read it. A `.sig` of an
+    RSA key does name its hash, under the key; only an ECDSA one names none. Its words are changed: the state reads **Weak
+    signature algorithm**, not "Signature not accepted"; only the reason `weak_algorithm` gets a sentence of its own, not every
+    reason of `unsupported`; a file's fact is added. Its counts, its trace and its recommendation hold.
+  - Not checked by the decider: the builder's own 33 gems; the 481 files (only the results of their check); signed gems
+    above 2 MB; a gem signed with an ECDSA key over SHA-1 in the registry (every sampled signer is RSA; the crafted ones
+    verify); the audit event, the metric, the alert and the gate's refusal for such a gem against a running Quader (read, not
+    run); the web application's tests and renders (the words have no prototype); the integration areas; npm's documented key
+    kinds; the DSSE and `pep740` paths with P-384; the checks of upstream indexes and releases (Debian, RPM, apk, Terraform),
+    which do not go through `scheme`.
+- **Where:** `internal/signatures/scheme/gemx509/gemx509.go` (`check`, a helper that answers the hash a signature verifies
+  over, `signedDigest` with the hash, the package comment); `internal/signatures/scheme/rawkey/pki/certs.go` (the comment of
+  `HashOf`, which says every scheme but apk refuses SHA-1 before it verifies); `internal/formats/rubygems/gemtest/gemtest.go`
+  (`Signing` with the SHA-1 form and its checksums); `internal/formats/rubygems/gemfile/testdata/make.rb` (one gem signed over
+  SHA-1); `internal/signatures/gate/gate.go` (`reasonText`); `api/openapi.yaml` (the texts of `unsupported` at
+  `SignatureBadgeState` and at a signature's state) with its generated copies. Web: `views/signatures/signature-words.ts`
+  (`entrySentence`, the weak state's words), `signature-report.ts` (the state word and sentence by reason, beside
+  `publisherNotCompared`), `gate-words.ts`, `views/files/file-view.ts` (the fact), `views/packages/package-version-view.html`
+  (the two banners), the message files (`make web-i18n`). `web/e2e/renders/signatures.ts` (a seeded signature).
+- **Tests:** unit and Vitest only; no integration case, no client leg, nothing per format.
+  - `signatures/scheme/gemx509`, one table `TestR_GEMS_027_…` with the RSA 3072 and P-384 keys the file already makes, gems of
+    about 4 KB built by the test: genuine SHA-1 with the checksums SHA1 and SHA512, the same without `checksums.yaml.gz`, and
+    one entry over SHA-1 beside two over SHA-256 are `unsupported`, `weak_algorithm`, the hash "SHA-1", no evidence, no key ID,
+    no signed digest; SHA-1 by another key, a SHA-1 signature of another entry, and changed data with the checksums removed are
+    `invalid`, `signature_mismatch`, with an empty hash; changed data is `digest_mismatch`; an unsigned `metadata.gz` is
+    `malformed`. The existing rows for `invalid` assert the empty hash. The decider's table ran in 0.17 s.
+  - `rubygems/gemfile/testdata`: `make.rb` writes one more gem of about 4 KB, signed with OpenSSL over SHA-1 in the old
+    signer's call (the digest handed to `OpenSSL::PKey#sign` with SHA-1), its checksums SHA1 and SHA512; the check reads it
+    `unsupported`, `weak_algorithm`. It holds the Go helper's form to OpenSSL's.
+  - `signatures/gate`: the changed sentence in the rows that hold it.
+  - Vitest, milliseconds: a signature with `weak_algorithm` says its sentence, one with `scheme_unknown` or
+    `version_unsupported` still says "Scheme not supported."; a report whose `unsupported` signatures are all weak says the new
+    word and sentence, a mix says today's, `publisher_unknown` is unchanged; a file's fact says the word once the details are
+    read; the gate's sentence and the two banners.
+  - Cost: the unit tier gains under 0.3 s in every CI leg that runs it, the web tests under a second. With 25 formats nothing
+    more: the words and the gate's sentence are format-neutral.
+- **What the builder proves with the real tool:** against its own instance, with the gem client and real gems.
+  1. Into a local RubyGems repository: `gem push` multi_json 1.13.1, pdf-inspector 1.3.0 and loofah 0.4.1 as downloaded from
+     rubygems.org, and one gem signed over SHA-256 (async 2.46.0). The first three read `unsupported`, `weak_algorithm`: the
+     version's tab Signatures and the file's page say the new words, the technical details "SHA-1"; no `signature.invalid` in
+     the audit log, `quader_signatures_checks_total` counts `result="unsupported"`. The fourth is `valid` as before.
+  2. With the repository's gate on: `gem fetch multi_json -v 1.13.1` is refused with the sentence of `not_checked` and its
+     address; after **Release for this repository** it is served.
+  3. One of the three with a byte of `data.tar.gz` changed, once with `checksums.yaml.gz` as it was and once with it and its
+     signature removed: `invalid`, `digest_mismatch` and `signature_mismatch`, with the event.
+  4. Once, not a test: the check over at least the signed gems named above and net-ssh-multi 1.2.1; that one stays `invalid`,
+     no other does. A gem that reads `invalid` and verifies in a form not tried is reported before the landing.
+  5. The renders: the tab Signatures of a version whose one signature is weak, and of one with a weak and a verified signature;
+     a file's page with the fact; the refused banner with the new clause; light and dark, wide and narrow, English and German.
+- **Gate:** `rubygemslocal`, `signatures`, `conventions`; the builder greps `test/integration` and `web/e2e` for "Scheme not
+  supported", "cannot read it, or its check failed" and "cannot read or could not check". `make web-test`, `make web-i18n-check`
+  and `make ui-layout-test`; `make ui-renders` of the touched screens; `make generate-check` for the API's texts.
+- **Docs:**
+  - Spec `formats/rubygems.md`: R-GEMS-027 (the two forms, what each reads, the acceptance row); the table of client
+    behaviour (RubyGems up to 2.6 signed over SHA-1; the library verifies over SHA-256 alone, with its source); one Q- block
+    (the state of a signature over SHA-1, the four options); one H- gap beside H-4233: a gate refuses every gem signed over
+    SHA-1, for some gems no newer release exists, the way is a release for the repository.
+  - Spec `signatures.md`: the `gem-x509` row of R-SIG-006 and a sentence at "The first step that fails decides" (a gem's weak
+    hash is known only once its signature verified, so a changed gem signed over SHA-1 reads `invalid`); "Shown as" of
+    `unsupported` in R-SIG-003; rule 5 of R-SIG-009; the sentences of R-SIG-035; the row of `unsupported` in R-SIG-062's
+    table; the text of `not_checked` in R-SIG-068; one Q- block (the words of a weak algorithm and the gate's sentence).
+  - `docs/decisions.md` (the rows); `docs/developer/signatures.md` (the `gem-x509` row, the words' table);
+    `docs/developer/rubygems.md`; `docs/developer/test-cost.md` (the new rows).
+  - Security: `docs/security/artifact-signatures.md` where it lists what each scheme accepts, with a pointer to the new gap.
+  - Manual: `security/signatures.md` (the states without a badge gain **Weak signature algorithm**; the RubyGems row says a
+    signature of RubyGems 2.6 and older is recognised and not accepted); `formats/rubygems.md` (one sentence, and the release
+    for a gated repository).
+- **Depends on / collides with:** built on the tip that holds SRF-GEMREFUSED-1 (a6f5e595a8) and, below it, SRF-GEMPLATFORM-1
+  (8c9c3bc205). Shared files: `gemx509_test.go` and `gemtest.go` (a6f5e595a8); `gate-words.ts`, `signature-report.ts`,
+  `file-view.ts` and `package-version-view.html` (8c9c3bc205); `docs/spec/signatures.md`,
+  `docs/security/artifact-signatures.md` and `api/openapi.yaml` (chain 14, a few lines each); the message files (regenerated on
+  the top); `docs/spec/formats/rubygems.md`, `docs/decisions.md`, `docs/developer/test-cost.md`. SRL-SIGSTORE-1 changes
+  `scheme/sigstore/integrity.go` and no file of this package.
+- **What a user or administrator notices:** a gem signed by RubyGems 2.6 or older (in the samples every signed gem uploaded
+  through 2016 but one, most of 2017 and some until 2019) no longer shows the red **Invalid signature**. It carries no badge,
+  and its details say **Weak signature algorithm**. An administrator gets no `signature.invalid` event, no
+  `QuaderSignatureInvalid` alert and no row under Security audit for it; a gem that was really changed still gets all three.
+  A gated repository refuses such a gem as before; `gem` prints that Quader does not accept the signature's algorithm among
+  the causes. An OpenPGP or NuGet signature with a weak algorithm reads the same new words instead of "Scheme not supported".
+  A gem stored before the upgrade keeps its old verdict until it is checked again.
+- **For the owner:** nothing to decide. The package changes sentences a user reads, so it lands after the renders were looked
+  at: the word **Weak signature algorithm** with its sentence, the signature's own sentence, a file's fact and the gate's
+  clause, in English and German. One line for the release notes: old signed gems are no longer reported as invalid signatures.
+
+### SRF-BOUNDSENTENCE-1: A download refused at a limit of Quader's own names the limit and says who can raise it, if anyone
+
+- **Findings:** none of the report; reported by the builder of SRF-PUBWALK-1 (commit `a27d7b8004`, H-5026 of
+  `docs/spec/formats/pub.md`): a pub or Ansible remote that refuses an upstream's archive at a bound of Quader's reader shows
+  "The file is larger than the repository's limit allows, so it was not stored. A Maintainer or Owner can raise the limit in the
+  repository's settings." No setting of the repository changes that bound. The find is wider than reported, in three ways.
+  (1) The sentence hangs on the code `upstream_item_too_large` (and on `payload_too_large` and `npm_too_large`), and the code
+  has five kinds of cause: the repository's or the installation's artifact limit, a limit an operator sets, an archive reader's
+  bound, a document reader's bound, and a wrapper around whatever bound a reader met. The sentence is true for the first alone.
+  (2) The same archive bound under another code is called the upstream's: Conda, CRAN, VS Code extensions and NuGet say "The
+  upstream answered with another package than the one asked for", Go and Terraform that the upstream's answer is not what the
+  protocol says, Alpine that the package does not match its checksum. R-UI-299 forbids that. (3) Real packages meet it: two of
+  370 archives of the public pub registry (`flutter_pdfview` 1.3.2, `flutter_soloud` 1.0.0) are refused for one test file that
+  compresses by more than 100:1. This package changes the words, not what is refused; SRF-RATIO-1 is the package that ends
+  that refusal.
+- **Size:** M. One mechanism (about 150 lines: the keys, who raises a bound, the readers' marks, the failure's description),
+  about 35 one-line sites, twelve new keys with their words in two languages, the sentences of the screen, the API's two
+  members, unit tests, renders, the pages. No migration, no setting, no new screen.
+- **What is built:**
+  1. **The rule.** A failed download names a remedy only where its bound says who can raise it. A code alone never promises
+     one. Every refusal at a limit of Quader's carries the bound's mark (`errs.WithBound`) from where the limit is decided, as
+     R-CUR-034 already says, and the mark now also says who raises it: nobody, an operator with the name of the setting, or a
+     Maintainer or Owner with the repository's field. `upstream_item_too_large`, `payload_too_large` and `npm_too_large`
+     without a bound read one neutral sentence: "A limit of Quader's own refused what the upstream sent, so it was not stored.
+     The technical details name the limit." So a site nobody marked yet says too little, never something false.
+  2. **Who raises a bound.** `errs.BoundKey` gets a third member beside the key and the words: who raises it (`nobody`,
+     `operator` or `repository`, with the setting's or the field's name; the zero value is "not said"). A mark may override its
+     key's value (`nuget.archive.*` below). `describe` of `internal/proxy/failure.go` writes both into the failure's bound, the
+     queue keeps them with the failure, and the API answers them as `bound.raisedBy` (enum `nobody`, `operator`, `repository`,
+     or null) and `bound.setting` (string or null). The server's sentence (`raises` of `internal/remotecuration/sentence.go`)
+     and the screen read the same two values. In this package every new key says it, and so do `upstream_document_bytes`
+     (`nobody`: each of its eight marks takes a constant of the code), `repository_document_bytes` and
+     `installation_document_bytes` (as their sentences say today). `image_manifest_bytes` and `model_manifest_bytes`, which the
+     sites of point 7 use, say `nobody` only if the builder finds a constant at each of their marks; one mark of the first takes
+     `lim.Bound()`, which the core may lower to the installation's document limit. The other keys stay "not said" and keep
+     their sentence.
+  3. **The archive readers mark their bounds**, once, in `internal/formats/untrusted` (`tar.go`, `zip.go`, `ar.go`), with six
+     keys: `archive_entries`, `archive_unpacked_bytes` (what a pass may inflate), `archive_read_bytes` (what a reader holds in
+     memory), `archive_entry_bytes`, `archive_name_bytes` (names and link targets) and `archive_ratio`. All are `nobody`: the
+     shared readers' defaults are constants and a format may only lower them (`Limits.Tighten`). The builder confirms per
+     format that no fill hands them a configured limit (none was found in the formats' `Limits` literals that were read); one
+     that does says so at its mark. A mark of the ratio or of one entry's size also carries the entry's name, and the
+     failure's `detail` ends with it ("The reader stood at the entry "example/assets/corrupted.pdf"."): today the detail names
+     the entry, and a mark alone would lose it. The name stays out of the plain sentence and out of the API's `bound`.
+  4. **The readers of their own.** NuGet's (`nupkg`: entries, declared bytes, ratio, the `.nuspec`'s size, the names) and
+     Alpine's (`apkfile`: the control member's entries, a member's bytes and ratio, `.PKGINFO`) mark with the same six keys. The
+     wrappers of both fills keep the reader's error as the cause already. NuGet's limits are settings: its entries are
+     `operator` with `nuget.archive.max_entries`, its declared bytes `operator` with `nuget.archive.max_uncompressed_bytes`; its
+     ratio and its `.nuspec` bound are `nobody` at 100 and 1 MiB (the settings' own maximum) and `operator` with their setting
+     where an operator lowered them.
+  5. **The artifact limit is marked too.** `refusal` of `internal/proxy/limit.go` marks an artifact above its limit with
+     `repository_artifact_bytes` or `installation_artifact_bytes`, and `withinLimit` of the Hugging Face remote with the first.
+     Both are `repository` with `limits.maxArtifactBytes`: the repository's own value overrides the installation's, also
+     upwards (Q-REPO-742). The step stays `body`. This takes back one clause of Q-REPO-742 ("an artifact's carries none, since
+     the screens word its code").
+  6. **The limits an operator sets**, four keys, each `operator` with its setting: `spool_bytes` (`storage.spool.max_bytes`,
+     `beyondSpool`), `staged_fill_bytes` (`proxy.staged_fills.max_bytes`, `stagedRefused`), `staged_fill_parts_bytes`
+     (`storage.uploads.part_size`, `stagedFailure`) and `role_archive_bytes` (`ansible.role_archive_max_bytes`, the role
+     archive's announced size and its `limitedBody`). The engine's three keep the step `body`, as the artifact limit has it.
+  7. **The sites of the code**, swept (D is the reader's or the format's fixed bound of a document):
+
+     | Site | Cause | Mark today | After |
+     |---|---|---|---|
+     | `proxy/limit.go` `refusal` for an artifact (announced size, or the bytes read) | the repository's limit, else the installation's | none | the two artifact keys |
+     | `huggingface/remote.go` `withinLimit` | the repository's limit | none | `repository_artifact_bytes` |
+     | `proxy/fetch.go` `beyondSpool`, `proxy/staged_bound.go` `stagedRefused`, `proxy/staged.go` `stagedFailure` | an operator's setting | none | the three engine keys |
+     | `ansible/remote.go` `roleArchiveTooLarge`, `limitedBody` | an operator's setting | none | `role_archive_bytes` |
+     | `ansible/remote_fill.go` `boundCrossed` (collection and role), `pub/fill.go` `refusedArchive` | the shared archive reader | none (the cause is kept) | by point 3 |
+     | Conda, CRAN, VS Code extensions (`upstream_package_mismatch`), Go (`upstream_error`), Terraform (`upstream_failed`) | the shared archive reader, under another code | none (the cause is kept) | by point 3 |
+     | NuGet (`upstream_package_mismatch`), Alpine (`apk_identity_mismatch`) | the format's own archive reader | none (the cause is kept) | by point 4 |
+     | `hex/fill.go` `unreadTarball`, `hex/verify.go` | Hex's own reader | marked | stays; its two ratio keys take the ratio's sentence form |
+     | `apk/remote.go` `indexTooLarge`, `composer/remote.go` `documentTooLarge`, `conda/remote.go` `tooLarge`, `conan/documents.go` `answerTooLarge`, `pub/remote.go` `documentTooLarge`, `rubygems/remote.go` `documentTooLarge`, `rpm/remote.go` (`repomd.xml`), `formatdata/rpm/remote_parse.go` (a package list), `ansible/remote.go` `PrepareFill`, `ansible/roles.go` (a role's README), `npm/handlers_remote.go`, `formathost/remote.go`, NuGet's six (`remote.go`, `remote_v2.go`, `virtual_remote.go`, `remote/v2feed.go`, `remote/budget.go`, `remote/documents.go`), `composer/rewrite.go` | D | none | `upstream_document_bytes` with the site's limit and the size it saw |
+     | `oci/remote.go` `boundedBody` and the read of a child manifest, `ollama/remote.go` `AcceptResponse` and the read of a manifest | D | none (their siblings in the same file are marked) | `image_manifest_bytes`, `model_manifest_bytes` |
+     | `rpm/remote_addresses.go` `checkAddresses`, `cran/upstream.go` (the wrapper of a reader's refusal) | whatever bound the reader met: decoded bytes, a window, a depth | by the reader, or none | not here: the readers are SRF-BOUNDKEYS-1's; until then the neutral sentence |
+     | `cran/remote.go`, `cran/render.go`, `cran/upstream.go` `indexTooLarge`, the two `probe_hint.go`, `vsx/remote.go`, `helm/remote.go`, `oci/remote.go` (announced size, `readAll`), `oci/mirror_plan.go`, `ollama/remote.go` `PrepareFill`, `proxy/classify.go` (the head), a document through `refusal` | D, or the limit named | marked | unchanged |
+     | `oci/catalogue_tags.go` `errTooManyTags` | D; a signal its caller reads by the code | none | `tag_list_entries`, if the builder finds it in a failure; else left |
+     | `npm/handlers_audit.go` (the advisory provider's answer) | D; an audit request, no download | none | left |
+
+     Rubygems, Debian, PyPI, Maven and Conan store an archive past a bound of their reader (with a mark of their own or
+     without), so no download fails; generic, Hugging Face and OCI blobs have no archive reader; Cargo, Composer, npm and Helm
+     inspect no archive at a fill [the pre-assessment's reading and runs, not repeated].
+  8. **The sentences of the screen** (`boundSentence` of `download-words.ts`): what was refused, then the ending. A size is
+     written as a size (`formatSize`), a ratio and a bound whose reader stops at the limit as "more than", never as a count one
+     above the limit (Q-CUR-317: the value is where the reader stopped). Drafts for the renders and the owner's look:
+
+     | Bound | English | German |
+     |---|---|---|
+     | `archive_ratio`, Hex's two ratio keys | Quader refused the archive the upstream sent: it, or one file in it, unpacks to more than 100 times its packed size. | Quader hat das Archiv des Upstreams abgelehnt: Es, oder eine Datei darin, entpackt sich auf mehr als das 100-Fache seiner gepackten Größe. |
+     | `archive_entries` | … it holds more than 10,000 entries. | … es enthält mehr als 10.000 Einträge. |
+     | `archive_unpacked_bytes` | … it unpacks to more than 2.0 GiB. | … es entpackt sich auf mehr als 2,0 GiB. |
+     | `archive_read_bytes` | … the files Quader reads from it are larger than 64.0 MiB together. | … die Dateien, die Quader daraus liest, sind zusammen größer als 64,0 MiB. |
+     | `archive_entry_bytes` | … a file Quader reads from it is larger than 1.0 MiB. | … eine Datei, die Quader daraus liest, ist größer als 1,0 MiB. |
+     | `archive_name_bytes` | … the names of its entries are longer than 16.0 MiB together. | … die Namen seiner Einträge sind zusammen länger als 16,0 MiB. |
+     | `repository_artifact_bytes` | The file is larger than the 10.0 GiB the repository allows, so it was not stored. A Maintainer or Owner can raise the limit in the repository's settings. | Die Datei ist größer als die 10,0 GiB, die das Repository erlaubt; sie wurde nicht gespeichert. Ein Maintainer oder Eigentümer kann die Grenze in den Einstellungen des Repositorys anheben. |
+     | `installation_artifact_bytes` | The file is larger than the 10.0 GiB this installation allows where a repository sets no limit of its own, so it was not stored. A Maintainer or Owner can set a higher limit in the repository's settings. | Die Datei ist größer als die 10,0 GiB, die diese Installation erlaubt, wo ein Repository keine eigene Grenze setzt; sie wurde nicht gespeichert. Ein Maintainer oder Eigentümer kann in den Einstellungen des Repositorys eine höhere Grenze setzen. |
+     | `spool_bytes` | The file is larger than all the space this installation has for one download in progress (20.0 GiB), so it is never stored. | Die Datei ist größer als der gesamte Platz, den diese Installation für einen laufenden Download hat (20,0 GiB); sie wird nie gespeichert. |
+     | `staged_fill_bytes`, `staged_fill_parts_bytes` | The file is larger than the most this installation takes of one large download (…), so it is never stored. | Die Datei ist größer als das, was diese Installation von einem großen Download höchstens annimmt (…); sie wird nie gespeichert. |
+     | `role_archive_bytes` | The role's archive is larger than the 256.0 MiB this installation fetches of one. | Das Archiv der Rolle ist größer als die 256,0 MiB, die diese Installation davon abruft. |
+     | ending `nobody` | No setting raises this limit. | Keine Einstellung hebt diese Grenze an. |
+     | ending `operator` | An operator can raise it as `storage.spool.max_bytes`. | Ein Betreiber kann sie als `storage.spool.max_bytes` anheben. |
+     | no bound | A limit of Quader's own refused what the upstream sent, so it was not stored. The technical details name the limit. | Eine eigene Grenze von Quader hat abgelehnt, was der Upstream gesendet hat; es wurde nicht gespeichert. Die technischen Details nennen die Grenze. |
+
+     A key with the generic sentence and a `raisedBy` gets the ending after it ("Quader refused what the upstream sent: … more
+     than Quader's limit of …. No setting raises this limit."). The setting's name is set as a value, as a host is. The
+     server's English sentence says the same three endings and never "101 times".
+  9. **The stage names.** A refusal by a reader is at the step `parse` ("Reading what the upstream sent"): a marked bound of a
+     fill gets it from `describe` already, and the row of `content_refused` in `codeRows` moves from `verify` to `parse`, with
+     the answer's address, status and bytes as the link refusal has them. `upstream_content_type_blocked` stays at `verify`,
+     where it is true. The engine's refusals of a size (artifact limit, spool, staged fills) stay at `body`.
+  10. **Two things that follow from the class.** (a) `endsLimit` of `internal/remotecuration/queue/limit.go` takes a failure
+      whose answer was a success (class `bound` or `upstream_invalid` with a status of 2xx) as an answer without a limit, as
+      Q-CUR-172 words it: five formats' archive bounds move from `upstream_unexpected` or `integrity`, which end a hold, to
+      `bound`, which did not. (b) The engine remembers a refusal of class `bound` at once (`noteRefusal`), where a refusal
+      called the upstream's was remembered after the second transfer of the same bytes; that is intended and is said in the
+      pages.
+  11. **Not built here**, each with its place: the bounds of the document readers (a nesting depth, a MessagePack document,
+      `ReadAll` and `Limit`, a Zstandard or xz window, Composer's entry, Alpine's index) are SRF-BOUNDKEYS-1's, which then only
+      adds keys with their `raisedBy`; the class of a reader's rule (a name twice, a damaged archive) is SRF-REFUSEDDOC-1's; the
+      ratio per file that refuses real packages is SRF-RATIO-1's, pub's entries SRF-PUBENTRIES-1's; who raises each of the about
+      sixty other keys, and sizes written as sizes in the generic sentence, are a find of their own (SRF-BOUNDWHO-1).
+- **Decisions** (the development agent's: a Q- block on `remote-curation.md` under R-CUR-034 that also narrows H-4538, a note at
+  Q-REPO-742 of `repositories-and-proxy.md`, the sentence list of R-UI-299):
+
+  *How the screen learns that a bound of a reader was crossed*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) The bound's mark, set where the bound is crossed, found through every wrapper (**chosen**) | it is R-CUR-034's own rule, and H-4538 names "the mark set once in `untrusted`" as what closes it; no code a client reads changes; it repairs the seven formats that blame the upstream as well, since a mark outranks the wrapper's code [run: pub and Ansible by the decider, the others by the pre-assessment]; a format that uses the shared readers is right without doing anything; the numbers reach the screen | the widest list of files; twelve keys in four places each |
+  | (b) A code of its own for a reader's bound | one code, one sentence; a script tells the causes apart by the code | a second mechanism beside the mark that exists for this; Conda, CRAN, NuGet, VS Code extensions, Go, Terraform and Alpine answer other codes, so each needs its code changed or a special case; no numbers; a new format can forget it |
+  | (c) The screen picks a second sentence from the words of `detail` | web only | builds on the server's English text, which Q-CUR-169 and Q-CUR-330 (b) refuse; breaks without a failing build; side, step and class stay wrong |
+  | (d) Only take the remedy out of the code's sentence | one sentence | the reader still does not learn which limit; the upstream is still blamed in seven formats; kept here as the fallback only |
+
+  *When the screen names a remedy*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) Only where the bound says who raises it; the code alone reads neutral; the artifact limit is marked like every other limit (**chosen**) | a site nobody marked says too little, never something false, also the readers SRF-BOUNDKEYS-1 has not reached and a bound added later; the artifact limit's sentence gains the limit's value; one rule for every limit | takes back a clause of Q-REPO-742, a day old; two keys more; one unit test changes its assertion [run] |
+  | (b) The code's sentence stays the artifact limit's; a census holds that every other raise carries a mark (the pre-assessment's) | Q-REPO-742 untouched | five sites wrap whatever bound a reader met (`rpm`, `cran`, `hex`, `pub`, `ansible`), which no census of sites can hold; `payload_too_large` shares the sentence and is never the artifact limit in a download; the false advice returns with the next unmarked bound |
+  | (c) No remedy anywhere | nothing can be false | R-UI-299 asks for what helps; where a setting exists the sentence should name it |
+
+  *What the sentence says helps where nobody can raise the limit*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) "No setting raises this limit." (**chosen**) | true; saves the search through the settings; `refusal` of `limit.go` says it so already ("which no setting raises"); "Not retried: every attempt would end the same" stands below it | names nobody to turn to |
+  | (b) (a) and "An administrator can report the package to the Quader project." | names a next step | the owner has set no support channel for an installation's users; a sentence of every installation would point at the project's tracker |
+  | (c) Nothing after the limit | shortest | the reader looks for a setting that does not exist, which is the find |
+
+  *Which remotes and sites this package covers*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) Every remote: the shared archive readers, NuGet's and Alpine's own, the engine's limits, the documents' sites; one package (**chosen**) | "a decision at one format holds for every format" (the owner, 2026-11-19); the owner looks at the sentences once; the documents' sites are one line each with keys that exist | M instead of S; about 35 sites |
+  | (b) The shared archive readers only, as reported | smallest | NuGet and Alpine keep blaming the upstream; an operator's limit reads the neutral sentence although its setting is known; a second UI package for the rest |
+  | (c) Merged with SRF-BOUNDKEYS-1 | H-4538 closes whole | that package's marks meet the formats that read any mark as "more lines or versions than it takes" (`errs.BoundOf` in Cargo, RubyGems, Composer, pub, NuGet, CRAN's RDS): a question of its own |
+
+  *How who raises a bound reaches the screen*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) Two members of the API's `bound`, from the key's entry in `bounds.go` or the mark (**chosen**) | one place states it for the server's sentence, a script and the screen; a mark can differ from its key (NuGet's settings); the screen words three endings once | the API's schema and the kept failure gain two members |
+  | (b) A table in the screen, per key | no API change | the server's `raises` and the screen's table say the same thing twice; a key cannot differ by format |
+
+  *The stage names*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) Corrected here: a reader's refusal is at `parse`, the engine's refusal of a size at `body` (**chosen**) | for a bound it comes with the mark; for `content_refused` it is one row; "Checking digest, size and media type" is false for a structure | the same table as SRF-REFUSEDDOC-1, so the two do not run side by side |
+  | (b) Left to SRF-REFUSEDDOC-1 | one package less in `codeRows` | the reported wrong step stays; that package's subject is the class, not the step |
+
+  **Chosen:** (a) in each.
+
+  **Why:** the question "a code or a second sentence" has a third answer that the code already holds. R-CUR-034 says that a
+  bound of Quader's carries its mark from where it is decided through every wrapper, the engine classes it `bound`, side Quader,
+  whatever code the wrapper chose, and the screen words the key. Hex does so and reads right today. The shared readers do not,
+  which is the gap H-4538, and the sentence the builder met is what that gap looks like on the screen. A code of its own would
+  be a second way to say the same and would leave seven formats calling Quader's refusal the upstream's. The second decision is
+  the one the pre-assessment did not take: as long as a code promises a remedy, every bound nobody marked inherits it, and five
+  wrappers pass on whatever their reader met. Turned around, a missing mark costs a vague sentence and the technical details,
+  never a wrong instruction. Marking the artifact limit for that is small and gives its sentence the number it lacked. What
+  helps where nothing can be set is to say so: the reader stops searching, and the row already says that it is not retried. A
+  pointer to the project is a support decision the owner has not taken, and the preview shows him the sentence. All of it is
+  the development agent's: it follows R-CUR-034 and R-UI-299, changes no code a client reads and refuses no package more or
+  less.
+
+  **Checked in the code by the decider** (a scratch copy of `a27d7b8004`, which is the landing branch `fc16546f1d` with
+  SRF-PUBWALK-1):
+  - Read: `limitSentence` of `download-words.ts` words `upstream_item_too_large`, `payload_too_large` and `npm_too_large` with
+    the one sentence; `failureSentence` prefers `boundSentence` where the failure has a bound; `boundSentence` has two keys with
+    an ending of their own (`repository_document_bytes`, `installation_document_bytes`) and says nothing of a remedy for the
+    others. The repository's settings form has the field "Largest file in bytes" (`limits.maxArtifactBytes`); it has none for
+    `limits.maxMetadataBytes`.
+  - Read: `describe` takes the class from a mark anywhere in the cause chain before it looks at the code, sets the step `parse`
+    for a marked refusal after a success that no exchange carries, and drops the wrapper's words. `codeRows` has
+    `content_refused` at `verify`; `failedStage` of `internal/api/v1/downloadstages.go` shows `verify` and `parse` as the stage
+    "Verification" and `body` as "Transfer". `boundView` of `remote_downloads_api.go` is the one place the API's `bound` is
+    made. `errs.Error.Bound` is read by `internal/proxy` alone, so a publish through the same readers answers as before.
+  - Read: `admitBody` of `internal/proxy/fetch.go` asks the format (`AcceptResponse`) before it compares the announced length
+    with its own limit. So a document announced above the format's bound gets the format's unmarked refusal, and one sent
+    without a length gets the engine's marked one (`upstream_document_bytes`, "which no setting raises") for the same bound.
+  - Read: every site of the table in point 7; `internal/config/nuget.go` (`max_entries` up to 1,000,000,
+    `max_uncompressed_bytes` up to 1 TiB, `max_compression_ratio` and `max_nuspec_bytes` at most their defaults of 100 and
+    1 MiB) and `internal/config/ansible.go` (`role_archive_max_bytes`, 256 MiB, up to 4 GiB); `BeyondSpoolError.Raise`; the
+    limits of the shared readers (10,000 entries, 64 MiB read, 100:1, 1 MiB an entry, 2 GiB inflated, 16 MiB of names) and
+    `Limits.Tighten`; the eight uses of `upstream_document_bytes`, all constants.
+  - By run, as built: a pub archive of 4.3 KB with a file of zeros, one of 66.5 KB with 10,001 entries and an Ansible
+    collection of 2.6 KB with a file of zeros each end `upstream_item_too_large`, class `bound`, side Quader, no bound; the
+    detail names the entry.
+  - By run, with the pre-assessment's prototype and three additions of mine (the entry kept in the mark, the artifact limit's
+    two keys, the keys in the list): the same three carry `archive_ratio` 100 or `archive_entries` 10,000, and the detail ends
+    "The reader stood at the entry "z.bin"." The real archive `flutter_pdfview` 1.3.2 (4,839,806 bytes, fetched once from the
+    public registry and deleted) ends `archive_ratio`, and the detail names `example/assets/corrupted.pdf`.
+  - By run, the unit tests of `errs`, `untrusted`, `proxy`, `remotecuration` and the formats pub, Ansible, Alpine, Go,
+    Terraform, CRAN, Conda, VS Code extensions, NuGet, Hugging Face and Hex with that prototype: 79 packages pass, one test
+    fails, as it must: `TestR_REPO_040_TheSmallestLimitOfADocumentAppliesAndIsNamed` asserts that an artifact's refusal carries
+    no bound. The kit's check of changed bytes (check 28) passes in each of those formats.
+  - From the pre-assessment's runs, not repeated: with the marks, CRAN, Conda, VS Code extensions, Go and Terraform end class
+    `bound`, side Quader, step `parse` under their own codes; NuGet and Alpine are unchanged until their readers mark; a
+    document announced as 1 TiB is unmarked in eight formats and marked in five.
+  - Where the pre-assessment was wrong or is changed: it kept the code's sentence for the artifact limit and proposed a census
+    of the raises, which cannot hold the five wrappers and overlooks that `payload_too_large` shares the sentence; its PyPI row
+    (an over-long page as `upstream_error`) is the content type of its test answer, which `AcceptResponse` of PyPI refuses
+    before any size (PyPI marks the size in `PrepareFill`); it read pub's row before the change, which is now run; it put what a
+    reader holds in memory and what a pass inflates under one key, two bounds with numbers of 64 MiB and 2 GiB; its
+    "separate find" (a reader's rule called another package) is the plan's SRF-REFUSEDDOC-1 already; it missed that Hex's
+    sentence says "101 times" and that `endsLimit` leaves out `upstream_invalid` too. Confirmed of it: the trace, the stage
+    names, the loss of the entry's name, NuGet's and Alpine's own readers, the operator's four limits.
+  - Not checked by the decider: any download end to end through the queue, the database and an HTTP upstream; any screen (no
+    render was made, the sentences are drafts); the marks in NuGet's and Alpine's readers and what the kit's check 28 says of
+    Alpine with them; the integration areas; `internal/api/v1` and the web's tests with the prototype; how often real packages
+    of formats other than pub cross a bound; whether a remembered refusal, answered without a request, keeps the step of the
+    refusal it remembers.
+- **Where:**
+  - `internal/errs/bounds.go` (the keys, who raises each), `internal/errs/errs.go` (`Bound`, the options).
+  - `internal/formats/untrusted/tar.go`, `zip.go`, `ar.go`, a small file with the refusals; `internal/formats/nuget/nupkg/`
+    (`head.go`, `nupkg.go`, `scan.go`), `internal/formats/apk/apkfile/apkfile.go`.
+  - `internal/proxy/limit.go`, `fetch.go`, `staged.go`, `staged_bound.go`, `failure.go` (`describe`, `codeRows`);
+    `internal/remotecuration/contracts.go` (`FailureBound`), `sentence.go` (`raises`, the ratio's words),
+    `queue/limit.go` (`endsLimit`); `internal/api/v1/remote_downloads_api.go` (`boundView`).
+  - The sites of point 7 in the formats and in `internal/formathost/remote.go`, `internal/formatdata/rpm/remote_parse.go`.
+  - `api/openapi.yaml` (`RemoteDownloadBound`, the enum `RemoteDownloadBoundKey`), then `make generate`.
+  - `web/src/app/features/repositories/downloads/download-words.ts` and its spec; the German messages; `make web-i18n`.
+  - `web/e2e/renders/downloads.ts`: rows for an archive's ratio, an archive's entries with NuGet's setting, the two artifact
+    limits, the spool, a code without a bound, and `content_refused`; its existing row with `upstream_item_too_large` gets a
+    bound.
+  - `internal/errs/codes.go`: the catalogue text of `upstream_item_too_large` (every cause is named by the failure's bound).
+- **Tests:** all unit, bytes to kilobytes; `make test` gains under 2 s, the web's unit tests under 1 s; no integration test,
+  no client leg, nothing that grows with the number of formats beyond one row of a table.
+  - `untrusted`: one table over every bound of tar, zip and ar, with the caller's limits lowered so that four entries or a few
+    kilobytes cross them; each refusal carries its key, the limit, and the entry where one is known (ms). The same for `nupkg`
+    and `apkfile`.
+  - `proxy`: in `TestR_CUR_034_AFailureSaysWhoseItIs`, a reader's marked refusal under each wrapper's code
+    (`upstream_item_too_large`, `upstream_package_mismatch`, `apk_identity_mismatch`, `upstream_error`) is `bound`, Quader,
+    `parse`, "repeats", with `raisedBy`; `content_refused` is at `parse` with the answer's facts; the spool's and the staged
+    fills' refusals carry their key at `body`. `TestR_REPO_040_…` asserts the artifact's two keys. One table over the remote
+    formats that inspect an archive at a fill, one archive of a few kilobytes past the ratio each, through the format's own
+    fill check: a new format adds one row (under 1 s; no archive of 10,001 entries).
+  - A census in the style of `TestR_CUR_034_EveryBoundNamesAKeyOfTheList`: a raise of `upstream_item_too_large` in the code
+    carries a mark or keeps a cause; every key of this package states who raises it.
+  - `queue`: `endsLimit` for `bound` and `upstream_invalid` after a success, and not for a bound without an answer.
+  - `api/v1`: `bound.raisedBy` and `bound.setting`; `TestR_CUR_034_TheBoundKeysOfTheAPIAreTheCodes` holds the enum.
+  - vitest: each key's sentence in both forms of the ending; no code of `limitSentence` names a remedy without a bound; a key
+    of a newer server reads without a name, as today.
+- **What the builder proves with the real tool:** in the browser of its own UI instance, English and German. (1) A pub remote
+  of a local stub that serves the real archive of `flutter_pdfview` 1.3.2 (fetched once from the public registry, deleted
+  afterwards): a client's fetch of the archive is answered `502`, the tab Downloads shows the ratio's sentence with "No setting
+  raises this limit.", the step "Reading what the upstream sent", "Not retried", and the technical details name
+  `example/assets/corrupted.pdf`. (2) A file above a repository's `limits.maxArtifactBytes`: the sentence names the limit's
+  value and the settings. (3) The renders of the tab Downloads (rows closed and opened) and of the top bar's downloads panel:
+  English and German, light and dark, wide and narrow, judged against the checklist; the render checks stay clean.
+- **Gate:** the builder greps `test/integration` and `web/e2e` for the old sentence and for assertions on a failure's class,
+  step or bound, and runs the areas with a hit, at least `proxy`, `mirrorapi`, `upstream`, `pubremote`, `ansibleremote`,
+  `huggingfaceremote` and `conventions`; `make generate-check`; `make web-test`, `make web-i18n-check`, `make ui-layout-test`;
+  `make ui-renders` of the downloads screens. If the kit's check 28 refuses an Alpine fixture once `apkfile` marks, the builder
+  reports it and does not bend the check.
+- **Docs:**
+  - Spec: `remote-curation.md` R-CUR-034 ("A bound is Quader's" gains who raises it; the status line; the Q- block with the
+    tables and the runs), H-4538 narrowed to the document readers (depth, values of a MessagePack document, byte counts,
+    windows); `repositories-and-proxy.md` Q-REPO-742 (the artifact's keys) and R-REPO-040; `api-and-ui.md` R-UI-299 (the
+    sentences, "a remedy only where the bound names who raises it"); `formats/pub.md` H-5026 (its sentence about the tab
+    Downloads goes), `formats/ansible.md` Q-ANS-178.
+  - Developer: `formats.md` ("A bound of a remote's download carries a key": who raises it; a format whose archive limits are a
+    setting says so at its mark), `proxy.md` (the paragraph that names the unmarked bounds), `remote-curation.md`,
+    `test-cost.md` (the rows of the new tests).
+  - Security: `remote-repositories.md` where it names how a refused fill is shown.
+  - Manual: `reference/error-codes.md` through the catalogue; `operate/runbook.md` (the row of the spool: the sentence now
+    names the setting); `formats/pub.md` and `formats/files-remote-and-virtual.md` where they describe the code.
+  - Plan: the package's rows; SRF-BOUNDKEYS-1's row (it adds keys with `raisedBy`, the sentence form exists); `gaps-plan.md`
+    GAP-41 (H-4538 is narrowed, not closed).
+- **Depends on / collides with:** after SRF-PUBWALK-1 (`a27d7b8004`: `refusedArchive` of pub, the catalogue text of the code)
+  and after SRF-GEMREFUSED-1 (`a6f5e595a8`: `untrusted/tar.go`). Before SRF-BOUNDKEYS-1, and never beside it: the same list of
+  keys, enum, words and German messages, and it builds on `raisedBy`. Not beside SRF-REFUSEDDOC-1 and SRF-REFUSALKIND-1
+  (`codeRows` and `describe` of `failure.go`, the download words) nor beside SRF-RATIO-1 and SRF-PUBENTRIES-1 where they touch
+  `untrusted/tar.go` or a test that names the ratio's refusal; either order. SRF-BUSYTEXT-1 adds a sentence elsewhere in
+  `download-words.ts`: the later one rebases and runs `make web-i18n` again. `api/openapi.yaml`, `internal/errs/bounds.go` and
+  `messages.de.xlf` are touched by several packages: the later landing rebases.
+- **What a user or administrator notices:** a download that Quader refused at a limit of its own says on the tab Downloads, in
+  the top bar's panel, on the tab Upstream and in a mirror's failed packages which limit it was, in plain words, and who can
+  raise it: nobody, an operator with the setting's name, or a Maintainer or Owner in the repository's settings. The sentence
+  about raising the repository's limit appears only where that limit was the cause, and then with its value. For an archive
+  Quader's reader refused, Conda, CRAN, NuGet, VS Code extension, Go, Terraform and Alpine remotes no longer say that the
+  upstream sent another package or broke the protocol. The step reads "Reading what the upstream sent", and the technical
+  details name the file in the archive. The API's `bound` has `raisedBy` and `setting`. What is refused, and every code a
+  client reads, stays as it is.
+- **For the owner:** nothing to decide before the build. It is a UI change: the preview with the renders of the sentences in
+  both languages goes to him before it lands, and it lands on his "freigeben". Left out on purpose, and his to add at the
+  preview if he wants it: a sentence that tells an administrator whom to report such a package to.

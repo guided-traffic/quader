@@ -191,7 +191,7 @@ client behaviour each finding assumes was not run.
   of each is held at its fill to one checksum the root states; the form that is another text is 502 with the reason and not
   stored. The builder ran dnf5 5.4.6 through a remote of Fedora 45 and its updates, and 20 of 20 files of ten Fedora roots pass.
   What stays is H-5002: a form stored while no snapshot held it is served as stored. The SQLite form of the lists is passed on
-  unread (SRF-RPMPRIMARYDB-1 writes that down).
+  unread, held to its checksum; no client Quader serves reads it (H-5022, Q-RPM-217, package SRF-RPMPRIMARYDB-1).
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/rpm/remote.go:176` (`Rewrite`: unchanged), `remote.go:116` (`PrepareFill`: the
