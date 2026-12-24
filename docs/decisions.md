@@ -22231,10 +22231,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-48 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+50 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 48 questions</summary>
+<summary>Q-PYPI: 50 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22286,6 +22286,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-63](spec/formats/pypi.md#q-pypi-63--a-remote-records-its-upstreams-yank-at-each-fill) | A remote records its upstream's yank at each fill | Decided by the development agent on 2026-12-15 while building SW-30 | (a) The page's fill writes the yanks of the held versions into `pypi_yanks`; the fill of a version's first file reads the stored page | [ADR-595](#adr-595--a-pypi-remote-records-its-upstreams-yank-on-its-version-rows-at-each-fill) |
 | [Q-PYPI-64](spec/formats/pypi.md#q-pypi-64--a-copy-out-of-a-remote-refuses-a-release-whose-page-the-upstream-did-not-renew) | A copy out of a remote refuses a release whose page the upstream did not renew | Decided by the development agent on 2026-12-15 while building LO-44 | (a) A page past its period that the copy could not renew refuses each file of the release with `pypi_page_stale`; the period is the entry's `expires_at` | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
 | [Q-PYPI-70](spec/formats/pypi.md#q-pypi-70--a-remotes-screen-renews-the-projects-page-it-shows-the-yank-from) | A remote's screen renews the project's page it shows the yank from | Decided by the owner on 2026-12-15, "(b) Ansicht lädt nach", answering the gap of a remote whose screens showed the yank of the project's page as last filled (H-3698, closed by this decision) | (b) A view of a stale page refills it in the background and shows the new state in place (chosen by the owner) | [ADR-595](#adr-595--a-pypi-remote-records-its-upstreams-yank-on-its-version-rows-at-each-fill) |
+| [Q-PYPI-110](spec/formats/pypi.md#q-pypi-110--everything-of-an-uploads-body-but-the-file-counts-against-the-forms-16-mib) | Everything of an upload's body but the file counts against the form's 16 MiB | Decided by the development agent on 2026-12-24 | (a) The reader under the form's parser counts every byte that is not the file's own against the 16 MiB the form has, at most 64 KiB of them before a part's content | — |
+| [Q-PYPI-111](spec/formats/pypi.md#q-pypi-111--an-upload-is-decided-before-its-file-when-the-form-names-it-first) | An upload is decided before its file when the form names it first | Decided by the development agent on 2026-12-24 | (a) Decide when `content` begins, if the form has named the action, the protocol, the name and the version by then; else after the file | — |
 
 </details>
 

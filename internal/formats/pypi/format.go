@@ -38,13 +38,15 @@ type Format struct {
 	routes []formats.Route
 	// closureFetch bounds the requests a copy out of a remote asks its upstream; zero is closureFetchTimeout (copy.go).
 	closureFetch time.Duration
+	// formBytes bounds an upload's form without its file, maxFormBytes; a test lowers it (upload.go).
+	formBytes int64
 }
 
 var _ formats.Format = (*Format)(nil)
 
 // New creates the format.
 func New() *Format {
-	f := &Format{}
+	f := &Format{formBytes: maxFormBytes}
 	f.routes = f.buildRoutes()
 	return f
 }

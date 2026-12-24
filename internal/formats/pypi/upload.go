@@ -12,6 +12,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"path"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -23,11 +24,11 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// The bounds of an upload's form (R-PYPI-009, R-PYPI-026): the bytes before its first part, a field Quader reads, the field of the
-// attestations and the number of attestation objects in it (Q-PYPI-46), and every field besides the content together (the core metadata
-// a client repeats and its description, which are read past).
+// The bounds of an upload's form (R-PYPI-009, R-PYPI-026): a part's header with what stands before it, a field Quader reads, the field of
+// the attestations and the number of attestation objects in it (Q-PYPI-46), and every byte of the body besides the content's own together:
+// the headers and all fields, those a client repeats of the core metadata among them, which are read past (Q-PYPI-110).
 const (
-	maxPreamble         = 64 << 10
+	maxPartHeader       = 64 << 10
 	maxFieldBytes       = 64 << 10
 	maxAttestationBytes = 256 << 10
 	maxAttestations     = 8
@@ -63,6 +64,8 @@ type form struct {
 	sp       formats.Spooled
 	// attestations is the field of PEP 740 as sent, nil when the form has none.
 	attestations []byte
+	// gate is what was decided before the content was taken (Q-PYPI-111).
+	gate gate
 }
 
 func (f *form) get(name string) string { return f.fields[name] }
@@ -79,19 +82,66 @@ type incoming struct {
 	// object written of them once the host checked them, nil when it checked nothing (signatures off, Q-SIG-459).
 	attestations [][]byte
 	provenance   []byte
+	gate         gate
 }
 
 func (in *incoming) project() string { return in.file.Project }
 func (in *incoming) version() string { return in.file.Version.Canonical() }
 func (in *incoming) path() string    { return FilePath(in.project(), in.filename) }
 
+// gate is what of an upload's rights is decided: the paths the caller may deploy to, and that the project is not another's. An upload is
+// decided once, as soon as what it is stored as is known (Q-PYPI-111).
+type gate struct {
+	paths []string
+	owned bool
+}
+
+// decide asks what is not decided yet for the file filename of a project: deploy on its path, on a wheel's core metadata's and, with
+// provenance, on the provenance's, then the ownership of the project. A companion is a file of its own, decided on its own path (as
+// NuGet's .nuspec, Q-NUGET-121). live is the number of the project's live versions.
+func (g *gate) decide(ctx context.Context, rq *formats.Request, file dist.File, filename string, provenance bool) (live int, err error) {
+	target := formats.Target{
+		Package: file.Project, Version: file.Version.Canonical(), Path: FilePath(file.Project, filename), Actions: []formats.Action{formats.ActionDeploy},
+	}
+	paths := []string{target.Path}
+	if file.Kind == dist.Wheel {
+		paths = append(paths, MetadataPath(file.Project, filename))
+	}
+	if provenance {
+		paths = append(paths, ProvenancePath(file.Project, filename))
+	}
+	for _, p := range paths {
+		if slices.Contains(g.paths, p) {
+			continue
+		}
+		t := target
+		t.Path = p
+		if err := rq.Host.Authorize(ctx, rq, t); err != nil {
+			return 0, err
+		}
+		g.paths = append(g.paths, p)
+	}
+	versions, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), file.Project)
+	if err != nil {
+		return 0, err
+	}
+	if !g.owned {
+		if err := rq.Host.CheckOwnership(ctx, rq, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(versions) == 0}); err != nil {
+			return 0, err
+		}
+		g.owned = true
+	}
+	return len(versions), nil
+}
+
 // handleUpload is POST <repo> (R-PYPI-009): Twine's, uv's and Poetry's upload. The form is read once; its content is streamed into the
-// spool, hashed as it goes, and every other field is kept within its bound or read past. What the form and the file say is then checked
+// spool, hashed as it goes, and every other field is kept within its bound or read past. A form that names the file before its content is
+// decided before the content is taken (readContent). What the form and the file say is then checked
 // against each other, outside any transaction (the action, the digests, the file name, the metadata), and the upload is decided and
 // committed as every upload of the format is (publish). The answer of a stored file, and of the same bytes again, is 200 with the body
 // OK, which Twine reads as success.
 func (f *Format) handleUpload(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	fm, err := readForm(ctx, rq)
+	fm, err := readForm(ctx, rq, f.formBytes)
 	if err != nil {
 		return err
 	}
@@ -147,39 +197,34 @@ var _ formats.ScreenPublisher = (*Format)(nil)
 func (f *Format) ScreenPublish() (pkg, symbols string) { return "", "" }
 
 // readForm reads the multipart form of an upload: the content into the spool, the fields Quader reads within maxFieldBytes, every
-// other field read past within maxFormBytes together.
-func readForm(ctx context.Context, rq *formats.Request) (*form, error) {
+// other field read past, and all of it but the content's bytes within budget.
+func readForm(ctx context.Context, rq *formats.Request, budget int64) (*form, error) {
 	mt, params, err := mime.ParseMediaType(rq.Header.Get("Content-Type"))
 	if err != nil || mt != "multipart/form-data" || params["boundary"] == "" {
 		return nil, malformed("An upload is a multipart/form-data body with a boundary, as Twine, uv and Poetry send it.")
 	}
-	pre := &limited{r: rq.Body, left: maxPreamble}
-	mr := multipart.NewReader(pre, params["boundary"])
+	body := &formReader{r: rq.Body, budget: budget}
+	mr := multipart.NewReader(body, params["boundary"])
 	fm := &form{fields: map[string]string{}}
-	var rest int64 = maxFormBytes
 	for {
+		body.header = maxPartHeader
 		part, err := mr.NextPart()
+		body.header = -1
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			if cerr := ctx.Err(); cerr != nil {
-				return nil, ioError(cerr)
-			}
-			return nil, malformed("The multipart body of the upload is malformed: " + err.Error() + ".")
+			return nil, readError(ctx, body, err)
 		}
-		// The part's own reads go through the parser, whose buffer has read ahead of the limit already; the limit applies to the
-		// preamble alone.
-		pre.left = -1
-		if err := fm.readPart(ctx, rq, part, &rest); err != nil {
+		if err := fm.readPart(ctx, rq, part, body); err != nil {
 			return nil, err
 		}
 	}
 	return fm, nil
 }
 
-// readPart reads one part of the form.
-func (fm *form) readPart(ctx context.Context, rq *formats.Request, part *multipart.Part, rest *int64) error {
+// readPart reads one part of the form. Its Close reads what a refusal left of the part, which body ends at the budget.
+func (fm *form) readPart(ctx context.Context, rq *formats.Request, part *multipart.Part, body *formReader) error {
 	defer part.Close()
 	name := part.FormName()
 	switch name {
@@ -187,19 +232,14 @@ func (fm *form) readPart(ctx context.Context, rq *formats.Request, part *multipa
 		if fm.sp != nil {
 			return malformed("The upload holds two content parts; it uploads one file.")
 		}
-		sp, err := rq.Host.Ingest().Spool(ctx, rq, part, formats.IngestOptions{MediaType: mediaDistribution, Length: -1})
-		if err != nil {
-			return ioError(err)
-		}
-		fm.sp, fm.filename = sp, part.FileName()
-		return nil
+		return fm.readContent(ctx, rq, part, body)
 	case fieldAttestations:
 		if fm.attestations != nil {
 			return malformed("The upload holds two fields attestations.")
 		}
 		b, err := io.ReadAll(io.LimitReader(part, maxAttestationBytes+1))
 		if err != nil {
-			return readError(ctx, err)
+			return readError(ctx, body, err)
 		}
 		if len(b) > maxAttestationBytes {
 			return errs.E(errs.TooLarge, errs.CodeAttestationsTooLarge, "The field attestations is longer than 256 KiB.")
@@ -209,7 +249,7 @@ func (fm *form) readPart(ctx context.Context, rq *formats.Request, part *multipa
 	case fieldAction, fieldProtocol, fieldName, fieldVersion, fieldFiletype, fieldMD5, fieldSHA256:
 		b, err := io.ReadAll(io.LimitReader(part, maxFieldBytes+1))
 		if err != nil {
-			return readError(ctx, err)
+			return readError(ctx, body, err)
 		}
 		if len(b) > maxFieldBytes {
 			return malformed("The field " + name + " is longer than 64 KiB.")
@@ -219,24 +259,94 @@ func (fm *form) readPart(ctx context.Context, rq *formats.Request, part *multipa
 		}
 		return nil
 	}
-	n, err := io.Copy(io.Discard, io.LimitReader(part, *rest+1))
-	if err != nil {
-		return readError(ctx, err)
-	}
-	if *rest -= n; *rest < 0 {
-		return errs.E(errs.TooLarge, errs.CodeTooLarge, "The fields of the upload besides its content are larger than 16 MiB.")
+	if _, err := io.Copy(io.Discard, part); err != nil {
+		return readError(ctx, body, err)
 	}
 	return nil
+}
+
+// readContent takes the content into the spool. When the form has said by now what the file is, the upload is checked and decided first
+// (Q-PYPI-111); a form that sends its fields after the content is decided once it is read. The bounds of the form are lifted while the
+// spool reads, which has the upload limit, and hold again before the part is closed.
+func (fm *form) readContent(ctx context.Context, rq *formats.Request, part *multipart.Part, body *formReader) error {
+	fm.filename = part.FileName()
+	if fm.namesFile() {
+		if err := fm.checkProtocol(); err != nil {
+			return err
+		}
+		file, err := fm.file()
+		if err != nil {
+			return err
+		}
+		attested, err := splitAttestations(fm.attestations)
+		if err != nil {
+			return err
+		}
+		if _, err := fm.gate.decide(ctx, rq, file, fm.filename, len(attested) > 0); err != nil {
+			return err
+		}
+	}
+	body.free = true
+	sp, err := rq.Host.Ingest().Spool(ctx, rq, part, formats.IngestOptions{MediaType: mediaDistribution, Length: -1})
+	body.free = false
+	if err != nil {
+		return ioError(err)
+	}
+	body.content = sp.Size()
+	fm.sp = sp
+	return nil
+}
+
+// namesFile reports whether the form has said the four fields an upload is decided on.
+func (fm *form) namesFile() bool {
+	for _, name := range [...]string{fieldAction, fieldProtocol, fieldName, fieldVersion} {
+		if _, sent := fm.fields[name]; !sent {
+			return false
+		}
+	}
+	return true
+}
+
+// checkProtocol checks the action and the protocol of the form.
+func (fm *form) checkProtocol() error {
+	if a := fm.get(fieldAction); a != "file_upload" {
+		return malformed("The upload's :action is " + quote(a) + "; Quader takes file_upload only.")
+	}
+	if p := fm.get(fieldProtocol); p != "1" {
+		return malformed("The upload's protocol_version is " + quote(p) + "; Quader speaks version 1.")
+	}
+	return nil
+}
+
+// file is the distribution file the form announces: the name and the version against the file name, and the type where it is said.
+func (fm *form) file() (dist.File, error) {
+	name, version := fm.get(fieldName), fm.get(fieldVersion)
+	if err := names.Check(name); err != nil {
+		return dist.File{}, errs.E(errs.Invalid, errs.CodeInvalidName, "The form's name "+quote(name)+" is no project name: "+err.Error()+".")
+	}
+	v, err := pep440.Parse(version)
+	if err != nil {
+		return dist.File{}, errs.E(errs.Invalid, errs.CodeInvalidVersion, "The form's version "+quote(version)+" is no PEP 440 version.")
+	}
+	file, err := dist.ParseFor(fm.filename, name)
+	if err != nil {
+		return dist.File{}, invalidFilename(fm.filename, err)
+	}
+	if err := dist.Agree(file, name, v.Canonical(), "the form"); err != nil {
+		return dist.File{}, err
+	}
+	switch t := fm.get(fieldFiletype); {
+	case t == "bdist_wheel" && file.Kind != dist.Wheel, t == "sdist" && file.Kind != dist.Sdist:
+		return dist.File{}, errs.E(errs.Invalid, errs.CodeInvalidFilename, "The form's filetype is "+t+", and "+quote(fm.filename)+" is no such file.")
+	}
+	return file, nil
 }
 
 // checkForm checks what the form says (R-PYPI-009): the action and the protocol, the content and its file name, the announced
 // digests against the spooled bytes, the name and the version against the file name, and then the file itself (read).
 func (f *Format) checkForm(ctx context.Context, fm *form) (*incoming, error) {
-	if a := fm.get(fieldAction); a != "file_upload" {
-		return nil, malformed("The upload's :action is " + quote(a) + "; Quader takes file_upload only.")
-	}
-	if p := fm.get(fieldProtocol); p != "1" {
-		return nil, malformed("The upload's protocol_version is " + quote(p) + "; Quader speaks version 1.")
+	if err := fm.checkProtocol(); err != nil {
+		return nil, err
 	}
 	if fm.sp == nil {
 		return nil, malformed("The upload holds no content part with the file.")
@@ -244,24 +354,9 @@ func (f *Format) checkForm(ctx context.Context, fm *form) (*incoming, error) {
 	if err := checkDigests(fm); err != nil {
 		return nil, err
 	}
-	name, version := fm.get(fieldName), fm.get(fieldVersion)
-	if err := names.Check(name); err != nil {
-		return nil, errs.E(errs.Invalid, errs.CodeInvalidName, "The form's name "+quote(name)+" is no project name: "+err.Error()+".")
-	}
-	v, err := pep440.Parse(version)
+	file, err := fm.file()
 	if err != nil {
-		return nil, errs.E(errs.Invalid, errs.CodeInvalidVersion, "The form's version "+quote(version)+" is no PEP 440 version.")
-	}
-	file, err := dist.ParseFor(fm.filename, name)
-	if err != nil {
-		return nil, invalidFilename(fm.filename, err)
-	}
-	if err := dist.Agree(file, name, v.Canonical(), "the form"); err != nil {
 		return nil, err
-	}
-	switch t := fm.get(fieldFiletype); {
-	case t == "bdist_wheel" && file.Kind != dist.Wheel, t == "sdist" && file.Kind != dist.Sdist:
-		return nil, errs.E(errs.Invalid, errs.CodeInvalidFilename, "The form's filetype is "+t+", and "+quote(fm.filename)+" is no such file.")
 	}
 	in, err := f.read(ctx, fm.sp, file, fm.filename)
 	if err != nil {
@@ -270,6 +365,7 @@ func (f *Format) checkForm(ctx context.Context, fm *form) (*incoming, error) {
 	if in.attestations, err = splitAttestations(fm.attestations); err != nil {
 		return nil, err
 	}
+	in.gate = fm.gate
 	return in, nil
 }
 
@@ -322,7 +418,7 @@ func readDistribution(ctx context.Context, sp dist.Source, file dist.File, lim u
 }
 
 // publish decides and commits a checked file (R-PYPI-009, R-PYPI-010): deploy on the project and on the file's path (and its core
-// metadata's), the ownership of the project, the file name's row (the same bytes again change nothing, other bytes are 409 also after
+// metadata's) and the ownership of the project, as far as neither is decided yet (gate), the file name's row (the same bytes again change nothing, other bytes are 409 also after
 // a delete), the shadowing check of the project's first version, and the commit of the file with a wheel's core metadata beside it.
 // What makes the commit safe runs again in OnCommit under the package's lock. created is false for the same bytes again.
 func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming) (created bool, err error) {
@@ -330,35 +426,11 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 	if err != nil {
 		return false, err
 	}
-	target := formats.Target{Package: in.project(), Version: in.version(), Path: in.path(), Actions: []formats.Action{formats.ActionDeploy}}
-	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
-		return false, err
-	}
-	wheel := in.file.Kind == dist.Wheel
-	// A companion is a file of its own, decided on its own path (as NuGet's .nuspec, Q-NUGET-121): the core metadata of a wheel and the
-	// provenance of attestations.
-	var companions []string
-	if wheel {
-		companions = append(companions, MetadataPath(in.project(), in.filename))
-	}
-	if len(in.attestations) > 0 {
-		companions = append(companions, ProvenancePath(in.project(), in.filename))
-	}
-	for _, p := range companions {
-		t := target
-		t.Path = p
-		if err := rq.Host.Authorize(ctx, rq, t); err != nil {
-			return false, err
-		}
-	}
-	repo := rq.RepoRef()
-	live, _, err := rq.Host.Packages().Versions(ctx, repo, in.project())
+	live, err := in.gate.decide(ctx, rq, in.file, in.filename, len(in.attestations) > 0)
 	if err != nil {
 		return false, err
 	}
-	if err := rq.Host.CheckOwnership(ctx, rq, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
-		return false, err
-	}
+	repo := rq.RepoRef()
 	// The attestations are checked before the name's rule: the same bytes again with a failing attestation are refused too (Q-PYPI-45).
 	if err := checkAttestations(ctx, rq, in); err != nil {
 		return false, err
@@ -366,7 +438,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 	if same, err := nameTaken(ctx, st, nil, repo.ID, in); same || err != nil {
 		return false, err
 	}
-	shadow, skipped, err := shadowCheck(ctx, rq, in.project(), len(live))
+	shadow, skipped, err := shadowCheck(ctx, rq, in.project(), live)
 	if err != nil {
 		return false, err
 	}
@@ -375,7 +447,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, in *incoming)
 		Path: formats.Path{Path: in.path()}, MediaType: mediaDistribution, Payload: up,
 		Inspection: &formats.Inspection{Package: in.project(), Version: in.version(), Properties: properties(in.meta)},
 	}
-	if wheel {
+	if in.file.Kind == dist.Wheel {
 		meta, err := rq.Host.Ingest().Spool(ctx, rq, bytes.NewReader(in.meta.Raw), formats.IngestOptions{
 			MediaType: mediaMetadata, Length: int64(len(in.meta.Raw)),
 		})
@@ -493,10 +565,14 @@ func invalidFilename(filename string, err error) error {
 
 func malformed(detail string) error { return errs.E(errs.Invalid, errs.CodeInvalid, detail) }
 
-// readError classifies a failed read of a form's field: a cancelled request is a failure to retry, anything else a malformed body.
-func readError(ctx context.Context, err error) error {
+// readError classifies a failed read of the form: a cancelled request is a failure to retry, a bound the body crossed its own refusal,
+// anything else a malformed body.
+func readError(ctx context.Context, body *formReader, err error) error {
 	if cerr := ctx.Err(); cerr != nil {
 		return ioError(cerr)
+	}
+	if body.crossed != nil {
+		return body.crossed
 	}
 	return malformed("The multipart body of the upload is malformed: " + err.Error() + ".")
 }
@@ -512,24 +588,44 @@ func ioError(err error) error {
 	return err
 }
 
-// limited fails a read once left bytes were consumed; a negative left lifts the limit.
-type limited struct {
-	r    io.Reader
-	left int64
+// formReader is an upload's body under the multipart parser. It counts what it hands out, so the parser's read-ahead hides nothing:
+// everything but the content's own bytes is charged to budget, and header, while it is not negative, bounds what the next part's header
+// may take of it. A read past a bound fails with the bound's refusal, kept in crossed because the parser wraps what it returns.
+type formReader struct {
+	r               io.Reader
+	budget          int64
+	handed, content int64
+	header          int64
+	free            bool // the content is read into the spool, which has its own limit
+	crossed         error
 }
 
-func (l *limited) Read(p []byte) (int, error) {
-	if l.left >= 0 {
-		if l.left == 0 {
-			return 0, errors.New("the multipart preamble is too long")
-		}
-		if int64(len(p)) > l.left {
-			p = p[:l.left]
-		}
+func (b *formReader) Read(p []byte) (int, error) {
+	if b.free {
+		n, err := b.r.Read(p)
+		b.handed += int64(n)
+		return n, err
 	}
-	n, err := l.r.Read(p)
-	if l.left >= 0 {
-		l.left -= int64(n)
+	left, crossed := b.budget-(b.handed-b.content), errFormTooLarge
+	if b.header >= 0 && b.header < left {
+		left, crossed = b.header, errPartHeader
+	}
+	if left <= 0 {
+		b.crossed = crossed()
+		return 0, b.crossed
+	}
+	n, err := b.r.Read(p[:min(int64(len(p)), left)])
+	b.handed += int64(n)
+	if b.header >= 0 {
+		b.header -= int64(n)
 	}
 	return n, err
+}
+
+func errFormTooLarge() error {
+	return errs.E(errs.TooLarge, errs.CodeTooLarge, "The fields of the upload besides its content are larger than 16 MiB.")
+}
+
+func errPartHeader() error {
+	return malformed("The multipart body of the upload is malformed: more than 64 KiB stand before a part's content.")
 }

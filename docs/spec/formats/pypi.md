@@ -392,7 +392,8 @@ sequenceDiagram
     participant T as Twine, uv or Poetry
     participant Q as Quader (web/pypi-local)
     T->>Q: POST <repo> multipart: :action, protocol_version, name, version, filetype, sha256_digest, …, content
-    Note over Q: Basic token, deploy on the project (R-AUTHZ-006)<br/>stream content once: digests, size, quota
+    Note over Q: Basic token, name ↔ version ↔ file name,<br/>deploy on the project (R-AUTHZ-006), its ownership
+    Note over Q: stream content once: digests, size, quota
     Q->>Q: file name ↔ form ↔ METADATA (R-PYPI-005), announced digests (R-ARCH-014)
     Q-->>T: 200 (stored; or the same bytes again)
     T->>Q: POST the same file name, other bytes
@@ -405,6 +406,14 @@ sequenceDiagram
   `blake2_256_digest`, and `content` with the file's name as its `filename`. Every other field (the core metadata the client repeats)
   is read past and not stored: the metadata is read from the file (Q-PYPI-7). `attestations` is checked and kept by R-PYPI-026 and
   R-PYPI-027.
+- **The bounds of the form**: everything of the body that is no byte of the file (boundaries, part headers, every field) is at most
+  16 MiB together, else `413`; at most 64 KiB stand before a part's content, and a field Quader reads is at most 64 KiB, else `400`. How
+  many fields there are does not matter. After a refusal no more of the body is read than the form had left
+  ([Q-PYPI-110](#q-pypi-110--everything-of-an-uploads-body-but-the-file-counts-against-the-forms-16-mib)).
+- **The order**: a form that names `:action`, `protocol_version`, `name` and `version` before `content`, as Twine does, is checked and
+  decided before the file is taken: the name, the version and the type against the file name, `deploy` on every path the upload stores,
+  the ownership of the project. A form that sends `content` first is decided after it
+  ([Q-PYPI-111](#q-pypi-111--an-upload-is-decided-before-its-file-when-the-form-names-it-first)).
 - **Digests** (Q-PYPI-5, Q-PYPI-24): `sha256_digest` (hex) and `md5_digest` (hex, or URL-safe base64 without padding) are checked
   against the digests the spool computed of the bytes as they were streamed, after the part ends and before anything is read of the
   archive; a mismatch answers `400 digest_mismatch` and stores nothing. An upload that sends neither answers `400 digest_required`.
@@ -422,6 +431,8 @@ Acceptance criteria:
 - Integration (`pypilocal`, the requests as Twine sends them, files of a few hundred bytes): a wheel and an sdist stored; a wrong
   `sha256_digest` and a wrong `md5_digest` each `400`, nothing stored; a form without digests `400`; `:action=submit` `400`; an
   anonymous request `401` with the challenge; a reader without `deploy` `403`.
+- Unit: forms without an end, each stopped at its bound (`TestR_PYPI_009_AFormWithoutEndIsBounded`); a refused upload spools nothing
+  when the form names the file first (`TestR_PYPI_009_AnUploadIsDecidedBeforeItsFileIsKept`).
 
 ### R-PYPI-010 · A file name is published once
 Priority: **P1** · Covers: PKG-PYPI-006
@@ -1388,6 +1399,9 @@ scheme `pep740` and the reasons in R-SIG-003, R-SIG-005 and R-SIG-006, the candi
   other bytes later.
 - **An attestation names who published, not that the content is safe** (H-1171): a verified provenance says which CI workflow uploaded
   the file. A remote's provenance is held to the publisher its upstream names, which Quader does not choose (H-3310).
+- **An upload costs what the caller may cost.** Everything besides the file is bounded (Q-PYPI-110), the file by the repository's upload
+  limit; a caller without `deploy` on the project is refused before the file when the form names it first, as Twine's does, and after it
+  otherwise (Q-PYPI-111).
 
 ## Decisions
 
@@ -2008,6 +2022,45 @@ its period start one refresh of it; the fill's `OnFill` writes the yanks (Q-PYPI
 answer says `refreshing`, shows **Yanked upstream.** or loses it in place ([api-and-ui.md](../api-and-ui.md) Q-UI-2206). A project name
 that is not the normalized form names no page and starts none. It is a request Quader makes because a person looks at the project, within
 the bounds of Q-REPO-625. **Applied in the spec:** R-PYPI-013, Q-PYPI-63; [decisions.md](../../decisions.md) ADR-595.
+
+### Q-PYPI-110 · Everything of an upload's body but the file counts against the form's 16 MiB
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-PYPIFORM-1, SR-107) — selected from the options below; it stands
+until the owner objects.
+
+**Built:** `formReader` and `readForm` of [upload.go](../../../internal/formats/pypi/upload.go).
+
+Context: only the bodies of fields Quader reads past were counted. A known field sent again, a part's header and the rest of a refused
+part cost nothing, so a form could go on without an end.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The reader under the form's parser counts every byte that is not the file's own against the 16 MiB the form has, at most 64 KiB of them before a part's content (chosen) | One number that exists; nothing Twine, uv or Poetry send is refused | The parser reads a few KiB ahead of what it needs |
+| (b) The repository's upload limit around the whole body, and at most 1,024 parts | The helper other formats use | A package sends one part for each `classifiers`, `requires_dist` and `provides_extra`, and one with many extras would be refused; a file exactly at the limit would fail for the form around it; the limit can be many GB |
+
+**Choice:** (a). A known field sent twice stays allowed: the first one counts and both are charged.
+
+**Applied in the spec:** R-PYPI-009.
+
+### Q-PYPI-111 · An upload is decided before its file when the form names it first
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-PYPIFORM-1, SR-273) — selected from the options below; it stands
+until the owner objects.
+
+**Built:** `readContent` and `gate` of [upload.go](../../../internal/formats/pypi/upload.go).
+
+Context: the whole file was taken before Quader asked whether the caller may publish the project, though Twine names the project first.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Decide when `content` begins, if the form has named the action, the protocol, the name and the version by then; else after the file (chosen) | No order of the fields is refused; the decision is the same one, on the same paths, taken once | Two moments for one decision |
+| (b) Refuse a form that sends `content` first | One moment | The upload API does not fix the order ([Q-PYPI-24](#q-pypi-24--the-forms-digests-are-compared-with-the-spools-after-the-part-and-an-md5-is-read-in-hex-or-base64)) |
+| (c) Decide after the file always | No code | A caller without the right has the upload limit taken for each refusal |
+
+**Choice:** (a). What was decided early is not asked again; the commit checks the ownership and the file name under the package's lock as
+before. The digests, the archive and the attestations' content are checked after the file.
+
+**Applied in the spec:** R-PYPI-009.
 
 ## What this does not cover
 
