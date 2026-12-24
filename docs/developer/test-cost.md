@@ -5664,3 +5664,19 @@ quotes of a snippet (Q-CI-200, Q-CI-201). Measured on the development machine (`
 
 No integration or end-to-end test was added. With 25 formats nothing grows but the importer's table, by one or two rows for a format whose
 target takes the identity from the archive.
+
+## 234. What the early refusals and the bounded reads of ten formats add (BUNDLE-FORMATS-1, 2026-12-24)
+
+What a format cleans, refuses or charges before it keeps it: texts (ansible, apk, rpm), a publish decided before its body (terraform, pypi,
+helm, rubygems, pub), a version that is none (npm), a registry file's memory (hex). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `ansible`, `apk`, `rpm` | six tests `TestR_ARCH_028_*`: a text the database refuses is stored without what it refuses | 0.02 s together | documents of under 2 KB | none measurable |
+| Unit, `terraform`, `pypi`, `helm`, `rubygems`, `pub` | eight tests: a refused publish keeps nothing, an allowed one is decided once, a form without an end stops | 0.05 s together | archives of 0.3 to 5 KB | none measurable |
+| Unit, `npm/remote` | `TestR_NPM_024_AKeyThatIsNoCanonicalVersionIsNoVersion`, one case of an existing test | 0.02 s | a document of a few KB | none measurable |
+| Unit, `hex`, `hex/registry` | `TestR_HEX_016_AReadChargesWhatItHolds`, `TestR_HEX_016_AReadIsChargedBeforeItIsHeld` | 0.09 s together | a file of 2 KB that unpacks to 1 MiB, a package of 45 KB | none measurable |
+| Integration, `ansiblelocal`, `apklocal` | `TestR_ARCH_028_ACollectionWhoseTextHoldsWhatTheDatabaseRefusesIsPublished`, one case in an existing test | 1.27 s, 0.09 s | two archives of under 2 KB | 1.4 s in the job `integration` |
+
+The memory of a decoded Hex package against its charge was measured once (formats/hex.md Q-HEX-170). A new format that takes deploys through
+`/files/` adds one unit case of milliseconds.
