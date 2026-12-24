@@ -1,17 +1,17 @@
 # The fixes of the security review's findings
 
-**State (2026-12-23):** the queue runs since the owner's word of the day ("Option A"): [in work](#in-work). Landed: the four
+**State (2026-12-24):** the queue runs since the owner's word of 2026-12-23 ("Option A"): [in work](#in-work). Landed: the four
 High (SR-001 to SR-004), the packages SRF-BASTION-1, SRF-SCOPE-1, SRF-DECODE-1, SRF-STREAM-1, SRF-RPMHDR-1, SRF-NUM-1,
 SRF-TEXT-1, SRF-OWN-1, SRF-MEM-1, SRF-EDGE-1, SRF-OCI-1, SRF-IMG-1, SRF-ANSDOC-1, SRF-GEMSIDX-1, SRF-ZIP-1, SRF-EROFS-1,
 SRF-FILES-1, SRF-QUEUE-1, SRF-AUTH-1, SRF-SCAN-1, SRF-CI-1, SRF-MALWARE-1, SRF-BASTION-2, SRF-BASTION-3, SRF-OLLAMA-1,
-SRF-HOST-1, SRF-NPM-1, SRF-LISTS-1, SRF-VSX-1, SRF-DECODE-2, SRF-NUGET-1, SRF-COMPOSER-1, SRF-APKIDX-1, SRF-COPY-1 and SRF-HF-1,
-and of the Low findings' packages SRL-AVATAR-1, SRL-PROJECTREAD-1 and SRL-RENOVATE-1. This plan cuts the 58 Medium findings of
-[SECURITY_REPORT.md](../SECURITY_REPORT.md) into 49 packages (10 S, 31 M, 8 L, about 52 builder-days) that also close 39 Low and
-11 Info findings lying in the same code; the builders' reports added the follow-ups at the end of [the queue](#the-queue). The
-options of every package still in the queue are [decided](#the-decisions), and no question waits for the owner
-([below](#for-the-owner)). The 154 Low findings no package took were assessed and decided on the same day; their 92 packages
-stand [below](#the-low-findings), and the three questions that reading left for the owner are answered. The Info findings no
-package takes are not planned yet.
+SRF-HOST-1, SRF-NPM-1, SRF-LISTS-1, SRF-VSX-1, SRF-DECODE-2, SRF-NUGET-1, SRF-COMPOSER-1, SRF-APKIDX-1, SRF-COPY-1, SRF-HF-1,
+SRF-CONANLINK-1, SRF-RPMMETA-1, SRF-CRAN-1, SRF-CONDA-1 and SRF-LFS-1, and of the Low findings' packages SRL-AVATAR-1,
+SRL-PROJECTREAD-1 and SRL-RENOVATE-1. This plan cuts the 58 Medium findings of [SECURITY_REPORT.md](../SECURITY_REPORT.md) into
+49 packages (10 S, 31 M, 8 L, about 52 builder-days) that also close 39 Low and 11 Info findings lying in the same code; the
+builders' reports added the follow-ups at the end of [the queue](#the-queue). The options of every package still in the queue
+are [decided](#the-decisions), and no question waits for the owner ([below](#for-the-owner)). The 154 Low findings no package
+took were assessed and decided on 2026-12-23; their 92 packages stand [below](#the-low-findings), and the three questions that
+reading left for the owner are answered. The Info findings no package takes are not planned yet.
 
 By the owner's word of 2026-12-23 ("Lass uns gleich die nächsten Finding-fixes planen") ten planners read the findings in ten
 groups at `089f8c4ae3`, traced each in the code and cut the packages; no code was changed, built or run. A package's frame, its
@@ -20,14 +20,17 @@ decisions with their options, its tests with tier, data and run time, its gate a
 ## In work
 
 A free slot takes the next package of [the queue](#the-queue); its builder runs at effort high on the model the owner named. A
-package's row leaves this table and the queue at its landing, which also marks its findings in the report. The identifiers reserved
-so far end at `H-4950`; `H-4898` to `H-4908` among them belong to the feature plan [icon-plan.md](icon-plan.md).
+package's row leaves this table and the queue at its landing, which also marks its findings in the report. The identifiers
+reserved so far end at `H-4972`; `H-4898` to `H-4908` among them belong to the feature plan [icon-plan.md](icon-plan.md).
+`Q-VULN-400` was given out twice: SRF-EROFS-2, built first, holds a decision block with it, so SRF-CLAIM-1's gets a free number
+before the second of the two lands.
 
 | Package | Started | Identifiers |
 |---|---|---|
 | SRF-EROFS-2 | 2026-12-23; built the same day as `6a1bccbde2`. It changes one label of the UI and waits for the owner's word on its preview ([open.md](../open.md#4--waiting-for-the-owner)) | used: `Q-VULN-400`, `H-4852`, `H-4853` |
-| SRF-RPMMETA-1 | 2026-12-23 | reserved: `Q-RPM-209` to `Q-RPM-211`, `H-4945` to `H-4948` |
-| SRF-CONANLINK-1 | 2026-12-23 | reserved: `Q-CONAN-80`, `Q-CONAN-81`, `Q-ARCH-1592`, `H-4949`, `H-4950` |
+| SRF-KEEP-1 | 2026-12-24; it changes a screen, so it waits for the owner's word on its preview once it is built | reserved: `Q-REPO-740`, `Q-REPO-741`, `Q-TF-120`, `Q-UI-2624`, `H-4959` to `H-4962` |
+| SRF-PROXY-1 | 2026-12-24 | reserved: `Q-REPO-742`, `Q-REPO-743`, `Q-ARCH-1594`, `H-4963` to `H-4966` |
+| SRF-CLAIM-1 | 2026-12-24 | reserved: `Q-VULN-400` (held by SRF-EROFS-2, see above), `Q-VULN-401`, `H-4969` to `H-4972` |
 
 Free again, unused by the builders: `R-AUTHZ-047`, `R-AUTH-051`, `Q-AUTHZ-471` to `474`, `H-4760` to `H-4764` (SR-001,
 SRF-SCOPE-1); `R-MAL-048`, `Q-MAL-171`, `H-4777` to `H-4779` (SR-003-004); `Q-BAK-149` to `154`, `H-4767` to `H-4774`,
@@ -44,8 +47,11 @@ SRF-SCOPE-1); `R-MAL-048`, `Q-MAL-171`, `H-4777` to `H-4779` (SR-003-004); `Q-BA
 `H-4877` to `H-4880` (SRF-BASTION-2); `Q-BAS-598`, `H-4887` to `H-4889` (SRF-BASTION-3); `H-4884`, `H-4885` (SRF-OLLAMA-1);
 `H-4890` to `H-4893` (SRF-HOST-1); `H-4896`, `H-4897` (SRL-PROJECTREAD-1); `H-4909` to `H-4912` (SRF-NPM-1); `H-4913` to
 `H-4916` (SRF-LISTS-1); `H-4918` to `H-4920` (SRF-VSX-1); `Q-ARCH-1591`, `H-4921` to `H-4924` (SRF-DECODE-2); `H-4926` to
-`H-4928` (SRF-NUGET-1); `Q-COMPOSER-58`, `H-4931`, `H-4932` (SRF-COMPOSER-1); `Q-VULN-401`, `Q-OCI-368`, `H-4894` (SRF-EROFS-2);
-`H-4938` to `H-4940` (SRF-APKIDX-1); `H-4933` to `H-4936` (SRF-COPY-1); `H-4941` to `H-4944` (SRF-HF-1).
+`H-4928` (SRF-NUGET-1); `Q-COMPOSER-58`, `H-4931`, `H-4932` (SRF-COMPOSER-1); `Q-OCI-368`, `H-4894` (SRF-EROFS-2); `H-4938` to
+`H-4940` (SRF-APKIDX-1); `H-4933` to `H-4936` (SRF-COPY-1); `H-4941` to `H-4944` (SRF-HF-1); `Q-CONAN-81`, `Q-ARCH-1592`,
+`H-4949`, `H-4950` (SRF-CONANLINK-1); `Q-RPM-211`, `H-4945` to `H-4948` (SRF-RPMMETA-1); `H-4951` to `H-4954` (SRF-CRAN-1);
+`Q-CONDA-78`, `H-4956` to `H-4958` (SRF-CONDA-1); `H-4967`, `H-4968` (SRF-LFS-1); `Q-UI-2621` to `Q-UI-2623`, `H-4907`, `H-4908`
+(ICON-3).
 
 ## The second reading
 
@@ -89,18 +95,13 @@ and what other packages build on; inside that it follows the planners' orders.
 |---|---|---|---|---|---|---|
 | 20a | SRF-EROFS-2 | An image whose layers the vulnerability scan cannot read the way a container runtime would is held as unreadable instead of passing as scanned with no finding | H-4851, found by SRF-EROFS-1's builder by a run | | M |  |
 | 34 | [SRF-HFDOC-1](security-fixes/memory-language-and-registry-formats.md) | Reading a Hugging Face model's page no longer costs a remote many times the size of the upstream's answer | SR-012 |  | M |  |
-| 36 | [SRF-CRAN-1](security-fixes/memory-os-formats.md) | A CRAN repository reads its upstream's archive list piece by piece, and what it reads counts against the memory | SR-041 | SR-203 | L |  |
-| 37 | [SRF-RPMMETA-1](security-fixes/memory-os-formats.md) | One upstream's or one uploaded RPM metadata file can no longer fill a replica's memory | SR-020, SR-021 | SR-119 | M |  |
-| 38 | [SRF-RPMBASE-1](security-fixes/two-readers-disagree.md) | An RPM repository whose metadata sends dnf or zypper to another server is refused instead of passed on | SR-059 |  | M | SRF-RPMMETA-1 |
+| 38 | [SRF-RPMBASE-1](security-fixes/two-readers-disagree.md) | An RPM repository whose metadata sends dnf or zypper to another server is refused instead of passed on | SR-059 |  | M |  |
 | 39 | [SRF-RPMZCK-1](security-fixes/two-readers-disagree.md) | The zchunk package list Fedora serves is examined like every other. Built only if a run in SRF-RPM-1 shows that dnf5 reads that file | SR-059 |  | L | SRF-RPMBASE-1, and only if its run shows that dnf5 reads the file |
 | 40 | [SRF-APKSPEC-1](security-fixes/two-readers-disagree.md) | An Alpine package index that sends apk to another server is refused | SR-060 | SR-115 | S |  |
-| 41 | [SRF-CONDA-1](security-fixes/two-readers-disagree.md) | One uploaded conda package can no longer break a channel's index, and a virtual channel takes each package only from the member it belongs to | SR-022, SR-023 | SR-194 | M |  |
-| 42 | [SRF-CONDA-2](security-fixes/two-readers-disagree.md) | A conda channel that sends clients past Quader for its files is recognised wherever its index says so | SR-057 |  | M | SRF-CONDA-1 |
-| 43 | [SRF-CONANLINK-1](security-fixes/superlinear-work.md) | Checking the links of a Conan package takes bounded time and stops at its deadline | SR-042 |  | S |  |
-| 44 | [SRF-ARCHIVE-1](security-fixes/two-readers-disagree.md) | A package whose metadata file has a twin that differs only in letter case is refused in every format | SR-058 (the rest; a `.vsix` is done) | SR-120 | M | SRF-CONDA-1, SRF-CONANLINK-1 |
+| 42 | [SRF-CONDA-2](security-fixes/two-readers-disagree.md) | A conda channel that sends clients past Quader for its files is recognised wherever its index says so | SR-057 |  | M |  |
+| 44 | [SRF-ARCHIVE-1](security-fixes/two-readers-disagree.md) | A package whose metadata file has a twin that differs only in letter case is refused in every format | SR-058 (the rest; a `.vsix` is done) | SR-120 | M |  |
 | 45 | [SRF-KEEP-1](security-fixes/bounds-and-validation.md) | A stored SSH, S3 or Google key of a remote is asked for again when the remote's address or the hosts it can reach change | SR-027 | SR-257, SR-329, SR-328 | M |  |
 | 46 | [SRF-PROXY-1](security-fixes/bounds-and-validation.md) | What an upstream sends beside a file is bounded, and a remote can no longer raise the installation's document limit | SR-029, SR-028 | SR-277, SR-326 | M |  |
-| 47 | [SRF-LFS-1](security-fixes/bounds-and-validation.md) | The list of upload addresses for a large model is written piece by piece and has a bound | SR-010 |  | S |  |
 | 48 | [SRF-CLAIM-1](security-fixes/gates-on-sibling-paths.md) | A team's name claim no longer hides public security findings in repositories it has nothing to do with | SR-038 |  | L |  |
 | 49 | [SRF-TEXT-2](security-fixes/bounds-and-validation.md) | A package whose description holds a character the database refuses can be stored, and no such character keeps an event out of the audit trail |  | SR-182, SR-245, SR-247, SR-248 | M |  |
 | 50 | SRF-PANIC-1 | A defect in one item's work ends that item only, in every job of the worker | reported by SR-003-004's builder | | M | |
@@ -114,7 +115,7 @@ and what other packages build on; inside that it follows the planners' orders.
 | 58 | SRF-CIGRANT-1 | The inline grants of a CI mapping are validated before their path patterns are judged | reported by SRF-SCOPE-1's builder | | S |  |
 | 59 | SRF-EXPLAIN-1 | The explanation of a project's CI mapping reads its inline grants with their project | reported by SRF-SCOPE-1's builder, from reading only | | S |  |
 | 60 | SRF-COMPANION-1 | A copy that adds only a provenance or metadata file to a PyPI file or a gem the target holds records it with that file | H-4810, reported by SRF-OWN-1's builder, from reading only | | S |  |
-| 61 | SRF-MEM-2 | What a mirror or a discovery reads counts against the replica's memory, and a Helm index is charged what its read takes | SR-041 (the rest), H-4815, reported by SRF-MEM-1's builder | | M |  |
+| 61 | SRF-MEM-2 | What a mirror or a discovery reads counts against the replica's memory, and a Helm index is charged what its read takes | H-4815 (what SR-041's fix leaves), reported by SRF-MEM-1's and SRF-CRAN-1's builders | | M |  |
 | 62 | SRF-BUSYTEXT-1 | The download queue says in a sentence of its own that a download waited for memory | reported by SRF-MEM-1's builder | | S |  |
 | 63 | SRF-OCIKIND-1 | An image under a Helm chart's or an SBOM's artifact type is listed as an image | reported by SRF-OCI-1's builder | | S |  |
 | 64 | SRF-GEMSMEM-1 | Building the index of a RubyGems repository with millions of versions stays within the worker's memory | H-4841, reported by SRF-GEMSIDX-1's builder | | M |  |
@@ -136,7 +137,7 @@ and what other packages build on; inside that it follows the planners' orders.
 | 80 | SRF-ACTIONPIN-1 | The pin of the GitHub Action `aquasecurity/trivy-action` gets updates again | reported by SRL-RENOVATE-1's builder, by a run | | S |  |
 | 81 | SRF-NUGETMIRROR-1 | A mirror of a NuGet feed reads the feed's catalog and search answers entry by entry within a bound | H-4925, reported by SRF-NUGET-1's builder | | S |  |
 | 82 | SRF-COMPOSERLOCAL-1 | A local Composer repository's part of a virtual repository's document has a bound of its own | H-4930, reported by SRF-COMPOSER-1's builder | | S |  |
-| 83 | SRF-FILLCHARGE-1 | What a remote's fetch hands on after it read a document, and the document itself, count against the memory | H-1730 (a part), reported by SRF-DECODE-2's builder | | M |  |
+| 83 | SRF-FILLCHARGE-1 | What a remote's fetch hands on after it read a document, and the document itself, count against the memory | H-1730 (a part), reported by SRF-DECODE-2's and SRF-CRAN-1's builders | | M |  |
 | 84 | SRF-ANSROLES-1 | Every reader of an Ansible role document counts what it reads, and a refusal names Quader's bound | SR-218 (the rest), reported by SRF-LISTS-1's builder | | S |  |
 | 85 | SRF-PYPIURLMAP-1 | One PyPI page can no longer write hundreds of thousands of rows, one statement each | SR-109 (the rest), reported by SRF-LISTS-1's builder, derived | | S |  |
 | 86 | SRF-VSXMEMBER-1 | A VS Code extension with a `package.json` above 1 MiB, GitLens among them, can be published and cached | H-4917, reported by SRF-VSX-1's builder, measured | | S |  |
@@ -151,6 +152,8 @@ and what other packages build on; inside that it follows the planners' orders.
 | 95 | SRF-TRASHTEXT-1 | The trash can says in a sentence of its own why a package cannot be restored | reported by SRF-HF-1's builder | | S |  |
 | 96 | SRF-BASFLAKE-1 | The test of a Bastion's rotated token no longer fails under load | reported by ICON-2's builder, seen once | | S |  |
 | 97 | SRF-APKLEDGER-1 | The Alpine tests record memory charges with the shared ledger | seen at the landing of SRF-APKIDX-1 | | S |  |
+| 98 | SRF-CONDACOUNT-1 | The log says how many records of an upstream's conda index were left out | reported by SRF-CONDA-1's builder | | S |  |
+| 99 | SRF-CRANMANUAL-1 | The manual says why a virtual CRAN repository can answer `PACKAGES.rds` with a 502 | reported by SRF-CRAN-1's builder | | S |  |
 
 ## The Low findings
 
@@ -228,7 +231,7 @@ and none it shares files with is in work. Its frame is its section in its group'
 | L9 | [SRL-SLOWREADS-1](security-fixes/low-api-a-m.md) | Two reads that any reader could make last for seconds now end at once: the latest-version lookup of a generic repository and the wait for an index. | SR-084, SR-089 | S | 1 |  |  |
 | L10 | [SRL-CURSOR-1](security-fixes/low-api-n-z.md) | The position marker of a paged list can no longer be read or written by a client, so it reveals nothing about entries you may not see | SR-095, SR-229, SR-230 | M | 1 | SRL-REPOFILTER-1, SRL-LISTTEXT-1 | SRL-FINDS-1, SRL-ACTORNAMES-1, SRL-UPSTREAMADDR-1, SRL-OWNERORACLE-1, SRL-CLEANVIEW-1, SRL-ORIGIN-1 |
 | L11 | [SRL-NUGETSYM-1](security-fixes/low-language.md) | A NuGet remote's symbol files follow name claims and narrowed permissions also when the remote is addressed directly, and a later symbol package can no longer replace or hide another package's debug file | SR-106, SR-113 | M | 1 |  |  |
-| L12 | [SRL-CONDACACHE-1](security-fixes/low-os-infra.md) | A conda remote whose upstream has no shard index reads that upstream's package list once, not again for every package | SR-123 | S | 1 | SRF-CONDA-1, SRF-CONDA-2 |  |
+| L12 | [SRL-CONDACACHE-1](security-fixes/low-os-infra.md) | A conda remote whose upstream has no shard index reads that upstream's package list once, not again for every package | SR-123 | S | 1 | SRF-CONDA-2 |  |
 | L13 | [SRL-BASTIONBODY-1](security-fixes/low-proxy-bastion.md) | A Bastion counts audits, advisory queries and token requests against the caller's budgets like every other read | SR-155 | S | 1 |  |  |
 | L14 | [SRL-FILEDETAIL-1](security-fixes/low-content.md) | A plain reader of a file no longer sees who downloaded it last or which other repositories share its property sets, and a property key can no longer imitate one that Quader sets. | SR-132, SR-135, SR-141 | M | 1 |  | SRL-UPSTREAMADDR-1, SRL-ORIGIN-1 |
 | L15 | [SRL-SUGGEST-1](security-fixes/low-content.md) | The search field no longer suggests a package that is still being examined on request in a remote repository. | SR-139 | S | 1 |  |  |
@@ -300,7 +303,7 @@ and none it shares files with is in work. Its frame is its section in its group'
 | L81 | [SRL-TERMINAL-1](security-fixes/low-backup-ci.md) | The command line shows control characters and line breaks in foreign names as visible text instead of sending them to the terminal, and a backup manifest may name only the table files a backup writes | SR-160, SR-244 | M | 3 | SRL-BAKTABLE-1 | SRF-BAK-2, SRL-BAKENC-1 |
 | L82 | [SRL-SCIM-1](security-fixes/low-sql-deploy.md) | The SCIM connector's token manages users and groups and reads nothing but public content, and the connector cannot be named in a permission policy | SR-184 | M | 3 | SRL-POLICYCOUNT-1 |  |
 | L83 | [SRL-COPYREAD-1](security-fixes/low-sweeps-scope.md) | A package the remote could not read, and a chart signature that belongs to another chart, can no longer be promoted into a local repository | SR-235, SR-236 | M | 3 | SRL-COPYMARK-1, SRL-HELMFILL-1 | SRL-FORMS-1 |
-| L84 | [SRL-JSONMEMBERS-1](security-fixes/low-sweeps-bounds.md) | A Cargo or npm remote decides a version on the same reading of the upstream's document that the client has | SR-239, SR-240 | S | 3 | SRF-CONDA-1, SRL-NPMVER-1 |  |
+| L84 | [SRL-JSONMEMBERS-1](security-fixes/low-sweeps-bounds.md) | A Cargo or npm remote decides a version on the same reading of the upstream's document that the client has | SR-239, SR-240 | S | 3 | SRL-NPMVER-1 |  |
 | L85 | [SRL-IDLINK-1](security-fixes/low-sweeps-recent-auth.md) | Whoever may manage identities but not roles can no longer add a login to an account that is already in use and sign in as that person. | SR-254, SR-256 | S | 3 | SRL-GROUPGUARD-1 | SRL-CLILOGIN-1 |
 | L86 | [SRL-RECENTSET-1](security-fixes/low-sweeps-recent-auth.md) | Changing the malware switch, the addresses of download links, the assistant's endpoint or a Bastion's projects, deleting a group, and reinstating a withheld signing key now ask for a recent sign-in. | SR-252, SR-253, SR-255 | M | 3 | SRL-RECENTTRUST-1, SRL-GROUPGUARD-1 | SRL-RECENTREPO-1 |
 | L87 | [SRL-CRYPTODOC-1](security-fixes/low-edge-auth.md) | The security pages say where TLS 1.2 and RSA are still accepted, why, and how to switch them off | SR-064, SR-069 | S | 4 |  |  |
@@ -354,9 +357,9 @@ codes today. The 30-day read SRL-LIMITRULES-1 builds is not the 24-hour test of 
 What the queue's table cannot carry:
 
 - Order wishes toward SRF packages, which this result cannot give an `after`: SRF-MALMEM-1 should land after SRL-ANALYSIS-1
-  (same chart values and receiver); SRL-GEMNAMES-1 should land before SRF-TEXT-2 if that has not started (its decider's
-  wish: SR-198 lets a reader fetch what a delivery rule blocks); SRF-GROUPUI-1's picker should show the 403 that
-  SRL-GROUPGUARD-1 adds.
+  (same chart values and receiver); SRL-GEMNAMES-1 should land before SRF-TEXT-2 if that has not started (its decider's wish:
+  SR-198 lets a reader fetch what a delivery rule blocks), and the orchestrator follows it: the next free slot takes
+  SRL-GEMNAMES-1, SRF-TEXT-2 comes after it; SRF-GROUPUI-1's picker should show the 403 that SRL-GROUPGUARD-1 adds.
 - SRL-SEARCHGUARD-1 is what the plan's gates-on-sibling-paths.md sketched as SRF-SEARCH-1: do not plan that one a second time.
 - Files nearly every package touches are not listed per package, so `shares_files_with` does not show them: api/openapi.yaml
   with its generated copies, internal/errs/codes.go, the two locale files, the generated configuration reference (SRL-LOG-1,
@@ -396,7 +399,8 @@ are wave 1 because they stop a job of the whole installation.
 
 ## Follow-ups the builders reported
 
-What a builder reports as seen and not changed is reworked (rules.md rule 10); these stand at the end of the queue.
+What a builder reports as seen and not changed is reworked (rules.md rule 10); these stand at the end of the queue. Their sizes
+are estimates.
 
 | Package | What its builder gets as the frame |
 |---|---|
@@ -431,11 +435,11 @@ What a builder reports as seen and not changed is reworked (rules.md rule 10); t
 | SRF-OLLREFS-1 | H-4882: within its bounds one pushed list links about 600,000 pairs of model and layer, each a row of one transaction (derived, not run). A bound on the pairs, or the rows written in parts; the builder measures the transaction first. |
 | SRF-OLLKEY-1 | A remote refuses a model whose config, template or another small file is above 4 MiB, and the refusal names no setting (`AcceptResponse` and `InspectFill` of `internal/formats/ollama/remote.go`): the bound's key goes into the error, as R-UI-299 asks. |
 | SRF-AUDITCOUNT-1 | `TestR_REPO_063_TheDefaultsOfANewRepository` counts audit events before and after. `authz.denied` is written beside the request and can land after the first count; it failed once in the area `projects`. The test waits for the event or counts its own kind only. |
-| SRF-OWNERHINT-1 | The hint at **Details** of a project's settings says that the section shows who owns the project; since SRL-PROJECTREAD-1 a caller who is not shown the Owners has no such line. ICON-3 ([icon-plan.md](icon-plan.md)) changes that screen and may take it. A UI change: rendered, looked at, and shown to the owner before it lands. |
+| SRF-OWNERHINT-1 | The hint at **Details** of a project's settings says that the section shows who owns the project; since SRL-PROJECTREAD-1 a caller who is not shown the Owners has no such line. ICON-3 ([icon-plan.md](icon-plan.md)) changes that screen and did not take it: this is built once ICON-3 has landed. A UI change: rendered, looked at, and shown to the owner before it lands. |
 | SRF-ACTIONPIN-1 | Renovate's run of 2026-12-23 could not look up `aquasecurity/trivy-action` ("no-result"), so its pin gets no updates (H-4881). The builder finds out why (a tag scheme, a moved repository, the token) and mends the rule or the pin. |
 | SRF-NUGETMIRROR-1 | H-4925: a mirror that takes its names from the catalog or the search decodes the catalog index, a catalog page and a search answer whole, each within 32 MiB, neither counted nor charged. It is live only where an administrator set up such a mirror. `mirror_feed.go` and `mirror_listing.go` of `internal/formats/nuget` take the readers of SRF-NUGET-1 (`remote/reader.go`); the catalog gets a bound of its own, because nuget.org's index lists tens of thousands of pages. |
 | SRF-COMPOSERLOCAL-1 | H-4930: `LocalDocument` writes the entry of every version a local member holds, up to 20,000 versions of at most 1 MiB each; the merge charges the part once it is written, and nothing bounds it. It gets a bound of 64 MiB, a rendered document's. With it: the output buffer of `renderRemote`, and the stored document's own bytes in the readers other than `PrepareFill`, unless SRF-FILLCHARGE-1 charges those in the engine first. |
-| SRF-FILLCHARGE-1 | Read by SRF-DECODE-2's builder: a format's charge ends with `PrepareFill`, but what it hands to `OnFill` is held until the fill is committed (Cargo: up to 64 MiB). `formats.Prepared` gets a release hook, so the charge lasts as long as what it stands for. The second part: the bytes of a stored document are charged by nobody when a page or the catalogue reads it (H-1730); the engine charges them once, for every format. |
+| SRF-FILLCHARGE-1 | Read by SRF-DECODE-2's builder: a format's charge ends with `PrepareFill`, but what it hands to `OnFill` is held until the fill is committed (Cargo: up to 64 MiB). `formats.Prepared` gets a release hook, so the charge lasts as long as what it stands for. The second part: the bytes of a stored document are charged by nobody when a page or the catalogue reads it (H-1730), nor when a mirror does; for CRAN's lists that is up to 64 MiB a document (SRF-CRAN-1's builder). The engine charges them once, for every format. |
 | SRF-ANSROLES-1 | SRF-LISTS-1 bounded a role lookup, a role's version list and a collection document (Q-ARCH-1583). Four more readers of role documents decode without a count: `renderRoleSearch`, `parseRoleFacts`, `parseRoleContent` and those of `catalogue_roles.go`; they take the same limits. With it, two refusals get their bound's key, as R-UI-299 asks: Ansible's `MaxDocumentBytes` and the number of results of a Conan search. |
 | SRF-PYPIURLMAP-1 | Within the bound of 100,000 files a PyPI page can map up to three addresses a file, about 300,000 statements in the transaction of one fill (derived, not run). The builder measures it first; then the rows are written in one statement a batch (`recordMappings` of `internal/proxy/metadata.go`), which every format gains by. |
 | SRF-VSXMEMBER-1 | H-4917, live: GitLens 2026.12.230408 of open-vsx.org has a `package.json` of 1,118,706 bytes, and the bound of a member is 1 MiB, so a remote does not deliver it (one of 30 popular extensions read). `MaxMember` of `internal/formats/vsx/vsix/vsix.go` rises to 4 MiB, and R-ARCH-028's 1 MiB for a manifest names the exception. `docs/manual/formats/vsx.md` is close to its limit of 1,500 words. |
@@ -450,13 +454,18 @@ What a builder reports as seen and not changed is reworked (rules.md rule 10); t
 | SRF-TRASHTEXT-1 | The trash can's screen has no sentence for `huggingface_too_many_refs` (a restore past 10,000 branches and tags) and none for `package_exists`. A UI change: rendered, looked at, and shown to the owner before it lands. |
 | SRF-BASFLAKE-1 | `TestR_BAS_006_ARotatedTokenIsUsedFromTheNextRequestAndTheOldOneMayBeRevoked` reads what `OnChange` reported without waiting for it; it failed once under load. The test waits for the report. |
 | SRF-APKLEDGER-1 | `charges` of `internal/formats/apk/charge_test.go` is a second stand-in beside `formattest.WorkLedger`. It is no plain switch: one test asserts that the guard's own error comes back unchanged, and the ledger makes a new error for each refusal. The ledger takes the error it answers with, then the stand-in goes. |
+| SRF-CONDACOUNT-1 | A record of an upstream's index that is not what its file name says is left out and counted (Q-CONDA-77), but every caller of `Merge` (`internal/formats/conda/repodata/merge.go`) drops the count (`MergeStats`), so nobody sees it. The job that builds the index logs it when it is above 0, with the repository and the member. |
+| SRF-CRANMANUAL-1 | Members that together have more than 256 field names or 8,000,000 cells answer `PACKAGES.rds` with 502 `upstream_item_too_large`, and R goes on with `PACKAGES.gz` (Q-CRAN-123). `docs/manual/formats/cran.md` does not say so: a paragraph passed the page's limit of 1,500 words and was taken out again. One row of the page's table of errors, and one cut elsewhere on the page; it goes with the next pass over the manual. |
 
 Left as they are: the avatar removal without the role-holder guard (cosmetic, SR-001's builder); the links and memberships of
 the local administrator from before the fix, which have no effect any more; H-4871 and what H-3060 keeps (SRF-MALWARE-1); a
 decision on one version of a package that the format host takes for its other versions (Q-ARCH-1580, SRF-HOST-1); the outgoing
 text that a forwarded npm audit holds beside the body (H-301, SRF-NPM-1); the commit of a remote's Composer archive, which reads
 its document uncharged (H-4929, SRF-COMPOSER-1); the event `signature.download_by_writer`, which a copy by the writer's pass
-does not write, since `artifact.copied` is its trace (Q-STOR-865, SRF-COPY-1).
+does not write, since `artifact.copied` is its trace (Q-STOR-865, SRF-COPY-1); a virtual RPM repository that lists a member's
+path above 1,024 bytes, which no request can fetch (older than SRF-RPMMETA-1); a conda member of the right kind with a content
+that keeps pixi from that one name (H-4955, SRF-CONDA-1); the up to 12 MiB that one object's upload addresses take while they
+are written (SRF-LFS-1).
 
 What the landed builders leave to packages still in the queue; each goes into that package's brief:
 
@@ -465,18 +474,23 @@ What the landed builders leave to packages still in the queue; each goes into th
 - **SRF-ARCHIVE-1:** SRF-VSX-1 built the guard for zip archives (`untrusted.Reserve`, `ZipReader.CheckNames`, Q-ARCH-1586). It
   accepts a leading `./`, and the check over one archive (`reservedSeen.check` of `reserved.go`) can be called from the tar
   reader's `admit`.
-- **SRF-CONDA-1:** `untrusted.JSONObject` (an object's members by exact names, Q-ARCH-1587) exists since SRF-VSX-1 and is
-  reused, also by SRL-JSONMEMBERS-1; `CompactJSON` is still SRF-CONDA-1's to build.
+- **SRF-CONDA-2:** `recordIdentity` (`internal/formats/conda/repodata/merge.go`) and `untrusted.CompactJSON` (Q-ARCH-1593) exist
+  since SRF-CONDA-1. `info` is still read with `UnmarshalJSON`, so a second `base_url`, or a `BASE_URL` with an empty value
+  beside `base_url`, hides the first (reported by SRF-CONDA-1's builder): the spelling in another letter case is one more test.
+- **SRF-RPMBASE-1:** it can build on `primaryRow.once` (`internal/formats/rpm/repodata/upstream.go`), with which SRF-RPMMETA-1
+  refuses a second of each element. `docs/manual/formats/rpm.md` is at its limit of 1,500 words: a sentence of its own needs one
+  cut.
+- **SRL-JSONMEMBERS-1:** `untrusted.JSONObject` (an object's members by exact names, Q-ARCH-1587) exists since SRF-VSX-1.
 - **A test that counts what a format charges** uses `formattest.WorkLedger` (`internal/formats/formattest/work.go`), which
   SRF-DECODE-2 built.
 - **A test that bounds bytes or time** is run once as `make test` runs it, with the race detector and coverage: a bound
   SRF-NUGET-1's builder had measured without the race detector failed the lander's gate.
-- **A package that adds a section to `docs/developer/test-cost.md`:** the last one is section 176 (SRF-COPY-1).
+- **A package that adds a section to `docs/developer/test-cost.md`:** the last one is section 177 (SRF-CONDA-1).
 - **Whatever takes SR-159 (the two backup readers):** it removes their two entries of `DecodersAllowed`
   (`internal/archtest/decoders.go`); they still decode without the 64 MiB bound, and a stale entry fails the check.
-- **SRF-CRAN-1, SRF-RPMMETA-1 and every later package that reads an upstream's document in `PrepareFill`:** it charges through
-  the meter (`workmem.NewMeter`, `Add`, `Release`); since SRF-MEM-1 a fill's flight holds a ticket (`MemoryGuard.Flight`), so
-  the charge counts. `rpmfile.Read` already uses the meter.
+- **Every package that reads an upstream's document in `PrepareFill`:** it charges through the meter (`workmem.NewMeter`, `Add`,
+  `Release`); since SRF-MEM-1 a fill's flight holds a ticket (`MemoryGuard.Flight`), so the charge counts. `rpmfile.Read`
+  already uses the meter.
 - **SRL-STATUSBADGE-1:** the badge cache of the main installation may keep the whole request line alive through a piece of it,
   as the Bastion's did before SRF-BASTION-2 (a kept address is copied there now): check it with SR-231.
 - **SRL-NPMVER-1 and every later npm package:** the order of versions moved from `internal/formats/npm/remote` to
@@ -499,8 +513,8 @@ What the landed builders leave to packages still in the queue; each goes into th
   bound keys and the check that keeps a whole-document split out; `SRF-MEM-1` builds the meter that charges while a reader builds
   and the ticket of a fill's flight, and does not build the text walk its plan also lists. Every later package of the two memory
   groups and `SRF-LISTS-1` build on them.
-- **SR-119** (a package of an RPM primary names each element once) is closed by `SRF-RPMMETA-1`, which lands first; `SRF-RPMBASE-1`
-  builds on it and changes the same files (`internal/formatdata/rpm/remote_parse.go`, `virtual_build.go`,
+- **SR-119** (a package of an RPM primary names each element once) is closed by `SRF-RPMMETA-1`, landed on 2026-12-24;
+  `SRF-RPMBASE-1` builds on it and changes the same files (`internal/formatdata/rpm/remote_parse.go`, `virtual_build.go`,
   `internal/formats/rpm/repodata/upstream.go`).
 - **SR-246** (a yank reason of a PyPI page) is closed by `SRF-LISTS-1`, where the page is parsed; `SRF-TEXT-2` does not take it.
 - **SR-058** has two packages by its planner's cut: `SRF-VSX-1` (the spellings of a `.vsix`'s `package.json`) and `SRF-ARCHIVE-1` (a

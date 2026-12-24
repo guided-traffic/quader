@@ -378,6 +378,12 @@ for system writes, and its two regression cases in internal/formathost.
 - **Status:** Confirmed (read: `CheckAttached`, `MergeModules`, `splitYAML`, `handleDocumentPut`, the
   virtual build's `attached` and `data`, and `unmarshal` of the YAML module v3.0.6; the memory is computed
   from the node's fields, not measured)
+- **Fixed:** 2026-12-24, by the change "one upstream's or one uploaded RPM metadata file can no longer fill a replica's memory"
+  (package SRF-RPMMETA-1; R-RPM-011, R-RPM-020, Q-RPM-210). A modules file is read one document at a time, and a document above
+  4 MiB or 100,000 YAML indicators is refused before it is parsed; its tree is charged to the replica's memory and dropped
+  before the next. Measured by the builder: before the fix a list of 400 KB allocated 49 MiB, and a mapping of 50,000 keys took
+  12 s; the files of CentOS Stream 8 and 9 and of Fedora 38 pass. The figures of several GiB are computed, and no RPM client was
+  run. What stays is H-4137: a virtual's build holds each of a member's files whole.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/rpm/repodata/attached.go:61` (`CheckAttached`, `yaml.Unmarshal` at line 79),
   `internal/formats/rpm/repodata/merge.go:216` (`MergeModules`, line 229), `merge.go:177` (`moduleDoc`,
@@ -421,6 +427,11 @@ for system writes, and its two regression cases in internal/formathost.
 - **Severity / CWE:** Medium / CWE-789
 - **Status:** Confirmed (read: `parsePrimary`, `remoteRow`, `putRemotePackages`, `ReadPrimary`,
   `primaryRow.done`, `Decompress`; the size is computed from the bounds, not measured)
+- **Fixed:** 2026-12-24, with SR-020, by the change "one upstream's or one uploaded RPM metadata file can no longer fill a
+  replica's memory" (package SRF-RPMMETA-1; R-RPM-004, R-RPM-009, R-RPM-016, R-RPM-019, Q-RPM-209). A location has at most 1,024
+  bytes, an architecture 64, an epoch, a version and a release 256 each, and the rows of one read 256 MiB together, which the
+  members of a virtual repository's root share. An upload is held to the same lengths. Measured by the builder: Fedora 43
+  `Everything`, 77,664 packages, takes 32.6 MB of the 256 MiB; the ceiling is about 640,000 such packages.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formatdata/rpm/remote_parse.go:184` (`parsePrimary`, `batch` at line 210),
   `remote_parse.go:265` (`remoteRow`), `internal/formats/rpm/repodata/stream.go:52` (`DefaultLimits`),
@@ -454,6 +465,14 @@ for system writes, and its two regression cases in internal/formathost.
 - **Status:** Confirmed for the server path (read: `ParseIndex`, `decode`, `Members`, `writeObject`,
   `compact`, `untrusted.UnmarshalJSON`, `Writer.Add`, the build's call); the clients' refusal of the
   document is reasoned from their parsers, not run
+- **Fixed:** 2026-12-24, by the change "one uploaded conda package can no longer break a channel's index, and a virtual channel
+  takes each package only from the member it belongs to" (package SRF-CONDA-1; R-CONDA-004, R-CONDA-005, R-CONDA-007,
+  Q-ARCH-1593, Q-CONDA-76). A file is refused with 400 `conda_invalid_package`, which names the member, when its `index.json` or
+  `run_exports.json` holds a text that is no UTF-8, half a surrogate pair, a member named twice, or a member the clients type of
+  another kind; `url`, `urls` and `fn` are left out of the record. Run by the builder with conda 26.9.4, mamba 2.9.0 and pixi
+  0.87.0: one record that is no UTF-8 took the whole channel away from all three, half a surrogate pair took one name away from
+  pixi alone. None of 1,901,239 records of twelve public indexes is refused. What stays is H-4955: a member of the right kind
+  with a content pixi refuses keeps that one name from pixi.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/conda/condapkg/record.go:61` (`ParseIndex`, line 76),
   `record.go:211` (`Members`), `record.go:295` (`writeObject`, line 307 writes `m.JSON` as it is),
@@ -493,6 +512,14 @@ for system writes, and its two regression cases in internal/formathost.
   `classicNames`, `pick`, `mergeMembers`, `writeMerged`, `remoteBuild`; the spec's own statement of the
   defence, `docs/spec/formats/conda.md` line 727). Not run: that conda, mamba and rattler take a record's
   name from the member spelled `name` exactly; that is the reviewer's knowledge of their parsers.
+- **Fixed:** 2026-12-24, with SR-022, by the change "one uploaded conda package can no longer break a channel's index, and a
+  virtual channel takes each package only from the member it belongs to" (package SRF-CONDA-1; R-CONDA-014, R-CONDA-018,
+  Q-CONDA-77). A record is listed only when its `name`, `version` and `build`, and `subdir` and `fn` where present, read by
+  their exact names, are those of its file name and index; another is left out and counted, and a member named twice refuses the
+  document. Run by the builder: of `name` twice, conda's default solver and mamba take the first, `--solver classic` the last,
+  and pixi refuses the record; none reads `Name`. The merge got slower, measured once on a loaded machine: conda-forge's
+  `noarch` 4.6 s to 6.1 s, `linux-64` 10.4 s to 14.3 s. What stays: nobody is shown the count of the records left out
+  (SRF-CONDACOUNT-1).
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/conda/repodata/merge.go:174` (`recordName`), `merge.go:142` (`entry`),
   `merge.go:183` (`owner`); `internal/formats/conda/repodata/repodata.go:229` (`record`: the record is
@@ -840,6 +867,9 @@ RSA as a per-repository choice.
   that one alone and the build copies every other byte; not verified: that a client takes the `xml:base`
   of the first element and the `href` of the last, which is the reviewer's memory of libsolv's
   `repo_rpmmd.c`, not checked here)
+- **Fixed:** 2026-12-24, with SR-021, by the change "one upstream's or one uploaded RPM metadata file can no longer fill a
+  replica's memory" (package SRF-RPMMETA-1; R-RPM-016, Q-RPM-209): a `primary` whose package names its name, architecture,
+  version, checksum, size or location twice is refused whole. How dnf and zypper read two locations was read, not run.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/rpm/repodata/upstream.go:192` (`primaryRow.token`, line 214),
   `upstream.go:241` (`span`), `upstream.go:146` (`Relocate`);

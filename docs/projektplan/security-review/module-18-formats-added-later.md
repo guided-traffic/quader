@@ -45,13 +45,19 @@ asymmetric use).
 - **Severity / CWE:** Medium / CWE-770
 - **Status:** Confirmed (the charge, the reader's bounds and both call paths were read; the bytes one read holds at the
   bounds are the spec's own figure of H-4500 plus my estimate from the decoder, not measured)
-- **Partly fixed:** 2026-12-23, by the change "what a remote reads while it fills its cache counts against the replica's memory"
-  (package SRF-MEM-1; R-ARCH-005, R-REPO-052, Q-ARCH-1566). A fill's flight holds a ticket of the replica's memory guard
-  (`MemoryGuard.Flight`), so a charge in `PrepareFill` counts: it waits up to 30 s for room, one flight at a time may take more
+- **Fixed:** by two changes. 2026-12-23, "what a remote reads while it fills its cache counts against the replica's memory"
+  (package SRF-MEM-1; R-ARCH-005, R-REPO-052, Q-ARCH-1566): a fill's flight holds a ticket of the replica's memory guard
+  (`MemoryGuard.Flight`), so a charge in `PrepareFill` counts; it waits up to 30 s for room, one flight at a time may take more
   than is free, and without room the client gets the stored copy or 503 `server_busy` with `Retry-After`, which is not recorded
-  as the upstream's failure. Open: the `PrepareFill` of CRAN and of RPM charges nothing yet (the plan's packages SRF-CRAN-1 and
-  SRF-RPMMETA-1), and a process without client endpoints has no guard, so the charges of mirror and discovery code count nothing
-  (H-4815; the plan's package SRF-MEM-2).
+  as the upstream's failure. 2026-12-24, "a CRAN repository reads its upstream's archive list piece by piece, and what it reads
+  counts against the memory" (package SRF-CRAN-1; R-CRAN-015, R-CRAN-018, Q-CRAN-121, Q-CRAN-122): `archive.rds` is read one
+  data frame at a time, at most 1,000,000 files and 64 MiB of paths and package names; both readers charge what they build, a
+  compact sequence before it is expanded; and a replica parses a document once for all who ask at the same time. H-4500 is
+  closed. Measured by the builder on CRAN's files of 2026-12-23: `archive.rds` with 185,695 files holds 25.5 MB at its peak
+  instead of 160.3 MB and is charged 30.3 MB, `PACKAGES.gz` 26.7 MB instead of 34.8 MB, charged 43.0 MB; before the fix a stream
+  of 141 bytes made the reader hold 168 MB against 3,384 bytes charged. What stays: a process without client endpoints has no
+  guard, so the charges of mirror and discovery code count nothing (H-4815; the plan's package SRF-MEM-2), and the raw document
+  of up to 64 MiB that the catalogue or a mirror holds is not charged (H-1730; SRF-FILLCHARGE-1).
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/cran/upstream.go:326` (`readArchiveCost`), `internal/formats/cran/upstream.go:493`
   (`upstreamArchiveOf`), `internal/formats/cran/remote.go:196` and `:199` (`remoteAdapter.PrepareFill`),
@@ -96,6 +102,13 @@ asymmetric use).
 - **Severity / CWE:** Medium / CWE-407
 - **Status:** Confirmed by reading (the loop, its bounds, the three callers and the tar reader's bounds were traced; not
   executed, the seconds below are derived from the loop bounds and an assumed hash speed, not measured)
+- **Fixed:** 2026-12-24, by the change "a Conan package whose links lead through each other many times no longer occupies the
+  server for minutes" (package SRF-CONANLINK-1; R-CONAN-012, R-CONAN-018, R-ARCH-028, Q-CONAN-80). Resolving an archive's links
+  has a budget of 1 GiB of work and reads its deadline at every link; the targets of an archive's links count against 16 MiB, in
+  every format whose archives may hold links. Past a bound an upload is refused, and a remote stores the archive as not checked.
+  Measured by the builder: a link to the head of a chain of 40 paths of 4 KB took about 7.7 ms, so 100,000 of them about 13
+  minutes (derived); such an archive is refused after 0.06 s now, and the slowest shape tried takes 0.6 s. A large honest
+  archive uses 180 MiB of the budget. The remote's way to the mark was read, not run.
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/conan/archive/archive.go:240` (`resolve`), `:203` (`Members.linked`), `:199` and
   `:165` (`walk`), `:148` (`Read`); callers `internal/formats/conan/complete.go:123` (`uploading.checkArchive`),
@@ -657,6 +670,11 @@ asymmetric use).
 
 - **Severity / CWE:** Low / CWE-770 (Allocation of Resources Without Limits or Throttling)
 - **Status:** Confirmed (by reading; the figures are derived, not measured)
+- **Fixed:** 2026-12-24, with SR-041, by the change "a CRAN repository reads its upstream's archive list piece by piece, and
+  what it reads counts against the memory" (package SRF-CRAN-1; R-CRAN-020, Q-CRAN-123): only `PACKAGES.rds` builds the matrix,
+  after the members' union is held to 256 field names and 8,000,000 cells and charged. Past a bound that form answers 502
+  `upstream_item_too_large`; `PACKAGES` and `PACKAGES.gz` stay complete. Run by the builder: R 4.6.2 asks `PACKAGES.gz` next and
+  lists the packages. What renv 1.3.1 does was read, not run. The manual does not name this 502 yet (SRF-CRANMANUAL-1).
 - **Module:** Formats added after the first commit
 - **Location:** 
   - `internal/formats/cran/served.go:226-249` (`recordsIndex`: one row of `len(cols)` cells per record, the

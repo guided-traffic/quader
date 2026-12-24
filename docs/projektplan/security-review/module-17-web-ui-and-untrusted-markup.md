@@ -403,6 +403,11 @@ R-ARCH-029.
 - **Severity / CWE:** Low / CWE-436
 - **Status:** Suspicion (the reader's behaviour is verified; that a client and Quader then disagree on an identity that
   an access decision or a name claim rests on was not traced in any format; npm's publish has a scan of its own)
+- **Fixed:** 2026-12-24, with SR-022, by the change "one uploaded conda package can no longer break a channel's index, and a
+  virtual channel takes each package only from the member it belongs to" (package SRF-CONDA-1; R-ARCH-028, Q-ARCH-1593), for the
+  callers it matters to: `untrusted.CompactJSON` refuses a repeated name at every level for a value Quader writes into a
+  document of its own, as `untrusted.JSONObject` reads exact names where Quader decides (Q-ARCH-1587, SRF-VSX-1).
+  `UnmarshalJSON` stays as it was for callers that only show what they read, and its comment says so.
 - **Module:** Web UI and untrusted markup
 - **Location:** `internal/formats/untrusted/json.go:17-47` (`CheckJSON`), `:61-73` (`UnmarshalJSON`); one of 61 callers
   as an example: `internal/formats/vsx/vsix/vsix.go:140-159` (`readPackage`: `publisher`, `name`, `version`)

@@ -1,14 +1,14 @@
 # ICON · Pictures for users, projects and repositories, with a crop tool
 
-> **State (2026-12-23):** ICON-1 (the server) and ICON-2 (the crop dialog and the user's avatar) landed together; the owner
-> released them on 2026-12-23 with "Bild groß mit Format-Abzeichen, ICON-1 und ICON-2 freigeben". The same words answer the
-> plan's one question with [option (a)](#for-the-owner). ICON-3 (projects and repositories in the UI) is in work since
-> 2026-12-23 on that answer; its screens go to him as a preview before they land. Five things were [told to
-> him](#to-tell-him-not-to-ask) on 2026-12-23. Where the two landed packages differ from this plan stands under [Added after the
+> **State (2026-12-24):** ICON-1 (the server) and ICON-2 (the crop dialog and the user's avatar) are on main since 2026-12-24
+> (chain 7: `b084b03808`, `53f843b89c`, `cd374361d2`); the owner released them on 2026-12-23 with "Bild groß mit
+> Format-Abzeichen, ICON-1 und ICON-2 freigeben". The same words answer the plan's one question with [option
+> (a)](#for-the-owner). ICON-3 (projects and repositories in the UI) is built on that answer (2026-12-24, one commit, not
+> landed) and waits for the owner's word on its preview ([open.md](../open.md#4--waiting-for-the-owner)). Five things were [told
+> to him](#to-tell-him-not-to-ask) on 2026-12-23. Where a built package differs from this plan stands under [Added after the
 > plan](#added-after-the-plan) and holds. Identifiers used: ICON-1 `Q-API-616` to `Q-API-627` and `H-4898`; ICON-2 `R-UI-301`,
-> `Q-UI-2614`, `Q-UI-2615` and `H-4904`. Reserved for ICON-3: `Q-UI-2620` to `Q-UI-2623`, `H-4907`, `H-4908`. Free again:
-> `Q-UI-2616` to `Q-UI-2619`, `H-4899` to `H-4903`, `H-4905`, `H-4906`. The section of a package that landed is deleted here in
-> the same commit.
+> `Q-UI-2614`, `Q-UI-2615` and `H-4904`; ICON-3 `Q-UI-2620`. Free again: `Q-UI-2616` to `Q-UI-2619`, `Q-UI-2621` to `Q-UI-2623`,
+> `H-4899` to `H-4903`, `H-4905` to `H-4908`. The section of a package that landed is deleted here in the same commit.
 
 Written by the development agent on 2026-12-23 against `main` at `ed07a25684`, checked by a second reader the same day and
 corrected. Marks: **[V]** read in this repository's code or spec; **[V-run]** measured the same day with a small program outside
@@ -526,7 +526,7 @@ The other refusals keep the sentences they have in `avatar-messages.ts`, with th
 
 | Package | What | Depends on | Size |
 |---|---|---|---|
-| ICON-3 | Icons of projects and repositories in the UI | nothing open: ICON-1 and ICON-2 landed, the owner answered | M |
+| ICON-3 | Icons of projects and repositories in the UI | built; the owner's word on its preview | M |
 
 **Beside other packages:**
 
@@ -633,8 +633,23 @@ his own and with 58 files of real encoders and 6,517 JPEGs found on the machine:
 - **Not checked by its builder:** the end-to-end journey `15-avatar`, which it changed, the picture of a 503 `server_busy` from
   a real answer, and any browser but Chromium.
 
-ICON-3 may take SRF-OWNERHINT-1 of the [security fixes](security-fixes-plan.md#follow-ups-the-builders-reported) with it: it
-changes the same screen.
+### Where ICON-3 differs from the plan
+
+- **The project's icon stands in more places:** the lists of limits, the Bastion's screens, the vulnerability report and the
+  member field show it too.
+- **Uploaded avatars load lazily in lists,** like the icons.
+- **The render's layout check** (`web/e2e/renders/layout.ts`) treats the new picture element as a picture. Four shots of the
+  manual were taken again.
+- **Built as designed, and shown to the owner:** among the search's suggestions a project has its own icon, a repository only
+  its format's (R-UI-051, R-UI-102).
+- **Left as it is:** the heading "Icon" is large in a repository's settings and small in a project's, each like the heading
+  Visibility below it.
+- **Not checked by its builder:** the whole render pass and its German and Cold passes (the pictures come from a script of the
+  builder), the end-to-end tier, Firefox and WebKit. The loading weight, about 105 KB for an icon made of a photo, is this
+  plan's estimate.
+
+ICON-3 did not take SRF-OWNERHINT-1 of the [security fixes](security-fixes-plan.md#follow-ups-the-builders-reported) with it:
+that package changes the same screen and is built once ICON-3 has landed.
 
 ## The tests and what they cost in CI
 

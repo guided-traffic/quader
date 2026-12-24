@@ -46,6 +46,13 @@ unbounded reads.
 - **Severity / CWE:** Medium / CWE-770
 - **Status:** Confirmed (the handler, the bounds of the body and of a session, and the loop were read; the
   memory a replica really reaches was not measured, no test was run)
+- **Fixed:** 2026-12-24, by the change "asking where to upload a large model's files no longer takes a replica's memory"
+  (package SRF-LFS-1; R-HF-027, R-HF-038, Q-HF-187). One batch gets the addresses of at most 100,000 parts, and an object past
+  them its own 413; each object is signed and written in its turn, with the memory of the largest one charged first; an object
+  named twice is offered once. The bound is not the 20,000 parts proposed below, because a real batch of 256 files of 5 GB needs
+  about 76,500 upload addresses (the builder's count). Measured by the builder: 100 objects of 150 GiB took 2.7 s and 1,105 MiB
+  of heap, now 0.38 s and 9 MiB, with 90 of them refused. The old worst case of 1,000 objects, about 27 s and 11 GiB, is
+  derived. The clients were read, not run.
 - **Module:** Registry formats and uploads
 - **Location:** `internal/formats/huggingface/lfs.go:154` (`lfsBatch`), `internal/formats/huggingface/lfs.go:272`
   (`batch.entry`), `internal/formats/huggingface/lfs.go:75` (`partCount`), `internal/formats/huggingface/lfs.go:29`

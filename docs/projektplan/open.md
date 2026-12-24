@@ -1,6 +1,6 @@
 # Quader · What is open
 
-Only what is open, as of 2026-12-23. An item that is done is deleted in the commit that closes it, never moved to a "closed"
+Only what is open, as of 2026-12-24. An item that is done is deleted in the commit that closes it, never moved to a "closed"
 list ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). Gaps (`H-…`) live on their spec and security pages; an item here
 names one only when the plan tracks it as work. The open plans are in [plans/](plans/README.md).
 
@@ -13,19 +13,19 @@ SR-002 as signed backups (Ed25519 and ML-DSA-65, both required; the key in the b
 fills (`backup.signing.existingSecret`, made with `quader backup keygen`), and a backup no trusted key signed is refused from
 then on.
 
-**To check on the owner's installation, on his word:** whether `user_identity` holds a row of the local administrator (SR-001's
-builder: a hit would mean the flaw was used or tried; the new trigger refuses new rows only). It needs a query in his database,
-so it is named to him first.
+**The owner's installation** runs v0.397.4 (chain 6; read on 2026-12-23 at 23:57). **To check on it, on his word:** whether
+`user_identity` holds a row of the local administrator (SR-001's builder: a hit would mean the flaw was used or tried; the new
+trigger refuses new rows only). It needs a query in his database, so it is named to him first.
 
 **Planned on 2026-12-23** (the owner: "Lass uns gleich die nächsten Finding-fixes planen"):
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49 packages (about 52
 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds. Its queue
 runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at effort
-high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); thirty-eight packages
-have landed, two are in work (SRF-RPMMETA-1, SRF-CONANLINK-1), and one is built and waits for his word (SRF-EROFS-2, section 4).
-Their options are decided before a builder starts, by his word of the same day ("Versuche die richtige Option für unsere
-Software selbstständig zu finden, wenn es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on the model
-he named for deciding, built by one on the model he named for building ([the
+high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); forty-three packages
+have landed, three are in work (SRF-KEEP-1, SRF-PROXY-1, SRF-CLAIM-1), and one is built and waits for his word (SRF-EROFS-2,
+section 4). Their options are decided before a builder starts, by his word of the same day ("Versuche die richtige Option für
+unsere Software selbstständig zu finden, wenn es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on the
+model he named for deciding, built by one on the model he named for building ([the
 decisions](plans/security-fixes-plan.md#the-decisions)); no question of the Medium findings waits for him. **The 154 Low
 findings no package took** were assessed by one agent and decided by a second on 2026-12-23, by his word of that day: 137 are
 fixed, in 92 packages of [the plan](plans/security-fixes-plan.md#the-low-findings), built as slots come free, three of them
@@ -59,15 +59,15 @@ Then, in order:
   backup ends that for every later restore. The owner knows.
 - Then the other follow-ups of item 7.
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** the next are Q-ARCH from 1593, H from 4951, Q-HA from 592, Q-BAK from 155, Q-NUGET from 266, Q-OLL from
-  85, Q-UI from 2624, Q-STOR from 867, Q-REPO from 740, Q-BAS from 599, Q-NPM from 140, Q-ANS from 176, Q-DEB from 308, Q-OCI
-  from 371, Q-RPM from 212, Q-APK from 84, Q-CONAN from 82, Q-HF from 187, Q-API from 628, Q-AUTHZ from 475, ADR from 920,
-  migrations from 00353 (the next to land takes it). What the security fixes left unused below those stands in
-  [security-fixes-plan.md](plans/security-fixes-plan.md#in-work), what the pictures' plan holds in
-  [icon-plan.md](plans/icon-plan.md). Unused from before: Q-ARCH-1520, 1521, 1525, 1527, 1538, 1540, 1547, 1552 and 1553,
-  H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712, H-4713, H-4717 to H-4721,
-  H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748, H-4752, Q-OCI-363, Q-DEB-304, Q-UI-2549, Q-UI-2556,
-  Q-UI-2561, Q-UI-2599 and Q-UI-2603.
+- **Free identifiers:** the next are Q-ARCH from 1595, H from 4973, Q-HA from 592, Q-BAK from 155, Q-NUGET from 266, Q-OLL from
+  85, Q-UI from 2625, Q-STOR from 867, Q-REPO from 744, Q-TF from 121, Q-VULN from 402, Q-BAS from 599, Q-NPM from 140, Q-ANS
+  from 176, Q-DEB from 308, Q-OCI from 371, Q-RPM from 211, Q-APK from 84, Q-CONAN from 81, Q-CONDA from 78, Q-CRAN from 124,
+  Q-HF from 188, Q-API from 628, Q-AUTHZ from 475, ADR from 920, migrations from 00353 (the next to land takes it). What the
+  security fixes left unused below those stands in [security-fixes-plan.md](plans/security-fixes-plan.md#in-work), what the
+  pictures' plan holds in [icon-plan.md](plans/icon-plan.md). Unused from before: Q-ARCH-1520, 1521, 1525, 1527, 1538, 1540,
+  1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712, H-4713,
+  H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748, H-4752, Q-OCI-363, Q-DEB-304,
+  Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -245,10 +245,10 @@ Then, in order:
    on 2026-12-23: "Mir fällt gerade auf, das wir aktuell nur für User einen Foto-Upload haben. Das soll in Zukunft aber auch für
    Projekte und Repositories möglich sein … Diese Freiheit das noch nach dem Upload im Browser zu tun finde ich super
    hilfreich."): one dialog to choose, move and zoom a picture for a user, a project and a repository, and the cut can be
-   changed later. Three packages. ICON-1 (the server) and ICON-2 (the dialog and the user's avatar) landed on 2026-12-23 on his
-   word "Bild groß mit Format-Abzeichen, ICON-1 und ICON-2 freigeben". ICON-3 (projects and repositories in the UI) is in work
-   since then: a repository's own picture stands large in the lists, the format as a small badge at its corner; its preview goes
-   to him.
+   changed later. Three packages. ICON-1 (the server) and ICON-2 (the dialog and the user's avatar) landed on 2026-12-24 on his
+   word "Bild groß mit Format-Abzeichen, ICON-1 und ICON-2 freigeben". ICON-3 (projects and repositories in the UI) is built
+   since 2026-12-24 and waits for his word on its preview (section 4): a repository's own picture stands large in the lists, the
+   format as a small badge at its corner.
 
 **The session before.** The session that started on 2026-12-17 at 23:20 ended on 2026-12-20 at about 17:30, on the owner's word ("Wir
 wollen diese Session jetzt gleich schließen"), with chain 54 landed (the themes Cold and Warm; v0.371.0). In this order:
@@ -2666,6 +2666,10 @@ Open since 2026-12-23:
   and signs nothing afterwards; his values name none, and one made in the UI stands in the database, which only he reads.
 - **The preview of one label** (SRF-EROFS-2, built on 2026-12-23): a scan that fails because a layer's bytes differ from what
   the image names says "A layer's bytes are not the ones the image names"; it lands on his word.
+- **The preview of ICON-3** (built on 2026-12-24; the page "Vorschau Icons für Projekte und Repositories"): projects and
+  repositories have icons of their own, set in their settings and shown wherever they are listed; it lands on his word. Two
+  things to look at: among the search's suggestions a repository shows only its format's icon and a project its own; the heading
+  "Icon" is large in a repository's settings and small in a project's.
 - **Whether a dated pin waits that `make versions-check` ties to an undated image** (asked on 2026-12-23; `SYFT_VERSION` with
   `SYFT_IMAGE`, the cert-manager and HAProxy Ingress charts with their images): today such a pull request fails that check for
   about a week, until the dated half follows ([releasing.md](../developer/releasing.md#renovate)).

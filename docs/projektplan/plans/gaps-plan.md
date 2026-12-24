@@ -183,7 +183,7 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-52](#gap-52--one-clock-stamps) | ONE-CLOCK-STAMPS | H-4119, H-4218 | 2.5 | — | — |
 | [GAP-53](#gap-53--kept-filtered-rendering) | KEPT-FILTERED-RENDERING | H-4044, H-4113, H-4130 | 3 | — | — |
 | [GAP-54](#gap-54--kept-rendering-cran-gems) | KEPT-RENDERING-CRAN-GEMS | H-4537, H-4238 | 3 | GAP-53, and CRAN's last package landed | — |
-| [GAP-55](#gap-55--memory-guard-reads) | MEMORY-GUARD-READS | H-4035, H-4017, H-4137, H-4500 | 3 | CRAN's last package landed (main's `306fe391d` still changes `archive.rds`'s bounds) | GAP-56 |
+| [GAP-55](#gap-55--memory-guard-reads) | MEMORY-GUARD-READS | H-4035, H-4017, H-4137 | 3 | CRAN's last package landed (main's `306fe391d` still changes `archive.rds`'s bounds) | GAP-56 |
 | [GAP-56](#gap-56--rpm-long-work) | RPM-LONG-WORK | H-4012, H-4182 | 2 | — | GAP-31, GAP-55, GAP-76 |
 | [GAP-57](#gap-57--bastion-pairs-and-shapes) | BASTION-PAIRS-AND-SHAPES | H-4016, H-4456 | 2 | HEX-6 landed (the shape's user) | GAP-43 |
 | [GAP-58](#gap-58--conan-revisions) | CONAN-REVISIONS | H-4343, H-4344, H-4395 | 2.5 | — | — |
@@ -887,12 +887,12 @@ CRAN and RubyGems serve the kept filtered rendering with its ETag.
 
 #### GAP-55 · MEMORY-GUARD-READS
 
-Large reads of apk, RPM and CRAN are charged to the memory guard.
+Large reads of apk and RPM are charged to the memory guard.
 
-- **Closes:** [H-4035](../../spec/formats/alpine.md#h-4035--the-connection-test-reads-an-upstreams-index-outside-the-memory-guard), [H-4017](../../spec/formats/rpm.md#h-4017--a-build-holds-one-roots-metadata-in-memory), [H-4137](../../spec/formats/rpm.md#h-4137--a-virtuals-build-holds-a-members-file-and-the-merged-files-in-memory), [H-4500](../../spec/formats/cran.md#h-4500--a-read-of-an-upstreams-archiverds-holds-the-whole-value-in-memory).
-- **Change:** The connection test's index read (apk) and the RPM build's and virtual build's frames are charged to `internal/workmem`, and so are the decode of an uploaded v3 package and the copies a virtual's merge makes of its entries (apk, reported by SRF-APKIDX-1's builder on 2026-12-23). CRAN's `archive.rds` is read by a streaming reader that keeps names and times, charged too.
-- **Files:** `internal/formats/apk/remote_probe.go`, `internal/formats/rpm/build`, `internal/formats/cran/rds`, `archive.go`; spec `formats/alpine.md`, `formats/rpm.md`, `formats/cran.md`.
-- **Tests:** unit: each charge with a tiny guard refuses (0.3 s); the CRAN reader over a fixture of CRAN's shape (a few KB, 0.2 s); the 38 MB file is a measurement once, not a test.
+- **Closes:** [H-4035](../../spec/formats/alpine.md#h-4035--the-connection-test-reads-an-upstreams-index-outside-the-memory-guard), [H-4017](../../spec/formats/rpm.md#h-4017--a-build-holds-one-roots-metadata-in-memory), [H-4137](../../spec/formats/rpm.md#h-4137--a-virtuals-build-holds-a-members-file-and-the-merged-files-in-memory).
+- **Change:** The connection test's index read (apk) and the RPM build's and virtual build's frames are charged to `internal/workmem`, and so are the decode of an uploaded v3 package and the copies a virtual's merge makes of its entries (apk, reported by SRF-APKIDX-1's builder on 2026-12-23).
+- **Files:** `internal/formats/apk/remote_probe.go`, `internal/formats/rpm/build`; spec `formats/alpine.md`, `formats/rpm.md`.
+- **Tests:** unit: each charge with a tiny guard refuses (0.3 s).
 - **What CI gains:** `make test` +0.5 s.
 - **Builder-days [I]:** 3. **Depends on:** CRAN's last package landed (main's `306fe391d` still changes `archive.rds`'s bounds). **Not at once with:** GAP-56.
 - **From:** G6 · P-MEMGUARD.
