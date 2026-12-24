@@ -306,9 +306,10 @@ func Text(b []byte, cut bool) string {
 
 // FromTarGz reads what the module at root documents in a gzip-compressed tar archive, through the bounded reader with l: every entry
 // passes the reader, and the READMEs' first bytes are kept. A refusal of the reader or a bound crossed is the reader's error
-// (untrusted.IsRefused, untrusted.IsTooLarge); the failure of the source is its own.
+// (untrusted.IsRefused, untrusted.IsTooLarge); the failure of the source is its own. The archive may be one a remote stored as its upstream
+// served it: the PAX global header of `git archive` is passed over (Q-TF-65), and a link inside the archive is read as nothing (Q-TF-122).
 func FromTarGz(ctx context.Context, r io.Reader, l untrusted.Limits, root string) (Module, error) {
-	t := untrusted.NewTarGz(ctx, r, l)
+	t := untrusted.NewTarGz(ctx, r, l, untrusted.GlobalHeaders(), untrusted.ContainedSymlinks())
 	c := NewCollector(root)
 	for {
 		e, err := t.Next()

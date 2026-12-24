@@ -19,6 +19,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/terraform/moduledoc"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/panics"
 )
@@ -31,19 +32,22 @@ import (
 //	pack:     PACK, version 2 or 3, n objects (commit, tree, blob, tag, offset delta, reference delta), SHA-1 of the pack
 //	archive:  the commit's tree, each directory and regular file with mode 0755 or 0644 and the Unix epoch as its time
 //
-// A symbolic link and a submodule (gitlink) refuse the archive: Quader's archives hold neither (R-TF-004), and the clients' clone would
-// carry the link and fetch the submodule, so the tree would not be the one they install.
+// A symbolic link is a blob of its target, and what it names stands in its place in the archive (module_links.go, Q-TF-121). A submodule
+// (gitlink) refuses the archive: the clients' clone would fetch it, so the tree would not be the one they install.
 
-// gitBounds are the bounds of one pack: its objects, the inflated bytes of all of them (held in memory) and the chain of deltas.
+// gitBounds are the bounds of one pack: its objects, the inflated bytes of all of them (held in memory) and the chain of deltas; and of
+// the archive written of it: its entries and the bytes of its files, which a tree may name many times over.
 type gitBounds struct {
 	Objects    int
 	Bytes      int64
 	DeltaDepth int
 	Entries    int
+	Expanded   int64
 }
 
-// defaultGitBounds: the in-memory bound of a reader of untrusted input (R-ARCH-028's 64 MiB), the entries of a module archive.
-var defaultGitBounds = gitBounds{Objects: 200_000, Bytes: 64 << 20, DeltaDepth: 64, Entries: 10_000}
+// defaultGitBounds: the in-memory bound of a reader of untrusted input (R-ARCH-028's 64 MiB), the entries and expanded bytes of a module
+// archive.
+var defaultGitBounds = gitBounds{Objects: 200_000, Bytes: 64 << 20, DeltaDepth: 64, Entries: moduledoc.Limits.Entries, Expanded: moduledoc.Limits.StreamBytes}
 
 // The object types of a pack.
 const (
@@ -382,36 +386,66 @@ func commitTree(objs map[string]*gitObject, oid string) (string, error) {
 }
 
 // treeArchive writes the tree of the commit oid as a gzip-compressed tar archive: directories first in Git's order, every file with its
-// mode, no link and no submodule.
-func treeArchive(ctx context.Context, objs map[string]*gitObject, oid string, w io.Writer, b gitBounds) error {
-	tree, err := commitTree(objs, oid)
+// mode, what a link names in the link's place, no submodule. The tree is read whole and held to the bounds before a byte is written. It
+// answers the links it left out.
+func treeArchive(ctx context.Context, objs map[string]*gitObject, oid string, w io.Writer, b gitBounds) (leftOut, error) {
+	root, err := commitTree(objs, oid)
 	if err != nil {
-		return err
+		return leftOut{}, err
+	}
+	g := &gitTree{objs: objs, b: b, tree: newLinkTree(b.Entries, b.Expanded), blobs: map[string][]byte{}}
+	if err := g.read(ctx, root, "", 0); err != nil {
+		return leftOut{}, err
+	}
+	copies, left, err := g.tree.resolve(ctx)
+	if err != nil {
+		return leftOut{}, gitTreeRefused(err)
 	}
 	zw := gzip.NewWriter(w)
 	tw := tar.NewWriter(zw)
-	entries := 0
-	if err := writeTree(ctx, objs, tree, "", tw, &entries, b, 0); err != nil {
-		return err
+	written := 0
+	for _, name := range g.order {
+		if err := ctx.Err(); err != nil {
+			return leftOut{}, err
+		}
+		entries := copies[name]
+		if n, ok := g.tree.nodes[name]; ok {
+			entries = []linkCopy{{name: name, from: name, node: n}}
+		}
+		for _, e := range entries {
+			if err := writeEntry(tw, e.name, e.node, g.blobs[e.from]); err != nil {
+				return leftOut{}, err
+			}
+			written++
+		}
 	}
-	if entries == 0 {
-		return &gitError{detail: "The commit's tree is empty: it holds no module."}
+	if written == 0 {
+		return leftOut{}, &gitError{detail: "The commit's tree is empty: it holds no module."}
 	}
 	if err := tw.Close(); err != nil {
-		return err
+		return leftOut{}, err
 	}
-	return zw.Close()
+	return left, zw.Close()
 }
 
-// writeTree writes one tree's entries below prefix.
-func writeTree(ctx context.Context, objs map[string]*gitObject, id, prefix string, tw *tar.Writer, entries *int, b gitBounds, depth int) error {
+// gitTree is a commit's tree as it is read from its objects: the names in Git's order, and each file's blob.
+type gitTree struct {
+	objs  map[string]*gitObject
+	b     gitBounds
+	tree  *linkTree
+	order []string
+	blobs map[string][]byte
+}
+
+// read reads the entries of the tree object id below prefix.
+func (g *gitTree) read(ctx context.Context, id, prefix string, depth int) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if depth > 64 {
 		return gitTooLarge("a tree deeper than 64 directories")
 	}
-	t, ok := objs[id]
+	t, ok := g.objs[id]
 	if !ok || t.typ != objTree {
 		return gitBroken("a pack that holds every tree of the commit")
 	}
@@ -429,41 +463,54 @@ func writeTree(ctx context.Context, objs map[string]*gitObject, id, prefix strin
 		if entry == "" || entry == "." || entry == ".." || strings.EqualFold(entry, ".git") || strings.ContainsAny(entry, "/\\\x00") || hasControl(entry) {
 			return &gitError{detail: "The commit's tree has an entry named " + quote(path) + ", which no archive of Quader holds."}
 		}
-		if *entries++; *entries > b.Entries {
-			return gitTooLarge("more than " + strconv.Itoa(b.Entries) + " entries")
+		if len(g.order) == g.b.Entries {
+			return gitTooLarge("more than " + strconv.Itoa(g.b.Entries) + " entries")
 		}
-		switch mode {
-		case "40000", "040000":
-			if err := tw.WriteHeader(&tar.Header{Name: path + "/", Typeflag: tar.TypeDir, Mode: 0o755, ModTime: repackedModTime, Format: tar.FormatPAX}); err != nil {
+		g.order = append(g.order, path)
+		if err := g.entry(path, mode, child); err != nil {
+			return err
+		}
+		if mode == "40000" || mode == "040000" {
+			if err := g.read(ctx, child, path+"/", depth+1); err != nil {
 				return err
 			}
-			if err := writeTree(ctx, objs, child, path+"/", tw, entries, b, depth+1); err != nil {
-				return err
-			}
-		case "100644", "100755", "100664":
-			o, ok := objs[child]
-			if !ok || o.typ != objBlob {
-				return gitBroken("a pack that holds every file of the commit")
-			}
-			perm := int64(0o644)
-			if mode == "100755" {
-				perm = 0o755
-			}
-			if err := tw.WriteHeader(&tar.Header{Name: path, Typeflag: tar.TypeReg, Mode: perm, Size: int64(len(o.data)), ModTime: repackedModTime, Format: tar.FormatPAX}); err != nil {
-				return err
-			}
-			if _, err := tw.Write(o.data); err != nil {
-				return err
-			}
-		case "120000":
-			return &gitError{detail: "The commit's tree has the symbolic link " + quote(path) + ": an archive of Quader holds no link."}
-		case "160000":
-			return &gitError{detail: "The commit's tree has the submodule " + quote(path) + ", which the clients' clone fetches and Quader does not."}
-		default:
-			return gitBroken("a tree entry of a known mode")
 		}
 	}
 	return nil
+}
+
+// entry records one entry of a tree by its mode.
+func (g *gitTree) entry(path, mode, id string) error {
+	n := treeNode{mode: 0o644}
+	switch mode {
+	case "40000", "040000":
+		return gitTreeRefused(g.tree.add(path, treeNode{dir: true, mode: 0o755}))
+	case "160000":
+		return &gitError{detail: "The commit's tree has the submodule " + quote(path) + ", which the clients' clone fetches and Quader does not."}
+	case "100644", "100664", "120000":
+	case "100755":
+		n.mode = 0o755
+	default:
+		return gitBroken("a tree entry of a known mode")
+	}
+	o, ok := g.objs[id]
+	if !ok || o.typ != objBlob {
+		return gitBroken("a pack that holds every file of the commit")
+	}
+	if mode == "120000" {
+		return gitTreeRefused(g.tree.addLink(path, string(o.data)))
+	}
+	n.size, g.blobs[path] = int64(len(o.data)), o.data
+	return gitTreeRefused(g.tree.add(path, n))
+}
+
+// gitTreeRefused is a refusal or a bound of the tree's links and files in the form of the Git answer's other refusals.
+func gitTreeRefused(err error) error {
+	var e *errs.Error
+	if asErr(err, &e) {
+		return &gitError{detail: e.Detail}
+	}
+	return err
 }
 
 // gitFailure is the 502 of a Git answer Quader cannot use, naming the rule; every other error stays what it is.
@@ -499,7 +546,10 @@ func acceptGitPack(p formats.Path, req *http.Request, resp *http.Response) error
 	pr, pw := io.Pipe()
 	var err error
 	panics.Go(log, "the archive of a Git commit of a Terraform remote", func() {
-		err = gitArchive(context.Background(), body, pw, want, defaultGitBounds)
+		var left leftOut
+		if left, err = gitArchive(context.Background(), body, pw, want, defaultGitBounds); err == nil {
+			logLeftOut(log, p, left)
+		}
 	}, func(panicked error) {
 		_ = body.Close()
 		switch {
@@ -520,14 +570,14 @@ func acceptGitPack(p formats.Path, req *http.Request, resp *http.Response) error
 }
 
 // gitArchive reads a fetch answer and writes the archive of the commit want's tree.
-func gitArchive(ctx context.Context, r io.Reader, w io.Writer, want string, b gitBounds) error {
+func gitArchive(ctx context.Context, r io.Reader, w io.Writer, want string, b gitBounds) (leftOut, error) {
 	pack, err := packOf(r)
 	if err != nil {
-		return err
+		return leftOut{}, err
 	}
 	objs, err := readPack(ctx, pack, b)
 	if err != nil {
-		return err
+		return leftOut{}, err
 	}
 	return treeArchive(ctx, objs, want, w, b)
 }

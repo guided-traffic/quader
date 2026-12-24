@@ -21160,11 +21160,14 @@ for parsing.
 ### H-4988 · A link whose target passes through another link is admitted
 
 Component: the tar readers that admit a symbolic link (R-ARCH-028, `ContainedSymlinks`), but Ansible's. Subject: PyPI source
-distributions, pub, Conda, Hex and Conan packages and Helm charts. npm and Ansible refuse such a link; Cargo and CRAN refuse links.
+distributions, pub, Conda, Hex and Conan packages, Helm charts, and a Terraform module's archive a remote stores as its upstream served it
+([Q-TF-122](formats/terraform.md#q-tf-122--an-archive-stored-as-served-may-hold-contained-links-an-upload-holds-none)).
+npm and Ansible refuse such a link; Cargo and CRAN refuse links.
 
 Live today on every upload and every fill of these. Quader resolves a link's target against the link's own folder and does not follow the
 other links of the archive. A target that passes through one may point out of the package once a client has made both links. Nothing is
-written through them ([Q-ARCH-1597](#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)).
+written through them ([Q-ARCH-1597](#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)). Terraform's
+clients create no link when they unpack a module's archive; a person who unpacks it by hand does.
 
 What makes it real: a publisher who may deploy the package, or an upstream, crafts such an archive, and a later step reads the link on the
 machine that unpacked it.

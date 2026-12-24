@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -153,7 +154,7 @@ func TestR_TF_017_ARemotesModules(t *testing.T) {
 
 // archiveAndGit: the download answer of a module at an HTTPS archive and of one in a Git repository at a tag names Quader's archive; the
 // archive is fetched once (the HTTPS archive by one GET, the Git tag by ls-refs and one fetch of its commit), holds the module's tree at
-// its root, and after the upstream forgot the version it is still served from the store, with the same bytes, as is the download answer
+// its root, the Git repository's link as the file it names (Q-TF-121), and after the upstream forgot the version it is still served from the store, with the same bytes, as is the download answer
 // (R-TF-017, the owner's rule of 2026-12-15, Q-TF-100, Q-TF-102).
 func archiveAndGit(t *testing.T, e *modEnv, repo string) {
 	e = e.at(t)
@@ -167,6 +168,9 @@ func archiveAndGit(t *testing.T, e *modEnv, repo string) {
 		first := e.get(repo, archive)
 		if names := gzipTarNames(first.Body); first.Status != http.StatusOK || !slices.Contains(names, "main.tf") || !slices.Contains(names, "README.md") {
 			t.Fatalf("%s: archive %d %v %.200s", tc.module, first.Status, names, first.Body)
+		}
+		if got, want := gzipTarFile(first.Body, "docs/README.md"), gzipTarFile(first.Body, "README.md"); tc.module == terraformstub.GitModule && (want == "" || got != want) {
+			t.Errorf("%s: the linked file of the commit: %q, want its target's %q", tc.module, got, want)
 		}
 		if err := e.stub.DropModuleVersion(tc.module, tc.version); err != nil {
 			t.Fatal(err)
@@ -287,6 +291,10 @@ func subdirectory(t *testing.T, e *modEnv, repo string) {
 	if names := gzipTarNames(a.Body); a.Status != http.StatusOK || !slices.Contains(names, "modules/subnet/main.tf") || !slices.Contains(names, "modules/shared/main.tf") {
 		t.Fatalf("archive: %d %v", a.Status, names)
 	}
+	// modules/subnet/variables.tf is a link into ../shared in the repository; the archive holds the file it names (Q-TF-121).
+	if got, want := gzipTarFile(a.Body, "modules/subnet/variables.tf"), gzipTarFile(a.Body, "modules/shared/variables.tf"); want == "" || got != want {
+		t.Errorf("the linked file of the archive: %q, want its target's %q", got, want)
+	}
 	if n := e.stub.Counts().OfKind(terraformstub.KindCodeload, http.MethodGet); n != 1 {
 		t.Errorf("the codeload route was asked %d times, want once", n)
 	}
@@ -341,6 +349,25 @@ func gzipTarNames(b []byte) []string {
 			return names
 		}
 		names = append(names, h.Name)
+	}
+}
+
+// gzipTarFile is the content of the regular file name of a gzip-compressed tar archive, "" when it holds none.
+func gzipTarFile(b []byte, name string) string {
+	gz, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		return ""
+	}
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err != nil {
+			return ""
+		}
+		if h.Name == name && h.Typeflag == tar.TypeReg {
+			body, _ := io.ReadAll(tr)
+			return string(body)
+		}
 	}
 }
 

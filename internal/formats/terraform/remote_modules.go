@@ -572,7 +572,8 @@ type remoteModuleArchive struct {
 }
 
 // inspectRemoteModule checks a stored archive of a remote's module as an uploaded one is checked (R-TF-004: every entry a regular file
-// or a directory with a relative name inside the archive, the format's bounds), of the type its path names. The archive is the whole tree
+// or a directory with a relative name inside the archive, the format's bounds; a tar archive may also hold links that stay inside it,
+// Q-TF-122), of the type its path names. The archive is the whole tree
 // the location names (GitHub's without its top directory, an HTTPS archive as served, a Git commit's tree), so no configuration file is
 // required at its root: the module's root is the subdirectory of the version's download answer, the archive's root without one. What the
 // module documents is read at that root (R-TF-022, Q-TF-89), and the root is recorded on the archive (rows.PropertySubdirectory,
@@ -637,8 +638,9 @@ func readRemoteArchive(ctx context.Context, sp formats.Spooled, l formats.Limits
 		}
 		// An archive `git archive` wrote (a forge's archive of a tag) starts with a PAX global header that names the commit; go-getter
 		// passes it over when it unpacks (decompress_tar.go of v1.8.10), so it is no entry of the module here either (Q-TF-65).
-		// Any other global header is refused (Q-ARCH-1599).
-		if _, err := tarNames(ctx, io.MultiReader(bytes.NewReader(head), rd), l, doc, untrusted.GlobalHeaders()); err != nil {
+		// Any other global header is refused (Q-ARCH-1599). An archive stored as its upstream served it may hold links that stay inside
+		// it: the client gets the bytes it gets from the upstream (Q-TF-122). One Quader wrote holds none (module_links.go).
+		if _, err := tarNames(ctx, io.MultiReader(bytes.NewReader(head), rd), l, doc, untrusted.GlobalHeaders(), untrusted.ContainedSymlinks()); err != nil {
 			return err
 		}
 		if doc != nil {

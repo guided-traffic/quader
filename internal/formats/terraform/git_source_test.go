@@ -104,7 +104,7 @@ func TestR_TF_017_AGitRefIsResolvedAndItsCommitStoredAsAnArchive(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := gitArchive(t.Context(), post(t, srv.URL, fetchRequest(commit)), &out, commit, defaultGitBounds); err != nil {
+	if _, err := gitArchive(t.Context(), post(t, srv.URL, fetchRequest(commit)), &out, commit, defaultGitBounds); err != nil {
 		t.Fatalf("the archive of the commit: %v", err)
 	}
 	names, files := tarListing(t, out.Bytes())
@@ -132,7 +132,7 @@ func TestR_TF_017_AGitRefIsResolvedAndItsCommitStoredAsAnArchive(t *testing.T) {
 
 	// A commit the server does not have is its ERR, which becomes the archive's 502.
 	other := strings.Repeat("ab", 20)
-	err = gitArchive(t.Context(), post(t, srv.URL, fetchRequest(other)), io.Discard, other, defaultGitBounds)
+	_, err = gitArchive(t.Context(), post(t, srv.URL, fetchRequest(other)), io.Discard, other, defaultGitBounds)
 	if e := refusedGit(path, err); errs.KindOf(e) != errs.UpstreamFailed || !strings.Contains(e.Error(), "not our ref") {
 		t.Errorf("a commit the server lacks: %v, want 502 with the server's word", e)
 	}
@@ -187,7 +187,7 @@ func delta(n int, extra string) []byte {
 
 // TestR_TF_017_APacksDeltasAndBoundsAreRead: an offset delta and a reference delta are applied to their bases and named by the id of
 // their result, also a reference delta that comes before its base; a pack whose trailer is not its SHA-1, a delta that copies past its
-// base, more objects or bytes than the bounds, a symbolic link, a submodule, an entry named .git, a commit the pack lacks and the server's
+// base, more objects or bytes than the bounds, a submodule, an entry named .git, a commit the pack lacks and the server's
 // message on band 3 are refused, each naming its rule (R-TF-017, Q-TF-102). Unit; microseconds, bytes.
 func TestR_TF_017_APacksDeltasAndBoundsAreRead(t *testing.T) {
 	ctx := context.Background()
@@ -232,7 +232,6 @@ func TestR_TF_017_APacksDeltasAndBoundsAreRead(t *testing.T) {
 	for _, tc := range []struct {
 		name, mode, entry, rule string
 	}{
-		{"a symbolic link", "120000", "link", "symbolic link"},
 		{"a submodule", "160000", "vendor", "submodule"},
 		{"an entry named .git", "100644", ".git", "named"},
 	} {
@@ -244,10 +243,10 @@ func TestR_TF_017_APacksDeltasAndBoundsAreRead(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := treeArchive(ctx, objs, commit.ID(), io.Discard, defaultGitBounds); err == nil || !strings.Contains(err.Error(), tc.rule) {
+		if _, err := treeArchive(ctx, objs, commit.ID(), io.Discard, defaultGitBounds); err == nil || !strings.Contains(err.Error(), tc.rule) {
 			t.Errorf("%s: %v, want the rule %q", tc.name, err, tc.rule)
 		}
-		if err := treeArchive(ctx, objs, strings.Repeat("0", 40), io.Discard, defaultGitBounds); err == nil || !strings.Contains(err.Error(), "asked for") {
+		if _, err := treeArchive(ctx, objs, strings.Repeat("0", 40), io.Discard, defaultGitBounds); err == nil || !strings.Contains(err.Error(), "asked for") {
 			t.Errorf("a commit the pack lacks: %v", err)
 		}
 	}

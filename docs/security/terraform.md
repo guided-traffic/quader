@@ -57,7 +57,10 @@ and hard links, devices, sparse files, a tar entry with two extension headers of
 readers read differently and a name used twice; the format refuses absolute names, `..` segments, drive letters, backslashes, NUL and
 control characters, and empty or `.` segments, as go-getter would unpack the names. The bounds are the format's `untrusted.Limits`:
 10,000 entries, a compression ratio of 100 per entry, 1 GiB expanded for the whole archive, and the read ends after 30 seconds
-(R-ARCH-028). At least one `*.tf`, `*.tf.json`, `*.tofu` or `*.tofu.json` lies at the root. A refusal is `422` `terraform_invalid_archive`
+(R-ARCH-028). A link is refused because the clients create none when they unpack an archive: the file would arrive empty, in a version
+that cannot be replaced. The answer says how to pack the module instead
+([Q-TF-122](../spec/formats/terraform.md#q-tf-122--an-archive-stored-as-served-may-hold-contained-links-an-upload-holds-none)).
+At least one `*.tf`, `*.tf.json`, `*.tofu` or `*.tofu.json` lies at the root. A refusal is `422` `terraform_invalid_archive`
 naming the rule, a bound crossed is `413`; nothing is stored. Only the bounded reader of the next section parses HCL.
 
 **The identity is the path's.** Namespace, name, target system and version come from the upload's path and are checked against the
@@ -409,20 +412,34 @@ grammar; an archive without it takes the stored download answer, never a guess
 **The Git fetch.** Quader speaks only `ls-refs` and one `fetch` of Git's smart HTTP, protocol version 2, with a client of its own
 ([git_source.go](../../internal/formats/terraform/git_source.go), [git_pack.go](../../internal/formats/terraform/git_pack.go),
 [Q-TF-102](../spec/formats/terraform.md#q-tf-102--quader-fetches-a-git-location-over-smart-http-with-a-client-of-its-own)): no `git`,
-no hooks, no configuration of the repository, no submodule (refused, as is a symbolic link and a `.git` entry). The pack is untrusted
+no hooks, no configuration of the repository, no submodule (refused, as is a `.git` entry). The pack is untrusted
 input: at most 64 MiB, 200,000 objects and a delta depth of 64, its trailer checked, nothing after it; each object's id is computed
 from its bytes and the tree is read only from the wanted commit down, so an object the pack carries that the commit does not name is
-never written. The ref is resolved once and the commit kept ([Q-TF-103](../spec/formats/terraform.md#q-tf-103--a-git-ref-is-stored-as-the-commit-it-named-at-the-first-fetch)).
+never written, and the files written count against 1 GiB, one blob under many names each time. The ref is resolved once and
+the commit kept ([Q-TF-103](../spec/formats/terraform.md#q-tf-103--a-git-ref-is-stored-as-the-commit-it-named-at-the-first-fetch)).
 
 **The fetched archive.** It is untrusted input like an upload. GitHub's is rewritten
-([module_repack.go](../../internal/formats/terraform/module_repack.go), Q-TF-61): the shared tar reader refuses links, devices and names
-outside the archive and passes over only the PAX global header of `git archive`, first and with the comment alone (Q-ARCH-1599), the format's bounds (entries, expanded bytes,
+([module_repack.go](../../internal/formats/terraform/module_repack.go), Q-TF-61): the shared tar reader refuses hard links, devices and
+names outside the archive and passes over only the PAX global header of `git archive`, first and with the comment alone
+(Q-ARCH-1599), the format's bounds (entries, expanded bytes,
 compression ratio, time) apply to the stream, every entry must lie in one top directory, the form GitHub serves, and the stored archive
-holds each entry one level higher with its permission bits and no other header field of the upstream's. An HTTPS archive is stored as
-served and read by the same bounded readers, a `zip` by the zip reader, before it is committed. The engine answers the client only once
+holds each entry one level higher with its permission bits and no other header field of the upstream's. A Mercurial archive is rewritten
+the same way. An archive of an HTTPS address, of S3 or of GCS is stored as served and read by the same bounded readers, a `zip` by the
+zip reader, before it is committed. The engine answers the client only once
 the archive is stored and inspected. A refusal is `502 upstream_failed` naming the rule; nothing is stored, and a replica does not fetch
 the same refused bytes at every request ([remote-repositories.md](remote-repositories.md#what-is-stored-and-what-it-must-pass-first)). Only a `checksum=sha256:` binds a fetch (H-2965); a remote with `checksumPolicy: require` refuses every other module archive
 (Q-TF-63).
+
+**Symbolic links of a repository.** No archive Quader writes holds one: in GitHub's and Mercurial's rewrite and in a Git commit's archive a
+link is stored as a copy of the file or the folder it names ([module_links.go](../../internal/formats/terraform/module_links.go),
+[Q-TF-121](../spec/formats/terraform.md#q-tf-121--a-link-of-a-modules-repository-is-stored-as-a-copy-of-what-it-names)). Targets are
+looked up among the entries of the archive, never on a file system. An absolute target, one that leaves the repository's root and a folder
+that holds its own link are refused, and a link that names nothing in the archive is left out, or refused at the name of a configuration
+file (H-5023). A target is followed over at most 40 links. The copies count against the 10,000 entries and 1 GiB before the first one is
+written, so links that double a folder again and again end at the bound. In memory are at most 64 MiB of the upstream's compressed bytes
+and 64 MiB of content to copy, each file's once. An archive stored as served keeps relative links that stay inside
+it (Q-TF-122, [H-4988](../spec/architecture.md#h-4988--a-link-whose-target-passes-through-another-link-is-admitted)): Quader follows none
+and shows none, an entry below one is refused, and a link in a zip is refused.
 
 **What a reader gets.** The download answer, the version list and the archive are each a `read` on the module's path, decided as every
 read; the archive's URL carries the token's grant as a local repository's does. A remote's delivery rules (its include and exclude
@@ -603,6 +620,14 @@ Live with R-TF-017 (LO-110). Quader checks every object of a Git fetch against i
 upstream that holds a chosen-prefix collision pair of a blob can serve the other blob under the same commit to Quader than it serves to
 `git`. Real only for a repository whose author or host made such a pair on purpose; a repository of SHA-256 objects is refused, not
 read.
+
+### H-5023 · A stored GitHub archive is not the repository's clone in two points
+
+Live with R-TF-017. The archive GitHub serves of a repository holds no file of a Git submodule, and a link whose target the archive does
+not hold is left out of what Quader stores (Q-TF-121); in the modules read on 2026-12-24 every such link but one led into a submodule. A
+client that clones the repository directly has both. Quader refuses the module only when the missing link has the name of a configuration
+file; a configuration that needs another file of a submodule, or a submodule as a module source, fails at the client, which names the
+path. The number of links left out and the first of them are in Quader's log, not on the version's page.
 
 ### H-3738 · A remote's source keys read whatever its upstream names on their hosts
 

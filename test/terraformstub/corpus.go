@@ -227,30 +227,54 @@ func providerZip(typ, version string, p Platform) ([]byte, error) {
 }
 
 // SubnetDir is the subdirectory of the repository acme/terraform-aws-platform that is the module acme/subnet/aws: a monorepo whose
-// modules/subnet uses its sibling modules/shared by "../shared", as a module of a subdirectory may.
+// modules/subnet uses its sibling modules/shared by "../shared" and links a file of it, as a module of a subdirectory may.
 const SubnetDir = "modules/subnet"
 
-// archiveEntry is an entry of a module's archive below its top directory: a directory when its name ends in "/".
-type archiveEntry struct{ name, body string }
+// archiveEntry is an entry of a module's archive below its top directory: a directory when its name ends in "/", a symbolic link to link
+// when it has one.
+type archiveEntry struct{ name, body, link string }
+
+// header is the entry's tar header.
+func (e archiveEntry) header() *tar.Header {
+	h := &tar.Header{Name: e.name, Mode: 0o644, ModTime: zipTime, Size: int64(len(e.body)), Typeflag: tar.TypeReg, Format: tar.FormatPAX}
+	switch {
+	case e.link != "":
+		h.Typeflag, h.Linkname, h.Mode = tar.TypeSymlink, e.link, 0o777
+	case strings.HasSuffix(e.name, "/"):
+		h.Typeflag, h.Mode = tar.TypeDir, 0o755
+	}
+	return h
+}
+
+// SubnetVariable is the variable of acme/subnet/aws that its caller may set: it is declared in a file of modules/shared, and the module
+// has that file as a symbolic link, as repositories share files between their modules (R-TF-017, Q-TF-121).
+const SubnetVariable = "zone"
 
 // moduleEntries are the entries of a module version's tree. A module at the repository's root has main.tf and README.md, the README a
-// module's repository carries at its root, which Quader shows on the version's page (formats/terraform.md R-TF-022). A module of a
-// subdirectory lies there with its own README and a sibling it sources, and the repository's README at the root.
+// module's repository carries at its root, which Quader shows on the version's page (formats/terraform.md R-TF-022); in a Git repository
+// docs/README.md is a link to it. A module of a subdirectory lies there with its own README, a sibling it sources and a link to a file of
+// that sibling, and the repository's README at the root.
 func moduleEntries(m *moduleDef, version string) []archiveEntry {
 	body := fmt.Sprintf("# %s %s, a fixture of the Terraform test upstream.\noutput \"version\" {\n  value = %q\n}\n", m.path(), version, version)
 	readme := fmt.Sprintf("# %s\n\nRelease %s of a fixture of the Terraform test upstream.\n", m.path(), version)
 	if m.dir == "" {
-		return []archiveEntry{{"main.tf", body}, {"README.md", readme}}
+		entries := []archiveEntry{{name: "main.tf", body: body}, {name: "README.md", body: readme}}
+		if m.source == sourceGit {
+			entries = append(entries, archiveEntry{name: "docs/README.md", link: "../README.md"})
+		}
+		return entries
 	}
 	parent, _, _ := strings.Cut(m.dir, "/")
 	return []archiveEntry{
-		{"README.md", "# " + m.owner + "/" + m.repo + "\n\nThe repository of a fixture of the Terraform test upstream; its modules lie below " + parent + "/.\n"},
-		{parent + "/", ""},
-		{m.dir + "/", ""},
-		{m.dir + "/main.tf", body + "module \"shared\" {\n  source = \"../shared\"\n}\n"},
-		{m.dir + "/README.md", readme},
-		{parent + "/shared/", ""},
-		{parent + "/shared/main.tf", "# The sibling of " + m.dir + " in a fixture of the Terraform test upstream.\n"},
+		{name: "README.md", body: "# " + m.owner + "/" + m.repo + "\n\nThe repository of a fixture of the Terraform test upstream; its modules lie below " + parent + "/.\n"},
+		{name: parent + "/"},
+		{name: m.dir + "/"},
+		{name: m.dir + "/main.tf", body: body + "module \"shared\" {\n  source = \"../shared\"\n}\n"},
+		{name: m.dir + "/README.md", body: readme},
+		{name: m.dir + "/variables.tf", link: "../shared/variables.tf"},
+		{name: parent + "/shared/"},
+		{name: parent + "/shared/main.tf", body: "# The sibling of " + m.dir + " in a fixture of the Terraform test upstream.\n"},
+		{name: parent + "/shared/variables.tf", body: "variable \"" + SubnetVariable + "\" {\n  type    = string\n  default = \"a\"\n}\n"},
 	}
 }
 
@@ -259,7 +283,7 @@ func gitFiles(m *moduleDef, version string) []gitstub.File {
 	var files []gitstub.File
 	for _, e := range moduleEntries(m, version) {
 		if !strings.HasSuffix(e.name, "/") {
-			files = append(files, gitstub.File{Path: e.name, Content: e.body})
+			files = append(files, gitstub.File{Path: e.name, Content: e.body, Link: e.link})
 		}
 	}
 	return files
@@ -279,11 +303,7 @@ func plainArchive(m *moduleDef, version string) ([]byte, error) {
 		return nil, err
 	}
 	for _, e := range moduleEntries(m, version) {
-		h := &tar.Header{Name: e.name, Mode: 0o644, ModTime: zipTime, Size: int64(len(e.body)), Typeflag: tar.TypeReg, Format: tar.FormatPAX}
-		if strings.HasSuffix(e.name, "/") {
-			h.Typeflag, h.Mode = tar.TypeDir, 0o755
-		}
-		if err := tw.WriteHeader(h); err != nil {
+		if err := tw.WriteHeader(e.header()); err != nil {
 			return nil, err
 		}
 		if _, err := tw.Write([]byte(e.body)); err != nil {
@@ -315,19 +335,16 @@ func moduleArchive(m *moduleDef, version string, loose bool) ([]byte, error) {
 		return nil, err
 	}
 	top := m.repo + "-" + m.ref(version) + "/"
-	entries := []archiveEntry{{top, ""}}
+	entries := []archiveEntry{{name: top}}
 	for _, e := range moduleEntries(m, version) {
-		entries = append(entries, archiveEntry{top + e.name, e.body})
+		e.name = top + e.name
+		entries = append(entries, e)
 	}
 	if loose {
-		entries = append(entries, archiveEntry{"main.tf", entries[1].body})
+		entries = append(entries, archiveEntry{name: "main.tf", body: entries[1].body})
 	}
 	for _, e := range entries {
-		h := &tar.Header{Name: e.name, Mode: 0o644, ModTime: zipTime, Size: int64(len(e.body)), Typeflag: tar.TypeReg, Format: tar.FormatPAX}
-		if strings.HasSuffix(e.name, "/") {
-			h.Typeflag, h.Mode = tar.TypeDir, 0o755
-		}
-		if err := tw.WriteHeader(h); err != nil {
+		if err := tw.WriteHeader(e.header()); err != nil {
 			return nil, err
 		}
 		if _, err := tw.Write([]byte(e.body)); err != nil {

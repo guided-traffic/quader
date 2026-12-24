@@ -181,6 +181,31 @@ func TestR_TF_022_TheReadmesBound(t *testing.T) {
 	}
 }
 
+// TestR_TF_022_AnArchiveStoredAsServedIsReadAgain: the reindex reads what a fill stored and a copy carried into a local repository: the PAX
+// global header of `git archive` is passed over, and a link inside the archive is read as nothing (Q-TF-122). Unit, microseconds, one
+// archive under 1 KiB.
+func TestR_TF_022_AnArchiveStoredAsServedIsReadAgain(t *testing.T) {
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(zw)
+	for _, h := range []tar.Header{
+		{Name: "pax_global_header", Typeflag: tar.TypeXGlobalHeader, PAXRecords: map[string]string{"comment": strings.Repeat("0a", 20)}, Format: tar.FormatPAX},
+		{Name: "README.md", Typeflag: tar.TypeSymlink, Linkname: "README.txt"},
+		{Name: "README.txt", Typeflag: tar.TypeReg, Mode: 0o644, Size: 6},
+	} {
+		if err := tw.WriteHeader(&h); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _ = tw.Write([]byte("# net\n"))
+	_ = tw.Close()
+	_ = zw.Close()
+	m, err := FromTarGz(context.Background(), &buf, Limits, "")
+	if want := (rows.Readme{File: "README.txt", Text: "# net\n"}); err != nil || m.Readme != want {
+		t.Errorf("%+v, %v; want the README %+v", m.Readme, err, want)
+	}
+}
+
 // TestR_TF_022_TheViewsOfAModule: each submodule (modules/<name>) and example (examples/<name>) of a module is a view with the README of
 // its directory, ranked as the root's; the archives that bsdtar and Info-ZIP made give the submodule's and the example's README beside the
 // root's. A README below a view's directory, in a directory of another name or of a name outside the grammar is no view's; a view without

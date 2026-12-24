@@ -6,8 +6,9 @@ package e2e
 // (test/terraformstub, deploy/dev/terraformstub.yaml) install through the remote repository e2e/terraform-remote on its bound host with the
 // newest Terraform and the newest OpenTofu: acme/network/aws, whose location is git::https://github.com/<owner>/<repo>?ref=<commit>, the
 // form registry.terraform.io answers, and acme/subnet/aws, whose location adds the subdirectory //modules/subnet of a monorepo whose module
-// sources its sibling by "../shared". Quader answers each download with its own archive address and the grant, the second with
-// "//modules/subnet" before the grant; the client fetches the archive from Quader and descends into the subdirectory itself, and Quader
+// sources its sibling by "../shared" and has the file that declares its variable as a symbolic link into that sibling, so that the caller's
+// argument is known only when the archive holds the linked file (Q-TF-121). Quader answers each download with its own archive address and
+// the grant, the second with "//modules/subnet" before the grant; the client fetches the archive from Quader and descends into the subdirectory itself, and Quader
 // fetches each archive once from codeload.github.com, which the cluster's DNS points at the stub (deploy/dev/e2e.sh, marker TF-6
 // terraform-stub), and stores it without GitHub's top directory (Q-TF-61).
 
@@ -42,8 +43,8 @@ func TestTerraformRemoteModules(t *testing.T) {
 	stub.send(t, http.MethodPost, "/-/stub/reset", nil)
 	start := time.Now()
 	const marker, subnetMarker = "acme/network/aws 1.0.0, a fixture of the Terraform test upstream", "acme/subnet/aws 2.0.0, a fixture of the Terraform test upstream"
-	mainTF := fmt.Sprintf("module \"network\" {\n  source  = %q\n  version = \"1.0.0\"\n}\nmodule \"subnet\" {\n  source  = %q\n  version = \"2.0.0\"\n}\n",
-		tfRemoteHost+"/acme/network/aws", tfRemoteHost+"/acme/subnet/aws")
+	mainTF := fmt.Sprintf("module \"network\" {\n  source  = %q\n  version = \"1.0.0\"\n}\nmodule \"subnet\" {\n  source  = %q\n  version = \"2.0.0\"\n  %s    = \"b\"\n}\n",
+		tfRemoteHost+"/acme/network/aws", tfRemoteHost+"/acme/subnet/aws", terraformstub.SubnetVariable)
 	for _, img := range []tfImage{tfTerraform, tfTofu} {
 		t.Run("R-TF-017 "+img.name+" installs modules whose locations are GitHub sources, one in a subdirectory, through the remote", func(t *testing.T) {
 			script := "set -e\nexport TF_TOKEN_tf__remote_quader_localhost=\"$QUADER_TOKEN\"\n" +

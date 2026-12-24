@@ -5176,3 +5176,17 @@ Q-API-629). Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `repository` | one case of `TestClaimsAPI` | 0.1 s | one claim | 0.1 s in the job `integration` |
 
 With 25 formats nothing grows: a claim is the same for every format and is tested without one's client.
+
+## 198. What a repository's links as copies add (SRF-TFSYMLINK-1, 2026-12-24)
+
+The links of the archives a Terraform remote writes and stores (formats/terraform.md Q-TF-121, Q-TF-122). Measured on the development machine
+(`darwin/arm64`, beside other sessions' runs) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/terraform` | `TestR_TF_017_ALinkOfARepositoryIsStoredAsWhatItNames` (one table through GitHub's rewrite and a Git commit), `TestR_TF_017_AnArchivesLinksAreHeldToTheSharedReadersRules`, `TestR_ARCH_028_TheCopiesOfLinksAreBounded`, `TestR_TF_022_ALinkedFileIsDocumentedAsItsTarget`; rows in the tests of the remote's archives and of the upload | 0.12 s together | archives below 2 KiB, packs below 4 KiB, built in the test | none measurable |
+| Unit, `internal/formats/terraform/moduledoc` | `TestR_TF_022_AnArchiveStoredAsServedIsReadAgain` | under 0.01 s | one archive below 1 KiB | none measurable |
+| Integration `terraformremote`, e2e `terraform` | no new case: a link in the monorepo module and in the Git module of the test upstream | none | one or two entries more in each of two archives | none measurable |
+
+The run over the 600 most downloaded modules of the public registry and the installs of five of them were measurements, run once; their counts
+are in Q-TF-121 and nothing of them is kept. With 25 formats nothing grows: the rule is Terraform's own.

@@ -65,7 +65,8 @@ A provider version is uploaded in one multipart `PUT` to `…/upload/providers/<
 | The same bytes again | `200`, nothing changes |
 | Other bytes under a stored version | `409 terraform_version_exists` |
 | The number of a deleted version | `409 terraform_version_deleted`, for good |
-| An archive without a configuration file at its root, a link, a name that leaves the archive | `422 terraform_invalid_archive` |
+| An archive without a configuration file at its root, a name that leaves the archive | `422 terraform_invalid_archive` |
+| An archive with a symbolic link | the same; pack the files instead: `tar -h`, `zip` without `-y` |
 
 Installing needs read, publishing deploy. A module version's page shows its archive, read when stored; `.tf` files are parsed, never run.
 
@@ -127,7 +128,7 @@ EOF
 `required_providers` stays unchanged. Quader verifies a version's `SHA256SUMS` with the registry's keys and each zip against it before keeping the zip, which stays after the registry drops the version; **Signatures** lists the registry's signature.
 
 A remote's bound host also serves the registry's modules, always as Quader's copy of the source, fetched once; the remote's token goes
-only to the registry's host. [Module sources of a Terraform remote](terraform-module-sources.md) lists the sources and their keys.
+only to the registry's host. A repository's symbolic links are stored as the files they name. [Module sources of a Terraform remote](terraform-module-sources.md) lists the sources and their keys.
 
 | What happens | Why | What to do |
 |---|---|---|

@@ -54,6 +54,9 @@ func tarGzOf(entries ...tar.Header) []byte {
 	return buf.Bytes()
 }
 
+// linkRemedy ends the refusal of an upload that holds a symbolic link (Q-TF-122).
+const linkRemedy = `" is a symbolic link. Terraform and OpenTofu create no link when they unpack an archive. Pack the files the links name (tar -h; zip without -y).`
+
 // TestR_TF_004_AModuleArchive: the archives the real tar and zip made of a module that terraform validate accepts are read as their
 // type, and every crafted archive is refused with 422 terraform_invalid_archive naming its rule, or 413 for a bound (R-TF-004, Q-TF-6).
 func TestR_TF_004_AModuleArchive(t *testing.T) {
@@ -71,9 +74,9 @@ func TestR_TF_004_AModuleArchive(t *testing.T) {
 	}{
 		{"traversal (tar)", fixture("traversal.tar.gz"), "leaves the archive"},
 		{"absolute name (tar)", fixture("absolute.tar.gz"), "absolute name"},
-		{"symbolic link (tar)", fixture("symlink.tar.gz"), "link"},
-		{"hard link (tar)", fixture("hardlink.tar.gz"), "link"},
-		{"symbolic link (zip)", fixture("symlink.zip"), "link"},
+		{"symbolic link (tar)", fixture("symlink.tar.gz"), linkRemedy},
+		{"hard link (tar)", fixture("hardlink.tar.gz"), "is a hard link"},
+		{"symbolic link (zip)", fixture("symlink.zip"), linkRemedy},
 		{"no configuration at the root (tar)", fixture("no-root-config.tar.gz"), "no configuration file at its root"},
 		{"no configuration at the root (zip)", fixture("no-root-config.zip"), "no configuration file at its root"},
 		{"traversal (zip)", zipOf("main.tf", "../evil.tf"), "leaves the archive"},

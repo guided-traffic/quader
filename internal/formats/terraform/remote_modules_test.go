@@ -552,7 +552,7 @@ func TestR_TF_017_AHeldModuleVersionNeedsNoDownloadAnswer(t *testing.T) {
 
 // TestR_TF_017_AGitHubArchiveIsStoredWithoutItsTopDirectory: codeload's archive is rewritten as it arrives: the PAX global header and the
 // top directory are gone, every entry lies one level higher with its mode, the announced length is dropped, and the same archive gives the
-// same bytes. An archive with two entries at its root, a file at its root, nothing below the top directory, a link, a name outside it or
+// same bytes. An archive with two entries at its root, a file at its root, nothing below the top directory, a link to an absolute path, a name outside it or
 // no gzip is refused with 502 naming the rule; the fill's inspection takes the rewritten archive (R-TF-017, R-TF-004, Q-TF-61, Q-TF-65).
 func TestR_TF_017_AGitHubArchiveIsStoredWithoutItsTopDirectory(t *testing.T) {
 	ctx := context.Background()
@@ -583,6 +583,10 @@ func TestR_TF_017_AGitHubArchiveIsStoredWithoutItsTopDirectory(t *testing.T) {
 	if want := []string{"main.tf 664", "scripts/ 775", "scripts/run.sh 775"}; !slices.Equal(got, want) {
 		t.Errorf("the stored archive holds %v, want %v", got, want)
 	}
+	// The tar stream of an archive without a link, as it was written before links were resolved (Q-TF-121).
+	if plain, _ := io.ReadAll(mustGunzip(t, out)); hexSum(plain) != "ce178aa251ccc294bde042e88069918e92f93287b212551aff56d8072c8d78a4" {
+		t.Errorf("the tar stream of an archive without a link changed: SHA-256 %s", hexSum(plain))
+	}
 	if again, err := stripped(githubArchive()); err != nil || !bytes.Equal(again, out) {
 		t.Errorf("a second rewrite of the same archive differs: %v", err)
 	}
@@ -601,7 +605,7 @@ func TestR_TF_017_AGitHubArchiveIsStoredWithoutItsTopDirectory(t *testing.T) {
 		{"two top directories", tarGzOf(tar.Header{Name: top + "main.tf", Typeflag: tar.TypeReg}, tar.Header{Name: "other/x.tf", Typeflag: tar.TypeReg}), "more than one entry at its root"},
 		{"a file at the root", tarGzOf(tar.Header{Name: "main.tf", Typeflag: tar.TypeReg}), "lies at the archive's root"},
 		{"nothing below the top directory", tarGzOf(tar.Header{Name: top, Typeflag: tar.TypeDir}), "nothing below its top directory"},
-		{"a link", tarGzOf(tar.Header{Name: top + "main.tf", Typeflag: tar.TypeReg}, tar.Header{Name: top + "l", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"}), "link"},
+		{"a link to an absolute path", tarGzOf(tar.Header{Name: top + "main.tf", Typeflag: tar.TypeReg}, tar.Header{Name: top + "l", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"}), `"l" is a link to the absolute path`},
 		{"a name outside", tarGzOf(tar.Header{Name: top + "../../x.tf", Typeflag: tar.TypeReg}), ".."},
 		{"no archive", []byte("not gzip"), "refuses"},
 	} {
@@ -609,10 +613,6 @@ func TestR_TF_017_AGitHubArchiveIsStoredWithoutItsTopDirectory(t *testing.T) {
 		if errs.KindOf(err) != errs.UpstreamFailed || !strings.Contains(err.Error(), tc.refused) {
 			t.Errorf("%s: %v, want 502 naming %q", tc.name, err, tc.refused)
 		}
-	}
-	link := tarGzOf(tar.Header{Name: "main.tf", Typeflag: tar.TypeReg}, tar.Header{Name: "l", Typeflag: tar.TypeSymlink, Linkname: "main.tf"})
-	if _, err := (remoteAdapter{}).InspectFill(ctx, rc, path, formattest.Spool(link)); errs.KindOf(err) != errs.UpstreamFailed {
-		t.Errorf("the inspection of an archive with a link: %v, want 502", err)
 	}
 	if !(remoteAdapter{}).InspectsFill(path) || (remoteAdapter{}).InspectsFill(formats.Path{Path: LocationPath(moduleUpstreamPkg, moduleGitHub)}) {
 		t.Error("InspectsFill takes the archive alone")

@@ -289,9 +289,12 @@ archive (`PK\x03\x04`) or a gzip-compressed tar archive (`\x1f\x8b`); `Content-T
   `terraform_invalid_version`.
 - The archive is untrusted input (`untrusted.NewZip`, `untrusted.NewTarGz`, the read budget of R-ARCH-027): regular files and
   directories only (no symbolic or hard link, no device), no absolute name, no `..`, no name that leaves the archive; entries, expanded
-  size, entry size and ratio within the format's `untrusted.Limits`. At least one `*.tf`, `*.tf.json`, `*.tofu` or `*.tofu.json` lies at
-  the archive's root. A refusal is `422` `terraform_invalid_archive` with the rule that failed (`413` for a bound crossed); nothing is
-  stored.
+  size, entry size and ratio within the format's `untrusted.Limits`. A symbolic link is refused with what to do about it: `The archive is
+  refused: "modules/net/variables.tf" is a symbolic link. Terraform and OpenTofu create no link when they unpack an archive. Pack the
+  files the links name (tar -h; zip without -y).`
+  ([Q-TF-122](#q-tf-122--an-archive-stored-as-served-may-hold-contained-links-an-upload-holds-none)). At least one
+  `*.tf`, `*.tf.json`, `*.tofu` or `*.tofu.json` lies at the archive's root. A refusal is `422`
+  `terraform_invalid_archive` with the rule that failed (`413` for a bound crossed); nothing is stored.
 - Stored: the archive byte for byte as one item (`modules/<ns>/<name>/<system>/<version>/archive.<type>`), its SHA-256 and the version
   row with the README at the archive's root, the inputs, outputs and `required_version` its `.tf` files declare and the views of its
   submodules and examples, read in the same pass (R-TF-022,
@@ -949,7 +952,7 @@ Priority: **P2** · Covers: PKG-TF-005, PKG-TF-006, PKG-TF-011
 
 Status: **Built** (TF-7; a location with a subdirectory FC-27; HTTPS archives, Git over HTTPS and no location handed to a client
 LO-110; SSH, S3, GCS, Mercurial, HTTP, credentials in the location, `tar.xz` and `tar.bz2` LO-112; the well-known source hosts
-LO-127; the mark of an unencrypted source LO-128).
+LO-127; the mark of an unencrypted source LO-128; repositories with symbolic links SRF-TFSYMLINK-1).
 
 - A remote answers the module protocol of R-TF-005 for its upstream's modules, on a host bound to it as a local repository does; its
   discovery document names `modules.v1` alone (its providers go through the network mirror, R-TF-015).
@@ -1048,13 +1051,13 @@ LO-127; the mark of an unencrypted source LO-128).
   extension headers of a kind (Q-ARCH-1600); a Git location's ref
   is resolved by `ls-refs` into the stored document `modules/<ns>/<name>/<system>/<version>/refs` (a tag before a branch, a peeled
   annotated tag, a full commit id as it is), and the commit's tree, fetched with `deepen 1` and checked object by object against the
-  commit's id, is written as a tar.gz whose entries carry the Unix epoch and the modes `0644` and `0755`; a symbolic link, a submodule
+  commit's id, is written as a tar.gz whose entries carry the Unix epoch and the modes `0644` and `0755`; a submodule
   and a `.git` entry are refused ([git_source.go](../../../internal/formats/terraform/git_source.go),
-  [git_pack.go](../../../internal/formats/terraform/git_pack.go)). Every stored archive is checked as an uploaded one is (R-TF-004:
-  regular files and directories only, relative names, the format's bounds); a GitHub archive also needs one top directory with something
-  below it, in place of a configuration file at the root. A refusal answers `502 upstream_failed` naming the rule and stores nothing. A
-  location with a subdirectory stores the same whole archive, so a module's `../` source inside the repository resolves as it does
-  without Quader. Stored, it is a generic version of the remote with the archive as its lead and the format's rows (`tf_versions`,
+  [git_pack.go](../../../internal/formats/terraform/git_pack.go)). Every stored archive is read once more within the format's bounds
+  (R-TF-004: regular files and directories, relative names, and in an archive stored as served the links of the next bullet); a GitHub
+  archive also needs one top directory with something below it, in place of a configuration file at the root. A refusal answers
+  `502 upstream_failed` naming the rule and stores nothing. A location with a subdirectory stores the same whole archive, so a
+  module's `../` source inside the repository resolves as it does without Quader. Stored, it is a generic version of the remote with the archive as its lead and the format's rows (`tf_versions`,
   `tf_files`, the README and the views read at the module's own directory, R-TF-022,
   [Q-TF-89](#q-tf-89--a-remotes-module-of-a-subdirectory-is-documented-from-its-own-directory)), served from the store from then on,
   also after the upstream forgot the version; a branch or a tag stays the commit it named at the first fetch
@@ -1066,6 +1069,26 @@ LO-127; the mark of an unencrypted source LO-128).
   guessed ([Q-TF-62](#q-tf-62--the-download-answer-is-stored-as-a-document-of-its-own-and-a-held-archive-needs-no-upstream)). Only a
   `checksum=sha256:` binds a module's fetch (H-2965), and a remote whose `integrity.checksumPolicy` is `require` refuses every other
   module archive ([Q-TF-63](#q-tf-63--checksumpolicy-require-refuses-a-module-archive)).
+- **Symbolic links.** The clients create no link when they unpack an archive, so in the three archives Quader writes itself (GitHub's and
+  Mercurial's rewritten, a Git commit's) a link is stored as a copy of what it names
+  ([Q-TF-121](#q-tf-121--a-link-of-a-modules-repository-is-stored-as-a-copy-of-what-it-names)): a
+  file with its content and mode, a folder with everything below it. A relative target is followed from the link's own folder, through
+  other links too, at most 40 of them; the repository's root is the top. An archive stored as served keeps its links
+  ([Q-TF-122](#q-tf-122--an-archive-stored-as-served-may-hold-contained-links-an-upload-holds-none)).
+
+  | The link | An archive Quader writes | An archive stored as served (HTTPS, S3, GCS, `tar.xz`, `tar.bz2`) |
+  |---|---|---|
+  | names a file or a folder of the repository | a copy | kept; never followed, not shown on the version's page |
+  | names nothing the archive holds: missing, a ring, more than 40 links | left out and logged; refused when its name is that of a configuration file (`*.tf`, `*.tf.json`, `*.tofu`, `*.tofu.json`) | kept |
+  | has an absolute target, or one that leaves the repository or the archive | refused | refused |
+  | names a folder that holds the link itself | refused | kept |
+  | has the name of another entry, or an entry below it | refused | refused; an entry below it that comes before the link is not |
+  | a hard link; any link in a zip | refused | refused |
+
+  A refusal is `502 upstream_failed` naming the entry without GitHub's top directory, and nothing is stored. The copies count with the
+  archive's own entries against the 10,000 entries and 1 GiB before the first is written, and so does every file of a Git tree. A
+  GitHub or Mercurial archive above 64 MiB compressed that holds a link is refused; one without a link is not bounded by it. The same
+  upstream bytes give the same stored bytes.
 - **The version list** keeps the versions whose location Quader refuses: the refusal comes with the version's download
   ([Q-TF-101](#q-tf-101--the-version-list-stays-the-upstreams-a-refused-version-is-refused-at-its-download)).
 - **A version fetched over HTTP without TLS** carries the property `terraform.unencryptedSource` `true` on its archive, and the version's
@@ -1117,7 +1140,12 @@ Acceptance criteria:
 - Against the stub: the archive fetched once and stored with its rows, a held version answered without the upstream, a module of a
   subdirectory answered with `//modules/subnet` and its whole repository stored, an archive with a file beside its top directory
   refused with `502` and nothing stored, and a module at an HTTPS archive and one at a Git tag answered with Quader's archive and served
-  from the store after the stub forgot them (integration area `terraformremote`, `TestR_TF_017_ARemotesModules`).
+  from the store after the stub forgot them; the link of the monorepo module and that of the Git module are files in the served archives
+  (integration area `terraformremote`, `TestR_TF_017_ARemotesModules`). The module of `modules/subnet` takes a variable a linked file
+  declares, so its install fails without the copy (e2e `terraform`, `TestTerraformRemoteModules`).
+- Every row of the table of links, in GitHub's rewrite and in a Git commit's archive (`TestR_TF_017_ALinkOfARepositoryIsStoredAsWhatItNames`,
+  `TestR_TF_017_AnArchivesLinksAreHeldToTheSharedReadersRules`); the bounds of the copies
+  (`TestR_ARCH_028_TheCopiesOfLinksAreBounded`) (unit).
 
 **The mark of a version the registry no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored versions document of a module, and of a provider in the network
 mirror, names every version, so a held version it leaves out is marked and one it names again loses the mark; the registry's 404 or 410
@@ -1360,6 +1388,10 @@ flowchart LR
   none ([Q-TF-70](#q-tf-70--a-modules-readme-is-read-once-when-the-version-is-stored),
   [Q-TF-71](#q-tf-71--a-readme-is-cut-at-64-kib-and-never-refuses-a-version)). A README that cannot be read stores the version without
   it: it never fails a publish or a fill. A provider has none: its zips hold the executable only.
+- **A linked file:** in an archive Quader wrote it is a file with its target's content and is documented as one
+  ([Q-TF-121](#q-tf-121--a-link-of-a-modules-repository-is-stored-as-a-copy-of-what-it-names)); in an archive
+  stored as served a link has no content and documents nothing
+  ([Q-TF-122](#q-tf-122--an-archive-stored-as-served-may-hold-contained-links-an-upload-holds-none)).
 - **Inputs and outputs:** each `variable` block's name, its type and default as the source writes them, its description, `sensitive`
   and `nullable`; each `output` block's name, description and `sensitive`; the constraints of `terraform { required_version }`. Read
   from the `.tf` files directly in the root and in each view's directory, never evaluated; a file the read refuses is named with its
@@ -2321,8 +2353,10 @@ on the glob `*`, which the registry path does not expand). The forms are those o
 detector, read on 2026-12-14: the shorthand's path below the repository and the part after `//` are the subdirectory, joined; go-getter's
 own detector without OpenTofu's query wrapper escapes the `?` of `github.com/<o>/<r>/<dir>?ref=…`, the two current clients do not.
 
-**Rationale:** the translation must never change what a configuration installs. The archive is stored whole, not cut to `<dir>`, because a
-module of a monorepo commonly sources its siblings by `../`, which a cut archive would lose; the client descends as it does from GitHub.
+**Rationale:** the translation must never change what a configuration installs. A clone holds the repository's links and an unpacked
+archive none, so the stored archive holds copies in their places
+([Q-TF-121](#q-tf-121--a-link-of-a-modules-repository-is-stored-as-a-copy-of-what-it-names)). The archive is stored
+whole, not cut to `<dir>`, because a module of a monorepo commonly sources its siblings by `../`, which a cut archive would lose; the client descends as it does from GitHub.
 Since Q-TF-100 every other GitHub form (a parameter beside `ref`, no `ref` as in (c), a port, a ref outside codeload's path grammar) is
 fetched over Git ([Q-TF-102](#q-tf-102--quader-fetches-a-git-location-over-smart-http-with-a-client-of-its-own)), and a subdirectory the
 clients would clean or expand (`a/`, `a/../b`, a glob) is refused.
@@ -2351,7 +2385,9 @@ the query).
 
 **Choice:** (b). The rewrite keeps each entry's mode (a script of a module keeps its executable bit) and writes every time as the Unix
 epoch, so the same archive gives the same stored bytes. The rewritten archive has no announced length, so the engine holds the client's
-answer until the item is stored: a refused archive is a `502`, never a cut transfer.
+answer until the item is stored: a refused archive is a `502`, never a cut transfer. Since
+[Q-TF-121](#q-tf-121--a-link-of-a-modules-repository-is-stored-as-a-copy-of-what-it-names) up to 64 MiB of the
+upstream's compressed bytes are kept while they pass, for a second pass when the archive holds a link.
 
 **Applied in the spec:** R-TF-017.
 
@@ -2949,8 +2985,9 @@ Status: **Decided by the development agent** building LO-110 ([ADR-623](../../de
 **Choice:** (a). `ls-refs` (with `peel` and `symrefs`) runs once per version, stored as the document `…/<version>/refs`; the `fetch`
 wants the resolved commit, so a ref is never resolved twice. Measured with one `curl` each on 2026-12-15: github.com, gitlab.com and
 bitbucket.org answer a protocol version 2 `POST <repo>/git-upload-pack` without the `GET …/info/refs` first. Bounds: 64 MiB of pack,
-200,000 objects, a delta depth of 64, 10,000 entries of the tree; a symbolic link, a submodule and a `.git` entry are refused (go-getter
-clones submodules; Quader does not fetch a second repository); a SHA-256 repository is refused.
+200,000 objects, a delta depth of 64, 10,000 entries and 1 GiB of the tree; a submodule and a `.git` entry are refused (go-getter
+clones submodules; Quader does not fetch a second repository); a SHA-256 repository is refused. A symbolic link was refused until
+[Q-TF-121](#q-tf-121--a-link-of-a-modules-repository-is-stored-as-a-copy-of-what-it-names) stored it as a copy.
 
 **Applied in the spec:** R-TF-017. Code: [git_source.go](../../../internal/formats/terraform/git_source.go),
 [git_pack.go](../../../internal/formats/terraform/git_pack.go); the test server [gitstub](../../../test/gitstub/gitstub.go).
@@ -3109,7 +3146,9 @@ building LO-112 — they stand until the owner objects.
 archives. `checksum=` is checked over the fetched bytes, before transcoding; the format's bound of uncompressed bytes holds, and a
 `tar.xz` whose dictionary is past 64 MiB is refused
 ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)). A single
-`gz`, `xz` or `bz2` is refused: go-getter's decompressors unpack it into no directory.
+`gz`, `xz` or `bz2` is refused: go-getter's decompressors unpack it into no directory. A link of a Mercurial archive becomes a copy
+([Q-TF-121](#q-tf-121--a-link-of-a-modules-repository-is-stored-as-a-copy-of-what-it-names)); a transcoded
+archive keeps its links ([Q-TF-122](#q-tf-122--an-archive-stored-as-served-may-hold-contained-links-an-upload-holds-none)).
 
 **Applied in the spec:** R-TF-017. Code: `hgSource` of [module_sources.go](../../../internal/formats/terraform/module_sources.go),
 [module_transcode.go](../../../internal/formats/terraform/module_transcode.go), [refusal.go](../../../internal/formats/terraform/refusal.go).
@@ -3235,6 +3274,83 @@ hosts, both without `sendCredentials`. A new further host can thus open a place 
 Entries are compared by their text, so a narrower pattern beside a wider stored one asks as well. The hosts stand once (`S3Domains`,
 `GoogleStorageHosts`), read by this rule and by the client that signs. **Applied in the spec:** R-TF-017,
 [R-REPO-033](../repositories-and-proxy.md).
+
+### Q-TF-121 · A link of a module's repository is stored as a copy of what it names
+
+Status: **Decided by the development agent** on 2026-12-24 (SRF-TFSYMLINK-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: a remote refused every module whose repository holds a symbolic link. Of the 600 most downloaded modules of the public Terraform
+registry, latest version each, 599 could be fetched (2026-12-24); 34 were refused, every one for a link. They hold 768 links, all
+relative and inside their repository: 713 name a file or a folder of the archive, 55 name nothing in it. A client that unpacks an archive
+writes a link of a tar as an empty file (go-getter's `decompress_tar.go`), so a link handed on would break the module without a word at
+the install.
+
+What a link becomes in an archive Quader writes:
+
+| Option | For | Against |
+|---|---|---|
+| (a) A copy of what it names: a file, or a folder with everything below it (chosen) | At every path the client reads what it reads in a clone; none of the 34 is refused; the stored archive holds no link, so the scan, the reindex, a copy and the page need no rule for one; the page shows a linked file as its target | The largest change; the archive grows by the copies, at most by 23 % in the sample |
+| (b) Kept as a link | The smallest change; what formats do whose client creates links | A path below a linked folder cannot be installed and a linked configuration file is empty: worse than the refusal, and against Q-TF-60 |
+| (c) Refused with a better sentence | Very small | One in 18 of the most used modules stays out of reach, and no client goes past the remote (Q-TF-100) |
+| (d) Every link left out | Small | A linked configuration file is missing without a word: 691 of the 768 links are configuration files by name |
+
+A link whose target the archive does not hold:
+
+| Option | For | Against |
+|---|---|---|
+| (a) Left out and logged; refused when its name is that of a configuration file (chosen) | 19 of the 34 modules hold such links and none is a configuration file: 18 link a `Makefile`, a `ci` folder and a `.pre-commit-config.yaml` into a Git submodule, one a notes file; a missing configuration file is the one case that can change a plan without an error | The stored tree differs from the clone in these files (H-5023) |
+| (b) Refused always | Never an archive that lacks an entry of the repository | 19 modules refused for files Terraform never reads, though GitHub's archive lacks a submodule's files anyway |
+| (c) Left out always | No refusal | A plan can lose resources without an error |
+| (d) An empty file | What a client makes of a link | States content the repository does not have |
+
+How the rewrite of GitHub's and Mercurial's archive reaches a link's target, which may stand before or after it in the stream:
+
+| Option | For | Against |
+|---|---|---|
+| (a) The compressed bytes are kept while they pass, up to 64 MiB; a second pass only when the archive holds a link (chosen) | No second request; an archive without a link gives the bytes it gave before; the Git path holds as much in memory; the largest archive of the sample is 9.7 MB, the median 43 KB | Up to 64 MiB of memory per running fill |
+| (b) Fetch the archive again | Nothing kept | A second request; at a branch or a tag the second answer may be another tree |
+| (c) Keep every file's content until the end | One pass | Up to 1 GiB in memory |
+| (d) Fetch a repository with links over Git | Its objects are in memory | The links are known only after the first fetch, and the Git path refuses a submodule |
+
+**Choice:** (a), (a) and (a). **Rationale:** the refusal protected Q-TF-60's rule, that a client gets from Quader the tree it would have
+fetched, by taking the module away; a copy keeps the rule and the module. Quader writes these archives itself since Q-TF-61 and Q-TF-102,
+so no upstream bytes are given up. A link that is absolute, leaves the repository or names a folder around itself has no such copy and is
+refused; none of the sample does.
+
+Checked on 2026-12-24 with the code of this block: none of the 599 is refused, 16 modules get copies, 19 lose links and one of them has
+both; the 565 without a link are stored byte for byte as before. Five of the modules installed with the pinned Terraform and OpenTofu
+through a remote of the public registry; compared with a direct install, links followed, the folders of four are equal and the fifth
+lacks its submodule's files and the three links into it. A Mercurial server's archive holds a repository's links as links of the tar.
+
+**Applied in the spec:** R-TF-017, R-TF-022, Q-TF-60, Q-TF-61, Q-TF-102, Q-TF-110. Code:
+[module_links.go](../../../internal/formats/terraform/module_links.go), `repackModule` of
+[module_repack.go](../../../internal/formats/terraform/module_repack.go), `treeArchive` of
+[git_pack.go](../../../internal/formats/terraform/git_pack.go).
+
+### Q-TF-122 · An archive stored as served may hold contained links; an upload holds none
+
+Status: **Decided by the development agent** on 2026-12-24 (SRF-TFSYMLINK-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: the archive of an HTTPS address, of an S3 or a GCS object, and a `tar.xz` or `tar.bz2` that Quader only compresses again, is
+the upstream's own; an upload is the publisher's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Stored as served with links that stay inside the archive, never followed by Quader and not shown on the page; an upload with a link refused with a sentence that says how to pack it (chosen) | The client gets the bytes it gets from the upstream and makes the same of them; a publisher can act before the version is immutable (R-TF-003), with one flag of the packer | Two rules in one format; no real archive of this kind was measured, since every location of the sample is GitHub's |
+| (b) Both admitted | One rule | A published version with links installs with empty files for good, and nobody is told |
+| (c) Both refused | No link in the store | Refuses an archive the client installs directly, and changes nothing of what the client gets |
+| (d) Copies in these too | One behaviour for every source | The stored bytes are no longer the upstream's or the publisher's: a `checksum=` and the digest answered to the publisher name others |
+
+**Choice:** (a). An absolute link, one that leaves the archive, a hard link, an entry below a link and any link of a zip stay refused. A
+version copied from a remote into a local repository keeps its archive, so the reindex reads one with contained links and with the global
+header of `git archive`.
+
+**Applied in the spec:** R-TF-004, R-TF-017, R-TF-022. Code: `readArchive` and `uploadedLink` of
+[archive.go](../../../internal/formats/terraform/archive.go), `readRemoteArchive` of
+[remote_modules.go](../../../internal/formats/terraform/remote_modules.go), `FromTarGz` of
+[moduledoc.go](../../../internal/formats/terraform/moduledoc/moduledoc.go).
 
 ## What this does not cover
 

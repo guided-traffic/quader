@@ -42,11 +42,13 @@ func (o Object) rawID() []byte {
 	return h.Sum(nil)
 }
 
-// File is a file of a commit: its path below the repository's root, its content and whether it is executable.
+// File is a file of a commit: its path below the repository's root, its content and whether it is executable; or a symbolic link to Link,
+// which Git keeps as a blob of the target.
 type File struct {
 	Path       string
 	Content    string
 	Executable bool
+	Link       string
 }
 
 // Commit builds the objects of a commit of files without a parent: the blobs, the trees and the commit. It returns the commit's id and
@@ -78,12 +80,15 @@ func Commit(files []File, message string) (string, map[string]Object) {
 		}
 		var es []entry
 		for n, f := range d.files {
-			b := Object{Type: "blob", Data: []byte(f.Content)}
-			objs[b.ID()] = b
-			mode := "100644"
-			if f.Executable {
+			mode, content := "100644", f.Content
+			switch {
+			case f.Link != "":
+				mode, content = "120000", f.Link
+			case f.Executable:
 				mode = "100755"
 			}
+			b := Object{Type: "blob", Data: []byte(content)}
+			objs[b.ID()] = b
 			es = append(es, entry{mode: mode, name: n, id: b.rawID()})
 		}
 		for n, sub := range d.dirs {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"path"
+	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -73,7 +74,7 @@ func readArchive(ctx context.Context, src source, l untrusted.Limits) (string, m
 		return "", moduledoc.Module{}, invalidArchive("The body is neither a zip archive (it starts with PK\\x03\\x04) nor a gzip-compressed tar archive (it starts with \\x1f\\x8b).")
 	}
 	if err != nil {
-		return "", moduledoc.Module{}, archiveError(err)
+		return "", moduledoc.Module{}, archiveError(uploadedLink(err))
 	}
 	if !hasRootConfig(names) {
 		return "", moduledoc.Module{}, invalidArchive("The archive has no configuration file at its root: at least one *.tf, *.tf.json, *.tofu or *.tofu.json lies beside no directory.")
@@ -115,8 +116,25 @@ func zipNames(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limit
 	return out, doc, nil
 }
 
+// uploadedLink says a publisher whose archive holds a symbolic link why it is refused and what to do about it (Q-TF-122); every other
+// error stays what it is. The shared readers of tar and zip name such an entry in one form, "entry "<name>" is a link".
+func uploadedLink(err error) error {
+	var e *errs.Error
+	if !asErr(err, &e) {
+		return err
+	}
+	said, _ := strings.CutPrefix(e.Detail, "entry ")
+	name, bad := strconv.QuotedPrefix(said)
+	if bad != nil || said[len(name):] != " is a link" {
+		return err
+	}
+	return errs.E(errs.Unprocessable, CodeInvalidArchive, "The archive is refused: "+name+" is a symbolic link. Terraform and OpenTofu "+
+		"create no link when they unpack an archive. Pack the files the links name (tar -h; zip without -y).", errs.WithCause(err))
+}
+
 // tarNames reads the names of a gzip-compressed tar archive; doc, when it is given, keeps the READMEs among the files that pass. opts are
-// the reader's options: an upstream's archive passes a PAX global header over (readRemoteArchive).
+// the reader's options: an upstream's archive passes a PAX global header over and may hold links (readRemoteArchive). A link is a name
+// without content: it is never followed, and nothing is read of a README or a configuration file that is one.
 func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits, doc *moduledoc.Collector, opts ...untrusted.TarOption) ([]string, error) {
 	t := untrusted.NewTarGz(ctx, r, l, opts...)
 	var out []string
@@ -133,7 +151,7 @@ func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits, doc *moduled
 			return nil, err
 		}
 		switch {
-		case e.Dir:
+		case e.Dir, e.Link:
 		case doc != nil && doc.Wants(name):
 			// A README passes the bounded reader whole, as every file does; its first bytes are kept (R-TF-022).
 			if err := doc.Take(name, func(w io.Writer) error { _, err := t.Stream(w); return err }); err != nil {
