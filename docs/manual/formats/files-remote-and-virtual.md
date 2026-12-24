@@ -23,7 +23,7 @@ it from then on without asking the server again.
 | A name that redirects | A path the server redirects within its own host, such as `releases/latest/download/<file>`, is asked again after the metadata period, one hour by default |
 | A missing file | Remembered for half an hour: asking again answers `404` without asking the server |
 | A folder | Lists what the repository has stored, never the server's folder |
-| `<file>.sha256` and the others | The server's checksum file where it has one, else the digest Quader computed |
+| `<file>.sha256` and the others | The server's checksum file where it has one, else the digest Quader computed; `404` for a file the repository's rules do not deliver |
 | `HEAD` of a file not yet stored | `Repr-Digest` with the SHA-256 the server states in `Repr-Digest` or `X-Checksum-Sha256`; once stored, Quader's own |
 | An upload | `405 method_not_allowed`: a remote takes no files |
 | A query string | Never sent to the server |

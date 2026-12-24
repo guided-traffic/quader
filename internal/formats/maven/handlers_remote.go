@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/maven/metadata"
 	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/sidecar"
 )
 
@@ -36,7 +37,7 @@ func (f *Format) handleRemoteFile(ctx context.Context, rq *formats.Request, w ht
 		return notFound()
 	}
 	if lp.Checksum != "" {
-		return remoteChecksum(ctx, rq, w, file, sidecar.Algorithm(lp.Checksum))
+		return f.remoteChecksum(ctx, rq, w, file, sidecar.Algorithm(lp.Checksum))
 	}
 	if err := rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: p}, formats.Digests{}, w); err != nil {
 		return err
@@ -51,8 +52,12 @@ func (f *Format) handleRemoteFile(ctx context.Context, rq *formats.Request, w ht
 
 // remoteChecksum answers a checksum file of a file on a remote (R-MVN-012, R-MVN-014): Quader's digest of the stored file, as a local
 // answers it; before the file is stored, the digest the upstream's own checksum file names, read as a document of the metadata period.
-// An upstream without one, or with one that names no digest, answers 404.
-func remoteChecksum(ctx context.Context, rq *formats.Request, w http.ResponseWriter, file string, alg sidecar.Algorithm) error {
+// An upstream without one, or with one that names no digest, answers 404. A file the delivery rules refuse answers their refusal, stored
+// or not (Q-CUR-440).
+func (f *Format) remoteChecksum(ctx context.Context, rq *formats.Request, w http.ResponseWriter, file string, alg sidecar.Algorithm) error {
+	if err := f.undelivered(rq, file); err != nil {
+		return err
+	}
 	it, found, err := rq.Host.Remote().Cached(ctx, rq, formats.Path{Path: file})
 	if err != nil {
 		return err
@@ -71,6 +76,12 @@ func remoteChecksum(ctx context.Context, rq *formats.Request, w http.ResponseWri
 	sd := sidecar.Digests{}.With(alg, sum)
 	writeDigest(rq, w, alg, formats.Digests{SHA256: sd.SHA256, SHA512: sd.SHA512, SHA1: sd.SHA1, MD5: sd.MD5})
 	return nil
+}
+
+// undelivered is the refusal of the repository's delivery rules for a file of the layout, nil when they deliver it.
+func (f *Format) undelivered(rq *formats.Request, file string) error {
+	fp := formats.Path{Path: file}
+	return formats.UndeliveredFile(rq, fp, f.Classify(fp), formats.ServeFacts{}, false, rules.KindArtifact)
 }
 
 // handleRemoteDocument answers a maven-metadata.xml and its checksum files on a remote (R-MVN-014, Q-MVN-31):
@@ -270,7 +281,7 @@ func (f *Format) remoteSnapshotName(ctx context.Context, rq *formats.Request, w 
 		return err
 	}
 	if lp.Checksum != "" {
-		return remoteChecksum(ctx, rq, w, bp, sidecar.Algorithm(lp.Checksum))
+		return f.remoteChecksum(ctx, rq, w, bp, sidecar.Algorithm(lp.Checksum))
 	}
 	return rq.Host.Remote().Artifact(ctx, rq, formats.Path{Path: bp}, formats.Digests{}, w)
 }

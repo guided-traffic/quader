@@ -3838,7 +3838,9 @@ The delivery rules of a remote repository are the contract's own service over th
 R-CUR-003, ADR-277): `Delivery` returns the compiled rule set of the request's repository (`*rules.Set` of
 `internal/remotecuration/rules`), nil for a repository that delivers everything and for a read of the system (`SystemRead`), so a
 format pays nothing without rules; `Undelivered` is the refusal of a package's or a version's decision (`RefusalOf` builds it, 403
-`not_allowed_in_repository` with `Cache-Control: no-store`, the `rules.Refusal` its cause); `DeliveryView` is the rules as an
+`not_allowed_in_repository` with `Cache-Control: no-store`, the `rules.Refusal` its cause), and `UndeliveredFile` the refusal of one file,
+which the core asks before a fill and at the serve point, and a format before it answers with a stored file's digest
+([remote-curation.md](remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file) Q-CUR-440); `DeliveryView` is the rules as an
 `ExposureView`, `JoinViews` joins two views and `DocumentView` the endpoint's exposure with the rules (an endpoint with rules whose
 view is missing exposes nothing), and `DocumentFingerprint` names both in a rendition's key and validator. `MemberDelivery` returns
 the rules of a remote member of the request's virtual repository (`MemberRules`); the reason of a package refused whole whose own

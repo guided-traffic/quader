@@ -150,8 +150,8 @@ Priority: **P1** · Covers: SEC-007
   Q-REPO-545). Built: `Canon.Paths` and `Set.Path` of [rules.go](../../internal/remotecuration/rules/rules.go), the path compiler
   `CompileSection` of [delivery.go](../../internal/repository/delivery.go), the `422` of the store (`NamesNoPackage` of
   [store.go](../../internal/remotecuration/rules/store/store.go)) and of the API (`namesNoPackage` of
-  [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go)), the decision in `undeliveredFile` of
-  [delivery_file.go](../../internal/formathost/delivery_file.go), the `422` of `delivery.examineOnRequest`,
+  [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go)), the decision in `UndeliveredFile` of
+  [delivery.go](../../internal/formats/delivery.go), the `422` of `delivery.examineOnRequest`,
   `delivery.examinedRetentionDays` and `mirror.include` other than their defaults ([validate_mirror.go](../../internal/repository/validate_mirror.go));
   integration `TestR_GENERIC_024_ASectionRuleDecidesAPathOfAGenericRemote` and
   `TestR_CUR_001_WhatNamesAPackageIsNotApplicableOnAGenericRemote` (area `genericremote`). The check of `delivery-rules/check` takes the
@@ -231,7 +231,8 @@ asked at three places, always with the decision of R-CUR-001 on the repository's
    name and version the item lookup brings (the item's version row; a file of no version as its format's page says, an OCI blob by R-OCI-038), in this order:
    `malware_found`, `vulnerability_blocked`, **`not_allowed_in_repository`**, `signature_not_verified`, `malware_not_checked`,
    `vulnerability_data_missing` (Q-CUR-7). The refusal never waits: a pending scan of a version the rules do not deliver is not waited
-   for. `/files/`, the cache view, a remote's refill of a lost item and every tier of a virtual repository pass this point.
+   for. `/files/`, the cache view, a remote's refill of a lost item and every tier of a virtual repository pass this point. An answer made
+   of a stored file's digest, its checksum file, asks the rules for the file as well ([Q-CUR-440](#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file)).
 3. **In documents.** A document that lists versions lists only the delivered ones, after the format's rewrite of a remote document and
    the merge of a virtual one, with the endpoint's exposure view (R-EP-018; no grant hides a version, [authorization.md](authorization.md) Q-AUTHZ-255): npm's package
    and single-version documents and dist-tags (with `latest` moved as R-NPM-048 moves it), NuGet's version list, registrations and search,
@@ -7212,6 +7213,34 @@ What still shows is
 [H-5042](../security/remote-curation.md#h-5042--an-address-is-judged-by-the-repository-the-file-lies-in-now-not-by-the-remote-that-fetched-it).
 Tested by `TestR_STOR_016_TheUpstreamsAddressFollowsTheConfigurationsView`, `TestR_AUTHZ_029_WithholdingTheUpstreamsAddressRefusesNothing`
 and `TestR_SIG_051_AnUploadNamesItsPrincipalAndAFillItsUpstream` (unit) and by the receipts of `TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState` (integration area `signing`).
+
+### Q-CUR-440 · The digest of a stored file is told only where the rules deliver the file
+
+Status: **Decided by the development agent on 2026-12-24** (package SRI-CHECKSUM-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a remote can store a version its rules do not deliver (R-CUR-014). The file is refused, but its checksum file was answered from
+the stored digest in three places: a generic remote, a Maven remote, and a virtual repository of either format over any remote. The answer
+told that Quader has the file, and its digest.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The format asks the rules of the repository that stores the file before it answers with the digest (chosen)** | One helper, no statement: the rules are in the replica's memory; stored and not stored become one answer | Every place that answers with a digest has to ask |
+| (b) The engine's `Cached` reports an undelivered file as not stored | One place | More than forty callers ask it whether a file is stored, some to decide a fill or a revalidation |
+| (c) A documented gap | Nothing to build | Nothing speaks for telling it |
+
+**Choice:** (a).
+
+- **On the remote** the answer is the one for a file that is not stored: a Maven remote answers the rules' `403`, a generic remote the
+  upstream's `404`. A checksum file the upstream has is a file of its own on a generic remote and is decided by its own path.
+- **Through a virtual repository** a member whose rules refuse the file is passed over, and the next member that serves it answers.
+- **`UndeliveredFile`** of [delivery.go](../../internal/formats/delivery.go) is the one decision of a file: before a fill, at the serve
+  point and here. It is an addition to the format contract, whose version stays 35.
+
+**Applied in the spec:** R-CUR-003; [formats/generic.md](formats/generic.md) R-GENERIC-025, R-GENERIC-030;
+[formats/maven.md](formats/maven.md) R-MVN-012, R-MVN-014, R-MVN-016; [architecture.md](architecture.md) R-ARCH-008. Unit tests:
+`TestR_GENERIC_025_NoDigestOfAFileTheRulesRefuse`, `TestR_GENERIC_030_AMemberWhoseRulesRefuseTheFileIsPassedOver`,
+`TestR_MVN_012_NoDigestOfAFileTheRulesRefuse`, `TestR_MVN_016_AMemberWhoseRulesRefuseTheFileIsPassedOver`.
 
 ## What this does not cover
 

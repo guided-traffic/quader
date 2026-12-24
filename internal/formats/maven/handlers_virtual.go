@@ -55,7 +55,7 @@ func (f *Format) handleVirtualFile(ctx context.Context, rq *formats.Request, w h
 // virtualChecksum answers a checksum file of a file through a virtual repository (R-MVN-012, R-MVN-016): the digest of the first member
 // that stores the file, the local members first and then the remote members' caches; where none stores it, the remote members the
 // caller may fill in order, each answering as a remote does before its file is stored (the upstream's checksum file). A checksum file
-// whose file no member has answers 404.
+// whose file no member has answers 404. A remote member whose delivery rules refuse the file is passed over (Q-CUR-440).
 func (f *Format) virtualChecksum(ctx context.Context, rq *formats.Request, w http.ResponseWriter, file, v string, alg sidecar.Algorithm) error {
 	ms, plan, err := f.planMembers(ctx, rq, file)
 	if err != nil {
@@ -64,7 +64,7 @@ func (f *Format) virtualChecksum(ctx context.Context, rq *formats.Request, w htt
 	fp := formats.Path{Path: file}
 	for _, local := range []bool{true, false} {
 		for _, m := range ms {
-			if (m.pm.Tier == formats.TierLocal) != local || !m.takes(v) {
+			if (m.pm.Tier == formats.TierLocal) != local || !m.takes(v) || f.undelivered(m.rq, file) != nil {
 				continue
 			}
 			var it formats.Item
@@ -87,7 +87,7 @@ func (f *Format) virtualChecksum(ctx context.Context, rq *formats.Request, w htt
 		if m.pm.Tier == formats.TierLocal || !m.pm.MayFill || !m.takes(v) {
 			return notFound()
 		}
-		return remoteChecksum(ctx, m.rq, w, file, alg)
+		return f.remoteChecksum(ctx, m.rq, w, file, alg)
 	})
 	if err != nil || walk.served != nil {
 		return err

@@ -13187,7 +13187,7 @@ the rules (GN-P4, GN-P4b, R-CUR-001) and the contract's part, no catalogue and n
 
 Context: a remote has no include and exclude patterns; its delivery rules say what it delivers (remote-curation.md R-CUR-002). The rules,
 the catalogue (R-CUR-007), the version canon (R-CUR-006), requests, examinations, bulks and syncs name packages and versions;
-`undeliveredFile` of [delivery_file.go](../../internal/formathost/delivery_file.go) decides nothing for a path of no package [V], and
+`UndeliveredFile` of [delivery.go](../../internal/formats/delivery.go) decides nothing for a path of no package [V], and
 `checkCatalogue` of [catalogue.go](../../internal/formats/catalogue.go) refuses a remote format without a lookup by name and a canon [V].
 The generic format (`PatternSubject: path`) has no package names.
 

@@ -177,11 +177,15 @@ func storedBy(ctx context.Context, members []vmember, file string) (vmember, for
 }
 
 // servable asks the member's format whether it serves its stored item, as the resolver's tiers ask it: a refusal that is a missing
-// resource (a withheld or tombstoned version) is a miss of the member (R-GENERIC-027), any other ends the answer. A member of a format the
-// replica does not know serves nothing.
+// resource (a withheld or tombstoned version) is a miss of the member (R-GENERIC-027), any other ends the answer. A file a remote
+// member's delivery rules refuse is a miss as well, so that its digest is not told (Q-CUR-440). A member of a format the replica does
+// not know serves nothing.
 func servable(ctx context.Context, m vmember, it formats.Item) (bool, error) {
 	f, ok := formats.Lookup(m.rq.Repo.Format)
 	if !ok {
+		return false, nil
+	}
+	if undelivered(m.rq, f, it) {
 		return false, nil
 	}
 	err := f.ServeCheck(ctx, m.rq.Host, it.Ref.Repo, it.Ref, formats.ServeStored)

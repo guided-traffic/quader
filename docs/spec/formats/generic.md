@@ -776,7 +776,8 @@ A client fetches `<file>.sha256` (`.sha512`, `.sha1`, `.md5`) beside a file (R-G
 2. Else the path is fetched from the upstream as a file of its own, stored and served: the publisher's statement, in the publisher's
    form (`<hex>` or `<hex>  <name>`), which a script written for the upstream parses.
 3. Else, where the upstream answered `404` and the file itself is stored, Quader answers the file's digest from its blob row, as
-   R-STOR-010 answers it for a local file. Where the file is not stored either, `404`.
+   R-STOR-010 answers it for a local file. Where the file is not stored either, or the remote's delivery rules refuse it
+   ([Q-CUR-440](../remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file)), `404`.
 
 Acceptance criteria:
 
@@ -1011,7 +1012,8 @@ that has a file of the checksum's name ([Q-GENERIC-32](#q-generic-32--a-checksum
 the virtual resolves `<file>`, then that member answers `<file>.sha256` as R-GENERIC-019 (local) or R-GENERIC-025 (remote) says. A
 checksum file whose file no member serves answers `404`. Where no member has the file stored, the generic remote members the caller may
 fill are asked in member order, each answering as R-GENERIC-025 says, and the file itself is not fetched for it
-([Q-GENERIC-47](#q-generic-47--a-checksum-file-through-the-virtual-does-not-fetch-its-file)).
+([Q-GENERIC-47](#q-generic-47--a-checksum-file-through-the-virtual-does-not-fetch-its-file)). A remote member whose delivery rules refuse
+the file is passed over, whether it stores the file or not ([Q-CUR-440](../remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file)).
 
 Acceptance criteria:
 

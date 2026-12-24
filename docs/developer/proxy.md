@@ -760,8 +760,8 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   `gate.Serve` (`rulesRefusal` in [signature_gate.go](../../internal/formathost/signature_gate.go)). The documents the format's gate reads
   for an artifact are not refused (`artifactFlow`): the artifact decides. A background request and a system read are not refused.
   A file whose facts key's kind carries the version the rules compare (`servefacts.Kind.VersionInFacts`: a Debian pool file, whose name
-  has no epoch) is decided by `undeliveredFile` ([delivery_file.go](../../internal/formathost/delivery_file.go)): by its package before
-  the fill, by the version the gate's facts name after the gate and before the upstream is asked (`fileUndelivered`), and at the serve
+  has no epoch) is decided by `UndeliveredFile` ([delivery.go](../../internal/formats/delivery.go)): by its package before
+  the fill, by the version the gate's facts name after the gate and before the upstream is asked (`fileUndelivered` of [delivery_file.go](../../internal/formathost/delivery_file.go)), and at the serve
   point by the version the item lookup's facts name: the stored file's version row, which its fill took from its control data (R-DEB-036).
 
 ### Wiring

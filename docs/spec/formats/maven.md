@@ -527,7 +527,9 @@ integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation`. Built for the cla
   [internal/sidecar](../../../internal/sidecar/sidecar.go) [V]: a read answers the lowercase hex; an upload after its file answers `201` or
   `409 checksum_mismatch`; one before it waits as pending and binds the uploader's file. No per-repository policy (Q-MVN-13).
 - A document's checksum files are the digests of its rendered bytes; a `PUT` of them answers `201` and stores nothing.
-- Checksum files are not listed as files and are the file's metadata: no download counts, no gate applies (R-STOR-010).
+- Checksum files are not listed as files and are the file's metadata: no download counts, no gate applies (R-STOR-010). A remote's
+  delivery rules do apply: where they refuse the file, its checksum files answer the same refusal, stored or not
+  ([Q-CUR-440](../remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file)).
 - No answer carries a checksum header of its own; clients read the checksum files (Q-MVN-13).
 
 ### R-MVN-013 · Removal and restore
@@ -604,7 +606,7 @@ flowchart LR
   `SHA1 (<file>) = <hex>`); a difference stores nothing and answers `502 upstream_integrity_mismatch`; an upstream without a `.sha1`, or
   with one that names no SHA-1, stores the file with Quader's digests (H-3418). A stored file is not checked again (H-3454). Quader's
   own checksum files then answer for it (R-MVN-012); before the file is stored, a checksum file is the digest the upstream's names, `404`
-  where it has none.
+  where it has none. A file the delivery rules refuse has neither (R-MVN-012).
 - **The upstream's documents** are read within `MaxDocumentBytes`, 4 MiB, and refused with `502 upstream_error` when they are no metadata
   document. An artifact's and a group's level are rendered (Q-MVN-31): the upstream's versions and the versions the remote holds that it no
   longer lists (Q-REPO-494), less those the delivery rules or an endpoint's exposure refuse, the kind `maven.versionPolicy` does not take
@@ -704,7 +706,8 @@ flowchart LR
 ```
 
 - A file resolves through the members in the tiers of R-REPO-019 (locals, remote caches, upstreams); a claim of a local's group or
-  package keeps every remote away from it (R-REPO-023).
+  package keeps every remote away from it (R-REPO-023). A checksum file comes from the first member that stores its file; a remote member
+  whose delivery rules refuse the file is passed over (R-MVN-012).
 - **The artifact's document** merges its members' versions (R-REPO-020): the union, in Maven's order, `latest` and `release` recomputed
   (Q-MVN-11), `lastUpdated` the newest of the members'. **The group's document** merges the plugins, the first member naming an artifact
   winning, assembled from the members at each read ([Q-MVN-37](#q-mvn-37--a-virtuals-group-document-is-assembled-from-its-members-at-each-read)).

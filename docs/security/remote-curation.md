@@ -210,6 +210,8 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
   On a client's request it decides before
   any upstream request, so a name the rules do not deliver is never asked of the upstream by a client: the dependency-confusion
   protection of the former patterns holds (R-CUR-002, R-CUR-003).
+- What the rules refuse gives no digest either: the checksum file of a stored file asks the rules for that file, on a remote and for each
+  member of a virtual repository ([Q-CUR-440](../spec/remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file)).
 - At the serve point it is the fourth check of the one decision, after what was found in the content; through a virtual repository the
   walk goes on to the next member; through a Bastion the main installation decides, and a narrowing reaches a Bastion's cache as a
   `content` entry of `repository.narrowed` (R-CUR-004).
@@ -519,7 +521,7 @@ The address the limit counts is not kept. What makes it real: an upstream accoun
 
 ### H-2468 · A Debian pool file whose name does not parse is decided by no rule
 
-Component: the delivery decision of a file of a remote (`undeliveredFile` of [delivery_file.go](../../internal/formathost/delivery_file.go))
+Component: the delivery decision of a file of a remote (`UndeliveredFile` of [delivery.go](../../internal/formats/delivery.go))
 and the Debian path classification ([paths.go](../../internal/formats/deb/paths.go) `classifyFile`). Subject: a Debian remote with delivery
 rules, mode `onlyAllowed` included. A file name that is not `<package>_<version>_<arch>.<ext>` gives a routing name and no package, and a
 path without a package is decided by no rule, so an upstream that serves a package's file under another spelling (`hello_1.0_amd64.DEB` on

@@ -1140,6 +1140,7 @@ formats.SourceAccessOf: func(context.Context) (SourceAccess, bool)
 formats.SystemRead: func(*Request) bool
 formats.Template: func(string) (func(string) (Params, bool))
 formats.Undelivered: func(*Request, string, string, rules.RefusalKind) error
+formats.UndeliveredFile: func(*Request, Path, PathInfo, ServeFacts, bool, rules.RefusalKind) error
 formats.UnreachedHost: func(error, *url.URL) (string, bool)
 formats.Validate: func(Format) error
 formats.WalkNamed: func([]NamedFile, func([]NamedFile) ([]NamedFile, error)) ([]NamedFile, error)

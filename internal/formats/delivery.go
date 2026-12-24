@@ -4,6 +4,7 @@ import (
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/servefacts"
 )
 
 // The delivery rules of a remote repository as a format meets them (remote-curation.md R-CUR-003, R-CUR-004, Q-CUR-6). The rules decide
@@ -45,6 +46,39 @@ func Undelivered(rq *Request, name, version string, kind rules.RefusalKind) erro
 		return nil
 	}
 	return RefusalOf(rq, set, name, version, d.Reason, kind)
+}
+
+// UndeliveredFile is the refusal of the request's repository's rules for a file of it (R-CUR-003 points 1 and 2), nil when they deliver
+// it. info is what the repository's format classifies the path as. The file is decided by the version servefacts.FileVersion reads: the
+// one of info, or for a file whose facts' kind carries the version the rules compare (a Debian pool file, whose name has no epoch,
+// R-DEB-036) the one the facts read for the file name. While they name none the file is decided by its package alone, and refused with
+// rules.VersionUnknown when the package's decision depends on the version and the facts are all the caller will read (final). A format
+// without package names decides the path by its sections (R-CUR-001, Q-REPO-545). The core asks it before a fill and at the serve point;
+// a format asks it before it answers with something of a stored file that is not the file, its digest (Q-CUR-440).
+func UndeliveredFile(rq *Request, p Path, info PathInfo, facts ServeFacts, final bool, kind rules.RefusalKind) error {
+	set := Delivery(rq)
+	if set.ByPath() {
+		if d := set.Path(p.Path); !d.Delivered {
+			return RefusalOf(rq, set, "", "", d.Reason, kind)
+		}
+		return nil
+	}
+	if set == nil || info.Package == "" {
+		return nil
+	}
+	var key ServeKey
+	if k := CapabilitiesFor(rq.RepoRef().Format).ServeFacts; k != nil {
+		key = k.ServeFactsKey(rq.RepoRef(), p)
+	}
+	version, known, read := servefacts.FileVersion(key, info.Version, facts)
+	version, d, unknown := set.DecideFile(info.Package, version, known, final && read)
+	switch {
+	case unknown:
+		return rules.VersionUnknown(rq.Repo.Name, info.Package)
+	case d.Delivered:
+		return nil
+	}
+	return RefusalOf(rq, set, info.Package, version, d.Reason, kind)
 }
 
 // RefusalOf builds the refusal of a decision that did not deliver (R-CUR-004). A refusal of a file of a format without package names

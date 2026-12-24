@@ -9,18 +9,19 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/sidecar"
 )
 
 // checksumFile answers <file>.sha256, .sha512, .sha1 or .md5 of a remote (R-GENERIC-025, Q-GENERIC-28): a file stored at the checksum
 // file's own path, else the upstream's checksum file, fetched and stored as a file of its own (the publisher's statement in its form),
 // else, where the upstream does not have it and the file is stored, Quader's digest of the stored file as storage.md R-STOR-010 answers
-// it for a local file. Where the file is not stored either, the upstream's 404 stands.
+// it for a local file. Where the file is not stored either, or the remote's delivery rules refuse it, the upstream's 404 stands.
 //
 //	t.bin.sha256 ──▶ stored at its path? ──yes──▶ served
 //	                 └─no──▶ the upstream's t.bin.sha256 ──200──▶ stored and served
-//	                         └─404──▶ t.bin stored? ──yes──▶ the hex of its digest
-//	                                                └─no──▶ 404
+//	                         └─404──▶ t.bin stored and delivered by the rules? ──yes──▶ the hex of its digest
+//	                                                                                   └─no──▶ 404
 func checksumFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, p, file string, alg sidecar.Algorithm) error {
 	err := serveFile(ctx, rq, w, p)
 	if err == nil || !errs.IsAbsent(err) {
@@ -34,11 +35,17 @@ func checksumFile(ctx context.Context, rq *formats.Request, w http.ResponseWrite
 		return err
 	}
 	it, stored, cerr := rq.Host.Remote().Cached(ctx, rq, formats.Path{Path: t.Target})
-	if cerr != nil || !stored {
+	if cerr != nil || !stored || undelivered(rq, Format{}, it) {
 		return err
 	}
 	writeDigest(rq, w, alg, it.Digests)
 	return nil
+}
+
+// undelivered reports whether the delivery rules of the request's repository, whose format is f, refuse its stored file (Q-CUR-440).
+func undelivered(rq *formats.Request, f formats.Format, it formats.Item) bool {
+	p := formats.Path{Path: it.Ref.Path}
+	return formats.UndeliveredFile(rq, p, f.Classify(p), it.Ref.Facts, true, rules.KindArtifact) != nil
 }
 
 // writeDigest answers a checksum file with Quader's digest of a stored file, as storage.md R-STOR-010 answers it for a local file.
