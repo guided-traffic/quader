@@ -156,17 +156,26 @@ model, and can carry instructions.
 
 ## What the model endpoint and the docs search can send
 
-Both are trusted with content, not with a replica's memory. Past a bound Quader stops reading
-([Q-AGENT-73](../spec/agent.md#q-agent-73--what-the-model-endpoint-and-the-docs-search-send-is-bounded-in-bytes-a-messages-tool-calls-in-number)).
+Both are trusted with content, not with a replica's memory: an event, an error's body and a models list can take many times their bytes
+when they are decoded. Past a bound Quader stops reading
+([Q-AGENT-73](../spec/agent.md#q-agent-73--what-the-model-endpoint-and-the-docs-search-send-is-bounded-in-bytes-a-messages-tool-calls-in-number),
+[Q-AGENT-75](../spec/agent.md#q-agent-75--one-event-of-the-model-endpoint-is-bounded-in-bytes-and-values-what-a-turn-keeps-of-its-messages-in-bytes)).
 
 | Bound | Value | Past it |
 |---|---|---|
-| Bytes of the model endpoint in one turn, streams, whole answers and error bodies together; the same in one endpoint test | 64 MiB | the turn ends with `agent_model_failed`, the test's stage fails; both name the bound |
+| Bytes of the model endpoint in one turn, all its answers together; the same in one endpoint test | 64 MiB | the turn ends with `agent_model_failed`, the test's stage fails; both name the bound |
+| One event of a stream, every line up to the empty one, before it is decoded | 2 MiB and 16,384 values | the same; nothing of the event is decoded |
+| Text and tool calls kept of the model's messages in one turn; what Quader does not read is not kept | 2 MiB | the same |
+| An error answer's body | 64 KiB read, none decoded | the turn and the test name the status |
+| The models list of the endpoint test, read entry by entry | 8 MiB | **Models** says so, and the tool call decides |
 | Tool calls run of one message | 32 | each further call is answered to the model with a tool error |
 | Tool calls one message may name | 1,024 | the turn ends with `agent_model_failed` |
 | Bytes of one answer of the docs search, at the configured address and at the administrator's | 1 MiB | a tool error without the answer's text |
 
-What is left is H-5038.
+An error the endpoint streams reaches the user and the log as its type and code only, as its message may repeat the conversation; the
+administrator who tests the endpoint reads the message, cut at 1 KiB and without the key
+([Q-AGENT-76](../spec/agent.md#q-agent-76--an-error-of-the-model-endpoint-reaches-a-user-as-its-status-or-its-type-and-code)). What is left
+is H-5047.
 
 ## The index and the model
 
@@ -369,10 +378,11 @@ and line breaks, so a name cannot close it or pose as a line of its own; a model
 it can then do is what a README read by a tool can do (H-3904): prepare a form or open a view, never save, never read beyond the
 user's rights. What makes it real: a user who asks on a package's page and clicks a prepared form without reading its marks.
 
-### H-5038 · One event of the model endpoint takes many times its bytes while it is decoded
+### H-5047 · What a turn holds in memory is bounded and not charged to the replica's memory guard
 
-Component: the stream of R-AGENT-003. Subject: the replica that runs the turn, and with it the UI and the API it serves. Live on every
-installation with an endpoint. The stream's decoder takes one event whole, and an event can take many times its bytes in memory while it is
-decoded (measured once: more than two hundred times its size). The bound of 64 MiB counts bytes as they arrive, so it bounds what a turn
-reads and not the memory one event takes. What makes it real: an operator of the endpoint an administrator chose (H-3900), or who answers
-in its place, that means to stop the replica; no model streams such an event.
+Component: the loop of R-AGENT-003. Subject: the replica that runs the turn, and with it the UI and the API it serves. Live on every
+installation with an endpoint. The bounds above hold what one turn takes of the endpoint, of the docs search and of its own tools'
+results, but no turn asks the memory guard of [R-ARCH-005](../spec/architecture.md#r-arch-005--http-listeners-routing-and-middleware-chain)
+for room before it runs. Several turns near their bounds at once, on a replica whose caches are full, can close the guard's heap gate, and
+the replica answers `503` until they end, at most 120 s each. What makes it real: an operator of the endpoint an administrator chose
+(H-3900), or who answers in its place, that means harm, while several users ask at the same time; no honest answer comes near the bounds.

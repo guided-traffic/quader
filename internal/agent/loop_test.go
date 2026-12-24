@@ -430,9 +430,9 @@ func TestR_AGENT_003_AFailingEndpointIsAnErrorEvent(t *testing.T) {
 	}
 }
 
-// TestR_AGENT_003_AnEndpointThatSendsTooMuchEndsTheTurn: past the turn's bound of bytes, lowered to 4 KiB, a stream and an error body
-// end the turn with a sentence that names the bound; the bound holds for the calls of a turn together, and what was read is charged. A
-// message that names a tool call past the 1024th ends it too.
+// TestR_AGENT_003_AnEndpointThatSendsTooMuchEndsTheTurn: past the turn's bound of bytes, lowered to 4 KiB, a stream ends the turn with a
+// sentence that names the bound; the bound holds for the calls of a turn together, and what was read is charged. A message that names a
+// tool call past the 1024th ends it too. An error answer names its status, however long its body is.
 func TestR_AGENT_003_AnEndpointThatSendsTooMuchEndsTheTurn(t *testing.T) {
 	const bound, tooLarge = 4 << 10, "it sent more than 4 KiB in one turn, and Quader stopped reading"
 	view := agentstub.Reply{Calls: []agentstub.Call{{ID: "v", Name: "ui_state", Arguments: `{}`}}}
@@ -445,13 +445,13 @@ func TestR_AGENT_003_AnEndpointThatSendsTooMuchEndsTheTurn(t *testing.T) {
 		calls   int
 	}{
 		{"a stream", []agentstub.Reply{{Text: strings.Repeat("word ", 1000)}}, bound, tooLarge, 1},
-		{"an error body", []agentstub.Reply{{Status: 500, Text: strings.Repeat("x", 2*bound)}}, bound, tooLarge, 1},
+		{"an error body", []agentstub.Reply{{Status: 500, Text: strings.Repeat("x", 2*bound)}}, bound, "The model endpoint answered 500.", 1},
 		{"several calls together", []agentstub.Reply{view, view, view, view, view, view, view, view, view}, bound, tooLarge, 0},
 		{"a tool call past the 1024th", []agentstub.Reply{past}, MaxModelBytes, "a message of more than 1024 tool calls", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)
-			h.runner.maxModelBytes = tc.bound
+			h.runner.bounds.total = tc.bound
 			h.stub.Script(tc.replies...)
 			s := h.turn(&reader{})
 			if got := s.last("error"); !strings.Contains(got, errs.CodeAgentModelFailed) || !strings.Contains(got, tc.want) || s.last("done") != "" {

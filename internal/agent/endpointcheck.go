@@ -6,12 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/openai/openai-go/v4"
 	"github.com/openai/openai-go/v4/shared"
@@ -62,20 +63,21 @@ const (
 )
 
 const (
-	maxListBody     = 1 << 20
-	maxShownModels  = 20
-	maxListedModels = 1000
+	maxShownModels = 20
+	// maxShownName and maxShownWords cut what a stage shows of a model's name and of the endpoint's words.
+	maxShownName  = 200
+	maxShownWords = 1 << 10
 )
 
 // TestEndpoint tests an endpoint that may not be saved yet with the key, on a fresh pool of base (the agent_model client), and hands
 // each stage to progress as it is decided.
 func TestEndpoint(ctx context.Context, base *http.Client, endpoint, model string, key observability.Secret, progress outbound.Progress) outbound.TestResult {
-	return testEndpoint(ctx, base, endpoint, model, key, progress, MaxModelBytes)
+	return testEndpoint(ctx, base, endpoint, model, key, progress, modelBounds())
 }
 
-// testEndpoint is TestEndpoint with the bound of what the endpoint sends the library, which a test lowers.
+// testEndpoint is TestEndpoint with the bounds of what the endpoint sends, which a test lowers.
 func testEndpoint(ctx context.Context, base *http.Client, endpoint, model string, key observability.Secret, progress outbound.Progress,
-	maxBytes int64,
+	b bounds,
 ) outbound.TestResult {
 	stages := []string{StageHTTP, StageAuthentication, StageModels, StageToolCall}
 	t := outbound.NewConnectionTest(base, stages, outbound.WithProgress(progress), outbound.WithSecrets(key.Reveal()))
@@ -91,8 +93,8 @@ func testEndpoint(ctx context.Context, base *http.Client, endpoint, model string
 			"plain http to "+u.Hostname()+", which is not a loopback address: use https, or http to a loopback address")
 		return t.Result()
 	}
-	c := endpointCheck{t: t, endpoint: endpoint, models: strings.TrimSuffix(endpoint, "/") + "/models", model: model, key: key}
-	c.got.max, c.got.in = maxBytes, "one test"
+	c := endpointCheck{t: t, endpoint: endpoint, origin: u, models: strings.TrimSuffix(endpoint, "/") + "/models", model: model, key: key, bounds: b}
+	c.got.max, c.got.in = b.total, "one test"
 	t.Run(ctx, StageHTTP, testHTTPBound, c.http)
 	t.Run(ctx, StageAuthentication, testAuthBound, c.authentication)
 	t.Run(ctx, StageModels, testModelBound, c.listed)
@@ -108,15 +110,17 @@ func testEndpoint(ctx context.Context, base *http.Client, endpoint, model string
 type endpointCheck struct {
 	t        *outbound.ConnectionTest
 	endpoint string
+	origin   *url.URL
 	models   string
 	model    string
 	key      observability.Secret
 
-	openStatus int      // the HTTP stage's answer, without the key
-	openList   []string // its models, where it listed them
-	list       []string // the list the Models stage reads
+	openStatus int       // the HTTP stage's answer, without the key
+	openList   modelList // its models, where it listed them
+	list       modelList // the list the Models stage reads
 
-	got received // what the endpoint sent the library in the whole test
+	bounds bounds
+	got    received // what the endpoint sent in the requests with the key and in the tool call
 }
 
 // http asks the models list without the key: any answer of the API passes.
@@ -131,7 +135,6 @@ func (c *endpointCheck) http(ctx context.Context, s *outbound.Step) error {
 		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxListBody))
 	c.openStatus = resp.StatusCode
 	s.Fact("request", "GET "+c.models)
 	s.Fact("status", resp.Status)
@@ -139,36 +142,108 @@ func (c *endpointCheck) http(ctx context.Context, s *outbound.Step) error {
 	if v := resp.Header.Get("Server"); v != "" {
 		s.Fact("server", v)
 	}
+	if resp.StatusCode/100 == 2 {
+		c.openList, _ = readModels(resp.Body, c.bounds.list, c.model)
+		return nil
+	}
+	skimBody(resp.Body)
 	if resp.StatusCode >= http.StatusInternalServerError {
 		return outbound.Failed(ReasonServerError, "GET "+c.models+" answered "+resp.Status+": the API does not answer there")
-	}
-	if resp.StatusCode/100 == 2 {
-		c.openList = modelIDs(body)
 	}
 	return nil
 }
 
-// modelIDs reads the ids of a models list ({"data": [{"id": …}]}); nil for a body that is not one.
-func modelIDs(body []byte) []string {
-	var page struct {
-		Data []struct {
-			ID string `json:"id"`
-		} `json:"data"`
+// modelList is what the test learns of a models list ({"data": [{"id": …}]}).
+type modelList struct {
+	count int      // every entry read
+	first []string // the names of the first maxShownModels, each cut to maxShownName
+	named bool     // the chosen model is among the entries read
+	cut   string   // why the list was not read to its end; "" when it was
+}
+
+// readModels reads a models list entry by entry and keeps of each its id only: a real list has a megabyte and more. An answer that is no
+// models list lists none. The error is that of the read or the decoder; the list then holds what came before it.
+func readModels(body io.Reader, limit int64, model string) (modelList, error) {
+	var l modelList
+	left := &io.LimitedReader{R: body, N: limit}
+	err := l.read(json.NewDecoder(left), model)
+	switch {
+	case err == nil:
+	case left.N <= 0:
+		l.cut = "the list is longer than the " + sizeText(limit) + " Quader reads"
+	case l.count > 0:
+		l.cut = "the endpoint's answer broke off inside the list"
 	}
-	if json.Unmarshal(body, &page) != nil {
-		return nil
+	return l, err
+}
+
+var errNoModels = errors.New("the answer is not a models list")
+
+func (l *modelList) read(dec *json.Decoder, model string) error {
+	if err := open(dec, '{'); err != nil {
+		return err
 	}
-	out := make([]string, 0, min(len(page.Data), maxListedModels))
-	for _, m := range page.Data {
-		if len(out) < maxListedModels {
-			out = append(out, m.ID)
+	for dec.More() {
+		name, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		if name == "data" {
+			return l.entries(dec, model)
+		}
+		var skipped json.RawMessage
+		if err := dec.Decode(&skipped); err != nil {
+			return err
 		}
 	}
-	return out
+	_, err := dec.Token()
+	return err
+}
+
+func (l *modelList) entries(dec *json.Decoder, model string) error {
+	if err := open(dec, '['); err != nil {
+		return err
+	}
+	for dec.More() {
+		var m struct {
+			ID string `json:"id"`
+		}
+		var other *json.UnmarshalTypeError // an entry without a name, which counts all the same
+		if err := dec.Decode(&m); err != nil && !errors.As(err, &other) {
+			return err
+		}
+		l.count++
+		l.named = l.named || (model != "" && m.ID == model)
+		if m.ID != "" && len(l.first) < maxShownModels {
+			l.first = append(l.first, shorten(m.ID, maxShownName))
+		}
+	}
+	_, err := dec.Token()
+	return err
+}
+
+// open reads the bracket that opens an object or a list.
+func open(dec *json.Decoder, want json.Delim) error {
+	t, err := dec.Token()
+	if err == nil && t != want {
+		err = errNoModels
+	}
+	return err
+}
+
+// shorten cuts s to limit bytes at a rune boundary.
+func shorten(s string, limit int) string {
+	if len(s) <= limit {
+		return s
+	}
+	for limit > 0 && !utf8.RuneStart(s[limit]) {
+		limit--
+	}
+	return s[:limit] + "…"
 }
 
 // authentication says whether the endpoint wants a key, from the HTTP stage's answer, and lists the models with the key where one is
-// given, through the library a turn uses and the key on the endpoint's origin only.
+// given, through the doer a turn uses, which sends the key to the endpoint's origin only.
 func (c *endpointCheck) authentication(ctx context.Context, s *outbound.Step) error {
 	wants := c.openStatus == http.StatusUnauthorized || c.openStatus == http.StatusForbidden
 	switch {
@@ -187,41 +262,44 @@ func (c *endpointCheck) authentication(ctx context.Context, s *outbound.Step) er
 		c.list = c.openList
 		return nil
 	}
-	opts, err := requestOptions(endpointDoer{base: c.t.Client(), key: c.key, got: &c.got}, c.endpoint)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.models, nil)
 	if err != nil {
 		return err
 	}
-	svc := openai.NewModelService(opts...)
-	page, err := svc.List(ctx)
-	var apiErr *openai.Error
-	switch {
-	case errors.As(err, &apiErr):
-		s.Fact("withKey", "HTTP "+strconv.Itoa(apiErr.StatusCode))
-		if apiErr.StatusCode == http.StatusUnauthorized || apiErr.StatusCode == http.StatusForbidden {
-			return outbound.Failed(ReasonKeyRefused, fmt.Sprintf("the endpoint refused the key given (HTTP %d)", apiErr.StatusCode))
-		}
-		return outbound.Failed(ReasonHTTPStatus, fmt.Sprintf("the models list answered HTTP %d with the key", apiErr.StatusCode))
-	case err != nil:
-		return readFailure(err)
+	req.Header.Set("Accept", "application/json")
+	resp, err := endpointDoer{base: c.t.Client(), origin: c.origin, key: c.key, got: &c.got}.Do(req)
+	if err != nil {
+		return err
 	}
-	s.Fact("withKey", "HTTP 200")
-	for _, m := range page.Data {
-		if len(c.list) < maxListedModels {
-			c.list = append(c.list, m.ID)
+	defer func() { _ = resp.Body.Close() }()
+	s.Fact("withKey", "HTTP "+strconv.Itoa(resp.StatusCode))
+	if resp.StatusCode/100 != 2 {
+		skimBody(resp.Body)
+		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+			return outbound.Failed(ReasonKeyRefused, fmt.Sprintf("the endpoint refused the key given (HTTP %d)", resp.StatusCode))
 		}
+		return outbound.Failed(ReasonHTTPStatus, fmt.Sprintf("the models list answered HTTP %d with the key", resp.StatusCode))
+	}
+	c.list, err = readModels(resp.Body, c.bounds.list, c.model)
+	var slow net.Error
+	if pastBound(err) || ctx.Err() != nil || (errors.As(err, &slow) && slow.Timeout()) {
+		return readFailure(err)
 	}
 	return nil
 }
 
-// listed says how many models the endpoint lists and whether the chosen one is among them. A list that does not name the chosen
-// model fails: a turn would ask for a model the endpoint does not offer. An endpoint that lists none leaves the question to the tool
-// call.
+// listed says how many models the endpoint lists and whether the chosen one is among them. A list read to its end that does not name the
+// chosen model fails: a turn would ask for a model the endpoint does not offer. An endpoint that lists none, and a list that was cut
+// before it named the model, leave the question to the tool call.
 func (c *endpointCheck) listed(_ context.Context, s *outbound.Step) error {
-	s.Fact("count", strconv.Itoa(len(c.list)))
-	if len(c.list) > 0 {
-		shown := c.list[:min(len(c.list), maxShownModels)]
-		v := strings.Join(shown, ", ")
-		if n := len(c.list) - len(shown); n > 0 {
+	count := strconv.Itoa(c.list.count)
+	if c.list.cut != "" {
+		count = "at least " + grouped(c.list.count) + ": " + c.list.cut
+	}
+	s.Fact("count", count)
+	if len(c.list.first) > 0 {
+		v := strings.Join(c.list.first, ", ")
+		if n := c.list.count - len(c.list.first); n > 0 {
 			v += fmt.Sprintf(" and %d more", n)
 		}
 		s.Fact("models", v)
@@ -231,13 +309,12 @@ func (c *endpointCheck) listed(_ context.Context, s *outbound.Step) error {
 		return nil
 	}
 	s.Fact("model", c.model)
-	if len(c.list) == 0 {
+	if !c.list.named && (c.list.count == 0 || c.list.cut != "") {
 		return nil
 	}
-	in := slices.Contains(c.list, c.model)
-	s.Fact("listed", yesNo(in))
-	if !in {
-		return outbound.Failed(ReasonModelNotListed, fmt.Sprintf("the endpoint lists %d models, and %q is not among them", len(c.list), c.model))
+	s.Fact("listed", yesNo(c.list.named))
+	if !c.list.named {
+		return outbound.Failed(ReasonModelNotListed, fmt.Sprintf("the endpoint lists %d models, and %q is not among them", c.list.count, c.model))
 	}
 	return nil
 }
@@ -245,7 +322,7 @@ func (c *endpointCheck) listed(_ context.Context, s *outbound.Step) error {
 // toolCall sends a chat completion of the shape a turn sends (streamed, the usage asked for, the tool as a function definition) that
 // offers testTool and asks for it; it passes only on a call of that tool.
 func (c *endpointCheck) toolCall(ctx context.Context, s *outbound.Step) error {
-	opts, err := requestOptions(endpointDoer{base: c.t.Client(), key: c.key, got: &c.got}, c.endpoint)
+	opts, err := requestOptions(endpointDoer{base: c.t.Client(), key: c.key, got: &c.got, bounds: c.bounds}, c.endpoint)
 	if err != nil {
 		return err
 	}
@@ -267,8 +344,12 @@ func (c *endpointCheck) toolCall(ctx context.Context, s *outbound.Step) error {
 	stream := svc.NewStreaming(ctx, body)
 	defer func() { _ = stream.Close() }()
 	acc := openai.ChatCompletionAccumulator{}
+	answer := kept{max: c.bounds.kept, in: "one answer"}
 	for stream.Next() {
-		if err := assemble(&acc, stream.Current()); err != nil {
+		chunk := stream.Current()
+		if err := assemble(&acc, &answer, &chunk); pastBound(err) {
+			return readFailure(err)
+		} else if err != nil {
 			return outbound.Failed(ReasonHTTPStatus, "the endpoint streamed "+err.Error())
 		}
 	}
@@ -280,6 +361,9 @@ func (c *endpointCheck) toolCall(ctx context.Context, s *outbound.Step) error {
 	case errors.As(err, &apiErr):
 		return outbound.Failed(ReasonHTTPStatus, fmt.Sprintf("the chat completion answered HTTP %d", apiErr.StatusCode))
 	case err != nil:
+		if e := streamedErrorOf(err); e != nil {
+			return outbound.Failed(outbound.ReasonRequestFailed, "the endpoint failed: "+e.Error()+": "+c.shown(e.words))
+		}
 		return readFailure(err)
 	}
 	if len(acc.Choices) == 0 {
@@ -299,12 +383,20 @@ func (c *endpointCheck) toolCall(ctx context.Context, s *outbound.Step) error {
 	return outbound.Failed(ReasonNoToolCall, "the model answered without a tool call: tool calling may be off for this model or this server")
 }
 
-// readFailure is a failed request of the library as its stage shows it: an answer past the bound names the bound, any other error is
+// shown is the endpoint's words as a stage shows them to the administrator who tests it: without the key, which an endpoint may repeat,
+// then cut, so that the cut leaves no part of the key.
+func (c *endpointCheck) shown(words string) string {
+	if key := c.key.Reveal(); key != "" {
+		words = strings.ReplaceAll(words, key, outbound.Redacted)
+	}
+	return shorten(words, maxShownWords)
+}
+
+// readFailure is a failed read of the endpoint's answer as its stage shows it: an answer past a bound names the bound, any other error is
 // worded by the test.
 func readFailure(err error) error {
-	var large *tooLargeError
-	if errors.As(err, &large) {
-		return outbound.Failed(outbound.ReasonRequestFailed, "the endpoint failed: "+large.Error())
+	if pastBound(err) {
+		return outbound.Failed(outbound.ReasonRequestFailed, "the endpoint failed: "+reason(err))
 	}
 	return err
 }

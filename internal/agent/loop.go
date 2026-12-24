@@ -94,8 +94,7 @@ type RunnerOptions struct {
 type Runner struct {
 	o        RunnerOptions
 	withDocs *tools.Registry
-	// maxModelBytes is MaxModelBytes; a test lowers it.
-	maxModelBytes int64
+	bounds   bounds
 }
 
 // NewRunner creates the runner.
@@ -113,7 +112,7 @@ func NewRunner(o RunnerOptions) (*Runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Runner{o: o, withDocs: withDocs, maxModelBytes: MaxModelBytes}, nil
+	return &Runner{o: o, withDocs: withDocs, bounds: modelBounds()}, nil
 }
 
 // Turn is one turn's input: the caller, the history the browser keeps, the view it shows, and the reader of the read tools, which
@@ -210,6 +209,7 @@ type turnState struct {
 	sink      Sink
 	sent      atomic.Int64 // bytes of the calls, for an endpoint that reports no usage
 	got       received     // bytes of the answers: the same, and the turn's bound of them
+	kept      kept         // bytes kept of the model's messages, every call's together
 	prompt    int64
 	complete  int64
 	estimated bool
@@ -225,7 +225,8 @@ func (r *Runner) Run(ctx context.Context, c Connection, t Turn, sink Sink) {
 	ctx, cancel := context.WithTimeout(ctx, TurnTimeout)
 	defer cancel()
 	st := &turnState{c: c, t: t, reg: r.o.Tools, day: Day(r.o.Now()), sink: sink, release: release}
-	st.got.max, st.got.in = r.maxModelBytes, "one turn"
+	st.got.max, st.got.in = r.bounds.total, "one turn"
+	st.kept.max, st.kept.in = r.bounds.kept, "one turn"
 	if c.DocsSearchURL != "" && r.o.Docs != nil {
 		st.reg = r.withDocs
 	}
@@ -330,7 +331,7 @@ func (r *Runner) usage(st *turnState) error {
 
 // service is the chat completions of the endpoint, on the agent_model client with the key and a counter of the bytes.
 func (r *Runner) service(st *turnState) (openai.ChatCompletionService, error) {
-	opts, err := requestOptions(endpointDoer{base: r.o.Client, key: st.c.Key, sent: &st.sent, got: &st.got}, st.c.EndpointURL)
+	opts, err := requestOptions(endpointDoer{base: r.o.Client, key: st.c.Key, sent: &st.sent, got: &st.got, bounds: r.bounds}, st.c.EndpointURL)
 	if err != nil {
 		return openai.ChatCompletionService{}, err
 	}
@@ -353,12 +354,12 @@ func (r *Runner) call(ctx context.Context, svc openai.ChatCompletionService, st 
 	charge := func() { r.charge(ctx, st, acc.Usage, st.sent.Load()-sent0, st.got.n.Load()-got0, &acc) }
 	for stream.Next() {
 		chunk := stream.Current()
-		if err := assemble(&acc, chunk); err != nil {
+		if err := assemble(&acc, &st.kept, &chunk); err != nil {
 			charge()
 			return openai.ChatCompletionMessage{}, modelFailed(0, err.Error())
 		}
 		for _, ch := range chunk.Choices {
-			if ch.Index == 0 && ch.Delta.Content != "" {
+			if ch.Delta.Content != "" {
 				if err := st.sink.Event("text", map[string]string{"text": ch.Delta.Content}); err != nil {
 					return openai.ChatCompletionMessage{}, err
 				}
@@ -409,7 +410,8 @@ func modelFailed(status int, what string) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeAgentModelFailed, detail)
 }
 
-// callError is a call's failure without the endpoint's body, which may repeat the messages (R-AGENT-007).
+// callError is a call's failure without the endpoint's words, which may repeat the messages (R-AGENT-007): of an error answer its status,
+// of an error inside a stream its type and its code.
 func (r *Runner) callError(ctx context.Context, err error) error {
 	var apiErr *openai.Error
 	if errors.As(err, &apiErr) {
@@ -418,6 +420,10 @@ func (r *Runner) callError(ctx context.Context, err error) error {
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if e := streamedErrorOf(err); e != nil {
+		r.o.Log.WarnContext(ctx, "agent: the model endpoint reported an error in its stream", "type", e.kind, "code", e.code)
+		return modelFailed(0, e.Error())
 	}
 	why := reason(err)
 	r.o.Log.WarnContext(ctx, "agent: a call of the model endpoint failed", "reason", why)

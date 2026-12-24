@@ -17042,10 +17042,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-61 questions on [spec/agent.md](spec/agent.md).
+64 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 61 questions</summary>
+<summary>Q-AGENT: 64 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17110,6 +17110,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-72](spec/agent.md#q-agent-72--the-keys-hint-stands-on-the-line-of-send) | The keys' hint stands on the line of Send | Decided by the owner on 2026-12-17 | the hint at the start of the buttons' line, **Stop** and **Send** at its end. | — |
 | [Q-AGENT-73](spec/agent.md#q-agent-73--what-the-model-endpoint-and-the-docs-search-send-is-bounded-in-bytes-a-messages-tool-calls-in-number) | What the model endpoint and the docs search send is bounded in bytes, a message's tool calls in number | Decided by the development agent on 2026-12-23 | (a), without a setting. | — |
 | [Q-AGENT-74](spec/agent.md#q-agent-74--a-slot-of-the-public-endpoint-is-taken-once-the-requests-body-is-there) | A slot of the public endpoint is taken once the request's body is there | Decided by the development agent on 2026-12-23 | (a) The bounded body is read, and its size and the batch checked, before the slot | — |
+| [Q-AGENT-75](spec/agent.md#q-agent-75--one-event-of-the-model-endpoint-is-bounded-in-bytes-and-values-what-a-turn-keeps-of-its-messages-in-bytes) | One event of the model endpoint is bounded in bytes and values, what a turn keeps of its messages in bytes | Decided by the development agent on 2026-12-24 | (c), (b) and (c), constants without a setting. | — |
+| [Q-AGENT-76](spec/agent.md#q-agent-76--an-error-of-the-model-endpoint-reaches-a-user-as-its-status-or-its-type-and-code) | An error of the model endpoint reaches a user as its status, or its type and code | Decided by the development agent on 2026-12-24 | (b) No error body reaches the library, at most 64 KiB of it are read; a streamed error gives the turn and the log line its type and code, the endpoint test its words | — |
+| [Q-AGENT-77](spec/agent.md#q-agent-77--quader-reads-the-models-list-itself-as-a-stream-up-to-8-mib) | Quader reads the models list itself, as a stream, up to 8 MiB | Decided by the development agent on 2026-12-24 | (d), for the request without the key and the one with it, which goes to the endpoint's origin only (Q-AGENT-28). | — |
 
 </details>
 

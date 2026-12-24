@@ -5491,5 +5491,18 @@ Q-AGENT-74). Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/agent` | `TestR_AGENT_003_AnEndpointThatSendsTooMuchEndsTheTurn` (4 cases), `TestR_AGENT_003_AMessageRunsAtMost32ToolCalls`, `TestR_AGENT_020_AnOversizedDocsAnswerIsAToolErrorWithoutItsText` (4 cases), one case of `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages` | 0.04 s, 0.02 s, 0.03 s, 0.02 s | up to 10 KB an answer, the bounds lowered to 4 KiB | none measurable |
 | Unit, `internal/docssearch` | `TestR_AGENT_022_ASlowBodyHoldsNoSlot` | under 0.01 s | 16 KiB | none measurable |
 
-What a turn takes in memory (Q-AGENT-73, H-5038) was measured once; nothing of it is kept.
 With 25 formats nothing grows: the assistant knows no format.
+
+## 222. What the bounds of one event of the assistant's model endpoint add (SRF-AGENTEVENT-1, 2026-12-24)
+
+One event, what a turn keeps, an error's body and the models list of the endpoint test are bounded (agent.md Q-AGENT-75 to Q-AGENT-77).
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/agent` | `TestR_AGENT_003_AnEventIsReadUpToItsBounds` (17 cases, reads of 1 byte and of 4 KiB), `TestR_AGENT_003_OnlyWhatQuaderReadsOfAChunkIsKept` | under 0.01 s each | up to 14 KB a case, the bounds lowered to 1 KiB and 40 values | none measurable |
+| Unit, `internal/agent` | `TestR_AGENT_003_ATurnNamesTheBoundItsEndpointCrossed` (7 cases) | 0.03 s | up to 4 KB a turn; one event of 100 KB | none measurable |
+| Unit, `internal/agent` | `TestR_AGENT_003_AnErrorAnswerNamesItsStatus` (4 cases), `TestR_AGENT_007_AStreamedErrorShowsItsTypeAndCodeOnly` (6 cases) | 0.01 s, 0.02 s | up to 2 KB; one body of 64 KiB | none measurable |
+| Unit, `internal/agent` | `TestR_AGENT_001_TheEndpointTestReadsAModelsListOfAnyLength` (8 lists, with a key and without), `TestR_AGENT_001_TheModelsListGetsTheKeyOnTheEndpointsOriginOnly`, two cases of `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages` | 0.03 s, under 0.01 s, 0.01 s | a list of 120 KB | none measurable |
+
+The memory a turn takes was a measurement, run once; no test asserts it. With 25 formats nothing grows: the assistant knows no format.

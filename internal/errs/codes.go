@@ -1450,7 +1450,8 @@ const (
 	// CodeAgentTurnBounded: agent_turn_bounded, the error event of a turn that reached its bound of model calls or time (R-AGENT-003).
 	CodeAgentTurnBounded = "agent_turn_bounded"
 	// CodeAgentModelFailed: agent_model_failed (UpstreamFailed), the model endpoint refused a call, failed, did not answer or sent more
-	// than a turn reads (Q-AGENT-73); the error event of a turn, and nothing of the endpoint's answer but its status reaches the browser.
+	// than Quader reads in a turn or in one event (Q-AGENT-73, Q-AGENT-75); the error event of a turn. Of the endpoint's answer only its
+	// status reaches the browser, and of an error it streams the type and the code (Q-AGENT-76).
 	CodeAgentModelFailed = "agent_model_failed"
 	// CodeAgentNotAllowed: agent_not_allowed (Forbidden), a turn of a caller the setting does not let use the assistant: a user the
 	// switch and the lists keep out, or an anonymous caller while the anonymous switch is off (R-AGENT-001, R-AGENT-002).
@@ -2077,7 +2078,7 @@ var registry = []CodeInfo{
 	{CodeAgentTurnBounded, Invalid, "Assistant turn bounded", "The turn reached its bound of 10 calls of the model or 120 seconds and was ended. Ask again, in smaller steps."},
 	{CodeAgentNotAllowed, Forbidden, "Assistant not allowed", "The assistant's setting does not let this caller use it: a user the switch for every signed-in user and the lists of users and groups keep out, or a visitor who is not signed in while the assistant is closed to them. An instance administrator decides under Settings, Assistant."},
 	{CodeAgentAnonymousUnavailable, Conflict, "Assistant for visitors unavailable", "Visitors who are not signed in can use the assistant only while the default endpoint admits requests without a credential (endpoints.default.auth.anonymous)."},
-	{CodeAgentModelFailed, UpstreamFailed, "Model endpoint failed", "The model endpoint refused the call, failed, did not answer in time or sent more than Quader reads in one turn. The detail names its status or the cause; an instance administrator tests the endpoint under Settings, Assistant."},
+	{CodeAgentModelFailed, UpstreamFailed, "Model endpoint failed", "The model endpoint refused the call, failed, did not answer in time or sent more than Quader reads in one turn or in one event of it. The detail names its status or the cause; an instance administrator tests the endpoint under Settings, Assistant."},
 }
 
 // Codes returns a copy of the registry in declaration order.

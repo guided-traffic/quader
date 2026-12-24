@@ -35,6 +35,9 @@ type Reply struct {
 	Calls []Call
 	// Usage, when set, is reported in a last chunk without choices.
 	Usage *Usage
+	// Raw, when set, is the answer's body as it is sent, in place of everything the fields above say: a stream, or with Status the body of
+	// that answer.
+	Raw string
 	// Status, when not 0, answers the call with this status and an error body, with Text as its message, instead of a stream.
 	Status int
 	// Hold, when set, holds the answer until it is closed or the caller goes away; the call counts as received at once.
@@ -51,6 +54,7 @@ type Stub struct {
 	bodies  [][]byte
 	auths   []string
 	models  []string
+	list    string
 	listing int
 	key     string
 }
@@ -78,6 +82,13 @@ func (s *Stub) Models(names ...string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.models = append([]string(nil), names...)
+}
+
+// ModelsBody sets the models list's body as it is sent; "" sends the names of Models again.
+func (s *Stub) ModelsBody(body string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.list = body
 }
 
 // Script sets the replies of the next calls, in order; a call after the last one answers Repeat, or a plain text.
@@ -182,8 +193,13 @@ func (s *Stub) listModels(w http.ResponseWriter) {
 		Data   []model `json:"data"`
 	}{Object: "list"}
 	s.mu.Lock()
-	names := append([]string(nil), s.models...)
+	names, body := append([]string(nil), s.models...), s.list
 	s.mu.Unlock()
+	if body != "" {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, body)
+		return
+	}
 	for _, m := range names {
 		out.Data = append(out.Data, model{ID: m, Object: "model", Created: 1, OwnedBy: "stub"})
 	}
@@ -196,6 +212,10 @@ func (s *Stub) stream(w http.ResponseWriter, r Reply) {
 	if r.Status != 0 {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(r.Status)
+		if r.Raw != "" {
+			_, _ = io.WriteString(w, r.Raw)
+			return
+		}
 		message := r.Text
 		if message == "" {
 			message = "scripted failure"
@@ -208,6 +228,11 @@ func (s *Stub) stream(w http.ResponseWriter, r Reply) {
 		if f, ok := w.(http.Flusher); ok {
 			f.Flush()
 		}
+	}
+	if r.Raw != "" {
+		_, _ = io.WriteString(w, r.Raw)
+		flush()
+		return
 	}
 	send := func(delta map[string]any, finish any) {
 		chunk := map[string]any{

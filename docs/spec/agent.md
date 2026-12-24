@@ -158,7 +158,8 @@ Built (package AG-10): who may use it, the switch and the lists in the table `ag
   saved, in the stages of R-UI-288, streamed as each is decided
   ([Q-AGENT-31](#q-agent-31--the-endpoint-test-is-an-operation-of-its-own-on-the-upstream-tests-budget)): **Address** (https, or http
   to loopback; another fails the stage, and nothing is sent), **DNS**, **TCP**, **TLS**, **HTTP** (any answer of the API, `401` too),
-  **Authentication** (the models list without the key, then with it), **Models** (how many; the chosen one among them) and **Tool call**
+  **Authentication** (the models list without the key, then with it), **Models** (how many, every entry counted; the chosen one among them,
+  or left to the tool call where the list was cut, [Q-AGENT-77](#q-agent-77--quader-reads-the-models-list-itself-as-a-stream-up-to-8-mib)) and **Tool call**
   (a chat completion in the shape of a turn that offers one harmless tool; passes on a call of it)
   ([Q-AGENT-66](#q-agent-66--the-assistants-test-fails-where-a-turn-would-fail),
   [Q-AGENT-67](#q-agent-67--the-tool-call-offers-current_time-and-waits-as-long-as-a-turn)).
@@ -170,6 +171,9 @@ Acceptance criteria:
 - With no endpoint set, a turn answers `409 agent_off`.
 - A user the deny list names, directly or through a group, is refused `403 agent_not_allowed` and the day's counters stay unchanged;
   with `signedIn` off a member of a group on the allow list takes a turn and a user on no list is refused.
+- The endpoint test passes **Models** for the last of 1,500 listed models and shows the count; for a list past the bound it says so and
+  the tool call decides; a list read to its end without the model fails `model_not_listed`
+  (`TestR_AGENT_001_TheEndpointTestReadsAModelsListOfAnyLength`).
 
 ### R-AGENT-002 · A turn is one streamed request of a UI session or of a visitor
 Priority: **P1** · Covers: quader-only
@@ -254,8 +258,8 @@ Priority: **P1** · Covers: quader-only
 Built (package AG-7): `Runner` and its one `dispatch` in [loop.go](../../internal/agent/loop.go), on the registry of
 [internal/agent/tools](../../internal/agent/tools/tools.go) (R-AGENT-010). Tests: the unit tests of `internal/agent` against the stub of
 [test/agentstub](../../test/agentstub/stub.go), `TestR_AGENT_003_*` of `internal/agent` (a read tool then text, `form_fill`, an unknown
-tool, eleven tool calls, `reasoning_content`, the cut at 32 KiB, a failing endpoint, an endpoint that sends too much, 34 tool calls in one
-message).
+tool, eleven tool calls, `reasoning_content`, the cut at 32 KiB, a failing endpoint, an endpoint that sends too much in a turn, in one
+event or in text and tool calls, 34 tool calls in one message).
 
 - The loop runs on `github.com/openai/openai-go/v4` with the endpoint's base URL
   ([Q-AGENT-10](#q-agent-10--the-chat-client-is-openai-go-v4-and-the-loop-is-written-in-quader)): it streams the completion, assembles
@@ -271,9 +275,13 @@ message).
 - A turn is bounded ([Q-AGENT-17](#q-agent-17--the-bounds-of-a-turn-and-the-daily-limits-per-user)): at most 10 calls of the model, 120 s,
   a request body of 1 MiB, a tool result of 32 KiB to the model (cut, with a line that says so).
 - What the endpoint sends is bounded too ([Q-AGENT-73](#q-agent-73--what-the-model-endpoint-and-the-docs-search-send-is-bounded-in-bytes-a-messages-tool-calls-in-number)):
-  64 MiB in one turn, all its answers and error bodies together, and in one endpoint test; past it the turn ends with `error`
-  `agent_model_failed`, whose detail names the bound, and the test's stage fails with the same words. Of one message at most 32 tool calls
-  are run; each further one, a UI action too, is answered to the model with a tool error. A message that names a 1025th ends the turn.
+  64 MiB in one turn, all its answers together, and in one endpoint test; 2 MiB and 16,384 values in one event of a stream; 2 MiB of text
+  and tool calls that a turn keeps of the model's messages ([Q-AGENT-75](#q-agent-75--one-event-of-the-model-endpoint-is-bounded-in-bytes-and-values-what-a-turn-keeps-of-its-messages-in-bytes)).
+  Past a bound the turn ends with `error` `agent_model_failed`, whose detail names the bound, and the test's stage fails with the same
+  words. Of one message at most 32 tool calls are run; each further one, a UI action too, is answered to the model with a tool error. A
+  message that names a 1025th ends the turn.
+- An error of the endpoint is shown as its status, whatever its body; an error it streams as its type and its code
+  ([Q-AGENT-76](#q-agent-76--an-error-of-the-model-endpoint-reaches-a-user-as-its-status-or-its-type-and-code)).
 
 Acceptance criteria:
 
@@ -282,8 +290,9 @@ Acceptance criteria:
 - A scripted stream that calls `form_fill` ends the turn with an `action` event and `done` `{"awaiting": "actions"}`, and the stub
   receives no second call.
 - A stream that calls tools eleven times ends the turn after the tenth call of the model with `error` `agent_turn_bounded`.
-- With the bound lowered to 4 KiB, a longer stream, a longer error body and several shorter streams of one turn end it with
-  `agent_model_failed` and the bound in the detail. A message of 34 tool calls runs 32, and the model's next call holds 34 results.
+- With the bounds lowered, a longer stream, several shorter ones of one turn, an event past its bytes or its values and more text and
+  tool calls than a turn keeps end it with `agent_model_failed` and the bound in the detail; 1,024 whole tool calls in one event pass. A
+  message of 34 tool calls runs 32, and the model's next call holds 34 results.
 
 ### R-AGENT-004 · The agent reads and prepares; the user's click saves
 Priority: **P1** · Covers: quader-only
@@ -368,7 +377,9 @@ turn and `ok`, `error`, `action` of a tool call. Test: the subtest `R-AGENT-007`
   ([Q-AGENT-12](#q-agent-12--conversations-live-in-the-browser-only)). It keeps per user and day what R-AGENT-009 counts: turns,
   prompt and completion tokens, tool calls, the time of the last turn; the visitors' turns count in one row.
 - The request log line of a turn is that of every API request; no log line, audit event, span attribute or metric label holds a
-  message, a tool's arguments or a tool's result. A turn writes no audit event.
+  message, a tool's arguments or a tool's result. A turn writes no audit event. An error of the model endpoint may repeat a message, so a
+  log line holds its status, or the type and the code of one it streams
+  ([Q-AGENT-76](#q-agent-76--an-error-of-the-model-endpoint-reaches-a-user-as-its-status-or-its-type-and-code)).
 - Metrics: `quader_agent_turns_total{outcome}`, `quader_agent_tokens_total{kind}` (`prompt`, `completion`),
   `quader_agent_tool_calls_total{tool,outcome}`; no user label.
 
@@ -376,6 +387,8 @@ Acceptance criteria:
 
 - In the integration area `agent`, a turn whose message holds a marker string at log level `debug` leaves the marker in no log line,
   no table and no metric.
+- An error object in the stream leaves its type and code in the turn's error and the log line, and nothing of its message
+  (`TestR_AGENT_007_AStreamedErrorShowsItsTypeAndCodeOnly`).
 
 ### R-AGENT-008 · The history lives in the browser, per user and instance, until sign-out
 Priority: **P1** · Covers: quader-only
@@ -2033,7 +2046,8 @@ them.
 | (c) Every refusal of the request a `4xx` of the operation, as before | One form for refusals | An insecure address is a cause of a connection like the others, and R-UI-288 shows causes as stages |
 
 **Choice:** (a). An empty models list passes **Models**: an endpoint that lists nothing still serves its model, and the tool call
-says whether it does. **Rationale:** a test answers "will a turn work?", so it fails at the first stage a turn would fail.
+says whether it does. So does a list that was cut before it named the model
+([Q-AGENT-77](#q-agent-77--quader-reads-the-models-list-itself-as-a-stream-up-to-8-mib)). **Rationale:** a test answers "will a turn work?", so it fails at the first stage a turn would fail.
 
 **Applied in the spec:** R-AGENT-001, R-UI-288.
 
@@ -2077,8 +2091,8 @@ can hold. A tool call past the 32nd is answered, not run, as the protocol wants 
 can go on in its next message.
 
 A message that names a tool call past the 1024th ends the turn: the bytes alone do not bound what a turn keeps of tool calls, because a
-call's number, not the count of calls sent, decides how much is kept.
-What one event takes when it is decoded stays open ([H-5038](../security/agent.md#h-5038--one-event-of-the-model-endpoint-takes-many-times-its-bytes-while-it-is-decoded)).
+call's number, not the count of calls sent, decides how much is kept. What one event and a turn's messages take is bounded by
+[Q-AGENT-75](#q-agent-75--one-event-of-the-model-endpoint-is-bounded-in-bytes-and-values-what-a-turn-keeps-of-its-messages-in-bytes).
 
 **Applied in the spec:** R-AGENT-003, R-AGENT-020.
 
@@ -2099,6 +2113,106 @@ read timeout, within its bucket, and everyone else got `503`.
 **Choice:** (a). The server's read timeout stays the bound of a slow body.
 
 **Applied in the spec:** R-AGENT-022.
+
+### Q-AGENT-75 · One event of the model endpoint is bounded in bytes and values, what a turn keeps of its messages in bytes
+
+Status: **Decided by the development agent on 2026-12-24** (SR-176) — it stands until the owner objects. Built: `eventBody`, `kept` and
+`onlyRead` of [model.go](../../internal/agent/model.go). Tests: `TestR_AGENT_003_AnEventIsReadUpToItsBounds`,
+`TestR_AGENT_003_ATurnNamesTheBoundItsEndpointCrossed`, `TestR_AGENT_003_OnlyWhatQuaderReadsOfAChunkIsKept` and a case of
+`TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages`.
+
+Context: the 64 MiB of [Q-AGENT-73](#q-agent-73--what-the-model-endpoint-and-the-docs-search-send-is-bounded-in-bytes-a-messages-tool-calls-in-number)
+count bytes as they arrive. An event is decoded whole, every line of it up to the empty line, and can take many times its bytes when it is
+decoded; and what Quader keeps of the model's messages stays until the turn ends.
+
+```mermaid
+flowchart LR
+  E[model endpoint] --> C["countedBody<br/>64 MiB a turn"] --> V["eventBody<br/>2 MiB, 16,384 values an event"]
+  V --> D[library decodes the event] --> O["onlyRead<br/>what Quader reads"] --> K["kept<br/>2 MiB a turn"] --> A[accumulator]
+```
+
+*What bounds one event, and where*
+
+| Option | For | Against |
+|---|---|---|
+| (a) A bound of bytes for one line | The smallest change | A line is not an event: an event may have many |
+| (b) A bound of bytes for one event | No counting inside an event | The bytes alone do not bound what an event takes when it is decoded, or the bound would be too low for an honest answer |
+| (c) Bytes and values of one event, counted before the library in `endpointDoer.Do`, and the accumulator gets only what Quader reads (chosen) | The bytes can be generous to an honest answer; the one place every request of the library passes, so a turn and the test share it; the content type the endpoint names decides nothing | A small scanner of Quader's own |
+| (d) Decode the stream with types of Quader's own | Quader decides what is built | Takes back [Q-AGENT-10](#q-agent-10--the-chat-client-is-openai-go-v4-and-the-loop-is-written-in-quader), the owner's |
+| (e) A decoder registered with the library for the content type | Checks a whole event | The endpoint chooses its content type; the registry is the process's |
+| (f) Charge a turn to the replica's memory guard | The pattern of requests that hold more than a download | The charge must be the worst case, so a replica would admit a handful of turns at once |
+| (g) Keep it as a documented gap | No code | The replica that runs a turn also serves the UI and the API |
+
+*How large one event may be*
+
+| Option | For | Against |
+|---|---|---|
+| (a) 1 MiB | | Too near a whole answer sent as one event: 128,000 output tokens are 0.8 to 0.9 MB once non-ASCII text is escaped in an argument |
+| (b) 2 MiB and 16,384 values (chosen) | 16 bytes for each of 128,000 tokens; more than twice the values of 1,024 whole tool calls in one event; a real stream holds a few dozen at most | A longer answer, sent as one event, is cut off |
+| (c) 4 or 8 MiB | More room | For answers no documented limit allows, at the cost of the turns a replica holds at once |
+
+*What a turn keeps of the model's messages*
+
+| Option | For | Against |
+|---|---|---|
+| (a) Nothing beyond the 64 MiB of the stream | One number | What is kept can take many times what a replica should hold for one turn |
+| (b) 2 MiB for one message | Follows the event's bound | Spent ten times in one turn: every message goes back to the model with the next call |
+| (c) 2 MiB for one turn, all its messages together (chosen) | The unit of Q-AGENT-73; Quader's tool calls are kilobytes, so a turn's sum is its last answer; a message past 1 MiB cannot be sent with the next turn anyway | A turn that writes more is cut off: more than 4,000 tokens a second for its 120 s |
+| (d) Lower the 64 MiB | No new counter | Most of a stream is its envelope, so honest streams would be cut |
+
+**Choice:** (c), (b) and (c), constants without a setting. The values are the commas and opening brackets outside strings, which bound the
+parts of a JSON text. A line end closes a string, as JSON has none inside one, so a quote in a comment hides nothing. What a turn keeps
+is the text, the refusal and each tool call's id, type, name and arguments.
+**Rationale:** the endpoint is trusted with content, not with a replica's memory. What Quader never reads is not kept, what it keeps is
+bounded for the turn, and none of the numbers cuts a real answer. What remains is [H-5047](../security/agent.md#h-5047--what-a-turn-holds-in-memory-is-bounded-and-not-charged-to-the-replicas-memory-guard).
+
+**Applied in the spec:** R-AGENT-003.
+
+### Q-AGENT-76 · An error of the model endpoint reaches a user as its status, or its type and code
+
+Status: **Decided by the development agent on 2026-12-24** (SR-176) — it stands until the owner objects. Built: `endpointDoer.Do` and
+`streamedErrorOf` of [model.go](../../internal/agent/model.go), `callError` of [loop.go](../../internal/agent/loop.go), `shown` of
+[endpointcheck.go](../../internal/agent/endpointcheck.go). Tests: `TestR_AGENT_003_AnErrorAnswerNamesItsStatus`,
+`TestR_AGENT_007_AStreamedErrorShowsItsTypeAndCodeOnly`.
+
+Context: an error answer's body was decoded whole, though Quader reads only the status. An `error` object inside a `200` stream
+reached the user's panel and a log line with every word of the endpoint's, whatever its size, and those words may repeat the conversation.
+
+| Option | For | Against |
+|---|---|---|
+| (a) As it was | No change | Against R-AGENT-007, and a body's size decides the memory |
+| (b) No error body reaches the library, at most 64 KiB of it are read; a streamed error gives the turn and the log line its type and code, the endpoint test its words (chosen) | One rule for both forms of an error; the words are read by who acts on them, the administrator (R-UI-288) | A user no longer reads a helpful sentence, such as a quota's; the type and the code stand for it |
+| (c) Hand the library a part of the body, show a user the first 200 characters of the message | Keeps the words | The message may repeat the conversation, which no log line may hold |
+
+**Choice:** (b). The type and the code are shown only when each is at most 40 bytes of letters, digits, `_`, `-` and `.`, so neither can
+carry content. The test's **Tool call** stage shows the error's message, without the key and cut at 1 KiB. **Rationale:** the type and
+the code play the part the status plays for an error answer.
+
+**Applied in the spec:** R-AGENT-003, R-AGENT-007.
+
+### Q-AGENT-77 · Quader reads the models list itself, as a stream, up to 8 MiB
+
+Status: **Decided by the development agent on 2026-12-24** (SR-176) — it stands until the owner objects. Built: `readModels` and `listed`
+of [endpointcheck.go](../../internal/agent/endpointcheck.go). Tests: `TestR_AGENT_001_TheEndpointTestReadsAModelsListOfAnyLength`,
+`TestR_AGENT_001_TheModelsListGetsTheKeyOnTheEndpointsOriginOnly`.
+
+Context: with a key the list was decoded whole, and can take many times its bytes when it is decoded; without one Quader read 1 MiB,
+and a longer list showed as none. Both kept 1,000 names, so the test failed for a chosen model after the 1,000th.
+
+| Option | For | Against |
+|---|---|---|
+| (a) As it was | No change | The false "is not among them" |
+| (b) 1 MiB for every whole answer | One number | The largest public list read, 489 models on 2026-12-24, is 984,896 bytes: the next models would refuse it |
+| (c) Quader reads the whole body, 4 MiB, and decodes the ids | Little code | Holds the list to read one member of each entry |
+| (d) Quader reads it as a stream, 8 MiB, counts every entry and looks for the model in all of them (chosen) | Holds one entry at a time; eight times today's largest list; a longer list fails nothing | The key is no longer proven by a request of the library, which the tool call still makes |
+
+**Choice:** (d), for the request without the key and the one with it, which goes to the endpoint's origin only (Q-AGENT-28). **Models**
+fails with `model_not_listed` only for a list read to its end; one that was cut, by the bound or by the endpoint, says "at least" how
+many it lists and why, and the tool call decides, as for an endpoint that lists none. An answer that is no models list lists none.
+**Rationale:** the list is the one answer whose honest size is near a megabyte and grows with every new model, and Quader reads one
+member of it.
+
+**Applied in the spec:** R-AGENT-001.
 
 ## What this does not cover
 

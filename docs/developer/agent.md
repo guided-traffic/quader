@@ -17,7 +17,7 @@ sequenceDiagram
   H->>H: no token, CheckHistory
   H->>R: Admit: allowed (Decide)? visitor: the address's bucket; day's budget? no turn of the caller running, or a free visitors' slot? (agent_usage upsert, agent_turn claim, one transaction)
   H-->>B: 200 text/event-stream
-  loop at most 10 calls, 120 s, 64 MiB from the endpoint
+  loop at most 10 calls, 120 s, 64 MiB from the endpoint, 2 MiB an event, 2 MiB of text and tool calls kept
     R->>M: chat completion, streamed, tools of the registry
     M-->>R: text pieces, tool calls
     R-->>B: text, usage
@@ -46,8 +46,8 @@ sequenceDiagram
 | [internal/agent/bucket.go](../../internal/agent/bucket.go) | The visitors' bucket per address prefix, the limiter `agent.anonymous_turns` of the shared limiter set |
 | [internal/agent/history.go](../../internal/agent/history.go) | The history in the chat completion form, its checks (`422 validation_failed` at the message's pointer) and its translation to openai-go's parameters |
 | [internal/agent/loop.go](../../internal/agent/loop.go) | `Runner`: `Admit`, `Run`, the stream's accumulation, `dispatch` (the one place a tool runs), the charge after each call |
-| [internal/agent/model.go](../../internal/agent/model.go) | `endpointDoer`: the key as Bearer on the endpoint's origin only; `countedBody`, the byte counter that fails the read past `MaxModelBytes`; `assemble`, a chunk into the accumulator with the bound of a message's tool calls |
-| [internal/agent/endpointcheck.go](../../internal/agent/endpointcheck.go) | `TestEndpoint`: the endpoint test in the stages of R-UI-288 (Address with the https rule, DNS, TCP, TLS, then HTTP, Authentication, Models and Tool call) on `outbound.NewConnectionTest` |
+| [internal/agent/model.go](../../internal/agent/model.go) | `endpointDoer`: the key as Bearer on the endpoint's origin only; the bounds of what the endpoint sends (`modelBounds`, which a test lowers): `countedBody` counts a turn's bytes, `eventBody` one event's bytes and values before the library decodes it; `assemble` cuts a chunk to what Quader reads, counts it in `kept` and hands it to the accumulator; `streamedErrorOf`, the type and code of an error in the stream |
+| [internal/agent/endpointcheck.go](../../internal/agent/endpointcheck.go) | `TestEndpoint`: the endpoint test in the stages of R-UI-288 (Address with the https rule, DNS, TCP, TLS, then HTTP, Authentication, Models and Tool call) on `outbound.NewConnectionTest`; `readModels`, the models list entry by entry |
 | [internal/agent/docs.go](../../internal/agent/docs.go) | `Docs`, the interface of the manual's search; `MCPDocs`, its go-sdk client, one stateless session per call; `ClientFor`, which sends the configured address alone on the client of `agent.docs_search_ca_file`; `boundedAnswers`, the transport that fails an answer past `MaxDocsAnswer` |
 | [internal/agent/events.go](../../internal/agent/events.go) | `Sink`; the server-sent events writer is `httpserver.SSE` of [sse.go](../../internal/httpserver/sse.go), shared with the connection tests; `KeepAliveDuring` writes a keep-alive every 15 s while a turn runs |
 | [internal/agent/metrics.go](../../internal/agent/metrics.go) | `quader_agent_turns_total`, `quader_agent_tokens_total`, `quader_agent_tool_calls_total` |
@@ -74,7 +74,7 @@ sequenceDiagram
 | [web/src/app/features/agent/agent-markdown.ts](../../web/src/app/features/agent/agent-markdown.ts) | The answer's Markdown as text and links only (R-AGENT-015) |
 | [web/src/app/shared/agent-fill.ts](../../web/src/app/shared/agent-fill.ts) | A form's fill hook (`AgentForms`, `AgentFillTarget`), its marks (`AgentMarks`, `<quader-agent-mark>`), and a form's secret members by the API document's marks (`isSecretMember`, `withoutSecrets`, over the generated `AGENT_FORM_SECRETS`) |
 | [web/src/app/shared/agent-fill-map.ts](../../web/src/app/shared/agent-fill-map.ts) | `agentFill`, a form's hook from a map of its signals; `fillFields`, the fill a hook by hand calls |
-| [test/agentstub/stub.go](../../test/agentstub/stub.go) | An OpenAI-compatible server for tests: scripted replies, streamed in pieces, tool calls split across chunks, `reasoning_content`, usage or none, an error status |
+| [test/agentstub/stub.go](../../test/agentstub/stub.go) | An OpenAI-compatible server for tests: scripted replies, streamed in pieces, tool calls split across chunks, `reasoning_content`, usage or none, an error status, a body as written |
 
 ## Who is admitted
 
@@ -104,7 +104,7 @@ in place of the one running turn.
 - **One dispatch point.** Every tool call goes through `Runner.dispatch`; a name the registry does not hold or arguments its schema
   refuses are a tool error to the model, and the turn goes on.
 - **No content leaves the turn.** Nothing of a message, a tool's arguments or its result is logged, stored, put in a span or a metric
-  label; `callError` never carries the endpoint's body. `agent_usage` holds counts only, `agent_turn` a turn's id and time.
+  label; `callError` carries of the endpoint's error its status, or the type and code of one it streams. `agent_usage` holds counts only, `agent_turn` a turn's id and time.
 - **A user's turns run one at a time** (Q-AGENT-33). `Run` ends the claim through `turnState.release` before the first `action`, before
   `done` and before `error`, so the browser's next turn, sent after these, finds it ended; a deferred call ends it when the browser went
   away. A claim its replica never ends lapses at `claimFor` (the turn's 120 s and 30 s), by the database's clock.

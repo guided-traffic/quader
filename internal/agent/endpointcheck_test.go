@@ -148,7 +148,7 @@ func TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages(t *testing.T) {
 		key := "stub-" + strings.Repeat("k", 24)
 		check := func(name, key string) {
 			t.Helper()
-			r := testEndpoint(context.Background(), h.runner.o.Client, h.stub.URL(), "stub-model", observability.Secret(key), nil, 4<<10)
+			r := testEndpoint(context.Background(), h.runner.o.Client, h.stub.URL(), "stub-model", observability.Secret(key), nil, lowered(func(b *bounds) { b.total = 4 << 10 }))
 			s := stage(t, r, name)
 			if s.State != outbound.StageFailed || s.Reason != outbound.ReasonRequestFailed ||
 				!strings.Contains(s.Detail, "it sent more than 4 KiB in one test, and Quader stopped reading") {
@@ -157,11 +157,33 @@ func TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages(t *testing.T) {
 		}
 		h.stub.Script(agentstub.Reply{Text: strings.Repeat("word ", 1000)})
 		check(StageToolCall, "")
-		h.stub.Script(agentstub.Reply{Status: 500, Text: strings.Repeat("x", 8<<10)})
-		check(StageToolCall, "")
 		h.stub.Models("stub-model", strings.Repeat("m", 8<<10))
 		defer h.stub.Models("stub-model", "stub-model-small")
 		check(StageAuthentication, key)
+	})
+
+	t.Run("an event or an answer past its bound fails the tool call with the bound's words", func(t *testing.T) {
+		small := lowered(func(b *bounds) { b.event, b.values, b.kept = 1<<10, 60, 1<<10 })
+		for body, want := range map[string]string{
+			chunkEvent(strings.Repeat("a", 1<<10)):                              "it sent more than 1 KiB in one event",
+			`data: {"x":[` + strings.Repeat("1,", 70) + "1]}\n\n":               "it sent one event of more than 60 values",
+			strings.Repeat(chunkEvent(strings.Repeat("a", 600)), 2) + doneEvent: "it sent more than 1 KiB of text and tool calls in one answer",
+		} {
+			h.stub.Script(agentstub.Reply{Raw: body})
+			r := testEndpoint(context.Background(), h.runner.o.Client, h.stub.URL(), "stub-model", "", nil, small)
+			if s := stage(t, r, StageToolCall); s.Reason != outbound.ReasonRequestFailed || s.Detail != "the endpoint failed: "+want+", and Quader stopped reading" {
+				t.Errorf("%s: %s %q", states(r), s.Reason, s.Detail)
+			}
+		}
+	})
+
+	t.Run("an error answer past the bound names its status", func(t *testing.T) {
+		h.stub.Script(agentstub.Reply{Status: 500, Text: strings.Repeat("x", 8<<10)})
+		r := testEndpoint(context.Background(), h.runner.o.Client, h.stub.URL(), "stub-model", "", nil, lowered(func(b *bounds) { b.total = 4 << 10 }))
+		s := stage(t, r, StageToolCall)
+		if s.Reason != ReasonHTTPStatus || !strings.Contains(s.Detail, "answered HTTP 500") || s.Exchange == nil || !strings.Contains(s.Exchange.Body, "xxxx") {
+			t.Fatalf("%s %+v", states(r), s)
+		}
 	})
 
 	t.Run("plain http to another host fails Address with agent_endpoint_insecure, and nothing is sent", func(t *testing.T) {
@@ -181,4 +203,11 @@ func TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages(t *testing.T) {
 			t.Fatalf("%s %+v", states(r), s)
 		}
 	})
+}
+
+// lowered are the bounds of the model endpoint as set changes them.
+func lowered(set func(b *bounds)) bounds {
+	b := modelBounds()
+	set(&b)
+	return b
 }

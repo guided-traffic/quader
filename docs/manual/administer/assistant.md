@@ -34,7 +34,7 @@ asks for the key again: Quader does not send a key given for one host to another
 | **TLS** | The certificate is valid for the name and issued by a CA Quader trusts (the system's, or the installation's CA bundle) |
 | **HTTP** | The endpoint answers the models list at all, `401` included |
 | **Authentication** | The models list answers with the key, or the endpoint needs none |
-| **Models** | The chosen model is among the models the endpoint lists |
+| **Models** | The chosen model is among the models the endpoint lists. It shows how many there are; of a list longer than 8 MiB it says so, and **Tool call** decides |
 | **Tool call** | The model answers a short request by calling the one harmless tool offered, as every question to the assistant needs. A local model that loads first may take a minute; the test waits up to two minutes. Skipped while no model is chosen |
 
 A day ends at midnight UTC. A user at a limit is refused until then, and the answer says when the next question is possible.
@@ -42,8 +42,16 @@ A day ends at midnight UTC. A user at a limit is refused until then, and the ans
 A user asks one question at a time. While an answer is still coming, a question from a second window or tab of the same user is
 refused, and is possible again once the answer has ended, at the latest after two and a half minutes.
 
-Quader reads at most 64 MiB from the endpoint for one turn of the assistant, and for one test. An endpoint that sends more is cut off:
-the answer ends with an error, the test with a failed stage, and both name the bound.
+Quader bounds what it reads from the endpoint. Nothing sets these numbers, and no real answer comes near them:
+
+| What the endpoint sends | At most |
+|---|---|
+| For one question, or for one test, in all | 64 MiB |
+| In one event of its stream | 2 MiB, 16,384 values |
+| Text and tool calls for one question | 2 MiB |
+
+An endpoint that sends more is cut off: the answer ends with an error, the test with a failed stage, and both name the bound. When the
+endpoint itself reports an error, the user reads its status, or its type and code; **Test connection** shows its words.
 
 When the installation's configuration sets `agent.docs_search_url` (an operator in `config.agent.docs_search_url` of the Helm values, or the chart for its own documentation search), the documentation search shows that address and cannot be changed here.
 The configuration key `agent.docs_search_ca_file` names the CA bundle that address's certificate is checked against, and only that
