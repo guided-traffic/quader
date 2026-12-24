@@ -21014,7 +21014,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-IMP
 
-9 questions on [spec/import.md](spec/import.md).
+10 questions on [spec/import.md](spec/import.md).
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21027,6 +21027,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-IMP-7](spec/import.md#q-imp-7--credentials-come-from-files-or-the-environment-and-go-to-their-origin-only) | Credentials come from files or the environment and go to their origin only | Decided by the development agent | (a) A file or an environment variable, the hop policy of a remote repository | — |
 | [Q-IMP-8](spec/import.md#q-imp-8--a-run-resumes-from-the-targets-idempotence-and-an-optional-state-file) | A run resumes from the target's idempotence and an optional state file | Decided by the development agent | (a) Idempotence of the target, plus a state file of complete packages | — |
 | [Q-IMP-9](spec/import.md#q-imp-9--a-format-is-one-implementation-of-one-interface) | A format is one implementation of one interface | Decided by the development agent | (a) One `Format` interface and a registry line | — |
+| [Q-IMP-50](spec/import.md#q-imp-50--the-identity-is-read-from-the-archive-with-the-reader-of-the-target) | The identity is read from the archive, with the reader of the target | Decided by the development agent on 2026-12-24 (findings SR-163 and SR-291) | (a) Read the archive before the publish, with the format's own reader | — |
 
 ### Q-LIM
 

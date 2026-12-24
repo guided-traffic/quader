@@ -179,8 +179,18 @@ the `packageHash` of the registration with its `packageHashAlgorithm`) and compa
 - The request to the target announces the digests of the verified bytes (npm `dist.integrity` as `sha512` and `dist.shasum`), so the
   target checks them again against what it receives.
 - The npm manifest sent is the `package.json` of the tarball, as `npm publish` builds it, plus `readme`, `readmeFilename` and
-  `gitHead` of the source's version document where the tarball's manifest lacks them; a tarball whose `package.json` names another
-  package or version than the source listed fails with `identity_mismatch` and is not sent.
+  `gitHead` of the source's version document where the tarball's manifest lacks them.
+
+**An archive is sent only when it is what the source listed.** The target takes the name and the version from the archive, so the importer
+MUST read them first, with the reader the target reads a publish with, and compare them. A difference, or an archive the reader refuses,
+fails the version with `identity_mismatch` and the reason, and no request leaves
+([Q-IMP-50](#q-imp-50--the-identity-is-read-from-the-archive-with-the-reader-of-the-target)).
+
+| Format | Read from | Equal when |
+|---|---|---|
+| npm | `package.json` of the tarball | name and version are the same text |
+| NuGet | the `.nuspec` | the ID is the same without regard to case, the version is the same number (`1.0` is `1.0.0`, build metadata does not count) |
+| Ansible Galaxy | `collection_info` of `MANIFEST.json` | namespace, name and version are the same text |
 
 Acceptance criteria:
 
@@ -498,6 +508,23 @@ Status: **Decided by the development agent — selected from the options below; 
 **Rationale:** the shared parts are exactly the ones whose differences would be a hole.
 
 **Applied in the spec:** R-IMP-009.
+
+### Q-IMP-50 · The identity is read from the archive, with the reader of the target
+
+Status: **Decided by the development agent** on 2026-12-24 (findings SR-163 and SR-291) — selected from the options below; it stands until
+the owner objects.
+
+Context: a source could list a package the operator named and give the archive of another. npm's import compared the two, NuGet's and
+Ansible's did not, so the other package was published with the import's token while the report named the listed one.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Read the archive before the publish, with the format's own reader (chosen) | `nupkg.Inspect`, `collection.ReadArchive` | The importer and the target cannot see two identities; nothing foreign is sent | Each archive is read once more on the operator's machine |
+| (b) A small reader of the importer's own | | Less code read per archive | Two readers can disagree about a crafted archive |
+| (c) Compare the target's listing after the publish | | No reader | The other package is stored by then, and a NuGet version cannot simply be taken back |
+
+**Choice:** (a). The version compared is one the format's grammar admits, so nothing of the source's text reaches the header of the
+multipart body unchecked. **Applied in the spec:** R-IMP-004.
 
 ## What this does not cover
 

@@ -65,10 +65,11 @@ The source's documents are untrusted input. The importer bounds and checks them:
   400 pages (npm), 1,000 pages (NuGet) or 10,000 pages (Ansible Galaxy collections) of results.
 - **The bytes.** A file is written to a temporary file with mode 0600 in `--spool-dir` while its SHA-512, SHA-384, SHA-256 and SHA-1
   are computed, compared with the strongest digest the source announced, and deleted after its publish or its failure. A version with
-  no announced digest is refused. The archive is read for its `package.json` only up to 2 GiB unpacked, the bound the target applies
-  to a publish. Nothing from the archive is executed.
-- **Identity.** An npm tarball whose `package.json` names another package or version than the source listed is not sent
-  (`identity_mismatch`); the manifest sent is the tarball's own, as `npm publish` sends it.
+  no announced digest is refused. The archive is read for its name and version within the bounds the target applies to a publish
+  (2 GiB unpacked for npm). Nothing from the archive is executed.
+- **Identity.** An archive that states another name or version than the source listed is not sent, in every format
+  (`identity_mismatch`, [Q-IMP-50](../spec/import.md#q-imp-50--the-identity-is-read-from-the-archive-with-the-reader-of-the-target)); the
+  reader is the one the target reads a publish with. npm's manifest is the tarball's own, as `npm publish` sends it.
 
 ## What the importer can do to the target
 
@@ -106,7 +107,8 @@ of a malicious tarball gets it published into the target under the name and vers
 stops it afterwards is only what stops any publish: the vulnerability evaluation of the stored version (a block refuses the download
 and never the publish, [H-311](../spec/vulnerability-scanning.md#h-311--a-block-refuses-the-download-not-the-resolution-or-an-earlier-install))
 and the owner's review. What makes it real: an import from a registry that an attacker controls or has changed since the team last
-trusted it. An operator limits it by naming the packages instead of using `--search`, and by dry-running against the list first.
+trusted it. An operator limits it by naming the packages instead of using `--search`, since no archive of another name is sent, and by
+dry-running against the list first.
 
 ### H-832 · The two credentials live in the process for the length of the run, and an environment variable is readable by the same user
 

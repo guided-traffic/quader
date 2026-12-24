@@ -429,6 +429,10 @@ func (*Ansible) Publish(ctx context.Context, dst *TargetClient, p *Plan, v Versi
 	if !ok {
 		return fmt.Errorf("%q is not a collection name", p.Name)
 	}
+	// Past this the version is one of the format's grammar, so it can stand in the header of the part below.
+	if err := collectionIdentity(ctx, p.Name, v.Version, f); err != nil {
+		return err
+	}
 	var rnd [12]byte
 	if _, err := rand.Read(rnd[:]); err != nil {
 		return err

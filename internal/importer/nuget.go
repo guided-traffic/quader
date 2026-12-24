@@ -387,7 +387,10 @@ func parseReprDigest(v string) map[string][]byte {
 }
 
 // Publish implements Format: PUT of a multipart body whose first part is the package, to the publish resource.
-func (n *NuGet) Publish(ctx context.Context, dst *TargetClient, _ *Plan, _ Version, f *File, _ string) error {
+func (n *NuGet) Publish(ctx context.Context, dst *TargetClient, p *Plan, v Version, f *File, _ string) error {
+	if err := nugetIdentity(ctx, p.Name, v.Version, f); err != nil {
+		return err
+	}
 	idx, err := n.targetIndex(ctx, dst)
 	if err != nil {
 		return err

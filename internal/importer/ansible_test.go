@@ -320,8 +320,6 @@ func ansibleRun(t *testing.T, g *fakeGalaxy, f *fakeTarget, mutate func(*Options
 	return Run(context.Background(), o)
 }
 
-func archive(s string) []byte { return []byte("archive:" + s) }
-
 func versionOutcomes(p PackageResult) map[string]string {
 	out := map[string]string{}
 	for _, v := range p.Versions {
@@ -355,9 +353,9 @@ func TestR_ANS_027_ValidNameIsTheGrammarOfACollectionNameAndFoldsUpperCase(t *te
 func TestR_ANS_027_ASourceIsImportedInTheOrderOfPublicationAndASecondRunSkipsEveryVersion(t *testing.T) {
 	g := newFakeGalaxy(t)
 	g.collections["acme.tools"] = &galaxyCollection{versions: map[string]galaxyVersion{
-		"1.0.0": {body: archive("1.0.0"), created: "2025-01-02T00:00:00Z"},
-		"1.1.0": {body: archive("1.1.0"), created: "2025-01-01T00:00:00Z"}, // published before 1.0.0
-		"2.0.0": {body: archive("2.0.0"), created: "2025-03-01T00:00:00Z"},
+		"1.0.0": {body: archive("acme.tools", "1.0.0", ""), created: "2025-01-02T00:00:00Z"},
+		"1.1.0": {body: archive("acme.tools", "1.1.0", ""), created: "2025-01-01T00:00:00Z"}, // published before 1.0.0
+		"2.0.0": {body: archive("acme.tools", "2.0.0", ""), created: "2025-03-01T00:00:00Z"},
 	}}
 	f := newFakeTarget(t)
 	rep, err := ansibleRun(t, g, f, nil)
@@ -375,14 +373,14 @@ func TestR_ANS_027_ASourceIsImportedInTheOrderOfPublicationAndASecondRunSkipsEve
 		if pub.auth != "Bearer qdr_secret" {
 			t.Errorf("publish carried Authorization %q", pub.auth)
 		}
-		if pub.declared != sum(pub.body) || !strings.HasPrefix(string(pub.body), "archive:") {
-			t.Errorf("publish of %s: declared %s, body %q", pub.version, pub.declared, pub.body)
+		if pub.declared != sum(pub.body) || string(pub.body) != string(archive("acme.tools", pub.version, "")) {
+			t.Errorf("publish of %s: declared %s, a body of %d bytes that is not the source's", pub.version, pub.declared, len(pub.body))
 		}
 	}
 	if want := []string{"1.1.0", "1.0.0", "2.0.0"}; !reflect.DeepEqual(order, want) {
 		t.Errorf("published in the order %v, want the order of the source's publication times %v", order, want)
 	}
-	for v, body := range map[string][]byte{"1.0.0": archive("1.0.0"), "2.0.0": archive("2.0.0")} {
+	for v, body := range map[string][]byte{"1.0.0": archive("acme.tools", "1.0.0", ""), "2.0.0": archive("acme.tools", "2.0.0", "")} {
 		if string(f.stored["acme.tools/"+v]) != string(body) {
 			t.Errorf("the target stores other bytes for %s", v)
 		}
@@ -406,9 +404,9 @@ func TestR_ANS_027_ASourceIsImportedInTheOrderOfPublicationAndASecondRunSkipsEve
 
 func TestR_ANS_027_AVersionWithOtherContentInTheTargetIsAConflictAndNothingIsWritten(t *testing.T) {
 	g := newFakeGalaxy(t)
-	g.collections["acme.tools"] = &galaxyCollection{versions: map[string]galaxyVersion{"1.0.0": {body: archive("source"), created: "2025-01-01T00:00:00Z"}}}
+	g.collections["acme.tools"] = &galaxyCollection{versions: map[string]galaxyVersion{"1.0.0": {body: archive("acme.tools", "1.0.0", "source"), created: "2025-01-01T00:00:00Z"}}}
 	f := newFakeTarget(t)
-	f.stored["acme.tools/1.0.0"] = archive("target")
+	f.stored["acme.tools/1.0.0"] = archive("acme.tools", "1.0.0", "target")
 	rep, err := ansibleRun(t, g, f, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -416,7 +414,7 @@ func TestR_ANS_027_AVersionWithOtherContentInTheTargetIsAConflictAndNothingIsWri
 	if got := versionOutcomes(pkgOf(t, rep, "acme.tools")); got["1.0.0"] != OutcomeConflict+":version_exists" {
 		t.Errorf("outcomes %v", got)
 	}
-	if len(f.published) != 0 || string(f.stored["acme.tools/1.0.0"]) != string(archive("target")) {
+	if len(f.published) != 0 || string(f.stored["acme.tools/1.0.0"]) != string(archive("acme.tools", "1.0.0", "target")) {
 		t.Error("the target's version was touched")
 	}
 }
@@ -424,9 +422,9 @@ func TestR_ANS_027_AVersionWithOtherContentInTheTargetIsAConflictAndNothingIsWri
 func TestR_ANS_027_ABodyThatIsNotTheAnnouncedDigestIsNeverSentAndAMissingDigestIsRefused(t *testing.T) {
 	g := newFakeGalaxy(t)
 	g.collections["acme.tools"] = &galaxyCollection{versions: map[string]galaxyVersion{
-		"1.0.0": {body: archive("real"), announced: sum([]byte("something else")), created: "2025-01-01T00:00:00Z"},
-		"1.1.0": {body: archive("nodigest"), noDigest: true, created: "2025-01-02T00:00:00Z"},
-		"1.2.0": {body: archive("ok"), created: "2025-01-03T00:00:00Z"},
+		"1.0.0": {body: archive("acme.tools", "1.0.0", ""), announced: sum([]byte("something else")), created: "2025-01-01T00:00:00Z"},
+		"1.1.0": {body: archive("acme.tools", "1.1.0", ""), noDigest: true, created: "2025-01-02T00:00:00Z"},
+		"1.2.0": {body: archive("acme.tools", "1.2.0", ""), created: "2025-01-03T00:00:00Z"},
 	}}
 	f := newFakeTarget(t)
 	rep, err := ansibleRun(t, g, f, nil)
@@ -447,8 +445,8 @@ func TestR_ANS_027_ABodyThatIsNotTheAnnouncedDigestIsNeverSentAndAMissingDigestI
 
 func TestR_ANS_027_AFailedImportTaskIsATargetRefusalWithTheTasksCodeAndAForbiddenPublishIsForbidden(t *testing.T) {
 	g := newFakeGalaxy(t)
-	g.collections["acme.tools"] = &galaxyCollection{versions: map[string]galaxyVersion{"1.0.0": {body: archive("a"), created: "2025-01-01T00:00:00Z"}}}
-	g.collections["acme.other"] = &galaxyCollection{versions: map[string]galaxyVersion{"1.0.0": {body: archive("b"), created: "2025-01-01T00:00:00Z"}}}
+	g.collections["acme.tools"] = &galaxyCollection{versions: map[string]galaxyVersion{"1.0.0": {body: archive("acme.tools", "1.0.0", ""), created: "2025-01-01T00:00:00Z"}}}
+	g.collections["acme.other"] = &galaxyCollection{versions: map[string]galaxyVersion{"1.0.0": {body: archive("acme.other", "1.0.0", ""), created: "2025-01-01T00:00:00Z"}}}
 	f := newFakeTarget(t)
 	f.failTask["acme.tools"] = "invalid_archive"
 	f.refuse["acme.other"] = http.StatusForbidden
@@ -498,9 +496,9 @@ func TestR_ANS_027_APlanFoldsTheNameReportsWhatIsNotKeptAndKnowsAnUnknownCollect
 	g := newFakeGalaxy(t)
 	g.roles = 7
 	g.collections["acme.tools"] = &galaxyCollection{deprecated: true, versions: map[string]galaxyVersion{
-		"1.0.0": {body: archive("1"), created: "2025-01-01T00:00:00Z"},
-		"1.1.0": {body: archive("2"), created: "2025-01-02T00:00:00Z"},
-		"1.2.0": {body: archive("3"), created: "2025-01-03T00:00:00Z"},
+		"1.0.0": {body: archive("acme.tools", "1.0.0", ""), created: "2025-01-01T00:00:00Z"},
+		"1.1.0": {body: archive("acme.tools", "1.1.0", ""), created: "2025-01-02T00:00:00Z"},
+		"1.2.0": {body: archive("acme.tools", "1.2.0", ""), created: "2025-01-03T00:00:00Z"},
 	}}
 	_, src, _, err := Build(factory(), Params{Format: "ansible", From: g.srv.URL + "/api/", To: "https://t.example/api/ansible/p/r/", Token: "t"})
 	if err != nil {
@@ -515,14 +513,14 @@ func TestR_ANS_027_APlanFoldsTheNameReportsWhatIsNotKeptAndKnowsAnUnknownCollect
 		t.Fatalf("plan %+v", p)
 	}
 	v := p.Versions[0]
-	if v.Want.Alg != "sha256" || hex.EncodeToString(v.Want.Sum) != sum(archive("1")) || !strings.HasSuffix(v.URL, "/v3/artifacts/collections/acme-tools-1.0.0.tar.gz") || v.Published.IsZero() {
+	if v.Want.Alg != "sha256" || hex.EncodeToString(v.Want.Sum) != sum(archive("acme.tools", "1.0.0", "")) || !strings.HasSuffix(v.URL, "/v3/artifacts/collections/acme-tools-1.0.0.tar.gz") || v.Published.IsZero() {
 		t.Errorf("version %+v", v)
 	}
 	notKept := strings.Join(p.NotKept, "|")
 	if !strings.Contains(notKept, "deprecation") || !strings.Contains(notKept, "7 roles") {
 		t.Errorf("notKept %q", notKept)
 	}
-	g.collections["acme.second"] = &galaxyCollection{versions: map[string]galaxyVersion{"1.0.0": {body: archive("s"), created: "2025-01-01T00:00:00Z"}}}
+	g.collections["acme.second"] = &galaxyCollection{versions: map[string]galaxyVersion{"1.0.0": {body: archive("acme.second", "1.0.0", ""), created: "2025-01-01T00:00:00Z"}}}
 	p2, err := a.Plan(context.Background(), src, "acme.second")
 	if err != nil {
 		t.Fatal(err)
@@ -541,7 +539,7 @@ func TestR_ANS_027_APlanFoldsTheNameReportsWhatIsNotKeptAndKnowsAnUnknownCollect
 
 func TestR_ANS_027_ASourceWhoseDownloadAddressIsForeignIsRefusedAsForeignHost(t *testing.T) {
 	g := newFakeGalaxy(t)
-	g.collections["acme.tools"] = &galaxyCollection{versions: map[string]galaxyVersion{"1.0.0": {body: archive("a"), created: "2025-01-01T00:00:00Z"}}}
+	g.collections["acme.tools"] = &galaxyCollection{versions: map[string]galaxyVersion{"1.0.0": {body: archive("acme.tools", "1.0.0", ""), created: "2025-01-01T00:00:00Z"}}}
 	f := newFakeTarget(t)
 	rep, err := ansibleRun(t, g, f, func(o *Options) {
 		inner := o.Source.HTTP.Transport
@@ -597,11 +595,11 @@ func TestR_ANS_027_PreflightWantsAQuaderRepositoryThatListsV3(t *testing.T) {
 func TestR_ANS_027_ADryRunReadsBothSidesAndSendsNothing(t *testing.T) {
 	g := newFakeGalaxy(t)
 	g.collections["acme.tools"] = &galaxyCollection{versions: map[string]galaxyVersion{
-		"1.0.0": {body: archive("a"), created: "2025-01-01T00:00:00Z"},
-		"1.1.0": {body: archive("b"), created: "2025-01-02T00:00:00Z"},
+		"1.0.0": {body: archive("acme.tools", "1.0.0", ""), created: "2025-01-01T00:00:00Z"},
+		"1.1.0": {body: archive("acme.tools", "1.1.0", ""), created: "2025-01-02T00:00:00Z"},
 	}}
 	f := newFakeTarget(t)
-	f.stored["acme.tools/1.0.0"] = archive("a")
+	f.stored["acme.tools/1.0.0"] = archive("acme.tools", "1.0.0", "")
 	rep, err := ansibleRun(t, g, f, func(o *Options) { o.DryRun = true })
 	if err != nil {
 		t.Fatal(err)
