@@ -1,6 +1,8 @@
 package bastionmain
 
 import (
+	"encoding/base64"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -397,5 +399,32 @@ func TestR_BAS_015_TheEntriesOfOneEventHaveIDsOfTheirOwn(t *testing.T) {
 	rule := FeedEvent{ID: "0192f2a0-0000-7000-8000-000000000005", Action: audit.EventBastionConfigurationChanged, Details: []byte(`{"parts":["rules"],"rule":"r1","resolveAgain":["r1"]}`)}
 	if es := (lookups{}).entries(rule, mapEvent(rule, "default")); len(es) != 2 || es[1].ID != rule.ID+":1" || es[1].Kind != iface.FeedRule || !reflect.DeepEqual(es[1].Rules, []string{"r1"}) {
 		t.Errorf("a deleted rule: %+v", es)
+	}
+}
+
+// TestR_BAS_015_ACursorTheFeedCannotHaveWrittenIsRefused: an entry cursor whose ID is no event ID in the feed's form and a time
+// the database cannot hold are malformed cursors, refused before a query sees them.
+func TestR_BAS_015_ACursorTheFeedCannotHaveWrittenIsRefused(t *testing.T) {
+	const at, id = "2026-01-01T00:00:00Z", "0192f1c4-0000-7000-8000-0000000000a1"
+	entry := func(at, id string) string { return base64.RawURLEncoding.EncodeToString([]byte(at + "|" + id)) }
+	for name, c := range map[string]struct {
+		after string
+		ok    bool
+	}{
+		"an entry cursor":           {entry(at, id), true},
+		"a synthetic cursor":        {"t:" + at, true},
+		"the first year":            {"t:0001-01-01T00:00:00Z", true},
+		"an ID that is no UUID":     {entry(at, "not-a-uuid"), false},
+		"an upper-case UUID":        {entry(at, strings.ToUpper(id)), false},
+		"a UUID without hyphens":    {entry(at, strings.ReplaceAll(id, "-", "")), false},
+		"an entry of the year 0":    {entry("0000-01-01T00:00:00Z", id), false},
+		"the year 0":                {"t:0000-01-01T00:00:00Z", false},
+		"an offset past year 9999":  {"t:9999-12-31T23:59:59-01:00", false},
+		"an entry's, the same time": {entry("9999-12-31T23:59:59-01:00", id), false},
+	} {
+		_, err := feedCursor(c.after)
+		if (err == nil) != c.ok || (err != nil && !errors.Is(err, iface.ErrCursor)) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

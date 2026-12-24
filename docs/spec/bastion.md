@@ -1097,6 +1097,9 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
   event, so the feed carries none of them and the answers of a Bastion that has not seen the restore may predate them. The
   position of a handshake or a reset is then the database clock, so the Bastion settles after one reset. The Bastion then drops every answer (R-BAS-026) and takes the
   returned cursor.
+- **A cursor the feed cannot have written** is a `400 invalid_cursor`: a text that does not parse, an entry's ID that is no event ID in
+  the feed's form (a lower-case UUID), and, in either form, a time outside the years 1 to 9999 in UTC
+  ([Q-BAS-850](#q-bas-850--a-feed-cursor-is-checked-by-the-installation-that-wrote-it)).
 - **History.** `after` may name a synthetic cursor `t:<RFC 3339>` up to the audit retention back, so a starting replica reads the
   entries of the whole lifetime of an answer (R-BAS-026,
   [Q-BAS-33](#q-bas-33--a-replica-starts-with-the-feed-history-of-an-answers-lifetime)).
@@ -6880,7 +6883,8 @@ the Bastion's place, and a marking that names limits for a subject other than a 
   *Since interface version 14:* `sharedState` says whether these counts are shared through Valkey or the replica's own (R-BAS-137).
 - **The reasons of a block** are a closed list (Q-BAS-474): `refusals`, an address that collected more than `flood.blocking.threshold` of
   the Bastion's refusals (R-BAS-037); `failed_auth`, an address in the failed-authentication timeout (R-BAS-036); `refused_requests`, an
-  anonymous caller's address past its `refusedPerHour` at the Bastion's place (R-LIM-025, Q-BAS-472). A block's `address` is a canonical
+  anonymous caller's address past its `refusedPerHour` at the Bastion's place (R-LIM-025, Q-BAS-472). A status with another reason is
+  refused with its batch, `422`. A block's `address` is a canonical
   prefix: an IPv4 address as its `/32`, an IPv6 caller as its `/64`.
   *After E8:* the main installation stores the usage rows at the place `bastion:<id>` and the status in `bastion_status`, whether or not
   downloads are recorded, and bounds a batch's body at `max_batch` × 10 KiB + 10,000 × 1,024 bytes + 256 KiB, about 20 MiB with the
@@ -19606,6 +19610,49 @@ Shown on the harness's clock with the guard at its defaults (2026-12-24) [V]; no
 **Applied in the spec:** R-BAS-020, R-BAS-026; code: `State.Check` in [answers.go](../../internal/bastion/answers/answers.go) and
 `answerBase` in [answerstore.go](../../internal/bastion/engine/answerstore.go). Tests:
 [answers_test.go](../../internal/bastion/answers/answers_test.go), [rejected_test.go](../../internal/bastion/engine/rejected_test.go), unit.
+
+### Q-BAS-850 · A feed cursor is checked by the installation that wrote it
+
+Status: **Decided by the development agent** on 2026-12-24 (SRI-BASTIONINTAKE-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-015, [Q-BAS-49](#q-bas-49--the-interface-is-one-package-of-wire-types-four-details-of-the-contract-are-fixed-in-it). A
+cursor whose ID is no UUID, or whose time lies in the year 0, parsed and failed in the database: a `500` and an error in the log for
+what a caller sent.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `Feed.Read` of the main installation refuses an entry's ID that is no lower-case UUID and a time outside the years 1 to 9999 (chosen) | The side that writes the ID and casts it checks it; the cursor stays opaque to the Bastion | The wire type accepts more than the feed |
+| (b) `iface.ParseCursor` refuses them on both sides | One function | A Bastion would judge an ID that is opaque to it, by a rule of the main installation's table |
+| (c) The main installation seals its cursors, as it does a list's | Only its own cursors open | A Bastion writes the form `t:<time>` itself and reads the time of an entry's cursor; much change for no gain |
+
+**Choice:** (a). The years are what the database reads, not a guess at a sensible age: an old time keeps its answer, a reset or the history.
+
+**Applied in the spec:** R-BAS-015; code: `feedCursor` in [feed.go](../../internal/bastionmain/feed.go). Tests:
+[feed_test.go](../../internal/bastionmain/feed_test.go), unit;
+[feed_test.go](../../test/integration/bastioniface/feed_test.go), integration.
+
+### Q-BAS-851 · A report's block names one of the three known reasons, and a xorb's number is digits alone
+
+Status: **Decided by the development agent** on 2026-12-24 (SRI-BASTIONINTAKE-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-016, [Q-BAS-474](#q-bas-474--a-replica-reports-its-usage-as-deltas-with-every-flush-and-its-state-says-of-each-figure-whose-it-is),
+[Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps). The spec calls the reasons a closed list, and the
+main installation stored any text of any length for the administrator's screen. The Bastion's reader of a xorb's number took a sign,
+which the main installation's route refuses; no such request was answered.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `ReplicaStatus.Validate` holds the reason to the list; the xorb's reader takes the digits 0 to 9 (chosen) | The list the spec states, held like the status's other words; it bounds length and content at once. Both readers of a xorb's number have one rule | A fourth reason is added on both sides; a test of the guard names a forgotten one |
+| (b) A reason of at most 64 plain characters; the xorb's reader as it is | A new reason needs no change at the main installation | An administrator could still read an invented word; the Bastion's check depends on the other side's |
+
+**Choice:** (a). The list is not exported, so the interface version stays: a genuine Bastion writes nothing else.
+
+**Applied in the spec:** the reasons of a block (R-LIM-045's interface); code: `ReplicaStatus.Validate` in
+[usage.go](../../internal/bastion/iface/usage.go), `xorbOf` in [xet.go](../../internal/bastion/engine/xet.go). Tests:
+[version8_test.go](../../internal/bastion/iface/version8_test.go), [blocking_test.go](../../internal/bastion/guard/blocking_test.go),
+[xet_test.go](../../internal/bastion/engine/xet_test.go), unit.
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

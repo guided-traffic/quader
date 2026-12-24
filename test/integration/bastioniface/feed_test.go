@@ -4,6 +4,7 @@ package bastioniface
 
 import (
 	"context"
+	"encoding/base64"
 	"net/http"
 	"net/url"
 	"slices"
@@ -429,7 +430,8 @@ func TestR_BAS_015_MoreEntriesBehindTheCursorThanFourPagesResets(t *testing.T) {
 // that does not parse is a 400 invalid_cursor.
 func TestR_BAS_015_TheFeedNamesIDsOnlyAndAMalformedCursorIsRefused(t *testing.T) {
 	s, _, bst := feedSite(t, siteOpts{})
-	for _, after := range []string{"", "not-a-cursor", "t:yesterday", "bm90LWEtcGlwZQ"} {
+	noEventID := base64.RawURLEncoding.EncodeToString([]byte("2026-01-01T00:00:00Z|not-a-uuid"))
+	for _, after := range []string{"", "not-a-cursor", "t:yesterday", "bm90LWEtcGlwZQ", noEventID, "t:0000-01-01T00:00:00Z"} {
 		rp := s.iface(bst, http.MethodGet, iface.PathFeed+"?after="+url.QueryEscape(after), nil)
 		if rp.Status != http.StatusBadRequest {
 			t.Errorf("after %q: %d %s", after, rp.Status, rp.Body)

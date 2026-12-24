@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strconv"
@@ -681,10 +682,10 @@ func (f *Feed) now(ctx context.Context, qs *q.Queries) (string, error) {
 }
 
 // Read answers one feed request (R-BAS-015): after is the cursor of an earlier answer or a synthetic "t:…", limit
-// the page size (0 or above bastions.feed.max_page means the maximum). A cursor that does not parse is a
-// 400 invalid_cursor.
+// the page size (0 or above bastions.feed.max_page means the maximum). A cursor this feed cannot have written
+// ([feedCursor]) is a 400 invalid_cursor.
 func (f *Feed) Read(ctx context.Context, after string, limit int) (iface.FeedAnswer, error) {
-	cur, err := iface.ParseCursor(after)
+	cur, err := feedCursor(after)
 	if err != nil {
 		return iface.FeedAnswer{}, errs.E(errs.Invalid, errs.CodeInvalidCursor, "The cursor is not valid. Start again with the cursor of the handshake.", errs.WithCause(err))
 	}
@@ -700,6 +701,23 @@ func (f *Feed) Read(ctx context.Context, after string, limit int) (iface.FeedAns
 		return iface.FeedAnswer{}, err
 	}
 	return ans, nil
+}
+
+// feedCursor reads the cursor of a request and refuses what the database could not: an entry's ID that is no event ID as the
+// feed writes it (a lower-case UUID), and a time whose UTC year is not 1 to 9999. The check stands here and not in
+// [iface.ParseCursor], because the form of an ID is this side's and opaque to the Bastion (Q-BAS-850).
+func feedCursor(after string) (iface.Cursor, error) {
+	cur, err := iface.ParseCursor(after)
+	if err != nil {
+		return iface.Cursor{}, err
+	}
+	if y := cur.At.Year(); y < 1 || y > 9999 {
+		return iface.Cursor{}, fmt.Errorf("%w: the year %d", iface.ErrCursor, y)
+	}
+	if !cur.Synthetic() && !uuidPattern.MatchString(cur.ID) {
+		return iface.Cursor{}, fmt.Errorf("%w: its ID is no event ID", iface.ErrCursor)
+	}
+	return cur, nil
 }
 
 func (f *Feed) read(ctx context.Context, qs *q.Queries, cur iface.Cursor, limit int, ans *iface.FeedAnswer) error {

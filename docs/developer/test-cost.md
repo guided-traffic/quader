@@ -5744,3 +5744,14 @@ Q-SIG-610). Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `ansiblelocal`, `ansiblevirtual` | one case of `TestR_SIG_031_ASignaturePostedForALocalVersionIsServed`, one request in the test of the virtual repository: the ownership is asked in the transaction of the change | 0.5 s, 0.01 s | an archive and a signature of bytes | about 0.5 s in the job `integration` |
 
 With 25 formats nothing grows but the kit's one comparison per format.
+
+## 239. What six small checks of inputs and records add (bundle INFO-4, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain`, `internal/bastion/iface`, `internal/bastion/guard`, `internal/bastion/engine` | `TestR_BAS_015_ACursorTheFeedCannotHaveWrittenIsRefused`, `TestR_BAS_016_ABlocksReasonIsOneOfTheClosedList`, `TestR_BAS_016_AStatusTakesEveryReasonOfABlock`, `TestR_HF_034_AXorbsNumberIsDigitsAlone` (bastion.md Q-BAS-850, Q-BAS-851) | under 0.01 s each | strings, one of 10 KiB | none measurable |
+| Integration, `bastioniface` | two cursors more in `TestR_BAS_015_TheFeedNamesIDsOnlyAndAMalformedCursorIsRefused` | two requests, under 0.01 s | none | none measurable |
+
+With 25 formats nothing grows.

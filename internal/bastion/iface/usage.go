@@ -245,15 +245,18 @@ type ThroughputClasses struct {
 	Catalogue int64 `json:"catalogue"`
 }
 
-// StatusBlock is one active block of an address (R-BAS-037): the prefix, its end and why.
+// blockReasons is the closed list of a block's reasons (Q-BAS-474), the words the Bastion's guard and budgets write.
+func blockReasons() []string { return []string{"refusals", "failed_auth", "refused_requests"} }
+
+// StatusBlock is one active block of an address (R-BAS-037): the prefix, its end and why, a word of the closed list.
 type StatusBlock struct {
 	Address string    `json:"address"`
 	Until   time.Time `json:"until"`
 	Reason  string    `json:"reason"`
 }
 
-// Validate checks the bounds: at most [MaxStatusBlocks] blocks, each with a canonical prefix, counts not below 0, an operation
-// whose way is null, soft or hard, the handovers ([validHandovers]), and, where the status names its replica, a shared state of
+// Validate checks the bounds: at most [MaxStatusBlocks] blocks, each with a canonical prefix and a reason of the closed list, counts not
+// below 0, an operation whose way is null, soft or hard, the handovers ([validHandovers]), and, where the status names its replica, a shared state of
 // [SharingStates] with at least one replica. A batch without a replica's state (no replica named) carries none.
 func (s ReplicaStatus) Validate() error {
 	if s.Replica != "" {
@@ -279,6 +282,9 @@ func (s ReplicaStatus) Validate() error {
 	for _, b := range s.Blocks {
 		if !canonicalPrefix(b.Address) {
 			return fmt.Errorf("bastion status: the block's address %q is no canonical prefix", b.Address)
+		}
+		if !slices.Contains(blockReasons(), b.Reason) {
+			return fmt.Errorf("bastion status: the reason of the block of %s is none of the closed list", b.Address)
 		}
 	}
 	c := s.Cache

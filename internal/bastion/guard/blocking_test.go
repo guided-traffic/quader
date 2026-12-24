@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/bastion/metrics"
 	"github.com/guided-traffic/quader/internal/bastion/shared"
 )
 
@@ -89,5 +91,16 @@ func TestR_BAS_037_ConcurrentRefusalsOfOneAddressSetOneBlock(t *testing.T) {
 	}
 	if lv, _ := r.st.Blocks.Level(ctx, "198.51.100.3"); lv != 1 {
 		t.Fatalf("level = %d, want 1", lv)
+	}
+}
+
+// TestR_BAS_016_AStatusTakesEveryReasonOfABlock: the wire's closed list of a block's reasons is the metrics' one, so no block a
+// Bastion sets makes the main installation refuse its report.
+func TestR_BAS_016_AStatusTakesEveryReasonOfABlock(t *testing.T) {
+	for _, reason := range []string{metrics.BlockRefusals, metrics.BlockFailedAuth, metrics.BlockRefusedRequests} {
+		s := iface.ReplicaStatus{Blocks: []iface.StatusBlock{{Address: "203.0.113.7/32", Reason: reason}}}
+		if err := s.Validate(); err != nil {
+			t.Errorf("%s: %v", reason, err)
+		}
 	}
 }

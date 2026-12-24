@@ -73,8 +73,8 @@ func xetToken(h http.Header, xetPath bool) (credential, bool) {
 	return credential{token: token, key: credentialKey(token), hint: token[:hintLength], method: method, registry: true, xet: true}, true
 }
 
-// xorbOf reads the xorb of a Xet read's rest: …/xorbs/{sha256}/{n} with a lower-case SHA-256 and a decimal n. ok is false for
-// every other rest.
+// xorbOf reads the xorb of a Xet read's rest: …/xorbs/{sha256}/{n} with a lower-case SHA-256 and a decimal n of the digits 0 to 9
+// alone, the rule of the main installation's route. ok is false for every other rest.
 func xorbOf(rest string) (sha string, n int64, ok bool) {
 	seg := strings.Split(rest, "/")
 	if len(seg) < 4 || seg[len(seg)-3] != xorbSegment {
@@ -83,6 +83,11 @@ func xorbOf(rest string) (sha string, n int64, ok bool) {
 	sha, num := seg[len(seg)-2], seg[len(seg)-1]
 	if contentAddress(`"`+sha+`"`) != sha || num == "" || len(num) > 18 || (len(num) > 1 && num[0] == '0') {
 		return "", 0, false
+	}
+	for i := range len(num) {
+		if num[i] < '0' || num[i] > '9' {
+			return "", 0, false
+		}
 	}
 	n, err := strconv.ParseInt(num, 10, 64)
 	return sha, n, err == nil

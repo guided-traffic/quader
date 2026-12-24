@@ -213,6 +213,27 @@ func TestR_BAS_016_ABatchCarriesUsageAndStatusWithoutADownload(t *testing.T) {
 	}
 }
 
+// TestR_BAS_016_ABlocksReasonIsOneOfTheClosedList: the reason a status gives for a block is one of the three words a Bastion
+// writes; anything else, however long, is refused before it is stored for a screen.
+func TestR_BAS_016_ABlocksReasonIsOneOfTheClosedList(t *testing.T) {
+	validate := func(reason string) error {
+		return iface.ReplicaStatus{Blocks: []iface.StatusBlock{{Address: "203.0.113.7/32", Reason: reason}}}.Validate()
+	}
+	for _, reason := range []string{"refusals", "failed_auth", "refused_requests"} {
+		if err := validate(reason); err != nil {
+			t.Errorf("reason %q: %v", reason, err)
+		}
+	}
+	for name, reason := range map[string]string{"empty": "", "unknown": "all is well", "10 KiB": strings.Repeat("x", 10<<10)} {
+		err := validate(reason)
+		if err == nil {
+			t.Errorf("a block with an %s reason is accepted", name)
+		} else if len(err.Error()) > 200 {
+			t.Errorf("%s: the error repeats the reason, %d bytes", name, len(err.Error()))
+		}
+	}
+}
+
 // TestR_BAS_093_TheContactReportsTheEdgeAndTheCatalogue: the two headers of the contact read what they write and nothing else.
 func TestR_BAS_093_TheContactReportsTheEdgeAndTheCatalogue(t *testing.T) {
 	for _, e := range []iface.EdgeLimit{{}, {RequestsPerSecond: 100, Connections: 50}, {Connections: 50}} {

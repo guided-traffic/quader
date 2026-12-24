@@ -74,6 +74,22 @@ func TestR_HF_034_TheXetReadPathsAreTheFormatsRoutes(t *testing.T) {
 	}
 }
 
+// TestR_HF_034_AXorbsNumberIsDigitsAlone: the number of a xorb's link reads as the main installation's route reads it, without a
+// sign and without a leading zero.
+func TestR_HF_034_AXorbsNumberIsDigitsAlone(t *testing.T) {
+	sha := strings.Repeat("ab", 32)
+	for num, want := range map[string]int64{"0": 0, "1": 1, "17": 17} {
+		if got, n, ok := xorbOf("x/" + xorbSegment + "/" + sha + "/" + num); !ok || got != sha || n != want {
+			t.Errorf("%q: %q %d %v", num, got, n, ok)
+		}
+	}
+	for _, num := range []string{"+1", "-1", "-0", "01", "", "1a"} {
+		if _, n, ok := xorbOf("x/" + xorbSegment + "/" + sha + "/" + num); ok {
+			t.Errorf("%q is read as the xorb %d", num, n)
+		}
+	}
+}
+
 // TestR_BAS_019_AXetTokenIsTheCredentialOfAXetRead: on a Xet read of a Hugging Face repository the Xet token of the main installation's
 // token service is a credential (Q-BAS-570): forwarded unchanged, its answers kept for no one, so every reconstruction costs the main
 // installation its request. The same token on another path of the format, a registry token that is no Xet token on the Xet path and a
