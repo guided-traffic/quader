@@ -3,7 +3,7 @@ Quader answers a refusal with one line of text, `<code>: <detail>`, which the cl
 | Status | Code | Why | What to do |
 |---|---|---|---|
 | 400 | `invalid_filename` | The file's name is neither a wheel's nor a source distribution's (`.whl`, `.tar.gz`, `.zip`); eggs, `.exe` and `.tar.bz2` are not taken | Build the files with `python -m build`, `uv build` or `poetry build` |
-| 400 | `invalid_distribution` | The archive could not be read, has no or two metadata files, or its metadata names another project or version than its file name | Build the file again; the detail names the rule |
+| 400 | `invalid_distribution` | The archive could not be read, holds a file twice with different content, has no or two metadata files, or its metadata names another project or version than its file name | Build the file again; the detail names the rule |
 | 400 | `digest_mismatch` | The SHA-256 or MD5 the client sent is not the file's: the file changed on its way | Upload again |
 | 400 | `digest_required` | The upload sent no digest | Use Twine, uv or Poetry, which send one |
 | 400 | `attestation_invalid` | An attestation failed its check, or the upload's token is no CI job's; the detail names the attestation and the reason | Make the attestations in the CI job that uploads with its CI token; with a person's token, upload without them |

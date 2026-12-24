@@ -233,7 +233,7 @@ Status: **Built** (PY-1, PY-2): the file names by `Parse`, `ParseFor`, `Tags` an
 `TestR_PYPI_005_FileNamesFollowTheWheelAndSdistGrammars`, `TestR_PYPI_005_AFileNameIsReadForItsProject`,
 `TestR_PYPI_005_BuildTagsOrderAsTheWheelFormatSays`, `TestR_PYPI_005_TheMetadataIsReadFromTheDistribution`,
 `TestR_PYPI_005_TheFieldsOfTheMetadata`, `TestR_PYPI_005_AMetadataThatDisagreesWithTheFileNameIsRefused`,
-`TestR_PYPI_005_ArchivesTheReaderRefuses`, and the kit's archive checks. A wheel whose `.dist-info` directory names another project or
+`TestR_PYPI_005_ArchivesTheReaderRefuses`, `TestR_PYPI_005_AnEqualSecondCopyOfAnSdistsFileCountsOnce`, and the kit's archive checks. A wheel whose `.dist-info` directory names another project or
 version is refused as `invalid_distribution`, before its `METADATA` is compared; a file reached by a path of the layout (a restore, the
 kit) is refused by `Inspect` with `422 content_refused`, as every format's is (R-ARCH-028).
 
@@ -257,7 +257,12 @@ kit) is refused by `Inspect` with `422 content_refused`, as every format's is (R
   write through a link of the archive (Q-ARCH-1597) or a header line beyond 64 KiB is refused with `400 invalid_distribution`, nothing
   stored. A source distribution may start with the PAX global header of `git archive`; any other global header is refused (Q-ARCH-1599),
   and so is an entry with two extension headers of a kind (Q-ARCH-1600).
-  A remote keeps such a file of its upstream as it came, without its facts.
+- A file a `.tar.gz` holds twice counts once when both entries spell the name alike, hold the same bytes and are executable alike
+  ([Q-HELM-46](helm.md#q-helm-46--a-file-a-chart-archive-holds-twice-with-the-same-content-counts-once)): `pyarrow` 27.0.0
+  holds its license and its notice so [V-run]. Any other second entry of a name is refused: other bytes, a link, a directory, a file
+  executable in one copy only (the tools that unpack a source distribution do not agree on which copy's executable bit holds), and
+  every one in a zip, a wheel included.
+- A remote keeps a file the reader refuses as it came from its upstream, without its facts.
 
 Acceptance criteria:
 

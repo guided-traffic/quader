@@ -5697,3 +5697,23 @@ Seven small packages of the security review. Measured on the development machine
 | Unit, `internal/auth/clilogin` | `TestR_AUTH_036_ADevicesToolNameIsText`, six names | under 0.01 s | none | none measurable |
 
 With 25 formats nothing grows: what these packages change is shared, or belongs to one format whose own test shows it.
+
+## 236. What a source distribution's file packed twice adds (SRF-PYSDISTDUP-1, 2026-12-24)
+
+PyPI's reader takes an equal second copy of a file in a `.tar.gz` source distribution (formats/pypi.md R-PYPI-005). Measured on the development
+machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pypi/dist` | `TestR_PYPI_005_AnEqualSecondCopyOfAnSdistsFileCountsOnce` (11 archives) | under 0.01 s | archives below 1 KiB, built in the test | none measurable |
+
+The read of three real source distributions and a wheel from pypi.org was a measurement, run once; nothing of it is kept.
+
+| File | SHA-256 | Entries | Before | After |
+|---|---|---|---|---|
+| `pyarrow-27.0.0.tar.gz`, 1.3 MB | `5566bb16fb1806a440641c263b24cbd1c64fcda29f5f0d4ee625aee3201c27e1` | 392, two names twice | refused | read in 27 ms |
+| `pyarrow-27.0.0-cp313-cp313-win_amd64.whl`, 30 MB | `552752ccf60f7c7612862bb8c275d8b5b46a609a350180ba85882052159da2e4` | 816 | read | read |
+| `scipy-1.18.1.tar.gz`, 31 MB | `52c4b7422442aba924d03ad4019852b08a92e64ea187b933135687bfe2747307` | 5,076 | read in 474 ms | read in 552 ms: the hash of 114 MB |
+| `django-6.1.4.tar.gz`, 11 MB | `15426d60693e8d1cdeb73cbbb776a2222a6953cf9e16de32e303bd9581e3cbef` | 10,315 | refused: more than 10,000 entries | the same |
+
+No integration case and no e2e leg. With 25 formats nothing grows.

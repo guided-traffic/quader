@@ -1697,7 +1697,8 @@ The second copy counts against the entries and the declared bytes, and every oth
 | (e) Keep the refusal | No reader changes | Refuses charts that have one reading |
 
 **Choice:** (a). The rule against a name used twice keeps Quader and a client from reading two archives; equal copies are one. A format sets
-the option only if its own client reads such an archive: `dart pub` refuses a path twice, so pub does too (R-PUB-004). npm's tarball has the
+the option only if its own client reads such an archive: `dart pub` refuses a path twice, so pub does too (R-PUB-004). A PyPI source
+distribution takes the rule and holds the executable bits alike too (`EqualCopiesAndModes`, [pypi.md](pypi.md) R-PYPI-005). npm's tarball has the
 same rule in its own reader ([npm.md](npm.md#q-npm-141--a-tarball-with-one-reading-is-read-a--inside-a-name-an-equal-copy-of-a-file-the-header-of-git-archive)
 Q-NPM-141), with the same sentence: it compares by the path npm installs to and so also takes two spellings of one path, which this reader
 refuses.

@@ -7857,7 +7857,8 @@ Priority: **MVP** · Covers: quader-only
   place of a manifest, ZIP central-directory and local-header names that disagree) are rejected by
   the format's `Inspect`; the format pages define the rule per archive type. A file held twice with equal content has one reading: a
   format whose client reads such an archive admits it, the chart archive by the option `EqualCopies`
-  ([formats/helm.md](formats/helm.md#q-helm-46--a-file-a-chart-archive-holds-twice-with-the-same-content-counts-once) Q-HELM-46).
+  ([formats/helm.md](formats/helm.md#q-helm-46--a-file-a-chart-archive-holds-twice-with-the-same-content-counts-once) Q-HELM-46), a PyPI
+  source distribution by `EqualCopiesAndModes`, where a copy is also executable as the first is ([formats/pypi.md](formats/pypi.md) R-PYPI-005).
 - A member a format finds by name has one spelling in its archive. The format reserves the names (`untrusted.Reserve`), and an entry a
   client could write to the same place under another spelling refuses the archive: another letter case, a backslash, an Info-ZIP
   Unicode Path field ([Q-ARCH-1586](#q-arch-1586--a-member-a-format-reads-by-name-has-one-spelling-in-its-archive)). Built for zip

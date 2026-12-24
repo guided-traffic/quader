@@ -17,15 +17,23 @@ import (
 //
 // The reader hashes every regular file, also one its caller passes over: what the caller leaves unread is read at the next Next, held to
 // the cap of the inflated bytes as any content passed over, and neither to the ratio of an entry nor to Limits.UncompressedBytes.
-func EqualCopies() TarOption {
+func EqualCopies() TarOption { return equalCopies(0) }
+
+// EqualCopiesAndModes is [EqualCopies] for a format whose client runs files of the archive (a source distribution's build): a second copy
+// that is not executable as the first is stays a name used twice, since the tools that unpack a source distribution do not agree on
+// which copy's executable bit holds.
+func EqualCopiesAndModes() TarOption { return equalCopies(0o111) }
+
+func equalCopies(mode int64) TarOption {
 	return func(t *TarReader) {
-		t.copies = &fileCopies{files: map[string]heldFile{}, sum: sha256.New(), buf: make([]byte, 32<<10)}
+		t.copies = &fileCopies{files: map[string]heldFile{}, mode: mode, sum: sha256.New(), buf: make([]byte, 32<<10)}
 	}
 }
 
 // fileCopies is what the files of an archive hold, by their cleaned names. A nil one is the reader without the option: it knows no copy.
 type fileCopies struct {
 	files map[string]heldFile
+	mode  int64  // the bits of the mode that belong to a file's identity
 	key   string // the cleaned name of the file whose content passes, empty between two
 	open  heldFile
 	sum   hash.Hash
@@ -35,6 +43,7 @@ type fileCopies struct {
 type heldFile struct {
 	name string // as the archive spells it
 	size int64
+	mode int64 // the bits of fileCopies.mode
 	sum  [sha256.Size]byte
 }
 
@@ -44,7 +53,7 @@ func (c *fileCopies) holds(key string, h *tar.Header) bool {
 		return false
 	}
 	first, ok := c.files[key]
-	return ok && first.name == h.Name
+	return ok && first.name == h.Name && first.mode == h.Mode&c.mode
 }
 
 // keeps is what the name costs beside its cleaned form, where the two differ.
@@ -59,7 +68,7 @@ func (c *fileCopies) keeps(key, name string) int64 {
 func (c *fileCopies) begin(key string, h *tar.Header) {
 	if c != nil {
 		c.sum.Reset()
-		c.key, c.open = key, heldFile{name: h.Name, size: h.Size}
+		c.key, c.open = key, heldFile{name: h.Name, size: h.Size, mode: h.Mode & c.mode}
 	}
 }
 

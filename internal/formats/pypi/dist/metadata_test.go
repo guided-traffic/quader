@@ -45,7 +45,8 @@ func zipOf(t *testing.T, entries ...[2]string) []byte {
 	return b.Bytes()
 }
 
-// tarGzOf builds a tar.gz of the entries; "global header <key>" is a PAX global header with that record.
+// tarGzOf builds a tar.gz of the entries; "global header <key>" is a PAX global header with that record, "program <name>" an executable
+// file, "link <name>" a symbolic link to the body.
 func tarGzOf(t *testing.T, entries ...[2]string) []byte {
 	t.Helper()
 	var b bytes.Buffer
@@ -59,7 +60,18 @@ func tarGzOf(t *testing.T, entries ...[2]string) []byte {
 			}
 			continue
 		}
-		if err := tw.WriteHeader(&tar.Header{Name: e[0], Mode: 0o644, Size: int64(len(e[1])), Typeflag: tar.TypeReg}); err != nil {
+		if name, ok := strings.CutPrefix(e[0], "link "); ok {
+			if err := tw.WriteHeader(&tar.Header{Name: name, Linkname: e[1], Mode: 0o777, Typeflag: tar.TypeSymlink}); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		name, program := strings.CutPrefix(e[0], "program ")
+		mode := int64(0o644)
+		if program {
+			mode = 0o755
+		}
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: mode, Size: int64(len(e[1])), Typeflag: tar.TypeReg}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := io.WriteString(tw, e[1]); err != nil {
@@ -207,6 +219,46 @@ func TestR_PYPI_005_ArchivesTheReaderRefuses(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			_, err := Read(ctx, source(c.body), mustParse(t, c.file), untrusted.DefaultLimits())
 			wantCode(t, err, errs.CodeInvalidDistribution)
+		})
+	}
+}
+
+// TestR_PYPI_005_AnEqualSecondCopyOfAnSdistsFileCountsOnce: a source distribution that holds a file twice alike, as pyarrow's does with
+// its license, is read, its metadata from the one PKG-INFO its copies are; a second entry of the name that differs in its bytes, its
+// type, its target or in whether it is executable refuses the file, and so does any second entry of a zip. Archives below 1 KiB.
+func TestR_PYPI_005_AnEqualSecondCopyOfAnSdistsFileCountsOnce(t *testing.T) {
+	const sdist, wheel = "six-1.0.tar.gz", "six-1.0-py3-none-any.whl"
+	const twice, differ = "is used by two entries.", "twice, and the two copies differ."
+	meta := metadata("six", "1.0")
+	info, license := entry("six-1.0/PKG-INFO", meta), entry("six-1.0/LICENSE.txt", "MIT")
+	for name, c := range map[string]struct {
+		file, want string // want is the end of the refusal, "" for a file that is read
+		body       []byte
+	}{
+		"a license twice":                {sdist, "", tarGzOf(t, license, info, license)},
+		"a program twice":                {sdist, "", tarGzOf(t, info, entry("program six-1.0/configure", "#!"), entry("program six-1.0/configure", "#!"))},
+		"the PKG-INFO twice":             {sdist, "", tarGzOf(t, info, license, info)},
+		"a license of other bytes":       {sdist, `"six-1.0/LICENSE.txt" ` + differ, tarGzOf(t, license, info, entry("six-1.0/LICENSE.txt", "BSD"))},
+		"a PKG-INFO of other bytes":      {sdist, `"six-1.0/PKG-INFO" ` + differ, tarGzOf(t, info, entry("six-1.0/PKG-INFO", meta+"Summary: x\n"))},
+		"a program that was none":        {sdist, twice, tarGzOf(t, info, entry("six-1.0/configure", "#!"), entry("program six-1.0/configure", "#!"))},
+		"a program that is none after":   {sdist, twice, tarGzOf(t, info, entry("program six-1.0/configure", "#!"), entry("six-1.0/configure", "#!"))},
+		"a link of the license's name":   {sdist, twice, tarGzOf(t, info, license, entry("link six-1.0/LICENSE.txt", "PKG-INFO"))},
+		"a link twice":                   {sdist, twice, tarGzOf(t, info, entry("link six-1.0/L", "PKG-INFO"), entry("link six-1.0/L", "PKG-INFO"))},
+		"a wheel's file twice alike":     {wheel, twice, zipOf(t, entry("six-1.0.dist-info/METADATA", meta), entry("six.py", ""), entry("six.py", ""))},
+		"a zip sdist's file twice alike": {"six-1.0.zip", twice, zipOf(t, info, license, license)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, err := Read(context.Background(), source(c.body), mustParse(t, c.file), untrusted.DefaultLimits())
+			if c.want == "" {
+				if err != nil || string(m.Raw) != meta {
+					t.Fatalf("read %q, %v", m.Raw, err)
+				}
+				return
+			}
+			wantCode(t, err, errs.CodeInvalidDistribution)
+			if e, _ := errs.As(err); !strings.HasSuffix(e.Detail, c.want) {
+				t.Errorf("%q, want %q at its end", e.Detail, c.want)
+			}
 		})
 	}
 }

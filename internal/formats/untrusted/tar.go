@@ -140,8 +140,8 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 // TarReader reads a gzip-compressed tar archive (a plain one with [Uncompressed], a Zstandard, bzip2 or xz one with [ZstdCompressed],
 // [Bzip2Compressed] or [XzCompressed]) within the limits of R-ARCH-028.
 // It refuses what two readers could resolve differently: a name used twice (a
-// directory's trailing slash does not make a second name, and [EqualCopies]
-// passes over an equal copy of a file), a link (a contained
+// directory's trailing slash does not make a second name, and [EqualCopies] and
+// [EqualCopiesAndModes] pass over an equal copy of a file), a link (a contained
 // symbolic link only when [ContainedSymlinks] admits it), an entry a client would
 // write through such a link, a device, another spelling of a name the format
 // reserves ([ReservedNames]), data after the archive's end but zero padding (and
@@ -176,7 +176,7 @@ type TarReader struct {
 	nameTot  int64         // the names so far, and what linked keeps of the links'
 	nameMax  int64         // maxNameTotal; a test lowers it
 	reserved *reservedSeen // ReservedNames
-	copies   *fileCopies   // EqualCopies
+	copies   *fileCopies   // EqualCopies, EqualCopiesAndModes
 
 	targetTot int64 // the targets of the links so far, each by the longer of its two forms
 	targetMax int64 // maxTargetTotal; a test lowers it
