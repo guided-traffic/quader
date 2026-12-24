@@ -435,6 +435,52 @@ func lineWith(table, key string) string {
 	return ""
 }
 
+// TestR_OPS_005_AnOriginsHostIsADNSNameOrAnAddress: the client setup writes a base URL into commands and files unquoted, so its host
+// holds no character a shell or a file format reads. One bad host is reported once, under the key that holds it.
+func TestR_OPS_005_AnOriginsHostIsADNSNameOrAnAddress(t *testing.T) {
+	main := func(file string) error {
+		_, err := loadEndpoints(t, file)
+		return err
+	}
+	bastion := func(file string) error {
+		_, err := loadBastion(t, file)
+		return err
+	}
+	further := "server:\n  endpoints:\n    c:\n      listen: \":8443\"\n"
+	places := []struct {
+		key, file string // file with %s for the URL
+		load      func(string) error
+	}{
+		{"server.base_url", "server:\n  base_url: '%s'\n", main},
+		{"server.base_url", "server:\n  base_url: '%s'\n  endpoints:\n    default:\n      hosts: [alias.example.com]\n", main},
+		{"server.additional_base_urls", "server:\n  additional_base_urls: ['%s']\n", main},
+		{"server.endpoints.c.base_url", further + "      base_url: '%s'\n", main},
+		{"server.endpoints.c.ui_base_url", further + "      base_url: https://p.example.org\n      ui_base_url: '%s'\n", main},
+		{"server.base_url", strings.Replace(bastionMinimal, "https://packages.example.com", "'%s'", 1), bastion},
+		{"bastion.main.url", strings.Replace(bastionMinimal, "https://quader.example.com", "'%s'", 1), bastion},
+	}
+	for _, p := range places {
+		in := func(u string) string { return strings.Replace(p.file, "%s", strings.ReplaceAll(u, "'", "''"), 1) }
+		for _, host := range []string{"$(id)", "a'b.example.com", `a"b.example.com`, "a;b", "my_quader", "quader.example.com.", "[fe80::1%25en0]", "ö.example.com"} {
+			err := p.load(in("https://" + host))
+			if err == nil || strings.Count(err.Error(), p.key+" ") != 1 || !strings.Contains(err.Error(), "neither a DNS name nor an IP address") {
+				t.Errorf("%s with the host %s: %v", p.key, host, err)
+			}
+		}
+		if err := p.load(in("https://QUADER.example.com:8443/")); err != nil {
+			t.Errorf("%s: %v", p.key, err)
+		}
+	}
+	if err := main("server:\n  base_url: 'https://[quader.example.com]'\n"); err == nil {
+		t.Error("a name in brackets is accepted")
+	}
+	for _, good := range []string{"http://localhost", "http://quader", "http://127.0.0.1:8080", "http://[::1]:8080", "https://xn--nda.example.com"} {
+		if err := main("server:\n  base_url: '" + good + "'\n"); err != nil {
+			t.Errorf("%s: %v", good, err)
+		}
+	}
+}
+
 func TestSectionRules(t *testing.T) {
 	load := func(file string, cmd Command) error {
 		_, err := Load(Options{File: "/c.yaml", ReadFile: fakeFS(map[string]string{"/c.yaml": file}), Environ: servableEnv(), Command: cmd})

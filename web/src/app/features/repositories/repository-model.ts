@@ -1,6 +1,7 @@
 import { FormatDescriptor, Repository, RepositoryVisibility } from '../../api/repositories-api';
 import { protocolPath } from '../../core/server-address';
 import { JsonObject } from '../../shared/merge-patch';
+import { shellQuote } from '../../shared/shell-quote';
 import { SettingSchema, pruneDefaults } from './settings-schema';
 import { EMPTY_UPSTREAM, RemoteWrite, UpstreamDefaults, UpstreamForm, sourcesFormOf, upstreamOf } from './upstream-model';
 
@@ -331,7 +332,8 @@ export function apiAddress(baseUrl: string | null | undefined, path: string): st
 
 /**
  * The `curl` command that sends the same request (INV-17), through the function `quader_curl` of the manual's Personal access tokens,
- * which hands curl the token on standard input, so that no process list shows it (Q-GENERIC-9, Q-UI-1336).
+ * which hands curl the token on standard input, so that no process list shows it (Q-GENERIC-9, Q-UI-1336). The URL, each header and the
+ * body are one shell word each, whatever they hold.
  */
 export function curlOf(
   method: 'POST' | 'PATCH',
@@ -341,10 +343,9 @@ export function curlOf(
 ): string {
   const contentType = method === 'PATCH' ? 'application/merge-patch+json' : 'application/json';
   const headers = [`Content-Type: ${contentType}`, ...extraHeaders];
-  const quoted = JSON.stringify(body, null, 2).replace(/'/g, `'\\''`);
   return [
-    `quader_curl --fail -X ${method} '${url}'`,
-    ...headers.map((h) => `  -H '${h}'`),
-    `  --data '${quoted}'`,
+    `quader_curl --fail -X ${method} ${shellQuote(url)}`,
+    ...headers.map((h) => `  -H ${shellQuote(h)}`),
+    `  --data ${shellQuote(JSON.stringify(body, null, 2))}`,
   ].join(' \\\n');
 }

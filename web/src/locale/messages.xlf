@@ -2737,7 +2737,7 @@
     <unit id="problem.reserved_name">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:115</note>
-        <note category="location">src/app/features/repositories/repository-model.ts:37</note>
+        <note category="location">src/app/features/repositories/repository-model.ts:38</note>
       </notes>
       <segment>
         <source>This name is reserved.</source>
@@ -11460,7 +11460,7 @@
       <notes>
         <note category="location">src/app/features/ci/claim-tester.ts:247,249</note>
         <note category="location">src/app/features/groups/group-detail.html:5,7</note>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:88,90</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:86,88</note>
         <note category="location">src/app/features/service-accounts/service-account-detail.ts:43,45</note>
         <note category="location">src/app/features/users/user-detail.html:5,7</note>
         <note category="location">src/app/shared/no-access.ts:56,58</note>
@@ -36085,7 +36085,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:67</note>
         <note category="location">src/app/features/repositories/repository-create.html:101,103</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:682</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:683</note>
         <note category="location">src/app/features/repositories/repository-detail.html:238,240</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1083</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1113</note>
@@ -36098,7 +36098,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:69</note>
         <note category="location">src/app/features/repositories/repository-create.html:214,215</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:684</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:685</note>
         <note category="location">src/app/features/repositories/repository-detail.html:672,673</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1093</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1115</note>
@@ -36110,7 +36110,7 @@
     <unit id="repo.field.include">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:71</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:686</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:687</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1117</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:48,50</note>
       </notes>
@@ -36121,7 +36121,7 @@
     <unit id="repo.field.exclude">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:73</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:688</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:689</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1119</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:66,68</note>
       </notes>
@@ -36132,7 +36132,7 @@
     <unit id="repo.field.hide">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:75</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:690</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:691</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1121</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:109,111</note>
       </notes>
@@ -40676,7 +40676,7 @@
     </unit>
     <unit id="files.stats.heading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:56,57</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:54,55</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -40684,7 +40684,7 @@
     </unit>
     <unit id="files.stats.downloads">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:61,62</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:59,60</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -40692,7 +40692,7 @@
     </unit>
     <unit id="files.stats.last">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:64,65</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:62,63</note>
       </notes>
       <segment>
         <source>Last download</source>
@@ -40700,7 +40700,7 @@
     </unit>
     <unit id="files.stats.by">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:69,70</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:67,68</note>
       </notes>
       <segment>
         <source>Last downloader</source>
@@ -40708,7 +40708,7 @@
     </unit>
     <unit id="files.stats.hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:73,74</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:71,72</note>
       </notes>
       <segment>
         <source>Counts reach the database within a minute of a download.</source>
@@ -40716,7 +40716,7 @@
     </unit>
     <unit id="files.details.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:75,77</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:73,75</note>
       </notes>
       <segment>
         <source>Loading the file&apos;s details.</source>
@@ -40724,7 +40724,7 @@
     </unit>
     <unit id="files.effective.heading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:80,81</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:78,79</note>
       </notes>
       <segment>
         <source>Effective permissions</source>
@@ -40732,7 +40732,7 @@
     </unit>
     <unit id="files.access.heading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:85,87</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:83,85</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -40740,7 +40740,7 @@
     </unit>
     <unit id="files.access.text">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:87,88</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:85,86</note>
       </notes>
       <segment>
         <source>Who may read, change or delete this file, and why a person can or cannot.</source>
@@ -40748,7 +40748,7 @@
     </unit>
     <unit id="files.api.json">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:91,92</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:89,90</note>
       </notes>
       <segment>
         <source>The file as the API describes it</source>
@@ -40756,7 +40756,7 @@
     </unit>
     <unit id="files.api.curl">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:93,94</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:91,92</note>
       </notes>
       <segment>
         <source>The same request with curl</source>
@@ -40764,7 +40764,7 @@
     </unit>
     <unit id="files.api.download">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:96,97</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:94,95</note>
       </notes>
       <segment>
         <source>Download with curl</source>
@@ -40772,7 +40772,7 @@
     </unit>
     <unit id="files.api.function-hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:101,104</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:99,102</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">quader_curl</pc> is the function of Set up client of a generic repository and of the manual&apos;s Personal access tokens: it hands curl the token from <pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">QUADER_TOKEN</pc> on standard input, so no process list shows it. </source>
@@ -40780,7 +40780,7 @@
     </unit>
     <unit id="files.details-hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:149</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:147</note>
       </notes>
       <segment>
         <source>Every checksum, the properties, the downloads, and the file as the API describes it.</source>
@@ -40788,7 +40788,7 @@
     </unit>
     <unit id="files.details-hint-no-properties">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:150</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:148</note>
       </notes>
       <segment>
         <source>Every checksum, the downloads, and the file as the API describes it.</source>
@@ -40796,7 +40796,7 @@
     </unit>
     <unit id="files.api.copy-json">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:184</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:182</note>
       </notes>
       <segment>
         <source>Copy the description</source>
@@ -47583,7 +47583,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:72,74</note>
         <note category="location">src/app/features/repositories/repository-create.ts:445</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:680</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:681</note>
         <note category="location">src/app/features/repositories/repository-detail.html:233,234</note>
       </notes>
       <segment>
@@ -47626,7 +47626,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:123,125</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:54,56</note>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:429</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:430</note>
       </notes>
       <segment>
         <source>Visibility</source>
@@ -47643,7 +47643,7 @@
     <unit id="repo.create.members">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:158,159</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:692</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:693</note>
         <note category="location">src/app/features/repositories/repository-detail.html:395,396</note>
       </notes>
       <segment>
@@ -47823,8 +47823,8 @@
     </unit>
     <unit id="repo.review.api.copy-body">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:486</note>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:307</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:487</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:308</note>
       </notes>
       <segment>
         <source>Copy the request body</source>
@@ -47832,9 +47832,9 @@
     </unit>
     <unit id="repo.detail.api.copy-request">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:487</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:488</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:999</note>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:308</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:309</note>
       </notes>
       <segment>
         <source>Copy the request</source>
@@ -47842,7 +47842,7 @@
     </unit>
     <unit id="repo.class.unsupported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:561</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:562</note>
       </notes>
       <segment>
         <source>The format <ph id="0" equiv="format" disp="this.formatLabel()"/> does not implement the class <ph id="1" equiv="class" disp="classLabel(cls)"/>.</source>
@@ -47850,7 +47850,7 @@
     </unit>
     <unit id="repo.wizard.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:653</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:654</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="created.value.key"/> created.</source>
@@ -47858,7 +47858,7 @@
     </unit>
     <unit id="upstream.url.required">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:890</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:891</note>
         <note category="location">src/app/features/repositories/repository-set-create.ts:243</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:287,289</note>
       </notes>
@@ -50029,7 +50029,7 @@
     </unit>
     <unit id="repo.key.shape">
       <notes>
-        <note category="location">src/app/features/repositories/repository-model.ts:17</note>
+        <note category="location">src/app/features/repositories/repository-model.ts:18</note>
       </notes>
       <segment>
         <source>Use 2 to 64 lower-case letters and digits, with ., _, __ or - between them.</source>
@@ -50037,7 +50037,7 @@
     </unit>
     <unit id="repo.key.refused.conda">
       <notes>
-        <note category="location">src/app/features/repositories/repository-model.ts:35</note>
+        <note category="location">src/app/features/repositories/repository-model.ts:36</note>
       </notes>
       <segment>
         <source>conda reads an address that ends in a subdir such as noarch or linux-64 as that subdir of the channel before it, so a Conda repository&apos;s key is none of conda&apos;s subdirs.</source>
@@ -50354,7 +50354,7 @@
     </unit>
     <unit id="repo.set.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:409</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:410</note>
       </notes>
       <segment>
         <source>Repositories <ph id="0" equiv="local" disp="set.local.key"/>, <ph id="1" equiv="remote" disp="set.remote.key"/> and <ph id="2" equiv="virtual" disp="set.virtual.key"/> created.</source>
@@ -50362,7 +50362,7 @@
     </unit>
     <unit id="repo.set.format">
       <notes>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:427</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:428</note>
       </notes>
       <segment>
         <source>Format</source>

@@ -8670,6 +8670,8 @@ Priority: **MVP** · Covers: UI-031
 
 - **Show as API request** is the form's last closed section, under **Advanced settings** and with its chevron: the request body
   and the same request with curl ([Q-UI-552](#q-ui-552--every-fold-is-the-shared-disclosure-a-fold-inside-a-section-is-its-inline-form)).
+  Every value of a shown command (the URL, a header, the body) is one quoted shell word, whatever it holds
+  ([Q-UI-2720](#q-ui-2720--a-shown-curl-command-quotes-every-value-and-is-shown-for-any-project)).
 
 Acceptance criteria:
 
@@ -48770,6 +48772,23 @@ nothing of it stands in the page. A NUL is dropped in silence. A text being comp
 ends. The trash's field takes a path and has no bound. A search address made by hand or by another program with a longer text still shows
 the server's refusal. **Applied in the spec:** R-API-011,
 R-UI-095, R-UI-098, R-UI-100, R-UI-150.
+
+### Q-UI-2720 · A shown curl command quotes every value, and is shown for any project
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRI-SHELLTEXT-1, SR-318) — selected from the options below; it stands
+until the owner objects. Built: `shellQuote` of [shell-quote.ts](../../web/src/app/shared/shell-quote.ts), used by `curlOf` of
+[repository-model.ts](../../web/src/app/features/repositories/repository-model.ts) and by a file's page. Test: web unit
+`repository-model.spec.ts`.
+
+Context: the command of **Show as API request** escaped quotes in the body only. The create pages take the project from the page's address,
+which nothing holds to the form of a project key.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One quoting function for the URL, each header and the body, and the project encoded in the path (chosen)** | The rule stands in the one function every caller uses; a real project's command reads as before | Nothing found |
+| (b) Also no command while the project is no project key | A command for an impossible project helps nobody | One more state to word and to render, with nothing left to defend |
+
+**Choice:** (a). **Applied in the spec:** R-UI-080.
 
 ### Q-API-640 · A search text holds at most 256 characters in every list
 

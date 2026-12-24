@@ -4807,7 +4807,7 @@
         },
         "base_url": {
           "default": "",
-          "description": "Canonical external origin; empty is allowed for development only.",
+          "description": "Canonical external origin: http or https, a DNS name or an IP address, an optional port. An international name is written in its xn-- form. Empty is allowed for development only.",
           "type": "string",
           "x-quader-env": "QUADER_SERVER_BASE_URL"
         },

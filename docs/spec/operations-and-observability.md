@@ -918,8 +918,11 @@ built from it: npm tarball URLs, NuGet service-index resources, the OIDC redirec
 
 - **An origin, never a path below one.** `server.base_url` MUST be an origin: scheme `http` or
   `https`, a host and an optional port. Its path is empty or `/`, and it has no query, no fragment
-  and no user information. Every `server.additional_base_urls` entry follows the same rule. A value
-  that breaks it stops startup with an error that names the key and the offending part. Quader owns
+  and no user information. The host is a DNS name (letters, digits and hyphens between dots, an international name in its `xn--` form,
+  no dot at the end) or an IP address without a zone: the client setup writes the address into commands and files unquoted, so it
+  holds nothing a shell or a file format reads ([Q-OPS-600](#q-ops-600--the-host-of-an-origin-is-a-dns-name-or-an-ip-address)). Every
+  `server.additional_base_urls` entry, an endpoint's `base_url` and `ui_base_url`, and a Bastion's `base_url` and addresses of the main
+  installation follow the same rule. A value that breaks it stops startup with an error that names the key and the offending part. Quader owns
   the host it runs on: INV-6's host-root routes (the npm token exchange of
   [formats/npm.md](formats/npm.md) Q-NPM-1, `/v2/` reserved for OCI), the `__Host-qdr_session`
   cookie with `Path=/` ([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-2)
@@ -976,8 +979,8 @@ server:
 - Each of `base_url: https://shared.example.com/quader`, `base_url: https://quader.example.com/?x=1`,
   `base_url: https://user@quader.example.com` and
   `additional_base_urls: ["https://npm.example.com/registry"]` stops `quader serve` with a non-zero
-  exit and an error that names the key. `base_url: https://quader.example.com/` and
-  `base_url: https://quader.example.com:8443` start.
+  exit and an error that names the key, and so does a host such as `my_quader`, `quader.example.com.` or one with a quote.
+  `base_url: https://quader.example.com/`, `base_url: https://quader.example.com:8443` and `base_url: http://127.0.0.1:8080` start.
 - (P1) With `content_base_url: https://quader-content.example.net`,
   `additional_base_urls: ["https://quader-content.example.net"]` stops startup.
 
@@ -8885,6 +8888,26 @@ scrubber redacts a query parameter, and a JSON escape (`&` is `\u0026` as Go wri
 
 **Choice:** (a). Details with an `@` or a `?`, every scoped npm name among them, paid that cost already.
 [redact_json.go](../../internal/observability/redact_json.go). **Applied in the spec:** R-OPS-013.
+
+### Q-OPS-600 · The host of an origin is a DNS name or an IP address
+
+Status: **Decided by the development agent on 2026-12-24** (package SRI-SHELLTEXT-1, SR-319) — selected from the options below; it stands
+until the owner objects. Built: `checkOrigin` of [server.go](../../internal/config/server.go).
+
+Context: Go's URL parser accepts a quote, `$`, `(`, `)` and `;` in a host, and only an endpoint that checks its hosts asked for a DNS name.
+About thirty places of the client setup and the CI snippets write the base URL without quoting it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One check at the start: a DNS name or an IP address without a zone (chosen)** | Every unquoted place is sound, present and later; a mistyped address is found at once | A development host with an underscore, a dot at the end or a name outside its `xn--` form is refused |
+| (b) Quote the address in every template | Nothing to refuse | Thirty places in many formats for a value only the operator sets; some files (`.npmrc`, `pip.conf`) know no quoting |
+| (c) Document that the base URL is trusted text | No work | Costs as much as the check and helps nobody who mistypes |
+
+**Choice:** (a). **Rationale:** R-OPS-005 already stops the start for every other malformed origin, and an underscore works with no Docker
+client anyway. An endpoint that checks its hosts refuses an IP address too ([endpoints.md](endpoints.md) R-EP-003), and each bad host is
+reported once.
+
+**Applied in the spec:** R-OPS-005.
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 

@@ -21993,10 +21993,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-157 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+158 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 157 questions</summary>
+<summary>Q-OPS: 158 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22157,6 +22157,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-507](spec/operations-and-observability.md#q-ops-507--the-slots-in-force-and-the-busy-ones-are-gauges-per-queue-and-a-replicas-bytes-are-the-counter-there-is) | The slots in force and the busy ones are gauges per queue, and a replica's bytes are the counter there is | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-OPS-550](spec/operations-and-observability.md#q-ops-550--the-request-log-and-the-log-copy-of-the-audit-trail-follow-no-level) | The request log and the log copy of the audit trail follow no level | Decided by the development agent on 2026-12-24 (finding SR-157) | (a). | — |
 | [Q-OPS-551](spec/operations-and-observability.md#q-ops-551--the-scrubber-reads-the-decoded-strings-of-a-stored-record-and-nothing-decides-before-it) | The scrubber reads the decoded strings of a stored record, and nothing decides before it | Decided by the development agent on 2026-12-24 (finding SR-290) | (a). | — |
+| [Q-OPS-600](spec/operations-and-observability.md#q-ops-600--the-host-of-an-origin-is-a-dns-name-or-an-ip-address) | The host of an origin is a DNS name or an IP address | Decided by the development agent on 2026-12-24 | (a). | — |
 
 </details>
 
@@ -23681,10 +23682,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1282 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1283 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1282 questions</summary>
+<summary>Q-UI: 1283 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24970,6 +24971,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2624](spec/api-and-ui.md#q-ui-2624--a-stored-source-key-says-in-a-line-of-its-own-that-another-address-asks-for-it-again) | A stored source key says in a line of its own that another address asks for it again | Decided by the development agent on 2026-12-24 (package SRF-KEEP-1) | (a) A line under each stored key while the address differs, the placeholder gone; a new further host is answered by the server at the key's field | — |
 | [Q-UI-2625](spec/api-and-ui.md#q-ui-2625--a-file-its-upstream-names-by-a-content-address-is-named-by-what-it-is-built-for) | A file its upstream names by a content address is named by what it is built for | Decided by the development agent on 2026-12-24 | (a) and (a). | — |
 | [Q-UI-2626](spec/api-and-ui.md#q-ui-2626--a-search-field-cuts-a-longer-text-at-the-servers-bound-and-says-so) | A search field cuts a longer text at the server's bound and says so | Decided by the development agent on 2026-12-24 (package SRL-LISTTEXT-1) | (a) and (a). | — |
+| [Q-UI-2720](spec/api-and-ui.md#q-ui-2720--a-shown-curl-command-quotes-every-value-and-is-shown-for-any-project) | A shown curl command quotes every value, and is shown for any project | Decided by the development agent on 2026-12-24 (package SRI-SHELLTEXT-1, SR-318) | (a). | — |
 
 </details>
 

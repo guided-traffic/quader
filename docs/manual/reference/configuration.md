@@ -871,7 +871,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | Key and variable | Type and default | Description |
 |---|---|---|
 | `server.additional_base_urls` `QUADER_SERVER_ADDITIONAL_BASE_URLS` | list; default `[]` |  |
-| `server.base_url` `QUADER_SERVER_BASE_URL` | string; default `""` | Canonical external origin; empty is allowed for development only. |
+| `server.base_url` `QUADER_SERVER_BASE_URL` | string; default `""` | Canonical external origin: http or https, a DNS name or an IP address, an optional port. An international name is written in its xn-- form. Empty is allowed for development only. |
 | `server.content_base_url` `QUADER_SERVER_CONTENT_BASE_URL` | string; default `""` | Separate content origin (P1); empty means one origin. |
 | `server.content_url_ttl` `QUADER_SERVER_CONTENT_URL_TTL` | duration; default `5m` | Lifetime of a signed content URL. |
 | `server.download_grant_ttl` `QUADER_SERVER_DOWNLOAD_GRANT_TTL` | duration, 1s to 1h; default `5m` | Lifetime of a download grant, the query of a URL a client fetches without its credential (Terraform's archives and checksum files); never longer than its token's. |

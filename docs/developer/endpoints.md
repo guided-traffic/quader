@@ -346,7 +346,8 @@ The router answers a path of a family outside the surface with the plain 404 bef
 `EndpointRules.Served`, the preflight and stage 7 through `familyServed` in [ratelimit.go](../../internal/api/v1/ratelimit.go), so an
 unserved family carries no challenge, cookie rule, API header, CORS answer or rate-limit class that `/does-not-exist` lacks (Q-ARCH-306).
 A wildcard host matches one DNS label (`config.WildcardLabel`), `hostOnly` returns "" for a byte outside printable
-ASCII, and a host-checking endpoint's `base_url` host must be a DNS name (no IP literal, no trailing dot).
+ASCII. The host of every origin is a DNS name or an IP address (`checkOrigin`, R-OPS-005), and a host-checking endpoint's `base_url` is
+no IP address.
 
 ## Which process opens which listener
 

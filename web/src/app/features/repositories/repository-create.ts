@@ -479,7 +479,8 @@ export class RepositoryCreate implements HasUnsavedChanges {
    * carries it whole (Q-UI-995).
    */
   protected readonly curl = computed(() => {
-    const path = `/api/v1/projects/${this.chosenProject() || '<project>'}/repositories`;
+    const project = this.chosenProject();
+    const path = `/api/v1/projects/${project ? encodeURIComponent(project) : '<project>'}/repositories`;
     const url = apiAddress(valueOf(this.baseUrl), path);
     return (body: unknown) => (body ? curlOf('POST', url, body, ['Idempotency-Key: <a fresh UUID>']) : '');
   });

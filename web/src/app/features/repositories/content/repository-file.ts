@@ -8,6 +8,7 @@ import { DocumentBlock } from '../../../shared/document-block';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { failureOf, valueOf } from '../../../shared/paged-resource';
 import { personName } from '../../../shared/person-name';
+import { shellQuote } from '../../../shared/shell-quote';
 import { gateActSlot } from '../../../shared/signatures/gate-act';
 import { Loading } from '../../../shared/ui/loading';
 import { TimeAgo } from '../../../shared/ui/time-ago';
@@ -21,9 +22,6 @@ import { nameOf } from './file-paths';
 
 /** The local name of a download: `./` before a name that starts with `-`, which curl would read as an option or standard output. */
 const savedName = (name: string): string => (name.startsWith('-') ? `./${name}` : name);
-
-/** A POSIX shell word for `value`: single quotes, with an embedded single quote closed and escaped. */
-const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
 
 /**
  * The page of one file of a repository at the main installation (R-UI-010, Q-UI-514), below its path, which names it and holds

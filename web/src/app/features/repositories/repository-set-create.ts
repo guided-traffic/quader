@@ -300,7 +300,8 @@ export class RepositorySetCreate implements HasUnsavedChanges {
     },
   );
   protected readonly curl = computed(() => {
-    const path = `/api/v1/projects/${this.chosenProject() || '<project>'}/repositories/quick-setup`;
+    const project = this.chosenProject();
+    const path = `/api/v1/projects/${project ? encodeURIComponent(project) : '<project>'}/repositories/quick-setup`;
     const url = apiAddress(valueOf(this.baseUrl), path);
     return (body: unknown) => (body ? curlOf('POST', url, body, ['Idempotency-Key: <a fresh UUID>']) : '');
   });

@@ -3,6 +3,7 @@ package config
 import (
 	"net"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -28,7 +29,7 @@ type Server struct {
 	ContentBaseURL     string            `yaml:"content_base_url" default:"" doc:"Separate content origin (P1); empty means one origin."`
 	ContentURLTTL      time.Duration     `yaml:"content_url_ttl" default:"300s" doc:"Lifetime of a signed content URL."`
 	DownloadGrantTTL   time.Duration     `yaml:"download_grant_ttl" default:"300s" validate:"min=1s,max=1h" doc:"Lifetime of a download grant, the query of a URL a client fetches without its credential (Terraform's archives and checksum files, R-EP-021); never longer than its token's."`
-	BaseURL            string            `yaml:"base_url" default:"" doc:"Canonical external origin; empty is allowed for development only."`
+	BaseURL            string            `yaml:"base_url" default:"" doc:"Canonical external origin: http or https, a DNS name or an IP address, an optional port. An international name is written in its xn-- form. Empty is allowed for development only."`
 	TrustedProxies     []string          `yaml:"trusted_proxies" default:"[]" doc:"Addresses or CIDRs of the edge that sets the forwarding header. A /0 prefix is refused."`
 	ForwardedHeader    string            `yaml:"forwarded_header" default:"x-forwarded-for" validate:"oneof=x-forwarded-for|forwarded" doc:"The one header family the edge rewrites: X-Forwarded-* or Forwarded (RFC 7239). The other is never read."`
 	AdditionalBaseURLs []string          `yaml:"additional_base_urls" default:"[]"`
@@ -82,7 +83,8 @@ func checkTrustedProxies(r *Report, key string, list []string) {
 	}
 }
 
-// checkOrigin enforces R-OPS-005: scheme, host and optional port, nothing else.
+// checkOrigin enforces R-OPS-005: scheme, host and optional port, nothing else. The host is a DNS name or an IP address without a
+// zone, so it holds no character a shell or a client's file reads: the client setup writes base URLs unquoted (Q-OPS-600).
 func checkOrigin(r *Report, key, raw string) {
 	u, err := url.Parse(raw)
 	switch {
@@ -100,5 +102,7 @@ func checkOrigin(r *Report, key, raw string) {
 		r.Add(key, "%q must not carry a query", redactUserinfo(raw))
 	case u.Fragment != "":
 		r.Add(key, "%q must not carry a fragment", redactUserinfo(raw))
+	case !validHostName(strings.ToLower(u.Hostname())) && net.ParseIP(u.Hostname()) == nil:
+		r.Add(key, "%q has the host %q, which is neither a DNS name nor an IP address: a DNS name has letters, digits and hyphens between its dots, no dot at its end, and its xn-- form where it is international", raw, u.Hostname())
 	}
 }
