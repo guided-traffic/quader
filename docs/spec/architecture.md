@@ -7805,7 +7805,8 @@ Priority: **MVP** · Covers: quader-only
   document, then a cursor; `MsgpackWriter` writes the shortest encodings,
   [formats/conda.md](formats/conda.md) Q-CONDA-29), `NewTarGz` and `NewZip` (entry count, declared and read bytes, ratio, duplicate
   names, links; for a tar only zeros after its end, held to the ratio of an entry, Q-ARCH-1395, and after its gzip stream,
-  [Q-ARCH-1601](#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive), the extension headers of the guard, below,
+  [Q-ARCH-1601](#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive), but for one CR LF that may end a gem
+  ([formats/rubygems.md](formats/rubygems.md#q-gems-67--one-cr-lf-may-end-a-gem) Q-GEMS-67), the extension headers of the guard, below,
   and a PAX global header only for a format that asks and only as `git archive` writes it,
   [Q-ARCH-1599](#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it); for zip one reading of the central
   directory, below, and its names against those of the local headers;
@@ -21116,7 +21117,8 @@ so widely used versions could not be published, and showed no README at a remote
 | Any other byte, an empty or a second gzip member, zeros and then a member | Refused: `the archive holds data after its gzip stream; only zero padding may follow it` |
 
 The zeros are stored bytes: they count against the size bound of the upload or the fill, and have none of their own. After a plain tar, or one
-compressed with Zstandard, bzip2 or xz, no byte may follow.
+compressed with Zstandard, bzip2 or xz, no byte may follow; one CR LF may end a gem
+([formats/rubygems.md](formats/rubygems.md#q-gems-67--one-cr-lf-may-end-a-gem) Q-GEMS-67).
 
 | Option | For | Against |
 |---|---|---|

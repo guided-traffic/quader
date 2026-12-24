@@ -15,6 +15,7 @@ import (
 	"crypto/sha512"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/pem"
 	"math/big"
@@ -42,6 +43,8 @@ type Spec struct {
 	Lib string
 	// CertChain is the specification's cert_chain: PEM certificates, root first and signer last.
 	CertChain []string
+	// BinarySums makes checksums.yaml.gz name its algorithms and digests as !binary text, as gems of 2013 to 2018 do.
+	BinarySums bool
 }
 
 // Dep is one dependency: its constraints like "~> 3.0", and development true for a development dependency.
@@ -147,6 +150,11 @@ type Signing struct {
 	Unsigned []string
 }
 
+// binaryText is s as Psych writes a string it holds as bytes.
+func binaryText(s string) string {
+	return `!binary "` + base64.StdEncoding.EncodeToString([]byte(s)) + `"`
+}
+
 // Signed is the .gem of s signed by sg, each <entry>.sig behind its entry as the tar writer of RubyGems places it.
 func Signed(s Spec, sg Signing) []byte {
 	data := s.Data
@@ -160,8 +168,12 @@ func Signed(s Spec, sg Signing) []byte {
 	if s.Lib != "" {
 		body = gz(string(tarOf("lib/"+s.Name+".rb", []byte(s.Lib))))
 	}
-	sums := "---\nSHA256:\n  metadata.gz: " + sum256(meta) + "\n  data.tar.gz: " + sum256(body) + "\nSHA512:\n  metadata.gz: " +
-		sum512(meta) + "\n  data.tar.gz: " + sum512(body) + "\n"
+	text := func(s string) string { return s }
+	if s.BinarySums {
+		text = binaryText
+	}
+	sums := "---\n" + text("SHA256") + ":\n  metadata.gz: " + text(sum256(meta)) + "\n  data.tar.gz: " + text(sum256(body)) + "\n" +
+		text("SHA512") + ":\n  metadata.gz: " + text(sum512(meta)) + "\n  data.tar.gz: " + text(sum512(body)) + "\n"
 	var b bytes.Buffer
 	tw := tar.NewWriter(&b)
 	add := func(name string, body []byte) {

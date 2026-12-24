@@ -120,6 +120,9 @@ func TestR_GEMS_004_TheGemsOfTestdataRead(t *testing.T) {
 			full: "quaderdemo-0.2.0.rc1-x86_64-linux", summary: "A platform gem of one line", email: "dev@example.com",
 			deps: "quaderdemo-core runtime = 0.2.0.rc1", requiredRuby: ">= 0",
 		},
+		"quaderdemo-0.3.0.gem": {
+			full: "quaderdemo-0.3.0", summary: "A gem whose first author has no address", email: "[nil dev@example.com]", requiredRuby: ">= 0",
+		},
 		"Acme_Tools-1.0.gem": {
 			full: "Acme_Tools-1.0", summary: "Signed, with a dependency on quaderdemo 0.1.0",
 			deps:     "quaderdemo runtime = 0.1.0; quaderdemo-core runtime ~> 1.0, != 1.0.3",
@@ -141,7 +144,15 @@ func TestR_GEMS_004_TheGemsOfTestdataRead(t *testing.T) {
 			for _, p := range s.Metadata {
 				meta = append(meta, p.Key+"="+p.Value)
 			}
-			email := strings.Join(s.Email.Values, " ")
+			addresses := make([]string, 0, len(s.Email.Values))
+			for _, v := range s.Email.Values {
+				if v == nil {
+					addresses = append(addresses, "nil")
+				} else {
+					addresses = append(addresses, *v)
+				}
+			}
+			email := strings.Join(addresses, " ")
 			if s.Email.List {
 				email = "[" + email + "]"
 			}

@@ -286,12 +286,16 @@ func (e *encoder) day(date string) {
 	e.remember()
 }
 
+// email writes the specification's e-mail addresses: nil, one string, or a list whose nil entries keep their places (Q-GEMS-66).
 func (e *encoder) email(s gemfile.Strings) {
 	switch {
 	case s.List:
-		e.strs(s.Values)
+		e.array(len(s.Values))
+		for _, v := range s.Values {
+			e.optStr(v)
+		}
 	case len(s.Values) == 1:
-		e.str(s.Values[0])
+		e.optStr(s.Values[0])
 	default:
 		e.null()
 	}

@@ -49,6 +49,10 @@ var spec = gemtest.Spec{Name: "signed", Version: "1.0.0"}
 
 // signed is spec's gem signed by key with its own certificate, as `gem build` signs with `gem cert`'s key and certificate.
 func signed(key crypto.Signer, unsigned ...string) []byte {
+	return signedOf(spec, key, unsigned...)
+}
+
+func signedOf(spec gemtest.Spec, key crypto.Signer, unsigned ...string) []byte {
 	cert, _ := gemtest.Certificate(key, "dev@example.com", false, nil, nil)
 	return gemtest.Signed(spec, gemtest.Signing{Key: key, Chain: []string{cert}, Unsigned: unsigned})
 }
@@ -116,17 +120,22 @@ func TestR_GEMS_027_GemBuildSignatureIsValid(t *testing.T) {
 	}
 }
 
-// TestR_GEMS_027_SignedGemsAreValid checks gems the test signs as `gem cert` makes keys: RSA 3072 and ECDSA P-384.
+// TestR_GEMS_027_SignedGemsAreValid checks gems the test signs as `gem cert` makes keys, RSA 3072 and ECDSA P-384, and one whose
+// checksums.yaml.gz is written in !binary text.
 func TestR_GEMS_027_SignedGemsAreValid(t *testing.T) {
+	old := spec
+	old.BinarySums = true
 	for _, c := range []struct {
 		name, algorithm, kind string
 		key                   crypto.Signer
+		spec                  gemtest.Spec
 	}{
-		{"rsa", "RSA 3072", rawkey.KindRSAPKCS1v5, rsaKey()},
-		{"ecdsa", "ECDSA P-384", rawkey.KindECDSA, ecKey()},
+		{"rsa", "RSA 3072", rawkey.KindRSAPKCS1v5, rsaKey(), spec},
+		{"ecdsa", "ECDSA P-384", rawkey.KindECDSA, ecKey(), spec},
+		{"checksums in !binary text", "ECDSA P-384", rawkey.KindECDSA, ecKey(), old},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			out, s := run(t, input(t, signed(c.key)))
+			out, s := run(t, input(t, signedOf(c.spec, c.key)))
 			want(t, out, signatures.StateValid, "")
 			if s.Algorithm != c.algorithm || s.Identity != "dev@example.com" || out.Evidence.Key.Kind != c.kind || out.Parts != 1 {
 				t.Errorf("the signer is %+v, the evidence %+v", s, out.Evidence.Key)

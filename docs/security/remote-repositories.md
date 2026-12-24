@@ -244,7 +244,7 @@ is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `in
 | `pub` | an archive: identity, no entry written through a link | – | an archive another rule refuses, with a mark ([H-4998](../spec/formats/pub.md#h-4998--quader-stops-reading-an-upstreams-archive-at-the-first-rule-it-breaks)) |
 | `pypi` | – | a wheel or an sdist: read, nothing refused | – |
 | `rpm` | a metadata file whose name carries no digest: names no other server; a form of `primary` beside the other: the same text | a metadata file whose name carries its digest: the same two | a package until the parse ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)); a form of `primary` stored while no snapshot held it ([H-5002](../spec/formats/rpm.md#h-5002--a-form-of-primary-stored-while-no-snapshot-held-it-is-served-as-stored)); the content of the lists' SQLite form, which no supported client reads ([H-5022](../spec/formats/rpm.md#h-5022--a-remote-passes-the-sqlite-form-of-the-package-lists-on-without-reading-it)) |
-| `rubygems` | – | a `.gem`: its specification against its path, and its SHA-256 against a content address there | – |
+| `rubygems` | – | a `.gem`: its specification against its path, and its SHA-256 against a content address there | the rest of a `.gem` Quader does not read, stored with `gem.unread` and without a version ([H-5024](../spec/formats/rubygems.md#h-5024--a-gem-a-remote-stored-unread-has-no-version)) |
 | `terraform` | a provider zip, a module archive: checked as an upload | – | – |
 | `vsx` | – | a `.vsix`: identity and Open VSX's signature | – |
 

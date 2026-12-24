@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -135,7 +136,8 @@ func resolve(n *yaml.Node) *yaml.Node {
 	return n
 }
 
-// fields reads a mapping tagged with one of tags into its keys and values, refusing a key that is not a string and a key given twice.
+// fields reads a mapping tagged with one of tags into its keys and values, refusing a key that is not a string, a merge key and a key given
+// twice.
 func fields(n *yaml.Node, what string, tags ...string) (map[string]*yaml.Node, []string, error) {
 	n = resolve(n)
 	tagged := false
@@ -148,17 +150,35 @@ func fields(n *yaml.Node, what string, tags ...string) (map[string]*yaml.Node, [
 	m := make(map[string]*yaml.Node, len(n.Content)/2)
 	keys := make([]string, 0, len(n.Content)/2)
 	for i := 0; i+1 < len(n.Content); i += 2 {
-		k := resolve(n.Content[i])
-		if k.Kind != yaml.ScalarNode || k.Tag != "!!str" {
+		key, ok := keyText(n.Content[i])
+		if !ok {
 			return nil, nil, invalidGem("%s holds a key that is not a string", what)
 		}
-		if _, dup := m[k.Value]; dup {
-			return nil, nil, invalidGem("%s names %q twice", what, cut(k.Value))
+		if key == mergeKey {
+			return nil, nil, invalidGem("%s holds a merge key", what)
 		}
-		m[k.Value] = n.Content[i+1]
-		keys = append(keys, k.Value)
+		if _, dup := m[key]; dup {
+			return nil, nil, invalidGem("%s names %q twice", what, cut(key))
+		}
+		m[key] = n.Content[i+1]
+		keys = append(keys, key)
 	}
 	return m, keys, nil
+}
+
+// mergeKey is a merge key's text. The YAML module tags it !!merge only where it stands plain (bounds.walk); Psych merges a quoted and a
+// !binary one too.
+const mergeKey = "<<"
+
+// keyText is the text of a mapping's key: YAML's string, or Psych's !binary of a string it held as bytes, decoded as [str] decodes a
+// value (Q-GEMS-65). Keys are compared by it, so a key in both spellings is a key given twice.
+func keyText(n *yaml.Node) (string, bool) {
+	n = resolve(n)
+	if n.Kind != yaml.ScalarNode || n.Tag != "!!str" && n.Tag != "!!binary" && n.Tag != "!binary" {
+		return "", false
+	}
+	s, err := str(n, "a key")
+	return s, err == nil
 }
 
 func isNull(n *yaml.Node) bool {
@@ -201,27 +221,36 @@ func optStr(n *yaml.Node, what string) (*string, error) {
 	return &s, nil
 }
 
-// strs reads a list of strings, nil as an empty list and one string as a list of it.
+// strs reads a list of strings, nil as an empty list and one string as a list of it; a nil among the entries refuses the gem.
 func strs(n *yaml.Node, what string) ([]string, error) {
-	s, err := strings1(n, what)
-	return s.Values, err
+	s, err := entries(n, what)
+	if err == nil && slices.Contains(s.Values, nil) {
+		err = invalidGem("%s is not a string", what)
+	}
+	return s.Texts(), err
 }
 
-// strings1 reads a field that is nil, a string or a list of strings.
-func strings1(n *yaml.Node, what string) (Strings, error) {
+// texts reads a list as [strs] does and leaves out a nil among the entries.
+func texts(n *yaml.Node, what string) ([]string, error) {
+	s, err := entries(n, what)
+	return s.Texts(), err
+}
+
+// entries reads a field that is nil, a string or a list whose entries are strings or nil.
+func entries(n *yaml.Node, what string) (Strings, error) {
 	n = resolve(n)
 	switch {
 	case isNull(n):
 		return Strings{}, nil
 	case n.Kind == yaml.ScalarNode:
 		s, err := str(n, what)
-		return Strings{Values: []string{s}}, err
+		return Strings{Values: []*string{&s}}, err
 	case n.Kind != yaml.SequenceNode:
 		return Strings{}, invalidGem("%s is not a list of strings", what)
 	}
-	out := Strings{Values: make([]string, 0, len(n.Content)), List: true}
+	out := Strings{Values: make([]*string, 0, len(n.Content)), List: true}
 	for _, c := range n.Content {
-		s, err := str(c, what)
+		s, err := optStr(c, what)
 		if err != nil {
 			return Strings{}, err
 		}
@@ -316,11 +345,11 @@ const platformChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01234
 // (Gem::Platform::CURRENT).
 const currentPlatform = "current"
 
-// mappedPlatform is the platform Gem::Specification#platform= makes of raw: ruby as it stands, RubyGems' legacy constants by their
-// mapping, the rest as Gem::Platform writes it.
+// mappedPlatform is the platform Gem::Specification#platform= makes of raw: ruby as it stands and for an empty platform, RubyGems' legacy
+// constants by their mapping, the rest as Gem::Platform writes it.
 func mappedPlatform(raw string) string {
 	switch raw {
-	case gemver.Ruby:
+	case gemver.Ruby, "":
 		return gemver.Ruby
 	case "mswin32":
 		return "x86-mswin32"
@@ -372,13 +401,13 @@ func readTexts(s *Spec, m map[string]*yaml.Node) error {
 	if s.Homepage, err = optStr(m["homepage"], "the homepage"); err != nil {
 		return err
 	}
-	if s.Email, err = strings1(m["email"], "the email"); err != nil {
+	if s.Email, err = entries(m["email"], "the email"); err != nil {
 		return err
 	}
-	if s.Authors, err = strs(m["authors"], "the authors"); err != nil {
+	if s.Authors, err = texts(m["authors"], "the authors"); err != nil {
 		return err
 	}
-	if s.Licenses, err = strs(m["licenses"], "the licenses"); err != nil {
+	if s.Licenses, err = texts(m["licenses"], "the licenses"); err != nil {
 		return err
 	}
 	s.Metadata, err = metadata(m["metadata"])

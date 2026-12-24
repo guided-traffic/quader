@@ -112,6 +112,10 @@ func StopBefore(stop func(name string) bool) TarOption { return func(t *TarReade
 // them by their cleaned name (path.Clean), as the guard does.
 func ReservedNames(r Reserved) TarOption { return func(t *TarReader) { t.reserved = r.seen() } }
 
+// LineBreakAtEnd admits one CR LF as the last two bytes of a plain archive ([Uncompressed]), after its zeros: gems of 2005 to 2007 end so
+// (formats/rubygems.md Q-GEMS-67). Without the option, and for any other byte, what follows the zeros is refused.
+func LineBreakAtEnd() TarOption { return func(t *TarReader) { t.lineEnd = true } }
+
 // SourceSize names the length of the source, as its store recorded it: a source that ends before that many bytes broke off, and the
 // reader answers that failure instead of a refusal of the archive. Without it only an error other than io.EOF counts as one.
 func SourceSize(n int64) TarOption { return func(t *TarReader) { t.src.size = n } }
@@ -140,7 +144,8 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 // passes over an equal copy of a file), a link (a contained
 // symbolic link only when [ContainedSymlinks] admits it), an entry a client would
 // write through such a link, a device, another spelling of a name the format
-// reserves ([ReservedNames]), data after the archive's end but zero padding, and what
+// reserves ([ReservedNames]), data after the archive's end but zero padding (and
+// one CR LF with [LineBreakAtEnd]), and what
 // [GuardedTar] refuses of the header blocks. It never writes anything: an entry name is a
 // label, not a file-system path.
 type TarReader struct {
@@ -159,6 +164,7 @@ type TarReader struct {
 	symlinks bool
 	globals  bool
 	noExt    bool // NoExtensionHeaders
+	lineEnd  bool // LineBreakAtEnd
 	plain    bool
 	pass     bool // PassBounds: the ratio of Stream is the stream's
 	codec    *tarCodec
@@ -484,14 +490,15 @@ var zeroChunk [32 << 10]byte
 // finish checks what follows the archive: zero padding only, held to the ratio of an entry (a writer pads to its record, GNU tar to
 // 10 KiB, well within the read-ahead allowance; a stream of zeros past it is a bomb, Q-ARCH-1395), then the end of the gzip stream
 // (its checksum is verified at that point), and after it zero padding only, up to the end of the source: no second member (Q-ARCH-1601).
-// Those zeros are stored bytes, which the bound of the source holds. After a stream of another compression nothing may follow.
+// Those zeros are stored bytes, which the bound of the source holds. After a stream of another compression nothing may follow. A plain
+// archive's zeros may end in one CR LF where [LineBreakAtEnd] says so.
 func (t *TarReader) finish() error {
 	buf := make([]byte, len(zeroChunk))
 	start, zeros := t.cr.n, int64(0)
 	for {
 		n, err := t.inf.Read(buf)
 		if !bytes.Equal(buf[:n], zeroChunk[:n]) {
-			return Refused("the archive holds data after its end")
+			return t.finishLineBreak(bytes.TrimLeft(buf[:n], "\x00"))
 		}
 		if zeros += int64(n); zeros > int64(t.l.Ratio)*(t.cr.n-start)+ratioSlack {
 			return TooLarge(fmt.Sprintf("the zeros after the archive's end compress by more than %d:1", t.l.Ratio))
@@ -516,6 +523,22 @@ func (t *TarReader) finish() error {
 		err = Refused("the archive holds data after its gzip stream; only zero padding may follow it")
 	}
 	return err
+}
+
+// finishLineBreak refuses rest, what the source holds from the first byte after the archive's end that is not zero, unless it begins the
+// CR LF that [LineBreakAtEnd] admits and the source ends with it.
+func (t *TarReader) finishLineBreak(rest []byte) error {
+	const lineBreak = "\r\n"
+	if t.lineEnd && t.plain && len(rest) <= len(lineBreak) {
+		more, err := io.ReadAll(io.LimitReader(t.inf, int64(len(lineBreak))))
+		if err != nil {
+			return err
+		}
+		if string(rest)+string(more) == lineBreak {
+			return nil
+		}
+	}
+	return Refused("the archive holds data after its end")
 }
 
 // OnlyZeros reads r to its end and answers whether every byte is zero; it stops at the first chunk that holds another. It is the padding

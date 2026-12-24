@@ -18,7 +18,7 @@ import (
 
 // The expected bytes are Ruby 4.0.10's Marshal.dump of the gems of ../gemfile/testdata (testdata/README.md).
 
-var gems = []string{"quaderdemo-0.1.0", "quaderdemo-0.2.0.rc1-x86_64-linux", "Acme_Tools-1.0"}
+var gems = []string{"quaderdemo-0.1.0", "quaderdemo-0.2.0.rc1-x86_64-linux", "quaderdemo-0.3.0", "Acme_Tools-1.0"}
 
 func spec(t *testing.T, full string) gemfile.Spec {
 	t.Helper()

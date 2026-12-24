@@ -107,3 +107,51 @@ func TestR_ARCH_028_ThePaddingAfterTheGzipStreamEndsWithItsSource(t *testing.T) 
 		}
 	}
 }
+
+// R-ARCH-028: with LineBreakAtEnd one CR LF, and nothing else, may end a plain tar after its zeros; without it, and in a compressed
+// archive, those two bytes are refused as any other (formats/rubygems.md Q-GEMS-67). Unit, archives of 2 KiB, milliseconds.
+func TestR_ARCH_028_OneLineBreakMayEndAPlainTarThatAdmitsIt(t *testing.T) {
+	good := tarGz(t, func(tw *tar.Writer) { file(t, tw, "a", "x") })
+	zr, err := gzip.NewReader(bytes.NewReader(good))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var inside bytes.Buffer
+	gw := gzip.NewWriter(&inside)
+	if _, err := gw.Write(append(slices.Clone(plain), "\r\n"...)); err != nil {
+		t.Fatal(err)
+	}
+	if err := gw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	crlf, admits := []byte("\r\n"), []untrusted.TarOption{untrusted.Uncompressed(), untrusted.LineBreakAtEnd()}
+	// The last chunk may end between the two bytes: finish reads 32 KiB at a time.
+	for name, b := range map[string][]byte{"no more zeros": plain, "zeros up to the chunk's last byte": append(slices.Clone(plain), make([]byte, 32<<10-1)...)} {
+		if err := walkWith(slices.Concat(b, crlf), untrusted.DefaultLimits(), admits...); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, c := range map[string]struct {
+		data []byte
+		want string
+		opts []untrusted.TarOption
+	}{
+		"without the option":        {slices.Concat(plain, crlf), "data after its end", admits[:1]},
+		"a byte more":               {slices.Concat(plain, crlf, []byte("x")), "data after its end", admits},
+		"twice":                     {slices.Concat(plain, crlf, crlf), "data after its end", admits},
+		"before zeros":              {slices.Concat(plain, crlf, make([]byte, 512)), "data after its end", admits},
+		"a line feed alone":         {slices.Concat(plain, crlf[1:]), "data after its end", admits},
+		"after the gzip stream":     {slices.Concat(good, crlf), "data after its gzip stream", admits[1:]},
+		"inside of the gzip stream": {inside.Bytes(), "data after its end", admits[1:]},
+	} {
+		err := walkWith(c.data, untrusted.DefaultLimits(), c.opts...)
+		wantKind(t, err, errs.Unprocessable)
+		if !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", name, err, c.want)
+		}
+	}
+}

@@ -10,6 +10,7 @@
 | `quaderdemo-0.1.0.gem` | 4,608 | `fa46bb3d9ad88ae55d21d2a30a1417584d3d4320da2dbab8d66001c4f951651b` | a pure gem: two runtime dependencies (`~> 3.0`; `>= 2.0, < 3`), a development one, metadata, `required_ruby_version`, two authors, email as a list |
 | `quaderdemo-0.2.0.rc1-x86_64-linux.gem` | 4,096 | `fe2fd9917a590da0ed0f971106ab609f80cb1ad43f2909035444c9f8652e44ce` | a platform gem of a pre-release, email as one string |
 | `Acme_Tools-1.0.gem` | 8,704 | `799fc999fc2731ea3a21cb8c9fa08645abd042a36db0ab49211bdf40e680a0fb` | a signed gem: a `.sig` per entry and its certificate in `cert_chain`; a name with capitals and `_`, two licenses, `~> 1.0, != 1.0.3` |
+| `quaderdemo-0.3.0.gem` | 4,096 | `de91b8c1e68fcdbafc0d87bff367b43acfb3afc961d16fec844058104dc44507` | two authors, the first without an address: a nil in `email`. Added on 2026-12-24 by the same script and image; its `.rz` beside the others, the specs files without it |
 
 The signing key of `Acme_Tools-1.0.gem` was made in the container by `gem cert --build dev@example.com --days 36500` with an empty
 passphrase and was not kept; the gem carries the certificate only. To build the files again (the gems' dates are RubyGems' fixed

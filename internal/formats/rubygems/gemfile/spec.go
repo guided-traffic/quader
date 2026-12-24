@@ -20,7 +20,8 @@ type Spec struct {
 	Summary     *string `json:"summary"`
 	Description *string `json:"description"`
 	Homepage    *string `json:"homepage"`
-	// Email is nil, one address or a list, as the specification holds it.
+	// Email is nil, one address or a list, as the specification holds it: a nil in the list says which author has no address, so it keeps
+	// its place (Q-GEMS-66). A nil among Authors or Licenses is left out.
 	Email    Strings  `json:"email"`
 	Authors  []string `json:"authors"`
 	Licenses []string `json:"licenses"`
@@ -45,13 +46,28 @@ type Spec struct {
 
 // Strings is a field RubyGems holds as nil, one string or a list of strings.
 type Strings struct {
-	Values []string `json:"values"`
+	// Values are the strings in their order; a nil is an entry of a list that is nil.
+	Values []*string `json:"values"`
 	// List is true for a list, false for one string or nil (no Values).
 	List bool `json:"list"`
 }
 
 // IsNil reports whether the field is nil.
 func (s Strings) IsNil() bool { return !s.List && len(s.Values) == 0 }
+
+// Texts are the strings alone, nil where the field has none.
+func (s Strings) Texts() []string {
+	if s.Values == nil {
+		return nil
+	}
+	out := make([]string, 0, len(s.Values))
+	for _, v := range s.Values {
+		if v != nil {
+			out = append(out, *v)
+		}
+	}
+	return out
+}
 
 // Pair is an entry of the specification's metadata.
 type Pair struct {

@@ -1,7 +1,8 @@
 // Package gemfile reads a .gem within R-ARCH-028's bounds (formats/rubygems.md R-GEMS-004): the plain tar of metadata.gz,
 // data.tar.gz, checksums.yaml.gz and their signatures; the specification in metadata.gz, read from YAML's node tree against the closed
 // list of RubyGems' classes; the digests checksums.yaml.gz names, checked against the entries as read. data.tar.gz is not unpacked:
-// its digests are taken while it streams. Nothing is written and no entry name is a file-system path.
+// its digests are taken while it streams. Nothing is written and no entry name is a file-system path. After the tar's zeros the file ends,
+// or one CR LF ends it (Q-GEMS-67).
 //
 //	.gem (tar) ─┬─ metadata.gz ────────▶ gunzip ─▶ YAML node tree ─▶ Spec
 //	            ├─ data.tar.gz ────────▶ SHA-1, SHA-256, SHA-512
@@ -112,7 +113,7 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits) (Gem, error) {
 	defer cancel()
 	h := sha256.New()
 	counted := &counter{r: io.TeeReader(r, h)}
-	parts, err := walk(ctx, untrusted.NewTarGz(ctx, counted, l, untrusted.Uncompressed(), untrusted.NoExtensionHeaders()))
+	parts, err := walk(ctx, untrusted.NewTarGz(ctx, counted, l, untrusted.Uncompressed(), untrusted.NoExtensionHeaders(), untrusted.LineBreakAtEnd()))
 	if err != nil {
 		return Gem{}, refusal(ctx, err)
 	}
@@ -144,7 +145,7 @@ func ReadSignatures(ctx context.Context, r io.Reader, l untrusted.Limits) (map[s
 	l = l.Tighten(untrusted.Limits{Entries: MaxEntries, UncompressedBytes: 3 * MaxSignatureBytes})
 	ctx, cancel := l.Context(ctx)
 	defer cancel()
-	tr := untrusted.NewTarGz(ctx, r, l, untrusted.Uncompressed(), untrusted.NoExtensionHeaders())
+	tr := untrusted.NewTarGz(ctx, r, l, untrusted.Uncompressed(), untrusted.NoExtensionHeaders(), untrusted.LineBreakAtEnd())
 	sigs := map[string][]byte{}
 	for {
 		e, err := tr.Next()

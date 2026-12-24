@@ -5,7 +5,7 @@ Ruby 4.0.10 wrote these files of the gems of [../../gemfile/testdata](../../gemf
 
 | File | Bytes | What it is |
 |---|---|---|
-| `<full>.gemspec.rz` (three) | 374, 510, 350 | `Zlib::Deflate.deflate(Marshal.dump(spec))` of the specification `Gem::Package` reads of the gem |
+| `<full>.gemspec.rz` (four; `quaderdemo-0.3.0`'s of 2026-12-24) | 374, 510, 350, 263 | `Zlib::Deflate.deflate(Marshal.dump(spec))` of the specification `Gem::Package` reads of the gem |
 | `specs.4.8.gz` | 105 | gzip of `Marshal.dump` of the `[name, Gem::Version, platform]` tuples of the release files, after the indexer's `compact_specs` |
 | `latest_specs.4.8.gz` | 105 | the same of the newest release of each name and platform: here the same two tuples |
 | `prerelease_specs.4.8.gz` | 94 | the same of the pre-release files |

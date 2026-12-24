@@ -5305,3 +5305,18 @@ Q-GEMS-63, Q-GEMS-64). Measured on the development machine (`darwin/arm64`) [V].
 
 Measurements, run once and not kept: the reader over the 1,893,353 file names of rubygems.org's `versions`; the installs with `gem` and
 Bundler 4.1.4 through a remote and a virtual of rubygems.org. With 25 formats nothing grows.
+
+## 208. What the forms of real gems add (SRF-GEMREFUSED-1, 2026-12-24)
+
+The reader of a `.gem` takes `!binary` keys, a nil among the e-mail addresses, an empty platform and one CR LF at the end
+(formats/rubygems.md Q-GEMS-65 to Q-GEMS-67). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems/gemfile` | the four tests of `real_forms_test.go` (33 gems), one gem more in `TestR_GEMS_004_TheGemsOfTestdataRead` | 0.02 s together | gems below 4 KB built in the test, one fixture of 4 KB | none measurable |
+| Unit, `internal/formats/rubygems`, `…/marshal` | the two tests of `real_forms_test.go`, one gem more in `TestR_GEMS_006_TheRZOfAVersionIsRubys` | under 0.01 s each | three gems of 4 KB, a `.rz` of 263 bytes | none measurable |
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_OneLineBreakMayEndAPlainTarThatAdmitsIt` (9 archives) | under 0.01 s | 2 KiB, once 34 KiB | none measurable |
+| Unit, `internal/signatures/scheme/gemx509` | one row in `TestR_GEMS_027_SignedGemsAreValid` | under 0.01 s | a gem of 8 KB | none measurable |
+
+The read of 877 gems of rubygems.org and the installs and pushes with `gem` were measurements, run once; nothing of them is kept. No
+integration case and no e2e leg. With 25 formats nothing grows: every other format reads without the option.

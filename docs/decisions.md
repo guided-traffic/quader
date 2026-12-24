@@ -20152,10 +20152,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-60 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+63 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 60 questions</summary>
+<summary>Q-GEMS: 63 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20219,6 +20219,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-62](spec/formats/rubygems.md#q-gems-62--the-outer-tar-of-a-gem-holds-no-extension-header) | The outer tar of a gem holds no extension header | Decided by the development agent on 2026-12-24 (package SRF-TARLOCAL-1) | (a) Refuse every extension header in the outer tar | — |
 | [Q-GEMS-63](spec/formats/rubygems.md#q-gems-63--a-file-names-last-part-is-read-by-a-rule-and-the-fetched-file-is-held-to-it) | A file name's last part is read by a rule, and the fetched file is held to it | Decided by the development agent on 2026-12-24 | (a) Read the last part from the path by a rule, and hold the fetched file to it; (c) Take the split of a file name from the upstream's `info`; (a) Read the last part from the path by a rule, and hold the fetched file to it | — |
 | [Q-GEMS-64](spec/formats/rubygems.md#q-gems-64--a-row-keeps-the-name-its-upstream-lists-a-screen-names-the-platform-a-push-takes-no-such-file) | A row keeps the name its upstream lists; a screen names the platform; a push takes no such file | Decided by the development agent on 2026-12-24 | (a) The row keeps the path's last part; a screen shows that part, and for an address the real platform, on a file with its Ruby (Q-UI-2625); (a) The row keeps the path's last part; a screen shows that part, and for an address the real platform, on a file with its Ruby (Q-UI-2625) | — |
+| [Q-GEMS-65](spec/formats/rubygems.md#q-gems-65--a-key-may-be-binary-text-as-a-value-may) | A key may be `!binary` text, as a value may | Decided by the development agent on 2026-12-24 (package SRF-GEMREFUSED-1) | (a) Every key is read as a string value is, and compared decoded | — |
+| [Q-GEMS-66](spec/formats/rubygems.md#q-gems-66--a-nil-among-the-e-mail-addresses-keeps-its-place) | A nil among the e-mail addresses keeps its place | Decided by the development agent on 2026-12-24 (package SRF-GEMREFUSED-1) | (a) In `email` the nil keeps its place; in `authors` and `licenses` it is left out; in `cert_chain` it refuses the gem | — |
+| [Q-GEMS-67](spec/formats/rubygems.md#q-gems-67--one-cr-lf-may-end-a-gem) | One CR LF may end a gem | Decided by the development agent on 2026-12-24 (package SRF-GEMREFUSED-1) | (a) Exactly CR LF as the file's last two bytes, for a gem alone | — |
 
 </details>
 

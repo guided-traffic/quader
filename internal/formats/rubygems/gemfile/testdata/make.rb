@@ -58,6 +58,16 @@ specs = {
       s.cert_chain = ["#{ENV.fetch("GEM_CERT")}"]
     end
   RUBY
+  "quaderdemo-0.3.0" => <<~RUBY,
+    Gem::Specification.new do |s|
+      s.name = "quaderdemo"
+      s.version = "0.3.0"
+      s.summary = "A gem whose first author has no address"
+      s.authors = ["Quader Test", "Second Author"]
+      s.email = [nil, "dev@example.com"]
+      s.files = ["lib/quaderdemo.rb"]
+    end
+  RUBY
 }
 
 built = []
@@ -88,7 +98,8 @@ def compact(specs)
   end
 end
 tuple = ->(s) { p = s.original_platform; p = Gem::Platform::RUBY if p.nil? || p.empty?; [s.name, s.version, p] }
-all = loaded.sort_by { |s| [s.name, s.version, s.original_platform.to_s] }
+indexed = loaded.reject { |s| s.full_name == "quaderdemo-0.3.0" } # for its .rz alone
+all = indexed.sort_by { |s| [s.name, s.version, s.original_platform.to_s] }
 release = all.reject { |s| s.version.prerelease? }
 pre = all.select { |s| s.version.prerelease? }
 latest = release.group_by { |s| [s.name, s.original_platform] }.map { |_, v| v.max_by(&:version) }

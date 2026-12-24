@@ -83,6 +83,7 @@ the requirement names.
 | `gem yank <name> -v <v> [--platform <p>] --host <h>` sends `DELETE <h>/api/v1/gems/yank`, `application/x-www-form-urlencoded`, `gem_name`, `version` and `platform` | [V-doc] `commands/yank_command.rb`; [V-run] | R-GEMS-012 |
 | `gem signin` sends `POST <h>/api/v1/api_key` with `Basic` and stores the body as the key | [V-doc] `gemcutter_utilities.rb` | R-GEMS-014 |
 | A `.gem` is a tar of `metadata.gz` (the specification as YAML with the tags `!ruby/object:Gem::Specification`, `Gem::Version`, `Gem::Requirement`, `Gem::Dependency`, `Gem::Platform`), `data.tar.gz` and `checksums.yaml.gz` (SHA256 and SHA512 of the other two); RubyGems refuses a gem without metadata or data or with a duplicate entry and checks `checksums.yaml.gz` | [V-doc] `package.rb`; [V-run] `gem build` | R-GEMS-004 |
+| RubyGems reads a `!binary` key as its text, keeps a nil in `email`, reads an empty platform as `ruby` and reads a tar up to its first empty header | [V-doc] Psych's `visitors/to_ruby.rb`; `specification.rb` `yaml_initialize`, `platform.rb`, `package/tar_reader.rb`; [V-run] 877 gems with RubyGems 4.0.16 | R-GEMS-004, R-GEMS-006 |
 | A gem name matches `[a-zA-Z0-9._-]+`, holds a letter and does not start with `.`, `-` or `_`; a version matches `[0-9]+(\.[0-9a-zA-Z]+)*(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?`, is a pre-release when it holds a letter; requirements are `=`, `!=`, `>`, `<`, `>=`, `<=`, `~>` | [V-doc] `specification_policy.rb`, `version.rb`, `requirement.rb` | R-GEMS-003 |
 | A signed gem carries `<entry>.sig` beside `metadata.gz`, `data.tar.gz` and `checksums.yaml.gz`: the signer's key over the SHA-256 digest of the entry, the chain in the specification's `cert_chain` (PEM, root first, signer last); `gem cert` certificates carry `basicConstraints CA:FALSE`, key usage without extended key use; RubyGems checks them only under `-P LowSecurity` to `HighSecurity` against the certificates `gem cert --add` trusted | [V-doc] `package.rb`, `security.rb`, `security/policy.rb` | R-GEMS-027 |
 | index.rubygems.org: `versions` 25,000,282 bytes, a header `created_at: 2026-12-01T00:00:04Z` and `---`, `cache-control: max-age=60, public`, an `ETag` of its MD5, `repr-digest: sha-256="…"` and `digest`, `accept-ranges: bytes`, no `Content-Encoding` with `Accept-Encoding: gzip`; it grew by 625 bytes between two requests the same day; `info/rack` 23,159 bytes, its MD5 the `ETag` and the last `rack` line's of `versions`; an unknown gem's `info` `404 text/plain` | [V-live] | R-GEMS-015, R-GEMS-016 |
@@ -273,7 +274,8 @@ Status: **Built** (GEMS-3: the reader, its bounds and the specification,
 `TestR_GEMS_004_*`; GEMS-4: the push, the deploy and the screen's
 upload read it, [push.go](../../../internal/formats/rubygems/push.go), [deploy.go](../../../internal/formats/rubygems/deploy.go), the kit's
 crafted gems; GEMS-6: the remote's fill, `InspectFill` of [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go);
-SRF-GEMPLATFORM-1: what a remote's file is held to, unit `TestR_GEMS_004_ARemotesFileIsWhatItsNameSays`).
+SRF-GEMPLATFORM-1: what a remote's file is held to, unit `TestR_GEMS_004_ARemotesFileIsWhatItsNameSays`; SRF-GEMREFUSED-1: `!binary`
+keys, a nil address, the empty platform and one CR LF at the end, `real_forms_test.go` of `gemfile`).
 
 A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fill), with R-ARCH-028's bounds:
 
@@ -281,30 +283,35 @@ A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fi
   `data.tar.gz`, `checksums.yaml.gz` and a `<entry>.sig` of each of them (at most 64 KiB, kept for R-GEMS-027, not checked here);
   another entry, a duplicate, a directory, a link, a path with `/`, an extension header before any entry
   ([Q-GEMS-62](#q-gems-62--the-outer-tar-of-a-gem-holds-no-extension-header)) or a signature of an entry the gem lacks refuses the gem; at
-  most 16 entries. `data.tar.gz` is not unpacked: its SHA-1, SHA-256 and SHA-512 are taken while it streams (RubyGems' `verify_gz` also inflates
-  it [V-doc]; Quader leaves its content to the scans of R-GEMS-025).
+  most 16 entries. After the tar's end only zeros follow, or zeros and one CR LF as the file's last two bytes
+  ([Q-GEMS-67](#q-gems-67--one-cr-lf-may-end-a-gem)). `data.tar.gz` is not unpacked: its SHA-1, SHA-256 and SHA-512 are taken while it
+  streams (RubyGems' `verify_gz` also inflates it [V-doc]; Quader leaves its content to the scans of R-GEMS-025).
 - **`metadata.gz`** is gunzipped within 1 MiB compressed and 4 MiB uncompressed and parsed with `go.yaml.in/yaml/v3`'s node API, never
   decoded into Go values by tag (Q-GEMS-5): the root must be a mapping tagged `!ruby/object:Gem::Specification`; a version a mapping
   tagged `!ruby/object:Gem::Version` with `version`; a requirement `!ruby/object:Gem::Requirement` with `requirements` of `[op, version]`
   pairs; a dependency `!ruby/object:Gem::Dependency` with `name`, `requirement`, `type` (`:runtime` or `:development`) and `prerelease`;
   any other `!ruby/…` tag, an anchor used more than 64 times, a nesting deeper than 32, a scalar longer than 64 KiB, more than 100,000
-  nodes with every alias counted as the nodes it stands for, a merge key or a key given twice refuses the gem. The tree is bounded before
-  it is built: a scan counts the bytes that may begin a node, refuses more than 100,000, and charges the tree's memory to the request's
-  guard (Q-GEMS-34).
+  nodes with every alias counted as the nodes it stands for, a merge key or a key given twice refuses the gem. A key is YAML's string or
+  Psych's `!binary` text, as a string value is; it is compared decoded, also as a merge key
+  ([Q-GEMS-65](#q-gems-65--a-key-may-be-binary-text-as-a-value-may)). The tree is bounded before it is built: a scan counts the bytes
+  that may begin a node, refuses more than 100,000, and charges the tree's memory to the request's guard (Q-GEMS-34).
 - **What is kept** of the specification: `name`, `version`, `platform`, `summary`, `description`, `authors`, `email`, `homepage`,
   `licenses`, `metadata` (string to string, at most 64 pairs), `required_ruby_version`, `required_rubygems_version`, `date`, the runtime and
   development dependencies with their requirements, `cert_chain`, `rubygems_version` and `specification_version`. These are the fields
-  `_dump` writes (R-GEMS-006) and the facts of the version's page (R-GEMS-024).
+  `_dump` writes (R-GEMS-006) and the facts of the version's page (R-GEMS-024). A nil in the list `email` keeps its place, one in `authors`
+  or `licenses` is left out, and one in `cert_chain` refuses the gem
+  ([Q-GEMS-66](#q-gems-66--a-nil-among-the-e-mail-addresses-keeps-its-place)).
 - **The platform** is read as `Gem::Specification#platform=` reads it [V-doc]: the legacy
-  names `mswin32`, `i586-linux` and `powerpc-darwin` become `x86-mswin32`, `x86-linux` and `ppc-darwin`, any other is written as
-  `Gem::Platform` writes it (`i686-darwin8` is `x86-darwin-8`), and `current`, the platform of whatever machine reads it, refuses the
-  gem. **The original platform** is the member `original_platform`, else the platform as written, and is kept for the `.rz` alone: only
-  ASCII letters, digits, `.`, `_` and `-`, and only where RubyGems maps it to the gem's platform; otherwise it is the gem's platform. No
-  gem is refused for it. **The date** is its day, as `Gem::Specification#date=` keeps it; a day before 1900 or one the calendar lacks
-  refuses the gem [I], and a specification without a date, which `gem build` never writes, gets `1980-01-02`.
+  names `mswin32`, `i586-linux` and `powerpc-darwin` become `x86-mswin32`, `x86-linux` and `ppc-darwin`, an empty one is `ruby`, any
+  other is written as `Gem::Platform` writes it (`i686-darwin8` is `x86-darwin-8`), and `current`, the platform of whatever machine reads
+  it, refuses the gem. **The original platform** is the member `original_platform`, else the platform as written, and is kept for the `.rz`
+  alone: only ASCII letters, digits, `.`, `_` and `-`, and only where RubyGems maps it to the gem's platform; otherwise it is the gem's
+  platform. No gem is refused for it. **The date** is its day, as `Gem::Specification#date=` keeps it; a day before 1900 or one the calendar
+  lacks refuses the gem [I], and a specification without a date, which `gem build` never writes, gets `1980-01-02`.
 - **`checksums.yaml.gz`**, when present, names digests by algorithm (RubyGems 4 writes SHA256 and SHA512 [V-run], RubyGems 2 wrote SHA1
-  and SHA512 [I]); every digest it names must equal the entry's as read, as `Gem::Package#verify_checksums` requires [V-doc]. A
-  mismatch, an algorithm other than SHA1, SHA256 and SHA512, or an entry the gem lacks refuses the gem.
+  and SHA512, some gems of 2013 to 2018 as `!binary` text [V-run]); every digest it names must equal the entry's as read, as
+  `Gem::Package#verify_checksums` requires [V-doc]. A mismatch, an algorithm other than SHA1, SHA256 and SHA512, or an entry the gem lacks
+  refuses the gem.
 - **A refusal** is `422 rubygems_invalid_gem` naming the entry and the rule; a name, version, requirement or platform of the
   specification outside R-GEMS-003 answers that requirement's code.
 - **The file name** is `<full>.gem` of the specification's `name`, `version` and `platform`; a push takes it from the specification
@@ -320,6 +327,9 @@ Acceptance criteria:
   in the test): a pure gem and a platform gem read; a gem with a foreign tag (`!ruby/object:ERB`, `!ruby/hash-with-ivars`), an alias bomb,
   a depth of 40, a 5 MiB `metadata.gz`, a link entry, a duplicate `metadata.gz`, a missing `data.tar.gz`, a wrong SHA256 in
   `checksums.yaml.gz` are refused with their reasons.
+- Unit (`rubygems/gemfile`): algorithm names in `!binary`, a nil address at each place, an empty platform and a CR LF at the end read; an
+  algorithm or a member in both spellings, a `!binary` or a quoted merge key, broken base64, a nil certificate, and any other end are
+  refused; a wrong digest under a `!binary` name is the refusal of a wrong digest.
 - Unit (`rubygems`): a remote stores a file at its platform, at its own spelling and at 8, 12 and 64 digits of its address, and refuses one
   of another gem, version or platform, a pure gem and other bytes there.
 
@@ -381,11 +391,11 @@ of the acceptance criteria is GEMS-11's, not built).
 - **`quick/Marshal.4.8/<full>.gemspec.rz`**: zlib deflate of `Marshal.dump` of a `Gem::Specification` (`u:` with `_dump`'s array of
   R-GEMS-004's kept fields), its versions `U:Gem::Version`, its requirements `U:Gem::Requirement`, its dependencies `o:Gem::Dependency`
   with `@name`, `@requirement`, `@type`, `@prerelease`, `@version_requirements`, its date a `Time` with its zone ivar: only classes,
-  symbols and ivars `Gem::SafeMarshal` permits [V-doc]. Its bytes are Ruby's own for a specification RubyGems 4 wrote: the object
-  table, the links to a version's string met again and the encodings as `marshal.c` writes them [V-run]. Of an older specification the
-  writer writes what RubyGems 4 holds of the kept fields, which a client loads alike, in RubyGems 4's shape (Q-GEMS-36) [I]. Rendered per
-  request from the kept specification, a few kilobytes written in microseconds, and answered as immutable; nothing is stored beside the
-  `.gem`.
+  symbols and ivars `Gem::SafeMarshal` permits [V-doc]. A nil among the e-mail addresses is written at its place (Q-GEMS-66). Its bytes are
+  Ruby's own for a specification RubyGems 4 wrote: the object table, the links to a version's string met again and the encodings as
+  `marshal.c` writes them [V-run]. Of an older specification the writer writes what RubyGems 4 holds of the kept fields, which a client
+  loads alike, in RubyGems 4's shape (Q-GEMS-36) [I]. Rendered per request from the kept specification, a few kilobytes written in
+  microseconds, and answered as immutable; nothing is stored beside the `.gem`.
 - **`specs.4.8.gz`**, **`latest_specs.4.8.gz`**, **`prerelease_specs.4.8.gz`**: gzip of `Marshal.dump` of an array of
   `[name, Gem::Version, platform]` (the platform a string, the one the file is served at; Q-GEMS-61), for every
   unyanked release file, the newest release of each name and platform, and every pre-release file. A file at a content address stands in
@@ -724,9 +734,9 @@ have, or whose line names no checksum, is filled unchecked and carries the prope
 - **The row.** A filled `.gem` is read as a pushed one is (R-GEMS-004) and recorded with a line that names its stored SHA-256, so a held
   version keeps the line Bundler checks: the upstream's line where the stored info file has one with that checksum, otherwise the line its
   specification gives, under the path's last part. A `.gem` that is not the file its path names (R-GEMS-004) is
-  `502 upstream_package_mismatch` and stored nowhere. A `.gem` Quader does not read, an old one whose specification `gem build` no longer writes, is stored as it came, without a version
-  and a row; its property `gem.unread` holds the reader's code, and `gem.unchecked` stands beside it where nothing held the fill
-  (Q-GEMS-42).
+  `502 upstream_package_mismatch` and stored nowhere. A `.gem` Quader does not read, one outside the bounds or the grammar of R-GEMS-004, is
+  stored as it came, without a version and a row; its property `gem.unread` holds the reader's code, and `gem.unchecked` stands beside it
+  where nothing held the fill (Q-GEMS-42).
 - **Checked is what the fill passed.** `gem.unchecked` is absent exactly when the engine held this fill to a SHA-256 equal to the stored
   one (`CommitEvent.Verified`), whatever the stored info file says by the commit; another request may refresh it in between (Q-GEMS-55).
 
@@ -1801,14 +1811,13 @@ Status: **Decided by the development agent** on 2026-12-19 — selected from the
 Built: GEMS-6; the property `gem.unread`: SRL-GEMNAMES-1, 2026-12-24.
 
 Context: `BeforeArtifact` announces the checksum of the `.gem`'s info line. A gem server without a compact index has no info file, and an
-info line may name no checksum; an old `.gem` may hold a specification `gem build` no longer writes, which the format's reader refuses
-(R-GEMS-004) while the checksum held it.
+info line may name no checksum; a `.gem` the checksum held may lie outside the bounds or the grammar of the format's reader (R-GEMS-004).
 
 | Option | For | Against |
 |---|---|---|
-| (a) Without a line the `.gem` is filled unchecked with `gem.unchecked`; a `.gem` the reader refuses is stored without a row, with the reader's code as `gem.unread` and with `gem.unchecked` where nothing held it (chosen) | A server with only the classic index stays usable; the property says what was not checked; an old gem installs as rubygems.org serves it | Its bytes are held to nothing but the TLS of the upstream (H-4239); a gem without a row lists no version of its own |
+| (a) Without a line the `.gem` is filled unchecked with `gem.unchecked`; a `.gem` the reader refuses is stored without a row, with the reader's code as `gem.unread` and with `gem.unchecked` where nothing held it (chosen) | A server with only the classic index stays usable; the property says what was not checked; such a gem installs as rubygems.org serves it | Its bytes are held to nothing but the TLS of the upstream (H-4239); a gem without a row lists no version of its own (H-5024) |
 | (b) Refuse a `.gem` without a line | Every stored `.gem` checked | A remote of a static gem server serves nothing |
-| (c) Refuse a `.gem` the reader refuses | Every stored `.gem` has a row | An old version of a public gem, checked by its line, cannot be installed |
+| (c) Refuse a `.gem` the reader refuses | Every stored `.gem` has a row | A public gem, checked by its line, cannot be installed |
 
 **Choice:** (a). **Applied in the spec:** R-GEMS-017. Until 2026-12-24 an unread `.gem` carried no property, so nothing told it from a
 checked one.
@@ -2172,6 +2181,63 @@ addresses for six platforms, `prometheus-client-mmap` 1.9.0 does [V-live].
 
 **Choice:** (a) and (a). **Applied in the spec:** R-GEMS-003, R-GEMS-005, R-GEMS-006, R-GEMS-018, R-GEMS-024.
 
+### Q-GEMS-65 · A key may be `!binary` text, as a value may
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-GEMREFUSED-1) — selected from the options below; it stands until the
+owner objects. Built: `keyText` of [yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go).
+
+Context: the reader took a `!binary` value and refused a `!binary` key. Gems of 2013 to 2018 name the algorithms of `checksums.yaml.gz` so.
+The counts are of two samples of rubygems.org of 2026-12-24, 4,104 and 1,339 gems, all of which RubyGems' own library reads [V-run].
+
+| Option | Refused of the samples | For | Against |
+|---|---|---|---|
+| (a) Every key is read as a string value is, and compared decoded (chosen) | none | One rule for keys and values; a key in both spellings is a key given twice | A metadata key can hold bytes that are no text, as a value can; the stored specification is cleaned of both |
+| (b) Only in `checksums.yaml.gz` | none | The narrowest change | Two rules for one reader; a metadata key written so stays refused for nothing |
+| (c) Keep the refusal | 46; 12 | Nothing to build | About one listed gem in seventy: `jwt` 1.5.4, `diff-lcs` 1.2.5, `open4` 1.3.4 |
+
+**Choice:** (a). A number, a list or broken base64 as a key stays refused, and so does a merge key, whichever way it is written. The digests
+are compared as before. **Applied in the spec:** R-GEMS-004.
+
+### Q-GEMS-66 · A nil among the e-mail addresses keeps its place
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-GEMREFUSED-1) — selected from the options below; it stands until the
+owner objects. Built: `Strings` of [spec.go](../../../internal/formats/rubygems/gemfile/spec.go), `entries` of
+[yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go), `email` of [marshal.go](../../../internal/formats/rubygems/marshal/marshal.go).
+
+Context: a gemspec pairs its authors with their addresses by place, and an author without one is a nil: `csv` 3.3.9 names two authors and
+the addresses nil and one. The reader refused the list. The samples are Q-GEMS-65's.
+
+| Option | Refused of the samples | For | Against |
+|---|---|---|---|
+| (a) In `email` the nil keeps its place; in `authors` and `licenses` it is left out; in `cert_chain` it refuses the gem (chosen) | none | The place says which author has no address; a local's `.rz` stays Ruby's bytes (Q-GEMS-36) | A list of strings that may be nil |
+| (b) Left out everywhere but in `cert_chain` | none | The least code | A local's `.rz` pairs an address with the wrong author |
+| (c) Read as an empty string | none | Keeps the place | An address that is none, on the page and in the `.rz` |
+| (d) Keep the refusal | 14; 5 of the 639 latest releases | Nothing to build | 177 of the 193 versions of `csv`, `date`, `racc`, `strscan` and `webrick`, gems of every Ruby installation |
+
+**Choice:** (a). No gem of the samples has a nil in `authors` or `licenses`. The kept list is the specification's own, a nil as `null`; the
+version's page shows the addresses alone. As built, the reader took 877 gems of rubygems.org, the latest releases of 636 of the most
+downloaded names and every version of the five gems among them: none refused, and the `.rz` of all 177 with a nil address is Ruby's byte for
+byte [V-run]. **Applied in the spec:** R-GEMS-004, R-GEMS-006.
+
+### Q-GEMS-67 · One CR LF may end a gem
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-GEMREFUSED-1) — selected from the options below; it stands until the
+owner objects. Built: the option `LineBreakAtEnd` of [tar.go](../../../internal/formats/untrusted/tar.go), set by `Read` and
+`ReadSignatures` of [gemfile.go](../../../internal/formats/rubygems/gemfile/gemfile.go).
+
+Context: some gems of 2005 to 2007 end in the zeros of their tar and the two bytes CR LF, `escape` 0.0.4 and `mocha` 0.5.1 among them. The
+shared tar reader takes nothing but zeros after an archive (R-ARCH-028). The samples are Q-GEMS-65's.
+
+| Option | Refused of the samples | For | Against |
+|---|---|---|---|
+| (a) Exactly CR LF as the file's last two bytes, for a gem alone (chosen) | none | Two fixed bytes have one reading; every other format keeps its rule | An option of the shared reader for gems of three years |
+| (b) Any rest shorter than a tar block | none | A structural reason | Takes what no real gem holds, with room for another format's end |
+| (c) Ignore what follows the tar | none | Refuses nothing RubyGems reads | Bytes no reader of Quader looks at |
+| (d) Keep the refusal | 5 | No shared code touched | `escape` 0.0.4 is the latest release of a much used gem |
+
+**Choice:** (a). Any other byte, a line feed alone, a second CR LF and anything after the first stay refused. **Applied in the spec:**
+R-GEMS-004, R-ARCH-028.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -2242,7 +2308,8 @@ Component: the remote (R-GEMS-017, Q-GEMS-42). Subject: a remote whose upstream 
 by `gem generate_index` without the compact index, or whose line names no checksum. Live since GEMS-6. The `.gem` is filled and served
 held to nothing but the upstream's TLS; it carries `gem.unchecked`, and Bundler, which then has no checksum either, installs it. What makes
 it real: a private gem server that serves only the classic index, or a compromised one. A remote of rubygems.org names every checksum.
-A `.gem` that Quader does not read either has no version and no row; `gem.unread` beside `gem.unchecked` is all that tells of it.
+A `.gem` that Quader does not read either has no version ([H-5024](#h-5024--a-gem-a-remote-stored-unread-has-no-version)); `gem.unread`
+beside `gem.unchecked` is all that tells of it.
 
 ### H-4241 · `versions` names a version a delivery rule refuses
 
@@ -2309,3 +2376,11 @@ rubygems.org offers it under content addresses. Live since GEMS-4. The second `.
 Platforms RubyGems reads as unknown share one name there: a gem for `x86_64-windows` and one for `x86_64-netbsd` are both
 `x86_64-unknown`, and the second is refused. What makes it real: a native gem built for several Rubies apart; it needs one `.gem` that
 holds them all, as native gems have been built so far, or a version for each.
+
+### H-5024 · A gem a remote stored unread has no version
+
+Component: the remote (R-GEMS-017, Q-GEMS-42). Subject: a `.gem` outside the bounds or the grammar of R-GEMS-004, stored with `gem.unread`.
+Live since GEMS-6; of 877 gems read on 2026-12-24 none is one. It has no version's page, licence or dependencies, and a stored download is
+decided by its version, so a vulnerability block does not reach it (R-GEMS-025). A gem a remote stored unread before its reader took it
+stays unread until the cached file is removed: nothing reads it again. What makes it real: an upstream whose gems the reader refuses. The
+property `gem.unread` finds them.

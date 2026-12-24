@@ -230,7 +230,7 @@ func describe(fs []rows.ViewFile, want formats.ViewFields) formats.ViewData {
 
 // gemOf is the member gem of the lead file's specification.
 func gemOf(s gemfile.Spec) gemView {
-	g := gemView{Name: s.Name, Homepage: deref(s.Homepage), RubyGemsVersion: s.RubyGemsVersion, Email: s.Email.Values}
+	g := gemView{Name: s.Name, Homepage: deref(s.Homepage), RubyGemsVersion: s.RubyGemsVersion, Email: s.Email.Texts()}
 	if desc := strings.TrimSpace(deref(s.Description)); desc != strings.TrimSpace(deref(s.Summary)) {
 		g.Description = desc
 	}

@@ -53,9 +53,9 @@ func (remoteAdapter) StreamsFill(p formats.Path) bool { return classifyRemote(p)
 
 // InspectFill implements [formats.FillInspector] (R-GEMS-004, Q-GEMS-42): the .gem read within the format's bounds after the engine held
 // it to its line's checksum. A .gem that is not the file its path names (names.ParseGemPath, servedAs) is 502 upstream_package_mismatch and
-// is not stored. One Quader does not read, an old gem whose specification gem build no longer writes, is stored as it came, without a
-// version and a row and with the reader's code as its property gem.unread: the client reads it as rubygems.org serves it; at a content
-// address it is held to the address first.
+// is not stored. One Quader does not read, outside the reader's bounds or grammar, is stored as it came, without a version and a row and with
+// the reader's code as its property gem.unread: the client reads it as rubygems.org serves it; at a content address it is held to the
+// address first.
 func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	if classifyRemote(p) != pathGem {
 		return nil, nil
