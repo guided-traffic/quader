@@ -22068,10 +22068,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-57 questions on [spec/formats/pub.md](spec/formats/pub.md).
+58 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 57 questions</summary>
+<summary>Q-PUB: 58 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22132,6 +22132,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-56](spec/formats/pub.md#q-pub-56--the-changelog-has-its-own-tab-the-license-a-fold-both-as-text) | The CHANGELOG has its own tab, the license a fold, both as text | Decided by the development agent on 2026-12-20 in building package PUB-10 | (a) The tab **Changelog** as Debian's, the license file as a closed section of **Details** under its name; both as text with their line breaks | — |
 | [Q-PUB-57](spec/formats/pub.md#q-pub-57--the-browser-reads-the-pubspec-before-it-uploads) | The browser reads the pubspec before it uploads | Decided by the development agent on 2026-12-20 in building package PUB-10 | (a) The browser unpacks the archive as a stream up to its pubspec, at most 64 MiB of it, and addresses the upload by it; an archive it cannot read goes to a path the server corrects | — |
 | [Q-PUB-59](spec/formats/pub.md#q-pub-59--a-remote-does-not-store-an-archive-a-client-would-write-through-one-of-its-links) | A remote does not store an archive a client would write through one of its links | Decided by the development agent on 2026-12-24 (package SRF-TARLINK-1) | (a) `502 upstream_package_mismatch`, not stored, the sentence names the entry and the link | — |
+| [Q-PUB-60](spec/formats/pub.md#q-pub-60--a-remote-takes-an-archive-as-its-paths-version-by-pubs-equality-and-records-the-listings-spelling) | A remote takes an archive as its path's version by pub's equality and records the listing's spelling | Decided by the development agent on 2026-12-24 (package SRF-PUBVERSION-1) | (a) in each, the version by pub's equality, recorded as the listing spells it, a local's spelling left as it is. | — |
 
 </details>
 

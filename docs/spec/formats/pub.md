@@ -201,8 +201,9 @@ Two leaves hold pub's grammar: `internal/formats/pub/names` (Q-PUB-5) and `inter
   of identifiers; an identifier Dart's `int.tryParse` reads (`01`, `0x10`, `-1`) is a number. Ordering: the three numbers; a pre-release
   below its release; pre-release lists compared item by item, numbers below strings; a version with build metadata **above** the same
   version without it, build lists compared alike (pub's order, not SemVer 2.0's, which ignores build metadata). A version is identified by
-  its text; two texts equal under pub_semver's equality (`1.0.0-01` and `1.0.0-1`) are one version, so a local refuses the second with
-  `409` (R-PUB-010). At most 128 bytes (Quader's bound, Q-PUB-37).
+  its text, which in a remote is its listing's; two texts equal under pub_semver's equality (`1.0.0-01` and `1.0.0-1`) are one version,
+  so a local refuses the second with `409` (R-PUB-010) and a remote takes an archive whose pubspec writes the listing's `0.0.1` as
+  `0.0.01` (Q-PUB-60). At most 128 bytes (Quader's bound, Q-PUB-37).
 - **Constraints** follow pub_semver: `any`, an exact version, `^<v>`, and `<`, `<=`, `>`, `>=` combined by a space; `^1.2.3` is
   `>=1.2.3 <2.0.0`, `^0.2.3` `>=0.2.3 <0.3.0`; an exclusive upper bound that is a release excludes its pre-releases unless the lower bound is
   a pre-release of the same version. At most 1,024 bytes (Q-PUB-37). They are read for exposure ranges (R-PUB-022) and dependencies
@@ -612,7 +613,9 @@ Priority: **P2** · Covers: PKG-PUB-017
 Status: **Built** (PUB-6: `BeforeArtifact` of [remote.go](../../../internal/formats/pub/remote.go), `InspectFill` and `commitFill` of
 [fill.go](../../../internal/formats/pub/fill.go); unit `TestR_PUB_016_*`, integration `pubremote`; PUB-7: the row of an archive Quader
 does not read, `pub.unread` (Q-PUB-44), unit `TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing`; the refusal of an archive
-written through its own link (Q-PUB-59), unit `TestR_PUB_016_AnArchiveWrittenThroughItsOwnLinkIsNotStored`).
+written through its own link (Q-PUB-59), unit `TestR_PUB_016_AnArchiveWrittenThroughItsOwnLinkIsNotStored`; the version by pub's
+equality, recorded as its listing spells it (Q-PUB-60), unit `TestR_PUB_016_AnArchiveIsItsPathsVersionByPubsEquality`,
+`TestR_PUB_016_AVersionIsRecordedAsItsListingSpellsIt`).
 
 The remote announces the listing's `archive_sha256` in `BeforeArtifact` and the engine checks every archive it fills against it,
 `ChecksumAlwaysVerified` (Q-PUB-19): a mismatch answers `502 upstream_integrity_mismatch` and stores nothing, as the client itself would
@@ -620,17 +623,30 @@ refuse it [V-run]; the policies `ignore` and `pass-through` are refused. An arch
 carries the property `pub.unchecked`; one the engine held to the listing carries none. Quader's own listing always names the SHA-256 of
 what it stored.
 
-- **The archive is read as a publish reads it** (R-PUB-004) after the check: an archive whose pubspec names another package or version
-  than its path is `502 upstream_package_mismatch` and is not stored, and so is one with an entry a client would write through a
-  link of the archive (Q-PUB-59); any other Quader does not read, past a bound or a rule of R-PUB-004, is stored as it came (Q-PUB-41)
-  with the minimal row of its listing's entry (Q-PUB-44): the name and version of its path, the listing's pubspec, retraction and
-  publish time, the stored SHA-256, no README, CHANGELOG, license or SDK constraint, and the property `pub.unread` with the reader's
-  code (`pub_invalid_archive`, or `payload_too_large` past a bound of size); the search's attributes, the dependencies and the screens
+- **An archive Quader reads is its path's** when its pubspec names the path's package as written and a version equal to the path's under
+  pub's equality (R-PUB-003, Q-PUB-60); one of another package or version is `502 upstream_package_mismatch` and is not stored. The
+  version is recorded as the path spells it, which is the listing's spelling, in the row, its sort key and `pub.version`; the row's
+  pubspec stays as written.
+
+  | The path's version | The pubspec's | |
+  |---|---|---|
+  | `0.0.1`, `0.0.1-beta.1`, `3.3.1+2` | `0.0.01`, `0.0.1-beta.01`, `3.3.1+02` | the same version: a leading zero in a number |
+  | `0.0.1` | `0.0.10`, `0.0.1-0`, `0.0.1+1` | another version: `502` |
+  | `1.0.0-a`, `1.0.0-1` | `1.0.0-A`, `1.0.0-1.0` | another version: `502` |
+
+- **The archive is read as a publish reads it** (R-PUB-004) after the check: one with an entry a client would write through a
+  link of the archive is `502 upstream_package_mismatch` too (Q-PUB-59); any other Quader does not read, past a bound or a rule of
+  R-PUB-004 or with a name or a version pub does not read (`v0.0.1`), is stored as it came (Q-PUB-41) with the minimal row of its
+  listing's entry (Q-PUB-44): the name and version of its path, the listing's pubspec, retraction and publish time, the stored SHA-256,
+  no README, CHANGELOG, license or SDK constraint, and the property `pub.unread` with the reader's code (such as `pub_invalid_archive`,
+  or `payload_too_large` past a bound of size); the search's attributes, the dependencies and the screens
   read the listing's pubspec as they read an archive's (R-PUB-021). The row holds it when the upstream drops the version (R-PUB-015);
   an archive whose version the stored listing no longer names when it is committed records no row (H-4327).
 
 Acceptance criteria:
 
+- Unit (`pub`): each row of the table above; an archive whose pubspec writes the listing's version with a leading zero is recorded as the
+  listing spells it, with its publish time and retraction, and listed once, also after the upstream dropped it.
 - Integration (`pubremote`): the stub serves an archive that differs from its listing: `502`, nothing stored; a matching one stored once;
   an archive Quader does not read is served, carries `pub.unread` and its row, and stays listed when the upstream drops its version.
 
@@ -1042,8 +1058,8 @@ api-and-ui.md (PUB-8, made); R-API-030's token variable, R-API-085's words and t
 - **Dependency confusion.** A virtual merges versions by version, but a claim of a local's name keeps every remote's versions of that name
   out (R-PUB-018, R-REPO-023), and the first publish of a name a remote serves is a `manage` holder's decision (R-REPO-048). `publish_to`
   in the guide keeps an internal package from being published to pub.dev; internal names get no public advisories (R-PUB-020).
-- **What a remote stores is what its listing names.** Every archive is held to the listing's `archive_sha256`, whatever the policy
-  (R-PUB-016), and served through Quader, never by the upstream's own URL (R-PUB-002). An archive whose listing names no SHA-256 is
+- **What a remote stores is what its listing names.** Every archive is held to the listing's `archive_sha256`, whatever the policy, and
+  to the package and version of its path, a version by pub's equality (R-PUB-016, Q-PUB-60), and served through Quader, never by the upstream's own URL (R-PUB-002). An archive whose listing names no SHA-256 is
   stored as its upstream served it and carries `pub.unchecked`; it is fetched only from the address the listing names, on the upstream's
   origin or an `extraHosts` entry, and the connection test names a host outside them before a fill meets it (R-PUB-017). An archive
   Quader does not read carries `pub.unread`, and its row holds only what the listing says of it (Q-PUB-44, H-4327).
@@ -1653,7 +1669,7 @@ pubspec past a bound, an entry the reader refuses. RubyGems stores such a `.gem`
 | (b) `502`, nothing stored | Everything a remote stores has a row | A version of a public package fails through Quader for a rule of Quader's publish |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-016. Narrowed by Q-PUB-44 (PUB-7): such an archive gets its listing's row; and by
-Q-PUB-59: one written through its own link is `502`.
+Q-PUB-59: one written through its own link is `502`. What another version is, Q-PUB-60 says.
 
 ### Q-PUB-42 · A remote's catalogue looks a package up by its name now and names the guide `pub`
 
@@ -1923,6 +1939,46 @@ stores an archive Quader does not read as it came (Q-PUB-41, Q-PUB-44).
 **Choice:** (a). A pub package runs no code at its install, so a write through a link would be more than its publisher can do otherwise.
 **Applied in the spec:** R-PUB-016.
 
+### Q-PUB-60 · A remote takes an archive as its path's version by pub's equality and records the listing's spelling
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-PUBVERSION-1) — selected from the options below; it stands until
+the owner objects. Built: `InspectFill` of [fill.go](../../../internal/formats/pub/fill.go).
+
+Context: pub.dev lists a version in its canonical form and keeps the pubspec as published, so the archive of its
+`listview_infinite_pagination` `0.0.1` says `0.0.01` [V-live]. Quader compared the two as text and answered `502`. Of 64,715 versions of
+7,263 packages of pub.dev, sampled on 2026-12-24, 10 versions in 7 packages differ so, each by a leading zero alone; none names another
+version or another package.
+
+*Which archive is the one of its path*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The name as written, the version by `pubver.Equal` (chosen) | The equality of the row's key, the once-rule of a publish and a virtual's merge; refuses none of the sampled versions; holds for any upstream | An upstream that listed two spellings of one version would have both fills write one row; no listing of the sample does |
+| (b) Only where the pubspec's canonical form is the path's text, beside equal text | What pub.dev does | A second condition for a case no upstream was seen to serve |
+| (c) The name alone; `archive_sha256` binds the version | The least code | The checksum is the same upstream's word, and optional (R-PUB-015) |
+| (d) The remote lists and stores the canonical form | One spelling whatever the upstream lists | The stored listing, the URL map, the delivery rules and the held versions would each need the mapping |
+| (e) The text, with the refusal written down as a gap | Nothing to build | Refuses versions every client installs, and protects against nothing in them |
+
+*Which spelling the remote records*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The path's, which is the listing's (chosen) | The publish time, the retraction, the held versions, a virtual's stored tier, the delivery rules, delete and restore all find a version by the listing's text; the row of an archive Quader does not read holds it too (Q-PUB-44) | The version's page says `0.0.1` over a pubspec that says `0.0.01`, as pub.dev's listing does |
+| (b) The pubspec's | The text as published | The version is listed twice, and the listing's retraction does not reach its row |
+| (c) The canonical form | One form | (a) for pub.dev; the breakage of (b) for an upstream that lists a version as its pubspec writes it |
+
+*Whether a local's spelling changes with it*
+
+| Option | For | Against |
+|---|---|---|
+| (a) No (chosen) | A local installs, orders and publishes such a version once; its spelling is a choice of its own, which touches the publish, the finalize, the deploy by path and the browser's upload | H-5012 |
+| (b) The canonical form at a publish | One spelling in every class | Holds up a repair of versions that fail today |
+| (c) Such a pubspec refused at a publish | What pub.dev does today | Refuses a version pub reads, such as a calendar version with a zero-padded month |
+
+**Choice:** (a) in each, the version by pub's equality, recorded as the listing spells it, a local's spelling left as it is. The check
+keeps an upstream from handing out another package or another version under a path, and pub itself says what another version is: every
+difference it counts stays `502`. **Applied in the spec:** R-PUB-003, R-PUB-016.
+
 ## What this does not cover
 
 ### H-4320 · An upstream without the package `meta` fails the connection test
@@ -1989,6 +2045,15 @@ Component: the remote (R-PUB-016, Q-PUB-59). Subject: an archive of an upstream 
 client would write through a link. Live on every remote. Quader stops at the first and stores the archive as it came with `pub.unread`, so
 the entry after it is not seen. What makes it real: an upstream that crafts such an archive. A publish is not concerned: every rule of
 R-PUB-004 refuses it.
+
+### H-5012 · A local lists a version with a leading zero as its pubspec writes it
+
+Component: publishing and the advisories (R-PUB-003, R-PUB-020, R-PUB-021). Subject: a version published to a local whose pubspec writes
+a number with a leading zero, such as `0.0.01`. Live. The local stores and lists it as written: it installs, sorts by value and is
+published once, but an advisory that lists `0.0.1` without a range does not match it, since a record's list is compared as text, and the
+advisories' answer names `0.0.01`, while the client looks for the canonical `0.0.1` [V-doc]. What makes it real: a team that writes a
+calendar version with a zero-padded month. An advisory with a range matches it on Quader's screens and in its download policy. A remote
+of pub.dev is not concerned: it records the listing's canonical form (Q-PUB-60).
 
 ### H-4330 · A search of pub.dev reaches its first ten names
 

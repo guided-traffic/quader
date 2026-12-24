@@ -4975,3 +4975,14 @@ No index Quader serves names another channel (formats/conda.md Q-CONDA-83, Q-CON
 
 The runs with conda, mamba and pixi, the read through a Bastion and the copy of two public indexes were measurements, run once; nothing of
 them is kept. With 25 formats nothing grows.
+
+## 183. What an archive's version by pub's equality adds (SRF-PUBVERSION-1, 2026-12-24)
+
+A pub remote takes an archive whose pubspec writes its listing's version with a leading zero (formats/pub.md Q-PUB-60). Measured on the
+development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub` | `TestR_PUB_016_AnArchiveIsItsPathsVersionByPubsEquality` (15 rows), `TestR_PUB_016_AVersionIsRecordedAsItsListingSpellsIt` | 0.01 s each | 16 archives of a few hundred bytes | none measurable |
+
+The read of nine such archives of pub.dev was a measurement, run once; nothing of it is kept. With 25 formats nothing grows.

@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubtest"
+	"github.com/guided-traffic/quader/internal/formats/pub/pubver"
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -280,8 +281,8 @@ func TestR_PUB_016_TheGateAnnouncesTheListingsSHA256(t *testing.T) {
 }
 
 // TestR_PUB_016_AnArchiveIsRecordedUncheckedExactlyWhenNothingHeldIt: an archive's fill is read and recorded with the time and retraction
-// its stored listing names, and pub.unchecked exactly when the engine held it to no SHA-256; an archive of another version at the path is
-// 502 and not stored. In-memory host, archives of a few hundred bytes.
+// its stored listing names, and pub.unchecked exactly when the engine held it to no SHA-256. In-memory host, archives of a few hundred
+// bytes.
 func TestR_PUB_016_AnArchiveIsRecordedUncheckedExactlyWhenNothingHeldIt(t *testing.T) {
 	ctx := context.Background()
 	up := kitRemote(kitKept, kitRefused)
@@ -326,10 +327,98 @@ func TestR_PUB_016_AnArchiveIsRecordedUncheckedExactlyWhenNothingHeldIt(t *testi
 			t.Errorf("%s: the row %+v", c.v, row)
 		}
 	}
-	other := kitArchive("2.0.0")
-	if _, err := a.InspectFill(ctx, formats.RemoteContext{}, formats.Path{Path: archivePath(kitPackage, kitKept)}, formattest.Spool(other)); err == nil {
-		t.Error("an archive of another version at the path was accepted")
+}
+
+// TestR_PUB_016_AnArchiveIsItsPathsVersionByPubsEquality: an upstream's archive is the one of its path when its pubspec names the path's
+// package as written and a version equal to the path's under pub's equality, a leading zero in a number no difference; the inspection
+// names the path's spelling. Every other name or version is 502 upstream_package_mismatch. Unit, archives of a few hundred bytes,
+// milliseconds.
+func TestR_PUB_016_AnArchiveIsItsPathsVersionByPubsEquality(t *testing.T) {
+	a := remoteAdapter{f: New()}
+	for _, c := range []struct {
+		what, path, name, version string
+		taken                     bool
+	}{
+		{"a leading zero in a number", "0.0.1", kitPackage, "0.0.01", true},
+		{"a leading zero in the pre-release", "0.0.1-beta.1", kitPackage, "0.0.1-beta.01", true},
+		{"a leading zero in the build metadata", "3.3.1+2", kitPackage, "3.3.1+02", true},
+		{"a listing that writes the zero too", "0.0.01", kitPackage, "0.0.01", true},
+		{"another number", "0.0.1", kitPackage, "0.0.10", false},
+		{"another pre-release", "1.0.0-beta.1", kitPackage, "1.0.0-beta.2", false},
+		{"a pre-release the path does not have", "0.0.1", kitPackage, "0.0.1-0", false},
+		{"no pre-release where the path has one", "0.0.1-0", kitPackage, "0.0.1", false},
+		{"other build metadata", "0.0.1+1", kitPackage, "0.0.1+2", false},
+		{"build metadata the path does not have", "0.0.1", kitPackage, "0.0.1+1", false},
+		{"no build metadata where the path has some", "0.0.1+1", kitPackage, "0.0.1", false},
+		{"a text part in another letter case", "1.0.0-a", kitPackage, "1.0.0-A", false},
+		{"a part more", "1.0.0-1", kitPackage, "1.0.0-1.0", false},
+		{"another package", "0.0.1", "kit_other", "0.0.1", false},
+		{"the name in another letter case", "0.0.1", "Kit_core", "0.0.1", false},
+	} {
+		p := formats.Path{Path: archivePath(kitPackage, c.path)}
+		archive := pubtest.Archive(pubtest.Spec{Name: c.name, Version: c.version})
+		ins, err := a.InspectFill(context.Background(), formats.RemoteContext{}, p, formattest.Spool(archive))
+		if c.taken {
+			if err != nil || ins == nil || ins.Package != kitPackage || ins.Version != c.path || ins.Properties["pub.version"] != c.path {
+				t.Errorf("%s: %+v %v, want the archive of %s", c.what, ins, err, c.path)
+			}
+			continue
+		}
+		if e, ok := errs.As(err); ins != nil || !ok || e.Status() != http.StatusBadGateway || e.Code != errs.CodeUpstreamPackageMismatch {
+			t.Errorf("%s: %+v %v, want 502 upstream_package_mismatch", c.what, ins, err)
+		}
 	}
+}
+
+// TestR_PUB_016_AVersionIsRecordedAsItsListingSpellsIt: an archive whose pubspec writes its listing's 0.0.1 as 0.0.01 is recorded as
+// 0.0.1 with the listing's publish time and retraction, the pubspec kept as written; the served listing names the version once, also
+// after the upstream dropped it. In-memory host, archives of a few hundred bytes.
+func TestR_PUB_016_AVersionIsRecordedAsItsListingSpellsIt(t *testing.T) {
+	const listed, written = "0.0.1", "0.0.01"
+	ctx := context.Background()
+	archive := kitArchive(written)
+	up := kitRemote(kitKept)
+	up.Docs[listingPath(kitPackage)] = bytes.ReplaceAll(kitListing(written, kitKept), []byte(`{"version":"`+written+`","retracted":false`),
+		[]byte(`{"version":"`+listed+`","retracted":true`))
+	h := remoteHost(up)
+	if err := storedKitListing(up)(h); err != nil {
+		t.Fatal(err)
+	}
+	p := formats.Path{Path: archivePath(kitPackage, listed)}
+	ins, err := remoteAdapter{f: New()}.InspectFill(ctx, formats.RemoteContext{}, p, formattest.Spool(archive))
+	if err != nil || ins == nil {
+		t.Fatalf("inspect: %+v %v", ins, err)
+	}
+	sum := sha256.Sum256(archive)
+	res, err := h.FillHeld(ctx, p, mediaArchive, archive, ins, formats.Digests{SHA256: sum[:]})
+	if err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+	if got := h.ItemProperties(res.Item.ID)["pub.version"]; got != listed {
+		t.Errorf("pub.version %q, want %q", got, listed)
+	}
+	rs, _ := h.FormatData(ID).(*twin).Versions(ctx, nil, h.Ref().ID, kitPackage)
+	if len(rs) != 1 {
+		t.Fatalf("the rows %+v, want one", rs)
+	}
+	if r := rs[0]; r.Version != listed || r.Canonical != listed || !bytes.Equal(r.SortKey, pubver.Key(listed)) || !r.Retracted ||
+		!r.PublishedAt.Equal(time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)) || string(r.Pubspec) != pubtest.JSON(kitSpec(written)) {
+		t.Errorf("the row %+v, want the listing's spelling, time and retraction with the pubspec as written", r)
+	}
+	served := func(when string) {
+		t.Helper()
+		r, err := send(h, http.MethodGet, listingPath(kitPackage), nil)
+		if err != nil || r.Code != http.StatusOK {
+			t.Fatalf("the listing %s: %v %v", when, r, err)
+		}
+		s := readServed(t, r.Body.Bytes())
+		if len(s.Versions) != 2 || s.Versions[0].Version != listed || !s.Versions[0].Retracted || s.Versions[1].Version != kitKept {
+			t.Errorf("the listing %s: %+v, want %s once and retracted, then %s", when, s.Versions, listed, kitKept)
+		}
+	}
+	served("of the upstream's versions")
+	up.Docs[listingPath(kitPackage)] = kitListing(kitKept)
+	served("after the upstream dropped the version")
 }
 
 // TestR_PUB_016_AnArchiveWrittenThroughItsOwnLinkIsNotStored: an upstream's archive that holds an entry below a link is 502

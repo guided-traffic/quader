@@ -27,8 +27,8 @@ import (
 // and no fact the archive alone gives, and the property pub.unread with the reader's code. No event is recorded and nothing is claimed:
 // no one in Quader published anything.
 //
-//	archive fill ─▶ InspectFill: archive.Read, the path its pubspec's ─▶ OnCommit: the package, the version, the properties, the row,
-//	                                                                    the stored listing's facts mirrored
+//	archive fill ─▶ InspectFill: archive.Read, the pubspec names the path's package and version ─▶ OnCommit: the package, the version,
+//	                                                                    the properties, the row, the stored listing's facts mirrored
 //	                 an entry written through a link ─▶ 502, nothing stored
 //	                 the archive does not read ─▶ OnCommit: the same, the row of the stored listing's entry, pub.unread
 
@@ -65,15 +65,21 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 }
 
 // InspectFill implements [formats.FillInspector] (R-PUB-004, Q-PUB-33): the archive read within the format's bounds after the engine held
-// it to its listing's archive_sha256. An archive whose pubspec names another package or version than its path is 502
-// upstream_package_mismatch and is not stored, and so is one with an entry a client would write through a link of the archive
-// (untrusted.ErrThroughLink, Q-PUB-59): a client that unpacks it may have other files on its disk than Quader read. Any other
-// archive Quader does not read, beyond a bound or a rule of R-PUB-004, is stored as it came (Q-PUB-41) with the minimal row of its listing
-// (Q-PUB-44): the checksum held it, and the client reads it as the upstream serves it.
+// it to its listing's archive_sha256. An archive whose pubspec names another package than its path, or a version that is not equal to the
+// path's under pub's equality (pubver.Equal, Q-PUB-60), is 502 upstream_package_mismatch and is not stored, and so is one with an entry a
+// client would write through a link of the archive (untrusted.ErrThroughLink, Q-PUB-59): a client that unpacks it may have other files on
+// its disk than Quader read. The version is recorded as the path spells it, which is the listing's spelling: the pubspec of 0.0.1 may say
+// 0.0.01, and the listing's facts, the served listing and the delivery rules find a version by the listing's text. Any other archive Quader
+// does not read, beyond a bound or a rule of R-PUB-004, is stored as it came (Q-PUB-41) with the minimal row of its listing (Q-PUB-44): the
+// checksum held it, and the client reads it as the upstream serves it.
 func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	name, version, ok := parseArchivePath(p.Path)
 	if !ok || p.Folder {
 		return nil, nil
+	}
+	asked, err := pubver.Parse(version)
+	if err != nil {
+		return nil, err
 	}
 	body, err := sp.Open()
 	if err != nil {
@@ -92,18 +98,16 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 				", because a client would write an entry of it through one of its links; it is not stored. "+e.Detail, errs.WithCause(err))
 		}
 		if ok && (e.Kind == errs.Unprocessable || e.Kind == errs.Invalid || e.Kind == errs.TooLarge) {
-			v, _ = pubver.Parse(version) // the path's version, which parseArchivePath read
-			return &formats.Inspection{Package: name, Version: version, Payload: &filledArchive{v: v, unread: e.Code}}, nil
+			return &formats.Inspection{Package: name, Version: version, Payload: &filledArchive{v: asked, unread: e.Code}}, nil
 		}
 		return nil, err
 	}
-	if want := archivePath(ar.Pubspec.Name, ar.Pubspec.Version); want != p.Path {
+	if ar.Pubspec.Name != name || !pubver.Equal(v, asked) {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
 			"The upstream's archive at "+p.Path+" is the archive of "+ar.Pubspec.Name+" "+ar.Pubspec.Version+"; it is not stored.")
 	}
-	return &formats.Inspection{
-		Package: ar.Pubspec.Name, Version: ar.Pubspec.Version, Properties: properties(ar.Pubspec), Payload: &filledArchive{a: ar, v: v},
-	}, nil
+	ar.Pubspec.Version = version // the listing's spelling; the pubspec's JSON, which the row keeps, stays as written
+	return &formats.Inspection{Package: name, Version: version, Properties: properties(ar.Pubspec), Payload: &filledArchive{a: ar, v: asked}}, nil
 }
 
 // commitFill records an archive a remote stored. An archive of a name the remote holds in another spelling records nothing: an upstream

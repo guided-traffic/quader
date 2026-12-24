@@ -85,6 +85,9 @@ archive with an entry below one of its own links answers `502 upstream_package_m
 keeps its archives on another host needs that host under **Upstream details › Further hosts**. A version the upstream drops stays
 listed while the remote holds it.
 
+A version is listed as the upstream lists it. The `pubspec.yaml` of an old package may write the same version with a leading zero,
+`0.0.01` for `0.0.1`; it installs like any other.
+
 The tab **Upstream** [searches pub.dev](../security/remote-curation.md#the-tab-upstream). In the mode
 [**Mirror**](../administer/remote-repositories.md#mirror) a remote stores every version of the packages that **Mirror only these packages**
 names in full, and of those it already holds; a pattern such as `flutter_*` adds no name.
