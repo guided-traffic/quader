@@ -462,6 +462,10 @@ show depends on who asks about whom ([Q-AUTHZ-401](../spec/authorization.md#q-au
 | Anyone else | Another principal or token | 403 before the reference is resolved, the same for a token that does not exist, so a refused caller learns nothing of who exists |
 | A CI token | — | 403 `ci_token_restricted`, as on the rest of the management API (Q-CI-18) |
 
+On an endpoint with exposure rules, a repository the endpoint hides answers as a missing one to every row of the table
+([Q-AUTHZ-472](../spec/authorization.md#q-authz-472--the-endpoint-an-explanation-is-asked-on-decides-whether-the-repository-exists),
+[endpoints-and-exposure.md](endpoints-and-exposure.md#what-a-refusal-reveals)).
+
 The explanation is the evaluator's own trace: the evaluation state of an explanation carries a trace, a request's carries none, and
 the property test `TestR_AUTHZ_024_TheExplanationIsTheDecision` holds the decision of every explained action to the decision of the
 request over random policies and scopes, so the page never shows an allow that the enforcement refuses. It changes nothing, contacts

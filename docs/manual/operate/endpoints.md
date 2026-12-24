@@ -106,10 +106,12 @@ customer token is then useless on the default endpoint.
 
 ## Exposure rules
 
-In mode `rules` the rules cap what anyone may read there; they never grant a read.
+In mode `rules` the rules cap every read there; they grant none.
 
 - **Everyone is bound**, administrators and the local administrator included.
 - **Hidden is missing:** unexposed content answers `404` to clients, at `/files/` and in the API, audited as `deny.exposure`.
+  [Explain access](../administer/permissions.md#explain-access) asked there calls a hidden repository missing; ask on an endpoint
+  without rules.
 - **Read-only:** every write answers `403 endpoint_read_only`.
 - **Rules add up:** a rule names one repository and exposes what it admits; an exclude beats an include, a rule without patterns
   exposes everything. At most 1,000 per endpoint.
@@ -135,8 +137,8 @@ Changing a rule needs a recent sign-in.
 
 ![An endpoint's page: its read-only Helm configuration and its exposure rules](../shots/endpoint-detail.light.webp)
 
-An endpoint's page shows its Helm configuration and its rules; a row's copy button copies the repository's client address on this
-endpoint. A name no longer configured but holding rules is marked **Not configured**.
+A rule's copy button copies the repository's client address on this endpoint. A name no longer configured but holding rules is
+marked **Not configured**.
 
 1. Select **New rule**, or a rule's **Edit**.
 2. Choose the **Repository**, enter a **Name**, and fill in the patterns the repository's format offers.

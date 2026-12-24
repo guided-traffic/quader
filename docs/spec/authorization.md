@@ -2738,6 +2738,9 @@ Both halves are built: the effective read (#113, Q-AUTHZ-361) and the explanatio
     of the management API that is not of the action form (Q-CI-18). A caller who explains itself gets, for a repository it may not
     read, the answer of a missing repository, byte for byte (R-AUTHZ-016), and the owners of a name only where it may read the
     package (R-API-048); a reservation's pattern is named, as the 403 of a publish names it.
+  - **From where** ([Q-AUTHZ-472](#q-authz-472--the-endpoint-an-explanation-is-asked-on-decides-whether-the-repository-exists)). A
+    repository that the endpoint the request came on does not expose gets that same answer of a missing one, for every caller,
+    administrators included, and for every subject (R-EP-013, R-EP-014). The question's `endpoint` does not lift it.
   - Explanations contain no token values and no claims beyond the issuance record (R-CI-020). An explanation contacts no
     upstream, records no audit event and is not counted in `quader_authz_decisions`; its ownership step reads without the
     precheck's count and audit. The work of one is bounded: at most six evaluations of the subject on the replica's index, one
@@ -9253,6 +9256,33 @@ withheld name is `null` and its member stays required, so that an empty list kee
 (a member, a holder of `projects:read`) reads the Owners there anyway, whatever door it comes through. This narrows Q-UI-323, which spoke
 of a plain user, not of a visitor. **Applied in the spec:** R-AUTHZ-026, R-AUTHZ-035 rule 8; [api-and-ui.md](api-and-ui.md) R-API-047,
 R-UI-020, Q-UI-323; [terraform-provider.md](terraform-provider.md) R-TFP-013.
+
+### Q-AUTHZ-472 · The endpoint an explanation is asked on decides whether the repository exists
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-073) — selected from the options below; it stands until the owner
+objects. Built: `Engine.explains` of [explain_service.go](../../internal/authz/explain_service.go).
+
+Context: the explained subject carries the question's `endpoint`, or none, in place of the request's. So on an endpoint with exposure
+rules the explanation named class, format and grants of a repository whose list and read answer there as if it did not exist.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The request's endpoint decides existence, for every caller and every subject (chosen) | One condition; the rule R-EP-014 gives lists and reads, administrators included | An administrator asks about a hidden repository from an endpoint without rules |
+| (b) The same for a caller's own explanation only | The smallest change | The explanation stays wider than the read of the same repository on that endpoint |
+| (c) Name it as a gap in [endpoints-and-exposure.md](../security/endpoints-and-exposure.md) | No code; the caller holds the rights anyway | The endpoint's promise that a hidden repository looks missing stays broken |
+
+**Choice:** (a). Two endpoints take part, each with one task:
+
+| Endpoint | Decides |
+|---|---|
+| The one the request came on | Whether the repository exists for the asker |
+| The one the question names | Whose exposure rules the explained decision applies; none without a name |
+
+A hidden repository is explained on the question as asked, before its format spells the package, so the answer equals a missing one's
+byte for byte. What the explanation of an exposed repository still tells is
+[H-4992](../security/endpoints-and-exposure.md#h-4992--the-explanation-of-an-exposed-repository-names-what-the-endpoint-hides-in-it).
+**Applied in the spec:** R-AUTHZ-024; [endpoints.md](endpoints.md) R-EP-014. Test:
+`TestR_AUTHZ_024_AnEndpointThatHidesARepositoryExplainsItAsMissing` (unit).
 
 ## What this does not cover
 

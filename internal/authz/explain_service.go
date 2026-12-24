@@ -92,7 +92,8 @@ type asked struct {
 // Explain answers the explanation on the request's index. The gate (R-AUTHZ-024, Q-AUTHZ-401): every signed-in caller explains its
 // own credential and its own tokens; another principal needs policies:read and identities:read, another's token tokens:read as well,
 // refused with 403 before the reference is resolved, so a refused caller learns nothing of principals. A caller who explains itself
-// gets the answer of a missing repository for one it may not read, and the owners of a name only where it may read the package.
+// gets the answer of a missing repository for one it may not read, and the owners of a name only where it may read the package. Every
+// caller gets that answer for a repository the request's own endpoint hides (Q-AUTHZ-472).
 func (o *Ownership) Explain(ctx context.Context, idx *Index, caller Subject, eq ExplainQuery, who WhoResolver) (Explanation, error) {
 	if caller.Anonymous {
 		return Explanation{}, Unauthenticated()
@@ -110,16 +111,14 @@ func (o *Ownership) Explain(ctx context.Context, idx *Index, caller Subject, eq 
 		return stopped, nil
 	}
 	r := idx.repo(eq.Repository)
-	c := Coordinate{Repository: eq.Repository, Package: firstNonEmpty(eq.Package, eq.PathPackage), Path: eq.Path}
-	if r != nil {
-		c.Package = o.e.normalizeName(r.Format, c.Package)
-	}
-	if r == nil || (in.self && !in.full && !o.e.readsRepository(idx, sub, eq.Repository)) {
-		// R-AUTHZ-016: a repository the caller may not read answers as a missing one, also in its own explanation.
+	if r == nil || !o.e.explains(idx, caller, sub, in, eq.Repository) {
+		// R-AUTHZ-016, R-EP-014: decided on the question as asked, before the repository's format spells the package or completes a
+		// path to one, so the answer is a missing repository's, byte for byte.
 		out.Coordinate.Package, out.Coordinate.Path = eq.Package, eq.Path
-		o.e.finish(idx, &out, sub, in, o.e.traceMissing(idx, sub, c, eq.Actions))
+		o.e.finish(idx, &out, sub, in, o.e.traceMissing(idx, sub, Coordinate{Package: eq.Package, Path: eq.Path}, eq.Actions))
 		return out, nil
 	}
+	c := Coordinate{Repository: eq.Repository, Package: o.e.normalizeName(r.Format, firstNonEmpty(eq.Package, eq.PathPackage)), Path: eq.Path}
 	out.Coordinate.Known, out.Coordinate.Class, out.Coordinate.Format = true, r.Class, r.Format
 	out.Coordinate.Package, out.Coordinate.Path = c.Package, c.Path
 	out.Subject = o.e.subjectFor(idx, sub, in, r)
@@ -373,6 +372,12 @@ func refKindOf(k principal.Kind) principal.Kind {
 		return principal.KindUser
 	}
 	return k
+}
+
+// explains reports whether an existing repository exists for the caller of an explanation: the endpoint the request came on exposes it
+// (Q-AUTHZ-472: the caller's endpoint, never the question's, and whoever asks about whom), and a caller who explains itself may read it.
+func (e *Engine) explains(idx *Index, caller, sub Subject, in asked, name qname.Repo) bool {
+	return len(e.ExposedOn(idx, caller, []qname.Repo{name})) > 0 && (!in.self || in.full || e.readsRepository(idx, sub, name))
 }
 
 // readsRepository reports whether the subject may read the repository itself, as a listing of repositories decides it.

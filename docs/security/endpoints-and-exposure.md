@@ -73,6 +73,12 @@ choose another endpoint's ceiling and a decision on a detached context keeps it 
   [repositories_api.go](../../internal/api/v1/repositories_api.go) `visibleKeys`): on such an endpoint it lists the exposed
   repositories only, and `GET /api/v1/projects/{projectKey}/repositories/{repoKey}` of another one answers the `404` of a missing one, decided before the
   lookup (R-EP-014; `TestR_EP_014_ExposedBindsConfigurationReaders`, `TestR_EP_014_ConfigurationReadersAreBoundByTheCeiling`).
+- The decision explanation (`POST /api/v1/authz/explain`) asked on such an endpoint describes a repository it hides as a missing one,
+  byte for byte, for every caller, administrators included, and whatever `endpoint` the question names (`Engine.explains` in
+  [explain_service.go](../../internal/authz/explain_service.go),
+  [Q-AUTHZ-472](../spec/authorization.md#q-authz-472--the-endpoint-an-explanation-is-asked-on-decides-whether-the-repository-exists);
+  `TestR_AUTHZ_024_AnEndpointThatHidesARepositoryExplainsItAsMissing`). Inside an exposed repository it tells more than the endpoint
+  shows ([H-4992](#h-4992--the-explanation-of-an-exposed-repository-names-what-the-endpoint-hides-in-it)).
 
 ## What a package document reveals
 
@@ -308,3 +314,18 @@ version ever pushed or cached, kept when later versions declare another casing a
 [nuget_search.sql](../../internal/meta/postgres/queries/nuget_search.sql), `hitOf` in [search.go](../../internal/formatdata/nuget/search.go)). A consumer who
 reads only a newer version can see the casing of an older hidden one. What makes it real: a package whose versions declare the ID in different casings, and
 a consumer who must not learn that a hidden version exists.
+
+### H-4992 · The explanation of an exposed repository names what the endpoint hides in it
+
+Stage: `POST /api/v1/authz/explain` asked on an endpoint with exposure rules about a repository a rule exposes (`Ownership.Explain`).
+
+Live. The request's endpoint decides whether the repository exists for the asker (Q-AUTHZ-472), not what the explanation tells of it.
+Without an `endpoint` in the question, or with another one, a signed-in caller on that endpoint learns, within its own rights:
+
+| Asked about | Named, though the endpoint hides it |
+|---|---|
+| A package no rule exposes | The sources that grant the caller the action; for `deploy`, whether the name holds versions, its owners and its reservation |
+| `deploy` on an exposed virtual repository | The deployment target's name, and the caller's grants and the name's owners there |
+
+Subject: metadata the same credential reads on an endpoint without rules; no content and no version number. What makes it real: a
+leaked credential that reaches only the endpoint with rules.

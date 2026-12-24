@@ -18267,10 +18267,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-198 questions on [spec/authorization.md](spec/authorization.md).
+199 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 198 questions</summary>
+<summary>Q-AUTHZ: 199 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18472,6 +18472,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-468](spec/authorization.md#q-authz-468--the-refusal-of-a-tokens-path-pattern-counts-what-its-owner-or-the-caller-reads) | The refusal of a token's path pattern counts what its owner or the caller reads | Decided by the development agent on 2026-12-23 (SR-008) | (c) Either of the two | — |
 | [Q-AUTHZ-469](spec/authorization.md#q-authz-469--no-project-key-is-told-to-a-caller-without-a-credential-while-nothing-is-public) | No project key is told to a caller without a credential while nothing is public | Decided by the development agent on 2026-12-23 (SR-071) | (a) The gate before the lookup | — |
 | [Q-AUTHZ-470](spec/authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members) | A project names its people to an internal caller and to its members | Decided by the development agent on 2026-12-23 (SR-079) | (a) By who asks: the Owners, the creator and the last editor to an internal caller at the main installation's own door and to who may list the members; the pipeline to the latter only | — |
+| [Q-AUTHZ-472](spec/authorization.md#q-authz-472--the-endpoint-an-explanation-is-asked-on-decides-whether-the-repository-exists) | The endpoint an explanation is asked on decides whether the repository exists | Decided by the development agent on 2026-12-24 (SR-073) | (a) The request's endpoint decides existence, for every caller and every subject | — |
 
 </details>
 

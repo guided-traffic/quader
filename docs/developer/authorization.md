@@ -593,8 +593,9 @@ evaluator that enforces decisions, run in trace mode (R-API-034): nothing of the
   metadata read, any other action as a write; a package on its document's path), after the endpoint's exposure (`exposureStep`,
   `ExposureCeiling.explainAt` names the rule as the endpoints' exposure check does). The decision of each is `evaluateWith`'s;
   `markDecides` marks the step that refused, or the one whose source allowed; `combine` takes the first refused action in the order
-  asked. `traceMissing` decides the coordinate with no repository, which is the answer for one the index does not hold and for a caller
-  who explains itself on one it may not read: same exposure, same decision, same steps.
+  asked. `traceMissing` decides the coordinate with no repository, which is the answer for one the index does not hold, for one the
+  request's endpoint hides (Q-AUTHZ-472) and for a caller who explains itself on one it may not read (`Engine.explains`): same
+  exposure, same decision, same steps.
 - **The service** ([explain_service.go](../../internal/authz/explain_service.go)). `Ownership.Explain` refuses an anonymous caller,
   validates the actions and the endpoint, and gates (`full`: `policies:read` and `identities:read`). The subject is the caller's own
   (`Subject.explained`: the question's endpoint, nothing renewed), another principal (`WhoResolver.Principal`, then `Who.subject`: a

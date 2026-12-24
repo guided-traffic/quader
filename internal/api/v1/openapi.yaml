@@ -10556,7 +10556,8 @@ paths:
         reference is resolved. A CI token is refused with 403 `ci_token_restricted`, as on every operation of the management API
         that is not of the action form (Q-CI-18); a job's refusal is explained by a holder of `tokens:read` with the token's ID. The
         caller's own explanation answers a repository it may not read exactly as a missing one, and names a name's owners only where it
-        may read the package. An explanation contains no token value and no claim beyond the issuance record (R-CI-020), contacts no
+        may read the package. A repository that the endpoint the request came on does not expose is answered as a missing one to every
+        caller, whatever `endpoint` names. An explanation contains no token value and no claim beyond the issuance record (R-CI-020), contacts no
         upstream, records no audit event and counts no decision. The work is bounded: at most six evaluations of the subject on the
         index, one principal or token lookup, and at most two read-only transactions of a few statements (a CI mapping's row; a name's ownership).
       x-quader-permission:

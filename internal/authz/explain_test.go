@@ -618,3 +618,64 @@ func TestR_AUTHZ_024_ExplainGate(t *testing.T) {
 		}
 	})
 }
+
+// TestR_AUTHZ_024_AnEndpointThatHidesARepositoryExplainsItAsMissing: on an endpoint with exposure rules a repository no rule exposes
+// is explained as one that does not exist, whoever asks about whom and whatever endpoint the question names (Q-AUTHZ-472, R-EP-013,
+// R-EP-014). The two answers are compared as wholes, the name asked apart, for a package the hidden repository's format spells
+// another way and for a path its format gives a package. An endpoint without rules, and a repository a rule exposes, are explained as
+// before. Unit tier, the fixture and a fake resolver, < 50 ms.
+func TestR_AUTHZ_024_AnEndpointThatHidesARepositoryExplainsItAsMissing(t *testing.T) {
+	e := newTestEngine(t, explainFixture().repo("nuget-internal", "local", "nuget", ""), func(o *Options) { o.Ceiling = exposureCeiling() })
+	o, err := NewOwnership(OwnershipOptions{Engine: e})
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx, inherit := e.Index(), scope.Scope{Inherit: true}
+	bob := Who{Kind: principal.KindUser, ID: idBob, Name: "bob", Active: true}
+	bobsToken, alicesToken := bob, Who{Kind: principal.KindUser, ID: idAlice, Name: "alice", Active: true, Groups: aliceSub.Groups}
+	bobsToken.Token = &WhoToken{ID: "tok-bob", Type: "pat", Scope: inherit}
+	alicesToken.Token = &WhoToken{ID: "tok-alice", Type: "pat", Scope: inherit}
+	who := &fakeWho{t: t, principals: map[string]Who{"user:bob": bob}, tokens: map[string]Who{"tok-bob": bobsToken, "tok-alice": alicesToken}}
+
+	for _, tc := range []struct {
+		name   string
+		caller Subject
+		about  ExplainQuery
+	}{
+		{"a plain caller about itself", aliceSub, ExplainQuery{}},
+		{"a plain caller about its own token", aliceSub, ExplainQuery{TokenID: "tok-alice"}},
+		{"an administrator about itself", adminSub, ExplainQuery{}},
+		{"a holder of policies:read and identities:read about another principal", auditSub, ExplainQuery{Principal: "user:bob"}},
+		{"a holder of tokens:read about another's token", auditSub, ExplainQuery{TokenID: "tok-bob"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ask := func(endpoint, repo string, eq ExplainQuery) Explanation {
+				t.Helper()
+				eq.Principal, eq.TokenID, eq.Repository = tc.about.Principal, tc.about.TokenID, qr(repo)
+				return explainOf(t, o, idx, onEP(tc.caller, endpoint), eq, who)
+			}
+			for _, named := range []string{"", "default", "partners", "customers"} {
+				for _, eq := range []ExplainQuery{
+					{Actions: []Action{Read}},
+					{Actions: []Action{Read, Deploy}, Package: "Acme.Core"},
+					{Actions: []Action{Deploy, Manage}, Path: "acme.core/1.0.0/acme.core.1.0.0.nupkg", PathPackage: "acme.core"},
+				} {
+					eq.Endpoint = named
+					hidden := ask("customers", "nuget-internal", eq)
+					// The API completes a path to its package only where the repository exists.
+					eq.PathPackage = ""
+					missing := ask("customers", "nuget-ghost", eq)
+					missing.Coordinate.Repository = hidden.Coordinate.Repository
+					if hidden.Coordinate.Known || !reflect.DeepEqual(hidden, missing) {
+						t.Fatalf("endpoint %q, %+v:\nhidden  %+v\nmissing %+v", named, eq, hidden, missing)
+					}
+				}
+			}
+			for _, at := range []struct{ endpoint, repo string }{{"", "nuget-internal"}, {"partners", "nuget-internal"}, {"customers", "npm-internal"}} {
+				if x := ask(at.endpoint, at.repo, ExplainQuery{Actions: []Action{Read}}); !x.Coordinate.Known || x.Coordinate.Format == "" {
+					t.Fatalf("%s asked on the endpoint %q is explained as missing: %+v", at.repo, at.endpoint, x)
+				}
+			}
+		})
+	}
+}

@@ -143,7 +143,7 @@ type ExplainSubject struct {
 	ProjectIdentity string
 }
 
-// ExplainCoordinate is what was asked; Known is false where the repository is unknown or hidden from a caller who explains itself, and
+// ExplainCoordinate is what was asked; Known is false where the repository is unknown or hidden from the caller (Engine.explains), and
 // then Class and Format are empty.
 type ExplainCoordinate struct {
 	Repository    qname.Repo
@@ -518,9 +518,9 @@ func (e *Engine) exposureStep(idx *Index, sub Subject, c Coordinate, a Action) (
 	return s, true
 }
 
-// traceMissing explains the actions on a repository the index does not hold, and for a caller who explains itself on one it may
-// not read (R-AUTHZ-016): the coordinate is decided with no repository, so the exposure, the decision and the steps are those of a
-// missing one, byte for byte, and nothing of the repository enters them.
+// traceMissing explains the actions on a repository the index does not hold, on one the request's endpoint hides (Q-AUTHZ-472), and
+// for a caller who explains itself on one it may not read (R-AUTHZ-016): the coordinate is decided with no repository, so the exposure,
+// the decision and the steps are those of a missing one, byte for byte, and nothing of the repository enters them.
 func (e *Engine) traceMissing(idx *Index, sub Subject, c Coordinate, actions []Action) []actionTrace {
 	none := Coordinate{Package: c.Package, Path: c.Path}
 	out := make([]actionTrace, 0, len(actions))
