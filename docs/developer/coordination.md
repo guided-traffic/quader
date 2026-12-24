@@ -378,6 +378,11 @@ v, err := tokens.Load(ctx, key, func(ctx context.Context) (Token, error) { retur
 
 `Load` implements the fill rule: it reads `Applied(area)` of every area before the loader, and inserts only if those epochs and the cache's invalidation counter are unchanged afterwards.
 `Invalidate`, `InvalidateFunc` and any flush bump the counter, so an early eviction during a fill also stops the insert. `Set` inserts unconditionally (write-through of a value the caller just committed).
+
+**Lock order: a cache's lock, then the registry's.** A fill holds its cache's lock when it reads the applied epochs through the registry. The registry
+therefore lists its caches under its own lock and asks them (`Stats`, `FlushAll`, `FlushArea`, `ApplyChange`) without it. With both held, a cache that
+registers at that moment stops the start-up for good: the memory guard reads `Stats` every 50 ms while the start-up still registers caches.
+
 A cache with `MaxBytes` needs `Weigh`. Metrics: `quader_cache_requests_total{cache,result}` (`hit`, `miss`, `expired`, `fill_skipped`), `quader_cache_flushes_total{cache,reason}`, `quader_cache_entries`, `quader_cache_bytes`.
 
 ### Signals

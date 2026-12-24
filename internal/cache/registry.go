@@ -33,6 +33,8 @@ type Registry struct {
 	epochs  Epochs
 	metrics *metrics
 
+	// mu is never held while a cache is asked for more than its areas: a fill holds its cache's lock when it reads the applied
+	// epochs through mu, and a registration waiting for mu would close the circle.
 	mu     sync.RWMutex
 	caches map[string]flusher
 	order  []string
@@ -125,15 +127,20 @@ func (r *Registry) FlushArea(area, reason string) {
 	}
 }
 
+// all lists the caches by name.
+func (r *Registry) all() []flusher {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]flusher, 0, len(r.order))
+	for _, name := range r.order {
+		out = append(out, r.caches[name])
+	}
+	return out
+}
+
 // FlushAll empties every cache (the installation-wide flush, reason "admin").
 func (r *Registry) FlushAll(reason string) {
-	r.mu.RLock()
-	all := make([]flusher, 0, len(r.caches))
-	for _, name := range r.order {
-		all = append(all, r.caches[name])
-	}
-	r.mu.RUnlock()
-	for _, c := range all {
+	for _, c := range r.all() {
 		c.flush(reason)
 	}
 }
@@ -147,11 +154,10 @@ type Stats struct {
 
 // Stats lists the caches by name.
 func (r *Registry) Stats() []Stats {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	out := make([]Stats, 0, len(r.order))
-	for _, name := range r.order {
-		out = append(out, r.caches[name].stats())
+	all := r.all()
+	out := make([]Stats, 0, len(all))
+	for _, c := range all {
+		out = append(out, c.stats())
 	}
 	return out
 }

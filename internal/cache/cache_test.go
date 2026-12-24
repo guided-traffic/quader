@@ -310,3 +310,45 @@ func TestConcurrentUse(t *testing.T) {
 		t.Fatalf("Len = %d beyond the bound", c.Len())
 	}
 }
+
+// busyCache is a cache whose lock another goroutine holds: every call that needs the lock says so and waits.
+type busyCache struct{ asked, free chan struct{} }
+
+func (b busyCache) wait()                                 { b.asked <- struct{}{}; <-b.free }
+func (b busyCache) areas() []string                       { return []string{"authz"} }
+func (b busyCache) onChange(string, int, json.RawMessage) { b.wait() }
+func (b busyCache) flush(string)                          { b.wait() }
+func (b busyCache) stats() Stats                          { b.wait(); return Stats{} }
+
+// TestR_ARCH_018_ACacheRegistersWhileTheRegistryWaitsForABusyCache: the registry holds no lock of its own while it waits for a
+// cache's. A fill holds its cache's lock when it reads the epochs from the registry, so a registry that kept its lock stopped the
+// replica's start-up for good as soon as a cache registered at that moment. Unit, under 1 ms, no data.
+func TestR_ARCH_018_ACacheRegistersWhileTheRegistryWaitsForABusyCache(t *testing.T) {
+	for name, call := range map[string]func(*Registry){
+		"the sizes":        func(r *Registry) { r.Stats() },
+		"a flush of all":   func(r *Registry) { r.FlushAll(ReasonAdmin) },
+		"a flush by area":  func(r *Registry) { r.FlushArea("authz", ReasonChange) },
+		"a change applied": func(r *Registry) { r.ApplyChange("authz", 1, nil) },
+	} {
+		t.Run("R-ARCH-018 "+name, func(t *testing.T) {
+			r, _, _ := newRegistry(t)
+			busy := busyCache{asked: make(chan struct{}), free: make(chan struct{})}
+			r.add("busy", busy)
+			called, registered := make(chan struct{}), make(chan struct{})
+			go func() { defer close(called); call(r) }()
+			<-busy.asked
+			go func() {
+				defer close(registered)
+				Register[string, int](r, "late", Options[string, int]{SafetyTTL: time.Minute, MaxEntries: 1})
+			}()
+			select {
+			case <-registered:
+			case <-time.After(5 * time.Second):
+				t.Error("a cache cannot register while the registry waits for another cache")
+			}
+			close(busy.free)
+			<-called
+			<-registered
+		})
+	}
+}
