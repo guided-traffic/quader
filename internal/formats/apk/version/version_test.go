@@ -124,3 +124,31 @@ func TestR_APK_004_Dependencies(t *testing.T) {
 		t.Error("a match no operator writes is taken")
 	}
 }
+
+// TestR_APK_005_ADependencyReadsBackAsItWasTaken: every dependency FromMatch takes from a v3 file's fields is the one ParseDependency
+// reads from its text, which is what a package's row keeps and an index is built from; a name that holds an operator is not taken, as its
+// text would name another dependency or none (SR-115). Unit tier, microseconds.
+func TestR_APK_005_ADependencyReadsBackAsItWasTaken(t *testing.T) {
+	names := []string{"a", "so:libc.musl-x86_64.so.1", "cmd:[", "/bin/sh", "a+b", "a=", "a=1", "a<2", "a>", "a~1", "=", "a><b", "!a", "a b", ""}
+	versions := []string{"", "1.0-r0", "2025.08.26~ca266cc2-r9", "~1", "Q1abc", "=1", "<1", "1>2"}
+	taken := map[string]bool{}
+	for _, name := range names {
+		for _, ver := range versions {
+			for match := range uint32(0x101) {
+				d, err := FromMatch(name, ver, match, match != 0)
+				if err != nil {
+					continue
+				}
+				taken[name] = true
+				if back, err := ParseDependency(d.String()); err != nil || back != d {
+					t.Errorf("FromMatch(%q, %q, %d) is %+v, its text %q reads as %+v, %v", name, ver, match, d, d.String(), back, err)
+				}
+			}
+		}
+	}
+	for i, name := range names {
+		if want := i < 5; taken[name] != want {
+			t.Errorf("the name %q is taken: %v, want %v", name, taken[name], want)
+		}
+	}
+}

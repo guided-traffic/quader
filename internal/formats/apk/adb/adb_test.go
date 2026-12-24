@@ -115,6 +115,7 @@ func TestR_APK_004_RefusedFiles(t *testing.T) {
 		{"bytes after the compressed stream", append(fixture(t, "testdata/464xlat-13.apk"), 0), 422},
 		{"an object that overruns the block", slices.Concat(head, corrupt(adb, 8, 0xe0000000|uint32(len(adb)))), 422},
 		{"a name outside the grammar", slices.Concat(head, rename(t, adb, "464xlat", "-64xlat")), 422},
+		{"a dependency whose name holds an operator", slices.Concat(head, rename(t, adb, "kmod-nat46", "kmod-nat4=")), 422},
 	} {
 		_, err := ReadPackage(bytes.NewReader(c.file), limits)
 		var e *errs.Error

@@ -76,8 +76,11 @@ func ParseDependency(s string) (Dependency, error) {
 	return Dependency{}, ErrInvalidDependency
 }
 
+// check holds a dependency to what its text form can say: a name that holds an operator, or a version that begins with the one that may
+// follow another, would read back as another dependency (R-APK-005).
 func (d Dependency) check() error {
-	if d.Name == "" || strings.ContainsAny(d.Name, " \t\n\r\x00!") || strings.ContainsAny(d.Version, " \t\n\r\x00<>=!") {
+	if d.Name == "" || strings.ContainsAny(d.Name, " \t\n\r\x00!<>=~") || strings.ContainsAny(d.Version, " \t\n\r\x00<>=!") ||
+		strings.HasPrefix(d.Version, "~") {
 		return ErrInvalidDependency
 	}
 	return nil
@@ -125,7 +128,8 @@ func (d Dependency) Match() (uint32, bool) {
 	return m, true
 }
 
-// FromMatch builds a dependency from the fields of an ADB dependency object; present tells whether the match field was there.
+// FromMatch builds a dependency from the fields of an ADB dependency object; present tells whether the match field was there. What it
+// takes, ParseDependency reads back from its text.
 func FromMatch(name, ver string, match uint32, present bool) (Dependency, error) {
 	d := Dependency{Name: name, Version: ver}
 	if match > 0xff {

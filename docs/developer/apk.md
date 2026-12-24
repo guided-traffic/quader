@@ -265,7 +265,7 @@ flowchart LR
 | Package | File | Responsibility |
 |---|---|---|
 | [version](../../internal/formats/apk/version) | [version.go](../../internal/formats/apk/version/version.go) | The version grammar and apk's order (R-APK-005): `Parse`, `Valid`, `Compare` |
-| | [dependency.go](../../internal/formats/apk/version/dependency.go) | A dependency `<name>[<op><version>]`, `!` for a conflict; the match bits of the v3 schema (`Match`, `FromMatch`) |
+| | [dependency.go](../../internal/formats/apk/version/dependency.go) | A dependency `<name>[<op><version>]`, `!` for a conflict; the match bits of the v3 schema (`Match`, `FromMatch`, which takes only what `ParseDependency` reads back from the text) |
 | [apkfile](../../internal/formats/apk/apkfile) | [info.go](../../internal/formats/apk/apkfile/info.go) | `Info`, the package info both generations share; the identity `Q1`/`Q2` (`Checksum`, `ParseChecksum`); name and architecture rules; the two refusals `Invalid` (`apk_package_invalid`) and `InvalidIndex` (`content_refused`, Q-APK-22) |
 | | [budget.go](../../internal/formats/apk/apkfile/budget.go) | `Budget`: what a decode may build, spent before it is built and charged to the caller (256 MiB, `apk_decoded_bytes`, Q-APK-82); the sizes a package, a dependency and a text cost |
 | | [members.go](../../internal/formats/apk/apkfile/members.go) | `Members`: one gzip member at a time over one byte reader, the compressed bytes of each hashed (SHA-1, SHA-256, SHA-512) |

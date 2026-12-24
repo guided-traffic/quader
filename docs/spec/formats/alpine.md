@@ -235,7 +235,7 @@ A v3 `.apk` (OpenWrt's, and what `apk mkpkg` writes) is an ADB file of the schem
 - **Read of the ADB block**: the package info (name, version, hashes, description, arch, license, origin, maintainer, url, repo-commit,
   build-time, installed-size, file-size, provider-priority, depends, provides, replaces, install-if, recommends, layer, tags), never the
   file list beyond its bounds. A `hashes` or a `repo-commit` of more than 64 bytes is refused, and so is a package whose info decodes to more
-  than 256 MiB (Q-APK-82).
+  than 256 MiB (Q-APK-82), or one with a dependency R-APK-005 refuses.
 - **The identity** is the SHA-256 of the ADB block. A signature block of a package is recorded (its key id), not checked: OpenWrt's are
   unsigned and apk checks the index's identity (R-APK-024).
 - Kept and the properties as R-APK-003, the format `v3`.
@@ -263,10 +263,14 @@ Built (2026-12-17, package APK-1): [version.go](../../../internal/formats/apk/ve
 - **No version is a prerelease** on the screens or for the cleanup: apk installs the highest version an index lists, a suffix before the
   release included (Q-APK-28). The sort key the version screens order by is the order's ([sortkey.go](../../../internal/formats/apk/version/sortkey.go), APK-2).
 - **An architecture** of a package is its `arch`; `noarch` stands in any architecture directory (R-APK-013).
+- **A dependency's name** holds no white space and none of `! < > = ~`, and its version does not begin with `~`: a v3 file stores name,
+  relation and version apart, and Quader keeps and signs the text of the three, which would read as another dependency or as none. A v3
+  package or index with such a dependency is refused.
 
 Acceptance criteria:
 
-- Unit (`internal/formats/apk/version`, milliseconds): the 200 pairs; `1.0_rc1 < 1.0 < 1.0_p1 < 1.0a`, `1.0-r0 < 1.0-r1`, `9f-r0 < 9g-r0`.
+- Unit (`internal/formats/apk/version`, milliseconds): the 200 pairs; `1.0_rc1 < 1.0 < 1.0_p1 < 1.0a`, `1.0-r0 < 1.0-r1`, `9f-r0 < 9g-r0`;
+  what is taken of a v3 file's dependency reads back from its text (`TestR_APK_005_ADependencyReadsBackAsItWasTaken`).
 
 ## Indexes and keys
 
@@ -2324,8 +2328,8 @@ an OpenWrt package.
 
 ### H-4029 · One entry outside the grammar refuses an upstream's whole index
 
-Component: the index readers (R-APK-007, R-APK-008, Q-APK-20). Subject: a remote whose upstream names a package whose name, version or
-architecture R-APK-005 refuses. Live with APK-4. The remote refuses the directory's index, and no package of the directory is served until
+Component: the index readers (R-APK-007, R-APK-008, Q-APK-20). Subject: a remote whose upstream names a package whose name, version,
+architecture or dependency R-APK-005 refuses. Live with APK-4. The remote refuses the directory's index, and no package of the directory is served until
 the entry is gone. What makes it real: a private upstream whose index another tool than apk wrote.
 
 ### H-4030 · An index signed by another key kind than RSA or ECDSA P-256 is not verified
