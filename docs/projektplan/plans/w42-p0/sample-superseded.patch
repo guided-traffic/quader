@@ -1,0 +1,29 @@
+diff --git a/src/microsoft-update-endpoints/ClientSync/ClientSync.cs b/src/microsoft-update-endpoints/ClientSync/ClientSync.cs
+index 299f958..6547349 100644
+--- a/src/microsoft-update-endpoints/ClientSync/ClientSync.cs
++++ b/src/microsoft-update-endpoints/ClientSync/ClientSync.cs
+@@ -109,7 +109,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+                 // Filter out leaf updates and only retain software ones that are not superseded
+                 var leafSoftwareUpdates = MetadataSource.
+                     OfType<SoftwareUpdate>()
+-                    .Where(u => u.IsSupersededBy == null || u.IsSupersededBy.Count == 0)
++                    .Where(u => u.IsSupersededBy == null || u.IsSupersededBy.Count == 0 || W42.KeepSuperseded(u))
+                     .GroupBy(u => u.Id.ID)
+                     .Select(k => k.Key)
+                     .ToHashSet();
+diff --git a/src/microsoft-update-endpoints/ClientSync/W42.cs b/src/microsoft-update-endpoints/ClientSync/W42.cs
+index 691bfa0..4d9bbe0 100644
+--- a/src/microsoft-update-endpoints/ClientSync/W42.cs
++++ b/src/microsoft-update-endpoints/ClientSync/W42.cs
+@@ -43,6 +43,11 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+             service.AddApprovedSoftwareUpdates(approved);
+         }
+ 
++        // An update the approval file names, or one bundled in it, stays offered although a newer one supersedes it.
++        static readonly HashSet<Guid> Named = File.Exists(Environment.GetEnvironmentVariable("W42_APPROVE_FILE") ?? "")
++            ? File.ReadAllLines(Environment.GetEnvironmentVariable("W42_APPROVE_FILE")).Select(l => l.Split((char)35)[0].Trim()).Where(l => l != "").Select(Guid.Parse).ToHashSet() : new HashSet<Guid>();
++        public static bool KeepSuperseded(SoftwareUpdate u) => Named.Contains(u.Id.ID) || (u.BundledWithUpdates?.OfType<MicrosoftUpdatePackageIdentity>().Any(b => Named.Contains(b.ID)) ?? false);
++
+         public static Deployment DeploymentFor(IPackage package)
+         {
+             var software = package as SoftwareUpdate;

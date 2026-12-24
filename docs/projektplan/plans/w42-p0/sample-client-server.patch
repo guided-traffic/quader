@@ -1,0 +1,576 @@
+diff --git a/src/microsoft-update-endpoints/ClientSync/ClientSync.cs b/src/microsoft-update-endpoints/ClientSync/ClientSync.cs
+index 44d02b3..299f958 100644
+--- a/src/microsoft-update-endpoints/ClientSync/ClientSync.cs
++++ b/src/microsoft-update-endpoints/ClientSync/ClientSync.cs
+@@ -114,6 +114,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+                     .Select(k => k.Key)
+                     .ToHashSet();
+                 SoftwareLeafUpdateGuids = LeafUpdatesGuids.Where(g => leafSoftwareUpdates.Contains(g)).ToList();
++                LeafIds = LeafUpdatesGuids.ToHashSet();
+ 
+                 // Get the mapping of update index to identity that is used in the metadata source.
+                 MetadataSourceIndex = new Dictionary<int, MicrosoftUpdatePackageIdentity>();
+@@ -198,6 +199,20 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+             throw new NotImplementedException();
+         }
+ 
++        private HashSet<Guid> LeafIds = new();
++
++        private Dictionary<string, UpdateFile> FilesByDigest;
++
++        private string FileUrlForDigest(byte[] digest)
++        {
++            FilesByDigest ??= MetadataSource.OfType<MicrosoftUpdatePackage>().Where(p => p.Files != null)
++                .SelectMany(p => p.Files.OfType<UpdateFile>()).GroupBy(f => f.Digest.DigestBase64).ToDictionary(g => g.Key, g => g.First());
++            return FilesByDigest.TryGetValue(Convert.ToBase64String(digest), out var file) ? FileUrl(file) : null;
++        }
++
++        private string FileUrl(UpdateFile file) =>
++            string.IsNullOrEmpty(ContentRoot) ? file.Urls[0].MuUrl : $"{ContentRoot}/{file.Digest.HexString.ToLower()}";
++
+         string GetCoreFragment(MicrosoftUpdatePackageIdentity updateIdentity)
+         {
+             using var xmlStream = MetadataSource.GetMetadata(updateIdentity);
+@@ -231,7 +246,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+         /// <returns>Extended update information response.</returns>
+         public Task<ExtendedUpdateInfo> GetExtendedUpdateInfoAsync(Cookie cookie, int[] revisionIDs, XmlUpdateFragmentType[] infoTypes, string[] locales, string deviceAttributes)
+         {
+-            MetadataSourceLock.EnterReadLock();
++            
+ 
+             if (MetadataSource == null)
+             {
+@@ -304,7 +319,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+                 response.FileLocations = fileList.ToArray();
+             }
+ 
+-            MetadataSourceLock.ExitReadLock();
++            
+ 
+             return Task.FromResult(response);
+         }
+@@ -317,7 +332,15 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+         /// <returns>Not implemented</returns>
+         public Task<GetFileLocationsResults> GetFileLocationsAsync(Cookie cookie, byte[][] fileDigests)
+         {
+-            throw new NotImplementedException();
++            if (W42.SampleOnly) throw new NotImplementedException();
++            var locations = (fileDigests ?? Array.Empty<byte[]>())
++                .Select(d => new FileLocation() { FileDigest = d, Url = FileUrlForDigest(d) })
++                .Where(l => l.Url != null).ToArray();
++            return Task.FromResult(new GetFileLocationsResults()
++            {
++                FileLocations = locations,
++                NewCookie = new Cookie() { Expiration = DateTime.Now.AddDays(5), EncryptedData = new byte[12] }
++            });
+         }
+ 
+         /// <summary>
+@@ -339,7 +362,12 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+         /// <returns>Not implemented</returns>
+         public Task<RefreshCacheResult[]> RefreshCacheAsync(Cookie cookie, UpdateIdentity[] globalIDs, string deviceAttributes)
+         {
+-            throw new NotImplementedException();
++            if (W42.SampleOnly) throw new NotImplementedException();
++            // The revision IDs this server gives the updates the client has cached; what it does not know is left out
++            return Task.FromResult((globalIDs ?? Array.Empty<UpdateIdentity>())
++                .Where(g => IdToFullIdentityMap.TryGetValue(g.UpdateID, out var full) && full.Revision == g.RevisionNumber)
++                .Select(g => new RefreshCacheResult() { RevisionID = IdToRevisionMap[g.UpdateID], GlobalID = g, IsLeaf = LeafIds.Contains(g.UpdateID), Deployment = W42.DeploymentFor(MetadataSource.GetPackage(IdToFullIdentityMap[g.UpdateID])) })
++                .ToArray());
+         }
+ 
+         /// <summary>
+@@ -350,7 +378,8 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+         /// <returns>Not implemented</returns>
+         public Task RegisterComputerAsync(Cookie cookie, ComputerInfo computerInfo)
+         {
+-            throw new NotImplementedException();
++            if (W42.SampleOnly) throw new NotImplementedException();
++            return Task.CompletedTask;
+         }
+ 
+         /// <summary>
+diff --git a/src/microsoft-update-endpoints/ClientSync/ClientSync_Drivers.cs b/src/microsoft-update-endpoints/ClientSync/ClientSync_Drivers.cs
+index 6c16a18..9985c4c 100644
+--- a/src/microsoft-update-endpoints/ClientSync/ClientSync_Drivers.cs
++++ b/src/microsoft-update-endpoints/ClientSync/ClientSync_Drivers.cs
+@@ -35,18 +35,18 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+                 Truncated = false
+             };
+ 
+-            List<Guid> computerHardwareIds = parameters.ComputerSpec.HardwareIDs != null ? parameters.ComputerSpec.HardwareIDs.ToList() : new List<Guid>();
++            List<Guid> computerHardwareIds = parameters.ComputerSpec?.HardwareIDs != null ? parameters.ComputerSpec.HardwareIDs.ToList() : new List<Guid>();
+ 
+             List<UpdateInfo> driverUpdates = new();
+ 
+             List<DriverUpdate> unapprovedDriversMatched = new();
+ 
+             // Go through all client reported devices
+-            foreach (var device in parameters.SystemSpec)
++            foreach (var device in parameters.SystemSpec ?? Array.Empty<Device>())
+             {
+                 // Combine the list hardware ids and compatible hwids; we will
+                 // match them in this order, from specific to less specific
+-                var hardwareIdsToMatch = new List<string>(device.HardwareIDs);
++                var hardwareIdsToMatch = new List<string>(device.HardwareIDs ?? Array.Empty<string>());
+                 if (device.CompatibleIDs != null)
+                 {
+                     hardwareIdsToMatch.AddRange(device.CompatibleIDs);
+diff --git a/src/microsoft-update-endpoints/ClientSync/ClientSync_Software.cs b/src/microsoft-update-endpoints/ClientSync/ClientSync_Software.cs
+index 611da75..64cd344 100644
+--- a/src/microsoft-update-endpoints/ClientSync/ClientSync_Software.cs
++++ b/src/microsoft-update-endpoints/ClientSync/ClientSync_Software.cs
+@@ -21,7 +21,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+         /// <returns></returns>
+         private Task<SyncInfo> DoSoftwareUpdateSync(SyncUpdateParameters parameters)
+         {
+-            MetadataSourceLock.EnterReadLock();
++            
+ 
+             if (MetadataSource == null)
+             {
+@@ -61,7 +61,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+                 }
+             }
+ 
+-            MetadataSourceLock.ExitReadLock();
++            
+ 
+             return Task.FromResult(response);
+         }
+@@ -81,6 +81,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+                 .Where(guid => IdToFullIdentityMap.ContainsKey(guid))   
+                 .Select(guid => IdToFullIdentityMap[guid])              // Map the GUID to a fully qualified identity
+                 .Select(id => MetadataSource.GetPackage(id) as MicrosoftUpdatePackage)       // Get the update by identity
++                .Where(u => AreAllSoftwareUpdatesApproved || u is not SoftwareUpdate || ApprovedSoftwareUpdates.Contains(u.Id))
+                 .Take(MaxUpdatesInResponse + 1)                         // Only take the maximum number of updates allowed + 1 (to see if we truncated)
+                 .ToList();
+ 
+@@ -119,7 +120,8 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+                     // Non leaf updates can be either a category or regular update
+                     .Select(id => MetadataSource.GetPackage(id) as MicrosoftUpdatePackage)
+                     .Where(u => u.IsApplicable(installedNonLeaf))    // Eliminate not applicable updates
+-                    .Take(MaxUpdatesInResponse + 1)             // Only take the maximum number of updates allowed + 1 (to see if we truncated)
++                    .Where(u => AreAllSoftwareUpdatesApproved || u is not SoftwareUpdate || ApprovedSoftwareUpdates.Contains(u.Id))
++                .Take(MaxUpdatesInResponse + 1)             // Only take the maximum number of updates allowed + 1 (to see if we truncated)
+                     .ToList();
+ 
+             // Remove all software updates that have not been approved
+@@ -156,6 +158,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+                 .Select(guid => IdToFullIdentityMap[guid])              // Map the GUID to a fully qualified identity
+                 .Select(id => MetadataSource.GetPackage(id) as SoftwareUpdate)          // Select the software update by identity
+                 .Where(u => u.IsApplicable(installedNonLeaf) && (u.BundledWithUpdates != null && u.BundledWithUpdates.Count > 0))// Remove not applicable and not bundles
++                .Where(u => AreAllSoftwareUpdatesApproved || u is not SoftwareUpdate || ApprovedSoftwareUpdates.Contains(u.Id))
+                 .Take(MaxUpdatesInResponse + 1)
+                 .ToList();
+ 
+@@ -192,6 +195,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+                 .Select(guid => IdToFullIdentityMap[guid])              // Map the GUID to a fully qualified identity
+                 .Select(id => MetadataSource.GetPackage(id) as SoftwareUpdate)          // Select the software update by identity
+                 .Where(u => u.IsApplicable(installedNonLeaf) && (u.BundledWithUpdates == null || u.BundledWithUpdates.Count == 0)) // Remove not applicable and bundles
++                .Where(u => AreAllSoftwareUpdatesApproved || u is not SoftwareUpdate || ApprovedSoftwareUpdates.Contains(u.Id))
+                 .Take(MaxUpdatesInResponse + 1)
+                 .ToList();
+ 
+diff --git a/src/microsoft-update-endpoints/ClientSync/ReportingService.cs b/src/microsoft-update-endpoints/ClientSync/ReportingService.cs
+index c4003bb..0cce8be 100644
+--- a/src/microsoft-update-endpoints/ClientSync/ReportingService.cs
++++ b/src/microsoft-update-endpoints/ClientSync/ReportingService.cs
+@@ -55,7 +55,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+         /// <returns></returns>
+         public Task<bool> ReportEventBatch2Async(string computerId, DateTime clientTime, ReportingEvent[] eventBatch)
+         {
+-            throw new NotImplementedException();
++            return Task.FromResult(true);
+         }
+ 
+         /// <summary>
+@@ -67,7 +67,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+         /// <returns></returns>
+         public Task<bool> ReportEventBatchAsync(Cookie cookie, DateTime clientTime, ReportingEvent[] eventBatch)
+         {
+-            throw new NotImplementedException();
++            return Task.FromResult(true);
+         }
+ 
+         /// <summary>
+diff --git a/src/microsoft-update-endpoints/ClientSync/UpdateServerStartup.cs b/src/microsoft-update-endpoints/ClientSync/UpdateServerStartup.cs
+index 163fdbf..b4178c8 100644
+--- a/src/microsoft-update-endpoints/ClientSync/UpdateServerStartup.cs
++++ b/src/microsoft-update-endpoints/ClientSync/UpdateServerStartup.cs
+@@ -83,6 +83,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+             clientSyncService.SetContentURLBase(ContentSource == null ? null : ContentRoot);
+             clientSyncService.SetServiceConfiguration(UpdateServiceConfiguration);
+             clientSyncService.SetPackageStore(MetadataSource);
++            W42.Approve(clientSyncService, MetadataSource);
+ 
+             services.TryAddSingleton<ClientSyncWebService>(clientSyncService);
+             services.TryAddSingleton<SimpleAuthenticationWebService>();
+@@ -110,6 +111,8 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+                 app.UseDeveloperExceptionPage();
+             }
+ 
++            W42.UseRequestLog(app);
++
+             if (ContentSource != null)
+             {
+                 app.UseRouting();
+@@ -132,6 +135,15 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
+                 "/SimpleAuthWebService/SimpleAuth.asmx",
+                 new SoapEncoderOptions() { WriteEncoding = new UTF8Encoding(false) },
+                 SoapSerializer.XmlSerializer);
++
++            // The sample registers the reporting service but maps no address for it
++            if (!W42.SampleOnly)
++            {
++                app.UseSoapEndpoint<ReportingWebService>(
++                    "/ReportingWebService/ReportingWebService.asmx",
++                    new SoapEncoderOptions() { WriteEncoding = new UTF8Encoding(false) },
++                    SoapSerializer.XmlSerializer);
++            }
+         }
+     }
+ }
+diff --git a/src/microsoft-update-endpoints/ClientSync/W42.cs b/src/microsoft-update-endpoints/ClientSync/W42.cs
+new file mode 100644
+index 0000000..691bfa0
+--- /dev/null
++++ b/src/microsoft-update-endpoints/ClientSync/W42.cs
+@@ -0,0 +1,124 @@
++// Test code of W-42 P0, not part of Microsoft's sample.
++using System;
++using System.Collections.Generic;
++using System.Diagnostics;
++using System.IO;
++using System.Linq;
++using System.Text;
++using System.Threading;
++using System.Xml.Linq;
++using Microsoft.AspNetCore.Builder;
++using Microsoft.AspNetCore.Http;
++using Microsoft.PackageGraph.MicrosoftUpdate.Metadata;
++using Microsoft.PackageGraph.ObjectModel;
++using Microsoft.PackageGraph.Storage;
++using Microsoft.UpdateServices.WebServices.ClientSync;
++
++namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.ClientSync
++{
++    static class W42
++    {
++        // W42_SAMPLE_ONLY=1: the operations Microsoft's sample does not implement stay unimplemented
++        public static readonly bool SampleOnly = Environment.GetEnvironmentVariable("W42_SAMPLE_ONLY") == "1";
++        static readonly string LogDir = Environment.GetEnvironmentVariable("W42_LOG_DIR");
++        static int Sequence;
++        static readonly object LogLock = new();
++
++        // W42_APPROVE_FILE: one update ID per line. Those updates and all they bundle are offered, no other software update is.
++        public static void Approve(ClientSyncWebService service, IMetadataStore store)
++        {
++            var file = Environment.GetEnvironmentVariable("W42_APPROVE_FILE");
++            if (string.IsNullOrEmpty(file)) return;
++            var wanted = File.ReadAllLines(file).Select(l => l.Split('#')[0].Trim()).Where(l => l != "").Select(Guid.Parse).ToHashSet();
++            var approved = new HashSet<MicrosoftUpdatePackageIdentity>();
++            var queue = new Queue<SoftwareUpdate>(store.OfType<SoftwareUpdate>().Where(u => wanted.Contains(u.Id.ID)));
++            while (queue.Count > 0)
++            {
++                var update = queue.Dequeue();
++                if (!approved.Add(update.Id)) continue;
++                Console.WriteLine($"W42 approved {update.Id} {update.Title}");
++                foreach (var child in update.BundledUpdates ?? Enumerable.Empty<MicrosoftUpdatePackageIdentity>())
++                    if (store.GetPackage(child) is SoftwareUpdate bundled) queue.Enqueue(bundled);
++            }
++            service.AddApprovedSoftwareUpdates(approved);
++        }
++
++        public static Deployment DeploymentFor(IPackage package)
++        {
++            var software = package as SoftwareUpdate;
++            var bundle = software?.BundledUpdates?.Count > 0;
++            var bundled = software?.BundledWithUpdates?.Count > 0;
++            return new Deployment()
++            {
++                Action = software == null ? DeploymentAction.Evaluate : (bundle || !bundled) ? DeploymentAction.Install : DeploymentAction.Bundle,
++                ID = software == null ? 15000 : bundle ? 20000 : bundled ? 20001 : 20002,
++                AutoDownload = "0", AutoSelect = "0", SupersedenceBehavior = "0", IsAssigned = true, LastChangeTime = "2019-08-06"
++            };
++        }
++
++        static async System.Threading.Tasks.Task AnswerFileLocations(HttpContext context, Stream request)
++        {
++            var service = (ClientSyncWebService)context.RequestServices.GetService(typeof(ClientSyncWebService));
++            System.Xml.Linq.XNamespace ns = "http://www.microsoft.com/SoftwareDistribution/Server/ClientWebService";
++            var digests = System.Xml.Linq.XDocument.Load(request).Descendants(ns + "fileDigests").Elements().Select(e => Convert.FromBase64String(e.Value)).ToArray();
++            var found = await service.GetFileLocationsAsync(null, digests);
++            System.Xml.Linq.XNamespace env = "http://schemas.xmlsoap.org/soap/envelope/";
++            var answer = new System.Xml.Linq.XElement(env + "Envelope", new System.Xml.Linq.XElement(env + "Body",
++                new System.Xml.Linq.XElement(ns + "GetFileLocationsResponse", new System.Xml.Linq.XElement(ns + "GetFileLocationsResult",
++                    new System.Xml.Linq.XElement(ns + "FileLocations", found.FileLocations.Select(l => new System.Xml.Linq.XElement(ns + "FileLocation",
++                        new System.Xml.Linq.XElement(ns + "FileDigest", Convert.ToBase64String(l.FileDigest)), new System.Xml.Linq.XElement(ns + "Url", l.Url)))),
++                    new System.Xml.Linq.XElement(ns + "NewCookie", new System.Xml.Linq.XElement(ns + "Expiration", found.NewCookie.Expiration.ToUniversalTime()),
++                        new System.Xml.Linq.XElement(ns + "EncryptedData", Convert.ToBase64String(found.NewCookie.EncryptedData)))))));
++            context.Response.ContentType = "text/xml; charset=utf-8";
++            await context.Response.WriteAsync(answer.ToString(System.Xml.Linq.SaveOptions.DisableFormatting));
++        }
++
++        // One line per request in requests.log; the body of every SOAP request and answer as a file
++        public static void UseRequestLog(IApplicationBuilder app)
++        {
++            if (string.IsNullOrEmpty(LogDir)) return;
++            Directory.CreateDirectory(Path.Combine(LogDir, "soap"));
++            app.Use(async (context, next) =>
++            {
++                var number = Interlocked.Increment(ref Sequence);
++                var clock = Stopwatch.StartNew();
++                var started = DateTime.Now;
++                var action = context.Request.Headers["SOAPAction"].ToString().Trim('"');
++                var operation = action == "" ? "-" : action.Split('/').Last();
++                var name = Path.Combine(LogDir, "soap", $"{started:yyyyMMdd-HHmmss}-{number:D5}-{context.Connection.RemoteIpAddress}-{operation}");
++                var error = "";
++                if (action != "")
++                {
++                    var request = new MemoryStream();
++                    await context.Request.Body.CopyToAsync(request);
++                    File.WriteAllBytes(name + ".req.xml", request.ToArray());
++                    request.Position = 0;
++                    context.Request.Body = request;
++                    var original = context.Response.Body;
++                    var answer = new MemoryStream();
++                    context.Response.Body = answer;
++                    try
++                    {
++                        // SoapCore 1.1.0.31 cannot read this operation's list of digests, so it is answered here
++                        if (operation == "GetFileLocations" && !SampleOnly) await AnswerFileLocations(context, request);
++                        else await next();
++                    }
++                    catch (Exception e) { error = e.GetType().Name + ": " + e.Message; context.Response.StatusCode = 500; }
++                    context.Response.Body = original;
++                    File.WriteAllBytes(name + ".resp.xml", answer.ToArray());
++                    answer.Position = 0;
++                    await answer.CopyToAsync(original);
++                }
++                else
++                {
++                    try { await next(); } catch (Exception e) { error = e.GetType().Name + ": " + e.Message; if (!context.Response.HasStarted) context.Response.StatusCode = 500; }
++                }
++                var line = string.Join("\t", started.ToString("yyyy-MM-dd HH:mm:ss.fff"), number, context.Connection.RemoteIpAddress, context.Request.Scheme,
++                    context.Request.Headers["X-Forwarded-Proto"].ToString() is { Length: > 0 } p ? "front:" + p : "-",
++                    context.Request.Method, context.Request.Path + context.Request.QueryString, operation, context.Response.StatusCode,
++                    "range=" + context.Request.Headers["Range"], "ms=" + clock.ElapsedMilliseconds, "ua=" + context.Request.Headers["User-Agent"], error);
++                lock (LogLock) File.AppendAllText(Path.Combine(LogDir, "requests.log"), line + "\n");
++            });
++        }
++    }
++}
+diff --git a/src/microsoft-update-endpoints/Content/MicrosoftUpdateContentController.cs b/src/microsoft-update-endpoints/Content/MicrosoftUpdateContentController.cs
+index 8a4232c..724584a 100644
+--- a/src/microsoft-update-endpoints/Content/MicrosoftUpdateContentController.cs
++++ b/src/microsoft-update-endpoints/Content/MicrosoftUpdateContentController.cs
+@@ -63,7 +63,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.Content
+         /// </summary>
+         /// <param name="contentHash">The hash of the content being requested</param>
+         /// <returns>Standard HTTP action result</returns>
+-        [HttpGet]
++        [HttpGet, HttpHead]
+         public IActionResult GetMicrosoftUpdateContent(string contentHash)
+         {
+             if (ContentStore == null)
+@@ -109,7 +109,7 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Endpoints.Content
+         /// of the update content before proceeding with the download
+         /// </summary>
+         /// <param name="contentHash"></param>
+-        [HttpHead]
++        [NonAction]
+         public void GetMicrosoftUpdateContentHead(string contentHash)
+         {
+             if (ContentStore == null)
+diff --git a/src/microsoft-update-endpoints/microsoft-update-endpoints.csproj b/src/microsoft-update-endpoints/microsoft-update-endpoints.csproj
+index 6347130..e6f0a90 100644
+--- a/src/microsoft-update-endpoints/microsoft-update-endpoints.csproj
++++ b/src/microsoft-update-endpoints/microsoft-update-endpoints.csproj
+@@ -1,7 +1,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net6.0</TargetFramework>
++    <TargetFramework>net8.0</TargetFramework>
+     <RootNamespace>Microsoft.PackageGraph.MicrosoftUpdate.Endpoints</RootNamespace>
+     <AssemblyName>package-graph-endpoints-microsoft-update</AssemblyName>
+     <PackageId>Microsoft.PackageGraph.MicrosoftUpdate.Endpoints</PackageId>
+diff --git a/src/microsoft-update-partition/CabinetUtility.cs b/src/microsoft-update-partition/CabinetUtility.cs
+index 2f19a11..88fbb29 100644
+--- a/src/microsoft-update-partition/CabinetUtility.cs
++++ b/src/microsoft-update-partition/CabinetUtility.cs
+@@ -92,14 +92,17 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Compression
+             // We use temporary files to write the in-memory cabinet,
+             // Then run cabextract on it with --pipe output
+             var cabTempFile = Path.GetTempFileName();
+-
++            var xmlTempFile = Path.GetTempFileName();
++            
+             var inMemoryStream = new MemoryStream();
+             try
+             {
+                 File.WriteAllBytes(cabTempFile, compressedData);
+ 
+-                var startInfo = new ProcessStartInfo("cabextract", $"--pipe \"{cabTempFile}\"")
++                var startInfo = new ProcessStartInfo
+                 {
++                    FileName = "cabextract",
++                    Arguments = $"--pipe \"{cabTempFile}\"",
+                     UseShellExecute = false,
+                     // The decompressed text is Unicode
+                     StandardOutputEncoding = Encoding.Unicode,
+@@ -108,12 +111,20 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Compression
+                 var expandProcess = Process.Start(startInfo);
+ 
+                 // Read the decompressed data from the pipe
+-                var text = expandProcess.StandardOutput.ReadToEnd();
+-                expandProcess.WaitForExit();
++                if (expandProcess != null)
++                {
++                    using (StreamWriter writer = new StreamWriter(xmlTempFile))
++                    {
++                        expandProcess.StandardOutput.BaseStream.CopyTo(writer.BaseStream);
++                    }
++
++                    expandProcess.WaitForExit();
++                }
+ 
+                 // Recompress the XML with GZIP as UTF8
++                using var decompressor = File.OpenRead(xmlTempFile);
+                 using var recompressor = new GZipStream(inMemoryStream, CompressionLevel.Fastest, true);
+-                recompressor.Write(Encoding.UTF8.GetBytes(text));
++                decompressor.CopyTo(recompressor);
+ 
+             }
+             catch (Exception)
+@@ -126,6 +137,11 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Compression
+                 File.Delete(cabTempFile);
+             }
+ 
++            if (File.Exists(xmlTempFile))
++            {
++                File.Delete(xmlTempFile);
++            }
++
+             if (inMemoryStream != null)
+             {
+                 return inMemoryStream.ToArray();
+diff --git a/src/microsoft-update-partition/microsoft-update-partition.csproj b/src/microsoft-update-partition/microsoft-update-partition.csproj
+index 9340d57..7eef8b5 100644
+--- a/src/microsoft-update-partition/microsoft-update-partition.csproj
++++ b/src/microsoft-update-partition/microsoft-update-partition.csproj
+@@ -1,7 +1,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net6.0</TargetFramework>
++    <TargetFramework>net8.0</TargetFramework>
+     <RootNamespace>Microsoft.PackageGraph.MicrosoftUpdate</RootNamespace>
+     <PackageId>Microsoft.PackageGraph.MicrosoftUpdate</PackageId>
+     <Authors>Cristian Petruta</Authors>
+diff --git a/src/microsoft-update-upstream-package-source/Client/ClientAuthenticator.cs b/src/microsoft-update-upstream-package-source/Client/ClientAuthenticator.cs
+index 5be889e..6f58cc1 100644
+--- a/src/microsoft-update-upstream-package-source/Client/ClientAuthenticator.cs
++++ b/src/microsoft-update-upstream-package-source/Client/ClientAuthenticator.cs
+@@ -159,7 +159,12 @@ namespace Microsoft.PackageGraph.MicrosoftUpdate.Source
+         {
+             GetAuthConfigResponse authConfigResponse;
+ 
+-            var httpBinding = new System.ServiceModel.BasicHttpBinding();
++            var httpBinding = new System.ServiceModel.BasicHttpBinding()
++            {
++                ReceiveTimeout = new TimeSpan(0, 3, 0),
++                SendTimeout = new TimeSpan(0, 3, 0),
++                OpenTimeout = new TimeSpan(0, 3, 0)
++            };
+             var upstreamEndpoint = new System.ServiceModel.EndpointAddress(UpstreamEndpoint.ServerSyncURI);
+             if (upstreamEndpoint.Uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
+             {
+diff --git a/src/microsoft-update-upstream-package-source/microsoft-update-upstream-source.csproj b/src/microsoft-update-upstream-package-source/microsoft-update-upstream-source.csproj
+index 83eaefe..a8a3a2c 100644
+--- a/src/microsoft-update-upstream-package-source/microsoft-update-upstream-source.csproj
++++ b/src/microsoft-update-upstream-package-source/microsoft-update-upstream-source.csproj
+@@ -1,7 +1,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net6.0</TargetFramework>
++    <TargetFramework>net8.0</TargetFramework>
+     <RootNamespace>Microsoft.PackageGraph.MicrosoftUpdate.Source</RootNamespace>
+     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+     <AssemblyName>package-graph-microsoftupdate-source</AssemblyName>
+diff --git a/src/microsoft-update-webservices/microsoft-update-webservices.csproj b/src/microsoft-update-webservices/microsoft-update-webservices.csproj
+index a18c040..c856570 100644
+--- a/src/microsoft-update-webservices/microsoft-update-webservices.csproj
++++ b/src/microsoft-update-webservices/microsoft-update-webservices.csproj
+@@ -1,7 +1,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+ 
+   <PropertyGroup>
+-    <TargetFramework>net6.0</TargetFramework>
++    <TargetFramework>net8.0</TargetFramework>
+     <AssemblyName>microsoft-update-webservices</AssemblyName>
+     <RootNamespace>Microsoft.UpdateServices.WebServices</RootNamespace>
+     <PackageId>Microsoft.PackageGraph.MicrosoftUpdate.WebServices</PackageId>
+diff --git a/src/samples/samples.csproj b/src/samples/samples.csproj
+index 17b6dad..093c369 100644
+--- a/src/samples/samples.csproj
++++ b/src/samples/samples.csproj
+@@ -2,7 +2,7 @@
+ 
+   <PropertyGroup>
+     <OutputType>Exe</OutputType>
+-    <TargetFramework>net6.0</TargetFramework>
++    <TargetFramework>net8.0</TargetFramework>
+     <ImplicitUsings>enable</ImplicitUsings>
+     <Nullable>enable</Nullable>
+     <BaseOutputPath>..\..\out\samples</BaseOutputPath>
+diff --git a/src/tools/upsync/ContentSync.cs b/src/tools/upsync/ContentSync.cs
+index 0eabad4..dba8091 100644
+--- a/src/tools/upsync/ContentSync.cs
++++ b/src/tools/upsync/ContentSync.cs
+@@ -48,7 +48,7 @@ namespace Microsoft.PackageGraph.Utilitites.Upsync
+             filesToDownload = filesToDownload.Distinct().ToList();
+ 
+             Console.WriteLine($"Sync {filesToDownload.Count} files, {filesToDownload.Sum(f => (long)f.Size)} bytes. Continue? (y/n)");
+-            if (Console.ReadKey().Key != ConsoleKey.Y)
++            if (Environment.GetEnvironmentVariable("W42_YES") != "1" && Console.ReadKey().Key != ConsoleKey.Y)
+             {
+                 return;
+             }
+diff --git a/src/tools/upsync/UpdateServer.cs b/src/tools/upsync/UpdateServer.cs
+index 1d7d3d8..0a5712b 100644
+--- a/src/tools/upsync/UpdateServer.cs
++++ b/src/tools/upsync/UpdateServer.cs
+@@ -21,7 +21,7 @@ namespace Microsoft.PackageGraph.Utilitites.Upsync
+         public static void Run(RunUpdateServerOptions options)
+         {
+             // Load the default configuration for the MUv6 server
+-            var serviceConfigurationJson = File.ReadAllText("./update-server-config.json");
++            var serviceConfigurationJson = File.ReadAllText(string.IsNullOrEmpty(options.ServiceConfigurationPath) ? "./update-server-config.json" : options.ServiceConfigurationPath);
+             var metadataPath = options.Path;
+             var contentPath = options.ContentSourcePath;
+             var bindEndpoint = options.Endpoint;
+@@ -56,7 +56,7 @@ namespace Microsoft.PackageGraph.Utilitites.Upsync
+                         // The URL where update content will be served from.
+                         // This path match with the path used in ASP.NETCore to serve content
+                         // In this case, we use the sample MicrosoftUpdateContentController, which serves content from /microsoftupdate/content
+-                        { "content-http-root", $"http://{bindEndpoint}:{bindPort}/microsoftupdate/content" },
++                        { "content-http-root", System.Environment.GetEnvironmentVariable("W42_CONTENT_ROOT") ?? $"http://{bindEndpoint}:{bindPort}/microsoftupdate/content" },
+                     };
+ 
+                     config.AddInMemoryCollection(configDictionary);
+diff --git a/src/tools/upsync/upsync.csproj b/src/tools/upsync/upsync.csproj
+index ffd5387..620dbf3 100644
+--- a/src/tools/upsync/upsync.csproj
++++ b/src/tools/upsync/upsync.csproj
+@@ -2,7 +2,7 @@
+ 
+   <PropertyGroup>
+     <OutputType>Exe</OutputType>
+-    <TargetFramework>net6.0</TargetFramework>
++    <TargetFramework>net8.0</TargetFramework>
+     <RootNamespace>Microsoft.PackageGraph.Utilitites.Upsync</RootNamespace>
+     <AssemblyName>upsync</AssemblyName>
+     <Company>upsync</Company>
