@@ -720,6 +720,9 @@ R-AUTHZ-016 and the note that round 1 of module 10 listed the trash routes' deci
 
 - **Severity / CWE:** Info / CWE-798
 - **Status:** Confirmed (file read; the value is not repeated here)
+- **Fixed:** 2026-12-25, closed by documentation, by the change "the UI development profile's page says which of its credentials
+  are fixed, and that it is not for a shared host". The page [web-ui.md](../../developer/web-ui.md) and the head of the
+  profile's `compose.yaml` say that the services listen on `127.0.0.1` and hold seed data. Nothing in the profile changed.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:** `deploy/ui-dev/compose.yaml:22` (kind of secret: PostgreSQL password, a fixed literal)
 - **Description:** The development profile for the UI starts a PostgreSQL with a password written in the

@@ -111,6 +111,9 @@ characters.
 - **Status:** Confirmed for a local repository (declaration, handler and store read whole: no ownership
   check anywhere on the path). Suspicion for the path through a virtual repository: whether
   `ansible.SignatureTarget` (`Host.Authorize`) includes the ownership rule was not verified.
+- **Fixed:** 2026-12-25, by the change "adding or removing the signature of an Ansible collection version needs the collection's
+  ownership, as publishing the version does" (package SRL-ANSSIG-1; R-SIG-031, R-AUTHZ-018, Q-SIG-610). Both ask the ownership
+  rule in the transaction of the change, directly and through a virtual repository.
 - **Module:** Management API handlers, files a to m
 - **Location:** `internal/api/v1/ansible_signatures.go:30` (`AddAnsibleVersionSignature`), `:63`
   (`signatureTarget`, the local branch returns without an ownership check), `:112`

@@ -412,6 +412,10 @@ from the other module; take over the `quotaProject` -> `svc.Get` trace of the qu
 
 - **Severity / CWE:** Low / CWE-276
 - **Status:** Confirmed (static trace of both create paths; no run)
+- **Fixed:** 2026-12-25, by the change "while anonymous access is off, a new project or repository is never created public, even
+  when the default visibility is still public" (package SRL-VISDEFAULT-1; R-AUTHZ-033, R-AUTHZ-037, R-API-076, Q-AUTHZ-540). A
+  create that names no level takes at most `internal` while `public` is unavailable, and the dialogs preselect that level.
+  Existing levels and the stored default stay. Unit tests hold it.
 - **Module:** Authorization core
 - **Location:** `internal/project/visibility.go:32-51` (`chosenLevel`, the return at `:37-39` before the check at
   `:44`), `internal/project/crud.go:106` (`CreateIn`), `internal/repository/visibility.go:50-104` (`decide`,
@@ -510,6 +514,9 @@ from the other module; take over the `quotaProject` -> `svc.Get` trace of the qu
 - **Severity / CWE:** Low / CWE-178
 - **Status:** Confirmed (static trace of the fold of names and of patterns to the four places that compile a
   name pattern; no run)
+- **Fixed:** 2026-12-25, by the change "an Ansible name pattern written with capital letters now matches the collections it
+  names" (package SRL-PATTERNFOLD-1; R-ANS-002, R-AUTHZ-005, R-ARCH-010, Q-ANS-250). A pattern is folded with the format's name
+  rule, as the names are. Check 10 of the format kit holds every format to it.
 - **Module:** Authorization core
 - **Location:** `internal/formats/ansible/names.go:18-23` (`names.Normalize`: a string with a pattern character
   is returned as written), `:26-36` (`normalizeName` lowers a name); used by
@@ -632,6 +639,10 @@ from the other module; take over the `quotaProject` -> `svc.Get` trace of the qu
 - **Severity / CWE:** Info / CWE-636
 - **Status:** Suspicion (the code is as described; no path that reaches either state was found, and the
   constructors named below were read; a path through a module not read here is not excluded)
+- **Fixed:** 2026-12-25, by the change "a CI token without its record, a repository whose stored settings cannot be read and a
+  name in an unusual spelling are refused instead of let through" (package SRI-AUTHZ-1; R-AUTHZ-030, Q-AUTHZ-541). A CI subject
+  without the record of its grants is not internal, and a repository whose stored document cannot be read is disabled and hidden
+  in the index. Unit tests hold it. Nothing was found that produces either state.
 - **Module:** Authorization core
 - **Location:** `internal/authz/visibility.go:73-81` (`Internal`), `internal/authz/index.go:298-322`
   (`parseRepoConfig`), `:508-511` (the `!ok` branch), `internal/authz/populate.go:27-35` (`populateAction`)
@@ -672,6 +683,9 @@ from the other module; take over the `quotaProject` -> `svc.Get` trace of the qu
 - **Status:** Suspicion (verified: `routeOf` folds the name for pin rules and claims and passes the request
   with the unfolded name to `admits`; not verified: a caller that passes a name which `NormalizeName` would
   change. The descriptors of the formats set it, in modules not read here)
+- **Fixed:** 2026-12-25, by the same change as SR-266 (package SRI-AUTHZ-1; R-REPO-005, Q-REPO-811). The route of a virtual
+  repository matches the include and exclude patterns on the folded name too. A unit test holds it. No caller was found that
+  passes another spelling.
 - **Module:** Authorization core
 - **Location:** `internal/repository/routing.go:211-222`, `:245` (`routeOf`), `:390-395` (`admits`),
   `internal/repository/store.go:87-89` (the patterns are stored folded)

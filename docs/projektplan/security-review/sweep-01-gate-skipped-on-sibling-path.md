@@ -269,6 +269,11 @@ exposure matrix beyond the remote handlers, stands under Not covered.
 - **Status:** Confirmed by reading for the three places (no withheld-set question on the road); Suspicion for the
   reach: who may call the explanation was not traced to the end, and for a member whose own format is generic the
   package name is empty, so the withheld set may be empty there by construction.
+- **Partly fixed:** 2026-12-25, the checksum half, by the change "a checksum file no longer tells the digest of a file that a
+  remote repository's rules refuse" (package SRI-CHECKSUM-1; R-CUR-003, R-GENERIC-025, R-GENERIC-030, R-MVN-012, R-MVN-016,
+  Q-CUR-440). It was wider than reported: a Maven remote and the generic remote itself had the same road. A Maven remote answers
+  the rules' refusal, a generic remote `404`, and a virtual repository goes on to the next member. Unit tests hold it. Open: the
+  explanation of a resolution and the answer of the cache tier; the plan's package SRI-RESOLUTION-1 takes them.
 - **Module:** Sweep: A read or serve gate is applied on the main route and missing on a sibling path to the same
   bytes or names
 - **Location:** `internal/virtual/explain.go:176` (`decide`: `Remotes.Cached` answers `DecisionHit` for a stored

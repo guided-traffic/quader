@@ -196,6 +196,10 @@ crafted values is unverified.
   single quotes; the route has no guard or matcher on `:project`; the form's own comment says it stays usable when
   the server refuses the project. Not verified: a render of the page for a project that does not exist (nothing
   was run), so whether the disclosure with the command is reachable there.
+- **Fixed:** 2026-12-25, by the change "a base URL whose host is no DNS name or IP address stops the start, and the curl command
+  shown for a request quotes every value" (package SRI-SHELLTEXT-1; R-UI-080, Q-UI-2720). The address, each header and the body
+  are one quoted shell word each, by one function, and the create pages encode the project in the path. Unit tests of the web
+  hold it; the command of a real project reads as before.
 - **Module:** Sweep: A caller's, a publisher's or an upstream's value is written into a served URL, document,
   command or report without the escaping of that output's language
 - **Location:** `web/src/app/features/repositories/repository-model.ts:336-350` (`curlOf`: `'${url}'`,
@@ -231,6 +235,9 @@ crafted values is unverified.
   checks a base URL's host for DNS-name characters only when the endpoint checks hosts. Not verified by a run:
   that Go's `url.Parse` accepts `$`, `(`, `)`, a quote and `;` in a host (read from memory of `net/url`, the same
   premise as the test link's finding).
+- **Fixed:** 2026-12-25, by the same change as SR-318 (package SRI-SHELLTEXT-1; R-OPS-005, Q-OPS-600). The host of every
+  configured origin is a DNS name or an IP address without a zone, or Quader does not start and names the key and the host, so
+  the unquoted places of the templates are sound. A unit test holds it for seven places of an origin.
 - **Module:** Sweep: A caller's, a publisher's or an upstream's value is written into a served URL, document,
   command or report without the escaping of that output's language
 - **Location:** `internal/config/server.go:86-104` (`checkOrigin`), `internal/config/endpoints.go:197`, `:483-490`

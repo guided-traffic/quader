@@ -578,6 +578,9 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
 
 - **Severity / CWE:** Info / CWE-347
 - **Status:** Confirmed in the code; not compared with libclamav, whose behaviour the comment follows
+- **Fixed:** 2026-12-25, closed by documentation, by the change "the check of a ClamAV index signature says which octets it does
+  not hold to a value, and why" (R-MAL-033). The final hash binds the index and its salt, and a stricter check could refuse a
+  genuine set of definitions. Nothing in the product changed.
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/malware/database/verify.go:163-166` (`bytes.IndexByte(data, 0x01)`)
 - **Description:** The EMSA-PSS check of the `.cld` index looks for the first 0x01 octet of the unmasked
@@ -599,6 +602,10 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
   opened (its `BeforeLimits` returns true when the version is below any `limit` of the range), and no record of a
   real source with several `limit` events in a `SEMVER` or `ECOSYSTEM` range is known to me (`GIT` ranges, where
   several limits are common, are ignored by the matcher).
+- **Fixed:** 2026-12-25, by the change "an advisory that names several upper limits, or "*" as a limit, now matches every
+  version it covers" (package SRI-OSVLIMIT-1; R-VULN-006, R-VULN-009, Q-VULN-500). Where a record is read, the highest of
+  several limits stays and `*` drops them all, so the matcher and the audits of npm, Composer and NuGet agree without a change
+  of their own. Every ecosystem's advisories are imported again in full once. A unit test holds it.
 - **Module:** Scanners, external processes, the format host
 - **Location:** `internal/vuln/match/affects.go:123-135` (`evalSorted`, case `advisory.EventLimit`)
 - **Description:** `evalSorted` walks the sorted events and returns "not affected" at the first `limit` whose

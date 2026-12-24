@@ -109,6 +109,11 @@ and 7 not covered; all static reading, nothing run.
 - **Status:** Confirmed by reading: the binding compares host names only at the save, at the unsaved test and at the
   hop, and a remote's `url` may be `http://`. Not run. Not verified: whether an installation's egress rules
   (`R-REPO-038`) would stop the plain-http hop in a given deployment.
+- **Fixed:** 2026-12-25, by the change "a secret the operator mounted from a file is no longer sent in clear text, a remote
+  repository that uses one must speak https" (package SRL-SECRETREF-1; R-REPO-033, R-OPS-029, Q-REPO-810). A reference on an
+  `http` upstream is refused at the save with `422`, and a request that would carry the secret over plain http is not sent
+  (`502`); plain http to a loopback address stays possible. Unit tests hold it. What stays is H-5034: the folder binds the
+  domain and not a port.
 - **Module:** Sweep: A stored secret is kept when a write changes who receives it or who directs its use
 - **Location:**
   - `internal/repository/secret_ref.go:51-62` (`SecretRef.BindsHost`): host name, "without port", no scheme.

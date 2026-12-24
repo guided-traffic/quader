@@ -307,6 +307,10 @@ logs); facts served about the build; tools a release runs on untrusted input.
 - **Status:** Suspicion (verified: `SameAddress` folds the domain with `textfold.Fold`, and `Fold` maps final sigma
   U+03C2 to U+03C3, see `fold.cases.json`. Not verified: that a stored address or a provider's `email` claim ever
   carries a domain in Unicode form instead of its `xn--` form, and that a public provider verifies such an address)
+- **Fixed:** 2026-12-25, by the change "an account created in advance at a public sign-in provider is claimed only from the
+  exact e-mail domain an administrator stored" (package SRI-PENDINGLINK-1; R-AUTH-007, Q-AUTH-667, Q-AUTH-900). The two domains
+  are compared without regard to the case of the letters A to Z alone. A unit test holds it. A person whose verified address
+  writes the domain another way reads that the account waits, and an administrator corrects the address.
 - **Module:** Shared format machinery and packages no module names
 - **Location:** `internal/auth/principal/pending.go:43` (`SameAddress`), `:33` (`pendingClaimable`);
   `internal/textfold/textfold.go:25` (`Fold`), `:46` (`foldRune`)

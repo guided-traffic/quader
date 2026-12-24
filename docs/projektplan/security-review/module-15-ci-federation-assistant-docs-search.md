@@ -308,6 +308,9 @@ paths in `serve`, where the embedding model's files come from and their integrit
 - **Severity / CWE:** Info / CWE-835
 - **Status:** Suspicion (the loop and both helpers read; with today's `api/openapi.yaml` no form input was found
   that reaches it: the schemas under `additionalProperties` with a `$ref` are read-side ones, checked by grep only)
+- **Fixed:** 2026-12-25, by the change "the assistant can no longer be kept busy without end by a form value under an unusual
+  key" (package SRI-AGENTTOOLS-1; R-AGENT-005). A form's values pass the one walk the API's answers pass, which removes a secret
+  wherever the schema places it; the loop is gone. A unit test holds the key with a slash. No form of Quader had such a field.
 - **Module:** CI federation, the assistant, documentation search
 - **Location:** `internal/agent/tools/tools.go:553-562` (`redact`), `:565-584` (`removeAt`);
   `internal/agent/tools/secret.go:206-255` (`secretIn`)
@@ -361,6 +364,10 @@ paths in `serve`, where the embedding model's files come from and their integrit
 - **Severity / CWE:** Info / CWE-294
 - **Status:** Confirmed (the cleanup statement, the table's foreign key and the bounds of the two settings read;
   no run)
+- **Fixed:** 2026-12-25, by the change "an ID token a CI job has already used stays refused when an administrator raises the
+  issuer's clock skew" (package SRI-CIREPLAY-1; R-CI-018, R-CI-030, Q-CI-250). The record of a used token is kept until its
+  expiry plus 300 s, the largest clock skew an issuer can have, plus the retention. One row more in a test of the integration
+  area `ci` holds it. What stays is H-5037: an issuer deleted and created again has forgotten the tokens it exchanged.
 - **Module:** CI federation, the assistant, documentation search
 - **Location:** `internal/meta/postgres/queries/ci_issuances.sql:128-138` (`CiReplayDeleteExpired`);
   `internal/meta/postgres/migrations/00026_ci_oidc.sql:102-111`; `internal/ci/issuers_validate.go:311-316`;

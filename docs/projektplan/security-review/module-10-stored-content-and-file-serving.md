@@ -255,6 +255,9 @@ hashes trusted for integrity. Every MD5, SHA-1 and asymmetric use with file and 
 - **Severity / CWE:** Low / CWE-770
 - **Status:** Confirmed (in the handlers; not verified: whether a deadline or body limit of the edge
   server ends such a request earlier)
+- **Fixed:** 2026-12-25, by the change "a Helm or Ansible publish form is read no further than an upload may be long, however
+  many parts it holds" (package SRL-FORMS-1; R-HELM-009, R-ANS-008, Q-HELM-110, Q-ANS-251). A Helm form ends at the upload
+  limit, an Ansible form at twice the largest archive and 1 MiB, both with `413`. Unit tests hold it.
 - **Module:** Stored content and file serving
 - **Location:** `internal/formats/ansible/publish.go:117-172` (`readPublish`);
   `internal/formats/helm/upload.go:155-190` (`readUpload`), `internal/formats/helm/upload_prov.go:160-208`;
