@@ -1539,6 +1539,7 @@ CREATE INDEX remote_delivery_request_askers_principal ON remote_delivery_request
   | the queue (R-CUR-012) | rows and bulks of origin `request` neither listed nor counted; one of them read, retried or cancelled answers `404` |
   | the tab **Upstream** (R-CUR-009) | the stored versions and verdicts of a hit and of a lookup leave out what the examination stored; its rows are not `queued` |
   | the packages API and the package page (R-API-081) | an examined version not listed; a package with no delivered version not found |
+  | the suggestions of the search field (R-API-061) | a package with no delivered version not suggested; another marked by its delivered versions |
   | the files view, its search, a download through the API (R-API-025, R-UI-010) | the examined files not listed and answered `404`; a folder that holds nothing else not listed |
   | the findings lists, their counts, badges and export, a search hit's grade ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019) | a finding of a withheld version (of an image, of its tag's manifests) neither listed nor counted; read alone it answers `404` |
 
@@ -5451,7 +5452,8 @@ R-CUR-015; [api-and-ui.md](api-and-ui.md) R-API-081, Q-UI-2152. Code: `Withheld`
 [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go), `withhold` of
 [service.go](../../internal/packages/view/service.go), `keptFrom` of [kept.go](../../internal/files/kept.go). The findings lists followed on
 2026-12-15 ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019, Q-VULN-374): `withhold` of
-[report.go](../../internal/vuln/report/report.go).
+[report.go](../../internal/vuln/report/report.go); the search field's suggestions on 2026-12-24
+([Q-API-632](api-and-ui.md#q-api-632--the-suggestions-leave-out-by-id-what-a-requests-examination-withholds)).
 
 ### Q-CUR-284 · A refused examination is stored as a code
 

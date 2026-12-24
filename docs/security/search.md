@@ -13,7 +13,9 @@ what the browser keeps.
     (`suggestRepositories`, `visibleRepositories`); a repository being deleted is not in the index;
   - a package when the read scope of the package list admits it: a repository read whole admits every name, one read in part
     (path-scoped grants, a narrowing token scope, exposure rules) admits a name when the caller may read the package's document
-    and the repository's include and exclude patterns admit it ([suggest.go](../../internal/packages/view/suggest.go), Q-API-275);
+    and the repository's include and exclude patterns admit it ([suggest.go](../../internal/packages/view/suggest.go), Q-API-275). What a
+    request's examination stored is suggested only to who decides the remote's requests
+    ([remote-curation.md](remote-curation.md), Q-API-632);
   - a project by the rule of the project list: a member, a holder of `projects:read`, or a level that admits the caller
     (`projectListed` in [projects_api.go](../../internal/api/v1/projects_api.go));
   - users, groups and service accounts only to a holder of `identities:read`. A user suggestion carries the path of its uploaded
@@ -48,7 +50,8 @@ what the browser keeps.
 - One request per settled text, in the `read` class of its principal or the `anonymous` class of its client address (R-API-016,
   Q-API-281); `q` holds 2 to 100 characters.
 - At most a fixed number of statements per request, whatever the number of matches: the projects, the users, the groups and the
-  service accounts one statement each, and for packages the withheld query of each format the caller reads, a plan setting, statement A and, while A
+  service accounts one statement each, and for packages the withheld query of each format the caller reads, the reads of what examinations withhold
+  (two, and one per remote with a pending name; none for a caller who decides every remote it reads), a plan setting, statement A and, while A
   leaves room, statement B and statement C; for files the settings and at most one statement per rung of the ladder
   ([search.sql](../../internal/meta/postgres/queries/search.sql), [file_search.sql](../../internal/meta/postgres/queries/file_search.sql);
   `TestR_API_064_ASuggestionCostsAFixedNumberOfStatements` counts them with 10 and with 10,000 matches). Each package statement

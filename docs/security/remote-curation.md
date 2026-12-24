@@ -308,6 +308,7 @@ sequenceDiagram
   | the queue | rows and bulks of origin `request`, their counts; a read, retry or cancel answers `404` | `hiddenOrigin`, `rowHidden`, `bulkHidden` |
   | the tab Upstream | the stored versions and verdicts, rows `queued` of origin `request` | `storedOf`, `packageRow` |
   | the packages API, package page, embedded documents | the versions, and the package while none is delivered (a row filter) | `Scope.withhold` |
+  | the search field's suggestions | the same, by the versions' ids | `view.Suggest` (Q-API-632) |
   | the files view, its search, a download through the API, a checksum file | the files, and a folder that holds nothing else (its first 200 files are read) | `files.keptFrom` |
   | the findings lists, detail, summary, trend, export, advisory page, version and package reports, the list's and a hit's grades, badges | the findings of a withheld version (of an image, its tag's manifests no other tag stands for), not listed and not counted | `report.withhold` (R-VULN-019, Q-VULN-374) |
 
@@ -528,7 +529,7 @@ link, and an operator that logs searches per visitor.
 
 Component: the examination at once of a request (R-CUR-015, Q-CUR-283). Subject: a reader of a remote in mode `onlyAllowed` whose
 upstream is private, with `remote.delivery.examineOnRequest` on (the default). Live. The entry, the queue, the tab Upstream, the packages
-API, the files view and the findings lists keep what the examination found from the asker; three channels stay:
+API, the suggestions, the files view and the findings lists keep what the examination found from the asker; three channels stay:
 
 | Channel | What it tells | Why it stays |
 |---|---|---|

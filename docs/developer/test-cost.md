@@ -5251,3 +5251,16 @@ machine (`darwin/arm64`, beside other sessions' runs) [V].
 
 The heap of an oversized answer and the sizes of two real images' analyses were measured once and stand in the two decisions. With 25
 formats nothing grows: the image scanning has one worker's check.
+
+## 204. What the suggestions' check of examinations adds (SRL-SUGGEST-1, 2026-12-24)
+
+The search field's suggestions leave out what a request's examination withholds (api-and-ui.md Q-API-632). Measured on the development
+machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration `search` | one subtest of `TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead` (five requests), a remote and a user more in the fixture | 0.12 s | two packages, three versions, two requests: rows, no artifact | about 0.1 s in the shard of `search` |
+| Unit, `internal/packages/view` | `TestR_API_061_ASuggestionStoredDuringTheReadIsWithheld` | under 0.01 s | two names in memory | none measurable |
+| Unit, `internal/remotecuration` | the ids in `TestR_CUR_015_WhatARequestsExaminationWithholds` | under 0.01 s | five ids | none measurable |
+
+With 25 formats nothing grows: the check is the same for every format.

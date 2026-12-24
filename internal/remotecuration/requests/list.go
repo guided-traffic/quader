@@ -198,8 +198,8 @@ func (s *Service) Open(ctx context.Context, repoID, name string, versions []stri
 
 // Withheld implements [remotecuration.WithheldReader] (R-CUR-015, Q-CUR-283): what the requests' examinations keep, in the remote
 // repositories given, from a caller who may not decide them. The pending names are those of an open entry a person asks in and of an
-// examination row of a request; of each, the versions the repository stores and the rules do not deliver, and the files an examination
-// row names of them. Two statements, and one more per repository with a pending name, in one transaction.
+// examination row of a request; of each, the versions the repository stores and the rules do not deliver, with their ids, and the files an
+// examination row names of them. Two statements, and one more per repository with a pending name, in one transaction.
 func (s *Service) Withheld(ctx context.Context, repoIDs []int64) (map[int64]rc.Withheld, error) {
 	out := map[int64]rc.Withheld{}
 	if len(repoIDs) == 0 {
@@ -246,6 +246,9 @@ func (s *Service) Withheld(ctx context.Context, repoIDs []int64) (map[int64]rc.W
 				}
 				return dec.Decide(ctx, repo, name, version).Delivered
 			})
+			for _, v := range stored {
+				w.AddID(v.Name, v.Version, v.VersionID)
+			}
 			for _, x := range examined {
 				if x.RepoID == id {
 					w.AddPaths(x.Name, x.Version, x.Files)

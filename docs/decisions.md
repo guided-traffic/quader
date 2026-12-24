@@ -17253,10 +17253,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-263 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+264 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 263 questions</summary>
+<summary>Q-API: 264 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17523,6 +17523,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-629](spec/repositories-and-proxy.md#q-api-629--for-whom-a-prefix-is-reserved-is-configuration) | For whom a prefix is reserved is configuration | Decided by the development agent on 2026-12-24 | (a) The owners go to who manages the repository or reads its configuration | — |
 | [Q-API-630](spec/api-and-ui.md#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one) | A filter by a repository no one has is the empty page of a hidden one | Decided by the development agent on 2026-12-24 (SR-083, SR-091) | (a) An empty page for both | — |
 | [Q-API-631](spec/api-and-ui.md#q-api-631--a-path-glob-holds-at-most-32-star-wildcards) | A path glob holds at most 32 star wildcards | Decided by the development agent on 2026-12-24 | (a) At most 32 star wildcards (`**/`, `**` and `*` count one each, `?` none), refused as the glob's other faults are; the group of `**/` captures nothing | — |
+| [Q-API-632](spec/api-and-ui.md#q-api-632--the-suggestions-leave-out-by-id-what-a-requests-examination-withholds) | The suggestions leave out by id what a request's examination withholds | Decided by the development agent on 2026-12-24 | (a) The ids of the examined versions join the ids the package statements leave out | — |
 
 </details>
 

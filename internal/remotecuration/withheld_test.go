@@ -8,7 +8,7 @@ import (
 // TestR_CUR_015_WhatARequestsExaminationWithholds: of the names whose examination waits or stored, the stored versions the rules do not
 // deliver are withheld, in any case of their spelling and also before they are stored; a package none of whose stored versions is
 // delivered is withheld whole, one with a delivered version is shown; a folder is above what an examination stored only if it holds one
-// of the files of a withheld version. The zero value withholds nothing. Unit, microseconds, three names.
+// of the files of a withheld version; the ids are those of the stored versions withheld. The zero value withholds nothing. Unit, microseconds, three names.
 func TestR_CUR_015_WhatARequestsExaminationWithholds(t *testing.T) {
 	deliver := func(name, version string) bool {
 		return name == "@corp/c" && version == "0.9.0" || name == "allowed" && version == ""
@@ -49,8 +49,18 @@ func TestR_CUR_015_WhatARequestsExaminationWithholds(t *testing.T) {
 		}
 	}
 
+	// The ids of the stored versions withheld, a remote tag's negative one included; none of a delivered version or another name.
+	for id, v := range map[int64][2]string{
+		7: {"@acme/b", "1.0.0-RC1"}, -8: {"@acme/b", "1.0.0-rc1"}, 9: {"@corp/c", "0.9.0"}, 10: {"@corp/c", "1.0.0"}, 11: {"left-pad", "1.3.0"},
+	} {
+		w.AddID(v[0], v[1], id)
+	}
+	if got := w.IDs(); !slices.Equal(got, []int64{-8, 7, 10}) {
+		t.Errorf("IDs = %v, want the ids of the versions withheld", got)
+	}
+
 	var zero Withheld
-	if !zero.Empty() || zero.Version("x", "1") || zero.Package("x") || zero.Above("x") || w.Empty() {
+	if !zero.Empty() || zero.Version("x", "1") || zero.Package("x") || zero.Above("x") || len(zero.IDs()) != 0 || w.Empty() {
 		t.Error("the zero value withholds nothing, a filled one is not empty")
 	}
 }

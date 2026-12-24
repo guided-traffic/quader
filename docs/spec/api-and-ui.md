@@ -3623,6 +3623,8 @@ decision point and the same index of the request:
 - **A project is named by its key** in a repository's or a package's entry
   ([Q-API-277](#q-api-277--an-entry-names-the-project-of-a-repository-or-a-package-by-its-key)). Its display name appears only in a
   project entry, which the project rule admits.
+- **What a request's examination stored** in a remote is suggested only to who decides the remote's requests, as on the package list
+  ([Q-API-632](#q-api-632--the-suggestions-leave-out-by-id-what-a-requests-examination-withholds)).
 - **Filtered before it is cut** ([Q-API-276](#q-api-276--more-reports-only-readable-matches-the-answer-left-out)). Each kind is ranked
   among the readable matches (R-API-062) and then cut at `limit`. `more` is `true` when the kind left out a readable match it found.
   The work per request is bounded (R-API-064), so `more` may be `false` while the results page holds more; it is never `true` because
@@ -3641,6 +3643,8 @@ external with `read` on `npm-private`; Frank internal without grants):
 - Frank with a token scoped to `mobile/*`: `npm-public` alone.
 - Frank's `kind=user` answers `403` for `q=fr` and for `q=zz`, with the same body.
 - Twenty packages `button-<n>` added to `npm-private` change neither Frank's answer to `q=button` nor its `more`.
+- In a remote Frank reads, a package whose only version waits for a decision on a request is not suggested to him and does not set
+  `more`; a package with a delivered version is, marked by that version. A holder of `manage` is suggested both.
 
 ### R-API-062 · How a suggestion matches and is ranked
 Priority: **MVP** · Covers: quader-only
@@ -3731,7 +3735,8 @@ How each kind is read ([Q-API-273](#q-api-273--repositories-are-matched-over-the
   statement, the user and group statements for the kinds asked, and for packages the withheld query of each format that has one,
   the plan setting, statement A and, when A leaves room, statement B and statement C, and for files the settings of the search and at
   most four statements of its rungs (`TestR_API_028_AFileSearchCostsABoundedNumberOfStatements`: never more with 10,000 matches than
-  with 10).
+  with 10). For a caller who reads a remote without deciding its requests, packages cost two statements more, and one for each such remote
+  with a name waiting for a decision, as on the package list (Q-API-632).
 - A part of a name is suggested from 3 characters (`kit` in `ui-kit`, statement C through `packages_name_trgm`); two characters
   inside a word (`it`) are not, and the results page's `GET /api/v1/packages?q=` finds them. The `LIKE` pattern escapes `%`, `_` and
   the escape character, and the similarity operator takes the text as a value, so no character of `q` is an operator there either.
@@ -45103,6 +45108,27 @@ caller does not read, so the names of projects and repositories could be probed.
 opened with the name of a deleted repository in its address shows its empty list instead of an error. The time of the first request for a name
 is not promised (Q-AUTHZ-152). **Applied in the spec:** R-API-011; [malware-scanning.md](malware-scanning.md) R-MAL-022;
 [signatures.md](signatures.md) R-SIG-034, R-SIG-073.
+
+### Q-API-632 · The suggestions leave out by id what a request's examination withholds
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-SUGGEST-1) — it stands until the owner objects. Built: `Suggest` and
+`suggestReadable` of [suggest.go](../../internal/packages/view/suggest.go), `IDs` of
+[withheld.go](../../internal/remotecuration/withheld.go). Tests: `TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead` (integration
+`search`), `TestR_API_061_ASuggestionStoredDuringTheReadIsWithheld` and `TestR_CUR_015_WhatARequestsExaminationWithholds` (unit).
+
+Context: the package list keeps what a request's examination stored from a reader who does not decide
+([remote-curation.md](remote-curation.md) Q-CUR-283). The suggestions left out only the versions a format does not serve, so they named an
+examined package, and with it told that the upstream has the name [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The ids of the examined versions join the ids the package statements leave out (chosen) | The statements, the rung of wiki texts and the deprecation mark follow one list; no new SQL; the remote's other packages keep their rank and mark | Two statements more, and one per remote with a pending name, for a caller who reads a remote without deciding |
+| (b) Each candidate is checked by its name after the statements | The reader of the requests stays as it is | Withheld names use up the 200 rows of a statement; every package of such a remote loses its deprecation mark |
+| (c) Document it beside the channels of [H-3701](../security/remote-curation.md#h-3701--an-asker-learns-of-its-examination-through-what-the-examination-is-not) | No code | Each of those stays for a reason; this one has none |
+
+**Choice:** (a). A candidate is also checked by its name, for a version an examination stores between the two reads.
+
+**Applied in the spec:** R-API-061, R-API-064; [remote-curation.md](remote-curation.md) R-CUR-015.
 
 ### Q-UI-2371 · The form says why a format refuses a key in the reader's language
 

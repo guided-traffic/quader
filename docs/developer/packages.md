@@ -289,7 +289,9 @@ budget cuts the trailing commit tags into a short page, and the lead check of 64
 `Service.Suggest` in [suggest.go](../../internal/packages/view/suggest.go) answers the package suggestions of the search field
 ([http-api.md](http-api.md#the-suggestions-of-the-search-field-r-api-060-to-r-api-064)) without the list's aggregation and without
 `PackageViewCandidates`: it classifies the physical repositories of formats with an adapter as the list's `Scope` does (`ReadAll` without
-patterns is read whole, every other shape but `ReadNone` in part), asks the adapters for their withheld versions, and in one transaction
+patterns is read whole, every other shape but `ReadNone` in part), asks the adapters for their withheld versions and, for the remotes the
+caller does not decide (`SuggestQuery.Decides`), the requests' service for the versions examinations withhold (`examinedOf`, whose
+`Withheld.IDs` join the same list; `suggestReadable` checks the names again, Q-API-632), and in one transaction
 runs `SearchCustomPlans` (each statement planned for its text), statement A `SearchPackagesByPrefix` (the folded names in `[low, high)` of
 `packages_name_fold`) and, while A found no more than `limit` readable packages, statement B `SearchPackagesByWords` (the word prefixes
 on `packages_name_words`, without A's rows), each at most `SuggestCandidates` (200) rows with a live, served version

@@ -21,6 +21,7 @@ import (
 //	  npm-private  private, hideExistence false
 //	  npm-all      virtual, internal, over the three
 //	  npm, npm-local, my-npm   private (the ranks of R-API-062)
+//	  asked        remote, internal, delivers only what a rule allows: quokka-part 1.0.0 (what an examination withholds, R-CUR-015)
 //	mobile         private, with npm-local
 //
 // Each local repository of the worked rows holds @web/button. The callers:
@@ -29,6 +30,7 @@ import (
 //	erin    flagged external, read on npm-private
 //	carol   internal, read on npm-private for the packages @web/* only (a repository read in part)
 //	ada     the system role admin
+//	mona    internal, read and manage on asked: she decides its requests
 //	bot     a service account that reads the worked rows, its token bound to the endpoint customers, whose exposure rule
 //	        exposes the packages @web/* of npm-public only
 type fixture struct {
@@ -36,9 +38,9 @@ type fixture struct {
 	st *testenv.Stack
 	r  *testenv.Replica
 
-	frank, erin, carol, ada, bot                        testenv.Person
-	tokFrank, tokFrankMobile, tokErin, tokCarol, tokAda string
-	tokBot                                              string
+	frank, erin, carol, ada, mona, bot                           testenv.Person
+	tokFrank, tokFrankMobile, tokErin, tokCarol, tokAda, tokMona string
+	tokBot                                                       string
 }
 
 // at is the fixture as the subtest t sees it: its helpers report a failure against t and stop t's goroutine (Q-ARCH-1327).
@@ -67,6 +69,8 @@ func newFixture(t *testing.T) *fixture {
 	st.RepositoryIn("web", "npm-private", "local", "npm", `{"hideExistence":"false"}`)
 	st.RepositoryIn("web", "npm-all", "virtual", "npm", `{}`)
 	st.RepositoryIn("mobile", "npm-local", "local", "npm", `{}`)
+	st.RepositoryIn("web", "asked", "remote", "npm", `{"remote":{"url":"https://asked.corp.example/","delivery":{"mode":"onlyAllowed"}}}`)
+	st.DeliveryRule("web/asked", testenv.VersionRule("quokka-part", "1.0.0", "allow"))
 	for i, m := range []string{"npm-public", "npm-internal", "npm-private"} {
 		st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
 			SELECT v.id, $2, m.id FROM repositories v, repositories m, project p
@@ -75,6 +79,7 @@ func newFixture(t *testing.T) *fixture {
 	f.levels("npm-public", "public", "internal")
 	f.levels("npm-internal", "internal", "internal")
 	f.levels("npm-all", "internal", "internal")
+	f.levels("asked", "internal", "internal")
 	for _, k := range []string{"npm-public", "npm-internal", "npm-private"} {
 		f.pkg("web/"+k, "@web/button")
 	}
@@ -86,6 +91,8 @@ func newFixture(t *testing.T) *fixture {
 	st.Bind("admin", f.ada)
 	st.Policy("erin-private", []string{"read"}, []string{"web/npm-private"}, f.erin)
 	f.narrowed("carol-web", "npm-private", f.carol, "@web/*")
+	f.mona = st.User("mona")
+	st.Policy("mona-asked", []string{"read", "manage"}, []string{"web/asked"}, f.mona)
 	f.bot = st.ServiceAccount("bot")
 	st.Policy("bot-read", []string{"read"}, []string{"web/npm-public", "web/npm-internal", "web/npm-private"}, f.bot)
 	st.Exec(`INSERT INTO endpoint_exposure_rule (id, endpoint, name, repo_id, packages, versions)
@@ -95,6 +102,7 @@ func newFixture(t *testing.T) *fixture {
 	f.tokFrank = st.Token(f.frank, scope.Default())
 	f.tokFrankMobile = st.Token(f.frank, scope.Scope{Repositories: []scope.Grant{{Repositories: []string{"mobile/*"}, Actions: []string{"read"}}}})
 	f.tokErin, f.tokCarol = st.Token(f.erin, scope.Default()), st.Token(f.carol, scope.Default())
+	f.tokMona = st.Token(f.mona, scope.Default())
 	f.tokAda = st.Token(f.ada, scope.Scope{Inherit: true, Admin: true})
 	f.tokBot = st.Token(f.bot, scope.Scope{Inherit: true, Endpoints: []string{"customers"}})
 	f.r = st.Start(t, testenv.ReplicaOptions{Name: "web1", Endpoints: customers})
@@ -108,16 +116,24 @@ func (f *fixture) levels(key, artifacts, wiki string) {
 	            WHERE p.id = r.project_id AND p.key = 'web' AND r.key = $1`, key, artifacts, wiki)
 }
 
-// pkg stores a package with one live version in a repository named <project>/<key>.
-func (f *fixture) pkg(repo, name string) {
+// pkg stores a package with one live version in a repository named <project>/<key> and returns its row id.
+func (f *fixture) pkg(repo, name string) int64 {
 	f.t.Helper()
 	project, key, _ := strings.Cut(repo, "/")
 	nameFold, displayFold, words := packages.Folds(name, name)
 	id := f.st.Number(`INSERT INTO packages (repo_id, name, display_name, name_fold, display_fold, search_words)
 		SELECT r.id, $3, $3, $4, $5, $6 FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = $1 AND r.key = $2
 		RETURNING id`, project, key, name, nameFold, displayFold, words)
-	vkey, pre := f.st.VersionKey(f.st.Text(`SELECT format FROM repositories WHERE id = (SELECT repo_id FROM packages WHERE id = $1)`, id), "1.0.0")
-	f.st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease) VALUES ($1, '1.0.0', '1.0.0', $2, $3)`, id, vkey, pre)
+	f.version(id, "1.0.0")
+	return id
+}
+
+// version stores a live version of a package's row and returns its row id.
+func (f *fixture) version(pkg int64, version string) int64 {
+	f.t.Helper()
+	vkey, pre := f.st.VersionKey(f.st.Text(`SELECT format FROM repositories WHERE id = (SELECT repo_id FROM packages WHERE id = $1)`, pkg), version)
+	return f.st.Number(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease) VALUES ($1, $2, $2, $3, $4)
+		RETURNING id`, pkg, version, vkey, pre)
 }
 
 // narrowed grants read on a repository of web for the packages matching one include pattern: a repository read in part.
@@ -137,8 +153,11 @@ type suggestions struct {
 		More  bool                                           `json:"more"`
 	} `json:"repositories"`
 	Packages *struct {
-		Items []struct{ ID, Format, Name, Project, Repository string } `json:"items"`
-		More  bool                                                     `json:"more"`
+		Items []struct {
+			ID, Format, Name, Project, Repository string
+			Deprecated                            bool
+		} `json:"items"`
+		More bool `json:"more"`
 	} `json:"packages"`
 	Projects *struct {
 		Items []struct{ Key, DisplayName string } `json:"items"`

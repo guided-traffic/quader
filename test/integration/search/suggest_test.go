@@ -94,6 +94,10 @@ func TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead(t *testing.T) {
 			}
 		}
 	})
+	t.Run("R-API-061 R-CUR-015 what a request's examination stored is suggested to who decides the requests alone", func(t *testing.T) {
+		f := f.at(t)
+		suggestsNoExamination(t, f)
+	})
 	t.Run("R-API-061 on an endpoint with exposure rules, the rules narrow the suggestions", func(t *testing.T) {
 		f := f.at(t)
 		a := f.st.DoAt(f.r.Addr("customers"), "customers.example.test", "GET", "/api/v1/search/suggestions?q=npm", f.tokBot, nil)
@@ -162,6 +166,46 @@ func TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead(t *testing.T) {
 			t.Fatalf("tokens without tokens:read: %d %s / %d %s", a.Status, a.Body, b.Status, b.Body)
 		}
 	})
+}
+
+// suggestsNoExamination: in web/asked, open requests withhold quokka-whole, whose only version no rule delivers, and the version 2.0.0 of
+// quokka-part, whose 1.0.0 a rule allows. Frank reads the remote and decides nothing: he is suggested quokka-part alone, with the
+// deprecation of the version he sees, and `more` does not count the other. Mona, who manages the remote, is suggested both.
+func suggestsNoExamination(t *testing.T, f *fixture) {
+	f.pkg("web/asked", "quokka-whole")
+	part := f.pkg("web/asked", "quokka-part")
+	f.st.Exec(`INSERT INTO npm_versions (version_id, manifest, integrity, shasum, deprecated, file_count, unpacked_size, has_install_script,
+			has_shrinkwrap, publish_tag, published_at)
+		SELECT id, '{}', 'sha512-x', repeat('0', 40), 'use quokka-next', 1, 1, false, false, 'latest', now()
+		  FROM package_versions WHERE package_id = $1 AND version = '1.0.0'`, part)
+	f.version(part, "2.0.0")
+	for name, version := range map[string]string{"quokka-whole": "1.0.0", "quokka-part": "2.0.0"} {
+		id := f.st.Text(`INSERT INTO remote_delivery_requests (id, repo_id, name, state, askers)
+			SELECT gen_random_uuid(), r.id, $1, 'open', 1 FROM repositories r WHERE r.key = 'asked' RETURNING id::text`, name)
+		f.st.Exec(`INSERT INTO remote_delivery_request_askers (request_id, principal) VALUES ($1::uuid, $2::uuid)`, id, f.frank.ID)
+		f.st.Exec(`INSERT INTO remote_examinations (repo_id, name, version, request_id, files)
+			SELECT repo_id, name, $2, id, '{}' FROM remote_delivery_requests WHERE id = $1::uuid`, id, version)
+	}
+
+	// By a prefix (statement A), by a word of the name (B) and by a part of it (C).
+	for _, q := range []string{"quokka", "part quokka", "uokka"} {
+		got := f.suggest(f.tokFrank, q, "&kind=package&limit=1")
+		if !slices.Equal(got.pkgs(), []string{"quokka-part@web/asked"}) || got.Packages.More {
+			t.Errorf("q=%s suggests Frank %v more=%v, want quokka-part alone", q, got.pkgs(), got.Packages.More)
+		} else if !got.Packages.Items[0].Deprecated {
+			t.Errorf("q=%s: quokka-part is not marked deprecated for Frank, whose latest version of it is 1.0.0", q)
+		}
+	}
+	if got := f.suggest(f.tokFrank, "whole", "&kind=package"); len(got.pkgs()) != 0 {
+		t.Errorf("q=whole suggests Frank %v: the only version is a request's examination", got.pkgs())
+	}
+	got := f.suggest(f.tokMona, "quokka", "&kind=package")
+	if !slices.Equal(got.pkgs(), []string{"quokka-part@web/asked", "quokka-whole@web/asked"}) {
+		t.Fatalf("Mona decides the requests of web/asked and is suggested %v, want both packages", got.pkgs())
+	}
+	if got.Packages.Items[0].Deprecated {
+		t.Error("quokka-part is marked deprecated for Mona, whose latest version of it is 2.0.0")
+	}
 }
 
 // TestR_API_062_SuggestionsAreRankedByTheirNames: the ranks of R-API-062 with the server's statements: the repositories of an

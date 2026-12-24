@@ -22,6 +22,8 @@ type withheldName struct {
 	folded   map[string]bool
 	// shown reports that a stored version of the name is delivered, so the package is shown anyway.
 	shown bool
+	// ids are the ids of the stored versions in versions, for a statement that leaves versions out by id.
+	ids []int64
 	// paths are the files an examination stored of a withheld version (remote_examinations.files).
 	paths []string
 }
@@ -57,6 +59,24 @@ func (w Withheld) AddPaths(name, version string, paths []string) {
 	if n, ok := w.names[name]; ok && w.Version(name, version) {
 		n.paths = append(n.paths, paths...)
 	}
+}
+
+// AddID records the id of a stored version of a pending name, where the version is withheld ([Withheld.IDs]): the id
+// package_version_listing gives it, for a remote tag the negative id of its cache entry.
+func (w Withheld) AddID(name, version string, id int64) {
+	if n, ok := w.names[name]; ok && n.folded[strings.ToLower(version)] {
+		n.ids = append(n.ids, id)
+	}
+}
+
+// IDs are the ids of the stored versions withheld, sorted: what a statement over package_version_listing leaves out.
+func (w Withheld) IDs() []int64 {
+	var out []int64
+	for _, n := range w.names {
+		out = append(out, n.ids...)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Above reports whether a folder holds a file an examination stored of a withheld version, at any depth: whether it holds anything

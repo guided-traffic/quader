@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
 
@@ -19,7 +20,8 @@ import (
 // the text or have a word like it (pg_trgm, the ladder of textfold.Match); each reads at most SuggestCandidates rows. While they leave
 // room, rung D asks the formats with a wiki finder for at most SuggestCandidates versions whose wiki text matches and keeps those whose
 // wiki the caller may read (Q-API-569). A candidate in a repository the caller reads whole is readable; one in a repository it reads in
-// part is decided on the package's document and the repository's include and exclude patterns (Q-API-275).
+// part is decided on the package's document and the repository's include and exclude patterns (Q-API-275). What a request's examination
+// stored of a remote the caller does not decide is none of the statements' versions (Q-API-632).
 
 // SuggestCandidates bounds the rows each package statement of a suggestion request reads.
 const SuggestCandidates = 200
@@ -41,6 +43,8 @@ type SuggestQuery struct {
 	Fuzzy    bool
 	// Limit is the number of packages the answer shows.
 	Limit int
+	// Decides reports whether the caller decides the requests of a remote repository, as in [ScopeRequest]; nil decides none.
+	Decides func(repoID int64) bool
 }
 
 // Suggestion is one package of the suggestions, placed in the first repository by qualified name that holds it and that the
@@ -88,15 +92,14 @@ func (s *Service) Suggest(ctx context.Context, rs authz.ReadScope, topo Topology
 	if err != nil {
 		return nil, false, err
 	}
-	readable := func(c candidate) bool {
-		if c.byWiki && !rs.MayReadWiki(topo.Name(c.repo), c.name, c.version) {
-			return false // the wiki is never more open than the artifacts (R-AUTHZ-034): a reader of the wiki reads the version
-		}
-		if whole[c.repo] {
-			return true
-		}
-		return topo.Admits(c.repo, c.name) && rs.MayRead(topo.Name(c.repo), c.name, "")
+	examined, err := s.examinedOf(ctx, topo, repos, sq.Decides)
+	if err != nil {
+		return nil, false, err
 	}
+	for _, w := range examined {
+		withheld = append(withheld, w.IDs()...)
+	}
+	readable := suggestReadable(rs, topo, whole, examined)
 	found := map[string]Suggestion{}
 	keep := func(rows []candidate) {
 		for _, c := range rows {
@@ -148,6 +151,21 @@ func (s *Service) Suggest(ctx context.Context, rs authz.ReadScope, topo Topology
 		return nil, false, err
 	}
 	return out, more, nil
+}
+
+// suggestReadable decides a candidate for the caller of rs: whole are the repositories it reads whole, examined what the requests'
+// examinations withhold from it. The statements leave the withheld versions out by their ids already; the check by name holds for a
+// version an examination stored after examined was read.
+func suggestReadable(rs authz.ReadScope, topo Topology, whole map[int64]bool, examined map[int64]rc.Withheld) func(candidate) bool {
+	return func(c candidate) bool {
+		if x := examined[c.repo]; x.Package(c.name) || c.byWiki && x.Version(c.name, c.version) {
+			return false
+		}
+		if c.byWiki && !rs.MayReadWiki(topo.Name(c.repo), c.name, c.version) {
+			return false // the wiki is never more open than the artifacts (R-AUTHZ-034): a reader of the wiki reads the version
+		}
+		return whole[c.repo] || topo.Admits(c.repo, c.name) && rs.MayRead(topo.Name(c.repo), c.name, "")
+	}
 }
 
 // suggestRepos are the physical repositories of the formats the service serves that the caller reads, and of them those it reads
