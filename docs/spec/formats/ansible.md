@@ -477,7 +477,8 @@ for gzip-compressed tar archives (`formattest.InspectTarGz`) is the crafted-inpu
   that leaves the archive are refused; the number of entries, the total expanded size and the compression ratio of the archive are
   bounded by `untrusted.Limits` (R-ANS-031): one file may compress far better than the whole
   ([Q-ANS-176](#q-ans-176--the-compression-ratio-of-a-collection-or-role-archive-is-the-archives-not-a-members)). The archive is never extracted to disk. A second
-  spelling of `MANIFEST.json`, `FILES.json` or `meta/runtime.yml` (`Manifest.json`) refuses it (Q-ARCH-1586).
+  spelling of `MANIFEST.json`, `FILES.json` or `meta/runtime.yml` (`Manifest.json`) refuses it (Q-ARCH-1586), and so does an entry with two
+  extension headers of a kind (Q-ARCH-1600).
 - **The two documents are read by exact member names**, as `ansible-galaxy` reads them; a member used twice is refused (Q-ARCH-1587), and so
   is anything in `collection_info`, which the repository's own answers pass on, that two parsers read differently (Q-ARCH-1593).
 - **`MANIFEST.json`** (at most 1 MiB): `collection_info{namespace,name,version,authors,readme,tags,description,license,license_file,
@@ -1233,7 +1234,7 @@ The archive a client uploads, an upstream's archive that a fill inspects and the
 | Stored upstream document (`MaxDocumentBytes`) | 16 MiB | remote fill |
 | JSON values of a role lookup, a role's version list or a collection document | 500,000 ([Q-ARCH-1583](../architecture.md#q-arch-1583--a-pypi-page-is-read-up-to-100000-files-a-terraform-list-up-to-20000-versions)) | remote answer |
 | Pages / versions read for one list | 512 / 51,200 | remote list |
-| Role archive (`ansible.role_archive_max_bytes`) | 256 MiB, and no entry a client would write through a link of it (Q-ARCH-1597) | role fetch |
+| Role archive (`ansible.role_archive_max_bytes`) | 256 MiB, no entry a client would write through a link of it (Q-ARCH-1597) and none with two extension headers of a kind (Q-ARCH-1600) | role fetch |
 | Discovery document | 64 KiB | `ParseDiscovery` |
 | Documentation: a `DOCUMENTATION`/`EXAMPLES`/`RETURN` literal / a Python source read for it | 512 KiB / 2 MiB | `Inspect` (R-ANS-034) |
 | Documentation: YAML nodes / nesting / anchors, aliases, tags, merge keys | 20,000 / 24 / refused | `Inspect` (R-ANS-034) |

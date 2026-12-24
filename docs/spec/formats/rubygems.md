@@ -262,8 +262,9 @@ A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fi
 
 - **The tar** through `untrusted`'s tar reader ([untrusted](../../../internal/formats/untrusted) [V]): entries `metadata.gz`,
   `data.tar.gz`, `checksums.yaml.gz` and a `<entry>.sig` of each of them (at most 64 KiB, kept for R-GEMS-027, not checked here);
-  another entry, a duplicate, a directory, a link, a path with `/` or a signature of an entry the gem lacks refuses the gem; at most 16
-  entries. `data.tar.gz` is not unpacked: its SHA-1, SHA-256 and SHA-512 are taken while it streams (RubyGems' `verify_gz` also inflates
+  another entry, a duplicate, a directory, a link, a path with `/`, an extension header before any entry
+  ([Q-GEMS-62](#q-gems-62--the-outer-tar-of-a-gem-holds-no-extension-header)) or a signature of an entry the gem lacks refuses the gem; at
+  most 16 entries. `data.tar.gz` is not unpacked: its SHA-1, SHA-256 and SHA-512 are taken while it streams (RubyGems' `verify_gz` also inflates
   it [V-doc]; Quader leaves its content to the scans of R-GEMS-025).
 - **`metadata.gz`** is gunzipped within 1 MiB compressed and 4 MiB uncompressed and parsed with `go.yaml.in/yaml/v3`'s node API, never
   decoded into Go values by tag (Q-GEMS-5): the root must be a mapping tagged `!ruby/object:Gem::Specification`; a version a mapping
@@ -2034,6 +2035,23 @@ gem wrote it, whatever it held.
 | (c) A gem with a renamed platform is refused | One spelling everywhere | Old gems that install today cannot be pushed |
 
 **Choice:** (a). **Applied in the spec:** R-GEMS-004, R-GEMS-006.
+
+### Q-GEMS-62 · The outer tar of a gem holds no extension header
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-TARLOCAL-1) — selected from the options below; it stands until the
+owner objects. Built: the option `NoExtensionHeaders` in `Read` and `ReadSignatures` of
+[gemfile.go](../../../internal/formats/rubygems/gemfile/gemfile.go).
+
+Context: a PAX or a GNU long header renames the entry after it (Q-ARCH-1600). The gem format knows none: its entries have six fixed short
+names. A header that renames one of them gives the gem two readings.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse every extension header in the outer tar (chosen) | One reading of a gem; `gem build` writes none, and none of 557 real gems has one | Refuses a header that renames nothing (a time), which no tool was seen to write |
+| (b) Refuse only a header that renames | Admits the time | A list of harmless records to keep |
+| (c) The rule of every archive alone | Nothing to build | One header stays enough |
+
+**Choice:** (a). `data.tar.gz` keeps the rule of its readers. **Applied in the spec:** R-GEMS-004.
 
 ## What this does not cover
 

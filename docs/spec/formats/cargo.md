@@ -319,7 +319,8 @@ Status: **Built** (CARGO-2: the reader, its bounds, `Cargo.toml` and its check,
 - **The `.crate`** is a gzipped tar, read through `internal/formats/untrusted`'s tar reader (`NewTarGz`,
   [tar.go](../../../internal/formats/untrusted/tar.go) [V]) within R-ARCH-028's bounds: every entry below `<name>-<version>/` of the
   publish's name and version as sent, no link, at most 10,000 entries, `Cargo.toml` at that folder's root of at most 1 MiB (Q-CARGO-32),
-  spelled once: `cargo.toml` beside it is refused (Q-ARCH-1586). A violation answers `400 cargo_invalid_crate` naming the entry and the rule.
+  spelled once: `cargo.toml` beside it is refused (Q-ARCH-1586), and
+  so is an entry with two extension headers of a kind (Q-ARCH-1600). A violation answers `400 cargo_invalid_crate` naming the entry and the rule.
 - **`Cargo.toml`** is read with BurntSushi/toml (Q-CARGO-9), after a scan that bounds what the parser keeps (Q-CARGO-31): arrays and inline
   tables nested at most 32 deep, keys and table headers of at most 32 parts, at most 32,768 parts in the paths of all keys. Its `package.name` and `package.version` must equal the publish's `name` and
   `vers`, else `400 cargo_manifest_mismatch`; its `package.links` and `package.rust-version` must equal the JSON's `links` and

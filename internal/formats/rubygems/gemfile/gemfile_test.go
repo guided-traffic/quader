@@ -341,6 +341,7 @@ func TestR_GEMS_004_AHostileGemIsRefused(t *testing.T) {
 			return b.Bytes()
 		}, errs.CodeRubyGemsInvalidGem, "larger than 1048576 bytes"},
 		{"a link", tarGem(entry{name: Metadata, link: "data.tar.gz"}), errs.CodeRubyGemsInvalidGem, "is a link"},
+		{"a PAX header", paxGem, errs.CodeRubyGemsInvalidGem, noExtension},
 		{"a directory", tarGem(entry{name: "lib", dir: true}), errs.CodeRubyGemsInvalidGem, "not a file at the root of the tar"},
 		{
 			"a path", tarGem(entry{name: "x/metadata.gz", body: []byte("x")}), errs.CodeRubyGemsInvalidGem,
@@ -389,6 +390,12 @@ func TestR_GEMS_004_AHostileGemIsRefused(t *testing.T) {
 			}
 		})
 	}
+	t.Run("a PAX header, where the signatures are read", func(t *testing.T) {
+		_, err := ReadSignatures(context.Background(), bytes.NewReader(paxGem(t)), untrusted.Limits{})
+		if code(err) != errs.CodeRubyGemsInvalidGem || !strings.Contains(errString(err), noExtension) {
+			t.Fatalf("got %v", err)
+		}
+	})
 	t.Run("a right SHA256 and SHA512", func(t *testing.T) {
 		d := newDigests()
 		d.write(data)
@@ -397,6 +404,18 @@ func TestR_GEMS_004_AHostileGemIsRefused(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+const noExtension = `entry "metadata.gz" has a PAX header, and an archive of this format holds none`
+
+// paxGem is the start of a gem whose first entry has a PAX header that renames nothing.
+func paxGem(t *testing.T) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := tar.NewWriter(&b).WriteHeader(&tar.Header{Name: Metadata, Mode: 0o444, PAXRecords: map[string]string{"comment": "x"}}); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }
 
 func errString(err error) string {

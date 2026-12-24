@@ -17610,10 +17610,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-484 questions on [spec/architecture.md](spec/architecture.md).
+485 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 484 questions</summary>
+<summary>Q-ARCH: 485 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18101,6 +18101,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1597](spec/architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links) | An archive holds no entry a client would write through one of its links | Decided by the development agent on 2026-12-24 | (a) In the shared tar reader, as part of the option that admits links | — |
 | [Q-ARCH-1598](spec/architecture.md#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs) | A package's Zstandard tar is held to the window its content needs | Decided by the development agent on 2026-12-24 | (a) By need: at most the bound's window, less where the stated size or a short look at the blocks shows that the content is small; (b) The bound's window for every such frame | — |
 | [Q-ARCH-1599](spec/architecture.md#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it) | A PAX global header is passed over only as git archive writes it | Decided by the development agent on 2026-12-24 | (a) The one above; (a) The one above | — |
+| [Q-ARCH-1600](spec/architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind) | An entry of a tar has one extension header of a kind | Decided by the development agent on 2026-12-24 | (a) The table; (a) The table; (a) The table | — |
 
 </details>
 
@@ -20138,10 +20139,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-57 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+58 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 57 questions</summary>
+<summary>Q-GEMS: 58 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20202,6 +20203,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-59](spec/formats/rubygems.md#q-gems-59--a-state-that-does-not-read-costs-one-whole-run) | A state that does not read costs one whole run | Decided by the development agent on 2026-12-23 | (a) Content that does not read is no old build: the run goes on as a reindex does, with a warning in the log; a failure of the store or the end of the job ends the run | — |
 | [Q-GEMS-60](spec/formats/rubygems.md#q-gems-60--a-gem-files-name-has-one-reading-a-gem-whose-name-reads-otherwise-is-refused) | A gem file's name has one reading; a gem whose name reads otherwise is refused | Decided by the development agent on 2026-12-24 | (a) One reading, the shortest name whose rest is a version and a platform that starts with a letter; a gem whose own name does not read back is refused | — |
 | [Q-GEMS-61](spec/formats/rubygems.md#q-gems-61--the-specs-files-name-the-platform-a-file-is-served-at) | The specs files name the platform a file is served at | Decided by the development agent on 2026-12-24 | (a) The served platform in the tuples; the original platform in the `.rz` alone, where it maps to the gem's | — |
+| [Q-GEMS-62](spec/formats/rubygems.md#q-gems-62--the-outer-tar-of-a-gem-holds-no-extension-header) | The outer tar of a gem holds no extension header | Decided by the development agent on 2026-12-24 (package SRF-TARLOCAL-1) | (a) Refuse every extension header in the outer tar | — |
 
 </details>
 

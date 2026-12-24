@@ -246,8 +246,8 @@ flowchart LR
   the package (`..`, absolute), a file named `.`; and a link whose target leaves the package or is its own folder, which the client skips.
   Refused beyond the client (Q-PUB-36): a name with `\` or `:` (on Windows the client reads it as another path), a second spelling of
   `pubspec.yaml` such as `Pubspec.yaml`, a link included (Q-ARCH-1586), an entry a client would write through a link of the archive
-  ([Q-ARCH-1597](../architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)), a hard link and
-  a device, which `untrusted` refuses for every format. A symbolic link inside the package is kept. Every entry streams through; only four
+  ([Q-ARCH-1597](../architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)), and
+  a hard link, a device and an entry with two extension headers of a kind (Q-ARCH-1600), which `untrusted` refuses for every format. A symbolic link inside the package is kept. Every entry streams through; only four
   files at the root are kept.
 - **`pubspec.yaml`** at the root is a file, required, at most 256 KiB, and parsed as a YAML node tree with `go.yaml.in/yaml/v3`'s node API
   ([go.mod](../../../go.mod) [V]), never decoded into Go values by tag (Q-PUB-7): at most 100,000 nodes (an alias counted as the nodes it

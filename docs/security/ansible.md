@@ -32,7 +32,7 @@ text of the error and nothing of the request.
 ## The archive
 
 An uploaded archive is untrusted until the reader has accepted it ([collection](../../internal/formats/ansible/collection/archive.go), R-ANS-010,
-R-ANS-031). It is read once, as a stream, never extracted: names with `..`, absolute names and backslashes, hard links, devices, sparse files, repeated
+R-ANS-031). It is read once, as a stream, never extracted: names with `..`, absolute names and backslashes, hard links, devices, sparse files, an entry with two extension headers of a kind (Q-ARCH-1600), repeated
 names, a second spelling of one of the three documents and data after the archive's end are refused; the entry count, the inflated bytes, the compression ratio of the whole archive
 ([Q-ANS-176](../spec/formats/ansible.md#q-ans-176--the-compression-ratio-of-a-collection-or-role-archive-is-the-archives-not-a-members)) and the size of the
 documents it keeps are bounded, and the reader ends with the context's deadline. The archive must be consistent: `MANIFEST.json` names the digest of `FILES.json`,

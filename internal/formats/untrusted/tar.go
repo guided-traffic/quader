@@ -9,10 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"path"
-	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -141,10 +138,10 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 // It refuses what two readers could resolve differently: a name used twice (a
 // directory's trailing slash does not make a second name), a link (a contained
 // symbolic link only when [ContainedSymlinks] admits it), an entry a client would
-// write through such a link, a device, a sparse file, a PAX global header (but the
-// one [GlobalHeaders] admits), another spelling of a name the format reserves
-// ([ReservedNames]) and data after the archive's end. It never
-// writes anything: an entry name is a label, not a file-system path.
+// write through such a link, a device, another spelling of a name the format
+// reserves ([ReservedNames]), data after the archive's end, and what [GuardedTar]
+// refuses of the header blocks. It never writes anything: an entry name is a
+// label, not a file-system path.
 type TarReader struct {
 	ctx context.Context
 	l   Limits
@@ -154,12 +151,13 @@ type TarReader struct {
 	cr  *countReader
 	inf *inflatedReader
 	br  *bufio.Reader
-	tr  *tar.Reader
+	tr  *GuardedTar
 
 	started  bool
 	done     bool
 	symlinks bool
 	globals  bool
+	noExt    bool // NoExtensionHeaders
 	plain    bool
 	pass     bool // PassBounds: the ratio of Stream is the stream's
 	codec    *tarCodec
@@ -208,12 +206,9 @@ func (t *TarReader) Next() (Entry, error) {
 		}
 	}
 	hdr, err := t.tr.Next()
-	for err == nil && t.globals && hdr.Typeflag == tar.TypeXGlobalHeader {
+	if err == nil && hdr.Typeflag == tar.TypeXGlobalHeader { // the one GlobalHeaders admits: the guard refuses any other
 		if t.entries++; t.entries > t.l.Entries {
 			return Entry{}, TooLarge(fmt.Sprintf("the archive holds more than %d entries", t.l.Entries))
-		}
-		if err := t.globalHeader(hdr); err != nil {
-			return Entry{}, err
 		}
 		hdr, err = t.tr.Next()
 	}
@@ -237,37 +232,6 @@ func (t *TarReader) Next() (Entry, error) {
 	}
 	t.cur, t.curRead, t.curStart = &e, 0, t.cr.n
 	return e, nil
-}
-
-// globalHeader refuses a PAX global header that is not the one `git archive` writes. archive/tar hands it out at once and forgets an
-// extension header it read before it, so the place is told by the inflated bytes: the header's block and the records it has read. With one
-// record a block before it exceeds the two blocks a first header takes at most.
-func (t *TarReader) globalHeader(h *tar.Header) error {
-	for _, k := range slices.Sorted(maps.Keys(h.PAXRecords)) {
-		if k != "comment" {
-			return Refused(fmt.Sprintf("the PAX global header holds the record %q; only the comment of git archive is admitted", shorten(k)))
-		}
-	}
-	comment, ok := h.PAXRecords["comment"]
-	switch {
-	case !ok:
-		return Refused("the PAX global header holds no record; only the comment of git archive is admitted")
-	case recordSize("comment", comment) > tarBlock:
-		return Refused(fmt.Sprintf("the records of the PAX global header are larger than %d bytes", tarBlock))
-	case t.inf.n > 2*tarBlock:
-		return Refused("a PAX global header is not the first header of the archive")
-	}
-	return nil
-}
-
-// recordSize is the length of a PAX record, "<length> <key>=<value>\n", which counts its own digits.
-func recordSize(key, value string) int64 {
-	n := len(key) + len(value) + 3
-	size := n + len(strconv.Itoa(n))
-	if len(strconv.Itoa(size)) > len(strconv.Itoa(n)) {
-		size++
-	}
-	return int64(size)
 }
 
 func (t *TarReader) start() error {
@@ -296,7 +260,8 @@ func (t *TarReader) start() error {
 		r = zr
 	}
 	t.inf = &inflatedReader{r: r, st: t.st, limit: limit}
-	t.tr = tar.NewReader(t.inf)
+	t.tr = NewGuardedTar(t.inf)
+	t.tr.globals, t.tr.none = t.globals, t.noExt
 	return nil
 }
 
@@ -327,11 +292,6 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 		return Entry{}, Refused(fmt.Sprintf("entry %q is a hard link", shorten(h.Name)))
 	default:
 		return Entry{}, Refused(fmt.Sprintf("entry %q has an unsupported type (%q)", shorten(h.Name), string(h.Typeflag)))
-	}
-	for k := range h.PAXRecords {
-		if strings.HasPrefix(k, "GNU.sparse.") {
-			return Entry{}, Refused(fmt.Sprintf("entry %q is a sparse file", shorten(h.Name)))
-		}
 	}
 	if h.Name == "" || len(h.Name) > MaxNameBytes {
 		return Entry{}, Refused("an entry name is empty or longer than " + fmt.Sprint(MaxNameBytes) + " bytes")

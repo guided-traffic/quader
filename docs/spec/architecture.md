@@ -7788,8 +7788,8 @@ Priority: **MVP** · Covers: quader-only
   and the number of values to the JSON bounds and every declared length to what is left of the
   document, then a cursor; `MsgpackWriter` writes the shortest encodings,
   [formats/conda.md](formats/conda.md) Q-CONDA-29), `NewTarGz` and `NewZip` (entry count, declared and read bytes, ratio, duplicate
-  names, links; for a tar only zeros after its end, held to the ratio of an entry, Q-ARCH-1395, and a PAX global header only for a
-  format that asks and only as `git archive` writes it,
+  names, links; for a tar only zeros after its end, held to the ratio of an entry, Q-ARCH-1395, the extension headers of the guard, below,
+  and a PAX global header only for a format that asks and only as `git archive` writes it,
   [Q-ARCH-1599](#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it); for zip one reading of the central
   directory, below, and its names against those of the local headers;
   a tar compressed with Zstandard or bzip2 instead of gzip is read under the same rules,
@@ -7830,6 +7830,12 @@ Priority: **MVP** · Covers: quader-only
   client could write to the same place under another spelling refuses the archive: another letter case, a backslash, an Info-ZIP
   Unicode Path field ([Q-ARCH-1586](#q-arch-1586--a-member-a-format-reads-by-name-has-one-spelling-in-its-archive)). Built for zip
   archives (`ZipReader.CheckNames`) and tar archives (the option `ReservedNames`); the decision lists the names each format reserves.
+- An entry of a tar has one PAX header, or one GNU long name and one GNU long link, or none. An archive with any other form of these
+  extension headers, a sparse entry or an extension header that cannot be followed is refused
+  ([Q-ARCH-1600](#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)). Built: the guard `GuardedTar` of
+  [tar_headers.go](../../internal/formats/untrusted/tar_headers.go), through which `TarReader` reads; unit
+  `TestR_ARCH_028_AnEntryHasOneExtensionHeaderOfAKind`, `TestR_ARCH_028_TheGuardKeepsStepWithTheReader`,
+  `TestR_ARCH_028_TheExtensionHeadersOfRealWritersAreRead`.
 - A tar reader refuses every link unless the format admits symbolic links (the option `ContainedSymlinks`). It then admits one whose
   target is relative and stays in the package, and refuses an archive with an entry a client would write through one of its links
   ([Q-ARCH-1597](#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)). Built:
@@ -20987,14 +20993,87 @@ unpacker may apply the records to the entries after it, or apply an extension he
 | (b) A second, strict option for roles | No other format changes | The loose one has no archive that needs it |
 | (c) Write a role's archive anew as it arrives | Whatever the headers say, both read the same | Has to carry links and modes; a PyPI file cannot be written anew, its index names its digest |
 
-**Choice:** (a) and (a). A format without the option refuses every global header, as before. With exactly one record the place is exact: the
-header and its records are the archive's first two blocks, so a block before them shows in the bytes read.
+**Choice:** (a) and (a). A format without the option refuses every global header, as before. The place is what the guard of
+[Q-ARCH-1600](#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind) counted: no header block stands before it.
 
 Measured on 2026-12-24 [V], from the public registries: the newest version of 98 of the 100 most used Ansible roles, 98 accepted (before: 0);
 300 Terraform modules, none refused for its global header; 738 source distributions, none starts with one.
 
 **Applied in the spec:** R-ARCH-028; [formats/ansible.md](formats/ansible.md) R-ANS-020; [formats/pypi.md](formats/pypi.md) R-PYPI-005;
 [formats/terraform.md](formats/terraform.md) R-TF-017.
+
+### Q-ARCH-1600 · An entry of a tar has one extension header of a kind
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-TARLOCAL-1) — selected from the options below; it stands until the
+owner objects. Built: `GuardedTar` and `NoExtensionHeaders` of [tar_headers.go](../../internal/formats/untrusted/tar_headers.go); its
+readers are in the second table. Tests: the three of R-ARCH-028, and a row per reader of a format's own.
+
+Context: an extension header is a header block that describes the entry after it: a PAX header (type `x`), a GNU long name (`L`) or a GNU long
+link (`K`). Go's reader hands out the entry and hides which of them stood before it: of two alike it keeps the last, and a GNU name wins over
+a PAX path. Another unpacker may decide otherwise and then installs another file than Quader checked. The guard reads the header blocks
+under Go's reader.
+
+| Before an entry | Answer |
+|---|---|
+| Nothing; one PAX header; one GNU long name, one GNU long link, or both in either order | Read |
+| Two of one kind | Refused: `entry "a" has two PAX headers` |
+| A PAX header and a GNU one | Refused: `entry "a" has a PAX header and a GNU long name` |
+| A PAX header that names a record twice, or whose `path`, `linkpath` or `size` is empty | Refused: `the PAX header of entry "a" holds an empty "size"` |
+| A GNU long header without a name | Refused |
+| An extension header at the archive's end or before a global header | Refused: `the archive ends in an extension header, without its entry` |
+| One whose size is not octal, one of the older type `X`, a sparse entry of either form | Refused: no writer of packages makes one |
+
+*Which extension headers an entry may have*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The table (chosen) | Every writer tried writes exactly these forms; no real entry has another | Refuses an archive that mixes the kinds, which a library may write when its caller asks for both; none was found |
+| (b) Also a PAX header beside a GNU one when they name different things | Admits that mixed form | Not every unpacker reads it alike; a longer rule for no real package |
+| (c) At most one of any kind | The shortest rule | Refuses what the GNU format writes for a link whose name and target are both long |
+| (d) One of each kind in one order | Admits (b)'s form | No order is read alike, and the writers differ in theirs |
+| (e) Read as the client does | Refuses nothing | The unpackers disagree with each other |
+| (f) Refuse two PAX headers alone | The smallest change | Leaves every other row open |
+
+*Which readers have the rule*
+
+| Option | For | Against |
+|---|---|---|
+| (a) `TarReader` always; npm's reader, the Debian control archive and the Alpine members through the same guard, which also refuses a global header there; the scanners and the readers that only show do not (chosen) | One rule in one place for every format, a later one included | Three call sites more |
+| (b) `TarReader` alone | One package | Leaves three formats open that the same guard closes |
+| (c) An option of the format | A format keeps its freedom | No real archive needs it, and a later format has to remember it |
+| (d) Also the scanners | One reading everywhere | A scanner that refuses scans nothing |
+
+*What of a single extension header is refused*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The table's rows, and every extension header in the outer tar of a gem ([formats/rubygems.md](formats/rubygems.md) Q-GEMS-62) (chosen) | Each can be read in two ways; none in a real package | |
+| (b) Count the headers alone | The shortest rule | One header with an empty size or a record twice stays open |
+| (c) Every empty value and every record Quader does not know | The strictest | Real archives carry a vendor's records |
+
+**Choice:** (a), (a) and (a). Quader cannot read as every client does, so it refuses what they read differently, as R-ARCH-028 already says of
+names. Option (b) of the first table is the next step if a real package with both kinds turns up.
+
+Measured on 2026-12-24 [V]: 7,101 packages from the public registries, up to 58 MB each, read through the guard. None is refused.
+
+| Packages | Entries | One PAX header | One GNU long name |
+|---|---|---|---|
+| 1,049 npm | 476,311 | 29 | 0 |
+| 738 PyPI source distributions | 281,586 | 204,973 | 10,414 |
+| 914 crates | 210,793 | 0 | 10,368 |
+| 454 conda | 238,830 | 108,462 | 3,119 |
+| 660 Conan recipes and binaries | 99,935 | 99,916 | 0 |
+| 354 CRAN sources and macOS binaries | 79,732 | 0 | 0 |
+| 404 Ansible collections, 98 roles | 129,564 | 121,362 | 0 |
+| 300 Terraform modules | 36,964 | 0 | 0 |
+| 300 Hex, outer tar and contents | 8,331 | 0 | 0 |
+| 557 gems, outer tar and data | 34,993 | 0 | 0 |
+| 420 pub | 49,592 | 0 | 1,124 |
+| 130 Helm charts | 11,276 | 0 | 0 |
+| 392 Debian, control and data | 41,375 | 0 | 2,111 |
+| 331 Alpine, every member | 16,022 | 16,022 | 0 |
+
+**Applied in the spec:** R-ARCH-028; a clause in the reader's requirement of each format.
 
 ## What this does not cover
 
@@ -21023,15 +21102,16 @@ written through them ([Q-ARCH-1597](#q-arch-1597--an-archive-holds-no-entry-a-cl
 What makes it real: a publisher who may deploy the package, or an upstream, crafts such an archive, and a later step reads the link on the
 machine that unpacked it.
 
-### H-5005 · Two extension headers before one entry are read as Go reads them
+### H-5007 · A record of a PAX header that Go passes over is not judged
 
 Component: the tar readers of R-ARCH-028. Subject: every format whose packages are tar archives.
 
-Live today on every upload and every fill of these. Go's `archive/tar` keeps the last of two extension headers of one kind before an entry;
-another unpacker may keep the first or apply both, and then names the file otherwise than Quader checked it. No real package read on
-2026-12-24 holds two.
+Live today on every upload and every fill of these. The guard over the header blocks
+([Q-ARCH-1600](#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)) admits a PAX header with any record. Quader reads the
+records Go's `archive/tar` knows; whether another unpacker acts on one Go passes over (a character set, a vendor's own record) was not
+examined. None is known to change a name.
 
-What makes it real: a publisher who may deploy the package, or an upstream, crafts such an archive.
+What makes it real: such a record exists, and a publisher who may deploy the package, or an upstream, writes it.
 
 ### H-2 · The upload spool is not encrypted by Quader
 

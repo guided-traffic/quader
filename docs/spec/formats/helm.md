@@ -229,7 +229,7 @@ annotation, `ImagesOf` of [images.go](../../../internal/formats/chartarchive/ima
 - **The archive** is a gzip-compressed tar as `helm package` writes it, every file below one top directory, the chart's name. It is
   read through the reader of chart archives the format `oci` shares (`internal/formats/chartarchive` [V]): at most 10,000 entries, 256
   MiB declared and 448 KiB read; a link entry is never followed, and one that points out of the archive or an entry below one
-  (Q-ARCH-1597) refuses the read. It returns, at the chart's root, `Chart.yaml` (at most 128 KiB) and `requirements.yaml` (at most 64
+  (Q-ARCH-1597) refuses the read, as does an entry with two extension headers of a kind (Q-ARCH-1600). It returns, at the chart's root, `Chart.yaml` (at most 128 KiB) and `requirements.yaml` (at most 64
   KiB, whatever the `apiVersion`, as Helm's loader reads it), each refusing the read above its bound and never cut, and the README and
   `values.yaml` (each cut at 64 KiB and marked, as R-OCI-042's), a UTF-8 byte order mark removed as Helm's archive reader removes it.
   Every entry but a directory is a clean path below the one top directory, without a backslash, else the read is refused: no file

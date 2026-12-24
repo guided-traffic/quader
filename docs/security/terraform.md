@@ -53,7 +53,7 @@ the keys ([terraform_keys.go](../../internal/api/v1/terraform_keys.go)).
 
 An uploaded archive is untrusted until the reader has accepted it (R-TF-004). The type comes from the first bytes, a zip archive or a
 gzip-compressed tar archive; `Content-Type` is not read. The archive is read once and never extracted: the shared readers refuse symbolic
-and hard links, devices, sparse files, encrypted zip entries, compression methods other than store and deflate, a central directory two
+and hard links, devices, sparse files, a tar entry with two extension headers of a kind (Q-ARCH-1600), encrypted zip entries, compression methods other than store and deflate, a central directory two
 readers read differently and a name used twice; the format refuses absolute names, `..` segments, drive letters, backslashes, NUL and
 control characters, and empty or `.` segments, as go-getter would unpack the names. The bounds are the format's `untrusted.Limits`:
 10,000 entries, a compression ratio of 100 per entry, 1 GiB expanded for the whole archive, and the read ends after 30 seconds

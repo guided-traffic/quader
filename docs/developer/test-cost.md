@@ -5001,3 +5001,26 @@ start with it (formats/ansible.md Q-ANS-179). Measured on the development machin
 
 The reads of real archives were measurements, run once; nothing of them is kept. With 25 formats nothing grows; a format that takes the option
 adds a row to its own refusal table.
+
+## 185. What the guard over a tar's extension headers adds (SRF-TARLOCAL-1, 2026-12-24)
+
+The shared tar reader, and the readers of npm, of a Debian control archive and of an Alpine member, refuse an entry whose extension headers
+two unpackers read differently (architecture.md Q-ARCH-1600). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_AnEntryHasOneExtensionHeaderOfAKind` (40 archives), `TestR_ARCH_028_TheExtensionHeadersOfRealWritersAreRead` | 0.02 s | archives below 8 KiB, built in the test; four fixtures of 200 to 330 bytes | none measurable |
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_TheGuardKeepsStepWithTheReader` (300 archives) | 0.2 s | archives of a few KiB | none measurable |
+| Unit, `internal/formats/rubygems/gemfile` | two rows | under 0.01 s each | archives below 2 KiB | none measurable |
+
+Measurements, run once and not kept: the read of 7,101 real packages, whose counts are in Q-ARCH-1600, and the cost of the guard, the best of
+nine walks over an uncompressed archive:
+
+| Archive | `archive/tar` alone | With the guard | `TarReader`, gzip included |
+|---|---|---|---|
+| 10,000 entries of 10 bytes | 18 ms | 18 ms | 32 ms |
+| The same, a PAX header before each | 39 ms | 40 ms | 61 ms |
+| One entry of 512 MiB | 16 ms | 16 ms | not measured |
+
+With 25 formats nothing grows: the rule is tested once, and a format that reads through `TarReader` adds nothing. A format with a tar reader of
+its own adds one table of rows.

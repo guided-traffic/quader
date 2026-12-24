@@ -266,8 +266,9 @@ Quader reads a package file it stores (an upload, a remote's fill, a copy) with 
 - **What it reads** of `info/`: `index.json` (required), `run_exports.json`, `about.json`, each a regular file of at most 1 MiB and a JSON
   object within R-ARCH-028's bounds. Every entry the walk passes is held to the tar reader's rules: a name used twice (`./info/index.json`
   beside `info/index.json` included), a second spelling of one of the three (`info/Index.json`, Q-ARCH-1586), a name outside the package,
-  a hard link, a link out of the package and an entry a client would write through a link
-  ([Q-ARCH-1597](../architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)) are refused
+  a hard link, a link out of the package, an entry a client would write through a link
+  ([Q-ARCH-1597](../architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)) and one with two
+  extension headers of a kind (Q-ARCH-1600) are refused
   (H-4053).
 - **What it checks**: `index.json` names `name`, `version`, `build`, `build_number` (an integer from 0) and `subdir`, each valid by
   R-CONDA-003; `depends` and `constrains` are lists of strings and `license` a string where present; `noarch` is read as conda's

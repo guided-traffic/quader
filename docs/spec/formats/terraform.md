@@ -1039,7 +1039,8 @@ LO-127; the mark of an unencrypted source LO-128).
   its mode, the PAX global header of `git archive` left out ([Q-TF-61](#q-tf-61--the-archive-is-stored-without-githubs-top-directory),
   [Q-TF-65](#q-tf-65--the-pax-global-header-of-git-archive-is-passed-over)); an HTTPS archive is stored as served, its check passing over
   the PAX global header a forge's archive of a tag starts with, and refusing any other
-  ([Q-ARCH-1599](../architecture.md#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it)); a Git location's ref
+  ([Q-ARCH-1599](../architecture.md#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it)) and an entry with two
+  extension headers of a kind (Q-ARCH-1600); a Git location's ref
   is resolved by `ls-refs` into the stored document `modules/<ns>/<name>/<system>/<version>/refs` (a tag before a branch, a peeled
   annotated tag, a full commit id as it is), and the commit's tree, fetched with `deepen 1` and checked object by object against the
   commit's id, is written as a tar.gz whose entries carry the Unix epoch and the modes `0644` and `0755`; a symbolic link, a submodule

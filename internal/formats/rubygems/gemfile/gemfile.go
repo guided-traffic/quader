@@ -112,7 +112,7 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits) (Gem, error) {
 	defer cancel()
 	h := sha256.New()
 	counted := &counter{r: io.TeeReader(r, h)}
-	parts, err := walk(ctx, untrusted.NewTarGz(ctx, counted, l, untrusted.Uncompressed()))
+	parts, err := walk(ctx, untrusted.NewTarGz(ctx, counted, l, untrusted.Uncompressed(), untrusted.NoExtensionHeaders()))
 	if err != nil {
 		return Gem{}, refusal(ctx, err)
 	}
@@ -144,7 +144,7 @@ func ReadSignatures(ctx context.Context, r io.Reader, l untrusted.Limits) (map[s
 	l = l.Tighten(untrusted.Limits{Entries: MaxEntries, UncompressedBytes: 3 * MaxSignatureBytes})
 	ctx, cancel := l.Context(ctx)
 	defer cancel()
-	tr := untrusted.NewTarGz(ctx, r, l, untrusted.Uncompressed())
+	tr := untrusted.NewTarGz(ctx, r, l, untrusted.Uncompressed(), untrusted.NoExtensionHeaders())
 	sigs := map[string][]byte{}
 	for {
 		e, err := tr.Next()
