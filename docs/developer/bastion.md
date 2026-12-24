@@ -272,7 +272,7 @@ internal/bastionmain/ the main installation's seams (a domain package)
 | [engine/request.go](../../internal/bastion/engine/request.go) | `ServeHTTP`, the request record `rq`, the steps of R-BAS-018 (host, block list, path, limits, credentials), the guard's verdict as a response |
 | [engine/credential.go](../../internal/bastion/engine/credential.go) | `Authorization` (Bearer, Basic), the token syntax, the credential key, the challenge |
 | [engine/respond.go](../../internal/bastion/engine/respond.go) | the Bastion's own problem details, the mapping of the client's errors, the header filters |
-| [engine/answerstore.go](../../internal/bastion/engine/answerstore.go) | answers in memory and in the shared store (a copy in memory that fails a rule is dropped and the shared record is read, Q-BAS-153), negative entries, private copies, the `AnswerSink` the link calls |
+| [engine/answerstore.go](../../internal/bastion/engine/answerstore.go) | answers in memory and in the shared store (a copy in memory that fails a rule is dropped and the shared record is read, Q-BAS-153), `putInvalid` (a rejection, and whether it is the period's first), negative entries, private copies, the `AnswerSink` the link calls |
 | [engine/readflow.go](../../internal/bastion/engine/readflow.go) | the decision between hit, conditional request and miss, the first read of a caller without a shape answer (`firstRead`), the replay of a negative entry to a full reader, the collapsing of misses |
 | [engine/linkflow.go](../../internal/bastion/engine/linkflow.go) | the link route `/files/-/<link>/<name>` (R-BAS-139): the link as the credential, the cache key with its SHA-256, the read flow without a check, `recordLink`, the one refusal and the route's headers |
 | [engine/forward.go](../../internal/bastion/engine/forward.go) | the forwarded request, the handling of a marked response by its class, documents and refusals |
@@ -360,6 +360,7 @@ figures are no keys of the configuration file but the configuration the main ins
 | `shared.Limiter` | `Add` and `Count` return the count **in the units of the configured value**: a local form multiplies its count by `bastion.replicas`; `Replicas()` stays but a caller need not use it | one comparison for every form (Q-BAS-92) |
 | `shared.Limiter` | new `AddIfWithin(name, key, window, limit)`: counts the event only if the count with it stays within `limit` | a refused miss consumes nothing (Q-BAS-127); the miss limits use it, the failure and refusal counters keep `Add` |
 | `kv.Limiter` | new `TakeUncharged` and `EstimateWithin` ([limiter_uncharged.go](../../internal/cluster/kv/limiter_uncharged.go)) | the Valkey forms of the same: a refusal counts itself in a counter of refusals (`<limiter>-refused`) that the estimate subtracts; no `DECR`, the Bastion's ACL has none |
+| `shared.AnswerStore` | new `Swap`: a `Put` that returns the verified record it replaced | the replicas count one rejected credential once (Q-BAS-600); a replaced record that fails its signature is none |
 | `shared.FlightLock` | on an error `held` is **true**: the replica fetches itself | the lock is an optimization (R-BAS-034) |
 | `shared.SweepLease` | with Valkey unavailable the lease is held and `err` is nil | a sweep only deletes (R-BAS-031) |
 | `shared.AnswerStore` | the Valkey form signs on `Put` and verifies on `Get`; the engine hands over the record and **does not sign** | Q-BAS-93; a record above 1 KiB (signature included) is refused with an error and kept in memory by the engine only |
@@ -651,7 +652,8 @@ flow is `engine.ServeHTTP` ([request.go](../../internal/bastion/engine/request.g
 | 6 read flow | [readflow.go](../../internal/bastion/engine/readflow.go) `read` | below |
 | 6 link route | [linkflow.go](../../internal/bastion/engine/linkflow.go) `serveLink`: a method other than `GET`/`HEAD` `405`; the link's form, a kept `invalid`, then the entry and the link's URL answer or a forward; never the check | the route's `404` |
 
-**Read flow** (`attempt`, up to two rounds when a request waited for a collapsed fetch): shape answer `none` → the
+**Read flow** (`attempt`, up to two rounds when a request waited for a collapsed fetch; before the second, `rejectedMeanwhile` reads the
+credential's answer again and a rejected one is refused as in step 4d, in the link route too, Q-BAS-600): shape answer `none` → the
 stored status; kept URL refusal → replayed; cache entry → `fromEntry`; negative entry → `fromNegative`; the anonymous caller's copy, while
 `freshFor` holds it as it holds a cache entry → served (`fromAnonymousCopy`, R-BAS-094, also from `fromEntry` for a caller the entry does not
 allow); the caller's private copy → conditional request; else `miss`. `fromEntry` (steps 2 to 6 of R-BAS-085) serves without a request when the entry was kept for the request's repository (`keptFor`: on a bound
@@ -717,6 +719,10 @@ is filled by a `GET` and answered from it ([headfill.go](../../internal/bastion/
 **Answers** ([answerstore.go](../../internal/bastion/engine/answerstore.go)): an LRU in memory (`answers.max_entries`, and `keptBytes` of it in bytes) and, when `Shared.Shared()` is
 true, records in `shared.AnswerStore`, which signs and verifies them itself (Q-BAS-93): the engine hands over plain JSON. `answerStore.get` judges every
 answer with `answers.State.Check` (the four rules, through `Link.AnswerState`) at every use, counts `quader_bastion_answers_total`, and drops what fails.
+A rejection goes through `putInvalid` (from `keepInvalid` and `recordCheck`), which writes the answer and says in one step whether a usable
+`invalid` one was kept; only the first counts a failed authentication. Memory decides among the replica's own requests (`lruCache.swap`), the
+shared record it replaced (`Swap`) among the replicas. A repeat known from memory writes no shared record, because the first one's write may
+still be on its way and would find the repeat's (Q-BAS-600).
 Four kinds share the LRU: credential, shape, URL and package (R-BAS-084; `answerStore.pkg`, key `packageKey`). A package answer's record carries its
 times, identity, repository and read; the package is only in its hashed key. Private copies are never written anywhere but memory. `lruCache` ([lru.go](../../internal/bastion/engine/lru.go)) hashes every key it is
 given (`lruKey`, SHA-256) and hands its callbacks the hash, so no store holds a caller's string as its key (Q-BAS-595); a store whose values

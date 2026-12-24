@@ -136,21 +136,27 @@ func (v *Valkey) get(ctx context.Context, k Key) (value string, found bool, err 
 	if err := validKey(k); err != nil {
 		return "", false, err
 	}
-	type reply struct {
-		value string
-		found bool
-	}
-	r, err := execValue(ctx, v, "get", func(ctx context.Context, c valkey.Client) (reply, error) {
-		s, err := c.Do(ctx, c.B().Get().Key(k.name).Build()).ToString()
-		if valkey.IsValkeyNil(err) {
-			return reply{}, nil
-		}
-		if err != nil {
-			return reply{}, err
-		}
-		return reply{value: s, found: true}, nil
+	r, err := execValue(ctx, v, "get", func(ctx context.Context, c valkey.Client) (getReply, error) {
+		return readGet(c.Do(ctx, c.B().Get().Key(k.name).Build()))
 	})
 	return r.value, r.found, err
+}
+
+// getReply is the reply of GET and of SET with GET: a key's value, or that there is none.
+type getReply struct {
+	value string
+	found bool
+}
+
+func readGet(res valkey.ValkeyResult) (getReply, error) {
+	s, err := res.ToString()
+	if valkey.IsValkeyNil(err) {
+		return getReply{}, nil
+	}
+	if err != nil {
+		return getReply{}, err
+	}
+	return getReply{value: s, found: true}, nil
 }
 
 // set writes value under k with k's expiry.
@@ -164,6 +170,20 @@ func (v *Valkey) set(ctx context.Context, k Key, value string) error {
 	return v.exec(ctx, "set", func(ctx context.Context, c valkey.Client) error {
 		return c.Do(ctx, c.B().Set().Key(k.name).Value(value).Px(k.ttl).Build()).Error()
 	})
+}
+
+// setGet is set that returns the value it replaced, in one step; found is false when the key did not exist.
+func (v *Valkey) setGet(ctx context.Context, k Key, value string) (old string, found bool, err error) {
+	if err := validKey(k); err != nil {
+		return "", false, err
+	}
+	if err := checkSize(value); err != nil {
+		return "", false, err
+	}
+	r, err := execValue(ctx, v, "set", func(ctx context.Context, c valkey.Client) (getReply, error) {
+		return readGet(c.Do(ctx, c.B().Set().Key(k.name).Value(value).Get().Px(k.ttl).Build()))
+	})
+	return r.value, r.found, err
 }
 
 // setNX writes value under k with k's expiry only if the key does not exist; ok

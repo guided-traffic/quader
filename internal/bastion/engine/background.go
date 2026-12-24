@@ -102,8 +102,9 @@ func (e *engine) recordCheck(ctx context.Context, cred credential, repo, addr st
 	case iface.SubjectInvalid:
 		if !cred.anonymous {
 			inv := iface.Subject{Kind: iface.SubjectInvalid}
-			e.answers.put(ctx, answers.Credential, cred.key, &answerVal{Answer: answerBase(answers.Credential, r.sentAt, inv, ""), Subject: inv})
-			e.d.Guard.FailedAuth(ctx, addr)
+			if e.answers.putInvalid(ctx, cred.key, &answerVal{Answer: answerBase(answers.Credential, r.sentAt, inv, ""), Subject: inv}) {
+				e.d.Guard.FailedAuth(ctx, addr)
+			}
 		}
 		return nil
 	case iface.SubjectToken, iface.SubjectAnonymous:

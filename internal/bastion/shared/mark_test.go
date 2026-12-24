@@ -111,9 +111,9 @@ func readRESP(r *bufio.Reader) ([]string, error) {
 	return args, nil
 }
 
-func TestR_BAS_136_ARefusedValkeyLeavesTheReplicaOnItsOwnState(t *testing.T) {
-	srv := &markedValkey{}
-	addr := serveRESP(t, srv.reply)
+// openAt opens the state of a replica of two on the RESP server at addr.
+func openAt(t *testing.T, addr string) (*State, *cache.Signer, *metrics.Metrics) {
+	t.Helper()
 	signer, err := cache.NewSigner(make([]byte, 32))
 	if err != nil {
 		t.Fatal(err)
@@ -137,6 +137,12 @@ func TestR_BAS_136_ARefusedValkeyLeavesTheReplicaOnItsOwnState(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = c.Close() })
+	return st, signer, m
+}
+
+func TestR_BAS_136_ARefusedValkeyLeavesTheReplicaOnItsOwnState(t *testing.T) {
+	srv := &markedValkey{}
+	st, _, m := openAt(t, serveRESP(t, srv.reply))
 	if st.Shared() || st.Sharing() != SharingRefused {
 		t.Fatalf("shared %v, word %q; want not shared, %q", st.Shared(), st.Sharing(), SharingRefused)
 	}
@@ -163,5 +169,59 @@ func TestR_BAS_136_ARefusedValkeyLeavesTheReplicaOnItsOwnState(t *testing.T) {
 	_ = st.Blocks.Set(context.Background(), "203.0.113.7", time.Minute, 1)
 	if w := srv.writes(); len(w) != 0 {
 		t.Fatalf("the replica wrote to the marked Valkey: %v", w)
+	}
+}
+
+// TestR_BAS_034_ASwappedRecordThatFailsItsSignatureIsNone: the record a swap replaced in Valkey is returned only when it carries the
+// signature of its kind and key; any other is none and is counted, as one that is read is.
+func TestR_BAS_034_ASwappedRecordThatFailsItsSignatureIsNone(t *testing.T) {
+	var mu sync.Mutex
+	held := "" // the one answer record the server holds
+	addr := serveRESP(t, func(args []string) string {
+		switch strings.ToUpper(args[0]) {
+		case "GET":
+			return "_\r\n"
+		case "SET":
+			if strings.Contains(args[1], ":ans:") && strings.EqualFold(args[3], "GET") {
+				mu.Lock()
+				defer mu.Unlock()
+				old := held
+				held = args[2]
+				return fmt.Sprintf("$%d\r\n%s\r\n", len(old), old)
+			}
+		}
+		return (&markedValkey{}).reply(args)
+	})
+	st, signer, m := openAt(t, addr)
+	for end := time.Now().Add(5 * time.Second); !st.Shared() && time.Now().Before(end); {
+		time.Sleep(time.Millisecond)
+	}
+	h := strings.Repeat("ab", 32)
+	for _, c := range []struct {
+		name string
+		held string
+		want string
+	}{
+		{"the record of the key", string(signer.Sign(cache.DomainAnswer, "credential:"+h, []byte("a"))), "a"},
+		{"a record of another key", string(signer.Sign(cache.DomainAnswer, "credential:"+strings.Repeat("cd", 32), []byte("a"))), ""},
+		{"a record without a signature", "a", ""},
+	} {
+		mu.Lock()
+		held = c.held
+		mu.Unlock()
+		bad := m.AnswersTotal.WithLabelValues("credential", metrics.AnswerBadSignature)
+		var before, after dto.Metric
+		_ = bad.Write(&before)
+		old, ok, err := st.Answers.Swap(context.Background(), AnswerCredential, h, []byte("b"), time.Minute)
+		_ = bad.Write(&after)
+		counted := after.GetCounter().GetValue() - before.GetCounter().GetValue()
+		if err != nil || ok != (c.want != "") || string(old) != c.want || (counted == 1) == ok {
+			t.Errorf("%s: replaced %q %v %v, counted %v", c.name, old, ok, err, counted)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if held != string(signer.Sign(cache.DomainAnswer, "credential:"+h, []byte("b"))) {
+		t.Errorf("the record written is %q", held)
 	}
 }

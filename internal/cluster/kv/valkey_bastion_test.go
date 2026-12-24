@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -170,6 +172,59 @@ func TestR_BAS_034_AnswerRecordsRoundTripAndCanBeDeletedOnlyAsTheyAre(t *testing
 	}
 	if err := f.store.PutAnswer(ctx, "shape", h, []byte("x"), 0); err == nil {
 		t.Error("an answer without validity accepted")
+	}
+}
+
+// TestR_BAS_034_ASwapOfAnAnswerReturnsTheRecordItReplaced: SwapAnswer writes as PutAnswer does, with the expiry given, and returns the
+// record that stood there in the same command: none for a first write and for a record past its expiry. Of 50 swaps of one key at the
+// same moment one finds none.
+func TestR_BAS_034_ASwapOfAnAnswerReturnsTheRecordItReplaced(t *testing.T) {
+	f := newBastionFixture(t)
+	clk := newManualClock()
+	f.srv.useClock(clk)
+	ctx := t.Context()
+	h := hashOf("k")
+	swap := func(record string) (string, bool) {
+		t.Helper()
+		old, found, err := f.store.SwapAnswer(ctx, "credential", h, []byte(record), time.Minute)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(old), found
+	}
+	if old, found := swap("a"); found {
+		t.Fatalf("a first write replaced %q", old)
+	}
+	if old, found := swap("b\x00c"); !found || old != "a" {
+		t.Fatalf("the second write replaced %q %v, want the first record", old, found)
+	}
+	if got, found, err := f.store.GetAnswer(ctx, "credential", h); err != nil || !found || string(got) != "b\x00c" {
+		t.Fatalf("the record is %q %v %v", got, found, err)
+	}
+	clk.Advance(61 * time.Second)
+	if old, found := swap("d"); found {
+		t.Fatalf("a write after the record's expiry replaced %q", old)
+	}
+	if _, _, err := f.store.SwapAnswer(ctx, "credential", h, make([]byte, MaxValueSize+1), time.Minute); !errors.Is(err, ErrValueTooLarge) {
+		t.Fatalf("a record above the limit: %v", err)
+	}
+	if _, _, err := f.store.SwapAnswer(ctx, "credential", h, []byte("x"), 0); err == nil {
+		t.Error("an answer without validity accepted")
+	}
+
+	h = hashOf("many")
+	var first atomic.Int64
+	var wg sync.WaitGroup
+	for range 50 {
+		wg.Go(func() {
+			if _, found, err := f.store.SwapAnswer(ctx, "credential", h, []byte("r"), time.Minute); err == nil && !found {
+				first.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if first.Load() != 1 {
+		t.Fatalf("%d of 50 swaps found no record, want 1", first.Load())
 	}
 }
 

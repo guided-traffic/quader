@@ -15,7 +15,7 @@ import (
 )
 
 // memServer is a small in-memory Valkey for the tests of the mechanisms built
-// on keys and channels: GET, SET with NX, PX and IFEQ, DELIFEQ, PUBLISH and
+// on keys and channels: GET, SET with NX, PX, IFEQ and GET, DELIFEQ, PUBLISH and
 // SUBSCRIBE with RESP3 pushes. Expiry uses the wall clock, or the manual clock
 // of useClock. The tests reach into it to lose a key, drop messages, cut the
 // Pub/Sub connection or hold a reply on its way.
@@ -235,16 +235,19 @@ func (s *memServer) handle(c *memConn, args []string) string {
 	return "-ERR unknown command\r\n"
 }
 
-// set implements SET key value [NX] [PX ms] [IFEQ old].
+// set implements SET key value [NX] [PX ms] [IFEQ old] [GET]. An option it does not know is an error, so that no test passes on an
+// option the server ignored.
 func (s *memServer) set(args []string) string {
 	key, val := args[1], args[2]
-	var nx bool
+	var nx, get bool
 	var px time.Duration
 	var ifeq *string
 	for i := 3; i < len(args); i++ {
 		switch strings.ToUpper(args[i]) {
 		case "NX":
 			nx = true
+		case "GET":
+			get = true
 		case "PX":
 			i++
 			ms, _ := strconv.Atoi(args[i])
@@ -252,18 +255,28 @@ func (s *memServer) set(args []string) string {
 		case "IFEQ":
 			i++
 			ifeq = &args[i]
+		default:
+			return "-ERR syntax error\r\n"
 		}
 	}
 	cur, exists := s.live(key)
+	done, refused := "+OK\r\n", respNull
+	if get { // the reply is the value the key held, whether or not it was replaced
+		done = respNull
+		if exists {
+			done = bulk(cur.val)
+		}
+		refused = done
+	}
 	if (nx && exists) || (ifeq != nil && (!exists || cur.val != *ifeq)) {
-		return respNull
+		return refused
 	}
 	nv := memValue{val: val}
 	if px > 0 {
 		nv.exp = s.now().Add(px)
 	}
 	s.data[key] = nv
-	return "+OK\r\n"
+	return done
 }
 
 // count is the number of commands seen whose name is name.

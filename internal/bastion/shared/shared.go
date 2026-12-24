@@ -111,6 +111,9 @@ const (
 type AnswerStore interface {
 	Get(ctx context.Context, kind AnswerKind, keyHash string) (record []byte, ok bool, err error)
 	Put(ctx context.Context, kind AnswerKind, keyHash string, record []byte, ttl time.Duration) error
+	// Swap is Put that returns the record it replaced, in one step: of concurrent swaps of one key by any replicas one finds none.
+	// A replaced record that fails its signature is none, and is counted.
+	Swap(ctx context.Context, kind AnswerKind, keyHash string, record []byte, ttl time.Duration) (old []byte, ok bool, err error)
 	Delete(ctx context.Context, kind AnswerKind, keyHash string) error
 }
 

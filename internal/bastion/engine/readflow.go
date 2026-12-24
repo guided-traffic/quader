@@ -21,7 +21,26 @@ func (e *engine) read(q *rq) {
 		// does not wait again, so a result that is not shared (a private document, a refusal) costs each
 		// waiter its own request, never a queue (R-BAS-025).
 		q.collapsed = true
+		if e.rejectedMeanwhile(q) {
+			e.stepKeptInvalid(q)
+			return
+		}
 	}
+}
+
+// rejectedMeanwhile reads the answer of the credential again for a request that waited for another request's fetch, and reports
+// whether it is invalid now: the main installation has then said so to the request that led the fetch, and the waiter sends none of
+// its own (R-BAS-020, Q-BAS-600).
+func (e *engine) rejectedMeanwhile(q *rq) bool {
+	if q.cred.anonymous || !q.cred.keeps() {
+		return false
+	}
+	a := e.answers.credential(q.ctx(), q.cred.key)
+	if a == nil || a.Subject.Kind != iface.SubjectInvalid {
+		return false
+	}
+	q.credAns, q.subject = a, a.Subject
+	return true
 }
 
 // stepKeptInvalid refuses a credential whose kept answer is invalid, before every flow that reads one: a document, a file, a core
@@ -260,15 +279,16 @@ func (e *engine) budgetClass(q *rq) mainclient.Class {
 	return mainclient.Authenticated
 }
 
-// keepInvalid keeps the main installation's statement that a credential is invalid, like an allowance, and
-// counts the failed authentication (R-BAS-020, R-BAS-036).
+// keepInvalid keeps the main installation's statement that a credential is invalid, like an allowance, and counts the failed
+// authentication (R-BAS-020, R-BAS-036): once per answer period, however many requests with the credential were under way, and every
+// time for a credential whose answers are not kept.
 func (e *engine) keepInvalid(q *rq, o time.Time) {
 	sub := iface.Subject{Kind: iface.SubjectInvalid}
 	if q.cred.anonymous {
 		return
 	}
-	if q.cred.keeps() {
-		e.answers.put(q.ctx(), answers.Credential, q.cred.key, &answerVal{Answer: answerBase(answers.Credential, o, sub, ""), Subject: sub})
+	if q.cred.keeps() && !e.answers.putInvalid(q.ctx(), q.cred.key, &answerVal{Answer: answerBase(answers.Credential, o, sub, ""), Subject: sub}) {
+		return
 	}
 	e.d.Guard.FailedAuth(q.ctx(), q.addr)
 }

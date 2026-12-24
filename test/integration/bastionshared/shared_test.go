@@ -80,6 +80,14 @@ func TestR_BAS_034_AnAnswerStoredByReplicaAIsFoundByReplicaB(t *testing.T) {
 	if _, ok, _ := b.st.Answers.Get(ctx, shared.AnswerShape, h2); ok {
 		t.Fatal("an answer with no validity left was stored")
 	}
+	// A swap finds the record another replica wrote, in one command the Bastion's own user may send (R-BAS-036, Q-BAS-600).
+	h3 := hashOf("swapped:" + randHex(8))
+	if old, ok, err := a.st.Answers.Swap(ctx, shared.AnswerCredential, h3, record, time.Minute); err != nil || ok {
+		t.Fatalf("the first swap replaced %q %v %v", old, ok, err)
+	}
+	if old, ok, err := b.st.Answers.Swap(ctx, shared.AnswerCredential, h3, []byte("{}"), time.Minute); err != nil || !ok || !bytes.Equal(old, record) {
+		t.Fatalf("replica B's swap replaced %q %v %v, want the record of replica A", old, ok, err)
+	}
 	// Delete on one replica is seen on the other.
 	if err := a.st.Answers.Delete(ctx, shared.AnswerCredential, h); err != nil {
 		t.Fatal(err)

@@ -56,9 +56,22 @@ func (c *lruCache[V]) get(key string) (V, bool) {
 // put stores a value and evicts from the cold end until the bounds hold. It reports false when the value
 // alone exceeds the cost bound; nothing is stored then.
 func (c *lruCache[V]) put(key string, v V, cost int64) bool {
+	_, _, stored := c.swap(key, v, cost)
+	return stored
+}
+
+// swap is put that returns the value it replaced, in one step: of concurrent swaps of one key one finds none.
+func (c *lruCache[V]) swap(key string, v V, cost int64) (old V, had, stored bool) {
 	k := keyOf(key)
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if el, ok := c.items[k]; ok {
+		old, had = el.Value.(*lruEntry[V]).val, true
+	}
+	return old, had, c.putLocked(k, v, cost)
+}
+
+func (c *lruCache[V]) putLocked(k lruKey, v V, cost int64) bool {
 	if c.maxCost > 0 && cost > c.maxCost {
 		c.removeLocked(k)
 		return false

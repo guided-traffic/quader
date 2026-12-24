@@ -13,7 +13,7 @@ Nothing outside `internal/cluster/kv` reads or writes a Valkey key (Q-ARCH-16: n
 | [`doc.go`](../../internal/cluster/kv/doc.go) | Package documentation |
 | [`valkey.go`](../../internal/cluster/kv/valkey.go) | `NewValkey`, lifecycle, `Available`/`Status`/`StartupError`, connect loop, monitor (primary changes, health probe), version check, start-up trust warnings |
 | [`valkey_answer.go`](../../internal/cluster/kv/valkey_answer.go) | `Answered` (closed at the first answer, accepted or refused), `WithScriptCheck`, the access check of the first connection (`checkAccess`: the probe write, the mark's write and the take script) |
-| [`valkey_ops.go`](../../internal/cluster/kv/valkey_ops.go) | The commands Quader needs (`get`, `set`, `setNX`, `setIfEq`, `delIfEq`, `incr`, `publish`, `ping`), unexported, behind breaker and command timeout; `takeLock`, the `SET NX` of a lock or lease whose taker may leave (Q-REPO-618) |
+| [`valkey_ops.go`](../../internal/cluster/kv/valkey_ops.go) | The commands Quader needs (`get`, `set`, `setGet` (`SET … GET`), `setNX`, `setIfEq`, `delIfEq`, `incr`, `publish`, `ping`), unexported, behind breaker and command timeout; `takeLock`, the `SET NX` of a lock or lease whose taker may leave (Q-REPO-618) |
 | [`valkey_keys.go`](../../internal/cluster/kv/valkey_keys.go) | Key and channel family registry (`registerKeyFamily`, `registerChannelFamily`), `Key`/`Channel` types, `formKey`/`formKeyTTL`/`channel`, keyspace |
 | [`valkey_limits.go`](../../internal/cluster/kv/valkey_limits.go) | The counters of the download limits ([usage-and-limits.md](usage-and-limits.md)): `LimitBatch` (window adds and reads, block markers, leases in a sorted set), `LimitCounters.Run` (one `MULTI`/`EXEC` per batch, `INCRBY`, `EXPIRE NX`, `GET`, `SET NX EX`, `SET XX KEEPTTL`, `DELIFEQ`, `ZADD`, `ZREM`, `ZREMRANGEBYSCORE`, `ZCARD`), `MemoryLimits` (the same semantics in the replica's memory: the fallback and the unit tests), the key family `lim` (48 h) |
 | [`valkey_take.go`](../../internal/cluster/kv/valkey_take.go) | The take: the one script Quader runs (`EVALSHA`, `EVAL` on `NOSCRIPT`), which decides and counts the windows of a request in one step and counts nothing when it refuses (Q-LIM-57, Q-LIM-61); `WindowTake`, `WindowState`; the same step on `MemoryLimits` for the fallback, and `MemoryLimits.Return` |
@@ -228,7 +228,7 @@ it, and what it calls are typed methods; nothing outside this package forms a ke
 | `block` | `block:v1:<address>` | `<level>:<until in Unix ms>` | 720 h | `BastionStore.Mark/Marked` (`MarkBlock`) |
 | `block:level` | `block:level:v1:<address>` | `<level>:<time of the block in Unix ms>` | 24 h | the same (`MarkLevel`) |
 | `timeout` | `timeout:v1:<address>` | `1:<until in Unix ms>` | 24 h | the same (`MarkTimeout`) |
-| `ans` | `ans:v1:<kind>:<sha256 hex of the key>` | the record and its HMAC-SHA-256 | 48 h, the answer's remaining validity | `PutAnswer/GetAnswer/DeleteAnswer` |
+| `ans` | `ans:v1:<kind>:<sha256 hex of the key>` | the record and its HMAC-SHA-256 | 48 h, the answer's remaining validity | `PutAnswer/SwapAnswer/GetAnswer/DeleteAnswer` |
 | `sweep` | `sweep:v1` | the holder's token | 48 h, two sweep intervals | `AcquireSweep` |
 | `catalogue` | `catalogue:v1` | the holder's token | 30 min, three poll intervals of `bastion.gui.poll_interval` | `AcquireCatalogue` (the one replica of a shared bucket that syncs the public catalogue, R-BAS-109) |
 | `lock:fetch` | `lock:fetch:v1:<sha256 hex of the cache key>` | the holder's token | `cluster.flight_lock_ttl`, 30 s | `NewFlightLock` over `FlightKeyFromHash` |
@@ -246,7 +246,8 @@ it, and what it calls are typed methods; nothing outside this package forms a ke
   its own key, and each further block within that time doubles the duration.
 - **Signed answers.** `shared`'s answer store signs the record before `PutAnswer` and verifies it after `GetAnswer` (`cache.Signer`, domain
   `answer`, covering the kind and the key hash). A record that fails is removed with `DeleteAnswer`, which is `DELIFEQ` with the failed value.
-  A record, signature included, above `MaxValueSize` (1 KiB) is refused with `ErrValueTooLarge`.
+  `SwapAnswer` is `SET` with the option `GET`: it writes the record of a rejected credential and returns the one it replaced, in one round
+  trip and under the same ACL rule (Q-BAS-600). A record, signature included, above `MaxValueSize` (1 KiB) is refused with `ErrValueTooLarge`.
 - **Counters.** `Limiter.Estimate` is the counting form that returns the number (the sliding-window estimate, rounded up) for the failed
   authentications and the refusals that lead to a block. It never falls back; while Valkey is unusable it returns `ErrUnavailable` and sets the
   limiter's fallback flag (`quader_ratelimit_fallback{limiter}`), and `shared` counts in memory, scaled by `bastion.replicas`.
@@ -268,7 +269,7 @@ it, and what it calls are typed methods; nothing outside this package forms a ke
   [users-bastion.acl](../../test/integration/conf/users-bastion.acl)), never on the main installation's, as in production.
 
 Tests: [valkey_bastion_test.go](../../internal/cluster/kv/valkey_bastion_test.go) (the keys against `memServer`, the address mapping, the answer
-records, the lease, the flight key, `Estimate` against the in-memory counters) and
+records and their swap, the lease, the flight key, `Estimate` against the in-memory counters) and
 [test/integration/bastionshared](../../test/integration/bastionshared) (two replicas against the stack's `bastion-valkey`, see [bastion.md](bastion.md#tests)).
 
 ### The installation mark

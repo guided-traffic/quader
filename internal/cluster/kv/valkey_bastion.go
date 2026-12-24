@@ -189,6 +189,26 @@ func (s *BastionStore) PutAnswer(ctx context.Context, kind, hash string, record 
 	return s.fail(ctx, err)
 }
 
+// SwapAnswer is PutAnswer that returns the record it replaced, in one step (SET with GET): of concurrent swaps of one key by any
+// replicas one finds none.
+func (s *BastionStore) SwapAnswer(ctx context.Context, kind, hash string, record []byte, ttl time.Duration) (old []byte, found bool, err error) {
+	if s.v == nil {
+		return nil, false, errNoBastionClient
+	}
+	if ttl <= 0 {
+		return nil, false, errors.New("cluster: an answer needs a positive expiry")
+	}
+	k, err := s.answerKey(kind, hash, min(ttl, MaxAnswerTTL))
+	if err != nil {
+		return nil, false, err
+	}
+	val, found, err := s.v.setGet(ctx, k, string(record))
+	if errors.Is(err, ErrValueTooLarge) {
+		return nil, false, err
+	}
+	return []byte(val), found, s.fail(ctx, err)
+}
+
 // GetAnswer returns the record under (kind, hash).
 func (s *BastionStore) GetAnswer(ctx context.Context, kind, hash string) ([]byte, bool, error) {
 	if s.v == nil {

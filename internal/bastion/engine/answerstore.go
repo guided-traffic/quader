@@ -188,6 +188,42 @@ func (s *answerStore) put(ctx context.Context, kind answers.Kind, key string, v 
 	_ = s.e.d.Shared.Answers.Put(ctx, sharedKind(kind), hashKey(mk), payload, ttl)
 }
 
+// putInvalid keeps the answer that a credential is invalid and reports whether no such answer was kept that is still usable, in one
+// step: of rejections of one credential at the same moment one is the first (R-BAS-036, Q-BAS-600). The replica's memory decides among
+// its own requests; with Valkey the replica's first writes the record, and the record it replaced decides among the replicas. A
+// repeat writes no record: the first one's write may still be on its way and would then find the repeat's, so that neither counted.
+// While Valkey fails the replica's first counts.
+func (s *answerStore) putInvalid(ctx context.Context, key string, v *answerVal) (first bool) {
+	v.Kind = answers.Credential
+	mk := memKey(answers.Credential, key)
+	old, had, stored := s.mem.swap(mk, v, v.cost())
+	if stored {
+		s.count(answers.Credential, 1)
+	}
+	if had && s.usableInvalid(old) {
+		return false
+	}
+	if !s.e.sharedEnabled() {
+		return true
+	}
+	payload, err := json.Marshal(v)
+	if err != nil {
+		return true
+	}
+	ttl := s.e.cfg.Answers.Period + s.e.cfg.Answers.GracePeriod
+	rec, ok, err := s.e.d.Shared.Answers.Swap(ctx, shared.AnswerCredential, hashKey(mk), payload, ttl)
+	if err != nil || !ok {
+		return true
+	}
+	var replaced answerVal
+	return json.Unmarshal(rec, &replaced) != nil || !s.usableInvalid(&replaced)
+}
+
+// usableInvalid reports whether a kept answer says that its credential is invalid and may still be used.
+func (s *answerStore) usableInvalid(v *answerVal) bool {
+	return v.Kind == answers.Credential && v.Subject.Kind == iface.SubjectInvalid && s.e.state().Usable(v.Answer)
+}
+
 // drop removes one answer this replica holds, and its signed record.
 func (s *answerStore) drop(ctx context.Context, kind answers.Kind, key string) {
 	mk := memKey(kind, key)

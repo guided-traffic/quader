@@ -5397,3 +5397,16 @@ A kept badge's row is keyed by the hash of its subject (api-and-ui.md Q-API-650,
 | Integration, `querybudget` | in `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow`: two uploads and four badge requests, one row after the job, two rows of the longest subject through the store | 0.8 s, one request, 0.1 s | two files of five bytes, two subjects of 4,097 bytes | 0.9 s in the shard of `querybudget` |
 
 With 25 formats nothing grows: a row's key is the same for every format.
+
+## 215. What the count of a rejected credential adds (SRF-BASTIONCOUNT-1, 2026-12-24)
+
+One rejected credential is one failed authentication per answer period at a Bastion, however many requests carry it at once (bastion.md
+Q-BAS-600). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | the seven tests of `rejected_test.go`: 25 requests at once, held at the double until all have arrived, over the routes that read a credential, 1 to 3 replicas and two engines on one store | 0.45 s together | bodies below 100 bytes | none measurable |
+| Unit, `internal/bastion/shared`, `internal/cluster/kv` | `TestR_BAS_034_ASwapReturnsTheRecordItReplaced`, `TestR_BAS_034_ASwappedRecordThatFailsItsSignatureIsNone`, `TestR_BAS_034_ASwapOfAnAnswerReturnsTheRecordItReplaced` | 0.1 s together | records below 200 bytes | none measurable |
+| Integration, `bastionshared` | one step in `TestR_BAS_034_AnAnswerStoredByReplicaAIsFoundByReplicaB`: two swaps by two replicas | under 0.01 s | two records below 200 bytes | none measurable |
+
+The runs with real clients were a measurement, run once; nothing of them is kept. With 25 formats nothing grows.

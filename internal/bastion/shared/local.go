@@ -293,12 +293,21 @@ func (m *memAnswers) Get(_ context.Context, kind AnswerKind, keyHash string) ([]
 }
 
 // Put implements [AnswerStore].
-func (m *memAnswers) Put(_ context.Context, kind AnswerKind, keyHash string, record []byte, ttl time.Duration) error {
+func (m *memAnswers) Put(ctx context.Context, kind AnswerKind, keyHash string, record []byte, ttl time.Duration) error {
+	_, _, err := m.Swap(ctx, kind, keyHash, record, ttl)
+	return err
+}
+
+// Swap implements [AnswerStore].
+func (m *memAnswers) Swap(_ context.Context, kind AnswerKind, keyHash string, record []byte, ttl time.Duration) (old []byte, ok bool, err error) {
 	k := answerKey(kind, keyHash)
 	sh := m.answers.lock(k)
 	defer sh.mu.Unlock()
+	if s, held := sh.get(k); held && s.expires.After(m.now()) {
+		old, ok = s.record, true
+	}
 	sh.put(k, stored{record: append([]byte(nil), record...), expires: m.now().Add(ttl)})
-	return nil
+	return old, ok, nil
 }
 
 // Delete implements [AnswerStore].

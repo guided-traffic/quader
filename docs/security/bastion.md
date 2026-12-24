@@ -265,9 +265,11 @@ Without Valkey every counter and block holds per replica at the configured value
   and is answered `429 address_blocked`; its requests are not logged one by one, the block is, once.
 - The failed-authentication timeout counts a credential the main installation rejects on any read, the token form, an audit and an
   advisory query included ([Q-BAS-598](../spec/bastion.md#q-bas-598--a-read-with-a-body-takes-the-steps-of-a-get)), so passwords cannot
-  be tried there outside it. A rejected token that is repeated counts once per answer period on every route, the registry's sign-in
-  included ([Q-BAS-599](../spec/bastion.md#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too)), so a
-  client that keeps trying one stale token does not put its address into the timeout; first uses at the same time each count (H-5039).
+  be tried there outside it. One rejected token counts once per answer period on every route, the registry's sign-in
+  included ([Q-BAS-599](../spec/bastion.md#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too)), however many
+  requests with it run at once ([Q-BAS-600](../spec/bastion.md#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period)), so neither a
+  client that keeps trying one stale token nor a parallel build with it puts its address into the timeout. A guesser sends another token
+  each time and is counted each time.
   The timeout refuses only a credential for which the Bastion holds no usable answer: a partner's known token behind the same address
   keeps working, and the guesser keeps anonymous access (Q-BAS-36). A credential the Bastion refuses itself counts as a failure but is answered
   `401 invalid_token` during the timeout too, not `429`: it costs the main installation nothing, and its address's anonymous request
@@ -1702,15 +1704,6 @@ without Valkey and while its Valkey is unavailable or refused.
 
 *Kept on 2026-12-02 by the development agent (decision #56):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no chart rule
 requires it. The setup is visible (R-BAS-137, above).
-
-### H-5039 · First uses of one rejected token at the same time count one failure each
-
-Stage: the failed-authentication timeout (R-BAS-036). Subject: the availability of a Bastion for callers behind one address whose token it
-has not seen. Live on every route that reads a credential. The Bastion knows a token as rejected once the first answer is back; requests
-with it that are under way by then are each forwarded and counted (25 at once: 25 requests and 25 failures, measured on 2026-12-24 at the
-engine's double, on a document, the version check and the token service alike). What makes it real: a build that starts
-`maxFailures` requests or more at once with a stale token, which puts its address into the timeout. What holds: the repeats after it cost nothing,
-a token the Bastion knows keeps working, and `timeoutSeconds` ends it.
 
 ### H-2451 · The mark refuses a mistaken Valkey, not an operator who means it
 

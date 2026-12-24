@@ -200,3 +200,30 @@ func TestR_BAS_034_AnswerRecordsExpire(t *testing.T) {
 		t.Fatal("an expired record was returned")
 	}
 }
+
+// TestR_BAS_034_ASwapReturnsTheRecordItReplaced: of the local form, a first write and one after the record's expiry replace none, and a
+// record of another kind is not the one replaced.
+func TestR_BAS_034_ASwapReturnsTheRecordItReplaced(t *testing.T) {
+	c := newClock()
+	s := NewLocal(1, c.now)
+	swap := func(kind AnswerKind, record string) (string, bool) {
+		old, ok, _ := s.Answers.Swap(context.Background(), kind, "h", []byte(record), time.Minute)
+		return string(old), ok
+	}
+	if old, ok := swap(AnswerCredential, "a"); ok {
+		t.Fatalf("a first write replaced %q", old)
+	}
+	if old, ok := swap(AnswerShape, "s"); ok {
+		t.Fatalf("a write of another kind replaced %q", old)
+	}
+	if old, ok := swap(AnswerCredential, "b"); !ok || old != "a" {
+		t.Fatalf("the second write replaced %q %v, want the first record", old, ok)
+	}
+	c.advance(time.Minute)
+	if old, ok := swap(AnswerCredential, "c"); ok {
+		t.Fatalf("a write after the record's expiry replaced %q", old)
+	}
+	if b, ok, _ := s.Answers.Get(context.Background(), AnswerCredential, "h"); !ok || string(b) != "c" {
+		t.Fatalf("the record is %q %v", b, ok)
+	}
+}

@@ -403,7 +403,7 @@ func (c valkeyCatalogue) TryAcquire(ctx context.Context, ttl time.Duration) (boo
 	return held, release, nil
 }
 
-// valkeyAnswers is the [AnswerStore] in Valkey: signed on Put, verified on Get.
+// valkeyAnswers is the [AnswerStore] in Valkey: signed on Put and Swap, verified on Get and Swap.
 type valkeyAnswers struct {
 	store  *kv.BastionStore
 	signer *cache.Signer
@@ -423,6 +423,19 @@ func (a *valkeyAnswers) Put(ctx context.Context, kind AnswerKind, keyHash string
 	return a.store.PutAnswer(ctx, string(kind), keyHash, a.signer.Sign(cache.DomainAnswer, domainKey(kind, keyHash), record), ttl)
 }
 
+// Swap implements [AnswerStore].
+func (a *valkeyAnswers) Swap(ctx context.Context, kind AnswerKind, keyHash string, record []byte, ttl time.Duration) ([]byte, bool, error) {
+	if ttl <= 0 {
+		return nil, false, nil
+	}
+	raw, found, err := a.store.SwapAnswer(ctx, string(kind), keyHash, a.signer.Sign(cache.DomainAnswer, domainKey(kind, keyHash), record), ttl)
+	if err != nil || !found {
+		return nil, false, err
+	}
+	old, ok := a.verify(kind, keyHash, raw)
+	return old, ok, nil
+}
+
 // Get implements [AnswerStore]. A record that fails its signature is not returned: it is deleted (only if it
 // still holds what failed) and counted.
 func (a *valkeyAnswers) Get(ctx context.Context, kind AnswerKind, keyHash string) ([]byte, bool, error) {
@@ -430,16 +443,24 @@ func (a *valkeyAnswers) Get(ctx context.Context, kind AnswerKind, keyHash string
 	if err != nil || !found {
 		return nil, false, err
 	}
-	payload, verr := a.signer.Verify(cache.DomainAnswer, domainKey(kind, keyHash), raw)
-	if verr == nil {
-		return payload, true, nil
+	payload, ok := a.verify(kind, keyHash, raw)
+	if !ok {
+		_ = a.store.DeleteAnswer(ctx, string(kind), keyHash, raw)
+	}
+	return payload, ok, nil
+}
+
+// verify returns the payload of a record read from Valkey; one that fails its signature is none, and is logged and counted.
+func (a *valkeyAnswers) verify(kind AnswerKind, keyHash string, raw []byte) ([]byte, bool) {
+	payload, err := a.signer.Verify(cache.DomainAnswer, domainKey(kind, keyHash), raw)
+	if err == nil {
+		return payload, true
 	}
 	a.log.Warn("an answer record in Valkey failed its signature and is ignored", "kind", string(kind))
 	if a.m != nil && kind != AnswerNegative {
 		a.m.AnswersTotal.WithLabelValues(string(kind), metrics.AnswerBadSignature).Inc()
 	}
-	_ = a.store.DeleteAnswer(ctx, string(kind), keyHash, raw)
-	return nil, false, nil
+	return nil, false
 }
 
 // Delete implements [AnswerStore]: it deletes whatever the key holds now (read, then delete if unchanged).

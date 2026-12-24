@@ -1436,7 +1436,9 @@ it: a full reader's fetch that replaces the entry says nothing about what the ot
      replicas;
   4. `o` is not earlier than the start of the replica's feed history plus 15 s (R-BAS-026).
 - A refused or invalid answer is kept like an allowed one, so a refused caller costs the main installation one request per
-  period; a widening of a right may take the period to reach the Bastion (owner). A `403` is kept, unless it says `Cache-Control: no-store`
+  period, plus those under way when the first answer came; a widening of a right may take the period to reach the Bastion (owner). A
+  request that waited for another's fetch (R-BAS-025) reads its credential's answer again before it sends one of its own
+  ([Q-BAS-600](#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period)). A `403` is kept, unless it says `Cache-Control: no-store`
   (the refusal of a remote's delivery rules, `403 not_allowed_in_repository`, which an allow lifts without a feed entry:
   [remote-curation.md](remote-curation.md) Q-CUR-44); a `404` that is not marked `absent` never is,
   whether it answers a plain fetch or a conditional request, because it may be a missing name or a hidden one, and replaying it only
@@ -1781,7 +1783,9 @@ the registration's ÷ `configuration.deployments`, rounded down and at least 1; 
 - **Collapsing.** Concurrent misses for one cache key share one fetch per replica (single-flight), and with Valkey one fetch
   across replicas with the bucket backend, under a fetch lock of R-ARCH-033's form (`quader-bastion:<prefix>:flight:<sha256 of
   the cache key>`, 30 s, extended by the holder). A waiter is served from the result only when its own answer allows it
-  (R-BAS-022, R-BAS-023); otherwise it makes its own conditional request. Collapsing never shares a decision. The flight ends
+  (R-BAS-022, R-BAS-023); otherwise it makes its own conditional request, unless its credential was rejected meanwhile: then it is
+  refused without one, as every use of a rejected credential is
+  ([Q-BAS-600](#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period)). Collapsing never shares a decision. The flight ends
   when the fill is committed, not when the leader's client has taken the bytes, and a waiter that has waited 30 s answers `503
   busy` with `Retry-After: 1` and makes no request of its own. A waiter of an artifact fill does not wait: it follows the spool
   on its own permission, and across replicas it waits while the holder extends the lock, up to `bastion.cache.fill_wait_max`
@@ -2333,6 +2337,10 @@ it, the replicas share:
   in Q-BAS-91.
 - **Signed answers** ([Q-BAS-93](#q-bas-93--the-store-signs-and-verifies-the-answer-records)): the store signs a record on `Put` and verifies it on `Get`; a
   record that fails is not returned, is deleted (only if it still holds the failed value) and counts as `bad_signature`.
+- **A rejection** ([Q-BAS-600](#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period)): the first rejection of a credential at a replica writes its `invalid` answer with `SET` and
+  the option `GET`, one command that returns the record it replaced. That record is verified and judged like any answer; a usable
+  `invalid` one means that another replica counted the failure (R-BAS-036). So the replicas count one failure together; without Valkey,
+  and while it fails, each counts one.
 - **Memory in front of Valkey** ([Q-BAS-153](#q-bas-153--a-stale-answer-in-a-replicas-memory-does-not-hide-the-one-valkey-holds)): a
   replica looks an answer up in its memory first; a copy there that fails a rule of R-BAS-020 is dropped and the record in Valkey is
   read, so an answer another replica obtained since is used, also for the failed-authentication timeout of R-BAS-036.
@@ -2536,9 +2544,12 @@ Priority: **MVP** · Covers: quader-only
   installation before it checked the credential, its throttle's `429` or an outage's `503`, is no failure and is not kept as the
   credential's answer, whatever subject its marking states ([Q-BAS-598](#q-bas-598--a-read-with-a-body-takes-the-steps-of-a-get)).
 - A credential whose kept answer is `invalid` is refused by the Bastion on every route that reads one, the registry's version check, token
-  service and catalog included: `401 invalid_token` with the route's challenge, no request, no further failure, also during the timeout. One
-  stale token that a client repeats is one failure per answer period
+  service and catalog included: `401 invalid_token` with the route's challenge, no request, no further failure, also during the timeout
   ([Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too)).
+- One rejected credential is one failure per answer period, however many requests with it were under way when the first answer came
+  ([Q-BAS-600](#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period)): the rejection that finds no usable `invalid` answer kept for it counts, by a read, a link or a check; the replicas
+  count one together with Valkey, and one each without. Counted every time are a credential the Bastion refuses itself and one whose
+  answers are never kept (a signed token request, a download grant, a Xet token).
 - During the timeout, a request with a credential for which the Bastion has no usable answer answers `429 auth_timeout` with
   `Retry-After` and is not sent to the main installation; a credential with a usable answer keeps working, so colleagues behind
   one address are not cut off ([Q-BAS-36](#q-bas-36--a-failed-authentication-timeout-refuses-unverified-credentials-only));
@@ -2575,6 +2586,10 @@ Acceptance criteria:
   and `HEAD` none, in the timeout too (`TestR_BAS_036_ARejectedCredentialIsRefusedOnTheRegistrysCoreRoutes`); the token form and the `GET`
   of one sign-in are one failure (`TestR_BAS_036_TheTwoFormsOfASignInAreOneFailedAuthentication`); after 25 repeats of one stale token a
   colleague's unseen token is served (`TestR_BAS_036_OneStaleTokenDoesNotPutItsAddressIntoTheTimeout`, the guard at its defaults).
+- Unit ([rejected_test.go](../../internal/bastion/engine/rejected_test.go)): one rejected token in 25 requests at once is one failure, 25
+  different ones are 25 (`TestR_BAS_036_ARejectedCredentialUnderWayManyTimesIsOneFailedAuthentication`); after it a colleague's unseen token is served
+  with 1, 2 and 3 replicas, and 20 different tokens still start the timeout (`TestR_BAS_036_AParallelBuildWithAStaleTokenLeavesItsAddressServed`);
+  two replicas on one store count one, and one each while it fails (`TestR_BAS_034_TheReplicasCountOneRejectedCredentialOnce`).
 
 ### R-BAS-037 · Blocking of flooding addresses and the shared block list
 Priority: **MVP** · Covers: quader-only
@@ -19316,11 +19331,68 @@ Measured once with real clients, a main installation and one Bastion replica as 
 | A colleague's valid token: sign-in and pull with both clients | refused, `429 auth_timeout` | signed in and pulled |
 | Helm 4.3.2, which sends the form and then the `GET`, on a new replica, twice | 2, 1 | 1, 0 |
 
-What is left: first uses of one rejected token that run at the same time are each forwarded and counted
-([H-5039](../security/bastion.md#h-5039--first-uses-of-one-rejected-token-at-the-same-time-count-one-failure-each)).
+What this left, first uses of one rejected token at the same time that each counted, is closed by [Q-BAS-600](#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period).
 
 **Applied in the spec:** R-BAS-013, R-BAS-036, R-BAS-051, H-442; notes at Q-BAS-71 and Q-BAS-187; code: `ServeHTTP` in
 [request.go](../../internal/bastion/engine/request.go), `stepKeptInvalid` in [readflow.go](../../internal/bastion/engine/readflow.go).
+
+### Q-BAS-600 · One rejected credential is one failed authentication per answer period
+
+Status: **Decided by the development agent** on 2026-12-24 (SRF-BASTIONCOUNT-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-020, R-BAS-025, R-BAS-034, R-BAS-036; it closes what
+[Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too) left. Requests with one rejected token that were
+under way before the first answer came were each forwarded and each counted: 25 at once were 25 failures. A build that starts its requests in
+parallel with a stale token put its address into the timeout, and a colleague behind it whose token the Bastion had not seen got `429`. Without
+Valkey, where a replica multiplies its count by `bastion.replicas`, 10 at once on one of two replicas and 7 on one of three were enough.
+
+*When a rejection by the main installation counts as a failed authentication:*
+
+| Option | For | Against |
+|---|---|---|
+| (a) When no usable `invalid` answer is kept for the credential, asked and written in one step (chosen) | 25 at once are one failure on every route; 20 different tokens still start the timeout, at once and one after another; a stale token counts again in each period; nobody waits | The requests under way still reach the main installation and count in its own throttle (R-AUTH-038); a credential pushed out of the answers counts again |
+| (b) One request at a time per credential without an answer, the others wait, bounded | The main installation is spared the repeats | Every valid build pays: the 24 other documents of a burst took 121 ms instead of 62, and 1,134 ms where the first took a second longer; past the bound each waiter is forwarded and counted again |
+| (c) Both | The least load | The wait of (b), to save requests only a stale token causes |
+| (d) The limiter counts different credentials per window | Says what guessing is | A new limiter and a set of hashes per address in Valkey; nothing asks for it |
+| (e) Leave it documented | No code | Starting requests in parallel is what a build does |
+
+*What a request does that waited for another's fetch of its URL:*
+
+| Option | For | Against |
+|---|---|---|
+| (a) It reads its credential's answer again before it sends its own (chosen) | 25 requests for one document with one stale token are one request instead of 25; a waiter with another credential still sends its own; no new wait | One lookup more for a request that waited |
+| (b) Nothing | No change | It asks what the answer it waited for has said |
+
+*How the replicas decide together which rejection is the first:*
+
+| Option | For | Against |
+|---|---|---|
+| (a) `SET` with its option `GET` on the answer's record; the record it replaced is judged like any answer (chosen) | One command, the round trip of the plain write, no new key, admitted by the Bastion's ACL rule | One method more on the shared store |
+| (b) `SET NX` on the record | Shorter | The record outlives its period by the grace period and would suppress the next count |
+| (c) A marker key of its own | The period exactly | A key family, a second round trip, and a marker that outlives a feed reset |
+| (d) Each replica by its own memory | No change of the store | One failure per replica, while the limiter they feed is shared |
+
+**Choice:** (a) in each of the three. The timeout keeps an address from trying unknown credentials
+([Q-BAS-36](#q-bas-36--a-failed-authentication-timeout-refuses-unverified-credentials-only)), and a second request with the same wrong token
+tries nothing. The load does not grow: the Bastion counts when an answer arrives, so the timeout never held back a request under way.
+
+Only a replica's first rejection writes the shared record. A repeat that wrote it too could arrive before the first one's write, which would
+then find a kept answer, and nobody would count. Without Valkey, and while it fails, each replica counts one.
+
+Measured once with real clients, a main installation and one Bastion replica as processes, all clients behind one address, the guard at its
+defaults (2026-12-24) [V]:
+
+| With a revoked token | Before | With (a) |
+|---|---|---|
+| A plain HTTP client, 25 documents at once | 22 rejected by the main installation, timeout started | 25 rejected, no timeout |
+| The same again | no request | no request |
+| Three jobs of a package client that fetches in parallel | 31 rejected, timeout started | 15 rejected, no timeout |
+| Then a colleague's sign-in with a registry client and a valid token | refused, `429 auth_timeout` | signed in |
+
+**Applied in the spec:** R-BAS-020, R-BAS-025, R-BAS-034, R-BAS-036; code: `putInvalid` in
+[answerstore.go](../../internal/bastion/engine/answerstore.go), `rejectedMeanwhile` in [readflow.go](../../internal/bastion/engine/readflow.go),
+`SwapAnswer` in [valkey_bastion.go](../../internal/cluster/kv/valkey_bastion.go).
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

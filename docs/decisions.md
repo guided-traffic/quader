@@ -18620,10 +18620,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-501 questions on [spec/bastion.md](spec/bastion.md).
+502 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 501 questions</summary>
+<summary>Q-BAS: 502 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19128,6 +19128,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-597](spec/bastion.md#q-bas-597--a-read-of-documents-takes-from-the-database-what-it-answers-and-is-charged-to-the-memory-guard) | A read of documents takes from the database what it answers and is charged to the memory guard | Decided by the development agent on 2026-12-23 (SRF-BASTION-3) | (c) The memory guard's work charge | — |
 | [Q-BAS-598](spec/bastion.md#q-bas-598--a-read-with-a-body-takes-the-steps-of-a-get) | A read with a body takes the steps of a GET | Decided by the development agent on 2026-12-24 (SRL-BASTIONBODY-1) | (a) The steps of a forwarded `GET` | — |
 | [Q-BAS-599](spec/bastion.md#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too) | A rejected credential is refused on the registry's core routes too | Decided by the development agent on 2026-12-24 (SRF-BASTIONCORE-1) | (a) in each of the three. | — |
+| [Q-BAS-600](spec/bastion.md#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period) | One rejected credential is one failed authentication per answer period | Decided by the development agent on 2026-12-24 (SRF-BASTIONCOUNT-1) | (a) in each of the three. | — |
 
 </details>
 

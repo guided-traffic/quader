@@ -90,7 +90,8 @@ wait in words. On the ClamAV definitions it is `503`. NuGet and Ansible clients 
 wait is over.
 
 A token the installation rejected is refused by the Bastion itself for five minutes by default (`bastion.answers.period`), at
-`docker login` too. If you enable its owner again, it works there after that time at the latest.
+`docker login` too. If you enable its owner again, it works there after that time at the latest. In that time it counts as one failed
+sign-in, also when a build sends it in many requests at once, so colleagues behind the same address keep signing in.
 
 Nothing a client receives names your main installation: no address, no other repository, no request ID, no rule. A write answers
 "This address is read-only: it serves downloads and accepts no uploads." without saying where to publish. An upstream's failure
