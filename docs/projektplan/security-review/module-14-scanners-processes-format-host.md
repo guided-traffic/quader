@@ -285,6 +285,15 @@ is in `go.mod`: where is it used) and what a format implementation can do to the
 - **Status:** Confirmed for the code path (claim lookup, scope, resolution of findings, the SQL read of a
   commit). Not verified: that every format with package names has `local.autoClaim` on by default (the comment
   at `internal/repository/store.go:145` says so, the catalogue was not read), and who may write a manual claim.
+- **Fixed:** 2026-12-24, by the change "a team's name claim no longer hides public security findings in repositories it has
+  nothing to do with" (package SRF-CLAIM-1; R-VULN-010, R-VULN-011, R-VULN-015, R-REPO-018, R-REPO-023, Q-VULN-401, Q-VULN-402).
+  A claim makes a name internal in the repository that holds it and in the local repositories that share a virtual repository of
+  the format with it, nested ones included; a `global` claim counts everywhere. The evaluation, the report and the download gate
+  ask this one rule. The names are evaluated again in the transaction of whatever puts a claim in effect or takes it out. The
+  matches of claimed names stay installation-wide: they warn and hide nothing. Measured by the builder: the query that queues
+  the claimed names took 25 s with 1,000 prefixes against 250,000 affected names, now 0.03 to 0.15 s; what the claims cost a
+  commit on a large installation is planned, not measured. What stays is H-4969: a Debian or Alpine name follows at the next
+  change of its advisory, a new version or the rescan. H-313 is narrowed.
 - **Module:** Scanners, external processes, the format host
 - **Location:** 
   - `internal/vuln/evaluate/scope.go:70-71` (`ClaimHolder.counts`: class local, same format, not `always`)

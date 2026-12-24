@@ -167,6 +167,15 @@ unbounded reads.
 - **Status:** Confirmed for the missing bound (every path below read from the fetch to the decode). Not verified:
   the heap one decode reaches (derived from Go's value sizes, not measured), and whether a memory limit of the
   process ends the request before the replica is killed.
+- **Fixed:** 2026-12-24, by the change "reading a Hugging Face model's page no longer costs a remote many times the size of the
+  upstream's answer" (package SRF-HFDOC-1; R-HF-004, R-HF-005, R-HF-008, R-HF-016, R-ARCH-005, R-ARCH-028, Q-HF-188, Q-HF-189).
+  A model's info holds at most 1,000,000 values, at the fill and at every read; the refs and a page of a listing are read entry
+  by entry, and the entry past the bound is refused before it is decoded. What a reader keeps is charged to the replica's
+  memory. The Xet members leave an info in one copy of its text, so it keeps the upstream's order and its `ETag` changes once.
+  Measured by the builder: an info of 1 MB of empty values allocated 55.7 MB and allocates 1.06 MB now, a page of empty objects
+  of 1 MB 221 MB and 13 KB; a real info of 1.56 MB holds 57,022 values. That no client depends on the order was read, not run.
+  What stays: the answer of the `tree` route is not charged, and the refs are compared one with another (SRF-HFTREE-1); a stored
+  document read outside a fill is not charged (H-1730; SRF-FILLCHARGE-1).
 - **Module:** Registry formats and uploads
 - **Location:** `internal/formats/huggingface/handlers.go:237` (`withoutXet`, called by `modelInfo` at `:178`),
   `internal/formats/huggingface/handlers.go:284` (the refs route, `parseRefs`),

@@ -719,6 +719,10 @@ for system writes, and its two regression cases in internal/formathost.
 
 - **Severity / CWE:** Low / CWE-20
 - **Status:** Confirmed (read: the v3 decode, the row, the render and the build's handling of its error)
+- **Fixed:** 2026-12-24, by the change "an apk package with a malformed dependency name is refused at the upload and no longer
+  blocks its directory's index" (package SRF-APKSPEC-1; R-APK-005): a dependency's name holds none of `<`, `>`, `=` and `~`, and
+  its version does not begin with `~`. The second rule was found by the builder's round trip: `a`, `<`, `~1` read back as `a`,
+  `<~`, `1`. None of the 786,613 relations of the indexes named at SR-060 is refused.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/apk/version/dependency.go:129` (`FromMatch`), line 79 (`check`);
   `internal/formats/apk/adb/decode.go:216` (`dependencies`); `internal/formats/apk/upload.go:96` (`row`,

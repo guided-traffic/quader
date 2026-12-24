@@ -195,6 +195,14 @@ client behaviour each finding assumes was not run.
   byte"; the merge takes the first holder's value and writes it under the virtual's signature. Not verified: that
   apk 3 treats a `pkgname-spec` that holds `://` as an absolute address (the reviewer's memory of `apk-mkndx(8)`
   and `database.c`), and how it resolves `..` in a relative one.
+- **Fixed:** 2026-12-24, by the change "an Alpine or OpenWrt package index that sends apk to another server is refused" (package
+  SRF-APKSPEC-1; R-APK-015, R-APK-017, R-APK-018, Q-APK-84). An index whose `pkgname-spec` leaves its directory or names another
+  server is refused with 502 `upstream_error` and the reason, after the signature check, at a remote's fill, in the connection
+  test and for a member of a virtual repository; the stored index stays served. The suspicion held: run by the builder with
+  apk-tools 3.0.12, apk read the index from one port and fetched the package from another. With `../../../elsewhere/` it stays
+  on the same server. Read with the preset keys, 17 real indexes with 139,517 entries (Alpine 3.25 and edge, OpenWrt 25.12.6):
+  none is refused. Not run: OpenWrt's own apk 3.0.5. What stays: the connection test and the tab Downloads word the refusal as
+  that of a broken document (SRF-APKSTAGE-1, SRF-REFUSEDDOC-1).
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/apk/remote.go:166-194` (`PrepareFill`: `verifyIndex`, entries only),

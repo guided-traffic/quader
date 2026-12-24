@@ -477,6 +477,14 @@ asymmetric use).
   holds; not verified: that the push accepts a platform that begins with a version-like part end to end, how the core
   uses `Classify().Package` for the generic file routes and delivery rules, and what the item store answers when a
   second gem's file lands on an occupied path)
+- **Fixed:** 2026-12-24, by the change "a rule on a gem now holds for each of its files, also for a platform that ends in a
+  number" (package SRL-GEMNAMES-1; R-GEMS-002, R-GEMS-003, Q-GEMS-60). A file name has one reading, the shortest valid name
+  whose rest is a version and a platform that starts with a letter, and rules, permissions, rows and indexes all use it. A gem
+  whose own name does not read back is refused: 422 `rubygems_invalid_name` at an upload, 502 at a remote's fill. Measured by
+  the builder on rubygems.org's `versions` of 2026-12-24: 1,893,232 files, each valid one reads back; 10,845 files of 295 gems
+  have two readings, and the old rule read all of them wrongly. What stays: H-4973, a gem whose name ends in a version and a
+  platform is neither stored nor proxied, and H-4974, 1,956 files with an old spelling of their platform cannot be fetched
+  through a remote (so before the fix too).
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/rubygems/names/names.go:83` (`ParseFull`), `internal/formats/rubygems/routes.go:83`
   (`matchFull`, `fs[0]` at `:93`), `:202` (`Classify`, `fs[0]` at `:207`, `:211`, `:215`),
@@ -594,6 +602,11 @@ asymmetric use).
   `prerelease_specs.4.8.gz` and into the `.rz`; not verified: what a current `gem` does with a tuple whose platform
   is not the file's, and my reading that `Gem::Specification#yaml_initialize` overwrites `original_platform` with
   the platform and that rubygems.org holds the platform it lists to its name pattern, both from memory)
+- **Fixed:** 2026-12-24, by the change "gem fetch finds a gem that was built for a platform RubyGems has renamed since" (package
+  SRL-GEMNAMES-1; R-GEMS-004, R-GEMS-006, Q-GEMS-61). The specs files name the platform a file is served at. The original
+  platform is kept for the `.rz` alone, and only where RubyGems maps it to the gem's platform; no gem is refused for it. The
+  column is gone (migration 00353). Run by the builder with `gem` 4.0.16: `gem fetch` of a gem listed under `i686-linux` failed
+  before and downloads now.
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/rubygems/gemfile/yaml.go:276` (`readPlatform`, the member read at `:297`, the only
   check at `:304`), `:172` (`str`, which also takes `!binary`); `internal/formats/rubygems/hooks.go:88` and
@@ -629,6 +642,10 @@ asymmetric use).
 
 - **Severity / CWE:** Low / CWE-354 (Improper Validation of Integrity Check Value)
 - **Status:** Confirmed (by reading)
+- **Fixed:** 2026-12-24, by the change "a gem that a remote stored without being able to read it says so in its properties"
+  (package SRL-GEMNAMES-1; R-GEMS-017, Q-GEMS-42 amended, H-4239 amended). A `.gem` the reader refuses carries the property
+  `gem.unread` with the reader's code, and `gem.unchecked` beside it where no checksum held it. Run by the builder on the real
+  engine and PostgreSQL: an unreadable gem that matched its checksum got `gem.unread` alone.
 - **Module:** Formats added after the first commit
 - **Location:** 
   - `internal/formats/rubygems/hooks_remote.go:59` (`InspectFill`: every `Unprocessable` refusal of the gem

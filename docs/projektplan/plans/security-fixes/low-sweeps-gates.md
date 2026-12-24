@@ -97,7 +97,6 @@ the final name is:
 - **Docs:** Spec: `architecture.md` R-ARCH-008 (the contract block), Q-ARCH-1500 and ADR-907 (the page), ADR-550; `formats/terraform.md` R-TF-002, Q-TF-92; `formats/cargo.md` R-CARGO-014; `formats/conan.md` R-CONAN-008; `identity-and-authentication.md` H-2720 (widened). Security: `docs/security/terraform.md` (the sentence at line 237 becomes true and says where), `command-line-login.md`. Developer: `formats.md` (the route flags), `cargo.md`, `terraform.md`. `docs/decisions.md` for the amended ADRs.
 - **Depends on / collides with, by its decider:** SRF-EDGE-1 changes `internal/api/dispatch/dispatcher.go` (its own check near `ServeHTTP`): not side by side.
 - **What a user or administrator notices:** Without a credential, `/api/cargo/<project>/<key>/me` redirects to the token page for every name, also one that does not exist, and Terraform's discovery document below a repository's path answers the sign-in challenge for every name. `terraform login` and `cargo login` work as before.
-- **Shares files with** (not built side by side): SRF-PROXY-1
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-215** (holds as reported): Routes that pass the coarse check for an anonymous caller tell which keys name a repository

@@ -1,11 +1,11 @@
 # Plan W-42: Microsoft updates for isolated Windows Servers, through Quader
 
-> **State (2026-12-23):** open, the build parked. Not specified in `docs/spec`, not in FULL.md, nothing built: the owner chose
+> **State (2026-12-24):** open, the build parked. Not specified in `docs/spec`, not in FULL.md, nothing built: the owner chose
 > design 2 (Quader alone speaks MS-WUSP to the isolated servers, no WSUS) and parked the work until his explicit go. On
-> 2026-12-23 he released its proof P0 (section D) for the night, on his own hardware. It runs as a measurement outside the
-> repository, and its result enters this page when it is there. Moved here on 2026-12-08 from the development machine's
-> untracked `.dev/` so it travels with the repository. Paths under `.dev/` below name working files that are not in the
-> repository.
+> 2026-12-23 he released its proof P0 (section D) for the night, on his own hardware; it ran that night, and [its
+> result](#p0-the-result-2026-12-24) carries design 2 with four new conditions. Whether the work leaves parking is [his to
+> say](../open.md#4--waiting-for-the-owner). Moved here on 2026-12-08 from the development machine's untracked `.dev/` so it
+> travels with the repository. Paths under `.dev/` below name working files that are not in the repository.
 
 As of 2026-12-02, about 15:45, on `main` at `31f3d4a09`. Marks: **[code]** read in the source; **[spec]** read in the specification;
 **[V]** verified in a cited Microsoft source or by a probe on 2026-12-02; **[3P]** third-party source only; **[I]** inference.
@@ -67,7 +67,8 @@ The first draft is withdrawn: with a DO cache host the client still asks Microso
 
 - Generic has no remote class (generic.go:43 [code]; R-GENERIC-009 unbuilt [spec]).
 - Remote cache cleanup is not registered as a task; quotas and retention unbuilt [code, spec].
-- Range on a miss waits for the whole file (proxy/artifact.go:124-128 [code]).
+- Range on a miss waits for the whole file (proxy/artifact.go:124-128 [code]). P0 showed what that does to a Server 2025:
+  [condition 3 of the result](#p0-the-result-2026-12-24).
 - Malware: `max_size` 4 GiB; ClamAV's reading of CAB, MSU, PSF is unknown.
 - TLS everywhere: INV-20, ADR-127 [spec].
 - No way into an installation without internet beyond publishes and mirrors; not needed, since Quader has internet.
@@ -94,7 +95,8 @@ non-Microsoft upstream; the sync client, metadata store and content carry over t
 ## C. Prerequisites in the core
 
 1. Remote cache cleanup and quotas (759 GB referenced by one product selection).
-2. Range on a miss, or WSUS's full-file fetch makes it moot for design 1 [I: WSUS fetches whole files; check in P0].
+2. Range on a miss, or WSUS's full-file fetch makes it moot for design 1 [I: WSUS fetches whole files; check in P0]. For design 2
+   it is a condition since P0: [condition 3 of the result](#p0-the-result-2026-12-24).
 3. Malware scan of CAB, MSU, PSF and files over 4 GiB: measure ClamAV on real files.
 4. A metadata store for large XML blobs (one blob 72 M characters).
 
@@ -110,6 +112,69 @@ non-Microsoft upstream; the sync client, metadata store and content carry over t
 4. ClamAV on a cumulative update `.msu` and a `.psf`.
 
 Cost: two to three days with two VMs [I].
+
+## P0: the result (2026-12-24)
+
+The proof ran in the night of 2026-12-23 on the owner's own hardware: three throwaway virtual machines, removed afterwards. A
+Windows Server 2019 and a Windows Server 2025, without internet and with the policies of A.1, stood before Microsoft's sample
+server, which was patched for the run. What follows was measured there, one run a case unless it says otherwise, and checked
+against the logs by a second reader; [I] marks what was inferred.
+
+| Point of D | Answer | What was measured |
+|---|---|---|
+| 1 · Scan, download, install | **Yes, on both** | 2019 went from build 17763.3650 to 17763.9625 in three steps, 2025 from 26100.32230 to 26100.34034 |
+| 2 · Content over HTTPS | **Yes, on both** | Update files came from `https://` addresses over TLS 1.2, with the certificate of a private CA in the machine's trust store; without that CA no byte came (`80072f8f`) |
+| 3 · Drivers | Not tested | A virtual machine has no device Microsoft Update offers a driver for |
+| 4 · ClamAV on update files | It costs minutes and proves little | See [the malware scan](#the-malware-scan-of-update-files) |
+
+On this evidence design 2 needs no TLS exception for `/Content`, so decision 6 of section F falls. The protocol's own services
+were asked over HTTP; HTTPS was not tried for them.
+
+### What the clients asked for
+
+- **Operations:** `GetConfig`, `GetConfig2`, `GetCookie`, `SyncUpdates` and `GetExtendedUpdateInfo`, the same on both. Never
+  called, in 76 minutes of 2019 and at most 48 of 2025: `GetAuthorizationCookie`, `RegisterComputer`, `RefreshCache`,
+  `GetFileLocations` and `ReportEventBatch`. A later report is not ruled out.
+- **Files:** Delivery Optimization fetched every file, by `GET` with ranges: thousands of them, many small (of the 2,687 ranges
+  of one file half were below 71 KB), mostly in ascending order. No client sent a `HEAD`.
+- **Volume:** 2025 fetched 1.30 GB of the 12.4 GB its cumulative update of December references, 2019 its whole file of 893 MB.
+- **Outside:** with the policies set neither client asked for a name of the update service. Names for trust lists, telemetry,
+  activation and time were asked for and not answered; the updates needed none of them.
+- **The sample** (`microsoft/update-server-server-sync`, last commit 2023-06-12) builds unmodified on .NET 8 and syncs from
+  Microsoft without an account: 351 software revisions for the two products in 1:45 minutes, which reference 693 files with 375
+  GB. As a server it lacked `HEAD`, several client operations and all reporting.
+
+### The malware scan of update files
+
+- With ClamAV's default limits a file above 100 MB is called OK with 0 bytes scanned: a cabinet of 120 MB with the EICAR test
+  file passed. A file of 2 GiB or more cannot be scanned at all, and the 2025 update has two.
+- With the limits raised, a cumulative update takes 4:41 to 14:30 minutes. What is in a compressed WIM is not read, and most of
+  the files inside are binary deltas, so an OK says little about the programs that result [I].
+- With Quader's own limits of today both cumulative updates are refused: `MaxFiles` is not set, so ClamAV's 10,000 holds for the
+  2019 file, and the 2025 `.msu` is above 1 GiB. This was run with `clamscan`, not `clamd`.
+
+### Four new conditions for design 2
+
+1. **Steps.** The newest cumulative update for 2019 asks for build 17763.7558 or later. Approving only the newest leaves an
+   older server without any.
+2. **An approval wins over supersedence.** The sample never offers an update that a newer one supersedes, not even an approved
+   one; the step of condition 1 came only after a patch.
+3. **No late first byte.** With no byte in the first seconds, Delivery Optimization on Server 2025 limits itself to about 32
+   KB/s for the 5 to 7.5 minutes it announces (one such pause was watched whole: 97 MB took 466 s instead of 26), and it ends a
+   request without an answer after 8 to 10 s. "Range on a miss waits for the whole file" (A.3, C.2) would cause exactly that
+   [I]. Either the content is there before an update is offered, or a range on a miss is passed through at once: C.2 is a
+   condition, not an improvement.
+4. **The malware gate needs a rule of its own for update files.** The hashes of Microsoft's metadata and Microsoft's signature
+   on the cabinet say more about such a file than a scan [I]; checking the signature was not tried.
+
+### Not tested
+
+Windows' own schedule (a script started every scan and named the managed server), the unpatched sample as the server, Defender
+definitions, target groups, members of a domain, more than one client of a kind, BITS, TLS 1.3 alone, a certificate whose
+revocation list cannot be reached, and a download from Quader itself. Whether a download fails in the end when the first byte is
+minutes late is open too.
+
+The build stays parked until the owner decides. Conditions 3 and 4 are design work before a build.
 
 ## E. Tests (CLAUDE.md "Tests stay runnable")
 

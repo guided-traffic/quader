@@ -139,6 +139,13 @@ the `secretKeep` place (secrets_store.go:173-188) and the exact pointers of the 
 - **Status:** Confirmed for the missing bound and for the reads of a whole document into memory (validation,
   `fetcher.limit`, `fillDocument` and `bytesOf` read). Not verified: how far the spool's budget, the fetch
   slots and the server's memory guard hold a replica below its memory limit; nothing was run.
+- **Fixed:** 2026-12-24, with SR-029, by the change "an odd header of an upstream no longer fails a download, and a remote
+  cannot raise the installation's document limit" (package SRF-PROXY-1; R-REPO-040, R-ARCH-028, R-CUR-034, Q-REPO-742). The
+  smallest of the repository's, the installation's and the format's limit holds for a metadata document, and the refusal names
+  which one it was and who raises it; a remote format that declares no limit of its own is refused at the start.
+  `limits.maxArtifactBytes` keeps its meaning on purpose, also above the installation's value: OCI, Hugging Face and Ollama
+  store 150 GiB there. What bounds a remote's storage is the capacity guard. `limits.maxMetadataBytes` has no field in the UI;
+  the sentence sends an Owner to the API.
 - **Module:** Outbound requests, proxy, mirror, virtual
 - **Location:** `internal/repository/validate_remote.go:535-558` (`remoteResolver.limits`),
   `internal/proxy/fetch.go:811-829` (`fetcher.limit`), `internal/proxy/metadata.go:613` (`PrepareFill`), `:639`
@@ -180,6 +187,16 @@ the `secretKeep` place (secrets_store.go:173-188) and the exact pointers of the 
   the fill statements -> the columns -> the read of the entry on every request). Not verified: the effect on a
   running PostgreSQL and replica (nothing was run), whether the storage quota counts row text (not read), and
   which item listings select `items.media_type` besides the single-item read.
+- **Fixed:** 2026-12-24, by the change "an odd header of an upstream no longer fails a download, and a remote cannot raise the
+  installation's document limit" (package SRF-PROXY-1; R-ARCH-022, R-REPO-025, R-REPO-029, Q-ARCH-1594, Q-REPO-743). At most 256
+  KiB of an answer's head are read; a longer one is refused with 502 `upstream_item_too_large` and the bound
+  `upstream_head_bytes`, as Quader's own refusal: not retried, not counted toward the circuit. What is kept of a head is cut in
+  one place before anything reads it: an `ETag` above 1 KiB or not ASCII is dropped, a `Content-Type` above 255 bytes keeps its
+  type alone, an address above 8 KiB its scheme and host. Run by the builder before the fix: an `ETag` or a `Content-Type` in
+  Latin-1, or a very long `Content-Type`, failed the fill with a 500. When an `ETag` is dropped, a cut download starts again
+  instead of being continued. Over HTTP/2 a longer head can end as a broken connection, which is retried and counted. Not
+  verified: that no real registry sends a head above 256 KiB. What stays: the connection test does not name this bound
+  (SRF-HEADSTAGE-1).
 - **Module:** Outbound requests, proxy, mirror, virtual
 - **Location:** `internal/outbound/factory.go:447` (`transport`: the `http.Transport` literal sets no
   `MaxResponseHeaderBytes`); `internal/proxy/metadata.go:540` (`notModified`), `:728`, `:750-761` (`fillLink`),
@@ -530,6 +547,9 @@ the `secretKeep` place (secrets_store.go:173-188) and the exact pointers of the 
 - **Severity / CWE:** Info / CWE-20
 - **Status:** Confirmed (the function read; `mime.ParseMediaType` returns the media type together with
   `ErrInvalidMediaParameter`, Go 1.27.5 `mime/mediatype.go:98-110`). Not run.
+- **Fixed:** 2026-12-24, with SR-029, by the change "an odd header of an upstream no longer fails a download, and a remote
+  cannot raise the installation's document limit" (package SRF-PROXY-1; R-REPO-042, Q-REPO-743): the type counts although its
+  parameter is malformed, so `text/html; charset` is refused as `text/html` is.
 - **Module:** Outbound requests, proxy, mirror, virtual
 - **Location:** `internal/proxy/fetch.go:787-807` (`contentTypeBlocked`), called from `:834-845` (`admitBody`)
   and `internal/proxy/query.go:334`; `internal/proxy/metadata.go:819-825` (`mediaType`, the same pattern for

@@ -342,6 +342,8 @@ whether that feeds a circuit breaker.
 - **Severity / CWE:** Info / CWE-190
 - **Status:** Confirmed by reading for `resetOf` and for three consumers of the wait. The other places of
   the same shape named below were read at the product only, not to their consumers.
+- **Fixed:** 2026-12-24, by the change "a rate limit reset an upstream puts far in the future no longer turns into no wait"
+  (package SRF-PROXY-1; R-REPO-054): the seconds of all three headers that name them are cut before they become a duration.
 - **Module:** Sweep: A number from a cursor, a query, a header or a file is used in arithmetic or as an index
   without a lower and upper bound
 - **Location:** `internal/proxy/upstream/ratelimit.go:256-261` (`resetOf`:

@@ -13,7 +13,7 @@ SR-002 as signed backups (Ed25519 and ML-DSA-65, both required; the key in the b
 fills (`backup.signing.existingSecret`, made with `quader backup keygen`), and a backup no trusted key signed is refused from
 then on.
 
-**The owner's installation** runs v0.397.4 (chain 6; read on 2026-12-23 at 23:57). **To check on it, on his word:** whether
+**The owner's installation** runs v0.398.0 (chain 7; read on 2026-12-24 at 01:45). **To check on it, on his word:** whether
 `user_identity` holds a row of the local administrator (SR-001's builder: a hit would mean the flaw was used or tried; the new
 trigger refuses new rows only). It needs a query in his database, so it is named to him first.
 
@@ -21,14 +21,14 @@ trigger refuses new rows only). It needs a query in his database, so it is named
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49 packages (about 52
 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds. Its queue
 runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at effort
-high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); forty-three packages
-have landed, three are in work (SRF-KEEP-1, SRF-PROXY-1, SRF-CLAIM-1), and one is built and waits for his word (SRF-EROFS-2,
-section 4). Their options are decided before a builder starts, by his word of the same day ("Versuche die richtige Option für
-unsere Software selbstständig zu finden, wenn es nicht offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on the
-model he named for deciding, built by one on the model he named for building ([the
-decisions](plans/security-fixes-plan.md#the-decisions)); no question of the Medium findings waits for him. **The 154 Low
+high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); forty-eight packages
+have landed, two are in work (SRL-CLILOGIN-1, SRL-CONNECT-1), and two are built and wait for his word on a preview (SRF-EROFS-2,
+SRF-KEEP-1; section 4), as ICON-3 of the pictures' plan does. Their options are decided before a builder starts, by his word of
+the same day ("Versuche die richtige Option für unsere Software selbstständig zu finden, wenn es nicht offensichtlich ist, komm
+mit den Fragen auf mich zu"): by an agent on the model he named for deciding, built by one on the model he named for building
+([the decisions](plans/security-fixes-plan.md#the-decisions)); no question of the Medium findings waits for him. **The 154 Low
 findings no package took** were assessed by one agent and decided by a second on 2026-12-23, by his word of that day: 137 are
-fixed, in 92 packages of [the plan](plans/security-fixes-plan.md#the-low-findings), built as slots come free, three of them
+fixed, in 92 packages of [the plan](plans/security-fixes-plan.md#the-low-findings), built as slots come free, four of them
 landed; 11 are documented, 5 ride with a package of the first queue (three of them landed) and 1 falls (SR-241). No question of
 them is open; his answers of 2026-12-23: SR-226 "Option b" (SRL-ORIGIN-1, SRL-ORIGIN-2), SR-145 "Option A passt für mich"
 (SRL-SIGNKEY-1), SR-186 "7 Tage für Go-Module und GitHub Actions", "Ja, 7 Tage auch für Go-Version und versions.env Pins" and
@@ -59,15 +59,16 @@ Then, in order:
   backup ends that for every later restore. The owner knows.
 - Then the other follow-ups of item 7.
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** the next are Q-ARCH from 1595, H from 4973, Q-HA from 592, Q-BAK from 155, Q-NUGET from 266, Q-OLL from
-  85, Q-UI from 2625, Q-STOR from 867, Q-REPO from 744, Q-TF from 121, Q-VULN from 402, Q-BAS from 599, Q-NPM from 140, Q-ANS
-  from 176, Q-DEB from 308, Q-OCI from 371, Q-RPM from 211, Q-APK from 84, Q-CONAN from 81, Q-CONDA from 78, Q-CRAN from 124,
-  Q-HF from 188, Q-API from 628, Q-AUTHZ from 475, ADR from 920, migrations from 00353 (the next to land takes it). What the
-  security fixes left unused below those stands in [security-fixes-plan.md](plans/security-fixes-plan.md#in-work), what the
-  pictures' plan holds in [icon-plan.md](plans/icon-plan.md). Unused from before: Q-ARCH-1520, 1521, 1525, 1527, 1538, 1540,
-  1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712, H-4713,
-  H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748, H-4752, Q-OCI-363, Q-DEB-304,
-  Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
+- **Free identifiers:** the next are Q-ARCH from 1595 (1591 and 1592 are free below it), H from 4984, Q-HA from 592, Q-BAK from
+  155, Q-NUGET from 266, Q-OLL from 85, Q-UI from 2625, Q-STOR from 867, Q-REPO from 744, Q-TF from 121, Q-VULN from 403, Q-AUTH
+  from 703, Q-BAS from 599, Q-NPM from 140, Q-ANS from 176, Q-DEB from 308, Q-OCI from 371, Q-RPM from 211, Q-APK from 85,
+  Q-GEMS from 62, Q-CONAN from 81, Q-CONDA from 78, Q-CRAN from 124, Q-HF from 190, Q-API from 628, Q-AUTHZ from 475, ADR from
+  920, migrations from 00354 (the next to land takes it). What the security fixes left unused below those stands in
+  [security-fixes-plan.md](plans/security-fixes-plan.md#in-work), what the pictures' plan holds in
+  [icon-plan.md](plans/icon-plan.md). Unused from before: Q-ARCH-1520, 1521, 1525, 1527, 1538, 1540, 1547, 1552 and 1553,
+  H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707, H-4712, H-4713, H-4717 to H-4721,
+  H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748, H-4752, Q-OCI-363, Q-DEB-304, Q-UI-2549, Q-UI-2556,
+  Q-UI-2561, Q-UI-2599 and Q-UI-2603.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -2645,8 +2646,8 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 
 ## 4 · Waiting for the owner
 
-No question waits: the owner answered the three of 2026-12-14 the same evening (H-2883 "Option b", the release job "A", H-3649
-"Option a"; [decisions.md](decisions.md)). He is back for questions on 2026-12-15; a question found before then is written here.
+The owner answered the three questions of 2026-12-14 the same evening (H-2883 "Option b", the release job "A", H-3649 "Option
+a"; [decisions.md](decisions.md)). What waits for him now stands below, by its date.
 
 Decisions to present, one at a time ([rules.md](rules.md#5--decisions-and-the-owners-answers)), after deciding by his rules
 whatever they already answer (his answers of 2026-12-09: [decisions.md](decisions.md#2026-12-09--the-security-gaps-of-2026-12-01-are-to-be-closed-and-the-open-questions-of-his-installation)): none open since his answers
@@ -2675,10 +2676,29 @@ Open since 2026-12-23:
   about a week, until the dated half follows ([releasing.md](../developer/releasing.md#renovate)).
 - **The Info findings no package of [the plan](plans/security-fixes-plan.md) takes:** he has said nothing yet.
 
+Open since 2026-12-24:
+
+- **Whether W-42 leaves parking after its proof P0** (Microsoft updates for isolated Windows Servers; [the
+  result](plans/w42-plan.md#p0-the-result-2026-12-24)). The development agent's reading: the two answers that mattered, D.1
+  (scan, download, install) and D.2 (content over HTTPS), carry design 2; the late first byte and the malware gate are design
+  work before a build. Without his word it stays parked.
+- **The preview of SRF-KEEP-1** (the page "Vorschau Schlüssel eines Terraform-Remotes"): a Terraform remote asks for its stored
+  SSH, S3 and Google keys again when its address or the hosts they reach change, and a well-known repository's stored password
+  is not sent to a new address; it lands on his word.
+
+For his information, nothing to decide:
+
+- **SRF-CLAIM-1:** a local repository that neither claims a name itself, nor shares a virtual repository with the one that does,
+  nor falls under a global claim may show that name's public security findings again; blocks on them hold again, and with
+  `onMissingData: block` a download can be refused until the advisory data is complete. The rule he chose for audits on
+  2026-12-02, that a claim counts only where it reaches, now also holds for stored packages.
+- **SRL-GEMNAMES-1:** virtual RubyGems repositories, and remotes with rules, build their index once more after the upgrade.
+- **SRF-PROXY-1** added three sentences to the screen of the failed downloads, in both languages and without a preview, as the
+  bounds before them: the head of an answer above 256 KiB, and a document above the repository's or the installation's limit.
+
 Acts only he can do:
 
-- **Uploading his own avatar once more:** ICON-1's migration drops the old table, so his picture is gone after the release that
-  carries it.
+- **Uploading his own avatar once more:** ICON-1's migration dropped the old table, so his picture is gone since v0.398.0.
 - **Turning on Dependabot alerts** for the repository on GitHub (off on 2026-12-23): Renovate raises a security update of a
   GitHub Action from them only, so a security fix of an action waits seven days like every other update (H-4881 of
   [data-and-secret-flow.md](../security/data-and-secret-flow.md#what-this-does-not-cover)).
@@ -2717,8 +2737,8 @@ Acts only he can do:
   später.", 2026-11-22: one run of `quader admin storage check`).
 - **Microsoft updates, W-42** ([plans/w42-plan.md](plans/w42-plan.md),
   [decisions.md](decisions.md#2026-12-02--microsoft-updates-for-isolated-windows-servers-w-42-parked)): the build stays parked
-  until his word. He released its proof P0 on 2026-12-23 for the night, on his own hardware; it runs as a measurement outside
-  the repository, and its result enters the plan when it is there.
+  until his word, which is asked for above. Its proof P0 ran in the night of 2026-12-23 on his own hardware; what it made there
+  was removed, three small statistics files apart, which were named to him.
 - **Later, by his word**: the upload limit figures
   ([Q-LIM-27](../spec/usage-and-limits.md#q-lim-27--uploads-stay-under-package_write-in-enforce-until-the-upload-figures-exist));
   the logo requests to npm, Inc. and Red Hat ([decisions.md](decisions.md#2026-11-20--format-logos)); vulnerability checks for
