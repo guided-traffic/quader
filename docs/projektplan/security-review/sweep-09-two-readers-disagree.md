@@ -132,8 +132,8 @@ client behaviour each finding assumes was not run.
   recommendation below, which would refuse real packages. At a remote's fill only CRAN, Conda and Ansible answer 502; the other
   remotes store the file without its facts or read no archive there. npm, NuGet and Go refused such a twin before. Read by the
   builder with the old and the new reader: about 2,650 real packages of the eight formats, none refused by the new rule and each
-  read the same. What stays is H-4988: in a PyPI source distribution, a pub and a conda package an entry below a link can
-  replace the file Quader read (SRF-TARLINK-1).
+  read the same. What stayed then, an entry below one of the archive's own links (H-4988), is refused at every upload since
+  SRF-TARLINK-1, landed the same day, and at the fill of a remote but PyPI's and Helm's (Q-ARCH-1597).
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/untrusted/zip.go:541-549` (the key of `c.names`),

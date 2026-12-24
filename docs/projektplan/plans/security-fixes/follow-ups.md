@@ -3,176 +3,16 @@
 One part of [the plan of the security review's fixes](../security-fixes-plan.md#follow-ups-the-builders-reported): finds the
 builders reported whose option is a decision about security. On 2026-12-24 one agent read and ran each find, a second checked
 the facts again and decided. The order across the queue and what is in work stand in the plan; where this page and the plan
-differ, the plan holds. A frame leaves this page when its package lands; what it decided stands then in the specification
-(SRF-ANSBOUNDS-1: Q-ANS-176 to Q-ANS-178 of [ansible.md](../../../spec/formats/ansible.md)).
+differ, the plan holds. A frame leaves this page when its package lands; what it decided stands then in the specification:
+SRF-ANSBOUNDS-1 in Q-ANS-176 to Q-ANS-178 of [ansible.md](../../../spec/formats/ansible.md); SRF-TARLINK-1 in Q-ARCH-1597 of
+[architecture.md](../../../spec/architecture.md) and Q-PUB-59 of [pub.md](../../../spec/formats/pub.md); SRF-CONDAZSTD-1 in
+Q-ARCH-1598, and Q-CONDA-81 and Q-CONDA-82 of [conda.md](../../../spec/formats/conda.md); SRF-CONDARELATIONS-1 in Q-CONDA-83 and
+Q-CONDA-84 there.
 
 The commits the frames name (`7db69e12ed` SRF-CONDA-2, `499da55675` SRF-RPMBASE-1, `2987f2888a` SRF-ARCHIVE-1, `69f422abb2`
-SRF-ANSBOUNDS-1) are the builders' own; the four packages landed the same day, as did what the frames call the branch
-`landing-sr`, so "built, not on `main`" is out of date and every package below starts from `main`. "The decider" is the agent
-that decided, "the pre-assessment" the one that read first.
-
-### SRF-TARLINK-1: A package whose archive would write a file through one of its own links when it is unpacked is refused
-
-- **Findings:** none of the report; reported by the builder of SRF-ARCHIVE-1 (`2987f2888a`) as the gap H-4988 of
-  `docs/spec/architecture.md` ("live today for PyPI sdists, pub and Conda: an entry below a link (info/a -> ., then
-  info/a/index.json) can overwrite the metadata
-  file Quader read.").
-- **Size:** S: one rule in the shared tar reader with its bookkeeping (about 40 lines), one branch in pub's fill, tests of a
-  few hundred bytes, the pages that state what a link may do.
-- **What is built:**
-  1. **The rule.** An archive that is read with links admitted holds no entry an unpacker would write through one of its
-     links. Refused, at that entry, during the walk:
-     - an entry of any kind (a file, a folder, another link) whose name lies below an earlier link;
-     - a file or a folder whose name is an earlier link's name in another spelling.
-  2. **How names are compared:** as a client's file system may take them. The cleaned name, without a slash in front, with `\`
-     read as `/`, folded with the fold the reserved-name guard of SRF-ARCHIVE-1 uses (`foldName`: composed form, letter case,
-     the dots and spaces a name ends in, what follows a colon). A link whose cleaned name is the archive's own root is refused.
-  3. **What stays admitted:** a link beside its target; a link to a folder that holds files; a link whose target is another
-     link; a link that comes after the entries below its name (Ansible and Conan refuse that one with their own check at the
-     end of the walk, which stays); and a second link whose name differs from an earlier link's only in spelling. That last
-     one replaces the first link on a disk that folds names and writes through nothing; ncurses holds three such pairs.
-  4. **Where it is enforced:** in `admit` of `untrusted.TarReader`, as part of `ContainedSymlinks`. No new option and no line
-     in any format's reader: PyPI source distributions, pub, conda (`info/` of both file types), Hex (`contents.tar.gz` and the
-     docs tarball), Helm charts (also in OCI), Ansible collections, roles and the signature check, and Conan have it, and so
-     has every format that admits links later.
-  5. **What it costs.** The check is one pass over the entry's name (a tree of the links' folded segments, or something
-     equal), not one lookup per folder that hashes the whole prefix. What the rule keeps of the links' names counts against the
-     16 MiB of the names. An archive without a link pays nothing.
-  6. **The answer.** The refusal names the entry and the link (`entry "alias/x.dart" lies below the link "alias"`, `entry
-     "foo" is another spelling of the link "Foo"`), and each format answers as for any archive it does not read:
-     `invalid_distribution`, `422 pub_invalid_archive`, `conda_invalid_package`, `invalid_chart`, `400 conan_invalid_archive`,
-     Hex's and Ansible's own. The refusal carries a cause a caller can ask for, as `ErrWindow` does for a bound.
-  7. **At a remote.** conda, Hex, Ansible and Conan answer `502` and store nothing, as for any archive they refuse; PyPI
-     stores the file as it came and shows no facts of it, as for any distribution it does not read. **pub changes:** an
-     upstream's archive refused by this rule is `502 upstream_package_mismatch` and is not stored, with a sentence that says
-     Quader refused it and why. Every other archive Quader does not read keeps the row of its listing and `pub.unread`
-     (Q-PUB-41, Q-PUB-44).
-  8. **The gap is rewritten.** H-4988 is cut down to what remains (see Docs), and H-4051's wrong sentence is corrected.
-- **Decisions** (the development agent's: a Q- block on `architecture.md` for the rule, a Q- block on `formats/pub.md` that
-  narrows Q-PUB-41 and Q-PUB-44 for the remote):
-
-  *What is refused, and where*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) In the shared tar reader, with `ContainedSymlinks`: an entry below an earlier link, and a file or folder at a link's name in another spelling; a second link of another spelling stays admitted (**chosen**) | closes every write through a link at one place, for the twelve call sites of seven formats and every later one; Q-ANS-91 decided the rule together with the admission of links, and the formats that switched the option on later never got it; refuses none of 2,678 real packages and none of 40 link-heavy ones [run] | Conan's refusal of a member below an earlier link gets the shared sentence (one test row); a Linux-only package with a link `Foo` beside a file or folder `foo` is refused (none in 2,718) |
-  | (b) As (a), but every entry at a link's name in another spelling (the pre-assessment's rule) | one sentence shorter | refuses ncurses 6.6 of conda-forge wherever its whole tree is walked: three pairs of links that differ only in letter case [run]; a second link writes through nothing |
-  | (c) The rule per format, in PyPI, pub and conda | each format words its refusal | three more copies of a rule that exists three times (npm, Ansible, Conan); Hex stays open; a later format has to remember it |
-  | (d) Refuse only what reaches a file Quader reads, by resolving every entry through the links | the narrowest refusal | admits nothing real that (a) refuses; needs a bounded resolver; leaves every other write through a link open |
-  | (e) pub refuses every link | simplest for pub; the public registry is reported to take no link in a new package [read, not checked] | pub alone, the other formats still need (a); an older archive of the public registry with a harmless link would lose its page at a remote, or publish and fill get two rules; may follow later |
-  | (f) Keep it as a documented gap | nothing to build | Quader stores and serves an archive whose unpacking may write through its own links |
-
-  *A pub remote and an upstream's archive this rule refuses*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) `502`, not stored, the sentence says why (**chosen**) | Quader hands no client an archive it knows to write through a link when unpacked; conda, Hex, Ansible and Conan answer so already; no real archive is hit (0 of 300 hold a link at all) | one exception to "stored as it came"; a version an upstream serves fails through Quader |
-  | (b) Stored as it came with `pub.unread`, as every unread archive (the pre-assessment's) | no code; Q-PUB-41 as it stands; a client without Quader gets the same bytes | the rule then protects a local repository only; Q-PUB-41 was decided for archives "every client installs", where a client refuses or skips by itself what Quader refuses; Quader does not rely on that for this one |
-  | (c) `502` for every archive Quader does not read | one rule | reverses Q-PUB-41 for real, harmless archives (a pubspec past a bound) |
-
-  **Chosen:** (a) and (a).
-
-  **Why:** Quader admits links because real packages hold them (Q-ANS-91, Q-PUB-36), and the decision that admitted them said in
-  the same breath that nothing may lie below a link. The formats that took the option later got the admission without that rule;
-  putting it into the option itself is the owner's "a decision at one format holds for every format" (2026-11-19) for a rule
-  that already exists three times. It is not a new bound that refuses real packages: no builder tried writes such an entry
-  (setuptools, `dart pub publish`, conda-package-handling [pre-assessment]; `mix hex.build`, `helm package` [run]), and no real
-  package of 2,718 holds one. The reason to build it now is pub: a pub package runs no code at its install, so a write through
-  a link would be more than its publisher can do otherwise. For PyPI, conda and Hex the gain is smaller (their packages run the
-  publisher's code at the install) and is the one the gap named: what is unpacked may differ from the file Quader read. The
-  second link of another spelling is admitted because it writes through nothing and a real package holds it
-  (Q-ARCH-1586 kept `Makefile` beside `makefile` for the same reason). At the remote, Q-PUB-41's reason does not carry: it
-  was given for archives a client refuses or skips by itself, and Quader does not rely on that here. The development agent
-  revisits the fold if a real package is refused for a link beside a file or folder of its name in another letter case.
-
-  **Checked in the code by the decider** (main `798e441779`, and `b3291c6718` for what changed since; `2987f2888a` by
-  `git show` and in a scratch copy):
-  - `admit` (`internal/formats/untrusted/tar.go`) checks a link's own target lexically (`containedTarget`) and a name used
-    twice, nothing about an entry below a link; every hard link is refused. Twelve call sites set `ContainedSymlinks`: Ansible
-    (three), the chart reader, Conan, conda (two), Hex (two), pub, PyPI, and the Ansible signature check.
-  - The rule exists three times: npm `place` ("lies below a file or a link"), Ansible `checkLinkSteps`, Conan `linked`. The
-    last two run after the walk and also refuse a link that comes after the entry. Q-ANS-91 names the rule as part of admitting
-    links; Conan resolves targets through other links on purpose, so that second rule of Q-ANS-91 cannot be shared.
-  - At a remote, read: conda `inspectFile` and Hex `unreadTarball` answer `502 upstream_package_mismatch`; Ansible's
-    collection and role fill `502`; Conan `502 upstream_integrity_mismatch`; pub `InspectFill` stores the archive with
-    `pub.unread`; PyPI `InspectFill` does read the source distribution and stores it without facts when the read fails; only
-    Helm's upload uses the strict chart reader.
-  - By run, Quader's readers at `2987f2888a`: the crafted link archives of PyPI, pub and conda read as good (pub's `a -> .` is
-    refused by pub's own rule). With the prototype rule each is refused, a package with links and nothing below them reads.
-  - By run, builders: `mix hex.build` and Helm 4.3.3's `helm package` write no entry below a link for a project with a
-    linked folder.
-  - By run, real packages: the readers with and without the rule over the pre-assessment's 2,678 files (1,743 source
-    distributions, 300 pub archives, 450 `.conda`, 185 `.tar.bz2`) give the same output: 2,671 read, 7 refused by other rules.
-    A scan of my own over their tar headers: links in 17 source distributions, no pub archive, 114 pkg members, 1 `info`
-    member and 32 `.tar.bz2`; no hard link; no entry at or below a link in any spelling. 40 link-heavy conda-forge packages,
-    fetched once and deleted, their pkg members walked whole (10,649 entries, 1,278 links): the chosen rule refuses none,
-    rule (b) refuses ncurses 6.6 at `share/terminfo/68/hp70092A`.
-  - By run, the unit tests of `untrusted`, `ansible/collection`, `pub/archive`, `pypi/dist`, `condapkg`, `hex/tarball` and
-    `chartarchive` pass with the prototype; `TestR_CONAN_012_AnArchiveConanDoesNotWriteIsRefused` fails on its sentence only.
-  - By run, the cost: a prototype with one lookup per folder takes 1.07 s against 0.19 s for 4,000 names of 4 KB, 2,040
-    folders deep, behind one link; the 16 MiB of the names allow no more. Hence point 5.
-  - Where the pre-assessment was wrong or is changed: PyPI's fill does read the source
-    distribution; "no entry has a link's name in another letter case" holds for its sample and not for ncurses, so its rule is
-    narrowed; a write through a link needs no link as a folder (a file at the link's name in another spelling is one); the
-    pub remote does not keep storing such an archive.
-  - Not checked by the decider: how each client unpacks on macOS or Windows; setuptools,
-    `dart pub publish` and conda-package-handling as builders; real Hex tarballs (H-4601 counts 85 without a link), charts,
-    collections, role archives and Conan packages; that the public registry refuses links (read, not checked); the
-    integration areas.
-- **Where:**
-  - `internal/formats/untrusted/tar.go`: `TarReader` (the links' names), `admit`, the comments of `ContainedSymlinks` and
-    `TarReader`; `errors.go` (the cause). `foldName` is in `reserved.go`.
-  - `internal/formats/pub/fill.go`: `InspectFill` (the one branch) and its comment. No change in `pub/archive`.
-  - `internal/formats/conan/archive/archive_test.go` (the row's sentence). `linked` and Ansible's `checkLinkSteps` stay as they
-    are. No change in the readers of PyPI, conda, Hex, Helm and Ansible.
-- **Tests:** unit only, archives below 1 KB, milliseconds; no CI leg gains a second.
-  - `untrusted` (`tar_links_test.go`, one table). Refused: a file, a folder and a link below a link; the same below a link in
-    another letter case; `a\x` and `/a/x` below the link `a`; a file and a folder at a link's name in another letter case; a
-    link at the root. Admitted: a link beside its target, a link to a folder that holds files, a link to a link, a link after
-    the entries below its name, a second link in another letter case. The links' names count against the bound of the names.
-  - `pub/archive`: one row in the refusal table, a link below a link. `pub` (`remote_test.go`): `InspectFill` of that archive
-    is `502 upstream_package_mismatch` with the cause, and the existing case of an unread archive keeps `pub.unread`.
-  - `conan/archive`: the row "a member beneath a link" expects the shared sentence, and a second row with the member before
-    the link holds Conan's own.
-  - No integration case and no client leg. A format added later adds nothing: the rule comes with the option.
-- **What the builder proves with the real tool:** (1) the pub client against a local Quader: the publish of an archive with a
-  link below a link is refused with the sentence; through a pub remote whose upstream serves it the download is `502`, nothing
-  is stored, and the download's page says why and whose refusal it is (R-UI-299). (2) Once, not a test: the readers with the
-  rule over a few hundred real packages per format that admits links, the whole trees of link-heavy packages among them
-  (ncurses must read), expected none refused; the numbers go into the decision block. (3) Once: the worst case of point 5,
-  with and without a link, written into `test-cost.md`. (4) conda-package-handling with a `.conda` whose pkg member holds
-  `info/index.json`, before H-4051's sentence is rewritten.
-- **Gate:** `pypilocal`, `pypiremote`, `publocal`, `pubremote`, `condalocal`, `condaremote`, `hexlocal`, `hexremote`,
-  `helmlocal`, `helmremote`, `ocilocal`, `ansiblelocal`, `ansibleremote`, `conanlocal`, `conanremote`, `signatures`,
-  `conventions`.
-- **Docs:**
-  - Spec: `architecture.md` R-ARCH-028 (what `ContainedSymlinks` admits and refuses), a Q- block with the tables and the runs,
-    and H-4988 cut down to what remains: outside npm and Ansible a link whose target passes through another link is admitted
-    and may point out of the package once it is made on a disk; nothing is written through it. `formats/pub.md` R-PUB-004,
-    R-PUB-016, the client's row on `extractTarGz`, the security note "An archive extracts safely", a Q- block and a note at
-    Q-PUB-41 and Q-PUB-44. `formats/conda.md` R-CONDA-004 and H-4051 (a `.conda` has the gap too, through its pkg member; the
-    reader is called today, not "dormant"). One clause each in `formats/pypi.md` R-PYPI-005, `hex.md` R-HEX-005, `helm.md`
-    R-HELM-005, `conan.md` R-CONAN-012 and `ansible.md` (R-ANS-031 for roles, a note at Q-ANS-91).
-  - Security: `docs/security/remote-repositories.md` (the row of what a fill inspects and refuses), `docs/security/ansible.md`
-    where it states the link rules.
-  - Developer: `formats.md` (the row of `tar.go` and the readers' table), `test-cost.md` (the new rows and the measurement).
-  - Manual: `formats/pub.md` (the row of `pub_invalid_archive`, one sentence on the remote), `formats/conda.md`, `hex.md` and
-    `conan.md` where they list refusals; `reference/error-codes.md` through the catalogue if a sentence changes.
-  - The pages and tests state Quader's rule only: they name no client and no client version, and give no archive beyond the
-    rule's own cases.
-- **Depends on / collides with:** after `2987f2888a` (SRF-ARCHIVE-1, built, not on `main`): the same function `admit`, where it
-  adds the reserved-name check, and the gap this package rewrites. SRF-REALPKG-1 (decided) changes `admit`, `Next` and `finish`
-  of the same file and R-PUB-004's text: whoever lands second rebases. SRF-ANSBOUNDS-1 changes Ansible's `NewTarGz` line, which
-  this package does not touch. No hunk shared with SRF-CONDA-2 (`7db69e12ed`) or SRF-RPMBASE-1 (`499da55675`), which change
-  neither the tar reader nor `pub/archive`, `pub/fill.go` or `conan/archive`. `main` moved to `b3291c6718` while this was
-  decided (the former branch `landing-sr` landed); of the files named here it changed none, and `internal/proxy/failure.go`,
-  which it did change, is touched only if the builder gives the pub refusal a class of its own. The branch `landing-sr` as it
-  stands now carries SRF-CONDA-2 and SRF-RPMBASE-1 again and none of these files. SRL-HELMFILL-1 later brings the rule to a Helm
-  remote's fill.
-- **What a user or administrator notices:** an upload of an archive with a file below one of its links is refused with a
-  sentence that names the entry and the link, in every format whose archives may hold links. A pub remote answers `502` for
-  such an archive of its upstream and stores nothing. No real package is known to be refused. Nothing to set.
-- **For the owner:** none.
+SRF-ANSBOUNDS-1, `8b107a9332` SRF-TARLINK-1) are the builders' own; the five packages landed the same day, as did what the
+frames call the branch `landing-sr`, so "built, not on `main`" is out of date and every package below starts from `main`. "The
+decider" is the agent that decided, "the pre-assessment" the one that read first.
 
 ### SRF-TARGLOBAL-1: A role from Ansible Galaxy can be installed through a remote, and an archive whose global header would make an installer unpack other files than Quader checked is refused
 
@@ -378,355 +218,6 @@ that decided, "the pre-assessment" the one that read first.
   package is known to be refused.
 - **For the owner:** none to decide. One line for the release notes: roles of Ansible Galaxy can be installed through a remote.
 
-### SRF-CONDAZSTD-1: Conda packages written by older build tools, a large part of Anaconda's main channel among them, can be cached, uploaded and scanned
-
-- **Findings:** none of the report; reported by the builder of SRF-ARCHIVE-1 ("4 of 240 `.conda` files declare a Zstandard
-  window over 64 MiB and are refused"). The pre-assessment found the second cause, an empty `metadata.json`, and the real size
-  of the problem.
-- **Size:** M: about a hundred lines in the shared Zstandard reader (a frame's header and block headers, read before the
-  module's decoder), its use by two readers, a charge and one relaxed check in conda's package reader; spec and security pages
-  of three mechanisms. Small by test time: unit tests only.
-- **What is built:**
-  1. **The rule.** A Zstandard stream is held to the memory its decoding needs, not to what its header claims. A reader that
-     reads "by need" decodes a frame with a window of at most its bound (64 MiB), whatever the frame declares, and refuses it
-     only when its content really reaches back further than the bound. The decoder never allocates more than today.
-  2. **The reader**, in `internal/formats/untrusted/zstd.go`, as a mode of its own beside today's strict one. It reads the first
-     frame's header itself and hands the module's decoder a header whose window descriptor it wrote:
-     - the window is the smallest of what the frame declares, the reader's bound, and, where the whole frame ends within a look
-       of at most 1 MiB of compressed bytes, what its blocks can decompress to (a raw or run-length block its size, a compressed
-       block 128 KiB). The look is taken for a frame without a stated size that declares more than 1 MiB; both numbers are
-       constants;
-     - a frame of one segment that states a size above the bound gets a window descriptor of the bound in the same way (its
-       single-segment bit cleared, one byte inserted), so the rule has no exception by the frame's shape;
-     - a match that reaches back further than the window ends the read as `TooLarge` under `ErrWindow`, with a sentence that
-       says the content needs more than the bound to decompress, not that a header declares it. The module's error for it is
-       untyped ("match offset … bigger than current history"); the reader recognises it on a frame it cut, and a test holds the
-       module's words, so a module update that rewords them fails the test instead of renaming the refusal. Every byte handed
-       out before is right;
-     - a later frame of the same stream is not rewritten: one that declares more than the bound stays refused. No file seen has
-       a second frame.
-     A mistake in this parsing can refuse a stream; it cannot make the decoder hold more (the module holds the window it was
-     given) and it cannot change a byte (the module checks every match against that window).
-  3. **Who reads by need:** the tar codec `ZstdCompressed` (the package readers of conda, CRAN and Conan, whose bound is
-     `Limits.UncompressedBytes`) and the malware scanner's walk (`MaxWindow`). **Who stays strict, as today:** `NewZstdReader`,
-     `NewZstdReaderMax`, `NewZstdReaderWindow` for the indexes of conda, RPM, Debian and CRAN and the members of a `.deb`, and
-     the walk of an image's layers. For a layer the declared window is the danger itself: the analyser decodes the layer again
-     with a decoder of its own, which allocates what the header says (vulnerability-scanning.md R-VULN-036). CRAN's and
-     Conan's package readers get the reading by need with the codec; they charge nothing, as today.
-  4. **The charge.** Conda's package reader charges what the decoder of the info member allocates (twice the window below 2 MiB,
-     else the window and 1 MiB, the module's rule in its low-memory mode, and the look's buffer) to the work memory of the
-     request or of the remote's fetch before the decoder is opened, and gives it back when the read ends, on every path. The
-     reader learns the figure from the tar codec through an option that is called before the allocation. A charge that finds no
-     room is `503 server_busy`, as for every charged read (Q-ARCH-1080, Q-ARCH-1566), not a refusal of the file.
-  5. **An empty `metadata.json`.** A `.conda` whose `metadata.json` is exactly zero bytes is read as format version 2. Anything
-     else is checked as today (white space, `{}`, another version, a missing member stay refused). The three members, their
-     names and the info member's checks are unchanged.
-- **Decisions** (the development agent's; recorded as a Q- block beside Q-ARCH-1560 for the reader and its callers, a Q- block
-  beside Q-CONDA-25 for `metadata.json` and the charge):
-
-  *How a frame that declares more than the bound is read*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) By need: the bound's window at most, sized by the frame's blocks where a short look shows its end (**chosen**) | the bound of Q-ARCH-1560 holds unchanged for what the decoder allocates; a 6 kB package costs 0.4 MiB instead of 65 MiB [run by the decider]; the same idea as Q-ARCH-1561's for an xz block that states its size | about a hundred lines that read a frame's header and blocks, with a fuzz target; a stream that really reaches too far back is refused in its middle, not at its start |
-  | (b) The bound's window for every such frame, no sizing | about 25 lines | every read of an old package allocates 65 MiB [run by the decider]; charged, an upload of one does not fit a replica whose caches are full (about 48 MiB free at 1 GiB, Q-ARCH-1566) and ends `503`, and a fetch takes the one pass while the door refuses; not charged, 32 reads at once took 3.2 GB [the pre-assessment's run] |
-  | (c) A bound of 128 MiB for conda and the scanner | no parsing; what the `zstd` tool reads without a flag; the only option that scans a package whose content reaches back over 64 MiB | 129 MiB a read, also for 6 kB; for the info member it buys nothing, its content is held to 64 MiB anyway; the scanner's pod is sized for 64 MiB decoders |
-  | (d) Keep the refusal, word it better | nothing in the decoder's path | ordinary packages of a preset channel stay unusable: every sampled `.conda` of Anaconda's main channel built until October 2022 [the pre-assessment's sample], and conda-forge's of 18 to 30 November 2022 |
-
-  *Which readers read by need*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) Every caller of the shared reader (the pre-assessment's) | one place, no second mode | an image layer that declares any window passes Quader's walk and reaches the analyser's own decoder, which allocates it: the bound would stop protecting the scanner's pod; four tests of today's rule change |
-  | (b) The package tar codec and the malware walk; indexes, `.deb` members and image layers stay strict (**chosen**) | by need only where Quader's decoder is the only one in Quader's processes that pays for the window; every stream read today outside these two is read byte for byte and allocation for allocation as before; the strict tests stay | two modes in one file; a `.deb` written with `dpkg-deb -Zzstd -z22` stays refused until a real one is shown |
-  | (c) Conda's info member alone | smallest change | the scanner then calls the same packages unscannable (their `pkg` member declares the same window), so a strict policy refuses what the remote just stored |
-
-  *What the read counts against the replica's memory*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) Conda's package reader charges the decoder's allocation (**chosen**) | the fix makes a common, harmless download allocate up to 65 MiB where a refusal cost nothing; charged, no number of them passes the guard unseen, and a stream that declares exactly 64 MiB for a few bytes is seen too | a read can now wait, 2 s in a request and 30 s in a fetch, and end `503`; one more allowed import of the conda rule libraries |
-  | (b) No charge, as today | nothing to build | the 1 in 100 old packages whose info member is larger than the look take 65 MiB each, unseen until a GC cycle |
-  | (c) Every reader of the shared decoders charges, in this package | closes the same hole for `.deb` members, CRAN and Conan archives and the indexes | a change of every format's read path for a find about one; it is a package of its own (see the notes) |
-
-  *An empty `metadata.json`*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) Exactly zero bytes is read as version 2 (**chosen**) | it is what conda-package-handling 1.7.0 wrote (a temporary file added to the zip before it was flushed; its changelog for 1.8.0: "No longer generate emtpy metadata.json in v2 packages") [read in its source]; mamba has a branch for it and goes on [read]; the members and the info member are checked as before | one more accepted shape of the file |
-  | (b) `metadata.json` is not read at all | what conda-package-streaming and rattler do [read: neither names the member where it reads] | gives up a check Q-CONDA-25 chose, for content no real file needs |
-  | (c) It stays refused | none | about two thirds of the old files of Anaconda's main channel stay refused after the window is fixed (671 of 936 sampled [the pre-assessment's]; both files the decider fetched) |
-
-  *The name of the refusal that remains*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) A bound key for the window, the API's enum and the screen's words in this package | R-UI-299 is met here | a change under `web/` with its renders and gates in a reader fix; the same three files SRF-BOUNDKEYS-1 changes for its keys |
-  | (b) The sentence is made true here; the key, for the window and the dictionary of every reader, goes to SRF-BOUNDKEYS-1 (**chosen**) | one change of the enum and the screen for all keys of the shared readers; after this package the window refuses almost no conda file any more | until that package lands, a fill refused for this bound still reads as the upstream's (H-4538, as today) |
-
-  **Chosen:** (a), (b), (a), (a), (b).
-
-  **Why:** the bound of 64 MiB is right and stays; the mistake is taking the header's claim for the need. The four reported info
-  members hold 22 to 45 kB and declare 128 MiB, because conda-package-handling compressed at level 22 without stating the size
-  until 2.0.2 (1 December 2022); the `zstd` tool reads them with 2.6 MiB resident. Anaconda's main channel is one of the owner's
-  presets (Q-CONDA-13), and a preset whose ordinary packages are refused is not the simple path the product promises. Sizing is
-  not an extra: without it the charge that keeps the replica safe makes these very files fail with `503` on a replica with full
-  caches. The image walk is left out for a reason of its own, and that is where this decision leaves the pre-assessment. Nothing
-  here is the owner's: no setting, no promise traded, and both rules changed (Q-ARCH-1560, Q-CONDA-25) are the development
-  agent's.
-
-  **Checked in the code by the decider** (read at `798e441779`; main moved to `b3291c6718` meanwhile, and no file of this
-  package but `internal/errs/bounds.go` differs between the two):
-  - `tar_codec.go` `ZstdCompressed` calls `NewZstdReaderWindow(r, limit, l.UncompressedBytes)`; its callers are
-    `conda/condapkg/package.go:198`, `cran/pkgfile/pkgfile.go:177` and `conan/archive/archive.go:162`. `zstd.go` opens the
-    module with one goroutine, low-memory mode and `WithDecoderMaxWindow`. In the module (klauspost/compress 1.20.2)
-    `framedec.go` refuses a larger window in `reset` and sets `allocFrameBuffer` to the window and 1 MiB (twice the window below
-    2 MiB); `history.go` `ensureBlock` allocates it before the first block; `seqdec.go`, `seqdec_generic.go` and the assembly's
-    `errorMatchOffTooBig` refuse a match past the history or the window in every path. The module has no option that cuts a
-    window.
-  - `malware/unpack/unpack.go:267` opens the same reader with `MaxWindow`; `budgetReader` turns `ErrWindow` into
-    `unreadable_content`. `vuln/imagescan/layout.go:410` opens it for a layer, and R-VULN-036 says the analyser reads the layer
-    after the walk. `conda/remote_fill.go` `inspectFile` turns the refusal into `upstream_package_mismatch` ("is not the conda
-    package its path names"). Nothing below `internal/formats/conda` charges `workmem`; a request's and a fetch's ticket ride in
-    the context (`httpserver/memory.go` `ChargeWork`, `Flight`). `archtest/layers.go` holds `untrusted` to `errs` and the
-    standard library and lets the RubyGems and pub rule libraries import `workmem`.
-  - Run (a copy of the tree outside the repository): `condapkg.Read` refuses jsonschema 4.17.3, dask 2022.11.1, python_abi 3.10
-    and re2 2022.06.01 of conda-forge with "a frame of the stream declares a window of more than 67108864 bytes". Each member is
-    one frame without a stated size, window 134,217,728; the info members are 4.3 to 8.5 kB and one to three blocks. With the
-    descriptor rewritten to 64 MiB a read allocates 65.2 MiB; sized by the blocks 0.42 to 0.95 MiB for the info members and 0.4
-    to 5.8 MiB for the `pkg` members; the bytes equal those of `zstd -d` 1.6.0. `zstd --memory=64MiB` refuses the files as
-    Quader does. Piped, the tool declares 8, 32, 64 and 128 MiB at levels 19 to 22; from a file of 100 bytes level 22 declares
-    100 bytes: the row of Q-ARCH-1560 that names "a file above 64 MiB" is too narrow. A stream that declares 8 MiB with a match
-    3 MiB back ends, decoded with 2 MiB or 1 MiB, with the module's "match offset" error after 3,145,728 right bytes, with and
-    without a checksum; with 4 MiB it reads whole. Two files of Anaconda's main channel (`_pytorch_select-0.1-cpu_0`,
-    `fonts-anaconda-1-h8fa9717_0`) have a `metadata.json` of 0 bytes and declare 128 MiB; `Read` refuses them with
-    "metadata.json is not a JSON object". The downloads were deleted.
-  - Read in the tools' sources: conda-package-handling `conda_fmt.py` at 1.7.0, 2.0.1 (level 22, no size), 2.0.2 (level 19) and
-    2.1.0 (`size=size`), its changelog; conda-build's default level 19; mamba's `package_handling.cpp`.
-  - Not checked by the decider: the pre-assessment's counts (about 27,400 of 90,225 `linux-64` and 4,050 of 5,776 `noarch` files
-    of Anaconda's main channel, about 3,900 of conda-forge), its run over 163 files, its 3.2 GB for 32 readers and the far match
-    of mongo-tools 3.6.9. From its sample list: 90% of the 1,056 affected info members are within 64 KiB compressed and 98.9%
-    within 1 MiB, which is why the look is 1 MiB. No client was run.
-- **Where:** `internal/formats/untrusted/zstd.go` (the mode, the header and block walk, the mapping of the far match),
-  `tar_codec.go` (`ZstdCompressed`, the option that reports the allocation), `errors.go` (the sentence), `xz.go` (the comment of
-  `MaxWindow`); `internal/formats/conda/condapkg/package.go` (`walkInfo`: the charge; `checkMetadata`: zero bytes);
-  `internal/archtest/layers.go` (the conda rule libraries may import `workmem`); `internal/malware/unpack/unpack.go` (`decoder`,
-  the comment of `MaxWindow`, the sentence in `budgetReader`). Not changed: `vuln/imagescan/layout.go`, the index readers,
-  `deb/debfile`, `conda/remote_fill.go`.
-- **Tests:** all unit, milliseconds, streams of bytes to a few KiB; no integration case and no end-to-end case is added, and no
-  CI leg gains a second.
-  - `untrusted` (new cases beside `window_test.go`, whose strict cases stay as they are): a frame of some hundred bytes that
-    declares 128 MiB reads by need with under 1 MiB allocated (an assertion on the bytes allocated); a frame larger than the
-    look reads with the bound's window; a match past a small bound (the bound is a parameter, so a few KiB suffice) is
-    `ErrWindow` with the new sentence, and the bytes before it are right; a frame of one segment above the bound; a bound that
-    is no power of two; a second frame that declares too much stays refused; a damaged stream on a cut frame stays damage; the
-    module's words for the far match. A fuzz target with a short seed list: what the by-need reader returns equals what the
-    module returns with a large window, or it is a refusal.
-  - `untrusted/tar_codec_test.go`: the Zstandard case of `TestR_ARCH_028_ZstdBzip2AndXzCompressedTars` now reads a tar whose
-    frame declares more, and the option reports the allocation before it is made.
-  - `conda/condapkg`: two fixtures the real tools wrote, 2 to 6 kB each (below): both read; a `metadata.json` of one blank, of
-    `{}` and of version 3 stay refused; a recording charger (`formattest`) sees the charge and its release, also when the read
-    fails; a charger that refuses ends the read with its error, not with `conda_invalid_package`.
-  - `conda`: the first fixture through `inspectFile` is stored.
-  - `malware/unpack`: `TestR_MAL_008_AWindowPastMaxWindowIsUnreadable` becomes two cases: a small frame that declares more is
-    walked, and a match past the bound is `unreadable_content` (with a small bound set in the test).
-  - A format added later that reads a Zstandard tar gets the rule with `ZstdCompressed` and adds no test.
-- **What the builder proves with the real tool:**
-  1. The fixtures: one small package written by conda-package-handling 1.7.0 (level 22, an empty `metadata.json`) and one by
-     2.0.1 (level 22, no size), made in the conda client image by a script kept beside them; the script's output shows both
-     declare 128 MiB.
-  2. In the same image, once: conda, mamba and pixi each install both fixtures from a plain static channel. The versions and
-     results go into the table "Client behaviour" of `conda.md` as [V-run]. A client that refuses the empty `metadata.json` is
-     reported before the landing.
-  3. Once, downloaded and deleted: the four reported files, at least 150 old files of Anaconda's main channel (some with an info
-     member above 64 KiB and above 1 MiB) and mongo-tools 3.6.9 through `condapkg.Read` and the scanner's walk: how many read,
-     how many are scanned, the bytes allocated per read, and the decoded bytes against `zstd -d`. Expected: every file read,
-     every file scanned but those whose content reaches back over 64 MiB.
-  4. Once, a measurement written into the Q- block: 32 readers at once over those files under a guard of 1 GiB with the charge:
-     the heap in use, the number of `503`, and what a file of the 65 MiB class waits.
-- **Gate:** `condalocal`, `condaremote`, `cranlocal`, `cranremote`, `conanlocal`, `conanremote`, `malware`, `conventions`; the
-  unit tests of `internal/vuln/imagescan` unchanged and green.
-- **Docs:**
-  - `docs/spec/architecture.md`: R-ARCH-028 (the bullet on the window: a package's Zstandard tar and the scanner's walk read by
-    need, the other readers by the declared window, and why a layer is among them), Q-ARCH-1560 (the row on level 22 corrected:
-    a stream written without its size declares 128 MiB at level 22 whatever it holds), a Q- block beside it with the tables
-    above and the measurement.
-  - `docs/spec/formats/conda.md`: R-CONDA-004 (the bounds of a `.conda`, the empty `metadata.json`), Q-CONDA-25 (narrowed by a
-    Q- block), the security bullet "A package file is read within bounds", rows in "Client behaviour" (what each version of
-    conda-package-handling writes; the three clients on the fixtures). `docs/spec/formats/cran.md` and `conan.md` where they
-    describe their Zstandard archive's window.
-  - `docs/spec/malware-scanning.md`: R-MAL-007, R-MAL-008 and the row of `unreadable_content`; Q-CONDA-22's sentence on the
-    zip's members where it names the window. `docs/spec/vulnerability-scanning.md` R-VULN-036: one sentence that the layer's
-    bound is the declared window, and why.
-  - `docs/security/malware-scanning.md` (the row "no decoder holds more than a window of 64 MiB" and its test names) with **an
-    H- gap** in its last section: a file whose content really reaches back more than 64 MiB is not scanned (mongo-tools 3.6.9 by
-    the pre-assessment's run). `docs/security/image-scanning.md`: unchanged in substance, one clause.
-    `docs/security/deb-contents.md`: unchanged.
-  - `docs/developer/formats.md` (the row of `zstd.go` in the helpers' table, the option of the tar codec),
-    `docs/developer/conda.md` (the reader, the charge, the fixtures' script).
-  - `docs/manual/formats/conda.md`: nothing to add unless it lists refused packages; the builder checks and says so.
-- **Depends on / collides with:** build on `2987f2888a` (SRF-ARCHIVE-1: `condapkg/package.go` `walkInfo`, `untrusted/tar.go`)
-  and after `7db69e12ed` (SRF-CONDA-2, same format and spec page; no shared function). `499da55675` (SRF-RPMBASE-1): no shared
-  file. The packages of `landing-sr` are on main since `b3291c6718`. SRF-BOUNDKEYS-1 takes the bound key of the window and the
-  dictionary and the sentence of conda's `inspectFile` for a bound; it touches `untrusted/errors.go` after this package.
-  SRF-FILLCHARGE-1 charges in the engine, not in this reader. SRF-RPMZCK-1 builds on the strict reader of `zstd.go`: no shared
-  hunk.
-- **What a user or administrator notices:** packages of Anaconda's main channel built until October 2022 and conda-forge's
-  `.conda` files of 18 to 30 November 2022 install through a remote and can be uploaded; before, a remote refused them as
-  `upstream_package_mismatch` (by the code a `502` or a cut transfer; not run) and an upload answered `400`. The malware scanner
-  checks them instead of calling them unscannable. No setting. An info member whose content really reaches back more than
-  64 MiB is still refused, now with a sentence that says so; under load a read may wait and end `503 server_busy`.
-- **For the owner:** none to decide. One line for him: old packages of Anaconda's main channel and of conda-forge's first two
-  weeks of `.conda` files now work through Quader, with no setting and no more memory per replica.
-
-### SRF-CONDARELATIONS-1: A conda channel served by Quader no longer tells pixi to read another repository as well
-
-- **Findings:** none of the report; reported by the builder of SRF-CONDA-2 (`7db69e12ed`): a remote passes its upstream's
-  `info.channel_relations` (CEP 42) on, and pixi follows a relative reference into another repository of the same installation.
-- **Size:** S, at its upper end: one more member in a rewrite that exists, one streaming copy of a classic index without one
-  member, one branch in one handler. No table, no migration, no screen.
-- **What is built:**
-  1. **The rule.** An index a Quader repository serves names no other channel: the `info` of its shard index and of its classic
-     index holds no member `channel_relations`, for every class, every caller and every set of delivery rules. Channels are
-     combined where the installation or the user says so: in a virtual repository, or in the client's own channel list.
-  2. **The shard index of a remote.** `RewriteIndexBases` leaves every member of that exact name out of `info`, whatever its
-     kind (an object, a text, a number), and says that it did; the map header counts one member less. `rewriteIndex` returns the
-     stored bytes only when both bases are `""` and nothing was left out. Shards are untouched, so their hashes stay true
-     (Q-CONDA-8).
-  3. **The classic index of a remote.** A stored index whose `info` names the member is sent as a copy without it: the member
-     cut out of `info` by its exact name as a client reads it (a name written with an escape included), every other byte as the
-     upstream wrote it, also `removed`, `repodata_version` and sections Quader does not know. `repodata.json` is cut while it is
-     inflated; `.zst` is compressed again while it is sent (`repodata.NewCompressor`, as the filtered index is). Such an answer
-     has no `Content-Length` and an ETag form of its own. An index that does not name the member is served as stored, byte for
-     byte, as today.
-  4. **Knowing which it is.** `info` leads in the presets' indexes and in every index that declares the member (it stands at
-     bytes 42 to 44 of prefix.dev's), so the handler reads the head. For an index whose `info` stands behind its records (8 old
-     channels of the 43 that answered the pre-assessment) the answer is found by one pass and kept per document digest in the
-     replica. How it is kept is the builder's choice; what must hold: no request is answered with the
-     member, and an index whose leading `info` does not name it costs no more than a read of its head.
-  5. **`RenderVersion` rises**, so no cached rendition and no client's ETag keeps an index with the member.
-  6. **Nothing to build for the other paths, a test pins each:** a remote under delivery rules, a caller whose read depends on
-     the name, a virtual, a local and the built classic index write their own `info` and never held the member. An upload cannot
-     set it: `info` is Quader's, and a member of that name in a package's `index.json` stays in its record, where no client
-     reads it.
-  7. **Not refused.** The index is stored and served; no `502`, no finding on the remote. The member carries no file address,
-     CEP 42 allows it, and conda and mamba ignore it.
-- **Decisions** (the development agent's; a Q- block on `conda.md`, which amends Q-CONDA-8 and Q-CONDA-9):
-
-  *What a remote does with its upstream's channel relations*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) Pass it on and document it | no work; CEP 42 intact; the upstream's bytes and validators stay; in the project `upstream` the presets `bioconda` and `conda-forge` are siblings with the channels' own names (R-CONDA-021, Q-CONDA-73), so there `../conda-forge` would be the right repository | everywhere else the target is whatever repository has that key, also in another project (`../../q/sec`); the upstream decides it, not the administrator; the same remote stops saying it once it has a delivery rule or the caller's read is narrower; a member of the wrong kind makes pixi refuse the whole channel while Quader serves it; no preset declares one today |
-  | (b) Leave it out of every index a remote serves (**chosen**) | one answer for every class, caller, rule set and client; the reference was written about the upstream's host and is not true in Quader's namespace; same treatment as `base_url` of the shard index; refuses no channel; the wrong-kind case disappears | a pixi user of a declaring channel lists conda-forge as conda and mamba users do; a classic index of such a channel is no longer the upstream's bytes: `.zst` is compressed again per answered request |
-  | (c) Refuse the index with `502`, as for `base_url` | smallest code; loud | takes 7 of 35 public channels read away from every client (prefix.dev's bioconda, five robostack channels, pixi-build-backends) for a member that names no file and that two of three clients ignore; anaconda.org's bioconda preset would stop on the day it adopts the CEP |
-  | (d) Keep `../<key>` only, or rewrite the reference to the repository that has the referenced upstream | keeps pixi's comfort; the rewrite gives the reference its true meaning | the first still rests on equal keys and differs by caller and rule; the second is a feature: the index would depend on the caller and on other repositories' settings, the rendition cache no longer holds, and it composes channels beside the virtual repository and its name claims |
-
-  **Chosen:** (b). **Why:** the member is a statement about the upstream's own host. Quader already empties `base_url` and
-  `shards_base_url` for that reason, and four of its six serving paths never passed the relation, so today one remote says two
-  things. The threat alone is low: the target repository is still decided by the caller's own read, nothing returns to the
-  upstream, and whoever controls the upstream controls every name of the declaring channel already. What decides is that an
-  untrusted document picks further repositories of the installation for a client, with a priority, without the administrator or
-  the user having named them. The virtual repository is Quader's way to combine channels (Q-CONDA-14): it serves all three
-  clients and applies the claims. (a)'s one good case, the presets, does not exist yet: neither `conda.anaconda.org/bioconda`
-  nor `conda-forge` declares a relation.
-
-  *How the classic index loses the member*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) A copy without the member while it is sent; `.zst` compressed again (**chosen**) | stores what the upstream sent and renders at the answer, as Q-CONDA-8 does; every other byte and section kept; only declaring indexes pay | about 0.2 to 0.7 s of one core per `.zst` answer of a bioconda-sized index [the pre-assessment's one run]; no `Content-Length` |
-  | (b) `repodata.json` cut while inflated, `.zst` answers `404` for such an index | no compression; every client takes a `404` of `.zst` [V-run, R-CONDA-013] | the client loads 55 MB instead of 8 MB |
-  | (c) The remote's build, as under delivery rules | validators and a length; no cost per request | a job and a stored build per subdir; `removed`, `repodata_version` and `v3` are lost; the index lags (H-4045) |
-  | (d) Cut at the fill, in `AcceptResponse`, and store the copy | one door for every reader; nothing per request | a copy stored under an older rule stays until the upstream changes; an `info` behind the records needs a second way; the stored digest is no longer the upstream's |
-  | (e) The shard index only | one line | CEP 42 demands both forms agree; pixi reads the classic index when an upstream has no shards [the pre-assessment's run]; a rule on one of two sibling paths |
-
-  **Chosen:** (a). **Why:** only clients that read no shards ask for it (conda before 26.5.0, mamba without a shard index), a
-  `304` costs nothing, and all 7 declaring channels serve shards. If the builder measures more than about 5 s for an index of
-  the size of conda-forge's `linux-64`, the fallback is (b) for that index, not (c).
-
-  *One name or a list of known members*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) Leave out `channel_relations` alone (**chosen**) | exactly what was examined and run; every other member of a later CEP still reaches the client | the next member that names a channel passes until it is seen |
-  | (b) Write `info` from a list of known members | closed against later members | drops members nobody examined, such as `virtual_package_detectors`, which rattler reads; that is a decision of its own |
-
-  **Chosen:** (a). A line in `open.md` asks for a look at `virtual_package_detectors`; its answer decides whether `info` becomes
-  a list.
-
-  **Checked in the code by the decider** (at `7db69e12ed`, read; where marked, run in a scratch module of that commit's codecs):
-  - `repodata/shards.go` `rewriteInfo`: only `base_url` and `shards_base_url` become `""`, every other member is copied raw.
-    Run: `RewriteIndexBases` keeps the member; with both bases `""` the output equals the input, so `rewriteIndex` (`remote.go`)
-    returns the stored bytes.
-  - `handlers_remote.go` `handleRemoteRepodata`: without rules and without a filter the stored document is copied or only
-    inflated.
-  - `repodata/address.go` `addressName` knows `url`, `urls` and `base_url`. Run: `CheckAddresses` passes
-    `{"base":"../../q/sec"}`, an absolute base, the text `"../sib"` and an `info` behind the records; it refuses an `info` that
-    names the member twice, so a stored index names it at most once.
-  - `delivery.go` `renderDelivered`, `handlers_remote.go` `filterIndex`, `delivery.go` `writeFilteredClassic`, `virtual.go`
-    `index`, `index.go:174`, `shards.go` `writeInfo`, `repodata.go` `NewWriter`: each writes an `info` of its own. Run:
-    `ReadShardIndex` plus `WriteShardIndex` drops the member.
-  - CEP 42, fetched from conda/ceps: Accepted 2026-04-17; a reference must start with `../` and `../..` is valid; both index
-    forms must agree; the user's order wins; whether a client may load a channel without consent is left open.
-  - Fetched on 2026-12-24, the first 400 bytes each: prefix.dev's `bioconda/noarch` and `robostack-jazzy/linux-64` declare
-    `"base": "../conda-forge"` as the second member of `info`; prefix.dev's `conda-forge`, and `conda.anaconda.org`'s `bioconda`
-    and `conda-forge`, hold `subdir` alone. prefix.dev answers with a redirect to `packages.prefix.dev`.
-  - rattler's main branch, read: relations are followed by default, `../../x` is accepted, an absolute reference is refused.
-  - Not checked by the decider: the runs of pixi 0.87.0, conda 26.9.4 and mamba 2.9.0 (the pre-assessment's, against a stub with
-    Quader-shaped paths, not against Quader), the count of 7 in 35 channels, the cost figures, and what a Bastion serves of a
-    remote's index.
-- **Where:** `internal/formats/conda/repodata/shards.go` (`RewriteIndexBases`, `rewriteInfo`); `repodata/repodata.go` or a small
-  file beside it (the copy of a classic index without the member, on the reader's own scanner);
-  `internal/formats/conda/remote.go` (`rewriteIndex`, the comment of `Rewrite`); `handlers_remote.go` (`handleRemoteRepodata`,
-  `docETag`'s form); `index.go` (`RenderVersion`); `condatest/channel.go` and `test/condastub/stub.go` (an option that writes
-  the member into both forms).
-- **Tests:** cheapest tier, bytes, microseconds unless said. A format added later costs nothing: every test is conda's own.
-  - Unit, `repodata`: `TestR_CONDA_012_TheUpstreamBasesAreRewritten` extended: the member is gone as an object and as a text,
-    the other members of `info` are kept, the result reads with `ReadShardIndex`. The classic copy, one table: `info` first,
-    `info` behind the records, the member first, last and alone in `info`, of the wrong kind, its name written with an escape,
-    the same text inside a record and inside a string kept, pretty-printed as prefix.dev writes it, fed one byte at a time;
-    `removed`, `repodata_version` and a `v3` section kept byte for byte; no member means the same bytes; every result passes
-    `CheckAddresses`. `WriteShardIndex` and `Writer` write no such member (one assertion each in their existing tests).
-  - Unit, `conda`: `TestR_CONDA_012_AServedShardIndexNamesNoBase` extended with an index whose bases are `""` already and that
-    names a relation (the fast path), and one without it that stays the stored bytes.
-  - Integration, `condaremote`: one more assertion in an existing case over the stub, whose channel declares a base: the shard
-    index, `repodata.json` and `repodata.json.zst` name no relation, and a second `GET` with each ETag is `304`. Under a second,
-    under 2 KiB. No new set, no e2e case.
-  - CI: the job `unit tests` and the area `condaremote` gain under a second each; no leg gains anything else.
-- **What the builder proves with the real tool:** with pixi of the conda client image against a running Quader (the integration
-  stack and the stub): a remote whose upstream declares `"base": "../sib"`, where `sib` is a second repository of the project
-  that holds the wanted name in an older version. Before the change pixi asks `sib` and takes its version; after it pixi asks
-  for no second channel and takes the declaring channel's. The same with an upstream without a shard index (the classic index
-  alone), and with the member as a text: pixi refuses the channel before and reads it after. conda and mamba of the image once,
-  before the change: neither asks for `sib`. The versions and answers go into the table "Client behaviour" of `conda.md` as
-  [V-run]. Once, not kept: the copy over prefix.dev's `bioconda/noarch/repodata.json.zst` (about 8 MB, downloaded, deleted
-  afterwards): the result differs from the original by the member alone, with the seconds for the inflated and the compressed
-  form; and what a Bastion serves of such a remote.
-- **Gate:** `condaremote`, `condavirtual`, `condalocal` (`RenderVersion` is shared), `conventions`
-- **Docs:** `docs/spec/formats/conda.md`: R-CONDA-012 ("Only these two members are rewritten" names the third), R-CONDA-013
-  ("served as stored" gets its exception and the measured seconds), one sentence in R-CONDA-006 that Quader's own indexes name
-  no other channel, the rows of the client table, a pointer from Q-CONDA-8 and Q-CONDA-9 to a new Q- block with the three tables
-  above, the security note "No index sends a client past Quader" widened by one sentence, and an H- gap: a channel's declared
-  relations are not passed on, live for pixi with a remote of a declaring channel, with the way out.
-  `docs/security/remote-repositories.md` (what a Conda remote changes in a document it passes on); `docs/developer/conda.md`
-  (the remote class, Tests); `docs/developer/test-cost.md` (the tests added); `docs/manual/formats/conda.md` and
-  `internal/formats/conda/guide/what-remote.md` or `troubleshooting.md`: one sentence each, that a channel built on another one
-  (bioconda, robostack) needs conda-forge beside it, best as a virtual repository with conda-forge first.
-  `docs/projektplan/open.md`: the line on `virtual_package_detectors`.
-- **Depends on / collides with:** after SRF-CONDA-2 (`7db69e12ed`, built, not on main): the same `shards.go`, `repodata.go` and
-  `remote.go`, and it relies on that commit's strict reading of `info` at the fill. SRF-ARCHIVE-1 (`2987f2888a`) touches
-  `condapkg/package.go` and four lines of `conda.md`: no shared function. SRF-RPMBASE-1 (`499da55675`) and `landing-sr` change
-  `docs/decisions.md` and `docs/security/remote-repositories.md`: text conflicts at the landing, read one by one. No other
-  package raises conda's `RenderVersion` (it is 1 on main, on `landing-sr` and in the three commits).
-- **What a user or administrator notices:** pixi reads exactly the channels its manifest lists, as conda and mamba always did.
-  Who uses a remote of a channel that declares a base (today prefix.dev's bioconda and robostack channels) and relied on a
-  repository with the key `conda-forge` beside it lists that repository, or asks for a virtual repository with conda-forge
-  first. An administrator sets nothing: no upstream decides any more which other repositories of the installation a client
-  reads. A client without shards that asks such a channel's `repodata.json.zst` waits for a compression. The five presets do not
-  change: none declares a relation.
-- **For the owner:** none
-
 ### SRF-REALPKG-1: Old pub and npm packages that end in zero padding, and charts with the same file packed twice, are read
 
 - **Findings:** none of the report; reported by the builder of SRF-ARCHIVE-1 ("pub: html_unescape 2.0.0 and english_words 4.0.0
@@ -865,3 +356,205 @@ that decided, "the pre-assessment" the one that read first.
   end in zeros are read. Nothing to set.
 - **For the owner:** none. One line for the release notes: packages that were refused for padding or for a file packed twice are
   now stored.
+
+### SRF-PUBWALK-1: A pub remote stores an upstream's archive only when Quader read it to its end
+
+- **Findings:** none of the report; reported by the builder of SRF-TARLINK-1 as the gap H-4998 of `docs/spec/formats/pub.md`
+  ("Quader stops at the first [rule] and stores the archive as it came with `pub.unread`, so the entry after it is not seen").
+  The find is wider than reported: not only a harmless rule ends the read before such an entry. Every rule and every bound of
+  the reader does, the link rules themselves included, and so will every rule the shared reader gets later.
+- **Size:** S: about 55 lines in two files (the decider's prototype: 55 in, 21 out), unit tests with archives of at most 13 KB,
+  one changed fixture of an integration area, the pages. No migration, no setting, no screen.
+- **What is built:**
+  1. **The rule.** A pub remote stores an upstream's archive only when Quader walked it to its end and every entry is within
+     the rules and bounds of R-PUB-004. One kind of archive is stored although Quader does not read it: an archive that was
+     walked so and whose `pubspec.yaml` alone Quader does not take, because it is past 256 KiB, because the YAML reader refuses
+     it, or because it names a package or a version pub's grammar refuses. It keeps the row of its listing and `pub.unread`
+     (Q-PUB-44). Every other archive the reader refuses is `502` and is not stored.
+  2. **A pubspec past its bound ends no walk.** `walk` of `pub/archive` passes over a `pubspec.yaml` larger than 256 KiB
+     (streamed and discarded, within the stream's own bounds) and reads on to the archive's end; `Read` refuses the archive
+     after the walk, with today's sentence. That refusal and the refusal of `pubspec.Parse` carry a cause the fill asks for
+     (`ErrPubspec`, beside `ErrTooLarge`). A rule broken later in the archive wins: the refusal is then that rule's and carries
+     no such cause. A publish answers `422 pub_invalid_archive` as before; only the order of two refusals in one archive
+     changes.
+  3. **The fill's answers.**
+
+     | What Quader finds in an upstream's archive | As built by SRF-TARLINK-1 | After this package |
+     |---|---|---|
+     | It reads, and its pubspec names the path | stored with its facts | the same |
+     | It reads, and its pubspec names another package or version | `502 upstream_package_mismatch` | the same |
+     | Walked to its end, every entry within the rules; the pubspec is past 256 KiB, is YAML the reader refuses, or names what pub's grammar refuses | stored, `pub.unread` | the same |
+     | An entry a client would write through a link of the archive | `502 upstream_package_mismatch` | `502 content_refused` |
+     | Any other rule of R-PUB-004 or of the shared reader: a name used twice, a hard link, a link out of the package or at its own folder, a name with `\` or `:`, a name outside the package, another entry type, a second spelling of `pubspec.yaml`, `pubspec.yaml` as a link, no `pubspec.yaml`, bytes after the archive's end or after its gzip stream, an archive that is cut off | stored, `pub.unread` | `502 content_refused` |
+     | A bound: 100 MiB as sent, 256 MiB unpacked, 10,000 entries, 100:1, the bytes of the names and of the link targets | stored, `pub.unread` | `502 upstream_item_too_large` |
+     | The reader's deadline, the memory guard, a failure of the spool | the fetch fails, nothing stored | the same |
+
+  4. **The two refusals say whose they are.** Both sentences begin with Quader's refusal, name the path and carry the reader's
+     detail (`Quader refused the upstream's archive at packages/demo/versions/1.0.0.tar.gz; it is not stored. The archive is
+     not one Quader reads: entry "h" is a hard link.`). The reader's error stays the cause, so `untrusted.ErrThroughLink` is
+     still found under it. The fill tells a bound from a rule by the cause chain (an error of the kind TooLarge below the
+     refusal), because `refusal` of `archive.go` folds both into `422 pub_invalid_archive`. The branch for `ErrThroughLink` in
+     pub's fill goes away; the one in `internal/proxy/failure.go` stays for conda, Hex, Ansible and Conan.
+  5. **The gap is closed, and what remains is said.** H-4998 is removed. H-4327 is cut down to the pubspec. An H- gap says
+     what a remote no longer serves: a real archive past a bound or a rule of Quader's, with the one case that is near (the
+     public registry admits 65,536 files in an archive, Quader 10,000; the largest real archive seen holds 6,828).
+  6. **Not built here**, each a row of the plan: pub's bound of entries against the public registry's (SRF-PUBENTRIES-1); the
+     `502` of a real archive whose pubspec spells its version otherwise than the listing (SRF-PUBVERSION-1); a refused fill that
+     is fetched again at every request (SRF-REFETCH-1); the class of a reader's refusal in the fills of the other formats
+     (SRF-REFUSEDDOC-1).
+- **Decisions** (the development agent's: a Q- block on `formats/pub.md` that narrows Q-PUB-41 and Q-PUB-44 and takes Q-PUB-59
+  in as one of its cases, and the row of the remote in Q-ARCH-1597's table):
+
+  *What a pub remote does with an archive its reader refuses*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) Only the pubspec may be unread: the walk goes to the archive's end, a refusal of the pubspec's content alone is stored with `pub.unread`, every other refusal is `502` (**chosen**) | what is stored was read to its end, so nothing hides behind the first broken rule, whichever rule it is, also one the shared reader gets later (SRF-TARLOCAL-1 adds one); one pass, no second reader, nothing asked of a reader after it refused; refuses none of 1,783 real archives once the padding of SRF-REALPKG-1 is read [run: 578 the decider's, 1,205 the pre-assessment's]; keeps Q-PUB-41 for the case it names first, a pubspec past a bound; conda, Hex, Ansible, CRAN, apk, Go, Terraform and VSX answer `502` for what their reader refuses [read: Hex by the decider, the others by the pre-assessment] | narrows Q-PUB-41 and Q-PUB-44: a real archive past a bound or a rule other than the pubspec's fails through Quader instead of losing its README; without SRF-REALPKG-1 that is one archive in nine [run]; the nearest bound is the 10,000 entries (6,828 seen) |
+  | (b) A second, tolerant pass over a refused archive that looks at names, types and links alone; `502` only for an entry through a link | Q-PUB-41 stands for every other refusal; no real archive lost | a second reader of the same archive that must take the widest reading wherever two readers of an archive may differ and must follow the first reader for good; the pre-assessment's prototype of it misses one of the decider's archives [run]; it needs bounds of its own and a `502` for what it cannot finish, so the exception is not even whole; a refused archive is inflated twice; the next rule whose point is the unpacker is open again |
+  | (c) `502` for every archive the reader refuses | the least code: `pub.unread`, its row and the branch of `commitFill` go | a version whose pubspec alone Quader does not take is lost although every entry was read: the case Q-PUB-41 was decided for; no protection beyond (a) |
+  | (d) The shared reader goes on after a refusal and collects what it refused | one pass, Q-PUB-41 in full | the reader's state after a refusal is not defined; going on past a bound is what the bound forbids; it changes the reader of every format for one fill |
+  | (e) Keep the gap documented, with the wider wording | nothing to build, no version lost | one entry in front defeats Q-PUB-59: 19 of 25 crafted archives of at most 55 KB are stored and served [run]; the rule then keeps out only an archive nobody tried to hide |
+
+  *How the refusals are named*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) `502 content_refused` for a rule and `502 upstream_item_too_large` for a bound, the sentence beginning with Quader's refusal (**chosen**) | both codes have their class already: `content_refused` and `bound`, side Quader, another attempt "repeats" [run through `Describe`]; no change in `internal/proxy`; Hex names a bound so (`unreadTarball`), and SRF-ANSBOUNDS-1 decided the same for Ansible | `content_refused` is `422` at an upload and `502` here, which the catalogue's text has to say; the code Q-PUB-59 gave the link changes a day after it was built |
+  | (b) `502 upstream_package_mismatch` for all, as built for the link and as conda and Hex answer | the link's answer stays | every rule but the link's is classed `upstream_unexpected`, side upstream [run]: the Downloads tab calls a refusal of Quader's the upstream's, which R-UI-299 forbids |
+  | (c) `upstream_package_mismatch`, and the engine classes every reader's refusal as Quader's | also right for conda, Hex, NuGet and VSX | changes the failure class of every format's fill: a find of its own, not this package |
+
+  **Chosen:** (a) and (a).
+
+  **Why:** Q-PUB-59 says that a pub remote hands out no archive it knows to hold an entry written through a link. It can only
+  know that of an archive it read to the end, and the reader stops at the first rule an archive breaks, so the promise holds
+  only if "stored without being read" is kept for archives whose walk ended well. Option (a) states exactly that and needs no
+  list of the ways to stop a reader early, which is why it also holds for the rules the shared reader gets after this one. The
+  price is the safety net of Q-PUB-41: a rule of Quader's that turns out too strict for real archives no longer costs a README,
+  it costs the download. The measurement says what that is today: none of 1,783 real archives of the public registry once the
+  zero padding is read, no link, no hard link, no name used twice and no name outside the package in any of them, and the public
+  registry's own check of a new package refuses those too. Where a real archive is refused after all, the answer is the one this
+  queue gave twice already (SRF-ANSBOUNDS-1, SRF-REALPKG-1): the rule that refuses it is revisited, and the refusal is loud,
+  with the entry and the rule in the failed download, instead of a silent missing README, which is how the padded archives, one
+  in six of a sample, stayed unread until a builder looked. A second reader, option (b), pays with a permanent twin of code
+  that guards the unpacker, for an exception no real archive of the sample needs. Option (c) gives up a harmless version for
+  nothing. The codes follow R-UI-299: the refusal is Quader's and is called so. It is the development agent's decision: it
+  narrows the agent's own Q-PUB-41, Q-PUB-44 and Q-PUB-59, and no decision of the owner.
+
+  **Checked in the code by the decider** (the worktree's commit `8b107a9332` on `7eb5b8a543`, by reading and in a scratch copy
+  of its tree):
+  - Read: `TarReader.Next` returns the first refusal of `admit` and pub's `walk` returns at once. `admit` has counted the entry
+    and may have kept its name when it refuses, and nothing says that `Next` may be called again; after a stream error, the
+    inflated cap or the deadline the reader's state is sticky. `pubspec.Parse` and "no pubspec" are judged after the walk,
+    "bytes after the end" in `finish`. `InspectFill` answers `502` under `untrusted.ErrThroughLink` and stores every other
+    Unprocessable, Invalid or TooLarge error with `pub.unread`. The reader's deadline passes through `refusal` as the context's
+    error, so the fill fails and nothing is stored (read, not run).
+  - By run, crafted archives (the pre-assessment's 20 with an entry below a link and five of mine, each with another rule or
+    bound of R-PUB-004 broken before that entry, or none): as built 19 of the 25 are stored with `pub.unread` and six are `502`;
+    the 19 are at most 55 KB. With the prototype all 25 are `502` and none is stored. Of 14 archives that break one rule and
+    hold no such entry, the prototype stores three (a pubspec past its bound, one the YAML reader refuses, one whose name pub
+    refuses) and answers `502` for the rest, among them zeros after the gzip stream, no pubspec and a cut archive.
+  - By run, real archives of the public registry, fetched once and deleted: 550 of 318 packages, published 2013-02-19 to
+    2026-12-24. 449 are the latest and the first version of 244 names outside the pre-assessment's sample, each at most
+    1.2 MB; 101 are versions of 1.2 to 15 MB that the pre-assessment skipped. The reader as it stands refuses 60 (10.9 %), all
+    for zeros after the gzip stream; with those zeros cut off it refuses none. None holds a symbolic link, a hard link,
+    another entry type, a name twice, `\` or `:` in a name, a name outside the package, or two names that differ in letter
+    case only. Most entries 2,726, most declared bytes 58.7 MB. With the ratio lowered to 50:1 none is refused, at 25:1 seven
+    are (a Lottie file, a `NOTICES` file, generated Dart), so the 100:1 has a margin of two in this sample.
+  - By run, the whole fill inspection over the 550 (zeros cut off), as built and with the prototype alike: 547 read, three are
+    `502 upstream_package_mismatch` because the pubspec spells the version with a leading zero (`20.04.0`, `0.0.01`,
+    `2.10.02+1`) where the listing names `20.4.0`, `0.0.1`, `2.10.2+1`. That is today's answer on `main` and a find of its own.
+  - By run, 28 packages picked for many files (icons, emoji, flags, generated clients; latest version, at most 15 MB): all
+    read; most entries 6,828 (`twemoji` 0.4.3), most declared bytes 138 MB.
+  - Read in the public registry's public source on 2026-12-24: its check of a new package refuses a link of either kind, a name
+    used twice, an absolute name, a name through `..`, a name that is not normalized and data after the archive, and bounds it
+    at 100 MiB as sent, 256 MiB unpacked and 65,536 files. Quader's bound of entries is 10,000. A prototype with the registry's
+    number through `PassBounds` reads all 578 archives, and breaks the unit test that the caller's limits apply, so it is more
+    than one line.
+  - By run, `Describe` of `internal/proxy`: `upstream_package_mismatch` over a plain refusal gives class
+    `upstream_unexpected`, side upstream; `content_refused` gives `content_refused`, side Quader; `upstream_item_too_large`
+    gives `bound`, side Quader; each with the recourse "repeats". `TestR_CUR_034_EveryUpstreamCodeHasItsClass` passes with the
+    prototype.
+  - By run, the unit tests of `internal/formats/pub/...` with the prototype: three fail, each as expected.
+    `TestR_PUB_016_AnArchiveWrittenThroughItsOwnLinkIsNotStored` on the code, the test of the row of an archive Quader does
+    not read on its fixture (a name with `:`), `TestR_PUB_004_ThePubspecIsBounded` on my sentence only.
+  - By run, the cost: the fill inspection of the 550 archives (620 MB) takes 15 s on one core of a busy host, 26 ms an
+    archive. The rule adds no pass. An archive with a pubspec past its bound is now walked to its end, within the bounds that
+    hold every walk.
+  - Read, the other formats' fills. By the decider: Hex answers `502` (`unreadTarball`); Conan too, but an archive past a
+    bound of its check is stored with `conan.unchecked` (`pastBounds`, Q-CONAN-49, H-4391); PyPI (`return nil, nil`) and
+    RubyGems (`gem.unread`) store what their reader refuses; the Helm remote has no `InspectFill`. By the pre-assessment, not
+    read again: conda, Ansible, CRAN, apk, Go, Terraform and VSX answer `502`; Debian and Maven store; npm, Cargo and Composer
+    have no fill inspection. pub is the only fill that holds a refusal that is never stored beside a branch that stores what
+    the reader refuses.
+  - Read, the engine: `fillRefused` (`internal/proxy/artifact.go`) stores nothing, writes no negative entry and does not
+    count toward the circuit; `test/integration/proxy/hook_test.go` asserts the second upstream request ("no negative
+    entry"). The negative cache holds an upstream's `404` and `410` only.
+  - Where the pre-assessment was wrong or is changed: its numbers are of `archive.Read` alone, the whole fill answers `502`
+    for three real archives; its prototype gives every refusal `upstream_package_mismatch` and cannot tell a bound from a
+    rule by the error's kind; it turns a pubspec whose name pub refuses into `502`, which stays stored here (the walk ended
+    well, and the identity check is the other find's); its second pass (option b) also misses one of my
+    archives; it read no archive over 1.2 MB and not the registry's bounds. Confirmed of it by my own runs: its 20 crafted
+    archives give the same answers, the share of padded archives is of the same order (10.9 % against 17.6 %), no real
+    archive holds a link.
+  - Not checked by the decider: real archives over 16 MB (17 of the 252 large versions were over it, 134 were not asked);
+    upstreams other than the public registry; the real code of SRF-REALPKG-1 (I cut the zeros off instead); the integration
+    areas; any client against these archives; the failure on the Downloads tab; whether a check of the catalogue or of the
+    reference pages wants a code raised with one kind only.
+- **Where:**
+  - `internal/formats/pub/archive/archive.go`: `Read`, `walk` (pass over a pubspec past its bound), the cause `ErrPubspec`, the
+    package comment.
+  - `internal/formats/pub/fill.go`: `InspectFill`, the head comment with its diagram. `commitFill` stays.
+  - `internal/errs/codes.go`: the catalogue texts of `upstream_package_mismatch` (loses its pub sentence), `content_refused`
+    (a pub remote answers it with `502` for an upstream's archive) and `upstream_item_too_large` (a bound of a format's
+    reader).
+  - No change in `internal/formats/untrusted` and none in `internal/proxy`. If a check refuses `content_refused` with an
+    upstream kind, the builder reports it and does not bend the check; the fallback is the branch of `failure.go` widened to
+    pub's refusal.
+- **Tests:** unit, archives of at most 13 KB, milliseconds; no CI leg gains a second, and a format added later adds nothing.
+  - `pub` (`remote_test.go`), one table in place of the two tests of today. Stored with `pub.unread`: a pubspec past its bound,
+    a pubspec the YAML reader refuses, a pubspec whose name pub refuses. `502 content_refused`, nothing stored: an entry below a
+    link (with `ErrThroughLink` under it); a pubspec past its bound before an entry below a link; another rule of R-PUB-004
+    broken before an entry below a link; a hard link; a name used twice; no pubspec; bytes after the archive's end. `502
+    upstream_item_too_large`: an entry past the ratio (an archive of 4 KB). Every `502` begins with Quader's refusal and names
+    the path.
+  - `pub/archive` (`archive_test.go`): the refusals of the pubspec's content carry `ErrPubspec` and keep their sentences; a
+    pubspec past its bound followed by a broken rule is refused for that rule, without the cause; no row of the refusal table
+    carries it (one assertion in its loop).
+  - `proxy`: two rows where `Describe` is tested, pub's two errors give `content_refused` and `bound`, side Quader, "repeats".
+  - Integration `pubremote` (`catalogue_test.go`): the fixture `acme_odd` changes from a name with `:` to a pubspec the
+    reader refuses; no new case, no new data. The builder greps `test/integration` and `web/e2e` for `pub.unread`,
+    `upstream_package_mismatch` and `acme_odd`.
+- **What the builder proves with the real tool:** (1) through a pub remote of a local stub: an archive whose pubspec is past 256
+  KiB is served, is stored and carries `pub.unread`; an archive that breaks another rule before an entry below a link answers
+  `502`, nothing is stored, and the failed download names Quader, the rule and "not retried" (R-UI-299). (2) Once, not a test,
+  on a tree that holds SRF-REALPKG-1: the fill inspection over a few hundred real archives of the public registry, archives over
+  16 MB among them; expected none refused by the reader. The numbers go into the decision block; a real archive that is refused
+  is reported before the landing, not landed.
+- **Gate:** `pubremote`, `publocal`, `conventions`.
+- **Docs:**
+  - Spec: `formats/pub.md` R-PUB-016 (the table of point 3 in place of the sentence; the test names of its status line),
+    R-PUB-004 (a pubspec past its bound ends no walk), a Q- block with the tables and the runs, notes at Q-PUB-41, Q-PUB-44
+    and Q-PUB-59 (narrowed by it; the link's code), the security notes "An archive extracts safely" and "What a remote stores
+    is what its listing names", H-4327 cut down to the pubspec, H-4998 removed with every link to it, an H- gap for what a
+    remote no longer serves. `architecture.md` Q-ARCH-1597: the row of the remote for pub. `remote-curation.md` R-CUR-034 where
+    it names pub's code.
+  - Security: `docs/security/remote-repositories.md` (the row of what a fill refuses and the row of `pub`).
+  - Developer: `docs/developer/pub.md` (the row of `fill.go` and the paragraph below it), `test-cost.md` (the rows of the new
+    tests; the sentence of SRF-TARLINK-1's section that names Q-PUB-59).
+  - Manual: `docs/manual/formats/pub.md` (what a remote refuses and with which code; what the mark of an unread archive
+    means), `reference/error-codes.md` through the catalogue.
+  - Plan: the package's rows.
+- **Depends on / collides with:** after SRF-TARLINK-1 (`8b107a9332`, built, not on `main`): the same branch of `InspectFill`,
+  its test and Q-PUB-59. After SRF-REALPKG-1, as a hard condition: without its padding rule this package answers `502` for
+  about one real archive in nine (60 of 550; 212 of 1,205 in the pre-assessment's sample). No hunk shared with
+  SRF-TARGLOBAL-1 and SRF-TARLOCAL-1, which change the shared reader and not `pub/archive` or `pub/fill.go`; their new
+  refusals are `502` at a pub remote through this rule, and none of 420 real pub archives holds what SRF-TARLOCAL-1 refuses
+  (its decider's run). SRL-COPYREAD-1 reads `pub.unread` at a copy and stays true. SRL-HELMFILL-1 gives the Helm fill a reader
+  and stores what it refuses: what a chart gets that the link rule refuses is to be stated there.
+- **What a user or administrator notices:** a pub remote answers `502` for an upstream's archive that breaks a rule or a bound
+  of Quader's, with a sentence that says Quader refused it and which entry and rule; the Downloads tab shows the refusal as
+  Quader's, not retried. Until now such an archive was stored and marked, without README, changelog and license. An archive
+  whose `pubspec.yaml` alone Quader does not read is stored and marked as before. No real archive of 1,783 is refused. Nothing
+  to set.
+- **For the owner:** none. One line for the release notes: a pub remote no longer stores an archive it could not read to its
+  end.

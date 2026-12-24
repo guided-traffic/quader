@@ -1016,7 +1016,9 @@ RSA 4096 of repokeys/rsa.go), and the kept one alone holds the RPM SHA-1 half; t
   270; not verified: how much of it becomes resident for a small stream)
 - **Fixed:** 2026-12-23, with SR-018, by the change "a small compressed file can no longer make Quader reserve gigabytes of
   memory to unpack it" (package SRF-STREAM-1): the builder showed the suspicion (a frame with a 512 MiB window was accepted); a
-  declared window past 64 MiB is refused.
+  declared window past 64 MiB is refused. Since 2026-12-24 the package readers of Conda, CRAN and Conan and the malware walk
+  hold a frame to the window its content needs, within the same 64 MiB (package SRF-CONDAZSTD-1, Q-ARCH-1598); the readers of
+  upstream metadata named here are not among them.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/untrusted/zstd.go:22` (`NewZstdReaderMax`), callers
   `internal/formats/rpm/repodata/stream.go:61` (an upstream's metadata file, bound 4 GiB),
