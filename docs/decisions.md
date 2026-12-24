@@ -22124,10 +22124,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-59 questions on [spec/formats/pub.md](spec/formats/pub.md).
+61 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 59 questions</summary>
+<summary>Q-PUB: 61 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22190,6 +22190,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-59](spec/formats/pub.md#q-pub-59--a-remote-does-not-store-an-archive-a-client-would-write-through-one-of-its-links) | A remote does not store an archive a client would write through one of its links | Decided by the development agent on 2026-12-24 (package SRF-TARLINK-1) | (a) `502 upstream_package_mismatch`, not stored, the sentence names the entry and the link | — |
 | [Q-PUB-60](spec/formats/pub.md#q-pub-60--a-remote-takes-an-archive-as-its-paths-version-by-pubs-equality-and-records-the-listings-spelling) | A remote takes an archive as its path's version by pub's equality and records the listing's spelling | Decided by the development agent on 2026-12-24 (package SRF-PUBVERSION-1) | (a) in each, the version by pub's equality, recorded as the listing spells it, a local's spelling left to Q-PUB-61. | — |
 | [Q-PUB-61](spec/formats/pub.md#q-pub-61--a-local-records-a-version-in-its-canonical-form-digits-alone-are-a-number) | A local records a version in its canonical form; digits alone are a number | Decided by the development agent on 2026-12-24 (package SRF-PUBLOCALVERSION-1) | (a) in each. | — |
+| [Q-PUB-62](spec/formats/pub.md#q-pub-62--a-remote-stores-an-archive-only-when-quader-read-it-to-its-end) | A remote stores an archive only when Quader read it to its end | Decided by the development agent on 2026-12-24 (package SRF-PUBWALK-1) | (a) Read to the end, or not stored; the pubspec's content alone may be refused, and such an archive keeps `pub.unread` | — |
+| [Q-PUB-63](spec/formats/pub.md#q-pub-63--a-refusal-of-an-upstreams-archive-is-named-as-quaders) | A refusal of an upstream's archive is named as Quader's | Decided by the development agent on 2026-12-24 (package SRF-PUBWALK-1) | (a) `502 content_refused` for a rule, `502 upstream_item_too_large` for a bound, the sentence begins with Quader's refusal | — |
 
 </details>
 

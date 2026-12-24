@@ -12,7 +12,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/pub/names"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubver"
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -21,19 +20,19 @@ import (
 // the archive's properties, and the version's row with its pubspec, the README, CHANGELOG and license kept of it, the stored archive's
 // SHA-256 and the time and the retraction its listing names, so that the screens, the search, the dependents, the held versions of the
 // listing and the cleanup rules see a remote's archives as a local's. An archive nothing
-// held to a SHA-256, as its listing named none, carries the property pub.unchecked. An archive Quader does not read, past a bound or a
-// rule of R-PUB-004 but the one InspectFill refuses, gets the minimal row of its listing's facts (Q-PUB-44): its name and version from
-// the path, the listing's pubspec (which the attributes and the dependencies are read from), the SHA-256 and the publish time, no texts
-// and no fact the archive alone gives, and the property pub.unread with the reader's code. No event is recorded and nothing is claimed:
-// no one in Quader published anything.
+// held to a SHA-256, as its listing named none, carries the property pub.unchecked. An archive read to its end whose pubspec.yaml alone
+// Quader does not take gets the minimal row of its listing's facts (Q-PUB-44): its name and version from the path, the listing's pubspec
+// (which the attributes and the dependencies are read from), the SHA-256 and the publish time, no texts and no fact the archive alone
+// gives, and the property pub.unread with the reader's code. Any other archive the reader refuses is not stored (Q-PUB-62). No event is
+// recorded and nothing is claimed: no one in Quader published anything.
 //
 //	archive fill ─▶ InspectFill: archive.Read, the pubspec names the path's package and version ─▶ OnCommit: the package, the version,
 //	                                                                    the properties, the row, the stored listing's facts mirrored
-//	                 an entry written through a link ─▶ 502, nothing stored
-//	                 the archive does not read ─▶ OnCommit: the same, the row of the stored listing's entry, pub.unread
+//	                 the pubspec alone is not one Quader takes ─▶ OnCommit: the same, the row of the stored listing's entry, pub.unread
+//	                 another package or version, a broken rule, a crossed bound ─▶ 502, nothing stored
 
-// propUnchecked marks a remote's archive that nothing held to a checksum before it was stored (R-PUB-016); propUnread one that Quader
-// did not read, with the code of the reader's refusal (Q-PUB-44).
+// propUnchecked marks a remote's archive that nothing held to a checksum before it was stored (R-PUB-016); propUnread one whose pubspec
+// Quader did not read, with the code of the refusal (Q-PUB-44).
 const (
 	propUnchecked = "pub.unchecked"
 	propUnread    = "pub.unread"
@@ -50,8 +49,8 @@ type remoteStore interface {
 	MirrorListing(ctx context.Context, tx formats.Tx, repoID int64, fold, name string, l rows.Listed) error
 }
 
-// filledArchive travels from InspectFill to OnCommit as the inspection's payload: the archive read, or, for one Quader does not read,
-// the name and version of its path and the code of the reader's refusal.
+// filledArchive travels from InspectFill to OnCommit as the inspection's payload: the archive read, or, for one whose pubspec Quader does
+// not take, the version of its path and the code of the pubspec's refusal.
 type filledArchive struct {
 	a      archive.Archive
 	v      pubver.Version
@@ -66,12 +65,11 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 
 // InspectFill implements [formats.FillInspector] (R-PUB-004, Q-PUB-33): the archive read within the format's bounds after the engine held
 // it to its listing's archive_sha256. An archive whose pubspec names another package than its path, or a version that is not equal to the
-// path's under pub's equality (pubver.Equal, Q-PUB-60), is 502 upstream_package_mismatch and is not stored, and so is one with an entry a
-// client would write through a link of the archive (untrusted.ErrThroughLink, Q-PUB-59): a client that unpacks it may have other files on
-// its disk than Quader read. The version is recorded as the path spells it, which is the listing's spelling: the pubspec of 0.0.1 may say
-// 0.0.01, and the listing's facts, the served listing and the delivery rules find a version by the listing's text. Any other archive Quader
-// does not read, beyond a bound or a rule of R-PUB-004, is stored as it came (Q-PUB-41) with the minimal row of its listing (Q-PUB-44): the
-// checksum held it, and the client reads it as the upstream serves it.
+// path's under pub's equality (pubver.Equal, Q-PUB-60), is 502 upstream_package_mismatch and is not stored. The version is recorded as the
+// path spells it, which is the listing's spelling: the pubspec of 0.0.1 may say 0.0.01, and the listing's facts, the served listing and the
+// delivery rules find a version by the listing's text. An archive that breaks a rule or crosses a bound is refused (refusedArchive): the
+// reader stops there, so what follows is not known (Q-PUB-62). One read to its end whose pubspec.yaml alone Quader does not take, past its
+// bound, no YAML of pub's or with a name or a version pub refuses, is stored as it came with the minimal row of its listing (Q-PUB-44).
 func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	name, version, ok := parseArchivePath(p.Path)
 	if !ok || p.Folder {
@@ -87,20 +85,19 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	}
 	defer func() { _ = body.Close() }()
 	ar, err := archive.Read(ctx, body, a.f.limits())
+	if err != nil && !errors.Is(err, archive.ErrPubspec) {
+		return nil, refusedArchive(p.Path, err)
+	}
 	var v pubver.Version
 	if err == nil {
 		v, err = identity(ar.Pubspec)
 	}
 	if err != nil {
 		e, ok := errs.As(err)
-		if ok && errors.Is(err, untrusted.ErrThroughLink) {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "Quader refused the upstream's archive at "+p.Path+
-				", because a client would write an entry of it through one of its links; it is not stored. "+e.Detail, errs.WithCause(err))
+		if !ok {
+			return nil, err
 		}
-		if ok && (e.Kind == errs.Unprocessable || e.Kind == errs.Invalid || e.Kind == errs.TooLarge) {
-			return &formats.Inspection{Package: name, Version: version, Payload: &filledArchive{v: asked, unread: e.Code}}, nil
-		}
-		return nil, err
+		return &formats.Inspection{Package: name, Version: version, Payload: &filledArchive{v: asked, unread: e.Code}}, nil
 	}
 	if ar.Pubspec.Name != name || !pubver.Equal(v, asked) {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
@@ -110,10 +107,35 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	return &formats.Inspection{Package: name, Version: version, Properties: properties(ar.Pubspec), Payload: &filledArchive{a: ar, v: asked}}, nil
 }
 
+// refusedArchive is the 502 of an upstream's archive the reader refuses: content_refused for a rule, upstream_item_too_large for a bound,
+// both classed as Quader's own refusal, which no further attempt changes (Q-PUB-63, R-UI-299). The reader's error stays the cause. The end
+// of the context, the memory guard's refusal and a failure of the spool pass through.
+func refusedArchive(at string, err error) error {
+	e, ok := errs.As(err)
+	if !ok || e.Kind != errs.Unprocessable && e.Kind != errs.TooLarge {
+		return err
+	}
+	code := errs.CodeContentRefused
+	if crossedBound(err) {
+		code = errs.CodeUpstreamItemTooLarge
+	}
+	return errs.E(errs.UpstreamFailed, code, "Quader refused the upstream's archive at "+at+"; it is not stored. "+e.Detail, errs.WithCause(err))
+}
+
+// crossedBound says that a bound is under the refusal of archive.Read, which answers pub_invalid_archive for a rule and a bound alike.
+func crossedBound(err error) bool {
+	for e, ok := errs.As(err); ok; e, ok = errs.As(e.Err) {
+		if e.Kind == errs.TooLarge {
+			return true
+		}
+	}
+	return false
+}
+
 // commitFill records an archive a remote stored. An archive of a name the remote holds in another spelling records nothing: an upstream
-// serves one spelling per name, so it is an archive of a name the upstream renamed. An archive Quader does not read whose version the
-// stored listing no longer names records nothing either: without the listing's pubspec it has no row to write (a listing refreshed
-// between the gate and the commit).
+// serves one spelling per name, so it is an archive of a name the upstream renamed. An archive whose pubspec Quader does not read and whose
+// version the stored listing no longer names records nothing either: without the listing's pubspec it has no row to write (a listing
+// refreshed between the gate and the commit).
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if c.Inspection == nil {
 		return nil

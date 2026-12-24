@@ -2,7 +2,8 @@
 // (formats/pub.md R-PUB-004): at most [MaxArchiveBytes], its files at most [MaxUnpackedBytes], every path one the client's extraction
 // writes inside the package, every link one whose target stays inside it, pubspec.yaml at the root read by [pubspec.Parse], and
 // README.md, CHANGELOG.md and the license file at the root kept for the version's page. Every other entry streams through. The SHA-256
-// of the bytes read is the listing's archive_sha256. Nothing is unpacked and no entry name is a file-system path.
+// of the bytes read is the listing's archive_sha256. Nothing is unpacked and no entry name is a file-system path. The read ends at the first
+// rule or bound an entry breaks; a pubspec.yaml Quader does not take ends none ([ErrPubspec]).
 //
 //	package.tar.gz ─▶ 100 MiB ─▶ SHA-256 ─▶ tar.gz (untrusted), files 256 MiB ─┬─ pubspec.yaml ────────────▶ pubspec.Parse ─▶ JSON
 //	                                                                           ├─ README.md, CHANGELOG.md ─▶ kept, cut at 512 KiB
@@ -57,6 +58,10 @@ var licenseLike = regexp.MustCompile(`^(([a-zA-Z0-9]+[-_])?(LICENSE|COPYING)|UNL
 // ErrTooLarge is the cause of the refusal of an archive of more than [MaxArchiveBytes].
 var ErrTooLarge = errors.New("archive: the archive is larger than pub's bound of a package")
 
+// ErrPubspec is under the refusal of an archive that was read to its end, every entry within the rules and bounds, whose pubspec.yaml alone
+// Quader does not take: past [pubspec.MaxBytes], or refused by [pubspec.Parse]. A remote stores such an archive (R-PUB-016).
+var ErrPubspec = errors.New("archive: the pubspec is not one Quader reads")
+
 // File is a text file kept of the archive.
 type File struct {
 	// Name is the file's name at the root of the package.
@@ -88,7 +93,8 @@ func (a Archive) Checksum() string { return hex.EncodeToString(a.SHA256[:]) }
 
 // Read reads the archive in r to its end within l tightened to the bounds of R-PUB-004. An archive of more than [MaxArchiveBytes] is
 // 413 payload_too_large with [ErrTooLarge] as its cause, read no further; an archive it does not read is 422 pub_invalid_archive naming
-// the entry and the rule; the end of ctx, the request's memory guard and a failure of r pass through.
+// the entry and the rule, with [ErrPubspec] under it where only the pubspec's content is refused; the end of ctx, the request's memory guard
+// and a failure of r pass through.
 func Read(ctx context.Context, r io.Reader, l untrusted.Limits) (Archive, error) {
 	l = l.Tighten(untrusted.Limits{
 		UncompressedBytes:  pubspec.MaxBytes + 4*MaxTextBytes,
@@ -101,23 +107,32 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits) (Archive, error)
 	counted := &counter{r: io.TeeReader(&bounded{r: r, left: MaxArchiveBytes}, h)}
 	tr := untrusted.NewTarGz(ctx, counted, l, untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
 	a, doc, err := walk(ctx, tr)
-	if err != nil {
+	switch {
+	case err != nil:
 		return Archive{}, refusal(ctx, err)
-	}
-	if doc == nil {
+	case doc.large != nil:
+		return Archive{}, unreadPubspec(doc.large)
+	case doc.text == nil:
 		return Archive{}, invalid("it holds no %s at its root", PubspecFile)
 	}
-	if a.Pubspec, err = pubspec.Parse(ctx, doc); err != nil {
-		return Archive{}, err
+	if a.Pubspec, err = pubspec.Parse(ctx, doc.text); err != nil {
+		return Archive{}, unreadPubspec(err)
 	}
 	copy(a.SHA256[:], h.Sum(nil))
 	a.Size = counted.n
 	return a, nil
 }
 
-func walk(ctx context.Context, tr *untrusted.TarReader) (Archive, []byte, error) {
+// document is the pubspec.yaml of an archive: its text, or the refusal of one past its bound, which the walk passes over.
+type document struct {
+	text  []byte
+	large error
+}
+
+// walk reads the archive to its end or to the first entry that breaks a rule or crosses a bound.
+func walk(ctx context.Context, tr *untrusted.TarReader) (Archive, document, error) {
 	var a Archive
-	var doc []byte
+	var doc document
 	for {
 		e, err := tr.Next()
 		if errors.Is(err, io.EOF) {
@@ -125,31 +140,36 @@ func walk(ctx context.Context, tr *untrusted.TarReader) (Archive, []byte, error)
 			return a, doc, nil
 		}
 		if err != nil {
-			return Archive{}, nil, err
+			return Archive{}, document{}, err
 		}
 		if err := ctx.Err(); err != nil {
-			return Archive{}, nil, err
+			return Archive{}, document{}, err
 		}
 		name, err := entryPath(e)
 		if err != nil {
-			return Archive{}, nil, err
+			return Archive{}, document{}, err
 		}
 		switch {
 		case e.Dir:
 		case e.Link:
 			if e.Target == "." {
-				return Archive{}, nil, invalid("the link %q points at the package's own folder", cut(e.Name))
+				return Archive{}, document{}, invalid("the link %q points at the package's own folder", cut(e.Name))
 			}
 			if name == PubspecFile {
-				return Archive{}, nil, invalid("%s is a link", PubspecFile)
+				return Archive{}, document{}, invalid("%s is a link", PubspecFile)
+			}
+		case name == PubspecFile && e.Size > pubspec.MaxBytes:
+			doc.large = invalid("entry %q is larger than %d bytes", cut(e.Name), pubspec.MaxBytes)
+			if _, err := tr.Stream(io.Discard); err != nil {
+				return Archive{}, document{}, err
 			}
 		case name == PubspecFile:
-			if doc, err = tr.ReadEntry(pubspec.MaxBytes); err != nil {
-				return Archive{}, nil, err
+			if doc.text, err = tr.ReadEntry(pubspec.MaxBytes); err != nil {
+				return Archive{}, document{}, err
 			}
 		default:
 			if err := a.keep(tr, e, name); err != nil {
-				return Archive{}, nil, err
+				return Archive{}, document{}, err
 			}
 		}
 	}
@@ -227,6 +247,16 @@ func refusal(ctx context.Context, err error) error {
 		return errs.E(errs.Unprocessable, errs.CodePubInvalidArchive, "The archive is not one Quader reads: "+detail+".", errs.WithCause(err))
 	}
 	return err
+}
+
+// unreadPubspec marks the refusal of a pubspec's content with [ErrPubspec]; the end of the context and the memory guard's refusal pass
+// through.
+func unreadPubspec(err error) error {
+	e, ok := errs.As(err)
+	if !ok || e.Code != errs.CodePubInvalidArchive {
+		return err
+	}
+	return errs.E(e.Kind, e.Code, e.Detail, errs.WithCause(ErrPubspec))
 }
 
 func invalid(format string, a ...any) *errs.Error {

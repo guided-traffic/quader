@@ -1865,8 +1865,8 @@ the owner objects. Built: `InspectFill` and `pastBounds` of [fill.go](../../../i
 `conan.unchecked`.
 
 Context: an upload past the bounds of Q-CONAN-39 is refused (H-4355), and its author can change it. A remote's package is one the upstream
-serves and every client installs; nobody here can change it. pub and RubyGems store such a package as it came
-([pub.md](pub.md) Q-PUB-41, [rubygems.md](rubygems.md) Q-GEMS-42).
+serves and every client installs; nobody here can change it. RubyGems stores such a package as it came
+([rubygems.md](rubygems.md) Q-GEMS-42), and so did pub until [pub.md](pub.md) Q-PUB-62.
 
 | Option | For | Against |
 |---|---|---|

@@ -97,7 +97,7 @@ func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.
 
 // Describe reads what the screens show of versions (the table at the top of this file) in one statement, the texts only for what the
 // version's page reads, for a local's and a remote's version alike. A version without a live row (a virtual's) describes nothing; a remote's
-// archive Quader did not read is described by its listing's pubspec, without texts (Q-PUB-44).
+// archive whose pubspec Quader did not read is described by its listing's pubspec, without texts (Q-PUB-44).
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	keys := make([]rows.VersionKey, 0, len(vs))

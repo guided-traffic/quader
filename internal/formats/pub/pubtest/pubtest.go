@@ -25,12 +25,15 @@ type Spec struct {
 	Readme string
 	// Extra are further files of the package by their paths.
 	Extra map[string]string
-	// Links are symbolic links, which follow the files in their order.
+	// Links are the package's links, which follow the files in their order.
 	Links []Link
 }
 
-// Link is a symbolic link of an archive.
-type Link struct{ Name, Target string }
+// Link is a symbolic link of an archive, or a hard one.
+type Link struct {
+	Name, Target string
+	Hard         bool
+}
 
 // Pubspec is the pubspec.yaml of an archive.
 func Pubspec(s Spec) string {
@@ -87,7 +90,11 @@ func Tar(files map[string]string, links ...Link) []byte {
 		_, _ = tw.Write([]byte(files[p]))
 	}
 	for _, l := range links {
-		_ = tw.WriteHeader(&tar.Header{Name: l.Name, Linkname: l.Target, Mode: 0o777, Typeflag: tar.TypeSymlink, Format: tar.FormatPAX})
+		kind := byte(tar.TypeSymlink)
+		if l.Hard {
+			kind = tar.TypeLink
+		}
+		_ = tw.WriteHeader(&tar.Header{Name: l.Name, Linkname: l.Target, Mode: 0o777, Typeflag: kind, Format: tar.FormatPAX})
 	}
 	_ = tw.Close()
 	_ = zw.Close()

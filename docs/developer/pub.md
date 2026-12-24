@@ -95,7 +95,7 @@ flowchart LR
 | [remote.go](../../internal/formats/pub/remote.go) | The remote's facts of the descriptor (120 s and 600 s, 16 MiB, `ChecksumAlwaysVerified`, the probe, the catalogue's declaration, `VersionCanon`, `DownloadUnitVersion`); the adapter: `UpstreamRequest` with the API's `Accept`, `PrepareFill` (the listing read, the URL map of each `archive_url`), `OnFill` (the upstream's retraction and discontinuation mirrored, Q-PUB-43), `Rewrite`, `BeforeArtifact` (the stored SHA-256 or the listing's), `NamingDocument`, `ListedVersions` and `DeletedVersions` (R-REPO-079) |
 | [rewrite.go](../../internal/formats/pub/rewrite.go) | `readUpstreamListing`: the listing of the package asked, its versions read one at a time (at most `maxListedVersions`, Q-ARCH-1588), charged and indexed by name, each object Quader cannot read left out; `rewriteListing`: the kept members, `archive_url` on Quader, the stored archives' SHA-256, the held versions appended, the upstream's `advisoriesUpdated` dropped |
 | [held.go](../../internal/formats/pub/held.go) | The remote's listing for the caller (`remoteListingOf`: the stored listing through the engine, the held rows, `readable`); `storedVersions`, the rows of the live versions a local or a remote holds; the archive through the engine with a `HEAD` a probe |
-| [fill.go](../../internal/formats/pub/fill.go) | `InspectFill`: the archive read as a publish reads it, a pubspec of another package or of a version not equal to the path's (`pubver.Equal`, recorded as the path spells it, Q-PUB-60) and an entry written through a link of the archive (Q-PUB-59) `502`, any other Quader does not read stored as it came with the path's name and version and the reader's code (Q-PUB-41, Q-PUB-44); `commitFill`: the version with the search's attributes and the dependencies of the pubspec the row keeps (the listing's for an archive not read), the properties (`pub.unchecked` where nothing held the archive to a SHA-256, `pub.unread` for an archive not read), the row with the time and retraction of the stored listing, an unread archive's without texts |
+| [fill.go](../../internal/formats/pub/fill.go) | `InspectFill`: the archive read as a publish reads it, a pubspec of another package or of a version not equal to the path's (`pubver.Equal`, recorded as the path spells it, Q-PUB-60) `502`; an archive the reader refuses `502` as Quader's own refusal, `content_refused` for a rule and `upstream_item_too_large` for a bound (`refusedArchive`, Q-PUB-62, Q-PUB-63), but one read to its end whose pubspec alone it does not take (`archive.ErrPubspec`, or `identity`) stored with the path's name and version and the refusal's code (Q-PUB-44); `commitFill`: the version with the search's attributes and the dependencies of the pubspec the row keeps (the listing's where the archive's was not read), the properties (`pub.unchecked` where nothing held the archive to a SHA-256, `pub.unread` where its pubspec was not read), the row with the time and retraction of the stored listing, without texts where the pubspec was not read |
 | [presets.go](../../internal/formats/pub/presets.go) | The preset `pub-dev`, the default (Q-PUB-21), and so the repository `upstream/pub-dev` |
 | [probe_hint.go](../../internal/formats/pub/probe_hint.go) | The probe path `api/packages/meta` (Q-PUB-22); `ProbeHint`: the four hints of R-PUB-017, the archive host judged by `ProbeAnswer.MayReach` (Q-ARCH-1384); `ProbeFacts`: `latest`, `versions`, `archiveHost`; `readProbeListing` reads a listing cut at 64 KiB as far as it goes (Q-PUB-45) |
 | [catalogue.go](../../internal/formats/pub/catalogue.go) | The lookup by exact name and `VersionProbe` over the listing; `Search` through `api/search`, its first page, a package the text names exactly first, the hint `pubSearch`, an upstream without the search `noSearch` (Q-PUB-23); the guide `pub` (Q-PUB-42) |
@@ -103,9 +103,19 @@ flowchart LR
 | [formatdata/pub/remote.go](../../internal/formatdata/pub/remote.go) | `StoredListing` (the stored listing read through the blob store), `MirrorListing` over [pub_remote.sql](../../internal/meta/postgres/queries/pub_remote.sql), `PurgeRemoteCaches` for the restore's purger `pub-remote` ([fixup/pub.go](../../internal/backup/fixup/pub.go)) |
 
 A remote writes its rows into the local's tables: `pub_versions` holds a remote's version once its archive is stored, so the held
-versions, the screens and the cleanup rules read a remote's archives as a local's; no migration was needed. An archive Quader does not
-read gets the row of its listing's entry and the property `pub.unread` (Q-PUB-44), but one written through its own link, which is not
-stored (Q-PUB-59).
+versions, the screens and the cleanup rules read a remote's archives as a local's; no migration was needed. What a fill does with an archive:
+
+```mermaid
+flowchart LR
+  a["the upstream's archive"] --> w{"read to its end<br/>within every rule and bound?"}
+  w -- no --> r["502 content_refused or<br/>upstream_item_too_large, nothing stored"]
+  w -- yes --> p{"its pubspec"}
+  p -- "names the path" --> s["stored with its facts"]
+  p -- "names another package or version" --> m["502 upstream_package_mismatch, nothing stored"]
+  p -- "not one Quader takes" --> u["stored, the listing's row, pub.unread"]
+```
+
+A new rule or bound of `untrusted`'s tar reader refuses at a remote without a change here. One in `pubspec.Parse` marks.
 
 What a person meets before the first fill:
 

@@ -190,7 +190,7 @@ func TestR_CUR_034_AFailureSaysWhoseItIs(t *testing.T) {
 		}
 	})
 
-	t.Run("the rows that change", func(t *testing.T) {
+	t.Run("the class of a code", func(t *testing.T) {
 		for _, c := range []struct {
 			code  string
 			kind  errs.Kind
@@ -211,6 +211,9 @@ func TestR_CUR_034_AFailureSaysWhoseItIs(t *testing.T) {
 			{errs.CodeQuotaExceeded, errs.InsufficientStorage, remotecuration.ClassStorage, remotecuration.RetryRepeats},
 			{errs.CodeObjectStoreUnavail, errs.Unavailable, remotecuration.ClassStorage, remotecuration.RetryMayPass},
 			{errs.CodeNotCachedOnlyIfCached, errs.UpstreamFailed, remotecuration.ClassCircuitOpen, remotecuration.RetryMayPass},
+			// An archive a format's reader refuses, by a rule and at a bound, as a pub remote answers it (formats/pub.md R-PUB-016).
+			{errs.CodeContentRefused, errs.UpstreamFailed, remotecuration.ClassContentRefused, remotecuration.RetryRepeats},
+			{errs.CodeUpstreamItemTooLarge, errs.UpstreamFailed, remotecuration.ClassBound, remotecuration.RetryRepeats},
 			// A fetch that is no exchange of the engine keeps the code's class (H-4483).
 			{errs.CodeUpstreamError, errs.UpstreamFailed, remotecuration.ClassUpstreamError, remotecuration.RetryMayPass},
 		} {

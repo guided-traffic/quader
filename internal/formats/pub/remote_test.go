@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/pub/pubspec"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubtest"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubver"
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
@@ -421,31 +423,99 @@ func TestR_PUB_016_AVersionIsRecordedAsItsListingSpellsIt(t *testing.T) {
 	served("after the upstream dropped the version")
 }
 
-// TestR_PUB_016_AnArchiveWrittenThroughItsOwnLinkIsNotStored: an upstream's archive that holds an entry below a link is 502
-// upstream_package_mismatch with a sentence that says that Quader refused it and why, and with the reader's cause (Q-PUB-59). The other
-// archives Quader does not read are stored, as the next test shows. Unit, an archive of a few hundred bytes, milliseconds.
-func TestR_PUB_016_AnArchiveWrittenThroughItsOwnLinkIsNotStored(t *testing.T) {
-	spec := pubtest.Spec{Name: kitPackage, Version: kitRefused, Links: []pubtest.Link{{Name: "alias", Target: "lib"}, {Name: "alias/b.dart", Target: "a.dart"}}}
-	p := formats.Path{Path: archivePath(kitPackage, kitRefused)}
-	ins, err := remoteAdapter{f: New()}.InspectFill(context.Background(), formats.RemoteContext{}, p, formattest.Spool(pubtest.Archive(spec)))
-	e, ok := errs.As(err)
-	if ins != nil || !ok || e.Status() != http.StatusBadGateway || e.Code != errs.CodeUpstreamPackageMismatch || !errors.Is(err, untrusted.ErrThroughLink) {
-		t.Fatalf("inspect: %+v %v, want 502 upstream_package_mismatch with the reader's cause", ins, err)
+// TestR_PUB_016_AnArchiveIsStoredOnlyWhenItWasReadToItsEnd: an upstream's archive that breaks a rule is 502 content_refused, one that
+// crosses a bound 502 upstream_item_too_large, each with a sentence that begins with Quader's refusal, names the path and carries the
+// reader's detail; a rule after a pubspec Quader does not take refuses it too. Only an archive read to its end whose pubspec.yaml alone
+// Quader does not take passes, with the path's name and version and the reader's code. Unit, 17 archives of at most 12 KB, milliseconds.
+func TestR_PUB_016_AnArchiveIsStoredOnlyWhenItWasReadToItsEnd(t *testing.T) {
+	const lib = "lib/kit_core.dart"
+	through := []pubtest.Link{{Name: "alias", Target: "lib"}, {Name: "alias/b.dart", Target: "a.dart"}}
+	below := `entry "alias/b.dart" lies below the link "alias"`
+	// pack is the kit's archive with another pubspec.yaml ("" for the kit's own), one file more ("" for none) and links.
+	pack := func(doc, extra, body string, links ...pubtest.Link) []byte {
+		files := map[string]string{"pubspec.yaml": pubtest.Pubspec(kitSpec(kitRefused)), lib: "// kit\n"}
+		if doc != "" {
+			files["pubspec.yaml"] = doc
+		}
+		if extra != "" {
+			files[extra] = body
+		}
+		return pubtest.Tar(files, links...)
 	}
-	for _, want := range []string{"Quader refused", p.Path, `entry "alias/b.dart" lies below the link "alias"`, "not stored"} {
-		if !strings.Contains(e.Detail, want) {
-			t.Errorf("the sentence %q does not say %q", e.Detail, want)
+	long := pubtest.Pubspec(kitSpec(kitRefused)) // numbered lines: one line repeated would cross the ratio first
+	for i := 0; len(long) <= pubspec.MaxBytes; i++ {
+		long += "# line " + strconv.Itoa(i) + " of a long comment that says nothing of the package\n"
+	}
+	good := pack("", "", "")
+	const broken, badName, badVersion = "name: [\n", "name: Kit-Core\nversion: 1.1.0\n", "name: kit_core\nversion: v1.1.0\n"
+	for _, c := range []struct {
+		what    string
+		archive []byte
+		code    string // the reader's where the archive is stored, else the refusal's
+		says    string // the reader's words in the refusal, "" where the archive is stored
+	}{
+		{"a pubspec past its bound", pack(long, "", ""), errs.CodePubInvalidArchive, ""},
+		{"a pubspec that is no YAML", pack(broken, "", ""), errs.CodePubInvalidArchive, ""},
+		{"a pubspec whose name pub refuses", pack(badName, "", ""), "pub_invalid_name", ""},
+		{"a pubspec whose version pub refuses", pack(badVersion, "", ""), "pub_invalid_version", ""},
+
+		{"an entry below a link", pack("", "", "", through...), errs.CodeContentRefused, below},
+		{"a pubspec past its bound before it", pack(long, "", "", through...), errs.CodeContentRefused, below},
+		{"a pubspec that is no YAML before it", pack(broken, "", "", through...), errs.CodeContentRefused, below},
+		{"a name with a colon before it", pack("", "lib/a:b.dart", "", through...), errs.CodeContentRefused, `the path "lib/a:b.dart" holds`},
+		{"a hard link", pack("", "", "", pubtest.Link{Name: "h", Target: lib, Hard: true}), errs.CodeContentRefused, `entry "h" is a hard link`},
+		{
+			"a link that leaves the package", pack("", "", "", pubtest.Link{Name: "out", Target: "../x"}), errs.CodeContentRefused,
+			`entry "out" is a link to "../x", which leaves the archive`,
+		},
+		{
+			"a name used twice", pack("", "", "", pubtest.Link{Name: "a", Target: lib}, pubtest.Link{Name: "a", Target: lib}), errs.CodeContentRefused,
+			`the name "a" is used by two entries`,
+		},
+		{"a second pubspec.yaml", pack("", "Pubspec.yaml", ""), errs.CodeContentRefused, `"Pubspec.yaml" is another spelling of pubspec.yaml`},
+		{"no pubspec", pubtest.Tar(map[string]string{lib: ""}), errs.CodeContentRefused, "it holds no pubspec.yaml at its root"},
+		{"bytes after the archive", append(bytes.Clone(good), 'x'), errs.CodeContentRefused, "holds data after its gzip stream"},
+		{"an archive that is cut off", good[:len(good)/2], errs.CodeContentRefused, "not a valid gzip-compressed tar archive"},
+		{"an entry past the ratio", pack("", "z.bin", strings.Repeat("\x00", 2<<20)), errs.CodeUpstreamItemTooLarge, "compresses by more than 100:1"},
+		{
+			"a pubspec past its bound and the ratio", pack(strings.Repeat("#", 2<<20), "", ""), errs.CodeUpstreamItemTooLarge,
+			"compresses by more than 100:1",
+		},
+	} {
+		p := formats.Path{Path: archivePath(kitPackage, kitRefused)}
+		if len(c.archive) > 12<<10 {
+			t.Errorf("%s: an archive of %d bytes", c.what, len(c.archive))
+		}
+		ins, err := remoteAdapter{f: New()}.InspectFill(context.Background(), formats.RemoteContext{}, p, formattest.Spool(c.archive))
+		if c.says == "" {
+			if err != nil || ins == nil || ins.Package != kitPackage || ins.Version != kitRefused || ins.Payload.(*filledArchive).unread != c.code {
+				t.Errorf("%s: %+v %v, want it stored unread with %s", c.what, ins, err, c.code)
+			}
+			continue
+		}
+		e, ok := errs.As(err)
+		if ins != nil || !ok || e.Status() != http.StatusBadGateway || e.Code != c.code {
+			t.Errorf("%s: %+v %v, want 502 %s", c.what, ins, err, c.code)
+			continue
+		}
+		if !strings.HasPrefix(e.Detail, "Quader refused the upstream's archive at "+p.Path) || !strings.Contains(e.Detail, "it is not stored") ||
+			!strings.Contains(e.Detail, c.says) {
+			t.Errorf("%s: the sentence %q does not name Quader, the path and %q", c.what, e.Detail, c.says)
+		}
+		if got := errors.Is(err, untrusted.ErrThroughLink); got != (c.says == below) {
+			t.Errorf("%s: the reader's cause of an entry below a link %t", c.what, got)
 		}
 	}
 }
 
-// TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing: an archive the reader refuses (a path Windows reads as another) is
+// TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing: an archive whose pubspec.yaml alone Quader does not read (it nests too deep) is
 // stored with the minimal row of its listing's facts, the listing's pubspec, the stored SHA-256, the publish time and the retraction, no
 // text, and the property pub.unread with the reader's code, so that the remote holds it when the upstream drops it; one whose version the
 // stored listing does not name records nothing (Q-PUB-44, H-4327). In-memory host, archives of a few hundred bytes.
 func TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing(t *testing.T) {
 	ctx := context.Background()
-	odd := pubtest.Archive(pubtest.Spec{Name: kitPackage, Version: kitRefused, Extra: map[string]string{`lib/a:b.dart`: "// odd\n"}})
+	deep := []string{"deep: " + strings.Repeat("[", pubspec.MaxDepth) + strings.Repeat("]", pubspec.MaxDepth)}
+	odd := pubtest.Archive(pubtest.Spec{Name: kitPackage, Version: kitRefused, Pubspec: deep})
 	up := kitRemote(kitKept, kitRefused)
 	up.Docs[listingPath(kitPackage)] = bytes.ReplaceAll(kitListing(kitKept, kitRefused), []byte(`"version":"`+kitRefused+`","retracted":false`),
 		[]byte(`"version":"`+kitRefused+`","retracted":true`))
@@ -491,7 +561,7 @@ func TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing(t *testing.T
 		t.Errorf("the summary %+v %v, want the listing's description and the retraction", d, err)
 	}
 	// A version the stored listing does not name has no pubspec to record.
-	odd9 := pubtest.Archive(pubtest.Spec{Name: kitPackage, Version: "9.9.9", Extra: map[string]string{`lib/a:b.dart`: "// odd\n"}})
+	odd9 := pubtest.Archive(pubtest.Spec{Name: kitPackage, Version: "9.9.9", Pubspec: deep})
 	p9 := formats.Path{Path: archivePath(kitPackage, "9.9.9")}
 	ins, err = a.InspectFill(ctx, formats.RemoteContext{}, p9, formattest.Spool(odd9))
 	if err != nil || ins == nil {

@@ -4941,12 +4941,12 @@ formats nothing grows.
 ## 181. What the rule for an archive's links adds (SRF-TARLINK-1, 2026-12-24)
 
 The shared tar reader refuses an entry a client would write through one of the archive's links (architecture.md Q-ARCH-1597), and a pub
-remote does not store such an archive (formats/pub.md Q-PUB-59). Measured on the development machine (`darwin/arm64`) [V].
+remote does not store such an archive (formats/pub.md Q-PUB-59, Q-PUB-62). Measured on the development machine (`darwin/arm64`) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/formats/untrusted` | `TestR_ARCH_028_NoEntryIsWrittenThroughALink`, `TestR_ARCH_028_TheNamesOfLinksCountAgainstTheBoundOfTheNames` | under 0.01 s each | 23 tars of a few hundred bytes and two more | none measurable |
-| Unit, `internal/formats/pub`, `internal/proxy` | `TestR_PUB_016_AnArchiveWrittenThroughItsOwnLinkIsNotStored`; one subtest of `TestR_CUR_034_AFailureSaysWhoseItIs` | under 0.01 s each | one archive under 1 KB; an answer of 10 bytes | none measurable |
+| Unit, `internal/formats/pub`, `internal/proxy` | a case, today a row of `TestR_PUB_016_AnArchiveIsStoredOnlyWhenItWasReadToItsEnd`; one subtest of `TestR_CUR_034_AFailureSaysWhoseItIs` | under 0.01 s each | one archive under 1 KB; an answer of 10 bytes | none measurable |
 | Unit, `internal/formats/pub/archive`, `internal/formats/conan/archive` | one row more in the refusal test each has | under 0.01 s each | archives under 1 KB | none measurable |
 
 Measurements, run once and not kept: the read of 3,057 real packages, and the worst case, 4,000 names of 4 KB, 2,040 folders deep, which is
@@ -5453,3 +5453,18 @@ the development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastion/answers`, `internal/bastion/engine` | `TestR_BAS_020_ARejectionIsUsableFromTheStartOfTheFeedHistory`, `TestR_BAS_020_ARejectionIsKeptAtOnceAfterAFeedReset`, `TestR_BAS_034_ARejectionAnotherReplicaKeptIsJudgedByTheOwnHistory`: the harness's clock, a burst of 200 requests, two engines on one store | 0.03 s together | bodies below 100 bytes | none measurable |
 
 The runs with real clients were a measurement, run once; nothing of them is kept. With 25 formats nothing grows.
+
+## 219. What reading an upstream's pub archive to its end adds (SRF-PUBWALK-1, 2026-12-24)
+
+A pub remote stores an archive only when Quader read it to its end (formats/pub.md Q-PUB-62, Q-PUB-63). Measured on the development machine
+(`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub` | `TestR_PUB_016_AnArchiveIsStoredOnlyWhenItWasReadToItsEnd` (17 archives; it replaces the test of the one refusal Q-PUB-59 had) | 0.1 s | archives of at most 12 KB, two unpack to 2 MB | none measurable |
+| Unit, `internal/formats/pub/archive` | `TestR_PUB_004_OnlyThePubspecIsRefusedByItsCause` | 0.1 s | archives of at most 12 KB | none measurable |
+| Unit, `internal/proxy` | two rows in `TestR_CUR_034_AFailureSaysWhoseItIs` | under 0.01 s | none | none measurable |
+| Integration, `pubremote` | no new case; the fixture `acme_odd` is another archive | 0 s | the same | 0 s |
+
+The read of 370 real archives (1.0 GB) and the installs with `dart pub` were measurements, run once; nothing of them is kept. With 25
+formats nothing grows.

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/formats/pub/pubspec"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubtest"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/mirror"
@@ -24,9 +25,9 @@ import (
 // The cases of R-PUB-017 that only the stack shows, run in the installation of TestR_PUB_014_… (remote_test.go): the search through the
 // upstream's api/search, asked through the management API; a mirror pass of the package its include names; the shadowing check of a
 // local's first publish of a package a remote serves; the connection test of the stub's registry, of one whose archives are on a host the
-// remote may not reach and of one without the package meta; and the minimal row of an archive Quader does not read, held when the
-// upstream drops its version. The repositories are written before the replica starts (catalogueRepos); the cases run after the remote's
-// own (catalogueCases), in the stub's registry catalogue. Archives of a few hundred bytes, a search page of two names.
+// remote may not reach and of one without the package meta; and the minimal row of an archive whose pubspec Quader does not read, held
+// when the upstream drops its version. The repositories are written before the replica starts (catalogueRepos); the cases run after the
+// remote's own (catalogueCases), in the stub's registry catalogue. Archives of a few hundred bytes, a search page of two names.
 
 const (
 	reposPath = "/api/v1/projects/" + project + "/repositories"
@@ -35,9 +36,9 @@ const (
 )
 
 // catalogueRepos writes the repositories of these cases: a remote that searches, a mirror of http alone, whose first pass the test
-// starts, a remote that fetches the archive Quader does not read, and a local beside a remote of the stub in a virtual repository. The
-// virtual's rows are written as data, before the replica starts: the shadowing check reads the stored members alone (R-REPO-048), and
-// pub's virtual class is not built yet. It returns the token of a user who may publish to the local.
+// starts, a remote that fetches the archive whose pubspec Quader does not read, and a local beside a remote of the stub in a virtual
+// repository. The virtual's rows are written as data, before the replica starts: the shadowing check reads the stored members alone
+// (R-REPO-048), and pub's virtual class is not built yet. It returns the token of a user who may publish to the local.
 func catalogueRepos(e *tenv) (pusher string) {
 	e.t.Helper()
 	e.repo("pub-search", catalogue)
@@ -147,7 +148,8 @@ func catalogueCases(t *testing.T, e *tenv, pusher string) {
 	e.stub.SetPackage(catalogue, pubstub.Package{Name: "http", Versions: []pubstub.Version{h100, h110}})
 	e.stub.SetPackage(catalogue, pubstub.Package{Name: "http_parser", Versions: []pubstub.Version{version("http_parser", "4.1.2")}})
 	e.stub.SetPackage(catalogue, pubstub.Package{Name: "meta", Versions: []pubstub.Version{version("meta", "1.16.0"), version("meta", "1.17.0")}})
-	odd := pubtest.Spec{Name: "acme_odd", Version: "1.0.0", Extra: map[string]string{`lib/a:b.dart`: "// odd\n"}}
+	deep := "deep: " + strings.Repeat("[", pubspec.MaxDepth) + strings.Repeat("]", pubspec.MaxDepth) // a pubspec dart pub reads and Quader does not
+	odd := pubtest.Spec{Name: "acme_odd", Version: "1.0.0", Pubspec: []string{deep}}
 	o100, o110 := pubstub.Version{Version: "1.0.0", Body: pubtest.Archive(odd), Pubspec: json.RawMessage(pubtest.JSON(odd))}, version("acme_odd", "1.1.0")
 	e.stub.SetPackage(catalogue, pubstub.Package{Name: "acme_odd", Versions: []pubstub.Version{o100, o110}})
 
@@ -247,11 +249,11 @@ func catalogueCases(t *testing.T, e *tenv, pusher string) {
 		}
 	})
 
-	t.Run("R-PUB-016 R-PUB-017 an archive Quader does not read gets its listing's row and is held when the upstream drops it", func(t *testing.T) {
+	t.Run("R-PUB-016 R-PUB-017 an archive whose pubspec Quader does not read gets its listing's row and is held when the upstream drops it", func(t *testing.T) {
 		e := e.at(t)
 		p := archive("acme_odd", "1.0.0")
 		if a := e.get("pub-odd", p); a.Status != http.StatusOK || !bytes.Equal(a.Body, o100.Body) {
-			t.Fatalf("the archive Quader does not read: %d %.200s", a.Status, a.Body)
+			t.Fatalf("the archive whose pubspec Quader does not read: %d %.200s", a.Status, a.Body)
 		}
 		if n := e.property("pub-odd", p, "pub.unread"); n != 1 {
 			t.Errorf("pub.unread on the archive %d times, want once", n)

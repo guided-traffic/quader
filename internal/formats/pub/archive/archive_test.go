@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -190,11 +191,6 @@ func TestR_PUB_004_PathsAndLinksAsTheClientExtracts(t *testing.T) {
 		"the pubspec in two cases":  {[]entry{file(PubspecFile, spec), file("Pubspec.yaml", spec)}, `"Pubspec.yaml" is another spelling of pubspec.yaml`},
 		"a link in another case":    {[]entry{file(PubspecFile, spec), file("lib/a", "x"), symlink("pubspec.YAML", "lib/a")}, `"pubspec.YAML" is another spelling of pubspec.yaml`},
 		"the pubspec a folder":      {[]entry{dir(PubspecFile), file("pubspec.yaml/x", spec)}, "it holds no pubspec.yaml at its root"},
-		"a pubspec of no name":      {[]entry{file(PubspecFile, "version: 1.0.0\n")}, "pubspec.yaml names no name"},
-		"a pubspec of an alias bomb": {
-			[]entry{file(PubspecFile, spec+"a: &a [x]\nl: ["+strings.Repeat("*a,", 65)+"]\n")},
-			`uses the anchor "a" more than 64 times`,
-		},
 	} {
 		_, err := read(t, build(t, c.entries...))
 		if c.want == "" {
@@ -205,6 +201,41 @@ func TestR_PUB_004_PathsAndLinksAsTheClientExtracts(t *testing.T) {
 		}
 		if got, status, detail := code(err); got != errs.CodePubInvalidArchive || status != 422 || !strings.Contains(detail, c.want) {
 			t.Errorf("%s: %v, want pub_invalid_archive 422 with %q", name, err, c.want)
+		}
+		if errors.Is(err, ErrPubspec) {
+			t.Errorf("%s: refused for its pubspec's content: %v", name, err)
+		}
+	}
+}
+
+// R-PUB-004: an archive read to its end whose pubspec.yaml alone Quader does not take is refused with the cause ErrPubspec, by which a
+// remote stores it (R-PUB-016). A rule broken after that pubspec is the refusal, without the cause.
+func TestR_PUB_004_OnlyThePubspecIsRefusedByItsCause(t *testing.T) {
+	hard := entry{name: "lib/x", kind: tar.TypeLink, link: PubspecFile}
+	long := spec // numbered lines: one line repeated would cross the ratio first
+	for i := 0; len(long) <= pubspec.MaxBytes; i++ {
+		long += fmt.Sprintf("# line %d of a comment that says nothing of the package\n", i)
+	}
+	refused := func(entries ...entry) error {
+		_, err := Read(context.Background(), bytes.NewReader(build(t, entries...)), untrusted.Limits{})
+		return err
+	}
+	for name, c := range map[string]struct {
+		pubspec, want string
+	}{
+		"no name": {"version: 1.0.0\n", "pubspec.yaml names no name"},
+		"an alias bomb": {
+			spec + "a: &a [x]\nl: [" + strings.Repeat("*a,", 65) + "]\n", `uses the anchor "a" more than 64 times`,
+		},
+		"past its bound": {long, `entry "pubspec.yaml" is larger than 262144 bytes`},
+	} {
+		err := refused(file(PubspecFile, c.pubspec), file("lib/a", "x"))
+		if got, status, detail := code(err); got != errs.CodePubInvalidArchive || status != 422 || !strings.Contains(detail, c.want) || !errors.Is(err, ErrPubspec) {
+			t.Errorf("%s: %v, want pub_invalid_archive 422 with %q and the cause", name, err, c.want)
+		}
+		err = refused(file(PubspecFile, c.pubspec), hard)
+		if got, _, detail := code(err); got != errs.CodePubInvalidArchive || !strings.Contains(detail, "is a hard link") || errors.Is(err, ErrPubspec) {
+			t.Errorf("%s, then a hard link: %v, want the hard link's refusal without the cause", name, err)
 		}
 	}
 }
@@ -239,7 +270,7 @@ func TestR_PUB_004_TheArchiveIsUntrusted(t *testing.T) {
 	}
 }
 
-// R-PUB-004: pubspec.yaml is read to 256 KiB; a larger one is refused before it is read.
+// R-PUB-004: pubspec.yaml is read to 256 KiB; a larger one is passed over and refused.
 func TestR_PUB_004_ThePubspecIsBounded(t *testing.T) {
 	padded := func(n int) entry {
 		return file(PubspecFile, spec+"#"+string(noise(n-len(spec)-2))+"\n")
