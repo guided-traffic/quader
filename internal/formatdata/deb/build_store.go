@@ -64,7 +64,7 @@ func (s buildStore) suite(ctx context.Context, repoID int64, suite string) (rows
 // R-DEB-014 on the shared frame (indexjob.Wait).
 func (s buildStore) WaitPublished(ctx context.Context, repoID int64, suite string, seq int64, maxWait time.Duration) (rows.Suite, bool, error) {
 	return indexjob.Wait(ctx, func(ctx context.Context) (rows.Suite, bool, error) { return s.suite(ctx, repoID, suite) },
-		func(s rows.Suite) int64 { return s.BuiltSeq }, seq, maxWait)
+		func(s rows.Suite) (change, built int64) { return s.ChangeSeq, s.BuiltSeq }, seq, maxWait)
 }
 
 // GenerationInputs reads, in the build's snapshot tx, the suites whose change_seq exceeds their built_seq (every suite when full) with

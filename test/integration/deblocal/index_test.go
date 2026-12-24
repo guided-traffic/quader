@@ -346,15 +346,16 @@ func TestR_DEB_014_DeleteAndReindex(t *testing.T) {
 	t.Error("dists/testing/InRelease still answers after the reindex")
 }
 
-// R-DEB-014: waitFor on a change no build reaches answers with the state after deb.index_wait_max, and an unknown suite is just absent.
-func TestR_DEB_014_WaitForAnswersAfterTheMaximum(t *testing.T) {
+// R-DEB-014: waitFor on a number above the suite's changeSeq, which no build publishes, answers with the state at once instead of after
+// deb.index_wait_max (2 s here, Q-API-628), and a malformed waitFor is refused.
+func TestR_DEB_014_WaitForANumberTheSuiteHasNotBeenGivenAnswersAtOnce(t *testing.T) {
 	e := newEnv(t)
 	a := e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", build(t, "hello", "2.10-3", nil), 201, []string{"stable"})
 	st := e.waitIndex("stable", seqOf(e, a, "stable"))
 	start := time.Now()
-	r := e.st.Do(e.r, "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/index?waitFor=stable:"+strconv.FormatInt(st.PublishedSeq+1000, 10), e.tokA, nil)
-	if r.Status != 200 || time.Since(start) < time.Second || time.Since(start) > 10*time.Second {
-		t.Errorf("a wait for a number nothing reaches: %d after %s", r.Status, time.Since(start))
+	r := e.st.Do(e.r, "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/index?waitFor=stable:"+strconv.FormatInt(st.ChangeSeq+1000, 10), e.tokA, nil)
+	if took := time.Since(start); r.Status != 200 || took > 1500*time.Millisecond || !strings.Contains(string(r.Body), `"stable"`) {
+		t.Errorf("a wait for a number the suite has not been given: %d after %s: %s", r.Status, took, r.Body)
 	}
 	if bad := e.st.Do(e.r, "GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/index?waitFor=stable", e.tokA, nil); bad.Status != 422 && bad.Status != 400 {
 		t.Errorf("a malformed waitFor = %d", bad.Status)

@@ -3492,7 +3492,7 @@ sequenceDiagram
 | Operation | Answer | Permission |
 |---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (`getIndexState`) | each unit of the index (a suite, a root, a directory) with `changeSeq`, `publishedSeq`, `generation`, `publishedAt`, `state`, a failure's `reason` and the fingerprints that signed it, plus the format's own members of the unit (Debian's components, release and members' releases; RPM's package count; apk's package count, Q-REPO-673) | `read` on the repository |
-| The same with `?waitFor=<unit>:<changeSeq>[,…]` | waits until each named unit's `publishedSeq` reaches its value or the format's `index_wait_max` passed, at most nine tenths of the handler's time (Q-DEB-167); answers the state either way | `read` |
+| The same with `?waitFor=<unit>:<changeSeq>[,…]` | waits until each named unit's `publishedSeq` reaches its value or the format's `index_wait_max` passed, at most nine tenths of the handler's time (Q-DEB-167); a unit whose `changeSeq` is still below the number asked for is not waited for ([Q-API-628](#q-api-628--a-wait-for-a-number-the-unit-has-not-been-given-ends-at-once)); answers the state either way | `read` |
 
 - A remote, a repository of a format without a built index and one its format keeps no index of its own for (a virtual apk repository,
   which merges at each request), answer `422 not_applicable`, by the rule the reindex answers with
@@ -3509,6 +3509,8 @@ Acceptance criteria:
 
 - Debian's state cases of R-DEB-014 pass against the shared operation; an RPM upload's `changeSeq` is reached within the delay bound
   (integration `rpmlocal`).
+- A number above the unit's `changeSeq` is answered after one read of the unit, its own `changeSeq` once a build published it
+  (`TestR_API_090_AWaitForANumberTheUnitHasNotBeenGivenEndsAtOnce`, unit).
 
 ### R-API-058 · Operations that serve wiki content
 Priority: **MVP** · Covers: quader-only
@@ -44981,6 +44983,27 @@ only at the second. A file of 55 bytes was estimated at 20 MiB and allocated 80.
 A thumbnail inside an Exif segment and a second picture after the end of the first are no frame headers to the walk; such photos pass.
 
 **Applied in the spec:** R-API-055.
+
+### Q-API-628 · A wait for a number the unit has not been given ends at once
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-SLOWREADS-1) — it stands until the owner objects. Built: `Wait` of
+[units.go](../../internal/formatdata/indexjob/units.go), to which Debian, RPM and Alpine pass both numbers of the unit's row. Tests:
+`TestR_API_090_AWaitForANumberTheUnitHasNotBeenGivenEndsAtOnce` (unit),
+`TestR_DEB_014_WaitForANumberTheSuiteHasNotBeenGivenAnswersAtOnce` (integration `deblocal`).
+
+Context: `waitFor` compared the number asked for with `publishedSeq` alone. A number above `changeSeq`, which no build publishes, was
+waited for until the bound, four reads of the row a second, by any reader, without a credential on a public repository [V]. An upload
+answers after its commit, so the number it gave is never above the row's [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) The wait ends at once when the number lies above the unit's `changeSeq`, with `200` and the state, as a wait that ran out (chosen) | One condition at the one shared place, for every format; no new refusal | A unit whose build is outstanding or fails can still be waited for (H-5010) |
+| (b) `422` for such a number | Names the mistake | A new refusal; the answer is the state either way (R-API-090) |
+| (c) As (a), and only a signed-in caller may wait | Closes the rest | Refuses the pipeline step that waits without a credential on a public repository, for a rare remainder |
+
+**Choice:** (a). The gap that stays is [H-5010](../security/deb-index.md#h-5010--a-reader-can-hold-a-request-while-a-units-build-is-outstanding).
+
+**Applied in the spec:** R-API-090; [formats/debian.md](formats/debian.md) R-DEB-014.
 
 ### Q-UI-2371 · The form says why a format refuses a key in the reader's language
 

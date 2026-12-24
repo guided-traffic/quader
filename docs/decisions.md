@@ -17252,10 +17252,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-259 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md) and [spec/storage.md](spec/storage.md).
+260 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 259 questions</summary>
+<summary>Q-API: 260 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17518,6 +17518,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-625](spec/storage.md#q-api-625--a-picture-lives-with-its-owner-and-is-neither-scanned-nor-counted-against-a-quota) | A picture lives with its owner, and is neither scanned nor counted against a quota | Decided by the development agent on 2026-12-23 | (a) Neither | — |
 | [Q-API-626](spec/api-and-ui.md#q-api-626--a-jpeg-with-a-second-frame-header-is-refused-before-a-slot-is-taken) | A JPEG with a second frame header is refused before a slot is taken | Decided by the development agent on 2026-12-23 | (b). | — |
 | [Q-API-627](spec/operations-and-observability.md#q-api-627--a-picture-has-events-of-its-own-for-each-kind-of-owner) | A picture has events of its own for each kind of owner | Decided by the development agent on 2026-12-23 | (a) `authz.project.avatar_set` and `avatar_removed`, `repository.avatar_set` and `avatar_removed`, beside `user.avatar.set` and `user.avatar.removed` | — |
+| [Q-API-628](spec/api-and-ui.md#q-api-628--a-wait-for-a-number-the-unit-has-not-been-given-ends-at-once) | A wait for a number the unit has not been given ends at once | Decided by the development agent on 2026-12-24 | (a) The wait ends at once when the number lies above the unit's `changeSeq`, with `200` and the state, as a wait that ran out | — |
 
 </details>
 

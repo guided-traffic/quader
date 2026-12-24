@@ -249,7 +249,7 @@ func (s *Store) WaitDir(ctx context.Context, repoID int64, dir string, seq int64
 		}
 		return ds[0], true, nil
 	}
-	return indexjob.Wait(ctx, read, func(d rows.Dir) int64 { return d.BuiltSeq }, seq, maxWait)
+	return indexjob.Wait(ctx, read, func(d rows.Dir) (change, built int64) { return d.ChangeSeq, d.BuiltSeq }, seq, maxWait)
 }
 
 // failDir records a failed build of a directory: its published pair stays, its state says why (R-REPO-081).

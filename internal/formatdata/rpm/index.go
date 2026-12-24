@@ -183,7 +183,7 @@ func (s *Store) WaitRoot(ctx context.Context, repoID int64, root string, seq int
 		}
 		return rs[0], true, nil
 	}
-	return indexjob.Wait(ctx, read, func(r rows.Root) int64 { return r.BuiltSeq }, seq, maxWait)
+	return indexjob.Wait(ctx, read, func(r rows.Root) (change, built int64) { return r.ChangeSeq, r.BuiltSeq }, seq, maxWait)
 }
 
 // failRoot records a failed build of a root: its published generation stays, its state says why (R-REPO-081).

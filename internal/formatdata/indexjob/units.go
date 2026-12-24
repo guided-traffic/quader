@@ -40,17 +40,21 @@ func StateOf(stored string, change, built int64) string {
 // pollEvery is how often the wait of an index state read looks at the unit's row.
 const pollEvery = 250 * time.Millisecond
 
-// Wait reads a unit with read until built says it has reached seq, or after maxWait with the state it has reached: the waitFor of
-// R-API-090. It holds no transaction while it waits and reads at most every 250 ms. found is false for a unit read does not find.
-func Wait[U any](ctx context.Context, read func(ctx context.Context) (U, bool, error), built func(U) int64, seq int64, maxWait time.Duration) (U, bool, error) {
+// Wait reads a unit with read until its published number, the built of seqs, has reached seq, or after maxWait with the state it has
+// reached: the waitFor of R-API-090. A seq above the unit's change number was given to nobody and no build publishes it, so it is
+// answered at once (Q-API-628). Wait holds no transaction and reads at most every 250 ms. found is false for a unit read does not find.
+func Wait[U any](ctx context.Context, read func(ctx context.Context) (U, bool, error), seqs func(U) (change, built int64), seq int64, maxWait time.Duration) (U, bool, error) {
 	deadline := time.NewTimer(maxWait)
 	defer deadline.Stop()
 	tick := time.NewTicker(pollEvery)
 	defer tick.Stop()
 	for {
 		cur, found, err := read(ctx)
-		if err != nil || !found || built(cur) >= seq {
+		if err != nil || !found {
 			return cur, found, err
+		}
+		if change, built := seqs(cur); built >= seq || seq > change {
+			return cur, true, nil
 		}
 		select {
 		case <-ctx.Done():

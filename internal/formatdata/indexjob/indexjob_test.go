@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -91,5 +92,36 @@ func TestR_REPO_081_TheStateOfAUnit(t *testing.T) {
 		if got := StateOf(c.stored, c.change, c.built); got != c.want {
 			t.Errorf("StateOf(%q, %d, %d) = %q, want %q", c.stored, c.change, c.built, got, c.want)
 		}
+	}
+}
+
+// TestR_API_090_AWaitForANumberTheUnitHasNotBeenGivenEndsAtOnce: a number above the unit's change number, which no build publishes, is
+// answered with the state after one read; the unit's own change number is waited for until a build published it. Unit, one tick
+// (250 ms), no data.
+func TestR_API_090_AWaitForANumberTheUnitHasNotBeenGivenEndsAtOnce(t *testing.T) {
+	type unit struct{ change, built int64 }
+	seqs := func(u unit) (change, built int64) { return u.change, u.built }
+	for _, c := range []struct {
+		name  string
+		rows  []unit // what the reads find, the last one from then on
+		seq   int64
+		reads int
+	}{
+		{"above the change number", []unit{{7, 6}}, 8, 1},
+		{"above the change number of a unit that is current", []unit{{7, 7}}, 1 << 62, 1},
+		{"published", []unit{{7, 6}}, 6, 1},
+		{"published by the next build", []unit{{7, 6}, {7, 7}}, 7, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			reads := 0
+			read := func(context.Context) (unit, bool, error) {
+				reads++
+				return c.rows[min(reads, len(c.rows))-1], true, nil
+			}
+			got, found, err := Wait(t.Context(), read, seqs, c.seq, 2*time.Second)
+			if err != nil || !found || got != c.rows[len(c.rows)-1] || reads != c.reads {
+				t.Fatalf("Wait = %+v, %t, %v after %d reads; want %+v after %d", got, found, err, reads, c.rows[len(c.rows)-1], c.reads)
+			}
+		})
 	}
 }

@@ -11491,7 +11491,8 @@ export interface paths {
          *     format's own facts of the unit (`deb`: the components, the release of Debian or Ubuntu the suite's codename names with its end
          *     of life, and for a virtual repository the release `Date` each remote member contributed, to a configuration reader). With
          *     `waitFor` (`<unit>:<changeSeq>[,…]`) the answer waits until every named unit's `publishedSeq` reaches its value or the format's
-         *     `index_wait_max` has passed, at most nine tenths of `api.handler_timeout`, and reports the state either way; a virtual
+         *     `index_wait_max` has passed, at most nine tenths of `api.handler_timeout`, and reports the state either way; a number above
+         *     the unit's `changeSeq`, which no build publishes, is not waited for (Q-API-628). A virtual
          *     repository has no change number to wait for. The wait holds no transaction. A remote repository and a repository of a format
          *     that builds no index answer `422 not_applicable`, and so does a repository that keeps no index of its own by the rule
          *     `getRepositoryReindex` answers with: a virtual apk repository, which merges its members at each request (Q-REPO-682). Needs

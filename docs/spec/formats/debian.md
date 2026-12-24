@@ -723,7 +723,7 @@ unit, and what only a suite has stands in its member `deb`. The screen is the sh
 | Method and path | Purpose | Permission |
 |---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (R-API-090) | Each suite's state and, in `deb`, the components its published generation lists (a virtual repository answers too, Q-DEB-66; Q-DEB-152) | `read` on the repository |
-| The same with `?waitFor=<suite>:<changeSeq>[,…]` | Waits until every named suite's `publishedSeq` reaches its value, or `deb.index_wait_max` passed; answers the state either way. A virtual repository has no change number of its own: `waitFor` answers 422 `validation_failed` | `read` |
+| The same with `?waitFor=<suite>:<changeSeq>[,…]` | Waits until every named suite's `publishedSeq` reaches its value, or `deb.index_wait_max` passed; a number above the suite's `changeSeq` is not waited for ([Q-API-628](../api-and-ui.md#q-api-628--a-wait-for-a-number-the-unit-has-not-been-given-ends-at-once)); answers the state either way. A virtual repository has no change number of its own: `waitFor` answers 422 `validation_failed` | `read` |
 | `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | A full build ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016): every suite rebuilt from the rows, suites without files dropped, rows of items that no longer exist removed; for a virtual repository the members read again | as R-REPO-016 |
 
 ```json
@@ -763,7 +763,8 @@ unit, and what only a suite has stands in its member `deb`. The screen is the sh
 Acceptance criteria:
 
 - An upload's `changeSeq` n: `GET …/index?waitFor=stable:n` answers within the delay bound of R-DEB-010 with `publishedSeq`
-  ≥ n; for a suite that no change reaches it answers after `deb.index_wait_max` with the current state.
+  ≥ n; for a number above the suite's `changeSeq` it answers the current state at once
+  (`TestR_DEB_014_WaitForANumberTheSuiteHasNotBeenGivenAnswersAtOnce`, integration `deblocal`).
 - A `waitFor` that no build answers in time, under a handler bound shorter than `deb.index_wait_max`, answers 200 with the state before
   the bound (`TestR_API_090_AWaitForAnswersTheStateBeforeTheHandlerBound`, unit, 0.3 s).
 - After a build of `apt`, its `stable` names `debian` in `deb.memberReleases` with the `Date` of the release `debian` stored, and not
