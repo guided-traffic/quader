@@ -151,7 +151,8 @@ func (f *Format) handleVirtualShard(ctx context.Context, rq *formats.Request, w 
 		return err
 	}
 	gone := notFound("shard " + cp.path())
-	at, name, err := v.shardOwner(ctx, rq, cp)
+	since := f.shardsSince()
+	at, name, err := v.shardOwner(ctx, rq, cp, since)
 	if err != nil || at < 0 {
 		return firstErr(err, gone)
 	}
@@ -168,7 +169,7 @@ func (f *Format) handleVirtualShard(ctx context.Context, rq *formats.Request, w 
 		if err != nil {
 			return err
 		}
-		s, found, err := st.Shard(ctx, m.pm.Member.ID, cp.subdir, cp.hash, time.Now().Add(-shardKeep))
+		s, found, err := st.Shard(ctx, m.pm.Member.ID, cp.subdir, cp.hash, since)
 		if err != nil || !found {
 			w.Header().Del(resolvedFromHeader)
 			return firstErr(err, gone)
@@ -187,8 +188,8 @@ func firstErr(err, alt error) error {
 }
 
 // shardOwner finds the member and the name of a shard's hash: the name the choice lists by it, else a name an earlier shard of a member
-// held that the choice takes from that member. at is -1 when no member's shard of a chosen name has the hash.
-func (v *vview) shardOwner(ctx context.Context, rq *formats.Request, cp condaPath) (at int, name string, err error) {
+// held, replaced at or after since, that the choice takes from that member. at is -1 when no member's shard of a chosen name has the hash.
+func (v *vview) shardOwner(ctx context.Context, rq *formats.Request, cp condaPath, since time.Time) (at int, name string, err error) {
 	if n, ok := v.c.byHash[cp.hash]; ok {
 		return v.c.picks[n].member, n, nil
 	}
@@ -199,7 +200,7 @@ func (v *vview) shardOwner(ctx context.Context, rq *formats.Request, cp condaPat
 	for i, m := range v.ms {
 		var n string
 		if m.local() {
-			s, found, err := st.Shard(ctx, m.pm.Member.ID, cp.subdir, cp.hash, time.Now().Add(-shardKeep))
+			s, found, err := st.Shard(ctx, m.pm.Member.ID, cp.subdir, cp.hash, since)
 			if err != nil {
 				return -1, "", err
 			}

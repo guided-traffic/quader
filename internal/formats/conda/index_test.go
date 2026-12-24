@@ -16,10 +16,14 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
+// newHost is a Host over the twin; the format reads the twin's clock, so a test that sets it depends on no calendar day.
 func newHost(t *testing.T) (*formattest.Host, *twin) {
 	t.Helper()
-	h := formattest.NewHost(New(), hostOptions())
-	return h, twinOf(h)
+	f := New()
+	h := formattest.NewHost(f, hostOptions())
+	tw := twinOf(h)
+	f.now = tw.clock
+	return h, tw
 }
 
 func must(t *testing.T, r *formattest.Response, err error, want int) *formattest.Response {

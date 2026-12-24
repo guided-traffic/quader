@@ -22,6 +22,7 @@ import (
 	"context"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -58,6 +59,8 @@ type Format struct {
 	pending *pendingFetches
 	// choices are the choices of the virtual repositories this replica served last (virtual.go).
 	choices *choiceCache
+	// now is the clock the seven days of a replaced shard are counted on (shardsSince); a test sets it to its twin's.
+	now func() time.Time
 }
 
 var _ formats.Format = (*Format)(nil)
@@ -66,6 +69,7 @@ var _ formats.Format = (*Format)(nil)
 func New() *Format {
 	f := &Format{indexes: &indexCache{}, relations: &relationsCache{}, pending: &pendingFetches{}, choices: &choiceCache{}}
 	f.routes = f.buildRoutes()
+	f.now = time.Now
 	return f
 }
 

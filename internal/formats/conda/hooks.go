@@ -16,6 +16,9 @@ import (
 // the commit may still ask for it.
 const shardKeep = 7 * 24 * time.Hour
 
+// shardsSince is the time from which on a replaced shard is still served.
+func (f *Format) shardsSince() time.Time { return f.now().Add(-shardKeep) }
+
 // OnCommit runs in the transaction that wrote a package file (R-CONDA-008). It takes the package row lock of the name, then the
 // repository's index revision (R-CONDA-010), so that the checks after them run alone among the commits that could break them: the path
 // once (Q-CONDA-6) and the name's first version (another publish may have taken it meanwhile). It creates the version, or joins it when

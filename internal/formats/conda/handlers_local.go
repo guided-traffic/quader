@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
@@ -84,7 +83,7 @@ func (f *Format) handleShard(ctx context.Context, rq *formats.Request, w http.Re
 	if err != nil {
 		return err
 	}
-	s, found, err := st.Shard(ctx, rq.RepoRef().ID, cp.subdir, cp.hash, time.Now().Add(-shardKeep))
+	s, found, err := st.Shard(ctx, rq.RepoRef().ID, cp.subdir, cp.hash, f.shardsSince())
 	if err != nil {
 		return err
 	}
