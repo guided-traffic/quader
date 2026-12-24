@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // Database is the PostgreSQL store: transactions and plain reads. *postgres.DB implements it.
@@ -44,16 +45,15 @@ type Publication struct {
 // live reports whether the publication has something for the replica's live row.
 func (p Publication) live() bool { return len(p.Running) > 0 || p.BytesPerSecond > 0 }
 
-// Publish writes a publication (R-OPS-050, R-OPS-051).
-func (s *Store) Publish(ctx context.Context, p Publication) error {
-	var running, ended []byte
-	var err error
+// documents are the publication's two lists as the statements take them, cleaned of what jsonb refuses (an upstream's words stand in
+// them, Q-ARCH-1596), each nil where there is nothing to write.
+func (p Publication) documents() (running, ended []byte, err error) {
 	if p.live() {
 		if p.Running == nil {
 			p.Running = []Entry{}
 		}
 		if running, err = json.Marshal(p.Running); err != nil {
-			return err
+			return nil, nil, err
 		}
 	}
 	if len(p.Ended) > 0 {
@@ -61,8 +61,17 @@ func (s *Store) Publish(ctx context.Context, p Publication) error {
 			p.Ended[i].Unit, p.Ended[i].Parts = unitKey(p.Ended[i].Unit, p.Ended[i].ID), max(p.Ended[i].Parts, 1)
 		}
 		if ended, err = json.Marshal(p.Ended); err != nil {
-			return err
+			return nil, nil, err
 		}
+	}
+	return storedtext.JSON(running), storedtext.JSON(ended), nil
+}
+
+// Publish writes a publication (R-OPS-050, R-OPS-051).
+func (s *Store) Publish(ctx context.Context, p Publication) error {
+	running, ended, err := p.documents()
+	if err != nil {
+		return err
 	}
 	return s.inTx(ctx, func(qs *q.Queries) error {
 		switch {

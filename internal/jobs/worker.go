@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // WorkerSignals is the signal path a worker needs: the wake-up subscription and
@@ -703,7 +704,7 @@ func (w *Worker) settle(rj *runningJob, err error, cause error, took time.Durati
 		body, _ := json.Marshal(map[string]any{"code": code, "detail": truncate(jobDetail(err), 2000), "attempt": j.Attempt})
 		var rows []q.FailOrRetryJobRow
 		e := w.writeWithRetry(ctx, log, "fail", func() (e error) {
-			rows, e = qs.FailOrRetryJob(ctx, q.FailOrRetryJobParams{Error: string(body), Permanent: perm, ID: j.ID, LockedBy: w.o.UID, Attempt: attempt})
+			rows, e = qs.FailOrRetryJob(ctx, q.FailOrRetryJobParams{Error: string(storedtext.JSON(body)), Permanent: perm, ID: j.ID, LockedBy: w.o.UID, Attempt: attempt})
 			return e
 		})
 		switch {

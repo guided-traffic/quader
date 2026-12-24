@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // A PostgreSQL switchover ends every connection for some seconds. The two writes a handler makes while it runs, its checkpoint and its
@@ -64,7 +65,8 @@ func (r *Run) LoadCheckpoint(v any) (bool, error) {
 // SaveCheckpoint persists the resumable state of the handler (its cursor). It
 // fails with [ErrLeaseLost] if the worker no longer owns the job; the handler
 // must then stop. Long handlers, such as garbage collection and data
-// migrations, save after every batch.
+// migrations, save after every batch. Its text is cleaned of what the
+// database refuses, as a result's and an error's is (Q-ARCH-1596).
 func (r *Run) SaveCheckpoint(ctx context.Context, v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -72,7 +74,7 @@ func (r *Run) SaveCheckpoint(ctx context.Context, v any) error {
 	}
 	n, err := retryFailover(ctx, func() (int64, error) {
 		return q.New(r.w.o.Main).SaveJobCheckpoint(ctx, q.SaveJobCheckpointParams{
-			Checkpoint: string(b), ID: r.ID, LockedBy: r.w.o.UID, Attempt: int32(r.Attempt), //nolint:gosec // attempts are small
+			Checkpoint: string(storedtext.JSON(b)), ID: r.ID, LockedBy: r.w.o.UID, Attempt: int32(r.Attempt), //nolint:gosec // attempts are small
 		})
 	})
 	if err != nil {
@@ -112,6 +114,6 @@ func (r *Run) SetResult(v any) error {
 	if err != nil {
 		return fmt.Errorf("jobs: result of %s: %w", r.ID, err)
 	}
-	r.w.setResult(r.rj, string(b))
+	r.w.setResult(r.rj, string(storedtext.JSON(b)))
 	return nil
 }
