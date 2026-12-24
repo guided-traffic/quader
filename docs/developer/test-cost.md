@@ -5692,5 +5692,6 @@ Seven small packages of the security review. Measured on the development machine
 | Unit, `internal/agent/tools` | `TestR_AGENT_005_TheViewStateLosesASecretWhereverTheSchemaPlacesIt` | under 0.01 s | 0.2 KB | none measurable |
 | Unit, `internal/config` (Q-OPS-600) | `TestR_OPS_005_AnOriginsHostIsADNSNameOrAnAddress`: seven places of an origin, eight hosts each | 0.2 s | none | none measurable |
 | Web unit, `repository-model.spec.ts` (Q-UI-2720) | two cases of `curlOf` | 0.01 s | 0.3 KB | none measurable |
+| Unit, `internal/auth/principal` (Q-AUTH-900) | three rows of `TestR_AUTH_007_APendingLinkAtAPublicIssuerNeedsAVerifiedEqualAddress` | under 0.01 s | none | none measurable |
 
 With 25 formats nothing grows: what these packages change is shared, or belongs to one format whose own test shows it.

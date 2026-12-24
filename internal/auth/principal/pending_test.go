@@ -7,8 +7,8 @@ import (
 )
 
 // TestR_AUTH_007_APendingLinkAtAPublicIssuerNeedsAVerifiedEqualAddress: at a private issuer the name claims a pending link; at a
-// public one only a login with email_verified true and the stored address does (Q-AUTH-667). The domain's case means nothing, the
-// local part's may.
+// public one only a login with email_verified true and the stored address does (Q-AUTH-667). The case of the
+// domain's ASCII letters means nothing; every other character of the address is compared as written.
 func TestR_AUTH_007_APendingLinkAtAPublicIssuerNeedsAVerifiedEqualAddress(t *testing.T) {
 	login := func(public, verified bool, email string) LoginClaims {
 		return LoginClaims{PublicIssuer: public, EmailVerified: verified, Email: email}
@@ -25,6 +25,9 @@ func TestR_AUTH_007_APendingLinkAtAPublicIssuerNeedsAVerifiedEqualAddress(t *tes
 		{"public issuer, another verified address", login(true, true, "mallory@elsewhere.example"), "carla@corp.example", false},
 		{"public issuer, the verified address", login(true, true, "carla@corp.example"), "carla@corp.example", true},
 		{"public issuer, the domain in other case", login(true, true, "carla@CORP.Example"), "carla@corp.example", true},
+		{"public issuer, a domain with the other sigma", login(true, true, "a@σοφος.example"), "a@σοφοσ.example", false},
+		{"public issuer, a domain with a capital outside ASCII", login(true, true, "carla@Ölmann.example"), "carla@ölmann.example", false},
+		{"public issuer, the same domain outside ASCII", login(true, true, "carla@ölmann.Example"), "carla@ölmann.example", true},
 		{"public issuer, the local part in other case", login(true, true, "Carla@corp.example"), "carla@corp.example", false},
 		{"public issuer, no stored address", login(true, true, "carla@corp.example"), "", false},
 		{"public issuer, no address in the login", login(true, true, ""), "", false},

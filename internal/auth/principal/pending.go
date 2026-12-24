@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
-	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // claimPendingLink completes the pending link of the provider that the user of the login's name holds, when the login may claim
@@ -37,16 +36,28 @@ func pendingClaimable(c LoginClaims, stored string) bool {
 	return c.EmailVerified && SameAddress(stored, c.Email)
 }
 
-// SameAddress says whether two e-mail addresses name one mailbox: equal local parts and domains equal after the fold of
-// textfold (Q-HA-511). A domain is a DNS name and its case means nothing; a local part may be case-sensitive (RFC 5321 §2.4), so
-// it is compared exactly. An empty address or one without a local part or a domain equals nothing.
+// SameAddress says whether two e-mail addresses name one mailbox: equal local parts and domains equal but for the case of their
+// ASCII letters, the case rule of DNS. Every other character of a domain is compared as written (Q-AUTH-900): a Unicode case fold
+// joins letters that belong to two different domains, such as the two forms of the small sigma. A local part may be case-sensitive
+// (RFC 5321 §2.4), so it is compared exactly. An empty address or one without a local part or a domain equals nothing.
 func SameAddress(a, b string) bool {
 	al, ad, ok := splitAddress(a)
 	if !ok {
 		return false
 	}
 	bl, bd, ok := splitAddress(b)
-	return ok && al == bl && textfold.Fold(ad) == textfold.Fold(bd)
+	return ok && al == bl && lowerASCII(ad) == lowerASCII(bd)
+}
+
+// lowerASCII lowers the letters A to Z and leaves every other byte.
+func lowerASCII(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if 'A' <= c && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
 }
 
 func splitAddress(s string) (local, domain string, ok bool) {

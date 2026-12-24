@@ -670,7 +670,7 @@ it.
 | Provider | The login claims the pending link of the mapped username |
 |---|---|
 | Private issuer (`public_issuer: false`) | by the name: the provider's administrators assign it |
-| Public issuer | only with a verified address (`email_verified: true`, read from the claim `email`) equal to the user's stored one: the domain compared without regard to case, the local part exactly ([RFC 5321](https://www.rfc-editor.org/rfc/rfc5321) §2.4) |
+| Public issuer | only with a verified address (`email_verified: true`, read from the claim `email`) equal to the user's stored one: the domain without regard to the case of its ASCII letters, every other character and the local part exactly ([RFC 5321](https://www.rfc-editor.org/rfc/rfc5321) §2.4) |
 | Either, the administrator gave the subject | no pending link: the create or a patch of the user linked the identity at once (R-AUTH-016), and the login is a returning one |
 
 A login at a public issuer that may not claim the link changes nothing of the user, its stored address included.
@@ -7970,8 +7970,8 @@ Status: **Decided by the development agent on 2026-12-09** — selected from the
 subject and without a stored address answers `422`. **Applied in the spec:** R-AUTH-007 (first login, providers with open
 registration), R-AUTH-016.
 
-**As built:** the domain of the two addresses is compared without regard to case and the local part exactly (RFC 5321 §2.4), in Go,
-since Quader folds case and the database does not (Q-HA-511). With another `claims.email` than `email` no address is verified, so only
+**As built:** the domain of the two addresses is compared without regard to the case of its ASCII letters, every other character and the
+local part (RFC 5321 §2.4) exactly, in Go ([Q-AUTH-900](#q-auth-900--the-domain-of-a-pending-links-address-ignores-the-case-of-ascii-letters-only)). With another `claims.email` than `email` no address is verified, so only
 the subject links the account (Q-AUTH-703). A login that may not claim the link fails with `pending_link_unverified`
 (Q-AUTH-671). The 422 is `subject_or_email_required`, its entry at `/email` with the reason `one_of_two`; a patch that leaves such a link on a user without an
 address answers it too. A patch links a pending user by its subject (Q-AUTH-671). Code:
@@ -8563,6 +8563,24 @@ The local administrator's key may be an RSA key of at least 2048 bits (RS256), b
 **Choice:** (a). The page's list is ES256, EdDSA, RS256 in the order of preference WebAuthn gives an authenticator
 ([security-key.ts](../../web/src/app/core/security-key.ts)). Which devices offer RS256 alone was not tested. Whoever wants no RSA declares
 ES256 or EdDSA keys only. **Applied in the spec:** R-AUTH-048.
+
+### Q-AUTH-900 · The domain of a pending link's address ignores the case of ASCII letters only
+
+Status: **Decided by the development agent on 2026-12-24** (package SRI-PENDINGLINK-1, SR-307) — selected from the options below; it
+stands until the owner objects.
+
+Context: the domains were compared after Quader's Unicode case fold, which makes one letter of the two forms of the small sigma. In a
+domain name they are two letters, so two different domains counted as one where the comparison decides who gets an account.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Lower A to Z, compare every other character as written (chosen) | The case rule of DNS; a few lines; only refuses more than before | `Ölmann.example` and `ölmann.example` are one domain and no longer match, nor does a name and its `xn--` form |
+| (b) Convert both to their IDNA form | Exact for international domains | Refuses names a private mail domain may have, so equal addresses would need a rule of their own |
+| (c) Another Unicode comparison (`strings.EqualFold`, lower case) | No new code | Joins the same or other letters IDNA keeps apart |
+
+**Choice:** (a). A person whose verified address has the domain in another spelling reads `pending_link_unverified`; the administrator
+corrects the stored address or links the account by its subject. **Applied in the spec:** R-AUTH-007, Q-AUTH-667. Code: `SameAddress` in
+[pending.go](../../internal/auth/principal/pending.go).
 
 ## What this does not cover
 

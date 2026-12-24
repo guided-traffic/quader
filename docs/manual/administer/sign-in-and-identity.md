@@ -84,17 +84,18 @@ The username claim is prefixed, lower-cased and must match `^[a-z0-9][a-z0-9._@+
 updated at every sign-in. A first sign-in resolves in order:
 
 1. The identity (issuer and subject) is linked: that user.
-2. A pending link of this username and provider: it completes.
+2. A pending link of this username and provider completes.
 3. Another user holds the username: `username_taken`, or `pending_link_unverified` (below).
 4. `jit` on: a new user, joining the auto-join groups.
 5. Otherwise `not_provisioned`.
 
-At a `public_issuer` a pending link needs the user's verified address (only with `claims.email: email`) or its subject: under **More
-options** of **New user**, for an existing user in `PATCH /api/v1/users/{username}`. Start-up refuses `jit` without
-`login_requires_groups`, a `match_regex` without a namespace such as `acme/`, and `auth.scim.link_by: username`.
+At a `public_issuer` a pending link needs the verified address, spelled as the provider sends it (only with
+`claims.email: email`), or its subject: **New user**, **More options**; for an existing user `PATCH /api/v1/users/{username}`.
+Start-up refuses `jit` without `login_requires_groups`, a `match_regex` without a namespace such as `acme/`, and
+`auth.scim.link_by: username`.
 
 A user without a sign-in for `auth.users.dormancy_period` (90 days) gets an audit warning (`user.dormancy_warning`), then the nightly
-task `user-dormancy` disables it; its tokens answer `401 principal_disabled` until it signs in through the provider again.
+task `user-dormancy` disables it; its tokens answer `401 principal_disabled` until it signs in through the provider.
 
 ## Group synchronization
 

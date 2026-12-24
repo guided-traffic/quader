@@ -158,7 +158,7 @@ group names. It never matches an existing linked user by username or e-mail (a t
 which an administrator created for a user before its first sign-in, is completed by the first login of its provider whose mapped
 username is the user's name: at a private issuer by the name alone
 ([H-2881](login-and-sessions.md#h-2881--at-a-private-issuer-whoever-the-provider-gives-the-name-claims-the-pending-account)), at a public
-one only with a verified address equal to the stored one (Q-AUTH-667); it is completed once by a conditional update, and two first logins
+one only with a verified address equal to the stored one, the case of the domain's ASCII letters aside (Q-AUTH-667, Q-AUTH-900); it is completed once by a conditional update, and two first logins
 on two replicas end with one user. A user disabled for any reason but dormancy is
 refused; deleting a user ends sessions and deletes tokens and memberships, and a later login of the same identity is a new
 principal. Group membership is resolved when a request is authenticated, not when a token was issued.
