@@ -609,11 +609,13 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONDA-011
 
 Status: **Built** (CONDA-7): [remote_fill.go](../../../internal/formats/conda/remote_fill.go),
-[remote.go](../../../internal/formats/conda/remote.go); integration `condaremote`, unit `TestR_CONDA_014_*`.
+[remote.go](../../../internal/formats/conda/remote.go); the kept reading of a classic index (SRL-CONDACACHE-1):
+[classic_files.go](../../../internal/formats/conda/classic_files.go); integration `condaremote`, unit `TestR_CONDA_014_*`.
 
 - **Against its record** (Q-CONDA-10): before a fill the remote finds the file's record: the name of the file name (R-CONDA-003), that
   name's shard by the hash the stored shard index names (fetched if not stored), the record of the file in it; without a shard index, the
-  record in the stored classic index, read by a streaming scan. The record's `sha256` and `size`, by these exact names, are the digests the fill is held to
+  record in the stored classic index, which a replica reads once per change and keeps as each file's `sha256` and size (Q-CONDA-85,
+  H-5015). The record's `sha256` and `size`, by these exact names, are the digests the fill is held to
   (`Digests`, `VerifyAnnouncedDigests`, R-REPO-041): a file whose bytes differ answers `502`, is not stored, and is the security event of
   an integrity mismatch.
 - **A file its upstream does not list** (a file conda-forge moved to a label, a lock file's URL of a file since removed) is fetched and
@@ -625,6 +627,9 @@ Acceptance criteria:
 
 - Integration (`condaremote`): a file whose stub record names another `sha256` `502`, nothing stored; a file of an upstream without shards
   checked against the classic record; an unlisted file stored and marked.
+- Unit (`conda`): listed and unlisted files of one stored classic index open it once, also ten asked for at once and when the request that
+  reads it ends; a changed one is opened again; an index past the bound is opened per file and still finds its record; indexes that fit
+  together are opened once each when asked for in turn; a read the memory guard refuses is `503` and is not kept.
 
 ### R-CONDA-015 · Remote: delivery rules and the caller's read
 Priority: **P2** · Covers: PKG-CONDA-011
@@ -2353,6 +2358,48 @@ until the owner objects. Built: `serveClassic` of [handlers_remote.go](../../../
 **Choice:** (a). Only a client that reads no shards asks for the document, and a `304` compresses nothing. **Applied in the spec:**
 R-CONDA-013.
 
+### Q-CONDA-85 · A replica keeps which files a classic index lists
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRL-CONDACACHE-1) — selected from the options below; it stands until
+the owner objects. It is the counterpart of Q-CONDA-40 for an upstream without a shard index. Built: `classicRecord` and `classicFiles` of
+[classic_files.go](../../../internal/formats/conda/classic_files.go).
+
+Context: a file that is not stored is held to its record (R-CONDA-014). Without a shard index the stored classic index was decompressed and
+read up to that record for every file, and to its end for a name it does not list. Anaconda's channels, three of them presets, have no
+shard index [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Keep of each record the hash of the file's name, the `sha256` and the size, by repository, subdir and stored digest; requests that arrive during the read wait for it; at most 250,000 files of one index and 1,000,000 of all per replica, the index used least recently dropped first (chosen) | One read per change and replica, whatever is asked for; never stale, no setting | 64 bytes a file, 16 MB an index and 64 MB at most; the first file waits for the whole read |
+| (b) One read at a time per index | No memory | One caller's invented names hold up every other install |
+| (c) Ask the engine's negative cache before the gate | A repeated missing name is cheap | A new name is not; the order changes for every format |
+| (d) Document it | No code | Every package of an honest install pays a scan |
+
+**Choice:** (a). It removes the repeated work instead of queueing it. An index with more than 250,000 files is remembered as too large and
+read per file, without a lock, for (b)'s reason (H-5015). A document the reader refuses at a record answers for the records before it, as
+a scan does.
+
+The bound of one index and the bound of all are apart because installs for several platforms alternate: under one bound of 250,000,
+`linux-64` and `win-64` of Anaconda's `main` (346,678 files) dropped each other, and each new file could cost a whole read. The five subdirs
+below, 611,188 files, fit together.
+
+A read charges 160 bytes a record to the replica's memory guard and gives them back when it ends
+([Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)): the growing
+list holds its old and its new array for a moment. Without room the answer is `503 server_busy` and nothing is kept. The kept list is not
+charged, as the shard indexes of Q-CONDA-40 are not.
+
+Measured on the development machine with Anaconda's `main` of 2026-12-24:
+
+| Subdir | Files | A scan to the end, before, per file | The read, once per change | Kept |
+|---|---|---|---|---|
+| `linux-64` | 180,554 | 0.8 s | 1.7 s | 11 MB |
+| `win-64` | 166,124 | 0.7 s | 1.5 s | 10 MB |
+| `linux-aarch64` | 131,024 | 0.6 s | 1.2 s | 8 MB |
+| `osx-arm64` | 121,266 | 0.5 s | 1.1 s | 7 MB |
+| `noarch` | 12,220 | 0.04 s | 0.1 s | 1 MB |
+
+**Applied in the spec:** R-CONDA-014; H-5015.
+
 ## What this does not cover
 
 
@@ -2611,3 +2658,14 @@ Component: the indexes of a remote (R-CONDA-012, R-CONDA-013, Q-CONDA-83). Subje
 remote of a channel that declares some, such as prefix.dev's bioconda. Live. The client reads the remote alone, so a dependency that lies
 in the channel's base is not found until the user names that channel too. What makes it real: a remote of such a channel used as the one
 channel; a virtual repository with a remote of the base first, or both in the client's channel list, gives the client both.
+
+### H-5015 · Classic indexes past a replica's bounds are read again
+
+Component: the gate of a remote without a shard index (R-CONDA-014, Q-CONDA-85). Subject: a classic index of more than 250,000 files, and
+indexes that together list more than 1,000,000. A stored file costs nothing of either.
+
+- **One large index**: live. It is read up to the record, or to its end, for every file that is not stored. What makes it real: a mirror of
+  conda-forge without a shard index, whose `noarch` lists 410,276 files [V-live, 2026-12-24].
+- **Many indexes**: dormant. The one used least recently is dropped and read again when a file of it is asked for. What makes it real: every
+  remote keeps its own reading, so several remotes of Anaconda's `main`, each used for several platforms, or a caller who asks for a file of
+  every subdir in turn.

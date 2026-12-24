@@ -5040,3 +5040,14 @@ The marks, the two cards and the seed's two icons (api-and-ui.md R-UI-051, R-UI-
 
 No render, integration or e2e test more: the screens that show the icons existed. With 25 formats nothing grows: the badge is one component
 whatever the icon.
+
+## 187. What the kept reading of a conda remote's classic index adds (SRL-CONDACACHE-1, 2026-12-24)
+
+A replica reads a stored classic index once per change, whatever files are asked for (formats/conda.md Q-CONDA-85). Measured on the
+development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | `TestR_CONDA_014_AClassicIndexIsReadOnceForAllItsFiles`, `TestR_CONDA_014_AReplicaKeepsABoundedNumberOfClassicFiles`, `TestR_CONDA_014_TheBoundsHoldAnacondaMain` (no data), `TestR_CONDA_014_TheReadOfAClassicIndexIsCharged`, `TestR_CONDA_014_AClassicIndexAnswersAsAScanOfIt`, `TestR_CONDA_014_RequestsAtOnceReadAClassicIndexOnce` | under 0.01 s each | indexes of at most five records, under 1 KB | none measurable |
+
+The reads of five of Anaconda's indexes and one of conda-forge's were measurements, run once; nothing of them is kept. With 25 formats nothing grows.

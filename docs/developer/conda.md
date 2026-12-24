@@ -64,7 +64,7 @@ with the items.
 ## The remote class
 
 The remote engine owns the request path, freshness, collapsing and the circuit; the format adds where an artifact lies upstream, what it
-is held to, and how a document is served. The gate (`BeforeArtifact`) reads the stored shard index and hands its read to the fetch through
+is held to, and how a document is served. The gate (`BeforeArtifact`) reads the stored shard index, else the classic one, and hands its read to the fetch through
 `pendingFetches`, keyed by repository and path (Q-CONDA-40).
 
 ```mermaid
@@ -82,7 +82,8 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [remote.go](../../internal/formats/conda/remote.go) | The descriptor's remote rows; `UpstreamRequest` below the index's bases (`belowBase`), `PrepareFill` (a classic index read to its end by `checkClassic`, one that names an address refused, Q-CONDA-79, H-4103), `Rewrite` of the bases and without `channel_relations` (Q-CONDA-83), the gate, the index cache, a file's record from its shard or the classic index |
+| [remote.go](../../internal/formats/conda/remote.go) | The descriptor's remote rows; `UpstreamRequest` below the index's bases (`belowBase`), `PrepareFill` (a classic index read to its end by `checkClassic`, one that names an address refused, Q-CONDA-79, H-4103), `Rewrite` of the bases and without `channel_relations` (Q-CONDA-83), the gate, the cache of the indexes read (`docCache`), a file's record from its shard |
+| [classic_files.go](../../internal/formats/conda/classic_files.go) | Without a shard index, a file's record from the stored classic index: read once per change and replica, kept as name hash, `sha256` and size (`classicFiles`, at most 250,000 files of an index and 1,000,000 of all, charged while read, Q-CONDA-85); a larger index scanned per file (`scanClassic`, H-5015) |
 | [remote_fill.go](../../internal/formats/conda/remote_fill.go) | `InspectFill`: a shard held to its hash and its one name (`holdShard`, Q-CONDA-42) and refused when it names an address (Q-CONDA-80), a file to its record or marked `conda.unverified` (Q-CONDA-41); `commitFill` writes the record row |
 | [handlers_remote.go](../../internal/formats/conda/handlers_remote.go) | The five routes of a remote: the shard index, `repodata.json[.zst]` as stored, inflated or cut while it is sent (`serveClassic`), a shard, a file (a `HEAD` is the probe), `terms.json`; for a package-scoped caller the shard index without the names it may not read (`filterIndex`, Q-CONDA-47) |
 | [relations.go](../../internal/formats/conda/relations.go) | Where a stored classic index names other channels, kept per document digest in the replica (`relationsOf`), and the copy without that part, compressed again for `.zst` (`writeCut`, Q-CONDA-84) |

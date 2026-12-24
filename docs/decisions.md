@@ -19503,10 +19503,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-79 questions on [spec/formats/conda.md](spec/formats/conda.md).
+80 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 79 questions</summary>
+<summary>Q-CONDA: 80 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19589,6 +19589,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-82](spec/formats/conda.md#q-conda-82--a-metadatajson-without-a-byte-is-read-as-format-version-2) | A `metadata.json` without a byte is read as format version 2 | Decided by the development agent on 2026-12-24 | (a) Exactly zero bytes is version 2; anything else is checked as before | — |
 | [Q-CONDA-83](spec/formats/conda.md#q-conda-83--no-index-quader-serves-names-another-channel) | No index Quader serves names another channel | Decided by the development agent on 2026-12-24 (package SRF-CONDARELATIONS-1) | (b) Leave it out of every index | — |
 | [Q-CONDA-84](spec/formats/conda.md#q-conda-84--a-classic-index-loses-its-channel-relations-while-it-is-sent) | A classic index loses its channel relations while it is sent | Decided by the development agent on 2026-12-24 (package SRF-CONDARELATIONS-1) | (a) A copy without the member while it is sent, `.zst` compressed again | — |
+| [Q-CONDA-85](spec/formats/conda.md#q-conda-85--a-replica-keeps-which-files-a-classic-index-lists) | A replica keeps which files a classic index lists | Decided by the development agent on 2026-12-24 (package SRL-CONDACACHE-1) | (a) Keep of each record the hash of the file's name, the `sha256` and the size, by repository, subdir and stored digest; requests that arrive during the read wait for it; at most 250,000 files of one index and 1,000,000 of all per replica, the index used least recently dropped first | — |
 
 </details>
 
