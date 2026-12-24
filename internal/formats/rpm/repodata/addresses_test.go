@@ -3,12 +3,18 @@ package repodata_test
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha1"
+	"crypto/sha256"
+	"crypto/sha512"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
 	"testing/iotest"
 	"unicode/utf16"
+
+	"github.com/klauspost/compress/zstd"
 
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 )
@@ -27,6 +33,16 @@ func gz(t testing.TB, text string) string {
 		t.Fatal(err)
 	}
 	return out.String()
+}
+
+// zst is the text as a zstd stream.
+func zst(t testing.TB, text string) string {
+	t.Helper()
+	enc, err := zstd.NewWriter(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(enc.EncodeAll([]byte(text), nil))
 }
 
 // utf16le is the text in UTF-16, little-endian, behind its byte order mark or without.
@@ -112,7 +128,7 @@ func TestR_RPM_016_AFileThatNamesAnotherServerIsFound(t *testing.T) {
 			location = "x.xml"
 		}
 		for how, r := range map[string]io.Reader{"whole": strings.NewReader(c.text), "byte by byte": iotest.OneByteReader(strings.NewReader(c.text))} {
-			err := repodata.CheckAddresses(r, location, c.listed, 200<<10)
+			err := repodata.CheckAddresses(r, location, repodata.Named{List: c.listed}, 200<<10)
 			var foreign *repodata.ForeignAddress
 			switch {
 			case c.want == pass && err != nil, c.want == other && (err == nil || errors.As(err, &foreign)):
@@ -123,7 +139,7 @@ func TestR_RPM_016_AFileThatNamesAnotherServerIsFound(t *testing.T) {
 		}
 	}
 	broken := errors.New("the spool is gone")
-	if err := repodata.CheckAddresses(io.MultiReader(strings.NewReader("<m>"), iotest.ErrReader(broken)), "x.xml", true, 1<<20); !errors.Is(err, broken) {
+	if err := repodata.CheckAddresses(io.MultiReader(strings.NewReader("<m>"), iotest.ErrReader(broken)), "x.xml", repodata.Named{List: true}, 1<<20); !errors.Is(err, broken) {
 		t.Errorf("a file that cannot be read: %v; want its reader's error", err)
 	}
 }
@@ -136,10 +152,47 @@ func TestR_RPM_016_CreaterepoFilesPassTheScan(t *testing.T) {
 		"primary.xml.zck": true, "primary-dict.xml.zck": true, "primary-baseurl.xml.zck": false,
 	} {
 		for _, listed := range []bool{true, false} {
-			err := repodata.CheckAddresses(bytes.NewReader(testdata(t, "createrepo", name)), name, listed, 1<<20)
+			err := repodata.CheckAddresses(bytes.NewReader(testdata(t, "createrepo", name)), name, repodata.Named{List: listed}, 1<<20)
 			var foreign *repodata.ForeignAddress
 			if passes != (err == nil) || !passes && (!errors.As(err, &foreign) || foreign.Address != elsewhere+"el10/") {
 				t.Errorf("%s, listed %t: %v", name, listed, err)
+			}
+		}
+	}
+}
+
+// TestR_RPM_016_AListIsHeldToTheTextItsRepoMDNames: every form of createrepo_c's primary passes against the checksum of its text, in each
+// type repomd.xml may name; a text of one other byte is refused for that, one that names another server for the server. Unit, milliseconds,
+// 1 to 4 KB each.
+func TestR_RPM_016_AListIsHeldToTheTextItsRepoMDNames(t *testing.T) {
+	list := string(testdata(t, "createrepo", "primary.xml"))
+	other := strings.Replace(list, "quader-hello", "quader-hellp", 1)
+	sums := map[string]string{
+		"sha": fmt.Sprintf("%x", sha1.Sum([]byte(list))), "sha1": fmt.Sprintf("%x", sha1.Sum([]byte(list))),
+		"sha224": fmt.Sprintf("%x", sha256.Sum224([]byte(list))), "sha256": fmt.Sprintf("%x", sha256.Sum256([]byte(list))),
+		"sha384": fmt.Sprintf("%x", sha512.Sum384([]byte(list))), "sha512": fmt.Sprintf("%x", sha512.Sum512([]byte(list))),
+	}
+	for typ, sum := range sums {
+		named := repodata.Named{List: true, TextType: typ, Text: sum}
+		for name, body := range map[string]string{
+			"primary.xml": list, "primary.xml.gz": gz(t, list), "primary.xml.zst": zst(t, list),
+			"primary.xml.zck":      string(testdata(t, "createrepo", "primary.xml.zck")),
+			"primary-dict.xml.zck": string(testdata(t, "createrepo", "primary-dict.xml.zck")),
+		} {
+			if err := repodata.CheckAddresses(strings.NewReader(body), name, named, 1<<20); err != nil {
+				t.Errorf("%s, %s: %v", name, typ, err)
+			}
+		}
+		for name, body := range map[string]string{"primary.xml": other, "primary.xml.gz": gz(t, other), "primary.xml.zst": zst(t, other)} {
+			err := repodata.CheckAddresses(strings.NewReader(body), name, named, 1<<20)
+			if !errors.Is(err, repodata.ErrInvalid) || !strings.Contains(err.Error(), "its text is not the list its repomd.xml names") {
+				t.Errorf("%s of another text, %s: %v", name, typ, err)
+			}
+		}
+		for _, name := range []string{"primary-baseurl.xml", "primary-baseurl.xml.zck"} {
+			var foreign *repodata.ForeignAddress
+			if err := repodata.CheckAddresses(bytes.NewReader(testdata(t, "createrepo", name)), name, named, 1<<20); !errors.As(err, &foreign) {
+				t.Errorf("%s, %s: %v; want the server it names", name, typ, err)
 			}
 		}
 	}
@@ -152,7 +205,7 @@ func FuzzR_RPM_016_CheckAddresses(f *testing.F) {
 	f.Add([]byte(primaryOf(strings.Replace(pkg("a", ""), "<location ", `<location xml:base="`+elsewhere+`" `, 1))))
 	f.Add([]byte("<!DOCTYPE a><a b='>'><!-- --><![CDATA[]]><?x ?></a>"))
 	f.Fuzz(func(t *testing.T, doc []byte) {
-		if repodata.CheckAddresses(bytes.NewReader(doc), "x.xml", false, 1<<20) != nil {
+		if repodata.CheckAddresses(bytes.NewReader(doc), "x.xml", repodata.Named{}, 1<<20) != nil {
 			return
 		}
 		_, err := repodata.ReadPrimary(bytes.NewReader(doc), repodata.DefaultLimits(), func(repodata.PackageRow) error { return nil })

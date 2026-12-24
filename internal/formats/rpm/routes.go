@@ -48,6 +48,9 @@ func isMetadataFile(p rpmPath) bool {
 	return p.kind == kindRepodata && p.file != RepoMD && p.file != RepoMDSig && p.file != RepoMDKey
 }
 
+// location is the path of a file of repodata/ below its root, as its repomd.xml names it.
+func (p rpmPath) location() string { return DirRepodata + "/" + p.file }
+
 // buildRoutes is the whole endpoint map of R-RPM-014, written once for every class. A route serves the classes its Classes name; a route
 // of a class the format does not register yet is left out (forClasses), so the table grows with the class files without an edit.
 //

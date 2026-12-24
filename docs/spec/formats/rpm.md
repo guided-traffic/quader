@@ -679,8 +679,9 @@ flowchart LR
   repository and every architecture of a distribution; the client's `baseurl` names the root (R-RPM-025).
 - **Byte for byte.** A remote passes `repomd.xml`, its `.asc`, every metadata file and every package as the upstream sent them; it signs
   nothing and rewrites nothing, so a client checks the distribution's own signatures with the distribution's own keys (Q-RPM-18). What it
-  cannot pass on it refuses: metadata that send a client to another server (R-RPM-016,
-  [Q-RPM-212](#q-rpm-212--a-repository-whose-metadata-send-its-clients-to-another-server-is-refused)).
+  cannot pass on it refuses (R-RPM-016): metadata that send a client to another server
+  ([Q-RPM-212](#q-rpm-212--a-repository-whose-metadata-send-its-clients-to-another-server-is-refused)), and a form of `primary` that is not
+  the list `repomd.xml` names ([Q-RPM-216](#q-rpm-216--the-two-forms-of-primary-are-held-to-one-checksum-of-the-lists-text)).
 - **No metalink, no mirror list** (Q-RPM-22): a remote reads one URL. The presets name hosts that serve the files themselves
   [V-live]; a mirror closer to the installation is a URL like any other.
 - A distribution's release that reaches its end moves to an archive host; its remote's URL changes then (H-4004).
@@ -714,7 +715,10 @@ of [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-10
 [zstdpieces.go](../../../internal/formats/untrusted/zstdpieces.go), and `readPrimary` of
 [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go); unit `TestR_RPM_016_AZchunkFile*`,
 `TestR_RPM_016_ThePrimaryIsReadInTheFormTheRemoteHas`, `TestR_RPM_019_AMemberThatNamesTheZchunkFormsAloneIsMerged`,
-`FuzzR_RPM_016_Zchunk`.
+`FuzzR_RPM_016_Zchunk`. Built (2026-12-24, package SRF-RPMZCKSAME-1): the one checksum of both forms of `primary`, `Named` of
+[upstream.go](../../../internal/formats/rpm/repodata/upstream.go) and the hash in `CheckAddresses`; unit
+`TestR_RPM_016_BothFormsOfPrimaryAreHeldToOneChecksum`, `TestR_RPM_016_AListIsHeldToTheTextItsRepoMDNames`,
+`TestR_RPM_016_TheTwoFormsOfPrimaryAreOneText`.
 
 - **Periods** (Q-RPM-19): `repomd.xml` and its `.asc` are metadata of the remote's period (600 s); a metadata file whose name carries
   its SHA-256 and every package are immutable; any other file (a metadata file of an older upstream without hashes in its name, a key
@@ -737,6 +741,11 @@ of [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-10
   and `other` and their zchunk forms (`primary_zck`), which dnf5 and zypper prefer, must be XML
   ([Q-RPM-214](#q-rpm-214--the-zchunk-form-of-a-list-is-read-by-a-reader-of-its-own)). A file in a compression Quader does not read is
   refused ([Q-RPM-215](#q-rpm-215--a-metadata-file-in-a-compression-quader-does-not-read-is-refused)).
+- **One list in both forms** ([Q-RPM-216](#q-rpm-216--the-two-forms-of-primary-are-held-to-one-checksum-of-the-lists-text)). Where a `repomd.xml` names
+  `primary` and `primary_zck`, the text of each is held at its fill to one checksum: the `open-checksum` of `primary`, or that of `primary_zck`
+  where `primary` states none of SHA-1 or SHA-2. The form that is another text is `502` `upstream_error` with the reason and is not stored; the
+  other form and `repomd.xml` stay served. Where neither states one, `primary_zck` alone is refused. So the rows, which the parse reads from
+  one form, are the list of the other too (H-5002 names what is left).
 - **The parse.** When a root's `repomd.xml` changes, a job (`rpm-remote-parse`, keyed `parse:<repository id>`) reads that root's `primary`
   once, or `primary_zck` where the remote has that form alone, streaming and bounded (R-RPM-003's string bounds, R-RPM-004's lengths and a location of 1,024 bytes; 4 GiB decompressed, a
   dictionary or window of 64 MiB
@@ -776,6 +785,9 @@ Acceptance criteria:
 - Unit (`rpm/repodata`, `formats/rpm`, `TestR_RPM_016_*`): the files `zck` wrote of createrepo_c's `primary`, with a trained dictionary and
   without, read to its bytes; damaged or cut at any byte, or with a header that says other than the chunks hold, they are refused; the
   zchunk form of a `primary` with a base is refused at its fill.
+- Unit (`rpm/repodata`, `formats/rpm`, `TestR_RPM_016_*`): of a root that names both forms of `primary`, the form whose text is not the one
+  stated is refused at its fill, under a name with its digest and without, and the other form and `repomd.xml` are served; a root of one form
+  is held to no `open-checksum`.
 - Integration `rpmremote`: a `primary` whose package names another server answers `502` with that server, twice, and is not stored.
 - Integration `rpmremote`: a package whose bytes differ from the SHA-256 `primary` names answers `502` and is not stored; a changed
   `repomd.xml` at the stub is served after the period and parsed once; the remote's package list shows the stub's packages before any
@@ -1478,7 +1490,7 @@ Backports keys in `opensuse-keys`, signatures.md R-SIG-017, Q-SIG-519 and Q-SIG-
   publishes beyond it (Q-RPM-96).
 - **Credentials stay out of URLs** (R-RPM-024); the `.repo` file that holds them is mode 600.
 - **A remote sends its clients nowhere else** (Q-RPM-212): metadata that name another server for a file are refused, so what dnf installs
-  from a remote passed its rules and its digest check, a package only the zchunk form of `primary` names aside (H-5002).
+  from a remote passed its rules and its digest check, a package aside that a form of `primary` named which no snapshot held (H-5002).
 - **Untrusted input.** Every RPM header, `repomd.xml`, `primary` of an upstream and attached file is read with declared bounds and a
   fuzz target (R-RPM-003, R-RPM-016, R-RPM-011).
 - **Dependency confusion** through a virtual: a claim of a local name keeps the remote's packages of that name out (R-RPM-019).
@@ -3376,8 +3388,8 @@ not [V-run], and the scan of Q-RPM-213 could not.
 | (b) Refuse a root that names one | No code | Fedora is a preset, and would stop working |
 | (c) Leave the gap | Nothing to build | It is open exactly where only TLS protects the metadata (H-4001) |
 
-**Choice:** (a). A fourth way, answering `404` for these files so that the client takes the plain ones, was left: whether librepo falls back
-is not proven, and Fedora's clients would lose the partial download.
+**Choice:** (a). A fourth way, answering `404` for these files so that the client takes the plain ones, does not work: dnf5 5.4.6 and zypper
+1.14.102 leave a repository out whose `primary_zck` is a `404` or a `502`, and do not ask for `primary` [V-run, 2026-12-24].
 
 | Part of the file | What is held |
 |---|---|
@@ -3395,7 +3407,8 @@ is not proven, and Fedora's clients would lose the partial download.
   ([Q-ARCH-1598](../architecture.md#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs)): a chunk's size is known
   when it is written, and no frame of the files below declares more than 64 MiB [V].
 - **A list in the zchunk form alone is read** by the parse and by a virtual repository's merge; where both are named, the plain form is. An
-  offline remote that stores `primary_zck` alone is parsed from it.
+  offline remote that stores `primary_zck` alone is parsed from it. Where both are named they have to be one text
+  ([Q-RPM-216](#q-rpm-216--the-two-forms-of-primary-are-held-to-one-checksum-of-the-lists-text)).
 
 Fedora's files, read once on 2026-12-24 on an Apple M1 Ultra [V, measured]: each decompresses to the `open-checksum` its `repomd.xml` names,
 which for a release is that of the plain list too, and none names another server.
@@ -3427,6 +3440,70 @@ lists compressed so [V-run, 2026-12-24]; for `prestodelta` it follows from libso
 | (c) Pass it on | Nothing to build | The gap stays |
 
 **Choice:** (a). **Applied in the spec:** R-RPM-016.
+
+### Q-RPM-216 · The two forms of `primary` are held to one checksum of the list's text
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-RPMZCKSAME-1) — selected from the options below; it stands until the
+owner objects. **Built:** `Named` of [upstream.go](../../../internal/formats/rpm/repodata/upstream.go), `CheckAddresses` of
+[addresses.go](../../../internal/formats/rpm/repodata/addresses.go), `InspectFill` and `PrepareFill` of
+[remote_addresses.go](../../../internal/formats/rpm/remote_addresses.go) and [remote.go](../../../internal/formats/rpm/remote.go).
+
+Context: the rows of a remote say which packages its root lists. The parse reads one form of `primary`, a client may take the other
+(Q-RPM-214), and nothing held the two to be one list.
+
+**What makes them one list, and what a root that breaks it is answered**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each form's text is held at its fill to one checksum `repomd.xml` states for the list; the form that is another text is `502` (chosen)** | Two texts of one checksum are one text, whatever else the upstream states; the other form, the rows and `repomd.xml` stay | A root that contradicts itself shows when the form is asked for, not in the connection test |
+| (b) `repomd.xml` is refused unless both forms state one `open-checksum`, and each is held to its own | The connection test shows it | Adds nothing to (a), and refuses a whole root that states one text in two types or leaves one value out; the reader of `repomd.xml` serves local and virtual repositories too |
+| (c) The two `open-checksum` are compared, the texts are not | No hash | The upstream writes both |
+| (d) The rows are the union of both forms | Nothing refused | Fedora's zchunk form, 8 to 36 MB, downloaded at every change; it acts after the client |
+| (e) A `repomd.xml` without the zchunk entries | One form | The remote passes `repomd.xml` byte for byte (Q-RPM-18) |
+| (f) Quader hashes both texts and compares them | Needs no word of the upstream | Needs both forms fetched, or a stored hash of each file |
+| (g) Leave it | Nothing to build | Quader vouches for a list the client may not have read |
+
+**Which lists**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `primary`, where a root names both forms (chosen)** | The rows, the digests and the shadowing check come from `primary` alone; with one form there is one file | `filelists` and `other` may differ between their forms; Quader decides nothing by them |
+| (b) `filelists` and `other` too | No exception | Protects nothing Quader decides, for another pass over 875 MB of Fedora's |
+| (c) Every file with an `open-checksum` | The most general | Refuses Fedora's `group_zck`, whose `open-checksum` is that of the compressed `group` file [V, 9 of 9 roots] |
+
+**A form stored while no snapshot held it**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Not held, a stated gap (chosen, H-5002)** | The rule holds for every root in its normal course; what is lost is a row, while the delivery rules and the vulnerability gate go by the package's path | The rule does not reach such a form |
+| (b) The parse reads every stored form of a changed snapshot too | Such a form is removed later | Up to 36 MB from the object store per change, and the first client after it is still served the stored form |
+| (c) The check is bound to the snapshot as the request began | Closes the delayed download | Changes the contract between the remote engine and every format |
+
+**Choice:** (a), (a) and (a). What a remote answers for a root that names both forms, the same under a name with its digest and without;
+`repomd.xml` is `200` in every row:
+
+| The text, and the `open-checksum` stated | `primary` | `primary_zck` |
+|---|---|---|
+| one text, stated for both, in one type or two | served | served |
+| one text, none or a wrong one for `primary_zck` | served | served |
+| one text, none Quader reads for `primary` | served | served |
+| two texts, each its own | served | `502` |
+| two texts, both that of `primary` | served | `502` |
+| two texts, both that of `primary_zck` | `502` | served |
+| none for either, or MD5 | served | `502`, nothing says that the two are one list |
+
+- **An honest root cannot fail it:** createrepo_c computes each `open-checksum` from that form's own content [I, read].
+- **A client that asks for the refused form leaves the repository out:** dnf5 5.4.6 and zypper 1.14.102 name the file and its `502`
+  [V-run, 2026-12-24].
+- **The parse is unchanged:** it reads through the remote, so the form it fetches is held.
+- **Cost:** one hash in the pass of Q-RPM-213, 0.08 s of one core per form for the 191 MB of Fedora 43's `primary` with SHA-256, 0.15 s with
+  SHA-512 [V, measured on an Apple M1 Ultra].
+
+Real repositories, read once on 2026-12-24 [V]: of 75 roots, 11 name zchunk forms, all Fedora's, and their 33 pairs state one value each.
+Both forms of ten of Fedora's roots (44, 45, their updates and Rawhide, x86_64 and aarch64; 71 to 199 MB of text) pass the check, and through a
+remote of 45 and its updates dnf5 read the metadata and installed a package [V-run].
+
+**Applied in the spec:** R-RPM-015, R-RPM-016.
 
 ## What this does not cover
 
@@ -3532,15 +3609,16 @@ Component: the examination of a remote's metadata (R-RPM-016). Subject: `primary
 prefer. **Closed on 2026-12-24** by package SRF-RPMZCK-1: they are read and examined as the other lists
 ([Q-RPM-214](#q-rpm-214--the-zchunk-form-of-a-list-is-read-by-a-reader-of-its-own)).
 
-### H-5002 · A package that only the zchunk form of `primary` names has no row
+### H-5002 · A form of `primary` stored while no snapshot held it is served as stored
 
-Component: the rows of a remote (R-RPM-016, [Q-RPM-214](#q-rpm-214--the-zchunk-form-of-a-list-is-read-by-a-reader-of-its-own)). Subject: a root
-whose `primary` and `primary_zck` differ. The parse reads `primary`, dnf5 and zypper the zchunk form, and nothing compares the two. A package
-the second alone names is stored without a digest to hold it to, and is missing from the remote's lists and the shadowing check; one both
-name with different checksums is `502`. A virtual repository merges `primary`, so its clients do not meet it. Live. What makes it real: an
-upstream that means harm, or forged metadata where nothing but TLS protects them (H-4001); Fedora's two forms are the same text. The client
-still checks a package's signature with `gpgcheck=1`. What would end it: the `open-checksum` of both forms held to be equal, and each to its
-content.
+Component: the check of the two forms of `primary` ([Q-RPM-216](#q-rpm-216--the-two-forms-of-primary-are-held-to-one-checksum-of-the-lists-text)). Subject:
+a root that names both. A form is held to the list when it is fetched, by the snapshot stored then; one the remote stored before is served as
+stored. That happens to a file asked for by its name before a `repomd.xml` names it, to a download that ends after the snapshot changed, and to a
+stored file a later `repomd.xml` names with another checksum of its text. The rows may then be another list than that form: a package it alone
+names is missing from the remote's lists and the shadowing check, and is stored without a digest to hold it to. The delivery rules and the
+vulnerability gate, which go by its path, still hold, and `gpgcheck=1` checks its signature. Live. What makes it real: an upstream that means
+harm, or forged metadata where nothing but TLS protects them (H-4001), together with a reader of the remote or a delayed download. What would
+end it: the parse reading the stored forms of a changed snapshot, and the check bound to the snapshot of the request's start.
 
 ### H-4015 · A virtual cannot extend a distribution's group
 

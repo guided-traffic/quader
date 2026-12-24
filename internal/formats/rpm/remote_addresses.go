@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"slices"
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -19,6 +18,7 @@ import (
 //	repomd.xml               ─▶ checkPair: no location with a base or an address, every one a file repodata/ holds
 //	repodata/<digest>-<type> ─▶ InspectFill: the scan, while the file streams to the client that leads the fetch
 //	repodata/<other>         ─▶ PrepareFill: the scan, before the document is stored
+//	primary, primary_zck     ─▶ in the same scan: the text of each is the one repomd.xml states for the list (Q-RPM-216)
 //
 // Every form of a file is examined, the zchunk form dnf5 and zypper prefer too (Q-RPM-214); one in a compression Quader does not read is
 // refused (Q-RPM-215).
@@ -41,7 +41,7 @@ func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, 
 	if !ok || !isMetadataFile(rp) {
 		return nil, nil //nolint:nilnil // InspectsFill declares no other path
 	}
-	entries, err := snapshotEntries(ctx, rc, rp)
+	md, err := snapshotRepoMD(ctx, rc, rp.root)
 	if err != nil {
 		return nil, err
 	}
@@ -50,14 +50,13 @@ func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, 
 		return nil, err
 	}
 	defer func() { _ = body.Close() }()
-	return nil, checkAddresses(ctx, p.Path, entries, body)
+	return nil, checkAddresses(ctx, p.Path, md.Named(rp.location()), body)
 }
 
-// checkAddresses refuses a metadata file that sends its clients to another server, 502 with what it names; entries are what the root's
-// snapshot says of the file.
-func checkAddresses(ctx context.Context, p string, entries []repodata.UpstreamData, body io.Reader) error {
-	listed := slices.ContainsFunc(entries, func(d repodata.UpstreamData) bool { return repodata.IsList(d.Type) })
-	err := repodata.CheckAddresses(untrusted.WithContext(ctx, body), p, listed, repodata.DefaultLimits().Bytes)
+// checkAddresses refuses a metadata file that sends its clients to another server, 502 with what it names, and a form of primary that is
+// not the list; named is what the root's snapshot says of the file.
+func checkAddresses(ctx context.Context, p string, named repodata.Named, body io.Reader) error {
+	err := repodata.CheckAddresses(untrusted.WithContext(ctx, body), p, named, repodata.DefaultLimits().Bytes)
 	switch {
 	case err == nil:
 		return nil

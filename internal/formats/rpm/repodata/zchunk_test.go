@@ -110,7 +110,7 @@ func TestR_RPM_016_AZchunkFileReadsToItsText(t *testing.T) {
 		broken := errors.New("the spool is gone")
 		for _, n := range []int{3, 40, 200, 1600} {
 			r := io.MultiReader(bytes.NewReader(file[:n]), iotest.ErrReader(broken))
-			if err := repodata.CheckAddresses(r, name, true, zckBound); !errors.Is(err, broken) {
+			if err := repodata.CheckAddresses(r, name, repodata.Named{List: true}, zckBound); !errors.Is(err, broken) {
 				t.Errorf("%s: a source lost at byte %d: %v; want its error", name, n, err)
 			}
 		}

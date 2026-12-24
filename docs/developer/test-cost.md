@@ -5137,3 +5137,16 @@ A pub local records a version in its canonical form (formats/pub.md Q-PUB-61). M
 | Unit, `internal/formats/pub/pubver` | rows in the tables of `TestR_PUB_003_*` | under 0.01 s | strings | none measurable |
 
 The run with `dart pub` was a measurement, run once; nothing of it is kept. With 25 formats nothing grows.
+
+## 195. What one checksum for both forms of an RPM list adds (SRF-RPMZCKSAME-1, 2026-12-24)
+
+An RPM remote holds `primary` and `primary_zck` of a root to one text (formats/rpm.md Q-RPM-216). Measured on the development machine
+(`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm/repodata` | `TestR_RPM_016_BothFormsOfPrimaryAreHeldToOneChecksum`, `TestR_RPM_016_AListIsHeldToTheTextItsRepoMDNames` | under 0.01 s, 0.03 s | ten documents of a few hundred bytes; the committed fixtures of 1 to 4 KB | none measurable |
+| Unit, `internal/formats/rpm` | `TestR_RPM_016_TheTwoFormsOfPrimaryAreOneText` | 0.03 s | the same fixtures | none measurable |
+
+The runs with dnf 4, dnf5 and zypper and the pass over Fedora's roots were measurements, run once; nothing of them is kept. With 25 formats
+nothing grows.

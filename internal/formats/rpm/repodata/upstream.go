@@ -1,8 +1,12 @@
 package repodata
 
 import (
+	"crypto/sha1" //nolint:gosec // an older upstream's checksums are SHA-1
+	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/hex"
 	"encoding/xml"
+	"hash"
 	"io"
 	"path"
 	"slices"
@@ -61,6 +65,62 @@ func (m *UpstreamRepoMD) Lists(k Kind) []UpstreamData {
 		}
 	}
 	return out
+}
+
+// At are the data elements that name the file at location.
+func (m *UpstreamRepoMD) At(location string) []UpstreamData {
+	var out []UpstreamData
+	for _, d := range m.Data {
+		if d.Location == location {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// Named is what a repomd.xml says of a file that CheckAddresses holds the file to. The zero value is a file it does not name.
+type Named struct {
+	// List says that the file is a list of packages (IsList).
+	List bool
+	// TextType and Text are the checksum of the file's decompressed text, empty where it is held to none.
+	TextType, Text string
+	// Unstated says that the file is the zchunk form beside a primary and that repomd.xml states a usable checksum of the text of neither.
+	Unstated bool
+}
+
+// Named says what the file at location is held to. Where primary has two forms, Quader reads its rows from one and a client may read its
+// packages from the other, so both are held to one checksum, the open-checksum of primary or else that of the zchunk form: two texts of
+// one checksum are one list (Q-RPM-216). No other file is held to the open-checksum it is given.
+func (m *UpstreamRepoMD) Named(location string) Named {
+	at := func(d UpstreamData) bool { return d.Location == location }
+	n := Named{List: slices.ContainsFunc(m.At(location), func(d UpstreamData) bool { return IsList(d.Type) })}
+	forms := m.Lists(Primary)
+	if len(forms) < 2 || !slices.ContainsFunc(forms, at) {
+		return n
+	}
+	for _, d := range forms {
+		if validChecksum(d.OpenChecksumType, d.OpenChecksum) {
+			n.TextType, n.Text = d.OpenChecksumType, d.OpenChecksum
+			return n
+		}
+	}
+	n.Unstated = !at(forms[0])
+	return n
+}
+
+// NewHash is the hash of a checksum type repomd.xml names, one of SHA-1 and SHA-2 (ReadRepoMD takes no other).
+func NewHash(typ string) hash.Hash {
+	switch typ {
+	case "sha", "sha1":
+		return sha1.New() //nolint:gosec // an upstream's own checksum, compared, never trusted alone
+	case "sha224":
+		return sha256.New224()
+	case "sha384":
+		return sha512.New384()
+	case "sha512":
+		return sha512.New()
+	}
+	return sha256.New()
 }
 
 // validChecksum reports whether sum is a hex checksum of the type typ, one of SHA-1 ("sha" or "sha1") and SHA-2: the checksums Quader

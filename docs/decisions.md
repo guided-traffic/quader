@@ -22621,10 +22621,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-108 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+109 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 108 questions</summary>
+<summary>Q-RPM: 109 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22736,6 +22736,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-213](spec/formats/rpm.md#q-rpm-213--a-metadata-file-is-examined-by-a-scan-for-the-one-element-while-it-is-fetched) | A metadata file is examined by a scan for the one element, while it is fetched | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-RPM-214](spec/formats/rpm.md#q-rpm-214--the-zchunk-form-of-a-list-is-read-by-a-reader-of-its-own) | The zchunk form of a list is read, by a reader of its own | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-RPM-215](spec/formats/rpm.md#q-rpm-215--a-metadata-file-in-a-compression-quader-does-not-read-is-refused) | A metadata file in a compression Quader does not read is refused | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-RPM-216](spec/formats/rpm.md#q-rpm-216--the-two-forms-of-primary-are-held-to-one-checksum-of-the-lists-text) | The two forms of `primary` are held to one checksum of the list's text | Decided by the development agent on 2026-12-24 | (a), (a) and (a). | — |
 
 </details>
 

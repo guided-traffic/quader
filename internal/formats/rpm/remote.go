@@ -2,15 +2,12 @@ package rpm
 
 import (
 	"context"
-	"crypto/sha1" //nolint:gosec // an older upstream's checksums are SHA-1
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
-	"hash"
 	"io"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -33,7 +30,8 @@ import (
 //	                                        stored one; a changed repomd.xml enqueues rpm-remote-parse
 //	GET <root>/repodata/<sha256>-<type>.<ext> ─▶ an artifact, held to the SHA-256 its name carries and to the checksum the snapshot names
 //	GET <root>/repodata/<other>               ─▶ a document of the period, held to the checksum the snapshot names (PrepareFill)
-//	                                             both refused when they send a client to another server (remote_addresses.go)
+//	                                             both refused when they send a client to another server, or are a form of
+//	                                             primary that is not the list (remote_addresses.go)
 //	GET <path>/<file>.rpm                     ─▶ an artifact, held to the checksum the parsed rows name (BeforeArtifact); one no row
 //	                                             names yet is checked by the parse that names it (internal/formatdata/rpm)
 //	GET any other file (.treeinfo, a key file, comps.xml) ─▶ a document of the period
@@ -122,13 +120,13 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 	if !ok || !isMetadataFile(rp) || hashedName(rp.file) {
 		return formats.Prepared{}, nil
 	}
-	entries, err := snapshotEntries(ctx, rc, rp)
+	md, err := snapshotRepoMD(ctx, rc, rp.root)
 	if err != nil {
 		return formats.Prepared{}, err
 	}
-	if len(entries) > 0 {
+	if entries := md.At(rp.location()); len(entries) > 0 {
 		want := checksumOf(entries[0])
-		h := want.hash()
+		h := repodata.NewHash(want.typ)
 		if _, err := io.Copy(h, io.NewSectionReader(body, 0, size)); err != nil {
 			return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "The fetched document cannot be read.", errs.WithCause(err))
 		}
@@ -136,7 +134,7 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 			return formats.Prepared{}, digestMismatch(p.Path)
 		}
 	}
-	return formats.Prepared{}, checkAddresses(ctx, p.Path, entries, io.NewSectionReader(body, 0, size))
+	return formats.Prepared{}, checkAddresses(ctx, p.Path, md.Named(rp.location()), io.NewSectionReader(body, 0, size))
 }
 
 // digestMismatch is the 502 of a metadata file that is not the one the root's snapshot names (R-RPM-016).
@@ -145,31 +143,30 @@ func digestMismatch(p string) error {
 		"The upstream's "+p+" is not the file its root's repomd.xml names; it is not stored.")
 }
 
-// snapshotEntries are the data elements of the stored snapshot of a metadata file's root that name the file, by the adapter's context:
-// none without a repository.
-func snapshotEntries(ctx context.Context, rc formats.RemoteContext, rp rpmPath) ([]repodata.UpstreamData, error) {
+// snapshotRepoMD is the repomd.xml of a root's stored snapshot by the adapter's context, one that names nothing without a repository.
+func snapshotRepoMD(ctx context.Context, rc formats.RemoteContext, root string) (*repodata.UpstreamRepoMD, error) {
 	if rc.Repo == nil {
-		return nil, nil
+		return &repodata.UpstreamRepoMD{}, nil
 	}
 	st, err := remotePortOf(rc.Data)
 	if err != nil {
 		return nil, err
 	}
-	return entriesOf(ctx, st, rc.Repo.NumericID(), rp)
+	return storedRepoMD(ctx, st, rc.Repo.NumericID(), root)
 }
 
-// entriesOf are the data elements of a root's stored snapshot that name the file, none when the root has no snapshot.
-func entriesOf(ctx context.Context, st RemoteStore, repoID int64, rp rpmPath) ([]repodata.UpstreamData, error) {
-	snap, found, err := st.RemoteRoot(ctx, nil, repoID, rp.root)
-	if err != nil || !found {
+// storedRepoMD is the repomd.xml of a root's stored snapshot, one that names nothing when the root has none.
+func storedRepoMD(ctx context.Context, st RemoteStore, repoID int64, root string) (*repodata.UpstreamRepoMD, error) {
+	snap, found, err := st.RemoteRoot(ctx, nil, repoID, root)
+	if err != nil {
 		return nil, err
 	}
-	md, err := readRepoMD(snap.RepoMD)
-	if err != nil {
-		return nil, nil //nolint:nilerr // a stored snapshot always read; one that does not names nothing
+	if found {
+		if md, err := readRepoMD(snap.RepoMD); err == nil {
+			return md, nil // a stored snapshot always read; one that does not names nothing
+		}
 	}
-	rel := DirRepodata + "/" + rp.file
-	return slices.DeleteFunc(md.Data, func(d repodata.UpstreamData) bool { return d.Location != rel }), nil
+	return &repodata.UpstreamRepoMD{}, nil
 }
 
 // readRepoMD reads an upstream's repomd.xml within the format's document bound. Every location is a file directly in the root's
@@ -230,11 +227,11 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 		} else {
 			d.SHA256 = sum
 		}
-		entries, err := entriesOf(ctx, st, repoID, rp)
+		md, err := storedRepoMD(ctx, st, repoID, rp.root)
 		if err != nil {
 			return formats.Digests{}, err
 		}
-		if len(entries) > 0 {
+		if entries := md.At(rp.location()); len(entries) > 0 {
 			checksumOf(entries[0]).into(&d)
 		}
 	case rp.kind == kindPackage:
@@ -254,21 +251,6 @@ type checksum struct{ typ, sum string }
 
 func checksumOf(d repodata.UpstreamData) checksum {
 	return checksum{typ: d.ChecksumType, sum: d.Checksum}
-}
-
-// hash is the hash of the checksum's type, one of SHA-1 and SHA-2 (repodata.ReadRepoMD takes no other).
-func (c checksum) hash() hash.Hash {
-	switch c.typ {
-	case "sha", "sha1":
-		return sha1.New() //nolint:gosec // an upstream's own checksum, compared, never trusted alone
-	case "sha224":
-		return sha256.New224()
-	case "sha384":
-		return sha512.New384()
-	case "sha512":
-		return sha512.New()
-	}
-	return sha256.New()
 }
 
 // into sets the digest of the checksum's type in d: SHA-256, SHA-512 or SHA-1, the digests the engine verifies; another SHA-2 is left.

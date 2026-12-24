@@ -5,7 +5,9 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -151,6 +153,93 @@ func TestR_RPM_016_AListThatIsNoXMLIsRefused(t *testing.T) {
 			refusedNaming(t, typ, err, "its content is no XML")
 		} else if err != nil {
 			t.Errorf("%s: %v", typ, err)
+		}
+	}
+}
+
+// TestR_RPM_016_TheTwoFormsOfPrimaryAreOneText: where a root names primary and primary_zck, each is held at its fill to the one checksum
+// repomd.xml states for the list's text; the form that is another text is refused with 502 and the reason, the other form and repomd.xml
+// are served. Without a usable checksum the zchunk form alone is refused; a root of one form states nothing Quader holds it to. Each under
+// a name with its digest, which streams, and without. Milliseconds; the fixtures, 1 to 2 KB each.
+func TestR_RPM_016_TheTwoFormsOfPrimaryAreOneText(t *testing.T) {
+	const (
+		md       = remoteRoot + "/repodata/" + RepoMD
+		pass     = ""
+		another  = "its text is not the list its repomd.xml names"
+		unstated = "no open-checksum"
+	)
+	list := createrepo(t, "primary.xml")
+	other := bytes.ReplaceAll(list, []byte("quader-hello"), []byte("quader-other"))
+	if bytes.Equal(list, other) {
+		t.Fatal("the fixture has no package quader-hello")
+	}
+	open256 := func(b []byte) string {
+		return fmt.Sprintf(`<open-checksum type="sha256">%x</open-checksum>`, sha256.Sum256(b))
+	}
+	open512 := func(b []byte) string {
+		return fmt.Sprintf(`<open-checksum type="sha512">%x</open-checksum>`, sha512.Sum512(b))
+	}
+	const md5 = `<open-checksum type="md5">d41d8cd98f00b204e9800998ecf8427e</open-checksum>`
+	type form struct {
+		typ, name string
+		body      []byte
+		open      string // its open-checksum element
+		want      string // what its refusal names
+	}
+	plain := func(text []byte, open, want string) form {
+		return form{typ: "primary", name: "primary.xml.gz", body: gzipped(t, text), open: open, want: want}
+	}
+	zck := func(open, want string) form {
+		return form{typ: "primary_zck", name: "primary.xml.zck", body: createrepo(t, "primary.xml.zck"), open: open, want: want}
+	}
+	ad := New().remote
+	for label, forms := range map[string][]form{
+		"one text":                                 {plain(list, open256(list), pass), zck(open256(list), pass)},
+		"two texts, each stated":                   {plain(other, open256(other), pass), zck(open256(list), another)},
+		"two texts, the plain one stated twice":    {plain(other, open256(other), pass), zck(open256(other), another)},
+		"two texts, the zchunk one stated twice":   {plain(other, open256(list), another), zck(open256(list), pass)},
+		"one text, stated by two types":            {plain(list, open256(list), pass), zck(open512(list), pass)},
+		"one text, stated by SHA-512 and SHA-256":  {plain(list, open512(list), pass), zck(open256(list), pass)},
+		"one text, not stated for the zchunk form": {plain(list, open256(list), pass), zck("", pass)},
+		"one text, misstated for the zchunk form":  {plain(list, open256(list), pass), zck(open256(other), pass)},
+		"one text, stated for the zchunk form":     {plain(list, "", pass), zck(open256(list), pass)},
+		"two texts, stated for the zchunk form":    {plain(other, md5, another), zck(open256(list), pass)},
+		"stated for neither":                       {plain(list, "", pass), zck("", unstated)},
+		"stated by MD5 alone":                      {plain(list, md5, pass), zck(md5, unstated)},
+		"the plain form alone, misstated":          {plain(list, open256(other), pass)},
+		"the zchunk form alone, misstated":         {zck(open256(other), pass)},
+	} {
+		for _, hashed := range []bool{true, false} {
+			doc := `<repomd xmlns="http://linux.duke.edu/metadata/repo">`
+			paths := make([]string, len(forms))
+			for i, f := range forms {
+				sum := fmt.Sprintf("%x", sha256.Sum256(f.body))
+				paths[i] = "repodata/" + f.name
+				if hashed {
+					paths[i] = "repodata/" + sum + "-" + f.name
+				}
+				doc += `<data type="` + f.typ + `"><checksum type="sha256">` + sum + `</checksum>` + f.open + `<location href="` + paths[i] + `"/></data>`
+			}
+			h, _ := remoteWorld(map[string][]byte{md: []byte(doc + `</repomd>`)}, nil)
+			if r := serve(t, h, md); r.Code != http.StatusOK {
+				t.Errorf("%s: repomd.xml = %d %s", label, r.Code, r.Body.String())
+				continue
+			}
+			rc := formats.RemoteContext{Repo: h.Repo(), Data: twinOf(h)}
+			for i, f := range forms {
+				p := formats.Path{Path: remoteRoot + "/" + paths[i]}
+				var err error
+				if hashed {
+					_, err = ad.(formats.FillInspector).InspectFill(context.Background(), rc, p, formattest.Spool(f.body))
+				} else {
+					_, err = ad.PrepareFill(context.Background(), rc, p, "", bytes.NewReader(f.body), int64(len(f.body)))
+				}
+				if at := fmt.Sprintf("%s, %s, its name with its digest %t", label, f.typ, hashed); f.want != pass {
+					refusedNaming(t, at, err, f.want)
+				} else if err != nil {
+					t.Errorf("%s: %v", at, err)
+				}
+			}
 		}
 	}
 }

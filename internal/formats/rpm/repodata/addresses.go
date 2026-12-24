@@ -3,6 +3,7 @@ package repodata
 import (
 	"bufio"
 	"bytes"
+	"encoding/hex"
 	"errors"
 	"io"
 	"path"
@@ -49,20 +50,33 @@ const (
 )
 
 // CheckAddresses scans a metadata file as an upstream serves it, compressed as its location's extension says and decompressed to at most
-// max bytes; a file that names another server is a *ForeignAddress. listed says that repomd.xml names it as a list of packages (IsList):
-// such a file must be XML. Any other passes when its content is none (modules.yaml, a product's certificate, a database). A file in a
-// compression a client reads and Quader does not is refused, whatever it is named as (Q-RPM-215).
-func CheckAddresses(r io.Reader, location string, listed bool, max int64) error {
+// max bytes; a file that names another server is a *ForeignAddress. named is what repomd.xml says of it: a list of packages must be XML,
+// and a form of primary beside the other is refused when its text is another one (Q-RPM-216), which the same pass finds. Any other file
+// passes when its content is no XML (modules.yaml, a product's certificate, a database). A file in a compression a client reads and Quader
+// does not is refused, whatever it is named as (Q-RPM-215).
+func CheckAddresses(r io.Reader, location string, named Named, max int64) error {
+	if named.Unstated {
+		return invalid(location, "its repomd.xml names primary beside it and no open-checksum of SHA-1 or SHA-2 for either, so nothing says that the two are one list")
+	}
 	src := &source{r: r}
 	br := bufio.NewReader(src)
 	plain := untrusted.Limit(br, max)
-	if listed || compressed(br, location) {
+	if named.List || compressed(br, location) {
 		var err error
 		if plain, err = Decompress(br, location, max); err != nil {
 			return src.or(err)
 		}
 	}
-	return src.or(scanAddresses(plain, location, listed))
+	if named.Text == "" {
+		return src.or(scanAddresses(plain, location, named.List))
+	}
+	// A list is XML, which the scan reads to its end, so the hash has the whole text.
+	h := NewHash(named.TextType)
+	err := scanAddresses(io.TeeReader(plain, h), location, named.List)
+	if err == nil && hex.EncodeToString(h.Sum(nil)) != named.Text {
+		err = invalid(location, "its text is not the list its repomd.xml names; the two forms of primary have to be one text")
+	}
+	return src.or(err)
 }
 
 // compressed reports whether a client decompresses a file that repomd.xml names: libsolv goes by the extension alone, and its gzip reader

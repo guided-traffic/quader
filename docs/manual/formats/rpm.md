@@ -64,11 +64,11 @@ What the stage **Signature** of **Test connection** says of a remote that is no 
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
-Where Quader ships the upstream's key for a well-known registry, the stage offers it and says so: "Quader ships this key for the
-well-known registry openSUSE." It is preferred to the key published beside the signature: Quader checked it; openSUSE's own file holds
-an expired copy.
+Where Quader ships the key of a well-known registry, the stage offers it, and says so, before the key published beside the signature:
+Quader checked it; openSUSE's own file holds an expired copy.
 
-A remote answers `502` for metadata that send dnf to another server for packages, as `createrepo_c --baseurl` writes them.
+A remote answers `502` for metadata that send dnf to another server, as `createrepo_c --baseurl` writes them, and for a package list
+whose zchunk form is another list than the plain one.
 
 A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched a folder's
 metadata: **Test the connection** runs the test that offers the key, **Enter the keys yourself** opens the field.

@@ -99,6 +99,70 @@ func readRows(t *testing.T, r io.Reader, lim repodata.Limits) ([]repodata.Packag
 	return rows, err
 }
 
+// TestR_RPM_016_BothFormsOfPrimaryAreHeldToOneChecksum: what repomd.xml says of a file. Both forms of primary are held to the
+// open-checksum of primary, or to that of the zchunk form where primary has none Quader reads; with none the zchunk form is unstated. One
+// form alone and every other file are held to nothing, whatever their open-checksum. Unit, microseconds, documents of a few hundred bytes.
+func TestR_RPM_016_BothFormsOfPrimaryAreHeldToOneChecksum(t *testing.T) {
+	a, b, c := strings.Repeat("a", 64), strings.Repeat("b", 64), strings.Repeat("c", 128)
+	data := func(typ, sumType, sum string) string {
+		return `<data type="` + typ + `"><checksum type="sha256">` + a + `</checksum><open-checksum type="` + sumType + `">` + sum +
+			`</open-checksum><location href="repodata/` + typ + `"/></data>`
+	}
+	held := func(typ, sum string) repodata.Named { return repodata.Named{List: true, TextType: typ, Text: sum} }
+	list, unstated := repodata.Named{List: true}, repodata.Named{List: true, Unstated: true}
+	for label, tc := range map[string]struct {
+		data string
+		want map[string]repodata.Named
+	}{
+		"both forms, of one value": {
+			data("primary", "sha256", a) + data("primary_zck", "sha256", a),
+			map[string]repodata.Named{"primary": held("sha256", a), "primary_zck": held("sha256", a), "other": {}},
+		},
+		"the zchunk form first, of another value": {
+			data("primary_zck", "sha256", b) + data("primary", "sha256", " "+strings.ToUpper(a)+"\n"),
+			map[string]repodata.Named{"primary": held("sha256", a), "primary_zck": held("sha256", a)},
+		},
+		"the zchunk form of another type": {
+			data("primary", "sha256", a) + data("primary_zck", "sha512", c),
+			map[string]repodata.Named{"primary": held("sha256", a), "primary_zck": held("sha256", a)},
+		},
+		"none at primary": {
+			data("primary", "", "") + data("primary_zck", "sha512", c),
+			map[string]repodata.Named{"primary": held("sha512", c), "primary_zck": held("sha512", c)},
+		},
+		"a SHA-256 of another length at primary": {
+			data("primary", "sha256", c) + data("primary_zck", "sha256", b),
+			map[string]repodata.Named{"primary": held("sha256", b), "primary_zck": held("sha256", b)},
+		},
+		"none at either": {
+			data("primary", "", "") + data("primary_zck", "", ""),
+			map[string]repodata.Named{"primary": list, "primary_zck": unstated},
+		},
+		"MD5 at both": {
+			data("primary", "md5", a[:32]) + data("primary_zck", "md5", a[:32]),
+			map[string]repodata.Named{"primary": list, "primary_zck": unstated},
+		},
+		"primary alone":         {data("primary", "sha256", a), map[string]repodata.Named{"primary": list}},
+		"the zchunk form alone": {data("primary_zck", "", ""), map[string]repodata.Named{"primary_zck": list}},
+		"other files": {
+			data("primary", "sha256", a) + data("filelists", "sha256", a) + data("filelists_zck", "sha256", b) +
+				data("group", "sha256", a) + data("group_zck", "sha256", b),
+			map[string]repodata.Named{"primary": list, "filelists": list, "filelists_zck": list, "group": {}, "group_zck": {}},
+		},
+	} {
+		md, err := repodata.ReadRepoMD([]byte(`<repomd xmlns="http://linux.duke.edu/metadata/repo">`+tc.data+`</repomd>`), docLimits())
+		if err != nil {
+			t.Errorf("%s: %v", label, err)
+			continue
+		}
+		for typ, want := range tc.want {
+			if got := md.Named("repodata/" + typ); got != want {
+				t.Errorf("%s, %s: %+v; want %+v", label, typ, got, want)
+			}
+		}
+	}
+}
+
 // createrepo_c's primary of the fixtures reads to the rows of R-RPM-016, each with its element's bytes as the file holds them.
 func TestR_RPM_016_ReadPrimaryRows(t *testing.T) {
 	golden := testdata(t, "createrepo", "primary.xml")
