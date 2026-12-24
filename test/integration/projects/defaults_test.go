@@ -37,7 +37,12 @@ func TestR_REPO_063_TheDefaultsOfANewRepository(t *testing.T) {
 			t.Fatalf("the Owner is not answered by both replicas: %d %s", got.Status, got.Body)
 		}
 	}
-	events := f.e.Number("SELECT count(*) FROM audit_event")
+	// The events of what was written. A refused request's authz.denied is none: a replica stores it up to a second after its answer
+	// (R-OPS-015), so the Owner's refusals above and the reader's below come at any moment.
+	written := func(f *fixture) int64 {
+		return f.e.Number("SELECT count(*) FROM audit_event WHERE action <> 'authz.denied'")
+	}
+	events := written(f)
 	repos := f.e.Number("SELECT count(*) FROM repositories")
 
 	t.Run("R-REPO-063 an Owner without settings:read reads the level, the preset and the periods of an OCI remote", func(t *testing.T) {
@@ -90,8 +95,8 @@ func TestR_REPO_063_TheDefaultsOfANewRepository(t *testing.T) {
 		if got := f.e.Number("SELECT count(*) FROM repositories"); got != repos {
 			t.Errorf("%d repositories, want %d", got, repos)
 		}
-		// The one create of the subtest above is the only event since the reads began.
-		if got := f.e.Number("SELECT count(*) FROM audit_event"); got != events+1 {
+		// The one create of the subtest above is the only event of a write since the reads began.
+		if got := written(f); got != events+1 {
 			t.Errorf("%d audit events, want %d", got, events+1)
 		}
 	})
