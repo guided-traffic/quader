@@ -136,7 +136,7 @@ func assertTheRefusal(t *testing.T, what string, w *httptest.ResponseRecorder, s
 }
 
 // TestR_BAS_139_ALinkIsServedAndKeptLikeAToken: a link through a Bastion is a credential in the path, handled as a token is. A
-// malformed link is refused without a request and counted; a well-formed one is forwarded with its path, kept under its SHA-256 and
+// malformed link is refused without a request; a well-formed one is forwarded with its path, kept under its SHA-256 and
 // served from the cache without a request; nothing the Bastion keeps names the link; another link and a caller of the repository's
 // own address never reach its entry; a token entry of the feed drops it and the main installation's refusal is then kept and counted;
 // a download from the cache is reported by the link's ID, without the link.
@@ -155,8 +155,8 @@ func TestR_BAS_139_ALinkIsServedAndKeptLikeAToken(t *testing.T) {
 		if h.main.count() != 0 {
 			t.Fatalf("a malformed link reached the main installation: %d requests", h.main.count())
 		}
-		if got := h.guard.failedCount() - before; got != 5 {
-			t.Fatalf("%d failed authentications counted, want 5", got)
+		if got := h.guard.failedCount() - before; got != 0 {
+			t.Fatalf("%d failed authentications counted for links that were never sent (R-BAS-036)", got)
 		}
 	})
 	t.Run("a link in Authorization is no credential", func(t *testing.T) {

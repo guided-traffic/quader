@@ -5439,3 +5439,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `mavenvirtual`, `postgres`, `backup` | one name more in an existing case | under 0.1 s each | names of 257 to 1,026 bytes | none measurable |
 
 With 25 formats only the table over the name rules grows, by some microseconds a format.
+
+## 218. What the rules for a refused credential add (SRF-BASTIONREPEAT-1, 2026-12-24)
+
+When a refused credential is a failed authentication at a Bastion, and what the Bastion keeps of it (bastion.md Q-BAS-603). Measured on
+the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | the three tests of `malformed_test.go`: 18 kinds of credential 25 times each with the double and with the real guard, 25 different ones, 20 guesses with and without them | 0.16 s together | bodies below 100 bytes | none measurable |
+
+The runs with real clients were a measurement, run once; nothing of them is kept. With 25 formats nothing grows.

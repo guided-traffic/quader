@@ -119,7 +119,7 @@ func TestR_BAS_057_ABoundRegistrysV2IsItsRepository(t *testing.T) {
 			t.Fatalf("%q: %d %s", v, w.Code, w.Body)
 		}
 	}
-	if h.main.count() != before || h.guard.failedCount() != failed+3 {
+	if h.main.count() != before || h.guard.failedCount() != failed {
 		t.Fatalf("%d requests, %d failures for three malformed values", h.main.count()-before, h.guard.failedCount()-failed)
 	}
 	// On every other path the form is no credential, as at the main installation.
@@ -171,9 +171,8 @@ func grantQuery(exp time.Time) string {
 // its bytes are kept under the path without the grant, so the next grant's read of the path, a range included, is served from them
 // after the conditional request in which the main installation verifies that grant; no answer is kept for a grant or for the
 // anonymous caller, and a read of the path without a grant never reaches the grant's bytes; the Location that names a reader's grant
-// reaches that reader only. A grant of another form is refused
-// without a request and counted as a failed authentication, an expired one is refused without either. Over the double of the main
-// installation; payloads are bytes.
+// reaches that reader only. A grant of another form and an expired one are refused without a request and without a failed
+// authentication. Over the double of the main installation; payloads are bytes.
 func TestR_BAS_019_ADownloadGrantIsACredentialOfItsOwn(t *testing.T) {
 	h := newHarness(t, options{})
 	const blob = "gguf-bytes"
@@ -236,13 +235,13 @@ func TestR_BAS_019_ADownloadGrantIsACredentialOfItsOwn(t *testing.T) {
 	if w := h.get(malformed); w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "download grant") {
 		t.Fatalf("a grant of another form: %d %s", w.Code, w.Body)
 	}
-	if h.main.count() != before || h.guard.failedCount() != failed+1 {
+	if h.main.count() != before || h.guard.failedCount() != failed {
 		t.Fatalf("a grant of another form: %d requests, %d failures", h.main.count()-before, h.guard.failedCount()-failed)
 	}
 	if w := h.get(path + "?" + grantQuery(epoch.Add(-time.Second))); w.Code != http.StatusUnauthorized {
 		t.Fatalf("an expired grant: %d %s", w.Code, w.Body)
 	}
-	if h.main.count() != before || h.guard.failedCount() != failed+1 {
+	if h.main.count() != before || h.guard.failedCount() != failed {
 		t.Fatalf("an expired grant: %d requests, %d failures", h.main.count()-before, h.guard.failedCount()-failed)
 	}
 }

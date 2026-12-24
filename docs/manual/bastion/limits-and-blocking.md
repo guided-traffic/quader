@@ -91,7 +91,8 @@ wait is over.
 
 A token the installation rejected is refused by the Bastion itself for five minutes by default (`bastion.answers.period`), at
 `docker login` too. If you enable its owner again, it works there after that time at the latest. In that time it counts as one failed
-sign-in, also when a build sends it in many requests at once, so colleagues behind the same address keep signing in.
+sign-in, however many requests a build sends, so colleagues behind the same address keep signing in. A missing or mistyped token, or
+an account password, does not count.
 With `auth.clients.basic.enabled` off, a token sent as a password counts as a failed sign-in at a Bastion too. The same token sent as
 `Bearer` keeps working.
 

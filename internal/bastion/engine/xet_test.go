@@ -112,14 +112,14 @@ func TestR_BAS_019_AXetTokenIsTheCredentialOfAXetRead(t *testing.T) {
 			t.Errorf("%s: %d %s", name, w.Code, w.Body)
 		}
 	}
-	if h.main.count() != before || h.guard.failedCount() != failed+4 {
+	if h.main.count() != before || h.guard.failedCount() != failed {
 		t.Fatalf("refused tokens: %d requests, %d failed authentications", h.main.count()-before, h.guard.failedCount()-failed)
 	}
 	expired := xetTokenOf(t, epoch.Add(-time.Hour))
 	if w := h.get(recon, "Authorization", bearer(expired)); w.Code != http.StatusUnauthorized {
 		t.Fatalf("an expired Xet token: %d %s", w.Code, w.Body)
 	}
-	if h.main.count() != before || h.guard.failedCount() != failed+4 {
+	if h.main.count() != before || h.guard.failedCount() != failed {
 		t.Fatalf("an expired Xet token: %d requests, %d failed authentications", h.main.count()-before, h.guard.failedCount()-failed)
 	}
 }

@@ -194,13 +194,13 @@ func TestR_BAS_051_TheRegistryRootIsAPathFamilyOfTheBastion(t *testing.T) {
 			t.Fatalf("the forward: %+v", reqs)
 		}
 	})
-	t.Run("a malformed token in the form is refused without a request and counted", func(t *testing.T) {
+	t.Run("a malformed token in the form is refused without a request", func(t *testing.T) {
 		before, failed := s.main.count(), s.guard.failedCount()
 		w := s.do(http.MethodPost, "/v2/_token", strings.NewReader("grant_type=password&username=a&password=qdr_pat_nope"), "Content-Type", "application/x-www-form-urlencoded")
 		if w.Code != http.StatusUnauthorized || registryDetail(t, w) != "invalid_token" {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
-		if s.main.count() != before || s.guard.failedCount() != failed+1 {
+		if s.main.count() != before || s.guard.failedCount() != failed {
 			t.Fatalf("requests %d, failures %d", s.main.count()-before, s.guard.failedCount()-failed)
 		}
 	})
@@ -317,7 +317,7 @@ func issueRegistryToken(t *testing.T, signer *registrytoken.Signer, tokenID stri
 }
 
 // TestR_BAS_052_RegistryTokensAtTheBastion: below /v2/ a registry token is a credential checked by its form, forwarded
-// unchanged, its shape capped at partial; elsewhere its prefix is unknown. A malformed one is refused and counted, an
+// unchanged, its shape capped at partial; elsewhere its prefix is unknown. A malformed one is refused without a request, an
 // anonymous one is the anonymous caller, and so is a forged one, expired and with a grant (H-2350), one past the expiry its claims
 // name is refused without a request and without a count, also by a replica that never saw it (Q-BAS-252), and insufficient_scope is no
 // statement about the credential.
@@ -360,11 +360,11 @@ func TestR_BAS_052_RegistryTokensAtTheBastion(t *testing.T) {
 	t.Run("on another family its prefix is unknown", func(t *testing.T) {
 		before, failed := s.main.count(), s.guard.failedCount()
 		w := s.get("/api/npm/web/npm-all/lodash", "Authorization", bearer(user))
-		if w.Code != http.StatusUnauthorized || s.main.count() != before || s.guard.failedCount() != failed+1 {
+		if w.Code != http.StatusUnauthorized || s.main.count() != before || s.guard.failedCount() != failed {
 			t.Fatalf("%d, %d requests, %d failures", w.Code, s.main.count()-before, s.guard.failedCount()-failed)
 		}
 	})
-	t.Run("a malformed token is refused with the registry's challenge and counted", func(t *testing.T) {
+	t.Run("a malformed token is refused with the registry's challenge", func(t *testing.T) {
 		for _, tok := range []string{iface.RegistryTokenPrefix + "!!", iface.RegistryTokenPrefix + strings.Repeat("a", 5<<10) + ".b"} {
 			before, failed := s.main.count(), s.guard.failedCount()
 			w := s.get(manifest, "Authorization", bearer(tok))
@@ -372,7 +372,7 @@ func TestR_BAS_052_RegistryTokensAtTheBastion(t *testing.T) {
 				w.Header().Get("Www-Authenticate") != `Bearer realm="https://packages.example.com/v2/_token",service="packages.example.com",scope="repository:web/docker/app:pull",error="invalid_token"` {
 				t.Fatalf("%d %v %s", w.Code, w.Header(), w.Body)
 			}
-			if s.main.count() != before || s.guard.failedCount() != failed+1 {
+			if s.main.count() != before || s.guard.failedCount() != failed {
 				t.Fatalf("%d requests, %d failures", s.main.count()-before, s.guard.failedCount()-failed)
 			}
 		}

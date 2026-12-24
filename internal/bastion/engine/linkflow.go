@@ -45,8 +45,8 @@ func linkParts(p string) (secret, name string, ok bool) {
 }
 
 // parseLink reads the credential of the link route from its escaped path (R-BAS-139): a link of the type lnk whose syntax and
-// checksum hold, before any request. ok is false for every other path below /files/-/, which the Bastion refuses itself and counts
-// as a failed authentication, as the main installation counts it (R-BAS-036, R-AUTH-038).
+// checksum hold, before any request. ok is false for every other path below /files/-/, which the Bastion refuses itself; that is no
+// failed authentication (R-BAS-036).
 func parseLink(p string) (credential, bool) {
 	secret, _, ok := linkParts(p)
 	if !ok {

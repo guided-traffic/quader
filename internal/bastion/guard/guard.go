@@ -60,9 +60,8 @@ type Guard interface {
 	// consults it only for a credential it holds no usable answer for, before it sends anything to the main
 	// installation. A refusal counts toward the block threshold.
 	AuthTimeout(ctx context.Context, addr string) Verdict
-	// FailedAuth records a failed authentication: a credential the Bastion refuses itself or one the main
-	// installation called invalid (R-BAS-036). More than flood.failedAuth.maxFailures within the window start the
-	// timeout.
+	// FailedAuth records a failed authentication: a credential the main installation rejected, never one the Bastion
+	// refuses by its form (R-BAS-036). More than flood.failedAuth.maxFailures within the window start the timeout.
 	FailedAuth(ctx context.Context, addr string)
 }
 

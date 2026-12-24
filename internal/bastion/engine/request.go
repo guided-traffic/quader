@@ -521,11 +521,11 @@ func (q *rq) limitClass() guard.Credentialed { return guard.Credentialed(q.hasAu
 // stepCredentials is step 4, second half (R-BAS-019, R-BAS-036): the credential of a read, refused before any
 // request when it is malformed, a Bastion token or of an unknown type; anonymous only while the main
 // installation admits anonymous requests; the failed-authentication timeout for a credential the Bastion has
-// no usable answer for.
+// no usable answer for. A credential refused by its form is no failed authentication: it is never sent, so it tries nothing at the
+// main installation, and counting it would refuse the others behind its address (Q-BAS-603). The anonymous request limit bounds it.
 func (e *engine) stepCredentials(q *rq) bool {
 	c, ok := q.cred, q.credOK
 	if !ok {
-		e.d.Guard.FailedAuth(q.ctx(), q.addr)
 		if c.grant {
 			e.refuse(q, e.errInvalidGrant(q), metrics.RefusedInvalid)
 			return false

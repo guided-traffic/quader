@@ -310,8 +310,8 @@ func TestR_BAS_019_AMalformedTokenAnswers401WithoutARequest(t *testing.T) {
 	if s.main.count() != 0 {
 		t.Fatalf("the main installation saw %d requests", s.main.count())
 	}
-	if n := s.guard.failedCount(); n != 7 {
-		t.Fatalf("%d failed authentications counted, want 7", n)
+	if n := s.guard.failedCount(); n != 0 {
+		t.Fatalf("%d failed authentications counted for credentials that were never sent (R-BAS-036)", n)
 	}
 	if counterValue(t, s.harness, "refused", metrics.RefusedInvalid) != 7 {
 		t.Fatal("the refusals are not counted")

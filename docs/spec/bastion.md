@@ -1375,11 +1375,11 @@ without sessions:
   a password in Basic or in the token form ([Q-BAS-601](#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer)),
   of `Token <token>` and of `Bare <token>`, so what the main installation says of one presentation is never the answer of another. The Bastion keeps no token in memory beyond the request, on disk or in Valkey.
 - **Before any request to the main installation:** a token that fails R-AUTH-022's syntax and checksum answers `401
-  invalid_token` with the challenge of R-AUTH-002 for the path family and counts as a failed authentication (R-BAS-036). The
+  invalid_token` with the challenge of R-AUTH-002 for the path family and is no failed authentication ([Q-BAS-603](#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication)). The
   types `pat`, `sat` and `cit` are accepted; below `/v2/` also the registry token `rgt` by its own syntax, which has no checksum
   (R-BAS-052), and on a Xet read of a Hugging Face repository the Xet token, a registry token whose claim `x` is true, whose answers are
   never kept (*amended on 2026-12-14 by FC-45,* [Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps); unit `TestR_BAS_019_AXetTokenIsTheCredentialOfAXetRead`); `bst` and an
-  unknown prefix answer the same `401` and count. On `/v2/_token` the credential is the one the token
+  unknown prefix answer the same `401`. On `/v2/_token` the credential is the one the token
   service reads: the Basic password of a `GET`, the form's `password` of a `POST` (R-BAS-051). Such a credential takes the anonymous
   request limit of R-BAS-035, not the authenticated one ([Q-BAS-529](#q-bas-529--a-credential-the-bastion-refuses-itself-counts-in-the-anonymous-request-class)).
 - **Anonymous.** A request without a credential is anonymous exactly when the main installation serves anonymous reads
@@ -2540,8 +2540,10 @@ Priority: **MVP** · Covers: quader-only
 (2026-11-26).*
 
 - More than `maxFailures` failed authentications from one address within `windowSeconds` put the address into a timeout of
-  `timeoutSeconds` (`limits.flood.failedAuth`). A failure is a credential the Bastion refuses itself (R-BAS-019)
-  or one the main installation rejected on any read, one with a body included (a `401` marked `invalid`). An answer of the main
+  `timeoutSeconds` (`limits.flood.failedAuth`). A failure is a credential the main installation rejected on any read, one with a body
+  included (a `401` marked `invalid`, on the link route the `404`), and nothing else. A credential the Bastion refuses by its form
+  (R-BAS-019) is none, however often it is sent and however many differ ([Q-BAS-603](#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication)): it is never sent on, so it tries nothing at the main
+  installation. An answer of the main
   installation before it checked the credential, its throttle's `429` or an outage's `503`, is no failure and is not kept as the
   credential's answer, whatever subject its marking states ([Q-BAS-598](#q-bas-598--a-read-with-a-body-takes-the-steps-of-a-get)).
 - A credential whose kept answer is `invalid` is refused by the Bastion on every route that reads one, the registry's version check, token
@@ -2549,15 +2551,15 @@ Priority: **MVP** · Covers: quader-only
   ([Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too)).
 - One rejected credential is one failure per answer period, however many requests with it were under way when the first answer came
   ([Q-BAS-600](#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period)): the rejection that finds no usable `invalid` answer kept for it counts, by a read, a link or a check; the replicas
-  count one together with Valkey, and one each without. Counted every time are a credential the Bastion refuses itself and one whose
-  answers are never kept (a signed token request, a download grant, a Xet token).
+  count one together with Valkey, and one each without. Counted every time is a rejected credential whose answers are never kept (a
+  signed token request, a download grant, a Xet token).
 - During the timeout, a request with a credential for which the Bastion has no usable answer answers `429 auth_timeout` with
   `Retry-After` and is not sent to the main installation; a credential with a usable answer keeps working, so colleagues behind
   one address are not cut off ([Q-BAS-36](#q-bas-36--a-failed-authentication-timeout-refuses-unverified-credentials-only));
   anonymous requests stay anonymous requests.
 - A credential the Bastion refuses itself (R-BAS-019) is answered `401 invalid_token` during the timeout as at any other time, not
-  `429 auth_timeout`, and still counts as a failure: it costs the main installation nothing, and it counts in the anonymous request
-  class of R-BAS-035 (Q-BAS-529), whose limit and the block of R-BAS-037 bound how many an address sends
+  `429 auth_timeout`: it costs the main installation nothing, and it counts in the anonymous request class of R-BAS-035 (Q-BAS-529) and
+  in `quader_bastion_refused_total{reason="invalid_token"}`; that class's limit and the block of R-BAS-037 bound how many an address sends
   ([Q-BAS-530](#q-bas-530--a-malformed-credential-during-the-failed-authentication-timeout-stays-401)).
 - The counter is a count-only limiter of R-ARCH-034 (`bastion.failed_auth`). Its window is 1 s to 12 h, the range of the
   limiters of R-ARCH-034
@@ -2579,8 +2581,13 @@ Acceptance criteria:
 - 21 random well-formed tokens from one address: the 21st and every later unknown token within 15 minutes answer `429
   auth_timeout` without a request to the main installation; `$FULL`, used from that address before, keeps working.
 - Unit (`TestR_BAS_035_R_BAS_036_AMalformedCredentialCountsInTheAnonymousRequestClass`, microseconds per request, at the small figures
-  of R-BAS-035's criteria): 20 malformed credentials start the timeout; the 21st to the 40th are still `401 invalid_token`, while a
-  well-formed unknown token of the same address is `429 auth_timeout` without a request.
+  of R-BAS-035's criteria): 20 unknown well-formed tokens start the timeout; in it a malformed credential is still `401 invalid_token`,
+  while a well-formed unknown token of the same address is `429 auth_timeout` without a request.
+- Unit ([malformed_test.go](../../internal/bastion/engine/malformed_test.go)): each kind of credential the Bastion refuses by its form, 25
+  times, is the same refusal, no request and no failure, and a colleague's unseen token is then served
+  (`TestR_BAS_036_ACredentialRefusedByItsFormIsNoFailedAuthentication`); so are 25 different ones
+  (`TestR_BAS_036_DifferentMalformedCredentialsLeaveTheirAddressServed`); 20 unknown well-formed tokens start the timeout with and without
+  such credentials between them (`TestR_BAS_036_GuessesStartTheTimeoutWithAndWithoutJunkBetweenThem`).
 - Unit (`TestR_BAS_036_ACredentialAReadWithABodyShowsInvalidIsAFailedAuthentication`, 0.03 s): npm's audit, the token form and a `GET`
   count a rejected credential once and refuse its next use without a request; `insufficient_scope`, a `429` and a `503` count nothing.
 - Unit, the core routes `/v2/`, `/v2/_token` and `/v2/_catalog`: a rejected credential costs one request and one failure, its repeats by `GET`
@@ -3777,13 +3784,13 @@ repository ([Q-BAS-165](#q-bas-165--the-registry-root-is-a-path-family-of-the-ba
   version 8 the format table names it (`readWithBody` of the entry with `registryRoot`, R-BAS-095) and the Bastion forwards it at once;
   up to version 7 its probe was answered `204` with `Quader-Bastion-Route: read-with-body` (R-BAS-014). The request carries the form (at most 16 KiB,
   within `bastion.main.max_forwarded_body`). A `POST` whose form holds a `password` takes an authenticated slot and the authenticated
-  limits; a malformed token in it is refused `401` without a forward and counted (R-BAS-036). The anonymous `GET` of a token
+  limits; a malformed token in it is refused `401` without a forward (R-BAS-019). The anonymous `GET` of a token
   follows R-BAS-019: refused `401` by the Bastion itself while `anonymousReads` is false. The Bastion's own challenge below `/v2/` names the
   scope of the path's name, `scope="repository:<name>:pull"` for a path with a read route (`/manifests/`, `/blobs/`, `/referrers/`,
   `/tags/list`), and none on a core route ([Q-BAS-564](#q-bas-564--the-bastions-own-registry-challenge-names-the-scope-of-the-paths-name)). The signed token request of
   [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-050 (Ollama's `GET /v2/_token` with an `Authorization` value
   without a scheme) is a credential of the token service: the Bastion checks its form (`iface.SignedTokenRequestWellFormed`), refuses
-  another form `401 invalid_token` without a request and counts it (R-BAS-036), and forwards the value and the query unchanged; no answer
+  another form `401 invalid_token` without a request (R-BAS-019), and forwards the value and the query unchanged; no answer
   is kept for it, each one is new ([Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)).
 - **The catalog** with a credential is forwarded per request and `pass` (R-OCI-017 decides its names per caller); the anonymous catalog is
   answered by the Bastion from its public catalogue, without a request (R-BAS-094, [Q-BAS-565](#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off)).
@@ -3903,7 +3910,7 @@ Priority: **MVP** · Covers: DIST-025
 Acceptance criteria:
 
 - Unit (`internal/bastion/engine`): a well-formed registry token is forwarded below `/v2/` and refused `401` without a request on
-  `/api/npm/…`; `qdr_rgt_` followed by `!!` or 5 KiB answers `401` without a request and counts once; an anonymous registry token (claims
+  `/api/npm/…`; `qdr_rgt_` followed by `!!` or 5 KiB answers `401` without a request and counts nothing; an anonymous registry token (claims
   built by the test with `registrytoken`'s encoder and a key the Bastion does not have) is forwarded without `Authorization` and its
   answers are `anonymous`'s; a token past the expiry its claims name answers `401` and counts nothing, on the replica that saw it and on one
   that never did; an `insufficient_scope` `401` counts nothing and keeps no `invalid` answer (`TestR_BAS_052_RegistryTokensAtTheBastion`).
@@ -4193,8 +4200,8 @@ Priority: **MVP** · Covers: quader-only
   `TestR_BAS_057_ABoundHostThroughABastion` and fixed with the Bastion's side).
 - **A download grant** ([endpoints.md](endpoints.md) R-EP-021, R-EP-023) in the query of a request without `Authorization` is a credential
   of its own on every family, as at the main installation, and never the anonymous caller ([Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)). The Bastion reads its
-  form and its expiry (`iface.DownloadGrantExpiry`), refuses another form `401 invalid_grant` without a request and counts it, refuses an
-  expired one without either, and forwards the query unchanged; the main installation verifies the MAC over the host of the response base
+  form and its expiry (`iface.DownloadGrantExpiry`), refuses another form and an expired one `401 invalid_grant` without a request or a
+  count, and forwards the query unchanged; the main installation verifies the MAC over the host of the response base
   URL, the Bastion's (R-BAS-017). No answer is kept for a grant. Its read is kept under the path without the grant's parameters, marked as
   a grant's, so the bytes one grant's read filled serve the next grant's read of the path, a range included, after the conditional request
   in which the main installation verifies that grant; a read without a grant never reaches them. A `Location` that names one reader's
@@ -4283,8 +4290,8 @@ Acceptance criteria:
 - Unit (`internal/bastion/engine`, *built by RS-21*): on a host bound to a Terraform repository `/.well-known/terraform.json` is forwarded
   once and kept, an escaped spelling and a host bound to another format answer `404` without a request
   (`TestR_BAS_057_ADeclaredBoundPathIsServedAsTheBoundRepository`); on a host bound to an Ollama repository a manifest is that repository's,
-  the signed token request is forwarded unchanged and nothing of it kept, three values of another form are refused without a request and
-  counted, and the challenge names the path's scope (`TestR_BAS_057_ABoundRegistrysV2IsItsRepository`); a grant's read is forwarded with
+  the signed token request is forwarded unchanged and nothing of it kept, three values of another form are refused without a request or a
+  count, and the challenge names the path's scope (`TestR_BAS_057_ABoundRegistrysV2IsItsRepository`); a grant's read is forwarded with
   anonymous reads off, a second grant's range is served from the kept bytes after a conditional request, nothing is kept for the anonymous
   caller, a reader's `Location` is not replayed to the next, and a grant of another form or past its expiry is refused without a request
   (`TestR_BAS_019_ADownloadGrantIsACredentialOfItsOwn`). Unit (`internal/bastion/iface`, `internal/bastionmain`): the form of a signed
@@ -9029,7 +9036,7 @@ sequenceDiagram
   participant B as Bastion
   participant M as Main installation
   H->>B: GET /files/-/qdr_lnk_…/x.msi
-  B->>B: form and checksum ──bad──▶ the route's 404, failed authentication counted
+  B->>B: form and checksum ──bad──▶ the route's 404
   B->>B: kept answer of SHA-256(link)? invalid ──▶ the route's 404
   B->>M: forward (the path as received, nothing else)
   M-->>B: 200, marking: artifact, repository, subject link=<ID>, counted
@@ -9042,7 +9049,7 @@ sequenceDiagram
 | What | Rule |
 |---|---|
 | The path family | `/files/-/<link>/<name>` ([iface.LinkPrefix](../../internal/bastion/iface/routes.go)): every path below `/files/-/` is the link route, a malformed one too. The link is the request's one credential: `Authorization` is not read, and a link in `Authorization` on any other family is refused like `bst` (R-BAS-019) |
-| Before any request | The link's form and checksum (R-AUTH-022) and exactly one non-empty name after it; a link that fails is the route's refusal and counts as a failed authentication (R-BAS-036), as at the main installation |
+| Before any request | The link's form and checksum (R-AUTH-022) and exactly one non-empty name after it; a link that fails is the route's refusal and no failed authentication ([Q-BAS-603](#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication)) |
 | The credential key | The SHA-256 of the link, as for a token: the credential answer, the URL answer and the cache key (`/files/-/<SHA-256>/<name>?<query>`) hold it, never the link, so neither the cache store nor Valkey holds a link |
 | The answers | The marking's subject `link=<link ID>` ([iface.SubjectLink](../../internal/bastion/iface/marking.go)) is kept as the credential answer, the marking's repository names the URL answer, the entry and the download events. No shape answer is kept or asked: the check never decides a link |
 | Revocation | A revoke and the delete of the file are `file.link.revoked`, which the feed maps to a `token` entry of the links' IDs (R-BAS-015): the answers are dropped and the next request is forwarded within one feed poll. The main installation's refusal (its `404` marked `invalid`) is kept as the invalid answer for the answer period and counted once |
@@ -9063,7 +9070,7 @@ credential and the flow in [linkflow.go](../../internal/bastion/engine/linkflow.
 Acceptance criteria:
 
 - Unit ([link_test.go](../../internal/bastion/engine/link_test.go), the doubles, milliseconds, bytes):
-  `TestR_BAS_139_ALinkIsServedAndKeptLikeAToken` (five malformed paths refused without a request and counted; a link in `Authorization`
+  `TestR_BAS_139_ALinkIsServedAndKeptLikeAToken` (five malformed paths refused without a request or a count; a link in `Authorization`
   refused; the first read forwarded with its path and no `Authorization`, the second a hit, its event by `linkId`; neither the cache store
   nor the answers name the link; another link and the repository's own address are forwarded; the anonymous caller's shape `none` and
   `anonymousReads: false` refuse no link; a `token` entry drops it, the main installation's refusal is passed and then kept; `PUT` is
@@ -17844,8 +17851,9 @@ Q-BAS-525 (`readPath`, `readTokenForm`).
 
 **Choice:** (a). The form's password of `POST /v2/_token` takes the class of its syntax the same way (`readTokenForm` sets `credOK` from
 `parseToken`), and a request that carries both reads the form's. The refusal's `RateLimit-Policy` names the class that refused
-(`policyOf` reads `limitClass`). A malformed credential is still `401 invalid_token` and still a failed authentication of R-BAS-036;
+(`policyOf` reads `limitClass`). A malformed credential is still `401 invalid_token`;
 what it is answered during the timeout is [Q-BAS-530](#q-bas-530--a-malformed-credential-during-the-failed-authentication-timeout-stays-401).
+It was a failed authentication too until 2026-12-24 ([Q-BAS-603](#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication)).
 **Applied in the spec:** R-BAS-019, R-BAS-035; code: `limitClass`, `readPath` and `policyOf` of
 [request.go](../../internal/bastion/engine/request.go); test: `TestR_BAS_035_R_BAS_036_AMalformedCredentialCountsInTheAnonymousRequestClass`.
 
@@ -17871,6 +17879,9 @@ sends junk credentials at r a second above the anonymous 50 collects (r − 50) 
 **Choice:** (b). No code changes: `stepCredentials` refuses a malformed credential before it asks the timeout, and `FailedAuth` still
 counts it, so 20 malformed credentials put the address's well-formed unknown tokens into the timeout as before. **Applied in the spec:**
 R-BAS-036; test: `TestR_BAS_035_R_BAS_036_AMalformedCredentialCountsInTheAnonymousRequestClass`.
+
+*Revised on 2026-12-24 in one point ([Q-BAS-603](#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication)):* the count is gone, option (c)
+for the count alone; the answer during the timeout stays (b).
 
 ### Q-BAS-531 · An anonymous caller through a Bastion reads what a remote holds and never fills it
 
@@ -19140,7 +19151,7 @@ The Bastion refused every value without a scheme as unreadable.
 
 **Choice:** (a). The answers of a bare token are not shared with the same token's under `Bearer` or `Token`, so a main installation's
 answer to one form is never another form's. A bare token on any other path, below `/files/` and below `/v2/` is `401 invalid_token`
-without a request and counts as a failed authentication (R-BAS-036). **Applied in the spec:** R-BAS-019. Test:
+without a request and no failed authentication ([Q-BAS-603](#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication)). **Applied in the spec:** R-BAS-019. Test:
 `TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt` ([baretoken_test.go](../../internal/bastion/engine/baretoken_test.go),
 unit). A password is keyed apart too since 2026-12-24 ([Q-BAS-601](#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer)).
 
@@ -19465,6 +19476,47 @@ hash from it, so the two cannot differ. The migration fills the column and keeps
 and no Bastion's cursor answers `reset`. With the hash as the key, a larger bound is one constant later. A file whose description fits
 while its set-up or its signatures do not, whose paths are a few bytes longer, failed its unit by the table's check in the same way; the
 builder now leaves out each such document alone. **Applied in the spec:** R-BAS-103, R-BAS-104, R-BAS-108.
+
+### Q-BAS-603 · A credential refused by its form is no failed authentication
+
+Status: **Decided by the development agent** on 2026-12-24 (SRF-BASTIONREPEAT-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-019, R-BAS-036; it revises [Q-BAS-530](#q-bas-530--a-malformed-credential-during-the-failed-authentication-timeout-stays-401)
+in one point. A credential the Bastion refuses by its form (a placeholder, an empty or mistyped token, an account's password, a malformed
+link) counted as a failed authentication at every request. A build whose token variable is not set put its address into the timeout, and a
+colleague behind it whose token the Bastion had not seen got `429` for 15 minutes. Different values did the same as one repeated. No
+misconfiguration was needed: a package client's own command sends a placeholder while it holds no token.
+
+| Option | For | Against |
+|---|---|---|
+| (a) It is none: refused as before, counted in the anonymous request class and in the refused counter, never toward the timeout (chosen) | One value 25 times and 25 different ones leave a colleague's unseen token served; guessing is held as before: 20 unknown well-formed tokens start the timeout; a junk flood is held by the request limit and the block; one line less and no state; what an expired registry token and an expired grant are already | An address that sends only such credentials no longer shows as a timeout, only in the refused counter and, above the limit, as a block; one that mixes them with guesses gets 20 guesses through instead of 10, which is what it gets without them; the main installation's own throttle still counts a malformed credential |
+| (b) Count the same one once per answer period, in a bounded memory of its own | The repeated placeholder is one failure; Q-BAS-530's definition stays | Different values, such as several people's passwords or a foreign token that is new for each job, still start the timeout; a new state for a count that protects nothing |
+| (c) Count it once, the refusal kept among the answers | No new structure; the replicas agree through Valkey | As (b); each junk value takes a record in the store of the valid callers' answers and can push one out |
+| (d) Leave it and document it | No code | 20 repeats of one placeholder in ten minutes cut off every token of the address the Bastion holds no answer for |
+
+**Choice:** (a). The timeout bounds how many unknown credentials an address tries at the main installation
+([Q-BAS-21](#q-bas-21--internet-exposure-limits-blocking-failed-sign-in-timeouts-and-a-configurable-cache), [Q-BAS-36](#q-bas-36--a-failed-authentication-timeout-refuses-unverified-credentials-only)). A credential refused by its form is
+never sent there. The Bastion compares it with no secret, only with a public form and checksum, so its sender could work out the answer
+alone. The count could not even hold the sender back, who is answered `401` during the timeout too: the only requests it turned away were
+well-formed tokens of the same address, the colleagues' or guesses, which count by themselves. What it is answered during the timeout stays
+as Q-BAS-530 decided, and it counts in the anonymous request class
+([Q-BAS-529](#q-bas-529--a-credential-the-bastion-refuses-itself-counts-in-the-anonymous-request-class)).
+
+Measured once with real clients, a main installation and one Bastion replica as processes, all clients behind one address, the guard at its
+defaults (2026-12-24) [V]:
+
+| Step | Before | With (a) |
+|---|---|---|
+| A package client whose token variable is not set, twice: 475 requests each, none forwarded | `401`, timeout started | `401`, no timeout |
+| Then a colleague's sign-in with a registry client and an install of 475 packages, each with a valid unseen token | both refused, `429 auth_timeout` | signed in, installed |
+| 25 requests of a plain HTTP client with one placeholder, then the same two | timeout started, both refused | no timeout, both served |
+| 25 times a Conan 2.35.0 client told to authenticate a readable remote (`conan remote auth --force`) without a token | 25 refused, timeout started | 25 refused, no timeout |
+| Then its login with a valid token | `429`; the client had not come back after four minutes and was stopped | logged in, package downloaded |
+
+**Applied in the spec:** R-BAS-019, R-BAS-036, R-BAS-051, R-BAS-052, R-BAS-057, R-BAS-139; notes at Q-BAS-529, Q-BAS-530 and Q-BAS-589;
+code: `stepCredentials` in [request.go](../../internal/bastion/engine/request.go).
+Tests: [malformed_test.go](../../internal/bastion/engine/malformed_test.go), unit.
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 
