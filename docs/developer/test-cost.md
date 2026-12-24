@@ -5543,6 +5543,10 @@ development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/edge`, `internal/textfold`, `internal/scim` | `TestR_API_011_AListHoldsItsFiltersToTheirBounds`, `TestR_HA_013_ATextPastTheBoundMatchesNothing`, `TestR_AUTH_039_APagePastEveryResource` | under 0.01 s each | texts up to 1 KB | none measurable |
 | Unit, `internal/api/v1`, `internal/formats/vsx` | `TestR_API_011_TheUsageListsBoundTheirSearch`, a few requests more in the tests of the audit log, the suggestions, the principals' lookup and the Open VSX search | under 0.01 s each | texts below 1 KB | none measurable |
 | Integration, `search`, `identity` | one subtest of three statements in `TestR_HA_013_NoIndexOrStoredColumnFoldsCase`, one request more in `TestR_AUTH_039_SCIMProvisioning` | 0.02 s, under 0.01 s | texts of 1 KB | none measurable |
+| Web unit, `search-text.spec.ts` (Q-UI-2626) | five cases of the shared field | 0.7 s together | texts below 2 KB | under 1 s of one worker |
+| Web unit, `search-field`, `search-results`, `search-files`, `audit-log`, `principal-field` | one case each | 0.9 s together | texts below 1 KB | 1 s of one worker |
+| States, `search-text.states.spec.ts` | the hint in a list's head, at 390 and 1440 px, light and dark, in English and German | 0.8 s in each language | one component | 1.6 s, `ui-layout-fixtures` |
+| Unit, `internal/api/v1` | `TestR_DEB_039_TheFilterIsBoundedInCharacters` | under 0.01 s | 0.5 KB | none measurable |
 
 The requests with a text of 50,000 characters, before and after, were a measurement, run once. With 25 formats nothing grows: the rule holds
 by the filter's name, whatever format the repository has.

@@ -11,6 +11,7 @@ import { DeprecationMark } from '../../shared/ui/deprecation-mark';
 import { breakParts } from '../../shared/break-parts';
 import { KindMark } from '../packages/kind-mark';
 import { RowDescription } from '../../shared/ui/row-description';
+import { SearchText, SearchTextHint } from '../../shared/ui/search-text';
 import { GradeLabel } from '../../shared/vulnerability/grade';
 import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { NoValue } from '../../shared/ui/no-value';
@@ -47,13 +48,15 @@ export const ITEM_SORTS = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', 
  */
 @Component({
   selector: 'quader-repository-items',
-  imports: [DecimalPipe, RouterLink, DataTable, DeprecationMark, KindMark, GradeLabel, LatestCell, RowDescription, MalwareMark, SecurityCell, NoValue, RepositoryItemVersions, ClientCommandMenu],
+  imports: [DecimalPipe, RouterLink, DataTable, DeprecationMark, KindMark, GradeLabel, LatestCell, RowDescription, MalwareMark, SecurityCell, NoValue, RepositoryItemVersions, ClientCommandMenu, SearchText, SearchTextHint],
   template: `
     <div class="toolbar">
       <div class="filter">
         <input
+          #bound="quaderSearchText"
           class="text-input"
           type="search"
+          [quaderSearchText]="draft()"
           [attr.aria-label]="shape().filterLabel"
           [attr.placeholder]="shape().filterLabel"
           [value]="draft()"
@@ -61,6 +64,7 @@ export const ITEM_SORTS = ['name', '-name', 'updatedAt', '-updatedAt', 'grade', 
         />
         <span class="material-icons" aria-hidden="true">search</span>
       </div>
+      <quader-search-text-hint [of]="bound" />
       <!-- The act that fills the list from the screen (Upload collection, R-ANS-061), where a generic repository's folder has Upload
            files: the page's, projected at the end of the toolbar (Q-UI-512, Q-UI-1320, Q-UI-1630). -->
       <ng-content select="[listActs]" />

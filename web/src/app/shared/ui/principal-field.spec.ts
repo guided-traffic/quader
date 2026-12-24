@@ -93,6 +93,16 @@ describe('The principal field (R-UI-150)', () => {
     await expectAccessible(root);
   });
 
+  it('R-UI-150 R-API-011 a longer text is cut to the 100 characters its lookups take, and the hint in the list describes the field', async () => {
+    const { fixture, root, input, search } = await render();
+    await answerOf(fixture, () => typeInto(root, 'Bind to', 'n'.repeat(120)), PRINCIPAL_DEBOUNCE_MS);
+    expect(input().value).toHaveLength(100);
+    expect(search.requests.map((r) => r.q)).toEqual(['n'.repeat(100)]);
+    const described = input().getAttribute('aria-describedby')!.split(' ').map((id) => text(root.querySelector(`#${id}`)!));
+    expect(described.some((d) => d.includes('cut to 100'))).toBe(true);
+    await expectAccessible(root);
+  });
+
   it('R-UI-150 a group shows its icon and the word Group; a disabled user is not offered', async () => {
     const { fixture, root, options, search } = await render();
     search.users = [

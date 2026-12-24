@@ -56,6 +56,7 @@ export const NEVER_ONE = new Map([
   ['general.mode.message-hint', 'a bound of characters, a constant'],
   ['agent.settings.service-hint', 'a bound of characters, a constant (SERVICE_MAX, 64)'],
   ['agent.problem.service', 'a bound of characters, a constant (SERVICE_MAX, 64)'],
+  ['search-text.cut', 'a bound of characters, a constant (SEARCH_TEXT_MAX 256, SHORT_SEARCH_MAX 100 in search-text.ts)'],
   ['upstream.results.total-window', 'shown when the hits pass the window, so at least 2'],
   ['upstream.results.window', 'the window of an upstream that counts no hits, a constant (pub.dev 10, rubygems.org 30)'],
   ['audit.download.all', 'shown when the items are more than the rows shown'],

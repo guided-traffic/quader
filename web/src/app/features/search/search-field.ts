@@ -53,6 +53,7 @@ import {
 } from './search-model';
 import { SearchLayout } from './search-layout';
 import { Loading } from '../../shared/ui/loading';
+import { SHORT_SEARCH_MAX, SearchText, SearchTextHint, characters } from '../../shared/ui/search-text';
 
 /** How many answers are kept while the list is open, and for how long (R-UI-097). */
 const CACHE_SIZE = 10;
@@ -89,7 +90,7 @@ interface IndexedGroup {
  */
 @Component({
   selector: 'quader-search-field',
-  imports: [Loading, NgTemplateOutlet, CdkMenu, CdkMenuItemRadio, CdkMenuTrigger, CdkTrapFocus, DeprecationMark, FormatIconView, ProjectMark, QuaderAvatar],
+  imports: [Loading, NgTemplateOutlet, CdkMenu, CdkMenuItemRadio, CdkMenuTrigger, CdkTrapFocus, DeprecationMark, FormatIconView, ProjectMark, QuaderAvatar, SearchText, SearchTextHint],
   templateUrl: './search-field.html',
   host: { '[class.narrow]': 'layout.narrow()' },
 })
@@ -120,7 +121,7 @@ export class SearchField {
 
   private readonly answered = signal<Answer | null>(null);
   private readonly pending = signal(false);
-  private readonly failure = signal<{ readonly kind: 'limited'; readonly seconds: number } | { readonly kind: 'error' } | null>(null);
+  private readonly failure = signal<{ readonly kind: 'limited'; readonly seconds: number } | { readonly kind: 'error' | 'long' } | null>(null);
   private readonly cache = new Map<string, { readonly answer: SearchSuggestions; readonly at: number }>();
   private readonly sent: number[] = [];
   private retryAt = 0;
@@ -140,6 +141,8 @@ export class SearchField {
   protected readonly systemText = systemBadge();
   /** The mark of a file found by a similar spelling (Q-API-500), as the results page's tab Files says it. */
   protected readonly similarText = $localize`:@@search.files.similar:Similar name`;
+  /** The suggestions take a shorter text than the results page behind Enter (Q-UI-2626). */
+  private readonly tooLong = $localize`:@@search.long:No suggestions for a text this long. Press Enter to search.`;
   protected readonly anonymous = computed(() => !this.session.authenticated());
   protected readonly instanceAdmin = this.session.isInstanceAdmin;
   /** `/` is on for a signed-in caller whose preference allows it (Q-UI-401). */
@@ -285,6 +288,7 @@ export class SearchField {
     if (!this.live()) return null;
     const f = this.failure();
     if (f?.kind === 'limited') return $localize`:@@search.limited:Too many searches. Suggestions return in ${f.seconds}:seconds:\u00a0s.`;
+    if (f?.kind === 'long') return this.tooLong;
     if (f?.kind === 'error') return $localize`:@@search.error:Suggestions are not available.`;
     if (this.pending()) return $localize`:@@search.searching:Searching…`;
     const a = this.answered();
@@ -481,6 +485,15 @@ export class SearchField {
       this.inFlight = null;
       this.pending.set(false);
       this.failure.set(null);
+      return;
+    }
+    if (characters(this.term()) > SHORT_SEARCH_MAX) {
+      this.inFlight?.abort();
+      this.inFlight = null;
+      this.pending.set(false);
+      this.answered.set(null);
+      this.failure.set({ kind: 'long' });
+      this.announcement.set(this.tooLong);
       return;
     }
     const cached = this.cache.get(this.requestKey());

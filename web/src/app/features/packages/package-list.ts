@@ -24,6 +24,7 @@ import { ListChip, ListHead } from '../../shared/ui/list-head';
 import { packageCommands } from './package-links';
 import { PackageMemory, SavedView } from './package-memory';
 import { PageHeader } from '../../shared/ui/page-header';
+import { SearchText, SearchTextHint } from '../../shared/ui/search-text';
 import { TabStrip } from '../../shared/ui/tab-strip';
 import { NamespaceRules, isNamespace, namespaceHeading } from '../../views/packages/namespaces';
 import { PackageTable } from '../../views/packages/package-table';
@@ -67,6 +68,8 @@ interface Chip extends ListChip {
     ListHead,
     PackageTable,
     TabStrip,
+    SearchText,
+    SearchTextHint,
   ],
   templateUrl: './package-list.html',
   styleUrl: './package-list.scss',

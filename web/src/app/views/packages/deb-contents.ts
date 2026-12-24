@@ -10,6 +10,7 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/list-head';
 import { Loading } from '../../shared/ui/loading';
 import { NoValue } from '../../shared/ui/no-value';
+import { SearchText, SearchTextHint } from '../../shared/ui/search-text';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { formatSize } from '../../features/packages/format-size';
 import { packageCommands } from '../../features/packages/package-links';
@@ -153,7 +154,7 @@ const MORE = 500;
  */
 @Component({
   selector: 'quader-deb-files',
-  imports: [DataTable, DecimalPipe, Busy, ErrorNotice, NoValue],
+  imports: [DataTable, DecimalPipe, Busy, ErrorNotice, NoValue, SearchText, SearchTextHint],
   templateUrl: './deb-files.html',
   styleUrl: './deb-contents.scss',
 })

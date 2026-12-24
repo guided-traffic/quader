@@ -21,6 +21,8 @@
 // Colours, type and measures are Quader's own tokens (_tokens.scss); `color-scheme: light dark` makes light-dark() follow
 // prefers-color-scheme, and a user's choice sets color-scheme on <html> through data-scheme (see tokens).
 @include cdk.overlay();
+// What the CDK's LiveAnnouncer says to a screen reader stands in an element at the end of the page, for assistive technology only.
+@include cdk.a11y-visually-hidden();
 
 html,
 body {

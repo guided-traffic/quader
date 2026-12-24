@@ -129,6 +129,21 @@ describe('The search field (R-UI-095)', () => {
     expect(root.querySelector('.search-filter')!.getAttribute('aria-label')).toBe('Filter: All');
   });
 
+  it('R-UI-095 R-API-011 a pasted text longer than a search takes is cut to 256 characters and says so; over 100 characters it asks no suggestions and points at Enter', async () => {
+    const { root, fixture, search } = await render('sam');
+    await open(fixture, root);
+    typeText(root, 'npm error '.repeat(40));
+    await settle(fixture);
+    expect(input(root).value).toHaveLength(256);
+    expect(text(root.querySelector('.search-popup quader-search-text-hint')!)).toContain('cut to 256');
+    expect(status(root)).toBe('No suggestions for a text this long. Press Enter to search.');
+    expect(search.requests).toEqual([]);
+    await expectAccessible(root);
+    press(root, 'Enter');
+    await settle(fixture);
+    expect(new URL(TestBed.inject(Router).url, 'http://x').searchParams.get('q')!.length).toBeLessThanOrEqual(256);
+  });
+
   it('R-UI-095 an anonymous visitor of public content gets the field without the slash hint', async () => {
     const { root } = await render('anonymous');
     expect(input(root).placeholder).toBe('Search or go to…');

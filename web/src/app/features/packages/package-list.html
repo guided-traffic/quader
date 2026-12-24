@@ -193,9 +193,12 @@
           autocomplete="off"
           aria-label="Keyword"
           i18n-aria-label="@@pkg.filter.keyword"
+          #keywordBound="quaderSearchText"
+          [quaderSearchText]="stagedKeyword()"
           [value]="stagedKeyword()"
           (input)="stagedKeyword.set($any($event.target).value)"
         />
+        <quader-search-text-hint [of]="keywordBound" />
       </quader-filter-category>
       <!-- The state of a package's latest version: deprecated, in every format that has a deprecation (R-API-085, Q-UI-1302), and
            carrying a verified signature (R-ANS-057). -->

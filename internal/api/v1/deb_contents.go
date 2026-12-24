@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -117,8 +118,8 @@ func contentsQuery(p gen.GetPackageVersionContentsParams) (needle string, offset
 			}
 			return r
 		}, *p.Q))
-		if len(needle) > contentsMaxQuery {
-			return "", 0, 0, refusedParam(errs.AtMost("q", contentsMaxQuery, errs.UnitBytes))
+		if utf8.RuneCountInString(needle) > contentsMaxQuery {
+			return "", 0, 0, refusedParam(errs.AtMost("q", contentsMaxQuery, errs.UnitCharacters))
 		}
 	}
 	return needle, offset, limit, nil

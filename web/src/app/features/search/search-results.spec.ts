@@ -144,6 +144,19 @@ describe('The results page of the search (R-UI-098)', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-ANS-058 R-UI-098 a text longer than the documentation is searched for is said in a sentence, without a request and without an error', async () => {
+    const asked: string[] = [];
+    const r = await open('f'.repeat(101), 'documentation', (get) => {
+      (get(SearchApi) as FakeSearchApi).documentation = (q: string) => {
+        asked.push(q);
+        return async () => ({ items: [], nextCursor: null }) as never;
+      };
+    });
+    expect(text(r.root)).toContain('The documentation is searched for at most 100');
+    expect(r.root.querySelector('[data-testid="error-notice"]')).toBeNull();
+    expect(asked).toEqual([]);
+  });
+
   it('R-ANS-058 R-ANS-060 an entry of a deprecated collection has the mark beside the collection, with its message as the title', async () => {
     const r = await open('firewall', 'documentation', (get) => {
       const fake = get(SearchApi) as FakeSearchApi;

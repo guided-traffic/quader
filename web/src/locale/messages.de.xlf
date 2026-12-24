@@ -125,7 +125,7 @@
         <note category="location">src/app/app.html:58,61</note>
         <note category="location">src/app/features/audit/audit-log.ts:615</note>
         <note category="location">src/app/features/repositories/remote-cache.ts:383,385</note>
-        <note category="location">src/app/features/search/search-field.ts:137</note>
+        <note category="location">src/app/features/search/search-field.ts:138</note>
         <note category="location">src/app/shared/legal-bar.ts:40,42</note>
         <note category="location">src/app/views/packages/package-version-view.html:179,181</note>
       </notes>
@@ -377,7 +377,7 @@
       <notes>
         <note category="location">src/app/app.routes.ts:93</note>
         <note category="location">src/app/app.routes.ts:94</note>
-        <note category="location">src/app/features/search/search-results.ts:474</note>
+        <note category="location">src/app/features/search/search-results.ts:478</note>
       </notes>
       <segment>
         <source>Search</source>
@@ -7599,7 +7599,7 @@
       <notes>
         <note category="location">src/app/features/audit/audit-log.html:413,415</note>
         <note category="location">src/app/features/audit/audit-log.ts:194</note>
-        <note category="location">src/app/features/audit/audit-search.ts:482</note>
+        <note category="location">src/app/features/audit/audit-search.ts:493</note>
       </notes>
       <segment>
         <source>Actor</source>
@@ -7964,7 +7964,7 @@
     </unit>
     <unit id="audit.search.label">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:356</note>
+        <note category="location">src/app/features/audit/audit-search.ts:363</note>
       </notes>
       <segment>
         <source>Search the log by person, token or address</source>
@@ -7973,7 +7973,7 @@
     </unit>
     <unit id="audit.search.placeholder">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:357</note>
+        <note category="location">src/app/features/audit/audit-search.ts:364</note>
       </notes>
       <segment>
         <source>Person, token, IP address or network</source>
@@ -7982,7 +7982,7 @@
     </unit>
     <unit id="audit.search.list">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:358</note>
+        <note category="location">src/app/features/audit/audit-search.ts:365</note>
       </notes>
       <segment>
         <source>Matches</source>
@@ -7991,7 +7991,7 @@
     </unit>
     <unit id="audit.search.chips">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:359</note>
+        <note category="location">src/app/features/audit/audit-search.ts:366</note>
       </notes>
       <segment>
         <source>Searched for</source>
@@ -8000,7 +8000,7 @@
     </unit>
     <unit id="audit.search.network">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:378</note>
+        <note category="location">src/app/features/audit/audit-search.ts:385</note>
       </notes>
       <segment>
         <source>Every address of this network</source>
@@ -8009,7 +8009,7 @@
     </unit>
     <unit id="audit.search.address">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:379</note>
+        <note category="location">src/app/features/audit/audit-search.ts:386</note>
       </notes>
       <segment>
         <source>IP address</source>
@@ -8018,7 +8018,7 @@
     </unit>
     <unit id="audit.search.token-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:387</note>
+        <note category="location">src/app/features/audit/audit-search.ts:394</note>
       </notes>
       <segment>
         <source>Token with this ID</source>
@@ -8027,7 +8027,7 @@
     </unit>
     <unit id="audit.search.actor-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:388</note>
+        <note category="location">src/app/features/audit/audit-search.ts:395</note>
       </notes>
       <segment>
         <source>Actor with this ID</source>
@@ -8036,7 +8036,7 @@
     </unit>
     <unit id="audit.search.actor-name">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:404</note>
+        <note category="location">src/app/features/audit/audit-search.ts:411</note>
       </notes>
       <segment>
         <source>Actor with exactly this name</source>
@@ -8045,8 +8045,8 @@
     </unit>
     <unit id="principal-field.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:420</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:616</note>
+        <note category="location">src/app/features/audit/audit-search.ts:427</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:628</note>
       </notes>
       <segment>
         <source>The search failed. Change the text to try again.</source>
@@ -8055,8 +8055,8 @@
     </unit>
     <unit id="principal-field.searching">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:421</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:617</note>
+        <note category="location">src/app/features/audit/audit-search.ts:428</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:629</note>
       </notes>
       <segment>
         <source>Searching…</source>
@@ -8065,8 +8065,8 @@
     </unit>
     <unit id="principal-field.one-match">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:428</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:639</note>
+        <note category="location">src/app/features/audit/audit-search.ts:435</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:651</note>
       </notes>
       <segment>
         <source>1 match.</source>
@@ -8075,8 +8075,8 @@
     </unit>
     <unit id="principal-field.matches">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:428</note>
-        <note category="location">src/app/shared/ui/principal-field.ts:639</note>
+        <note category="location">src/app/features/audit/audit-search.ts:435</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:651</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> matches.</source>
@@ -8085,7 +8085,7 @@
     </unit>
     <unit id="audit.search.kind.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:478</note>
+        <note category="location">src/app/features/audit/audit-search.ts:489</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -8094,7 +8094,7 @@
     </unit>
     <unit id="audit.search.kind.address">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:480</note>
+        <note category="location">src/app/features/audit/audit-search.ts:491</note>
       </notes>
       <segment>
         <source>Address</source>
@@ -8103,7 +8103,7 @@
     </unit>
     <unit id="audit.search.remove">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:486</note>
+        <note category="location">src/app/features/audit/audit-search.ts:497</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="kind" disp="this.kindWord(c.kind)"/> <ph id="1" equiv="value" disp="c.label"/></source>
@@ -8112,7 +8112,7 @@
     </unit>
     <unit id="principal-field.kind-project-account">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:591</note>
+        <note category="location">src/app/features/audit/audit-search.ts:602</note>
         <note category="location">src/app/shared/ui/principal-words.ts:39</note>
       </notes>
       <segment>
@@ -8122,7 +8122,7 @@
     </unit>
     <unit id="principal-field.kind-account">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:592</note>
+        <note category="location">src/app/features/audit/audit-search.ts:603</note>
         <note category="location">src/app/shared/ui/principal-words.ts:40</note>
       </notes>
       <segment>
@@ -8132,7 +8132,7 @@
     </unit>
     <unit id="audit.search.token-expired">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:615</note>
+        <note category="location">src/app/features/audit/audit-search.ts:626</note>
       </notes>
       <segment>
         <source>expired</source>
@@ -8141,7 +8141,7 @@
     </unit>
     <unit id="audit.search.token-revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:617</note>
+        <note category="location">src/app/features/audit/audit-search.ts:628</note>
       </notes>
       <segment>
         <source>revoked</source>
@@ -8150,7 +8150,7 @@
     </unit>
     <unit id="audit.search.token-active">
       <notes>
-        <note category="location">src/app/features/audit/audit-search.ts:619</note>
+        <note category="location">src/app/features/audit/audit-search.ts:630</note>
       </notes>
       <segment>
         <source>active</source>
@@ -23288,7 +23288,7 @@
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:118</note>
         <note category="location">src/app/features/repositories/repository-class.ts:48</note>
         <note category="location">src/app/features/repositories/upstream/upstream-package.ts:409</note>
-        <note category="location">src/app/features/search/search-files.ts:348</note>
+        <note category="location">src/app/features/search/search-files.ts:349</note>
         <note category="location">src/app/features/settings/storage/damaged-blobs.ts:126</note>
         <note category="location">src/app/features/settings/storage/findings-list.ts:194</note>
         <note category="location">src/app/features/system/backups/backups-page.ts:139</note>
@@ -23301,7 +23301,7 @@
         <note category="location">src/app/views/packages/package-version-view.ts:970</note>
         <note category="location">src/app/views/packages/package-version-view.ts:983</note>
         <note category="location">src/app/views/repositories/repository-item-versions.ts:299</note>
-        <note category="location">src/app/views/repositories/repository-items.ts:259</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:263</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -32135,7 +32135,7 @@
     <unit id="pkg.col.package">
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:104</note>
-        <note category="location">src/app/features/search/search-results.ts:526</note>
+        <note category="location">src/app/features/search/search-results.ts:530</note>
         <note category="location">src/app/views/packages/package-table.ts:169</note>
       </notes>
       <segment>
@@ -32147,7 +32147,7 @@
       <notes>
         <note category="location">src/app/features/packages/namespace-page.ts:105</note>
         <note category="location">src/app/features/projects/projects-home.ts:251</note>
-        <note category="location">src/app/features/search/search-results.ts:540</note>
+        <note category="location">src/app/features/search/search-results.ts:544</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -32542,7 +32542,7 @@
     <unit id="pkg.filter.type">
       <notes>
         <note category="location">src/app/features/packages/package-list.html:149,150</note>
-        <note category="location">src/app/features/packages/package-list.ts:180</note>
+        <note category="location">src/app/features/packages/package-list.ts:183</note>
       </notes>
       <segment>
         <source>Package type</source>
@@ -32552,7 +32552,7 @@
     <unit id="pkg.filter.repository">
       <notes>
         <note category="location">src/app/features/packages/package-list.html:161,163</note>
-        <note category="location">src/app/features/packages/package-list.ts:195</note>
+        <note category="location">src/app/features/packages/package-list.ts:198</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -32563,7 +32563,7 @@
       <notes>
         <note category="location">src/app/features/packages/package-list.html:176,178</note>
         <note category="location">src/app/features/packages/package-list.html:181,182</note>
-        <note category="location">src/app/features/packages/package-list.ts:208</note>
+        <note category="location">src/app/features/packages/package-list.ts:211</note>
       </notes>
       <segment>
         <source>Namespace</source>
@@ -32574,7 +32574,7 @@
       <notes>
         <note category="location">src/app/features/packages/package-list.html:189,191</note>
         <note category="location">src/app/features/packages/package-list.html:195</note>
-        <note category="location">src/app/features/packages/package-list.ts:233</note>
+        <note category="location">src/app/features/packages/package-list.ts:236</note>
       </notes>
       <segment>
         <source>Keyword</source>
@@ -32583,9 +32583,9 @@
     </unit>
     <unit id="pkg.filter.state">
       <notes>
-        <note category="location">src/app/features/packages/package-list.html:203</note>
-        <note category="location">src/app/features/packages/package-list.ts:220</note>
-        <note category="location">src/app/features/packages/package-list.ts:241</note>
+        <note category="location">src/app/features/packages/package-list.html:206</note>
+        <note category="location">src/app/features/packages/package-list.ts:223</note>
+        <note category="location">src/app/features/packages/package-list.ts:244</note>
       </notes>
       <segment>
         <source>State</source>
@@ -32594,7 +32594,7 @@
     </unit>
     <unit id="pkg.filter.deprecated-only">
       <notes>
-        <note category="location">src/app/features/packages/package-list.html:206,208</note>
+        <note category="location">src/app/features/packages/package-list.html:209,211</note>
       </notes>
       <segment>
         <source>Deprecated only</source>
@@ -32603,7 +32603,7 @@
     </unit>
     <unit id="pkg.filter.verified-only">
       <notes>
-        <note category="location">src/app/features/packages/package-list.html:210,212</note>
+        <note category="location">src/app/features/packages/package-list.html:213,215</note>
       </notes>
       <segment>
         <source>Only with a verified signature</source>
@@ -32612,9 +32612,9 @@
     </unit>
     <unit id="pkg.filter.created">
       <notes>
-        <note category="location">src/app/features/packages/package-list.html:214,216</note>
-        <note category="location">src/app/features/packages/package-list.html:218</note>
-        <note category="location">src/app/features/packages/package-list.ts:250</note>
+        <note category="location">src/app/features/packages/package-list.html:217,219</note>
+        <note category="location">src/app/features/packages/package-list.html:221</note>
+        <note category="location">src/app/features/packages/package-list.ts:253</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -32623,7 +32623,7 @@
     </unit>
     <unit id="pkg.filter.any">
       <notes>
-        <note category="location">src/app/features/packages/package-list.html:221,222</note>
+        <note category="location">src/app/features/packages/package-list.html:224,225</note>
       </notes>
       <segment>
         <source>Any time</source>
@@ -32632,7 +32632,7 @@
     </unit>
     <unit id="pkg.filter.from">
       <notes>
-        <note category="location">src/app/features/packages/package-list.html:228,230</note>
+        <note category="location">src/app/features/packages/package-list.html:231,233</note>
       </notes>
       <segment>
         <source>From</source>
@@ -32641,7 +32641,7 @@
     </unit>
     <unit id="pkg.filter.to">
       <notes>
-        <note category="location">src/app/features/packages/package-list.html:237,239</note>
+        <note category="location">src/app/features/packages/package-list.html:240,242</note>
       </notes>
       <segment>
         <source>To (included)</source>
@@ -32650,7 +32650,7 @@
     </unit>
     <unit id="pkg.list.clear">
       <notes>
-        <note category="location">src/app/features/packages/package-list.html:263,264</note>
+        <note category="location">src/app/features/packages/package-list.html:266,267</note>
       </notes>
       <segment>
         <source> Clear all filters </source>
@@ -32659,7 +32659,7 @@
     </unit>
     <unit id="pkg.list.empty-setup">
       <notes>
-        <note category="location">src/app/features/packages/package-list.html:268,272</note>
+        <note category="location">src/app/features/packages/package-list.html:271,275</note>
       </notes>
       <segment>
         <source>Set up a client to publish the first package</source>
@@ -32668,7 +32668,7 @@
     </unit>
     <unit id="pkg.filter.depends-on">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:215</note>
+        <note category="location">src/app/features/packages/package-list.ts:218</note>
       </notes>
       <segment>
         <source>Depends on</source>
@@ -32677,7 +32677,7 @@
     </unit>
     <unit id="pkg.filter.verified">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:221</note>
+        <note category="location">src/app/features/packages/package-list.ts:224</note>
       </notes>
       <segment>
         <source>Verified</source>
@@ -32686,7 +32686,7 @@
     </unit>
     <unit id="pkg.filter.source-package">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:232</note>
+        <note category="location">src/app/features/packages/package-list.ts:235</note>
       </notes>
       <segment>
         <source>Source package</source>
@@ -32695,7 +32695,7 @@
     </unit>
     <unit id="pkg.filter.deprecated-chip">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:242</note>
+        <note category="location">src/app/features/packages/package-list.ts:245</note>
       </notes>
       <segment>
         <source>Deprecated</source>
@@ -32704,7 +32704,7 @@
     </unit>
     <unit id="pkg.list.empty">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:266</note>
+        <note category="location">src/app/features/packages/package-list.ts:269</note>
       </notes>
       <segment>
         <source>No package has been published yet.</source>
@@ -32713,7 +32713,7 @@
     </unit>
     <unit id="pkg.list.empty-filtered">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:267</note>
+        <note category="location">src/app/features/packages/package-list.ts:270</note>
       </notes>
       <segment>
         <source>No package matches the filters.</source>
@@ -32722,7 +32722,7 @@
     </unit>
     <unit id="pkg.list.search">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:268</note>
+        <note category="location">src/app/features/packages/package-list.ts:271</note>
       </notes>
       <segment>
         <source>Filter packages</source>
@@ -32731,7 +32731,7 @@
     </unit>
     <unit id="pkg.period.7">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:273</note>
+        <note category="location">src/app/features/packages/package-list.ts:276</note>
       </notes>
       <segment>
         <source>Last 7 days</source>
@@ -32740,7 +32740,7 @@
     </unit>
     <unit id="pkg.period.30">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:274</note>
+        <note category="location">src/app/features/packages/package-list.ts:277</note>
       </notes>
       <segment>
         <source>Last 30 days</source>
@@ -32749,7 +32749,7 @@
     </unit>
     <unit id="pkg.period.90">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:275</note>
+        <note category="location">src/app/features/packages/package-list.ts:278</note>
       </notes>
       <segment>
         <source>Last 90 days</source>
@@ -32758,7 +32758,7 @@
     </unit>
     <unit id="pkg.period.custom">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:276</note>
+        <note category="location">src/app/features/packages/package-list.ts:279</note>
       </notes>
       <segment>
         <source>Custom period</source>
@@ -32767,7 +32767,7 @@
     </unit>
     <unit id="pkg.views.actions-of">
       <notes>
-        <note category="location">src/app/features/packages/package-list.ts:434</note>
+        <note category="location">src/app/features/packages/package-list.ts:437</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="name" disp="name"/></source>
@@ -39080,7 +39080,7 @@
       <notes>
         <note category="location">src/app/features/projects/project-switcher.ts:78,79</note>
         <note category="location">src/app/features/projects/projects-home.ts:86,88</note>
-        <note category="location">src/app/features/search/search-results.ts:302,304</note>
+        <note category="location">src/app/features/search/search-results.ts:303,305</note>
       </notes>
       <segment>
         <source>Built-in</source>
@@ -39226,7 +39226,7 @@
     <unit id="projects-home.col.description">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:253</note>
-        <note category="location">src/app/features/search/search-results.ts:541</note>
+        <note category="location">src/app/features/search/search-results.ts:545</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -39237,7 +39237,7 @@
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:255</note>
         <note category="location">src/app/features/repositories/repository-class.ts:28</note>
-        <note category="location">src/app/features/search/search-results.ts:542</note>
+        <note category="location">src/app/features/search/search-results.ts:546</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:513</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:539</note>
       </notes>
@@ -39249,7 +39249,7 @@
     <unit id="projects.col.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:258</note>
-        <note category="location">src/app/features/search/search-results.ts:545</note>
+        <note category="location">src/app/features/search/search-results.ts:549</note>
       </notes>
       <segment>
         <source>Your role</source>
@@ -39259,7 +39259,7 @@
     <unit id="projects.help.role">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:259</note>
-        <note category="location">src/app/features/search/search-results.ts:546</note>
+        <note category="location">src/app/features/search/search-results.ts:550</note>
       </notes>
       <segment>
         <source>Your role in the project; a dash when you see it through a system role and are no member.</source>
@@ -39278,7 +39278,7 @@
     <unit id="projects.col.repositories">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:263</note>
-        <note category="location">src/app/features/search/search-results.ts:549</note>
+        <note category="location">src/app/features/search/search-results.ts:553</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -39288,7 +39288,7 @@
     <unit id="projects.col.members">
       <notes>
         <note category="location">src/app/features/projects/projects-home.ts:264</note>
-        <note category="location">src/app/features/search/search-results.ts:550</note>
+        <note category="location">src/app/features/search/search-results.ts:554</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -45168,7 +45168,7 @@
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:34,37</note>
         <note category="location">src/app/features/repositories/repository-list.html:171,173</note>
-        <note category="location">src/app/features/search/search-files.ts:247,249</note>
+        <note category="location">src/app/features/search/search-files.ts:248,250</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -45235,7 +45235,7 @@
     <unit id="repo.content.loading">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-content.html:135,137</note>
-        <note category="location">src/app/views/repositories/repository-items.ts:77,78</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:81,82</note>
       </notes>
       <segment>
         <source>Loading the repository&apos;s content.</source>
@@ -60113,7 +60113,7 @@
     </unit>
     <unit id="trash.filter">
       <notes>
-        <note category="location">src/app/features/repositories/trash/repository-trash.ts:51</note>
+        <note category="location">src/app/features/repositories/trash/repository-trash.ts:52</note>
       </notes>
       <segment>
         <source>Folder or path</source>
@@ -60122,7 +60122,7 @@
     </unit>
     <unit id="trash.description.off">
       <notes>
-        <note category="location">src/app/features/repositories/trash/repository-trash.ts:75</note>
+        <note category="location">src/app/features/repositories/trash/repository-trash.ts:76</note>
       </notes>
       <segment>
         <source>The trash can is off: a deletion in <ph id="0" equiv="key" disp="key"/> is final. What it still holds stays until its time runs out.</source>
@@ -60131,7 +60131,7 @@
     </unit>
     <unit id="trash.description.next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/repository-trash.ts:78</note>
+        <note category="location">src/app/features/repositories/trash/repository-trash.ts:79</note>
       </notes>
       <segment>
         <source>What was deleted in <ph id="0" equiv="key" disp="key"/>, until the next cleanup removes it for good.</source>
@@ -60140,7 +60140,7 @@
     </unit>
     <unit id="trash.description.one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/repository-trash.ts:80</note>
+        <note category="location">src/app/features/repositories/trash/repository-trash.ts:81</note>
       </notes>
       <segment>
         <source>What was deleted in <ph id="0" equiv="key" disp="key"/>, kept for 1 day before it is removed for good.</source>
@@ -60149,7 +60149,7 @@
     </unit>
     <unit id="trash.description">
       <notes>
-        <note category="location">src/app/features/repositories/trash/repository-trash.ts:81</note>
+        <note category="location">src/app/features/repositories/trash/repository-trash.ts:82</note>
       </notes>
       <segment>
         <source>What was deleted in <ph id="0" equiv="key" disp="key"/>, kept for <ph id="1" equiv="days" disp="s.retentionDays"/> days before it is removed for good.</source>
@@ -61886,7 +61886,7 @@
     </unit>
     <unit id="rules.kind.section">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:32</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:33</note>
       </notes>
       <segment>
         <source>Sub-section</source>
@@ -61895,7 +61895,7 @@
     </unit>
     <unit id="rules.kind.package">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:34</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:35</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -61904,7 +61904,7 @@
     </unit>
     <unit id="rules.kind.version">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:36</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:37</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -61913,8 +61913,8 @@
     </unit>
     <unit id="rules.effect.allow">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:42</note>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:73,74</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:43</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:74,75</note>
       </notes>
       <segment>
         <source>Allow</source>
@@ -61923,8 +61923,8 @@
     </unit>
     <unit id="rules.effect.block">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:42</note>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:74,76</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:43</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:75,77</note>
       </notes>
       <segment>
         <source>Block</source>
@@ -61933,7 +61933,7 @@
     </unit>
     <unit id="rules.title">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:55,56</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:56,57</note>
       </notes>
       <segment>
         <source>Delivery rules</source>
@@ -61942,7 +61942,7 @@
     </unit>
     <unit id="rules.decides">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:57,58</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:58,59</note>
       </notes>
       <segment>
         <source>The narrowest rule decides; at equal width a block wins. Without a rule, the mode decides.</source>
@@ -61951,7 +61951,7 @@
     </unit>
     <unit id="rules.add.submit">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:76,78</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:77,79</note>
       </notes>
       <segment>
         <source>Add rule</source>
@@ -61960,7 +61960,7 @@
     </unit>
     <unit id="rules.filter">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:85</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:86,88</note>
       </notes>
       <segment>
         <source>Filter rules</source>
@@ -61969,7 +61969,7 @@
     </unit>
     <unit id="rules.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:92,93</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:105,106</note>
       </notes>
       <segment>
         <source>Loading the rules.</source>
@@ -61978,7 +61978,7 @@
     </unit>
     <unit id="rules.remove">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:130</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:143</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -61987,7 +61987,7 @@
     </unit>
     <unit id="rules.close">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:139,142</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:152,155</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -61996,7 +61996,7 @@
     </unit>
     <unit id="rules.caption">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:219</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:237</note>
       </notes>
       <segment>
         <source>Delivery rules of this repository, newest first</source>
@@ -62005,7 +62005,7 @@
     </unit>
     <unit id="rules.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:220</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:238</note>
       </notes>
       <segment>
         <source>There is no rule yet.</source>
@@ -62014,7 +62014,7 @@
     </unit>
     <unit id="rules.empty-filtered">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:221</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:239</note>
       </notes>
       <segment>
         <source>No rule matches.</source>
@@ -62023,7 +62023,7 @@
     </unit>
     <unit id="rules.add.effect">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:222</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:240</note>
       </notes>
       <segment>
         <source>Effect</source>
@@ -62032,7 +62032,7 @@
     </unit>
     <unit id="rules.add.pattern-paths">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:224</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:242</note>
       </notes>
       <segment>
         <source>Path pattern</source>
@@ -62041,7 +62041,7 @@
     </unit>
     <unit id="rules.add.pattern">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:225</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:243</note>
       </notes>
       <segment>
         <source>Sub-section</source>
@@ -62050,7 +62050,7 @@
     </unit>
     <unit id="rules.add.pattern-hint-paths">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:228</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:246</note>
       </notes>
       <segment>
         <source>A path pattern, such as <ph id="0" equiv="example" disp="this.data.example"/>: * stands for any text within one folder or file name, ** for any number of folders.</source>
@@ -62059,7 +62059,7 @@
     </unit>
     <unit id="rules.add.pattern-hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:229</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:247</note>
       </notes>
       <segment>
         <source>A name pattern, such as <ph id="0" equiv="example" disp="this.data.example"/>.</source>
@@ -62068,7 +62068,7 @@
     </unit>
     <unit id="rules.col.subject">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:232</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:250</note>
       </notes>
       <segment>
         <source>Subject</source>
@@ -62077,7 +62077,7 @@
     </unit>
     <unit id="rules.col.kind">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:233</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:251</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -62086,7 +62086,7 @@
     </unit>
     <unit id="rules.col.effect">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:234</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:252</note>
       </notes>
       <segment>
         <source>Effect</source>
@@ -62095,7 +62095,7 @@
     </unit>
     <unit id="rules.col.by">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:235</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:253</note>
       </notes>
       <segment>
         <source>Set by</source>
@@ -62104,7 +62104,7 @@
     </unit>
     <unit id="rules.col.actions">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:236</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:254</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -62113,7 +62113,7 @@
     </unit>
     <unit id="rules.added-allow">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:293</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:311</note>
       </notes>
       <segment>
         <source>The sub-section <ph id="0" equiv="pattern" disp="pattern"/> is allowed.</source>
@@ -62122,7 +62122,7 @@
     </unit>
     <unit id="rules.added-block">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:294</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:312</note>
       </notes>
       <segment>
         <source>The sub-section <ph id="0" equiv="pattern" disp="pattern"/> is blocked.</source>
@@ -62131,7 +62131,7 @@
     </unit>
     <unit id="upstream.rule.removed">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:313</note>
+        <note category="location">src/app/features/repositories/upstream/delivery-rules-dialog.ts:331</note>
       </notes>
       <segment>
         <source>The rule for <ph id="0" equiv="subject" disp="r.subject"/> is removed.</source>
@@ -67247,10 +67247,10 @@
     <unit id="search.label">
       <notes>
         <note category="location">src/app/features/search/search-field.html:13,15</note>
-        <note category="location">src/app/features/search/search-field.html:195</note>
-        <note category="location">src/app/features/search/search-field.html:197</note>
-        <note category="location">src/app/features/search/search-field.html:209,210</note>
-        <note category="location">src/app/features/search/search-field.html:220</note>
+        <note category="location">src/app/features/search/search-field.html:198</note>
+        <note category="location">src/app/features/search/search-field.html:200</note>
+        <note category="location">src/app/features/search/search-field.html:212,213</note>
+        <note category="location">src/app/features/search/search-field.html:223</note>
       </notes>
       <segment>
         <source>Search</source>
@@ -67259,7 +67259,7 @@
     </unit>
     <unit id="search.suggestions">
       <notes>
-        <note category="location">src/app/features/search/search-field.html:58,59</note>
+        <note category="location">src/app/features/search/search-field.html:61,62</note>
       </notes>
       <segment>
         <source>Suggestions</source>
@@ -67268,7 +67268,7 @@
     </unit>
     <unit id="search.close">
       <notes>
-        <note category="location">src/app/features/search/search-field.html:214,216</note>
+        <note category="location">src/app/features/search/search-field.html:217,219</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -67277,7 +67277,7 @@
     </unit>
     <unit id="search.admin-mark">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:135</note>
+        <note category="location">src/app/features/search/search-field.ts:136</note>
       </notes>
       <segment>
         <source>Admin area</source>
@@ -67286,7 +67286,7 @@
     </unit>
     <unit id="search.user-disabled">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:138</note>
+        <note category="location">src/app/features/search/search-field.ts:139</note>
       </notes>
       <segment>
         <source>Disabled</source>
@@ -67295,17 +67295,26 @@
     </unit>
     <unit id="search.files.similar">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:142</note>
-        <note category="location">src/app/features/search/search-files.ts:326</note>
+        <note category="location">src/app/features/search/search-field.ts:143</note>
+        <note category="location">src/app/features/search/search-files.ts:327</note>
       </notes>
       <segment>
         <source>Similar name</source>
         <target>Ähnlicher Name</target>
       </segment>
     </unit>
+    <unit id="search.long">
+      <notes>
+        <note category="location">src/app/features/search/search-field.ts:145</note>
+      </notes>
+      <segment>
+        <source>No suggestions for a text this long. Press Enter to search.</source>
+        <target>Für einen so langen Text gibt es keine Vorschläge. Die Eingabetaste startet die Suche.</target>
+      </segment>
+    </unit>
     <unit id="search.placeholder-slash">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:149</note>
+        <note category="location">src/app/features/search/search-field.ts:152</note>
       </notes>
       <segment>
         <source>Search or go to… (/)</source>
@@ -67314,7 +67323,7 @@
     </unit>
     <unit id="search.placeholder">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:150</note>
+        <note category="location">src/app/features/search/search-field.ts:153</note>
       </notes>
       <segment>
         <source>Search or go to…</source>
@@ -67323,7 +67332,7 @@
     </unit>
     <unit id="search.filter.all">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:162</note>
+        <note category="location">src/app/features/search/search-field.ts:165</note>
       </notes>
       <segment>
         <source>All</source>
@@ -67332,7 +67341,7 @@
     </unit>
     <unit id="search.filter.button">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:181</note>
+        <note category="location">src/app/features/search/search-field.ts:184</note>
       </notes>
       <segment>
         <source>Filter: <ph id="0" equiv="kind" disp="this.filterLabel()"/></source>
@@ -67341,7 +67350,7 @@
     </unit>
     <unit id="search.filter.remove">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:182</note>
+        <note category="location">src/app/features/search/search-field.ts:185</note>
       </notes>
       <segment>
         <source>Remove the filter <ph id="0" equiv="kind" disp="this.filterLabel()"/></source>
@@ -67350,7 +67359,7 @@
     </unit>
     <unit id="search.all-projects">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:224</note>
+        <note category="location">src/app/features/search/search-field.ts:227</note>
       </notes>
       <segment>
         <source>View all my projects</source>
@@ -67359,8 +67368,8 @@
     </unit>
     <unit id="search.limited">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:287</note>
-        <note category="location">src/app/features/search/search-field.ts:532</note>
+        <note category="location">src/app/features/search/search-field.ts:290</note>
+        <note category="location">src/app/features/search/search-field.ts:545</note>
       </notes>
       <segment>
         <source>Too many searches. Suggestions return in <ph id="0" equiv="seconds" disp="f.seconds"/> s.</source>
@@ -67369,8 +67378,8 @@
     </unit>
     <unit id="search.error">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:288</note>
-        <note category="location">src/app/features/search/search-field.ts:536</note>
+        <note category="location">src/app/features/search/search-field.ts:292</note>
+        <note category="location">src/app/features/search/search-field.ts:549</note>
       </notes>
       <segment>
         <source>Suggestions are not available.</source>
@@ -67379,7 +67388,7 @@
     </unit>
     <unit id="search.searching">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:289</note>
+        <note category="location">src/app/features/search/search-field.ts:293</note>
       </notes>
       <segment>
         <source>Searching…</source>
@@ -67388,7 +67397,7 @@
     </unit>
     <unit id="search.no-match">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:292</note>
+        <note category="location">src/app/features/search/search-field.ts:296</note>
       </notes>
       <segment>
         <source>Nothing you may read matches “<ph id="0" equiv="text" disp="this.term()"/>”. Press Enter to search everything.</source>
@@ -67397,7 +67406,7 @@
     </unit>
     <unit id="search.announce-none">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:552</note>
+        <note category="location">src/app/features/search/search-field.ts:565</note>
       </notes>
       <segment>
         <source>No suggestions.</source>
@@ -67406,7 +67415,7 @@
     </unit>
     <unit id="search.announce-one">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:554</note>
+        <note category="location">src/app/features/search/search-field.ts:567</note>
       </notes>
       <segment>
         <source>1 suggestion.</source>
@@ -67415,7 +67424,7 @@
     </unit>
     <unit id="search.announce-many">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:555</note>
+        <note category="location">src/app/features/search/search-field.ts:568</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> suggestions.</source>
@@ -67424,7 +67433,7 @@
     </unit>
     <unit id="search.choose-user">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:600</note>
+        <note category="location">src/app/features/search/search-field.ts:613</note>
       </notes>
       <segment>
         <source>Choose a user from the list.</source>
@@ -67433,7 +67442,7 @@
     </unit>
     <unit id="search.choose-group">
       <notes>
-        <note category="location">src/app/features/search/search-field.ts:601</note>
+        <note category="location">src/app/features/search/search-field.ts:614</note>
       </notes>
       <segment>
         <source>Choose a group from the list.</source>
@@ -67442,8 +67451,8 @@
     </unit>
     <unit id="search.files.filter.path">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:93,95</note>
-        <note category="location">src/app/features/search/search-files.ts:517</note>
+        <note category="location">src/app/features/search/search-files.ts:94,96</note>
+        <note category="location">src/app/features/search/search-files.ts:519</note>
       </notes>
       <segment>
         <source>Path</source>
@@ -67452,7 +67461,7 @@
     </unit>
     <unit id="search.files.filter.path-hint">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:106,109</note>
+        <note category="location">src/app/features/search/search-files.ts:107,110</note>
       </notes>
       <segment>
         <source>* within a folder, ** across folders, ? one character.</source>
@@ -67461,8 +67470,8 @@
     </unit>
     <unit id="search.files.filter.property">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:110,112</note>
-        <note category="location">src/app/features/search/search-files.ts:519</note>
+        <note category="location">src/app/features/search/search-files.ts:111,113</note>
+        <note category="location">src/app/features/search/search-files.ts:521</note>
       </notes>
       <segment>
         <source>Property</source>
@@ -67471,7 +67480,7 @@
     </unit>
     <unit id="search.files.filter.property-hint">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:123,126</note>
+        <note category="location">src/app/features/search/search-files.ts:124,127</note>
       </notes>
       <segment>
         <source>A key and one of its values, as key=value.</source>
@@ -67480,8 +67489,8 @@
     </unit>
     <unit id="search.files.filter.project">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:127,128</note>
-        <note category="location">src/app/features/search/search-files.ts:521</note>
+        <note category="location">src/app/features/search/search-files.ts:128,129</note>
+        <note category="location">src/app/features/search/search-files.ts:523</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -67490,7 +67499,7 @@
     </unit>
     <unit id="search.files.filter.any-project">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:129,130</note>
+        <note category="location">src/app/features/search/search-files.ts:130,131</note>
       </notes>
       <segment>
         <source>Every project</source>
@@ -67499,8 +67508,8 @@
     </unit>
     <unit id="search.files.filter.repository">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:135,137</note>
-        <note category="location">src/app/features/search/search-files.ts:525</note>
+        <note category="location">src/app/features/search/search-files.ts:136,138</note>
+        <note category="location">src/app/features/search/search-files.ts:527</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -67509,7 +67518,7 @@
     </unit>
     <unit id="search.files.filter.repository-loading">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:137,139</note>
+        <note category="location">src/app/features/search/search-files.ts:138,140</note>
       </notes>
       <segment>
         <source>Loading the repositories.</source>
@@ -67518,8 +67527,8 @@
     </unit>
     <unit id="search.files.filter.format">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:149</note>
-        <note category="location">src/app/features/search/search-files.ts:533</note>
+        <note category="location">src/app/features/search/search-files.ts:150</note>
+        <note category="location">src/app/features/search/search-files.ts:535</note>
       </notes>
       <segment>
         <source>Format</source>
@@ -67528,7 +67537,7 @@
     </unit>
     <unit id="search.files.filter.from">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:160,161</note>
+        <note category="location">src/app/features/search/search-files.ts:161,162</note>
       </notes>
       <segment>
         <source>From</source>
@@ -67537,7 +67546,7 @@
     </unit>
     <unit id="search.files.filter.to">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:164,165</note>
+        <note category="location">src/app/features/search/search-files.ts:165,166</note>
       </notes>
       <segment>
         <source>To (included)</source>
@@ -67546,8 +67555,8 @@
     </unit>
     <unit id="search.files.filter.not-downloaded">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:171,173</note>
-        <note category="location">src/app/features/search/search-files.ts:551</note>
+        <note category="location">src/app/features/search/search-files.ts:172,174</note>
+        <note category="location">src/app/features/search/search-files.ts:553</note>
       </notes>
       <segment>
         <source>Not downloaded since</source>
@@ -67556,11 +67565,11 @@
     </unit>
     <unit id="search.results.loading">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:189,190</note>
-        <note category="location">src/app/features/search/search-results.ts:127,128</note>
-        <note category="location">src/app/features/search/search-results.ts:189,190</note>
-        <note category="location">src/app/features/search/search-results.ts:284,285</note>
-        <note category="location">src/app/features/search/search-results.ts:347,348</note>
+        <note category="location">src/app/features/search/search-files.ts:190,191</note>
+        <note category="location">src/app/features/search/search-results.ts:128,129</note>
+        <note category="location">src/app/features/search/search-results.ts:190,191</note>
+        <note category="location">src/app/features/search/search-results.ts:285,286</note>
+        <note category="location">src/app/features/search/search-results.ts:348,349</note>
       </notes>
       <segment>
         <source>Searching.</source>
@@ -67569,7 +67578,7 @@
     </unit>
     <unit id="search.files.clear">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:201,203</note>
+        <note category="location">src/app/features/search/search-files.ts:202,204</note>
       </notes>
       <segment>
         <source>Clear all filters</source>
@@ -67578,7 +67587,7 @@
     </unit>
     <unit id="search.files.empty-hint">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:204,206</note>
+        <note category="location">src/app/features/search/search-files.ts:205,207</note>
       </notes>
       <segment>
         <source> A file is found by a part of its name of three characters or more, a similar spelling, its checksum (SHA-256, SHA-1, MD5 or SHA-512), or its path or a property under Filters. </source>
@@ -67587,9 +67596,9 @@
     </unit>
     <unit id="search.group.files">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:321</note>
+        <note category="location">src/app/features/search/search-files.ts:322</note>
         <note category="location">src/app/features/search/search-model.ts:239</note>
-        <note category="location">src/app/features/search/search-results.ts:478</note>
+        <note category="location">src/app/features/search/search-results.ts:482</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -67598,7 +67607,7 @@
     </unit>
     <unit id="search.files.disabled-tip">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:325</note>
+        <note category="location">src/app/features/search/search-files.ts:326</note>
       </notes>
       <segment>
         <source>The repository is disabled: nobody can download this file until it is enabled again.</source>
@@ -67607,7 +67616,7 @@
     </unit>
     <unit id="search.files.similar-tip">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:328</note>
+        <note category="location">src/app/features/search/search-files.ts:329</note>
       </notes>
       <segment>
         <source>Found because a word of its name is spelled like “<ph id="0" equiv="text" disp="this.term()"/>”: a letter missing, one too many or another.</source>
@@ -67616,7 +67625,7 @@
     </unit>
     <unit id="repo.content.col.name">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:339</note>
+        <note category="location">src/app/features/search/search-files.ts:340</note>
         <note category="location">src/app/views/files/folder-view.ts:241</note>
       </notes>
       <segment>
@@ -67626,7 +67635,7 @@
     </unit>
     <unit id="search.col.name.help">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:343</note>
+        <note category="location">src/app/features/search/search-files.ts:344</note>
       </notes>
       <segment>
         <source>Under each name stand the file&apos;s folder, its size and the version it belongs to.</source>
@@ -67635,8 +67644,8 @@
     </unit>
     <unit id="search.col.where">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:345</note>
-        <note category="location">src/app/features/search/search-results.ts:79</note>
+        <note category="location">src/app/features/search/search-files.ts:346</note>
+        <note category="location">src/app/features/search/search-results.ts:80</note>
       </notes>
       <segment>
         <source>Where</source>
@@ -67645,7 +67654,7 @@
     </unit>
     <unit id="repo.content.col.modified">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:347</note>
+        <note category="location">src/app/features/search/search-files.ts:348</note>
         <note category="location">src/app/views/files/folder-view.ts:244</note>
       </notes>
       <segment>
@@ -67655,8 +67664,8 @@
     </unit>
     <unit id="search.files.filter.created">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:359</note>
-        <note category="location">src/app/features/search/search-files.ts:545</note>
+        <note category="location">src/app/features/search/search-files.ts:360</note>
+        <note category="location">src/app/features/search/search-files.ts:547</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -67665,8 +67674,8 @@
     </unit>
     <unit id="search.files.filter.modified">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:360</note>
-        <note category="location">src/app/features/search/search-files.ts:546</note>
+        <note category="location">src/app/features/search/search-files.ts:361</note>
+        <note category="location">src/app/features/search/search-files.ts:548</note>
       </notes>
       <segment>
         <source>Last change</source>
@@ -67675,17 +67684,26 @@
     </unit>
     <unit id="search.files.filter.downloaded">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:361</note>
-        <note category="location">src/app/features/search/search-files.ts:547</note>
+        <note category="location">src/app/features/search/search-files.ts:362</note>
+        <note category="location">src/app/features/search/search-files.ts:549</note>
       </notes>
       <segment>
         <source>Last download</source>
         <target>Letzter Download</target>
       </segment>
     </unit>
+    <unit id="search.files.too-long">
+      <notes>
+        <note category="location">src/app/features/search/search-files.ts:390</note>
+      </notes>
+      <segment>
+        <source>Files are searched by name for at most 100 characters. Type a shorter text.</source>
+        <target>Dateien werden mit höchstens 100 Zeichen nach ihrem Namen gesucht. Geben Sie einen kürzeren Text ein.</target>
+      </segment>
+    </unit>
     <unit id="search.files.required">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:389</note>
+        <note category="location">src/app/features/search/search-files.ts:391</note>
       </notes>
       <segment>
         <source>Type a name, a checksum or a path.</source>
@@ -67694,7 +67712,7 @@
     </unit>
     <unit id="search.files.none-checksum">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:391</note>
+        <note category="location">src/app/features/search/search-files.ts:393</note>
       </notes>
       <segment>
         <source>No file you may read has the checksum “<ph id="0" equiv="text" disp="term"/>”.</source>
@@ -67703,8 +67721,8 @@
     </unit>
     <unit id="search.results.none">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:392</note>
-        <note category="location">src/app/features/search/search-results.ts:488</note>
+        <note category="location">src/app/features/search/search-files.ts:394</note>
+        <note category="location">src/app/features/search/search-results.ts:492</note>
       </notes>
       <segment>
         <source>Nothing you may read matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -67713,7 +67731,7 @@
     </unit>
     <unit id="search.files.none-property">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:394</note>
+        <note category="location">src/app/features/search/search-files.ts:396</note>
       </notes>
       <segment>
         <source>No file you may read has the property “<ph id="0" equiv="property" disp="property"/>”.</source>
@@ -67722,7 +67740,7 @@
     </unit>
     <unit id="search.files.none-path">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:395</note>
+        <note category="location">src/app/features/search/search-files.ts:397</note>
       </notes>
       <segment>
         <source>No file you may read lies at “<ph id="0" equiv="path" disp="q.pathGlob ?? &apos;&apos;"/>”.</source>
@@ -67731,7 +67749,7 @@
     </unit>
     <unit id="search.files.show-folder">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:445</note>
+        <note category="location">src/app/features/search/search-files.ts:447</note>
       </notes>
       <segment>
         <source>Show in its folder <ph id="0" equiv="folder" disp="folder"/></source>
@@ -67813,7 +67831,7 @@
     <unit id="search.group.repositories">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:237</note>
-        <note category="location">src/app/features/search/search-results.ts:476</note>
+        <note category="location">src/app/features/search/search-results.ts:480</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -67823,7 +67841,7 @@
     <unit id="search.group.packages">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:238</note>
-        <note category="location">src/app/features/search/search-results.ts:477</note>
+        <note category="location">src/app/features/search/search-results.ts:481</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -67833,7 +67851,7 @@
     <unit id="search.group.projects">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:240</note>
-        <note category="location">src/app/features/search/search-results.ts:479</note>
+        <note category="location">src/app/features/search/search-results.ts:483</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -67843,7 +67861,7 @@
     <unit id="search.group.documentation">
       <notes>
         <note category="location">src/app/features/search/search-model.ts:241</note>
-        <note category="location">src/app/features/search/search-results.ts:480</note>
+        <note category="location">src/app/features/search/search-results.ts:484</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -67931,9 +67949,18 @@
         <target>Alle Projekte zu „<ph id="0" equiv="text" disp="q"/>“</target>
       </segment>
     </unit>
+    <unit id="search.documentation.too-long">
+      <notes>
+        <note category="location">src/app/features/search/search-results.ts:453</note>
+      </notes>
+      <segment>
+        <source>The documentation is searched for at most 100 characters. Type a shorter text.</source>
+        <target>Die Dokumentation wird mit höchstens 100 Zeichen durchsucht. Geben Sie einen kürzeren Text ein.</target>
+      </segment>
+    </unit>
     <unit id="search.documentation.refused">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:466</note>
+        <note category="location">src/app/features/search/search-results.ts:470</note>
       </notes>
       <segment>
         <source>The documentation cannot be searched for this text: it is too long, or it matches the documentation of too many collections. Type a shorter or more specific text.</source>
@@ -67942,7 +67969,7 @@
     </unit>
     <unit id="search.results.description">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:483</note>
+        <note category="location">src/app/features/search/search-results.ts:487</note>
       </notes>
       <segment>
         <source>What you may read that matches “<ph id="0" equiv="text" disp="this.term()"/>”.</source>
@@ -67951,7 +67978,7 @@
     </unit>
     <unit id="search.results.too-short">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:487</note>
+        <note category="location">src/app/features/search/search-results.ts:491</note>
       </notes>
       <segment>
         <source>Type at least two characters.</source>
@@ -67960,7 +67987,7 @@
     </unit>
     <unit id="search.col.entry">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:534</note>
+        <note category="location">src/app/features/search/search-results.ts:538</note>
       </notes>
       <segment>
         <source>Entry</source>
@@ -67969,7 +67996,7 @@
     </unit>
     <unit id="search.col.collection">
       <notes>
-        <note category="location">src/app/features/search/search-results.ts:535</note>
+        <note category="location">src/app/features/search/search-results.ts:539</note>
       </notes>
       <segment>
         <source>Collection</source>
@@ -105782,7 +105809,7 @@
     </unit>
     <unit id="list-head.chips">
       <notes>
-        <note category="location">src/app/shared/ui/list-head.ts:151</note>
+        <note category="location">src/app/shared/ui/list-head.ts:158</note>
       </notes>
       <segment>
         <source>Filters that are set</source>
@@ -105791,7 +105818,7 @@
     </unit>
     <unit id="list-head.remove">
       <notes>
-        <note category="location">src/app/shared/ui/list-head.ts:208</note>
+        <note category="location">src/app/shared/ui/list-head.ts:215</note>
       </notes>
       <segment>
         <source>Remove the filter <ph id="0" equiv="filter" disp="c.label"/>: <ph id="1" equiv="value" disp="c.value"/></source>
@@ -105800,7 +105827,7 @@
     </unit>
     <unit id="list-head.more">
       <notes>
-        <note category="location">src/app/shared/ui/list-head.ts:212</note>
+        <note category="location">src/app/shared/ui/list-head.ts:219</note>
       </notes>
       <segment>
         <source>+<ph id="0" equiv="count" disp="this.hidden()"/> more</source>
@@ -105809,7 +105836,7 @@
     </unit>
     <unit id="list-head.more-label">
       <notes>
-        <note category="location">src/app/shared/ui/list-head.ts:216</note>
+        <note category="location">src/app/shared/ui/list-head.ts:223</note>
       </notes>
       <segment>
         <source>Show all <ph id="0" equiv="count" disp="this.chips().length"/> filters</source>
@@ -105854,7 +105881,7 @@
     </unit>
     <unit id="principal-field.none-member">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:623</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:635</note>
       </notes>
       <segment>
         <source>No member of the project matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -105863,7 +105890,7 @@
     </unit>
     <unit id="principal-field.none-user">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:625</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:637</note>
       </notes>
       <segment>
         <source>Nobody matches “<ph id="0" equiv="text" disp="text"/>”. A person can be found after their first sign-in.</source>
@@ -105872,7 +105899,7 @@
     </unit>
     <unit id="principal-field.none">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:626</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:638</note>
       </notes>
       <segment>
         <source>Nothing matches “<ph id="0" equiv="text" disp="text"/>”.</source>
@@ -105881,7 +105908,7 @@
     </unit>
     <unit id="principal-field.more">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:630</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:642</note>
       </notes>
       <segment>
         <source>More match. Type more of the name.</source>
@@ -105890,7 +105917,7 @@
     </unit>
     <unit id="principal-field.list">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:692</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:704</note>
       </notes>
       <segment>
         <source>Matches for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -105899,7 +105926,7 @@
     </unit>
     <unit id="principal-field.chosen">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:696</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:708</note>
       </notes>
       <segment>
         <source>Chosen for <ph id="0" equiv="field" disp="this.label()"/></source>
@@ -105908,7 +105935,7 @@
     </unit>
     <unit id="principal-field.remove">
       <notes>
-        <note category="location">src/app/shared/ui/principal-field.ts:700</note>
+        <note category="location">src/app/shared/ui/principal-field.ts:712</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="name" disp="this.primaryOf(c)"/></source>
@@ -106003,6 +106030,24 @@
       <segment>
         <source>Show more of the description of <ph id="0" equiv="name" disp="this.of()"/></source>
         <target>Mehr anzeigen: die Beschreibung von <ph id="0" equiv="name" disp="this.of()"/></target>
+      </segment>
+    </unit>
+    <unit id="search-text.label">
+      <notes>
+        <note category="location">src/app/shared/ui/search-text.ts:122</note>
+      </notes>
+      <segment>
+        <source>Note on the search text</source>
+        <target>Hinweis zum Suchtext</target>
+      </segment>
+    </unit>
+    <unit id="search-text.cut">
+      <notes>
+        <note category="location">src/app/shared/ui/search-text.ts:124</note>
+      </notes>
+      <segment>
+        <source>The text was cut to <ph id="0" equiv="count" disp="this.of().searchTextMax() ?? 0"/> characters, the most this search takes.</source>
+        <target>Der Text wurde auf <ph id="0" equiv="count" disp="this.of().searchTextMax() ?? 0"/> Zeichen gekürzt, mehr nimmt diese Suche nicht an.</target>
       </segment>
     </unit>
     <unit id="stages.time.tip">
@@ -110550,7 +110595,7 @@
     </unit>
     <unit id="deb.contents.why.compression">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:28</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:29</note>
       </notes>
       <segment>
         <source>its data archive is compressed with a method Quader does not read (bzip2 or lzma)</source>
@@ -110559,7 +110604,7 @@
     </unit>
     <unit id="deb.contents.why.invalid">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:30</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:31</note>
       </notes>
       <segment>
         <source>its data archive is not a valid archive</source>
@@ -110568,7 +110613,7 @@
     </unit>
     <unit id="deb.contents.why.too-large">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:32</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:33</note>
       </notes>
       <segment>
         <source>its data archive is larger than Quader reads (2 GiB unpacked)</source>
@@ -110577,7 +110622,7 @@
     </unit>
     <unit id="deb.contents.why.entries">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:34</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:35</note>
       </notes>
       <segment>
         <source>its data archive holds more than 200,000 entries</source>
@@ -110586,7 +110631,7 @@
     </unit>
     <unit id="deb.contents.why.timeout">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:36</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:37</note>
       </notes>
       <segment>
         <source>reading it took longer than two minutes</source>
@@ -110595,7 +110640,7 @@
     </unit>
     <unit id="deb.contents.why.no-content">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:38</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:39</note>
       </notes>
       <segment>
         <source>its stored content is missing</source>
@@ -110604,7 +110649,7 @@
     </unit>
     <unit id="deb.contents.pending">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:47</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:48</note>
       </notes>
       <segment>
         <source>Quader is reading the package file. Its changelog, copyright file and file list appear here in a moment.</source>
@@ -110613,7 +110658,7 @@
     </unit>
     <unit id="deb.contents.refused-why">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:51</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:52</note>
       </notes>
       <segment>
         <source>Quader did not read the package file&apos;s changelog, copyright file and file list: <ph id="0" equiv="reason" disp="why"/>. The package is stored and installs as usual.</source>
@@ -110622,7 +110667,7 @@
     </unit>
     <unit id="deb.contents.refused">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:52</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:53</note>
       </notes>
       <segment>
         <source>Quader could not read the package file, so its changelog, copyright file and file list are not shown. The package is stored and installs as usual.</source>
@@ -110631,7 +110676,7 @@
     </unit>
     <unit id="deb.changelog.loading">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:64,65</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:65,66</note>
       </notes>
       <segment>
         <source>Loading the changelog.</source>
@@ -110640,7 +110685,7 @@
     </unit>
     <unit id="deb.changelog.cut">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:72,74</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:73,75</note>
       </notes>
       <segment>
         <source>The newest entries are shown: Quader keeps the first 64 KiB of the changelog.</source>
@@ -110649,7 +110694,7 @@
     </unit>
     <unit id="deb.changelog.linked-held">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:77,78</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:78,79</note>
       </notes>
       <segment>
         <source>This package&apos;s documentation is that of <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;targetLink(link)&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/a&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ link }}"/></pc>, whose page shows its changelog and copyright.</source>
@@ -110658,7 +110703,7 @@
     </unit>
     <unit id="deb.changelog.linked">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:79,81</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:80,82</note>
       </notes>
       <segment>
         <source>This package&apos;s documentation is that of <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ link }}"/></pc>: it has no changelog of its own.</source>
@@ -110667,7 +110712,7 @@
     </unit>
     <unit id="deb.changelog.none">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:82,85</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:83,86</note>
       </notes>
       <segment>
         <source>This package file holds no changelog.</source>
@@ -110676,7 +110721,7 @@
     </unit>
     <unit id="deb.copyright.cut">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:125,127</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:126,128</note>
       </notes>
       <segment>
         <source>The beginning is shown: Quader keeps the first 64 KiB of the copyright file.</source>
@@ -110685,7 +110730,7 @@
     </unit>
     <unit id="deb.copyright.none">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:131,135</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:132,136</note>
       </notes>
       <segment>
         <source>This package file holds no copyright file.</source>
@@ -110694,7 +110739,7 @@
     </unit>
     <unit id="deb.files.path">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:218</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:219</note>
       </notes>
       <segment>
         <source>Path</source>
@@ -110703,7 +110748,7 @@
     </unit>
     <unit id="deb.files.size">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:219</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:220</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -110712,7 +110757,7 @@
     </unit>
     <unit id="deb.files.caption">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:221</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:222</note>
       </notes>
       <segment>
         <source>Files the package installs</source>
@@ -110721,7 +110766,7 @@
     </unit>
     <unit id="deb.files.filter">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:222</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:223</note>
       </notes>
       <segment>
         <source>Filter by path</source>
@@ -110730,7 +110775,7 @@
     </unit>
     <unit id="deb.files.link">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:246</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:247</note>
       </notes>
       <segment>
         <source>link to <ph id="0" equiv="target" disp="f.target ?? &apos;&apos;"/></source>
@@ -110739,7 +110784,7 @@
     </unit>
     <unit id="deb.files.hardlink">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:248</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:249</note>
       </notes>
       <segment>
         <source>hard link to <ph id="0" equiv="target" disp="f.target ?? &apos;&apos;"/></source>
@@ -110748,7 +110793,7 @@
     </unit>
     <unit id="deb.files.special">
       <notes>
-        <note category="location">src/app/views/packages/deb-contents.ts:250</note>
+        <note category="location">src/app/views/packages/deb-contents.ts:251</note>
       </notes>
       <segment>
         <source>device or pipe</source>
@@ -110766,7 +110811,7 @@
     </unit>
     <unit id="deb.files.architecture">
       <notes>
-        <note category="location">src/app/views/packages/deb-files.html:22,23</note>
+        <note category="location">src/app/views/packages/deb-files.html:25,26</note>
       </notes>
       <segment>
         <source>Architecture</source>
@@ -110775,7 +110820,7 @@
     </unit>
     <unit id="deb.files.matching-one">
       <notes>
-        <note category="location">src/app/views/packages/deb-files.html:34,35</note>
+        <note category="location">src/app/views/packages/deb-files.html:37,38</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 of 1 file matches} other {1 of <ph id="0" equiv="INTERPOLATION"/> files matches}}</source>
@@ -110784,7 +110829,7 @@
     </unit>
     <unit id="deb.files.matching">
       <notes>
-        <note category="location">src/app/views/packages/deb-files.html:36</note>
+        <note category="location">src/app/views/packages/deb-files.html:39</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> of 1 file match} other {<ph id="1" equiv="INTERPOLATION"/> of <ph id="2" equiv="INTERPOLATION_1"/> files match}}</source>
@@ -110793,7 +110838,7 @@
     </unit>
     <unit id="deb.files.count">
       <notes>
-        <note category="location">src/app/views/packages/deb-files.html:39,40</note>
+        <note category="location">src/app/views/packages/deb-files.html:42,43</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 file} other {<ph id="0" equiv="INTERPOLATION"/> files}}</source>
@@ -110802,7 +110847,7 @@
     </unit>
     <unit id="deb.files.cut">
       <notes>
-        <note category="location">src/app/views/packages/deb-files.html:44,46</note>
+        <note category="location">src/app/views/packages/deb-files.html:47,49</note>
       </notes>
       <segment>
         <source>The package installs <ph id="0" equiv="INTERPOLATION" disp="{{ f.total | number }}"/> files; Quader keeps the first <ph id="1" equiv="INTERPOLATION_1" disp="{{ f.kept | number }}"/> of the list, in the order of the package file. The filter searches those.</source>
@@ -110811,7 +110856,7 @@
     </unit>
     <unit id="deb.files.no-match">
       <notes>
-        <note category="location">src/app/views/packages/deb-files.html:69,71</note>
+        <note category="location">src/app/views/packages/deb-files.html:72,74</note>
       </notes>
       <segment>
         <source>No file of the list matches the filter.</source>
@@ -110820,7 +110865,7 @@
     </unit>
     <unit id="deb.files.more">
       <notes>
-        <note category="location">src/app/views/packages/deb-files.html:74,75</note>
+        <note category="location">src/app/views/packages/deb-files.html:77,78</note>
       </notes>
       <segment>
         <source>Show more (<ph id="0" equiv="INTERPOLATION" disp="{{ more() | number }}"/> left)</source>
@@ -118612,7 +118657,7 @@
     </unit>
     <unit id="repo.content.col.downloads">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:258</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:262</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -118621,7 +118666,7 @@
     </unit>
     <unit id="repo.content.open-versions">
       <notes>
-        <note category="location">src/app/views/repositories/repository-items.ts:307</note>
+        <note category="location">src/app/views/repositories/repository-items.ts:311</note>
       </notes>
       <segment>
         <source>Show the versions of <ph id="0" equiv="name" disp="p.name"/></source>

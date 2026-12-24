@@ -2294,6 +2294,17 @@ The drawer is 24rem wide unless its input `width` names another CSS length; the 
   where the button's line has no room; a chip squeezed alone on its line cuts its value, never its filter's name
   ([Q-UI-2412](../spec/api-and-ui.md#q-ui-2412--a-filter-chips-name-is-never-cut-and-the-renders-find-a-controls-words-cut-by-an-ellipsis)).
   `[filters]="false"` for a list whose only filter is the name; no `searchLabel` for a list whose API has no search by name.
+- **The bound of a search text** ([shared/ui/search-text.ts](../../web/src/app/shared/ui/search-text.ts),
+  [Q-UI-2626](../spec/api-and-ui.md#q-ui-2626--a-search-field-cuts-a-longer-text-at-the-servers-bound-and-says-so)) is in the head: 256
+  characters, `[searchMax]="null"` where the text is a path. A field of its own takes the directive and the hint:
+
+  ```html
+  <input #bound="quaderSearchText" [quaderSearchText]="text()" [value]="text()" (input)="onInput($any($event.target).value)" />
+  <quader-search-text-hint [of]="bound" />   <!-- under the field, or first in the list open under it -->
+  ```
+
+  `quaderSearchText` is the text the screen keeps, so the hint goes with it; `[searchTextMax]` sets another bound (`SHORT_SEARCH_MAX`,
+  100). The directive cuts in the capture phase, before the template's `(input)` hears the text.
 - **The drawer** is the CDK dialog at the window's right edge (`Dialog.open` of a template, `panelClass` `quader-drawer`): the
   focus on its heading and trapped, Escape and the backdrop close it through `close()`, so it slides out before the CDK removes it
   (`closing` on the pane), the focus returns to the opener, the page does not scroll. Its content is projected, so the screen's

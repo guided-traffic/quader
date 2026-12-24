@@ -13,6 +13,7 @@
     <label class="visually-hidden" for="global-search" i18n="@@search.label">Search</label>
     <input
       #field
+      #bound="quaderSearchText"
       id="global-search"
       type="text"
       role="combobox"
@@ -23,6 +24,7 @@
       [attr.aria-controls]="listId"
       [attr.aria-activedescendant]="activeId()"
       [placeholder]="placeholder()"
+      [quaderSearchText]="text()"
       [value]="text()"
       (focus)="onFocus()"
       (blur)="onBlur()"
@@ -42,6 +44,7 @@
   @if (open()) {
     <!-- The pointer keeps the focus in the field (mousedown), so a click reaches its entry. -->
     <div class="search-popup" animate.enter="dropdown-in" (mousedown)="$event.preventDefault()">
+      <quader-search-text-hint [of]="bound" />
       @if (status(); as s) {
         @if (searching()) {
           <quader-loading class="search-status" [status]="false">{{ s }}</quader-loading>

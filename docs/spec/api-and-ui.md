@@ -678,6 +678,8 @@ What a filter's value may hold ([Q-API-640](#q-api-640--a-search-text-holds-at-m
 | Every filter | Valid UTF-8 without a NUL character | 400 `malformed_request` |
 | The search texts `q` and `keyword` | At most 256 characters; a search with a smaller bound of its own keeps it (the suggestions and the documentation search 100, the lookup of a project's principals 128) | 422 `validation_failed` naming the bound |
 
+The UI's search fields hold these bounds themselves ([Q-UI-2626](#q-ui-2626--a-search-field-cuts-a-longer-text-at-the-servers-bound-and-says-so)).
+
 A list that every signed-in caller may ask and that shows only what the caller reads answers its filter `repository` alike for a repository
 the caller does not read and for a name no repository has: 200 without items. A text that is no `<project>/<key>` answers 422
 ([Q-API-630](#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one)).
@@ -9294,6 +9296,9 @@ search of the UI.
   and the suggestions below it down to the bottom of the window. The focus stays in the sheet; **Close**, or Escape while no list is
   open, closes it and returns the focus to the button.
 - The field asks the server for nothing before it has the focus (R-UI-096) and a text (R-UI-097).
+- **A long text.** The field holds at most 256 characters. A longer one, typed or pasted, is cut there, and the open list says so in its
+  first line. A text of more than 100 characters gets no suggestions; the list points at Enter
+  ([Q-UI-2626](#q-ui-2626--a-search-field-cuts-a-longer-text-at-the-servers-bound-and-says-so)).
 
 Acceptance criteria:
 
@@ -9303,6 +9308,7 @@ Acceptance criteria:
 - With `keyboardShortcuts` on, `/` typed on the page body focuses the field and is not typed into it; typed into another text field
   it is typed there; with the preference off, `/` does nothing; Ctrl+K focuses the field either way.
 - At 390 px the button opens the sheet with the focus in its field; Escape closes it and the focus is on the button again.
+- A pasted text of 400 characters leaves 256 in the field and the hint in the list, and no request for suggestions is sent.
 
 ### R-UI-096 · What the opened field offers before anything is typed
 Priority: **MVP** · Covers: quader-only
@@ -9454,7 +9460,9 @@ the reader did not choose.
   1,024 px ([Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)); **Latest** sorts nothing there, the hits'
   order is the best match or the grade.
 - **Empty**: "Nothing you may read matches "<text>"." on the tab. A text of fewer than two characters shows "Type at least two
-  characters." and asks nothing (the tab Files: "Type a name, a checksum or a path.").
+  characters." and asks nothing (the tab Files: "Type a name, a checksum or a path."). A text of more than 100 characters is searched
+  in **Repositories**, **Packages** and **Projects**; **Files** (unless it is a checksum) and **Documentation** say that they take at most
+  100 and ask nothing (Q-UI-2626).
 - **Live** (R-UI-213, [Q-UI-1763](#q-ui-1763--the-results-page-reads-its-shown-tab-again-every-30-s)): the tab shown reads its rows
   again in place every 30 s while the page is seen; a tab not shown reads nothing.
 - The page has no users, groups or admin pages and no link into the admin area. It takes over the page of the stopgap that replaced
@@ -9510,7 +9518,9 @@ closed. Every list screen has one row above its table, built by one component, `
   as a name (R-UI-085), named and hinted by its job (**Filter repositories**, **Filter packages**, **Filter findings**, **Filter
   users**, **Filter groups**, **Filter service accounts**, **Filter projects**, **Filter members**). It filters as the list's name filter does, through
   the same query parameter or request member, 250 ms after the last key or at once on Enter. A list whose API has no search by name
-  (the permission policies, the token administration, the audit log, the issued CI tokens) has no field.
+  (the permission policies, the token administration, the audit log, the issued CI tokens) has no field. The field holds at most 256
+  characters: a longer text is cut there, and one muted line under the field says so for as long as that text stands
+  ([Q-UI-2626](#q-ui-2626--a-search-field-cuts-a-longer-text-at-the-servers-bound-and-says-so)).
 - **Filters**, the button that opens the list's drawer (R-UI-101), with the number of filters that are set. A list whose only filter
   is the name (the service accounts, the start page's projects, a project's members) has no button and no drawer.
 - **The filters that are set**, one chip each, to the right of the button
@@ -10204,7 +10214,7 @@ the match ([Q-UI-580](#q-ui-580--one-shared-field-names-a-principal-everywhere-a
   group or a service account wherever the UI names one (R-UI-152). Nobody types a reference: the field holds the chosen principals as
   chips (avatar or the kind's icon, the name, a remove button) and hands the reference to its form.
 - **While one types** it searches, from the second character and after a pause of 250 ms; an older answer that arrives late is
-  dropped. Under the field it lists the matches, each a row with the avatar (the uploaded picture, else the generated robot of
+  dropped. A text longer than 100 characters is cut there and the list says so (Q-UI-2626). Under the field it lists the matches, each a row with the avatar (the uploaded picture, else the generated robot of
   R-UI-002) or the kind's icon (a group, a service account), the display name or the name, and under it in the secondary type the
   `@username`, **Group**, **Service account** or **Service account of `<project>`**
   ([Q-UI-582](#q-ui-582--a-match-is-a-row-of-avatar-name-and-username-and-a-choice-is-a-chip)).
@@ -48701,6 +48711,41 @@ order of its paths, by which it is paged. An answer without the member (the audi
 a scanner's work) reads "acme-1.0.gem, built for one Ruby version". The check reads the address after a gem's version in any text or
 name outside a detail; `acme-20251224.gem`, whose digits are its version, stays a name. **Applied in the spec:** R-UI-283, R-API-029,
 [formats/rubygems.md](formats/rubygems.md) R-GEMS-024.
+
+### Q-UI-2626 · A search field cuts a longer text at the server's bound and says so
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRL-LISTTEXT-1) — selected from the options below; it stands until the
+owner objects. Built: `SearchText` and `SearchTextHint` of [search-text.ts](../../web/src/app/shared/ui/search-text.ts), used by the lists'
+head, the top bar's search, the audit log's search, the principal field, the search of a Debian package's files, the packages' **Keyword**
+and the filter of the delivery rules. Tests: web unit `search-text.spec.ts`, one case each in `search-field.spec.ts`,
+`search-results.spec.ts`, `search-files.spec.ts`, `audit-log.spec.ts` and `principal-field.spec.ts`; the state `search-text-cut` of
+`search-text.states.spec.ts`.
+
+Context: a list's search text holds at most 256 characters
+([Q-API-640](#q-api-640--a-search-text-holds-at-most-256-characters-in-every-list)). A pasted error message is longer. The screen then
+showed the server's refusal as a red notice, in English on a German screen too, and at 390 px below the fold [V-run].
+
+*Who holds the bound:*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A directive on the field that cuts the text and lets one muted line say so (chosen)** | Counts characters as the server does, an emoji as one; the reader learns that a part is missing | 100 lines of our own |
+| (b) The browser's `maxlength` | No code | Cuts without a word; counts an emoji as two; may leave half of one |
+| (c) The refusal as the field's error, in the reader's language | The text stays whole | The reader has to shorten it by hand, and the list shows nothing until then |
+
+*How much the top bar's field takes, whose suggestions, files and documentation take 100:*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) 256, and what takes less says so in a sentence (chosen)** | A long package name or description is found | Three sentences for a rare case |
+| (b) 100 | One bound for the field | The packages would be searched for less than the server takes |
+
+**Choice:** (a) and (a). The hint stands under a list's field, and first in the open list of a field that has one, because the list would
+cover it. It describes the field (`aria-describedby`), a screen reader hears it once, and it goes when the text changes; until then
+nothing of it stands in the page. A NUL is dropped in silence. A text being composed with an input method is cut when the composition
+ends. The trash's field takes a path and has no bound. A search address made by hand or by another program with a longer text still shows
+the server's refusal. **Applied in the spec:** R-API-011,
+R-UI-095, R-UI-098, R-UI-100, R-UI-150.
 
 ### Q-API-640 · A search text holds at most 256 characters in every list
 

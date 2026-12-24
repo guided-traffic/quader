@@ -46,6 +46,7 @@ import {
 import { setupCommands } from '../../core/project-links';
 import { systemRowsClosed } from '../../core/system-clients';
 import { Tooltip } from '../../shared/ui/tooltip';
+import { SHORT_SEARCH_MAX, characters } from '../../shared/ui/search-text';
 import { MalwareMark, malwareShown } from '../../shared/malware/malware-mark';
 import { ProjectContext } from '../../core/project-context';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
@@ -342,15 +343,15 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
           <quader-data-table
             [caption]="labels.documentation"
             [columns]="documentationColumns"
-            [loaded]="tooShort() || documentation.loaded()"
+            [loaded]="tooShort() || tooLong() || documentation.loaded()"
             [loading]="documentation.loading()"
             loadingText="Searching."
             i18n-loadingText="@@search.results.loading"
-            [error]="documentation.error()"
+            [error]="tooLong() ? null : documentation.error()"
             [errorText]="documentationRefusal()"
-            [empty]="tooShort() || documentation.items().length === 0"
-            [emptyText]="emptyText()"
-            [hasMore]="documentation.hasMore()"
+            [empty]="tooShort() || tooLong() || documentation.items().length === 0"
+            [emptyText]="tooLong() ? tooLongText : emptyText()"
+            [hasMore]="!tooLong() && documentation.hasMore()"
             (more)="documentation.more()"
             (retry)="retry(documentation)"
           >
@@ -447,6 +448,9 @@ export class SearchResults {
 
   protected readonly term = computed(() => (this.q() ?? '').trim());
   protected readonly tooShort = computed(() => this.term().length < 2);
+  /** Longer than the documentation search takes, though the other tabs take it (Q-UI-2626): the tab says so and asks nothing. */
+  protected readonly tooLong = computed(() => characters(this.term()) > SHORT_SEARCH_MAX);
+  protected readonly tooLongText = $localize`:@@search.documentation.too-long:The documentation is searched for at most 100\u00a0characters. Type a shorter text.`;
   /** The selected tab: `kind`; without it (or with `user` or `group`) the field's first group, else Repositories. */
   protected readonly tab = computed(() => {
     const k = this.kind();
@@ -564,7 +568,7 @@ export class SearchResults {
       untracked(() => {
         if (tab === 'repository') void this.repositories.start(this.repositoriesApi.list({ q }));
         else if (tab === 'package') void this.packages.start(this.packagesApi.list({ q, sort, include: ['vulnerabilities'] }));
-        else if (tab === 'documentation') void this.documentation.start(this.searchApi.documentation(q));
+        else if (tab === 'documentation' && !this.tooLong()) void this.documentation.start(this.searchApi.documentation(q));
         else if (tab === 'project') void this.projects.start(this.projectsApi.list({ q }));
         // The tab Files reads its own list, with its filters (search-files.ts).
       });
@@ -583,7 +587,7 @@ export class SearchResults {
     if (tab === 'repository') return this.repositories;
     if (tab === 'package') return this.packages;
     if (tab === 'project') return this.projects;
-    if (tab === 'documentation') return this.documentation;
+    if (tab === 'documentation') return this.tooLong() ? null : this.documentation;
     return null;
   });
 

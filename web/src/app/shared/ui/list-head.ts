@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FilterToggle } from './filter-panel';
+import { SEARCH_TEXT_MAX, SearchText, SearchTextHint } from './search-text';
 import { Tooltip } from './tooltip';
 
 /** One filter that is set, as the list's head shows it: a chip with the filter's name, its value and a way to remove it. */
@@ -46,14 +47,17 @@ export const SEARCH_DEBOUNCE_MS = 250;
  */
 @Component({
   selector: 'quader-list-head',
-  imports: [FilterToggle, Tooltip],
+  imports: [FilterToggle, SearchText, SearchTextHint, Tooltip],
   template: `
     <div class="list-head">
       @if (searchLabel(); as label) {
         <div class="list-search" role="search" [attr.aria-label]="label">
           <input
+            #bound="quaderSearchText"
             class="text-input"
             type="search"
+            [quaderSearchText]="draft()"
+            [searchTextMax]="searchMax()"
             autocomplete="off"
             spellcheck="false"
             [attr.aria-label]="label"
@@ -64,6 +68,7 @@ export const SEARCH_DEBOUNCE_MS = 250;
           />
           <span class="material-icons" aria-hidden="true">search</span>
         </div>
+        <quader-search-text-hint [of]="bound" />
       }
       <!-- A list whose search is more than a name (the audit log's people, tokens and addresses, R-UI-037) projects its own field. -->
       <ng-content select="[headSearch]" />
@@ -126,6 +131,8 @@ export class ListHead {
   readonly searchLabel = input<string | null>(null);
   /** The search text the list applies now. */
   readonly search = input('');
+  /** The most characters the search takes (Q-UI-2626): a longer text is cut and the head says so. Null where the text is a path. */
+  readonly searchMax = input<number | null>(SEARCH_TEXT_MAX);
   /** A new search text, trimmed: 250 ms after the last key, or at once on Enter. */
   readonly searchChange = output<string>();
   /** The list has a filter drawer: the **Filters** button and the chips. */

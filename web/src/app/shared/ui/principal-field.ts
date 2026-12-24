@@ -28,6 +28,7 @@ import { Loading } from './loading';
 import { ProjectContext } from '../../core/project-context';
 import { ProjectMark } from './project-mark';
 import { localAdministratorName } from '../access/local-administrator';
+import { SHORT_SEARCH_MAX, SearchText, SearchTextHint } from './search-text';
 import { principalIcon, principalPrimary, principalSecondary } from './principal-words';
 
 /**
@@ -194,7 +195,7 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
 @Component({
   selector: 'quader-principal-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Help, Loading, ProjectMark, QuaderAvatar],
+  imports: [Help, Loading, ProjectMark, QuaderAvatar, SearchText, SearchTextHint],
   template: `
     <div class="field">
       @if (help()) {
@@ -249,6 +250,8 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
               [attr.aria-activedescendant]="activeId()"
               [attr.aria-describedby]="describedBy()"
               [attr.aria-invalid]="standingError() ? 'true' : null"
+              [quaderSearchText]="text()"
+              [searchTextMax]="searchMax"
               [value]="text()"
               (input)="onInput($any($event.target).value)"
               (keydown)="onKeydown($event)"
@@ -263,6 +266,9 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
                The list stands in the top layer (popover), fixed under its field: a dialog's or a drawer's body scrolls, and a list
                that hung in it was cut by it (Add member, Q-UI-1146). -->
           <div #popup class="popup" popover="manual" (mousedown)="$event.preventDefault()">
+            @if (bound(); as b) {
+              <quader-search-text-hint [of]="b" />
+            }
             <!-- aria-busy while the text's search runs: assistive technology waits for the answer, and so do the tests (choosePrincipal) -->
             <div role="listbox" class="list" [id]="listId" [attr.aria-label]="listLabel()" [attr.aria-busy]="phase() === 'searching' ? 'true' : null">
               @for (m of matches(); track m.ref; let i = $index) {
@@ -513,6 +519,9 @@ function placeList(popup: HTMLElement, anchor: HTMLElement): void {
       color: var(--quader-text-muted);
       font: var(--quader-type-body-small);
     }
+    quader-search-text-hint:not(:empty) {
+      padding: var(--quader-space-2);
+    }
     .state {
       margin: 0;
       padding: var(--quader-space-2);
@@ -577,6 +586,9 @@ export class PrincipalField {
   readonly picked = output<PrincipalChoice>();
 
   private readonly input = viewChild<ElementRef<HTMLInputElement>>('field');
+  /** The bound of the text and whether it was cut (Q-UI-2626): the directory's suggestions take the shorter search text. */
+  protected readonly bound = viewChild(SearchText);
+  protected readonly searchMax = SHORT_SEARCH_MAX;
   private readonly anchor = viewChild<ElementRef<HTMLElement>>('anchor');
   private readonly popup = viewChild<ElementRef<HTMLElement>>('popup');
   protected readonly inputId = `quader-principal-${nextId++}`;
@@ -607,7 +619,7 @@ export class PrincipalField {
     return this.open() && ref !== null ? optionDomId(`${this.inputId}-option`, ref) : null;
   });
   protected readonly describedBy = computed(() => {
-    const ids = [this.hint() ? `${this.inputId}-hint` : '', this.standingError() ? `${this.inputId}-error` : ''].filter(Boolean);
+    const ids = [this.hint() ? `${this.inputId}-hint` : '', this.standingError() ? `${this.inputId}-error` : '', this.bound()?.hintId() ?? ''].filter(Boolean);
     return ids.length ? ids.join(' ') : null;
   });
   /** The line under the matches: searching, nothing found, more to narrow, or the failure. */

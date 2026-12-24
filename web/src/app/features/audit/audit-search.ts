@@ -16,6 +16,7 @@ import { SearchApi, SuggestionKind } from '../../api/search-api';
 import { ActiveOption, heldEnter, optionDomId } from '../../shared/ui/active-option';
 import { QuaderAvatar } from '../../shared/ui/avatar';
 import { Loading } from '../../shared/ui/loading';
+import { SHORT_SEARCH_MAX, SearchText, SearchTextHint, characters } from '../../shared/ui/search-text';
 import { localAdministratorName } from '../../shared/access/local-administrator';
 import { addressOf } from './audit-address';
 
@@ -65,7 +66,7 @@ let nextId = 1;
 @Component({
   selector: 'quader-audit-search',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Loading, QuaderAvatar],
+  imports: [Loading, QuaderAvatar, SearchText, SearchTextHint],
   host: { class: 'audit-search', role: 'search', '[attr.aria-label]': 'label' },
   template: `
     <div #anchor class="anchor">
@@ -94,6 +95,7 @@ let nextId = 1;
         }
         <input
           #field
+          #bound="quaderSearchText"
           class="bare"
           type="text"
           role="combobox"
@@ -106,6 +108,7 @@ let nextId = 1;
           [attr.aria-expanded]="open()"
           [attr.aria-controls]="listId"
           [attr.aria-activedescendant]="activeId()"
+          [quaderSearchText]="text()"
           [value]="text()"
           (input)="onInput($any($event.target).value)"
           (keydown)="onKeydown($event)"
@@ -116,6 +119,7 @@ let nextId = 1;
       @if (open()) {
         <!-- The pointer keeps the focus in the input (mousedown), so a click reaches its row; a row is never focused. -->
         <div class="popup" (mousedown)="$event.preventDefault()">
+          <quader-search-text-hint [of]="bound" />
           <div role="listbox" class="list" [id]="listId" [attr.aria-label]="listLabel" [attr.aria-busy]="phase() === 'searching' ? 'true' : null">
             @for (m of matches(); track key(m); let i = $index) {
               <div
@@ -330,6 +334,9 @@ let nextId = 1;
       color: var(--quader-text-muted);
       font: var(--quader-type-body-small);
     }
+    quader-search-text-hint:not(:empty) {
+      padding: var(--quader-space-2);
+    }
     .state {
       margin: 0;
       padding: var(--quader-space-2);
@@ -445,10 +452,14 @@ export class AuditSearch {
         });
         return;
       }
+      // Longer than the suggestions take (Q-UI-2626): the actor by exactly this name is offered, a CI identity's may be as long.
+      const long = characters(text) > SHORT_SEARCH_MAX;
       untracked(() => {
-        this.phase.set('searching');
+        if (long) this.found.set([]);
+        this.phase.set(long ? 'done' : 'searching');
         this.open.set(true);
       });
+      if (long) return;
       const timer = setTimeout(() => void this.run(text, generation), AUDIT_SEARCH_DEBOUNCE_MS);
       onCleanup(() => clearTimeout(timer));
     });

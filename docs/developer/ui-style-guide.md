@@ -303,6 +303,9 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   the content of `<quader-filter-panel>`: a labelled field each, or a `<quader-filter-category label>` around a group of checkboxes
   or a control named only by `aria-label`. A list keeps the applied values apart from the drawer's staged ones and puts the staged
   ones back on `dismissed`. A list whose only filter is the name has no drawer (`[filters]="false"`).
+- **A search field of its own**, outside `<quader-list-head>`, whose text goes to the server as `q` or `keyword`, holds the server's bound
+  with the directive `quaderSearchText` and `<quader-search-text-hint>` ([search-text.ts](../../web/src/app/shared/ui/search-text.ts),
+  [Q-UI-2626](../spec/api-and-ui.md#q-ui-2626--a-search-field-cuts-a-longer-text-at-the-servers-bound-and-says-so)).
 
 ## Settings pages
 

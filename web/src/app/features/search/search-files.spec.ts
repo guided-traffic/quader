@@ -62,6 +62,16 @@ describe('The file search in the browser (R-UI-015)', () => {
     );
   });
 
+  it('R-UI-015 a name longer than files are searched by is said in a sentence, without a request; a checksum of any length is searched', async () => {
+    expect(fileQuery('n'.repeat(100), NO_FILE_FILTERS, 'relevance')?.name).toHaveLength(100);
+    expect(fileQuery('n'.repeat(101), { ...NO_FILE_FILTERS, pathGlob: 'icons/**' }, 'relevance')).toBeNull();
+    expect(fileQuery('a'.repeat(128), NO_FILE_FILTERS, 'relevance')?.checksum).toHaveLength(128);
+    const r = await open({ q: 'n'.repeat(101) });
+    expect(text(r.root)).toContain('Files are searched by name for at most 100');
+    expect(r.root.querySelector('[data-testid="error-notice"]')).toBeNull();
+    expect(r.search.fileQueries).toEqual([]);
+  });
+
   it('R-UI-015 R-API-028 the tab Files lists the hits as the API ranks them, the match bold and a similar name marked, each with its folder and where it is', async () => {
     const r = await open({ q: 'setup' });
     expect(text(r.root.querySelector('[role="tab"][aria-selected="true"]')!)).toBe('Files');

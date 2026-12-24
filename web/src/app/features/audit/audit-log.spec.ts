@@ -643,6 +643,17 @@ describe('Audit log', () => {
       await expectAccessible(root);
     });
 
+    it('R-UI-037 a pasted text longer than a search takes is cut and says so; over 100 characters it asks for no matches and offers the actor by this name', async () => {
+      const { root, fixture, get } = await open();
+      const asked = (get(SearchApi) as FakeSearchApi).requests.length;
+      await search(fixture, root, 'n'.repeat(300));
+      expect(combobox(root).value).toHaveLength(256);
+      expect(text(document.querySelector('quader-audit-search quader-search-text-hint')!)).toContain('cut to 256');
+      expect(words()).toEqual([`${'n'.repeat(256)} | Actor with exactly this name`]);
+      expect((get(SearchApi) as FakeSearchApi).requests).toHaveLength(asked);
+      await expectAccessible(root);
+    });
+
     it('R-UI-037 an address and a network are recognised as typed, IPv4 and IPv6, without asking the server; an ID offers a token and an actor', async () => {
       const { root, fixture, router, get } = await open();
       const asked = (get(SearchApi) as FakeSearchApi).requests.length;

@@ -27,6 +27,7 @@ import { TrashList } from './trash-list';
       [searchLabel]="searchLabel"
       [filters]="false"
       [search]="path() ?? ''"
+      [searchMax]="null"
       (searchChange)="filter($event)"
     />
     <quader-trash-list

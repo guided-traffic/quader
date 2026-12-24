@@ -1,4 +1,5 @@
 import { FileSearchQuery, FileSort } from '../../api/search-api';
+import { SHORT_SEARCH_MAX, characters } from '../../shared/ui/search-text';
 
 /**
  * The parameters of the tab **Files** in the results page's address (R-UI-015, R-API-028): each is one field of the drawer and one
@@ -93,6 +94,11 @@ export function isChecksum(text: string): boolean {
   return HEX.test(s) && [32, 40, 64, 128].includes(s.length);
 }
 
+/** Whether a text is longer than a file's name is searched by (Q-UI-2626); the other tabs of the results take it. */
+export function nameTooLong(term: string): boolean {
+  return !isChecksum(term) && characters(term.trim()) > SHORT_SEARCH_MAX;
+}
+
 /** The orders a reader picks by a column's header (Q-API-503); `relevance`, the ladder, is the default and no parameter. */
 export function fileSortOf(value: string | undefined): FileSort {
   return value === 'name' || value === 'modifiedAt' || value === '-modifiedAt' ? value : 'relevance';
@@ -101,11 +107,13 @@ export function fileSortOf(value: string | undefined): FileSort {
 /**
  * The file search's parameters for the top bar's text and the drawer's filters (R-UI-015): a checksum's text as `checksum`, any other
  * of 2 characters or more as `name`. Null when nothing could select the files (no name, no checksum, no path, no property): the tab
- * then asks for one instead of sending what the server answers with `filter_required`. Whether a glob is selective the server decides
+ * then asks for one instead of sending what the server answers with `filter_required`; null too for a name longer than the search takes
+ * (`nameTooLong`). Whether a glob is selective the server decides
  * (Q-API-503); a property selects by itself.
  */
 export function fileQuery(term: string, filters: FileFilters, sort: FileSort): FileSearchQuery | null {
   const text = term.trim();
+  if (nameTooLong(text)) return null;
   const checksum = text !== '' && isChecksum(text);
   const name = !checksum && text.length >= 2 ? text : undefined;
   const pathGlob = filters.pathGlob.trim();

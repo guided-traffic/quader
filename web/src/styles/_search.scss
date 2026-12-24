@@ -140,6 +140,11 @@ quader-search-field {
     color: var(--quader-text-muted);
   }
 
+  // The text was cut at the bound of a search (Q-UI-2626): said first in the list under the field.
+  quader-search-text-hint:not(:empty) {
+    padding: var(--quader-space-2) var(--quader-space-3);
+  }
+
   .search-group + .search-group,
   .search-group + .search-option,
   .search-option + .search-group {

@@ -35,6 +35,7 @@ import {
   fileSortOf,
   folderOf,
   isChecksum,
+  nameTooLong,
 } from './file-search';
 import { Segment, highlight } from './highlight';
 import { fileTitle } from '../../shared/blob-name';
@@ -188,10 +189,10 @@ interface Chip extends ListChip {
       [loading]="list.loading()"
       loadingText="Searching."
       i18n-loadingText="@@search.results.loading"
-      [error]="required() ? null : list.error()"
+      [error]="!query() || required() ? null : list.error()"
       [empty]="!query() || required() || list.items().length === 0"
       [emptyText]="emptyText()"
-      [hasMore]="list.hasMore()"
+      [hasMore]="!!query() && list.hasMore()"
       (more)="list.more()"
       (retry)="list.more()"
     >
@@ -386,6 +387,7 @@ export class SearchFiles {
   /** What was searched, in the sentence of an empty answer: the checksum, the name or the path. */
   protected readonly emptyText = computed(() => {
     const q = this.query();
+    if (nameTooLong(this.term())) return $localize`:@@search.files.too-long:Files are searched by name for at most 100\u00a0characters. Type a shorter text.`;
     if (!q || this.required()) return $localize`:@@search.files.required:Type a name, a checksum or a path.`;
     const term = this.term();
     if (q.checksum) return $localize`:@@search.files.none-checksum:No file you may read has the checksum “${term}:text:”.`;

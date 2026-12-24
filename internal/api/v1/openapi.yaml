@@ -33277,7 +33277,7 @@ paths:
           schema:
             type: string
             minLength: 1
-            maxLength: 1024
+            maxLength: 128
         - name: namesOnly
           in: query
           description: Match names only (Debian, as `apt-cache search --names-only`).

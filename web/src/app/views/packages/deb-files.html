@@ -6,8 +6,10 @@
     <div class="deb-files-toolbar">
       <div class="deb-files-filter">
         <input
+          #bound="quaderSearchText"
           class="text-input"
           type="search"
+          [quaderSearchText]="draft()"
           spellcheck="false"
           autocomplete="off"
           [attr.aria-label]="filterLabel"
@@ -17,6 +19,7 @@
         />
         <span class="material-icons" aria-hidden="true">search</span>
       </div>
+      <quader-search-text-hint [of]="bound" />
       @if (architectures().length > 1) {
         <label class="deb-files-arch">
           <span i18n="@@deb.files.architecture">Architecture</span>

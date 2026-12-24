@@ -19,6 +19,9 @@ Find the repositories, packages, files and projects you may read from the field 
 | Before you type | **Places** (Projects, Repositories, Guides, Profile, Personal tokens, and for auditors and administrators the **Security dashboard**), up to five repositories and five projects you visit most, **View all my projects** |
 | From two characters | The best matches, grouped as **Repositories**, **Packages**, **Files**, **Projects**, **Documentation** (of Ansible collections) and **Pages**, each with where it lives (`npm-vendor · web-frontend`); a group with more ends with **All … for "…"** |
 
+A search text holds at most 256 characters. A longer one, such as a pasted error message, is cut there, and a line under the field says so.
+Suggestions, **Files** and **Documentation** take at most 100; Enter searches the rest for the longer text.
+
 Your visits stay in this browser and for your sign-in only; an entry you can no longer read is left out.
 
 Arrow keys move, Enter opens, Escape closes the list, a second Escape empties the field. **Too many searches** asks you to wait and

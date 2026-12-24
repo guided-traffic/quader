@@ -23640,10 +23640,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1281 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1282 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1281 questions</summary>
+<summary>Q-UI: 1282 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24928,6 +24928,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-2620](spec/api-and-ui.md#q-ui-2620--a-repositorys-own-icon-leads-its-row-with-its-formats-icon-as-a-badge) | A repository's own icon leads its row, with its format's icon as a badge | Decided by the owner (2026-12-23) for the lists of repositories ("Bild groß mit Format-Abzeichen", from pictures of the three options) | (a) The picture at 32 px, the format's icon as a badge of 16 px on its lower right corner | — |
 | [Q-UI-2624](spec/api-and-ui.md#q-ui-2624--a-stored-source-key-says-in-a-line-of-its-own-that-another-address-asks-for-it-again) | A stored source key says in a line of its own that another address asks for it again | Decided by the development agent on 2026-12-24 (package SRF-KEEP-1) | (a) A line under each stored key while the address differs, the placeholder gone; a new further host is answered by the server at the key's field | — |
 | [Q-UI-2625](spec/api-and-ui.md#q-ui-2625--a-file-its-upstream-names-by-a-content-address-is-named-by-what-it-is-built-for) | A file its upstream names by a content address is named by what it is built for | Decided by the development agent on 2026-12-24 | (a) and (a). | — |
+| [Q-UI-2626](spec/api-and-ui.md#q-ui-2626--a-search-field-cuts-a-longer-text-at-the-servers-bound-and-says-so) | A search field cuts a longer text at the server's bound and says so | Decided by the development agent on 2026-12-24 (package SRL-LISTTEXT-1) | (a) and (a). | — |
 
 </details>
 

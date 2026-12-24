@@ -10,6 +10,7 @@ import { ErrorNotice } from '../../../shared/error-notice';
 import { asApiError } from '../../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../../shared/ui/data-table';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../../shared/ui/dialog';
+import { SearchText, SearchTextHint } from '../../../shared/ui/search-text';
 import { TimeAgo } from '../../../shared/ui/time-ago';
 import { FailureToasts } from '../../../shared/failure-dialog';
 import { Busy } from '../../../shared/ui/busy';
@@ -50,7 +51,7 @@ export function effectText(effect: DeliveryEffect): string {
  */
 @Component({
   selector: 'quader-delivery-rules-dialog',
-  imports: [AgentMark, Busy, DataTable, DialogClose, DialogTitle, ErrorNotice, TextField, TimeAgo],
+  imports: [AgentMark, Busy, DataTable, DialogClose, DialogTitle, ErrorNotice, SearchText, SearchTextHint, TextField, TimeAgo],
   template: `
     <h2 quaderDialogTitle data-agent-form="putDeliveryRule" i18n="@@rules.title">Delivery rules</h2>
     <div class="dialog-body">
@@ -82,7 +83,19 @@ export function effectText(effect: DeliveryEffect): string {
         </form>
       }
       <div class="filter">
-        <quader-text-field width="name" i18n-label="@@rules.filter" label="Filter rules" name="q" [value]="q()" (valueChange)="setQ($event)" />
+        <label class="field-label" [for]="filterId" i18n="@@rules.filter">Filter rules</label>
+        <input
+          #bound="quaderSearchText"
+          class="text-input field-w-name"
+          type="text"
+          autocomplete="off"
+          name="q"
+          [id]="filterId"
+          [quaderSearchText]="q()"
+          [value]="q()"
+          (input)="setQ($any($event.target).value)"
+        />
+        <quader-search-text-hint [of]="bound" />
       </div>
       <quader-data-table
         [caption]="caption"
@@ -156,7 +169,11 @@ export function effectText(effect: DeliveryEffect): string {
       gap: var(--quader-space-2) var(--quader-space-4);
     }
     .filter {
+      display: flex;
+      flex-direction: column;
+      gap: var(--quader-space-1);
       max-inline-size: var(--quader-field-width-name);
+      margin-block-end: var(--quader-space-3);
     }
     .subject {
       font-weight: 600;
@@ -186,6 +203,7 @@ export class DeliveryRulesDialog {
   protected readonly loading = signal(false);
   protected readonly listError = signal<ApiError | null>(null);
   protected readonly q = signal('');
+  protected readonly filterId = 'delivery-rules-filter';
   protected readonly pattern = signal('');
   protected readonly effectChoice = signal<DeliveryEffect>('block');
   /**
