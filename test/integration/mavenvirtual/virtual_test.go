@@ -37,6 +37,7 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 			{strings.TrimSuffix(localBuild, ".jar") + ".pom", mavenstub.POM(group, "lib", "2.1-SNAPSHOT")},
 			{mavenstub.DocumentPath(group, "lib", ""), mavenstub.Document(group, "lib", "1.0")},
 			{mavenstub.Path(group, "claimed", "1.0", "1.0", "pom"), mavenstub.POM(group, "claimed", "1.0")},
+			{mavenstub.Path(longGroup, "claimed", "1.0", "1.0", "pom"), mavenstub.POM(longGroup, "claimed", "1.0")},
 			{mavenstub.Path(group, "acme-maven-plugin", "1.0", "1.0", "jar"), pluginJAR(t, "acme")},
 		}
 		for _, d := range deploys {
@@ -56,7 +57,6 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 
 	t.Run("R-MVN-016 an artifact's document merges the members' versions after claims", func(t *testing.T) {
 		e := e.at(t)
-		before := e.requests(mavenstub.DocumentPath(group, "claimed", ""))
 		a := e.get(all, mavenstub.DocumentPath(group, "lib", ""))
 		want := []string{"1.0", "1.5", "2.0", "2.1-SNAPSHOT", "2.5", "3.0-SNAPSHOT"}
 		if a.Status != http.StatusOK || !slices.Equal(listed(a.Body), want) || !has(string(a.Body), "<latest>3.0-SNAPSHOT</latest>", "<release>2.5</release>") {
@@ -65,11 +65,15 @@ func TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploysToItsTa
 		if s := e.get(all, mavenstub.DocumentPath(group, "lib", "")+".sha1"); s.Status != http.StatusOK || string(s.Body) != sha1Hex(a.Body) {
 			t.Errorf("the merged document's .sha1: %d %q, want the SHA-1 of its bytes", s.Status, s.Body)
 		}
-		if a := e.get(all, mavenstub.DocumentPath(group, "claimed", "")); a.Status != http.StatusOK || !slices.Equal(listed(a.Body), []string{"1.0"}) {
-			t.Errorf("the document of a claimed artifact: %d %q, want the local member's 1.0 alone", a.Status, a.Body)
-		}
-		if n := e.requests(mavenstub.DocumentPath(group, "claimed", "")) - before; n != 0 {
-			t.Errorf("the remote member asked the stub %d times for an artifact the local member claims", n)
+		for _, g := range []string{group, longGroup} { // a name's length changes nothing (R-REPO-023)
+			doc := mavenstub.DocumentPath(g, "claimed", "")
+			before := e.requests(doc)
+			if a := e.get(all, doc); a.Status != http.StatusOK || !slices.Equal(listed(a.Body), []string{"1.0"}) {
+				t.Errorf("the document of a claimed artifact: %d %q, want the local member's 1.0 alone", a.Status, a.Body)
+			}
+			if n := e.requests(doc) - before; n != 0 {
+				t.Errorf("the remote member asked the stub %d times for %s:claimed, which the local member claims", n, g)
+			}
 		}
 		status(t, e.get(all, mavenstub.DocumentPath(group, "none", "")), http.StatusNotFound, "")
 	})

@@ -278,31 +278,5 @@ func (x *claimIndex) stems(format string, stems []string) []claimHit {
 // anyGlobal reports whether a global claim of the format is in the index.
 func (x *claimIndex) anyGlobal(format string) bool {
 	t := x.byFormat[format]
-	return t != nil && t.root.any(func(c claimRef) bool { return c.scope == ScopeGlobal })
-}
-
-// any reports whether an entry of the node or below it satisfies ok.
-func (n *patNode[T]) any(ok func(T) bool) bool {
-	for _, e := range n.entries {
-		if ok(e.val) {
-			return true
-		}
-	}
-	for _, c := range n.next {
-		if c.any(ok) {
-			return true
-		}
-	}
-	return false
-}
-
-// at returns the entries whose literal is exactly lit.
-func (t *patTrie[T]) at(lit string) []patEntry[T] {
-	n := &t.root
-	for i := 0; i < len(lit); i++ {
-		if n = n.next[lit[i]]; n == nil {
-			return nil
-		}
-	}
-	return n.entries
+	return t != nil && t.any(func(c claimRef) bool { return c.scope == ScopeGlobal })
 }

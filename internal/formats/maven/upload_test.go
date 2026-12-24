@@ -98,6 +98,31 @@ func TestR_MVN_006_APathOutsideTheLayoutIsRefused(t *testing.T) {
 	mustPut(t, h, "org/acme/lib/1.0./lib-1.0..jar", jarOf("x"), http.StatusBadRequest, "invalid_version")
 }
 
+// TestR_MVN_003_ANameOver1024BytesIsRefusedWithTheReasonFirst: a deploy of a file and of the client's document of a groupId:artifactId
+// of 1,025 bytes answers 400 invalid_path with the bound and not the path, and the name rule takes 1,024 bytes and no more, so no
+// pattern, address or claim names what the layout does not store. Milliseconds; bytes.
+func TestR_MVN_003_ANameOver1024BytesIsRefusedWithTheReasonFirst(t *testing.T) {
+	h := newHost()
+	group := "org" + strings.Repeat("."+strings.Repeat("g", 203), 5) // 1,023 bytes
+	dir := strings.ReplaceAll(group, ".", "/") + "/a/"
+	for _, p := range []string{dir + "1.0/a-1.0.jar", dir + "maven-metadata.xml"} {
+		r, err := put(h, p, jarOf("x"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.TrimSpace(r.Body.String()); r.Code != http.StatusBadRequest ||
+			got != "invalid_path: The package name groupId:artifactId is longer than 1024 bytes." {
+			t.Errorf("a name of 1025 bytes: %d %q", r.Code, got)
+		}
+	}
+	if _, ok := (names{}).Normalize(group + ":a"); ok {
+		t.Error("a name of 1025 bytes is a name of the format")
+	}
+	if _, ok := (names{}).Normalize(group[:1022] + ":a"); !ok {
+		t.Error("a name of 1024 bytes is no name of the format")
+	}
+}
+
 // TestR_MVN_029_ALocalRefusesAnSbtPluginsLegacyName: a local answers a deploy of an sbt plugin's file by its legacy name, and of its
 // checksum file, 400 invalid_path and stores nothing; a read of it is 404; the Maven-valid name in the same folder is stored (Q-MVN-58).
 // Milliseconds; bytes.

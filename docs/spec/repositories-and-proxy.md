@@ -787,7 +787,7 @@ Priority: **MVP** · Covers: REPO-063, RMT-002, API-063
   are removed with it (the foreign key cascades): a `global` claim keeps protecting its names while the
   job runs, which a batch-wise removal would end early (Q-REPO-106). The transaction that removes the
   row of a repository that held claims calls `cluster.Notify("claims", …)` with the repository id
-  ([architecture.md](architecture.md) R-ARCH-018), so every replica drops them from its in-memory trie
+  ([architecture.md](architecture.md) R-ARCH-018), so every replica drops them from its in-memory index
   within 2 seconds (R-REPO-023); without that, a `global` claim of the deleted repository would keep
   refusing its names on every replica until that replica restarts. The repository's negative entries in Valkey are left to expire: their
   keys carry the repository id, which an identity column never hands out again (R-REPO-028). The job
@@ -1650,6 +1650,8 @@ patterns.
   deleted case is exactly when protection matters. Patterns are stored in the folded form of the format's name rule.
   A repository holds at most 1000 claims; an auto claim that would exceed the limit is not created, the deploy
   proceeds and its audit event records `autoClaim: limit` ([Q-REPO-106](#q-repo-106--claim-and-pin-rule-patterns-are-stored-folded-a-manual-claim-replaces-an-automatic-one-and-the-limit-spares-the-deploy)).
+  A name's length never skips its claim: no format's name is longer than a pattern may be, and a publish of one that were is refused
+  with that reason ([Q-REPO-746](#q-repo-746--every-name-a-local-repository-takes-fits-a-claim-whose-pattern-has-up-to-1024-bytes)).
 - An auto claim MUST NOT take a name from another repository. When a claim of another repository
   that is in effect in a virtual repository containing the deploying repository (directly or
   through nesting) covers the name, the deploy proceeds without creating the auto claim, and its
@@ -1762,9 +1764,9 @@ never on the caller's permissions. If they honoured permissions, a caller who ca
 internal member would fall through to the public package of the same name and receive exactly the
 confused dependency; such a caller receives 404 instead (H-7 names the remaining disclosure).
 
-- Each replica keeps all claims and pin rules of all repositories in memory (a prefix trie per
-  format, keyed by each pattern's literal part; candidates on the path are confirmed by the
-  R-AUTHZ-005 matcher, so `*` stops at `/`), loaded at start and updated through the change area
+- Each replica keeps all claims and pin rules of all repositories in memory (a set per
+  format, keyed by each pattern's literal part and asked once per length of a literal; the match is
+  that of the R-AUTHZ-005 matcher, so `*` stops at `/`), loaded at start and updated through the change area
   `claims` ([architecture.md](architecture.md) R-ARCH-018); a lookup costs no database query. A
   claim change, including the auto claim of a name's first publish, is in force on every replica
   within 2 seconds of its commit, with or without Valkey. The auto claim writes the area once per
@@ -1783,7 +1785,7 @@ Data model:
 ```sql
 CREATE TABLE namespace_claims (
   repo_id    bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
-  pattern    text NOT NULL CHECK (length(pattern) BETWEEN 1 AND 256),
+  pattern    text NOT NULL CHECK (octet_length(pattern) BETWEEN 1 AND 1024),
   source     text NOT NULL CHECK (source IN ('manual', 'auto')),
   scope      text NOT NULL DEFAULT 'members' CHECK (scope IN ('members', 'global')),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -1851,7 +1853,7 @@ proxy:
 ```
 
 Limits: at most 1000 claims per repository and 200 pin rules per virtual repository; patterns at
-most 256 characters; at most 100 owners per reservation.
+most 1,024 bytes (Q-REPO-746); at most 100 owners per reservation.
 
 Acceptance criteria (counting stub upstream behind `npm-remote` and `nuget-remote`):
 
@@ -8081,7 +8083,9 @@ Context: R-REPO-023 leaves four details open. (1) A NuGet claim `Acme.*` and `ac
 
 **Rationale:** A claim that cannot be created must not turn a publish into an error, and a limit that is reached means a broad manual claim (`@scope/*`, `prefix-*`) is the right tool; the response of `GET .../claims` shows the count. The development agent would revisit the limit behavior if the raised audit value shows real installations hitting it, and would then offer (c) as a repository setting.
 
-**Applied in the spec:** R-REPO-023 (limit, folded form, manual over auto), R-REPO-013 (claims go with the row).
+**Applied in the spec:** R-REPO-023 (limit, folded form, manual over auto), R-REPO-013 (claims go with the row). The limit is the count of
+claims alone: a long name is claimed like any other
+([Q-REPO-746](#q-repo-746--every-name-a-local-repository-takes-fits-a-claim-whose-pattern-has-up-to-1024-bytes)).
 
 ### Q-REPO-107 · Pin-rule edge cases: one pattern, one rule; an empty rule is a block; and a detach keeps it
 
@@ -15818,6 +15822,58 @@ which nothing was published names its owners nowhere else.
 Whoever may write the claims reads their owners, and no write takes the reader's tag, so a reduced answer is never saved back as a closed
 reservation; the section **Names** writes nothing from it. The pattern, the source, the scope and the time stay for every reader. The
 question is no refusal and is not audited. **Applied in the spec:** R-REPO-023.
+
+### Q-REPO-746 · Every name a local repository takes fits a claim, whose pattern has up to 1,024 bytes
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-CLAIMLEN-1) — selected from the options below; it stands until the
+owner objects. Built: `MaxClaimPatternLength`, `ParseClaimPattern` and `ClaimPattern.Match` of
+[claims.go](../../internal/repository/claims.go), `claimable` in `Routing.AutoClaim` of [routing.go](../../internal/repository/routing.go),
+`patSet` of [pins.go](../../internal/repository/pins.go), migration
+[00356](../../internal/meta/postgres/migrations/00356_claim_pattern_bytes.sql). Tests: `TestR_REPO_023_AClaimMatchesAsThePatternItIs`,
+`TestR_REPO_023_ANameNoClaimHoldsIsRefusedWithItsReason`, `TestR_REPO_023_NoFormatsNameIsLongerThanAClaim` (unit); cases in the integration
+areas `golocal`, `mavenlocal`, `mavenvirtual`, `repository`, `postgres` and `backup`.
+
+Context: a claim's pattern had at most 256 characters, by the check of `namespace_claims`. An automatic claim is the whole name, so the
+first publish of a longer one answered `500` and stored nothing. Three formats have such names: Go (a module path of up to 512 bytes), VS Code
+extensions (an ID of up to 511) and Maven, where the marker of a Gradle plugin repeats the plugin's ID and passes 256 from an ID of 121
+characters.
+
+**What the first publish of such a name does**
+
+| Option | For | Against |
+|---|---|---|
+| (a) The bound is raised and the claim written (chosen) | The name stays protected against a public package of the same name | The index and Maven's layout change with it |
+| (b) Stored without a claim, as at 1000 claims (Q-REPO-106) | No migration | A private name is open to a public one in a virtual repository, and nobody is told; an exact claim by hand is refused too |
+| (c) A shorter prefix is claimed | No wider column | An automatic claim is one exact name: a holder of `deploy` would take names nobody published |
+| (d) The publish is refused at 256 | Small | Refuses names the formats' own rules allow |
+
+**The bound**
+
+| Option | For | Against |
+|---|---|---|
+| (a) 1,024 bytes, `MaxPatternLength` (chosen) | The most the matcher compiles, so a name can also be pinned, included, granted and curated exactly; 256 characters could already be 1,024 bytes, so no row and no index entry gets wider | Maven needs a bound of its own ([Q-MVN-64](formats/maven.md#q-mvn-64--a-packages-name-has-at-most-1024-bytes)) |
+| (b) 512, the longest a format declares | Smaller | Bounds Maven for no reason of its own |
+| (c) No bound, the row keyed by a hash | Refuses nothing | A claim is matched by prefix, which a hash cannot do |
+
+**What holds the next format to it**
+
+| Option | For | Against |
+|---|---|---|
+| (a) `AutoClaim` refuses a name whose claim is longer, before any statement and with `autoClaim` on and off alike, and a unit test asks every registered format's name rule (chosen) | A name rule without a bound ends in a sentence, not in the table's check; the test names the format | No format reaches the refusal today |
+| (b) A test of the three formats' constants | No code | Sees neither a new format nor a rule without a constant, as OCI's, which its route bounds at 255 bytes |
+
+**The index of each replica**, for 1,000 claims (measured on 2026-12-24)
+
+| Option | Memory at 256 / 1,024 bytes | A match of a name of 1,024 bytes |
+|---|---|---|
+| (a) The prefix trie, a map per byte | 56.8 / 230.9 MiB | 730 µs |
+| (b) A set by literal, the literals compared directly (chosen) | 0.4 / 1.5 MiB | 0.2 µs; 0.1 ms when 1,000 nested prefixes match |
+
+**Choice:** a pattern has up to 1,024 bytes and the claim of every name is written; `AutoClaim` refuses a longer name with its reason; the
+index is a set by literal. The claim is what these private names need most, and an error everybody sees must not become a gap nobody sees.
+With the trie, a holder of `deploy` could make every replica hold 230 MiB per repository by publishing tiny files. The set answers as
+the general matcher does (compared on some 87,000 pairs in the unit test). **Applied in the spec:** R-REPO-023; Q-REPO-106's skip is for a
+repository at its limit alone.
 
 ## What this does not cover
 

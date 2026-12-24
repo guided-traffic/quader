@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -34,8 +33,9 @@ const (
 	// MaxClaims is the number of claims of one repository, manual and automatic.
 	MaxClaims = 1000
 	// MaxClaimPatternLength is the length of a claim or pin-rule pattern in
-	// characters.
-	MaxClaimPatternLength = 256
+	// bytes: that of every pattern. No format's package name is longer
+	// (Q-REPO-746), so every name a local repository takes can be claimed.
+	MaxClaimPatternLength = MaxPatternLength
 )
 
 // The claim scopes and sources (R-REPO-023).
@@ -66,23 +66,21 @@ const (
 
 // ClaimPattern is a claim or pin-rule pattern: an exact name, or a literal
 // (possibly empty) followed by one trailing `*` or `**`. These are the forms for
-// which "most specific wins" is a total order (R-REPO-023). It is matched by the
-// matcher of R-AUTHZ-005, so `*` stops at `/`; the trie only narrows the
-// candidates.
+// which "most specific wins" is a total order (R-REPO-023). It matches what the
+// matcher of R-AUTHZ-005 matches for these forms, so `*` stops at `/`, by
+// comparing the literal.
 type ClaimPattern struct {
 	literal string
 	kind    claimKind
-	pat     *Pattern
 }
 
 // ParseClaimPattern parses a name pattern that is already folded with the name
 // rule of its format. A pattern outside the two forms is refused.
 func ParseClaimPattern(p string) (ClaimPattern, error) {
-	if utf8.RuneCountInString(p) > MaxClaimPatternLength {
-		return ClaimPattern{}, errors.New("a claim or pin-rule pattern is at most 256 characters")
+	if len(p) > MaxClaimPatternLength {
+		return ClaimPattern{}, errors.New("a claim or pin-rule pattern is at most " + strconv.Itoa(MaxClaimPatternLength) + " bytes")
 	}
-	pat, err := CompilePattern(SubjectName, p)
-	if err != nil {
+	if _, err := CompilePattern(SubjectName, p); err != nil {
 		return ClaimPattern{}, err
 	}
 	rs := []rune(p)
@@ -110,7 +108,7 @@ func ParseClaimPattern(p string) (ClaimPattern, error) {
 			lit.WriteRune(rs[i])
 		}
 	}
-	return ClaimPattern{literal: lit.String(), kind: kind, pat: pat}, nil
+	return ClaimPattern{literal: lit.String(), kind: kind}, nil
 }
 
 // parseFolded folds a pattern with the name rule of the format and parses it.
@@ -141,7 +139,16 @@ func (c ClaimPattern) String() string {
 }
 
 // Match reports whether the pattern covers a normalized name.
-func (c ClaimPattern) Match(name string) bool { return c.pat.Match(name) }
+func (c ClaimPattern) Match(name string) bool {
+	rest, ok := strings.CutPrefix(name, c.literal)
+	switch c.kind {
+	case claimExact:
+		return ok && rest == ""
+	case claimStar:
+		return ok && !strings.Contains(rest, "/")
+	}
+	return ok
+}
 
 // rank orders patterns that match one name: an exact name beats any wildcard
 // pattern, a longer literal beats a shorter one, and with equal literals a
@@ -165,9 +172,9 @@ func (c ClaimPattern) Overlaps(o ClaimPattern) bool {
 	case c.kind == claimExact && o.kind == claimExact:
 		return c.literal == o.literal
 	case c.kind == claimExact:
-		return o.pat.Match(c.literal)
+		return o.Match(c.literal)
 	case o.kind == claimExact:
-		return c.pat.Match(o.literal)
+		return c.Match(o.literal)
 	}
 	a, b := c, o
 	if len(a.literal) > len(b.literal) {
@@ -192,15 +199,15 @@ type claimHit struct {
 	pattern ClaimPattern
 }
 
-// claimIndex is every claim of the installation, one prefix trie per format
+// claimIndex is every claim of the installation, one set of patterns per format
 // (R-REPO-023). A lookup costs no query.
 type claimIndex struct {
-	byFormat map[string]*patTrie[claimRef]
+	byFormat map[string]*patSet[claimRef]
 	// gone leaves out the claims of the repositories it reports (nil: none), see without.
 	gone func(int64) bool
 }
 
-// without is the index without the claims of the repositories gone reports; it shares the tries. The shadowing checks use it for the
+// without is the index without the claims of the repositories gone reports; it shares the sets. The shadowing checks use it for the
 // claims of a repository being deleted, which routing keeps until the deletion job removes the row (Q-REPO-106, Q-REPO-530).
 func (x *claimIndex) without(gone func(int64) bool) *claimIndex {
 	return &claimIndex{byFormat: x.byFormat, gone: gone}
@@ -215,7 +222,7 @@ func deletingIn(snap *snapshot) func(int64) bool {
 }
 
 func buildClaimIndex(rows []q.ListNamespaceClaimsRow, log *slog.Logger) *claimIndex {
-	x := &claimIndex{byFormat: map[string]*patTrie[claimRef]{}}
+	x := &claimIndex{byFormat: map[string]*patSet[claimRef]{}}
 	for _, r := range rows {
 		pat, err := ParseClaimPattern(r.Pattern) // stored folded
 		if err != nil {
@@ -224,7 +231,7 @@ func buildClaimIndex(rows []q.ListNamespaceClaimsRow, log *slog.Logger) *claimIn
 		}
 		t := x.byFormat[r.Format]
 		if t == nil {
-			t = &patTrie[claimRef]{}
+			t = &patSet[claimRef]{}
 			x.byFormat[r.Format] = t
 		}
 		t.add(pat, claimRef{repoID: r.RepoID, scope: r.Scope, source: r.Source})

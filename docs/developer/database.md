@@ -2152,3 +2152,10 @@ A test fixture that inserts a user by SQL writes both `display_name` and `displa
 
 A query names the owner **and** the part: a join on the user alone finds two rows. Three triggers bump `principal.revision` when a user's
 icon changes; a project's version and a repository's `config_version` stay (Q-API-623).
+
+## A claim holds the longest name (00356)
+
+[00356_claim_pattern_bytes](../../internal/meta/postgres/migrations/00356_claim_pattern_bytes.sql) replaces the check of
+`namespace_claims.pattern`, 256 characters, by 1 to 1,024 bytes
+([Q-REPO-746](../spec/repositories-and-proxy.md#q-repo-746--every-name-a-local-repository-takes-fits-a-claim-whose-pattern-has-up-to-1024-bytes)).
+`namespace_claim_owners.pattern` follows by its foreign key.

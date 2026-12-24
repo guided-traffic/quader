@@ -1175,6 +1175,8 @@ and writes its row there.
    ([The texts in both languages](#the-texts-in-both-languages)).
    `Names.Normalize` is the widest rule the format accepts anywhere (a remote may serve a name a local repository would refuse): `!ok` means the string is no name of the
    format, and routing then refuses it instead of looking up the spelling as written ([virtual.md](virtual.md)); a rule only local repositories apply belongs in `Inspect`.
+   It refuses a name of more than 1,024 bytes, the longest a claim holds (Q-REPO-746); `TestR_REPO_023_NoFormatsNameIsLongerThanAClaim`
+   ([name_length_test.go](../../internal/formats/all/name_length_test.go)) asks every format and fails until one of its `nameShapes` is a name of the new one.
    A route of kind `Upload` must not accept a write to a path that `Classify` marks computed (`Register` refuses it, R-ARCH-012); a change of rows that no client uploaded, such as a dist-tag, is an `Admin` route.
    A format whose versions declare a runtime (a range of a language runtime, a target framework, a required tool version) writes it where
    the version's facts are written: an extractor `Runtimes` and its `RuntimeSource` in `internal/formatdata/<id>` with one unit case,

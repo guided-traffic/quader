@@ -29,7 +29,7 @@ The member editor of the UI (R-UI-022, a tab of the repository screen) patches `
 | [effective.go](../../internal/repository/effective.go) | nested virtual repositories (R-REPO-018): `memberGraph.expand` (the effective members with their chain), `nesting.check` (`virtual_cycle`, `virtual_too_deep`), `checkNesting`, `effectiveMembers`, `graphOfRels`, and the locks (`lockMembership`, taken by `lockForCreate`, `lockForWrite` and `lockForDelete`; `lockVirtualSave`, `lockVirtualSaves`) |
 | [validate_virtual.go](../../internal/repository/validate_virtual.go) | `AnyFormatMembers` (a format whose protocol is `/files/`, Q-REPO-543); the rules a document decides alone (`validateVirtual`: duplicates, a bare key or `upstream/<key>` and no other qualified name, not a key twice across the two projects, the deploy target among the members, pin-rule shape, no pin rule where `AnyFormatMembers`) and the warning `pattern_unscoped_only` (`warnUnscopedOnly`) |
 | [placeholder.go](../../internal/repository/placeholder.go) | members of the built-in project `upstream` (R-REPO-071, R-REPO-072): `MemberRef` (how a member is written), `Repository.Placeholder`, the sentences of a placeholder's 404 (`PlaceholderSentence`, `PlaceholderNotFound`) |
-| [pins.go](../../internal/repository/pins.go) | the prefix trie of claim and pin-rule patterns (`patTrie`) and the pin index of one virtual repository (`pinIndex.best`) |
+| [pins.go](../../internal/repository/pins.go) | the set of claim and pin-rule patterns, by their literal (`patSet`), and the pin index of one virtual repository (`pinIndex.best`) |
 | [claims.go](../../internal/repository/claims.go) | `ClaimPattern` (the two admitted forms, specificity, overlap), the claim index (`claimIndex`), and the API service: `Service.Claims`, `Service.PutClaims`, the audit event |
 | [reservations.go](../../internal/repository/reservations.go) | A claim's reservation (R-AUTHZ-018 rule 1): its owners (`ClaimOwner`, `namespace_claim_owners`), their resolution through the caller's `OwnerResolver` (authz's `ResolveReservationOwner`) with each 422 at its owner's pointer, the difference of a replace (`diffReservations`), its event and journal parts, and the warnings `reservation_names_owned` and `reservations_inert`. The claim index does not hold reservations: the ownership check reads them in the writer's transaction |
 | [journal_replay_reservations.go](../../internal/repository/journal_replay_reservations.go) | The replay of a reservation created and an owner removed (R-AUTHZ-031): only onto a claim that is no reservation in the restored database, only owners it holds |
@@ -302,11 +302,31 @@ repository that ends above it. An auto claim must be one exact name of scope `me
 ## Patterns
 
 A claim or pin-rule pattern is an exact name, or a literal (possibly empty) followed by one trailing `*` or `**`
-(`ParseClaimPattern`); everything else is `invalid_pattern`, up to 256 characters. The pattern is folded with the format's name rule
-before it is parsed and stored (`parseFolded`), then matched by the same compiler as permissions and include lists
-(`CompilePattern`, R-AUTHZ-005): `*` stops at `/`, so a bare `*` claims unscoped names only. Specificity is `rank()`: exact beats prefix,
+(`ParseClaimPattern`); everything else is `invalid_pattern`. It has at most 1,024 bytes (`MaxClaimPatternLength`, the bound of every
+pattern), and so has every format's name, so each name can be claimed (Q-REPO-746). The pattern is folded with the format's name rule
+before it is parsed and stored (`parseFolded`) and matches what the matcher of permissions and include lists matches (R-AUTHZ-005), by
+comparing the literal: `*` stops at `/`, so a bare `*` claims unscoped names only. Specificity is `rank()`: exact beats prefix,
 a longer literal beats a shorter one, `*` beats `**` at an equal literal. `TestMostSpecificIsTotal` checks over every pattern and name
 of a small alphabet that two different patterns that cover a name never rank equal.
+
+The index (`patSet`) asks for the name's prefix once per length its literals have:
+
+```mermaid
+flowchart LR
+  N["name<br/>@acme/billing-api"] --> L["each literal length<br/>up to the name's, ascending"]
+  L --> M["map: prefix of that length<br/>→ its patterns"]
+  M --> C["ClaimPattern.Match:<br/>exact · no / after * · any after **"]
+  C --> R["the highest rank() decides"]
+```
+
+| 1,000 claims of | Memory | Built in | A match |
+|---|---|---|---|
+| 30 bytes | 0.1 MiB | 0.8 ms | 0.1 µs |
+| 256 bytes | 0.4 MiB | 5.6 ms | 0.1 µs |
+| 1,024 bytes | 1.5 MiB | 21 ms | 0.2 µs |
+
+A name of 1,022 bytes under 1,000 nested prefixes takes 0.10 ms, one that matches none of 1,000 lengths 0.02 ms (measured once on
+2026-12-24, `darwin/arm64`).
 
 ## Deleting a repository
 
@@ -352,7 +372,7 @@ local repository up with `Reader.ByName`, call `Routing.AutoClaim(ctx, tx, repo,
 in the deploy's audit event (`autoClaim`), and do nothing else with it. Do not call it for a later version of a name the repository holds.
 
 **Add a new pin or claim form.** Do not: both are limited to the forms for which `rank()` is total. A new form needs a new total order,
-a new trie confirmation and a change of R-REPO-023.
+a new case of `ClaimPattern.Match` and a change of R-REPO-023.
 
 ## The virtual engine
 

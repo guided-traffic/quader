@@ -909,6 +909,8 @@ const (
 // virtual repository insert one claim, and a repository does not pass MaxClaims.
 // A rolled-back publish leaves no claim.
 //
+// A name whose exact claim no pattern holds is refused before any statement, also with local.autoClaim off (claimable).
+//
 // checked is what the publish's shadowing check read (ExposureSet). Every first publish confirms it in its pre-commit step, under the
 // configuration locks and the repository's row (writeAutoClaim, confirmExposure), also with local.autoClaim off; one that does not hold
 // any more still commits when a claim of the repository covers the name then.
@@ -922,12 +924,18 @@ func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, 
 		if !ok {
 			norm = name
 		}
+		if err := claimable(norm); err != nil {
+			return AutoClaimResult{}, err
+		}
 		confirmExposure(tx, local, norm, checked)
 		return AutoClaimResult{Reason: AutoClaimDisabled}, nil
 	}
 	norm, ok := rt.cat.NormalizeName(local.Format, name)
 	if !ok || norm == "" {
 		return AutoClaimResult{}, errs.E(errs.Invalid, errs.CodeInvalid, "the package name is not a name of the "+local.Format+" format")
+	}
+	if err := claimable(norm); err != nil {
+		return AutoClaimResult{}, err
 	}
 	qs, err := queries(tx)
 	if err != nil {
@@ -958,6 +966,18 @@ func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, 
 		return rt.writeAutoClaim(ctx, tx, local, norm, autoClaimCheck{member: st.IsMember, version: st.ClaimsVersion, checked: checked}, by)
 	})
 	return res, nil
+}
+
+// claimable refuses a normalized name whose exact claim is longer than a pattern may be (Q-REPO-746). Every format bounds its names
+// below that, so no publish gets here; a name rule without a bound ends in this sentence and not in the check of namespace_claims, and
+// no name's length ever skips its claim. It counts the claim: a `\`, `*` or `?` of the name is escaped there.
+func claimable(norm string) error {
+	n := len(exactClaim(norm))
+	if n <= MaxClaimPatternLength {
+		return nil
+	}
+	return errs.E(errs.Invalid, errs.CodeInvalid, "The package name is too long: its claim would have "+strconv.Itoa(n)+
+		" bytes, and a claim has at most "+strconv.Itoa(MaxClaimPatternLength)+" bytes.")
 }
 
 // pendingAutoClaimsKey keys the patterns of the auto claims a transaction decided to create in a repository and writes in

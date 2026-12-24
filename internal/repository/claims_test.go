@@ -3,8 +3,10 @@ package repository
 import (
 	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -71,18 +73,91 @@ func TestClaimPatternForms(t *testing.T) {
 			}
 		})
 	}
-	t.Run("R-REPO-023 a pattern of 257 characters is refused", func(t *testing.T) {
-		long := make([]byte, 257)
-		for i := range long {
-			long[i] = 'a'
+	t.Run("R-REPO-023 a pattern has at most 1024 bytes", func(t *testing.T) {
+		for _, in := range []string{strings.Repeat("a", 1024), strings.Repeat("a", 1022) + "**", strings.Repeat("\U00010348", 256)} {
+			if _, err := ParseClaimPattern(in); err != nil {
+				t.Errorf("a pattern of %d bytes is refused: %v", len(in), err)
+			}
 		}
-		if _, err := ParseClaimPattern(string(long)); err == nil {
-			t.Fatal("257 characters accepted")
-		}
-		if _, err := ParseClaimPattern(string(long[:256])); err != nil {
-			t.Fatalf("256 characters refused: %v", err)
+		for _, in := range []string{strings.Repeat("a", 1025), strings.Repeat("\U00010348", 257)} {
+			if _, err := ParseClaimPattern(in); err == nil || !strings.Contains(err.Error(), "at most 1024 bytes") {
+				t.Errorf("a pattern of %d bytes: %v, want the refusal that names 1024 bytes", len(in), err)
+			}
 		}
 	})
+}
+
+// TestR_REPO_023_AClaimMatchesAsThePatternItIs: the direct comparison of a claim and the lookup of the index answer what the matcher of
+// R-AUTHZ-005 answers, over every pattern of up to three letters and every name of up to four of an alphabet with "/", a letter of two
+// bytes and an escaped "*". About 87,000 pairs, tens of milliseconds.
+func TestR_REPO_023_AClaimMatchesAsThePatternItIs(t *testing.T) {
+	words := []string{""}
+	for from := 0; len(words) < 341; {
+		to := len(words)
+		for _, w := range words[from:to] {
+			for _, c := range []string{"a", "/", "ä", "*"} {
+				words = append(words, w+c)
+			}
+		}
+		from = to
+	}
+	type compiled struct {
+		claim ClaimPattern
+		pat   *Pattern
+	}
+	var all []compiled
+	var index patSet[int]
+	for _, w := range words[:85] {
+		for _, wild := range []string{"", "*", "**"} {
+			raw := strings.ReplaceAll(w, "*", `\*`) + wild
+			if raw == "" {
+				continue
+			}
+			pat, err := CompilePattern(SubjectName, raw)
+			if err != nil {
+				t.Fatalf("CompilePattern(%q): %v", raw, err)
+			}
+			index.add(mustPattern(t, raw), len(all))
+			all = append(all, compiled{mustPattern(t, raw), pat})
+		}
+	}
+	for _, name := range words[1:] {
+		var want []int
+		for i, c := range all {
+			got := c.claim.Match(name)
+			if got != c.pat.Match(name) {
+				t.Fatalf("%q covers %q: %v, the matcher says %v", c.claim, name, got, !got)
+			}
+			if got {
+				want = append(want, i)
+			}
+		}
+		var found []int
+		for _, e := range index.matches(name) {
+			found = append(found, e.val)
+		}
+		slices.Sort(found)
+		if !slices.Equal(found, want) {
+			t.Fatalf("the index finds %v for %q, want %v", found, name, want)
+		}
+	}
+}
+
+// TestR_REPO_023_ANameNoClaimHoldsIsRefusedWithItsReason: the first publish of a name whose exact claim is longer than a pattern may be
+// is refused as invalid with a sentence that names the bound, with local.autoClaim on and off alike and before any statement (the
+// transaction is nil): by the length of its claim, in which a "*" of the name counts twice. Microseconds.
+func TestR_REPO_023_ANameNoClaimHoldsIsRefusedWithItsReason(t *testing.T) {
+	rt := &Routing{cat: npmCatalog()}
+	for _, autoClaim := range []bool{true, false} {
+		local := Repository{Format: "npmlike", Class: Local, autoClaim: autoClaim}
+		for _, name := range []string{strings.Repeat("a", 1025), strings.Repeat("*", 513)} {
+			_, err := rt.AutoClaim(t.Context(), nil, local, name, Caller{}, ShadowBasis{})
+			e, ok := errs.As(err)
+			if !ok || e.Kind != errs.Invalid || !strings.Contains(e.Detail, "at most 1024 bytes") {
+				t.Errorf("autoClaim %v, a name of %d bytes: %v, want an invalid name and the bound", autoClaim, len(name), err)
+			}
+		}
+	}
 }
 
 // TestMostSpecificIsTotal checks, over every pattern of the two forms and every

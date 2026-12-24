@@ -49541,9 +49541,10 @@ components:
           type: array
           minItems: 1
           maxItems: 50
+          description: At most 1,024 bytes each.
           items:
             type: string
-            maxLength: 256
+            maxLength: 1024
         members:
           type: array
           items:
@@ -49636,7 +49637,8 @@ components:
             properties:
               pattern:
                 type: string
-                maxLength: 256
+                maxLength: 1024
+                description: An exact name or a literal followed by one trailing `*` or `**`, at most 1,024 bytes.
               scope:
                 type: string
                 enum: [members, global]
@@ -49651,7 +49653,7 @@ components:
           description: Patterns of automatic claims to remove. Automatic claims not listed here stay.
           items:
             type: string
-            maxLength: 256
+            maxLength: 1024
     ClaimReservationInput:
       type: object
       additionalProperties: false

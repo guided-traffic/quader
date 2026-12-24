@@ -5424,3 +5424,18 @@ A row of the public catalogue is keyed by the hash of its path (bastion.md Q-BAS
 
 The migration over 200,000 rows, the plans before and after and the walk from an upload to a Bastion's page were run once; nothing of them
 is kept. With 25 formats nothing grows: a path is the same for every format.
+
+## 217. What the claim of a long name adds (SRF-CLAIMLEN-1, 2026-12-24)
+
+Every name a local repository takes is claimed, up to 1,024 bytes (repositories-and-proxy.md Q-REPO-746, formats/maven.md Q-MVN-64).
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_023_AClaimMatchesAsThePatternItIs` (some 87,000 pairs), `TestR_REPO_023_ANameNoClaimHoldsIsRefusedWithItsReason` | under 0.01 s each | strings | none measurable |
+| Unit, `internal/formats/all` | `TestR_REPO_023_NoFormatsNameIsLongerThanAClaim`: the name rule of every format | 0.01 s | names of 40 to 4,000 bytes | none measurable |
+| Unit, `maven2/layout`, `maven` | `TestR_MVN_003_APackageNameHasAtMost1024Bytes`, `TestR_MVN_003_ANameOver1024BytesIsRefusedWithTheReasonFirst` | under 0.01 s each | strings | none measurable |
+| Integration, `mavenlocal`, `golocal`, `repository` | one case each in an existing test | 0.34 s, 0.10 s, 0.02 s | about fifteen requests, files of under 2 KiB | 0.5 s in the job `integration` |
+| Integration, `mavenvirtual`, `postgres`, `backup` | one name more in an existing case | under 0.1 s each | names of 257 to 1,026 bytes | none measurable |
+
+With 25 formats only the table over the name rules grows, by some microseconds a format.

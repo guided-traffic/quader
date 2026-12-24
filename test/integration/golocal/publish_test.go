@@ -15,7 +15,8 @@ import (
 // each in one line of text; a zip as git archive writes it is stored without its folder entries, and its go.mod is the version's .mod
 // byte for byte; a zip of another module's prefix and a go.mod that names another module answer 400; a .mod is not uploaded (405); a
 // path that differs from a held module's only by case answers 409; /files/ takes the zip at its path and names the path a zip belongs
-// at; any other path is 404 (R-GO-002, R-GO-003, R-GO-006). One installation, about fifteen requests of zips below 600 bytes.
+// at; any other path is 404 (R-GO-002, R-GO-003, R-GO-006); a module path of 512 bytes is stored with its claim (R-REPO-023). One
+// installation, about sixteen requests of zips below 2 KiB.
 func TestR_GO_006_APublishByPUTOfAModuleZip(t *testing.T) {
 	e := newEnv(t)
 	const lib = "git.example.com/acme/lib"
@@ -94,6 +95,21 @@ func TestR_GO_006_APublishByPUTOfAModuleZip(t *testing.T) {
 			t.Fatalf("the publish of %s: %d %s", azure, a.Status, a.Body)
 		}
 		want(t, e.put(e.tokA, "github.com/azure/sdk", "v0.2.0", module(t, "github.com/azure/sdk", "v0.2.0", "e")), http.StatusConflict, azure)
+	})
+
+	t.Run("R-GO-003 R-REPO-023 a module of the longest path is stored and claimed", func(t *testing.T) {
+		e := e.at(t)
+		path := "git.example.com/" + strings.Repeat(strings.Repeat("m", 30)+"/", 16) // 512 bytes
+		if len(path) != 512 {
+			t.Fatalf("the path has %d bytes", len(path))
+		}
+		path = path[:511] + "m"
+		if a := e.put(e.tokA, path, "v1.0.0", module(t, path, "v1.0.0", "long")); a.Status != http.StatusCreated {
+			t.Fatalf("the publish: %d %s", a.Status, a.Body)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM namespace_claims WHERE pattern = $1 AND source = 'auto'`, path); n != 1 {
+			t.Errorf("%d claims of the module, want 1", n)
+		}
 	})
 
 	t.Run("a deploy through /files/", func(t *testing.T) {

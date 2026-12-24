@@ -21259,10 +21259,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MVN
 
-61 questions on [spec/formats/maven.md](spec/formats/maven.md).
+62 questions on [spec/formats/maven.md](spec/formats/maven.md).
 
 <details>
-<summary>Q-MVN: 61 questions</summary>
+<summary>Q-MVN: 62 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21327,6 +21327,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MVN-61](spec/formats/maven.md#q-mvn-61--sbts-case-runs-in-the-set-maven-with-sbt-in-the-maven-client-image) | sbt's case runs in the set `maven`, with sbt in the Maven client image | Decided by the development agent on 2026-12-18 in planning sbt (package SBT-5) | (a) One test `TestR_MVN_031_Sbt` in the set `maven`; sbt 1.13.2's launcher and what it needs in `quader-e2e-mavenclients` | — |
 | [Q-MVN-62](spec/formats/maven.md#q-mvn-62--sbt-enters-the-client-image-as-its-release-archive-its-version-read-from-maven-centrals-sbt-launch) | sbt enters the client image as its release archive, its version read from Maven Central's sbt-launch | Decided by the development agent on 2026-12-19 in building SBT-5 | (a) The release's archive `sbt-<v>.tgz` from GitHub, checked against the SHA-256 published beside it; the runner, the launcher and `conf/` kept, the native clients left out; the version pinned by Renovate's datasource `maven` on `org.scala-sbt:sbt-launch`, held on major 1 | — |
 | [Q-MVN-63](spec/formats/maven.md#q-mvn-63--a-remotes-main-jar-streams-and-is-read-whole-before-its-last-64-kib) | A remote's main JAR streams and is read whole before its last 64 KiB | Decided by the development agent on 2026-12-22 in building package MAVEN-STREAM | (a) `StreamsFill` for a main JAR; the POM held | — |
+| [Q-MVN-64](spec/formats/maven.md#q-mvn-64--a-packages-name-has-at-most-1024-bytes) | A package's name has at most 1,024 bytes | Decided by the development agent on 2026-12-24 | (a) The layout refuses a longer name, for a file and for each level of a document's folder | — |
 
 </details>
 
@@ -22251,10 +22252,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-378 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+379 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 378 questions</summary>
+<summary>Q-REPO: 379 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22636,6 +22637,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-743](spec/repositories-and-proxy.md#q-repo-743--what-is-kept-of-an-upstreams-head-is-bounded-in-the-engine) | What is kept of an upstream's head is bounded in the engine | Decided by the development agent on 2026-12-24 | (a), with the bounds of R-REPO-025. | — |
 | [Q-REPO-744](spec/repositories-and-proxy.md#q-repo-744--a-replica-remembers-for-five-minutes-that-it-refused-a-file) | A replica remembers for five minutes that it refused a file | Decided by the development agent on 2026-12-24 | (b) Each replica in its memory, 5 minutes; (a) Not at all; a documented gap; (a) Not at all; a documented gap | — |
 | [Q-REPO-745](spec/repositories-and-proxy.md#q-repo-745--a-clients-fetch-that-quader-refuses-is-a-failed-download) | A client's fetch that Quader refuses is a failed download | Decided by the development agent on 2026-12-24 | (a), under the throttle of [Q-CUR-19](spec/remote-curation.md#q-cur-19--a-clients-failed-fetch-is-a-row-of-the-queue-aggregated-and-bounded). | — |
+| [Q-REPO-746](spec/repositories-and-proxy.md#q-repo-746--every-name-a-local-repository-takes-fits-a-claim-whose-pattern-has-up-to-1024-bytes) | Every name a local repository takes fits a claim, whose pattern has up to 1,024 bytes | Decided by the development agent on 2026-12-24 | a pattern has up to 1,024 bytes and the claim of every name is written; `AutoClaim` refuses a longer name with its reason; the index is a set by literal. | — |
 
 </details>
 

@@ -315,6 +315,19 @@ func TestClaimsAPI(t *testing.T) {
 			t.Fatalf("%d %s", a.status, a.body)
 		}
 	})
+	t.Run("R-REPO-023 a claim takes a name of 1024 bytes and no more", func(t *testing.T) {
+		srv := srv.at(t)
+		tag := srv.do("lead", "GET", path, "").header.Get("ETag")
+		body := func(n int) string {
+			return `{"claims":[{"pattern":"@acme/*"},{"pattern":"` + strings.Repeat("n", n) + `"}]}`
+		}
+		if a := srv.do("lead", "PUT", path, body(1025), "If-Match", tag); a.status != 422 {
+			t.Fatalf("1025 bytes: %d %s", a.status, a.body)
+		}
+		if a := srv.do("lead", "PUT", path, body(1024), "If-Match", tag); a.status != 200 {
+			t.Fatalf("1024 bytes: %d %s", a.status, a.body)
+		}
+	})
 	t.Run("R-REPO-023 removeAuto drops an automatic claim and keeps the manual set", func(t *testing.T) {
 		srv := srv.at(t)
 		e := e.at(t)

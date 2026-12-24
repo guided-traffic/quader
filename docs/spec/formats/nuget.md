@@ -1624,7 +1624,7 @@ Priority: **MVP** · Covers: PKG-NUGET-024, PKG-NUGET-028
   protected when it equals the literal part of such a prefix pattern without the `*` and without a
   trailing `.`, `-` or `_` (for `Acme.*`: `acme`). Include patterns do not protect terms: they
   restrict what a remote serves, not what is sensitive. The check is `Resolver.KeepsAway` ([architecture.md](../architecture.md) Q-ARCH-271); it uses
-  the in-memory claim trie of R-REPO-023 and adds no database query. Every replica keeps that trie current from the
+  the in-memory claim index of R-REPO-023 and adds no database query. Every replica keeps that index current from the
   PostgreSQL change log (area `claims`, [architecture.md](../architecture.md) R-ARCH-018), so after a
   claim change two replicas can disagree about one query for at most that propagation bound, with
   or without Valkey. Withheld requests are counted (R-NUGET-028).

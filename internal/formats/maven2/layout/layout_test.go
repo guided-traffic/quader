@@ -138,6 +138,44 @@ func TestR_MVN_003_ADocumentIsReadByEveryLevelItsFolderCanBe(t *testing.T) {
 	}
 }
 
+// TestR_MVN_003_APackageNameHasAtMost1024Bytes: a groupId:artifactId of 1,024 bytes is read as a file and as a document, one of 1,025 is
+// refused with ErrPackageTooLong and without the path in the text; a folder is read at every level whose name is within the bound, and
+// refused only when none is. Microseconds.
+func TestR_MVN_003_APackageNameHasAtMost1024Bytes(t *testing.T) {
+	// folder is n bytes of group folders below org: a group of n bytes.
+	folder := func(n int) string { return "org/" + strings.Repeat(strings.Repeat("g", 199)+"/", 6)[:n-5] + "x" }
+	group := folder(1020) // with ":lib" 1,024 bytes
+	pkg := strings.ReplaceAll(group, "/", ".") + ":lib"
+	if len(pkg) != 1024 {
+		t.Fatalf("the name has %d bytes", len(pkg))
+	}
+	for _, p := range []string{group + "/lib/1.0/lib-1.0.jar", group + "/lib/4.3-SNAPSHOT/lib-4.3-20261213.101500-7.pom.sha1"} {
+		if got, err := Parse(p); err != nil || got.File.Package() != pkg {
+			t.Errorf("a file of a name of 1024 bytes: %q, %v", got.File.Package(), err)
+		}
+	}
+	doc, err := Parse(group + "/lib/" + MetadataName)
+	if err != nil || doc.Document.Artifact.Package() != pkg {
+		t.Errorf("the document of a name of 1024 bytes: %+v, %v", doc.Document, err)
+	}
+	// The snapshot version's folder read as an artifact's is longer than the bound, and is no level of the document.
+	doc, err = Parse(group + "/lib/4.3-SNAPSHOT/" + MetadataName)
+	if err != nil || doc.Document.Snapshot.Package() != pkg || doc.Document.Artifact != (Coordinates{}) || doc.Document.Group != "" {
+		t.Errorf("the snapshot's document of a name of 1024 bytes: %+v, %v", doc.Document, err)
+	}
+	// The longest group with an artifact: one byte of an artifact ID and the colon fit after it.
+	if doc, err = Parse(folder(1022) + "/" + MetadataName); err != nil || len(doc.Document.Group) != 1022 {
+		t.Errorf("the document of a group of 1022 bytes: %d bytes, %v", len(doc.Document.Group), err)
+	}
+	over := folder(1021) + "/lib/"
+	for _, p := range []string{over + "1.0/lib-1.0.jar", over + "1.0/lib-1.0.jar.asc.md5", over + MetadataName, over + "4.3-SNAPSHOT/" + MetadataName} {
+		_, err := Parse(p)
+		if !errors.Is(err, ErrPackageTooLong) || !errors.Is(err, ErrInvalidPath) || strings.Contains(err.Error(), "ggg") {
+			t.Errorf("a name of 1025 bytes: %v, want ErrPackageTooLong without the path", err)
+		}
+	}
+}
+
 func TestR_MVN_003_APathOutsideTheLayoutIsRefused(t *testing.T) {
 	long := "org/acme/lib/1.0/lib-1.0-" + strings.Repeat("c", MaxSegmentBytes) + ".jar"
 	for _, p := range []string{

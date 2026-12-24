@@ -206,6 +206,7 @@ built (MVN-2): `properties` of [format.go](../../../internal/formats/maven/forma
 ([hooks.go](../../../internal/formats/maven/hooks.go)), the `400 invalid_path` of [upload.go](../../../internal/formats/maven/upload.go);
 integration `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case "a path outside the layout is refused"). An sbt plugin's legacy
 name is built (SBT-1): `KindLegacyPluginName` and `File.Legacy` of layout.go; unit `TestR_MVN_029_AnSbtPluginsLegacyNameIsAKindOfItsOwn`.
+The bound of a name is built (SRF-CLAIMLEN-1): `MaxPackageBytes` of layout.go; unit `TestR_MVN_003_APackageNameHasAtMost1024Bytes`.
 
 ```text
 <g>/<a>/<v>/<a>-<v>[-<c>].<ext>[.asc][.<sha1|md5|sha256|sha512>]        a release or a snapshot build's file
@@ -218,7 +219,8 @@ name is built (SBT-1): `KindLegacyPluginName` and `File.Legacy` of layout.go; un
 - **The package** is `groupId:artifactId` (`org.acme.tools:http-client`), kept as written, case included (Q-MVN-2). The group is the path
   up to the artifact's folder with `/` read as `.`; an artifact segment is 1 to 255 characters of `A-Za-z0-9._-`, not `.` or `..`, a
   group segment the same without `.`: Maven writes a group ID's dots as slashes, so `org.acme/lib/` would be a second path of
-  `org.acme:lib`.
+  `org.acme:lib`. The whole name has at most 1,024 bytes, the longest a claim can hold; a longer one is `400 invalid_path` naming the bound
+  ([Q-MVN-64](#q-mvn-64--a-packages-name-has-at-most-1024-bytes)).
 - **The version** is the version folder (R-MVN-004). A file belongs to it when its name starts with `<a>-<v>` (a release) or
   `<a>-<base>-<build>` (a snapshot, `<build>` matching `\d{8}\.\d{6}-\d+`, a UTC time that exists and a number from 1 without a leading
   zero, at most nine digits); the rest is `-<c>` and `.<ext>`, where the extension is the longest of the known double extensions (`tar.gz`,
@@ -2196,6 +2198,26 @@ Go's zip, Debian's package file and a `.vsix` stream the same way ([Q-GO-46](go.
 `TestR_MVN_014_AMainJARStreamsToItsClientAndAPOMIsHeld` (unit, the declaration, milliseconds), the step of
 `TestR_MVN_014_ARemoteProxiesAnUpstreamInTheMaven2Layout` whose stub holds a JAR's last 32 KiB (integration, `mavenremote`, a JAR of
 160 KiB, 0.2 s alone, 2.0 s on a loaded host).
+
+### Q-MVN-64 · A package's name has at most 1,024 bytes
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-CLAIMLEN-1) — selected from the options below; it stands until the
+owner objects. Built: `MaxPackageBytes`, `parseFile` and `parseDocument` of [layout.go](../../../internal/formats/maven2/layout/layout.go),
+`refusal` of [errors.go](../../../internal/formats/maven/errors.go). Tests: `TestR_MVN_003_APackageNameHasAtMost1024Bytes`,
+`TestR_MVN_003_ANameOver1024BytesIsRefusedWithTheReasonFirst` (unit), one case of `TestR_MVN_002_ALocalRepositoryOnOneInstallation`.
+
+Context: the layout bounds a folder and a file name at 255 bytes, never the whole `groupId:artifactId`. A name longer than a claim may be
+(Q-REPO-746) could not be claimed, and a group over 1,024 characters ended in the check of `maven_files`, a `500` with the first-publish
+claim on or off.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The layout refuses a longer name, for a file and for each level of a document's folder (chosen) | One rule beside the layout's others, the same for every class and setting; every path then has at most 1,409 bytes | A name of 1,025 bytes and more, stored until now with the claim off, is refused; none is known |
+| (b) The claim alone refuses it | No change of the format | The same name is taken or refused by a setting; the group's `500` stays |
+| (c) No bound, a claim as long as the name | Refuses nothing | No pattern compiles over 1,024 bytes, so no list, grant or rule could name such a package |
+
+**Choice:** (a). The longest name found on Maven Central has 221 bytes, a Gradle plugin's marker; by the 255 bytes of a file name a marker
+reaches about 485 [I]. The refusal says the reason alone, not the path of over a thousand bytes. **Applied in the spec:** R-MVN-003.
 
 ## What this does not cover
 

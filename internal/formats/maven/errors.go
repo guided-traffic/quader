@@ -74,14 +74,17 @@ func oneLine(s string) string {
 	}, s)
 }
 
-// refusal maps what the leaves refuse to its one line (Q-MVN-22): a path outside the layout is 400 invalid_path, a version folder that
-// is no version 400 invalid_version (R-MVN-003, R-MVN-004), a POM the reader refuses or one past untrusted's bounds 400 invalid_pom
-// (R-MVN-007); a cancelled request is a failure to retry; anything else passes through.
+// refusal maps what the leaves refuse to its one line (Q-MVN-22): a path outside the layout is 400 invalid_path, and one whose package
+// name is over the bound says that alone, without the path (Q-MVN-64); a version folder that is no version is 400 invalid_version
+// (R-MVN-003, R-MVN-004), a POM the reader refuses or one past untrusted's bounds 400 invalid_pom (R-MVN-007); a cancelled request is a
+// failure to retry; anything else passes through.
 func refusal(err error) error {
 	switch {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return errs.E(errs.Unavailable, errs.CodeUnavailable, "The request ended before the deploy was complete.",
 			errs.WithCause(err), errs.WithRetryAfter(time.Second))
+	case errors.Is(err, layout.ErrPackageTooLong):
+		return errs.E(errs.Invalid, errs.CodeInvalidPath, "The package name groupId:artifactId is longer than "+strconv.Itoa(layout.MaxPackageBytes)+" bytes.")
 	case errors.Is(err, layout.ErrInvalidPath):
 		return errs.E(errs.Invalid, errs.CodeInvalidPath, "The path is outside the Maven 2 layout: "+err.Error()+".")
 	case errors.Is(err, version.ErrInvalid):

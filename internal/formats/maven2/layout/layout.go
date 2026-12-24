@@ -29,12 +29,20 @@ import (
 // MaxSegmentBytes bounds a segment of a path: a folder or a file name (R-MVN-003).
 const MaxSegmentBytes = 255
 
+// MaxPackageBytes bounds a package's name, `groupId:artifactId` (R-MVN-003, Q-MVN-64): the longest name a claim, a pin rule or any other
+// pattern can name.
+const MaxPackageBytes = 1024
+
 // MetadataName is the name of a document.
 const MetadataName = "maven-metadata.xml"
 
 // ErrInvalidPath is under every error of a path outside the layout. A path whose version folder is no version is refused with an
 // error under version.ErrInvalid instead.
 var ErrInvalidPath = errors.New("outside the Maven 2 layout")
+
+// ErrPackageTooLong is under the error of a path whose package name crosses MaxPackageBytes, beside ErrInvalidPath. The error does not
+// quote the path, which has more than a thousand bytes.
+var ErrPackageTooLong = errors.New("the package name groupId:artifactId is longer than " + strconv.Itoa(MaxPackageBytes) + " bytes")
 
 // checksums are the checksum files a path may name beside a file or a document, by their extension (R-MVN-012).
 var checksums = [...]string{"sha1", "md5", "sha256", "sha512"}
@@ -69,6 +77,11 @@ type Coordinates struct {
 
 // Package is `groupId:artifactId`, the name of the package (Q-MVN-2).
 func (c Coordinates) Package() string { return c.GroupID + ":" + c.ArtifactID }
+
+// packageTooLong reports whether the package's name crosses MaxPackageBytes.
+func (c Coordinates) packageTooLong() bool {
+	return len(c.GroupID)+len(":")+len(c.ArtifactID) > MaxPackageBytes
+}
 
 // Build is the stamp of a snapshot build, `20261213.101500-7`: its time in UTC to the second and its number (R-MVN-008).
 type Build struct {
@@ -251,7 +264,7 @@ func Parse(p string) (Path, error) {
 	if base == MetadataName {
 		d, err := parseDocument(segs[:len(segs)-1])
 		if err != nil {
-			return Path{}, invalid(p, err.Error())
+			return Path{}, refused(p, err)
 		}
 		return Path{Kind: KindDocument, Document: d, Checksum: sum}, nil
 	}
@@ -261,13 +274,21 @@ func Parse(p string) (Path, error) {
 	}
 	f, kind, err := parseFile(segs, base)
 	if err != nil {
-		if errors.Is(err, version.ErrInvalid) {
-			return Path{}, err
-		}
-		return Path{}, invalid(p, err.Error())
+		return Path{}, refused(p, err)
 	}
 	out.File, out.Kind = f, kind
 	return out, nil
+}
+
+// refused is the error of Parse for what a reader of the folders or the file name refused at p.
+func refused(p string, err error) error {
+	switch {
+	case errors.Is(err, version.ErrInvalid):
+		return err
+	case errors.Is(err, ErrPackageTooLong):
+		return fmt.Errorf("%w: %w", ErrInvalidPath, err)
+	}
+	return invalid(p, err.Error())
 }
 
 func invalid(p, why string) error {
@@ -284,24 +305,40 @@ func cutChecksum(name string) (string, string) {
 	return name, ""
 }
 
-// parseDocument reads a document's folder by every level it can be.
+// parseDocument reads a document's folder by every level it can be. A level whose package name crosses MaxPackageBytes is none, a group
+// that leaves no room for an artifact ID of one byte included.
 func parseDocument(folder []string) (Document, error) {
 	n := len(folder)
 	d := Document{Folder: strings.Join(folder, "/")}
+	long := false
+	fits := func(c Coordinates) bool {
+		over := c.packageTooLong()
+		long = long || over
+		return !over
+	}
 	if groupSegments(folder) {
-		d.Group = strings.Join(folder, ".")
+		if g := strings.Join(folder, "."); fits(Coordinates{GroupID: g, ArtifactID: "a"}) {
+			d.Group = g
+		}
 	}
 	if n >= 2 && groupSegments(folder[:n-1]) && artifactSegment(folder[n-1]) {
-		d.Artifact = Coordinates{GroupID: strings.Join(folder[:n-1], "."), ArtifactID: folder[n-1]}
+		if c := (Coordinates{GroupID: strings.Join(folder[:n-1], "."), ArtifactID: folder[n-1]}); fits(c) {
+			d.Artifact = c
+		}
 	}
 	if n >= 3 && groupSegments(folder[:n-2]) && artifactSegment(folder[n-2]) && version.Check(folder[n-1]) == nil &&
 		version.IsSnapshot(folder[n-1]) {
-		d.Snapshot = Coordinates{GroupID: strings.Join(folder[:n-2], "."), ArtifactID: folder[n-2], Version: folder[n-1]}
+		if c := (Coordinates{GroupID: strings.Join(folder[:n-2], "."), ArtifactID: folder[n-2], Version: folder[n-1]}); fits(c) {
+			d.Snapshot = c
+		}
 	}
-	if d.Group == "" && d.Artifact.ArtifactID == "" && d.Snapshot.ArtifactID == "" {
-		return Document{}, errors.New("the folder is no group, artifact or snapshot version")
+	switch {
+	case d.Group != "" || d.Artifact.ArtifactID != "" || d.Snapshot.ArtifactID != "":
+		return d, nil
+	case long:
+		return Document{}, ErrPackageTooLong
 	}
-	return d, nil
+	return Document{}, errors.New("the folder is no group, artifact or snapshot version")
 }
 
 // parseFile reads `<g>/<a>/<v>/<name>`, name without its checksum and signature extensions.
@@ -324,6 +361,9 @@ func parseFile(segs []string, name string) (File, Kind, error) {
 		return File{}, 0, errors.New("the file name is not letters, digits and . _ + -")
 	}
 	f := File{Coordinates: Coordinates{GroupID: strings.Join(group, "."), ArtifactID: a, Version: v}}
+	if f.packageTooLong() {
+		return File{}, 0, ErrPackageTooLong
+	}
 	kind := KindFile
 	rest, ok := strings.CutPrefix(name, a+"-"+v)
 	if base, snapshot := version.Base(v); snapshot && ok {

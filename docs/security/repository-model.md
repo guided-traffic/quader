@@ -106,6 +106,8 @@ therefore which source a client's `npm install` trusts. It has four properties t
   (428 and 412), and a request that narrows or drops a global claim needs the permission as well, so a manager cannot reopen a
   name by omission (Q-REPO-105). The check runs inside the write transaction, after the revision compare, and a refusal changes
   nothing ([claims.go](../../internal/repository/claims.go) `PutClaims`, [claims_api.go](../../internal/api/v1/claims_api.go)).
+- **Every name a local repository takes can be claimed.** A first publish claims its name whatever its length (Q-REPO-746), so no long
+  private name is left open to a public package of the same name; only a repository at its 1000 claims goes on without (Q-REPO-106).
 - **An automatic claim cannot take a name.** The exact claim of a first publish is skipped when another repository's claim is in
   effect in a virtual repository that contains the publisher, and the deploy records `autoClaim: skipped`; the claim of a repository
   being deleted keeps no name, as its delete asked for the names it leaves (Q-REPO-530); taking a name over is

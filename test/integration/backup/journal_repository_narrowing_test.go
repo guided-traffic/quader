@@ -640,11 +640,15 @@ func TestR_REPO_061_AnAutoClaimIsCreatedAgain(t *testing.T) {
 	w.claims("other", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "taken-*"}}})
 	w.snapshot()
 	rt, reader := routingOf(t, w.src)
-	if res := firstPublish(t, w.src, rt, reader, "internal", "fresh-lib"); !res.Created {
-		t.Fatalf("the first publish created no claim: %+v", res)
+	// The longest name npm's rule takes: a claim of any length a name can have is claimed again (R-REPO-023).
+	long := strings.Repeat("l", 512)
+	for _, name := range []string{"fresh-lib", long} {
+		if res := firstPublish(t, w.src, rt, reader, "internal", name); !res.Created {
+			t.Fatalf("the first publish of a name of %d bytes created no claim: %+v", len(name), res)
+		}
 	}
 	w.claims("internal", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@acme/*", Scope: "global"}, {Pattern: "solo-*"}}})
-	store := w.ship(2)
+	store := w.ship(3)
 	internalID := w.src.repoID("internal")
 	covered := forged(t, store, "repository.claims_changed", map[string]any{
 		"repositoryId": fmt.Sprint(internalID), "key": "web/internal", "source": "auto",
@@ -656,10 +660,10 @@ func TestR_REPO_061_AnAutoClaimIsCreatedAgain(t *testing.T) {
 	version := rst.number("SELECT claims_version FROM repositories WHERE key = 'internal'")
 	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
 	got := outcomes(sum)["repository.claims_changed web/internal"]
-	if !slices.Equal(got, []journal.Outcome{journal.Applied, journal.Applied, journal.AlreadyInEffect}) {
-		t.Errorf("repository.claims_changed web/internal: %v, want the auto claim and the manual change applied, the covered one in effect", got)
+	if !slices.Equal(got, []journal.Outcome{journal.Applied, journal.Applied, journal.Applied, journal.AlreadyInEffect}) {
+		t.Errorf("repository.claims_changed web/internal: %v, want the auto claims and the manual change applied, the covered one in effect", got)
 	}
-	if list := rst.claimList("internal"); list != "@acme/*:global:manual,fresh-lib:members:auto,solo-*:members:manual" {
+	if list := rst.claimList("internal"); list != "@acme/*:global:manual,fresh-lib:members:auto,"+long+":members:auto,solo-*:members:manual" {
 		t.Errorf("claims = %s", list)
 	}
 	if outcomeOf(t, sum, covered) != journal.AlreadyInEffect {
@@ -674,7 +678,7 @@ func TestR_REPO_061_AnAutoClaimIsCreatedAgain(t *testing.T) {
 	if rst.disabledRepo("internal") {
 		t.Error("the repository was disabled")
 	}
-	secondPass(t, rst, store, w.tw.copied, 3)
+	secondPass(t, rst, store, w.tw.copied, 4)
 }
 
 // TestR_REPO_061_AnOverlappingManualClaimDisablesItsRepository: a manual claim created after t is created in the restored

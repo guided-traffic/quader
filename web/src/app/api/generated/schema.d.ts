@@ -23516,6 +23516,7 @@ export interface components {
          *     answers `404` for its names. The members are listed in the order of the member list.
          */
         PinRule: {
+            /** @description At most 1,024 bytes each. */
             packages: string[];
             members: string[];
         };
@@ -23555,6 +23556,7 @@ export interface components {
         RepositoryClaimsInput: {
             /** @description The complete set of manual claims. */
             claims: {
+                /** @description An exact name or a literal followed by one trailing `*` or `**`, at most 1,024 bytes. */
                 pattern: string;
                 /**
                  * @default members

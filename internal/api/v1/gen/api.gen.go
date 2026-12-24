@@ -25707,7 +25707,9 @@ type PermissionPolicyList struct {
 // specific matching pattern applies. Pin rules take precedence over claims. A rule without members
 // answers `404` for its names. The members are listed in the order of the member list.
 type PinRule struct {
-	Members  []string `json:"members"`
+	Members []string `json:"members"`
+
+	// Packages At most 1,024 bytes each.
 	Packages []string `json:"packages"`
 }
 
@@ -27643,6 +27645,7 @@ type RepositoryClaims struct {
 type RepositoryClaimsInput struct {
 	// Claims The complete set of manual claims.
 	Claims []struct {
+		// Pattern An exact name or a literal followed by one trailing `*` or `**`, at most 1,024 bytes.
 		Pattern string `json:"pattern"`
 
 		// Reservation The claim's reservation; absent or `null` for a claim without one.

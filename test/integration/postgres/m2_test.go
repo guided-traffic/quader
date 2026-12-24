@@ -337,7 +337,10 @@ func TestM2Migrations(t *testing.T) {
 		wantState(t, admin, "23514", "INSERT INTO quader.namespace_claims (repo_id, pattern, source, scope) VALUES ($1, 'evil', 'auto', 'global')", local)
 		wantState(t, admin, "23514", "INSERT INTO quader.namespace_claims (repo_id, pattern, source) VALUES ($1, 'x', 'import')", local)
 		wantState(t, admin, "23514", "INSERT INTO quader.namespace_claims (repo_id, pattern, source) VALUES ($1, '', 'manual')", local)
-		wantState(t, admin, "23514", "INSERT INTO quader.namespace_claims (repo_id, pattern, source) VALUES ($1, $2, 'manual')", local, strings.Repeat("a", 257))
+		wantState(t, admin, "23514", "INSERT INTO quader.namespace_claims (repo_id, pattern, source) VALUES ($1, $2, 'manual')", local, strings.Repeat("a", 1025))
+		mustExec(t, admin, "INSERT INTO quader.namespace_claims (repo_id, pattern, source) VALUES ($1, $2, 'manual')", local, strings.Repeat("a", 1024))
+		// The bound counts bytes: 513 letters of two bytes are 1,026.
+		wantState(t, admin, "23514", "INSERT INTO quader.namespace_claims (repo_id, pattern, source) VALUES ($1, $2, 'manual')", local, strings.Repeat("ä", 513))
 		wantState(t, admin, "23505", "INSERT INTO quader.namespace_claims (repo_id, pattern, source) VALUES ($1, '@acme/*', 'manual')", local)
 	})
 

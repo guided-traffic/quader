@@ -22,7 +22,7 @@ func sha1Hex(b []byte) []byte {
 // TestR_MVN_002_ALocalRepositoryOnOneInstallation runs the area's cases on one installation, so that each adds its requests and not a
 // stack's start (about 3 s): the deploy, the documents of two snapshot builds, a removal, the facts the platform reads of a version,
 // what an endpoint with exposure rules serves, the sweep of superseded snapshot builds, a copy and a move into another local
-// repository, and sbt 1's base-version publishes stamped as builds.
+// repository, sbt 1's base-version publishes stamped as builds, and names of up to 1,024 bytes.
 func TestR_MVN_002_ALocalRepositoryOnOneInstallation(t *testing.T) {
 	e := newEnv(t)
 	t.Run("R-MVN-006 R-MVN-012 R-MVN-018 a deploy by one PUT per file", func(t *testing.T) { deployByOnePUTPerFile(t, e) })
@@ -57,6 +57,10 @@ func TestR_MVN_002_ALocalRepositoryOnOneInstallation(t *testing.T) {
 	t.Run("R-MVN-028 sbt 1's base-version publishes are builds Quader stamps", func(t *testing.T) {
 		e := e.at(t)
 		sbtPublishesAreStamped(t, e)
+	})
+	t.Run("R-MVN-003 R-REPO-023 a package of a long name is stored and claimed like any other", func(t *testing.T) {
+		e := e.at(t)
+		longNames(t, e)
 	})
 }
 

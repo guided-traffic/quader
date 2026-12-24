@@ -581,7 +581,7 @@ Optional:
 Required:
 
 - `members` (List of String)
-- `packages` (List of String)
+- `packages` (List of String) At most 1,024 bytes each.
 
 
 

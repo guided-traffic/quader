@@ -88,7 +88,7 @@ with one click, Maven Central chosen; **Test connection** checks the address bef
 | **Keep earlier snapshot builds (days)** | `7` | the window, counted from the later of its replacement and its last download |
 
 A release is deployed once: deploying other bytes to its file answers `maven_file_exists`. The same holds for a snapshot build's file;
-deploy a new build instead.
+deploy a new build instead. A group ID and an artifact ID have at most 1,024 characters together; a longer pair answers `invalid_path`.
 
 ## Upload from the page
 

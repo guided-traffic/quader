@@ -49,6 +49,10 @@ const (
 	ro       = "maven-ro"
 	// claimed is an artifact the local member claims; the stub serves a version 9.9 of it.
 	claimed = group + ":claimed"
+	// longClaimed is another, of a name over 256 bytes; the stub serves a version 9.9 of it too.
+	longClaimed = longGroup + ":claimed"
+	longGroup   = group + longPart + longPart + longPart + longPart
+	longPart    = ".generated.services.of.the.customer.portal.and.its.shared.libraries"
 	// The snapshot builds: the local member's of 2.1-SNAPSHOT, the stub's of 2.1-SNAPSHOT and of 3.0-SNAPSHOT.
 	localStamp = "20261212.090000"
 	upStamp    = "20261213.101500"
@@ -94,7 +98,9 @@ func corpus(s *mavenstub.Server) {
 		s.Put(mavenstub.Path(group, "lib", sv.v, build, "jar"), mavenstub.JAR("lib upstream build "+build))
 		s.Put(mavenstub.Path(group, "lib", sv.v, build, "pom"), mavenstub.POM(group, "lib", sv.v))
 	}
-	s.PutRaw(mavenstub.DocumentPath(group, "claimed", ""), mavenstub.Document(group, "claimed", "9.9"))
+	for _, g := range []string{group, longGroup} {
+		s.PutRaw(mavenstub.DocumentPath(g, "claimed", ""), mavenstub.Document(g, "claimed", "9.9"))
+	}
 	s.PutRaw("org/acme/maven-metadata.xml", []byte(`<?xml version="1.0" encoding="UTF-8"?>
 <metadata>
   <plugins>
@@ -126,11 +132,13 @@ func newEnv(t *testing.T) *tenv {
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 	}})
-	// The local member claims nothing by its deploys, so that lib is merged from both members; it claims one artifact by hand
+	// The local member claims nothing by its deploys, so that lib is merged from both members; it claims two artifacts by hand
 	// (R-REPO-023).
 	e.st.Repository(local, "local", "maven", `{"local":{"autoClaim":false}}`)
-	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, $2, 'manual', 'members'
-		FROM repositories WHERE key = $1`, local, claimed)
+	for _, name := range []string{claimed, longClaimed} {
+		e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, $2, 'manual', 'members'
+			FROM repositories WHERE key = $1`, local, name)
+	}
 	e.st.Repository(remote, "remote", "maven", remoteConfig(t, run.URL(), ""))
 	e.st.Repository(releases, "remote", "maven", remoteConfig(t, run.URL(), "releases"))
 	for _, v := range []struct{ key, second string }{{all, remote}, {ro, releases}} {
