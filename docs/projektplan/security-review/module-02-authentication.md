@@ -251,6 +251,9 @@ own key.
 
 - **Severity / CWE:** Low / CWE-327
 - **Status:** Confirmed (read the verification and the parser of the declared key)
+- **Fixed:** 2026-12-24, closed by documentation, by the same change as SR-064 (package SRL-CRYPTODOC-1; R-AUTH-048,
+  Q-AUTH-750). An RSA security key of at least 2048 bits stays admitted as a stated exception for a device that offers nothing
+  else, and is asked for last. Whoever wants none declares ES256 or EdDSA keys only. Nothing in the product changed.
 - **Module:** Authentication
 - **Location:** `internal/auth/oidc/securitykey.go:207` (`verifySignature`), `internal/config/login.go:482`
   (`AuthSecurityKey.Parse`, `SecurityKeyRS256`)

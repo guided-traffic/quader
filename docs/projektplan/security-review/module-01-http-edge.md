@@ -147,6 +147,10 @@ upload and processing; headers and content types of raw file serving; the login 
 
 - **Severity / CWE:** Low / CWE-327 (policy)
 - **Status:** Confirmed (code read); which certificate an installation loads is the operator's
+- **Fixed:** 2026-12-24, closed by documentation, by the change "the security pages say where TLS 1.2 and RSA are still
+  accepted, why, and how to switch them off" (package SRL-CRYPTODOC-1; R-ARCH-035, H-5029). TLS 1.2 stays the default because
+  some package clients end there, and an RSA certificate is served when the operator loads one. H-5029 names both, what holds
+  anyway and the strict setting. Nothing in the product changed.
 - **Module:** HTTP edge
 - **Location:** `internal/httpserver/tls.go:142` (`tlsVersion`), `internal/httpserver/tls.go:156` (`cipherSuites`)
 - **Description:** The owner's policy is no RSA and post-quantum where possible. `cipherSuites` lists the three

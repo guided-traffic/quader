@@ -148,6 +148,10 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
   body was checked by a grep for `MaxBytesReader` in `internal/api`, `internal/httpserver`, `internal/formathost`
   and by reading the stall deadline of `internal/httpserver/server.go:369-400`, which bounds a peer that stops
   moving bytes only; the admission and rate limits of other modules were not read)
+- **Fixed:** 2026-12-24, by the change "a PyPI upload you may not make is refused before its file is taken, and a form without
+  an end stops at its limit" (package SRL-PYPIFORM-1; R-PYPI-009, Q-PYPI-110). Every byte of the body that is not the file's own
+  counts against the 16 MiB a form has, part headers and repeated fields included, at most 64 KiB of them before a part's
+  content. Unit tests stop forms without an end at each bound.
 - **Module:** Language formats
 - **Location:** `internal/formats/pypi/upload.go:151` (`readForm`), `internal/formats/pypi/upload.go:182`
   (`readPart`, lines 209-220 and 222-228), `internal/formats/pypi/upload.go:29` (the bounds),
@@ -189,6 +193,10 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
 - **Status:** Confirmed for the path from the upstream document to the served `dist.tarball`. Not verified: any
   client that follows a `dist.tarball` of a key it would not select; that a key too long for the primary-key
   index fails the fill was reasoned from the statement, not run
+- **Fixed:** 2026-12-24, by the change "an npm remote no longer lists versions whose name is not a version, which answered 404
+  when they were installed" (package SRL-NPMVER-1; R-NPM-024, R-NPM-025, Q-NPM-180). A key of an upstream's document that is no
+  SemVer version in its canonical form is read past and costs the package nothing, and every address Quader writes escapes the
+  version. Unit tests hold both.
 - **Module:** Language formats
 - **Location:** `internal/formats/npm/remote/check.go:182` (`readVersions`, the key at line 200),
   `internal/formats/npm/remote/rewrite.go:50` (`Entry`, line 61), `internal/formats/npm/remote/rewrite.go:83`
@@ -518,6 +526,9 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
 - **Severity / CWE:** Info / CWE-400
 - **Status:** Confirmed (order traced in the handler; Q-PYPI-24 of `docs/spec/formats/pypi.md` records the order
   for the digests only, no gap id was found for the permission)
+- **Fixed:** 2026-12-24, by the same change as SR-107 (package SRL-PYPIFORM-1; R-PYPI-009, Q-PYPI-111). A form that names the
+  project and the version before its file, as Twine's does, is decided before the file is taken. What stays: a form that sends
+  the file first is decided after it, because the upload API does not fix the order.
 - **Module:** Language formats
 - **Location:** `internal/formats/pypi/upload.go:93` (`handleUpload`), `internal/formats/pypi/upload.go:190`
   (`readPart`, the spool of `content`), `internal/formats/pypi/upload.go:328` (`publish`: `Authorize` at 334,

@@ -572,6 +572,11 @@ asymmetric use).
 - **Severity / CWE:** Low / CWE-770
 - **Status:** Confirmed by reading for the charge and the order of the steps (charge, gunzip to the bound, then the
   signature); the bytes a decoded file holds at the bounds are an estimate, not measured
+- **Fixed:** 2026-12-24, by the change "a Hex remote counts a package list against the replica's memory by what it unpacks to,
+  not by its compressed size" (package SRL-HEXMEM-1; R-HEX-016, R-ARCH-005, Q-HEX-170). Every read of a registry file charges
+  the file, what it unpacks to before that grows, and what is decoded of it, before any signature is checked; a replica without
+  room answers `503`. Its builder measured the charge against what a decoded package keeps: no shape it made kept more than its
+  charge.
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/hex/remote.go:275` (`decodeCost`), `:241` (`remoteAdapter.PrepareFill`);
   `internal/formats/hex/mirror.go:124` and `:166`, `internal/formats/hex/catalogue.go:117`,

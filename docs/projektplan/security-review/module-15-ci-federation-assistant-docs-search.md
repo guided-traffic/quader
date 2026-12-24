@@ -120,6 +120,10 @@ paths in `serve`, where the embedding model's files come from and their integrit
 - **Severity / CWE:** Low / CWE-20
 - **Status:** Confirmed (code and tests read; the rule compared with R-CI-014 of `docs/spec/ci-federation.md:1634-1639`;
   no exchange run)
+- **Fixed:** 2026-12-24, by the change "a CI mapping no longer lets a claim alone choose the project or the repository, and CI
+  snippets quote every stored value" (package SRL-CITEMPLATE-1; R-CI-014, Q-CI-200). The literal text beside a claim must stand
+  in the same part of `<project>/<key>`; the slash is no anchor any more, and such a template is refused at the save with
+  `template_unanchored`. Unit tests hold it. A mapping saved in the refused form is not converted.
 - **Module:** CI federation, the assistant, documentation search
 - **Location:** `internal/ci/claims/template.go:349-369` (`Template.Anchored`, `anchorAt`);
   `internal/ci/claims/check.go:322-331` (`checkRepositories`)
@@ -195,6 +199,9 @@ paths in `serve`, where the embedding model's files come from and their integrit
 - **Severity / CWE:** Low / CWE-116
 - **Status:** Confirmed (the path from the stored mapping and issuer to the rendered text read; the save rules of a
   literal and of an audience read; not verified: a rendered snippet, and how each CI system reads the result)
+- **Fixed:** 2026-12-24, by the same change as SR-173 (package SRL-CITEMPLATE-1; R-CI-027, Q-CI-201). The audience, a pinned
+  branch and a pinned environment are double-quoted YAML in every snippet, the examples too. A unit test reads the snippets back
+  as YAML. How GitLab reads a branch with a double quote inside its `if` expression was not tried (SRF-GITLABIF-1).
 - **Module:** CI federation, the assistant, documentation search
 - **Location:** `internal/ci/mappings_snippet_providers.go:180-191` (`pinned`), `:223-234` (GitHub `branches:`),
   `:243-244` (GitHub `environment:`), `:285-306` (Bitbucket branch key and `audiences:` item);

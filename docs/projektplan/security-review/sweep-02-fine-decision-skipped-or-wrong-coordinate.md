@@ -51,6 +51,11 @@ publish detail, the copy and removal hooks, virtual member read roads and listin
 - **Severity / CWE:** Info / CWE-696 (with CWE-400)
 - **Status:** Confirmed (the order `Spool` -> archive read -> `publish` -> `Authorize` read in all four `RawDeploy`
   functions; the dispatcher's check before them read as repository level only). Not run.
+- **Fixed:** 2026-12-24, by the change "a Python file, Helm chart, gem or Dart package you may not publish is refused before its
+  upload through /files/ is taken" (package SRI-RAWDEPLOY-1; R-PYPI-011, R-HELM-011, R-GEMS-011, R-PUB-011, Q-PYPI-112,
+  Q-HELM-80, Q-GEMS-100, Q-PUB-100). A path that names the package and the version is decided before the body is read, with the
+  target the publish asks later. Unit tests, one for each format, hold it. What stays: a path that names no package is still
+  read, because the answer says where the file belongs.
 - **Module:** Sweep: The fine-grained authorization or ownership decision is skipped, taken late or taken on another
   coordinate on one branch of a format handler
 - **Location:**

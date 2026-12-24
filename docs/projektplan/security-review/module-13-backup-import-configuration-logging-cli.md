@@ -85,6 +85,10 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 
 - **Severity / CWE:** Low / CWE-778
 - **Status:** Confirmed (handler chain read from the wiring to `Enabled`; no test was run)
+- **Fixed:** 2026-12-24, by the change "the request log and the log copy of the audit trail are written whatever log level is
+  set" (package SRL-LOG-1; R-OPS-010, R-OPS-012, R-OPS-015, Q-OPS-550). Neither a level nor a temporary override keeps a record
+  of the two streams out; `log.request.enabled: false` alone switches the request log off, and nothing the audit copy; the same
+  holds at a Bastion. A unit test holds it.
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `internal/app/wire_audit.go:39` (audit stream wiring),
   `internal/observability/logger.go:112-116` (`Stream`), `internal/observability/logger.go:449-451` (`Enabled`),
@@ -153,6 +157,10 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 - **Severity / CWE:** Low / CWE-409
 - **Status:** Confirmed for the code (no decoder limits, no check of the uncompressed size). Not verified: the
   database-side limits (disk quota, statement timeout) of a deployment that would stop the load earlier.
+- **Fixed:** 2026-12-24, by the change "a restore stops at a database file of a backup that is larger than its manifest says,
+  and a backup copies a blob again when the target reports another checksum" (package SRL-BAKTABLE-1; R-BAK-003, Q-BAK-190). One
+  reader takes every table file: it stops at the first byte past the manifest's sizes, names the file, and bounds the decoder's
+  window at 64 MiB. Unit tests hold it. What stays: the sizes of an unsigned backup are the forger's (H-46).
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `internal/backup/restore/source.go:52` (`openFile`, `zstd.NewReader(plain)` without options),
   `internal/backup/restore/source.go` (`fileReader.Close`: compressed size and SHA-256 only; `readCanaries`: map
@@ -211,6 +219,10 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 - **Severity / CWE:** Low / CWE-327
 - **Status:** Confirmed (parsers read; `filippo.io/age v1.3.2` of `go.mod` ships `pq.go` with
   `ParseHybridRecipient`, `ParseHybridIdentity` and `GenerateHybridIdentity`). Policy finding.
+- **Fixed:** 2026-12-24, by the change "encrypted backups are protected against future quantum computers, and take only
+  post-quantum age keys" (package SRL-BAKENC-1; R-BAK-027, R-HA-060, Q-BAK-192). The recipients of `backup.encryption` and the
+  identity of a restore are keys that `age-keygen -pq` of age 1.3 or newer makes (ML-KEM-768 with X25519); an older key is
+  refused with a sentence that says how to make one. Its builder ran it once against the tool `age` 1.3.1 in both directions.
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `internal/backup/format/clientside.go:43` (`ParseRecipients`, `age.ParseX25519Recipient`),
   `internal/backup/format/clientside.go:89` (`ParseIdentities`, `age.ParseX25519Identity`),
@@ -287,6 +299,10 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 - **Severity / CWE:** Low / CWE-345
 - **Status:** Confirmed (importer: no check on either path, read from `Plan` to the publish request; target: the
   identity is taken from the archive, read in both format handlers; nothing was run)
+- **Fixed:** 2026-12-24, by the change "importing NuGet packages and Ansible collections publishes an archive only when it is
+  the package and version the old registry listed" (package SRL-IMPORT-1; R-IMP-004, Q-IMP-50, H-831). The import reads the name
+  and the version from the archive before it sends anything, with the reader the target reads a publish with, as it did for npm;
+  a difference fails the version with `identity_mismatch`. Unit tests hold it for both formats.
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `internal/importer/nuget.go:390-431` (`NuGet.Publish`, ignores `*Plan` and `Version`),
   `internal/importer/ansible.go:427-477` (`Ansible.Publish`, uses them for the part's file name only),
@@ -375,6 +391,9 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 - **Severity / CWE:** Low / CWE-354
 - **Status:** Confirmed for the code (the check and its switch read). Not verified: how the blob store's `Put`
   of a streamed restore answers the wrong content (round 1 read it as hashed before it becomes visible).
+- **Fixed:** 2026-12-24, by the same change as SR-159 (package SRL-BAKTABLE-1; R-BAK-006, Q-BAK-191). An object of the right
+  size whose store reports another SHA-256 is no longer taken for the blob; it is copied over. What stays is H-558: where the
+  store reports no checksum, the size decides.
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `internal/backup/create/copy.go:260-268` (`one`), `internal/backup/create/copy.go:312-336`
   (`existing`), `internal/backup/create/copy.go:458-482` (`confirmPool`, which does compare the checksum),
@@ -443,6 +462,11 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 - **Severity / CWE:** Info / CWE-532
 - **Status:** Suspicion (the difference between the two functions is read; no producer was traced that stores a
   text of this shape in an audit detail or a backup run's error)
+- **Fixed:** 2026-12-24, by the change "a secret in a stored error text is hidden in audit details and backup reports wherever
+  the log would hide it" (package SRI-SCRUBJSON-1; R-OPS-013, Q-OPS-551). Every text of an audit event's details, a journal
+  entry and a backup run's error and report passes the scrubber, decoded; the second list is gone. Its builder measured 34 µs
+  for an event's details of 313 bytes and about 6 ms for a report of 64 KiB. What stays is in H-121: the first parameter of a
+  form body quoted in a text is not recognised.
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `internal/observability/redact_json.go:10-24,30-33` (`scrubTriggers`, `ScrubJSON`),
   `internal/observability/redact.go:239-241` (`Scrubber.String`, query rule on `?`, `&` and `;`),
@@ -467,6 +491,9 @@ Terraform provider (sensitive attributes, token in state, TLS switches).
 - **Severity / CWE:** Info / CWE-93
 - **Status:** Confirmed (source document to header traced; `mime/multipart.Writer.CreatePart` writes header values
   as given, read in the Go source; the limited effect is reasoned from the target handler, not run)
+- **Fixed:** 2026-12-24, by the same change as SR-163 (package SRL-IMPORT-1; Q-IMP-50). The listed version is compared with the
+  archive's own, which the format's grammar admits, before the header is built, so nothing of the source's text reaches it
+  unchecked.
 - **Module:** Backup, import, configuration, logging, CLI
 - **Location:** `internal/importer/ansible.go:281-308` (`Plan`, version only checked for non-empty),
   `internal/importer/ansible.go:445-448` (`Publish`, `Content-Disposition` built by concatenation),

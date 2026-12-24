@@ -51,6 +51,11 @@ key for several purposes; private keys at rest, exported or logged; hard-coded k
 - **Status:** Confirmed (read `Judge` and `knowsLog` whole; read sigstore-go v1.4.0 `pkg/verify/signed_entity.go`
   lines 702-718 and 850-925: SCTs are checked only with `requireSCTs`, log entries only with `requireTlogEntries`,
   and `requireObserverTimestamps` counts a verified RFC 3161 timestamp alone. Not run.)
+- **Fixed:** 2026-12-24, by the change "a keyless signature counts as verified only with the public log entry and certificate
+  proof its trust root asks for" (package SRL-SIGSTORE-1; R-SIG-007, R-SIG-008, Q-SIG-620). The trust root says what a bundle
+  must prove, not the bundle: an entry of a listed log, and a certificate timestamp of a listed certificate transparency log. A
+  root that lists no log is judged by the timestamp as before. Its builder checked five public bundles under the shipped root
+  with both proofs required, those of PyPI's `sampleproject` 4.0.0 and npm's `abbrev` 3.0.1 among them, and all verify.
 - **Module:** Cryptography, repo-wide, and the signing packages
 - **Location:** `internal/signatures/scheme/sigstore/judge.go:129-137` (`Judge`), `judge.go:171-182` (`knowsLog`);
   the shipped root `internal/signatures/shipped/data/targets/trusted_root.json` lists two logs, a CT log and a
@@ -139,6 +144,11 @@ the recorded decisions Q-SIG-53, Q-SIG-425, Q-SIG-426 and the earlier id SEC-026
 
 - **Severity / CWE:** Low / CWE-326
 - **Status:** Confirmed (read the values; the schema and the templates behind them were not read)
+- **Partly fixed:** 2026-12-24, the TLS half, by the change "the certificates the Helm chart requests for Quader's own listeners
+  and links are always ECDSA" (package SRL-CHARTKEYS-1; R-HA-063, Q-HA-347 amended). The value
+  `tls.certManager.privateKey.algorithm` is gone and the size is 256 or 384; values that still set the algorithm fail at the
+  render. A pair of another key can only be brought, in `tls.existingSecrets`. The signing identity's certificate
+  (`signing.identity.certManager.privateKey`) still offers RSA; the plan's package SRL-SIGNKEY-1 takes it.
 - **Module:** Cryptography, repo-wide, and the signing packages
 - **Location:** `deploy/helm/quader/values.yaml:715-717` (`tls.certManager.privateKey`), `values.yaml:953-955`
   (the signing certificate's `privateKey`)
@@ -160,6 +170,11 @@ the recorded decisions Q-SIG-53, Q-SIG-425, Q-SIG-426 and the earlier id SEC-026
 - **Severity / CWE:** Low / CWE-326
 - **Status:** Confirmed (read `checkCertificateAs`, `signingKeys`, `canSign`, `verifySignatures`, `VerifyDigest`;
   read ProtonMail go-crypto v1.5.2 `packet/public_key.go:1043-1051`: `VerifySignature` verifies DSA. Not run.)
+- **Fixed:** 2026-12-24, by the change "an OpenPGP key too weak to trust, a DSA key below 2048 bits, no longer verifies a
+  remote's metadata or a provider" (package SRL-PGP-1; R-DEB-020, R-RPM-017, R-TF-016, Q-DEB-380). A DSA key has the floor of an
+  RSA key: one below 2048 bits is refused at the save of an APT or RPM remote with the reason, and verifies nothing, also where
+  it was saved earlier or comes from a Terraform registry. Unit tests with two DSA keys of GnuPG hold both sides of the floor. A
+  DSA key of 2048 bits and more stays accepted, because Terraform's registry takes DSA keys from publishers.
 - **Module:** Cryptography, repo-wide, and the signing packages
 - **Location:** `internal/openpgp/certs.go:96-105` (`checkCertificateAs`), `internal/openpgp/secret.go:201-205`
   (`canSign`), `internal/openpgp/verify.go:253-295` (`verifySignatures`)

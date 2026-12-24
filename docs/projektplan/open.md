@@ -15,41 +15,43 @@ then on.
 
 **The owner's installation** runs v0.399.4 (chain 17; read on 2026-12-24 at 22:13: both HelmReleases ready, all seven
 Deployments complete). Chain 17, five packages of the security fixes, was pushed that day at 21:28 after a green gate and
-released at 21:46; its CI run and its release run ended without a failed job. Chain 18, eight packages, was not on `main` when
-chain 19 was assembled on its tip: its gate was running. **To check on it, on his word:** whether `user_identity` holds a row of
-the local administrator (SR-001's builder: a hit would mean the flaw was used or tried; the new trigger refuses new rows only).
-It needs a query in his database, so it is named to him first.
+released at 21:46; its CI run and its release run ended without a failed job. Chain 18, eight packages, was pushed at 23:19
+after a green gate; it was released as v0.399.5 at 23:37 and had not reached the installation at 23:46. Chain 19, six packages,
+was not on `main` then: its gate was running. **To check on it, on his word:** whether `user_identity` holds a row of the local
+administrator (SR-001's builder: a hit would mean the flaw was used or tried; the new trigger refuses new rows only). It needs a
+query in his database, so it is named to him first.
 
 **Planned on 2026-12-23** (the owner: "Lass uns gleich die nächsten Finding-fixes planen"):
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49 packages (about 52
 builder-days) with 50 Low and Info findings as riders, in one queue; every Medium finding was traced again and holds. Its queue
 runs on his word of the same day ("Option A, immer … high agenten": the free slot takes the next package, its builder at effort
-high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); one hundred and fifteen
-packages have landed, all 49 of the Medium findings among them, and 175 of the 329 findings are fixed. In work are 19 packages
-of the Low and the Info findings, in three bundles with a builder each. SRF-LONGPATH-1 is built and lands after one more step, a
-migration of its own for the status badges' check. SRF-BOUNDSENTENCE-1 and SRF-RATIO-2 are decided and can start. By his word of
-2026-12-24 ("löse die Findings") the packages that close findings go first, and a follow-up only where it mends a defect people
-meet today; the 59 Info findings still open were decided that day: 45 get a fix in 31 packages ([the
-plan](plans/security-fixes-plan.md#the-info-findings)), two of them landed, 11 ride with a package that exists, 3 are closed by
-documentation, and no question of them waits for him. Their options are decided before a builder starts, by his word of the same
-day ("Versuche die richtige Option für unsere Software selbstständig zu finden, wenn es nicht offensichtlich ist, komm mit den
-Fragen auf mich zu"): by an agent on the model he named for deciding, built by one on the model he named for building ([the
-decisions](plans/security-fixes-plan.md#the-decisions)); no question of the Medium findings waits for him. **The 154 Low
-findings no package took** were assessed by one agent and decided by a second on 2026-12-23, by his word of that day: 137 are
-fixed, in 92 packages of [the plan](plans/security-fixes-plan.md#the-low-findings), built as slots come free, thirty-two of them
-landed; 11 are documented, 5 ride with a package of the first queue (four of them landed) and 1 falls (SR-241). No question of
-them is open; his answers of 2026-12-23: SR-226 "Option b" (SRL-ORIGIN-1, SRL-ORIGIN-2), SR-145 "Option A passt für mich"
-(SRL-SIGNKEY-1), SR-186 "7 Tage für Go-Module und GitHub Actions", "Ja, 7 Tage auch für Go-Version und versions.env Pins" and
-"Option A" for the pins without a release date (SRL-RENOVATE-1, landed); he released SRL-PROJECTREAD-1's screens with "Vorschau
-Projektnamen freigeben" and SRF-COPY-1's dialog with "Vorschau Kopieren-Dialog freigeben", and on 2026-12-24, with "Vorschauen
-ICON-3, KEEP-1 und EROFS-2 freigeben", the icons of projects and repositories, SRF-KEEP-1's key fields and SRF-EROFS-2's label,
-with "Vorschau REPOFILTER-1 freigeben" the empty list of SRL-REPOFILTER-1, with "Vorschau GEMPLATFORM-1 freigeben" how the files
-of a gem are named (SRF-GEMPLATFORM-1), and with "Alles freigegeben" the previews of SRF-PUBWALK-1 with SRF-PUBRATIO-1,
-SRL-AGENT-1, SRF-AGENTEVENT-1, SRL-CLEANQUEUE-1, SRF-GEMSHA1-1 and SRL-LISTTEXT-1. **Since 2026-12-24 no UI change of these
-packages waits for his look** ("Alles freigegeben, jetzt und in Zukunft für das Security Audit. Bitte alle was du unterwegs
-findest bearbeiten aber auch präsentieren."): it is rendered and looked at by the development agent and lands, and what is found
-on the way is worked on and shown to him; the rule holds for the security fixes, not for other UI work. npm's publisher is still
-shown after SRL-ORIGIN-1 until SRL-ORIGIN-2 lands, whose frame is written then. Then, in order:
+high on the model he named); what is in work stands in [the plan](plans/security-fixes-plan.md#in-work); one hundred and
+thirty-four packages have landed, all 49 of the Medium findings among them, and 203 of the 329 findings are fixed; two more are
+written down as gaps (SR-178, SR-256). In work are 12 packages of the Low and the Info findings and two follow-ups, in two
+bundles and one package on its own, with a builder each. SRF-LONGPATH-1 is built and lands after one more step, a migration of
+its own for the status badges' check. SRF-BOUNDSENTENCE-1 and SRF-RATIO-2 are decided and can start. By his word of 2026-12-24
+("löse die Findings") the packages that close findings go first, and a follow-up only where it mends a defect people meet today;
+the 59 Info findings still open were decided that day: 45 get a fix in 31 packages ([the
+plan](plans/security-fixes-plan.md#the-info-findings)), four of them landed, 11 ride with a package that exists (four of them
+landed), 3 are closed by documentation, and no question of them waits for him. Their options are decided before a builder
+starts, by his word of the same day ("Versuche die richtige Option für unsere Software selbstständig zu finden, wenn es nicht
+offensichtlich ist, komm mit den Fragen auf mich zu"): by an agent on the model he named for deciding, built by one on the model
+he named for building ([the decisions](plans/security-fixes-plan.md#the-decisions)); no question of the Medium findings waits
+for him. **The 154 Low findings no package took** were assessed by one agent and decided by a second on 2026-12-23, by his word
+of that day: 137 are fixed, in 92 packages of [the plan](plans/security-fixes-plan.md#the-low-findings), built as slots come
+free, forty-nine of them landed; 11 are documented, 5 ride with a package of the first queue (four of them landed) and 1 falls
+(SR-241). No question of them is open; his answers of 2026-12-23: SR-226 "Option b" (SRL-ORIGIN-1, SRL-ORIGIN-2), SR-145 "Option
+A passt für mich" (SRL-SIGNKEY-1), SR-186 "7 Tage für Go-Module und GitHub Actions", "Ja, 7 Tage auch für Go-Version und
+versions.env Pins" and "Option A" for the pins without a release date (SRL-RENOVATE-1, landed); he released SRL-PROJECTREAD-1's
+screens with "Vorschau Projektnamen freigeben" and SRF-COPY-1's dialog with "Vorschau Kopieren-Dialog freigeben", and on
+2026-12-24, with "Vorschauen ICON-3, KEEP-1 und EROFS-2 freigeben", the icons of projects and repositories, SRF-KEEP-1's key
+fields and SRF-EROFS-2's label, with "Vorschau REPOFILTER-1 freigeben" the empty list of SRL-REPOFILTER-1, with "Vorschau
+GEMPLATFORM-1 freigeben" how the files of a gem are named (SRF-GEMPLATFORM-1), and with "Alles freigegeben" the previews of
+SRF-PUBWALK-1 with SRF-PUBRATIO-1, SRL-AGENT-1, SRF-AGENTEVENT-1, SRL-CLEANQUEUE-1, SRF-GEMSHA1-1 and SRL-LISTTEXT-1. **Since
+2026-12-24 no UI change of these packages waits for his look** ("Alles freigegeben, jetzt und in Zukunft für das Security Audit.
+Bitte alle was du unterwegs findest bearbeiten aber auch präsentieren."): it is rendered and looked at by the development agent
+and lands, and what is found on the way is worked on and shown to him; the rule holds for the security fixes, not for other UI
+work. npm's publisher is still shown after SRL-ORIGIN-1 until SRL-ORIGIN-2 lands, whose frame is written then. Then, in order:
 
 - **KEY-LIST** (the owner, 2026-12-23: "KEY-LIST soll in der nächsten Session umgesetzt werden"): a backup asks only for the keys it needs.
   Read in the code on 2026-12-23:
@@ -73,20 +75,22 @@ shown after SRL-ORIGIN-1 until SRL-ORIGIN-2 lands, whose frame is written then. 
   backup ends that for every later restore. The owner knows.
 - Then the other follow-ups of item 7.
 - **Item 9** starts only on the owner's word.
-- **Free identifiers:** the next are Q-ARCH from 1603 (1591, 1592 and 1595 are free below it; 1710 is used), H from 5059 (5040,
-  5043, 4999, 5003, 5004, 5006, 5008, 5009, 5011 and 5014 are free below it), Q-HA from 592, Q-BAK from 155, Q-NUGET from 269
-  (268 is free below it), Q-OLL from 85, Q-UI from 2627, Q-STOR from 875 (871 is free below it), Q-REPO from 748, Q-MVN from 65,
-  Q-TF from 123, Q-VULN from 405, Q-MAL from 180, Q-AUTH from 705 (810 to 813 are used), Q-CI after 260, Q-BAS from 606, Q-AGENT
-  from 78, Q-SIG from 543, Q-NPM from 143 (140 is free below it), Q-ANS from 181 (180 is free below it), Q-DEB from 308 (304 to
-  307 are free below it), Q-OCI from 371, Q-RPM from 218 (211 is free below it), Q-APK from 86 (85 is free below it), Q-GEMS
-  from 69, Q-CONAN from 84 (81 is free below it), Q-CONDA from 88 (78 is free below it), Q-PUB from 65, Q-HELM from 47,
-  Q-GENERIC from 54, Q-CRAN from 124, Q-HF from 190, Q-API from 653 (641 to 649 are free below it), Q-AUTHZ from 474 (471 is
-  free below it), ADR from 920, migrations from 00357 (the next to land takes it). Builders at work leave a distance of tens
-  above the highest number, so a prefix can have gaps; look before taking one. What the security fixes left unused below those
-  stands in [security-fixes-plan.md](plans/security-fixes-plan.md#in-work). Unused from before: Q-ARCH-1520, 1521, 1525, 1527,
-  1538, 1540, 1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703, H-4706, H-4707,
-  H-4712, H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748, H-4752, Q-OCI-363,
-  Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
+- **Free identifiers:** the next are Q-ARCH from 1603 (1591, 1592 and 1595 are free below it; 1680 to 1683 and 1710 are used), H
+  from 5059 (5028, 5040, 5043, 4999, 5003, 5004, 5006, 5008, 5009, 5011 and 5014 are free below it), Q-HA from 592, Q-BAK from
+  155 (190 to 192 are used), Q-NUGET from 269 (268 is free below it), Q-OLL from 85, Q-UI from 2627, Q-STOR from 875 (871 is
+  free below it), Q-REPO from 748, Q-MVN from 65, Q-TF from 123 (160 is used), Q-VULN from 405, Q-MAL from 180, Q-AUTH from 705
+  (750 and 810 to 813 are used), Q-CI after 260 (200 and 201 are used), Q-OPS after 551, Q-IMP after 50, Q-BAS from 606, Q-AGENT
+  from 78, Q-SIG from 543 (620 is used), Q-NPM from 143 (140 is free below it, 180 is used), Q-PYPI after 112, Q-HEX after 170,
+  Q-ANS from 181 (180 is free below it, 220 is used), Q-DEB from 308 (304 to 307 are free below it, 380 is used), Q-OCI from
+  371, Q-RPM from 218 (211 is free below it), Q-APK from 86 (85 is free below it, 120 is used), Q-GEMS from 69 (100 is used),
+  Q-CONAN from 84 (81 is free below it), Q-CONDA from 88 (78 is free below it), Q-PUB from 65 (100 is used), Q-HELM from 47 (80
+  is used), Q-GENERIC from 54, Q-CRAN from 124, Q-HF from 190, Q-API from 653 (641 to 649 are free below it), Q-AUTHZ from 474
+  (471 is free below it, 550 is used), ADR from 920, migrations from 00357 (the next to land takes it). Builders at work leave a
+  distance of tens above the highest number, so a prefix can have gaps; look before taking one. What the security fixes left
+  unused below those stands in [security-fixes-plan.md](plans/security-fixes-plan.md#in-work). Unused from before: Q-ARCH-1520,
+  1521, 1525, 1527, 1538, 1540, 1547, 1552 and 1553, H-4666, H-4667, H-4668, H-4670, H-4676, H-4683, H-4690 to H-4692, H-4703,
+  H-4706, H-4707, H-4712, H-4713, H-4717 to H-4721, H-4724, H-4727 to H-4730, H-4733, H-4734, H-4741, H-4745, H-4746, H-4748,
+  H-4752, Q-OCI-363, Q-UI-2549, Q-UI-2556, Q-UI-2561, Q-UI-2599 and Q-UI-2603.
 
 1. **Landed and checked** (each released, its images built, the owner's installation on it with every Deployment ready and no error):
    chain 57 (v0.374.0) to chain 61 (v0.378.0): Conan whole, CRAN-1 to CRAN-4, OLL-FACTS, DEB-QUAD, HEX-2, RED-59, README-1; SW-14 in
@@ -2823,6 +2827,36 @@ For his information, nothing to decide:
 - **Found and mended on the way in chain 19:** SRL-UPSTREAMADDR-1 of chain 18 wrote a refused right to manage into the audit log
   whenever a plain reader opened a file a remote had fetched; nobody was refused or shown anything wrong. SRF-ADDRAUDIT-1 ends
   it. Other reads have done the same since before; the queue holds them (SRF-MANAGEASK-1).
+- **For the release notes of chain 20:** (SRL-PGP-1) An OpenPGP key too weak to trust, a DSA key below 2048 bits, is refused as
+  a key of an APT or RPM remote and verifies nothing, also for a Terraform provider. (SRL-SIGSTORE-1) A keyless signature counts
+  as verified only with the public log entry and the certificate's proof that its trust root asks for; what npm, PyPI and cosign
+  write by default has both. (SRL-CHARTKEYS-1) The chart's certificates for Quader's own listeners are always ECDSA; values that
+  set `tls.certManager.privateKey.algorithm` fail with a message that names it. (SRL-PINS-1) A release is built with toolchain
+  images pinned by digest, and the Docker Compose setup runs a current release by its digest. (SRL-RELEASEJOBS-1) The jobs that
+  publish a release take nothing unchecked from a test job. (SRL-IDLINK-1) Whoever may manage users but not roles can no longer
+  add a login to an account in use. (SRL-BAKTABLE-1) A restore stops at a database file that is larger than the backup's
+  manifest says, and a backup copies a file again when the target reports another checksum. (SRL-BAKENC-1) Encrypted backups
+  take only post-quantum age keys (`age-keygen -pq` of age 1.3 or newer). (SRL-IMPORT-1) The import of NuGet packages and
+  Ansible collections publishes an archive only when it is the package and version the old registry listed. (SRL-LOG-1) The
+  request log and the log copy of the audit trail are written whatever log level is set; `log.request.enabled: false` alone
+  switches the request log off. (SRL-CITEMPLATE-1) A CI mapping's repository template needs fixed text beside each claim within
+  its own part of project/key, and CI snippets quote every stored value. (SRL-CRYPTODOC-1) The security pages say where TLS 1.2
+  and RSA are still accepted and how to switch them off. (SRI-SCRUBJSON-1) A secret in a stored error text is hidden in audit
+  details and backup reports wherever the log would hide it. (SRL-ROWTEXT-1) Ansible content and Alpine and RPM packages whose
+  descriptions hold a character the database refuses are stored instead of failing. (SRL-TFUPLOAD-1, SRL-PYPIFORM-1,
+  SRI-RAWDEPLOY-1) A Terraform module or provider, a PyPI upload, and a Python file, Helm chart, gem or Dart package sent
+  through `/files/` that the caller may not publish is refused before its file is taken, and a PyPI form without an end stops at
+  its limit. (SRL-NPMVER-1) An npm remote no longer lists versions whose name is not a version, such as `v2.0.0`, which answered
+  404 when they were installed. (SRL-HEXMEM-1) A Hex remote counts a package list against the replica's memory by what it
+  unpacks to.
+- **To know before chain 20's release:** a backup's encryption takes only post-quantum keys from then on. His installation has
+  the backup lane off (read in his deployment repository's values), so nothing changes there. The chart's certificates for
+  Quader's own listeners are ECDSA only from then on. His installation sets the issuer alone, and the chart's default was ECDSA
+  with 256 bits already, so the certificates it asks for stay the same.
+- **To watch at chain 20's release:** the jobs that publish were changed (SRL-RELEASEJOBS-1) and have not run on GitHub yet; the
+  first release after the landing shows them.
+- **Three pull requests of Renovate are open** (read 2026-12-24): the release image's base (#69), ClamAV (#72) and Helm (#73).
+  Three is the limit, so they hold back every other update that counts against it. To look at next.
 - **The red shard of chain 15's CI run held no failed test:** Docker could not stop the object store's container at the end of
   the job; since chain 16 the teardown prints which leftover processes it finds and tries once more, and if the warning appears
   in a run, its list names the holder.

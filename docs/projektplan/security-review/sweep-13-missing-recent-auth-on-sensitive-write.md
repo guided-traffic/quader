@@ -193,6 +193,12 @@ writes, the limits, cleanup, delivery-rule and remote-download writes and the sc
 - **Severity / CWE:** Low / CWE-269
 - **Status:** Confirmed for the write (guard, link, lookup at sign-in read statically). Not verified: a run; the
   sign-in path after `resolveUser` was read for the lookup only.
+- **Fixed:** 2026-12-24, by the change "whoever may manage users but not roles can no longer add a login to an account in use
+  and sign in as that person" (package SRL-IDLINK-1; R-AUTHZ-011, R-AUTH-016, Q-AUTHZ-550). Once a user signs in with a linked
+  identity, an identity at another provider, the subject of a waiting link and a new address while a link waits need
+  `roles:write`, and `user.updated` names each login that was added. An integration test of the area `identity` holds it with
+  eleven requests. What stays is in H-2881: who may manage identities still decides the first login of a user who never signed
+  in, also of one who is an Owner already.
 - **Module:** Sweep: A write that mints a credential, changes what is trusted or redirects where secrets go
   carries no recent-authentication mark although its siblings do
 - **Location:** `internal/auth/principal/manager.go:688-714` (`UpdateUser`, the guard at `:712`), `:783-809`
@@ -266,6 +272,11 @@ writes, the limits, cleanup, delivery-rule and remote-download writes and the sc
 - **Status:** Suspicion for the effect, Confirmed for the route: the handler, `StartFlow`, the authorization
   request and the callback's checks were read. Not verified: that a provider answers without a prompt (the
   specification says so, R-AUTH-011: "an IdP with a live session answers silently"); nothing was run.
+- **Documented:** 2026-12-24, in H-18 of [identity-and-authentication.md](../../spec/identity-and-authentication.md), with the
+  change of SR-254 (package SRL-IDLINK-1). No code was changed, so the finding is not counted as fixed. H-18 says now that any
+  site can start a sign-in or a re-authentication by a navigation, that the user's own browser then gets a new session with a
+  new sign-in time where the identity provider answers silently, and why a check of the origin on `purpose=reauth` alone would
+  close nothing. A README's link to it is SRF-READMEAUTH-1's.
 - **Module:** Sweep: A write that mints a credential, changes what is trusted or redirects where secrets go
   carries no recent-authentication mark although its siblings do
 - **Location:** `internal/api/login/login.go:116-134` (`HandleStart`); `internal/auth/oidc/flow.go:63-98`

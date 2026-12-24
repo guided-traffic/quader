@@ -757,6 +757,11 @@ for system writes, and its two regression cases in internal/formathost.
 - **Status:** Suspicion (verified: `writeTree` writes a blob once per tree entry and bounds only the number
   of entries and the depth; not verified: that the engine's bound of a fill, `proxy.max_artifact_bytes`
   of `internal/proxy/fetch.go:815`, applies to this rewritten body and when)
+- **Fixed:** 2026-12-24, by the change "Terraform modules whose repository holds symbolic links can be installed through a
+  remote" (package SRF-TFSYMLINK-1; R-TF-017, R-ARCH-028), which had landed before SRL-TFUPLOAD-1's builder found the finding
+  closed. The tree of a commit is read whole and held to the entries and the expanded bytes of a module (`gitBounds.Expanded`,
+  `linkTree`) before a byte of the archive is written, so one blob under many names is counted once for each name.
+  `TestR_ARCH_028_TheCopiesOfLinksAreBounded` holds that case.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/terraform/git_pack.go:407` (`writeTree`, line 455),
   `internal/formats/terraform/git_pack.go:386` (`treeArchive`), bounds at line 46 (`defaultGitBounds`),
@@ -787,6 +792,10 @@ for system writes, and its two regression cases in internal/formathost.
 - **Status:** Suspicion (verified: the order in both handlers, and that the package and the version come
   from the URL; not verified: what the dispatcher's coarse check of the route's action lets through, that
   is whether a caller whose deploy grant does not cover this package reaches the handler)
+- **Fixed:** 2026-12-24, by the change "a Terraform module or provider you may not publish is refused before its upload is
+  taken" (package SRL-TFUPLOAD-1; R-TF-004, R-TF-006, Q-TF-160). The decision comes as soon as each stored path is known: a
+  module's from the address and the first four bytes, a provider's from the address and each part's file name. Unit tests hold
+  that a refused publish keeps nothing and an allowed one is decided once.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/terraform/upload.go:40` (`upload`: `Spool` at line 55, `readArchive`,
   then `Authorize` at line 69); `internal/formats/terraform/provider_upload.go:94` (`providerUpload`:
@@ -1084,6 +1093,12 @@ RSA 4096 of repokeys/rsa.go), and the kept one alone holds the RPM SHA-1 half; t
   CHECK of 256 characters) is the database's documented behaviour, not something this review executed. Not traced:
   which status the engine gives the caller when `OnFill` returns the database's error, and what the import task of
   a local publish shows its deployer.
+- **Fixed:** 2026-12-24, by the change "Ansible content and Alpine and RPM packages whose descriptions hold characters the
+  database refuses are stored instead of failing" (package SRL-ROWTEXT-1; R-ANS-031, R-ANS-034, R-ANS-035, R-ANS-053, R-ANS-056,
+  Q-ANS-220). What the database refuses is replaced by U+FFFD before a text is measured or cut, for a publish and a remote
+  alike; the archive stays as it was sent. A content name above 256 bytes is a warning in an archive and makes an upstream's
+  document invalid. Unit tests hold it, and one case of the integration area `ansiblelocal`. What stays: a number outside the
+  range the database holds still fails the statement (SRF-TEXT-3).
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/ansible/roles.go:102` (`roleFacts`, `Description`), `roles.go:153` (`cutText`),
   `roles.go:185` (`parseRoleContent`, `readme_html`); `internal/formats/ansible/galaxydoc/docs.go:62`
@@ -1143,6 +1158,10 @@ RSA 4096 of repokeys/rsa.go), and the kept one alone holds the RPM SHA-1 half; t
   `00299_rpm.sql`, `checkIdentifiers`, `forbidden`). Suspicion for conda: `ParseAbout` and `attributesOf`
   were read, the host's `SetVersionAttributes` was not. Not run: that PostgreSQL refuses a `text` value
   that is not UTF-8 or holds 0x00, and a `jsonb` value with the escape of NUL, is its documented behaviour.
+- **Fixed:** 2026-12-24, by the same change as SR-124 (package SRL-ROWTEXT-1; R-APK-003, R-APK-004, R-RPM-005, Q-APK-120). The
+  descriptive text of an Alpine package and the source package's name of an RPM are cleaned where they are read; an Alpine
+  relation that is no valid UTF-8 refuses the package. Its builder found nothing to change for conda, whose record is stored as
+  bytes and whose names are held to grammars.
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/apk/apkfile/pkginfo.go:67` (`set`: `pkgdesc`, `url`, `license`,
   `origin`, `maintainer`, `commit` kept as read), `internal/formats/apk/adb/decode.go:145` (`info`, blobs

@@ -134,6 +134,11 @@ copy's target package and version are not in the key (its `TargetPath` is empty)
 
 - **Severity / CWE:** Low / CWE-494
 - **Status:** Confirmed (the download rules and the pins read; the runner's network path not verified)
+- **Documented:** 2026-12-24, as the gap H-5035 of [data-and-secret-flow.md](../../security/data-and-secret-flow.md), with the
+  change "a release is built with toolchain images pinned by digest, and the Docker Compose setup runs the current release by
+  its digest" (package SRL-PINS-1). No code was changed, so the finding is not counted as fixed. The gap says which jobs and
+  laptops run the plugin and the four charts, what they can reach, and what would close it: a digest for each in
+  `tools/versions.env`.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:** `Makefile:1331` (target `$(HELM_PUSH_DIR)/cm-push/plugin.yaml`),
   `tools/versions.env:50` (`HELM_PUSH_VERSION`, no SHA-256 beside it),
@@ -165,6 +170,11 @@ copy's target package and version are not in the key (its `TargetPath` is empty)
 
 - **Severity / CWE:** Low / CWE-494
 - **Status:** Confirmed (file read; how the release writes the version into the file not traced)
+- **Fixed:** 2026-12-24, by the change "a release is built with toolchain images pinned by digest, and the Docker Compose setup
+  runs the current release by its digest" (package SRL-PINS-1; Q-ARCH-1681). The default of the Compose setup is a release and
+  its digest, and Renovate moves it in a pull request of its own that waits behind no other. An override by a bare version works
+  as before, by its tag. The default had stood at 0.216.1 since the file came. A chart test and a unit test hold it; its builder
+  started the setup once.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:** `deploy/compose/compose.yaml:16` (anchor `x-quader-image`, used by every Quader service)
 - **Description:** The compose stack names `docker.io/guidedtraffic/quader:${QUADER_VERSION:-<version>}` by
@@ -190,6 +200,10 @@ copy's target package and version are not in the key (its `TargetPath` is empty)
 - **Severity / CWE:** Low / CWE-829
 - **Status:** Confirmed (Containerfile and the Makefile's build arguments read; the registry mirror of the
   runners not verified)
+- **Fixed:** 2026-12-24, by the same change as SR-179 (package SRL-PINS-1; Q-ARCH-1680). The Go and the Node.js image that
+  compile a release stand in `tools/versions.env` by tag and digest, and `make versions-check` holds the tags to `go.mod` and
+  `web/.nvmrc`. A unit test holds every image of the Containerfile to a digest. Renovate still merges a new digest on green CI
+  (H-578).
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:** `Containerfile:57` (`node:${NODE_VERSION}-alpine`), `Containerfile:74`, `:101`, `:154`,
   `:171` (`golang:${GO_VERSION}-alpine`), `Makefile:18` and `Makefile:316` (the two build arguments)
@@ -325,6 +339,11 @@ copy's target package and version are not in the key (its `TargetPath` is empty)
   an existing zip with its ziphash is not hashed again, and the ziphash is what is compared with `go.sum`;
   nothing was run); whether code in a job on `main` can obtain the token that writes the Actions cache on
   these runners; GitHub's cache scope for a `release` event.
+- **Fixed:** 2026-12-24, by the change "a release takes nothing unchecked from a test job, and no code of its npm tooling runs
+  before the signatures are verified" (package SRL-RELEASEJOBS-1; Q-ARCH-1682). The job that releases the Terraform provider
+  downloads its Go modules into an empty cache of its own, checked against `go.sum`; by its builder's measurement 950 files in
+  30 s, once a release. A unit test holds every job that publishes to restoring no shared cache. The changed workflow has not
+  run yet; the first release after its landing shows it.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:**
   - `.github/workflows/build.yml:770-808` (job `terraform-provider`; `contents: write`, `id-token: write`
@@ -578,6 +597,9 @@ R-AUTHZ-016 and the note that round 1 of module 10 listed the trash routes' deci
 - **Severity / CWE:** Low / CWE-59 (link following), CWE-200
 - **Status:** Suspicion. Read in the script; nothing was run. Not verified: that the `unzip` of the runner
   image restores a symbolic link entry as a link, and that an artifact can be uploaded with such an entry.
+- **Fixed:** 2026-12-24, by the same change as SR-183 (package SRL-RELEASEJOBS-1; Q-ARCH-1682). The publish of the evidence
+  record and the badge reads the named files out of the artifact, unpacks nothing and follows no link. A unit test gives it an
+  artifact with a link.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:**
   - `tools/publish-coverage-record.sh:102` (`unzip -q -o "$tmp/artifact.zip" -d "$into"`)
@@ -788,6 +810,9 @@ R-AUTHZ-016 and the note that round 1 of module 10 listed the trash routes' deci
 - **Severity / CWE:** Info / CWE-829
 - **Status:** Confirmed (the job's steps and the lock file read; today no package of `package-lock.json` has
   an install script, so the step runs none)
+- **Fixed:** 2026-12-24, by the same change as SR-183 (package SRL-RELEASEJOBS-1; Q-ARCH-1683). The release tooling is installed
+  with `npm ci --ignore-scripts`, in the release and in the job that tests it, so its signatures are verified before any code of
+  a package runs beside the App's token. What stays: a package that is signed and bad still runs in the release step.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:** `.github/workflows/release.yml:3748` (checkout with `token:` and without
   `persist-credentials: false`), `:3768` (`npm ci`), `:3771` (`npm audit signatures`, after the install)
