@@ -111,7 +111,7 @@ func TestR_PUB_015_AListingIsReadUpToItsBoundOfVersions(t *testing.T) {
 // Unit, documents of a few hundred bytes, and one of a kilobyte.
 func TestR_PUB_015_AListingsVersionIsFoundByItsName(t *testing.T) {
 	entry := func(v, at string) string {
-		return `{"version":"` + v + `","archive_url":"https://pub.kit.test/` + at + `","pubspec":{}}`
+		return `{"version":"` + v + `","archive_url":"https://pub.kit.test/` + at + `","pubspec":{"name":"` + kitPackage + `","version":"` + v + `"}}`
 	}
 	doc := `{"versions":[` + entry("9.9.9", "old") + `],"name":"` + kitPackage + `","versions":[` +
 		strings.Join([]string{entry("1.0.0", "a"), entry("1.1.0", "b"), entry("1.0.0", "again"), entry("1.2.0", "c")}, ",") + `]}`
@@ -132,6 +132,41 @@ func TestR_PUB_015_AListingsVersionIsFoundByItsName(t *testing.T) {
 	_, err = fillListing(ctx, []byte(deep))
 	if e, ok := errs.As(err); !ok || e.Kind != errs.UpstreamFailed || e.Code != errs.CodeUpstreamError {
 		t.Errorf("a listing nested 1000 deep: %v, want 502 upstream_error", err)
+	}
+}
+
+// TestR_PUB_014_AListedVersionsPubspecStatesThatVersion: a version whose pubspec names another package or another version, which is what
+// a client would read, is left out and counted, and so is one that does not say both once; pub's equality counts, not the text. Unit,
+// documents of about a hundred bytes.
+func TestR_PUB_014_AListedVersionsPubspecStatesThatVersion(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		pubspec string
+		kept    bool
+	}{
+		{`{"name":"kit_core","version":"0.0.1"}`, true},
+		{`{"name":"kit_core","version":"0.0.01"}`, true},
+		{`{"name":"kit_core","version":"0.0.1","Version":"9.0.0","Name":"kit_other","description":"a","description":"b"}`, true},
+		{`{"name":"kit_core","version":"0.0.2"}`, false},
+		{`{"name":"kit_core","version":"0.0.1+1"}`, false},
+		{`{"name":"kit_other","version":"0.0.1"}`, false},
+		{`{"name":"Kit_core","version":"0.0.1"}`, false},
+		{`{"name":"kit_core","version":"9.0.0","version":"0.0.1"}`, false},
+		{`{"name":"kit_other","name":"kit_core","version":"0.0.1"}`, false},
+		{`{"name":"kit_core","Version":"0.0.1"}`, false},
+		{`{"version":"0.0.1"}`, false},
+		{`{"name":"kit_core","version":null}`, false},
+		{`{"name":"kit_core","version":1}`, false},
+		{`{}`, false},
+	} {
+		doc := `{"name":"kit_core","versions":[{"version":"0.0.1","archive_url":"https://pub.kit.test/a","pubspec":` + tc.pubspec + `}]}`
+		l, err := readUpstreamListing(readMeter(ctx), []byte(doc), "kit_core")
+		if err != nil {
+			t.Fatalf("%s: %v", tc.pubspec, err)
+		}
+		if hasEntry(l, "0.0.1") != tc.kept || l.left != 1-len(l.entries) {
+			t.Errorf("%s: kept %t, %d left out", tc.pubspec, hasEntry(l, "0.0.1"), l.left)
+		}
 	}
 }
 

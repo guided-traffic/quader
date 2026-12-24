@@ -94,20 +94,20 @@ func TestR_PUB_014_AListingIsAskedWithTheAPIsAccept(t *testing.T) {
 func TestR_PUB_014_AnUpstreamListingIsReadBeforeItIsStored(t *testing.T) {
 	a := remoteAdapter{f: New()}
 	p := formats.Path{Path: listingPath(kitPackage)}
+	spec := func(v string) string { return pubtest.JSON(kitSpec(v)) }
 	entry := func(v, url, sha, pubspec string) string {
 		return `{"version":"` + v + `","archive_url":"` + url + `","archive_sha256":"` + sha + `","pubspec":` + pubspec + `}`
 	}
-	spec := pubtest.JSON(kitSpec(kitKept))
 	sha := pubtest.SHA256(kitArchive(kitKept))
 	doc := `{"name":"kit_core","isDiscontinued":true,"replacedBy":"kit_next","latest":{},"versions":[` + strings.Join([]string{
-		entry("1.0.0", "https://files.kit.test/kit_core-1.0.0.tar.gz", sha, spec),
-		entry("1.1.0", "https://pub.kit.test/api/archives/kit_core-1.1.0.tar.gz", "", spec),
-		entry("1.x", "https://pub.kit.test/a.tar.gz", sha, spec),         // no version pub reads
-		entry("1.2.0", "/api/archives/kit_core-1.2.0.tar.gz", sha, spec), // no absolute address
-		entry("1.3.0", "ftp://pub.kit.test/a.tar.gz", sha, spec),         // no http address
-		entry("1.4.0", "https://pub.kit.test/a.tar.gz", "abc", spec),     // no SHA-256
-		entry("1.5.0", "https://pub.kit.test/a.tar.gz", sha, `"x"`),      // no pubspec object
-		entry("1.0.0", "https://pub.kit.test/again.tar.gz", sha, spec),   // named twice
+		entry("1.0.0", "https://files.kit.test/kit_core-1.0.0.tar.gz", sha, spec("1.0.0")),
+		entry("1.1.0", "https://pub.kit.test/api/archives/kit_core-1.1.0.tar.gz", "", spec("1.1.0")),
+		entry("1.x", "https://pub.kit.test/a.tar.gz", sha, spec("1.x")),           // no version pub reads
+		entry("1.2.0", "/api/archives/kit_core-1.2.0.tar.gz", sha, spec("1.2.0")), // no absolute address
+		entry("1.3.0", "ftp://pub.kit.test/a.tar.gz", sha, spec("1.3.0")),         // no http address
+		entry("1.4.0", "https://pub.kit.test/a.tar.gz", "abc", spec("1.4.0")),     // no SHA-256
+		entry("1.5.0", "https://pub.kit.test/a.tar.gz", sha, `"x"`),               // no pubspec object
+		entry("1.0.0", "https://pub.kit.test/again.tar.gz", sha, spec("1.0.0")),   // named twice
 	}, ",") + `]}`
 	prep, err := a.PrepareFill(context.Background(), formats.RemoteContext{}, p, "", strings.NewReader(doc), int64(len(doc)))
 	if err != nil {

@@ -22172,10 +22172,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-63 questions on [spec/formats/pub.md](spec/formats/pub.md).
+64 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 63 questions</summary>
+<summary>Q-PUB: 64 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22242,6 +22242,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-63](spec/formats/pub.md#q-pub-63--a-refusal-of-an-upstreams-archive-is-named-as-quaders) | A refusal of an upstream's archive is named as Quader's | Decided by the development agent on 2026-12-24 (package SRF-PUBWALK-1) | (a) `502 content_refused` for a rule, `502 upstream_item_too_large` for a bound, the sentence begins with Quader's refusal | — |
 | [Q-PUB-64](spec/formats/pub.md#q-pub-64--the-compression-ratio-of-a-package-archive-is-the-archives-not-a-files) | The compression ratio of a package archive is the archive's, not a file's | Decided by the development agent on 2026-12-24 (package SRF-PUBRATIO-1) | (a) 100:1 over the whole archive read so far, beyond 128 KiB | — |
 | [Q-PUB-100](spec/formats/pub.md#q-pub-100--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken) | A deploy through `/files/` is decided on its path before its body is taken | Decided by the development agent on 2026-12-24 | (a) Decide on the name and the canonical version before the body where the path names them, on the coordinate the publish decides again | — |
+| [Q-PUB-310](spec/formats/pub.md#q-pub-310--a-listed-version-whose-pubspec-names-another-is-left-out) | A listed version whose pubspec names another is left out | Decided by the development agent on 2026-12-24 (package SRI-PUBLISTING-1) | (a) Leave the object out unless its pubspec states the listing's name as written and a version equal to the object's | — |
 
 </details>
 

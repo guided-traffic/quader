@@ -576,6 +576,8 @@ A remote repository's upstream URL is a hosted URL, `https://pub.dev/` by defaul
   (`MaxDocumentBytes`), else `502 upstream_error` and the listing stored before stays. A version's object Quader cannot read is left out,
   and its archive with it: a version pub does not read, an `archive_url` that is not an absolute `http` or `https` address, an
   `archive_sha256` that is not 64 hexadecimal digits, a pubspec that is not an object or is larger than 1 MiB, a version named twice.
+  So is one whose pubspec does not state the listing's package and, by pub's equality, the object's version
+  ([Q-PUB-310](#q-pub-310--a-listed-version-whose-pubspec-names-another-is-left-out)).
 - **A listing has at most 50,000 versions** ([Q-ARCH-1588](../architecture.md#q-arch-1588--a-remote-reads-100000-lines-of-a-gems-or-a-crates-index-file-and-50000-versions-of-a-pub-listing));
   `syncfusion_flutter_charts`', the longest found on pub.dev, has 402 [V-live]. They are read one at a time, and the reading ends at the
   bound: `502 upstream_error` with the bound `upstream_list_entries` (R-CUR-034), and the listing stored before stays. A listing nested
@@ -2170,6 +2172,27 @@ as before, the ownership included. A path that writes the version otherwise is d
 at.
 
 **Applied in the spec:** R-PUB-011.
+
+### Q-PUB-310 · A listed version whose pubspec names another is left out
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRI-PUBLISTING-1) — selected from the options below; it stands until
+the owner objects. Built: `statesItself` of [rewrite.go](../../../internal/formats/pub/rewrite.go); test
+`TestR_PUB_014_AListedVersionsPubspecStatesThatVersion`.
+
+Context: a version's object of a listing states its number twice, as `version` and in its `pubspec`. The delivery rules, the archive's
+address and the map of addresses follow the first; a client reads the pubspec, so an upstream could show it a version nobody had decided
+on. The archive was held to its path already (Q-PUB-60).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Leave the object out unless its pubspec states the listing's name as written and a version equal to the object's (chosen) | The rule the archive is held to, for the same statement; what Quader cannot read in a listing is left out already (R-PUB-014) | Each pubspec is read once more |
+| (b) Refuse the whole listing | Loud | One wrong object stops every update of the package |
+| (c) Document it | Nothing to build | The rules and the client may decide on two numbers |
+
+**Choice:** (a). The version is compared by pub's equality, because pub.dev lists `0.0.1` over a pubspec that says `0.0.01`. A pubspec
+without a name or a version, or with either named twice, states neither; a member in another letter case is another member. Measured once on
+2026-12-25 over eight listings of pub.dev with 1,412 versions, `listview_infinite_pagination` among them: none is left out [V-live].
+Reading `syncfusion_flutter_charts`' 402 versions takes 8.6 ms instead of 3.4 ms. **Applied in the spec:** R-PUB-014, R-PUB-015.
 
 ## What this does not cover
 

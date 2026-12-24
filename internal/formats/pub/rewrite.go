@@ -55,7 +55,8 @@ type upstreamListing struct {
 	entries []upstreamEntry
 	// at is where entries holds each version.
 	at map[string]int
-	// left counts the versions left out: no version pub reads, no absolute archive_url, an archive_sha256 of another shape, no pubspec.
+	// left counts the versions left out: no version pub reads, no absolute archive_url, an archive_sha256 of another shape, no pubspec or
+	// one of another package or version.
 	left int
 }
 
@@ -104,7 +105,7 @@ func readMeter(ctx context.Context) *workmem.Meter { return workmem.NewMeter(ctx
 // readUpstreamListing reads an upstream's listing of name (R-PUB-014, R-PUB-015): a JSON object whose name is the package's as asked and
 // whose versions are a list of at most maxListedVersions, read one at a time and charged to m with the listing rendered of them. A version
 // the remote cannot serve is left out and counted: one whose version pub does not read, without an absolute http or https archive_url, with
-// an archive_sha256 that is no SHA-256 in hexadecimal, or whose pubspec is no object. A version named twice is read once, its first object;
+// an archive_sha256 that is no SHA-256 in hexadecimal, or whose pubspec is no object or states another package or version (statesItself). A version named twice is read once, its first object;
 // a member of the listing named twice counts as the last one, as dart pub reads it. replacedBy is kept where the package is discontinued
 // and it names a package.
 func readUpstreamListing(m *workmem.Meter, doc []byte, name string) (*upstreamListing, error) {
@@ -130,7 +131,7 @@ func readUpstreamListing(m *workmem.Meter, doc []byte, name string) (*upstreamLi
 			versions = true
 			l.entries, l.at, l.left = nil, map[string]int{}, 0
 			return untrusted.WalkArray(dec, maxListedVersions, func() error {
-				e, ok, err := readUpstreamEntry(dec)
+				e, ok, err := readUpstreamEntry(dec, name)
 				if err != nil {
 					return err
 				}
@@ -172,9 +173,9 @@ func readUpstreamListing(m *workmem.Meter, doc []byte, name string) (*upstreamLi
 	return l, nil
 }
 
-// readUpstreamEntry reads dec's next value, one version's object of an upstream's listing; ok is false for one the remote cannot serve, and
-// err says that the document ends or breaks there.
-func readUpstreamEntry(dec *json.Decoder) (e upstreamEntry, ok bool, err error) {
+// readUpstreamEntry reads dec's next value, one version's object of an upstream's listing of name; ok is false for one the remote cannot
+// serve, and err says that the document ends or breaks there.
+func readUpstreamEntry(dec *json.Decoder, name string) (e upstreamEntry, ok bool, err error) {
 	var in struct {
 		Version       string          `json:"version"`
 		Retracted     bool            `json:"retracted"`
@@ -197,7 +198,7 @@ func readUpstreamEntry(dec *json.Decoder) (e upstreamEntry, ok bool, err error) 
 		return upstreamEntry{}, false, nil //nolint:nilerr // a version without an address is left out
 	}
 	pubspec := bytes.TrimSpace(in.Pubspec)
-	if len(pubspec) < 2 || pubspec[0] != '{' || len(pubspec) > maxPubspecBytes {
+	if len(pubspec) < 2 || pubspec[0] != '{' || len(pubspec) > maxPubspecBytes || !statesItself(pubspec, name, in.Version) {
 		return upstreamEntry{}, false, nil
 	}
 	e = upstreamEntry{version: in.Version, retracted: in.Retracted, url: in.ArchiveURL, pubspec: json.RawMessage(pubspec)}
@@ -212,6 +213,27 @@ func readUpstreamEntry(dec *json.Decoder) (e upstreamEntry, ok bool, err error) 
 		e.published = t
 	}
 	return e, true, nil
+}
+
+// statesItself says that a listed version's pubspec states the listing's package, as written, and the version it stands under, by pub's
+// equality: pub.dev lists 0.0.1 for a pubspec that says 0.0.01 (Q-PUB-60). The client reads both from the pubspec, while Quader decides on
+// the entry's version, so a pubspec that says otherwise would show a version nobody decided on (Q-PUB-310). Both members are read by their
+// exact names; without one, or with one named twice, the pubspec states neither.
+func statesItself(pubspec []byte, name, version string) bool {
+	members, err := untrusted.JSONObject(pubspec, untrusted.Limits{}, "name", "version")
+	if err != nil {
+		return false
+	}
+	var gotName, gotVersion string
+	if json.Unmarshal(members["name"], &gotName) != nil || json.Unmarshal(members["version"], &gotVersion) != nil {
+		return false
+	}
+	got, err := pubver.Parse(gotVersion)
+	if err != nil {
+		return false
+	}
+	listed, err := pubver.Parse(version)
+	return err == nil && gotName == name && pubver.Equal(got, listed)
 }
 
 // rewriteListing is the listing a remote serves (R-PUB-015, R-PUB-016) of the versions kept names, which the caller reads (readable):
