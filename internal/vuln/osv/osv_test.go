@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
+	"github.com/guided-traffic/quader/internal/vuln/match"
 	"github.com/guided-traffic/quader/internal/vuln/osv"
 )
 
@@ -299,6 +300,43 @@ func TestR_VULN_006_Affected(t *testing.T) {
 		one := `{"package":{"ecosystem":"npm","name":"a"},"versions":["1.0.0"]}`
 		rejected(t, `{`+base+`,"affected":[`+strings.Repeat(one+",", osv.MaxAffected)+one+`]}`)
 	})
+}
+
+// R-VULN-009, R-VULN-006: a version is inside a range's limits when it is below any of them, "*" is infinity, and a stored range
+// holds at most one limit.
+func TestR_VULN_009_AVersionIsBelowAnyLimitOfARange(t *testing.T) {
+	for _, tt := range []struct {
+		name, events  string
+		affected, not []string
+		stored        int // events of the stored range
+		every         bool
+		unevaluable   int
+	}{
+		{"two limits", `{"introduced":"0"},{"limit":"1.0.0"},{"limit":"2.0.0"}`, []string{"0.5.0", "1.5.0"}, []string{"2.0.0"}, 2, false, 0},
+		{"two limits, the highest first", `{"limit":"2.0.0"},{"limit":"1.0.0"},{"introduced":"0"}`, []string{"0.5.0", "1.5.0"}, []string{"2.0.0"}, 2, false, 0},
+		{"no limit", `{"introduced":"1.0.0"},{"limit":"*"}`, []string{"1.0.0", "9.0.0"}, []string{"0.9.0"}, 1, false, 0},
+		{"no limit beside a number", `{"introduced":"1.0.0"},{"limit":"2.0.0"},{"limit":"*"}`, []string{"9.0.0"}, []string{"0.9.0"}, 1, false, 0},
+		{"every version", `{"introduced":"0"},{"limit":"*"}`, []string{"9.0.0"}, nil, 1, true, 0},
+		{"a limit that does not parse", `{"introduced":"0"},{"limit":"1.0.0"},{"limit":"x"}`, nil, []string{"0.5.0"}, 3, false, 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := decode(t, `{`+base+`,"affected":[{"package":{"ecosystem":"npm","name":"a"},"ranges":[{"type":"SEMVER","events":[`+tt.events+`]}]}]}`)
+			aff := r.Advisory.Affected[0]
+			if len(aff.Ranges) != 1 || len(aff.Ranges[0].Events) != tt.stored || aff.EveryVersion != tt.every || r.Unevaluable != tt.unevaluable {
+				t.Errorf("stored %+v, every version %v, unevaluable %d", aff.Ranges, aff.EveryVersion, r.Unevaluable)
+			}
+			for _, v := range tt.affected {
+				if res := match.Affects(numericAdapter{}, aff, v); !res.Affected || res.Unevaluable != 0 {
+					t.Errorf("%s: %+v, want affected", v, res)
+				}
+			}
+			for _, v := range tt.not {
+				if match.Affects(numericAdapter{}, aff, v).Affected {
+					t.Errorf("%s is affected", v)
+				}
+			}
+		})
+	}
 }
 
 // releaseAdapter is a format whose advisories name a package in a release (match.QualifiedAdapter): release "1" only.

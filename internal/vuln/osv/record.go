@@ -291,8 +291,8 @@ func cweOf(in []string) []string {
 	return out
 }
 
-// affectedOf builds one stored entry: the evaluable ranges as published, the versions and the fixed versions normalized by
-// the format, and the every-version flag. It returns the number of ranges the format cannot evaluate.
+// affectedOf builds one stored entry: the evaluable ranges as published but for their limits ([oneLimit]), the versions and the
+// fixed versions normalized by the format, and the every-version flag. It returns the number of ranges the format cannot evaluate.
 func affectedOf(ad match.Adapter, name string, ranges []struct {
 	Type   string           `json:"type"`
 	Events []advisory.Event `json:"events"`
@@ -302,11 +302,14 @@ func affectedOf(ad match.Adapter, name string, ranges []struct {
 	unevaluable := 0
 	for _, r := range ranges {
 		t := advisory.RangeType(r.Type)
-		if (t != advisory.RangeSemver && t != advisory.RangeEcosystem) || len(r.Events) == 0 {
-			continue // GIT ranges and empty ranges have no effect
+		if t != advisory.RangeSemver && t != advisory.RangeEcosystem {
+			continue // a GIT range has no effect
 		}
-		events := slices.Clone(r.Events)
-		if !evaluable(ad, r.Events) {
+		events := oneLimit(ad, r.Events)
+		if len(events) == 0 {
+			continue // nor has a range without events
+		}
+		if !evaluable(ad, events) {
 			unevaluable++
 			// What cannot be evaluated is stored for the record's sake only; no control or format character of it is.
 			for i := range events {
@@ -337,6 +340,37 @@ func affectedOf(ad match.Adapter, name string, ranges []struct {
 	return aff, unevaluable
 }
 
+// oneLimit returns a copy of a range's events with at most one limit (R-VULN-009, Q-VULN-500). By the OSV schema a version is inside
+// the limits when it is below any of them, which is below the highest, and a limit with "*" is infinity, which is no limit at all.
+// A range without "*" one of whose limits does not parse keeps its events: [evaluable] refuses it.
+func oneLimit(ad match.Adapter, events []advisory.Event) []advisory.Event {
+	isLimit := func(ev advisory.Event) bool { return ev.Kind == advisory.EventLimit }
+	out := slices.Clone(events)
+	if slices.ContainsFunc(events, func(ev advisory.Event) bool { return isLimit(ev) && strings.Contains(ev.Version, "*") }) {
+		return slices.DeleteFunc(out, isLimit)
+	}
+	highest, kept := "", advisory.Event{}
+	for _, ev := range events {
+		if !isLimit(ev) {
+			continue
+		}
+		n, ok := parses(ad, ev.Version)
+		if !ok {
+			return out
+		}
+		if kept.Kind != "" {
+			if c, err := ad.CompareVersions(n, highest); err != nil || c <= 0 {
+				continue
+			}
+		}
+		highest, kept = n, ev
+	}
+	if kept.Kind == "" {
+		return out
+	}
+	return append(slices.DeleteFunc(out, isLimit), kept)
+}
+
 // evaluable reports whether every event version of a range parses in the format's order ("0" of an introduced event needs no
 // parsing), the rule by which match.Affects counts a range as unevaluable (R-VULN-009).
 func evaluable(ad match.Adapter, events []advisory.Event) bool {
@@ -344,15 +378,21 @@ func evaluable(ad match.Adapter, events []advisory.Event) bool {
 		if ev.Kind == advisory.EventIntroduced && ev.Version == "0" {
 			continue
 		}
-		n, ok := ad.AdvisoryVersion(ev.Version)
-		if !ok || hasControl(ev.Version) {
-			return false
-		}
-		if _, err := ad.CompareVersions(n, n); err != nil {
+		if _, ok := parses(ad, ev.Version); !ok {
 			return false
 		}
 	}
 	return true
+}
+
+// parses normalizes a version of a record with the adapter and reports whether the format orders it.
+func parses(ad match.Adapter, version string) (string, bool) {
+	n, ok := ad.AdvisoryVersion(version)
+	if !ok || hasControl(version) {
+		return "", false
+	}
+	_, err := ad.CompareVersions(n, n)
+	return n, err == nil
 }
 
 // maxVersion bounds a version of an unevaluable range as it is stored.

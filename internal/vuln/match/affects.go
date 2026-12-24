@@ -14,7 +14,8 @@ const zeroVersion = "0"
 // versions[] (normalized string equality), or the entry is an every-version entry (matched without parsing the
 // version), or the version lies in one of the SEMVER or ECOSYSTEM ranges, evaluated over the range's events in the
 // format's order with "0" sorting before every version, fixed and last_affected ending an interval and limit bounding
-// the range. GIT ranges are ignored. The caller has matched the entry's name and dropped withdrawn advisories.
+// the range. A stored range holds at most one limit: affectedOf of internal/vuln/osv keeps the highest, and none for "*".
+// GIT ranges are ignored. The caller has matched the entry's name and dropped withdrawn advisories.
 //
 // version is a stored (normalized) version. A range one of whose event versions does not parse is skipped and counted in
 // Result.Unevaluable, whether or not the stored version parses, so that the count depends on the advisory alone; a stored

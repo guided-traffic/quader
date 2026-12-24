@@ -25094,10 +25094,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-263 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+264 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 263 questions</summary>
+<summary>Q-VULN: 264 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25364,6 +25364,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-402](spec/vulnerability-scanning.md#q-vuln-402--a-claim-makes-a-name-internal-only-where-it-is-in-effect) | A claim makes a name internal only where it is in effect | Decided by the development agent on 2026-12-24 | (a) A claim counts where it is in effect: its own repository, those that share a virtual repository with it, all for `global` | — |
 | [Q-VULN-403](spec/vulnerability-scanning.md#q-vuln-403--the-worker-keeps-the-scanners-gzip-and-checks-the-document-while-it-arrives) | The worker keeps the scanner's gzip and checks the document while it arrives | Decided by the development agent on 2026-12-24 | (a) The gzip is kept as it arrives, at most 64 MiB, and unpacked as a stream into the check | — |
 | [Q-VULN-404](spec/vulnerability-scanning.md#q-vuln-404--one-token-of-an-analysis-is-at-most-4-mib-and-so-are-the-names-on-the-path-to-a-value) | One token of an analysis is at most 4 MiB, and so are the names on the path to a value | Decided by the development agent on 2026-12-24 | (a) 4 MiB for the bytes between two structural characters, and for the names on one path together | — |
+| [Q-VULN-500](spec/vulnerability-scanning.md#q-vuln-500--a-range-is-stored-with-at-most-one-limit) | A range is stored with at most one limit | Decided by the development agent on 2026-12-24 | (a), with every adapter version raised by one, so the next run imports each ecosystem in full (Q-VULN-63). | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

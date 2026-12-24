@@ -1064,8 +1064,8 @@ holds), written with every stored `.vsix`. A local's `vsx_versions` and `vsx_ext
 [00309_vulnerability_upstream](../../internal/meta/postgres/migrations/00309_vulnerability_upstream.sql) is an expand step of R-VULN-006
 ([Q-VULN-392](../spec/vulnerability-scanning.md#q-vuln-392--the-upstream-cves-are-a-column-of-the-record-written-at-import)):
 `vuln_advisory.upstream` (`text[]`, the CVEs of a record's `upstream[]` that are no alias), its GIN index without a pending list, and the
-partial index `vuln_advisory_known_exploited` of the flagged records. No backfill: `match.AdapterVersion` is 2 for every ecosystem, so the
-next run imports each in full.
+partial index `vuln_advisory_known_exploited` of the flagged records. No backfill: the package raised `match.AdapterVersion`
+of every ecosystem, so the next run imports each in full.
 
 ## Named outbound proxies (00262)
 

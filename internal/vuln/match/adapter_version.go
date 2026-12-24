@@ -4,13 +4,13 @@ package match
 // sync stores of a record (the normalized names, versions and fixed versions, the evaluable ranges) is a function of the record
 // and of the adapter, so a change of an adapter that alters it for the same record raises that ecosystem's constant by one. A
 // change of the decoder (internal/vuln/osv) that alters what is stored of every ecosystem's records raises every value, the
-// default included: 2 keeps a record's upstream CVEs (Q-VULN-392).
+// default included: 2 keeps a record's upstream CVEs (Q-VULN-392), 3 (pub 4) at most one limit of a range (Q-VULN-500).
 const (
-	defaultAdapterVersion = 2
-	npmAdapterVersion     = 2
-	nugetAdapterVersion   = 2
+	defaultAdapterVersion = 3
+	npmAdapterVersion     = 3
+	nugetAdapterVersion   = 3
 	// 3 normalizes a record's versions to pub's canonical form (formats/pub.md Q-PUB-61).
-	pubAdapterVersion = 3
+	pubAdapterVersion = 4
 )
 
 // AdapterVersion returns the adapter version of an ecosystem; an ecosystem without a constant is at defaultAdapterVersion. A run
