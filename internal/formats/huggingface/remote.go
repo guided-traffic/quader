@@ -3,7 +3,6 @@ package huggingface
 import (
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
@@ -97,8 +96,11 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if s, ok := parseStored(p.Path); !ok || s.kind != kindListing {
 		return nil
 	}
-	link, self := pageHeaders(resp)
-	resp.Body = &pageBody{rc: resp.Body, link: link, self: self}
+	ctx, self := context.Background(), (*url.URL)(nil)
+	if resp.Request != nil {
+		ctx, self = resp.Request.Context(), resp.Request.URL
+	}
+	resp.Body = &pageBody{rc: resp.Body, link: resp.Header.Values("Link"), self: self, m: readMeter(ctx)}
 	resp.ContentLength = -1
 	resp.Header.Del("Content-Length")
 	return nil
@@ -106,13 +108,18 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 
 // PrepareFill checks an upstream document before it is stored (R-HF-016): a model info must name its commit in sha (the commit itself
 // for the model info at a commit), the refs their commits, a page of a listing must hold the members of R-HF-005 within its bounds.
-func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
+func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	s, ok := parseStored(p.Path)
 	if !ok || s.kind == kindFile {
 		return formats.Prepared{}, nil
 	}
 	if size > MaxDocumentBytes {
 		return formats.Prepared{}, upstreamBroken("a document larger than 16 MiB")
+	}
+	m := readMeter(ctx)
+	defer m.Release()
+	if err := m.Add(size); err != nil {
+		return formats.Prepared{}, err
 	}
 	doc := make([]byte, size)
 	if _, err := body.ReadAt(doc, 0); err != nil && err != io.EOF {
@@ -126,10 +133,10 @@ func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, p f
 		}
 		return formats.Prepared{Data: namedCommit{id: s.id, commit: commit}}, err
 	case kindRefs:
-		r, err := parseRefs(doc)
+		r, err := parseRefs(m, doc)
 		return formats.Prepared{Data: namedRefs{id: s.id, refs: r}}, err
 	}
-	_, err := parsePage(doc)
+	_, err := walkPage(doc, 0, func(Entry) error { return nil })
 	return formats.Prepared{}, err
 }
 
@@ -238,47 +245,12 @@ type modelInfo struct {
 // infoCommit reads the commit a model info names (R-HF-004): its sha, 40 hexadecimal characters; any other answer is refused with 502.
 func infoCommit(doc []byte) (string, error) {
 	var mi modelInfo
-	if err := json.Unmarshal(doc, &mi); err != nil {
-		return "", upstreamBroken("a model info that is no JSON object")
+	if err := readInfo(doc, &mi); err != nil {
+		return "", err
 	}
 	commit, ok := CommitOf(mi.SHA)
 	if !ok {
 		return "", upstreamBroken("a model info whose sha is no commit")
 	}
 	return commit, nil
-}
-
-// refsDoc is the refs of a model as the Hub writes them.
-type refsDoc struct {
-	Branches []refEntry `json:"branches"`
-	Tags     []refEntry `json:"tags"`
-	Converts []refEntry `json:"converts"`
-}
-
-type refEntry struct {
-	Name         string `json:"name"`
-	Ref          string `json:"ref"`
-	TargetCommit string `json:"targetCommit"`
-}
-
-// maxRefs bounds the branches, tags and converts of the refs together.
-const maxRefs = 10_000
-
-// parseRefs reads the refs and holds every target to a commit.
-func parseRefs(doc []byte) (refsDoc, error) {
-	var r refsDoc
-	if err := json.Unmarshal(doc, &r); err != nil {
-		return refsDoc{}, upstreamBroken("refs that are no JSON object")
-	}
-	if len(r.Branches)+len(r.Tags)+len(r.Converts) > maxRefs {
-		return refsDoc{}, upstreamBroken("refs of more than 10000 branches and tags")
-	}
-	for _, list := range [][]refEntry{r.Branches, r.Tags, r.Converts} {
-		for _, e := range list {
-			if _, ok := CommitOf(e.TargetCommit); !ok {
-				return refsDoc{}, upstreamBroken("refs whose target is no commit")
-			}
-		}
-	}
-	return r, nil
 }

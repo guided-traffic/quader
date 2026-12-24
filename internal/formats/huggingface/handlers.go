@@ -1,7 +1,6 @@
 package huggingface
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -39,7 +38,8 @@ func readImmutable(ctx context.Context, h formats.Host, rq *formats.Request, p f
 	return h.Remote().Metadata(ctx, rq, p, variant)
 }
 
-// documentBytes reads a document's bytes; a negative entry, or an upstream that does not have the document, is ok false.
+// documentBytes reads a document's bytes, which other requests share: a caller reads them and never writes to them. A negative entry, or an
+// upstream that does not have the document, is ok false.
 func documentBytes(ctx context.Context, doc *formats.RemoteDocument, err error) ([]byte, bool, error) {
 	switch {
 	case errs.KindOf(err) == errs.NotFound:
@@ -53,7 +53,7 @@ func documentBytes(ctx context.Context, doc *formats.RemoteDocument, err error) 
 	if err != nil {
 		return nil, false, err
 	}
-	return bytes.Clone(b), true, nil
+	return b, true, nil
 }
 
 // revisionInfo is a revision resolved to a commit with the model info that named it.
@@ -123,6 +123,8 @@ func readListing(ctx context.Context, h formats.Host, rq *formats.Request, id, c
 	if l, ok := cachedListing(port, key); ok {
 		return l, nil
 	}
+	m := readMeter(ctx) // of the listing while its pages are read; then the cache's budget counts it
+	defer m.Release()
 	b := newListingBuilder(commit)
 	cursor := ""
 	for {
@@ -134,7 +136,7 @@ func readListing(ctx context.Context, h formats.Host, rq *formats.Request, id, c
 		case !found:
 			return nil, missingRevision(ctx, h, rq, id, commit)
 		}
-		if cursor, err = b.add(page); err != nil {
+		if cursor, err = b.add(m, page); err != nil {
 			return nil, err
 		}
 		if cursor == "" {
@@ -175,7 +177,9 @@ func (f Format) modelInfo(ctx context.Context, rq *formats.Request, w http.Respo
 	if err := formats.Undelivered(rq, id, ri.commit, rules.KindDocument); err != nil {
 		return err
 	}
-	body, err := withoutXet(ri.info)
+	m := readMeter(ctx)
+	defer m.Release()
+	body, err := withoutXet(m, ri.info)
 	if err != nil {
 		return err
 	}
@@ -233,36 +237,6 @@ func formatSettingsOf(rq *formats.Request) json.RawMessage {
 	return doc.HF
 }
 
-// withoutXet is a document with every member named xetHash removed, at any depth (R-HF-008).
-func withoutXet(doc []byte) ([]byte, error) {
-	var v any
-	d := json.NewDecoder(bytes.NewReader(doc))
-	d.UseNumber()
-	if err := d.Decode(&v); err != nil {
-		return nil, upstreamBroken("a model info that is no JSON document")
-	}
-	out, err := json.Marshal(dropXet(v))
-	if err != nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: a model info does not encode", errs.WithCause(err))
-	}
-	return out, nil
-}
-
-func dropXet(v any) any {
-	switch t := v.(type) {
-	case map[string]any:
-		delete(t, "xetHash")
-		for k, c := range t {
-			t[k] = dropXet(c)
-		}
-	case []any:
-		for i, c := range t {
-			t[i] = dropXet(c)
-		}
-	}
-	return v
-}
-
 // refs is GET api/models/{id}/refs (R-HF-004): the upstream's refs, the branches and tags whose commits the delivery rules do not
 // deliver left out; the targets are not rewritten.
 func (f Format) refs(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
@@ -281,7 +255,9 @@ func (f Format) refs(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	case !found:
 		return repoNotFound(id)
 	}
-	r, err := parseRefs(raw)
+	m := readMeter(ctx)
+	defer m.Release()
+	r, err := parseRefs(m, raw)
 	if err != nil {
 		return err
 	}

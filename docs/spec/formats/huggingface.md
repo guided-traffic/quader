@@ -295,7 +295,7 @@ the kit's route checks and `FuzzR_ARCH_028_Match`.
 
 | Request | Answer | Requirement |
 |---|---|---|
-| `GET`, `HEAD api/models/{org}/{name}` and `…/revision/{rev}` | the model info as the upstream wrote it, every `xetHash` member removed; `sha` is the commit R-HF-004 resolved | R-HF-004 |
+| `GET`, `HEAD api/models/{org}/{name}` and `…/revision/{rev}` | the model info as the upstream wrote it, its members in their order and spelling, every `xetHash` member removed; `sha` is the commit R-HF-004 resolved | R-HF-004, R-HF-008 |
 | `GET api/models/{org}/{name}/tree/{rev}[/{path}]` with `recursive`, `expand`, `cursor`, `limit` | the entries of the commit's listing under `path`, in one page | R-HF-005 |
 | `POST api/models/{org}/{name}/paths-info/{rev}` (form `paths`, `expand`) | the entries of the listing the form names | R-HF-005 |
 | `GET api/models/{org}/{name}/refs` | the upstream's refs | R-HF-004 |
@@ -328,7 +328,7 @@ revision reads the stored model info of `main` (unit `TestR_HF_004_TheDefaultBra
   fetches it from the upstream, and takes its `sha` as the commit
   ([Q-HF-5](#q-hf-5--a-branch-or-tag-resolves-by-a-stored-model-info-for-600-s-everything-a-commit-addresses-is-immutable)). The model
   info a client reads and the `X-Repo-Commit` of a `resolve` it sends next come from the same stored document, so they name one commit.
-- A `sha` that is not 40 hexadecimal characters refuses the document: 502 (R-HF-016).
+- A `sha` that is not 40 hexadecimal characters refuses the document, and so does a document past a bound of R-HF-016: 502.
 - A request that names a commit reads the model info at that commit, stored once and kept: it never expires and is never revalidated.
 - **Held.** When the upstream answers 404 for a branch, a tag or the model, while the repository holds files of the commit it last
   resolved the name to, the stored model info answers and its commit stays resolvable: a remote keeps what it holds
@@ -474,13 +474,16 @@ the client's connection is cut, nothing is stored, a second request fetches agai
 Priority: **P2** · Covers: PKG-HF-018
 
 Status: **Built** (HF-12): unit `TestR_HF_004_TheModelInfoCarriesNoXetHash`, `TestR_HF_005_R_HF_016_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeeps`;
+the info's text unit `TestR_HF_008_AnInfoKeepsItsTextWithoutXetHash`, `TestR_HF_008_AnInfoOfAMillionBytesOfNothingCostsOneCopy`;
 integration `TestR_HF_008_NoXetSignalReachesAClient` (HF-3); e2e: `hf` with `hf_xet` 1.8.2 installed downloads every file of a model by a
 `GET` of `resolve` (`TestHuggingFace_R_HF_001_…`, HF-5).
 
 Quader MUST NOT send any Xet signal: no `X-Xet-*` header, no `Link` with `rel="xet-auth"` or `rel="xet-reconstruction-info"`, no
 `xetHash` member in a document, no answer but 404 to `xet-read-token` ([Q-HF-4](#q-hf-4--no-xet-every-xet-signal-is-removed-and-files-over-50-gb-stay-out-of-reach)).
 A client with `hf_xet` installed then downloads by plain HTTP; no client setting is needed. Upstream Xet headers on a redirect or a
-document never reach a client, because Quader writes its own headers (R-HF-006) and rebuilds the listing (R-HF-005).
+document never reach a client, because Quader writes its own headers (R-HF-006), rebuilds the listing (R-HF-005) and leaves every
+`xetHash` member out of an info while it answers it
+([Q-HF-188](#q-hf-188--an-infos-xet-members-are-left-out-of-its-text-at-each-read)).
 
 L3 makes one exception and nothing else: the `HEAD` of a file above `huggingface.xet_read_threshold` carries Quader's own two signals,
 which lead to Quader's Xet token and reconstruction (R-HF-033, R-HF-034, built by FC-16 and FC-17). Every other answer stays as above,
@@ -757,22 +760,28 @@ of a remote, each registered as data) and `TestR_BAK_008_TheFormatsRegisterTheir
 ### R-HF-016 · Limits for untrusted content
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (HF-12): the bounds of [listing.go](../../../internal/formats/huggingface/listing.go) and the form of `paths-info`;
-unit `TestR_HF_005_*`, the kit's crafted inputs.
+Status: **Built** (HF-12, SRF-HFDOC-1): the bounds of [listing.go](../../../internal/formats/huggingface/listing.go) and
+[upstream_doc.go](../../../internal/formats/huggingface/upstream_doc.go), and the form of `paths-info`; unit `TestR_HF_005_*`,
+`TestR_HF_016_*`, `TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged`, the kit's crafted inputs.
 
 The upstream's documents are untrusted (R-ARCH-028):
 
 | Bound | Default | Where |
 |---|---|---|
-| Model info, refs | 16 MiB | remote fill |
+| Model info, refs, one page of a listing | 16 MiB | remote fill |
+| Model info: JSON values | 1,000,000 | remote fill, every read |
+| Refs: branches, tags and converts together | 10,000 | remote fill, every read |
 | A commit's listing: entries / bytes / upstream pages | 100,000 / 64 MiB / 1,000 | R-HF-005 |
+| One page of a listing: entries | 100,000 | remote fill, every read |
 | A path (R-HF-002's file path, not the rules of a stored name) / an `oid` / an `lfs.oid` | 1,024 bytes / 40 hex / 64 hex | R-HF-005 |
 | A size | 0 to 2^53 − 1 | R-HF-005 |
 | A form of `paths-info`: paths | 1,000 | R-HF-005 |
 
-A bound an upstream document crosses answers 502 and stores nothing. The kit's crafted-input corpus adds: a listing with `..` in a path,
-a duplicate path, an `oid` of the wrong length, a negative size, a `sha` that is no commit, and a tree page whose `Link` points to
-another host (refused: pages are fetched only from the upstream's origin).
+A bound an upstream document crosses answers 502 and stores nothing. A count is compared before the entry past it is decoded, a page is
+refused at its first bad entry, and what a reader keeps is charged to the replica's memory guard
+([Q-HF-189](#q-hf-189--an-upstreams-document-is-counted-before-it-is-decoded-an-info-up-to-1000000-values)). The kit's
+crafted-input corpus adds: a listing with `..` in a path, a duplicate path, an `oid` of the wrong length, a negative size, a `sha` that is
+no commit, and a tree page whose `Link` points to another host (refused: pages are fetched only from the upstream's origin).
 
 ### R-HF-017 · Test suites
 Priority: **P2** · Covers: quader-only
@@ -4148,6 +4157,51 @@ about 300 bytes):
 | 100 objects | 2.7 s, 274 MiB, 1,105 MiB | 0.38 s, 27 MiB, 9 MiB; 90 objects refused |
 
 **Applied in the spec:** R-HF-027, R-HF-038.
+
+### Q-HF-188 · An info's Xet members are left out of its text at each read
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-HFDOC-1, SR-012 of the security review) — selected from the
+options below; it stands until the owner objects. Code: `withoutXet` of
+[withoutxet.go](../../../internal/formats/huggingface/withoutxet.go).
+Tests: `TestR_HF_008_AnInfoKeepsItsTextWithoutXetHash`, `TestR_HF_008_AnInfoOfAMillionBytesOfNothingCostsOneCopy`.
+
+Context: every read of a model's info built the stored document as values to delete the `xetHash` members, then encoded it again. Measured
+on 2026-12-24: an info of 1 MB of empty lists cost 56 MB per request, repeatable by every reader without the upstream.
+
+| Option | For | Against |
+|---|---|---|
+| (a) At the read, one pass that copies the upstream's text without the members (chosen) | R-HF-008 is a rule about what leaves Quader, so it holds for whatever is stored and by whatever road it came (fill, mirror, restore); the stored document stays what the upstream sent | One pass per read |
+| (b) Once, when the answer arrives | No work at a read | A second stored form and a rewriter of the arriving answer, for an info of at most 16 MiB; the rule then holds for one road only |
+| (c) Both | — | Two places for one rule |
+
+**Choice:** (a). A name counts by what it reads, so one written with escapes is left out as well. The copy is charged to the replica's
+memory guard; an info without such a member is answered from the stored bytes. The answer keeps the upstream's order and spelling where it
+had sorted keys before, so its `ETag` changes once. **Applied in the spec:** R-HF-003, R-HF-008.
+
+### Q-HF-189 · An upstream's document is counted before it is decoded, an info up to 1,000,000 values
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-HFDOC-1, SR-012 of the security review) — selected from the
+options below; it stands until the owner objects. Code: [upstream_doc.go](../../../internal/formats/huggingface/upstream_doc.go),
+`convertPage` and `walkPage` of [listing.go](../../../internal/formats/huggingface/listing.go). Tests:
+`TestR_HF_016_AnInfoOfTooManyValuesIsRefused`, `TestR_HF_016_AnEntryPastAListsBoundIsNotDecoded`,
+`TestR_HF_016_APageEndsAtItsFirstBadEntry`, `TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged`.
+
+Context: an info had a bound in bytes alone, and the refs and a page were decoded whole before their entries were counted: 1 MB of empty
+objects sent as a page cost 221 MB before its first entry was refused, and such a page is fetched again for every request. The info of
+`HuggingFaceFW/fineweb`, 28,147 files, is 1.56 MB with 57,022 values, two a file (measured on 2026-12-24).
+
+| Option | For | Against |
+|---|---|---|
+| (a) 1,000,000 values of an info; name 10,001 of the refs and entry 100,001 of a page refused before they are decoded (chosen) | A file of an info has at most 8 values, so a model of the 100,000 files a listing may have fits (800,000); the bounds of refs and listing stay | One more bound |
+| (b) The general bound of 2,000,000 values ([R-ARCH-028](../architecture.md)) | No number of its own | Twice what a model that can be listed needs |
+| (c) An info read as a stream, without a count | No refusal | Its readers want a few members, and the count is what bounds a value of many parts |
+
+**Choice:** (a), fixed numbers without a setting. The refusal is a 502 with the bound's key, `upstream_document_values` or
+`upstream_list_entries` ([remote-curation.md](../remote-curation.md) R-CUR-034), so a failed download names Quader's bound and is not tried again. The search and
+the lookup of the tab **Upstream** read their lists the same way, and of the tags no more than a screen shows. What a reader keeps is
+charged (Q-ARCH-1566), the page while it arrives included; a merged listing is charged until it is in the replica's cache, whose budget
+counts it then. The one read that charges nothing is the commit of a first file (R-HF-014): it holds the package's lock and must not wait.
+**Applied in the spec:** R-HF-004, R-HF-005, R-HF-016.
 
 ### Q-HF-151 · A search page asks each kind for half of it
 

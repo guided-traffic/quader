@@ -141,7 +141,7 @@ func TestR_HF_004_TheModelInfoCarriesNoXetHash(t *testing.T) {
 	if resp.Code != http.StatusOK || strings.Contains(resp.Body.String(), "xetHash") || json.Unmarshal(resp.Body.Bytes(), &info) != nil || info.SHA != keptCommit {
 		t.Errorf("%d %s", resp.Code, resp.Body.String())
 	}
-	out, err := withoutXet([]byte(`{"a":[{"xetHash":"1","b":{"xetHash":"2","c":3}}],"xetHash":"4"}`))
+	out, err := withoutXet(free(), []byte(`{"a":[{"xetHash":"1","b":{"xetHash":"2","c":3}}],"xetHash":"4"}`))
 	if err != nil || string(out) != `{"a":[{"b":{"c":3}}]}` {
 		t.Errorf("withoutXet: %s %v", out, err)
 	}
@@ -183,7 +183,7 @@ func TestR_HF_005_R_HF_016_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeep
 		t.Fatal(err)
 	}
 	self := mustURL(t, "https://huggingface.co/api/models/x/y/tree/main")
-	doc, err := convertPage(raw, []string{`<https://huggingface.co/api/models/x/y/tree/main?cursor=abc>; rel="next"`}, self)
+	doc, err := convertPage(free(), raw, []string{`<https://huggingface.co/api/models/x/y/tree/main?cursor=abc>; rel="next"`}, self)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +203,7 @@ func TestR_HF_005_R_HF_016_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeep
 	if len(page.Entries) == 0 || lfs == 0 || page.Next != "abc" {
 		t.Errorf("%d entries, %d in LFS, next %q", len(page.Entries), lfs, page.Next)
 	}
-	if _, err := convertPage(raw, []string{`<https://evil.example/api/models/x/y/tree/main?cursor=abc>; rel="next"`}, self); err == nil {
+	if _, err := convertPage(free(), raw, []string{`<https://evil.example/api/models/x/y/tree/main?cursor=abc>; rel="next"`}, self); err == nil {
 		t.Error("a Link to another host was taken")
 	}
 	for _, bad := range []string{
@@ -212,7 +212,7 @@ func TestR_HF_005_R_HF_016_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeep
 		`[{"type":"file","oid":"` + strings.Repeat("a", 40) + `","size":1,"path":"../a"}]`,
 		`[{"type":"link","oid":"` + strings.Repeat("a", 40) + `","size":1,"path":"a"}]`,
 	} {
-		if _, err := convertPage([]byte(bad), nil, self); err == nil {
+		if _, err := convertPage(free(), []byte(bad), nil, self); err == nil {
 			t.Errorf("%s was taken", bad)
 		}
 	}

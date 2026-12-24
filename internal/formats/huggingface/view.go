@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // View is the format's part of the package screens (R-HF-002, R-HF-014): a model is a package, each stored commit a version. A commit
@@ -99,6 +100,8 @@ func (Format) ViewLatest(ctx context.Context, ports formats.DataPorts, vs []form
 	if err != nil {
 		return nil, err
 	}
+	m := readMeter(ctx)
+	defer m.Release()
 	out := make(map[formats.VersionID][]string, len(vs))
 	for _, v := range vs {
 		if v.Repo.Class == formats.Local {
@@ -112,7 +115,11 @@ func (Format) ViewLatest(ctx context.Context, ports formats.DataPorts, vs []form
 				continue
 			}
 		}
-		if named := latestCommits(facts[int64(v.ID)]); len(named) > 0 {
+		named, err := latestCommits(m, facts[int64(v.ID)])
+		if err != nil {
+			return nil, err
+		}
+		if len(named) > 0 {
 			out[v.ID] = named
 		}
 	}
@@ -121,9 +128,13 @@ func (Format) ViewLatest(ctx context.Context, ports formats.DataPorts, vs []form
 
 // latestCommits are the commits that are a model's latest, the preferred first: the one its default branch names by the newest stored
 // document that names the branch, then the stored commit with the newest upstream date.
-func latestCommits(f rows.LatestFacts) []string {
+func latestCommits(m *workmem.Meter, f rows.LatestFacts) ([]string, error) {
+	refs, err := refsFrom(m, f.Documents)
+	if err != nil {
+		return nil, err
+	}
 	var out []string
-	for _, r := range refsFrom(f.Documents) {
+	for _, r := range refs {
 		if r.name == defaultBranch && r.kind == refBranch && r.commit != "" {
 			out = append(out, r.commit)
 		}
@@ -131,5 +142,5 @@ func latestCommits(f rows.LatestFacts) []string {
 	if f.Newest != "" && !slices.Contains(out, f.Newest) {
 		out = append(out, f.Newest)
 	}
-	return out
+	return out, nil
 }

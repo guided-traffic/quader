@@ -146,6 +146,9 @@ caller's own uploads. A caller with `deploy` in one place cannot test by hash wh
   frame stopped at the first byte past them, a shard's counts never trusted beyond its bytes ([xet](../../internal/formats/huggingface/xet),
   R-HF-032); the staged bytes and open sessions per principal (R-STOR-117); fuzz targets over the NDJSON, xorb and shard readers
   (R-ARCH-028).
+- **An upstream's document** (an info, the refs, a page of a listing, a search answer) is counted before it is decoded, at the fill and at
+  every read of the stored copy, and what a reader keeps counts against the replica's memory: a small document cannot cost a replica many
+  times its size (R-HF-016, [Q-HF-189](../spec/formats/huggingface.md#q-hf-189--an-upstreams-document-is-counted-before-it-is-decoded-an-info-up-to-1000000-values)).
 
 ## Xet downloads
 

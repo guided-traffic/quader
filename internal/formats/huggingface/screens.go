@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // What the screens show of a commit (R-HF-014), read from the documents the remote stores, without a request to the upstream: the
@@ -206,7 +207,9 @@ func modelRefs(ctx context.Context, st Store, versionID int64, id string) ([]scr
 	if err != nil {
 		return nil, unreadable(err)
 	}
-	return refsFrom(docs), nil
+	m := readMeter(ctx)
+	defer m.Release()
+	return refsFrom(m, docs)
 }
 
 // namingDocument keeps the stored documents of model id that name its commits: the refs, the default branch's model info and the
@@ -219,8 +222,9 @@ func namingDocument(id string, atCommit bool) func(p, variant string) bool {
 	}
 }
 
-// refsFrom are the branches and tags the given documents name, each name once, at the commit its newest document names.
-func refsFrom(docs []rows.Document) []screenRef {
+// refsFrom are the branches and tags the given documents name, each name once, at the commit its newest document names. A document that does
+// not parse names nothing; the one error is that of a read m finds no room for.
+func refsFrom(m *workmem.Meter, docs []rows.Document) ([]screenRef, error) {
 	byName := map[string]screenRef{}
 	kinds := map[string]string{}
 	put := func(r screenRef) {
@@ -232,9 +236,12 @@ func refsFrom(docs []rows.Document) []screenRef {
 		s, _ := parseStored(d.Path)
 		switch s.kind {
 		case kindRefs:
-			r, err := parseRefs(d.Body)
-			if err != nil {
+			r, err := parseRefs(m, d.Body)
+			if isBroken(err) {
 				continue
+			}
+			if err != nil {
+				return nil, err
 			}
 			for _, b := range r.Branches {
 				kinds[b.Name] = refBranch
@@ -273,7 +280,7 @@ func refsFrom(docs []rows.Document) []screenRef {
 		}
 		out = append(out, r)
 	}
-	return out
+	return out, nil
 }
 
 // convertRefName is the name of a convert of the refs as a client asks for it: its ref, refs/convert/{name} where the upstream wrote none.
@@ -287,11 +294,13 @@ func convertRefName(c refEntry) string {
 // origin is what a commit's version records when the remote stores its first file (R-HF-014, Q-HF-42): the ref through which it was
 // stored, the one whose newest stored document named the commit last (the revision the client had just resolved), "" when none did (a
 // client asked for the commit itself); and the commit's date, the lastModified of a stored model info that names it, the one at the
-// commit first. Both are read from what the remote stored before, without a request to the upstream.
+// commit first. Both are read from what the remote stored before, without a request to the upstream. The read charges nothing: it runs in
+// the fill's transaction under the package's lock, where nothing may wait for memory.
 func origin(docs []rows.Document, commit string) versionAttributes {
 	a := versionAttributes{Kind: "commit"}
 	var named screenRef
-	for _, r := range refsFrom(docs) {
+	refs, _ := refsFrom(readMeter(context.Background()), docs) // a meter that charges nothing refuses nothing
+	for _, r := range refs {
 		if r.commit == commit && (named.name == "" || r.at.After(named.at) || (r.at.Equal(named.at) && r.name < named.name)) {
 			named = r
 		}
@@ -305,7 +314,7 @@ func origin(docs []rows.Document, commit string) versionAttributes {
 			continue
 		}
 		var mi modelInfo
-		if json.Unmarshal(d.Body, &mi) != nil || commitText(mi.SHA) != commit {
+		if readInfo(d.Body, &mi) != nil || commitText(mi.SHA) != commit {
 			continue
 		}
 		at, err := time.Parse(time.RFC3339, mi.LastModified)
@@ -355,14 +364,19 @@ func storedListing(ctx context.Context, st Store, versionID int64, id, commit st
 	for _, d := range docs {
 		pages[d.Variant] = d.Body
 	}
+	m := readMeter(ctx)
+	defer m.Release()
 	b := newListingBuilder(commit)
 	for cursor := ""; ; {
 		page, ok := pages[pageVariant(cursor)]
 		if !ok {
 			return nil, nil
 		}
-		if cursor, err = b.add(page); err != nil {
-			return nil, nil //nolint:nilerr // a stored page that does not parse is a listing the screens do not show
+		if cursor, err = b.add(m, page); isBroken(err) {
+			return nil, nil // a stored page that does not parse is a listing the screens do not show
+		}
+		if err != nil {
+			return nil, err
 		}
 		if cursor == "" {
 			break

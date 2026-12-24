@@ -49,9 +49,14 @@ func (Format) CleanupProtected(ctx context.Context, ports formats.DataPorts, rep
 	if err != nil {
 		return nil, err
 	}
+	m := readMeter(ctx)
+	defer m.Release()
 	out := map[string]map[string][]formats.Protection{}
 	for model, ds := range docs {
-		refs := refsFrom(ds)
+		refs, err := refsFrom(m, ds)
+		if err != nil {
+			return nil, err
+		}
 		slices.SortFunc(refs, func(a, b screenRef) int { return cmp.Compare(a.name, b.name) })
 		prot := map[string][]formats.Protection{}
 		for _, r := range refs {

@@ -183,8 +183,8 @@ func entryNotFound(commit, path string) error {
 }
 
 // upstreamBroken is the 502 of an upstream document the format refuses (R-HF-016): nothing of it is stored.
-func upstreamBroken(detail string) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent a document Quader refuses: "+detail+".")
+func upstreamBroken(detail string, opts ...errs.Option) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent a document Quader refuses: "+detail+".", opts...)
 }
 
 // quote writes a name or a path of a message in double quotes.

@@ -433,9 +433,10 @@ package considered for a security product.
 Component: the upstream catalogue's lent upstream (R-CUR-008, [Q-CUR-64](../spec/remote-curation.md#q-cur-64--a-document-is-read-whole-up-to-the-bound-a-cursor-travels-base64url-the-preview-and-the-bulk-read-larger-pages)).
 Subject: the replicas that answer the management API (`api`, `web`, `all`). Live. A document the catalogue reads is held whole, up to
 `proxy.catalogue.max_document_bytes` (64 MiB), for the call; signed-in readers who look up large packages at once make a replica hold that
-much per call; what a RubyGems, pub, Cargo or CRAN remote decodes of it is bounded and charged to the replica's memory guard
+much per call; what a RubyGems, pub, Cargo, CRAN or Hugging Face remote decodes of it is bounded and charged to the replica's memory guard
 ([Q-ARCH-1588](../spec/architecture.md#q-arch-1588--a-remote-reads-100000-lines-of-a-gems-or-a-crates-index-file-and-50000-versions-of-a-pub-listing),
-[Q-CRAN-122](../spec/formats/cran.md#q-cran-122--the-readers-of-an-upstreams-lists-charge-themselves-and-a-replica-parses-a-document-once-at-a-time)),
+[Q-CRAN-122](../spec/formats/cran.md#q-cran-122--the-readers-of-an-upstreams-lists-charge-themselves-and-a-replica-parses-a-document-once-at-a-time),
+[Q-HF-189](../spec/formats/huggingface.md#q-hf-189--an-upstreams-document-is-counted-before-it-is-decoded-an-info-up-to-1000000-values)),
 the document itself is not. The budget (120 upstream requests a minute per repository, 30 per person) and the cache bound the rate, not the bytes in
 flight at one moment. What makes it real: an upstream whose package documents approach the bound, or an operator who raises it.
 

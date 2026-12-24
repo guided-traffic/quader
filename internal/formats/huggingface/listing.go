@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/http"
+	"math"
 	"net/url"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The listing of a commit (R-HF-005, Q-HF-8): the upstream pages the recursive tree of a commit; each page is stored as one metadata
@@ -109,12 +111,11 @@ func validCursor(c string) bool {
 
 // upstreamEntry is an entry as the upstream writes it; the members the format does not keep are not read.
 type upstreamEntry struct {
-	Type string          `json:"type"`
-	OID  string          `json:"oid"`
-	Size json.Number     `json:"size"`
-	LFS  *upstreamLFS    `json:"lfs"`
-	Path string          `json:"path"`
-	Xet  json.RawMessage `json:"xetHash"`
+	Type string       `json:"type"`
+	OID  string       `json:"oid"`
+	Size json.Number  `json:"size"`
+	LFS  *upstreamLFS `json:"lfs"`
+	Path string       `json:"path"`
 }
 
 type upstreamLFS struct {
@@ -125,11 +126,13 @@ type upstreamLFS struct {
 
 // pageBody turns the body of an upstream tree page into the stored page as the engine spools it: it reads the page whole (at most
 // MaxDocumentBytes), keeps the members of R-HF-005 and adds the cursor of the next page from the Link header, which must name the same
-// origin and path as the page itself (R-HF-016). A page it cannot read fails the read with a 502.
+// origin and path as the page itself (R-HF-016). A page it cannot read fails the read with a 502. m is charged for both texts until the
+// body is closed.
 type pageBody struct {
 	rc   io.ReadCloser
 	link []string
 	self *url.URL
+	m    *workmem.Meter
 	r    io.Reader
 }
 
@@ -142,7 +145,10 @@ func (b *pageBody) Read(p []byte) (int, error) {
 		if len(raw) > MaxDocumentBytes {
 			return 0, upstreamBroken("a page of a listing larger than 16 MiB")
 		}
-		page, err := convertPage(raw, b.link, b.self)
+		if err := b.m.Add(int64(len(raw))); err != nil {
+			return 0, err
+		}
+		page, err := convertPage(b.m, raw, b.link, b.self)
 		if err != nil {
 			return 0, err
 		}
@@ -151,32 +157,67 @@ func (b *pageBody) Read(p []byte) (int, error) {
 	return b.r.Read(p)
 }
 
-func (b *pageBody) Close() error { return b.rc.Close() }
+func (b *pageBody) Close() error {
+	b.m.Release()
+	return b.rc.Close()
+}
 
-// convertPage is the stored page of an upstream tree page.
-func convertPage(raw []byte, link []string, self *url.URL) ([]byte, error) {
-	var in []upstreamEntry
-	if err := json.Unmarshal(raw, &in); err != nil {
-		return nil, upstreamBroken("a page of a listing that is no JSON array of entries")
-	}
-	page := listingPage{Entries: make([]Entry, 0, len(in))}
-	for _, u := range in {
-		e, err := u.entry()
-		if err != nil {
-			return nil, err
-		}
-		page.Entries = append(page.Entries, e)
-	}
+// convertPage is the stored page of an upstream tree page, written entry by entry as they are read; m is charged for its text.
+func convertPage(m *workmem.Meter, raw []byte, link []string, self *url.URL) ([]byte, error) {
 	next, err := nextCursor(link, self)
 	if err != nil {
 		return nil, err
 	}
-	page.Next = next
-	out, err := json.Marshal(page)
+	const end = "]}"
+	out, err := json.Marshal(listingPage{Next: next, Entries: []Entry{}})
 	if err != nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: a page of a listing does not encode", errs.WithCause(err))
+		return nil, unencoded(err)
 	}
-	return out, nil
+	out = bytes.TrimSuffix(out, []byte(end))
+	n := 0
+	err = walkDoc(raw, func(dec *json.Decoder) error {
+		return untrusted.WalkArray(dec, math.MaxInt, func() error {
+			if n++; n > maxRemoteEntries {
+				return tooManyListed()
+			}
+			var u upstreamEntry
+			if err := decodeNext(dec, &u); err != nil {
+				return err
+			}
+			e, err := u.entry()
+			if err != nil {
+				return err
+			}
+			b, err := json.Marshal(e)
+			if err != nil {
+				return unencoded(err)
+			}
+			if len(out)+len(b) > MaxDocumentBytes {
+				return upstreamBroken("a page of a listing larger than 16 MiB")
+			}
+			if err := m.Add(2 * int64(len(b)+1)); err != nil { // the text, and the copy it is moved from while it grows
+				return err
+			}
+			if n > 1 {
+				out = append(out, ',')
+			}
+			out = append(out, b...)
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, refusedDoc(err, "a page of a listing", "JSON array of entries")
+	}
+	return append(out, end...), nil
+}
+
+func unencoded(cause error) error {
+	return errs.E(errs.Internal, errs.CodeInternal, "huggingface: a page of a listing does not encode", errs.WithCause(cause))
+}
+
+// tooManyListed is the refusal of a listing's entry past its bound.
+func tooManyListed() error {
+	return tooManyEntries(fmt.Sprintf("a listing of more than %d entries", maxRemoteEntries), maxRemoteEntries)
 }
 
 // entry checks an upstream entry against R-HF-016 and keeps its members of R-HF-005.
@@ -281,25 +322,48 @@ func nextLink(values []string) string {
 	return ""
 }
 
-// parsePage reads a stored page and checks it again (R-HF-016): the engine stores what the format wrote, and a page read back is held
-// to the same rules.
-func parsePage(doc []byte) (listingPage, error) {
+// walkPage reads a stored page, hands keep one entry at a time and returns the cursor of the next page. Every entry is checked again
+// (R-HF-016): the engine stores what the format wrote, and a page read back is held to the same rules. held is how many entries of the
+// listing the pages before had; the entry past the bound is refused before it is decoded.
+func walkPage(doc []byte, held int, keep func(Entry) error) (string, error) {
+	const what, shape = "a stored page of a listing", "page Quader wrote"
 	if len(doc) > MaxDocumentBytes {
-		return listingPage{}, upstreamBroken("a page of a listing larger than 16 MiB")
+		return "", upstreamBroken("a page of a listing larger than 16 MiB")
 	}
-	var page listingPage
-	if err := json.Unmarshal(doc, &page); err != nil || page.Entries == nil {
-		return listingPage{}, upstreamBroken("a stored page of a listing that does not parse")
+	next, listed := "", false
+	err := walkDoc(doc, func(dec *json.Decoder) error {
+		return walkMembers(dec, func(key string) error {
+			switch key {
+			case "next":
+				return decodeNext(dec, &next)
+			case "entries":
+				listed = true
+				return untrusted.WalkArray(dec, math.MaxInt, func() error {
+					if held++; held > maxRemoteEntries {
+						return tooManyListed()
+					}
+					var e Entry
+					if err := decodeNext(dec, &e); err != nil {
+						return err
+					}
+					if err := checkEntry(e); err != nil {
+						return err
+					}
+					return keep(e)
+				})
+			}
+			return nil
+		})
+	})
+	switch {
+	case err != nil:
+		return "", refusedDoc(err, what, shape)
+	case !listed:
+		return "", upstreamBroken(what + " that is no " + shape)
+	case next != "" && !validCursor(next):
+		return "", upstreamBroken("a page of a listing whose next cursor Quader cannot send")
 	}
-	if page.Next != "" && !validCursor(page.Next) {
-		return listingPage{}, upstreamBroken("a page of a listing whose next cursor Quader cannot send")
-	}
-	for _, e := range page.Entries {
-		if err := checkEntry(e); err != nil {
-			return listingPage{}, err
-		}
-	}
-	return page, nil
+	return next, nil
 }
 
 // Listing is the merged listing of a commit.
@@ -322,8 +386,8 @@ func newListingBuilder(commit string) *listingBuilder {
 	return &listingBuilder{l: &Listing{Commit: commit, byPath: map[string]int{}}, cursors: map[string]bool{}}
 }
 
-// add merges one stored page and returns the cursor of the next page, "" after the last.
-func (b *listingBuilder) add(doc []byte) (string, error) {
+// add merges one stored page, charges m for what it keeps of it, and returns the cursor of the next page, "" after the last.
+func (b *listingBuilder) add(m *workmem.Meter, doc []byte) (string, error) {
 	b.pages++
 	if b.pages > MaxListingPages {
 		return "", upstreamBroken(fmt.Sprintf("a listing of more than %d pages", MaxListingPages))
@@ -332,27 +396,24 @@ func (b *listingBuilder) add(doc []byte) (string, error) {
 	if b.l.bytes > MaxListingBytes {
 		return "", upstreamBroken("a listing larger than 64 MiB")
 	}
-	page, err := parsePage(doc)
-	if err != nil {
-		return "", err
-	}
-	for _, e := range page.Entries {
+	next, err := walkPage(doc, len(b.l.Entries), func(e Entry) error {
 		if _, dup := b.l.byPath[e.Path]; dup {
-			return "", upstreamBroken("a listing that names the path " + quote(e.Path) + " twice")
-		}
-		if len(b.l.Entries) == MaxListingEntries {
-			return "", upstreamBroken(fmt.Sprintf("a listing of more than %d entries", MaxListingEntries))
+			return upstreamBroken("a listing that names the path " + quote(e.Path) + " twice")
 		}
 		b.l.byPath[e.Path] = len(b.l.Entries)
 		b.l.Entries = append(b.l.Entries, e)
+		return m.Add(entryCost + int64(len(e.Path)))
+	})
+	if err != nil {
+		return "", err
 	}
-	if page.Next != "" {
-		if b.cursors[page.Next] {
+	if next != "" {
+		if b.cursors[next] {
 			return "", upstreamBroken("a listing whose pages name one another in a circle")
 		}
-		b.cursors[page.Next] = true
+		b.cursors[next] = true
 	}
-	return page.Next, nil
+	return next, nil
 }
 
 // Find returns the entry of a path.
@@ -458,13 +519,4 @@ func writeEntries(entries []Entry) ([]byte, error) {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: a listing does not encode", errs.WithCause(err))
 	}
 	return b, nil
-}
-
-// pageHeaders are the response headers the page body reads.
-func pageHeaders(resp *http.Response) ([]string, *url.URL) {
-	var self *url.URL
-	if resp.Request != nil {
-		self = resp.Request.URL
-	}
-	return resp.Header.Values("Link"), self
 }

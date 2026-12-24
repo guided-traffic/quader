@@ -182,7 +182,7 @@ func TestR_HF_018_TheCardOfACommitIsBounded(t *testing.T) {
 	listing := func(t *testing.T, entries ...Entry) *Listing {
 		t.Helper()
 		b := newListingBuilder(keptCommit)
-		if _, err := b.add(pageDoc(t, "", entries...)); err != nil {
+		if _, err := b.add(free(), pageDoc(t, "", entries...)); err != nil {
 			t.Fatal(err)
 		}
 		return b.l
