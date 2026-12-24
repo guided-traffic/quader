@@ -110,6 +110,8 @@ type fetcher struct {
 	tagDropped bool
 	// transfer is the progress of a background fetch's artifact (takeover.go); nil before the answer and for every other fetch.
 	transfer *transfer
+	// read hashes the body under a format's own reader (refused.go); nil for an answer the format reads as it comes.
+	read *readBody
 }
 
 // epoch is the epoch of the global offline switch the fetch runs under ([Options.OfflineCut]), taken at its first call: an exchange
@@ -154,7 +156,11 @@ func (e *Engine) fetch(ctx context.Context, rq Request, st *reqState, fl *flight
 		AttemptLogOf(ctx).Begin() // what it asks is the client's file: its exchange has the role file (R-CUR-035)
 	}
 	f := &fetcher{e: e, rq: rq, st: st, fl: fl}
-	return f.uncut(f.roomless(f.run(ctx)))
+	res := f.uncut(f.roomless(f.run(ctx)))
+	if res.usableStored() || res.passed {
+		e.forgetRefusal(rq)
+	}
+	return res
 }
 
 func (f *fetcher) run(ctx context.Context) flightResult {
@@ -812,15 +818,23 @@ func (f *fetcher) admitBody(ctx context.Context, resp *http.Response) (flightRes
 	if f.res.stage.Whole && f.res.continuing() {
 		return flightResult{}, true // the first answer passed these checks, and no byte is read
 	}
-	if err := f.rq.Adapter.AcceptResponse(f.rq.Path, resp); err != nil {
-		return flightResult{err: asUpstreamError(err), status: resp.StatusCode}, false
+	// A refusal here costs a request and no body: a client's failed download, and nothing to remember (Q-REPO-744).
+	refused := func(err error) (flightResult, bool) {
+		f.clientFailure(ctx, err)
+		return flightResult{err: err, status: resp.StatusCode}, false
+	}
+	if err := f.accept(resp); err != nil {
+		if errors.Is(err, errs.ErrUpstreamMoved) {
+			return flightResult{err: err, status: resp.StatusCode}, false // the format asks for the file where it is: no download failed
+		}
+		return refused(asUpstreamError(err))
 	}
 	if f.contentTypeBlocked(resp) {
 		return f.failed(ctx, failure{count: true, status: resp.StatusCode, err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamContentTypeBlocked,
 			"The upstream of "+rem.Repo.Name.String()+" answered with a media type that is not expected for the item.")}), false
 	}
 	if lim := f.limit(); lim > 0 && resp.ContentLength > lim {
-		return flightResult{err: f.tooLarge(resp.ContentLength), status: resp.StatusCode}, false
+		return refused(f.tooLarge(resp.ContentLength))
 	}
 	if f.stages(resp.ContentLength) {
 		return flightResult{}, true // the spool holds one part of it at a time (R-STOR-118)
@@ -829,7 +843,7 @@ func (f *fetcher) admitBody(ctx context.Context, resp *http.Response) (flightRes
 		return flightResult{}, true // streamed through a hash: no spool holds it (R-REPO-044)
 	}
 	if err := f.e.o.Spool.Admits(resp.ContentLength); err != nil {
-		return flightResult{err: beyondSpool(err), status: resp.StatusCode}, false
+		return refused(beyondSpool(err))
 	}
 	return flightResult{}, true
 }

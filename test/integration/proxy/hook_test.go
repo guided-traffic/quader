@@ -118,12 +118,14 @@ func TestFillHook(t *testing.T) {
 		if n := e.number("SELECT count(*) FROM remote_upstream_state WHERE consecutive_failures > 0"); n != 0 {
 			t.Fatalf("a refused package counted toward the circuit")
 		}
-		// No negative entry: the next request asks the upstream again.
-		if s := a.artifact(rem, path, use); s.status != http.StatusBadGateway {
-			t.Fatalf("the next request: %d", s.status)
+		// No negative entry: a refusal that may pass is asked again once, and the same bytes refused twice are remembered (R-REPO-041).
+		for range 2 {
+			if s := a.artifact(rem, path, use); s.status != http.StatusBadGateway {
+				t.Fatalf("a later request: %d", s.status)
+			}
 		}
 		if n := up.Count("GET", "/"+path); n != 2 {
-			t.Fatalf("the upstream saw %d GETs after the second request, want 2 (no negative entry)", n)
+			t.Fatalf("the upstream saw %d GETs after three requests one after another, want 2", n)
 		}
 	})
 

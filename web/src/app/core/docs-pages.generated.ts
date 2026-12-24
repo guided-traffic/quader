@@ -701,6 +701,7 @@ export interface DocPages {
     | 'without-an-alert';
   'operate/troubleshooting':
     | 'a-download-is-refused'
+    | 'a-remotes-file-is-refused'
     | 'collect-a-support-bundle'
     | 'give-the-request-id-to-an-administrator'
     | 'how-quader-reports-an-error'

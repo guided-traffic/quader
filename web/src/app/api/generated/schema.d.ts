@@ -7606,8 +7606,9 @@ export interface paths {
          * @description Makes the cached metadata (`scope: metadata`, the default), the cached misses (`negative`) or
          *     both (`all`) under a path prefix count as expired (R-OPS-021, R-REPO-045). The next request
          *     revalidates a metadata entry against the upstream and serves the stale copy if that fails.
-         *     Cached binaries are never touched. On a remote repository the call inserts one row, whatever
-         *     the size of the cache, and the row is in force on every replica within
+         *     Cached binaries are never touched. `negative` and `all` also end what the replicas remember of
+         *     files Quader refused (R-REPO-040): the next request asks the upstream again. On a remote
+         *     repository the call inserts one row, whatever the size of the cache, and the row is in force on every replica within
          *     `cluster.epoch_poll_interval` plus 1 s, with or without Valkey. `path` is empty for the whole
          *     repository, or a canonical path or package name prefix as whole segments: `@acme` covers
          *     `@acme/util` and not `@acmecorp/util`; it has no leading or trailing slash, no empty segment

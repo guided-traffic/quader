@@ -178,6 +178,8 @@ type Engine struct {
 	// queries holds the answers of pass-through queries (query.go); nil when
 	// proxy.query_cache_bytes is 0.
 	queries *cache.Cache[queryKey, *queryEntry]
+	// refusals holds what this replica refused of what the upstreams sent (refused.go); nil for the engine of a view.
+	refusals *cache.Cache[refusalKey, refusal]
 	// tokens holds the tokens of the upstream handshakes (authenticator.go); nil for the engine of a view.
 	tokens *cache.Cache[tokenKey, tokenEntry]
 	// challenges holds the last challenge of an upstream per repository and configuration version (authenticator.go).
@@ -232,8 +234,8 @@ type Engine struct {
 }
 
 // New creates the engine and registers its caches (R-ARCH-032): the per-repository
-// state, the negative L1, the bytes of documents by digest and the answers of
-// pass-through queries.
+// state, the negative L1, the bytes of documents by digest, the refusals it remembers
+// and the answers of pass-through queries.
 func New(o Options) (*Engine, error) {
 	switch {
 	case o.Blobs == nil:
@@ -317,6 +319,7 @@ func newEngine(o Options, readOnly bool) (*Engine, error) {
 			SafetyTTL: 24 * time.Hour, // content-addressed: it cannot go stale, the bound is the rule's
 		})
 	}
+	e.refusals = registerRefusals(o.Caches)
 	e.registerQueries()
 	e.registerTokens()
 	return e, nil

@@ -79,9 +79,9 @@ settings.
 | Part | What it shows |
 |---|---|
 | **All**, **Waiting**, **Running**, **Failed**, **Done**; **Failure** | The rows of a state, or of one kind of failure such as **Repository settings** |
-| A row | Package and version; origin (**You**, a person, **Request**, **Allow**, **Bulk**, **Sync**, **Probe**, **Client** for a client's failed fetch); **Status**: the state now (**Download in progress…**, the failure, the attempt, **Not retried** and why); **Progress**: a running row's bar and figures, else files and bytes |
+| A row | Package and version; origin (**You**, a person, **Request**, **Allow**, **Bulk**, **Sync**, **Probe**, **Client** for a client's failed or [refused](../operate/troubleshooting.md#a-remotes-file-is-refused) fetch); **Status**: the state now (**Download in progress…**, the failure, the attempt, **Not retried** and why); **Progress**: a running row's bar and figures, else files and bytes |
 | A row opened | The run's stages, the failed one's request and answer folded; the attempts; code, address, trace ID; **Copy report** |
-| **Kept in sync** | Each sync with its range, last run and next run; **Run now**, **Edit…**, **Pause**, **Remove…** |
+| **Kept in sync** | Each sync with its range, last and next run; **Run now**, **Edit…**, **Pause**, **Remove…** |
 | **Bulk downloads** | A bulk's **Status**: state (**Finding versions**, **Queued**, **Done**, **Stopped at a bound**, **Cancelled**, **Failed**) and what happens or failed; **Start again**, **Cancel** |
 
 The tab shows only packages you may read.
@@ -95,6 +95,6 @@ Maintainers, Owners and administrators, who also get **Retry all failed**.
 
 **Edit…** changes a sync's bounds. **Save and run** applies them after a run in progress; a paused sync waits. What is stored stays.
 
-When an upstream limits requests, a line above the list says who limits and until when; waiting counts as no failed attempt. Where
+When an upstream limits requests, a line above the list says who and until when; waiting counts as no failed attempt. Where
 an account allows more, it says who can add one. Done and cancelled rows leave after seven days, failed ones after 30
 ([`proxy.downloads`](../reference/configuration.md#proxy)).

@@ -29,7 +29,7 @@ type CacheStatus struct {
 	// TTL is the remaining freshness of a fresh hit; a negative value says the item has
 	// none (an artifact never expires) and leaves the parameter out.
 	TTL time.Duration
-	// Detail is "served-stale", "negative", "stale-budget", "upstream-gone", "shared", or "".
+	// Detail is "served-stale", "negative", "stale-budget", "upstream-gone", "shared", "refused", or "".
 	Detail string
 }
 
@@ -45,6 +45,8 @@ const (
 	// detailShared is an artifact stored by linking content the cache held under another path of the repository, without asking
 	// the upstream (Q-OCI-280).
 	detailShared = "shared"
+	// detailRefused is the refusal of what the upstream sent, which this replica remembers (Q-REPO-744).
+	detailRefused = "refused"
 )
 
 // Header renders the status:
@@ -54,6 +56,7 @@ const (
 //	quader; fwd=stale; fwd-status=304
 //	quader; fwd=stale; fwd-status=503; detail=served-stale
 //	quader; hit; detail=negative
+//	quader; hit; detail=refused
 //	quader; hit; detail=upstream-gone
 //	quader; fwd=stale; fwd-status=404; detail=upstream-gone
 //	quader; hit; ttl=300; collapsed

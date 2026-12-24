@@ -22205,10 +22205,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-376 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+378 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 376 questions</summary>
+<summary>Q-REPO: 378 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22588,6 +22588,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-741](spec/repositories-and-proxy.md#q-repo-741--the-marker-of-the-stored-password-is-no-new-account-for-another-address) | The marker of the stored password is no new account for another address | Decided by the development agent on 2026-12-24 (package SRF-KEEP-1, SR-257) | (a) The marker is refused when the hosts that receive the account change, by the comparison a missing `account` already gets | — |
 | [Q-REPO-742](spec/repositories-and-proxy.md#q-repo-742--the-smallest-document-limit-applies-and-an-artifacts-stays-the-repositorys) | The smallest document limit applies, and an artifact's stays the repository's | Decided by the development agent on 2026-12-24 | (a) The smallest applies at the fetch; the refusal says which | — |
 | [Q-REPO-743](spec/repositories-and-proxy.md#q-repo-743--what-is-kept-of-an-upstreams-head-is-bounded-in-the-engine) | What is kept of an upstream's head is bounded in the engine | Decided by the development agent on 2026-12-24 | (a), with the bounds of R-REPO-025. | — |
+| [Q-REPO-744](spec/repositories-and-proxy.md#q-repo-744--a-replica-remembers-for-five-minutes-that-it-refused-a-file) | A replica remembers for five minutes that it refused a file | Decided by the development agent on 2026-12-24 | (b) Each replica in its memory, 5 minutes; (a) Not at all; a documented gap; (a) Not at all; a documented gap | — |
+| [Q-REPO-745](spec/repositories-and-proxy.md#q-repo-745--a-clients-fetch-that-quader-refuses-is-a-failed-download) | A client's fetch that Quader refuses is a failed download | Decided by the development agent on 2026-12-24 | (a), under the throttle of [Q-CUR-19](spec/remote-curation.md#q-cur-19--a-clients-failed-fetch-is-a-row-of-the-queue-aggregated-and-bounded). | — |
 
 </details>
 

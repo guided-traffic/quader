@@ -44,7 +44,7 @@ storage names the request ID in its message, for a client that shows the server'
 | `422` | A value is refused, or the operation does not apply to a repository of this class or format | `errors` names each refused field or parameter; correct it. Retrying the same request does not help |
 | `429` | Too many requests, too many rejected credentials from your address, or your unfinished uploads hold too many bytes (`upload_staging_limit`) | Wait `Retry-After`; fix a wrong token first; finish or cancel uploads |
 | `500` | A fault in Quader. `blob_unreadable`: every stored copy of the file is damaged; a file up to `storage.download.hold_back` (64 KiB) gets this answer at once, a larger one a cut transfer first | Give the request ID to an administrator; retrying does not help. An administrator finds the copies in its log line and uploads the file again or restores it |
-| `502`, `504` | A remote repository's upstream failed for content that is not cached | Retry later; tell an administrator if it stays |
+| `502`, `504` | A remote repository's upstream failed for content that is not cached, or Quader [refused what it sent](#a-remotes-file-is-refused) | Retry later; tell an administrator if it stays |
 | `503` | Temporarily unavailable, always with `Retry-After` | Retry; [below](#requests-answered-503) by code |
 | `507` | Storage is full: a quota, or the object store itself (`quota_exceeded`; `scope` says which, `connection` and `storeCode` name a full store). Nothing was stored | An administrator frees space or raises the limit; retrying does not help before |
 
@@ -83,6 +83,20 @@ cached, and through a virtual repository the member that stores the artifact dec
 | `signature_not_verified` | 403 | Only verified artifacts are served; `reason` says `missing`, `untrusted`, `not_chosen`, `invalid`, `blocked` or `not_checked` | Sign it with a key the repository's anchors know, or ask an administrator, security administrator or auditor to release it ([Signatures](../security/signatures.md#repositories-that-serve-only-verified-artifacts)) |
 | `signature_check_pending` | 503 | Its signatures are checked or fetched | Repeat in a minute; Docker and Podman show only `503 Service Unavailable` |
 | `not_allowed_in_repository` | 403 | The remote's delivery rules do not deliver it | Ask for it on the tab **Upstream** ([Curating a remote repository](../security/remote-curation.md)) |
+
+## A remote's file is refused
+
+A `502` can be Quader's own: the upstream's file breaks a rule of its format, is above a limit or does not match its digest. The message
+says which, and the tab **Downloads** lists the fetch with the origin **Client**
+([Downloads into a remote's cache](../administer/remote-downloads.md#the-tab-downloads)). Clients ask again, and the file would end the
+same. So Quader gives the same answer for five minutes without downloading it again, and says how long that lasts. A file whose digest did
+not match is downloaded a second time first.
+
+| To ask the upstream sooner | Who |
+|---|---|
+| **Retry** at the row of the tab **Downloads** | Whoever could fetch the version; Maintainers and Owners |
+| Change the setting that refused it, such as **Largest file in bytes** | The project's Owner, holders of `repositories:write-config` |
+| **Invalidate cache** with the misses | Holders of `manage` on the repository |
 
 ## Raise a log level for a while
 

@@ -36,18 +36,15 @@ const nameVariant = "name"
 // names stored before is followed this far (R-REPO-039's bound of redirects).
 const maxNameHops = 5
 
-// errMoved is the cause of the refusal AcceptResponse gives a file's answer that came through a redirect within the upstream's origin:
-// the handler asks the name and serves its target. It reaches a client only where no handler asks (a background download of the path).
-var errMoved = errors.New("generic: the upstream moved the path to another of its paths")
-
-// movedAnswer is the refusal of a file's answer that names a move.
+// movedAnswer is the refusal AcceptResponse gives a file's answer that came through a redirect within the upstream's origin: the handler
+// asks the name and serves its target. It reaches a client only where no handler asks (a background download of the path).
 func movedAnswer() error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
-		"The upstream answers this path with a redirect to another of its paths; the file is fetched under that path.", errs.WithCause(errMoved))
+		"The upstream answers this path with a redirect to another of its paths; the file is fetched under that path.", errs.WithCause(errs.ErrUpstreamMoved))
 }
 
 // isMoved reports whether a fetch was refused because its answer named a move.
-func isMoved(err error) bool { return errors.Is(err, errMoved) }
+func isMoved(err error) bool { return errors.Is(err, errs.ErrUpstreamMoved) }
 
 // NamesByRedirect implements [formats.RedirectNamer]: the document of the variant nameVariant is a name.
 func (remoteAdapter) NamesByRedirect(_ formats.Path, variant string) bool {

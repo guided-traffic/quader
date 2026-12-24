@@ -311,6 +311,10 @@ func UpstreamMissing(opts ...Option) *Error {
 	return E(NotFound, CodeNotFound, DetailNotFound, append([]Option{WithAbsent(), WithCause(ErrUpstreamMissing)}, opts...)...)
 }
 
+// ErrUpstreamMoved is the cause of a format's refusal of an answer that only says that the file lies at another path of the upstream:
+// the format's handler asks for it there, so the refusal is no failure of a download (formats/generic.md R-GENERIC-013).
+var ErrUpstreamMoved = errors.New("the upstream moved the path to another of its paths")
+
 // NotFoundBecause is the 404 of an item a caller may read and that is not there: the one answer of a missing or hidden resource, code
 // and detail (R-AUTHZ-016), so that a caller cannot tell why an item is missing, nor a missing item from a hidden one. why is the
 // cause, which the log keeps for an operator.

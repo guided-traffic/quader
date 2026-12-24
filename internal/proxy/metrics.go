@@ -166,6 +166,7 @@ const (
 	resultMiss     = "miss"
 	resultStale    = "stale"
 	resultNegative = "negative_hit"
+	resultRefused  = "refused_hit" // a refusal the replica remembers (refused.go)
 )
 
 func (m *metrics) lookup(repo string, k Kind, result string) {

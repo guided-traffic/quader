@@ -548,7 +548,7 @@ func (e *Engine) release(h *kv.FlightHold, o kv.Outcome) {
 }
 
 // recheck repeats the checks of R-REPO-025 steps 4 to 8 for a request that waited:
-// an entry that serves, an open circuit, a negative entry. ok is false when none
+// an entry that serves, an open circuit, a negative entry, a remembered refusal. ok is false when none
 // decides and the request has to fetch.
 func (e *Engine) recheck(ctx context.Context, rq Request, st *reqState) (res flightResult, ok bool, err error) {
 	rem := rq.Remote
@@ -579,6 +579,9 @@ func (e *Engine) recheck(ctx context.Context, rq Request, st *reqState) (res fli
 	}
 	if _, hit := e.neg.lookup(ctx, rem, rq.Path, rq.Variant); hit {
 		return flightResult{negative: true}, true, nil
+	}
+	if err := e.refusedBefore(rq); err != nil {
+		return flightResult{err: err}, true, nil //nolint:nilerr // the result of the flight it waited for, or of one that ended before
 	}
 	return flightResult{}, false, nil
 }

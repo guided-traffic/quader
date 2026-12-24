@@ -156,8 +156,8 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 	return e.metadataAnswer(ctx, rq, st, held, res, end)
 }
 
-// beforeFetch is steps 8 and 9 of R-REPO-025 for a request that has no fresh document to serve, and the backoff of a lost
-// one (Q-REPO-205): done is true when they answer the request, with the document or the error.
+// beforeFetch is steps 8 and 9 of R-REPO-025 for a request that has no fresh document to serve, the backoff of a lost one
+// (Q-REPO-205) and the refusal the replica remembers (Q-REPO-744): done is true when they answer the request, with the document or the error.
 func (e *Engine) beforeFetch(ctx context.Context, rq Request, held heldCopy) (doc *Document, done bool, err error) {
 	rem := rq.Remote
 	// Step 8: the negative entry, the replica's L1 first and then Valkey.
@@ -189,6 +189,15 @@ func (e *Engine) beforeFetch(ctx context.Context, rq Request, held heldCopy) (do
 	}
 	if left, ok := e.backedOff(rq); held.lost && ok {
 		return nil, true, unrepairedError(ctx, left) // the last fill could not restore it
+	}
+	if err := e.refusedBefore(rq); err != nil {
+		// What this replica refused of the document is not fetched again (Q-REPO-744): the answer of a failed refresh, without one.
+		if held.found && e.mayServeStale(rem, held.en) {
+			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
+			return held.doc(servedStale()), true, nil
+		}
+		e.m.lookup(rem.Repo.Name.String(), Metadata, resultRefused)
+		return nil, true, withStatus(e.refetchOr(ctx, rq, held, err), refusedStatus())
 	}
 	return nil, false, nil
 }
@@ -271,9 +280,12 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 	case res.err != nil:
 		if held.found && e.mayServeStale(rem, held.en) {
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
+			if _, remembered := heldRefusalOf(res.err); remembered {
+				return held.doc(servedStale()), nil
+			}
 			return held.doc(staleAfterFailure(res.status)), nil
 		}
-		return nil, withStatus(e.refetchOr(ctx, rq, held, res.err), CacheStatus{Forwarded: "uri-miss", FwdStatus: res.status})
+		return nil, withStatus(e.refetchOr(ctx, rq, held, res.err), failedStatus(res.err, res.status))
 	case res.negative && held.found:
 		// The upstream deleted a document the cache holds: the stored copy is served, with the mark the 404 set (R-REPO-029,
 		// Q-REPO-494).
@@ -625,10 +637,7 @@ func (f *fetcher) fillDocument(ctx context.Context, resp *http.Response, sp *ite
 	}
 	prepared, err := rq.Adapter.PrepareFill(ctx, rq.Path, rq.Variant, ra, size)
 	if err != nil {
-		// The format refused the upstream's success: a client's fetch records it as its failure, as a failed exchange does (R-CUR-034).
-		err = asUpstreamError(err)
-		f.clientFailure(ctx, err)
-		return flightResult{err: err, status: resp.StatusCode}
+		return f.refuse(ctx, asUpstreamError(err), sp.SHA256, resp.StatusCode) // the format refused the upstream's success (R-CUR-034)
 	}
 	var out fillOutcome
 	_, err = e.o.Blobs.Commit(ctx, sp, f.fillLink(resp, sp, prepared, fetchedUs, &out))
@@ -689,9 +698,9 @@ func (f *fetcher) bodyFailure(ctx context.Context, err error, idle *atomic.Bool)
 	case f.cutOff():
 		return flightResult{err: f.cutAnswer()} // the switch ended the transfer (Q-REPO-606)
 	case errors.Is(err, errTooLargeBody):
-		return flightResult{err: f.tooLarge(-1)}
+		return f.refuse(ctx, f.tooLarge(-1), [32]byte{}, 0)
 	case errors.Is(err, blob.ErrBeyondSpool):
-		return flightResult{err: beyondSpool(err)}
+		return f.refuse(ctx, beyondSpool(err), [32]byte{}, 0)
 	case f.rq.background() && errors.Is(err, blob.ErrSpoolFull):
 		// The spool refused admission (R-STOR-004): the pass repeats the item after 5 s (R-REPO-052).
 		return flightResult{own: &BackgroundWait{Reason: WaitSpoolBusy, After: spoolBusyWait}}
@@ -705,7 +714,10 @@ func (f *fetcher) bodyFailure(ctx context.Context, err error, idle *atomic.Bool)
 			f.e.m.integrity.WithLabelValues(rem.Repo.Name.String(), "mismatch").Inc()
 			f.e.o.Audit.Record(ctx, f.e.event(f.rq, audit.EventProxyIntegrityMismatch, map[string]any{"path": f.rq.Path}))
 		}
-		return flightResult{err: err} // the spool's own refusal (R-STOR-004), or a format's reader
+		if ee.Kind == errs.UpstreamFailed {
+			return f.refuse(ctx, err, f.read.sum(), 0) // a format's reader
+		}
+		return flightResult{err: err} // the spool's own refusal (R-STOR-004)
 	}
 	return f.transportFailure(ctx, err, false)
 }

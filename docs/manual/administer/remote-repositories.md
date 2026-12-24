@@ -41,13 +41,14 @@ The group **Upstream** of the creation form, and the open section of the setting
 
 A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). Cache
 periods start at the format's values. A registry whose provider attaches terms shows a red **!** that names and links them.
-Saving such an address (or one on `repo.anaconda.com`) asks you to confirm them; the audit log records it. Packagist asks for a
+Saving such an address (or one on `repo.anaconda.com`) asks you to confirm them, audited. Packagist asks for a
 contact: add the custom header `User-Agent` *(example: `acme-build ops@acme.example`)*.
 
 **The password is write-only.** It is sealed when saved, never shown again: leave the field empty to keep it, type a new one, or
 tick **Remove the stored password**. A new URL or receiving host needs it typed again; for a new URL the field's hint says so.
 A change of the URL, the hosts or the credential discards the cached metadata and remembered misses; stored files stay.
-**Invalidate cache** (section **Cache**, `manage`) does this by hand, narrowed in **Advanced** to a path prefix, metadata or misses.
+**Invalidate cache** (section **Cache**, `manage`) does this by hand, narrowed in **Advanced** to a path prefix, metadata or misses
+([refused files](../operate/troubleshooting.md#a-remotes-file-is-refused) too).
 
 **A password from a mounted file.** Through the API, a holder of `repositories:write-config` may name a file the operator mounted,
 `{"secretRef": {"file": "partner.example/token"}}` *(example)*, instead of a value. It goes only to `partner.example` and the hosts

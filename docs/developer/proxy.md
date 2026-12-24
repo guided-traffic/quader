@@ -442,7 +442,9 @@ flowchart TD
   C --> N["negative entry (L1, then Valkey): a stored document as stored (upstream-gone), else 404"]
   N --> P{"may fill?"}
   P -- no --> S["stale, else 403 populate_not_permitted"]
-  P -- yes --> F["collapse: in-process flight, FlightLock, re-check"]
+  P -- yes --> M{"refused here less than 5 minutes ago?"}
+  M -- yes --> A["stale, else the same 502"]
+  M -- no --> F["collapse: in-process flight, FlightLock, re-check"]
   F --> X["fetch: slots, circuit, request, classify, verify"]
   X --> T["fill transaction: entry, OnFill, URL map, populate event"]
   T --> L["release(stored | failed)"]
@@ -472,6 +474,7 @@ flowchart TD
 | [state.go](../../internal/proxy/state.go) | the per-repository state cache (circuit, gone documents), the probe slot, `markGone`; a note of the offline switch (`offline.IsSwitchChange`) is not its |
 | [offline/offline.go](../../internal/proxy/offline/offline.go) | the global offline switch of R-REPO-031: `Switch` (`On` = the key or the row, an atomic copy per replica reloaded on its note of `upstream_state`, on a flush and every minute), `Set` (`If-Match`, the note, `proxy.global_offline_changed`, the journal entry when it switches on), the replay of that entry; `Cut`, the epoch that ends when the switch takes hold on the replica (Q-REPO-606), or a `Hold` does (read-only maintenance without cache filling, Q-OPS-495); `globalOffline` and `offlineCut` of [wire_keys.go](../../internal/app/wire_keys.go) hand `On` to the engine, the mirror engine and the upstream test, and `Cut` to the engine (`Options.OfflineCut`: `fetcher.epoch` runs every upstream exchange under it, `cutOff` refuses the fill's commit after it) |
 | [negative.go](../../internal/proxy/negative.go) | the negative L1 and its readers' validation (R-REPO-028) |
+| [refused.go](../../internal/proxy/refused.go) | what the replica remembers of its refusals (R-REPO-040, Q-REPO-744): `refusedBefore` (the question), `refusalCounts` (what ends a note), `fetcher.refuse` (the one end of a fetch whose bytes were refused: the client's failed download and the note), `noteRefusal` (which class holds at once, which at the same bytes again), `fetcher.accept` (hashes the body under a format's own reader, so that its refusal at the end names the bytes) |
 | [staged.go](../../internal/proxy/staged.go) | the staged fill (R-STOR-118): `Stager` (the replica's `*uploads.Service`), `stages` (above one part, and no fill hook that reads the body: `StagedFill`), `ingest`, `commitStaged` (the item commit on the staged blob, the session's end in its transaction) |
 | [resume.go](../../internal/proxy/resume.go) | the continuation of a cut fill (R-STOR-118): `resume` finds and claims the stage before the request, `ranged` asks for the rest, `sameFile` compares the answer, `dropStage` drops with a reason, `stageFacts` says what a later fill checks, `sourceKey` the address and the account, `settleStaging` the drain |
 | [staged_bound.go](../../internal/proxy/staged_bound.go) | the bound on staged fills (R-STOR-118, Q-STOR-716): `stagedBound` (the replica's reserved bytes in total and per caller, `proxy.staged_fills`), `inStagedRoom` (reserve before the first byte, give back on every end), `stagedRefused` (503, `spool_busy` for a background request, 502 above the share; the counter and the log line) |
@@ -584,6 +587,10 @@ stored entry like a waiter, with every header of a stored answer. A streamed ans
 | the gate of the body's digest | `Request.BodyGate` in `tailAtVerification` (Q-REPO-726) | the gate's error, the stream cut; the body is still stored |
 | the commit, unless the address fixes the digest (`DigestAddressed` above: the tail then leaves in `tailAtVerification`) | `items.Commit`, then `finishTail` | the flight's error, the stream cut |
 
+A new place that refuses what the upstream sent ends with `fetcher.refuse`; before a byte of the body was read, with `clientFailure`
+alone (`admitBody`). The class `Describe` gives the refusal decides whether it is remembered at once: give `content_refused` or `bound` only
+to what the bytes alone decide.
+
 `stream.finish` is idempotent, so the tail goes out once. With the object store down a body that was held back (a hook, or a body within
 the tail) is replayed from the spool once verified and passed by `BodyGate` (`fetcher.replay`). A failure after the status line is
 `panic(http.ErrAbortHandler)` in the handler goroutine, which the format dispatcher lets through: the client has the announced length and
@@ -597,6 +604,7 @@ flight's: `detach` ends its share before the handler returns. Per format, what i
 |---|---|---|
 | circuit and gone documents of a repository | cache `proxy_upstream_state`, area `upstream_state` | a change reloads the repository in the background; the writer takes the state from `RETURNING` |
 | negative L1 | cache `proxy_negative_l1` (`proxy.negative_l1_entries`) | nothing: readers validate window and invalidations |
+| remembered refusals | cache `proxy_refusals` (4,096 notes, 5 minutes) | nothing: readers validate the period, `config_version`, the announced digests and invalidations |
 | bytes of metadata by digest | cache `proxy_metadata_bytes` (`proxy.metadata_cache_bytes`) | nothing: content-addressed |
 | answers of pass-through queries | cache `proxy_query_results` (`proxy.query_cache_bytes`, 8 MiB; entries live at most the period of the call and one hour), area `repo_config` | the key carries `config_version`, so a change of the repository drops its entries of older versions only (`repository.ChangeEviction`), a deletion or a payload without a version all of them, and the poll's second application of a change keeps what was fetched after the first; a fetched answer is stored with `Cache.Set`, without the fill rule's epoch check ([Q-NUGET-94](../spec/formats/nuget.md#q-nuget-94--a-forwarded-answer-fetched-under-the-remotes-current-configuration-outlives-both-applications-of-a-change)) |
 | flights, query calls, probe slots, fetch slots, the running background fetches, the yield windows of `mirror_yield` and the circuits of the queries | plain fields of the engine | end with the process |

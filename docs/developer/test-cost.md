@@ -5072,3 +5072,17 @@ measurements, run once; nothing of them is kept. With 25 formats nothing grows.
 | Unit, `internal/formats/conda/repodata` | one row each in `TestR_CONDA_013_AClassicIndexNamesNoOtherChannel` and `TestR_CONDA_012_TheUpstreamBasesAreRewritten` (formats/conda.md Q-CONDA-87) | under 0.01 s [V] | two documents of about 300 bytes | none measurable |
 
 The install through a remote of prefix.dev was a measurement, run once. With 25 formats nothing grows.
+
+## 190. What the memory of a refused file adds (SRF-REFETCH-1, 2026-12-24)
+
+A replica does not fetch a file it has just refused at every request (repositories-and-proxy.md Q-REPO-744), and a client's refused fetch
+is a failed download (Q-REPO-745). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest` (18 kinds of refusal, 7 requests each) | 0.16 s | bodies of 80 KiB from a loopback stub | none measurable |
+| Unit, `internal/proxy` | `TestR_REPO_040_WhatEndsARememberedRefusal`, `TestR_REPO_041_ARefusalThatMayPassIsAskedAgainOnce`, `TestR_REPO_040_TheRememberedAnswerSaysWhatItIs`, `TestR_REPO_025_ARememberedRefusalAndTheStoredCopy` | 0.12 s in all | the same | none measurable |
+| Integration `proxy` | two requests more in the first case of `TestFillHook` | milliseconds | none new: 400 KB more once | none measurable |
+
+The runs with the pub client were a measurement, run once. With 25 formats nothing grows: the engine remembers for every format and is
+tested once.

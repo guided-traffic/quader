@@ -420,8 +420,8 @@ outside the archive and passes over only the PAX global header of `git archive`,
 compression ratio, time) apply to the stream, every entry must lie in one top directory, the form GitHub serves, and the stored archive
 holds each entry one level higher with its permission bits and no other header field of the upstream's. An HTTPS archive is stored as
 served and read by the same bounded readers, a `zip` by the zip reader, before it is committed. The engine answers the client only once
-the archive is stored and inspected. A refusal is `502 upstream_failed` naming the rule; nothing is stored and the next request fetches
-again. Only a `checksum=sha256:` binds a fetch (H-2965); a remote with `checksumPolicy: require` refuses every other module archive
+the archive is stored and inspected. A refusal is `502 upstream_failed` naming the rule; nothing is stored, and a replica does not fetch
+the same refused bytes at every request ([remote-repositories.md](remote-repositories.md#what-is-stored-and-what-it-must-pass-first)). Only a `checksum=sha256:` binds a fetch (H-2965); a remote with `checksumPolicy: require` refuses every other module archive
 (Q-TF-63).
 
 **What a reader gets.** The download answer, the version list and the archive are each a `read` on the module's path, decided as every

@@ -145,7 +145,11 @@ func lostContent(ctx context.Context, damage, why string, cause error) *errs.Err
 // R-CUR-034) and the failure's own sentence where it is one a client of a miss reads too; never the upstream's address.
 func refetchFailed(ctx context.Context, damage string, cause error) *errs.Error {
 	why := "fetching it again from the upstream failed"
-	switch Describe(ctx, cause).Side {
+	side := Describe(ctx, cause).Side
+	if h, held := heldRefusalOf(cause); held {
+		side = h.side // the refused fetch's: its cause and its answer are gone
+	}
+	switch side {
 	case remotecuration.SideUpstream:
 		why += " on the upstream's side"
 	case remotecuration.SideConnection:
@@ -245,6 +249,9 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 	if left, ok := e.backedOff(rq); ok {
 		return unrepairedError(ctx, left) // the last fill could not restore it (Q-REPO-205)
 	}
+	if err := e.refusedBefore(rq); err != nil {
+		return withStatus(refetchFailed(ctx, damage, err), refusedStatus()) // this replica refused the upstream's copy (Q-REPO-744)
+	}
 	if err := e.documentFirst(ctx, rq); err != nil {
 		if errs.KindOf(err) == errs.NotFound {
 			return lostContent(ctx, damage, "the upstream's document of the package no longer names it", nil)
@@ -274,7 +281,7 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 		if errors.Is(res.err, errUnrepaired) {
 			return withStatus(ownUnrepaired(ctx, res.err), fwd)
 		}
-		return withStatus(refetchFailed(ctx, damage, res.err), fwd)
+		return withStatus(refetchFailed(ctx, damage, res.err), failedStatus(res.err, res.status))
 	case res.negative:
 		return withStatus(lostContent(ctx, damage, "the upstream does not have it", nil), fwd)
 	case !res.stored:

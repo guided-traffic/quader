@@ -3464,6 +3464,10 @@ execute these steps in order:
    expired entry as stale without contacting the upstream, otherwise 403 `populate_not_permitted`
    (R-AUTHZ-008; through a virtual repository the member counts as a miss). No negative entry is
    written.
+   - **A remembered refusal** ([Q-REPO-744](#q-repo-744--a-replica-remembers-for-five-minutes-that-it-refused-a-file)): what this
+     replica refused of the path less than 5 minutes ago is answered with that refusal and no upstream request (R-REPO-040), before
+     the package's document is read. An existing expired document is served as stale within `cache.maxStaleSeconds` instead. A
+     background request always asks the upstream.
 9a. The upstream budget ([usage-and-limits.md](usage-and-limits.md) R-LIM-022, owner's decision of 2026-11-19): c's budget key must
    have room in its upstream requests and uncached bytes per hour, and R's ceiling for c's class (all anonymous or all signed-in
    callers, R-LIM-015) room in both; the upstream request is counted here before the decision. Without room → serve an existing
@@ -3493,8 +3497,8 @@ execute these steps in order:
   view never refreshes. The package document request itself follows the steps: while its negative
   entry stands (step 8) its stored copy answers without an upstream request, and afterwards the
   upstream is asked again and its 404 or 410 answers with the stored copy too.
-- `HEAD` is answered from the cache when an entry exists; otherwise the upstream is asked with `HEAD`
-  under steps 1 to 10, and nothing is stored.
+- `HEAD` is answered from the cache when an entry exists, and from a remembered refusal (step 9) with its status; otherwise the
+  upstream is asked with `HEAD` under steps 1 to 10, and nothing is stored.
 - `Range` requests are served from a stored artifact ([storage.md](storage.md)). For an uncached
   artifact the whole artifact is fetched first (one flight), then the range is served.
 - Client query parameters are not forwarded unless the format plug-in maps them (search queries).
@@ -3674,7 +3678,8 @@ PostgreSQL advisory lock. The protocol:
    no bypass. A key no hold owns would keep every request for the flight waiting until it expires.
    If it acquires the flight, it repeats the checks of R-REPO-025 steps 4 to 8, because another
    replica may have just stored the entry, recorded an upstream 404 as a negative entry or opened
-   the circuit. If one of them decides, the leader answers from it and releases the flight.
+   the circuit, and asks what its own replica remembers of a refusal (R-REPO-040), since a flight that ended meanwhile may have been
+   refused. If one of them decides, the leader answers from it and releases the flight.
    Otherwise it takes its fetch slots (R-REPO-040) and fetches. While the fetch, verification and
    commit run, `FlightLock` extends the hold every third of `cluster.flight_lock_ttl` with a
    compare-and-set on its token ([SET … IFEQ](https://valkey.io/commands/set/)).
@@ -3684,7 +3689,8 @@ PostgreSQL advisory lock. The protocol:
    stays mandatory, because Pub/Sub delivers at most once
    ([Pub/Sub](https://valkey.io/topics/pubsub/)). After `Wait` returns, the leader repeats the
    checks of R-REPO-025 steps 4 to 8: a valid entry is served, a valid negative entry answers 404,
-   an open circuit answers as step 7 says. Only when none of them decides does it call `Acquire`
+   an open circuit answers as step 7 says, a refusal this replica remembers answers as R-REPO-040 says. Another replica's refusal is
+   not seen: the waiter fetches once itself. Only when none of them decides does it call `Acquire`
    again (the holder failed, or its lock expired). Without the negative-entry check, every waiting
    replica would ask the upstream once more, one after another, for a path the holder just found
    missing. With `notFoundTtlSeconds: 0` nothing records the miss, and that is what happens.
@@ -3904,7 +3910,8 @@ Priority: **MVP** · Covers: RMT-020
 - An upstream 404 or 410 for (R, path, variant) MUST be remembered for `notFoundTtlSeconds`; during
   that period requests answer 404 without contacting the upstream. Either 404 is the one of a missing or hidden resource
   ([authorization.md](authorization.md) R-AUTHZ-016). `0` disables negative caching. No
-  other status is cached negatively (R-REPO-029). Only requests that passed the cache-fill check
+  other status is cached negatively (R-REPO-029), and what Quader itself refused of an upstream's answer is no negative entry: each
+  replica remembers it for 5 minutes on its own (R-REPO-040). Only requests that passed the cache-fill check
   reach the upstream, so only they create entries.
 - **Where entries live** ([architecture.md](architecture.md) Q-ARCH-16). A negative entry is shared
   ephemeral state, not a record (INV-3).
@@ -4827,7 +4834,7 @@ Priority: **MVP** · Covers: quader-only
 
 - An artifact or a metadata document larger than its effective limit MUST be refused: at once when
   `Content-Length` announces it, otherwise by aborting when the limit is crossed. Nothing is stored; the client gets 502
-  `upstream_item_too_large`; nothing is negatively cached, so raising the limit takes effect at once.
+  `upstream_item_too_large`. A raised limit takes effect at once, also for a body the replica remembers as refused (below).
   The effective limit ([Q-REPO-742](#q-repo-742--the-smallest-document-limit-applies-and-an-artifacts-stays-the-repositorys)):
 
   | Item | Limit |
@@ -4837,6 +4844,23 @@ Priority: **MVP** · Covers: quader-only
 
   The refusal names the limit that applied, its value and who raises it. For `maxArtifactBytes` a format
   may declare a default (`DefaultMaxArtifactBytes`), which a document that omits the member stores as its value; an explicit `null` keeps the system value (Q-HF-11).
+- **A refused file is not fetched at every request**
+  ([Q-REPO-744](#q-repo-744--a-replica-remembers-for-five-minutes-that-it-refused-a-file)). For 5 minutes after a refusal its replica
+  answers a client's requests for the path (repository, path, variant) with the same status, code and sentence, and asks nothing of the
+  upstream:
+
+  | Refusal | Remembered |
+  |---|---|
+  | `502` of the class `content_refused` or `bound` (R-CUR-034) after bytes of the body were read: a rule or a bound of Quader's own | at the first |
+  | `502` of the class `integrity`, `upstream_invalid` or `upstream_unexpected` whose body was read whole | when the same bytes (their SHA-256) are refused a second time |
+  | every other: no `502`; a failure that may pass; a secret, a quota or a gate; a cut or cancelled fetch | never |
+  | before a byte of the body was read: an announced length, the format's check of the head, a media type | never: it costs one request |
+
+  - It ends early with a change of the repository's settings, with other digests announced for the file, with an invalidation of scope
+    `negative` or `all` (R-REPO-045), with a fetch that stores the path, and with the process.
+  - A background request (a download a person starts, **Retry**, a bulk, a download ahead, a mirror's pass) always asks the upstream.
+  - The answer adds one sentence: "This is the answer of a fetch 40 s ago; Quader asks the upstream again in 4 min 20 s." It carries
+    no `Retry-After`, and it is no failed download, no security event and no charge: nothing was fetched.
 - **Fetch slots.** Two limits apply to every upstream fetch, shadowing-check probes included
   (R-REPO-048):
   - `proxy.max_concurrent_fetches` protects the replica itself and counts per replica. A fetch counts from the moment
@@ -4923,6 +4947,10 @@ Acceptance criteria:
 - With `proxy.max_concurrent_fetches: 16` (a share of 4), a second query of the repository waits while one is held, does not count as
   a waiting download, and three downloads take the rest of the share at once
   (`TestR_REPO_040_QueriesHoldAtMostAQuarterOfTheRepositorysShare`).
+- Seven requests one after another for a file Quader refuses reach the upstream once where the class is `content_refused` or `bound`, twice
+  where it is `integrity`, `upstream_invalid` or `upstream_unexpected`, and record as many failed downloads
+  (`TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest`); a changed setting, another announced digest, an invalidation of the
+  misses and 5 minutes each end it (`TestR_REPO_040_WhatEndsARememberedRefusal`).
 
 ### R-REPO-041 · Integrity verification against upstream digests
 Priority: **MVP** · Covers: RMT-022
@@ -4959,8 +4987,9 @@ Priority: **MVP** · Covers: RMT-022
   validators ([formats/nuget.md](formats/nuget.md) Q-NUGET-86), except the `ETag` of a SHA-256 the upstream announced and the policy
   binds: only a body of that digest completes, and a Bastion keeps the answer by it
   ([bastion.md](bastion.md#q-bas-588--the-first-answer-of-a-miss-carries-the-content-address-its-verification-binds) Q-BAS-588). Nothing is stored;
-  collapsed followers get 502 `upstream_integrity_mismatch`; a security event is logged; nothing is
-  negatively cached. A format's fill check that refuses an artifact as `upstream_integrity_mismatch` (its
+  collapsed followers get 502 `upstream_integrity_mismatch`; a security event is logged; the refusal is
+  remembered once the same bytes were refused twice (R-REPO-040), so a transfer damaged once heals at the next request. A format's
+  fill check that refuses an artifact as `upstream_integrity_mismatch` (its
   bytes are not those its own record names: a Go version against its checksum database, a Hugging Face file
   against its commit's listing) gets the same event and counter.
 - **Immutable stays immutable.** When refreshed metadata announces, for an artifact already cached, a
@@ -5320,7 +5349,8 @@ The operation surface is [R-OPS-021](operations-and-observability.md): `POST
 because RMT-026 is. This requirement specifies its semantics and mechanism.
 
 - Invalidation MUST make the covered metadata entries (scope `metadata`), the covered negative entries
-  (`negative`) or both (`all`) count as expired, in constant time regardless of cache size. Artifacts
+  (`negative`) or both (`all`) count as expired, in constant time regardless of cache size. The scopes `negative` and `all` also end
+  what the replicas remember of refusals (R-REPO-040), by the rule of a negative entry. Artifacts
   are never invalidated, and nothing is deleted.
 - **Deleting the cache** of a disabled remote is an operation of its own: `DELETE
   /api/v1/projects/{projectKey}/repositories/{repoKey}/cache`, permission `delete` (the action that evicts a remote's cached content,
@@ -6594,8 +6624,9 @@ Priority: **MVP** · Covers: quader-only
 | Artifact passed through, stored nowhere (R-REPO-044, [Q-REPO-597](#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole)) | `quader; fwd=uri-miss; fwd-status=200; detail=pass-through` |
 | Expired, revalidated | `quader; fwd=stale; fwd-status=304` (or `fwd-status=200; stored`) |
 | Stale served after a failed or slow refresh | `quader; fwd=stale; fwd-status=<status, if any>; detail=served-stale` |
-| Stale served without asking (offline, circuit open, no cache-fill right) | `quader; hit; detail=served-stale` |
+| Stale served without asking (offline, circuit open, no cache-fill right, a remembered refusal) | `quader; hit; detail=served-stale` |
 | Negative entry (a `404`: the log only) | `quader; hit; detail=negative` |
+| A refusal the replica remembers (R-REPO-040) | `quader; hit; detail=refused` |
 | Stored document the upstream deleted, revalidated now | `quader; fwd=stale; fwd-status=404; detail=upstream-gone` |
 | Stored document the upstream deleted, while its negative entry stands | `quader; hit; detail=upstream-gone` |
 | Collapsed onto another request's fetch | additional parameter `collapsed` |
@@ -15670,6 +15701,87 @@ stored password: it then went to the new hosts.
 **Choice:** (a). `setUpstreamRepositoryAccount` moves nothing and takes the marker. The refusals of the account answer
 `secret_value_required` at the top, as R-REPO-069 and Q-REPO-487 say; until now it was `validation_failed` with the reason `value_needed`.
 **Applied in the spec:** R-REPO-069.
+
+### Q-REPO-744 · A replica remembers for five minutes that it refused a file
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-REFETCH-1) — selected from the options below; it stands until the
+owner objects. Built: [refused.go](../../internal/proxy/refused.go), asked by `Artifact`, `beforeFetch`, `refillArtifact` and `recheck`.
+Tests: `TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest`, `TestR_REPO_040_WhatEndsARememberedRefusal`,
+`TestR_REPO_041_ARefusalThatMayPassIsAskedAgainOnce`, `TestR_REPO_040_TheRememberedAnswerSaysWhatItIs`,
+`TestR_REPO_025_ARememberedRefusalAndTheStoredCopy` (unit, 0.3 s in all), `TestFillHook` (integration `proxy`).
+
+Context: a `502` invites a client to ask again: the pub client makes at most 7 attempts after a `5xx`
+([formats/pub.md](formats/pub.md)). Quader fetched a file it had just refused whole at each attempt, for every format: a hook's refusal, a
+digest that does not match, a body above its limit, a document the format refuses. The upstream's rate limit and the remote's account
+paid for a failure that was certain, and a streamed client only ever saw a cut connection.
+[Q-REPO-205](#q-repo-205--a-lost-item-that-cannot-be-filled-is-a-503-everywhere-and-a-fill-that-cannot-restore-it-is-not-repeated-for-5-minutes) 
+had answered the same question for a lost item whose fill does not restore it.
+
+Whether it is remembered, and where:
+
+| Option | For | Against |
+|---|---|---|
+| (a) Not at all; a documented gap | Nothing is refused from memory | Every attempt is a whole transfer whose end is certain |
+| (b) Each replica in its memory, 5 minutes (chosen) | One or two transfers for 7 requests; the mechanism of Q-REPO-205; a restart forgets, so a release that relaxes a rule starts without any; no setting, no stored format | Each replica learns for itself; a file the upstream repaired is seen by a client up to 5 minutes later |
+| (c) The refused answer's `ETag`, asked with `If-None-Match` | Never stale | Every attempt still costs a request, a slot and the caller's budget; needs (b)'s memory anyway |
+| (d) Shared between the replicas in Valkey | One or two transfers per installation | A writer on Valkey could make Quader answer a refusal, where an entry can only make it answer `404` (R-REPO-028); the build's version would have to be part of the key |
+
+Which refusals:
+
+| Option | For | Against |
+|---|---|---|
+| (a) Quader's own rule or bound at the first; what is the upstream's kind once the same bytes were refused twice (chosen) | Reads the class R-CUR-034 gives, no list of formats; a transfer damaged once heals at the next request | Two transfers for a format whose reader's refusal is classed as the upstream's |
+| (b) Every refusal at the first | Simplest | A damaged transfer keeps a real package refused for 5 minutes |
+| (c) Every refusal of Quader's side at the first | One test | A secret that did not answer or a full quota says nothing about the bytes, and no settings version tells that it is over |
+| (d) Quader's own rule or bound only | No second rule | A digest that does not match keeps a transfer per attempt |
+
+How long:
+
+| Option | For | Against |
+|---|---|---|
+| (a) 5 minutes from the refusal (chosen) | The period of Q-REPO-205; a repaired upstream needs nobody's act | After it the file is fetched once more |
+| (b) 5 minutes from when the request was sent | One time | A transfer of more than 5 minutes is not held: the files that cost most |
+| (c) `notFoundTtlSeconds` | A setting that exists | Up to a day, for something that is no missing file |
+| (d) Longer with each refusal | Fewer transfers of a large file | A second rule for what the caller's budget of bytes already bounds |
+
+**Choice:** (b), (a) and (a). No real, installable package is refused that was not refused before: the stored copy is served before the
+memory is asked, and the settings, the announced digests, an administrator's act and a release end a refusal at once. A refusal before
+the body is left out, since the memory is there to spare transfers.
+
+Runs, the engine against a loopback stub, seven requests one after another:
+
+| Refusal | Transfers before | Now |
+|---|---|---|
+| Quader's own rule, or a body that crosses its limit | 7 | 1 |
+| A digest that does not match, another package, a document the format cannot read | 7 | 2 |
+| A `422`, a secret that did not answer, a quota, an announced length above the limit | 7 | 7 |
+
+Two installs with the pub client through a pub remote, 14 requests, gave the same: one transfer of an archive Quader refuses, two of an
+archive that does not match its listing's SHA-256.
+
+What remains: [H-5013](../security/remote-repositories.md#h-5013--a-refused-file-is-fetched-again-after-five-minutes-by-each-replica-for-itself).
+**Applied in the spec:** R-REPO-025, R-REPO-026, R-REPO-028, R-REPO-040, R-REPO-041, R-REPO-045, R-REPO-047.
+
+### Q-REPO-745 · A client's fetch that Quader refuses is a failed download
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-REFETCH-1) — selected from the options below; it stands until the
+owner objects. It revises [Q-CUR-84](remote-curation.md#q-cur-84--a-clients-failed-fetch-is-recorded-on-the-fetchs-own-failure-once-per-flight).
+Built: `fetcher.refuse` of [refused.go](../../internal/proxy/refused.go), `admitBody` of [fetch.go](../../internal/proxy/fetch.go).
+Tests: `TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest`, whose rows count the failed downloads.
+
+Context: the tab **Downloads** listed a client's fetch whose exchange failed, whose digest did not match or whose document the format
+refused. It listed none that the fill hook, a format's reader, the format's check of the head or a size limit refused, which are the
+failures only Quader can explain (R-UI-299).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fetch records every refusal of an upstream's answer, once; a remembered answer records nothing (chosen) | The tab says why a pull failed, and whose refusal it was | A refused file that is asked all day is a row whose count grows, as any failure |
+| (b) The remembered answers count too | The count is the clients' | A row grows without a fetch, and it counts attempts, not downloads |
+| (c) As before | Nothing to build | "Why did my pull fail" stays open for exactly these |
+
+**Choice:** (a), under the throttle of [Q-CUR-19](remote-curation.md#q-cur-19--a-clients-failed-fetch-is-a-row-of-the-queue-aggregated-and-bounded).
+An answer that only says that the file lies at another path of the upstream (the generic format's redirect) is no failure: the format asks
+there. **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-011, [api-and-ui.md](api-and-ui.md) R-UI-299.
 
 ## What this does not cover
 

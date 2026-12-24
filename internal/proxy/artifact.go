@@ -124,6 +124,11 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 	}); err != nil {
 		return err
 	}
+	// What this replica refused of the path is answered from memory, before the package's document or a HEAD costs a request (Q-REPO-744).
+	if err := e.refusedBefore(rq); err != nil {
+		e.m.lookup(rem.Repo.Name.String(), Artifact, resultRefused)
+		return withStatus(err, refusedStatus())
+	}
 	e.m.lookup(rem.Repo.Name.String(), Artifact, resultMiss)
 	// An artifact named by its package's document is asked at the address the document gives, never at a derived one (Q-REPO-552).
 	if err := e.documentFirst(ctx, rq); err != nil {
@@ -200,7 +205,7 @@ func (e *Engine) artifactAnswer(ctx context.Context, rq Request, st *reqState, w
 		// Step 9a refused this request's own fetch: nothing is fetched, no negative entry, the circuit untouched (R-LIM-022).
 		return withStatus(st.budget, CacheStatus{})
 	case res.err != nil:
-		return withStatus(res.err, CacheStatus{Forwarded: "uri-miss", FwdStatus: res.status})
+		return withStatus(res.err, failedStatus(res.err, res.status))
 	case res.negative:
 		return withStatus(errs.UpstreamMissing(),
 			CacheStatus{Hit: true, Negative: true, Detail: detailNegative, Collapsed: st.collapsed})
@@ -650,7 +655,8 @@ func (f *fetcher) finishTail(tee *stream, early earlyTail) bool {
 // fillRefused ends a fetch whose fill hook refused the artifact: nothing is stored, no
 // negative entry is written, the circuit does not count it (the upstream answered; it
 // answered with something else than was asked) and every request of the flight gets the
-// refusal, 502 unless the hook named another answer (WP3.0a). A refusal because the bytes are not
+// refusal, 502 unless the hook named another answer (WP3.0a). It is a client's failed download, and the
+// replica remembers it ([fetcher.refuse]). A refusal because the bytes are not
 // those the format knows of the artifact (upstream_integrity_mismatch: a Go version's files against
 // its checksum database, a Hugging Face file against its commit's listing) writes the security event
 // and counts the mismatch, as an announced digest's mismatch does (R-REPO-041).
@@ -663,7 +669,7 @@ func (f *fetcher) fillRefused(ctx context.Context, err error, status int, sp *it
 	if ee, ok := errs.As(err); ok && ee.Code == errs.CodeUpstreamIntegrityMismatch {
 		e.IntegrityMismatch(ctx, rq, sp.SHA256[:])
 	}
-	return flightResult{err: asUpstreamError(err), status: status}
+	return f.refuse(ctx, asUpstreamError(err), sp.SHA256, status)
 }
 
 // IntegrityMismatch writes the security event of an artifact whose bytes are not those its format knows of it, with the path and
@@ -744,18 +750,16 @@ func (f *fetcher) deliveredUnstored(d blob.Digests) {
 }
 
 // integrityMismatch ends a fetch whose body does not match the announced digest:
-// nothing is stored, nothing is negatively cached, the security event is written and
-// the client that streamed has its connection aborted (R-REPO-041).
+// nothing is stored, the security event is written, the client that streamed has its
+// connection aborted, and the same bytes refused twice are remembered (R-REPO-041).
 func (f *fetcher) integrityMismatch(ctx context.Context, sp *items.Spooled) flightResult {
 	e, rq := f.e, f.rq
 	e.m.integrity.WithLabelValues(rq.Remote.Repo.Name.String(), "mismatch").Inc()
 	e.o.Audit.Record(ctx, e.event(rq, audit.EventProxyIntegrityMismatch, map[string]any{
 		"path": rq.Path, "announced": announcedJSON(rq.Expected), "computedSha256": hex.EncodeToString(sp.SHA256[:]),
 	}))
-	err := errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch,
-		"The artifact does not match the digest the upstream announced; it was not stored.")
-	f.clientFailure(ctx, err)
-	return flightResult{err: err}
+	return f.refuse(ctx, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch,
+		"The artifact does not match the digest the upstream announced; it was not stored."), sp.SHA256, 0)
 }
 
 // digestChanged ends a fetch that lost to a duplicate flight: another flight

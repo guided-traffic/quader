@@ -16263,6 +16263,9 @@ gerade in den Downloads aus. Hier fehlt leider auch der Fortschrittsbalken."
   follow in a moment." A continued download's bar starts at the bytes that were there, and its speed counts only what is fetched now. The
   figures are the row's `progress` ([remote-curation.md](remote-curation.md) Q-CUR-337), read again by the tab's
   poll.
+- **A failure every attempt repeats is not tried again**, neither by the queue nor by a client: what Quader refused of an upstream is not
+  fetched again at a client's next request ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040). **Retry** asks the upstream
+  at once.
 - **The row says it in one sentence.** A failed or waiting row of the tab **Downloads** (a person's, a bulk's, a sync's, a probe's, a
   client's failed fetch) shows in its column **Status** one plain sentence in the screen's language, written from the failure's code, side
   and members ([remote-curation.md](remote-curation.md) R-CUR-034, Q-CUR-169): what went wrong, whose it was, and what the reader can do.

@@ -1270,7 +1270,10 @@ Priority: **P1** · Covers: RMT-027
   (its version empty, as a blob names no tag), the files of one version one row, and a file of no package a row of its own; at most
   `proxy.downloads.client_failures_per_repository` (1,000) such rows per repository, the oldest removed. A `404` of the upstream is not
   recorded (the negative cache holds it, R-REPO-028). The leader of a client's flight records it where the engine classifies the failure
-  and where the integrity check refuses ([Q-CUR-84](#q-cur-84--a-clients-failed-fetch-is-recorded-on-the-fetchs-own-failure-once-per-flight)).
+  ([Q-CUR-84](#q-cur-84--a-clients-failed-fetch-is-recorded-on-the-fetchs-own-failure-once-per-flight)) and where Quader refuses what the
+  upstream sent: a digest that does not match, a size limit, the format's check of the head, the body, the document or the file
+  ([Q-REPO-745](repositories-and-proxy.md#q-repo-745--a-clients-fetch-that-quader-refuses-is-a-failed-download)). A request answered from
+  a refusal the replica remembers (R-REPO-040) fetched nothing and records nothing.
 - **Retention:** rows `done` and `cancelled` are removed `proxy.downloads.done_retention` (168 h) after they finished, rows `failed` after
   `proxy.downloads.failed_retention` (720 h), a bulk with its rows when its last row is removed; the task `remote-downloads-dispatch`
   removes them in batches of 1,000.
@@ -6400,6 +6403,9 @@ collapsed waiter that receives the leader's result.
 | (b) Record in the format host for every client error | Every error | Covers the format's own refusals | Many errors are no upstream failure (403 of a rule, 404 of a package); the words are not known there |
 
 **Choice:** (a). **Rationale:** the development agent would revisit it if the tab must show a format's refusal of an upstream document.
+
+**Revised on 2026-12-24** by [Q-REPO-745](repositories-and-proxy.md#q-repo-745--a-clients-fetch-that-quader-refuses-is-a-failed-download):
+the tab must (R-UI-299), and every refusal of what the upstream sent is recorded where the fetch refuses it. One write per flight stays.
 
 **Applied in the spec:** R-CUR-011 ("A client's failed fetch").
 
