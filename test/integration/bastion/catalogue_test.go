@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -412,8 +413,8 @@ func TestR_BAS_104_TheCatalogueFollowsPublishesLevelsAndTheSwitch(t *testing.T) 
 
 // TestR_BAS_101_TheBatchReadCutsInTheDatabase: the statement of the batch read answers the documents in the order of the paths, each with
 // its SHA-256 and size, and the compressed bytes only of the leading ones within the bound, the first document always; the store ends
-// its answer before the first document past the bound and tells it from a path the catalogue does not hold. The store alone, no replica;
-// five documents of some hundred bytes.
+// its answer before the first document past the bound and tells it from a path the catalogue does not hold; and the store keeps a document
+// at the longest path. The store alone, no replica; six documents of some hundred bytes, one at a path of 4 KiB.
 func TestR_BAS_101_TheBatchReadCutsInTheDatabase(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "bastbatch"})
 	db, err := postgres.Open(t.Context(), st.DatabaseConfig(), "bastbatch", meta.RoleWeb, testenv.Quiet())
@@ -488,5 +489,38 @@ func TestR_BAS_101_TheBatchReadCutsInTheDatabase(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+	t.Run("R-BAS-103 the longest path", func(t *testing.T) { keepsTheLongestPath(t, store, id) })
+}
+
+// keepsTheLongestPath (R-BAS-103): a document at a path of exactly iface.MaxCataloguePathBytes bytes that do not compress is kept, read by
+// both statements that name a path, and replaced under the same row.
+func keepsTheLongestPath(t *testing.T, store *catalogue.DB, id string) {
+	t.Helper()
+	const unit = "files/acme/files"
+	path := unit + "/file"
+	for i := 0; len(path) < iface.MaxCataloguePathBytes; i++ { // segments of 43 characters without a pattern
+		sum := sha256.Sum256([]byte{byte(i)})
+		path += "/" + base64.RawURLEncoding.EncodeToString(sum[:])
+	}
+	path = path[:iface.MaxCataloguePathBytes]
+	if _, err := iface.ParseCataloguePath(path); err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []string{"first", "second"} {
+		doc := catalogue.Doc{Path: path, SHA256: sha256.Sum256([]byte(body)), Size: len(body), Gzip: []byte(body)}
+		if err := store.Write(t.Context(), id, unit, []catalogue.Doc{doc}, nil, &catalogue.Unit{Fingerprint: []byte{1}}); err != nil {
+			t.Fatalf("the %s document: %v", body, err)
+		}
+		want := hex.EncodeToString(doc.SHA256[:])
+		if docs, err := store.Documents(t.Context(), id, []string{path, "packages/gone"}); err != nil || len(docs) != 1 || docs[path].SHA256 != want {
+			t.Errorf("the %s document by its path: %d documents, %v", body, len(docs), err)
+		}
+		if docs, err := store.Batch(t.Context(), id, []string{"packages/gone", path}, 1000); err != nil || len(docs) != 2 || docs[1].SHA256 != want {
+			t.Errorf("the %s document in a batch: %d answers, %v", body, len(docs), err)
+		}
+	}
+	if rows, err := store.UnitRows(t.Context(), id, unit); err != nil || len(rows) != 1 {
+		t.Errorf("%d rows of the path, %v", len(rows), err)
 	}
 }

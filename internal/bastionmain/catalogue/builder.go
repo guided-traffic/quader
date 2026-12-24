@@ -1728,7 +1728,8 @@ func (r *run) wholeRegistration(ctx context.Context, repos []repo, refs map[stri
 }
 
 // write keeps a unit's documents: the ones whose bytes changed are written, the paths it no longer has are deleted, and the unit's
-// fingerprint is set (nil fp deletes the unit). It answers the signature objects the unit names.
+// fingerprint is set (nil fp deletes the unit). It answers the signature objects the unit names. A document whose path the grammar does
+// not admit is left out (R-BAS-103): the table takes no longer path and a Bastion no other one, so one of them would stop its whole unit.
 func (r *run) write(ctx context.Context, unit string, docs []rendered, fp []byte) ([]string, error) {
 	return r.keep(ctx, unit, docs, fp, true, nil)
 }
@@ -1755,6 +1756,9 @@ func (r *run) keep(ctx context.Context, unit string, docs []rendered, fp []byte,
 	written := map[string]bool{}
 	for _, d := range docs {
 		if written[d.path] {
+			continue
+		}
+		if _, err := iface.ParseCataloguePath(d.path); err != nil {
 			continue
 		}
 		written[d.path], seen[d.path] = true, true

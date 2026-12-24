@@ -18620,10 +18620,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-503 questions on [spec/bastion.md](spec/bastion.md).
+504 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 503 questions</summary>
+<summary>Q-BAS: 504 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19130,6 +19130,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-599](spec/bastion.md#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too) | A rejected credential is refused on the registry's core routes too | Decided by the development agent on 2026-12-24 (SRF-BASTIONCORE-1) | (a) in each of the three. | — |
 | [Q-BAS-600](spec/bastion.md#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period) | One rejected credential is one failed authentication per answer period | Decided by the development agent on 2026-12-24 (SRF-BASTIONCOUNT-1) | (a) in each of the three. | — |
 | [Q-BAS-601](spec/bastion.md#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer) | A token presented as a password is keyed apart from the token as Bearer | Decided by the development agent on 2026-12-24 (SRF-BASTIONCOUNT-1) | (a) A password has a key of its own, SHA-256 of `Basic <token>`, shared by Basic and the token form; Bearer keeps the plain key | — |
+| [Q-BAS-602](spec/bastion.md#q-bas-602--a-catalogue-row-is-keyed-by-the-sha-256-of-its-path-and-a-path-stays-at-most-4-kib) | A catalogue row is keyed by the SHA-256 of its path, and a path stays at most 4 KiB | Decided by the development agent on 2026-12-24 (SRF-LONGPATH-2) | the hash as the key, and the bound as it was (option (a) of both tables). | — |
 
 </details>
 

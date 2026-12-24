@@ -1859,7 +1859,7 @@ shared one: [bastion_registration.sql](../../internal/meta/postgres/queries/bast
 
 | Table | Content |
 |---|---|
-| `bastion_catalogue` | a registration's change list: one row per document path it ever held, with the unit it is rendered from, the SHA-256 and size of its document or none (deleted), and the change's number `seq`; indexes on `(bastion_id, seq)`, `(bastion_id, unit)` and the SHA-256 |
+| `bastion_catalogue` | a registration's change list: one row per document path it ever held, with the unit it is rendered from, the SHA-256 and size of its document or none (deleted), and the change's number `seq`; keyed by `(bastion_id, path_sha256)`, the SHA-256 of the path, since [00355](../../internal/meta/postgres/migrations/00355_bastion_catalogue_key.sql) (a path has up to 4,096 bytes, an index row at most 2,704; Q-BAS-602); indexes on `(bastion_id, seq)`, `(bastion_id, unit)` and the SHA-256 |
 | `bastion_catalogue_document` | a document's bytes, gzip-compressed alone, keyed by the SHA-256 of the raw bytes, once for every row of every registration that names them |
 | `bastion_catalogue_state` | per registration the range of the numbers (`floor`, `seq`), the salt of the fingerprints, the base URL, why the builder stopped (`stopped`: `bastion_base_url_unknown`, or `anonymous_requests_refused` since [00155](../../internal/meta/postgres/migrations/00155_bastion_catalogue_refused.sql)), the public set, the times of the last runs |
 | `bastion_catalogue_unit` | per registration and unit the fingerprint it was rendered at (the content's digest, then the malware checks', R-BAS-105) and the signature objects it names |
@@ -1868,7 +1868,8 @@ All four reference `bastion (principal_id)` with `ON DELETE CASCADE`, except the
 row names them (`BastionCatalogueSweep`). All four are transient in backups ([tables_bastion.go](../../internal/meta/postgres/tables_bastion.go)):
 derived data, rendered again after a restore; the new state's `floor` is the clock in microseconds, so a Bastion's cursor answers `reset`.
 The statements are [bastion_catalogue.sql](../../internal/meta/postgres/queries/bastion_catalogue.sql); `BastionCatalogueReserve` takes
-the numbers of a transaction on the state row in that transaction, which orders the commits of one registration by their numbers.
+the numbers of a transaction on the state row in that transaction, which orders the commits of one registration by their numbers. A
+statement that names a path compares `path_sha256` with `sha256(convert_to(path, 'UTF8'))`, never `path`, which has no index.
 `BastionCataloguePackageFacts` is the fingerprint of every package in one statement over the core tables (`packages`,
 `package_versions`, `items`) and the findings, verdicts, releases, Debian contents, signatures and trust, Ansible documentation and image
 scans that hang off them, and a Hugging Face model's stored documents in `remote_cache_entries` (path, variant, blob; Q-BAS-566), without

@@ -18,7 +18,8 @@ SELECT b.place::integer AS place, b.sha256, b.size,
   FROM (SELECT p.place, c.sha256, d.size, d.gzip,
                sum(octet_length(d.gzip)) OVER (ORDER BY p.place) AS bytes_through
           FROM unnest($2::text[]) WITH ORDINALITY AS p(path, place)
-          JOIN bastion_catalogue c ON c.bastion_id = $3::text::uuid AND c.path = p.path
+          JOIN bastion_catalogue c ON c.bastion_id = $3::text::uuid
+                                  AND c.path_sha256 = sha256(convert_to(p.path, 'UTF8'))
           JOIN bastion_catalogue_document d ON d.sha256 = c.sha256) b
  ORDER BY b.place
 `
@@ -193,7 +194,8 @@ func (q *Queries) BastionCatalogueDocumentPut(ctx context.Context, arg BastionCa
 const bastionCatalogueDocuments = `-- name: BastionCatalogueDocuments :many
 SELECT c.path, c.sha256, d.size, d.gzip
   FROM bastion_catalogue c JOIN bastion_catalogue_document d ON d.sha256 = c.sha256
- WHERE c.bastion_id = $1::text::uuid AND c.path = ANY($2::text[])
+ WHERE c.bastion_id = $1::text::uuid
+   AND c.path_sha256 = ANY(ARRAY(SELECT sha256(convert_to(p.path, 'UTF8')) FROM unnest($2::text[]) AS p(path)))
 `
 
 type BastionCatalogueDocumentsParams struct {
@@ -427,7 +429,8 @@ type BastionCatalogueRegistrationsRow struct {
 
 // Queries of the public catalogue of the Bastion registrations (bastion.md R-BAS-101 to R-BAS-108; W-35's package P6, the tables of
 // 00146_bastion_catalogue). The builder (internal/bastionmain/catalogue) writes them in the worker's job bastion-catalogue, one run at a
-// time in the cluster; the catalogue routes of the Bastion interface read them. Identifiers travel as text and are cast here.
+// time in the cluster; the catalogue routes of the Bastion interface read them. Identifiers travel as text and are cast here. A row of
+// bastion_catalogue is keyed by the SHA-256 of its path (Q-BAS-602), which every statement that names a path computes from it.
 // Every registration with its name: the builder builds for those whose web interface is on, a disabled one's too, so that an enable
 // finds its catalogue current (R-BAS-133).
 func (q *Queries) BastionCatalogueRegistrations(ctx context.Context) ([]BastionCatalogueRegistrationsRow, error) {
@@ -805,10 +808,11 @@ func (q *Queries) BastionCatalogueUnits(ctx context.Context, bastionID string) (
 }
 
 const bastionCatalogueUpsert = `-- name: BastionCatalogueUpsert :exec
-INSERT INTO bastion_catalogue (bastion_id, path, unit, sha256, size, seq, changed_at)
-VALUES ($1::text::uuid, $2::text, $3::text, $4::bytea,
-        CASE WHEN $4::bytea IS NULL THEN NULL ELSE $5::integer END, $6::bigint, now())
-ON CONFLICT (bastion_id, path) DO UPDATE
+INSERT INTO bastion_catalogue (bastion_id, path_sha256, path, unit, sha256, size, seq, changed_at)
+VALUES ($1::text::uuid, sha256(convert_to($2::text, 'UTF8')), $2::text, $3::text,
+        $4::bytea, CASE WHEN $4::bytea IS NULL THEN NULL ELSE $5::integer END,
+        $6::bigint, now())
+ON CONFLICT (bastion_id, path_sha256) DO UPDATE
    SET unit = EXCLUDED.unit, sha256 = EXCLUDED.sha256, size = EXCLUDED.size, seq = EXCLUDED.seq, changed_at = EXCLUDED.changed_at
 `
 

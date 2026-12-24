@@ -54,6 +54,8 @@ type fakeAPI struct {
 	reported  map[string]int
 	// unlisted makes the generic repository unlisted: the anonymous caller lists nothing of it (R-GENERIC-018).
 	unlisted bool
+	// long is a file of the generic repository beside tool.bin, at its root's listing.
+	long string
 	// disabled marks the npm repository disabled, as the management API still lists it (R-REPO-004).
 	disabled bool
 }
@@ -171,6 +173,8 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 		switch {
 		case f.unlisted:
 			return "", false
+		case f.long != "":
+			return `{"items":[{"path":"` + f.long + `","kind":"file"},{"path":"tool.bin","kind":"file","malware":{` + check + `}}]}`, true
 		case u.Query().Get("path") == "lib" && f.second:
 			return `{"items":[{"path":"lib/old.bin","kind":"file","malware":{` + old + `}}]}`, true
 		case f.second:
@@ -619,6 +623,30 @@ func TestR_BAS_104_ASignedGenericFileGetsItsReportOfSignatures(t *testing.T) {
 	}
 	if api.reported["lib/old.bin"] != 0 || api.reported["tool.bin"] != 1 {
 		t.Errorf("the reports read: %v (want tool.bin's once and old.bin's never)", api.reported)
+	}
+}
+
+// TestR_BAS_103_ADocumentWithoutAPathLeavesTheRestOfItsRepository: a generic file whose description still has a path of the grammar while
+// its set-up and its report of its signatures, whose paths are longer, have none, keeps its description, and the other files of the
+// repository keep all their documents: the unit does not fail.
+func TestR_BAS_103_ADocumentWithoutAPathLeavesTheRestOfItsRepository(t *testing.T) {
+	store, api := cataloguetest.New(), newFake()
+	file := "files/acme/files/file/"
+	long := strings.Repeat("a/", iface.MaxCataloguePathBytes)[:iface.MaxCataloguePathBytes-len(file)-1] + "b" // exactly the bound as a description's path
+	api.set(func(f *fakeAPI) { f.long = long })
+	if rep := run(t, builder(store, api), reg(true, true)); rep.Failed != 0 {
+		t.Fatalf("report %+v", rep)
+	}
+	docs := store.Raw(regID)
+	for _, p := range []string{file + long, file + "tool.bin", "files/acme/files/setup/curl/tool.bin", "files/acme/files/signatures/tool.bin", "files/acme/files/folder"} {
+		if docs[p] == nil {
+			t.Errorf("the catalogue lacks %.60s (%d bytes)", p, len(p))
+		}
+	}
+	for p := range docs {
+		if _, err := iface.ParseCataloguePath(p); err != nil {
+			t.Errorf("the catalogue holds a path of %d bytes the grammar refuses: %.60s", len(p), p)
+		}
 	}
 }
 

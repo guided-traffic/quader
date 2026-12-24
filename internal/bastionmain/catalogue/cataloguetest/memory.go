@@ -7,6 +7,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"sort"
 	"sync"
@@ -169,6 +170,11 @@ func (m *Memory) Write(_ context.Context, id, unit string, put []catalogue.Doc, 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.Writes++
+	for _, d := range put {
+		if len(d.Path) > iface.MaxCataloguePathBytes { // the table's check on path
+			return fmt.Errorf("cataloguetest: a path of %d bytes", len(d.Path))
+		}
+	}
 	r := m.reg(id)
 	for _, d := range put {
 		r.state.Seq++

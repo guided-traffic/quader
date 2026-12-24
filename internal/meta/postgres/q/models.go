@@ -541,13 +541,14 @@ type Bastion struct {
 }
 
 type BastionCatalogue struct {
-	BastionID pgtype.UUID
-	Path      string
-	Unit      string
-	Sha256    []byte
-	Size      pgtype.Int4
-	Seq       int64
-	ChangedAt pgtype.Timestamptz
+	BastionID  pgtype.UUID
+	Path       string
+	Unit       string
+	Sha256     []byte
+	Size       pgtype.Int4
+	Seq        int64
+	ChangedAt  pgtype.Timestamptz
+	PathSha256 []byte
 }
 
 type BastionCatalogueDocument struct {

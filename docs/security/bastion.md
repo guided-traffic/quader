@@ -1318,6 +1318,16 @@ that turns which document names a branch or a tag without changing a document's 
 next change, or at a full render when the salt changes (the public set, `docs`, the base URL, the README policy). What holds: none of these
 widens what a visitor reads beyond what the anonymous caller reads; a narrowing of access is a change of the public set or of the facts.
 
+### H-5048 · A public file with a very long path has no page on a Bastion
+
+Stage: the public catalogue (R-BAS-103, [Q-BAS-602](../spec/bastion.md#q-bas-602--a-catalogue-row-is-keyed-by-the-sha-256-of-its-path-and-a-path-stays-at-most-4-kib)).
+Subject: a public generic file, whose bytes and access do not change. Live wherever a registration's `gui` is on. What makes it real:
+`files/<project>/<repo>/file/<path>` is longer than 4,096 bytes once every byte of the path outside `A-Z a-z 0-9 - . _ ~` is written as
+`%XX`, for instance about 1,350 bytes of text that is all non-ASCII. The Bastion then answers `404 not_found` for the file's page, its
+status badge there reads not found, and a folder whose own path is that long has no list. For a few bytes below the bound the page is
+there without its set-up and its signatures, whose paths are a little longer. What holds: the download through the Bastion works, the main
+installation shows the file, and every other file of the repository has its pages.
+
 ### H-2313 · A disabled registration's catalogue is kept, and a deleted one's documents go at the next sweep
 
 Stage: the builder (R-BAS-104, R-BAS-108). Subject: the documents of a registration that was disabled or deleted. A disabled registration's

@@ -5411,3 +5411,16 @@ Q-BAS-600), and a password has a key of its own (Q-BAS-601). Measured on the dev
 | Integration, `bastionshared` | one step in `TestR_BAS_034_AnAnswerStoredByReplicaAIsFoundByReplicaB`: two swaps by two replicas | under 0.01 s | two records below 200 bytes | none measurable |
 
 The runs with real clients were a measurement, run once; nothing of them is kept. With 25 formats nothing grows.
+
+## 216. What a long path in a Bastion's catalogue adds (SRF-LONGPATH-2, 2026-12-24)
+
+A row of the public catalogue is keyed by the hash of its path (bastion.md Q-BAS-602). Measured on the development machine
+(`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain/catalogue` | `TestR_BAS_103_ADocumentWithoutAPathLeavesTheRestOfItsRepository` | 0.01 s | two files in memory, one path of 4 KiB | none measurable |
+| Integration, `bastion` | one step of `TestR_BAS_101_TheBatchReadCutsInTheDatabase` | 0.02 s | one row with a path of 4 KiB | none measurable |
+
+The migration over 200,000 rows, the plans before and after and the walk from an upload to a Bastion's page were run once; nothing of them
+is kept. With 25 formats nothing grows: a path is the same for every format.

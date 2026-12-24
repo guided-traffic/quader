@@ -1614,7 +1614,7 @@ Migrations ([database.md](database.md#migrations-of-the-bastion-q-bas-48)): `000
 the name rule, the token guard), `00033_bastion_kinds` (contract, `requires-app >= 0.1.0`: the checks of `principal.kind` and
 `api_token.type`), `00034_bastion_validate` (expand), and W-35's `00146_bastion_catalogue` (expand: the public catalogue's tables,
 [database.md](database.md#the-bastions-public-catalogue-00146)), widened by `00155_bastion_catalogue_refused` (expand: the stop reason
-`anonymous_requests_refused`). `00205_bastion_served` (expand) adds `bastion_served`, a registration's time of its last report of cache hits
+`anonymous_requests_refused`) and keyed by the hash of a path since `00355_bastion_catalogue_key` (expand, Q-BAS-602). `00205_bastion_served` (expand) adds `bastion_served`, a registration's time of its last report of cache hits
 and of its last lost one, and the run item status `skipped` of the cleanup rules (R-BAS-140). `00148_bastion_declared` (expand) marks a registration the configuration declares and its declared token
 (R-BAS-127, [database.md](database.md#migrations-of-the-bastion-q-bas-48)); the apply is
 [declared.go](../../internal/bastionmain/declared.go), run by `quader migrate` through
@@ -2049,7 +2049,7 @@ Bastion's side (P7) mirrors it through the routes of [bastion_catalogue_api.go](
 
 | File | Responsibility |
 |---|---|
-| [catalogue/builder.go](../../internal/bastionmain/catalogue/builder.go) | `Builder.Run`: per registration the public set, the index, the fingerprints, the units in parallel (four workers), a unit whose malware checks alone changed with what carries them (`renderLists`: its lists, its versions' states, the files whose row moved), the documents of the registration as a whole, the deletion of gone units; drops the catalogue of a registration whose `gui` is off; the sweep |
+| [catalogue/builder.go](../../internal/bastionmain/catalogue/builder.go) | `Builder.Run`: per registration the public set, the index, the fingerprints, the units in parallel (four workers), a unit whose malware checks alone changed with what carries them (`renderLists`: its lists, its versions' states, the files whose row moved), the documents of the registration as a whole, the deletion of gone units; `keep` leaves out a document whose path the grammar does not admit, for every kind; drops the catalogue of a registration whose `gui` is off; the sweep |
 | [catalogue/render.go](../../internal/bastionmain/catalogue/render.go) | `Renderer` (the seam the composition root fills), the reads and the lists of the management API |
 | [catalogue/prepare.go](../../internal/bastionmain/catalogue/prepare.go) | `Prepare`: the strip of B.10, the times into the state, the link rewrite of B.13 (a model card's image to its file at the package route, `cardImages`, Q-BAS-568), the signature objects a document names; `PrepareList`: a list's rows keep their check's times, as a generic file's description does (`fileCheckRE` of builder.go) |
 | [catalogue/store.go](../../internal/bastionmain/catalogue/store.go) | `Store` and `Reader` and their PostgreSQL implementation `DB`: the numbering, the reset, the change list, the documents (`Documents` by path for the single read and the builder; `Batch` in the order of the paths, cut at a byte bound by the statement, Q-BAS-597), the fingerprints' statements (`Facts`: the content and the malware checks apart) |

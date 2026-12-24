@@ -7164,6 +7164,10 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
   of at most 512 bytes without a control character; a path is at most 4 KiB. A name that holds a `/`, as npm's scoped names do, is never a
   segment: packages are named by their catalogue ID, and a generic file's path is one segment per path segment. A generic file whose name
   holds a control character or invalid UTF-8 has no path and is not in the catalogue; the builder skips it (P6).
+- **A long path.** The catalogue keeps every document whose path the grammar admits, whatever the path holds: a row is keyed by the
+  SHA-256 of its path ([Q-BAS-602](#q-bas-602--a-catalogue-row-is-keyed-by-the-sha-256-of-its-path-and-a-path-stays-at-most-4-kib)).
+  A document whose path would be longer than 4 KiB is left out by itself, and the other documents of its repository are kept
+  ([H-5048](../security/bastion.md#h-5048--a-public-file-with-a-very-long-path-has-no-page-on-a-bastion)).
 - **Times are not content** (a duty of the builder, P6; [Q-BAS-348](#q-bas-348--a-document-path-is-canonical-segment-by-segment-and-names-packages-by-their-catalogue-id)): a document carries no time of its building or checking
   (`builtAt`, `checkedAt`, `syncedAt`, `scannedAt` and the like). Those times go into the version's `state` document or the catalogue's
   `state`, so that a document changes only with its content: measured on 2026-11-26, every npm vulnerabilities document changed every 15
@@ -7188,9 +7192,15 @@ above: every time member goes into the version's state by JSON pointer (R-BAS-10
 *Built on 2026-12-19 (BASTION-CATALOGUE):* the document `formats`, interface version 30 (`FormatsDocument` of
 [formats.go](../../internal/bastionmain/catalogue/formats.go), written with the registration's other documents by `wholeRegistration`;
 the Bastion's reader serves it whatever the public set holds).
+*Built on 2026-12-24 (SRF-LONGPATH-2):* the key by the hash (migration `00355_bastion_catalogue_key`), and `keep` of
+[builder.go](../../internal/bastionmain/catalogue/builder.go), which leaves out what has no path for every kind of document.
 
 Acceptance criteria:
 
+- Unit (`internal/bastionmain/catalogue`, `TestR_BAS_103_ADocumentWithoutAPathLeavesTheRestOfItsRepository`, 0.01 s): a file whose
+  set-up and signatures have no path keeps its description, and the other files keep all their documents.
+- Integration (area `bastion`, a step of `TestR_BAS_101_TheBatchReadCutsInTheDatabase`): a document at a path of 4,096 bytes that do not
+  compress is written, read by both statements and replaced.
 - Unit (`internal/bastion/iface`, `TestR_BAS_103_TheCataloguePathGrammarRoundTrips`, milliseconds): every form is written and read back to
   the same value, `+`, `:`, a space, `%`, `?` and non-ASCII letters round-trip, and dot segments, encoded slashes in either case, empty
   segments, other spellings and unknown forms are refused; the forms of the project view (a project's and a repository's index, an image's
@@ -7262,7 +7272,7 @@ The priority is the one of R-BAS-101 to R-BAS-103.
   project with the display name and the description the anonymous caller reads (R-BAS-128), and each repository with its description,
   its links rewritten (R-BAS-130).
 - **Bounds.** A document above `cataloguebounds.DocumentMaxBytes` is left out and named in its version's state (`omitted`); a path the
-  grammar does not admit (a generic file's name with a control character) is left out (R-BAS-103).
+  grammar does not admit (a generic file's name with a control character, a path above 4 KiB) is left out (R-BAS-103).
 
 *Built on 2026-11-26 (W-35's P6):* [builder.go](../../internal/bastionmain/catalogue/builder.go),
 [render.go](../../internal/bastionmain/catalogue/render.go), [wire_bastion_catalogue.go](../../internal/app/wire_bastion_catalogue.go).
@@ -7477,7 +7487,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 - **Tables** (migration 00146, [database.md](../developer/database.md)): `bastion_catalogue` (a registration's change list: path, unit,
-  the document's SHA-256 and size or deleted, the change's number), `bastion_catalogue_document` (a document's bytes gzip-compressed once
+  the document's SHA-256 and size or deleted, the change's number; keyed by the SHA-256 of the path, Q-BAS-602), `bastion_catalogue_document` (a document's bytes gzip-compressed once
   for every registration and path that holds the same bytes, addressed by the SHA-256 of the raw bytes), `bastion_catalogue_state` (the
   range of the numbers, the salt, the base URL, why the builder stopped (`bastion_base_url_unknown` or, since migration 00155,
   `anonymous_requests_refused`, R-BAS-104), the public set, the times of the last runs) and
@@ -19429,6 +19439,32 @@ Measured once with real clients, a main installation with `auth.clients.basic.en
 
 **Applied in the spec:** R-BAS-019, R-BAS-020, R-BAS-051; notes at Q-BAS-203 and Q-BAS-589; code: `parsePassword` in
 [credential.go](../../internal/bastion/engine/credential.go). Tests: [password_test.go](../../internal/bastion/engine/password_test.go), unit.
+
+### Q-BAS-602 · A catalogue row is keyed by the SHA-256 of its path, and a path stays at most 4 KiB
+
+Status: **Decided by the development agent** on 2026-12-24 (SRF-LONGPATH-2) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-103. A path is percent-escaped, so a file's path grows up to threefold in it, to 4,096 bytes. The row was keyed by the
+text, and an index row holds about 2,680 bytes that do not compress. A refused write fails the whole unit, here a repository, at every
+run: its pages stop following it.
+
+| How a row is keyed | For | Against |
+|---|---|---|
+| (a) By the SHA-256 of the path, the path beside it as text (chosen) | 32 bytes whatever the path holds; the same reads (measured at 200,000 rows, 1,000 paths: 7,000 buffers before and after) | A column; the key no longer orders by path, which nothing reads |
+| (b) By the path; the builder skips a file above about 2,600 bytes | No migration | Drops files the grammar admits, at a limit that depends on how well a path compresses |
+| (c) As it was, documented | Nothing to build | One ordinary upload stops a repository's pages for good |
+
+| The bound of a path | For | Against |
+|---|---|---|
+| (a) It stays 4 KiB; the missing page is a stated gap (chosen) | No change of the interface, of a batch's body (20 MB) or of the addresses a browser asks for; the longest real path measured has 304 bytes | [H-5048](../security/bastion.md#h-5048--a-public-file-with-a-very-long-path-has-no-page-on-a-bastion) |
+| (b) Three times the store's bound of a path and 512 bytes | Every stored file has its pages | An interface change on both sides and a batch's body of 33 MB, for files nobody was found to have |
+
+**Choice:** the hash as the key, and the bound as it was (option (a) of both tables). The three statements that name a path compute the
+hash from it, so the two cannot differ. The migration fills the column and keeps the rows with their numbers: no catalogue is built again
+and no Bastion's cursor answers `reset`. With the hash as the key, a larger bound is one constant later. A file whose description fits
+while its set-up or its signatures do not, whose paths are a few bytes longer, failed its unit by the table's check in the same way; the
+builder now leaves out each such document alone. **Applied in the spec:** R-BAS-103, R-BAS-104, R-BAS-108.
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

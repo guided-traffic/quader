@@ -1,6 +1,7 @@
 -- Queries of the public catalogue of the Bastion registrations (bastion.md R-BAS-101 to R-BAS-108; W-35's package P6, the tables of
 -- 00146_bastion_catalogue). The builder (internal/bastionmain/catalogue) writes them in the worker's job bastion-catalogue, one run at a
--- time in the cluster; the catalogue routes of the Bastion interface read them. Identifiers travel as text and are cast here.
+-- time in the cluster; the catalogue routes of the Bastion interface read them. Identifiers travel as text and are cast here. A row of
+-- bastion_catalogue is keyed by the SHA-256 of its path (Q-BAS-602), which every statement that names a path computes from it.
 
 -- name: BastionCatalogueRegistrations :many
 -- Every registration with its name: the builder builds for those whose web interface is on, a disabled one's too, so that an enable
@@ -85,10 +86,11 @@ ON CONFLICT (sha256) DO NOTHING;
 
 -- name: BastionCatalogueUpsert :exec
 -- A path's new document (or its deletion, with a NULL sha256, whose size is then NULL too) under the change's number.
-INSERT INTO bastion_catalogue (bastion_id, path, unit, sha256, size, seq, changed_at)
-VALUES (sqlc.arg(bastion_id)::text::uuid, sqlc.arg(path)::text, sqlc.arg(unit)::text, sqlc.narg(sha256)::bytea,
-        CASE WHEN sqlc.narg(sha256)::bytea IS NULL THEN NULL ELSE sqlc.arg(size)::integer END, sqlc.arg(seq)::bigint, now())
-ON CONFLICT (bastion_id, path) DO UPDATE
+INSERT INTO bastion_catalogue (bastion_id, path_sha256, path, unit, sha256, size, seq, changed_at)
+VALUES (sqlc.arg(bastion_id)::text::uuid, sha256(convert_to(sqlc.arg(path)::text, 'UTF8')), sqlc.arg(path)::text, sqlc.arg(unit)::text,
+        sqlc.narg(sha256)::bytea, CASE WHEN sqlc.narg(sha256)::bytea IS NULL THEN NULL ELSE sqlc.arg(size)::integer END,
+        sqlc.arg(seq)::bigint, now())
+ON CONFLICT (bastion_id, path_sha256) DO UPDATE
    SET unit = EXCLUDED.unit, sha256 = EXCLUDED.sha256, size = EXCLUDED.size, seq = EXCLUDED.seq, changed_at = EXCLUDED.changed_at;
 
 -- name: BastionCatalogueSweep :execrows
@@ -110,7 +112,8 @@ SELECT path, sha256, COALESCE(size, 0)::integer AS size, seq FROM bastion_catalo
 -- The live documents of the named paths with their compressed bytes, for the single read and for the builder's own.
 SELECT c.path, c.sha256, d.size, d.gzip
   FROM bastion_catalogue c JOIN bastion_catalogue_document d ON d.sha256 = c.sha256
- WHERE c.bastion_id = sqlc.arg(bastion_id)::text::uuid AND c.path = ANY(sqlc.arg(paths)::text[]);
+ WHERE c.bastion_id = sqlc.arg(bastion_id)::text::uuid
+   AND c.path_sha256 = ANY(ARRAY(SELECT sha256(convert_to(p.path, 'UTF8')) FROM unnest(sqlc.arg(paths)::text[]) AS p(path)));
 
 -- name: BastionCatalogueBatch :many
 -- The live documents of a batch in the order of its paths, each by its place in it (from 1), with the compressed bytes of the leading
@@ -121,7 +124,8 @@ SELECT b.place::integer AS place, b.sha256, b.size,
   FROM (SELECT p.place, c.sha256, d.size, d.gzip,
                sum(octet_length(d.gzip)) OVER (ORDER BY p.place) AS bytes_through
           FROM unnest(sqlc.arg(paths)::text[]) WITH ORDINALITY AS p(path, place)
-          JOIN bastion_catalogue c ON c.bastion_id = sqlc.arg(bastion_id)::text::uuid AND c.path = p.path
+          JOIN bastion_catalogue c ON c.bastion_id = sqlc.arg(bastion_id)::text::uuid
+                                  AND c.path_sha256 = sha256(convert_to(p.path, 'UTF8'))
           JOIN bastion_catalogue_document d ON d.sha256 = c.sha256) b
  ORDER BY b.place;
 
