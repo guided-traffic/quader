@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
@@ -123,6 +124,27 @@ func TestR_CUR_034_AFailureSaysWhoseItIs(t *testing.T) {
 		}
 		if got := Describe(ctx, errors.New("json: cannot unmarshal")); got.Code != errs.CodeUpstreamError {
 			t.Errorf("an error of no shape after an answer has the code %s, want the engine's upstream_error", got.Code)
+		}
+	})
+
+	// architecture.md Q-ARCH-1597: the reader refuses an archive with an entry below a link, and the format's answer gives it a code
+	// that names the upstream.
+	t.Run("an archive a client would write through its own link is Quader's refusal", func(t *testing.T) {
+		srv := serve(t, http.StatusOK, "application/octet-stream", "an archive")
+		ctx := WithAttemptLog(context.Background())
+		if err := fetchRecorded(ctx, t, srv.URL+"/packages/a/versions/1.0.0.tar.gz"); err != nil {
+			t.Fatal(err)
+		}
+		const says = `entry "a/x" lies below the link "a"`
+		got := Describe(ctx, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "Quader refused the archive: "+says+".",
+			errs.WithCause(untrusted.Refused(says, errs.WithCause(untrusted.ErrThroughLink)))))
+		if got.Class != remotecuration.ClassContentRefused || got.Side != remotecuration.SideQuader || got.Step != remotecuration.StepParse ||
+			got.Code != errs.CodeContentRefused || got.Status != http.StatusOK || got.Recourse(false) != remotecuration.RetryRepeats {
+			t.Errorf("class %s side %s step %s code %s status %d recourse %s, want content_refused, quader, parse, content_refused, 200, repeats",
+				got.Class, got.Side, got.Step, got.Code, got.Status, got.Recourse(false))
+		}
+		if !strings.HasPrefix(got.Detail, "Quader refuses what ") || !strings.Contains(got.Detail, says) {
+			t.Errorf("detail %q", got.Detail)
 		}
 	})
 

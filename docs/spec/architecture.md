@@ -7763,8 +7763,8 @@ Priority: **MVP** · Covers: quader-only
   - 64 MiB of uncompressed bytes read;
   - a compression ratio of 100:1 per entry, over the whole stream so far for a pass of `PassBounds`;
   - 1 MiB per manifest entry;
-  - 16 MiB for the entry names of a tar together, and as much for the targets of its links
-    ([formats/conan.md](formats/conan.md) Q-CONAN-80);
+  - 16 MiB for the entry names of a tar together, what the reader keeps of its links' names included, and as much for the targets of
+    its links ([formats/conan.md](formats/conan.md) Q-CONAN-80);
   - a 30 s context deadline.
 - The bounds the list leaves open have defaults of their own, which a format can only tighten
   (Q-ARCH-217): JSON nesting of 64 levels and 2,000,000 values per document, XML nesting of 64
@@ -7825,6 +7825,11 @@ Priority: **MVP** · Covers: quader-only
   client could write to the same place under another spelling refuses the archive: another letter case, a backslash, an Info-ZIP
   Unicode Path field ([Q-ARCH-1586](#q-arch-1586--a-member-a-format-reads-by-name-has-one-spelling-in-its-archive)). Built for zip
   archives (`ZipReader.CheckNames`) and tar archives (the option `ReservedNames`); the decision lists the names each format reserves.
+- A tar reader refuses every link unless the format admits symbolic links (the option `ContainedSymlinks`). It then admits one whose
+  target is relative and stays in the package, and refuses an archive with an entry a client would write through one of its links
+  ([Q-ARCH-1597](#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)). Built:
+  [tar_links.go](../../internal/formats/untrusted/tar_links.go); unit `TestR_ARCH_028_NoEntryIsWrittenThroughALink`,
+  `TestR_ARCH_028_TheNamesOfLinksCountAgainstTheBoundOfTheNames`. A hard link is always refused.
 - A document held in memory is capped by the smallest of the format's `MaxDocumentBytes`, `proxy.max_metadata_bytes` and the
   repository's `limits.maxMetadataBytes` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040). `Register` refuses a remote
   format that declares no `MaxDocumentBytes`. A stored remote document a format reads as a
@@ -20637,8 +20642,8 @@ none; the nine that are refused were refused before, by other rules.
 **Applied in the spec:** R-ARCH-028; [formats/vsx.md](formats/vsx.md) R-VSX-014, R-VSX-028; [formats/pypi.md](formats/pypi.md) R-PYPI-005;
 [formats/cargo.md](formats/cargo.md) R-CARGO-007; [formats/pub.md](formats/pub.md) R-PUB-004; [formats/cran.md](formats/cran.md) R-CRAN-004;
 [formats/composer.md](formats/composer.md) R-COMPOSER-010; [formats/helm.md](formats/helm.md) R-HELM-005;
-[formats/ansible.md](formats/ansible.md) R-ANS-010; [formats/conda.md](formats/conda.md) R-CONDA-004. An entry below a link is
-[H-4988](#h-4988--an-entry-below-a-link-can-replace-a-member-quader-read).
+[formats/ansible.md](formats/ansible.md) R-ANS-010; [formats/conda.md](formats/conda.md) R-CONDA-004. An entry below a link is refused by
+[Q-ARCH-1597](#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links).
 
 ### Q-ARCH-1587 · A document Quader decides on is read by exact names
 
@@ -20793,6 +20798,73 @@ The journal entry of an audit event is refused, not cleaned (`journalEntry` of [
 replays it, and its sums are over its bytes. **Applied in the spec:** R-ARCH-009, R-ARCH-028, H-4805;
 [operations-and-observability.md](operations-and-observability.md) R-OPS-015; [formats/helm.md](formats/helm.md) R-HELM-005.
 
+### Q-ARCH-1597 · An archive holds no entry a client would write through one of its links
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-TARLINK-1) — selected from the options below; it stands until the
+owner objects. Built: `archiveLinks` of [tar_links.go](../../internal/formats/untrusted/tar_links.go), `ErrThroughLink` of
+[errors.go](../../internal/formats/untrusted/errors.go).
+
+Context: Quader admits symbolic links because real packages hold them. A client that unpacks an entry below a link may write it through
+the link, and so replace a file Quader read. [formats/ansible.md](formats/ansible.md) Q-ANS-91 refused such an entry when it admitted
+links; the formats that took the option later did not have the rule.
+
+```mermaid
+flowchart LR
+  L["alias, a link to lib"] --> D
+  E["alias/x.dart, a later entry"] -- "written through the link" --> D["lib/x.dart on a client's disk"]
+  F["lib/x.dart"] --> Q[what Quader read] & D
+```
+
+| An entry | Answer |
+|---|---|
+| A file, a folder or a link below an earlier link | Refused: `entry "alias/x.dart" lies below the link "alias"` |
+| A file or a folder at an earlier link's name in another spelling | Refused: `entry "foo" is another spelling of the link "Foo"` |
+| A link in the place of the archive's root | Refused |
+| A link beside its target, to a folder that holds files, or to another link | Admitted |
+| A link after the entries below its name | Admitted here; Ansible and Conan refuse it with their own check |
+| A second link at a link's name in another spelling | Admitted: it takes the first one's place and writes through nothing; ncurses holds three such pairs |
+
+Names are compared as in [Q-ARCH-1586](#q-arch-1586--a-member-a-format-reads-by-name-has-one-spelling-in-its-archive), and an entry's name
+is followed step by step, `..` included, as a file system opens it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) In the shared tar reader, as part of the option that admits links (chosen) | One place for every format that admits links, also a later one | A package for Linux with a link `Foo` beside a file `foo` is refused, and so are two manual pages `A::b.3` (a link) and `A::c.3`, as what follows a colon is dropped; none was found |
+| (b) As (a), and no second link of another spelling | One sentence shorter | Refuses ncurses 6.6 of conda-forge; a second link writes through nothing |
+| (c) The rule in each format | Each words its refusal | More copies of a rule that existed three times; a later format has to remember it |
+| (d) Only an entry that reaches a file Quader reads | The narrowest refusal | Needs a bounded resolver, and leaves every other write through a link open |
+| (e) Keep it as a documented gap | Nothing to build | Quader stores and serves an archive whose unpacking writes through its own links |
+
+**Choice:** (a). Each format answers as for any archive it does not read, and the refusal carries the cause `ErrThroughLink`. At a remote:
+
+| Format | An upstream's archive this rule refuses |
+|---|---|
+| Conda, Hex, Ansible, Conan, pub | `502`, nothing stored; the failed download names Quader, the entry and the link ([remote-curation.md](remote-curation.md) R-CUR-034). For pub this is an exception to storing what Quader does not read ([formats/pub.md](formats/pub.md) Q-PUB-59) |
+| PyPI | Stored as it came, without its facts, as every distribution Quader does not read (R-PYPI-005) |
+| Helm | Stored as it came: a fill does not run the upload's checks |
+
+Read once on 2026-12-24, whole trees, from the public registries [V-run]:
+
+| Format | Files | Links in them | Refused by this rule |
+|---|---|---|---|
+| PyPI source distributions | 536 | 56 | 0 |
+| pub | 294 | 0 | 0 |
+| Conda | 593 | 1,986 | 0 |
+| Hex, packages and documentation | 403 | 0 | 0 |
+| Helm charts | 574 | 0 | 0 |
+| Ansible collections and roles | 497 | 317 | 0 |
+| Conan | 160 | 451 | 0 |
+
+The development agent revisits the fold when a real package is refused for a link beside a file or a folder of its name in another spelling.
+The worst case costs about a second
+([test-cost.md](../developer/test-cost.md#181-what-the-rule-for-an-archives-links-adds-srf-tarlink-1-2026-12-24)). What a link itself may
+point to is [H-4988](#h-4988--a-link-whose-target-passes-through-another-link-is-admitted).
+
+**Applied in the spec:** R-ARCH-028; [remote-curation.md](remote-curation.md) R-CUR-034; [formats/pub.md](formats/pub.md) R-PUB-004,
+R-PUB-016; [formats/pypi.md](formats/pypi.md) R-PYPI-005; [formats/conda.md](formats/conda.md) R-CONDA-004; [formats/hex.md](formats/hex.md)
+R-HEX-005; [formats/helm.md](formats/helm.md) R-HELM-005; [formats/conan.md](formats/conan.md) R-CONAN-012;
+[formats/ansible.md](formats/ansible.md) R-ANS-031.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
@@ -20808,17 +20880,17 @@ expansion, and Go's memory safety rules out a class of exploits. Neither confine
 format. No sandbox is specified: no separate process, no seccomp profile, no reduced credentials
 for parsing.
 
-### H-4988 · An entry below a link can replace a member Quader read
+### H-4988 · A link whose target passes through another link is admitted
 
-Component: the tar readers that admit a symbolic link inside the package (R-ARCH-028, `ContainedSymlinks`). Subject: a PyPI source
-distribution, a pub package and a conda package. Ansible and Conan refuse an entry below a link; Cargo and CRAN refuse links.
+Component: the tar readers that admit a symbolic link (R-ARCH-028, `ContainedSymlinks`), but Ansible's. Subject: PyPI source
+distributions, pub, Conda, Hex and Conan packages and Helm charts. npm and Ansible refuse such a link; Cargo and CRAN refuse links.
 
-Live today on every upload and every fill of these three. With a link `info/a` to `.` and then an entry `info/a/index.json`, Quader reads
-`info/index.json`, and an unpacker that follows links writes the later entry over it, on any file system. Measured once with the `tarfile`
-of Python 3.12.13 on macOS, filters `data` and `tar`; not run with pip, conda or the Dart client.
+Live today on every upload and every fill of these. Quader resolves a link's target against the link's own folder and does not follow the
+other links of the archive. A target that passes through one may point out of the package once a client has made both links. Nothing is
+written through them ([Q-ARCH-1597](#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)).
 
-What makes it real: a publisher who may deploy the package, or an upstream, crafts such an archive. The client then unpacks another
-metadata file than the one Quader read, listed and checked rules on. The content of the package is the publisher's own either way.
+What makes it real: a publisher who may deploy the package, or an upstream, crafts such an archive, and a later step reads the link on the
+machine that unpacked it.
 
 ### H-2 · The upload spool is not encrypted by Quader
 

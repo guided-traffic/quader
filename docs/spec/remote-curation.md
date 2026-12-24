@@ -2763,6 +2763,8 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   attempt's last exchange: a success read whole is `upstream_invalid` at `parse`, with that exchange's address, status and bytes; an answer
   whose status is no success takes the class of its status (R-REPO-029's `classifyStatus`); no answer leaves the class to the transport's
   error, as today. The circuit keeps counting a success the format refused as an answer: the upstream is reachable.
+- **An archive a client would write through one of its own links** ([architecture.md](architecture.md) Q-ARCH-1597) is `content_refused` at
+  `parse`, Quader's refusal and not retried, whatever code the format's answer carries; the detail names the entry and the link.
 - **A body cut short** is `network` at `body`, code `upstream_body_short`, with `received` and `expected`.
 - **Every code has its row.** Each code the engine or a format raises with an upstream kind has its own row in the classification
   (`classOf` of [failure.go](../../internal/proxy/failure.go)); a code without one fails a test. The rows that change:

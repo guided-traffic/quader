@@ -261,10 +261,10 @@ checksums, its metadata and its README, [tarball](../../../internal/formats/hex/
   `rebar.config`, `rebar`, `Makefile`, `Makefile.win`). A field of another type than Hex writes is refused. The name and version must be
   those of the tarball's path and of R-HEX-003 (a name of the older rule too, Q-HEX-53); every requirement names a valid name, once, and a
   requirement of R-HEX-003.
-- **`contents.tar.gz`** is walked in a stream within bounds and nothing of it is written to a disk: at most 10,000 entries, at most 100:1
-  over the whole stream, an entry the client's extraction refuses (a path or a link that leaves the directory) refused, a hard link and
-  a device refused (Q-HEX-54). The walk finds the README (Q-HEX-55); beyond it `contents.tar.gz` is read only by the malware gate
-  (R-HEX-024).
+- **`contents.tar.gz`** is walked in a stream within bounds and nothing of it is written to a disk: at most 10,000 entries, at most
+  100:1 over the whole stream, an entry the client's extraction refuses (a path or a link that leaves the directory) refused, and
+  so are one a client would write through a link of the archive (Q-ARCH-1597), a hard link and a device (Q-HEX-54). The walk finds the
+  README (Q-HEX-55); beyond it `contents.tar.gz` is read only by the malware gate (R-HEX-024).
 - Every bound crossed is a `413` marked with the key of the bound it crossed (`errs.BoundHex…` of
   [bounds.go](../../../internal/errs/bounds.go), R-CUR-034: the tarball's bytes, the members' declared bytes, a member's bytes, the
   unpacked bytes, the entries, the entry names' bytes, the ratio, the levels of `metadata.config`); every other fault is a `422`.

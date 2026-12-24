@@ -1232,7 +1232,7 @@ The archive a client uploads, an upstream's archive that a fill inspects and the
 | Stored upstream document (`MaxDocumentBytes`) | 16 MiB | remote fill |
 | JSON values of a role lookup, a role's version list or a collection document | 500,000 ([Q-ARCH-1583](../architecture.md#q-arch-1583--a-pypi-page-is-read-up-to-100000-files-a-terraform-list-up-to-20000-versions)) | remote answer |
 | Pages / versions read for one list | 512 / 51,200 | remote list |
-| Role archive (`ansible.role_archive_max_bytes`) | 256 MiB | role fetch |
+| Role archive (`ansible.role_archive_max_bytes`) | 256 MiB, and no entry a client would write through a link of it (Q-ARCH-1597) | role fetch |
 | Discovery document | 64 KiB | `ParseDiscovery` |
 | Documentation: a `DOCUMENTATION`/`EXAMPLES`/`RETURN` literal / a Python source read for it | 512 KiB / 2 MiB | `Inspect` (R-ANS-034) |
 | Documentation: YAML nodes / nesting / anchors, aliases, tags, merge keys | 20,000 / 24 / refused | `Inspect` (R-ANS-034) |
@@ -3997,11 +3997,13 @@ extracts regular files and symbolic links whose name and target stay inside the 
 | (b) Refuse every link, as before | Nothing to change | Simplest | Collections the client builds and installs every day cannot be published or fetched |
 | (c) Follow a link and read its target as the file | Like an extraction | The documentation would list a linked module | A reader that resolves names through links is the path to a file Quader never meant to read; two readers could disagree |
 
-**Choice:** (a), with two rules the client's lexical check does not make and its build never needs: a target whose resolution passes
-through another link before its last step, and an entry below a link, are refused (the rule of npm's
-[Q-NPM-55](npm.md#q-npm-55--a-link-target-may-not-pass-through-another-link)); a hard link stays refused, as the build writes none. The
-reader is the core's for every format (R-ARCH-028, R-ANS-031); only the Ansible Galaxy format switches the option on, for its local, remote
-and virtual classes alike (the virtual class reads through its members). For the other formats:
+**Choice:** (a), with two rules the client's lexical check does not make and its build never needs: a target whose resolution passes through
+another link before its last step, and an entry below a link, are refused (the rule of npm's
+[Q-NPM-55](npm.md#q-npm-55--a-link-target-may-not-pass-through-another-link)); a hard link stays refused, as the build writes none. Since
+[Q-ARCH-1597](../architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links) the second rule is
+the shared reader's, for roles and every format that admits links; the collection reader keeps its own for a link that comes after the
+entry. The reader is the core's for every format (R-ARCH-028, R-ANS-031); only the Ansible Galaxy format switches the option on, for its
+local, remote and virtual classes alike (the virtual class reads through its members). For the other formats:
 
 | Format | Does Quader's reader meet link entries | What the client does | Change |
 |---|---|---|---|

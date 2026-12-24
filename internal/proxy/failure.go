@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -194,8 +195,9 @@ func withExchange(e *errs.Error, x Exchange) *errs.Error {
 // the code, Q-CUR-169), where an exchange failed the address without its query, the status, the excerpt and the Retry-After, where
 // Quader refused an address the upstream named, that address as the target, and where a bound of Quader's refused it, the bound.
 //
-// The class comes, in this order, from a bound mark anywhere in the error's cause chain (errs.WithBound: always Quader's bound), the
-// row of the error's code ([codeRows]), and for a code that says only that something of the upstream failed (upstream_error,
+// The class comes, in this order, from a bound mark anywhere in the error's cause chain (errs.WithBound: always Quader's bound), from
+// the reader's refusal of an archive a client would write through its own link (untrusted.ErrThroughLink: always Quader's), from the row
+// of the error's code ([codeRows]), and for a code that says only that something of the upstream failed (upstream_error,
 // upstream_failed, an error of no shape of Quader's) from the attempt's last answer in ctx's [AttemptLog] (Q-CUR-311): a success the
 // format refused is upstream_invalid at parse, any other status the class of its status. The caller sets the file, the attempt, the
 // time and the retry decision.
@@ -256,6 +258,14 @@ func describe(ctx context.Context, err error) remotecuration.Failure {
 			}
 			answerFacts(&f, last)
 		}
+	case ok && errors.Is(err, untrusted.ErrThroughLink):
+		// Quader's own refusal of an archive (architecture.md Q-ARCH-1597), whatever code the format's answer gave it: the failure has the
+		// reader's code, since a screen reads upstream_package_mismatch as the upstream's fault.
+		f.Class, f.Step, f.Code = remotecuration.ClassContentRefused, remotecuration.StepParse, errs.CodeContentRefused
+		if seen && last.Success() {
+			answerFacts(&f, last)
+		}
+		engine = ee.Detail
 	case !ok:
 		if !seen || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			f.Detail = "The download failed inside Quader: " + truncate(observability.Scrub(err.Error()), 300)
@@ -265,26 +275,7 @@ func describe(ctx context.Context, err error) remotecuration.Failure {
 		f.Code = errs.CodeUpstreamError
 		fromAnswer(&f, last)
 	default:
-		row, known := codeRows()[ee.Code]
-		f.Class, f.Step = classOf(ee, f.Step)
-		switch {
-		case row.unspecific && !exchanged && seen:
-			fromAnswer(&f, last)
-		case !known && (ee.Kind == errs.Invalid || ee.Kind == errs.Unprocessable) && seen && last.Success():
-			// A format's reader refused the document the upstream sent (a manifest that does not parse).
-			f.Class, f.Step = remotecuration.ClassUpstreamInvalid, remotecuration.StepParse
-			answerFacts(&f, last)
-			refusedExcerpt(&f, last)
-		case ee.Code == errs.CodeUpstreamBodyShort && seen:
-			answerFacts(&f, last)
-		case f.Class == remotecuration.ClassUpstreamInvalid && !exchanged && seen && last.Success():
-			// A format's own code of a document it refused (npm_invalid_upstream_document): the answer it refused (R-CUR-035).
-			answerFacts(&f, last)
-			refusedExcerpt(&f, last)
-		}
-		if ee.RetryAfter > 0 && f.RetryAfter == 0 && f.Class == remotecuration.ClassUpstreamRateLimited {
-			f.RetryAfter = int(ee.RetryAfter / time.Second)
-		}
+		byCode(&f, ee, exchanged, last, seen)
 		engine = ee.Detail
 		if f.Target != "" {
 			engine = refusedSentence(f.Code)
@@ -293,6 +284,31 @@ func describe(ctx context.Context, err error) remotecuration.Failure {
 	f = sided(f)
 	f.Detail = describeDetail(f, engine)
 	return f
+}
+
+// byCode gives f the class and the step of its error's code, and where the code or the class rests on the attempt's last answer, that
+// answer's facts.
+func byCode(f *remotecuration.Failure, ee *errs.Error, exchanged bool, last Answer, seen bool) {
+	row, known := codeRows()[ee.Code]
+	f.Class, f.Step = classOf(ee, f.Step)
+	switch {
+	case row.unspecific && !exchanged && seen:
+		fromAnswer(f, last)
+	case !known && (ee.Kind == errs.Invalid || ee.Kind == errs.Unprocessable) && seen && last.Success():
+		// A format's reader refused the document the upstream sent (a manifest that does not parse).
+		f.Class, f.Step = remotecuration.ClassUpstreamInvalid, remotecuration.StepParse
+		answerFacts(f, last)
+		refusedExcerpt(f, last)
+	case ee.Code == errs.CodeUpstreamBodyShort && seen:
+		answerFacts(f, last)
+	case f.Class == remotecuration.ClassUpstreamInvalid && !exchanged && seen && last.Success():
+		// A format's own code of a document it refused (npm_invalid_upstream_document): the answer it refused (R-CUR-035).
+		answerFacts(f, last)
+		refusedExcerpt(f, last)
+	}
+	if ee.RetryAfter > 0 && f.RetryAfter == 0 && f.Class == remotecuration.ClassUpstreamRateLimited {
+		f.RetryAfter = int(ee.RetryAfter / time.Second)
+	}
 }
 
 // describeWait is the failure of an attempt that waited instead of failing: the circuit, the spool or the replica's memory, the

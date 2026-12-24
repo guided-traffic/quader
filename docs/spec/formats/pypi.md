@@ -252,9 +252,10 @@ kit) is refused by `Inspect` with `422 content_refused`, as every format's is (R
   `Description-Content-Type`. The rest stays in the file. A wheel's three tags are read from its name.
 - The properties `pypi.name` (the display name), `pypi.version` and `pypi.summary` are set on the file, so the property search and the
   package search find it (PKG-PYPI-021).
-- The reader is the format's, on `internal/formats/untrusted`: a zip or tar with an entry beyond its bound, a path outside the archive,
-  two `METADATA` files, a `METADATA` or `PKG-INFO` spelled a second way (`metadata`, Q-ARCH-1586) or a header line beyond 64 KiB is
-  refused with `400 invalid_distribution`, nothing stored. A remote keeps such a file of its upstream as it came, without its facts.
+- The reader is the format's, on `internal/formats/untrusted`: a zip or tar with an entry beyond its bound, a path outside the
+  archive, two `METADATA` files, a `METADATA` or `PKG-INFO` spelled a second way (`metadata`, Q-ARCH-1586), an entry a client would
+  write through a link of the archive (Q-ARCH-1597) or a header line beyond 64 KiB is refused with `400 invalid_distribution`, nothing
+  stored. A remote keeps such a file of its upstream as it came, without its facts.
 
 Acceptance criteria:
 

@@ -186,7 +186,7 @@ another MD5.`
 | `unauthenticated`, `invalid_token` | no token, or an unknown, expired or revoked one: run `conan remote login` again |
 | `conan_invalid_upload` | a file Conan does not upload, one that arrived damaged, or a binary whose recipe revision is missing: upload the recipe first |
 | `conan_revision_mismatch` | the files differ from the revision's manifest: create and upload the package again |
-| `conan_invalid_manifest`, `conan_invalid_conaninfo`, `conan_invalid_archive` | the file cannot be read, or an archive holds a hard link, passes 100,000 files or 2 GiB unpacked, or its links take too much work |
+| `conan_invalid_manifest`, `conan_invalid_conaninfo`, `conan_invalid_archive` | unreadable, or an archive holds a hard link or a file below a link, passes 100,000 files or 2 GiB unpacked, or its links cost too much |
 | `conan_revision_complete` | the revision is complete and the file has other bytes |
 | `conan_invalid_reference` | a name, version, user or channel outside Conan's rule: lower-case letters, digits, `_`, `+`, `.` and `-` |
 | `conan_search_too_large` | the pattern matches more than 10,000 references, or the binaries more than 32 MiB: name more |

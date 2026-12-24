@@ -138,3 +138,101 @@ func TestR_ARCH_028_TheTargetsOfLinksAreCountedTogether(t *testing.T) {
 		t.Errorf("a byte past the bound: %d entries, %v", n, err)
 	}
 }
+
+// linkArchive builds an archive of entries as a table spells them: "name=>target" is a link, "name/" a folder, anything else an empty file.
+func linkArchive(t *testing.T, entries ...string) []byte {
+	t.Helper()
+	return tarGz(t, func(tw *tar.Writer) {
+		for _, n := range entries {
+			name, target, link := strings.Cut(n, "=>")
+			switch {
+			case link:
+				symlink(t, tw, name, target, tar.TypeSymlink)
+			case strings.HasSuffix(name, "/"):
+				symlink(t, tw, name, "", tar.TypeDir)
+			default:
+				file(t, tw, name, "")
+			}
+		}
+	})
+}
+
+// R-ARCH-028: an entry a client would write through an earlier link of the archive is refused at that entry, by a sentence that names
+// both, with ErrThroughLink as its cause: whatever lies below the link, and a file or a folder at the link's name in another spelling.
+// What writes through nothing is read. Unit, archives of a few hundred bytes, milliseconds.
+func TestR_ARCH_028_NoEntryIsWrittenThroughALink(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		entries []string
+		says    string // of the refusal of the last entry; "" where the archive is read
+	}{
+		{"a file below a link", []string{"lib/", "a=>lib", "a/x"}, `entry "a/x" lies below the link "a"`},
+		{"a folder below a link", []string{"a=>lib", "a/x/"}, `entry "a/x/" lies below the link "a"`},
+		{"a link below a link", []string{"a=>lib", "a/x=>y"}, `entry "a/x" lies below the link "a"`},
+		{"deeper, below a link in a folder", []string{"p/a=>lib", "p/a/b/x"}, `entry "p/a/b/x" lies below the link "p/a"`},
+		{"below a link in another letter case", []string{"P/a=>lib", "p/A/x"}, `entry "p/A/x" lies below the link "P/a"`},
+		{"below the second of two links", []string{"a=>lib", "A=>lib", "A/x"}, `entry "A/x" lies below the link`},
+		{"a backslash", []string{"a=>lib", `a\x`}, `lies below the link "a"`},
+		{"a backslash in the link's name", []string{`p\a=>lib`, "p/a/x"}, `lies below the link`},
+		{"a slash in front", []string{"a=>lib", "/a/x"}, `entry "/a/x" lies below the link "a"`},
+		{"a dot in front", []string{"./a=>lib", "a/./x"}, `entry "a/./x" lies below the link "a"`},
+		{"through the link and up again", []string{"a=>lib/src", "a/../x"}, `entry "a/../x" lies below the link "a"`},
+		{"through .. to the link", []string{"a=>lib", "b/../a/x"}, `lies below the link "a"`},
+		{"a file at the link's name in another letter case", []string{"Foo=>x", "foo"}, `entry "foo" is another spelling of the link "Foo"`},
+		{"a folder at it", []string{"Foo=>x", "foo/"}, `entry "foo/" is another spelling of the link "Foo"`},
+		{"a decomposed letter", []string{"\u00e9=>x", "e\u0301"}, `is another spelling of the link`},
+		{"a link in the archive's own place", []string{"./=>x"}, `is a link in the place of the archive's root`},
+
+		{"a link beside its target", []string{"lib/a", "lib/b=>a", "lib/c"}, ""},
+		{"a link to a folder that holds files", []string{"docs=>doc", "doc/", "doc/a.md", "docs.md"}, ""},
+		{"a link to a link", []string{"a.so.1", "a.so.0=>a.so.1", "a.so=>a.so.0"}, ""},
+		{"a link after the entries below its name", []string{"a/x", "a=>lib"}, ""},
+		{"a second link in another letter case", []string{"h/hp70092A=>x", "h/hp70092a=>x", "h/x"}, ""},
+		{"a file at the end of a longer name", []string{"p/a=>x", "p/ab", "p/a.b", "a/x", "q/a/x"}, ""},
+		{"a name through .. that meets no link", []string{"a=>lib", "b/../c", "../a.md"}, ""},
+	} {
+		tr := untrusted.NewTarGz(context.Background(), bytes.NewReader(linkArchive(t, c.entries...)), untrusted.Limits{}, untrusted.ContainedSymlinks())
+		read, err := 0, error(nil)
+		for ; err == nil; read++ {
+			_, err = tr.Next()
+		}
+		switch {
+		case c.says == "" && (!errors.Is(err, io.EOF) || untrusted.IsRefused(err)):
+			t.Errorf("%s: %v, want read", c.name, err)
+		case c.says != "" && (!untrusted.IsRefused(err) || !errors.Is(err, untrusted.ErrThroughLink) || !strings.Contains(err.Error(), c.says) ||
+			read != len(c.entries)):
+			t.Errorf("%s: %v at entry %d, want the last refused with %q", c.name, err, read, c.says)
+		}
+	}
+}
+
+// R-ARCH-028: what the reader keeps of the links' names counts against the bound of the names, each folder on the way to a link once and
+// with what it costs to keep; an archive without a link counts its names alone. Unit, archives of a few hundred bytes, milliseconds.
+func TestR_ARCH_028_TheNamesOfLinksCountAgainstTheBoundOfTheNames(t *testing.T) {
+	read := func(bound int64, entries ...string) (n int, err error) {
+		tr := untrusted.NewTarGz(context.Background(), bytes.NewReader(linkArchive(t, entries...)), untrusted.Limits{}, untrusted.ContainedSymlinks(),
+			untrusted.NameBytes(bound))
+		for ; ; n++ {
+			if _, err := tr.Next(); err != nil {
+				return n, err
+			}
+		}
+	}
+	const step = untrusted.LinkStepBytes
+	for _, c := range []struct {
+		name    string
+		bound   int64
+		entries []string
+	}{
+		{"files", 6, []string{"p/a", "p/b"}},
+		{"a link in a folder", 3 + 2 + 2*step, []string{"p/a=>x"}},
+		{"two links in one folder", 6 + 3 + 3*step, []string{"p/a=>x", "p/b=>x"}},
+	} {
+		if n, err := read(c.bound, c.entries...); n != len(c.entries) || !errors.Is(err, io.EOF) {
+			t.Errorf("%s at the bound: %d entries, %v", c.name, n, err)
+		}
+		if n, err := read(c.bound-1, c.entries...); n != len(c.entries)-1 || !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), "entry names") {
+			t.Errorf("%s, a byte past the bound: %d entries, %v", c.name, n, err)
+		}
+	}
+}

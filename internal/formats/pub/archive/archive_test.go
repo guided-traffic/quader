@@ -180,6 +180,7 @@ func TestR_PUB_004_PathsAndLinksAsTheClientExtracts(t *testing.T) {
 		"a drive":                   {[]entry{file(PubspecFile, spec), file("C:x", "x")}, `holds \ or :`},
 		"a link to /etc":            {[]entry{file(PubspecFile, spec), symlink("lib/etc", "/etc")}, `is a link to the absolute path "/etc"`},
 		"a link above":              {[]entry{file(PubspecFile, spec), symlink("lib/x", "../../y")}, `is a link to "../../y", which leaves the archive`},
+		"a link below a link":       {[]entry{file(PubspecFile, spec), symlink("alias", "lib"), symlink("alias/b.dart", "a.dart")}, `entry "alias/b.dart" lies below the link "alias"`},
 		"a link to the root":        {[]entry{file(PubspecFile, spec), symlink("lib/x", "..")}, `points at the package's own folder`},
 		"a hard link":               {[]entry{file(PubspecFile, spec), {name: "lib/x", kind: tar.TypeLink, link: PubspecFile}}, "is a hard link"},
 		"a device":                  {[]entry{file(PubspecFile, spec), {name: "lib/x", kind: tar.TypeChar}}, "has an unsupported type"},

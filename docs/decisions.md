@@ -17608,10 +17608,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-481 questions on [spec/architecture.md](spec/architecture.md).
+482 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 481 questions</summary>
+<summary>Q-ARCH: 482 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18096,6 +18096,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1593](spec/architecture.md#q-arch-1593--a-foreign-json-value-quader-passes-on-is-refused-where-two-parsers-read-it-differently) | A foreign JSON value Quader passes on is refused where two parsers read it differently | Decided by the development agent on 2026-12-23 | (a) A second reader refuses the three at every level and names the place | — |
 | [Q-ARCH-1594](spec/architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib) | The head of an answer is read up to 256 KiB | Decided by the development agent on 2026-12-24 | (a) A constant of 256 KiB in the one place that builds transports | — |
 | [Q-ARCH-1596](spec/architecture.md#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written) | What Quader reads out of a package is cleaned where it is written | Decided by the development agent on 2026-12-24 | (a) Clean: U+FFFD in the shown fact, the file itself untouched | — |
+| [Q-ARCH-1597](spec/architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links) | An archive holds no entry a client would write through one of its links | Decided by the development agent on 2026-12-24 | (a) In the shared tar reader, as part of the option that admits links | — |
 
 </details>
 
@@ -22060,10 +22061,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-56 questions on [spec/formats/pub.md](spec/formats/pub.md).
+57 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 56 questions</summary>
+<summary>Q-PUB: 57 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22123,6 +22124,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-55](spec/formats/pub.md#q-pub-55--the-setups-data-names-the-tokens-variable) | The setup's data names the token's variable | Decided by the development agent on 2026-12-20 in building package PUB-10 | (a) A field with the variable's name, set where the snippets read the token from it | — |
 | [Q-PUB-56](spec/formats/pub.md#q-pub-56--the-changelog-has-its-own-tab-the-license-a-fold-both-as-text) | The CHANGELOG has its own tab, the license a fold, both as text | Decided by the development agent on 2026-12-20 in building package PUB-10 | (a) The tab **Changelog** as Debian's, the license file as a closed section of **Details** under its name; both as text with their line breaks | — |
 | [Q-PUB-57](spec/formats/pub.md#q-pub-57--the-browser-reads-the-pubspec-before-it-uploads) | The browser reads the pubspec before it uploads | Decided by the development agent on 2026-12-20 in building package PUB-10 | (a) The browser unpacks the archive as a stream up to its pubspec, at most 64 MiB of it, and addresses the upload by it; an archive it cannot read goes to a path the server corrects | — |
+| [Q-PUB-59](spec/formats/pub.md#q-pub-59--a-remote-does-not-store-an-archive-a-client-would-write-through-one-of-its-links) | A remote does not store an archive a client would write through one of its links | Decided by the development agent on 2026-12-24 (package SRF-TARLINK-1) | (a) `502 upstream_package_mismatch`, not stored, the sentence names the entry and the link | — |
 
 </details>
 

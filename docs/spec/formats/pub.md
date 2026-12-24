@@ -244,8 +244,10 @@ flowchart LR
   Refused, as the client's extraction refuses them (`io.dart` `extractTarGz` [V-doc]): a path used twice after normalizing, a path outside
   the package (`..`, absolute), a file named `.`; and a link whose target leaves the package or is its own folder, which the client skips.
   Refused beyond the client (Q-PUB-36): a name with `\` or `:` (on Windows the client reads it as another path), a second spelling of
-  `pubspec.yaml` such as `Pubspec.yaml`, a link included (Q-ARCH-1586), a hard link and a device, which `untrusted` refuses for every format. A symbolic link inside the package is kept. Every entry streams through; only four files at the
-  root are kept.
+  `pubspec.yaml` such as `Pubspec.yaml`, a link included (Q-ARCH-1586), an entry a client would write through a link of the archive
+  ([Q-ARCH-1597](../architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)), a hard link and
+  a device, which `untrusted` refuses for every format. A symbolic link inside the package is kept. Every entry streams through; only four
+  files at the root are kept.
 - **`pubspec.yaml`** at the root is a file, required, at most 256 KiB, and parsed as a YAML node tree with `go.yaml.in/yaml/v3`'s node API
   ([go.mod](../../../go.mod) [V]), never decoded into Go values by tag (Q-PUB-7): at most 100,000 nodes (an alias counted as the nodes it
   stands for), a nesting of 32, an anchor used 64 times, a scalar of 64 KiB and 1 MiB of JSON, as RubyGems' reader bounds a specification
@@ -609,7 +611,8 @@ Priority: **P2** · Covers: PKG-PUB-017
 
 Status: **Built** (PUB-6: `BeforeArtifact` of [remote.go](../../../internal/formats/pub/remote.go), `InspectFill` and `commitFill` of
 [fill.go](../../../internal/formats/pub/fill.go); unit `TestR_PUB_016_*`, integration `pubremote`; PUB-7: the row of an archive Quader
-does not read, `pub.unread` (Q-PUB-44), unit `TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing`).
+does not read, `pub.unread` (Q-PUB-44), unit `TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing`; the refusal of an archive
+written through its own link (Q-PUB-59), unit `TestR_PUB_016_AnArchiveWrittenThroughItsOwnLinkIsNotStored`).
 
 The remote announces the listing's `archive_sha256` in `BeforeArtifact` and the engine checks every archive it fills against it,
 `ChecksumAlwaysVerified` (Q-PUB-19): a mismatch answers `502 upstream_integrity_mismatch` and stores nothing, as the client itself would
@@ -618,13 +621,13 @@ carries the property `pub.unchecked`; one the engine held to the listing carries
 what it stored.
 
 - **The archive is read as a publish reads it** (R-PUB-004) after the check: an archive whose pubspec names another package or version
-  than its path is `502 upstream_package_mismatch` and is not stored; one Quader does not read, past a bound or a rule of R-PUB-004, is
-  stored as it came (Q-PUB-41) with the minimal row of its listing's entry (Q-PUB-44): the name and version of its path, the listing's
-  pubspec, retraction and publish time, the stored SHA-256, no README, CHANGELOG, license or SDK constraint, and the property
-  `pub.unread` with the reader's code (`pub_invalid_archive`, or `payload_too_large` past a bound of size); the search's attributes, the
-  dependencies and the screens read the listing's pubspec as they read an archive's (R-PUB-021). The row holds it when the
-  upstream drops the version (R-PUB-015); an archive whose version the stored listing no longer names when it is committed records no
-  row (H-4327).
+  than its path is `502 upstream_package_mismatch` and is not stored, and so is one with an entry a client would write through a
+  link of the archive (Q-PUB-59); any other Quader does not read, past a bound or a rule of R-PUB-004, is stored as it came (Q-PUB-41)
+  with the minimal row of its listing's entry (Q-PUB-44): the name and version of its path, the listing's pubspec, retraction and
+  publish time, the stored SHA-256, no README, CHANGELOG, license or SDK constraint, and the property `pub.unread` with the reader's
+  code (`pub_invalid_archive`, or `payload_too_large` past a bound of size); the search's attributes, the dependencies and the screens
+  read the listing's pubspec as they read an archive's (R-PUB-021). The row holds it when the upstream drops the version (R-PUB-015);
+  an archive whose version the stored listing no longer names when it is committed records no row (H-4327).
 
 Acceptance criteria:
 
@@ -1034,7 +1037,8 @@ api-and-ui.md (PUB-8, made); R-API-030's token variable, R-API-085's words and t
   and converted to JSON by yaml 3.1.3's scalar rules (R-PUB-004); a duplicate key or a tag yaml 3.1.3 does not resolve refuses the
   archive.
 - **An archive extracts safely** for every client: the paths the client's extraction refuses (duplicates, paths outside, links that
-  leave the package) are refused at publish, so a stored archive never stops a resolution midway (R-PUB-004).
+  leave the package) are refused at publish, so a stored archive never stops a resolution midway (R-PUB-004). An archive with an entry a
+  client would write through one of its links is refused at publish and at a remote's fill (Q-PUB-59, H-4998).
 - **Dependency confusion.** A virtual merges versions by version, but a claim of a local's name keeps every remote's versions of that name
   out (R-PUB-018, R-REPO-023), and the first publish of a name a remote serves is a `manage` holder's decision (R-REPO-048). `publish_to`
   in the guide keeps an internal package from being published to pub.dev; internal names get no public advisories (R-PUB-020).
@@ -1648,7 +1652,8 @@ pubspec past a bound, an entry the reader refuses. RubyGems stores such a `.gem`
 | (a) Stored as it came, without a version's row; a pubspec that names another package or version than the path stays `502` (chosen) | A version the upstream serves and every client installs is installable through Quader; the checksum held it | No row: the version is not held when the upstream drops it, and an unchecked one carries no mark (H-4327) |
 | (b) `502`, nothing stored | Everything a remote stores has a row | A version of a public package fails through Quader for a rule of Quader's publish |
 
-**Choice:** (a). **Applied in the spec:** R-PUB-016. Narrowed by Q-PUB-44 (PUB-7): such an archive gets its listing's row.
+**Choice:** (a). **Applied in the spec:** R-PUB-016. Narrowed by Q-PUB-44 (PUB-7): such an archive gets its listing's row; and by
+Q-PUB-59: one written through its own link is `502`.
 
 ### Q-PUB-42 · A remote's catalogue looks a package up by its name now and names the guide `pub`
 
@@ -1699,7 +1704,7 @@ stored listing carries each version's pubspec, within the same bound (`maxPubspe
 | (b) A column `unread` of `pub_versions` | The row says it itself | A migration for a mark the item's properties already carry |
 | (c) Q-PUB-41 as it stands, no row | Nothing new | The version is lost to the remote when the upstream drops it |
 
-**Choice:** (a). **Applied in the spec:** R-PUB-016.
+**Choice:** (a). **Applied in the spec:** R-PUB-016. Narrowed by Q-PUB-59: an archive written through its own link is not stored.
 
 ### Q-PUB-45 · The stage Format reads the listing of `meta` as far as the probe's 64 KiB reach
 
@@ -1900,6 +1905,24 @@ path; `pubspec.yaml` may stand anywhere in the gzipped tar.
 
 **Choice:** (a). The server reads the archive again and decides alone. **Applied in the spec:** R-PUB-011.
 
+### Q-PUB-59 · A remote does not store an archive a client would write through one of its links
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-TARLINK-1) — selected from the options below; it stands until the
+owner objects. Built: `InspectFill` of [fill.go](../../../internal/formats/pub/fill.go).
+
+Context: the shared reader refuses such an archive
+([Q-ARCH-1597](../architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)), and a remote
+stores an archive Quader does not read as it came (Q-PUB-41, Q-PUB-44).
+
+| Option | For | Against |
+|---|---|---|
+| (a) `502 upstream_package_mismatch`, not stored, the sentence names the entry and the link (chosen) | Quader hands out no archive it knows to hold such an entry; Conda, Hex, Ansible and Conan answer so; none of 294 archives of pub.dev holds a link | An exception to "stored as it came"; a version the upstream serves fails through Quader |
+| (b) Stored as it came with `pub.unread` | Q-PUB-41 as it stands | The rule protects a local repository only. Q-PUB-41 was decided for archives whose odd parts a client refuses or skips by itself; Quader does not rely on that for this one |
+| (c) `502` for every archive Quader does not read | One rule | Reverses Q-PUB-41 for real, harmless archives, such as one with a pubspec past a bound |
+
+**Choice:** (a). A pub package runs no code at its install, so a write through a link would be more than its publisher can do otherwise.
+**Applied in the spec:** R-PUB-016.
+
 ## What this does not cover
 
 ### H-4320 · An upstream without the package `meta` fails the connection test
@@ -1953,12 +1976,19 @@ its own origin [V-live].
 ### H-4327 · A remote's archive Quader does not read has only its listing's row
 
 Component: the remote (R-PUB-016, Q-PUB-41, Q-PUB-44). Subject: an archive the upstream serves that breaks a bound or a rule of
-R-PUB-004, on any remote. Live since PUB-6, narrowed by PUB-7. Such an archive is stored as it came with the row of its listing's entry
-and the property `pub.unread`: the row's pubspec is the listing's, which nothing checked against the archive's, and it has no README,
-CHANGELOG, license or SDK constraint, so the version's page shows none. An archive whose version the stored listing stops naming between
-its fetch and its commit records no row and is not held when the upstream drops it. What makes it real: a package on pub.dev whose
-pubspec is larger than the reader's bound or uses YAML the reader refuses. While the upstream lists the version it is served as every
-other.
+R-PUB-004 other than Q-PUB-59's, on any remote. Live since PUB-6, narrowed by PUB-7. Such an archive is stored as it came with the row
+of its listing's entry and the property `pub.unread`: the row's pubspec is the listing's, which nothing checked against the archive's,
+and it has no README, CHANGELOG, license or SDK constraint, so the version's page shows none. An archive whose version the stored
+listing stops naming between its fetch and its commit records no row and is not held when the upstream drops it. What makes it real: a
+package on pub.dev whose pubspec is larger than the reader's bound or uses YAML the reader refuses. While the upstream lists the
+version it is served as every other.
+
+### H-4998 · Quader stops reading an upstream's archive at the first rule it breaks
+
+Component: the remote (R-PUB-016, Q-PUB-59). Subject: an archive of an upstream that breaks another rule of R-PUB-004 before an entry a
+client would write through a link. Live on every remote. Quader stops at the first and stores the archive as it came with `pub.unread`, so
+the entry after it is not seen. What makes it real: an upstream that crafts such an archive. A publish is not concerned: every rule of
+R-PUB-004 refuses it.
 
 ### H-4330 · A search of pub.dev reaches its first ten names
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"errors"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -11,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/pub/names"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubver"
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -20,13 +22,14 @@ import (
 // SHA-256 and the time and the retraction its listing names, so that the screens, the search, the dependents, the held versions of the
 // listing and the cleanup rules see a remote's archives as a local's. An archive nothing
 // held to a SHA-256, as its listing named none, carries the property pub.unchecked. An archive Quader does not read, past a bound or a
-// rule of R-PUB-004, gets the minimal row of its listing's facts (Q-PUB-44): its name and version from the path, the listing's pubspec
-// (which the attributes and the dependencies are read from), the SHA-256 and the publish time, no texts and no fact the archive alone
-// gives, and the property pub.unread with the reader's code. No
-// event is recorded and nothing is claimed: no one in Quader published anything.
+// rule of R-PUB-004 but the one InspectFill refuses, gets the minimal row of its listing's facts (Q-PUB-44): its name and version from
+// the path, the listing's pubspec (which the attributes and the dependencies are read from), the SHA-256 and the publish time, no texts
+// and no fact the archive alone gives, and the property pub.unread with the reader's code. No event is recorded and nothing is claimed:
+// no one in Quader published anything.
 //
 //	archive fill ─▶ InspectFill: archive.Read, the path its pubspec's ─▶ OnCommit: the package, the version, the properties, the row,
 //	                                                                    the stored listing's facts mirrored
+//	                 an entry written through a link ─▶ 502, nothing stored
 //	                 the archive does not read ─▶ OnCommit: the same, the row of the stored listing's entry, pub.unread
 
 // propUnchecked marks a remote's archive that nothing held to a checksum before it was stored (R-PUB-016); propUnread one that Quader
@@ -63,8 +66,10 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 
 // InspectFill implements [formats.FillInspector] (R-PUB-004, Q-PUB-33): the archive read within the format's bounds after the engine held
 // it to its listing's archive_sha256. An archive whose pubspec names another package or version than its path is 502
-// upstream_package_mismatch and is not stored. One Quader does not read, beyond a bound or a rule of R-PUB-004, is stored as it came
-// (Q-PUB-41) with the minimal row of its listing (Q-PUB-44): the checksum held it, and the client reads it as the upstream serves it.
+// upstream_package_mismatch and is not stored, and so is one with an entry a client would write through a link of the archive
+// (untrusted.ErrThroughLink, Q-PUB-59): a client that unpacks it may have other files on its disk than Quader read. Any other
+// archive Quader does not read, beyond a bound or a rule of R-PUB-004, is stored as it came (Q-PUB-41) with the minimal row of its listing
+// (Q-PUB-44): the checksum held it, and the client reads it as the upstream serves it.
 func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	name, version, ok := parseArchivePath(p.Path)
 	if !ok || p.Folder {
@@ -81,7 +86,12 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 		v, err = identity(ar.Pubspec)
 	}
 	if err != nil {
-		if e, ok := errs.As(err); ok && (e.Kind == errs.Unprocessable || e.Kind == errs.Invalid || e.Kind == errs.TooLarge) {
+		e, ok := errs.As(err)
+		if ok && errors.Is(err, untrusted.ErrThroughLink) {
+			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "Quader refused the upstream's archive at "+p.Path+
+				", because a client would write an entry of it through one of its links; it is not stored. "+e.Detail, errs.WithCause(err))
+		}
+		if ok && (e.Kind == errs.Unprocessable || e.Kind == errs.Invalid || e.Kind == errs.TooLarge) {
 			v, _ = pubver.Parse(version) // the path's version, which parseArchivePath read
 			return &formats.Inspection{Package: name, Version: version, Payload: &filledArchive{v: v, unread: e.Code}}, nil
 		}

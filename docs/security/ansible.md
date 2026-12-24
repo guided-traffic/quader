@@ -47,13 +47,15 @@ mismatch answer echoes hexadecimal digits only.
 **Symbolic links** ([Q-ANS-91](../spec/formats/ansible.md#q-ans-91--a-symbolic-link-that-stays-inside-a-collection-is-admitted-and-never-followed)).
 `ansible-galaxy collection build` writes a symbolic link for a file or directory that stays inside the collection, and collections on the public Galaxy
 hold them (`ansible.posix` 2.2.2 holds ten). Quader admits a link whose target, resolved against the link's own directory, is relative and stays inside
-the archive, and refuses, naming the entry, a link to an absolute path, one that leaves the archive, one resolved through another link and an entry below
-a link. What an administrator should know: Quader stores and serves such an archive unchanged, through a publish and through a remote, and **never follows
-a link itself**: every read it makes of an archive (the two documents, `meta/runtime.yml`, the README, the documentation's sources, the signature check)
-reads regular entries only, and a path reached only through a link is absent to it. The links take effect only when a client extracts the archive, and
-there the client's own containment check is what protects the machine that installs: ansible-core refuses a link whose target leaves the collection's
-directory (read in ansible-core 2.17.14 and 2.21.6). A client older than that check, or another tool that extracts the archive without one, is outside
-what Quader can protect.
+the archive, and refuses, naming the entry, a link to an absolute path, one that leaves the archive, one resolved through another link and an entry
+below a link (in a role too,
+[Q-ARCH-1597](../spec/architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)). What an administrator
+should know: Quader stores and serves such an archive unchanged, through a publish and through a remote, and **never follows a link itself**: every read
+it makes of an archive (the two documents, `meta/runtime.yml`, the README, the documentation's sources, the signature check) reads regular entries only,
+and a path reached only through a link is absent to it. The links take effect only when a client extracts the archive, and there the client's own
+containment check is what protects the machine that installs: ansible-core refuses a link whose target leaves the collection's directory (read in
+ansible-core 2.17.14 and 2.21.6). A client older than that check, or another tool that extracts the archive without one, is outside what Quader can
+protect.
 
 **The identity is the archive's.** The name and the version are read from `MANIFEST.json` and checked against the grammar of R-ANS-002 (lower case, a
 semantic version); the permission on the name, its ownership and the shadowing check of a first publish are decided on that identity before the commit and

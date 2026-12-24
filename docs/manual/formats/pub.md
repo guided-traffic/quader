@@ -81,8 +81,9 @@ repository that takes its publishes.
 
 A remote reads each package's listing again after 120 seconds and remembers an absence for 600. It checks every archive against the
 listing's `archive_sha256`, whatever the checksum policy: a mismatch answers `502 upstream_integrity_mismatch` and stores nothing. An
-upstream that keeps its archives on another host needs that host under **Upstream details › Further hosts**. A version the upstream
-drops stays listed while the remote holds it.
+archive with an entry below one of its own links answers `502 upstream_package_mismatch` and is not stored either. An upstream that
+keeps its archives on another host needs that host under **Upstream details › Further hosts**. A version the upstream drops stays
+listed while the remote holds it.
 
 The tab **Upstream** [searches pub.dev](../security/remote-curation.md#the-tab-upstream). In the mode
 [**Mirror**](../administer/remote-repositories.md#mirror) a remote stores every version of the packages that **Mirror only these packages**
@@ -130,5 +131,5 @@ The client prints Quader's sentence for a refused publish, a `401` and a `403`.
 | `pub_version_exists` | this version is published with other bytes, is in the trash or was deleted less than 90 days ago: publish a new version |
 | `no_deploy_target` | the virtual repository takes no publish: publish to a local repository |
 | `pub_name_taken` | the repository holds the name in another spelling of case |
-| `pub_invalid_archive` | the archive cannot be read, or its `pubspec.yaml` is missing, invalid or there twice in another letter case |
+| `pub_invalid_archive` | the archive cannot be read, or its `pubspec.yaml` is missing, invalid or there twice in another letter case, or an entry lies below a link: the answer names it |
 | `pub_invalid_name`, `pub_invalid_version` | the name or the version breaks pub's rules |

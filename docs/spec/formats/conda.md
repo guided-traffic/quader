@@ -260,7 +260,10 @@ Quader reads a package file it stores (an upload, a remote's fill, a copy) with 
 
 - **What it reads** of `info/`: `index.json` (required), `run_exports.json`, `about.json`, each a regular file of at most 1 MiB and a JSON
   object within R-ARCH-028's bounds. Every entry the walk passes is held to the tar reader's rules: a name used twice (`./info/index.json`
-  beside `info/index.json` included), a second spelling of one of the three (`info/Index.json`, Q-ARCH-1586), a name outside the package, a hard link and a link out of the package are refused (H-4053).
+  beside `info/index.json` included), a second spelling of one of the three (`info/Index.json`, Q-ARCH-1586), a name outside the package,
+  a hard link, a link out of the package and an entry a client would write through a link
+  ([Q-ARCH-1597](../architecture.md#q-arch-1597--an-archive-holds-no-entry-a-client-would-write-through-one-of-its-links)) are refused
+  (H-4053).
 - **What it checks**: `index.json` names `name`, `version`, `build`, `build_number` (an integer from 0) and `subdir`, each valid by
   R-CONDA-003; `depends` and `constrains` are lists of strings and `license` a string where present; `noarch` is read as conda's
   `NoarchType` (`python`, `generic`, `true` as `generic`, `false` or null as none). The other members the clients' readers type are of
@@ -2343,11 +2346,11 @@ real: such a tool; conda-package-handling 2.6.0 writes `info/` first [V-run].
 
 ### H-4051 · An entry of a `.tar.bz2` after its `info/` run is not seen
 
-Component: the reader of a `.tar.bz2` (R-CONDA-004, Q-CONDA-26). Subject: a file with a second `info/index.json`, or any entry the tar
-reader would refuse, from its first entry outside `info/` on. Dormant until CONDA-6 calls the reader. Quader's record is the first
-`index.json`; an extraction that writes the later one over it gives the client another `index.json` than the record Quader lists. What
-makes it real: an uploader who crafts such a file (whose name and claim are already his) or an upstream that serves one; the `.conda` has no
-such gap, its info member is walked to its end.
+Component: the reader of a package file (R-CONDA-004, Q-CONDA-25, Q-CONDA-26). Subject: a second `info/index.json`, or any entry the tar
+reader would refuse, from the first entry outside `info/` on. A `.conda` has the same gap in its pkg member, which is never opened. Live
+on every upload and every fill. Quader's record is the `index.json` it read; an extraction that writes the later one over it, for either
+file type, gives the client another `index.json` than the record Quader lists. What makes it real: an uploader who crafts such a file
+(whose name and claim are already his) or an upstream that serves one.
 
 ### H-4052 · A file whose version only conda's order reads is refused
 

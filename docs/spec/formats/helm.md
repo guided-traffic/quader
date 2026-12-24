@@ -226,14 +226,15 @@ upload and what is kept, the facts of `Chart.yaml` with its dependencies and ann
 annotation, `ImagesOf` of [images.go](../../../internal/formats/chartarchive/images.go) in the same leaf (Q-ARCH-1210), unit
 `TestR_HELM_022_TheImageAnnotationIsReadWithinItsBounds`).
 
-- **The archive** is a gzip-compressed tar as `helm package` writes it, every file below one top directory, the chart's name. It is read
-  through the reader of chart archives the format `oci` shares (`internal/formats/chartarchive` [V]): at most 10,000 entries, 256 MiB
-  declared and 448 KiB read; a link entry is never followed and one that points out of the archive refuses the read. It returns, at
-  the chart's root, `Chart.yaml` (at most 128 KiB) and `requirements.yaml` (at most 64 KiB, whatever the `apiVersion`, as Helm's loader
-  reads it), each refusing the read above its bound and never cut, and the README and `values.yaml` (each cut at 64 KiB and marked, as
-  R-OCI-042's), a UTF-8 byte order mark removed as Helm's archive reader removes it. Every entry but a directory is a clean path below
-  the one top directory, without a backslash, else the read is refused: no file Helm's loader reads is passed over. An upload that spells one of the two
-  files a second way (`chart.yaml` beside `Chart.yaml`) is refused (Q-ARCH-1586); the chart page of an OCI repository shows such a chart.
+- **The archive** is a gzip-compressed tar as `helm package` writes it, every file below one top directory, the chart's name. It is
+  read through the reader of chart archives the format `oci` shares (`internal/formats/chartarchive` [V]): at most 10,000 entries, 256
+  MiB declared and 448 KiB read; a link entry is never followed, and one that points out of the archive or an entry below one
+  (Q-ARCH-1597) refuses the read. It returns, at the chart's root, `Chart.yaml` (at most 128 KiB) and `requirements.yaml` (at most 64
+  KiB, whatever the `apiVersion`, as Helm's loader reads it), each refusing the read above its bound and never cut, and the README and
+  `values.yaml` (each cut at 64 KiB and marked, as R-OCI-042's), a UTF-8 byte order mark removed as Helm's archive reader removes it.
+  Every entry but a directory is a clean path below the one top directory, without a backslash, else the read is refused: no file
+  Helm's loader reads is passed over. An upload that spells one of the two files a second way (`chart.yaml` beside `Chart.yaml`) is
+  refused (Q-ARCH-1586); the chart page of an OCI repository shows such a chart.
 - **`Chart.yaml`** is read with Helm's field names, Helm's reading of YAML (Q-HELM-26) and Helm's validation (Q-HELM-11): `apiVersion`
   `v1` or `v2`, none is `v1`; `name` by R-HELM-003; `version` by R-HELM-004; `type` empty, `application` or `library`; no null maintainer or
   dependency, an alias of `[a-zA-Z0-9_-]`, and no name or alias twice; text with white space made a space and what does not print removed,

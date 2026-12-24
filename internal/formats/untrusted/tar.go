@@ -82,6 +82,10 @@ func PassBounds(entries int, inflated int64) TarOption {
 // with an absolute target or one that leaves the archive stays refused, and so does every hard link. The reader never follows a link: it
 // hands the entry out with its [Entry.Target], a link counts against Limits.Entries like any entry, and the targets of an archive's
 // links count together against 16 MiB (R-ARCH-028).
+//
+// An entry a client would write through an earlier link is refused with [ErrThroughLink] (Q-ARCH-1597): one below the link, and a file or
+// a folder at its name in another spelling, names compared as [ReservedNames] folds them. A link that comes after the entries below its
+// name is admitted; Ansible and Conan refuse it themselves. What is kept of the links' names counts against the 16 MiB of the names.
 func ContainedSymlinks() TarOption { return func(t *TarReader) { t.symlinks = true } }
 
 // GlobalHeaders passes over a PAX global header (type "g"): the header `git archive` writes first, with the commit in its comment, so
@@ -130,10 +134,10 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 // [Bzip2Compressed] or [XzCompressed]) within the limits of R-ARCH-028.
 // It refuses what two readers could resolve differently: a name used twice (a
 // directory's trailing slash does not make a second name), a link (a contained
-// symbolic link only when [ContainedSymlinks] admits it), a device, a sparse file,
-// another spelling of a name the format reserves ([ReservedNames]) and data after
-// the archive's end. It never writes anything: an
-// entry name is a label, not a file-system path.
+// symbolic link only when [ContainedSymlinks] admits it), an entry a client would
+// write through such a link, a device, a sparse file, another spelling of a name
+// the format reserves ([ReservedNames]) and data after the archive's end. It never
+// writes anything: an entry name is a label, not a file-system path.
 type TarReader struct {
 	ctx context.Context
 	l   Limits
@@ -156,7 +160,9 @@ type TarReader struct {
 	entries  int
 	regular  int
 	names    map[string]struct{}
-	nameTot  int64
+	linked   archiveLinks  // ContainedSymlinks: the links so far
+	nameTot  int64         // the names so far, and what linked keeps of the links'
+	nameMax  int64         // maxNameTotal; a test lowers it
 	reserved *reservedSeen // ReservedNames
 
 	targetTot int64 // the targets of the links so far, each by the longer of its two forms
@@ -180,7 +186,7 @@ func NewTarGz(ctx context.Context, r io.Reader, l Limits, opts ...TarOption) *Ta
 }
 
 func newTarGz(ctx context.Context, r io.Reader, l Limits) *TarReader {
-	return &TarReader{ctx: ctx, l: l, src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}, targetMax: maxTargetTotal}
+	return &TarReader{ctx: ctx, l: l, src: &source{r: r, size: -1}, st: &state{ctx: ctx}, names: map[string]struct{}{}, nameMax: maxNameTotal, targetMax: maxTargetTotal}
 }
 
 // Next advances to the next entry. It returns io.EOF after the last one, once the
@@ -293,10 +299,17 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 	if _, dup := t.names[key]; dup {
 		return Entry{}, Refused(fmt.Sprintf("the name %q is used by two entries", shorten(h.Name)))
 	}
-	if t.nameTot += int64(len(key)); t.nameTot > maxNameTotal {
-		return Entry{}, TooLarge("the entry names are larger than " + fmt.Sprint(maxNameTotal) + " bytes")
+	if t.nameTot += int64(len(key)); t.nameTot > t.nameMax {
+		return Entry{}, t.namesTooLarge()
 	}
 	t.names[key] = struct{}{}
+	kept, err := t.linked.admit(h.Name, key, target != "")
+	if err != nil {
+		return Entry{}, err
+	}
+	if t.nameTot += kept; t.nameTot > t.nameMax {
+		return Entry{}, t.namesTooLarge()
+	}
 	if t.reserved != nil {
 		if err := t.reserved.check(key, path.Clean(strings.ReplaceAll(h.Name, `\`, "/"))); err != nil {
 			return Entry{}, err
@@ -315,6 +328,10 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 		}
 	}
 	return Entry{Name: h.Name, Size: h.Size, Dir: dir, Mode: h.Mode}, nil
+}
+
+func (t *TarReader) namesTooLarge() error {
+	return TooLarge("the entry names are larger than " + fmt.Sprint(t.nameMax) + " bytes")
 }
 
 // containedTarget resolves the target of a symbolic link against the link's own directory and refuses a target that is empty,

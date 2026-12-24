@@ -379,6 +379,10 @@ func TestR_CONAN_012_AnArchiveConanDoesNotWriteIsRefused(t *testing.T) {
 		"a hard link":       {"conan_package.tgz", build(t, "tgz", file("a", "x"), entry{name: "b", link: "a", kind: tar.TypeLink}), "is a hard link"},
 		"a member beneath a link": {
 			"conan_package.tgz", build(t, "tgz", symlink("inc", "include"), file("inc/x.h", "x")),
+			`entry "inc/x.h" lies below the link "inc"`,
+		},
+		"a member beneath a later link": {
+			"conan_package.tgz", build(t, "tgz", file("inc/x.h", "x"), symlink("inc", "include")),
 			`the member "inc/x.h" lies beneath the link "inc"`,
 		},
 		"a path twice":       {"conan_package.tgz", build(t, "tgz", file("a", "x"), file("a", "y")), `the name "a" is used by two entries`},

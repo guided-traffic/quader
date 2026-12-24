@@ -4937,3 +4937,27 @@ The compression ratio is the archive's, a large `meta/runtime.yml` refuses nothi
 
 The pass over 214 real collections and the installs with `ansible-galaxy` were measurements, run once; nothing of them is kept. With 25
 formats nothing grows.
+
+## 181. What the rule for an archive's links adds (SRF-TARLINK-1, 2026-12-24)
+
+The shared tar reader refuses an entry a client would write through one of the archive's links (architecture.md Q-ARCH-1597), and a pub
+remote does not store such an archive (formats/pub.md Q-PUB-59). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_NoEntryIsWrittenThroughALink`, `TestR_ARCH_028_TheNamesOfLinksCountAgainstTheBoundOfTheNames` | under 0.01 s each | 23 tars of a few hundred bytes and two more | none measurable |
+| Unit, `internal/formats/pub`, `internal/proxy` | `TestR_PUB_016_AnArchiveWrittenThroughItsOwnLinkIsNotStored`; one subtest of `TestR_CUR_034_AFailureSaysWhoseItIs` | under 0.01 s each | one archive under 1 KB; an answer of 10 bytes | none measurable |
+| Unit, `internal/formats/pub/archive`, `internal/formats/conan/archive` | one row more in the refusal test each has | under 0.01 s each | archives under 1 KB | none measurable |
+
+Measurements, run once and not kept: the read of 3,057 real packages, and the worst case, 4,000 names of 4 KB, 2,040 folders deep, which is
+all the 16 MiB of the names allow. The best of three runs:
+
+| Archive | Time | Held |
+|---|---|---|
+| Without a link | 0.17 s | 19 MiB |
+| One link at the end of the folders | 0.61 s | 19 MiB |
+| The same, the names in capital letters | 0.75 s | 19 MiB |
+| The same, names of letters that are not ASCII (0.14 s without a link) | 1.29 s | 19 MiB |
+| 9,900 links in one folder | 0.03 s | 2 MiB |
+
+With 25 formats nothing grows: the rule comes with the option that admits links and is tested once.

@@ -473,10 +473,11 @@ the pending files, before the revision is listed (Q-CONAN-11). The lines are cou
 | The archives' members | every file and every link of `conan_export.t<c>` is a manifest line with its MD5 (a link: the MD5 of its target as written), every member of `conan_sources.t<c>` one under `export_source/`; a folder, and a link that resolves to a folder of the archive, are no line (Q-CONAN-40); nothing lies beneath a link; every manifest line is a pending file or a member, held once | the same for `conan_package.t<c>` | "The archive conan_package.tgz holds <path>, which the manifest does not name with that MD5."; "The manifest names <path>, which no file of the revision holds." |
 
 - **Archives are untrusted input** (R-ARCH-028): read in a stream by the untrusted tar reader with gzip, xz (its checks, index and footer
-  verified, [architecture.md](../architecture.md) Q-ARCH-1386) or Zstandard (Q-CONAN-12), never extracted; each member's MD5 is taken as it
-  passes and nothing of it kept. A link stays inside the archive and a hard link is refused (H-4354); a path holds no `\`, NUL, empty,
-  `.` or `..` segment. The pass's bounds are 100,000 members, 2 GiB inflated, 100:1 over the archive as it is read and the deadline of
-  30 s (Q-CONAN-39, Q-ARCH-1401, H-4355); resolving its links ends at the same deadline and at 1 GiB of work per archive (Q-CONAN-80).
+  verified, [architecture.md](../architecture.md) Q-ARCH-1386) or Zstandard (Q-CONAN-12), never extracted; each member's MD5 is taken as
+  it passes and nothing of it kept. A link stays inside the archive, a member beneath an earlier link is refused by the reader
+  (Q-ARCH-1597), one before it by the check of the links, and a hard link is refused (H-4354); a path holds no `\`, NUL, empty, `.` or
+  `..` segment. The pass's bounds are 100,000 members, 2 GiB inflated, 100:1 over the archive as it is read and the deadline of 30 s
+  (Q-CONAN-39, Q-ARCH-1401, H-4355); resolving its links ends at the same deadline and at 1 GiB of work per archive (Q-CONAN-80).
 - **The codes**, all `400`: `conan_invalid_manifest` ("The manifest is not one Conan writes: …"), `conan_invalid_conaninfo`
   ("conaninfo.txt is not one Conan reads: …": past 1 MiB, not UTF-8, a line before the first section, a section twice),
   `conan_invalid_archive` ("The archive conan_package.tgz is not one Quader reads: …": damaged, past a bound, a link or path refused) and

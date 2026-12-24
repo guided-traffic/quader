@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"slices"
@@ -18,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/pub/pubtest"
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // remoteHost is a remote repository over the fake upstream, with the twin as its data port.
@@ -327,6 +329,24 @@ func TestR_PUB_016_AnArchiveIsRecordedUncheckedExactlyWhenNothingHeldIt(t *testi
 	other := kitArchive("2.0.0")
 	if _, err := a.InspectFill(ctx, formats.RemoteContext{}, formats.Path{Path: archivePath(kitPackage, kitKept)}, formattest.Spool(other)); err == nil {
 		t.Error("an archive of another version at the path was accepted")
+	}
+}
+
+// TestR_PUB_016_AnArchiveWrittenThroughItsOwnLinkIsNotStored: an upstream's archive that holds an entry below a link is 502
+// upstream_package_mismatch with a sentence that says that Quader refused it and why, and with the reader's cause (Q-PUB-59). The other
+// archives Quader does not read are stored, as the next test shows. Unit, an archive of a few hundred bytes, milliseconds.
+func TestR_PUB_016_AnArchiveWrittenThroughItsOwnLinkIsNotStored(t *testing.T) {
+	spec := pubtest.Spec{Name: kitPackage, Version: kitRefused, Links: []pubtest.Link{{Name: "alias", Target: "lib"}, {Name: "alias/b.dart", Target: "a.dart"}}}
+	p := formats.Path{Path: archivePath(kitPackage, kitRefused)}
+	ins, err := remoteAdapter{f: New()}.InspectFill(context.Background(), formats.RemoteContext{}, p, formattest.Spool(pubtest.Archive(spec)))
+	e, ok := errs.As(err)
+	if ins != nil || !ok || e.Status() != http.StatusBadGateway || e.Code != errs.CodeUpstreamPackageMismatch || !errors.Is(err, untrusted.ErrThroughLink) {
+		t.Fatalf("inspect: %+v %v, want 502 upstream_package_mismatch with the reader's cause", ins, err)
+	}
+	for _, want := range []string{"Quader refused", p.Path, `entry "alias/b.dart" lies below the link "alias"`, "not stored"} {
+		if !strings.Contains(e.Detail, want) {
+			t.Errorf("the sentence %q does not say %q", e.Detail, want)
+		}
 	}
 }
 
