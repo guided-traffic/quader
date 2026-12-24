@@ -17520,10 +17520,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-72 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+73 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 72 questions</summary>
+<summary>Q-APK: 73 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17599,6 +17599,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-81](spec/formats/alpine.md#q-apk-81--an-upstreams-index-is-verified-before-an-entry-of-it-is-read) | An upstream's index is verified before an entry of it is read | Decided by the development agent on 2026-12-23 | (a) Verify first, and bound the decode as well | — |
 | [Q-APK-82](spec/formats/alpine.md#q-apk-82--what-an-index-decodes-to-has-a-budget-of-256-mib-and-an-identity-or-a-commit-at-most-64-bytes) | What an index decodes to has a budget of 256 MiB, and an identity or a commit at most 64 bytes | Decided by the development agent on 2026-12-23 | (a) What the decode builds is spent from a budget before it is built; lists grow with what was read, not with what was declared; the v2 text is read entry by entry | — |
 | [Q-APK-83](spec/formats/alpine.md#q-apk-83--what-an-index-decodes-to-stays-charged-while-its-entries-are-used) | What an index decodes to stays charged while its entries are used | Decided by the development agent on 2026-12-23 | (a) The budget's spending is charged as it is spent, and given back when the entries are no longer used | — |
+| [Q-APK-84](spec/formats/alpine.md#q-apk-84--an-index-whose-pkgname-spec-leaves-its-directory-is-refused) | An index whose `pkgname-spec` leaves its directory is refused | Decided by the development agent on 2026-12-24 | (a) The index is refused with `502 upstream_error` and the reason; the stored one stays served | — |
 
 </details>
 

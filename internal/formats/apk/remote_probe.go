@@ -3,6 +3,7 @@ package apk
 import (
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -54,7 +55,8 @@ func (remoteAdapter) ProbeVerify(a formats.ProbeAnswer, settings json.RawMessage
 }
 
 // verdictOf is the failed stage of an error of the verification: apk_upstream_signature_invalid with its sentence, or
-// apk_index_unreadable for an answer that is no index, or whose entries do not read though a key verifies it.
+// apk_index_unreadable for an answer that is no index, or whose entries do not read though a key verifies it; an index refused for its
+// pkgname-spec has that code too and a sentence of its own.
 func verdictOf(a formats.ProbeAnswer, err error) formats.ProbeVerdict {
 	e, ok := errs.As(err)
 	if !ok {
@@ -62,6 +64,9 @@ func verdictOf(a formats.ProbeAnswer, err error) formats.ProbeVerdict {
 	}
 	if e.Code == errs.CodeAPKUpstreamSignatureInvalid {
 		return formats.ProbeVerdict{Code: e.Code, Message: e.Detail}
+	}
+	if errors.Is(err, errSentElsewhere) {
+		return formats.ProbeVerdict{Code: probeIndexUnreadable, Message: "GET " + a.Address + " answered an index Quader does not take. " + e.Detail}
 	}
 	return formats.ProbeVerdict{Code: probeIndexUnreadable, Message: "GET " + a.Address + " answered no index apk reads: " + e.Detail}
 }

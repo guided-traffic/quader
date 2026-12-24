@@ -66,6 +66,7 @@ the requirement names.
 | A repository line is `ndx [@tag] <url>` or `[v2\|v3] [@tag] <url> [component...]`; without a type it is `v2`, or `ndx` when the URL ends in `.adb` or `.tar.gz`. A `v2` line reads `<url>/<arch>/APKINDEX.tar.gz`, a `v3` line `<url>/<arch>/Packages.adb`, an `ndx` line the file it names; `<arch>` is the database's architecture (`/etc/apk/arch`) | [V-doc] `apk-repositories(5)` of 3.0.5 and 3.0.12, `repoparser.c` | R-APK-002, R-APK-006 |
 | apk 2.14 fetches a package from `<url>/<A: of its index entry>/<name>-<version>.apk` | [V-doc] `apk_repo_format_real_url` of v2.14.14 `database.c` | R-APK-007 |
 | apk 3.0 fetches a package of a v2 index whose entries name one architecture from `<url>/<arch>/<name>-<version>.apk`, otherwise from `${arch}/${name}-${version}.apk` with the package's own architecture; a v3 index's `pkgname-spec` replaces either, relative to the line's URL (`v2`, `v3`) or to the index file's directory (`ndx`) | [V-doc] v3.0.12 `database.c` 931 to 940, 1544 to 1553, 1626 to 1643; [V-docker] a `Packages.adb` without `pkgname-spec` sent a `noarch` package to `<url>/noarch/` ("No such file or directory"), one with `aarch64/${name}-${version}.apk` installed it | R-APK-007, R-APK-008 |
+| A `pkgname-spec` that holds `://` is an address of its own: apk 3.0.12 read the index from port 8081 and fetched the package from the server on port 8082 the spec named, through a `v3` and an `ndx` line. One with `../../../elsewhere/` was asked below the line's URL with its `..` as written | [V-docker] 2026-12-24, [make-pkgname-spec.sh](../../../internal/formats/apk/adb/testdata/make-pkgname-spec.sh); [V-doc] `apk-mkndx(8)`, v3.0.12 `database.c` 673 to 692, 1548 to 1554 | R-APK-015, Q-APK-84 |
 | Alpine's own v3.25 `main/x86_64` indexes: `APKINDEX.tar.gz` writes `A:x86_64` for all 6,101 entries; `Packages.adb` keeps `arch: noarch` for 2,765 of 6,118 packages and sets `pkgname-spec: x86_64/${name}-${version}.apk` | [V-live] | R-APK-007, R-APK-008 |
 | A v2 index is one or more signature gzip members, each a tar entry `.SIGN.<type>.<key file name>` without the end-of-archive blocks, followed by the index gzip member (a tar of `DESCRIPTION` and `APKINDEX`); the signature covers the bytes of that index gzip member; the types are `RSA` (SHA-1), `RSA256`, `RSA512` and `DSA`; the key is the file of exactly that name among the trusted keys | [V-doc] v2.14.14 `package.c`, v3.0.12 `extract_v2.c`; [V-live] v3.25's index | R-APK-007, R-APK-010 |
 | An RSA-4096 `.SIGN.RSA256.<name>` signature of an index is accepted by apk 2.14.13 and 3.0.12. Without the key apk 2.14.13 prints `WARNING: opening <url>: UNTRUSTED signature` and exits 0, ignoring the repository; apk 3.0.12 prints `ERROR: Refusing to use untrusted repository indexes: UNTRUSTED signature` and exits 99 | [V-docker] | R-APK-010, H-4024 |
@@ -262,10 +263,10 @@ Built (2026-12-17, package APK-1): [version.go](../../../internal/formats/apk/ve
   table test: `apk version -t` of apk-tools 3.0.12 over 200 pairs, run once in the official image and committed as the table.
 - **No version is a prerelease** on the screens or for the cleanup: apk installs the highest version an index lists, a suffix before the
   release included (Q-APK-28). The sort key the version screens order by is the order's ([sortkey.go](../../../internal/formats/apk/version/sortkey.go), APK-2).
-- **An architecture** of a package is its `arch`; `noarch` stands in any architecture directory (R-APK-013).
 - **A dependency's name** holds no white space and none of `! < > = ~`, and its version does not begin with `~`: a v3 file stores name,
   relation and version apart, and Quader keeps and signs the text of the three, which would read as another dependency or as none. A v3
   package or index with such a dependency is refused.
+- **An architecture** of a package is its `arch`; `noarch` stands in any architecture directory (R-APK-013).
 
 Acceptance criteria:
 
@@ -548,7 +549,9 @@ flowchart LR
   v -->|no| e502[502, nothing stored]
   v -->|yes| d{"its entries decode<br/>within 256 MiB"}
   d -->|no| e502
-  d -->|yes| ix[stored bytes + rows<br/>apk_remote_indexes, apk_remote_entries]
+  d -->|yes| s{"its pkgname-spec stays<br/>below the directory"}
+  s -->|no| e502
+  s -->|yes| ix[stored bytes + rows<br/>apk_remote_indexes, apk_remote_entries]
   c -->|GET package| r
   r -->|no row names it| ix
   r -->|fetch| up
@@ -561,13 +564,14 @@ flowchart LR
   requested at the same path upstream.
 - **Indexes** (`APKINDEX.tar.gz`, `Packages.adb`, OpenWrt's `packages.adb`) are metadata documents with the remote's period, **passed
   through byte for byte**: Quader never re-signs a remote's file, and its client trusts the upstream's keys. Before one is stored
-  (`PrepareFill`), it is read in three steps, each only after the one before (Q-APK-81):
+  (`PrepareFill`), it is read in steps, each only after the one before (Q-APK-81):
 
   | Step | What is read | Bounds | Refusal |
   |---|---|---|---|
   | Open | the file's frame: the signatures and the digest they cover; of a v2 index the names in its tar | `MaxDocumentBytes` (64 MiB), 64 MiB uncompressed, 100:1 | `502 upstream_error` with the reader's reason (Q-APK-42) |
   | Verify | a signature with `apk.upstreamKeys` (R-APK-016) | R-APK-016's keys | `502 apk_upstream_signature_invalid` |
   | Decode | the entries (R-APK-007, R-APK-008) | 256 MiB of what they decode to, 64 bytes for an identity and a commit of a v3 index (Q-APK-82) | `502 upstream_error` with the reader's reason; past the 256 MiB it names Quader's bound `apk_decoded_bytes` (R-CUR-034) |
+  | Place | the `pkgname-spec` of a v3 index | none, or a relative pattern below the directory (Q-APK-84) | `502 upstream_error` naming the value: apk would fetch the packages past Quader |
 
   After a refusal the stored copy, if any, keeps being served until it expires. What the reading holds is charged to the replica's memory
   guard while it is held (Q-APK-83).
@@ -600,7 +604,8 @@ Acceptance criteria:
   a version with `~` asked before their index, the `.asc` byte for byte, about 1 s); the adapter's refusals in
   `TestR_APK_015_AFetchedPackageIsTheOneItsIndexLists` and `TestR_APK_016_AnIndexIsStoredOnlyIfAnUpstreamKeyVerifiesIt`, the policy's facts in
   `TestR_APK_015_NoChecksumPolicyButTheDefaultApplies`, the bounds and the charge in `TestR_APK_015_ADecodeIsBoundedInWhatItBuilds`,
-  `TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory` and `TestR_APK_015_AnIndexIsChargedWhileItsEntriesAreUsed` (unit), OpenWrt's feed
+  `TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory` and `TestR_APK_015_AnIndexIsChargedWhileItsEntriesAreUsed` (unit), the
+  `pkgname-spec` in `TestR_APK_015_AnIndexThatSendsApkElsewhereIsRefused` and `TestR_APK_015_APkgnameSpecStaysBelowItsDirectory` (unit), OpenWrt's feed
   in `TestR_APK_015_AnOpenWrtFeedPassesThroughARemote` (unit), the delivery rules, the pass-through and the rows in the kit's checks 4,
   23, 24, 28, 32 and 34.
 
@@ -655,7 +660,7 @@ leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and 
   (the stage `signature`, [Q-ARCH-1335](../architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own)):
   a key of the form's `apk.upstreamKeys` verifies the probe index and its entries read ("Signed by a key of the upstream keys", with the key's
   algorithm and size, its key id and the packages the index lists), or the stage fails with `apk_upstream_signature_invalid` naming the key
-  the index names, or with `apk_index_unreadable` for an answer that is no index and for a verified one whose entries do not read. The test of an unsaved section takes the form's member as `settings`
+  the index names, or with `apk_index_unreadable` for an answer that is no index and for a verified one whose entries do not read or whose `pkgname-spec` Quader refuses, which its message names (Q-APK-84). The test of an unsaved section takes the form's member as `settings`
   ([Q-API-601](../api-and-ui.md#q-api-601--the-test-of-an-unsaved-upstream-takes-the-formats-settings-member)); a section without keys
   reaches the stage, which says that none verifies the index.
 - **The probe** of a remote (R-REPO-065) is a `HEAD` of a package file.
@@ -719,7 +724,7 @@ same path** (Q-APK-9):
   engine (fresh within its period, fetched when it is over) for a caller who may fill it, otherwise from its cache view, which never
 asks the upstream (R-REPO-032), each held to the keys of
   `apk.upstreamKeys` now in force before an entry of it is read (Q-APK-37, Q-APK-81). A member without a file at the path contributes nothing. A remote member
-  whose upstream fails, whose file does not parse or whose keys no longer verify it is left out: the answer carries
+  whose upstream fails, whose file does not parse or sends apk elsewhere (Q-APK-84) or whose keys no longer verify it is left out: the answer carries
   `Cache-Status: quader; detail=partial` and is not kept (R-REPO-020); when every member is left out, the first failure answers.
 - **The merge** decides each name and version once for the directory's two files together: the first member that lists it in either file,
   among the entries it lets in, is the one both files list it from and whose package a client gets (Q-APK-46). A member lets in no entry of
@@ -1114,6 +1119,8 @@ R-APK-018.
   refused before a byte is stored.
 - **Quader signs only what it verified.** A virtual signs a remote member's entries with its own key; a remote stores an index only when an
   upstream key verifies it, and `apk.upstreamKeys` is required (Q-APK-8), so Quader's signature never covers an index nobody verified.
+- **An index cannot send apk past Quader.** One whose `pkgname-spec` names another server is neither stored nor merged (Q-APK-84); apk
+  would fetch every package from there, past the gates, the audit trail and the cache.
 - **An endpoint's cut is signed on the request path.** On an endpoint with rules a local's indexes are signed at the request with the
   repository's private key through the data port, as a virtual's merge is (Q-APK-74); the cut carries the same keys' signatures as the
   whole directory, so a client cannot tell the two apart (H-4192). A remote's indexes keep the upstream's signature and are never cut
@@ -2222,6 +2229,29 @@ merge of a virtual repository and the cut of an endpoint went on to use the entr
 | (b) A multiple of the file's size, for the length of the parse | One line | Wrong for a hostile file, and gone while the memory is held |
 
 **Choice:** (a). When the replica has no room, the request gets the guard's own answer, not a `502` of the index.
+
+### Q-APK-84 · An index whose `pkgname-spec` leaves its directory is refused
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-APKSPEC-1) — selected from the options below; it stands until the
+owner objects. **Built:** `checkPkgnameSpec` of [pkgname_spec.go](../../../internal/formats/apk/pkgname_spec.go), called by `decode` of
+[merge.go](../../../internal/formats/apk/merge.go), which every index passes before it is stored, merged or signed. R-APK-015, R-APK-018.
+
+Context: Quader decides on a package at its place below the directory; apk takes it where the index's `pkgname-spec` says. One with `://`
+sends apk 3 to another server for every package (run on 2026-12-24, [the table above](#client-behaviour-this-page-relies-on)). Nothing read
+the value but the merge of a virtual repository, which signed the first member's with its own key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The index is refused with `502 upstream_error` and the reason; the stored one stays served (chosen) | The upstream's signature covers the value, so it cannot be changed; the reason stands where a failed fill is shown | A distribution that writes such a value cannot be used through Quader |
+| (b) It is served with the value replaced | Works for such a distribution | Breaks the signature its clients check (R-APK-015) |
+| (c) The value is dropped in the merge alone | The virtual repository is safe | The remote itself stays open |
+
+**Choice:** (a). Taken: no value, or a relative pattern of at most 1,024 bytes without `://`, a leading `/`, a backslash, a control
+character, an empty or a `..` segment. Only `://` changes the server; the rest keeps the pattern to paths of the directory. The sentence is
+its own, not "no apk index Quader reads": the index reads, and Quader refuses it. Read once on 2026-12-24 with the presets' keys, none
+refused, by this rule or by that of a dependency's name (R-APK-005): Alpine's `x86_64` indexes of v3.25 and edge, `main` and `community`,
+and edge's `testing`, both generations, and seven of OpenWrt 25.12.6, its preset's; 17 files, 139,517 entries, 786,613 relations. Every
+`Packages.adb` of Alpine names `x86_64/${name}-${version}.apk`, OpenWrt's name none.
 
 ## What this does not cover
 

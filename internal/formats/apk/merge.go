@@ -51,7 +51,8 @@ func openIndex(doc []byte, v3 bool, lim untrusted.Limits, charge func(int64) err
 }
 
 // decode decodes the entries, which build at most apkfile.MaxDecodedBytes, charged with charge as openIndex charges. An entry that does
-// not read is 502 upstream_error.
+// not read is 502 upstream_error, and so is a v3 index whose pkgname-spec sends apk elsewhere (checkPkgnameSpec): no index is stored,
+// merged or signed without passing here.
 func (f *indexFrame) decode(charge func(int64) error) (*indexFile, error) {
 	out := &indexFile{}
 	b := apkfile.NewBudget(apkfile.MaxDecodedBytes, charge)
@@ -63,6 +64,11 @@ func (f *indexFrame) decode(charge func(int64) error) (*indexFile, error) {
 	}
 	if err != nil {
 		return nil, unreadableIndex(err)
+	}
+	if out.v3 != nil {
+		if err := checkPkgnameSpec(out.v3.PkgnameSpec); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
