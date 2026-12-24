@@ -17,14 +17,20 @@ of [rpm.md](../../../spec/formats/rpm.md); SRF-CONDAINFO-1 in Q-CONDA-86 and SRF
 [conda.md](../../../spec/formats/conda.md); SRF-TFSYMLINK-1 in Q-TF-121 and Q-TF-122 of
 [terraform.md](../../../spec/formats/terraform.md); SRF-RPMPRIMARYDB-1 in Q-RPM-217 of [rpm.md](../../../spec/formats/rpm.md);
 SRF-GEMPLATFORM-1 in Q-GEMS-63 and Q-GEMS-64, and SRF-GEMREFUSED-1 in Q-GEMS-65 to Q-GEMS-67 of
-[rubygems.md](../../../spec/formats/rubygems.md); SRF-BASTIONCORE-1 in Q-BAS-599 of [bastion.md](../../../spec/bastion.md).
+[rubygems.md](../../../spec/formats/rubygems.md); SRF-BASTIONCORE-1 in Q-BAS-599 of [bastion.md](../../../spec/bastion.md), and
+there SRF-BASTIONCOUNT-1, whose frame never stood here, in Q-BAS-600 and Q-BAS-601, SRF-LONGPATH-2 in Q-BAS-602, and
+SRF-BASTIONREPEAT-1 in Q-BAS-603 to Q-BAS-605; SRF-CLAIMLEN-1 in Q-REPO-746 of
+[repositories-and-proxy.md](../../../spec/repositories-and-proxy.md) and Q-MVN-64 of [maven.md](../../../spec/formats/maven.md);
+SRF-BADGEPATH-1, whose frame never stood here either, in Q-API-650 and Q-API-651 of
+[api-and-ui.md](../../../spec/api-and-ui.md).
 
 The commits the frames name (`8b107a9332` SRF-TARLINK-1, `a8e674d2e6` SRL-BASTIONBODY-1, `1909eef0bf` SRF-TFSYMLINK-1,
 `a6f5e595a8` SRF-GEMREFUSED-1) are the builders' own; these packages landed the same day, as did what the frames call the branch
 `landing-sr`, so "built, not on `main`" is out of date and every package below starts from `main`. SRF-GEMSHA1-1's frame names
-SRF-GEMPLATFORM-1's change, landed too, in the form SRF-GEMREFUSED-1 was built on, `8c9c3bc205`. Built and not landed are
-`a27d7b8004` SRF-PUBWALK-1 and `f35aa85cbf` SRF-PUBRATIO-1. "The decider" is the agent that decided, "the pre-assessment" the
-one that read first.
+SRF-GEMPLATFORM-1's change, landed too, in the form SRF-GEMREFUSED-1 was built on, `8c9c3bc205`. SRF-LONGPATH-1's frame was read
+at `177a303060`, landed too. Built and not landed are `a27d7b8004` SRF-PUBWALK-1, `f35aa85cbf` SRF-PUBRATIO-1, `a676d8b8aa`
+SRL-AGENT-1, `f3e5ab02d0` SRF-AGENTEVENT-1 and `29535f8a63` SRF-GEMSHA1-1. "The decider" is the agent that decided, "the
+pre-assessment" the one that read first.
 
 ### SRF-PUBWALK-1: A pub remote stores an upstream's archive only when Quader read it to its end
 
@@ -516,8 +522,307 @@ one that read first.
 - **For the owner:** none. One line for the release notes: flutter_pdfview, a Flutter package with half a million downloads a
   month, could not be published in any release from December 2019 up to 2.0.0-beta.5; it now reads, also through a remote.
 
+### SRF-AGENTEVENT-1: A model endpoint can no longer use up a replica's memory with one event of its answer, and the endpoint test no longer fails for an endpoint that lists more than 1,000 models
+
+- **State:** built on 2026-12-24 (`f3e5ab02d0` on SRL-AGENT-1's `a676d8b8aa`; Q-AGENT-75 to Q-AGENT-77, H-5047); it lands only
+  after that package and waits for the owner's look at a preview of its own. Not run: a real model server.
+- **Findings:** the rest of SR-176; reported by the builder of SRL-AGENT-1 (commit `a676d8b8aa` on `fc16546f1d`, not landed) as
+  the gap H-5038 of `docs/security/agent.md`: the 64 MiB of a turn count bytes as they arrive, the client library decodes one
+  event whole, and one event can take many times its bytes when it is decoded. The find holds and is wider than reported, in
+  five ways, each by a run of the decider. (1) A bound for one line is not a bound for one event: the library joins every
+  `data:` line up to the empty line. (2) Events below any bound still add up: what is kept of a stream includes parts that
+  Quader never reads. (3) The text of a turn alone, 64 MiB of it, holds four times that. (4) The body of an error answer is
+  decoded whole too. (5) The models list of the endpoint test is the one whole answer the library decodes, and the proposed 1
+  MiB for it would refuse a real list soon: the largest public list read is at 94 % of it. Two neighbours in the same functions
+  go with it: an error object an endpoint streams reaches the browser and a log line with the endpoint's own words, whatever
+  their size; and the endpoint test fails at **Models** for a model that stands after the 1,000th of the endpoint's list.
+- **Size:** M. About 180 lines in three files of `internal/agent` (the decider's prototype of points 2 to 5 below: 97 in, 8
+  out; the list's reader about 50 more, a streamed error about 25), one sentence of the error catalogue, a raw reply of the
+  model stub, unit tests with the bounds lowered, the pages. No migration, no setting, no screen, no file under `web/`.
+- **What is built:**
+  1. **The rule.** The model endpoint is trusted with content, not with a replica's memory (Q-AGENT-73). So every place where
+     the endpoint's bytes become memory has a constant bound, and what Quader does not read it does not keep. An honest answer
+     of a real model is never cut off: each number below is at least twice the largest thing a real model can send in the
+     request Quader makes.
+  2. **One event is bounded before the library decodes it.** A reader in `endpointDoer.Do`, around `countedBody`, for the
+     requests the library sends (`requestOptions` sets the mark; the endpoint's content type decides nothing, because the
+     library reads any `2xx` answer as an event stream). An event is what stands between two empty lines, LF or CRLF, all its
+     lines counted, comments and other fields included.
+     - **Bytes:** at most 2 MiB.
+     - **Values:** at most 16,384, counted as the commas and the opening brackets (`{`, `[`) outside strings. A `"` opens and
+       closes a string, a backslash escapes the next byte inside one, and a line end ends every string: JSON has no line end
+       inside a string, and the library checks an event as JSON before it builds anything from it.
+     - **Past a bound** the read returns the bytes before the crossing and its error, and every later read the error. The
+       library's line scanner then never sees the event's end and decodes nothing of it. The turn ends with
+       `agent_model_failed`, the test's stage fails, and both name the bound (point 8).
+     - Both numbers are fields a test lowers, as `maxModelBytes` is. No setting.
+  3. **`assemble` hands the accumulator only what Quader reads.** Of a chunk it keeps the choice with index 0 and clears that
+     choice's token probabilities, then checks the 1,024 tool calls as today. Quader asks for one choice and for no
+     probabilities, reads `Choices[0]` alone and sends the browser the text of choice 0 alone, so nothing a user sees changes.
+  4. **What a turn keeps of the model's messages is bounded: 2 MiB.** The text, the refusal and each tool call's id, name and
+     arguments, of all messages of the model in one turn together, counted in `assemble` before the accumulator takes the
+     chunk. The counter is the turn's (`turnState`), as the 64 MiB are; the endpoint test has its own for its one message. Past
+     it the turn ends with `agent_model_failed` and the sentence of point 8; the call's usage is still charged.
+  5. **The body of an error answer never reaches the library.** For the library's requests `Do` reads at most 64 KiB of an
+     answer of `400` and above, closes it and hands the library an empty body. The turn and the test name the status, as they
+     do today; the endpoint test's failed stage still shows the first 1 KiB of the answer, because the exchange is recorded as
+     `Do` reads.
+  6. **The models list is read by Quader, as a stream, in both stages.** One function of `endpointcheck.go` reads a list from
+     an answer's body with `encoding/json`'s decoder: the top object member by member, the entries of `data` one by one, of
+     each its `id` only. It counts every entry, keeps the first 20 names for the stage's fact, says whether the chosen model
+     is among all of them, and stops after 8 MiB.
+     - **HTTP** uses it for the request without the key (today's 1 MiB read and `modelIDs` go).
+     - **Authentication** uses it for the request with the key, sent through `endpointDoer.Do` without the mark of point 2: the
+       key goes to the endpoint's origin only, and the bytes count against the test's 64 MiB. The library lists no models any
+       more. `401` and `403` stay `key_refused`, another error status `http_status`.
+     - **Models** shows the count of all entries and fails with `model_not_listed` only when the list was read to its end and
+       the model is not in it. A list that was cut, by the bound or by the endpoint, and did not show the model passes: the
+       fact `count` reads "at least 3,950: the list is longer than the 8 MiB Quader reads", the fact `listed` is left out, and
+       the tool call says whether the model is served, as Q-AGENT-66 has it for an endpoint that lists none. `maxListedModels`
+       goes.
+  7. **An error an endpoint streams keeps its words for the administrator.** The library turns an `error` object inside a `200`
+     stream into an error whose text is the whole object. `callError` knows it by its type:
+     - a turn's detail reads "The model endpoint failed: it reported an error in its stream (type server_error, code 502)."
+       The type and the code are the object's `type` and `code`, each shown only when it is at most 40 bytes of letters,
+       digits, `_`, `-` and `.`; the message and every other member stay out;
+     - the log line carries the same two values and nothing else of the object (R-AGENT-007);
+     - the endpoint test's **Tool call** stage fails with the endpoint's own words, cut at 1 KiB and passed through the test's
+       redaction: there an administrator reads them, who acts on them.
+  8. **The sentences.** All are details of the existing `agent_model_failed` and notes of existing stages; no new code, reason
+     or fact name.
+
+     | What the endpoint did | A turn's detail | The endpoint test |
+     |---|---|---|
+     | One event past 2 MiB | "The model endpoint failed: it sent more than 2 MiB in one event, and Quader stopped reading." | **Tool call** fails, `request_failed`, the same clause |
+     | One event past 16,384 values | "The model endpoint failed: it sent one event of more than 16,384 values, and Quader stopped reading." | the same |
+     | More than 2 MiB of text and tool calls | "The model endpoint failed: it sent more than 2 MiB of text and tool calls in one turn, and Quader stopped reading." | the same, "in one answer" |
+     | More than 64 MiB in all | as built by SRL-AGENT-1 | as built |
+     | An error status | "The model endpoint answered 503." (as today, now also for a body of any size) | as today |
+     | An error object in its stream | point 7 | point 7 |
+     | A models list longer than 8 MiB | none | **Models** passes with "at least …" (point 6) |
+
+     The catalogue's text of `agent_model_failed` says "in one turn or in one event of it", and its comment that nothing of the
+     endpoint's answer reaches the browser but its status and, of an error it streams, the type and the code.
+  9. **The gap is closed, and what remains is said.** H-5038 is removed with every link to it. An H- gap of
+     `docs/security/agent.md` says what is left: a turn's memory is bounded and is not charged to the replica's memory guard
+     (R-ARCH-005). One turn holds at most about 20 MiB by what the endpoint sends, about 33 MiB while one answer of the docs
+     search is decoded, and about 50 MiB when the model has 32 read tools run in each of its ten calls [all measured once].
+     With the chart's defaults and full caches about 222 MiB are free before the heap gate closes [derived from Q-HA-508's
+     numbers], so from about five such turns at once a replica answers `503` until they end, at most 120 s each. What makes
+     it real: an endpoint's operator who means harm, or who answers in the endpoint's place, while several users ask at once.
+  10. **Not built here.** A charge of a turn's work memory to the guard (below, the first table); a lower bound for one answer
+      of the docs search; a bound of the tool results one turn keeps; the history's refusal of a message with more than 32
+      tool calls. The last three are finds of their own.
+- **Decisions** (the development agent's: one Q- block on `docs/spec/agent.md` that extends Q-AGENT-73 and takes its last
+  sentence back, a note at Q-AGENT-66 for the list, the H- gap of point 9; Q-AGENT-10, the owner's, stands: the library stays
+  the chat client):
+
+  *What bounds the memory of one event, and where*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) The builder's proposal: a reader in front of the library that fails a line past 1 MiB, the same number for a whole answer | the smallest change, one number | a line is not an event: many short lines are decoded as one event [run]; one event below the bound still takes many times its bytes [run]; events below the bound add up in what the library keeps [run]; the whole answer it names is the models list, and a real one is at 94 % of 1 MiB |
+  | (b) Bytes of one event only, and `assemble` drops what Quader does not read | no counting inside an event | one event below the bound still takes many times its bytes [run]; with the chart's defaults one such event closes the heap gate |
+  | (c) Bytes and values of one event, counted by a reader in `endpointDoer.Do`; `assemble` drops what Quader does not read (**chosen**) | bounds the cause, the number of parts the decoder builds, so the byte bound can be generous to honest answers; the worst event tried takes 14 MiB, an honest one of 2 MiB 21 MiB [run]; one reader at the one place every request of the library passes, so the turn and the test share it; refuses no real event: a real stream held at most 19 values an event [run], 1,024 whole tool calls in one event are about 7,200 [run] | a small lexer of Quader's own, about 50 lines, that needs its table of tests (split reads, CRLF, comments, escapes); two numbers |
+  | (d) Decode the stream with types of Quader's own, without the library's stream reader and accumulator | Quader decides what is built and kept | takes back Q-AGENT-10, the owner's choice of the library; rebuilds the assembly of tool calls with its provider quirks; still needs the event's bounds |
+  | (e) A decoder registered with the library for the stream's content type, which checks each event before it is decoded | no lexer over raw bytes; the event is at hand whole | the endpoint chooses its content type, and the library falls back to its own decoder for any other; the registry is global to the process |
+  | (f) Charge a turn's work memory to the replica's memory guard before it runs (Q-ARCH-1080), instead of or beside the bounds | the house pattern for a request that holds more than a download | the charge must be the worst case, about 30 MiB, while an honest turn holds kilobytes: with full caches a default replica would admit about seven turns at once (Q-ARCH-328 decided against worst-case charges); without the bounds there is no worst case to charge |
+  | (g) Keep H-5038 as a documented gap | nothing to build | one event closes the heap gate of the replica that also serves the UI and the API; the page says the endpoint is not trusted with memory |
+
+  *How large one event may be*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) 1 MiB | the worst honest-shaped event takes about 10 MiB | a server may send a whole tool call, or a whole answer, as one event [run: a local server sent a tool call's arguments whole]; 128,000 output tokens, the largest documented default, are about 0.5 MB of plain text and 0.8 to 0.9 MB once non-ASCII text is escaped inside an argument: too near |
+  | (b) 2 MiB, and 16,384 values (**chosen**) | 16 bytes for each of 128,000 tokens, and the longest escape of one character is 12; to fill it in the 120 s of a turn a model would have to write more than 4,000 tokens a second; 21 MiB at the worst [run]; 16,384 is more than twice what 1,024 whole tool calls need and about 800 times a real event | an answer longer than any documented output limit, sent as one event, is cut off |
+  | (c) 4 MiB or 8 MiB | more room still | 43 and 79 MiB for one event [run], for answers no model's limit allows; halves or quarters the turns a replica holds at once |
+
+  *What a turn keeps of the model's messages*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) Nothing beyond the 64 MiB of the stream, as built | one number | 62 MiB of text hold 252 MiB, and the `done` event is 65 MB [run]: one turn closes the heap gate with full caches |
+  | (b) 2 MiB for one message | follows the event's bound: a whole answer may be one event | every message is kept and sent back with the next call: ten calls near the bound hold 94 MiB [run] |
+  | (c) 2 MiB for one turn, all messages of the model together (**chosen**) | 20 MiB at the worst [run]; the unit Q-AGENT-73 chose for the bytes ("the bound is the turn's, not the call's"); honest tool calls of Quader's tools are kilobytes, so a turn's sum is its last answer; a message past 1 MiB cannot be sent with the next turn anyway (`MaxBody`) | a turn that writes more than 2 MiB in 120 s is cut off: more than 4,000 tokens a second for the whole turn |
+  | (d) Lower the 64 MiB instead | no new counter | most of a stream is its envelope, about 270 bytes a token [run], so a bound that held the text to 2 MiB would cut honest streams |
+
+  *Who reads the models list*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) The library with the key, Quader's 1 MiB read without it, as built | no change | decoded into the library's types a list can take many times its bytes [run], bounded only by the test's 64 MiB; the read without the key cuts a longer list silently and shows 0 models; both keep 1,000 names and call a model after them "not among them" [run] |
+  | (b) The builder's 1 MiB for a whole answer | one number | the largest public list read is 984,896 bytes for 489 models: the next models refuse it |
+  | (c) Quader reads the whole body, 4 MiB, and decodes the ids (the pre-assessment) | little code | the worst list still takes many times its bytes (the pre-assessment's run and the decider's); the 1,000 names stay |
+  | (d) Quader reads it as a stream, 8 MiB, counts every entry and looks for the model in all of them (**chosen**) | 49 KiB for the real list, at most 31 MiB for the worst list of 8 MiB [run]; eight times today's largest list; a longer list fails nothing, the tool call decides; ends the false "not among them" | about 50 lines; the library no longer shows that the key is taken by its own request, which the tool call still does |
+
+  *An error answer's body, and the words of an error in the stream*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) As built: the library reads and decodes an error body, and its text of a streamed error is the turn's detail | no change | an error body can take many times its bytes [run], up to the 64 MiB of a turn; a streamed error object of 200 KB is a 200 KB event to the browser [run] and a log line [read], against the catalogue's own sentence that only the status reaches the browser and against R-AGENT-007 |
+  | (b) No error body reaches the library; a streamed error gives a turn its type and code only, and the endpoint test the words, cut at 1 KiB (**chosen**) | 0.25 MiB whatever the body [run]; the rule `callError` states for a status holds for both forms; a user reads no words of the endpoint's operator, an administrator reads them where the connection is tested (R-UI-288) | a user no longer reads a helpful sentence of the endpoint, such as a quota's; the type and the code stand for it |
+  | (c) Hand the library the first 64 KiB, and show a user the streamed message cut at 200 characters | keeps today's words | Quader reads nothing of an error body but its status; the message may repeat the conversation, which no log line may hold |
+
+  **Chosen:** (c), (b), (c), (d) and (b).
+
+  **Why:** the security page says the endpoint is trusted with content and not with a replica's memory, and the replica that
+  runs a turn also serves the UI and the API. Its memory guard closes at 80 % of the Go limit: with the chart's defaults and
+  full caches about 222 MiB above them. As built, one event, a few events below any bound or the plain text of
+  one turn (252 MiB for 62 MiB) pass that mark [run], so each of them alone stops the replica's answers. A bound of bytes cannot
+  close this, because the cost of an event is its number of parts and not its size; that is why the event's values are counted,
+  and why the byte bound can then stay at twice the largest honest answer for about 20 MiB. Counting needs no knowledge of the
+  library's types: the library checks an event as JSON first, and in JSON every part costs a comma or a bracket. The same
+  thought decides the rest. What Quader never reads is not kept (the other choices, the token probabilities, an error's body,
+  the members of a model's entry). What it keeps is bounded for the turn, the unit Q-AGENT-73 chose, because a bound for one
+  message is spent ten times in one turn. The models list leaves the library because it is the one answer whose honest size
+  is near a megabyte and grows with every new model, and Quader reads one member of it. None of the numbers refuses a real
+  answer: 2 MiB is four times a 128,000-token answer in plain text and above it in every escaping, a real stream held 19
+  values an event against 16,384, and the largest public models list is an eighth of 8 MiB. It is the development agent's
+  decision: it extends the agent's own Q-AGENT-73 with constants, adds no setting, and leaves the owner's Q-AGENT-10 as it is.
+
+  **Checked in the code by the decider** (`a676d8b8aa` by reading with `git show`, and in a scratch copy of its tree; the
+  outputs, the scripts and the prototype's diff are kept beside the decision, outside the repository; peaks are the highest
+  heap above the start during a real `Runner.Run` against a loopback server, sampled every millisecond, GC at 20 %, on a busy
+  host):
+  - Read, the client library: every `data:` line is appended up to the empty line, and the event is checked as JSON before
+    anything is built from it; any `2xx` answer is read so, whatever its content type. How much Quader lets it read and keep is
+    Quader's to bound.
+  - Read, Quader: `requestOptions` hands the library `endpointDoer` as its HTTP client, so `Do` is the one place every request
+    of the library passes; `call` and the test's `toolCall` share `requestOptions` and `assemble`; `authentication` lists the
+    models through the library; `http` reads 1 MiB and decodes with `modelIDs`; `callError` logs and returns `reason(err)` for
+    an error that is no status. The docs search does not share the path: the MCP client behind `boundedAnswers`, 1 MiB an
+    answer. `keptBody` of `internal/outbound/probe.go` records the first 1 KiB of an answer as the caller reads it.
+  - By run, as built: one event of 1 MiB took many times its bytes when it was decoded, on one line and over many short lines
+    alike; events below any bound added up in what the library keeps of them; an error answer's body took many times its
+    bytes too. An event that is not JSON is refused by the library before anything is built from it. Honest text in one event
+    of 1, 2 and 4 MiB took 10, 20 and 48 MiB. 62 MiB of text in 31 events took 252 MiB and gave a `done` event of 65 MB. An
+    error object of 200 KB in a `200` stream reached the browser as an `error` event of 200,119 bytes. 1,024 whole tool calls
+    in one event (139 KB) took 3 MiB and pass.
+  - By run, with the prototype (the pre-assessment's reader and `assemble`, the decider's bound of kept bytes):
+
+    | What the endpoint sends | Peak |
+    |---|---|
+    | The events of 1 MiB of the runs as built | refused, under 1 MiB |
+    | The worst events found below the value bound, small and padded to 2 MiB | 3 to 14 MiB |
+    | 2,000 such events in a row | 17 to 26 MiB |
+    | 1,200 events with parts Quader does not read | 16 MiB |
+    | Text, 62 events of 1 MB | refused at 2 MiB kept, 14 MiB (243 MiB without that bound) |
+    | Ten calls, each with 1.9 MB of arguments: bound per message, then per turn | 94 MiB, then refused in the second call at 20 MiB |
+    | Honest text of 1.99 MB and honest arguments of 1.9 MB in one event | 19 to 21 MiB, both pass |
+    | Honest text at an event bound of 4 and of 8 MiB | 43 and 79 MiB |
+    | An answer `503` with a body of 1 or 4 MiB | 0.25 MiB, "The model endpoint answered 503." |
+
+    The reader's table, 13 cases with reads of one byte and of 4 KiB: values on one line, over 200 lines, after a comment or
+    an `event:` line that holds a quote (LF and CRLF), after a string that ends in an escaped backslash, and bytes over many
+    short lines are refused at the bound; 40,000 honest events whose text holds commas, brackets and escaped quotes, 1,024
+    tool calls in one event and an honest text of 1.9 MB pass; two events of 8,000 values pass with an empty line between
+    them and are refused with a comment between them. The unit tests of `internal/agent` with the prototype: two cases fail,
+    both by design (the "an error body" case of `TestR_AGENT_003_AnEndpointThatSendsTooMuchEndsTheTurn` and the 500 case of
+    `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages` now get the status).
+  - By run, the models list (decode only): one public aggregator's list, fetched once and deleted, is 984,896 bytes for 489
+    models and holds 49,723 commas and brackets, so the event's value bound must never apply to it. The library's types take
+    5 MiB for it, `modelIDs` 1 MiB, a streamed read 49 KiB. For the worst lists tried, of 1 and of 8 MiB, the library's types
+    took many times the list's bytes, `modelIDs` up to 137 MiB, a streamed read at most 31 MiB. Against the stub with 1,500
+    models and the last one chosen, with and without a key: **Models** fails, "the endpoint lists 1000 models, and
+    "vendor/model-1499" is not among them", and the tool call is not reached. The same code is on `main`.
+  - By run, a real stream, seen once against a local model server, two short requests: about 270 bytes an event, the largest 315
+    bytes, at most 19 values an event. A tool call came as three events, its arguments whole in one of them, where the API's
+    stream format allows them in pieces.
+  - Read on 2026-12-24, the public model pages of three common model APIs: two state 128,000 output tokens, one 65,536 by
+    default and up to 1,048,576 only in a mode a caller has to ask for. A turn's request sets no output limit and asks for no
+    mode.
+  - By run, what is not the endpoint's: one answer of the docs search at its 1 MiB takes 22 to 33 MiB (the pre-assessment's
+    script, run again); a turn in which every one of ten calls has 32 read tools run with answers of 32 KiB holds 42 to 50
+    MiB.
+  - Read, the memory guard: R-ARCH-005 and Q-HA-508. The Go limit of the default `api` container is 0.85 of 1280 MiB, the heap
+    gate closes at 0.8 of it (870 MiB), and the default caches hold 648 MiB when full.
+  - Where the pre-assessment was wrong or is changed. Its runs are confirmed: the same peaks within a few percent, the same
+    two failing tests, the same size of the public list. Changed: (1) it left the text of a turn as a row of the table and an
+    optional bound for one message; with the heap gate that residue is the find itself, and the bound has to be the turn's
+    (94 MiB with a bound per message). (2) It measured against the container's limit ("three or four turns would fill the
+    replica"); the gate closes far earlier, so one event is enough as built. (3) For the models list it kept the whole-body
+    read at 4 MiB; a streamed read costs a tenth, allows 8 MiB, and it did not see that a model past the 1,000th fails the
+    test. (4) Its count of "values" is commas and opening brackets, so a part that is itself an object counts twice; that is
+    the intended measure, and the specification has to say what is counted. (5) It called no real endpoint and
+    derived the honest maximum from one model page; the run and the three pages above support its 2 MiB. (6) For a streamed
+    error it proposed a sentence without anything of the endpoint's; the type and the code are added, and the words stay in
+    the endpoint test.
+  - Not checked by the decider: the largest event the 64 MiB admit, as built (the pre-assessment measured it); the list's
+    reader inside the test, its sentences and the handling of a streamed error (points 6 and 7 are specified, not prototyped;
+    only the decode was measured); the log line of a streamed error (read, not run); the integration area `agent`, `make
+    lint`, any screen; the figures inside a container under the chart's limit (the 222 MiB are arithmetic); several turns at
+    the same time; a real endpoint other than one local server, and no real answer anywhere near a megabyte.
+- **Where:**
+  - `internal/agent/model.go`: the event's reader and its two bounds; `endpointDoer` (the mark, the error body); `assemble`
+    (choice 0, no token probabilities, the kept bytes); `tooLargeError` and a sibling for a count; `reason`.
+  - `internal/agent/loop.go`: `turnState` (the kept bytes of the turn), `Runner` (the bounds a test lowers), `call`,
+    `callError` (a streamed error).
+  - `internal/agent/endpointcheck.go`: the list's reader; `http`, `authentication`, `listed`; `toolCall` (a streamed error's
+    words, the bounds' sentences); `modelIDs`, `maxListBody` and `maxListedModels` go.
+  - `internal/errs/codes.go`: the text and the comment of `agent_model_failed`, then `make generate`.
+  - `test/agentstub/stub.go`: a reply that sends raw event text, and a raw body for the models list.
+  - No change in `internal/agent/docs.go`, in `internal/outbound` and under `web/`.
+- **Tests:** unit only, `internal/agent`, against the stub in process; events and lists of at most 100 KB with the bounds
+  lowered to a few KiB and a few dozen values; milliseconds a case. About 25 cases in six tests add under half a second to the
+  unit leg; no integration case, no e2e leg, nothing a format adds. The memory figures stay a measurement and become no test.
+  - The reader as a table, with reads of one byte and of 4 KiB: the cases of the decider's table above.
+  - The turn: an event past the bytes, past the values, an event of many lines, kept text past its bound over several events
+    and over several calls of one turn each end with `agent_model_failed` and name their bound; an event and a turn just
+    below pass, and so do 1,024 tool calls in one event (R-AGENT-003).
+  - `assemble`: chunks with a second choice and with token probabilities leave neither in the accumulator, and choice 0's
+    text is whole. It asserts the content, not memory.
+  - An error answer: the turn names the status for an empty body, a plain one, a JSON one and one past the bound of the read;
+    the two existing cases expect the status.
+  - A streamed error: the turn's detail and the log line hold the type and the code and no marker of the message; a type that
+    is too long or holds other characters is left out; the test's stage holds the words, cut.
+  - The endpoint test: a list of 1,500 models with the last one chosen passes **Models** with the count 1,500; a list past
+    the lowered bound passes with "at least", and the tool call runs; a list read to its end without the model still fails
+    `model_not_listed`; the key reaches the endpoint's origin only, in the list's request too; a stage names the event's
+    bound.
+- **What the builder proves with the real tool:** (1) One real turn with a tool call and the endpoint test, against a model
+  server that already runs on the builder's host with a model loaded (the builder loads and downloads no model, and says so if
+  none is loaded): the turn answers, every stage passes, and the largest event and the most values of the stream are written
+  down. (2) One public models list, fetched once without a key and read by the new reader: every model counted, the last one
+  found, the file deleted. (3) Once, not a test: the peaks of the decider's second table on the built code; expected at most
+  about 25 MiB a turn. The numbers go into the decision block; a real answer that a bound refuses is reported before the
+  landing, not landed.
+- **Gate:** `agent`, `conventions`. The builder greps `test/integration` and `web/e2e` for the changed sentences ("answered",
+  "is not among them", "in one turn") and for `modelIDs`.
+- **Docs:**
+  - Spec: `docs/spec/agent.md` R-AGENT-003 (the bounds' bullet and the acceptance criteria), R-AGENT-001 (what **Models**
+    counts and when it fails), R-AGENT-007 (an endpoint's error words reach no log line), a Q- block with the five tables and
+    the runs, Q-AGENT-73 (its last sentence and its link to H-5038 go; a pointer to the new block), a note at Q-AGENT-66 (a
+    list that was cut passes). `docs/decisions.md`: the block's row.
+  - Security: `docs/security/agent.md`: the rows of the bounds table (one event, the kept text of a turn, an error answer,
+    the models list), the sentence "What is left is H-5038", H-5038 removed, the H- gap of point 9;
+    `docs/security/README.md` where it counts or names the gap.
+  - Developer: `docs/developer/agent.md` (the rows of `model.go` and `endpointcheck.go`, the line of the loop's bounds),
+    `docs/developer/test-cost.md` (the rows of the new tests; the paragraph "what a turn takes in memory" with the figures).
+  - Manual: `docs/manual/administer/assistant.md` (the paragraph on the 64 MiB gets the event and the kept text in two
+    sentences and says that nothing sets them; the row **Models**), `docs/manual/reference/error-codes.md` through the
+    catalogue.
+  - Plan: the package's rows; the reservation of H-5038 in `security-fixes-plan.md`.
+- **Depends on / collides with:** built on `a676d8b8aa` (SRL-AGENT-1) and lands after it or in one chain with it; alone it
+  does not apply. The same hunks: `model.go` (`endpointDoer.Do`, `assemble`), `loop.go` (`call`, `callError`),
+  `endpointcheck.go`, their tests, `docs/spec/agent.md`, `docs/security/agent.md`, `test/agentstub/stub.go`. Shared with every
+  package: `internal/errs/codes.go` (one commit since `fc16546f1d` touched it), `docs/developer/test-cost.md`,
+  `docs/decisions.md`. No other package of the queue names `internal/agent`.
+- **What a user or administrator notices:** in honest use nothing. A turn against an endpoint that sends an oversized event,
+  or more than 2 MiB of text and tool calls, ends with an error that names the bound, instead of a replica that stops
+  answering. A failed call names its status also when the endpoint sent a large error page. An error the endpoint streams
+  shows a user its type and code, no longer the endpoint's whole text; the administrator reads that text in the endpoint
+  test. The endpoint test passes for an endpoint that lists more than 1,000 models, shows how many it lists, and for a list
+  longer than 8 MiB says so and goes on to the tool call. Nothing to set.
+- **For the owner:** nothing to decide. One line for the release notes: an assistant's model endpoint can no longer use up a
+  replica's memory with what it sends, and the endpoint test works for endpoints with very long models lists.
+
 ### SRF-GEMSHA1-1: A gem signed in the older SHA-1 form is no longer called an invalid signature; its page says the signature uses a weak algorithm
 
+- **State:** built on 2026-12-24 (`29535f8a63`; Q-GEMS-68, Q-SIG-542, H-5041); it waits for the owner's look at its preview. Its
+  builder ran the real client and real gems before and after: three old gems go from `invalid`, with an audit event each, to
+  `unsupported` without one; a current gem stays `valid` and a changed one `invalid`; of 16 more real gems 14 are weak, 1 is
+  valid and 1 invalid. Not run: a real gem with an ECDSA signature over SHA-1, and a remote that serves such a gem behind a
+  gate.
 - **Findings:** none of the report; reported by the builder of SRF-GEMREFUSED-1 on 2026-12-24 ("of 33 signed real gems, 5 carry
   a genuine signature made with SHA-1", which Quader calls `invalid`). The pre-assessment and the decider found it again on two
   larger samples: of 590 signed real gems, 308 are signed over SHA-1, and 303 of them read `invalid`, `signature_mismatch`.
@@ -753,6 +1058,273 @@ one that read first.
 - **For the owner:** nothing to decide. The package changes sentences a user reads, so it lands after the renders were looked
   at: the word **Weak signature algorithm** with its sentence, the signature's own sentence, a file's fact and the gate's
   clause, in English and German. One line for the release notes: old signed gems are no longer reported as invalid signatures.
+
+### SRF-LONGPATH-1: A file can be stored at every path the rule allows: a path has at most 2,048 bytes, and a longer one is refused with a sentence, never with an internal error
+
+- **State:** in work since 2026-12-24 (reserved: Q-GENERIC-53, Q-STOR-870, Q-STOR-871). SRF-LONGPATH-2, whose frame stood here
+  with it, has landed (Q-BAS-602, H-5048): the defect it ends was live before this package, not only with it, as its builder
+  showed by a run.
+- **Findings:** none of the report; found by the decider and the pre-assessment of SRF-BADGEPATH-1, by a run. The upload of a
+  file whose path is legal by the documented rule (`repository.MaxPathBytes`, 4,096 bytes) answers `500` when the path does
+  not compress (random names, CJK text): from 1,341 bytes when the last segment has one byte, from 1,469 when it has 255. The
+  replica logs `index row size 2888 exceeds btree version 4 maximum 2704 for index "items_children"`. The find is larger than
+  that index:
+  - `items_children (repo_id, parent_path, path)` and `items_child_folders` hold the folder's path twice, which is why they
+    give up first. With them repaired the next key gives up at 2,685 bytes (`items_live_path`), and every other key that
+    holds a path between 2,676 and 2,685. So the documented 4,096 bytes were never storable; they work only for text that
+    compresses, which no rule says and no client can know.
+  - It is the same for every format, since all store their files in `items`, and the constant is also the bound of every
+    format's request path below the repository (the dispatcher and `formats.MatchRoutes` clean the path with it).
+  - A copy or a move writes target paths nobody checks: a folder whose file has a path of 3,022 bytes, copied below a target
+    of 2,011 bytes, stores a file at a path of 5,032 bytes (`200`, `files: 1`). The listing shows it; `GET` and `DELETE` of
+    it answer `400 invalid_path`, so no route reads or removes it but the removal of a folder above it.
+  - The journal of removals holds a path bound of its own, 1,024 bytes (`internal/items/journal.go`,
+    `internal/formatdata/deb/journal_replay.go`, both commented as "a canonical path's bound"). The replay after a restore
+    skips an entry as malformed when one of its files has a longer path, with every other file of that entry: files a
+    person removed are live again after a restore. Live today for paths of 1,025 bytes and more.
+  - The Bastion's catalogue keys its rows by the percent-escaped path. Once `items` takes longer paths, an ordinary upload makes
+    the catalogue of its whole repository fail to write on every run. SRF-LONGPATH-2, landed, ended that.
+- **Size:** M. One migration, three statements with their generated code, one check in the item store at about eight
+  places, two constants of the journal, about a dozen values of the API document, one field of the web, the pages. No
+  setting, no screen, no new table or column.
+- **What is built:**
+  1. **The rule.** A path in a repository has at most 2,048 bytes of UTF-8; a segment has at most 255, as before.
+     `repository.MaxPathBytes` becomes 2048. It bounds what the store holds and every route's path below the repository,
+     for every format and class. Every path the rule allows is stored, read, listed, linked, copied, trashed and restored,
+     whatever it is made of. The two sentences (`CheckPath`, `CheckItemPath`) are built from the constant and name the
+     path's own length: "the path is longer than 2048 bytes: it has 2311".
+  2. **The store refuses too.** `items.Store` checks the length of every path a write may store for the first time:
+     `Commit`, `CommitLinked`, `LinkIn`, `CreateFolder`, `Publish`, and each target of `PlanCopy`, `PlanVersion` and `Copy`.
+     A longer one is `400 invalid_path` with the sentence of point 1, written by the format's own error writer as every
+     refusal is. A copy or a move is refused whole in its plan, before anything is written, and names the first source
+     whose target is too long. The store checks the length only; the other rules of a path stay the routes'.
+  3. **The children indexes hold the name, not the path again.** A function `item_name(path, parent_path)` (SQL,
+     `IMMUTABLE`, `COLLATE "C"`) gives a path's last segment. `items_children` and `items_child_folders` become
+     `(repo_id, parent_path, item_name(path, parent_path))` with their conditions unchanged. Within one folder the byte
+     order of the names is the byte order of the paths, so `ListChildrenDirect`, `ListChildFoldersDirect` and `OCITagPage`
+     order and continue by `item_name(...)` and return what they return today. A key is then never longer than the path
+     itself. No column is added to `items`. A cursor of a level's listing that is neither empty nor below the listed
+     folder answers `400 invalid_cursor` (`cursorPath`), since the comparison by name no longer places it.
+  4. **The table says the bound.** The migration deletes the rows of `items` whose path is longer than 2,048 bytes, live and
+     trashed, then adds `CHECK (octet_length(path) <= 2048)`. `file_link.path` (4,096 characters today) and `index_holds.unit`
+     (4,096 characters) get the same bound in bytes; the links at such paths are deleted with them. SRF-BADGEPATH-1 has landed,
+     so the check of `status_badge.subject` becomes `1 + 2048`; its test takes the constant already. The check is the last line,
+     not the answer: point 2 refuses first.
+  5. **The journal reads what the store holds.** `maxEntryPath` and the Debian replay's `maxPathBytes` are
+     `repository.MaxPathBytes`. This is a commit of its own, the first, and may land ahead of the rest: it is right with
+     4,096 and with 2,048.
+  6. **The copies of the number follow the constant.** `MaxListDepth` (half the bound, so 1,024) with the API's `maxDepth`;
+     the `maxLength: 4096` values of `api/openapi.yaml` that are paths in a repository (each of the about twelve is read: a
+     token, a credential, a user agent and the Bastion's document path are not); `internal/audit/events_deb.go`; the path
+     field of the permission explain page; the kit's two over-long inputs (`formattest/checks.go`) and the guide's test,
+     written from the constant.
+  7. **A guard for the next table.** A test of the area `conventions` finds, by a query of the catalogue and not by a list,
+     every btree index whose key has a text column named `path` or ending in `_path`, builds a twin of the key and inserts
+     a path of `repository.MaxPathBytes` bytes of random letters beside the longest companions the code writes. A list in
+     the test holds only the columns with a smaller bound of their own, each with its reason (the Bastion's document path,
+     a format's own path rule). The key of the folder deletion's job (`items-delete:<repository>:<path>`) is asserted the
+     same way through an exported function.
+  8. **Not built here**, each said under "For the owner" or in the decision file's notes: keys by a hash with a prefix
+     index, which would keep 4,096 bytes; a longer text bound for a Bastion's document path; the `500` of a Maven deploy
+     whose `groupId` is longer than its row's check; a sweep of every other text in a key.
+- **Decisions** (the development agent's: Q-GENERIC-2 on `generic.md` is replaced by a Q- block with the first table; a Q-
+  block on `storage.md` under R-STOR-003 holds the others; their rows in `decisions.md`):
+
+  *What bound a path has, and how its keys hold it*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) 2,048 bytes; the children indexes by the name (**chosen**) | every legal path is storable in every key, with about 630 bytes left for what stands beside a path in a key [run: every key takes 2,048 and 2,560 bytes of random letters and of CJK text, the first gives up at 2,676]; three statements change, about 350 stay; the listing costs the same [run, 1,011,300 rows: a page of 1,000 reads 1,016 buffers now and 1,014 by the name, generic plans; 20,000 inserts take 181 and 184 ms]; the children index is smaller (101 MB against 123 MB); a statement someone forgets to rewrite reads its folder, not the table [run: 5,044 buffers for a folder of 5,000 files] | the documented bound goes down by half; a path of 2,049 to 4,096 bytes that compresses is stored today and is refused afterwards; no real path measured comes within a factor of six (the longest 304 bytes) |
+  | (b) Keep 4,096 bytes: `items` and every other path table keyed by a SHA-256 of the path, a second index over the path's first 600 characters for ranges and order | no path is refused that the rule allows today | about 130 statements on `items` and about 45 on `remote_cache_entries` must name the hash or the prefix [the pre-assessment's count; by my run of its script 92 equality, 36 range, 44 ordered, 4 conflict targets on `items`]; one that is forgotten stays correct and scans the table [the pre-assessment's run: 23,754 buffers for one path at 524,191 rows], now and in every later format, so it needs a guard of its own for good; the table grows by a third [its run: 185 MB against 136 MB]; a subtree page costs a third more [its run: 169 against 125 buffers]; all of it for paths nobody was found to have |
+  | (c) 1,340 bytes, the schema as it is | no migration | the bound is set by an index that stores the folder twice for no use; Hugging Face's own rule (a file path of 1,024 bytes below a model's prefix) no longer fits; CJK paths end near 440 characters |
+  | (d) Repair the children indexes, keep 4,096 in the rule, refuse what an index does not take | nothing documented changes | whether a path is taken depends on how well it compresses: a rule no client can check before the upload, and a refusal that names no bound |
+  | (e) 2,560 bytes | 512 bytes more | leaves about 120 bytes beside a path in a key: the sidecar's key and the deletion job's key use about 45 and 35 of them today, and a column added later has none |
+  | (f) Folders as rows, an item keyed by its folder's id and its name | no index bounds a path; a folder moves with one row | rewrites nearly every statement on the largest table and makes subtree order a recursive read; not prototyped; out of proportion |
+
+  *Where a path over the bound is refused*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) At the routes and in the item store, the table's check behind both (**chosen**) | a copy, a move, a generated file and a format's computed path are held to the same bound as an upload, with the same code and sentence; nothing reaches the check | one more comparison per written path; about eight call sites |
+  | (b) At the routes, and a check of the table | two lines | a copy below a deep target is not a route's path [run: 5,032 bytes stored today]; with a check it answers `500` from SQLSTATE 23514, which is the find in another place |
+  | (c) At the routes only | nothing to build | leaves the stored path no route can read or delete |
+
+  *What becomes of a file stored today at a longer path*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) The migration deletes the rows over the bound and then adds the check (**chosen**) | the upgrade never fails on data; afterwards no row exists that no route can address; pre-alpha, no installation is in use | a file at such a path is gone after the upgrade, without a question; none is expected (the rows over 4,096 bytes can only come from the copy above) |
+  | (b) A check that is not validated | no row is touched | a kept long row can no longer be changed: trashing it updates the row and fails the check with `500` |
+  | (c) No check on `items` | no migration of data | the one table every format writes would be the only path table without a bound of its own |
+  | (d) The migration fails when it finds such a row | nothing is deleted silently | a replica that does not start, for a file nobody can address |
+
+  *The form of the children index*
+
+  | Option | For | Against |
+  |---|---|---|
+  | (a) An expression index over `item_name(path, parent_path)` (**chosen**) | no column and no write to the table: the migration builds two indexes; the planner matches the expression in custom and generic plans [run] | the three statements must spell the expression; a statement that orders by `path` in one folder sorts that folder |
+  | (b) A stored generated column `name` | statements say `i.name` | 15 MB more table per half million rows [the pre-assessment's run]; rewrites the largest table once |
+  | (c) `(repo_id, sha256 of the parent, name)` | the shortest key | a column the statements must fill; nothing gained once the bound is 2,048 |
+
+  **Chosen:** (a) in each table; the journal's bound from the constant as a commit of its own; SRF-LONGPATH-2 before this
+  package.
+
+  **Why:** the documented 4,096 bytes are true only for text that compresses, so the question is not whether to lower a
+  bound that works but which bound to make true. Making 4,096 true costs a hash column on the largest table, a second
+  index, a rewrite of about 175 statements and a rule for every statement written later whose breach shows only as a slow
+  query. Making 2,048 true costs three statements and makes an index smaller. What 2,048 refuses is no file anybody was
+  found to have: the longest real path of about 7.3 million measured is 304 bytes (the pre-assessment's corpora), and my
+  own samples end at 122, 135, 114 and 244 bytes. The bound is twice what the large object stores take as a key and what
+  macOS takes as a whole path, and half of Linux's (their documentation, not checked here). The formats' own rules that were
+  read lie below it (Hugging Face stores about 1,300 bytes, Debian, RPM, apk and Conan 1,024), and Maven's row holds a path
+  of 2,048 characters, the same figure. Features first is met: nothing real is refused, and what is allowed works in
+  every key, for every format. The refusal belongs into the store as well as the routes because the run shows a path the
+  routes never saw: a copy's target. Q-GENERIC-2 named the kit's 4 KiB as its reason and said it would be revisited for a
+  real client; this revisits it for the database, and the kit's bound moves with it. It is the development agent's
+  decision: Q-GENERIC-2 was its own, the owner never chose the figure, and he hears of it in one line.
+
+  **Checked in the code by the decider** (`main` at `177a303060`, by reading; by run in a scratch copy of that
+  tree on the integration stack through `test/integration/run.sh`, and in a scratch PostgreSQL 18.7 with all 353
+  migrations applied; scripts and logs are kept beside
+  the decision, outside the repository):
+  - By run, the unchanged tree: `PUT` below `/files/` of random letters in segments of 200: 1,300 bytes `201`; 1,450 and
+    2,048 bytes `500`, the log names `items_children` (row sizes 2,888 and 3,040). The copy of the findings: `200`, one
+    file, its path 5,032 bytes, listed, `GET` and `DELETE` `400 invalid_path` ("longer than 4096 bytes").
+  - By run, today's edge of `items_children` on a twin of its key: the longest path of random letters it takes is 1,340
+    bytes with a last segment of one byte, 1,369 with 60, 1,468 with 255.
+  - By run, twins of the keys with 72 paths (random letters and CJK text; segments of 200, a last segment of 1 and of 255
+    bytes; 1,339 to 4,096 bytes): at 2,048 and 2,560 every key but today's `items_children` takes every path. The first
+    refusals: 2,676 bytes `pending_sidecars_pkey` and the deletion job's key on `job`; 2,677 `file_link_repository`; 2,684
+    `remote_cache_entries_pkey` (with a variant of four bytes) and the name index in some shapes; 2,685 `items_live_path`,
+    `items_trash`, `remote_url_map_pkey`, `upload_sessions_fill_stage`, `index_holds_pkey`, `maven_files_pkey`,
+    `huggingface_commit_files_pkey`.
+  - By run, the pre-assessment's probe of all 321 btree indexes with a text key, repeated: the same figures, 480 text key
+    columns, each taking between 2,612 and 2,692 bytes alone, the median 2,682.
+  - By run, 1,011,300 rows (100 repositories of 10,000 files, the size of the file search's measurement; a folder of 5,000
+    files and 50 folders of 100 in each), generic plans forced: `ListChildrenDirect`, a page of 1,000 from the middle of
+    the large folder, 1,016 buffers on today's index and 1,014 by the name, both an index scan with the cursor in the
+    index condition; the folders of a level 5 buffers both; `FolderHasChildren` an index-only scan, 5 buffers; the shape of
+    `OCITagsPointingAt` (one folder, a digest, `ORDER BY path`, no limit) 82 buffers both, with a sort of what it found; a
+    subtree page by the path's range 766 buffers, unchanged; the statement left as it is on the name index 5,044 buffers
+    and a sort. Index sizes: live paths 101 MB both, children 123 MB now and 101 MB by the name. 20,000 inserts in one
+    transaction: 181 ms now, 184 ms with the name indexes.
+  - Read: the statements. `parent_path` stands in 37 lines of the query files; three statements order and continue in one
+    folder (`ListChildrenDirect`, `ListChildFoldersDirect`, `OCITagPage`); `OCITagsPointingAt`, `OllamaTagsPointingAt` and
+    `CleanupCachedItems` order by `path` without a limit over what a folder holds; every other use is an
+    equality on the folder. Ranges, prefixes and subtree order read `items_live_path` and `items_trash`, which stay.
+  - Read: the bound's users. `CleanPath` is called by the dispatcher before a format's `Match`, by `MatchRoutes`, the raw
+    files handler, the management API (`CheckItemPath`, `packages_api.go`) and `formathost`; the kit's check 2 sends 4,097
+    bytes and 2,100 folders. No function of `internal/items` checks a path's length; `TargetOf` joins a copy's target and
+    the source's rest; `items` has no check of `path`.
+  - Read: the journal. `maxEntryPath = 1024` and `maxPathBytes = 1024`; `decodeOne` answers "the entry names a file
+    without a path or a digest" for the whole entry; `removalEntries` writes a removed file's path as it is. The existing
+    test `a path beyond the bound` holds the skip.
+  - Read: the formats' own rules below the bound: Hugging Face a file path of 1,024 bytes and a model ID of 193, a
+    listing's cursor of 1,024 beside it in `remote_cache_entries` (together about 2,300); Debian's `Filename` 1,024; the
+    signature gate cuts a refused path at 2,048 bytes (`gate.go`), which the bound now makes exact.
+  - By run, real paths, my own samples: the host's Go module cache as download paths, 44,163 files, the longest 122 bytes;
+    one npm dependency tree, 35,617 files, 135; two Hugging Face models' trees, 113 files, 114; two Maven groups with 2,623
+    artifacts, the longest `artifactId` 74 characters, a snapshot's signature checksum built from it 244.
+  - Where the pre-assessment was wrong or is changed: its edge (about 1,350 to 1,425) is 1,341 to 1,469; it bounds a path
+    at the routes and by a check of the table only, which turns the copy above into a `500`, so the store's refusal is
+    added; it has the owner's installation counted before the rollout where the migration can delete; it raises the text
+    bound of a Bastion's document path, which stays (SRF-LONGPATH-2); it does not say that the constant bounds every
+    format's request path, so R-ARCH-005, R-ARCH-010 and the kit's inputs are missing from its list; its guard works from
+    a list where a query of the catalogue finds the next table by itself; a Maven deploy it expected to fail at the path's
+    check fails earlier (below). Confirmed of it by my runs or reading: the cause, the three statements, that every other
+    key stops near 2,680, the journal, the catalogue, the measurements' order of magnitude.
+  - From the pre-assessment's runs, not repeated: its prototype of option (a) on the integration stack (paths of exactly
+    2,048 bytes of random letters, Chinese text, text with spaces and signs and 1,024 nested folders each `201`, read,
+    listed, copied, overwritten, deleted and found in the trash; one byte more `400`; a folder paged by 7 in order for
+    files, folders and both; no index error in the log); the corpora (6.3 million files of Debian packages, the longest
+    304 bytes; 68,829 Debian `Filename`s 179; 629,752 files of Go modules 168; seven source trees 238); the hash design's
+    figures; a journal entry with one path of 1,025 bytes skipped whole.
+  - Not checked by the decider: the store's refusal and the migration as code (described, not prototyped); the tag list of
+    an OCI repository through the changed statement; a restore from the trash, a folder deletion as a job, a remote, a
+    virtual repository and any format but generic at a long path; a link at a long path; whether a trigger of `items`
+    objects to the migration's delete; `make generate` with the function (the pre-assessment's prototype generated);
+    every format's name and version rule against its own keys.
+- **Where:**
+  - `internal/repository/path.go`, `internal/api/v1/path.go`: the constant, the two sentences from it.
+  - `internal/items/`: one function for the length, called in `commit.go` (`Commit`, `CommitLinked`, `LinkIn`,
+    `CreateFolder`), `publish.go` (`Publish`), `copy.go` (`PlanCopy`, `PlanVersion`, and `Copy` per unit as the last
+    guard); `children.go` (`MaxListDepth` follows; `cursorPath` refuses a cursor outside the folder).
+  - `internal/meta/postgres/migrations/<next free number>_path_bound.sql` (new; the number is taken at the landing, `main` ends
+    at 00356): `item_name`; drop and create the two indexes; the delete; the checks of `items`, `file_link` and `index_holds`;
+    if it applies, `status_badge`. The pre-assessment's prototype built the indexes inside the step's transaction; 00264 built
+    its index without one, and the builder follows what the migration checks ask. `testdata/migration-checksums.txt` gets its
+    line.
+  - `internal/meta/postgres/queries/files.sql` (`ListChildrenDirect`, `ListChildFoldersDirect`, the comment that names
+    the measurement of the folders' index), `oci_lists.sql` (`OCITagPage`); then `make generate`.
+  - `internal/items/journal.go`, `internal/formatdata/deb/journal_replay.go`: the bound from the constant (first commit).
+  - `api/openapi.yaml` with its generated code, `internal/audit/events_deb.go`,
+    `web/src/app/features/permissions/explain-page.ts`, `internal/formats/formattest/checks.go`,
+    `internal/formats/generic/guide_test.go`.
+  - The pre-assessment's prototype of the migration, the statements and the constant is kept beside the decision,
+    outside the repository.
+- **Tests:** each behaviour once, at the cheapest tier; no client, nothing per format, nothing that grows with the number
+  of formats (with 25 formats the cost is the same).
+  - Unit, `internal/repository` and `internal/api/v1`: the existing path tests, with a path of exactly the bound accepted
+    and one byte more refused with the sentence; microseconds, a few KB.
+  - Unit, `internal/items`: `planFiles` and the version plan refuse a target over the bound and name its source; the
+    journal accepts an entry whose path has exactly `repository.MaxPathBytes` bytes and refuses one byte more.
+    Milliseconds.
+  - Kit, every format's conformance run: check 2's two inputs are written from the constant. No new case, no added time.
+  - Integration, area `files`, as steps of the existing listing test: one path of exactly the bound, random letters with a
+    last segment of one byte (the worst case of the old index), is uploaded, read, listed, linked, trashed and restored;
+    one byte more is `400 invalid_path`; a copy of its folder below a target that makes the path too long is `400` and
+    stores nothing; the folder is deleted; a folder of 25 names with signs and an umlaut is paged by 7 in order
+    for files, folders and both; a cursor of another folder is `400 invalid_cursor`. About 60 requests and 5 KB; estimated
+    at 1 to 2 s of the leg `integration` (the decider's probe with a replica's start took 7.0 s whole), the builder
+    measures it.
+  - Integration, area `conventions`: the guard of point 7. One insert per index found, about a dozen; under a second.
+  - The areas `oci` and `ocilocal` already page tags; they run whole in the gate and gain nothing.
+  - Not a test: the migration's delete (a step that cannot regress; proven once, below) and the plans (written into the
+    pages from the runs above).
+- **What the builder proves with the real tool:** on its own instance, with curl: a file below `/files/` at a path of
+  exactly 2,048 bytes of random letters is stored, read and listed; 2,049 bytes answer `400 invalid_path` with the
+  sentence; the same two through one format's route (a Maven deploy); the copy of the findings answers `400` and the
+  target folder holds nothing; the `500` and the log line of the same upload on `main`. With the registry client the
+  area `oci` uses: five tags pushed, listed in pages of two, in order. Once, on a copy of a database at the step before:
+  a row of `items` with a path of 3,000 bytes, live, and one trashed; after the migration both are gone, the usage
+  counters and the blob's references are right, and the replica starts. The outputs go into the report.
+- **Gate:** build, vet, lint, cyclo, `make generate-check`; the unit tests of `internal/repository`, `internal/items`,
+  `internal/api/v1`, `internal/formats/...` (the kit of every format), `internal/formatdata/deb`,
+  `internal/meta/postgres`; the areas `files`, `transfer`, `oci`, `ocilocal`, `ociremote`, `ollamalocal`, `debremote`,
+  `mavenlocal`, `genericremote`, `querybudget`, `restoreversions`, `backup`, `conventions`, `postgres` and, for the
+  migration, `upstream` (the index is read by statements of each); `make web-test`
+  and `make web-i18n-check`. The builder greps `test/integration`, `web/e2e` and `web/src` for `4096` and reads each hit.
+- **Docs:**
+  - Spec: `formats/generic.md` (R-GENERIC-002 the figure; Q-GENERIC-2 replaced by the new block with the first table and
+    the measurements); `storage.md` (R-STOR-003: the two index definitions, the function, the check, the store's refusal;
+    R-STOR-017: `maxDepth` at most 1,024 and the cursor; the journal's bound at R-STOR-022; a Q- block with the other three
+    tables and the plans); `architecture.md` (R-ARCH-005 and check 2 of R-ARCH-010: the bound in place of 4 KiB);
+    `api-and-ui.md` (R-API-004, the bounds table's row "A path in a repository", the length rule near the badge's
+    paragraph); `operations-and-observability.md` only where it quotes a path's bound; `docs/decisions.md`.
+  - Developer: `repositories.md` (the rule), `http-api.md` (`CheckItemPath`), `database.md` (the children indexes: the
+    section of the folders' index, the function, the plans), `files.md`, `formats.md` where it names the kit's check,
+    `test-cost.md` (the rows of the tests above).
+  - Security: `file-transfer.md` and `repository-model.md` (the figure, and that the store refuses a copy's target);
+    `status-badges.md` if it still names 4,096.
+  - Manual: `formats/files.md` gets one sentence: a path has at most 2,048 bytes and a folder or file name 255;
+    `reference/error-codes.md` keeps its row.
+  - Plan: the package's rows and this frame leave with the landing; `open.md`.
+- **Depends on / collides with:** SRF-LONGPATH-2 and SRF-BADGEPATH-1 have landed; this package moves `status_badge`'s check to
+  `1 + repository.MaxPathBytes`. It takes a migration number and rewrites `models.go` of the generated code, so it rebases
+  behind every migration that lands first. `api/openapi.yaml`, `queries/files.sql`, `internal/items/copy.go` and the pages of
+  R-STOR-003 are shared with whatever changes them next. No package of the queue is known to change the children statements.
+- **What a user or administrator notices:** an upload, a deploy or a remote's download at a long path made of random
+  names or of Chinese, Japanese or Korean text works where it answered an internal error. A path may have 2,048 bytes
+  where the documentation said 4,096; a longer one is refused at once with "the path is longer than 2048 bytes", for every
+  format, also for a copy or a move whose target would be longer. After a restore, files that were removed at paths over
+  1,024 bytes stay removed. The upgrade removes files stored at a path over 2,048 bytes; none is expected. Nothing to
+  set, no screen changes; the explain page's path field takes 2,048 characters.
+- **For the owner:** nothing to decide. One line to know, because a documented limit goes down: a path in a repository may have
+  2,048 bytes instead of 4,096. The old figure never held for names that do not compress (an upload failed with an internal
+  error from about 1,340 bytes); the new one holds for every path, and the longest real path found in about 7.3 million is 304
+  bytes. Also to know, each a row for the plan and not built here: a Maven deploy whose `groupId` is longer than 1,024
+  characters answers an internal error (`maven_files_group_id_check`, by my run); a public file whose path is mostly non-ASCII
+  and longer than about 1,300 bytes is missing from a Bastion's web interface (H-5048; Q-BAS-602 says why it stays so).
 
 ### SRF-BOUNDSENTENCE-1: A download refused at a limit of Quader's own names the limit and says who can raise it, if anyone
 

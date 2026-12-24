@@ -59,9 +59,10 @@ member, several create operations, the remaining limiter and Bastion maps) are n
   (package SRL-STATUSBADGE-1; R-API-087, Q-API-633). The cache of refusals keeps the SHA-256 of an address and not its text, so
   its 16,384 entries bound its memory: 3.3 MB full, as the builder measured once, not about 2 MB as planned. The key of a kept
   picture is copied, so it no longer holds the request's query. No address is refused for its length. Before the change a kept
-  refusal held a version of 61,440 bytes. The report's figure of 1 GiB was not run, nor was the memory of a whole replica. What
-  stays is H-5031, found with it: a public file whose path is longer than 1,023 characters answers `500` for its badge
-  (SRF-BADGEPATH-1).
+  refusal held a version of 61,440 bytes. The report's figure of 1 GiB was not run, nor was the memory of a whole replica.
+  H-5031, found with it, is closed by SRF-BADGEPATH-1 (2026-12-24, Q-API-650, Q-API-651): a public file whose path is longer
+  than 1,023 characters answered `500` for its badge and shows its state now. What stays is H-5048: on a Bastion the badge of a
+  file whose escaped path is longer than 4 KiB reads not found.
 - **Module:** Sweep: Each item is bounded but their number or sum is not: multipart parts, batch members, rows per
   scope, cache entries counted not weighed
 - **Location:** `internal/api/v1/status_badges_api.go:101` (`badgeAddress`), `:192` (`keptBadge`), `:227`
