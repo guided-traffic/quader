@@ -11,7 +11,9 @@ import (
 	"strings"
 	"text/template"
 	"text/template/parse"
+	"unicode"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
@@ -190,10 +192,15 @@ func renderSnippets(in setupInput) ([]snippet, error) {
 				name := in.Package
 				if t.Packages != "" {
 					// The name the client knows the package by; without one the template's example stands (a role whose owner and
-					// name the remote has not read yet, R-ANS-056).
+					// name the remote has not read yet, R-ANS-056). A name a string cannot carry counts as none: the caller did not send it.
 					name = in.DisplayName
+					if writesInString(t) && !plainValue(name) {
+						name = ""
+					}
 				}
-				content = substitutePackage(content, t, name, in.Version)
+				if content, err = substitutePackage(content, t, name, in.Version); err != nil {
+					return nil, err
+				}
 			}
 			if strings.TrimSpace(content) == "" {
 				continue
@@ -379,41 +386,66 @@ func applyCredentials(content string, in setupInput) string {
 	).Replace(content)
 }
 
-// substitutePackage puts the package of an install snippet in place of the
-// placeholder, and its head and leaf in place of theirs, quoted for the language of
-// the snippet, and attaches the version the way the template says
-// (formats.SetupTemplate.VersionSpec, default "@<version>").
-func substitutePackage(content string, t formats.SetupTemplate, pkg, version string) string {
+// substitutePackage puts the package of an install snippet in place of the placeholder, and its head and leaf in place of theirs, and
+// attaches the version the way the template says (formats.SetupTemplate.VersionSpec, default "@<version>"; a template that writes
+// [formats.SetupVersionRef] itself places it, and keeps the placeholder for the reader when the request names none). A command and an
+// XML text get the values quoted for the language; a string of the template's own gets them as they are, and a value that is not plain
+// is refused (R-API-030, Q-API-634). The placeholders are replaced in one pass, so a value that spells one is not read again
+// (Q-API-635).
+func substitutePackage(content string, t formats.SetupTemplate, pkg, version string) (string, error) {
 	if pkg == "" {
 		if t.PackageExample != "" {
 			// The example the format's other snippets write, so one thing has one word on the page.
 			head, leaf := packageParts(t.PackageExample)
 			return strings.NewReplacer(formats.SetupPackageHeadRef, head, formats.SetupPackageLeafRef, leaf,
-				formats.SetupPackageRef, t.PackageExample).Replace(content)
+				formats.SetupPackageRef, t.PackageExample).Replace(content), nil
 		}
-		return content
+		return content, nil
 	}
 	quote := quoterFor(t.Lang)
+	if writesInString(t) {
+		if err := checkPlain(content, pkg, version); err != nil {
+			return "", err
+		}
+		quote = asWritten
+	}
 	head, leaf := packageParts(pkg)
-	content = strings.NewReplacer(formats.SetupPackageHeadRef, quote(head), formats.SetupPackageLeafRef, quote(leaf)).Replace(content)
-	if strings.Contains(t.Template, formats.SetupVersionRef) {
-		// The template places the version itself (formats.SetupTemplate.VersionSpec): each placeholder becomes its quoted value, and the
-		// version's stays for the reader when the request names none.
-		content = strings.ReplaceAll(content, formats.SetupPackageRef, quote(pkg))
-		if version != "" {
-			content = strings.ReplaceAll(content, formats.SetupVersionRef, quote(version))
-		}
-		return content
+	pairs := []string{formats.SetupPackageHeadRef, quote(head), formats.SetupPackageLeafRef, quote(leaf)}
+	whole := quote(pkg)
+	switch {
+	case version == "":
+	case strings.Contains(t.Template, formats.SetupVersionRef):
+		pairs = append(pairs, formats.SetupVersionRef, quote(version))
+	case t.VersionSpec == "":
+		whole = quote(pkg + "@" + version)
+	default:
+		whole += strings.ReplaceAll(t.VersionSpec, formats.SetupVersionRef, quote(version))
 	}
-	spec := quote(pkg)
-	if version != "" {
-		if t.VersionSpec == "" {
-			spec = quote(pkg + "@" + version)
-		} else {
-			spec += strings.ReplaceAll(t.VersionSpec, formats.SetupVersionRef, quote(version))
-		}
+	return strings.NewReplacer(append(pairs, formats.SetupPackageRef, whole)...).Replace(content), nil
+}
+
+// checkPlain refuses the package or the version that a rendered install template would write into a string and that is not plain, as
+// 422 naming the parameter. Content that places neither refuses nothing.
+func checkPlain(content, pkg, version string) error {
+	const rule = "holds a character other than letters, digits, _ and @ / . + : = ~ ^ -, which this client's snippet cannot carry"
+	switch {
+	case !strings.Contains(content, formats.SetupPackageRef) && !strings.Contains(content, formats.SetupPackageLeafRef):
+		return nil
+	case !plainValue(pkg):
+		return refusedParam(errs.InvalidValue("package", errs.ReasonSyntax, rule))
+	case !plainValue(version):
+		return refusedParam(errs.InvalidValue("version", errs.ReasonSyntax, rule))
 	}
-	return strings.ReplaceAll(content, formats.SetupPackageRef, spec)
+	return nil
+}
+
+// plainValue reports whether every character of v is a letter, a nonspacing mark, a decimal digit, connector punctuation (the word
+// characters of a NuGet ID, formats/nuget.md R-NUGET-003) or one of @ / . + : = ~ ^ -: none ends a string of a shell, of R or of a
+// build language, begins an expansion in one or is syntax of a directive (Q-API-634).
+func plainValue(v string) bool {
+	return !strings.ContainsFunc(v, func(r rune) bool {
+		return !unicode.In(r, unicode.L, unicode.Mn, unicode.Nd, unicode.Pc) && !strings.ContainsRune("@/.+:=~^-", r)
+	})
 }
 
 // packageParts splits a package's name at its last "/" or ":": the head before it (formats.SetupPackageHeadRef), "" for a name
@@ -554,8 +586,8 @@ func xmlText(s string) string {
 	return kept.Replace(html.EscapeString(s))
 }
 
-// quoterFor returns the quoting of a language for a value placed in a command or an
-// XML text (R-API-030).
+// quoterFor returns the quoting of a language for a value placed as a word of a command or in an XML text (R-API-030). The other
+// languages have none here: what an install template writes into them is held to plain values (writesInString, checkPlain).
 func quoterFor(lang string) func(string) string {
 	switch lang {
 	case "shell":
@@ -567,7 +599,21 @@ func quoterFor(lang string) func(string) string {
 	case "xml":
 		return html.EscapeString
 	}
-	return func(s string) string { return s }
+	return asWritten
+}
+
+// asWritten leaves a value as it is: the caller placed it where the language needs no quotes, or checked it (checkPlain).
+func asWritten(s string) string { return s }
+
+// writesInString reports whether an install template writes the package and the version inside a string or a file, and not as a word
+// of a command or in an XML text (formats.SetupTemplate.InString): every language but shell, powershell, cmd and xml, so one added
+// later too, and a shell template that says so.
+func writesInString(t formats.SetupTemplate) bool {
+	switch t.Lang {
+	case "shell", "powershell", "cmd", "xml":
+		return t.InString
+	}
+	return true
 }
 
 // powershellQuote quotes a value for a PowerShell command: a value of safe

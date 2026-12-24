@@ -63,7 +63,8 @@ func clientTemplates(client string) []formats.SetupTemplate {
 			Template: client + " pub add " + formats.SetupPackageRef + "\n", VersionSpec: ":" + formats.SetupVersionRef,
 		},
 		{
-			ID: client + ".local.install", Client: client, Section: "install", Lang: "shell", Classes: local, PackageExample: examplePackage,
+			// The descriptor is one argument in double quotes, which hold the package and the version (InString).
+			ID: client + ".local.install", Client: client, Section: "install", Lang: "shell", InString: true, Classes: local, PackageExample: examplePackage,
 			Template: client + ` pub add "` + formats.SetupPackageRef + ":{hosted: {{.RegistryURL}}, version: " + formats.SetupVersionRef + "}\"\n",
 		},
 		{ID: client + ".pubspec.publish", Client: client, Section: "publish", Lang: "yaml", File: pubspecFile, Classes: writable, Template: "publish_to: {{.RegistryURL}}\n"},

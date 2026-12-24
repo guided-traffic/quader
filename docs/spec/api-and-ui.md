@@ -2101,7 +2101,7 @@ publish snippets only with `deploy` on the target). Query: `client` (required; t
 npm `npm`, `pnpm`, `yarn` for Yarn 2 and later, `yarn-classic`; an unknown value answers `422 validation_failed`
 naming the clients the format serves, Q-UI-77),
 `credentials` (`placeholder`, the default, `env` or `none`), `package` and `version` (the install snippets name
-them), `scope` (an npm scope; adds the scoped registry variant), `root` (the folder the configure snippets' address names, for a format
+them), `scope` (an npm scope, or the suite of an APT source; adds the scoped variant), `root` (the folder the configure snippets' address names, for a format
 whose clients read a repository at a folder, [Q-API-609](#q-api-609--the-client-setup-takes-the-folder-a-client-reads)). The answer holds `repository`, `format`,
 `client`, `credentials`, `registryUrl`, `endpointPath`, `username`, `publishTarget`, `tokenTtlSeconds`, for such a format `root` and
 `roots` (the folder named and the folders offered), and `snippets` of `{id, tab, fileName, language, content, marks}`, `tab` being `configure`, `install` or `publish`
@@ -2140,7 +2140,7 @@ on:
   the setup dialog asks for when it creates a token.
 - Every snippet has a stable `id`; the human-readable explanation lives in the UI, translated per
   `id` (R-UI-045). The `id` is `<client>.<tab>[.<name>]`; the scoped variant of a configure snippet appends
-  `-scoped` to its name. A scoped variant exists only for a configure template that reads the scope (the npm clients);
+  `-scoped` to its name. A scoped variant exists only for a configure template that reads the scope (the npm clients, APT);
   `scope` for a client without one answers `422 validation_failed` whose detail names `scope` (Q-API-235).
 - The credential mode, the package and the quoting are the API's, not the template's (Q-API-168): the template
   spells the token as `${QUADER_TOKEN}` (POSIX shell), `%QUADER_TOKEN%` (a `nuget.config` value or cmd) or
@@ -2149,7 +2149,8 @@ on:
   key of a keyed credential line; Q-ARCH-257) and `hostname` (the host name of a URL without port and path, the key of a
   credential line that binds to a host name alone, such as a `~/.netrc` line; Q-ANS-48). An install template may carry a `VersionSpec`, the
   form in which the version follows the package (default `@<version>`, dotnet ` --version <version>`; Q-API-188). Its
-  language fixes the quoting of what the API substitutes: `shell`, `powershell`, `cmd` or `xml` (Q-API-189).
+  language, and `InString` for a shell template with quotes of its own, fix how the API writes the package and the version (the table
+  below; Q-API-189, Q-API-634, Q-API-636).
 - `marks` names the parts of a snippet that are the reader's, each `{text, kind}` by its literal text, in the order they
   first stand in it ([ADR-208](../decisions.md#adr-208--a-setup-snippet-names-the-parts-that-are-the-readers-and-a-template-declares-its-examples),
   [Q-UI-802](#q-ui-802--the-server-names-the-readers-parts-of-a-snippet-and-an-image-has-one-word)): `token` is where the credential goes, the
@@ -2159,10 +2160,11 @@ on:
   a `PackageExample`, which it shows in place of `<package>` when the request names no package: the OCI pull names `myapp:1.0`, the image
   its push names; a template that writes the parts shows the example's parts, each marked (sbt's `"org.acme" % "http-client"`,
   [architecture.md](architecture.md) Q-ARCH-1380). A part that does not stand in the snippet is not named.
-  A `package`, `version` or `scope` above 256 bytes, with a control character or in the shape of a token is
-  refused with `422`, and so is a `package` or `version` that starts with `-` (a client reads it as an option,
-  quoted or not) and a `package` that the format's name rule does not take; the snippet holds the normalized
-  name ([formats/npm.md](formats/npm.md) Q-NPM-50). The operation answers `503` while no base URL is configured for the endpoint, because
+  A `package`, `version`, `scope` or `kind` above 256 bytes, with a control character or an invisible bidirectional control, in the
+  shape of a token or with the text `{{token}}` is refused with `422` naming the parameter (Q-API-638), and so is a `package` or
+  `version` that starts with `-` (a client reads it as an option, quoted or not), a `package` that the format's name rule does not take
+  (the snippet holds the normalized name, [formats/npm.md](formats/npm.md) Q-NPM-50) and a `scope` that is not, after an optional `@`,
+  of letters, digits and `. _ ~ + -` (Q-API-637). The operation answers `503` while no base URL is configured for the endpoint, because
   an address built from the `Host` of the request would end in a file the user copies. The publish snippets and
   `publishTarget` need `deploy` on the repository that receives the publish: the repository itself when local, the
   deployment target of a virtual one, none for a remote one. Whether the snippets send the credential before
@@ -2188,15 +2190,22 @@ on:
   a caller without `deploy` on the target gets no publish snippets either.
   A publish snippet names the registry URL of the repository the caller chose (Q-API-180); `publishTarget`
   names the repository that receives the publish.
-- Values substituted into shell commands (package names, versions, project and repository keys) MUST be
-  single-quoted, with embedded single quotes escaped, unless they match
-  `^[A-Za-z0-9@/._+:=][A-Za-z0-9@/._+:=-]*$` (a value that starts with `-` is quoted); values
-  substituted into PowerShell commands are single-quoted by the same rule, with an embedded single quote doubled, and
-  into cmd commands double-quoted with `"` and `%` doubled; values
-  substituted into XML snippets MUST be XML-escaped, except the placeholders `<project>` and `<repository>` of a class guide's address,
-  which stand as written and are marked together as one part (Q-UI-2182). Legacy npm
+- A value MUST reach a snippet as something that stands for itself, by where the template writes it:
+
+  | Where | How the value is written |
+  |---|---|
+  | A word of a command (`shell`, `powershell`, `cmd`) | As it is when it matches `^[A-Za-z0-9@/._+:=][A-Za-z0-9@/._+:=-]*$`. Else quoted as one word: single quotes in a POSIX shell (an embedded one escaped) and in PowerShell (doubled), double quotes in cmd (`"` and `%` doubled) |
+  | An XML text or attribute | XML-escaped, except the placeholders `<project>` and `<repository>` of a class guide's address, which stand as written and are marked together as one part (Q-UI-2182) |
+  | A string or a file: every other language, and a shell template that writes quotes of its own (`InString`: CRAN's `Rscript -e '…'`, pub's `pub add "…"` of a local repository) | As it is, and only a plain value: letters, nonspacing marks, decimal digits, connector punctuation (`_`) and `@ / . + : = ~ ^ -`, in Unicode. Any other `package` or `version` is refused with `422` naming it (Q-API-634, Q-API-636). A display name the caller did not send that is not plain counts as none: the template's example stands |
+
+  The placeholders of a template are replaced in one pass, so a value that spells one is not read again (Q-API-635). The image the
+  verify command names is one quoted word as well (Q-API-639). Legacy npm
   names served through remote repositories may contain `'`, `(`, `)`, `!` and `*`, which a shell
   interprets when a user pastes the command.
+
+**Built** (the table and the refusals): `substitutePackage`, `checkPlain` and `writesInString` of
+[setup_snippets.go](../../internal/api/v1/setup_snippets.go), `setupValues` and `clientSetup` of
+[packages_api.go](../../internal/api/v1/packages_api.go), `verifySnippet` of [setup_verify.go](../../internal/api/v1/setup_verify.go).
 
 Configuration:
 
@@ -2211,6 +2220,9 @@ Acceptance criteria:
 
 - The answer for `npm-all` of project `web`, client `npm`, `credentials=env` contains
   `//quader.example.com/api/npm/web/npm-all/:_authToken=${QUADER_TOKEN}`.
+- Every install command for a POSIX shell, of every format and class, is run by one with a package and a version of quotes, separators
+  and command substitutions: each arrives whole inside one argument and runs nothing, or is refused
+  (`TestR_API_030_AHostileValueIsOneArgumentOfEveryInstallCommand`, unit).
 - No answer of this endpoint, for any format, client and credential mode, matches
   `qdr_(pat|sat|cit)_` or the Hub spelling `hf_qdr(pat|sat|cit)` (R-ARCH-010 kit check 8, R-AUTH-022).
 - The npm install snippet for version `1.0.0` of a legacy remote package named `a(b)` reads
@@ -45161,6 +45173,114 @@ to the length of a request's header.
 
 **Choice:** (a). A full cache of 16,384 refusals measured 3.3 MB. The pictures' cache keeps its addresses as text, since each names something
 public, in strings of their own and not as parts of the request. **Applied in the spec:** R-API-087.
+
+### Q-API-634 · A value inside a string of a snippet is plain or refused
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-189) — selected from the options below; it stands until the owner objects.
+Built: `formats.SetupTemplate.InString`, `writesInString`, `checkPlain` and `plainValue` of
+[setup_snippets.go](../../internal/api/v1/setup_snippets.go), the templates of [cran](../../internal/formats/cran/setup.go) and
+[pub](../../internal/formats/pub/setup.go), kit check 8. Tests: `TestR_API_030_AHostileValueIsOneArgumentOfEveryInstallCommand`,
+`TestR_API_030_AStringTakesPlainValuesOnly`, `TestR_API_030_ADisplayNameThatIsNotPlainLeavesTheExample`.
+
+Context: the API quoted the package and the version as words of their own. CRAN's `Rscript -e 'renv::install("<package>")'` and pub's
+`pub add "<package>:{…}"` write them inside quotes, where the added quotes end the template's: a value with a shell character then stood
+unquoted in the command.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The template says that it writes inside a string; the value stands as it is when it is plain, else `422` naming the parameter (chosen) | One rule at the one place that writes the text; nothing depends on 25 formats' version grammars; the test over every template finds one that does not say so | A field on the template; a pub range with spaces is refused from a local repository |
+| (b) Escape for each context | Refuses nothing | CRAN's value stands in a string of R inside a string of the shell: nested escaping for values no format stores |
+| (c) Check the version with each format's rule | The strictest check | npm takes a tag or a range as a version (Q-NPM-50), and 25 formats change without closing the hole alone |
+
+**Choice:** (a). The plain set is Unicode and not ASCII: a NuGet remote stores IDs of letters outside ASCII ([formats/nuget.md](formats/nuget.md)
+R-NUGET-003; nuget.org serves `Пакет`), whose directives are strings. Every name and version the nine formats with such templates store is
+plain but one: Open VSX's rule for an extension's ID also takes `$` ([formats/vsx.md](formats/vsx.md) R-VSX-003). An ID with it gets `422`
+for Kiro, Devin Desktop and Theia, and its command for the other clients; none of the 25,926 extensions Open VSX listed on 2026-12-24
+has one [V]. The field is an addition to the frozen format contract: `ContractVersion` stays 35 (R-ARCH-025), and
+`internal/formats/testdata/contract.txt` names it. **Applied in the spec:** R-API-030; [architecture.md](architecture.md) R-ARCH-008,
+R-ARCH-010 (check 8).
+
+### Q-API-635 · The placeholders of an install snippet are replaced in one pass
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-190) — selected from the options below; it stands until the owner objects.
+Built: `substitutePackage` of [setup_snippets.go](../../internal/api/v1/setup_snippets.go). Test:
+`TestR_API_030_AWrittenValueIsNotReadAgain`.
+
+Context: `<package>` was replaced before `<version>`, each over the whole text, so a package that spells `<version>` got the version's
+quotes inside its own. A format's name rule takes any text with a pattern character as a pattern, so it does not keep such a package out.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One pass, and the place that writes the value decides (chosen) | An inserted value is never read again; a few lines | A pattern as the package gives a quoted command that finds nothing, not a refusal |
+| (b) (a) and a strict name check per format | A clear `422` for a pattern | A method on 25 formats without more protection; a general refusal of the pattern characters would take old npm names with `!` or `*` their command |
+
+**Choice:** (a). In a string a pattern is refused anyway: no pattern character is plain (Q-API-634). **Applied in the spec:** R-API-030.
+
+### Q-API-636 · Every language without quoting of its own takes plain values only
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-191) — selected from the options below; it stands until the owner objects.
+Built: `writesInString` of [setup_snippets.go](../../internal/api/v1/setup_snippets.go). Test:
+`TestR_API_030_AStringTakesPlainValuesOnly`.
+
+Context: the package and the version went unescaped into strings of Gradle, sbt, Elixir, Erlang, HCL, YAML and Python and into C# and Cake
+directives, where a quote ends the string and what follows is code of the build file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Q-API-634's rule for every language but `shell`, `powershell`, `cmd` and `xml`, without a declaration; the default for a language added later (chosen) | One rule for nine syntaxes, some of which cannot escape at all | A value beyond the set is refused where a quoter could carry it |
+| (b) A quoter per language | Refuses nothing | Seven quoting functions for values that do not occur, and a refusal for NuGet's directives anyway |
+
+**Choice:** (a). **Applied in the spec:** R-API-030.
+
+### Q-API-637 · A scope holds the characters of npm's scopes and Debian's suites
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-242) — selected from the options below; it stands until the owner objects.
+Built: `setupScope` of [packages_api.go](../../internal/api/v1/packages_api.go). Test:
+`TestR_API_030_TheClientSetupRefusesWhatASnippetCannotCarry`.
+
+Context: `scope` was checked for `/` and `@` only and stands unquoted in `.npmrc`, `.yarnrc.yml` and an APT source, where a colon, `=` or a
+space changes what the line says.
+
+| Option | For | Against |
+|---|---|---|
+| (a) After an optional `@`: letters, digits and `. _ ~ + -`, in the one handler (chosen) | One pattern closes every template; none of the characters means anything in an ini line, a YAML key, a shell word or an APT source | A format whose variant needs another character widens it |
+| (b) A check of the variant on each format's descriptor | Exact per format | A method of the contract for two formats, and one more declaration to forget |
+
+**Choice:** (a), without a rule for the first character: npm has scopes such as `@-xun`. `+` is in it for a suite
+([formats/debian.md](formats/debian.md)). **Applied in the spec:** R-API-030.
+
+### Q-API-638 · A value of the client setup holds no direction mark and no token placeholder
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-195, SR-269) — selected from the options below; it stands until the owner
+objects. Built: `setupValues` of [packages_api.go](../../internal/api/v1/packages_api.go). Test:
+`TestR_API_030_TheValuesOfARequestAreChecked`.
+
+Context: a command is offered for copying. An invisible bidirectional control in it makes it read in another order than it runs, and
+`{{token}}` in a value is where a client that follows the contract writes the token.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `422` naming the parameter (chosen) | Names are refused with such a control wherever they enter ([repository-model.md](../security/repository-model.md)); the request is no exception | None: no format stores such a name |
+| (b) Drop them from the value | No refusal | The snippet names another package than the request |
+| (c) Isolate every name in the UI | A second line | Many templates, and an override inside a name stays |
+
+**Choice:** (a). Right-to-left letters are no controls and pass. **Applied in the spec:** R-API-030.
+
+### Q-API-639 · The verify command quotes the image as one word
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-090) — selected from the options below; it stands until the owner objects.
+Built: `verifySnippet` of [setup_verify.go](../../internal/api/v1/setup_verify.go). Test:
+`TestR_SIG_055_TheImageOfTheVerifySnippetIsOneShellWord`.
+
+Context: the command of the tab `verify` named the image as the request sent it, and the OCI name rule takes any text with a pattern
+character.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Quote the prefix and the image as one shell word; the digest's placeholder stays outside (chosen) | One line where the flaw is; a real image's name needs no quotes and reads as before | A pattern gives a command that finds nothing |
+| (b) (a) and refuse a pattern as the package | A clear `422` | Decided for every format in Q-API-635 |
+
+**Choice:** (a). **Applied in the spec:** R-API-030.
 
 ### Q-UI-2371 · The form says why a format refuses a key in the reader's language
 

@@ -5373,3 +5373,16 @@ Q-STOR-867, Q-STOR-868). Measured on the development machine (`darwin/arm64`) [V
 | Integration, `files` | one subtest of `TestR_STOR_023_RestoreAndPermanentRemoval` | 0.1 s | one empty repository, two files of one byte | 0.1 s in the job `integration` |
 
 With 25 formats nothing grows: the operations are the same for every format and are tested without one's client.
+
+## 213. What the values of a client setup add (SRL-SNIPPET-1, 2026-12-24)
+
+A package, a version, a scope and an image reach a setup snippet as harmless values (api-and-ui.md Q-API-634 to Q-API-639). Measured on the
+development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_API_030_AHostileValueIsOneArgumentOfEveryInstallCommand`: 70 shell templates of 21 formats, one `sh` each | 1.6 s, 3.4 s in the whole package on a busy host | under 300 bytes a template | the same seconds in the unit job |
+| Unit, `internal/api/v1` | the other five `TestR_API_030_*` of [setup_values_test.go](../../internal/api/v1/setup_values_test.go), `TestR_SIG_055_TheImageOfTheVerifySnippetIsOneShellWord` | 0.03 s together | strings | none measurable |
+| Unit, `internal/formats/formattest` | one subtest of the kit's own test, check 8 | under 0.01 s | strings | none measurable |
+
+A format adds one `sh`, about 25 ms, per shell install template; the 25 formats of today are in the figure.

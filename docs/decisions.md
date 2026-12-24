@@ -17265,10 +17265,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-265 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+271 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 265 questions</summary>
+<summary>Q-API: 271 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17537,6 +17537,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-631](spec/api-and-ui.md#q-api-631--a-path-glob-holds-at-most-32-star-wildcards) | A path glob holds at most 32 star wildcards | Decided by the development agent on 2026-12-24 | (a) At most 32 star wildcards (`**/`, `**` and `*` count one each, `?` none), refused as the glob's other faults are; the group of `**/` captures nothing | — |
 | [Q-API-632](spec/api-and-ui.md#q-api-632--the-suggestions-leave-out-by-id-what-a-requests-examination-withholds) | The suggestions leave out by id what a request's examination withholds | Decided by the development agent on 2026-12-24 | (a) The ids of the examined versions join the ids the package statements leave out | — |
 | [Q-API-633](spec/api-and-ui.md#q-api-633--a-replica-keeps-a-refused-badge-address-by-its-hash) | A replica keeps a refused badge address by its hash | Decided by the development agent on 2026-12-24 (SR-231) | (a) The key is the SHA-256 of the repository's ID, the subject and the version, the two texts each behind its length | — |
+| [Q-API-634](spec/api-and-ui.md#q-api-634--a-value-inside-a-string-of-a-snippet-is-plain-or-refused) | A value inside a string of a snippet is plain or refused | Decided by the development agent on 2026-12-24 (SR-189) | (a) The template says that it writes inside a string; the value stands as it is when it is plain, else `422` naming the parameter | — |
+| [Q-API-635](spec/api-and-ui.md#q-api-635--the-placeholders-of-an-install-snippet-are-replaced-in-one-pass) | The placeholders of an install snippet are replaced in one pass | Decided by the development agent on 2026-12-24 (SR-190) | (a) One pass, and the place that writes the value decides | — |
+| [Q-API-636](spec/api-and-ui.md#q-api-636--every-language-without-quoting-of-its-own-takes-plain-values-only) | Every language without quoting of its own takes plain values only | Decided by the development agent on 2026-12-24 (SR-191) | (a) Q-API-634's rule for every language but `shell`, `powershell`, `cmd` and `xml`, without a declaration; the default for a language added later | — |
+| [Q-API-637](spec/api-and-ui.md#q-api-637--a-scope-holds-the-characters-of-npms-scopes-and-debians-suites) | A scope holds the characters of npm's scopes and Debian's suites | Decided by the development agent on 2026-12-24 (SR-242) | (a), without a rule for the first character: npm has scopes such as `@-xun`. | — |
+| [Q-API-638](spec/api-and-ui.md#q-api-638--a-value-of-the-client-setup-holds-no-direction-mark-and-no-token-placeholder) | A value of the client setup holds no direction mark and no token placeholder | Decided by the development agent on 2026-12-24 (SR-195, SR-269) | (a) `422` naming the parameter | — |
+| [Q-API-639](spec/api-and-ui.md#q-api-639--the-verify-command-quotes-the-image-as-one-word) | The verify command quotes the image as one word | Decided by the development agent on 2026-12-24 (SR-090) | (a) Quote the prefix and the image as one shell word; the digest's placeholder stays outside | — |
 
 </details>
 

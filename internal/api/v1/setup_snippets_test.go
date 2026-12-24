@@ -180,7 +180,7 @@ func TestR_API_030_APackagesHeadAndLeafAreWrittenApart(t *testing.T) {
 		{ID: "x.install", Client: "x", Section: "install", Lang: "shell", Template: "x add " + parts + "\n"},
 		{ID: "x.xml.install", Client: "x", Section: "install", Lang: "xml", Template: `<Add Group="` + formats.SetupPackageHeadRef + `" Name="` + formats.SetupPackageLeafRef + `" />` + "\n"},
 	}
-	render := func(pkg, version string) map[string]snippet {
+	render := func(pkg, version string, tpls ...formats.SetupTemplate) map[string]snippet {
 		t.Helper()
 		ss, err := renderSnippets(setupInput{Templates: tpls, Client: "x", Credentials: credNone, Data: testData(), Package: pkg, Version: version})
 		if err != nil {
@@ -188,27 +188,27 @@ func TestR_API_030_APackagesHeadAndLeafAreWrittenApart(t *testing.T) {
 		}
 		return byID(ss)
 	}
-	m := render("org.acme:http-client", "1.0")
+	m := render("org.acme:http-client", "1.0", tpls...)
 	if got := m["x.install.sbt"]; got.Content != `dep += "org.acme" % "http-client" % "1.0"`+"\n" || len(got.Marks) != 0 {
 		t.Errorf("a named package: %q, marks %+v", got.Content, got.Marks)
 	}
-	m = render(`a b:c'd`, "")
+	m = render(`a b:c'd`, "", tpls[1:]...) // sbt's string refuses such a name (setup_values_test.go)
 	if got := m["x.install"].Content; got != `x add 'a b' 'c'\''d'`+"\n" {
 		t.Errorf("shell: %q", got)
 	}
 	if got := m["x.install.xml"].Content; got != `<Add Group="a b" Name="c&#39;d" />`+"\n" {
 		t.Errorf("xml: %q", got)
 	}
-	if got := render("left-pad", "")["x.install"].Content; got != "x add '' left-pad\n" {
+	if got := render("left-pad", "", tpls...)["x.install"].Content; got != "x add '' left-pad\n" {
 		t.Errorf("a name without a separator: %q", got)
 	}
 	// Without a package the example stands by its parts, each the reader's; without an example the placeholders stand.
-	sbt := render("", "")["x.install.sbt"]
+	sbt := render("", "", tpls...)["x.install.sbt"]
 	want := []snippetMark{{"org.acme", markValue}, {"http-client", markValue}, {formats.SetupVersionRef, markValue}}
 	if sbt.Content != `dep += "org.acme" % "http-client" % "<version>"`+"\n" || !reflect.DeepEqual(sbt.Marks, want) {
 		t.Errorf("the example: %q, marks %+v, want %+v", sbt.Content, sbt.Marks, want)
 	}
-	plain := render("", "")["x.install"]
+	plain := render("", "", tpls...)["x.install"]
 	want = []snippetMark{{formats.SetupPackageHeadRef, markValue}, {formats.SetupPackageLeafRef, markValue}}
 	if plain.Content != "x add "+parts+"\n" || !reflect.DeepEqual(plain.Marks, want) {
 		t.Errorf("no example: %q, marks %+v, want %+v", plain.Content, plain.Marks, want)

@@ -20002,8 +20002,13 @@ paths:
         installing the package (NuGet's .NET CLI, Paket, Cake and the directives of a script and a
         file-based app; Visual Studio's PackageReference, Package Manager console and Central Package
         Management), the first the default; `kind` selects the forms of a kind of package (R-NUGET-037).
-        Values placed in shell commands are single-quoted unless they match
-        `^[A-Za-z0-9@/._+:=-]+$`, values placed in XML are escaped. Needs `read` on the repository
+        A `package` or `version` placed as a word of a shell command is single-quoted unless it matches
+        `^[A-Za-z0-9@/._+:=][A-Za-z0-9@/._+:=-]*$`, one placed in XML is escaped. A snippet that places it inside a
+        string or a file (a line of `build.gradle`, a Python script, `Rscript -e`) takes letters, digits, `_` and
+        `@ / . + : = ~ ^ -` only and answers `422 validation_failed` naming `package` or `version` for any other
+        character. Every client answers `422` for a value above 256 bytes, with a control character or an invisible
+        character that changes the text's direction, in the shape of a token or with the text `{{token}}`, and for a
+        `package` or `version` that starts with `-`. Needs `read` on the repository
         (`404` otherwise, like a missing repository); the publish snippets are present only when the
         caller holds `deploy` on the repository that receives the publish (`publishTarget`). A virtual
         repository without a deployment target has no publish snippets and `publishTarget:
@@ -20078,11 +20083,13 @@ paths:
         - name: scope
           in: query
           description: |
-            An npm scope (`@team-a`); adds the scoped variant of the registry configuration. Only a client that has a scoped
-            variant accepts it (the npm clients); for any other client or format it answers `422 validation_failed` naming `scope`
-            instead of returning the unscoped snippets under a scoped id.
+            An npm scope (`@team-a`, the `@` optional); adds the scoped variant of the registry configuration. For APT it is the
+            suite the source names. Another character than letters, digits and `. _ ~ + -` answers `422 validation_failed` naming
+            `scope`, and so does any client without such a variant, instead of returning the unscoped snippets under a scoped id.
           schema:
             type: string
+            pattern: "^@?[A-Za-z0-9._~+-]+$"
+            maxLength: 256
         - name: root
           in: query
           description: |

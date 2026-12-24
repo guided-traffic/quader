@@ -116,7 +116,8 @@ func verifySnippet(base, identity string, in setupInput) snippet {
 		values = append(values, image, verifyDigestRef)
 		lines = append(lines, "cosign verify-attestation \\")
 		lines = append(lines, trust...)
-		lines = append(lines, "  "+in.Data.ImagePrefix+"/"+image+"@sha256:"+verifyDigestRef)
+		// The reference is one word of the command, whatever the name rule let through; the digest's placeholder is fixed text.
+		lines = append(lines, "  "+shellQuote(in.Data.ImagePrefix+"/"+image)+"@sha256:"+verifyDigestRef)
 	} else {
 		values = append(values, verifyPathRef, verifyFileRef)
 		route := base + "/api/v1/projects/" + url.PathEscape(in.Data.Project) + "/repositories/" + url.PathEscape(in.Data.Key) + "/attestation?path="

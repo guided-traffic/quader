@@ -76,3 +76,19 @@ func TestR_SIG_055_NPMsClientGetsItsOwnSignatureCheckBesideTheAttestation(t *tes
 		t.Errorf("a format without npm's registry signatures: %v", got)
 	}
 }
+
+// TestR_SIG_055_TheImageOfTheVerifySnippetIsOneShellWord: the reference of the image asked for stands quoted as one word before the
+// digest's placeholder, whatever the name rule let through, and a real image's name stands as it is. Unit, microseconds, no server.
+func TestR_SIG_055_TheImageOfTheVerifySnippetIsOneShellWord(t *testing.T) {
+	for pkg, want := range map[string]string{
+		"a*;b c":   "  'quader.example.com/web/docker/a*;b c'@sha256:<digest>\n",
+		"team/app": "  quader.example.com/web/docker/team/app@sha256:<digest>\n",
+	} {
+		s := verifySnippet("https://quader.example.com", "https://quader.example.com", setupInput{
+			Client: "docker", Credentials: credNone, Package: pkg, Data: formats.SetupData{ImagePrefix: "quader.example.com/web/docker"},
+		})
+		if !strings.HasSuffix(s.Content, " \\\n"+want) {
+			t.Errorf("%q: the snippet does not end in %q:\n%s", pkg, want, s.Content)
+		}
+	}
+}

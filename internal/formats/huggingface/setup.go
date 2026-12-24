@@ -31,8 +31,8 @@ func (Format) SetupTemplates() []formats.SetupTemplate {
 	install := func(id, client, template, version, kind string, classes []formats.Class, example string) formats.SetupTemplate {
 		lang, file := "shell", ""
 		if client == ClientDatasets {
-			// Lines of Python, which the API fills in as they are (the ID and the commit hold no quote): a script's file, which the web
-			// shows as a file in Python's colours, not as a command after a shell's prompt.
+			// Lines of Python with the ID and the revision inside its strings, which take plain values only (api-and-ui.md R-API-030; an ID
+			// and a commit are): a script's file, which the web shows as a file in Python's colours, not as a command after a shell's prompt.
 			lang, file = "python", exampleLoadScript
 		}
 		return formats.SetupTemplate{

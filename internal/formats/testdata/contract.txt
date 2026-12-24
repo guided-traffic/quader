@@ -843,6 +843,7 @@ formats.SetupTemplate: field Client string
 formats.SetupTemplate: field Examples []string
 formats.SetupTemplate: field File string
 formats.SetupTemplate: field ID string
+formats.SetupTemplate: field InString bool
 formats.SetupTemplate: field Kind string
 formats.SetupTemplate: field Lang string
 formats.SetupTemplate: field PackageExample string

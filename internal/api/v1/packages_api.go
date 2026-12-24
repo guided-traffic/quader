@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -1081,9 +1082,14 @@ func (s *Server) setupDisplayName(r *http.Request, ps PackageServices, format, n
 // maxSetupValue bounds a value the snippets embed.
 const maxSetupValue = 256
 
+// setupScope is what a scope may hold after its "@" (Q-API-637): the characters of npm's scopes and of a Debian suite. None means
+// anything in an ini line, a YAML key, a shell word or an APT source, into which the templates write it as it is.
+var setupScope = regexp.MustCompile(`^[A-Za-z0-9._~+-]+$`)
+
 // setupValues collects the values of the client setup that end up in a snippet and
-// refuses one above maxSetupValue, with a control character, in the shape of a
-// token, or, for the package and the version, starting with "-": a client reads
+// refuses one above maxSetupValue, with a control character or an invisible direction mark (a command
+// must read in the order it runs, Q-API-638), in the shape of a token or with the token's placeholder, which the browser would fill,
+// or, for the package and the version, starting with "-": a client reads
 // such an argument as an option, quoted or not, and "--registry=…" would point a
 // pasted install elsewhere (Q-NPM-50).
 func setupValues(p gen.GetClientSetupParams) (map[string]string, error) {
@@ -1104,8 +1110,10 @@ func setupValues(p gen.GetClientSetupParams) (map[string]string, error) {
 		switch {
 		case len(v) > maxSetupValue || strings.ContainsFunc(v, func(r rune) bool { return r < 0x20 || r == 0x7f }):
 			return nil, refusedParam(errs.InvalidValue(name, errs.ReasonPlainText, "is too long or holds a control character"))
-		case holdsTokenShape(v):
-			return nil, refusedParam(errs.InvalidValue(name, errs.ReasonSecretMaterial, "must not hold a token"))
+		case bidi.Contains(v):
+			return nil, refusedParam(errs.InvalidValue(name, errs.ReasonPlainText, "holds an invisible character that changes the direction of the text"))
+		case holdsTokenShape(v), strings.Contains(v, tokenPlaceholder):
+			return nil, refusedParam(errs.InvalidValue(name, errs.ReasonSecretMaterial, "must not hold a token or its placeholder"))
 		case (name == "package" || name == "version") && strings.HasPrefix(v, "-"):
 			return nil, refusedParam(errs.InvalidValue(name, errs.ReasonSyntax, "must not start with \"-\""))
 		}
@@ -1192,8 +1200,9 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 	var scopeName string
 	if sc := values["scope"]; sc != "" {
 		scopeName = strings.TrimPrefix(sc, "@")
-		if scopeName == "" || strings.ContainsAny(scopeName, "/@") {
-			return gen.ClientSetup{}, refusedParam(errs.InvalidValue("scope", errs.ReasonSyntax, "must be an npm scope such as @team-a"))
+		if !setupScope.MatchString(scopeName) {
+			return gen.ClientSetup{}, refusedParam(errs.InvalidValue("scope", errs.ReasonSyntax,
+				"must be an npm scope such as @team-a or an APT suite: letters, digits and . _ ~ + -"))
 		}
 	}
 
@@ -1215,8 +1224,8 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 		return gen.ClientSetup{}, refusedParam(errs.InvalidValue("scope", errs.ReasonNotForKind, "is not offered for the client "+p.Client+" of the format "+repo.Format))
 	}
 	if pkg := values["package"]; pkg != "" {
-		// The package is a name of the format, validated and normalized by the
-		// format's one name rule (R-AUTHZ-005), before it reaches a snippet.
+		// The package is normalized by the format's one name rule (R-AUTHZ-005). It refuses what is no name of the format, but lets any
+		// text with a pattern character through as a pattern; that such a text does no harm in a snippet is substitutePackage's to ensure.
 		norm, ok := "", false
 		if names := f.Descriptor().Names; names != nil {
 			norm, ok = names.Normalize(pkg)

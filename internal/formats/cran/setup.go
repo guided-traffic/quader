@@ -46,7 +46,8 @@ const (
 //	pak               ~/.Rprofile: the address with the user pak looks the netrc line up by, and pak's three options that keep every
 //	                  request of pak inside Quader
 //	install           Rscript -e with remotes::install_version for R (Q-CRAN-91), renv::install and pak::pkg_install with
-//	                  <package>@<version>: a command of the terminal, as every install step is
+//	                  <package>@<version>: a command of the terminal, as every install step is; the package and the version stand in
+//	                  a string of R inside the shell's quotes (InString)
 //	local, virtual    curl's PUT of a source package to src/contrib/; a public repository's upload writes the netrc line first
 //
 // A template sees [formats.SetupData] and never a token: the credential is the reference the shell expands, in a line the API drops for
@@ -100,11 +101,11 @@ printf 'machine %s login ` + loginUser + ` password %s\n' {{shell (hostname .Reg
 		}
 		out = append(out,
 			formats.SetupTemplate{
-				ID: c.client + ".install", Client: c.client, Section: "install", Lang: "shell", Template: c.install,
+				ID: c.client + ".install", Client: c.client, Section: "install", Lang: "shell", InString: true, Template: c.install,
 				VersionSpec: c.versionSpec, PackageExample: examplePackage, Classes: writable,
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".remote.install", Client: c.client, Section: "install", Lang: "shell", Template: c.install,
+				ID: c.client + ".remote.install", Client: c.client, Section: "install", Lang: "shell", InString: true, Template: c.install,
 				VersionSpec: c.versionSpec, PackageExample: examplePublic, Classes: remote,
 			},
 			formats.SetupTemplate{

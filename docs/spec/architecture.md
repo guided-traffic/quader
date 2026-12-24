@@ -3313,7 +3313,11 @@ type SetupTemplate struct {
 	ID       string // stable, e.g. "npm.npmrc.configure"
 	Client   string // "npm", "pnpm", "yarn", "dotnet", "nuget"
 	Section  string // "configure", "publish", "install"
-	Lang     string // "shell" (POSIX), "powershell", "cmd", "ini", "xml", "yaml", "text" (a directive, nothing quoted): the quoting of what the API substitutes
+	Lang     string // "shell" (POSIX), "powershell", "cmd", "ini", "xml", "yaml", "python", "text" (a directive): how the API writes what it substitutes (api-and-ui.md R-API-030)
+	// InString marks a shell install template that writes the package and the version inside quotes of its own (CRAN's Rscript -e '…');
+	// ini, yaml, python and text are such strings without it. The API writes a plain value there as it is and refuses any other
+	// (api-and-ui.md Q-API-634).
+	InString bool
 	File     string // target file when the snippet is file content, e.g. ".npmrc"
 	Template string // text/template over SetupData, which has no credential field (api-and-ui.md R-API-030)
 	// VersionSpec is how an install template attaches the version after the package when the request names one,
@@ -3373,7 +3377,7 @@ type SetupTemplate struct {
 // required_providers (formats/terraform.md R-TF-012, Q-TF-36, ADR-346, amendment of 2026-12-11). An install template places the
 // package by its parts instead when it spells the name before that separator as SetupPackageHeadRef ("<package-head>", "" for a
 // name with neither) beside SetupPackageLeafRef: sbt's "<package-head>" % "<package-leaf>" (formats/maven.md R-MVN-030). The API
-// replaces both where it replaces SetupPackageRef, by the parts of the named package, quoted for the template's language, or of
+// replaces both where it replaces SetupPackageRef, by the parts of the named package, written as the package is, or of
 // PackageExample; kit check 8 refuses the head without the leaf or outside an install template (Q-ARCH-1380, ADR-745).
 // Facts are what a SetupFacter read of the repository, by the format's own names; a template reads one with index .Facts "<name>",
 // "" for a fact not set (formats/rpm.md R-RPM-025, ADR-707).
@@ -4514,7 +4518,7 @@ own tests:
 8. Every client in `Descriptor().Clients` has `configure` and `install` templates. No template
    contains a token placeholder that the server would fill. Every example a template declares (`Examples`) stands in its text,
    a `WildcardNameTemplate` belongs to an install template that saves a download under its name and passes the same checks,
-   and a `PackageExample` belongs to an install template that places the package
+   and a `PackageExample` belongs to an install template that places the package, as `InString` does to one of the language `shell`
    ([ADR-208](../decisions.md#adr-208--a-setup-snippet-names-the-parts-that-are-the-readers-and-a-template-declares-its-examples)). The format's guide (`Guide()`, Q-ARCH-236)
    covers every class of `Classes` for every client with the topics `what`, `configure`,
    `authenticate`, `install` and `troubleshooting`, each saying something for every reader the kit

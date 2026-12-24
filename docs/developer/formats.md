@@ -75,7 +75,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 | [virtual.go](../../internal/formats/virtual.go) | `VirtualAdapter` (with `ArtifactPrefix`, Q-ARCH-272), `MemberDocument`, `Resolver` (with `Plan`, `KeepsAway` and `ReadScope` for a format that fans out over the members, Q-ARCH-271) and their types |
 | [exposure.go](../../internal/formats/exposure.go) | `ExposureAdapter` (the version syntax and the dimensions), `ExposureView` (`Package`, `Version`) |
 | [inpackage.go](../../internal/formats/inpackage.go) | `inPackage`, the test of a path pattern inside a package that `CatalogEntry` derives into `catalog.Entry.InPackage` from the format's `Classify` and `PackageDocumentPath` (Q-AUTHZ-255) |
-| [setup.go](../../internal/formats/setup.go) | `Client`, `SetupTemplate` (with `VersionSpec`), `SetupData`, the four spellings of the token reference (`SetupTokenRef`, `SetupTokenRefWin`, `SetupTokenRefPS`, `SetupTokenRefProp`) and `SetupPackageRef` with its parts `SetupPackageHeadRef` and `SetupPackageLeafRef` (before and after the name's last `/` or `:`), `SetupVersionRef` |
+| [setup.go](../../internal/formats/setup.go) | `Client`, `SetupTemplate` (with `VersionSpec` and `InString`), `SetupData`, the four spellings of the token reference (`SetupTokenRef`, `SetupTokenRefWin`, `SetupTokenRefPS`, `SetupTokenRefProp`) and `SetupPackageRef` with its parts `SetupPackageHeadRef` and `SetupPackageLeafRef` (before and after the name's last `/` or `:`), `SetupVersionRef` |
 | [guide.go](../../internal/formats/guide.go) | `GuideSection`, `GuideData`, the topics (`GuideTopics`, `RequiredGuideTopics`), `GuideRepositoryPlaceholder`, `ExecuteGuide` (the one parser the API and the kit use), `AppliesTo` |
 | [serve.go](../../internal/formats/serve.go) | `ServeMode`, `ServeRoute`, `ServeConstant`, `RouteKind.WrapsContent`, `Base` |
 | [signatures.go](../../internal/formats/signatures.go) | `SignatureAdapter` (the declaration with what Quader attests, the detector, the classification of the gate, `Gate`, and what Quader's receipt attestation is about, `AttestationSubjects`; every format returns it from `Signatures()`), `GateKind`, `GateItem`, `GateSubject`, `GateNoneFor`, `AttestationItem`, `AttestationSubject`, `AttestNoneFor`, the optional `AttestationReferrer` with `ReferrerFile` and the reasons `ReferrerHidesSignature`, `ReferrerNoAPI` (OCI), `SignatureDeclaration` (with `ReadToSign` and `ArtifactName` for the gate, Q-SIG-211, Q-SIG-213), `SignatureKind`, `SignatureCandidate`, `SignatureLocator`, `SignatureEvent`, `SignatureContent`, the roles, schemes, sources and locators of signatures.md, `NoSignatures`, `MaxSignatureRaw` ([signatures.md](signatures.md)) |
@@ -1232,6 +1232,11 @@ and writes its row there.
    **Held:** `TestR_ARCH_010_PerClassFormatEnums`, then `generate-check`.
 6. Write the conformance test with the kit (`formattest.Run`), the fixture of the format and its fuzz targets ([Conformance kit](#conformance-kit)), and the integration tests against the real stack.
    A format with clients writes its setup templates and its guide ([The guide of a format](#the-guide-of-a-format)) in the same change: check 8 fails without them.
+   An install template places `<package>` and `<version>` without quotes, as a word of its command: the API quotes them. A shell template that
+   must write them inside quotes of its own (`Rscript -e '…("<package>")'`) sets `InString`, and one of a build file, a script or a directive
+   (`text`, `python`, `yaml`, `ini`) is a string without it: the API writes plain values there and refuses any other
+   ([Client setup](packages.md#client-setup)). `TestR_API_030_AHostileValueIsOneArgumentOfEveryInstallCommand` runs every shell
+   template and fails for one with quotes of its own that does not say so.
    Each section's heading gets its entry in [guide-titles.ts](../../web/src/app/features/guides/guide-titles.ts) and its German unit (`make web-i18n`, then the
    target by hand): `TestR_UI_049_EveryGuideHeadingHasAUnitInBothLanguages` fails without them.
    Every format, a system-only one too, names its client IDs in `TestR_API_053_EveryFormatNamesItsClients`

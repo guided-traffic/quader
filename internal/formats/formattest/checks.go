@@ -1126,7 +1126,7 @@ func (r *run) setupForm(id, form string, data formats.SetupData) {
 }
 
 // versionSpec is the rule of SetupTemplate.VersionSpec: only an install template that
-// places the package has one, and it places the version.
+// places the package has one, and it places the version; and of the fields that go with it (InString, Kind, PackageExample).
 func (r *run) versionSpec(t formats.SetupTemplate) {
 	switch {
 	case t.VersionSpec == "":
@@ -1146,6 +1146,11 @@ func (r *run) versionSpec(t formats.SetupTemplate) {
 		case t.VersionSpec != "":
 			r.failf("setup template %q writes %s in its text and has a VersionSpec as well", t.ID, formats.SetupVersionRef)
 		}
+	}
+	// A shell template alone has words of a command beside strings of its own (formats.SetupTemplate.InString): PowerShell's and cmd's
+	// strings expand what a plain value may hold, and every other language but XML is a string without saying so.
+	if t.InString && (t.Lang != "shell" || !placesPackage(t)) {
+		r.failf("setup template %q is InString and is no shell install template that places the package", t.ID)
 	}
 	if t.Kind != "" && t.Section != "install" {
 		r.failf("setup template %q names the kind %q and is not an install template", t.ID, t.Kind)

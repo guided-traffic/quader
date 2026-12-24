@@ -349,17 +349,26 @@ hostile input is on [untrusted-markup.md](../security/untrusted-markup.md).
 ## Client setup
 
 `renderSnippets` takes the format's templates of one client and runs each with `text/template` over `formats.SetupData` and the functions `shell`, `powershell`, `cmd` and
-`xml`; then `applyCredentials` rewrites the three spellings of the token reference (`formats.SetupTokenRefs()`: POSIX, Windows, PowerShell) by the mode and `substitutePackage`
-fills `formats.SetupPackageRef` quoted for the language of the snippet (`quoterFor`), attaching the version as the template's `VersionSpec` says (default `@<version>`). Publish templates are rendered only for a caller who may deploy to the target. `GetClientSetup` refuses an unknown client (the error lists the clients of
-the format), a value above 256 bytes, with a control character or in the shape of a token, a `package` or `version` that starts with `-`
-(a client reads it as an option, Q-NPM-50) and a `package` the format's name rule (`Descriptor().Names`) does not take; the snippet holds the
-normalized name, and `shellQuote` quotes any value that starts with `-`. It answers `503` without a configured base URL. The registry URL is
+`xml`; then `applyCredentials` rewrites the spellings of the token reference (`formats.SetupTokenRefs()`) by the mode, and `substitutePackage`
+fills the package and, as the template's `VersionSpec` says (default `@<version>`), the version, all placeholders in one pass (Q-API-635):
+
+| The template writes them | `substitutePackage` |
+|---|---|
+| as a word of a command, or in XML | quotes them for the language (`quoterFor`) |
+| in a string: `writesInString`, every other language and a shell template with `InString` | leaves a plain value as it is (`plainValue`) and refuses any other with `422` naming the parameter (`checkPlain`, Q-API-634) |
+
+Publish templates are rendered only for a caller who may deploy to the target. `GetClientSetup` refuses an unknown client (the error lists the clients of
+the format), what `setupValues` refuses (a value above 256 bytes, with a control character or a bidirectional control, in the shape of a
+token or with `{{token}}`, a `package` or `version` that starts with `-`, Q-NPM-50, Q-API-638) and a `package` the format's name rule
+(`Descriptor().Names`) does not take. That rule lets any text with a pattern character pass, so it is no check of the name; the snippet holds
+the normalized name. It answers `503` without a configured base URL. The registry URL is
 the base URL plus the format's `protocolBasePath`; `endpointPath` is the same without its scheme.
 
 `scope` is accepted only for a client that has a scoped variant (Q-API-235). A configure template has one exactly when it reads `.Variant`: `hasScopedVariant`
 walks the template's parse tree for the reference, so a format declares a scoped variant by using it and has no second field to keep in step. `renderSnippets`
 adds the `-scoped` copy only for such a template; `GetClientSetup` answers `422 validation_failed` (the detail names `scope`) when no configure template of the client has one
-(`clientHasScopedVariant`). Today that is the four npm clients. A new format whose client has a scope-like variant reads `.Variant` in its configure template and
+(`clientHasScopedVariant`), or when it holds more than letters, digits and `. _ ~ + -` after its `@` (`setupScope`, Q-API-637): the templates write
+it without quotes. Today that is the four npm clients, and APT, whose suite it is. A new format whose client has a scope-like variant reads `.Variant` in its configure template and
 the ids, the refusal and the UI fixture follow; `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture` renders every format with a scope.
 
 With `bastion=<name>` (R-BAS-007, Q-BAS-97, R-BAS-135) the base URL is one of the registration's addresses: the base URLs its deployments reported within the

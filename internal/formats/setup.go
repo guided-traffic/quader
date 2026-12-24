@@ -28,10 +28,16 @@ type SetupTemplate struct {
 	// Section is "configure", "publish" or "install".
 	Section string
 	// Lang is "shell" (a POSIX shell), "powershell", "cmd", "ini", "xml", "yaml", "python" (a Python script) or "text" (a line of a
-	// script or a file that is none of them: a C# directive, a Cake directive). The API substitutes into python and text as it is.
-	// It fixes how the API quotes the package and the version it substitutes into an
-	// install template.
+	// script or a file that is none of them: a C# directive, a Cake directive). It fixes how the API writes the package and the
+	// version of a request into an install template (api-and-ui.md R-API-030): in shell, powershell and cmd as one quoted word, in xml
+	// escaped, and in every other language, one added later too, as in a string of the template's own ([SetupTemplate.InString]).
 	Lang string
+	// InString says that an install template of a shell writes the package and the version inside quotes of its own
+	// (`Rscript -e 'renv::install("<package>")'`), where the quotes of one word would end the template's. The API then writes the two
+	// as they are and refuses with 422 a value that is not plain: letters, marks, decimal digits, connector punctuation and
+	// @ / . + : = ~ ^ - (Q-API-634). For an install template of Lang shell that places the package only (kit check 8); a template of
+	// ini, yaml, python or text is such a string without it.
+	InString bool
 	// File is the target file when the snippet is file content: ".npmrc".
 	File string
 	// Template is text/template over [SetupData]; it never receives a token

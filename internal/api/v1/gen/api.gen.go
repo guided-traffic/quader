@@ -36441,9 +36441,9 @@ type GetClientSetupParams struct {
 	// the format differs (an OCI artifact's `image` or `helm-chart`) is a package of no kind.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// Scope An npm scope (`@team-a`); adds the scoped variant of the registry configuration. Only a client that has a scoped
-	// variant accepts it (the npm clients); for any other client or format it answers `422 validation_failed` naming `scope`
-	// instead of returning the unscoped snippets under a scoped id.
+	// Scope An npm scope (`@team-a`, the `@` optional); adds the scoped variant of the registry configuration. For APT it is the
+	// suite the source names. Another character than letters, digits and `. _ ~ + -` answers `422 validation_failed` naming
+	// `scope`, and so does any client without such a variant, instead of returning the unscoped snippets under a scoped id.
 	Scope *string `form:"scope,omitempty" json:"scope,omitempty"`
 
 	// Root The folder of the repository the configure snippets name as the client's address, for a format whose clients read a

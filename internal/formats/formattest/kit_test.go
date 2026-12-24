@@ -351,6 +351,24 @@ func TestR_ARCH_010_KitChecksCatchTheirDefects(t *testing.T) {
 			}
 		}
 	})
+	t.Run("R-ARCH-010 R-API-030 check 8: InString off a shell install template that places the package fails", func(t *testing.T) {
+		rc := formats.SetupTemplate{ID: "tf.rc.configure", Client: "tf", Section: "configure", Lang: "shell", Template: "x\n"}
+		install := formats.SetupTemplate{ID: "tf.install", Client: "tf", Section: "install", Lang: "shell", Template: `tf "` + formats.SetupPackageRef + `"` + "\n", InString: true}
+		if got := checkMessages(override{Format: testformat.New(), templates: []formats.SetupTemplate{rc, install}}, fx, formattest.CheckSetup); got != "" {
+			t.Errorf("refused: %q", got)
+		}
+		for name, change := range map[string]func(rc, install *formats.SetupTemplate){
+			"a configure template":         func(rc, _ *formats.SetupTemplate) { rc.InString = true },
+			"a PowerShell template":        func(_, install *formats.SetupTemplate) { install.Lang = "powershell" },
+			"a template without a package": func(_, install *formats.SetupTemplate) { install.Template = "tf install\n" },
+		} {
+			c, i := rc, install
+			change(&c, &i)
+			if got := checkMessages(override{Format: testformat.New(), templates: []formats.SetupTemplate{c, i}}, fx, formattest.CheckSetup); !strings.Contains(got, "is InString and is no shell install template") {
+				t.Errorf("%s: %q", name, got)
+			}
+		}
+	})
 	t.Run("R-ARCH-010 R-API-030 check 8: an example the text does not write, a package example off an install template, or a package's part without the package, fails", func(t *testing.T) {
 		rc := formats.SetupTemplate{ID: "tf.rc.configure", Client: "tf", Section: "configure", Lang: "ini", Template: "x\n"}
 		install := formats.SetupTemplate{ID: "tf.install", Client: "tf", Section: "install", Lang: "shell", Template: "tf install " + formats.SetupPackageRef + "\n"}
