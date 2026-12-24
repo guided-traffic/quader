@@ -239,12 +239,15 @@ func (s *Service) Withheld(ctx context.Context, repoIDs []int64) (map[int64]rc.W
 			for _, v := range stored {
 				versions[v.Name] = append(versions[v.Name], v.Version)
 			}
-			repo := strconv.FormatInt(id, 10)
+			rules, err := dec.Rules(ctx, strconv.FormatInt(id, 10))
+			if err != nil {
+				return err
+			}
 			w := rc.NewWithheld(names, versions, func(name, version string) bool {
 				if version == "" {
-					return dec.Package(ctx, repo, name).Delivered
+					return rules.Package(name).Delivered
 				}
-				return dec.Decide(ctx, repo, name, version).Delivered
+				return rules.Decide(name, version).Delivered
 			})
 			for _, v := range stored {
 				w.AddID(v.Name, v.Version, v.VersionID)

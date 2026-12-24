@@ -88,7 +88,11 @@ func TestR_CUR_011_TheVocabularyIsTheMigrations(t *testing.T) {
 func TestR_CUR_007_TheStubsAnswerDeliveredNoneQueuedAndNoRequest(t *testing.T) {
 	ctx := context.Background()
 	var d Decider = DeliverAll{}
-	for _, got := range []Decision{d.Decide(ctx, "1", "lodash", "4.17.21"), d.Package(ctx, "1", "lodash")} {
+	all, err := d.Rules(ctx, "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, got := range []Decision{all.Decide("lodash", "4.17.21"), all.Package("lodash")} {
 		if !got.Delivered || got.Reason != ReasonNone || got.By.Mode != AllExceptBlocked || got.By.Kind != "" {
 			t.Errorf("decision %+v", got)
 		}

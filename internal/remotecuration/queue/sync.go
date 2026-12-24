@@ -514,10 +514,16 @@ func (s *Service) filterOf(ctx context.Context, b Bulk, name string, vs []Planne
 		return nil, nil
 	}
 	f := &syncFilter{refused: map[string]bool{}, fixed: map[string]bool{}}
-	repo := strconv.FormatInt(b.RepoID, 10)
+	var rules remotecuration.Rules = remotecuration.DeliverAll{}
+	if s.o.Decider != nil {
+		var err error
+		if rules, err = s.o.Decider.Rules(ctx, strconv.FormatInt(b.RepoID, 10)); err != nil {
+			return nil, err // the step is retried: rules nobody read deliver nothing yet
+		}
+	}
 	versions := make([]string, 0, len(vs))
 	for _, v := range vs {
-		if s.o.Decider != nil && !s.o.Decider.Decide(ctx, repo, name, v.Version).Delivered {
+		if !rules.Decide(name, v.Version).Delivered {
 			f.refused[v.Version] = true
 			continue
 		}

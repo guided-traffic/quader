@@ -359,6 +359,9 @@ Priority: **P1** · Covers: SEC-035
 
   An unlisted generic remote answers its queue's and its catalogue's lists `404` to who reads it only by its level
   ([formats/generic.md](formats/generic.md) R-GENERIC-018).
+- **Rules that cannot be read decide nothing.** While the replica cannot read the repository's rules, the operations of the queue, the
+  catalogue and the requests answer `503 unavailable`, and a sync's step waits for the next one
+  ([Q-CUR-110](#q-cur-110--the-ports-of-the-domain-package-speak-in-a-repositorys-id-and-the-decider-reads-no-database)).
 - **Allowing is not releasing.** A gate's release (the malware gate's, R-MAL-021; the signature gate's, R-SIG-070) and a triage block
   (R-VULN-013) stay the acts of the holders of `vulnerabilities:triage`, which no project role grants. A Maintainer allows a package;
   whether a gate still refuses it is not the Maintainer's to lift, and the screens say which of the two holds a version back (R-CUR-014,
@@ -373,7 +376,8 @@ Acceptance criteria:
   three queued names a token that reads one gets that one's rows over two pages with counts of its own, by ID and beside the catalogue; a
   retry of every failed row by a manager whose token reads one name leaves the others failed.
 - Unit (`internal/api/v1`, milliseconds, the decision point over a queue in memory): `TestR_CUR_005_TheQueueShowsOnlyTheNamesTheCallerReads`
-  (every operation of the queue and the syncs, per caller), `TestR_CUR_005_AReadOfTheIndexShowsToEveryReader`.
+  (every operation of the queue and the syncs, per caller), `TestR_CUR_005_ADownloadIsNotStartedOnRulesNobodyRead` (`503`, no row),
+  `TestR_CUR_005_AReadOfTheIndexShowsToEveryReader`.
 
 ### R-CUR-006 · The rules' storage, limits, propagation and API
 Priority: **P1** · Covers: SEC-037
@@ -3565,15 +3569,29 @@ imports the domain package; a port that took the repository's type would make th
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Ports at the root of `internal/remotecuration` in plain values: `Decider.Decide(ctx, repoID, name, version) Decision` and `Package(ctx, repoID, name)`, no error; `Queue.Active` and `Requests.Open` by repository ID, package and versions; stubs `DeliverAll`, `NoQueue`, `NoRequests` (chosen) | The rule of `internal/vuln` | No cycle whatever the repository model imports; the decision is the fourth check of the serve point and in every document, so it answers from the snapshot without a statement or an error (R-ARCH-027) | The decider looks the repository's rule set up by ID once more where the caller holds the snapshot |
+| (a) Ports at the root of `internal/remotecuration` in plain values: `Decider.Rules(ctx, repoID) (Rules, error)`, whose `Rules` answer `Decide(name, version)` and `Package(name)`; `Queue.Active` and `Requests.Open` by repository ID, package and versions; stubs `DeliverAll`, `NoQueue`, `NoRequests` (chosen) | The rule of `internal/vuln` | No cycle whatever the repository model imports; the lookup reads the replica's snapshot without a statement (R-ARCH-027); a consumer cannot leave its error unhandled | One lookup of the rule set by ID per request or step where the caller holds the loaded repository |
 | (b) Ports that take `*repository.Repository` | The snapshot in hand | No second lookup | The repository model cannot import the package that holds the compiled rule set |
 | (c) Ports in the sub-packages (`rules.Decider`) | As the page named them | Each next to its builder | A consumer that needs the three imports three packages; the stubs need a home before their packages exist |
 
 **Choice:** (a). **Rationale:** the domain package is the vocabulary every package of the topic shares (modes, kinds, effects, reasons,
-the queue's states, origins, outcomes, failure classes and steps, the job, queue and task names), so its ports belong with it. The
-development agent would revisit the second lookup if it shows at the serve point.
+the queue's states, origins, outcomes, failure classes and steps, the job, queue and task names), so its ports belong with it.
 
-**Applied in the spec:** [../developer/remote-curation.md](../developer/remote-curation.md) (the contracts the packages build on).
+**Amended (2026-12-25): the lookup answers an error, once per request or step.** The port had answered `Decide` and `Package` by
+repository ID and no error, so rules that could not be read counted as rules that deliver everything: in that moment a person with only
+the populate right could have started the download of a version the rules block. Now the port hands out the repository's rules or an
+error, and a consumer decides everything of one request or step on what it got.
+
+| The lookup | Answer |
+|---|---|
+| The snapshot cannot be read, or cannot confirm the repository in time | the error: `503 unavailable` to a request; a sync's step queues nothing and is repeated |
+| The repository is gone, is no remote, or has no rules | everything is delivered: nothing of the first is fetched or served, and the others have no rules to refuse with |
+
+The serve point and the documents do not use the port: they decide on the rules of the repository the request loaded (R-CUR-003). Two
+other answers were not taken. "Not delivered" on a failure would end a sync's run as if it had succeeded and show a rule that does not
+exist. A documented gap would leave open a check that need not open.
+
+**Applied in the spec:** R-CUR-005 (rules that cannot be read); [../developer/remote-curation.md](../developer/remote-curation.md) (the
+contracts the packages build on).
 
 ### Q-CUR-111 · The purge of a retired repository removes its queue and examinations and keeps its rules and requests
 

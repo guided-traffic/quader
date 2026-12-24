@@ -2,10 +2,12 @@ package v1
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
@@ -41,12 +43,46 @@ func (d rowRights) MayPopulateOn(context.Context, *authz.Index, authz.Subject, a
 // deliversOnly delivers the versions it names.
 type deliversOnly map[string]bool
 
-func (d deliversOnly) Decide(_ context.Context, _, name, version string) remotecuration.Decision {
+func (d deliversOnly) Rules(context.Context, string) (remotecuration.Rules, error) { return d, nil }
+
+func (d deliversOnly) Decide(name, version string) remotecuration.Decision {
 	return remotecuration.Decision{Delivered: d[name+"@"+version]}
 }
 
-func (d deliversOnly) Package(context.Context, string, string) remotecuration.Decision {
+func (d deliversOnly) Package(string) remotecuration.Decision {
 	return remotecuration.Decision{}
+}
+
+// unreadableRules is a decider whose rules cannot be read, as a replica's whose snapshot is not there.
+type unreadableRules struct{}
+
+func (unreadableRules) Rules(context.Context, string) (remotecuration.Rules, error) {
+	return nil, errs.E(errs.Unavailable, errs.CodeUnavailable, "this replica could not confirm the repository in time; retry", errs.WithRetryAfter(time.Second))
+}
+
+// TestR_CUR_005_ADownloadIsNotStartedOnRulesNobodyRead: whoever may only populate a remote starts a version the rules deliver, so rules that
+// cannot be read start nothing: the request answers 503 (Q-CUR-110). Unit: the handler over a queue in memory, microseconds, no data.
+func TestR_CUR_005_ADownloadIsNotStartedOnRulesNobodyRead(t *testing.T) {
+	m := &memQueue{}
+	s := queueServer(t, m)
+	start := func() queueAnswer {
+		return askQueue(t, queueCaller(t, "mia", false), http.MethodPost, `{"level":"version","name":"left-pad","version":"1.0.0"}`,
+			func(w http.ResponseWriter, r *http.Request) {
+				s.StartRemoteDownload(w, r, "it", "npm-remote", gen.StartRemoteDownloadParams{})
+			})
+	}
+	s.o.RemoteDownloads.Decider = unreadableRules{}
+	if a := start(); a.status != http.StatusServiceUnavailable || len(m.rows) != 0 {
+		t.Fatalf("a start without rules: %d %v with %d rows, want 503 and none", a.status, a.doc, len(m.rows))
+	}
+	s.o.RemoteDownloads.Decider = deliversOnly{}
+	if a := start(); a.status != http.StatusForbidden || len(m.rows) != 0 {
+		t.Fatalf("a start of a version the rules refuse: %d %v with %d rows, want 403 and none", a.status, a.doc, len(m.rows))
+	}
+	s.o.RemoteDownloads.Decider = deliversOnly{"left-pad@1.0.0": true}
+	if a := start(); a.status != http.StatusAccepted || len(m.rows) != 1 {
+		t.Fatalf("a start of a delivered version: %d %v with %d rows, want 202 and one", a.status, a.doc, len(m.rows))
+	}
 }
 
 // TestR_CUR_005_ARetryAsksTheRightAStartAsks: the rows of a bulk carry the bulk's starter, so a starter who lost manage (a Maintainer
@@ -56,9 +92,9 @@ func (d deliversOnly) Package(context.Context, string, string) remotecuration.De
 // no data.
 func TestR_CUR_005_ARetryAsksTheRightAStartAsks(t *testing.T) {
 	const me, other = "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e01", "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e02"
-	s := New(Options{RemoteDownloads: RemoteDownloadsServices{Decider: deliversOnly{"x@1.0.0": true}}})
+	s := New(Options{})
 	ctx := httpcaller.WithPrincipal(context.Background(), httpcaller.Principal{ID: me, Name: "mia"})
-	target := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}}
+	target := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}, Rules: deliversOnly{"x@1.0.0": true}}
 	row := func(version, by string, origin remotecuration.Origin) queue.Row {
 		return queue.Row{ID: "row", Name: "x", Version: version, StartedBy: by, Origin: origin, BulkID: "bulk"}
 	}
@@ -111,7 +147,7 @@ func TestR_CUR_011_AReadOfTheIndexThatFailedLatelyAnswers409WithItsRow(t *testin
 		Failure: &remotecuration.Failure{Class: remotecuration.ClassUpstreamNotFound, Status: 404},
 	}
 	until := finished.Add(queue.IndexFailureHold)
-	err = s.downloadError(ctx, acc, downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}}, &queue.IndexFailedError{Row: row, Until: until})
+	err = s.downloadError(ctx, acc, downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}, Rules: remotecuration.DeliverAll{}}, &queue.IndexFailedError{Row: row, Until: until})
 	e, ok := errs.As(err)
 	if !ok || e.Status() != 409 || e.Code != errs.CodeIndexReadFailed || e.Extensions["retryAt"] != until.UTC() ||
 		e.RetryAfter < 49*time.Minute || e.RetryAfter > 51*time.Minute {

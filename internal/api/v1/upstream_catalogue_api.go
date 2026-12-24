@@ -79,6 +79,8 @@ type catalogueCall struct {
 	manager bool
 	// reads decides which names of the upstream the caller is told (queue_names.go).
 	reads nameReads
+	// rules are the repository's delivery rules, looked up once for the request (rulesOf, Q-CUR-110).
+	rules rc.Rules
 }
 
 // catalogueSetup is what every operation starts with; listing is an operation that lists names (downloadReader).
@@ -102,7 +104,11 @@ func (s *Server) catalogueSetup(r *http.Request, projectKey, repoKey string, lis
 	if err != nil {
 		return catalogueCall{}, err
 	}
-	repo := st.Repository
+	return s.catalogueCallOf(ctx, acc, key, st.Repository)
+}
+
+// catalogueCallOf is the call on a repository that is read: 422 not_applicable for a local or virtual one.
+func (s *Server) catalogueCallOf(ctx context.Context, acc *edge.Access, key qname.Repo, repo repository.Repository) (catalogueCall, error) {
 	rs, ok := repo.Remote()
 	if !ok || repo.Class != repository.Remote {
 		return catalogueCall{}, errs.E(errs.Unprocessable, errs.CodeNotApplicable,
@@ -116,17 +122,14 @@ func (s *Server) catalogueSetup(r *http.Request, projectKey, repoKey string, lis
 	if err != nil {
 		return catalogueCall{}, err
 	}
+	rules, err := rulesOf(ctx, s.o.UpstreamCatalogue.Decider, id)
+	if err != nil {
+		return catalogueCall{}, err
+	}
 	return catalogueCall{
-		ctx: ctx, key: key, acc: acc, repo: repo, manager: downloadManager(ctx, acc, key), reads: reads,
+		ctx: ctx, key: key, acc: acc, repo: repo, manager: downloadManager(ctx, acc, key), reads: reads, rules: rules,
 		t: catalogue.Target{RepoID: id, Repo: key.String(), Format: repo.Format, Upstream: rs.URL, Evidence: repo.UpstreamEvidence(), Person: callerID(ctx)},
 	}, nil
-}
-
-func (s *Server) catalogueDecider() rc.Decider {
-	if d := s.o.UpstreamCatalogue.Decider; d != nil {
-		return d
-	}
-	return rc.DeliverAll{}
 }
 
 // GetUpstreamCatalogue implements GET …/upstream (R-CUR-009).
@@ -348,8 +351,8 @@ func withholding(out map[string]any, c catalogueCall, withheld int) {
 // hidden is the one rule of what the catalogue does not show a caller (R-CUR-009, Q-CUR-14, Q-CUR-280): in mode onlyAllowed, to a
 // caller who may not set rules, a package the rules do not deliver, whether a search's or a level's hit or a lookup by its exact name.
 // It answers the package's decision as well.
-func (s *Server) hidden(c catalogueCall, name string) (rc.Decision, bool) {
-	d := s.catalogueDecider().Package(c.ctx, strconv.FormatInt(c.t.RepoID, 10), name)
+func (c catalogueCall) hidden(name string) (rc.Decision, bool) {
+	d := c.rules.Package(name)
 	return d, !c.manager && c.repo.Delivery().Mode() == rc.OnlyAllowed && !d.Delivered
 }
 
@@ -389,7 +392,7 @@ func (s *Server) upstreamPackage(c catalogueCall, text string, rq discover.Versi
 	if !c.reads.name(c.ctx, typed.Name) {
 		return nil, catalogue.NotFound(c.t, typed.Name)
 	}
-	if d, hide := s.hidden(c, typed.Name); hide {
+	if d, hide := c.hidden(typed.Name); hide {
 		return s.hiddenPackage(c, typed.Name, d)
 	}
 	page, err := s.o.UpstreamCatalogue.Engine.Package(c.ctx, c.t, text, rq)
@@ -400,7 +403,7 @@ func (s *Server) upstreamPackage(c catalogueCall, text string, rq discover.Versi
 		if !c.reads.name(c.ctx, page.Name) {
 			return nil, catalogue.NotFound(c.t, typed.Name)
 		}
-		if d, hide := s.hidden(c, page.Name); hide {
+		if d, hide := c.hidden(page.Name); hide {
 			return s.hiddenPackage(c, typed.Name, d)
 		}
 	}
@@ -452,7 +455,7 @@ func (s *Server) verdicts(c catalogueCall, name string, versions []string) (map[
 	if !c.reads.name(c.ctx, name) {
 		return nil, catalogue.NotFound(c.t, name)
 	}
-	if _, hide := s.hidden(c, name); hide {
+	if _, hide := c.hidden(name); hide {
 		return nil, errs.E(errs.NotFound, errs.CodeCatalogueNotFound, "The package "+name+" is not allowed in "+c.t.Repo+", so its versions are not shown.")
 	}
 	canon := make([]string, 0, len(versions))
@@ -521,7 +524,7 @@ func (s *Server) hitRows(c catalogueCall, hits []discover.Hit) ([]map[string]any
 	out := make([]map[string]any, 0, len(hits))
 	withheld := 0
 	for _, h := range hits {
-		d, hide := s.hidden(c, h.Name)
+		d, hide := c.hidden(h.Name)
 		if hide {
 			withheld++
 			continue
@@ -650,7 +653,7 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 		row := map[string]any{
 			"version": v.Version, "published": nullTimeValue(v.Published), "size": nullInt64(v.Size), "unpackedSize": nullInt64(v.UnpackedSize),
 			"flags": listOf(v.Flags), "platforms": listOf(v.Platforms), "digest": nullString(v.Digest),
-			"delivery": toDeliveryDecision(s.catalogueDecider().Decide(c.ctx, repoID, name, v.Version), mode), "stored": st,
+			"delivery": toDeliveryDecision(c.rules.Decide(name, v.Version), mode), "stored": st,
 			"queued": queuedRow(queued, v.Version), "request": requestRow(openOf(open, v.Version)),
 		}
 		if f, ok := failed[v.Version]; ok && st == "none" && row["queued"] == nil && (c.manager || f.Origin != rc.OriginRequest) {
@@ -675,7 +678,7 @@ func (s *Server) packageRow(c catalogueCall, page catalogue.PackagePage) (map[st
 	}
 	out := map[string]any{
 		"name": name, "displayName": nullString(info.DisplayName), "description": info.Description, "tags": tags,
-		"delivery": toDeliveryDecision(s.catalogueDecider().Package(c.ctx, repoID, name), mode), "stored": pst,
+		"delivery": toDeliveryDecision(c.rules.Package(name), mode), "stored": pst,
 		"request": requestRow(openOf(open, "")), "versions": rows, "total": nullTotal(info.Total),
 		"nextCursor": catalogueCursor(info.Cursor, info.Done), "done": info.Done, "partial": info.Partial,
 		"commitTags": info.CommitTags,

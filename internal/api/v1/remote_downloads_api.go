@@ -80,6 +80,8 @@ type downloadTarget struct {
 	PassesThrough bool
 	// Reads decides which names of the repository the caller is told (queue_names.go).
 	Reads nameReads
+	// Rules are the repository's delivery rules, looked up once for the request (rulesOf, Q-CUR-110).
+	Rules remotecuration.Rules
 }
 
 // downloadAccess resolves the request's decisions on the repository; 503 without a decision point.
@@ -196,11 +198,13 @@ func (s *Server) downloadsQueue() (*queue.Service, error) {
 	return s.o.RemoteDownloads.Queue, nil
 }
 
-func (s *Server) downloadDecider() remotecuration.Decider {
-	if d := s.o.RemoteDownloads.Decider; d != nil {
-		return d
+// rulesOf looks the delivery rules of a request's repository up, once for the request; a failure is the request's error, never "delivered"
+// (Q-CUR-110). Without a decider every version is delivered.
+func rulesOf(ctx context.Context, d remotecuration.Decider, repoID int64) (remotecuration.Rules, error) {
+	if d == nil {
+		return remotecuration.DeliverAll{}, nil
 	}
-	return remotecuration.DeliverAll{}
+	return d.Rules(ctx, strconv.FormatInt(repoID, 10))
 }
 
 // downloadSetup is what every operation of the queue starts with: the queue, the decisions, read on the repository (R-CUR-005: who
@@ -229,6 +233,9 @@ func (s *Server) downloadSetupAs(ctx context.Context, key qname.Repo, listing bo
 	t, err := s.remoteOf(ctx, key)
 	if err == nil {
 		t.Reads, err = readsOf(ctx, acc, key, t.Format)
+	}
+	if err == nil {
+		t.Rules, err = rulesOf(ctx, s.o.RemoteDownloads.Decider, t.ID)
 	}
 	return ctx, svc, acc, t, err
 }
@@ -546,7 +553,7 @@ func (s *Server) mayStart(ctx context.Context, acc *edge.Access, t downloadTarge
 		return false, errs.E(errs.Forbidden, errs.CodePopulateNotPermitted,
 			"You may not fill the cache of "+strconv.Quote(t.Key.String())+": reading the upstream's index needs the right to populate it.")
 	}
-	if in.Level == string(queue.LevelVersion) && s.downloadDecider().Decide(ctx, strconv.FormatInt(t.ID, 10), in.Name, in.Version).Delivered {
+	if in.Level == string(queue.LevelVersion) && t.Rules.Decide(in.Name, in.Version).Delivered {
 		if downloadPopulate(ctx, acc, t.Key, in.Name, in.Version) {
 			return true, nil
 		}
@@ -813,7 +820,7 @@ func (s *Server) downloadView(ctx context.Context, acc *edge.Access, t downloadT
 		out["delivery"] = "delivered"
 		return out
 	}
-	d := s.downloadDecider().Decide(ctx, strconv.FormatInt(t.ID, 10), r.Name, r.Version)
+	d := t.Rules.Decide(r.Name, r.Version)
 	switch {
 	case d.Delivered:
 		out["delivery"] = "delivered"
@@ -1270,7 +1277,7 @@ func (s *Server) mayActOnRow(ctx context.Context, acc *edge.Access, t downloadTa
 		return nil
 	}
 	if starter || row.Origin == remotecuration.OriginProbe || row.Origin == remotecuration.OriginClient {
-		if s.downloadDecider().Decide(ctx, strconv.FormatInt(t.ID, 10), row.Name, row.Version).Delivered &&
+		if t.Rules.Decide(row.Name, row.Version).Delivered &&
 			downloadPopulate(ctx, acc, t.Key, row.Name, row.Version) {
 			return nil
 		}
@@ -1582,7 +1589,6 @@ func sectionPreview(out map[string]any, page discover.LevelPage) map[string]any 
 // of unknown size and a package is not counted.
 func (s *Server) preview(ctx context.Context, acc *edge.Access, t downloadTarget, in downloadRequest, b downloadBounds) (map[string]any, error) {
 	out := map[string]any{"bounds": b, "stored": 0, "notDelivered": 0, "sizeUnknown": 0, "notVersions": 0, "prereleases": 0, "note": nil, "sync": nil}
-	repoID := strconv.FormatInt(t.ID, 10)
 	eng := s.o.RemoteDownloads.Catalogue
 	sync, err := s.syncPreview(ctx, acc, t, in)
 	if err != nil {
@@ -1605,7 +1611,7 @@ func (s *Server) preview(ctx context.Context, acc *edge.Access, t downloadTarget
 		return sectionPreview(out, page.LevelPage), nil
 	}
 	if eng == nil {
-		return previewWithoutCatalogue(ctx, s, repoID, in, out), nil
+		return previewWithoutCatalogue(t, in, out), nil
 	}
 	ct, err := s.downloadCatalogueTarget(ctx, t)
 	if err != nil {
@@ -1636,7 +1642,7 @@ func (s *Server) preview(ctx context.Context, acc *edge.Access, t downloadTarget
 		if _, ok := stored[info.Name][v.Version]; ok {
 			held++
 		}
-		if !s.downloadDecider().Decide(ctx, repoID, info.Name, v.Version).Delivered {
+		if !t.Rules.Decide(info.Name, v.Version).Delivered {
 			refused++
 		}
 	}
@@ -1752,10 +1758,10 @@ func previewPackage(ctx context.Context, eng *catalogue.Engine, ct catalogue.Tar
 }
 
 // previewWithoutCatalogue is the preview of a process without the catalogue: a version of unknown size, a package not counted.
-func previewWithoutCatalogue(ctx context.Context, s *Server, repoID string, in downloadRequest, out map[string]any) map[string]any {
+func previewWithoutCatalogue(t downloadTarget, in downloadRequest, out map[string]any) map[string]any {
 	if in.Level == string(queue.LevelVersion) {
 		out["versions"], out["packages"], out["bytes"], out["sizeUnknown"] = 1, 1, nil, 1
-		if !s.downloadDecider().Decide(ctx, repoID, in.Name, in.Version).Delivered {
+		if !t.Rules.Decide(in.Name, in.Version).Delivered {
 			out["notDelivered"] = 1
 		}
 		out["note"] = previewNoteSizeOnceStored

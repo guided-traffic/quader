@@ -21,9 +21,9 @@ import (
 // bytes.
 func TestR_CUR_012_WhatTheUpstreamWroteGoesToWhoManagesOrStartedIt(t *testing.T) {
 	const me, other = "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e01", "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e02"
-	s := New(Options{RemoteDownloads: RemoteDownloadsServices{Decider: deliversOnly{}}})
+	s := New(Options{})
 	ctx := httpcaller.WithPrincipal(context.Background(), httpcaller.Principal{ID: me, Name: "mia"})
-	target := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}, Format: "npm", Upstream: "https://registry.internal.example/"}
+	target := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}, Format: "npm", Upstream: "https://registry.internal.example/", Rules: deliversOnly{}}
 	failure := func() *remotecuration.Failure {
 		return &remotecuration.Failure{
 			Class: remotecuration.ClassUpstreamAuth, Step: remotecuration.StepStatus, Code: "upstream_auth_failed",

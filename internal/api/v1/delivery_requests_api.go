@@ -52,6 +52,12 @@ func (s *Server) requestSetup(ctx context.Context, key qname.Repo) (context.Cont
 	return ctx, acc, repo, downloadManager(ctx, acc, key), nil
 }
 
+// requestTarget is the repository of the entries' views, with its delivery rules: an entry's examination says whether they deliver it.
+func (s *Server) requestTarget(ctx context.Context, repo repository.Repository) (downloadTarget, error) {
+	rules, err := rulesOf(ctx, s.o.RemoteDownloads.Decider, repo.NumericID())
+	return downloadTarget{ID: repo.NumericID(), Key: repo.Name, Format: repo.Format, Rules: rules}, err
+}
+
 func requestCaller(r *http.Request) requests.Caller {
 	ctx := r.Context()
 	return requests.Caller{Actor: edge.ActorFrom(httpcaller.PrincipalFrom(ctx)), Source: auditSource(r), PrincipalID: callerID(ctx)}
@@ -98,6 +104,10 @@ func (s *Server) ListDeliveryRequests(w http.ResponseWriter, r *http.Request, pr
 	if err == nil {
 		views, err = s.o.DeliveryRequests.Requests.List(ctx, repo.NumericID(), f)
 	}
+	var t downloadTarget
+	if err == nil {
+		t, err = s.requestTarget(ctx, repo)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.listDeliveryRequests"))
 		return
@@ -105,7 +115,6 @@ func (s *Server) ListDeliveryRequests(w http.ResponseWriter, r *http.Request, pr
 	page := NewPage(lq, views, func(v requests.View) []string {
 		return []string{strconv.Itoa(openFlag(v.State)), v.LastAt.UTC().Format(time.RFC3339Nano), v.ID}
 	})
-	t := downloadTarget{ID: repo.NumericID(), Key: key, Format: repo.Format}
 	WritePage(w, r, MapPage(page, func(v requests.View) map[string]any { return s.requestView(ctx, acc, t, manager, v) }))
 }
 
@@ -208,6 +217,10 @@ func (s *Server) AskDeliveryRequest(w http.ResponseWriter, r *http.Request, proj
 	if err == nil {
 		body, err = s.requestBody(w, r, &in, true)
 	}
+	var dt downloadTarget
+	if err == nil {
+		dt, err = s.requestTarget(ctx, repo)
+	}
 	c := requestCaller(r)
 	t := requests.Target{Repo: repo}
 	var sub requests.Subject
@@ -218,7 +231,6 @@ func (s *Server) AskDeliveryRequest(w http.ResponseWriter, r *http.Request, proj
 		httpserver.Problem(w, r, errs.Wrap(err, "api.askDeliveryRequest"))
 		return
 	}
-	dt := downloadTarget{ID: repo.NumericID(), Key: key, Format: repo.Format}
 	charge := func(context.Context) ([]byte, error) { return s.downloadCharge(r, ctx, dt) }
 	err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 		asked, err := s.o.DeliveryRequests.Requests.AskTx(ctx, tx, t, c, sub, strOf(in.Note), charge)
@@ -276,6 +288,10 @@ func (s *Server) AllowDeliveryRequest(w http.ResponseWriter, r *http.Request, pr
 	if err == nil {
 		body, err = s.requestBody(w, r, &in, false)
 	}
+	var dt downloadTarget
+	if err == nil {
+		dt, err = s.requestTarget(ctx, repo)
+	}
 	input := requests.AllowInput{Note: strOf(in.Note)}
 	input.AsPackage = in.As != nil && *in.As == gen.DeliveryRequestAllowInputAsPackage
 	input.DownloadEveryVersion = in.DownloadEveryVersion != nil && *in.DownloadEveryVersion
@@ -289,7 +305,6 @@ func (s *Server) AllowDeliveryRequest(w http.ResponseWriter, r *http.Request, pr
 		return
 	}
 	c := requestCaller(r)
-	dt := downloadTarget{ID: repo.NumericID(), Key: key, Format: repo.Format}
 	err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 		got, err := s.o.DeliveryRequests.Requests.AllowTx(ctx, tx, t, c, requestID.String(), input)
 		if err != nil {
@@ -330,6 +345,10 @@ func (s *Server) DeclineDeliveryRequest(w http.ResponseWriter, r *http.Request, 
 	if err == nil {
 		err = requests.CheckReason(in.Reason)
 	}
+	var dt downloadTarget
+	if err == nil {
+		dt, err = s.requestTarget(r.Context(), repo)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.declineDeliveryRequest"))
 		return
@@ -337,7 +356,6 @@ func (s *Server) DeclineDeliveryRequest(w http.ResponseWriter, r *http.Request, 
 	discard := in.Discard == nil || *in.Discard
 	c := requestCaller(r)
 	t := requests.Target{Repo: repo}
-	dt := downloadTarget{ID: repo.NumericID(), Key: key, Format: repo.Format}
 	err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 		e, gone, err := s.o.DeliveryRequests.Requests.DeclineTx(ctx, tx, t, c, requestID.String(), in.Reason, discard)
 		if err != nil {
@@ -371,13 +389,16 @@ func (s *Server) WithdrawDeliveryRequest(w http.ResponseWriter, r *http.Request,
 	if err == nil && s.idem == nil {
 		err = unavailable("The requests for an allow")
 	}
+	var dt downloadTarget
+	if err == nil {
+		dt, err = s.requestTarget(r.Context(), repo)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.withdrawDeliveryRequest"))
 		return
 	}
 	c := requestCaller(r)
 	t := requests.Target{Repo: repo}
-	dt := downloadTarget{ID: repo.NumericID(), Key: key, Format: repo.Format}
 	err = s.idem.Do(w, r, nil, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 		e, err := s.o.DeliveryRequests.Requests.WithdrawTx(ctx, tx, t, c, requestID.String())
 		if err != nil {

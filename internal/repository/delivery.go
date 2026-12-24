@@ -2,8 +2,10 @@ package repository
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
@@ -147,36 +149,33 @@ func rulesOfRepository(ctx context.Context, qs *q.Queries, id int64) ([]storedRu
 	return out, nil
 }
 
-// Decider is the decision of R-CUR-001 over the replica's snapshot ([remotecuration.Decider], Q-CUR-110): the repository's compiled
-// rule set, looked up by ID. A repository the snapshot does not hold, and every repository that is not a remote, delivers everything:
-// what is not a remote of this replica has no rules to refuse with.
+// Decider looks up the rules of R-CUR-001 in the replica's snapshot ([remotecuration.Decider], Q-CUR-110): the repository's compiled rule
+// set, by ID. A repository that is gone, one that is no remote and a remote without rules deliver everything: nothing of the first is
+// fetched or served, and the others have no rules to refuse with. A lookup that fails is an error, not an answer.
 type Decider struct {
 	Reader Reader
 }
 
-var _ rc.Decider = Decider{}
+var (
+	_ rc.Decider = Decider{}
+	_ rc.Rules   = (*rules.Set)(nil)
+)
 
-func (d Decider) set(ctx context.Context, repoID string) *rules.Set {
+// Rules implements [remotecuration.Decider].
+func (d Decider) Rules(ctx context.Context, repoID string) (rc.Rules, error) {
 	if d.Reader == nil {
-		return nil
+		return rc.DeliverAll{}, nil
 	}
 	id, err := strconv.ParseInt(repoID, 10, 64)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("repository: the delivery rules of the repository %q: %w", repoID, err)
 	}
 	r, err := d.Reader.ByID(ctx, id)
-	if err != nil {
-		return nil
+	switch {
+	case err != nil && errs.KindOf(err) == errs.NotFound:
+		return rc.DeliverAll{}, nil
+	case err != nil:
+		return nil, errs.Wrap(err, "repository.deliveryRules")
 	}
-	return r.Delivery()
-}
-
-// Decide implements [remotecuration.Decider].
-func (d Decider) Decide(ctx context.Context, repoID, name, version string) rc.Decision {
-	return d.set(ctx, repoID).Decide(name, version)
-}
-
-// Package implements [remotecuration.Decider].
-func (d Decider) Package(ctx context.Context, repoID, name string) rc.Decision {
-	return d.set(ctx, repoID).Package(name)
+	return r.Delivery(), nil
 }

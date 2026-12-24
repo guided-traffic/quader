@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -43,17 +44,6 @@ func (everyPackage) Package(_ context.Context, _ discover.Upstream, name string,
 	return discover.PackageInfo{Found: true, Name: name, Description: "upstream text", Versions: []discover.VersionFacts{{Version: "1.0.0"}}, Done: true}, nil
 }
 
-// setDecider decides on the repository's own rule set, as repository.Decider does on the snapshot.
-type setDecider struct{ set *rules.Set }
-
-func (d setDecider) Decide(_ context.Context, _, name, version string) rc.Decision {
-	return d.set.Decide(name, version)
-}
-
-func (d setDecider) Package(_ context.Context, _, name string) rc.Decision {
-	return d.set.Package(name)
-}
-
 // TestR_CUR_009_ALookupHidesFromAReaderWhatTheSearchHides: in mode onlyAllowed a caller who may not set rules looks a package the rules do
 // not deliver up and is answered its name, its decision and the note notAllowed, with no version and no word of the upstream's, without
 // the upstream being asked (Q-CUR-280), as the search and the levels leave such a hit out; a delivered package is looked up, and whoever
@@ -76,9 +66,9 @@ func TestR_CUR_009_ALookupHidesFromAReaderWhatTheSearchHides(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := &Server{}
-	s.o.UpstreamCatalogue = UpstreamCatalogueServices{Engine: eng, Decider: setDecider{repo.Delivery()}}
+	s.o.UpstreamCatalogue = UpstreamCatalogueServices{Engine: eng}
 	call := func(manager bool) catalogueCall {
-		return catalogueCall{ctx: ctx, repo: repo, reads: everyName, manager: manager, t: catalogue.Target{RepoID: 7, Repo: "it/npm-remote", Format: "npm", Upstream: "https://registry.example/"}}
+		return catalogueCall{ctx: ctx, repo: repo, reads: everyName, rules: repo.Delivery(), manager: manager, t: catalogue.Target{RepoID: 7, Repo: "it/npm-remote", Format: "npm", Upstream: "https://registry.example/"}}
 	}
 
 	out, err := s.upstreamPackage(call(false), " internal-tool ", discover.VersionsRequest{})
@@ -94,7 +84,7 @@ func TestR_CUR_009_ALookupHidesFromAReaderWhatTheSearchHides(t *testing.T) {
 	if l.lent != 0 {
 		t.Fatalf("R-CUR-009 a reader's lookup of a hidden package asked the upstream %d times", l.lent)
 	}
-	if _, hide := s.hidden(call(false), "internal-tool"); !hide {
+	if _, hide := call(false).hidden("internal-tool"); !hide {
 		t.Error("R-CUR-009 the search's and the levels' rule does not hide what the lookup hides")
 	}
 
@@ -146,8 +136,8 @@ func TestR_CUR_009_ALookupHidesWhatTheRulesDoNotDeliverUnderTheNameTheAnswerStor
 			t.Fatal(err)
 		}
 		s := &Server{}
-		s.o.UpstreamCatalogue = UpstreamCatalogueServices{Engine: eng, Decider: setDecider{repo.Delivery()}}
-		c := catalogueCall{ctx: ctx, repo: repo, reads: everyName, t: catalogue.Target{RepoID: 7, Repo: "it/galaxy", Format: "npm", Upstream: "https://registry.example/"}}
+		s.o.UpstreamCatalogue = UpstreamCatalogueServices{Engine: eng}
+		c := catalogueCall{ctx: ctx, repo: repo, reads: everyName, rules: repo.Delivery(), t: catalogue.Target{RepoID: 7, Repo: "it/galaxy", Format: "npm", Upstream: "https://registry.example/"}}
 		out, err := s.upstreamPackage(c, "geerlingguy.docker", discover.VersionsRequest{})
 		if err != nil {
 			t.Fatal(err)
@@ -161,6 +151,30 @@ func TestR_CUR_009_ALookupHidesWhatTheRulesDoNotDeliverUnderTheNameTheAnswerStor
 	out = lookup(t, "geerlingguy.docker", "role/10923")
 	if vs, _ := out["versions"].([]map[string]any); out["name"] != "role/10923" || out["displayName"] != "geerlingguy.docker" || len(vs) != 1 {
 		t.Errorf("R-CUR-009 the stored name delivered = %v, want role/10923 named geerlingguy.docker with its version", out)
+	}
+}
+
+// TestR_CUR_009_ALookupWithoutTheRulesAnswers503: an operation of the catalogue whose repository's delivery rules cannot be read answers 503
+// before anything is decided or asked, so no package is shown as delivered that the rules hold back (Q-CUR-110). Unit, the decision point
+// of queueSource, microseconds, no data.
+func TestR_CUR_009_ALookupWithoutTheRulesAnswers503(t *testing.T) {
+	s := queueServer(t, &memQueue{})
+	repo, err := repository.Build(1, 1, queueRemotes[0].Key, repository.Remote, "npm", []byte(`{"remote":{"url":"https://registry.example/"}}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, acc, err := s.downloadAccess(httpcaller.WithPrincipal(t.Context(), queueCaller(t, "mia", false)), repo.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.o.UpstreamCatalogue.Decider = unreadableRules{}
+	_, err = s.catalogueCallOf(ctx, acc, repo.Name, repo)
+	if e, ok := errs.As(err); !ok || e.Status() != http.StatusServiceUnavailable || e.RetryAfter == 0 {
+		t.Errorf("a lookup without the rules: %v, want 503 with a retry hint", err)
+	}
+	s.o.UpstreamCatalogue.Decider = deliversOnly{}
+	if c, err := s.catalogueCallOf(ctx, acc, repo.Name, repo); err != nil || c.rules.Package("left-pad").Delivered {
+		t.Errorf("a lookup with the rules: %v, want the call on them", err)
 	}
 }
 
@@ -185,7 +199,7 @@ func TestR_CUR_009_TheCatalogueTellsOnlyTheNamesTheCallerReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.o.UpstreamCatalogue = UpstreamCatalogueServices{Engine: eng, Decider: setDecider{repo.Delivery()}}
+	s.o.UpstreamCatalogue = UpstreamCatalogueServices{Engine: eng}
 	hits := []discover.Hit{{Name: "left-pad"}, {Name: "secret-lib"}, {Name: "left-held"}}
 	for _, tc := range []struct {
 		name     string
@@ -210,7 +224,7 @@ func TestR_CUR_009_TheCatalogueTellsOnlyTheNamesTheCallerReads(t *testing.T) {
 				t.Fatal(err)
 			}
 			c := catalogueCall{
-				ctx: ctx, key: repo.Name, acc: acc, repo: repo, manager: tc.manager, reads: reads,
+				ctx: ctx, key: repo.Name, acc: acc, repo: repo, manager: tc.manager, reads: reads, rules: repo.Delivery(),
 				t: catalogue.Target{RepoID: 1, Repo: "it/npm-remote", Format: "npm", Upstream: "https://registry.example/"},
 			}
 			rows, withheld, err := s.hitRows(c, hits)

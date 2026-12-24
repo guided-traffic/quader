@@ -435,7 +435,7 @@ func (s *Server) syncPreview(ctx context.Context, acc *edge.Access, t downloadTa
 	if in.Level == string(queue.LevelSection) {
 		level, subject = queue.LevelSection, in.Section
 	} else {
-		delivered = s.downloadDecider().Package(ctx, strconv.FormatInt(t.ID, 10), in.Name).Delivered
+		delivered = t.Rules.Package(in.Name).Delivered
 	}
 	out := map[string]any{
 		"versions": nil, "delivered": delivered, "intervalSeconds": t.Syncs.IntervalSeconds, "paused": t.Syncs.Paused, "existing": nil,
@@ -478,10 +478,9 @@ func (s *Server) listedAtLookup(ctx context.Context, t downloadTarget) bool {
 // firstRun counts the versions a sync's first run would queue of the versions the preview picked (Q-CUR-243, Q-CUR-244): those the
 // rules deliver that the repository does not store as version rows.
 func (s *Server) firstRun(ctx context.Context, t downloadTarget, name string, picked []discover.VersionFacts) (int, error) {
-	repoID := strconv.FormatInt(t.ID, 10)
 	delivered := make([]string, 0, len(picked))
 	for _, v := range picked {
-		if s.downloadDecider().Decide(ctx, repoID, name, v.Version).Delivered {
+		if t.Rules.Decide(name, v.Version).Delivered {
 			delivered = append(delivered, v.Version)
 		}
 	}

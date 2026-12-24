@@ -23,7 +23,7 @@ import (
 func TestR_CUR_015_TheExaminationIsTheDecidersAlone(t *testing.T) {
 	const asker, other = "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e11", "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e12"
 	s := New(Options{})
-	target := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "npm-remote"}, Format: "npm", Reads: everyName}
+	target := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "npm-remote"}, Format: "npm", Reads: everyName, Rules: rc.DeliverAll{}}
 	refused := requests.RefusalBudget
 	reason := "Not for production use."
 	version := "1.0.0"

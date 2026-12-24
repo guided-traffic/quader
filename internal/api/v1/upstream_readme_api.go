@@ -39,7 +39,7 @@ func mayReadUpstreamWiki(c catalogueCall, name string) bool {
 func (s *Server) readmeShown(c catalogueCall, name string) error {
 	name = strings.TrimSpace(name)
 	if mayReadUpstreamWiki(c, name) {
-		if _, hide := s.hidden(c, name); !hide {
+		if _, hide := c.hidden(name); !hide {
 			return nil
 		}
 	}

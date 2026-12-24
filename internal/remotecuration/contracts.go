@@ -84,27 +84,38 @@ func Delivered() Decision {
 	return Decision{Delivered: true, By: DecidedBy{Mode: AllExceptBlocked}}
 }
 
-// Decider is the decision of R-CUR-001 on a repository's rules as the replica's snapshot holds them (R-CUR-003). It is asked before a
-// fill, at the serve point, in the format's documents, by the mirror's pass and by the catalogue's rows, and reads no database: the
-// rules are in the snapshot (R-CUR-006). repoID is the repository's ID as the repository model spells it; name is the package name and
-// version the version, each in any form the format reads, which the decider folds by the format's rules (catalog.Names, the version
-// canon) before it compares. repository.Decider implements it over the snapshot (R2); [DeliverAll] answers where none is wired.
+// Decider looks up a repository's delivery rules as the replica's snapshot holds them (R-CUR-003), for the areas that hold a repository's
+// ID and not the loaded repository: the download queue, the upstream catalogue and the requests (Q-CUR-110). A caller asks once per
+// request or step and decides everything on what it got, so its answers follow one state of the rules. repoID is the repository's ID as
+// the repository model spells it. repository.Decider implements it (R2); [DeliverAll] answers where none is wired.
 type Decider interface {
-	// Decide decides one version of a package: steps 1 to 3 of R-CUR-001.
-	Decide(ctx context.Context, repoID, name, version string) Decision
-	// Package decides a package as a whole, for a request that names no version (a package document, a version or tag list):
-	// delivered when the package level allows it or a version rule of the package allows (R-CUR-001, "the package's decision").
-	Package(ctx context.Context, repoID, name string) Decision
+	// Rules are the repository's rules. An error says that they could not be read, never that they deliver: the caller passes it on, so
+	// that a request answers it and a job's step is retried.
+	Rules(ctx context.Context, repoID string) (Rules, error)
 }
 
-// DeliverAll is the stub [Decider]: every package and version is delivered, as a repository without rules in the default mode.
+// Rules are the decisions of R-CUR-001 on one repository's rules; *rules.Set implements it. name is the package name and version the
+// version, each in any form the format reads, folded by the format's rules (catalog.Names, the version canon) before it is compared.
+type Rules interface {
+	// Decide decides one version of a package: steps 1 to 3 of R-CUR-001.
+	Decide(name, version string) Decision
+	// Package decides a package as a whole, for a request that names no version (a package document, a version or tag list):
+	// delivered when the package level allows it or a version rule of the package allows (R-CUR-001, "the package's decision").
+	Package(name string) Decision
+}
+
+// DeliverAll is the stub [Decider] and its [Rules]: every package and version is delivered, as a repository without rules in the default
+// mode.
 type DeliverAll struct{}
 
+// Rules answers itself.
+func (d DeliverAll) Rules(context.Context, string) (Rules, error) { return d, nil }
+
 // Decide answers delivered.
-func (DeliverAll) Decide(context.Context, string, string, string) Decision { return Delivered() }
+func (DeliverAll) Decide(string, string) Decision { return Delivered() }
 
 // Package answers delivered.
-func (DeliverAll) Package(context.Context, string, string) Decision { return Delivered() }
+func (DeliverAll) Package(string) Decision { return Delivered() }
 
 // State is the state of a row of a repository's download queue (R-CUR-011).
 type State string

@@ -190,15 +190,22 @@ func (f *fakeRepositories) Fixed(_ context.Context, _ int64, _ string, versions 
 // refusing is a decider that delivers every version but the ones it names.
 type refusing []string
 
-func (r refusing) Decide(_ context.Context, _, _, version string) remotecuration.Decision {
+func (r refusing) Rules(context.Context, string) (remotecuration.Rules, error) { return r, nil }
+
+func (r refusing) Decide(_, version string) remotecuration.Decision {
 	if slices.Contains(r, version) {
 		return remotecuration.Decision{Reason: remotecuration.ReasonBlocked}
 	}
 	return remotecuration.Delivered()
 }
 
-func (r refusing) Package(context.Context, string, string) remotecuration.Decision {
-	return remotecuration.Delivered()
+func (r refusing) Package(string) remotecuration.Decision { return remotecuration.Delivered() }
+
+// unreadable is a decider whose rules cannot be read.
+type unreadable struct{}
+
+func (unreadable) Rules(context.Context, string) (remotecuration.Rules, error) {
+	return nil, errs.E(errs.Unavailable, errs.CodeUnavailable, "retry")
 }
 
 type syncFixture struct {
@@ -505,6 +512,26 @@ func TestR_CUR_027_ASyncsBoundsAreReplacedAndARunFollows(t *testing.T) {
 			t.Fatalf("an edit of a removed sync: %v, want not found", err)
 		}
 	})
+}
+
+// TestR_CUR_027_AStepOfASyncWaitsForRulesItCannotRead: a sync's step whose delivery rules cannot be read queues nothing and leaves its run
+// expanding, so the next step decides on the rules (Q-CUR-110). Unit, microseconds, two versions.
+func TestR_CUR_027_AStepOfASyncWaitsForRulesItCannotRead(t *testing.T) {
+	f := newSyncFixture(t)
+	f.svc.o.Decider = unreadable{}
+	_, b, err := f.svc.CreateSync(context.Background(), nil, SyncSpec{RepoID: 1, Level: LevelPackage, Subject: "@acme/a", MaxVersions: 4, MaxBytes: 1 << 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.dispatch()
+	if got, _, _, _ := f.store.GetBulk(context.Background(), b.ID, 1); got.State != BulkExpanding || len(f.store.rows) != 0 {
+		t.Fatalf("a step without rules: the run is %s with %d rows, want it expanding with none", got.State, len(f.store.rows))
+	}
+	f.svc.o.Decider = refusing{"1.0.0"}
+	f.dispatch()
+	if got, _, _, _ := f.store.GetBulk(context.Background(), b.ID, 1); got.State != BulkQueued || got.VersionsQueued != 1 || got.VersionsRefused != 1 {
+		t.Fatalf("the next step: %+v, want one version queued and one refused", got)
+	}
 }
 
 func TestR_CUR_027_ASyncsExpansionLeavesOutWhatIsStoredAndWhatIsNotDelivered(t *testing.T) {

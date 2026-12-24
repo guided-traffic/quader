@@ -65,7 +65,7 @@ func TestR_CUR_036_TheDetailsGoToTheirReaders(t *testing.T) {
 	if b, _ := json.Marshal(detailedFailure()); len(b) < 2<<10 || len(b) > remotecuration.FailureMaxBytes {
 		t.Fatalf("the failure is %d bytes, want about 3 KiB", len(b))
 	}
-	internal := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}, Format: "oci", Upstream: "https://registry.internal.example/"}
+	internal := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}, Format: "oci", Upstream: "https://registry.internal.example/", Rules: deliversOnly{}}
 	ctx := httpcaller.WithPrincipal(context.Background(), httpcaller.Principal{ID: me, Name: "mia"})
 	cases := []struct {
 		name string
@@ -84,7 +84,7 @@ func TestR_CUR_036_TheDetailsGoToTheirReaders(t *testing.T) {
 	for _, tc := range cases {
 		t.Run("R-CUR-036 "+tc.name, func(t *testing.T) {
 			target := internal
-			s := New(Options{Access: holdsOnly{"repositories:read-config": tc.config}, RemoteDownloads: RemoteDownloadsServices{Decider: deliversOnly{}}})
+			s := New(Options{Access: holdsOnly{"repositories:read-config": tc.config}})
 			if held, _ := s.holds(ctx, capabilityReadConfig); held != tc.config {
 				t.Fatalf("the caller holds read-config %v, want %v", held, tc.config)
 			}
@@ -154,8 +154,8 @@ func TestR_CUR_036_TheDetailsGoToTheirReaders(t *testing.T) {
 	}
 
 	t.Run("R-CUR-036 a reader without the configuration's view reads a preset's name in place of the address", func(t *testing.T) {
-		hub := downloadTarget{ID: 8, Key: qname.Repo{Project: "p", Key: "hub"}, Format: "oci", Upstream: "https://registry-1.docker.io/"}
-		s := New(Options{Access: holdsOnly{}, RemoteDownloads: RemoteDownloadsServices{Decider: deliversOnly{}}})
+		hub := downloadTarget{ID: 8, Key: qname.Repo{Project: "p", Key: "hub"}, Format: "oci", Upstream: "https://registry-1.docker.io/", Rules: deliversOnly{}}
+		s := New(Options{Access: holdsOnly{}})
 		acc, err := edge.Begin(ctx, rowRights{}, authz.Subject{Name: "mia"})
 		if err != nil {
 			t.Fatal(err)

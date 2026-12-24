@@ -36,8 +36,8 @@ type Options struct {
 	// Syncs reads what a sync reads of its repository (R-CUR-027); nil: a sync runs every hour, nothing holds it and its runs leave out
 	// no stored version.
 	Syncs SyncRepositories
-	// Decider decides whether the rules deliver a version: a sync's run leaves out what they do not deliver (Q-CUR-243); nil leaves
-	// out nothing.
+	// Decider decides whether the rules deliver a version: a sync's run leaves out what they do not deliver (Q-CUR-243), and a step
+	// whose rules cannot be read queues nothing and is repeated (Q-CUR-110); nil leaves out nothing.
 	Decider remotecuration.Decider
 	// OnSyncRun writes what a run the dispatch started records, in the run's transaction (the event remote.download.started with the
 	// actor system:download-sync, R-CUR-019); nil writes nothing.
