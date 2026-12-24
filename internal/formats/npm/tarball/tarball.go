@@ -4,9 +4,10 @@
 //
 // Nothing is unpacked and no entry name is used as a file-system path. The
 // compressed stream is never held in memory; package.json and the README are
-// the only entry content read, each within its own limit, and the digests of
-// the compressed bytes are computed while they stream. It is a leaf: standard
-// library, internal/errs and its sibling internal/formats/npm/manifest.
+// the only entry content kept, each within its own limit, and the digests of
+// the compressed bytes and of every file are computed while they stream. It is a
+// leaf: standard library, internal/errs, internal/formats/untrusted and its
+// sibling internal/formats/npm/manifest.
 package tarball
 
 import (
@@ -16,11 +17,13 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha1" //nolint:gosec // npm's dist.shasum is a SHA-1 and must be reproduced
+	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"path"
 	"strings"
@@ -56,7 +59,7 @@ type Limits struct {
 	MaxTotalRatio int
 	// MaxNameBytes caps the length of one entry name and one link target.
 	MaxNameBytes int
-	// MaxPathBytes caps the bookkeeping of entry names the pass keeps.
+	// MaxPathBytes caps the bookkeeping of entry names and file sums the pass keeps.
 	MaxPathBytes int64
 	// MaxReadmeBytes is how much of the README is kept; the rest is skipped.
 	MaxReadmeBytes int
@@ -137,7 +140,8 @@ type Result struct {
 	// Size is the number of compressed bytes.
 	Size int64
 	// FileCount and UnpackedSize are dist.fileCount and dist.unpackedSize:
-	// regular files and the sum of their sizes.
+	// regular files and the sum of their sizes. A file the archive holds twice
+	// counts twice here, as on the public registry, and stands once in Facts.Files.
 	FileCount    int64
 	UnpackedSize int64
 	// HasShrinkwrap is true for a top-level npm-shrinkwrap.json.
@@ -276,6 +280,15 @@ const (
 	kindLink
 )
 
+// content is what a regular file holds.
+type content struct {
+	size int64
+	sum  [sha256.Size]byte
+}
+
+// contentBytes is what one content takes of MaxPathBytes.
+const contentBytes = 8 + sha256.Size
+
 // Validate reads a gzip-compressed npm tarball from r and checks it against
 // R-NPM-007 and the limits. Every violation is an *errs.Error: 400
 // npm_bad_publish for a malformed or ambiguous archive, 413 npm_too_large for a
@@ -296,7 +309,9 @@ func Validate(ctx context.Context, r io.Reader, lim Limits) (*Result, error) {
 	zr.Multistream(false)
 	inflateCap := lim.MaxUnpackedBytes + int64(lim.MaxEntries)*entryOverhead + 1<<20
 	inflated := &inflatedReader{r: zr, st: st, limit: inflateCap, cr: cr, ratio: int64(lim.MaxTotalRatio)}
-	w := &walker{lim: lim, tr: untrusted.NewGuardedTar(inflated), cr: cr, kinds: map[string]kind{}}
+	tr := untrusted.NewGuardedTar(inflated)
+	tr.AdmitGlobalHeader()
+	w := &walker{lim: lim, tr: tr, cr: cr, kinds: map[string]kind{}, contents: map[string]content{}, sum: sha256.New(), buf: make([]byte, 32<<10)}
 	if err := w.walk(); err != nil {
 		return nil, classify(st, err)
 	}
@@ -375,6 +390,11 @@ type walker struct {
 	entries   int
 	declared  int64
 
+	// contents are the regular files by install path: a second entry of a path is held against the first (Q-NPM-141).
+	contents map[string]content
+	sum      hash.Hash // of the entry being read
+	buf      []byte    // for draining an entry into sum
+
 	// links are the link entries, whose targets are checked against every link of the
 	// archive once the walk has seen them all (S-6).
 	links       []linkEntry
@@ -401,6 +421,9 @@ func (w *walker) walk() error {
 		w.entries++
 		if w.entries > w.lim.MaxEntries {
 			return manifest.TooLarge(fmt.Sprintf("the tarball holds more than %d entries", w.lim.MaxEntries))
+		}
+		if hdr.Typeflag == tar.TypeXGlobalHeader {
+			continue // the one `git archive` writes: the guard refuses any other (Q-ARCH-1599)
 		}
 		if err := w.entry(hdr); err != nil {
 			return err
@@ -452,30 +475,80 @@ func (w *walker) entry(hdr *tar.Header) error {
 	if install == "package.json" && k != kindFile {
 		return bad("package.json is not a regular file")
 	}
+	if k == kindFile && w.kinds[install] == kindFile {
+		return w.twin(hdr, install)
+	}
 	if err := w.place(install, k); err != nil {
 		return err
 	}
-
 	if k != kindFile {
 		return nil
 	}
+	return w.file(hdr, install, top)
+}
+
+// file reads a regular file: its sum, and what the pass keeps of package.json and the README.
+func (w *walker) file(hdr *tar.Header, install string, top bool) error {
 	w.fileCount++
 	w.unpacked += hdr.Size
 	w.files = append(w.files, install)
+	w.sum.Reset()
+	body := io.TeeReader(w.tr, w.sum)
+	var err error
 	switch {
 	case install == "package.json":
-		return w.readManifest(hdr)
+		err = w.readManifest(hdr, body)
 	case top && install == "npm-shrinkwrap.json":
 		w.shrinkwrap = true
 	case top && !w.readmeSeen && isReadme(install):
 		w.readmeSeen = true
-		return w.readReadme(hdr, install)
+		err = w.readReadme(hdr, install, body)
 	}
+	if err != nil {
+		return err
+	}
+	if err := w.drain(); err != nil {
+		return err
+	}
+	w.contents[install] = content{size: hdr.Size, sum: w.digest()}
 	return nil
 }
 
+// twin passes over a second regular file of an install path when it holds the bytes of the first: whichever of the two an unpacker
+// keeps, it is the file this pass has read (Q-NPM-141).
+func (w *walker) twin(hdr *tar.Header, install string) error {
+	first := w.contents[install]
+	same := hdr.Size == first.size
+	if same {
+		w.sum.Reset()
+		if err := w.drain(); err != nil {
+			return err
+		}
+		same = w.digest() == first.sum
+	}
+	if !same {
+		return bad("the tarball holds the file %q twice, and the two copies differ", shorten(install))
+	}
+	w.fileCount++
+	w.unpacked += hdr.Size
+	return nil
+}
+
+// drain reads the rest of the entry into the sum.
+func (w *walker) drain() error {
+	_, err := io.CopyBuffer(w.sum, w.tr, w.buf)
+	return err
+}
+
+func (w *walker) digest() (sum [sha256.Size]byte) {
+	w.sum.Sum(sum[:0])
+	return sum
+}
+
 // splitName checks an entry name against the path rules of R-NPM-007 and splits
-// it into its first component and its install path.
+// it into its first component and its install path. An unpacker drops the first
+// component as it is written and resolves the rest, so after it a "." is no
+// folder of its own and is left out; a file still has to end in a name (Q-NPM-141).
 func splitName(name string, isDir bool, maxBytes int) (first, install string, err error) {
 	switch {
 	case name == "":
@@ -496,13 +569,18 @@ func splitName(name string, isDir bool, maxBytes int) (first, install string, er
 	if isDir {
 		trimmed = strings.TrimSuffix(name, "/")
 	}
-	for _, comp := range strings.Split(trimmed, "/") {
+	comps := strings.Split(trimmed, "/")
+	clean := comps[:0]
+	for i, comp := range comps {
+		if comp == "." && i > 0 && (isDir || i < len(comps)-1) {
+			continue
+		}
 		if comp == "" || comp == "." || comp == ".." {
 			return "", "", bad("entry %q is not a clean path", shorten(name))
 		}
+		clean = append(clean, comp)
 	}
-	first, install, _ = strings.Cut(trimmed, "/")
-	return first, install, nil
+	return clean[0], strings.Join(clean[1:], "/"), nil
 }
 
 // checkLink refuses a link that leaves the package.
@@ -572,8 +650,8 @@ func (w *walker) linkChains() error {
 	return nil
 }
 
-// place records an entry under its install path and refuses a duplicate, an
-// entry below a file or a link, and a file where a folder is needed.
+// place records an entry under its install path and refuses a second one (but
+// an equal file, which twin takes before), an entry below a file or a link, and a file where a folder is needed.
 func (w *walker) place(install string, k kind) error {
 	if install == "" {
 		if k != kindDir {
@@ -608,6 +686,9 @@ func (w *walker) place(install string, k kind) error {
 	for _, anc := range append(implicit, install) {
 		w.pathBytes += int64(len(anc)) + 48
 	}
+	if k == kindFile {
+		w.pathBytes += contentBytes
+	}
 	if w.pathBytes > w.lim.MaxPathBytes {
 		return manifest.TooLarge("the entry names of the tarball take too much memory")
 	}
@@ -619,13 +700,13 @@ func (w *walker) place(install string, k kind) error {
 }
 
 // readManifest reads package.json into memory, within the limits of R-ARCH-028.
-func (w *walker) readManifest(hdr *tar.Header) error {
+func (w *walker) readManifest(hdr *tar.Header, body io.Reader) error {
 	if hdr.Size > w.lim.MaxManifestBytes {
 		return manifest.TooLarge(fmt.Sprintf("package.json is larger than %d bytes", w.lim.MaxManifestBytes))
 	}
 	before := w.cr.n
 	data := make([]byte, hdr.Size)
-	if _, err := io.ReadFull(w.tr, data); err != nil {
+	if _, err := io.ReadFull(body, data); err != nil {
 		return err
 	}
 	used := w.cr.n - before
@@ -642,10 +723,10 @@ func isReadme(name string) bool {
 }
 
 // readReadme keeps the first MaxReadmeBytes of the README.
-func (w *walker) readReadme(hdr *tar.Header, name string) error {
+func (w *walker) readReadme(hdr *tar.Header, name string, body io.Reader) error {
 	n := min(hdr.Size, int64(w.lim.MaxReadmeBytes))
 	data := make([]byte, n)
-	if _, err := io.ReadFull(w.tr, data); err != nil {
+	if _, err := io.ReadFull(body, data); err != nil {
 		return err
 	}
 	if n < hdr.Size {

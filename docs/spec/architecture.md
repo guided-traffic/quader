@@ -20994,14 +20994,18 @@ unpacker may apply the records to the entries after it, or apply an extension he
 | (b) A second, strict option for roles | No other format changes | The loose one has no archive that needs it |
 | (c) Write a role's archive anew as it arrives | Whatever the headers say, both read the same | Has to carry links and modes; a PyPI file cannot be written anew, its index names its digest |
 
-**Choice:** (a) and (a). A format without the option refuses every global header, as before. The place is what the guard of
+npm's own reader asks the guard for the same header (`AdmitGlobalHeader`;
+[formats/npm.md](formats/npm.md#q-npm-141--a-tarball-with-one-reading-is-read-a--inside-a-name-an-equal-copy-of-a-file-the-header-of-git-archive) Q-NPM-141); the
+readers of a Debian control archive and of an Alpine member refuse every one.
+
+**Choice:** (a) and (a). A format that does not ask refuses every global header, as before. The place is what the guard of
 [Q-ARCH-1600](#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind) counted: no header block stands before it.
 
 Measured on 2026-12-24 [V], from the public registries: the newest version of 98 of the 100 most used Ansible roles, 98 accepted (before: 0);
 300 Terraform modules, none refused for its global header; 738 source distributions, none starts with one.
 
 **Applied in the spec:** R-ARCH-028; [formats/ansible.md](formats/ansible.md) R-ANS-020; [formats/pypi.md](formats/pypi.md) R-PYPI-005;
-[formats/terraform.md](formats/terraform.md) R-TF-017.
+[formats/terraform.md](formats/terraform.md) R-TF-017; [formats/npm.md](formats/npm.md) R-NPM-007.
 
 ### Q-ARCH-1600 · An entry of a tar has one extension header of a kind
 
@@ -21039,7 +21043,7 @@ under Go's reader.
 
 | Option | For | Against |
 |---|---|---|
-| (a) `TarReader` always; npm's reader, the Debian control archive and the Alpine members through the same guard, which also refuses a global header there; the scanners and the readers that only show do not (chosen) | One rule in one place for every format, a later one included | Three call sites more |
+| (a) `TarReader` always; npm's reader, the Debian control archive and the Alpine members through the same guard, which refuses a global header there, but for npm the one of Q-ARCH-1599; the scanners and the readers that only show do not (chosen) | One rule in one place for every format, a later one included | Three call sites more |
 | (b) `TarReader` alone | One package | Leaves three formats open that the same guard closes |
 | (c) An option of the format | A format keeps its freedom | No real archive needs it, and a later format has to remember it |
 | (d) Also the scanners | One reading everywhere | A scanner that refuses scans nothing |

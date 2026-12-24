@@ -5086,3 +5086,16 @@ is a failed download (Q-REPO-745). Measured on the development machine (`darwin/
 
 The runs with the pub client were a measurement, run once. With 25 formats nothing grows: the engine remembers for every format and is
 tested once.
+
+## 191. What the npm tarballs with one reading add (SRF-NPMDOT-1, 2026-12-24)
+
+npm's reader takes a `./` inside a name, an equal copy of a file and the header of `git archive` (formats/npm.md Q-NPM-141). Measured on the
+development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/npm/tarball` | `TestR_NPM_007_AnArchiveOfOneReadingIsRead` (14 archives), `TestR_NPM_007_AnArchiveOfTwoReadingsIsRefused` (22), `TestR_NPM_007_ATwinCountsAgainstEveryBound` (8 reads of 3 archives) | 0.02 s together | archives below 4 KiB before compression, built in the test | none measurable |
+| Unit, `internal/formats/npm/tarball` | `TestR_NPM_007_TheTarballsOfRealPackersAreRead`; 13 rows of `TestSplitName`; three seeds of `FuzzTarball` | under 0.01 s | two fixtures below 400 bytes | none measurable |
+
+The read of 1,403 real tarballs, the runs with npm and pnpm, and the cost of the hash (Q-NPM-141) were measurements, run once; nothing of them
+is kept. No integration case and no e2e leg. With 25 formats nothing grows: the rule is npm's own reader's.

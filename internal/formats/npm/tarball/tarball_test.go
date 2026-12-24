@@ -186,7 +186,6 @@ func TestPathRules(t *testing.T) {
 		{"a package.json that is a directory", []ent{{name: "package/package.json/", typ: tar.TypeDir}}},
 		{"a package.json that is a FIFO", []ent{{name: "package/package.json", typ: tar.TypeFifo}}},
 		{"entries named ./package/...", []ent{{name: "./package/package.json", body: pkgJSON}}},
-		{"package.json at ./ in the middle", withPkg(ent{name: "package/./index.js", body: "x"})},
 		{"an empty component", withPkg(ent{name: "package//index.js", body: "x"})},
 		{"a dot-dot component", withPkg(ent{name: "package/a/../b.js", body: "x"})},
 		{"a first component of dot-dot", []ent{{name: "../package/package.json", body: pkgJSON}}},
@@ -609,6 +608,9 @@ func FuzzTarball(f *testing.F) {
 		goodEntries(),
 		{{name: "package/package.json", body: pkgJSON}, {name: "package/l", typ: tar.TypeSymlink, link: "index.js"}},
 		{{name: "package/package.json", body: pkgJSON}, {name: "package/package.json", body: pkgJSON}},
+		{{name: "package/./package.json", body: pkgJSON}, {name: "package/./a", body: "x"}, {name: "package/a", body: "x"}},
+		{{name: "package/package.json", body: pkgJSON}, {name: "package/./a", body: "x"}, {name: "package/a", body: "y"}},
+		{{typ: tar.TypeXGlobalHeader, pax: map[string]string{"comment": "x"}}, {name: "package/package.json", body: pkgJSON}},
 		{{name: "./package/package.json", body: pkgJSON}},
 		{{name: "package/package.json", declared: 2 << 30}},
 		{{name: "package/", typ: tar.TypeDir}, {name: "package/a/b/c", body: "x"}, {name: "package/package.json", body: pkgJSON}},
@@ -630,7 +632,7 @@ func FuzzTarball(f *testing.F) {
 		if int64(len(data)) > lim.MaxCompressedBytes || res.Size != int64(len(data)) {
 			t.Fatalf("size %d of %d bytes accepted", res.Size, len(data))
 		}
-		if res.UnpackedSize > lim.MaxUnpackedBytes || res.FileCount > int64(lim.MaxEntries) || int64(len(res.Facts.Files)) != res.FileCount {
+		if res.UnpackedSize > lim.MaxUnpackedBytes || res.FileCount > int64(lim.MaxEntries) || int64(len(res.Facts.Files)) > res.FileCount {
 			t.Fatalf("limits exceeded: %+v", res)
 		}
 		if want := sha512.Sum512(data); res.SHA512 != want {

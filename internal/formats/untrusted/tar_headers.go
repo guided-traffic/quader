@@ -23,14 +23,14 @@ const solarisHeader = 'X'
 //   - any other run of them, one at the archive's end or before a PAX global header, and one of type "X";
 //   - a PAX header that names a record twice or holds an empty path, linkpath or size, and a GNU header that holds no name;
 //   - an extension header whose size is not an octal number, and a sparse entry;
-//   - a PAX global header, but the one [GlobalHeaders] admits, which it hands out.
+//   - a PAX global header, but the one of [GuardedTar.AdmitGlobalHeader], which it hands out.
 //
 // Every refusal is [Refused] and names the entry. [TarReader] reads through it; a format that walks a tar with archive/tar itself uses
 // [NewGuardedTar] in the place of tar.NewReader.
 type GuardedTar struct {
 	tr      *tar.Reader
 	blocks  headerBlocks
-	globals bool   // GlobalHeaders
+	globals bool   // AdmitGlobalHeader
 	none    bool   // NoExtensionHeaders
 	last    string // the name of the entry handed out last
 	size    int64  // the length of its content in the archive
@@ -43,6 +43,10 @@ func NewGuardedTar(r io.Reader) *GuardedTar {
 	g.tr = tar.NewReader(&g.blocks)
 	return g
 }
+
+// AdmitGlobalHeader makes Next hand out the one PAX global header `git archive` writes, by the rule of [GlobalHeaders] (Q-ARCH-1599): a
+// reader of a format's own passes over it and counts it as an entry. Every other global header stays refused.
+func (g *GuardedTar) AdmitGlobalHeader() { g.globals = true }
 
 // NoExtensionHeaders refuses every extension header: the rule of a format that knows none (a gem's outer tar, formats/rubygems.md
 // Q-GEMS-62).

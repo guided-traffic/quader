@@ -460,39 +460,30 @@ Processing:
      ending in `.sigstore` (stored, not interpreted; PKG-NPM-024 is deferred);
    - `dist.integrity` and `dist.shasum`: at least one present; every `sha512` entry of the SRI
      value and the SHA-1 MUST match the computed digests (mismatch: 409, R-STOR-004);
-   - the tarball is a gzip-compressed tar. An entry's *install path* is its name without the first
-     path component, exactly as npm's extractor computes it: pacote extracts with node-tar's
-     `strip: 1`, which removes the first component literally, without normalizing `./` or empty
-     components ([pacote](https://github.com/npm/pacote/blob/main/lib/fetcher.js),
-     [node-tar](https://github.com/isaacs/node-tar/blob/main/src/unpack.ts)). Every entry name MUST
-     be clean: relative, no backslash, no empty, `.` or `..` component (a directory entry may end
-     in one `/`); all entries MUST share one first component. Exactly one entry has the
-     install path `package.json`; it MUST be a regular file whose `name` and `version` equal the
-     manifest's. A path rule violation, a second entry with an install path already seen, or a
-     `package.json` that is a symbolic link, a hard link or another non-regular entry answers 400
-     `npm_bad_publish`. Why duplicates are refused: node-tar writes entries in archive order,
-     serialized per path, and replaces an existing file (it rewrites a reusable regular file in
-     place, otherwise unlinks it first) unless its `keep` option is set; pacote does not set
-     `keep`. npm therefore installs the *last* of duplicate entries, while a validator may read the
-     first and would check a manifest other than the installed one. Verified on 2026-10-28 in the
-     sources npm 11.17.0 ships (pacote 21.5.1 `lib/fetcher.js` extract options: `strip: 1`, no
-     `keep`, link entries filtered out; node-tar 7.5.16 `unpack.js`). Because pacote skips link
-     entries, npm would not install a symbolic-link `package.json` at all. Why unclean names are
-     refused rather than normalized: node-tar's `strip` splits the name at `/` and drops the first
-     element, so npm installs `./package/package.json` as `package/package.json` inside the
-     package, not as its manifest, and a validator that normalized the name would again check a
-     different file. pnpm and Yarn use their own extractors (not verified here); refusing every
-     duplicate and every unclean name keeps the check independent of any extractor's
-     normalization. npm's and Yarn 2+'s packers write clean
-     `package/…` names (pacote's `prefix: 'package/'`, Yarn's `ppath.join('package', file)`);
-     the publish criteria below confirm it for every gate row;
-   - further archive rules, so that two readers cannot resolve the archive differently (Q-NPM-18),
-     each answering 400 `npm_bad_publish`: the file is one gzip member, with no byte after it, and
-     the tar archive ends in nothing but zero padding; an entry is a regular file, a directory, a
-     symbolic link or a hard link (no device, FIFO, sparse file or PAX global header); before an
-     entry stands at most one PAX header, or one GNU long name and one GNU long link
-     ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)); a name is
-     valid UTF-8 without control characters; a symbolic link has a relative target that stays
+   - the tarball is a gzip-compressed tar. An entry's *install path* is its name without the first path component, as npm's
+     extractor computes it: it removes that component as it is written and resolves the rest against the target folder
+     ([pacote](https://github.com/npm/pacote/blob/main/lib/fetcher.js), `strip: 1`;
+     [node-tar](https://github.com/isaacs/node-tar/blob/main/src/unpack.ts)). So that Quader checks the package a client installs,
+     each of these answers 400 `npm_bad_publish` when broken (Q-NPM-18, Q-NPM-141):
+     - a name is relative and holds no backslash, no empty and no `..` component; a folder's may end in one `/`;
+     - all entries MUST share one first component, taken as it is written; it is not `.`: npm installs `./package/package.json` as
+       `package/package.json` inside the package, not as its manifest;
+     - after the first component a `.` is left out: `package/./dist/a.js` has the install path `dist/a.js`. A folder's name may also end
+       in one, a file's may not. Every later rule works on the install path so cleaned, that of a hard link's target included;
+     - the install path `package.json` is there and is a regular file, no link; its `name` and `version` equal the manifest's;
+     - an install path has one entry, but a regular file may come again with the same size and SHA-256: whichever copy an extractor keeps,
+       it is the file Quader read. A copy that differs is refused, because readers do not agree on which copy they keep: the file a
+       validator read could be another than the one installed; so is a second link or folder, and any two entries of different types. An
+       equal copy counts against every bound below and in `dist.fileCount` and `dist.unpackedSize`, as on npmjs.com, and once in what
+       Quader reads from the files;
+   - further archive rules, so that two readers cannot resolve the archive differently (Q-NPM-18), each answering 400
+     `npm_bad_publish`: the file is one gzip member, with no byte after it, and the tar archive ends in nothing but zero padding; an
+     entry is a regular file, a directory, a symbolic link or a hard link (no device, FIFO or sparse file); a PAX global header is
+     refused but for the one `git archive` writes first, which is passed over and counts as an entry
+     ([Q-ARCH-1599](../architecture.md#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it)); before an entry
+     stands at most one PAX header, or one GNU long name and one GNU long link
+     ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)); a name is valid UTF-8
+     without control characters; a symbolic link has a relative target that stays
      inside the package, a hard link names another entry below the same first component, no
      entry lies below a link, and no link target passes through another link of the archive
      (a link may name another link as the last component of its target; Q-NPM-55); no entry lies below a regular file, and no regular file has the
@@ -657,10 +648,13 @@ Acceptance criteria:
   carried, or after `npm.publish.retry_window` answers 409 `npm_version_exists`.
 - A tarball with two `package/package.json` entries, the second adding a `postinstall` script,
   answers 400 `npm_bad_publish`; so do one whose `package/package.json` is a symbolic link, one
-  whose entries are named `./package/…`, and one holding both `package/package.json` and
-  `other/package.json`.
+  whose entries are named `./package/…`, one holding both `package/package.json` and
+  `other/package.json`, and one holding `package/a.js` and `package/./a.js` with different content.
+- A tarball that names a file `package/./…`, one that holds a file twice with the same content, and one that starts with the PAX
+  global header of `git archive` are published (`TestR_NPM_007_AnArchiveOfOneReadingIsRead`,
+  `TestR_NPM_007_TheTarballsOfRealPackersAreRead`).
 - A tarball with a symbolic link to `../../etc/passwd`, a hard link to `other/package.json`, an
-  entry below a link, a PAX global header, an entry with two PAX headers, a `Package.json` next to `package.json`, bytes after
+  entry below a link, any other PAX global header, an entry with two PAX headers, a `Package.json` next to `package.json`, bytes after
   its gzip stream or data after its tar end blocks answers 400 `npm_bad_publish`; a tarball
   whose `package.json` declares 2 GiB answers 413 `npm_too_large` without reading or allocating
   it, and so does one whose `package.json` compresses by more than 100:1.
@@ -3899,6 +3893,9 @@ publishes an archive it refuses.
 Extended on 2026-12-24 by [Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind): the reader
 runs behind the guard of `untrusted`, which refuses an entry whose extension headers two readers read differently.
 
+Narrowed on 2026-12-24 by [Q-NPM-141](#q-npm-141--a-tarball-with-one-reading-is-read-a--inside-a-name-an-equal-copy-of-a-file-the-header-of-git-archive):
+real packages hold a `./` inside a name, a file twice with the same content, and the global header of `git archive`. Each has one reading.
+
 **Applied in the spec:** R-NPM-007 step 3 (the bullet on further archive rules) and its
 acceptance criterion. Code: `internal/formats/npm/tarball`.
 
@@ -5665,7 +5662,8 @@ description of the version, which a later deprecation updates. The README stays 
 (R-NPM-051), as NuGet and Ansible Galaxy read theirs; the job stores its file name so that `hasReadme` needs no read (revised by
 [Q-NPM-131](#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball): the job stores
 the text). Revisit if the
-fill gains a hook outside the transaction that does not hold the stream.
+fill gains a hook outside the transaction that does not hold the stream. It has gained one, and the choice stands
+([Q-NPM-141](#q-npm-141--a-tarball-with-one-reading-is-read-a--inside-a-name-an-equal-copy-of-a-file-the-header-of-git-archive), fourth table).
 
 **Applied in the spec:** R-NPM-006 (the data model), R-NPM-050, R-NPM-051, [api-and-ui.md](../api-and-ui.md) R-API-029 and R-UI-007.
 Code: [describe.go](../../../internal/formatdata/npm/describe.go), `commitFill` in [hooks.go](../../../internal/formats/npm/hooks.go),
@@ -6414,6 +6412,72 @@ would have a bound of its own. **Applied in the spec:** R-NPM-017, R-NPM-024, R-
 `readAuditBody` and `remote.Check` in `internal/formats/npm`; what an audit still holds is
 [H-301](../../security/data-and-secret-flow.md#h-301--a-replica-holds-up-to-four-audit-bodies-in-memory).
 
+### Q-NPM-141 · A tarball with one reading is read: a `./` inside a name, an equal copy of a file, the header of git archive
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-NPMDOT-1) — selected from the options below; it stands until the
+owner objects. Built: `splitName`, `file` and `twin` of [tarball.go](../../../internal/formats/npm/tarball/tarball.go),
+`GuardedTar.AdmitGlobalHeader` of [tar_headers.go](../../../internal/formats/untrusted/tar_headers.go). Tests: the four of
+[real_test.go](../../../internal/formats/npm/tarball/real_test.go) and `TestSplitName` (unit, milliseconds).
+
+Context: Q-NPM-18 refuses what two readers could resolve differently, and is to be revisited when a client publishes an archive it refuses.
+Real packages were refused for three forms that have one reading. Among them are the current versions of 19 `@rollup` plugins, `typechain`,
+`busboy`, `ssh2` and `streamsearch`: they could not be published or promoted, and had no README at a remote.
+
+*A `./` inside an entry's name*
+
+| Option | For | Against |
+|---|---|---|
+| (a) A `.` after the first component is left out, for a folder also at the end; the first component stays literal; `..`, an empty component and `.` at a file's end stay refused (chosen) | npm's extractor does the same [read]; the shared reader keys an entry by its cleaned name too | Reads almost no real package without the next table's rule |
+| (b) Also an empty component and `.` at a file's end | "As the client" in one sentence | The clients read `a.js/.` differently; no real package holds either |
+| (c) Also a first component `.` | The widest | The clients read it differently: the case R-NPM-007 gives its reason for |
+| (d) Refuse every `./` | Nothing to build | Refuses packages in wide use for a name every client reads one way |
+
+*A second entry of one install path*
+
+| Option | For | Against |
+|---|---|---|
+| (a) A regular file passes when size and SHA-256 equal the first's, however the two are spelled and wherever they stand; everything else stays refused (chosen) | Whichever copy an extractor keeps, it is the one Quader read; every real pair is equal | The pass hashes every file (about a twentieth more time) and keeps 40 bytes for each |
+| (b) The last copy counts | No hash | Rests on the order each client writes in; a scanner may read the other copy |
+| (c) Only two neighbours, one of them spelled with `./` | The narrowest | Refuses `data-uri-to-buffer` 5.0.0 and `typechain` 8.3.2; equal bytes need no such fence |
+| (d) Refuse every second entry | No hash | The same packages stay refused, with another sentence |
+
+*The PAX global header `git archive` writes first*
+
+| Option | For | Against |
+|---|---|---|
+| (a) Passed over in the one form of [Q-ARCH-1599](../architecture.md#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it), by the guard that holds the rule (chosen) | A lone comment changes no entry; one rule in one place | None known |
+| (b) Refuse every global header | Nothing to build | `busboy`, `ssh2` and six more stay refused in their current versions |
+| (c) Pass over every global header | The least code | Its other records change the entries after it in some readers (Q-NPM-18) |
+
+*The archive rules at an npm remote's fill*
+
+| Option | For | Against |
+|---|---|---|
+| (a) None, as [Q-NPM-91](#q-npm-91--a-version-a-remote-cached-is-described-by-a-job-from-its-entry-in-the-stored-document-and-one-read-of-its-tarball) decided: the tarball streams, held to the upstream's integrity, and the job reads it afterwards (chosen) | No package a client installs is lost; nothing Quader decides rests on a remote's tarball before it is copied | A version whose tarball is refused has no README and nothing says why ([H-5019](#h-5019--a-cached-version-whose-tarball-the-reader-refuses-does-not-say-so)) |
+| (b) `502` for whatever a publish refuses | One rule for both | Old versions that clients install would fail |
+| (c) `502` for a rule or a bound, not for an unread manifest | A middle | Most of those old versions would still fail |
+| (d) `502` only for an entry written through a link | The rule other formats' remotes have | npm drops every link [read]; no real package holds such an entry |
+
+**Choice:** (a), (a), (a) and (a).
+
+**Rationale:** Q-NPM-18's aim, that the validator reads what the installer installs, is kept: with equal bytes there is no first and last
+copy, after the first component a `./` names no other folder, and a comment changes no entry. What has two readings stays refused.
+
+Measured on 2026-12-24 [V], tarballs from npmjs.com:
+
+| Sample | Tarballs | Refused before | Refused now |
+|---|---|---|---|
+| Popular and random packages, old versions among them | 12,790 | 68 | 30: 22 with zeros after the gzip stream, 3 whose `package.json` is no JSON, 2 above 100:1, one each that is no gzip, has no package folder, or has a first component `.` |
+| Latest versions of other packages, up to 1.5 MB | 1,472 | 12 | 0 |
+| Latest versions of 1,323 more, 173 of them above 3 MB, the largest 115 MB | 1,323 | not counted; 6 hold a refused form | 0 |
+
+No tarball holds two copies of a file that differ, or a global header of another form. A tarball of 1,001 files, 105 MiB unpacked and 57 MiB as
+sent, is read in 1.05 to 1.06 s; without the hash in 1.01 s. npm published and installed `@rollup/pluginutils` 5.6.1 (`dist.fileCount` 8, as on
+npmjs.com) and `busboy` 1.6.0 on a development instance: into a local repository, through a remote, and after a copy from the remote.
+
+**Applied in the spec:** R-NPM-007 step 3, Q-NPM-18, Q-NPM-91, [Q-ARCH-1599](../architecture.md#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it),
+[Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind).
+
 ## What this does not cover
 
 ### H-31 · Trusted publishing widens the set of credentials that can publish
@@ -6541,3 +6605,9 @@ gave it; only a virtual repository rewrites a tarball URL, and only one below th
 list is empty by default). Everything else the client fetches from its own host, past Quader's permissions, gates and audit. The address
 is the author's content (the owner, 2026-12-15: "(a) Inhalt gehört dem Autor"). For a tarball URL an administrator lists a generic remote
 of its host; a git dependency has no such way.
+
+### H-5019 · A cached version whose tarball the reader refuses does not say so
+
+Component: the job `npm-remote-describe` (R-NPM-050). Subject: a version of a remote whose tarball breaks a rule of a publish (R-NPM-007
+step 3). Live, for a few old versions: the remote serves the tarball, and the version is described from its entry in the upstream's document,
+without a README. Its page does not say that the tarball was refused, or for which rule.

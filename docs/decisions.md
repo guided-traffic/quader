@@ -21291,10 +21291,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-123 questions on [spec/formats/npm.md](spec/formats/npm.md).
+124 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 123 questions</summary>
+<summary>Q-NPM: 124 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21421,6 +21421,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-137](spec/formats/npm.md#q-npm-137--an-unpublish-is-decided-before-its-body-is-read-and-names-a-version-once) | An unpublish is decided before its body is read, and names a version once | Decided by the development agent on 2026-12-23 | (a) 400 `npm_bad_publish` | — |
 | [Q-NPM-138](spec/formats/npm.md#q-npm-138--more-than-100-versions-gone-at-once-are-one-audit-event) | More than 100 versions gone at once are one audit event | Decided by the development agent on 2026-12-23 | (a), under the same event name, so that a filter on it finds both. | — |
 | [Q-NPM-139](spec/formats/npm.md#q-npm-139--what-npm-reads-of-a-foreign-document-is-counted) | What npm reads of a foreign document is counted | Decided by the development agent on 2026-12-23 | (a), with constants far above the largest documents found. | — |
+| [Q-NPM-141](spec/formats/npm.md#q-npm-141--a-tarball-with-one-reading-is-read-a--inside-a-name-an-equal-copy-of-a-file-the-header-of-git-archive) | A tarball with one reading is read: a `./` inside a name, an equal copy of a file, the header of git archive | Decided by the development agent on 2026-12-24 | (a) A `.` after the first component is left out, for a folder also at the end; the first component stays literal; `..`, an empty component and `.` at a file's end stay refused; (a) A `.` after the first component is left out, for a folder also at the end; the first component stays literal; `..`, an empty component and `.` at a file's end stay refused; (a) A `.` after the first component is left out, for a folder also at the end; the first component stays literal; `..`, an empty component and `.` at a file's end stay refused; (a) A `.` after the first component is left out, for a folder also at the end; the first component stays literal; `..`, an empty component and `.` at a file's end stay refused | — |
 
 </details>
 

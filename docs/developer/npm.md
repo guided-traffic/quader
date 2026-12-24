@@ -735,15 +735,15 @@ Errors are `*errs.Error` with the native npm codes `npm_bad_publish` (400), `npm
 
 | File | Responsibility |
 |---|---|
-| [tarball.go](../../internal/formats/npm/tarball/tarball.go) | `Validate`, `Limits`, `Result`; the reader stack over `untrusted.NewGuardedTar` (Q-ARCH-1600); the walker with the path, link and duplicate rules |
+| [tarball.go](../../internal/formats/npm/tarball/tarball.go) | `Validate`, `Limits`, `Result`; the reader stack over `untrusted.NewGuardedTar` (Q-ARCH-1600) with `AdmitGlobalHeader` (Q-ARCH-1599); the walker with the path, link and duplicate rules; `splitName` cleans a name after its first component, `twin` holds a second copy of a file against the first (Q-NPM-141) |
 
 `Validate(ctx, r, limits)` reads a gzip-compressed tar once. The reader stack, outermost first: a source
 reader (context, compressed-bytes cap, count) feeds a tee into SHA-1 and SHA-512, then a buffered reader and a
 byte counter (compressed position for the ratio check, and a 64 KiB guard while the gzip header is parsed),
 then `compress/gzip` with multistream off, then a reader that caps the inflated bytes, then `archive/tar`. The
-walker looks at each header and reads content only for `package.json` (1 MiB) and the first top-level README
-(64 KiB). Everything else is skipped by the tar reader, which still inflates it, so the inflation cap is what
-bounds the cost of a bomb. After the last entry the rest of the inflated stream must be zero padding, the gzip
+walker looks at each header, reads every regular file through one SHA-256 and keeps its size and sum (40 bytes, counted
+against `MaxPathBytes`); content is kept only of `package.json` (1 MiB) and the first top-level README (64 KiB). The rest is
+still inflated, so the inflation cap is what bounds the cost of a bomb. After the last entry the rest of the inflated stream must be zero padding, the gzip
 trailer is verified, and nothing may follow the gzip member.
 
 Two more rules sit beside the per-entry limits. The inflating reader caps the whole archive at `MaxTotalRatio` (100) times the compressed bytes the inflater has consumed plus 8 MiB, so a publish that costs gigabytes of inflation
@@ -801,8 +801,8 @@ Add a tarball rule:
 
 - Every byte `tarball.Validate` and `manifest.Parse` see is publisher-controlled. Entry names are never used
   as file-system paths, nothing is unpacked, and a name in an error message is cut to 80 bytes.
-- The rules that exist so that the validated manifest is the installed one (duplicates, unclean names,
-  case variants of `package.json`, links, global PAX headers) are listed in R-NPM-007; each has a test that
+- The rules that exist so that the validated manifest is the installed one (copies of a file that differ, unclean
+  names, case variants of `package.json`, links, a PAX global header with more than the comment of `git archive`) are listed in R-NPM-007; each has a test that
   would fail if the rule were removed.
 - The comparison of `scripts.preinstall`, `install` and `postinstall` is what stops a manifest that shows no
   install script from publishing a tarball that has one.
