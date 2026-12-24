@@ -1240,13 +1240,15 @@ The archive a client uploads, an upstream's archive that a fill inspects and the
 | Documentation: YAML nodes / nesting / anchors, aliases, tags, merge keys | 20,000 / 24 / refused | `Inspect` (R-ANS-034) |
 | Documentation: YAML indicators of a text before its tree is built | twice its node bound: 40,000, of a changelog.yaml 200,000 ([Q-ANS-174](#q-ans-174--a-documentation-text-far-denser-in-yaml-than-its-node-bound-is-refused-before-its-tree-is-built)) | `Inspect` (R-ANS-034), `InspectFill` (R-ANS-053) |
 | Documentation: the fragments merged into one entry / into the entries of a version, as JSON | 1 MiB / 16 MiB | `Inspect` (R-ANS-051) |
-| Documentation: one stored entry / entries per version / stored bytes per version | 1 MiB / 5,000 / 16 MiB | publish, remote fill (R-ANS-033, R-ANS-035) |
+| Documentation: one stored entry / entries per version / stored bytes per version / name of an entry or a file | 1 MiB / 5,000 / 16 MiB / 256 bytes | publish, remote fill (R-ANS-033, R-ANS-035) |
 | Documentation: a README or Markdown file / files below `docs/` | 512 KiB / 64 | publish (R-ANS-034) |
 | Documentation: the stored `docs-blob/` document of a remote | 16 MiB (`MaxDocumentBytes`) | remote fill (R-ANS-035) |
 | Documentation: search terms / characters per term / entries answered | 8 / 64 / 5,000 | the operations (R-ANS-036) |
 | Documentation: Python source scanned per archive / input of one markup conversion | 256 MiB / 64 KiB | `Inspect` (R-ANS-034), the operations (R-ANS-039) |
 | Documentation: what the generator keeps of an archive (sidecar YAML, Markdown, role READMEs and argument specs, changelogs, the literals of the sources) | 40 MiB, and never more than the archive reader leaves of the 64 MiB one read may hold (R-ARCH-028, `collection.TapBytes`: 64 MiB less `MANIFEST.json`, `FILES.json` and `meta/runtime.yml` at their bounds) | `Inspect` (R-ANS-034) |
 | Documentation: the changelog members a remote's fill keeps | 16 MiB and 64 KiB (four members at 4 MiB, `changelogs/config.yaml`) | `InspectFill` (R-ANS-053) |
+
+Text is measured as it is stored, with U+FFFD in place of what the database refuses ([Q-ANS-220](#q-ans-220--what-the-database-refuses-in-ansible-text-is-replaced-before-the-text-is-measured)).
 
 A bound crossed is 422 `invalid_archive` (a failed task for a publish; the exception is the documentation, whose bounds drop the part and warn, R-ANS-034) or 413 `payload_too_large` for sizes declared before reading.
 An upstream's archive past a bound is a 502 `upstream_item_too_large` that names Quader's refusal ([Q-ANS-178](#q-ans-178--a-bound-an-upstreams-archive-crosses-is-named-as-quaders)),
@@ -1396,7 +1398,7 @@ decoded under bounds ([Q-ANS-58](#q-ans-58--the-generator-scans-the-python-sourc
   `lookup`, `netconf`, `shell`, `strategy`, `terminal`, `test`, `vars`; the content type is the directory (`modules` becomes `module`); the
   content name is the path below the directory with dots for slashes and without `.py` (`storage/s3.py` is `storage.s3`); a file named
   `__init__.py` is no item, nor is one whose name starts with `_` (private and deprecated modules); a name that does not match
-  `^(?!.*__)[a-z_][0-9a-z_]*$` per part makes the entry a warning and no item. Roles: a directory `roles/<role>/` is a role item with the role
+  `^(?!.*__)[a-z_][0-9a-z_]*$` per part, or has more than 256 bytes, makes the entry a warning and no item. Roles: a directory `roles/<role>/` is a role item with the role
   name; its `README.md` (at most 512 KiB) is its `readme_md`, and its argument specs below `meta/` are its entry points (R-ANS-052).
   `playbooks/` and `meta/` are no items. The changelog is read as R-ANS-053 says. The README is the member named by
   `collection_info.readme` or, if empty, `README.md` at the root; the files are the `.md` files directly in `docs/` (at most 64, each at most
@@ -1511,7 +1513,7 @@ Quader (as the upstream of a remote) read; no client of the matrix does. The ver
     request; it reaches the engine as the URL-map row the fill of the version document records, [Q-ANS-73](#q-ans-73--the-address-of-the-documentation-is-the-url-map-row-of-the-version-documents-fill-and-a-recorded-none-keeps-the-route-from-asking-again)) plus `docs-blob/`; the URL must be on the upstream's origin or an `extraHosts` entry and its path must end in `/versions/<version>/docs-blob/` (the
     host check of the `download_url`, R-ANS-018); a version document without a usable `href` has no documentation (404, state `none`).
   - `PrepareFill` validates the shape before anything is stored, outside every transaction (as for the version document, R-ANS-017): JSON of the shape
-    above, `contents` an array of at most 5,000 items with `content_name` matching `^(?!.*__)[a-z_][0-9a-z_.]*$` and a `content_type` among the types of
+    above, `contents` an array of at most 5,000 items with `content_name` matching `^(?!.*__)[a-z_][0-9a-z_.]*$` in at most 256 bytes and a `content_type` among the types of
     R-ANS-034 and `role`, no item above 1 MiB of `doc_strings` kept (a larger one is kept as a name and short description with `has_docs` false and the
     set `truncated`), the document at most `MaxDocumentBytes` (16 MiB, the descriptor's bound; the largest seen is 6.5 MB). An error is 502
     `upstream_unavailable` and keeps the previous entry; the fetch row becomes `unavailable` (`too_large` or `invalid_document`).
@@ -2208,8 +2210,8 @@ the tree's group Documentation ([Q-ANS-98](#q-ans-98--the-changelog-is-read-from
   `http`/`https` links links; the Markdown reaches the browser only through the README renderer and its sanitizer, the text in an escaped
   `pre` element.
 - **Bounds.** At most 4 MiB of a member are read and 100,000 YAML nodes decoded, and a text with more than 200,000 YAML indicators is
-  refused before its tree is built (Q-ANS-174); the stored body is at most 512 KiB, cut after the last
-  whole version (or line) that fits, and `truncated` is set. A changelog.yaml beyond the read bound or refused is a warning, and the next
+  refused before its tree is built (Q-ANS-174); the stored body is at most 512 KiB, measured after what
+  PostgreSQL refuses is replaced (Q-ANS-220), cut after the last whole version (or line) that fits, and `truncated` is set. A changelog.yaml beyond the read bound or refused is a warning, and the next
   source is used. A changelog is never a reason to refuse a publish. The conversion is linear in the bytes: 20,000 categories of one
   release convert in about 30 ms, one URL of 4 MiB in about 110 ms.
 - **When it is read.** At a local publish (the generator) and at the fill of a remote's archive (`InspectFill`, the same pass under the
@@ -2334,7 +2336,7 @@ Galaxy of 2026-11-25, recorded in `internal/formats/ansible/testdata/roles/`):
   (Q-ANS-76). A version that is no semantic version sorts before the others (the order of R-ANS-002).
 - **The README.** The content document `roles/<id>/content.json` is a metadata document of the role's package, fetched through the engine
   from `<v1>roles/<id>/content/` by the job ansible-docs-fill (R-ANS-042) with the role's package as its name, and never served to a client.
-  Its fill records the HTML (at most 512 KiB; a larger one is `unavailable` with the reason `too_large`) and the file name; a document
+  Its fill records the HTML (at most 512 KiB as stored, Q-ANS-220; a larger one is `unavailable` with the reason `too_large`) and the file name; a document
   without `readme_html` is a role without a README. The job is queued when a role has a page and no README for its commit: at the fill of
   an archive, and at a lookup that names another commit ([Q-ANS-111](#q-ans-111--a-roles-readme-is-fetched-by-the-documentation-job-once-per-commit-of-a-role-with-a-page)).
   `ansible.fetchDocumentation: false` fetches none. The README is wiki content, as a collection's (R-ANS-037).
@@ -5162,6 +5164,33 @@ through a remote.
 | (c) Refuse as before | Nothing to build | Roles stay unusable |
 
 **Choice:** (a). The test upstream writes its role archives with the header, so every role case reads the form GitHub serves.
+
+### Q-ANS-220 · What the database refuses in Ansible text is replaced before the text is measured
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-ROWTEXT-1, SR-124) — selected from the options below; it stands
+until the owner objects. **Built:** the places of the table. R-ANS-031, R-ANS-034, R-ANS-035, R-ANS-053, R-ANS-056.
+
+Context: PostgreSQL takes no U+0000. One in a role's README, a documentation file or `collection_info` failed the statement: the role could
+not be installed through a remote, and a publish ended in a database error that names nobody.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Replace it by U+FFFD, for a publish and a remote alike (chosen)** | The rule of [Q-ARCH-1596](../architecture.md#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written); a remote serves what its upstream serves; the archive is untouched | The page differs by a character nobody sees |
+| (b) Refuse a publish, replace only a remote's | The publisher can repair it | Two rules for one character; refuses a collection Galaxy may take, over its README |
+| (c) Document it | No code | An install fails with an error that names nobody |
+
+**Choice:** (a). Some columns count bytes, and U+FFFD has three where U+0000 has one, so a text is cleaned before it is measured or cut:
+
+| Text | Cleaned by |
+|---|---|
+| A role's description and README | `roleFacts`, `parseRoleContent` of [roles.go](../../../internal/formats/ansible/roles.go) |
+| An upstream's `docs-blob/` | `ParseUpstreamDocs` of [docs.go](../../../internal/formats/ansible/galaxydoc/docs.go), the whole document at once |
+| A generated README, file, entry and search text | [docgen.go](../../../internal/formats/ansible/docgen/docgen.go): `fileText`, `entry`, `text`; `roleDoc` of argspecs.go. A YAML escape makes a U+0000 the file does not hold, so the bytes of the file are not enough |
+| The changelog | [changelog.go](../../../internal/formats/ansible/docgen/changelog.go), before its cut |
+| `collection_info` | `reduceInfo` of [archive.go](../../../internal/formats/ansible/collection/archive.go) |
+
+A name is not changed: a content name above 256 bytes, its column's length, makes an upstream's document invalid like every other bad name,
+and in an archive it is a warning (`docs_invalid_name`) and no item; so is a file of `docs/` with such a name.
 
 ## What this does not cover
 

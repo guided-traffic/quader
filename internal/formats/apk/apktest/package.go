@@ -22,6 +22,8 @@ type Spec struct {
 	Origin string
 	// Depends are the depend lines.
 	Depends []string
+	// Info are further lines of .PKGINFO, as written ("maintainer = ...").
+	Info []string
 	// Data is the content of the one file of the data member; "" stands for a line naming the package.
 	Data string
 	// DataHash replaces the datahash .PKGINFO names; "" names the data member's own SHA-256.
@@ -58,6 +60,9 @@ func Build(s Spec) []byte {
 	}
 	for _, d := range s.Depends {
 		info += "depend = " + d + "\n"
+	}
+	for _, line := range s.Info {
+		info += line + "\n"
 	}
 	info += "datahash = " + hash + "\n"
 	return append(member([]entry{{name: ".PKGINFO", body: info}}, false), data...)

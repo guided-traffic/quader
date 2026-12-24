@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/galaxydoc"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 const upstream = `{"docs_blob":{
@@ -53,6 +54,28 @@ func TestR_ANS_035_AnUpstreamsDocumentIsParsedToTheNeutralForm(t *testing.T) {
 	}
 }
 
+// TestR_ARCH_028_AnUpstreamsDocumentationIsStorable: U+0000 becomes U+FFFD in every text of an upstream's document before it is measured, the
+// names and values of doc_strings included, and nothing is left out for it. Unit, a few hundred bytes, microseconds.
+func TestR_ARCH_028_AnUpstreamsDocumentationIsStorable(t *testing.T) {
+	set, err := galaxydoc.ParseUpstreamDocs([]byte(`{"docs_blob":{"collection_readme":{"html":"to\u0000ols"},
+		"documentation_files":[{"name":"a\u0000b.md","html":"gui\u0000de"}],
+		"contents":[{"content_name":"ping","content_type":"module","readme_html":"ro\u0000le","doc_strings":{
+			"doc":{"short_description":"Pi\u0000ngs","description":"pro\u0000be","options":[{"name":"ho\u0000st","default":{"\u0000":1}}]},
+			"return":[{"name":"r\u0000"}],"examples":"- x\u0000"}}]}}`))
+	if err != nil || set.Readme == nil || len(set.Files) != 1 || len(set.Entries) != 1 {
+		t.Fatalf("set = %+v, %v", set, err)
+	}
+	e := set.Entries[0]
+	for _, s := range []string{set.Readme.Body, set.Files[0].Name, set.Files[0].Body, e.ReadmeHTML, e.SearchText} {
+		if storedtext.Clean(s) != s || !strings.Contains(s, "\uFFFD") {
+			t.Errorf("text = %q", s)
+		}
+	}
+	if !e.HasDocs || !storedtext.Storable(e.Doc) || storedtext.Clean(e.ShortDescription) != e.ShortDescription {
+		t.Errorf("entry = %+v, doc_strings %s", e, e.Doc)
+	}
+}
+
 // TestR_ANS_035_ADocumentThatIsNotTheShapeIsRefused: an item without a content_name or a content_type, a name or a type outside the grammar, a
 // duplicate and a document above the bound are errors of the kinds the fill records.
 func TestR_ANS_035_ADocumentThatIsNotTheShapeIsRefused(t *testing.T) {
@@ -65,6 +88,7 @@ func TestR_ANS_035_ADocumentThatIsNotTheShapeIsRefused(t *testing.T) {
 		"a bad type":      `{"docs_blob":{"contents":[{"content_name":"x","content_type":"nope"}]}}`,
 		"twice":           `{"docs_blob":{"contents":[{"content_name":"x","content_type":"module"},{"content_name":"x","content_type":"module"}]}}`,
 		"contents object": `{"docs_blob":{"contents":{}}}`,
+		"a long name":     `{"docs_blob":{"contents":[{"content_name":"` + strings.Repeat("a", 257) + `","content_type":"module"}]}}`,
 	} {
 		if _, err := galaxydoc.ParseUpstreamDocs([]byte(doc)); !errors.Is(err, galaxydoc.ErrDocsInvalid) {
 			t.Errorf("%s: %v", name, err)

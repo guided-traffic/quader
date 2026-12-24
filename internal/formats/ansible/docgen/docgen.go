@@ -18,10 +18,12 @@ import (
 	"math"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // Version is the version of the code that derives the rows, stored as ansible_version_docs.generator: the reindex rebuilds a version whose
@@ -272,7 +274,13 @@ func (g *Generator) addPlugin(m Member, typ string, rest []string) {
 			return
 		}
 	}
-	it := &item{typ: typ, name: strings.Join(parts, "."), path: strings.TrimSuffix(m.Path, ".py")}
+	name := strings.Join(parts, ".")
+	if len(name) > rows.MaxDocNameLength {
+		g.warns.add(m.Path, CodeInvalidName, "the name "+quote(name)+" is longer than "+strconv.Itoa(rows.MaxDocNameLength)+" bytes, so the file is no item")
+		g.release(int64(len(m.Body)))
+		return
+	}
+	it := &item{typ: typ, name: name, path: strings.TrimSuffix(m.Path, ".py")}
 	g.items[typ+"\x00"+it.name] = it
 	if typ == "module_utils" {
 		return
@@ -373,7 +381,7 @@ func (g *Generator) entries(total *int64, set *rows.DocSet) []rows.DocEntry {
 		keys = append(keys, k)
 	}
 	for r := range g.roles {
-		if !validName(r) {
+		if !validName(r) || len(r) > rows.MaxDocNameLength {
 			g.warns.add("roles/"+r, CodeInvalidName, "the name "+quote(r)+" is not a valid role name, so the directory is no item")
 			continue
 		}
@@ -440,6 +448,7 @@ func (g *Generator) entry(it *item) (e rows.DocEntry) {
 		ex = examples
 	}
 	blob, err := json.Marshal(map[string]any{"doc": doc, "return": ret, "examples": ex, "metadata": nil})
+	blob = storedtext.JSON(blob)
 	if err != nil || int64(len(blob)) > g.lim.Entry {
 		g.warns.add(it.path+".py", CodeEntryTooLarge, "the documentation of the entry is larger than the bound, so it is listed without it")
 		e.ShortDescription = short
@@ -545,17 +554,24 @@ func (g *Generator) role(name string) rows.DocEntry {
 	}
 	if body, ok := g.roleDocs[name]; ok {
 		delete(g.roleDocs, name) // what is kept of it is a copy
-		switch {
-		case int64(len(body)) > g.lim.File:
-			g.warns.add("roles/"+name+"/README.md", CodeFileTooLarge, "the README of the role is larger than the bound of a file")
-		case !utf8.Valid(body):
-			g.warns.add("roles/"+name+"/README.md", CodeFileNotUTF8, "the README of the role is not UTF-8")
-		default:
-			e.ReadmeMD = string(body)
-		}
+		e.ReadmeMD, _ = g.fileText("roles/"+name+"/README.md", "the README of the role", body)
 	}
 	e.SearchText = w.text()
 	return e
+}
+
+// fileText is the body of the file p as it is stored: with what the database refuses replaced, and measured then. ok is false for a body
+// past the bound of a file or that is no UTF-8, which leaves a warning that calls the file what.
+func (g *Generator) fileText(p, what string, body []byte) (text string, ok bool) {
+	if int64(len(body)) <= g.lim.File && !utf8.Valid(body) {
+		g.warns.add(p, CodeFileNotUTF8, what+" is not UTF-8")
+		return "", false
+	}
+	if text = storedtext.Clean(string(body)); int64(len(text)) > g.lim.File {
+		g.warns.add(p, CodeFileTooLarge, what+" is larger than the bound of a file")
+		return "", false
+	}
+	return text, true
 }
 
 // files picks the README and the files of docs/.
@@ -563,23 +579,12 @@ func (g *Generator) files(readmeName string, set *rows.DocSet) (readme *rows.Doc
 	if readmeName == "" {
 		readmeName = "README.md"
 	}
-	readOK := func(p string, body []byte) (string, bool) {
-		switch {
-		case int64(len(body)) > g.lim.File:
-			g.warns.add(p, CodeFileTooLarge, "the file is larger than the bound of a file")
-		case !utf8.Valid(body):
-			g.warns.add(p, CodeFileNotUTF8, "the file is not UTF-8")
-		default:
-			return string(body), true
-		}
-		return "", false
-	}
 	if !strings.HasSuffix(strings.ToLower(readmeName), ".md") {
 		g.warns.add(readmeName, CodeReadmeNotMarkdown, "the README is not a Markdown file, and reStructuredText is not rendered")
 		readmeName = ""
 	}
 	if body, ok := g.markdown[readmeName]; ok && readmeName != "" {
-		if text, ok := readOK(readmeName, body); ok {
+		if text, ok := g.fileText(readmeName, "the file", body); ok {
 			readme = &rows.DocFile{Name: readmeFileName, Format: rows.DocFormatMarkdown, Body: text}
 			total += int64(len(text))
 		}
@@ -592,13 +597,17 @@ func (g *Generator) files(readmeName string, set *rows.DocSet) (readme *rows.Doc
 	}
 	sort.Strings(names)
 	for _, p := range names {
-		text, ok := readOK(p, g.markdown[p])
+		text, ok := g.fileText(p, "the file", g.markdown[p])
 		delete(g.markdown, p) // the text is a copy; the bytes need not be held beside it
 		if !ok {
 			continue
 		}
 		if readme != nil && path.Base(p) == readme.Name {
 			g.warns.add(p, CodeFileNameConflict, "the file has the name of the README and is left out")
+			continue
+		}
+		if len(path.Base(p)) > rows.MaxDocNameLength {
+			g.warns.add(p, CodeInvalidName, "the name of the file is longer than "+strconv.Itoa(rows.MaxDocNameLength)+" bytes, so it is left out")
 			continue
 		}
 		if int64(len(files)) >= g.lim.Files {
@@ -615,9 +624,9 @@ func (g *Generator) files(readmeName string, set *rows.DocSet) (readme *rows.Doc
 // searchName is a content name as words: the underscores and dots are spaces.
 func searchName(name string) string { return strings.NewReplacer("_", " ", ".", " ").Replace(name) }
 
-// text joins the words of the search text, cut at rows.MaxDocSearchText on a character boundary.
+// text joins the words of the search text, cleaned as they are stored and cut at rows.MaxDocSearchText on a character boundary.
 func (w *searchWords) text() string {
-	s := strings.Join(w.parts, " ")
+	s := storedtext.Clean(strings.Join(w.parts, " "))
 	if len(s) <= rows.MaxDocSearchText {
 		return s
 	}

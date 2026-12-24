@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -18,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/apk/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // incoming is a package file read and checked: what an upload declares (R-APK-003, R-APK-004).
@@ -29,8 +32,36 @@ type incoming struct {
 }
 
 // readPackage reads a package file from r within lim, telling the generation by its first bytes (R-APK-013): a gzip member is a v2
-// package, `ADB` a v3 one. Every refusal is 422 apk_package_invalid, a crossed bound 413.
+// package, `ADB` a v3 one. Every refusal is 422 apk_package_invalid, a crossed bound 413. It is the one reader of an upload, a check and a
+// remote's fill, so what the database refuses is replaced or refused here (Q-APK-120).
 func readPackage(r io.Reader, lim untrusted.Limits) (*incoming, error) {
+	in, err := readGeneration(r, lim)
+	if err != nil {
+		return nil, err
+	}
+	if err := storable(&in.info); err != nil {
+		return nil, err
+	}
+	return in, nil
+}
+
+// storable cleans the descriptive facts of i and refuses a relation that is no valid UTF-8: with another character in its name it would
+// name another package. An index is not held to it, since it names packages that need not be fetched.
+func storable(i *apkfile.Info) error {
+	for _, s := range []*string{&i.Description, &i.URL, &i.License, &i.Origin, &i.Maintainer, &i.Commit} {
+		*s = storedtext.Clean(*s)
+	}
+	for _, list := range [][]version.Dependency{i.Depends, i.Provides, i.InstallIf, i.Replaces} {
+		for _, d := range list {
+			if s := d.String(); !utf8.ValidString(s) {
+				return apkfile.Invalid("it names " + strconv.QuoteToASCII(s) + " among its relations, which is not valid UTF-8")
+			}
+		}
+	}
+	return nil
+}
+
+func readGeneration(r io.Reader, lim untrusted.Limits) (*incoming, error) {
 	br := bufio.NewReader(r)
 	head, _ := br.Peek(3)
 	switch {

@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 func spec() collectiontest.Spec {
@@ -112,6 +113,17 @@ func TestR_ANS_010_TheDocumentsAreReadByExactNames(t *testing.T) {
 	es = collectiontest.Refile(es, replace(files, `],"format":1}`, `],"FILES":[],"format":1}`))
 	es[0].Body = replace(es[0].Body, `"name":"FILES.json"}`, `"name":"FILES.json","NAME":"x"},"Collection_Info":{"name":"other"},"File_Manifest_File":{"name":"x"}`)
 	if a, err := read(t, collectiontest.Pack(es)); err != nil || a.Name != "tools" {
+		t.Fatalf("%+v, %v", a, err)
+	}
+}
+
+// TestR_ARCH_028_TheMetadataOfAManifestIsStorable: U+0000 in collection_info becomes U+FFFD in the metadata kept of it, and the archive is
+// accepted. Unit, kilobytes, microseconds.
+func TestR_ARCH_028_TheMetadataOfAManifestIsStorable(t *testing.T) {
+	es := collectiontest.Entries(spec())
+	es[0].Body = bytes.Replace(es[0].Body, []byte(`"A test collection."`), []byte(`"A te\u0000st."`), 1)
+	a, err := read(t, collectiontest.Pack(es))
+	if err != nil || !storedtext.Storable(a.Info) || !bytes.Contains(a.Info, []byte(`"A te\ufffdst."`)) {
 		t.Fatalf("%+v, %v", a, err)
 	}
 }

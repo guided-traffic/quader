@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // incoming is a package read, checked and rendered: what an upload declares (R-RPM-003, R-RPM-004) and where its root lists it
@@ -56,7 +57,7 @@ func nevraOf(p *rpmfile.Package) string {
 func (in *incoming) row(c formats.CommitEvent) rows.Package {
 	r := rows.Package{
 		ItemID: c.Item.ID, RepoID: c.Repo.ID, Path: in.rp.path(), Root: in.root, Name: in.name, EVR: in.evr, Arch: in.pkg.Arch,
-		NEVRA: in.nevra, Source: in.pkg.Source, SourceRPM: in.pkg.SourceRPM, Size: c.Size,
+		NEVRA: in.nevra, Source: in.pkg.Source, SourceRPM: storedtext.Clean(in.pkg.SourceRPM), Size: c.Size,
 		Primary: in.frames.Primary, Filelists: in.frames.Filelists, Other: in.frames.Other, State: rows.StateLive,
 	}
 	copy(r.SHA256[:], c.Digests.SHA256)

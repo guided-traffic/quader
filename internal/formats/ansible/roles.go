@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // What a remote keeps of the roles it reads (R-ANS-056, Q-ANS-110): the facts of the role documents of a lookup, written in the
@@ -99,7 +100,7 @@ func roleFacts(raw json.RawMessage) (rows.Role, bool) {
 		return rows.Role{}, false
 	}
 	r := rows.Role{
-		ID: id, Owner: owner, Name: u.Name, Description: cutText(strings.TrimSpace(u.Description), maxRoleDescription),
+		ID: id, Owner: owner, Name: u.Name, Description: storedtext.Cut(strings.TrimSpace(u.Description), maxRoleDescription),
 		GitHubUser: bounded(u.GitHubUser, maxRoleGitHubWord), GitHubRepo: bounded(u.GitHubRepo, maxRoleGitHubWord),
 		GitHubBranch: bounded(u.GitHubBranch, maxRoleGitHubWord), Commit: bounded(u.Commit, maxRoleCommit),
 		Imported: parseTime(u.Imported), Downloads: -1,
@@ -149,22 +150,13 @@ func bounded(s string, max int) string {
 	return s
 }
 
-// cutText cuts s to at most max characters and drops what is no valid text.
-func cutText(s string, max int) string {
-	s = strings.ToValidUTF8(s, "")
-	if utf8.RuneCountInString(s) <= max {
-		return s
-	}
-	return string([]rune(s)[:max])
-}
-
 // roleContent is the content document of a role (`v1/roles/<id>/content/`): the README's file name and the HTML the upstream rendered.
 type roleContent struct {
 	File, HTML string
 }
 
 // parseRoleContent reads a role's content document. A document that is no object is invalid; one without readme_html is a role without
-// a README; one whose HTML is larger than rows.MaxRoleReadmeBytes is too large (R-ANS-056).
+// a README; one whose HTML, cleaned as it is stored, is larger than rows.MaxRoleReadmeBytes is too large (R-ANS-056).
 func parseRoleContent(doc []byte) (roleContent, error) {
 	var c struct {
 		Readme     *string `json:"readme"`
@@ -178,11 +170,11 @@ func parseRoleContent(doc []byte) (roleContent, error) {
 		out.File = bounded(*c.Readme, maxRoleFile)
 	}
 	if c.ReadmeHTML != nil {
-		if len(*c.ReadmeHTML) > rows.MaxRoleReadmeBytes {
+		out.HTML = storedtext.Clean(*c.ReadmeHTML)
+		if len(out.HTML) > rows.MaxRoleReadmeBytes {
 			return roleContent{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 				"The upstream's README of the role is larger than "+strconv.Itoa(rows.MaxRoleReadmeBytes)+" bytes.")
 		}
-		out.HTML = strings.ToValidUTF8(*c.ReadmeHTML, "�")
 	}
 	return out, nil
 }

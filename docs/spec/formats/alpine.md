@@ -210,7 +210,9 @@ A v2 `.apk` is read through the format's bounded reader (`untrusted`, R-ARCH-028
   (`apk_package_invalid` otherwise). Both are computed while the bytes stream into the store.
 - **Kept** as the package's metadata (the data port's row, R-APK-013): directory, name, version, architecture, the format `v2`, the
   identity, `datahash`, the size of the file and `size` (installed), description, URL, license, origin, maintainer, build time, commit,
-  dependencies, provides, install-if, replaces, provider priority, and each signature member's type and key name (R-APK-024).
+  dependencies, provides, install-if, replaces, provider priority, and each signature member's type and key name (R-APK-024). Descriptive
+  text is kept with U+FFFD in place of what the database refuses, and a relation that is no valid UTF-8 refuses the package
+  ([Q-APK-120](#q-apk-120--a-packages-descriptive-text-is-cleaned-where-the-package-is-read-a-relation-that-is-no-text-refuses-it)).
 - **Properties** of every package: `apk.name`, `apk.version`, `apk.arch` (the directory's), `apk.path` (`<path>`), `apk.origin`
   (PKG-APK-005).
 
@@ -241,7 +243,7 @@ A v3 `.apk` (OpenWrt's, and what `apk mkpkg` writes) is an ADB file of the schem
   than 256 MiB (Q-APK-82), or one with a dependency R-APK-005 refuses.
 - **The identity** is the SHA-256 of the ADB block. A signature block of a package is recorded (its key id), not checked: OpenWrt's are
   unsigned and apk checks the index's identity (R-APK-024).
-- Kept and the properties as R-APK-003, the format `v3`.
+- Kept and the properties as R-APK-003, cleaned the same way, the format `v3`.
 
 Acceptance criteria:
 
@@ -2254,6 +2256,31 @@ its own, not "no apk index Quader reads": the index reads, and Quader refuses it
 refused, by this rule or by that of a dependency's name (R-APK-005): Alpine's `x86_64` indexes of v3.25 and edge, `main` and `community`,
 and edge's `testing`, both generations, and seven of OpenWrt 25.12.6, its preset's; 17 files, 139,517 entries, 786,613 relations. Every
 `Packages.adb` of Alpine names `x86_64/${name}-${version}.apk`, OpenWrt's name none.
+
+### Q-APK-120 · A package's descriptive text is cleaned where the package is read, a relation that is no text refuses it
+
+Status: **Decided by the development agent on 2026-12-24** (package SRL-ROWTEXT-1, SR-125) — selected from the options below; it stands
+until the owner objects. **Built:** `storable` of [upload.go](../../../internal/formats/apk/upload.go), called by `readPackage`, the one
+reader of an upload and of a remote's fill; for RPM `row` of [upload.go](../../../internal/formats/rpm/upload.go). R-APK-003, R-APK-004,
+R-RPM-005.
+
+Context: PostgreSQL's `text` takes valid UTF-8 without U+0000. Old packages name a maintainer in Latin-1, which apk installs and Quader
+could not store.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) U+FFFD in descriptive text, a refusal for a relation (chosen)** | The rule of [Q-ARCH-1596](../architecture.md#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written); a changed dependency would name another package | A Latin-1 name shows U+FFFD in place of its letter |
+| (b) Read such bytes as Latin-1 | The name reads right | A second rule and a guess; U+0000 needs the first anyway |
+| (c) Refuse the package | Nothing is changed | Refuses what apk installs |
+
+**Choice:** (a).
+
+| Fact | What Quader does |
+|---|---|
+| apk: description, URL, licence, origin, maintainer, commit | Cleaned; the row, the properties and the page read the same text |
+| apk: an entry of depends, provides, install-if or replaces that is no valid UTF-8 | `422 apk_package_invalid` naming it, at a remote `502 apk_identity_mismatch`. An upstream's index is not held to it: it lists packages nobody may ever fetch |
+| RPM: the source package's file name | Cleaned in its column; the metadata reads it as Latin-1 like the other descriptive fields (R-RPM-005) |
+| conda | Nothing of its own: a record is stored as bytes, its name, version and build are held to grammars, and the version's attributes are cleaned by the shared writer |
 
 ## What this does not cover
 

@@ -106,3 +106,31 @@ func TestR_ANS_051_R_ANS_052_R_ANS_053_TheFragmentsTheEntryPointsAndTheChangelog
 	e.st.Start(t, testenv.ReplicaOptions{Name: "web-late", Role: "all"})
 	waitFor(t, "the reindex the task describe queued", 60*time.Second, current)
 }
+
+// TestR_ARCH_028_ACollectionWhoseTextHoldsWhatTheDatabaseRefusesIsPublished: PostgreSQL takes the rows of a collection whose metadata,
+// README, file, role, module and changelog hold U+0000, as a byte and as an escape, and the documentation shows U+FFFD in its place; what
+// becomes of each text is the unit tests'. Integration, about 1 s with its stack, an archive of about 1 KiB.
+func TestR_ARCH_028_ACollectionWhoseTextHoldsWhatTheDatabaseRefusesIsPublished(t *testing.T) {
+	e := newEnv(t)
+	s := spec("1.0.0")
+	s.Info = map[string]any{"description": "to\x00ols"}
+	s.Files["README.md"] = "# to\x00ols\n"
+	s.Files["docs/guide.md"] = "gui\x00de\n"
+	s.Files["roles/web/README.md"] = "ro\x00le\n"
+	s.Files["plugins/modules/ping.py"] = "DOCUMENTATION = r'''\nmodule: ping\nshort_description: Pings\ndescription: \"pro\\0be\"\n'''\n"
+	s.Files["changelogs/changelog.yaml"] = "releases:\n  1.0.0:\n    changes:\n      release_summary: \"fir\\0st\"\n"
+	if a := e.publish(e.tokA, collectiontest.Build(s), true); a.Status != 202 {
+		t.Fatalf("publish: %d %s", a.Status, a.Body)
+	}
+	if got := e.st.Text(`SELECT collection_info->>'description' FROM ansible_collection_versions WHERE repo_id = $1`, e.repoID()); got != "to\uFFFDols" {
+		t.Errorf("the stored description = %q", got)
+	}
+	p := "/api/v1/packages/" + e.packageID() + "/versions/1.0.0"
+	for path, want := range map[string]string{
+		"/docs/entries/module/ping": "pro\uFFFDbe", "/docs/files/changelog": "fir\uFFFDst", "/docs/files/guide.md": "gui\uFFFDde",
+	} {
+		if a := e.st.Do(e.r, "GET", p+path, e.tokC, nil); a.Status != 200 || !strings.Contains(fmt.Sprint(a.JSON(t)), want) {
+			t.Errorf("GET %s: %d %s, want %q", path, a.Status, a.Body, want)
+		}
+	}
+}

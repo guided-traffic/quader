@@ -296,7 +296,8 @@ For every root of a local or virtual repository Quader writes, as `createrepo_c`
   in `primary`, of what it provides itself or repeated, and of `libc.so.6` all but the highest; an entry whose epoch is no number. The
   file's time is the upload's, where `createrepo_c` takes the file's. A control character in a name, version, path or dependency
   refuses the package (`rpm_malformed`), as `createrepo_c` refuses it; in a descriptive field it becomes U+FFFD, and so do U+FFFE and
-  U+FFFF, which no client's XML parser takes.
+  U+FFFF, which no client's XML parser takes. The column of the source package's name takes U+FFFD for bytes that are no UTF-8
+  ([alpine.md](alpine.md#q-apk-120--a-packages-descriptive-text-is-cleaned-where-the-package-is-read-a-relation-that-is-no-text-refuses-it) Q-APK-120).
 
 Acceptance criteria:
 

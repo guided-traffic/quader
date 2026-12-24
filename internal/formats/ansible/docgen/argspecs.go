@@ -1,6 +1,10 @@
 package docgen
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/guided-traffic/quader/internal/storedtext"
+)
 
 // The argument specs of a role (R-ANS-052, Q-ANS-97): ansible-doc documents a role by the entry points of its argument specs, read from the
 // first of meta/argument_specs.yml, .yaml and .json and meta/main.yml, .yaml and .json that exists (ansible-core's RoleMixin, the order of
@@ -101,7 +105,8 @@ func entryPoint(name string, n *yamlNode, w *searchWords) (map[string]any, strin
 
 // roleDoc is the stored documentation of a role with argument specs: doc_strings with the entry points in doc.entry_points.
 func roleDoc(eps []any) ([]byte, error) {
-	return json.Marshal(map[string]any{"doc": map[string]any{"entry_points": eps}, "return": nil, "examples": nil, "metadata": nil})
+	blob, err := json.Marshal(map[string]any{"doc": map[string]any{"entry_points": eps}, "return": nil, "examples": nil, "metadata": nil})
+	return storedtext.JSON(blob), err
 }
 
 // roleMember returns the role and the file of a member roles/<role>/meta/<file>; ok is false for any other member.

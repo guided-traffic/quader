@@ -66,6 +66,18 @@ func TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage(t 
 		}
 	})
 
+	t.Run("a maintainer in Latin-1 is stored with U+FFFD", func(t *testing.T) {
+		e := e.at(t)
+		old := apktest.Build(apktest.Spec{Name: "libold", Version: "1.0-r0", Arch: "x86_64", Info: []string{"maintainer = Ren\xe9\x00 <r@example.com>"}})
+		status(t, e.put(e.tokA, dir+"libold-1.0-r0.apk", old), http.StatusCreated, "")
+		if n := e.rows("a.name = 'libold' AND a.maintainer = $2", "Ren\uFFFD\uFFFD <r@example.com>"); n != 1 {
+			t.Fatalf("%d rows hold the cleaned maintainer, want 1", n)
+		}
+		if a := e.get(e.tokC, dir+"libold-1.0-r0.apk"); a.Status != http.StatusOK || !bytes.Equal(a.Body, old) {
+			t.Fatalf("the read: %d", a.Status)
+		}
+	})
+
 	t.Run("a package is stored once per directory", func(t *testing.T) {
 		e := e.at(t)
 		status(t, e.put(e.tokA, dir+"libfoo-1.0-r0.apk", foo), http.StatusOK, "")

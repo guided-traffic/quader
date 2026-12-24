@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -40,6 +41,26 @@ func mustPut(t *testing.T, h *formattest.Host, p string, body []byte, status int
 		}
 	}
 	return r
+}
+
+// TestR_ARCH_028_WhatAPackageSaysOfItselfIsStorable: the descriptive facts of a package lose what the database refuses where the package is
+// read, so the row, the properties and the page hold one text, and a relation that is no text refuses the package by its name, since a
+// changed one would name another package. Unit, packages of 600 bytes, microseconds.
+func TestR_ARCH_028_WhatAPackageSaysOfItselfIsStorable(t *testing.T) {
+	read := func(lines ...string) (*incoming, error) {
+		pkg := apktest.Build(apktest.Spec{Name: "libfoo", Version: "1.0-r0", Arch: "x86_64", Origin: "f\xe9", Info: lines})
+		return readPackage(bytes.NewReader(pkg), New().Descriptor().Limits)
+	}
+	in, err := read("maintainer = Ren\xe9 <r@example.com>", "commit = a\x00b", "depend = musl")
+	if err != nil || in.info.Maintainer != "Ren\uFFFD <r@example.com>" || in.info.Commit != "a\uFFFDb" || in.info.Origin != "f\uFFFD" {
+		t.Fatalf("%+v, %v", in, err)
+	}
+	for _, line := range []string{"depend = caf\xe9", "depend = musl>=1.\xe9", "provides = so:\xe9", "install_if = \xe9", "replaces = \xe9"} {
+		_, err := read(line)
+		if e, ok := errs.As(err); !ok || e.Code != errs.CodeAPKPackageInvalid || !strings.Contains(e.Detail, `\xe9`) {
+			t.Errorf("%q: %v", line, err)
+		}
+	}
 }
 
 // TestR_APK_013_AnUploadStoresThePackage holds the publish of R-APK-013 to its answer, its row and its properties, and a second upload of

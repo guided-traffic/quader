@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/ansible/docgen"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // The docs-blob document of a collection version (R-ANS-035): {"docs_blob": {"collection_readme", "documentation_files", "contents"}},
@@ -58,9 +59,9 @@ func contentType(t string) bool {
 	return false
 }
 
-// contentName reports whether s matches ^(?!.*__)[a-z_][0-9a-z_.]*$.
+// contentName reports whether s matches ^(?!.*__)[a-z_][0-9a-z_.]*$ in at most rows.MaxDocNameLength bytes.
 func contentName(s string) bool {
-	if s == "" || strings.Contains(s, "__") {
+	if s == "" || len(s) > rows.MaxDocNameLength || strings.Contains(s, "__") {
 		return false
 	}
 	for i := 0; i < len(s); i++ {
@@ -105,13 +106,14 @@ var docKeys = [...]string{
 // generator 0. The document is bounded by [MaxDocumentBytes] ([ErrDocsTooLarge]), its shape is checked before anything is built, and an item
 // without a content_name or a content_type, with a name or a type outside their grammar, or a document that is not the shape, is
 // [ErrDocsInvalid]. An item above 1 MiB of doc_strings is kept as a name and short description with no documentation, and the set is marked
-// truncated; the contents beyond 5,000 items are an error. The HTML members stay as received: they are sanitized on every serving.
+// truncated; the contents beyond 5,000 items are an error. The HTML members stay as received: they are sanitized on every serving. Only what
+// the database refuses is replaced, in the whole document and before anything of it is measured (Q-ANS-220).
 func ParseUpstreamDocs(doc []byte) (rows.DocSet, error) {
 	if len(doc) > MaxDocumentBytes {
 		return rows.DocSet{}, ErrDocsTooLarge
 	}
 	var b blobDoc
-	if err := json.Unmarshal(doc, &b); err != nil || b.DocsBlob == nil {
+	if err := json.Unmarshal(storedtext.JSON(doc), &b); err != nil || b.DocsBlob == nil {
 		return rows.DocSet{}, fmt.Errorf("%w: not a docs_blob object", ErrDocsInvalid)
 	}
 	set := rows.DocSet{Source: rows.DocSourceUpstream}
@@ -123,7 +125,7 @@ func ParseUpstreamDocs(doc []byte) (rows.DocSet, error) {
 	seen := map[string]bool{"README.md": set.Readme != nil}
 	for _, f := range b.DocsBlob.DocumentationFiles {
 		switch {
-		case f.Name == "" || strings.ContainsAny(f.Name, "/\\\x00") || len(f.Name) > 256 || seen[f.Name]:
+		case f.Name == "" || strings.ContainsAny(f.Name, "/\\") || len(f.Name) > rows.MaxDocNameLength || seen[f.Name]:
 			warnSet(&set, "", "docs_file_skipped", "a documentation file has no usable name")
 		case len(f.HTML) > maxFileBytes:
 			warnSet(&set, f.Name, "docs_file_too_large", "the file is larger than the bound of a file")

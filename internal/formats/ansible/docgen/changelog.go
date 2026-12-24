@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // The changelog of a collection version (R-ANS-053, Q-ANS-98). Its source is the first of: changelogs/changelog.yaml, the changelog of
@@ -175,7 +176,7 @@ func (c *ChangelogReader) one(p, kind, collection string) *rows.DocChangelog {
 		if kind == "rst" {
 			format = rows.DocFormatText
 		}
-		text, cut := cutLines(validPrefix(body), changelogBody)
+		text, cut := cutLines(storedtext.Clean(validPrefix(body)), changelogBody)
 		return &rows.DocChangelog{Source: p, Format: format, Body: text, Truncated: over || cut}
 	}
 	if over {
@@ -305,7 +306,7 @@ func renderChangelog(n *yamlNode, collection string, cfg changelogConfig) (md st
 	sort.SliceStable(order, func(a, b int) bool { return newer(versions[order[a]], versions[order[b]]) })
 	var b strings.Builder
 	for _, i := range order {
-		sec := release(versions[i], rels[i], collection, cfg)
+		sec := storedtext.Clean(release(versions[i], rels[i], collection, cfg)) // before it is measured: the column counts bytes
 		if b.Len()+len(sec) > changelogBody {
 			if b.Len() == 0 {
 				sec, _ = cutLines(sec, changelogBody)

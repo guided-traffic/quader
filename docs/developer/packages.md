@@ -203,7 +203,8 @@ the same way with `package_runtime_reads`. A writer `W` with the facts and the t
 
 **Text the database refuses** is cleaned by the writers, not by an extractor or a format: `attributes` and `properties` of
 [writer.go](../../internal/packages/writer.go), `clean` of `dependents` and of `runtimes`. A format that keeps such text in a column of its
-own cleans it in its store's `Put` ([architecture.md](../spec/architecture.md) Q-ARCH-1596).
+own cleans it in its store's `Put`, or where it reads the text when the column has a bound ([architecture.md](../spec/architecture.md)
+Q-ARCH-1596).
 
 **The marks** (Q-API-456 as revised, Q-API-490). The first statement chooses the page of at most 50 dependents by name and counts them,
 as before. The second reads, for those dependents alone, each distinct relation `(kind, via, range)` with the newest visible version that

@@ -26,6 +26,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // The bounds of the three documents the reader holds in memory (R-ANS-031). Everything else in the archive is streamed through a
@@ -482,7 +483,8 @@ func dependencies(raw json.RawMessage) (map[string]string, error) {
 	return out, nil
 }
 
-// reduceInfo keeps the members of collection_info, compacted, that a version document's metadata has, in the order of [InfoKeys].
+// reduceInfo keeps the members of collection_info, compacted, that a version document's metadata has, in the order of [InfoKeys], with what
+// the database refuses in a text replaced (Q-ANS-220).
 func reduceInfo(info map[string]json.RawMessage) json.RawMessage {
 	var b bytes.Buffer
 	b.WriteByte('{')
@@ -500,7 +502,7 @@ func reduceInfo(info map[string]json.RawMessage) json.RawMessage {
 		b.Write(raw)
 	}
 	b.WriteByte('}')
-	return json.RawMessage(b.Bytes())
+	return storedtext.JSON(b.Bytes())
 }
 
 // checkFiles holds FILES.json (R-ANS-010), read by exact names (Q-ARCH-1587), against the archive: every listed file is a member with the

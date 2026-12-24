@@ -64,6 +64,17 @@ func onlyRow(t *testing.T, tw *twin) rows.Package {
 	return rows.Package{}
 }
 
+// TestR_ARCH_028_TheSourcePackageOfAnRPMIsStorable: a SOURCERPM that is no UTF-8 is stored with U+FFFD in place of what the database
+// refuses. Unit, a package of a few hundred bytes, microseconds.
+func TestR_ARCH_028_TheSourcePackageOfAnRPMIsStorable(t *testing.T) {
+	h := newHost(t, 2)
+	body := rpmtest.Build(rpmtest.Spec{Name: "hello", Version: "1.0", Release: "1", Arch: "x86_64", SourceRPM: "h\xe9llo-1.0-1.src.rpm"})
+	mustServe(t, h, http.MethodPut, "el10/x86_64/hello-1.0-1.x86_64.rpm", body, http.StatusCreated, "")
+	if row := onlyRow(t, twinOf(h)); row.SourceRPM != "h\uFFFDllo-1.0-1.src.rpm" {
+		t.Errorf("the row's source package is %q", row.SourceRPM)
+	}
+}
+
 // TestR_RPM_009_AnUploadStoresThePackageWithItsRowAndFrames holds the publish of R-RPM-009 to its answer, its row with the three
 // frames, its properties and the root's change mark, and serves the file back with its media type. Milliseconds; packages of a few
 // hundred bytes.

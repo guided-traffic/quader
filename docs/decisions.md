@@ -17118,10 +17118,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-140 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+141 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 140 questions</summary>
+<summary>Q-ANS: 141 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17265,6 +17265,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-177](spec/formats/ansible.md#q-ans-177--a-large-metaruntimeyml-never-refuses-an-archive) | A large meta/runtime.yml never refuses an archive | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-ANS-178](spec/formats/ansible.md#q-ans-178--a-bound-an-upstreams-archive-crosses-is-named-as-quaders) | A bound an upstream's archive crosses is named as Quader's | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-ANS-179](spec/formats/ansible.md#q-ans-179--a-role-archive-may-start-with-the-global-header-of-git-archive) | A role archive may start with the global header of git archive | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-ANS-220](spec/formats/ansible.md#q-ans-220--what-the-database-refuses-in-ansible-text-is-replaced-before-the-text-is-measured) | What the database refuses in Ansible text is replaced before the text is measured | Decided by the development agent on 2026-12-24 | (a). | — |
 
 </details>
 
@@ -17557,10 +17558,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-73 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+74 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 73 questions</summary>
+<summary>Q-APK: 74 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17637,6 +17638,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-82](spec/formats/alpine.md#q-apk-82--what-an-index-decodes-to-has-a-budget-of-256-mib-and-an-identity-or-a-commit-at-most-64-bytes) | What an index decodes to has a budget of 256 MiB, and an identity or a commit at most 64 bytes | Decided by the development agent on 2026-12-23 | (a) What the decode builds is spent from a budget before it is built; lists grow with what was read, not with what was declared; the v2 text is read entry by entry | — |
 | [Q-APK-83](spec/formats/alpine.md#q-apk-83--what-an-index-decodes-to-stays-charged-while-its-entries-are-used) | What an index decodes to stays charged while its entries are used | Decided by the development agent on 2026-12-23 | (a) The budget's spending is charged as it is spent, and given back when the entries are no longer used | — |
 | [Q-APK-84](spec/formats/alpine.md#q-apk-84--an-index-whose-pkgname-spec-leaves-its-directory-is-refused) | An index whose `pkgname-spec` leaves its directory is refused | Decided by the development agent on 2026-12-24 | (a) The index is refused with `502 upstream_error` and the reason; the stored one stays served | — |
+| [Q-APK-120](spec/formats/alpine.md#q-apk-120--a-packages-descriptive-text-is-cleaned-where-the-package-is-read-a-relation-that-is-no-text-refuses-it) | A package's descriptive text is cleaned where the package is read, a relation that is no text refuses it | Decided by the development agent on 2026-12-24 | (a). | — |
 
 </details>
 

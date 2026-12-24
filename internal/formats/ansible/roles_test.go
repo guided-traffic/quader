@@ -88,6 +88,24 @@ func TestR_ANS_056_TheREADMEIsTheContentsHTML(t *testing.T) {
 	}
 }
 
+// TestR_ARCH_028_ARolesTextIsStorable: U+0000 of a role's description and of its README becomes U+FFFD, and the README is measured as it is
+// stored, since its column counts bytes. Unit, the bound of a README, microseconds.
+func TestR_ARCH_028_ARolesTextIsStorable(t *testing.T) {
+	got := parseRoleFacts([]byte(`{"results":[{"id":7,"username":"acme","name":"web","description":"a\u0000b"}]}`))
+	if len(got) != 1 || got[0].Description != "a\uFFFDb" {
+		t.Errorf("facts = %+v", got)
+	}
+	readme := func(size int) []byte {
+		return []byte(`{"readme":"README.md","readme_html":"\u0000` + strings.Repeat("x", size-len("\uFFFD")) + `"}`)
+	}
+	if c, err := parseRoleContent(readme(rows.MaxRoleReadmeBytes)); err != nil || len(c.HTML) != rows.MaxRoleReadmeBytes || !strings.HasPrefix(c.HTML, "\uFFFDx") {
+		t.Errorf("a README at the bound: %d bytes, %v", len(c.HTML), err)
+	}
+	if _, err := parseRoleContent(readme(rows.MaxRoleReadmeBytes + 1)); !hasCode(err, errs.CodeUpstreamItemTooLarge) {
+		t.Errorf("a README past the bound once it is cleaned: %v", err)
+	}
+}
+
 // TestR_ANS_056_ARoleSearchPassesTheClientsWordsInTheirBounds: the parameters ansible-galaxy sends pass, the others are dropped, and a
 // value outside its bound is 400.
 func TestR_ANS_056_ARoleSearchPassesTheClientsWordsInTheirBounds(t *testing.T) {

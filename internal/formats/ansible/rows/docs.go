@@ -54,8 +54,10 @@ const (
 
 // The bounds of the documentation of a version that the rows and the operations share (R-ANS-031, R-ANS-033, R-ANS-036).
 const (
-	MaxDocWarnings          = 100
-	MaxDocSearchText        = 4 << 10
+	MaxDocWarnings   = 100
+	MaxDocSearchText = 4 << 10
+	// MaxDocNameLength is the longest name of an entry or a file, in bytes (the CHECKs of migration ansible_doc_tables).
+	MaxDocNameLength        = 256
 	MaxDocFiles             = 64
 	MaxDocEntriesPerVersion = 5000
 	MaxDocEntryBytes        = 1 << 20
