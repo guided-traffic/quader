@@ -70,13 +70,21 @@ func checkReadsEveryLayerType(t *testing.T, analyse func(layout, sbom, scratch s
 	if err := analyse(layoutOf(t, m), sbom, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	doc, err := os.ReadFile(sbom) //nolint:gosec // the test's own directory
+	if packages, err := checkFile(t, sbom); err != nil || packages != 4 {
+		t.Fatalf("the analysis counts %d packages (%v), want the image's four", packages, err)
+	}
+}
+
+// checkFile is the worker's check of an analysis the analyser wrote.
+func checkFile(t *testing.T, sbom string) (packages int, err error) {
+	t.Helper()
+	f, err := os.Open(sbom) //nolint:gosec // the test's own directory
 	if err != nil {
 		t.Fatal(err)
 	}
-	if packages, err := CheckAnalysis(doc); err != nil || packages != 4 {
-		t.Fatalf("the analysis counts %d packages (%v), want the image's four", packages, err)
-	}
+	defer func() { _ = f.Close() }()
+	_, packages, err = checkAnalysis(f, answerBounds)
+	return packages, err
 }
 
 // checkRealDetection reads the report and the analysis the real analyser wrote and checks what both fixture databases make of the image.
@@ -99,11 +107,7 @@ func checkRealDetection(t *testing.T, tool, version, sbom, out string, parse fun
 	if strings.Join(ids, ",") != realAdvisories || det.OSFamily != "alpine" || det.OSName != "3.12.0" {
 		t.Fatalf("%s reported %v on %s %s, want %s on alpine 3.12.0", tool, ids, det.OSFamily, det.OSName, realAdvisories)
 	}
-	doc, err := os.ReadFile(sbom) //nolint:gosec // the test's own directory
-	if err != nil {
-		t.Fatal(err)
-	}
-	packages, err := CheckAnalysis(doc)
+	packages, err := checkFile(t, sbom)
 	if err != nil {
 		t.Fatalf("the analysis of %s fails the worker's check: %v", tool, err)
 	}

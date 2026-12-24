@@ -110,6 +110,12 @@ func TestR_VULN_041_EveryAnswerOfTheScannerMapsToItsCodeAttemptAndWait(t *testin
 			w.Header().Set(AnalyserVersionHeader, "0.77.0")
 			_, _ = w.Write([]byte("{}"))
 		}, CodeAnalyserFailed, true, false, 0},
+		{"an analysis whose answer does not say that it is gzip", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set(AnalyserHeader, ToolTrivy)
+			w.Header().Set(AnalyserVersionHeader, "0.77.0")
+			w.Header().Set(JavaArchivesHeader, "false")
+			_, _ = w.Write(gzipOf(t, []byte(`{"bomFormat":"CycloneDX","specVersion":"1.6"}`)))
+		}, CodeAnalyserFailed, true, false, 0},
 		{"an unknown code", problem(422, "rm -rf", true), CodeAnalyserFailed, true, false, 0},
 		{"an analysis of another tool than the installation's (R-VULN-057)", func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set(AnalyserHeader, ToolGrype)
@@ -133,7 +139,7 @@ func TestR_VULN_041_EveryAnswerOfTheScannerMapsToItsCodeAttemptAndWait(t *testin
 		s := newScannerStub(t)
 		s.answer = analysis
 		a, err := s.client(t).Analyse(t.Context(), testCall())
-		if err != nil || a.AnalyserVersion != "0.77.0" || !a.JavaArchives || !bytes.Contains(a.Document, []byte("CycloneDX")) {
+		if err != nil || a.AnalyserVersion != "0.77.0" || !a.JavaArchives || !bytes.Contains(gunzip(t, a.Gzip), []byte("CycloneDX")) {
 			t.Fatalf("%+v %v", a, err)
 		}
 	})

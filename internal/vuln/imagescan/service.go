@@ -4,7 +4,7 @@
 //
 //	analysis   the layers of a manifest are read by the analyser and reduced to the list of what the image contains. It needs no database,
 //	           runs at most once per manifest digest, in the role scanner (internal/vuln/scanner), which pulls the image through the scan
-//	           listener of packages with a scan token; the worker calls it ([Client.Analyse]), checks its answer ([CheckAnalysis]) and
+//	           listener of packages with a scan token; the worker calls it ([Client.Analyse]), checks its answer ([keepAnalysis]) and
 //	           keeps it as answered in vuln_image_sbom.
 //	detection  the stored list is sent to the scanner ([Client.Detect]), which compares it with the copy of the vulnerability database its
 //	           pod holds, again whenever the database changes. It reads no layer; the worker reads the report in Go under limits.
@@ -15,8 +15,6 @@
 package imagescan
 
 import (
-	"bytes"
-	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -511,8 +509,8 @@ func (s *Service) scoped(ctx context.Context, ref ImageRef) (bool, error) {
 	return ok, err
 }
 
-// analyse calls the scanner for one manifest, checks its answer and keeps it as answered (R-VULN-043): one analysis per digest, which a
-// new one replaces. The call is logged with the repository, the image, the digest, the code and the scan ID, never the token (R-VULN-041).
+// analyse calls the scanner for one manifest and keeps its checked answer as answered (R-VULN-043): one analysis per digest, which a new
+// one replaces. The call is logged with the repository, the image, the digest, the code and the scan ID, never the token (R-VULN-041).
 func (s *Service) analyse(ctx context.Context, ref ImageRef, repo qname.Repo) (store.StoredAnalysis, error) {
 	digest := ref.DigestString()
 	// A fill stores a manifest before its blobs: while they are on their way the analysis waits for them, without a call and without an
@@ -538,26 +536,11 @@ func (s *Service) analyse(ctx context.Context, ref ImageRef, repo qname.Repo) (s
 		}
 		return store.StoredAnalysis{}, err
 	}
-	packages, err := CheckAnalysis(a.Document)
-	if err != nil {
-		s.log.WarnContext(ctx, "the scanner's analysis of an image was refused", "call", call, "error", err)
-		return store.StoredAnalysis{}, err
-	}
-	gz, err := gzipBytes(a.Document)
-	if err != nil {
-		return store.StoredAnalysis{}, err
-	}
-	if int64(len(gz)) > MaxStoredAnalysisBytes {
-		return store.StoredAnalysis{}, &ScanError{
-			Code: CodeReportTooLarge, Terminal: true,
-			Detail: fmt.Sprintf("the analysis is %d bytes compressed, more than the %d a stored analysis may hold", len(gz), MaxStoredAnalysisBytes),
-		}
-	}
-	stored := store.StoredAnalysis{SBOM: gz, Analyser: a.AnalyserVersion, Packages: packages, JavaArchives: a.JavaArchives}
+	stored := store.StoredAnalysis{SBOM: a.Gzip, Analyser: a.AnalyserVersion, Packages: a.Packages, JavaArchives: a.JavaArchives}
 	if err := s.o.Images.PutSBOM(ctx, ref.Digest, stored); err != nil {
 		return store.StoredAnalysis{}, err
 	}
-	s.log.DebugContext(ctx, "the scanner analysed an image", "call", call, "analyser", a.AnalyserVersion, "bytes", len(a.Document), "packages", packages)
+	s.log.DebugContext(ctx, "the scanner analysed an image", "call", call, "analyser", a.AnalyserVersion, "bytes", a.DecodedBytes, "gzip_bytes", len(a.Gzip), "packages", a.Packages)
 	return stored, nil
 }
 
@@ -642,18 +625,6 @@ func microsOf(t time.Time) int64 {
 		return 0
 	}
 	return t.UnixMicro()
-}
-
-func gzipBytes(b []byte) ([]byte, error) {
-	var buf bytes.Buffer
-	zw := gzip.NewWriter(&buf)
-	if _, err := zw.Write(b); err != nil {
-		return nil, err
-	}
-	if err := zw.Close(); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
 }
 
 // Rescan is the image half of vuln-rescan (R-VULN-011): with the scanning off the repository's findings resolve, and otherwise every manifest

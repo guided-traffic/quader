@@ -4,16 +4,19 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"math/rand/v2"
 	"net/http"
 	"os"
 	"strings"
 	"sync"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
@@ -30,11 +33,15 @@ const (
 
 func gzipOf(t *testing.T, b []byte) []byte {
 	t.Helper()
-	gz, err := gzipBytes(b)
-	if err != nil {
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	if _, err := zw.Write(b); err != nil {
 		t.Fatal(err)
 	}
-	return gz
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
 }
 
 func gunzip(t *testing.T, gz []byte) []byte {
@@ -58,9 +65,9 @@ func TestR_VULN_043_TheAnalysisIsCheckedUnderLimitsAndItsPackagesCounted(t *test
 	 "metadata":{"component":{"type":"container","name":"app","components":[{"type":"library","name":"not a package of the image's list"}]}},
 	 "components":[{"type":"operating-system","name":"alpine"},{"type":"library","name":"xz","components":[{"type":"application","name":"nested"}]},
 	  {"type":"library","name":"zlib"}],"dependencies":[{"ref":"a"}]}`
-	n, err := CheckAnalysis([]byte(doc))
-	if err != nil || n != 3 {
-		t.Fatalf("%d packages, %v", n, err)
+	size, n, err := checkAnalysis(strings.NewReader(doc), answerBounds)
+	if err != nil || n != 3 || size != int64(len(doc)) {
+		t.Fatalf("%d packages in %d bytes, %v", n, size, err)
 	}
 	deep := strings.Repeat(`{"components":[`, 17) + strings.Repeat(`]}`, 17)
 	for name, bad := range map[string]string{
@@ -72,20 +79,106 @@ func TestR_VULN_043_TheAnalysisIsCheckedUnderLimitsAndItsPackagesCounted(t *test
 		"data after the document":     `{"bomFormat":"CycloneDX","specVersion":"1.6"} {}`,
 		"a truncated document":        `{"bomFormat":"CycloneDX","specVersion":"1.6","components":[{"type":"library"`,
 	} {
-		_, err := CheckAnalysis([]byte(bad))
+		_, _, err := checkAnalysis(strings.NewReader(bad), answerBounds)
 		var se *ScanError
 		if !errors.As(err, &se) || se.Code != CodeAnalyserFailed {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if _, err := checkAnalysis([]byte(`{"bomFormat":"CycloneDX","specVersion":"1.6"}`), 16); !isCode(err, CodeReportTooLarge) {
-		t.Errorf("above the bound: %v", err)
+	small := `{"bomFormat":"CycloneDX","specVersion":"1.6"}`
+	bounds := analysisBounds{decoded: int64(len(small)), token: maxBOMToken}
+	if _, _, err := checkAnalysis(strings.NewReader(small), bounds); err != nil {
+		t.Errorf("at the bound of its size: %v", err)
+	}
+	if _, _, err := checkAnalysis(strings.NewReader(small+" "), bounds); !isCode(err, CodeReportTooLarge) {
+		t.Errorf("above the bound of its size: %v", err)
 	}
 	for v, ok := range map[string]bool{"0.77.0": true, "0.77.0+dev_1~rc-2": true, strings.Repeat("1", 32): true, "": false, strings.Repeat("1", 33): false, "0.77 0": false, "<b>": false} {
 		if ValidAnalyserVersion(v) != ok {
 			t.Errorf("analyser version %q: %v", v, !ok)
 		}
 	}
+}
+
+// analysisWith is a document of the analysis with x as the value of one more member.
+func analysisWith(x string) string {
+	return `{"bomFormat":"CycloneDX","specVersion":"1.6","components":[{"type":"library","name":"xz"}],"x":` + x + `}`
+}
+
+// R-VULN-043, Q-VULN-403, Q-VULN-404: the worker checks an answer while it arrives and holds its gzip alone. The gzip is kept byte for
+// byte; one above its bound is final and read no further; the document's size, each token of it and the names on the path to a value are
+// bounded; the body is one whole gzip member. The bounds are lowered to kilobytes.
+func TestR_VULN_043_AnAnswerIsCheckedWhileItArrivesAndItsGzipIsKeptByteForByte(t *testing.T) {
+	const token = 1 << 10
+	bounds := analysisBounds{stored: 64 << 10, decoded: 256 << 10, token: token}
+	noise := make([]byte, 90<<10) // hexadecimal digits of it compress to about 100 KiB, in names of 512
+	_, _ = rand.NewChaCha8([32]byte{1}).Read(noise)
+	names := func(n int) string {
+		var b strings.Builder
+		for i := range n {
+			b.WriteString(`{"name":"` + hex.EncodeToString(noise[i*256:(i+1)*256]) + `"},`)
+		}
+		return `[` + b.String() + `null]`
+	}
+	good := gzipOf(t, []byte(analysisWith(names(200))))
+	plain := gzipOf(t, []byte(analysisWith(`1`)))
+
+	t.Run("the gzip is kept as answered", func(t *testing.T) {
+		if len(good) <= int(minPiece) {
+			t.Fatalf("a gzip of %d bytes fills no second piece", len(good))
+		}
+		a, err := keepAnalysis(iotest.HalfReader(bytes.NewReader(good)), bounds)
+		if err != nil || !bytes.Equal(a.Gzip, good) || a.Packages != 1 || a.DecodedBytes != int64(len(gunzip(t, good))) {
+			t.Fatalf("%d of %d bytes kept, %d packages, %d bytes decoded, %v", len(a.Gzip), len(good), a.Packages, a.DecodedBytes, err)
+		}
+	})
+	t.Run("a gzip above its bound is final and read no further", func(t *testing.T) {
+		body := &byteCounter{r: bytes.NewReader(gzipOf(t, []byte(analysisWith(names(360)))))}
+		_, err := keepAnalysis(body, bounds)
+		var se *ScanError
+		if !errors.As(err, &se) || se.Code != CodeReportTooLarge || !se.Terminal || body.n != bounds.stored+1 {
+			t.Fatalf("%v after %d bytes, want report_too_large, terminal, after %d", err, body.n, bounds.stored+1)
+		}
+	})
+
+	str := func(n int) string { return `"` + strings.Repeat("a", n) + `"` }
+	path := func(n int) string { // four nested names of n bytes
+		return strings.Repeat(`{`+str(n)+`:`, 4) + `1` + strings.Repeat(`}`, 4)
+	}
+	for _, tc := range []struct {
+		name string
+		body []byte
+		code string // empty: accepted
+	}{
+		{"a document above its bound", gzipOf(t, []byte(analysisWith(`[`+strings.Repeat(`0,`, 128<<10)+`0]`))), CodeReportTooLarge},
+		{"a string at the bound", gzipOf(t, []byte(analysisWith(str(token-2)))), ""},
+		{"a string above the bound", gzipOf(t, []byte(analysisWith(str(token-1)))), CodeAnalyserFailed},
+		{"a string of escaped quotes above the bound", gzipOf(t, []byte(analysisWith(`"`+strings.Repeat(`\",`, token/3)+`"`))), CodeAnalyserFailed},
+		{"a number above the bound", gzipOf(t, []byte(analysisWith(strings.Repeat("1", token+1)))), CodeAnalyserFailed},
+		{"white space above the bound", gzipOf(t, []byte(analysisWith(strings.Repeat(" ", token)+"1"))), CodeAnalyserFailed},
+		{"many strings below the bound", gzipOf(t, []byte(analysisWith(`[`+strings.Repeat(str(token/2)+`,`, 20)+`1]`))), ""},
+		{"names on one path below the bound together", gzipOf(t, []byte(analysisWith(path(token/5)))), ""},
+		{"names on one path above the bound together", gzipOf(t, []byte(analysisWith(path(token/3)))), CodeAnalyserFailed},
+		{"a second gzip member, though it is empty", append(bytes.Clone(plain), gzipOf(t, nil)...), CodeAnalyserFailed},
+		{"a byte after the gzip", append(bytes.Clone(plain), 0), CodeAnalyserFailed},
+		{"a gzip that ends early", plain[:len(plain)-4], CodeAnalyserFailed},
+		{"no gzip", []byte(analysisWith(`1`)), CodeAnalyserFailed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := keepAnalysis(bytes.NewReader(tc.body), bounds)
+			var se *ScanError
+			if tc.code == "" && err != nil || tc.code != "" && (!errors.As(err, &se) || se.Code != tc.code || se.Terminal) {
+				t.Fatalf("%v, want %q", err, tc.code)
+			}
+		})
+	}
+	t.Run("a connection that breaks after the document is no answer", func(t *testing.T) {
+		// The document is whole and only the end of the gzip is missing.
+		body := io.MultiReader(bytes.NewReader(plain[:len(plain)-8]), iotest.ErrReader(io.ErrUnexpectedEOF))
+		if _, err := keepAnalysis(body, bounds); !errors.Is(err, io.ErrUnexpectedEOF) || isCode(err, CodeAnalyserFailed) {
+			t.Fatalf("%v, want the connection's error", err)
+		}
+	})
 }
 
 func isCode(err error, code string) bool {
@@ -428,8 +521,17 @@ func newJobRig(t *testing.T, stored string) *rig {
 	return r
 }
 
+// analysisOf answers a document as the client does: read and checked.
 func analysisOf(version, doc string) func() (Analysis, error) {
-	return func() (Analysis, error) { return Analysis{Document: []byte(doc), AnalyserVersion: version}, nil }
+	return func() (Analysis, error) {
+		var gz bytes.Buffer
+		zw := gzip.NewWriter(&gz)
+		_, _ = zw.Write([]byte(doc))
+		_ = zw.Close()
+		a, err := keepAnalysis(&gz, answerBounds)
+		a.AnalyserVersion = version
+		return a, err
+	}
 }
 
 // R-VULN-048, Q-VULN-201: a detection the scanners answer database_loading ends the run, which runs again after 30 s; no row changes.

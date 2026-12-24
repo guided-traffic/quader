@@ -2,7 +2,6 @@ package imagescan
 
 import (
 	"bytes"
-	"compress/gzip"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -71,7 +70,7 @@ const (
 	busyWindow = 3 * time.Second
 )
 
-// MaxAnalysisBytes bounds the answer of a call after decoding (R-VULN-043): 256 MiB.
+// MaxAnalysisBytes bounds the answer of a call after decoding (R-VULN-043): 256 MiB, which the worker counts and never holds.
 const MaxAnalysisBytes = int64(256) << 20
 
 // MaxCallBytes bounds the body of a call (R-VULN-041): 16 KiB.
@@ -94,11 +93,13 @@ func (c Call) LogValue() slog.Value {
 		slog.String("digest", c.Digest), slog.String("scan_id", c.ScanID))
 }
 
-// Analysis is the answer of a call: the analyser's document as the scanner answered it, decoded and bounded, the analyser version it
-// ran with, and whether the layers hold Java archives the analysis skipped (Q-VULN-303). The worker checks it ([CheckAnalysis]) and keeps
-// it as answered (R-VULN-043).
+// Analysis is the answer of a call, checked while it arrived (R-VULN-043): the gzip of the analyser's document byte for byte as the scanner
+// answered it, which is what the worker stores, the size of the document and its count of packages, the analyser version it ran with, and
+// whether the layers hold Java archives the analysis skipped (Q-VULN-303).
 type Analysis struct {
-	Document        []byte
+	Gzip            []byte
+	DecodedBytes    int64
+	Packages        int
 	AnalyserVersion string
 	JavaArchives    bool
 }
@@ -255,7 +256,8 @@ func (c *Client) broken(ctx, cctx context.Context, wrote bool, err error) error 
 	return &ScanError{Code: CodeScannerUnavailable, Defer: scannerRetryAfter, Detail: "no scanner answered: " + err.Error()}
 }
 
-// readAnalysis reads the answer of an analysis within MaxAnalysisBytes after decoding (R-VULN-043). The answer must name the tool.
+// readAnalysis reads the answer of an analysis and checks it while it arrives (R-VULN-043, [keepAnalysis]). The answer must name the tool
+// and be gzip.
 func readAnalysis(res *http.Response, tool string) (Analysis, error) {
 	if got := res.Header.Get(AnalyserHeader); got != tool {
 		return Analysis{}, &ScanError{Code: CodeAnalyserFailed, Detail: fmt.Sprintf("the scanner's answer names the tool %q, the installation %s", cut(got, 16), tool)}
@@ -268,23 +270,15 @@ func readAnalysis(res *http.Response, tool string) (Analysis, error) {
 	if java != "true" && java != "false" {
 		return Analysis{}, &ScanError{Code: CodeAnalyserFailed, Detail: "the scanner's answer does not say whether the image holds Java archives (" + JavaArchivesHeader + ": true or false)"}
 	}
-	var r io.Reader = res.Body
-	if strings.EqualFold(res.Header.Get("Content-Encoding"), "gzip") {
-		zr, err := gzip.NewReader(res.Body)
-		if err != nil {
-			return Analysis{}, &ScanError{Code: CodeAnalyserFailed, Detail: "the scanner's answer is not gzip"}
-		}
-		defer func() { _ = zr.Close() }()
-		r = zr
+	if !strings.EqualFold(res.Header.Get("Content-Encoding"), "gzip") {
+		return Analysis{}, &ScanError{Code: CodeAnalyserFailed, Detail: "the scanner's answer is not gzip (Content-Encoding)"}
 	}
-	doc, err := io.ReadAll(io.LimitReader(r, MaxAnalysisBytes+1))
+	a, err := keepAnalysis(res.Body, answerBounds)
 	if err != nil {
 		return Analysis{}, err
 	}
-	if int64(len(doc)) > MaxAnalysisBytes {
-		return Analysis{}, &ScanError{Code: CodeReportTooLarge, Detail: fmt.Sprintf("the scanner's answer exceeds %d bytes", MaxAnalysisBytes)}
-	}
-	return Analysis{Document: doc, AnalyserVersion: version, JavaArchives: java == "true"}, nil
+	a.AnalyserVersion, a.JavaArchives = version, java == "true"
+	return a, nil
 }
 
 // problemOf maps an answer that is no analysis to the code, the attempt and the wait of R-VULN-041.

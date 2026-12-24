@@ -148,7 +148,7 @@ The package protocols and the raw file transfer, tokens only; no login secret mo
 | `worker.resources.requests.cpu` | `500m` |
 | `worker.resources.requests.memory` | `512Mi` |
 | `worker.resources.requests.ephemeral-storage` | `1Gi` |
-| `worker.resources.limits.memory` | `1Gi`; includes the remote engine a worker builds for mirror passes (16 MiB of metadata bytes, 10,000 negative entries and no query cache) and one analyser of the image scanning's detection at a time (config.vulnerabilities.images.memory\_limit, 512MiB); the analysis of the images runs in the scanner pods |
+| `worker.resources.limits.memory` | `1Gi`; includes the remote engine a worker builds for mirror passes (16 MiB of metadata bytes, 10,000 negative entries and no query cache) and the image scanning's analyses on their way into the database: a call holds the gzip of its analysis, at most 64 MiB and up to three times that for the moment it is stored, times the calls in flight (config.vulnerabilities.images.concurrency, 2); the analysers run in the scanner pods |
 | `worker.autoscaling.enabled` | `false` |
 | `worker.autoscaling.minReplicas` | `2` |
 | `worker.autoscaling.maxReplicas` | `4` |

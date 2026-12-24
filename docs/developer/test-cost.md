@@ -5238,3 +5238,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 Measurements, run once and not kept: 90 seconds of the fuzz target (5.9 million inputs, no failure), the facts of the 4,139 recipes of
 conan-center-index, 217,793 random sets against Python's `fnmatch`. With 25 formats nothing grows.
+
+## 203. What the check of an analysis while it arrives adds (SRL-ANALYSIS-1, 2026-12-24)
+
+The worker's bounds on a scanner's answer (vulnerability-scanning.md R-VULN-043, Q-VULN-403, Q-VULN-404). Measured on the development
+machine (`darwin/arm64`, beside other sessions' runs) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/imagescan` | `TestR_VULN_043_AnAnswerIsCheckedWhileItArrivesAndItsGzipIsKeptByteForByte` (16 answers under lowered bounds) | 0.02 s | documents below 200 KiB, made in the test | none measurable |
+| Unit, `internal/vuln/imagescan` | one row in `TestR_VULN_041_EveryAnswerOfTheScannerMapsToItsCodeAttemptAndWait`, two checks in `TestR_VULN_043_TheAnalysisIsCheckedUnderLimitsAndItsPackagesCounted` | 0.01 s | bytes | none measurable |
+
+The heap of an oversized answer and the sizes of two real images' analyses were measured once and stand in the two decisions. With 25
+formats nothing grows: the image scanning has one worker's check.

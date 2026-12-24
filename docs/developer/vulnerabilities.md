@@ -907,8 +907,8 @@ below; ADR-212, ADR-229, R-VULN-057): the analysis of the layers once per digest
 that made it, Q-VULN-199, Q-VULN-396, and whether the layers hold Java archives the analysis skipped, which `checkLayer` notes on its walk, Q-VULN-303),
 and a detection per database of that stored analysis, against the copy of the database the scanner's pod holds
 read-only ([the detection in the scanner](#the-detection-in-the-scanner-and-the-loader-r-vuln-048-r-vuln-049) below). The worker runs no
-tool: [internal/vuln/imagescan](../../internal/vuln/imagescan) calls the scanner for both steps, checks the analysis in Go and keeps it as
-answered (`CheckAnalysis`, Q-VULN-198), and reads the report in Go under limits (`ParseReport`). The seam `imagescan.Database` names the
+tool: [internal/vuln/imagescan](../../internal/vuln/imagescan) calls the scanner for both steps, checks the analysis in Go while it arrives and
+keeps its gzip as answered (`keepAnalysis`, Q-VULN-198, Q-VULN-403), and reads the report in Go under limits (`ParseReport`). The seam `imagescan.Database` names the
 database in use for a run and checks that its repository holds the layer (`databaseInUse` in
 [wire_vuln_database.go](../../internal/app/wire_vuln_database.go)); the worker reads no byte of it. The job `vuln-image-scan` (queue `vuln`,
 `coalesce`) reads its work from `vuln_image_scan`; a push only wakes it (`imagescan.Hooks`), and `vuln-sync-grype-db` or `vuln-sync-trivy-db` (the tool's; the other one skips) makes the
@@ -965,7 +965,7 @@ with Grype, the chart's default, against Grype's fixture database. The integrati
 | File | Responsibility |
 |---|---|
 | [analyser.go](../../internal/vuln/imagescan/analyser.go), [fsize_linux.go](../../internal/vuln/imagescan/fsize_linux.go) | The two steps, `Trivy` (client mode): a process per step with an empty environment, `HOME` and `TMPDIR` in its working directory, a process group of its own; `Limits.WriteBytes` (the spool margin, measured every second, the group killed past it) and `Limits.FileBytes` (`RLIMIT_FSIZE` on Linux) |
-| [analysis.go](../../internal/vuln/imagescan/analysis.go) | `CheckAnalysis`: the scanner's analysis checked under the bounds of R-VULN-043 (size, one document, depth 32, `bomFormat`, `specVersion`, 1,000,000 components walked token by token) and its packages counted; `ValidAnalyserVersion` |
+| [analysis.go](../../internal/vuln/imagescan/analysis.go) | `keepAnalysis`: the scanner's gzip kept as it arrives (`keptBody`) and unpacked as a stream into `checkAnalysis`, which holds the document to the bounds of R-VULN-043 (`documentReader`: the size, one token; `bomWalker`: one document, depth 32, `bomFormat`, `specVersion`, 1,000,000 components, the names on a path) and counts its packages; `ValidAnalyserVersion` |
 | [client.go](../../internal/vuln/imagescan/client.go) | The worker's call of an analysis (R-VULN-041): one connection per call, the busy retries, the table of answers to codes, attempts and waits |
 | [detect.go](../../internal/vuln/imagescan/detect.go) | The worker's call of a detection (R-VULN-048): the stored gzip as the body, the three values of the query, the headers checked before the body, the report read by `ParseReport` within 256 MiB, the table of answers (`analysis_outdated`, `database_loading`, a refused analysis) |
 | [database.go](../../internal/vuln/imagescan/database.go) | The seam `Database`; the archive checks, `ReadDBMetadata` (the task's), `UnpackDatabase` (the loader's: hashed while it is unpacked, the room held from the headers), `DatabaseIn`, `DatabaseListing`; `DatabaseTag`, `LayerMediaType`, `ErrLayerMissing` |
@@ -1044,7 +1044,7 @@ scanner: scanner.Service.Handler ── a slot, the room (image + 64 MiB), the p
    ▼  vulnerabilities.images.registry.url, :8082                       the scanner's pair as client certificate
 packages: the scan listener (endpoint scan) ── auth.byScanToken ── registry enforcement point, digest pin ── authz decideSystem
    ── formathost: no block gate, no download count, no probe; usage under the subject system (credential vuln-scanner-trivy)
-worker: CheckAnalysis ── store.Images.PutSBOM (gzip as answered, the version, the packages)
+worker: keepAnalysis ── store.Images.PutSBOM (gzip as answered, the version, the packages)
 ```
 
 | Part | File | What it does |

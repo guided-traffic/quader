@@ -189,9 +189,11 @@ from its own image into a volume the scanner mounts read-only (2026-11-21); the 
   and `TMPDIR`. A taken-over analyser can therefore falsify the answer of its own call, and nothing after it; with
   `slots` above 1 the calls of the same moment as well ([H-1037](#h-1037--analyses-that-share-a-scanner-share-its-user)). A taken-over
   scanner process is [H-1181](#h-1181--a-scanner-pod-whose-own-process-is-taken-over-answers-every-detection-it-serves).
-- **The kept analysis is the analyser's own.** The worker checks its size, shape and depth and keeps it as answered; it no longer writes it
-  anew, because no process of the worker parses it beyond Go's decoder
+- **The kept analysis is the analyser's own.** The worker checks its size, shape and depth and keeps it as answered, because no process of
+  the worker parses it beyond Go's decoder
   ([Q-VULN-198](../spec/vulnerability-scanning.md#q-vuln-198--the-worker-keeps-the-analysis-as-the-scanner-answered-it-after-a-bounded-check-and-the-rewrite-goes)).
+  It checks while the answer arrives and holds its gzip alone, at most 64 MiB, so an image with an enormous package list does not end the
+  worker ([Q-VULN-403](../spec/vulnerability-scanning.md#q-vuln-403--the-worker-keeps-the-scanners-gzip-and-checks-the-document-while-it-arrives)).
   A hostile analysis is sent back to a scanner at each detection; a detection the analyser refuses deletes it, so the next attempt analyses
   the image again.
 - **The database's way into the pod.** The loader reads the layer of the database in use from the scan listener with the pod's
