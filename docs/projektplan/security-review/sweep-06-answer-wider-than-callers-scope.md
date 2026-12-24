@@ -62,10 +62,10 @@ bodies) stand under "Not covered" in the result file.
   settings, unless it fetches from a well-known public registry" (package SRL-UPSTREAMADDR-1; R-STOR-016, R-SIG-010, R-SIG-035,
   R-SIG-051, R-BAS-106, Q-CUR-344). A file's description and the origin of its signatures name the address only to who manages
   the file's repository or reads its configuration, and to everybody where the upstream is a preset; the signed receipt names it
-  only for a preset. A unit table over six callers and four repositories holds it. What stays is H-5042, in three cases: a
-  copied file shows the address to the managers and configuration readers of the repository it lies in now, a remote changed
-  from an internal upstream to a preset shows the old addresses, and a receipt issued before keeps what it says
-  (SRF-ADDRSTORED-1).
+  only for a preset. A unit table over six callers and four repositories holds it. Since SRF-ADDRAUDIT-1, landed the same day,
+  the question whether to show it records no refusal in the audit log. What stays is H-5042, in three cases: a copied file shows
+  the address to the managers and configuration readers of the repository it lies in now, a remote changed from an internal
+  upstream to a preset shows the old addresses, and a receipt issued before keeps what it says (SRF-ADDRSTORED-1).
 - **Module:** Sweep: An answer, error or cursor carries fields that reach beyond what the operation's permission covers
 - **Location:** `internal/api/edge/links.go:135-141` (`DescribeItem`, `UpstreamURL`),
   `internal/api/v1/items_api.go:86-100` (`GetItem`), `internal/api/v1/signatures_views.go:279-280`
@@ -102,6 +102,10 @@ bodies) stand under "Not covered" in the result file.
 - **Severity / CWE:** Low / CWE-359
 - **Status:** Confirmed (declaration, `ListSigningKeys`, `signingKeyRep`, `RepoKeysOf` read: no narrowing by the
   caller). Not verified: the anonymous stage on a public repository (as above).
+- **Fixed:** 2026-12-24, by the change "who rotated a signing key, who released a blocked file and why are shown only to people
+  of the company" (package SRL-ACTORNAMES-1; R-API-089, Q-API-652). Who created, promoted and retired a key is `null` unless the
+  caller is internal and at the main installation's own door; the states and times stay for every reader. A unit test holds it
+  for an internal and an outside caller.
 - **Module:** Sweep: An answer, error or cursor carries fields that reach beyond what the operation's permission covers
 - **Location:** `internal/api/v1/signing_keys.go:46-56` (`signingKeyRep`: `CreatedBy`, `PromotedBy`, `RetiredBy`),
   `:87` (`ListSigningKeys`); `internal/meta/postgres/queries/repo_keys.sql:27-40` (`RepoKeysOf`, the names as
@@ -131,6 +135,11 @@ bodies) stand under "Not covered" in the result file.
 - **Severity / CWE:** Low / CWE-359
 - **Status:** Confirmed (`DescribeMalware`, `malwareContexts`, the callers and `GetMalwareBlob` read; the same
   function withholds the replica from a caller who is not internal). Not verified: what the UI shows of it.
+- **Fixed:** 2026-12-24, by the same change as SR-224 (package SRL-ACTORNAMES-1; R-MAL-021, R-MAL-022, R-MAL-039, R-SIG-070,
+  R-SIG-073, R-SIG-074, Q-MAL-179). Who released a file or an artifact, and the written reason, follow the same rule, for the
+  malware scan and for a signature gate alike; that a file is released, and when, stays for every reader. Unit tests hold it for
+  the member and for each kind of release. An external auditor reads `null` for its own release too, and the audit log keeps the
+  name and the reason.
 - **Module:** Sweep: An answer, error or cursor carries fields that reach beyond what the operation's permission covers
 - **Location:** `internal/api/edge/malware.go:91-102` (`DescribeMalware`: `ReleasedBy` for every caller, beside
   `mc.Replica` at `:113`), `internal/api/v1/malware_member.go:109` (the replica rule), `:161-200`

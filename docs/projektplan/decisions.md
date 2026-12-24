@@ -5,6 +5,16 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-24 · The screens of the security fixes land without his look
+
+Three packages of the security fixes waited for his look at their screens. The owner: "Alles freigegeben, jetzt und in Zukunft
+für das Security Audit. Bitte alle was du unterwegs findest bearbeiten aber auch präsentieren. Wenn ich Frage was seit dem
+letzten Mal passiert ist, erklären was aus der Liste und was an Findings "unterwegs" bearbeitet wurde." So a UI change of a
+package of [the plan](plans/security-fixes-plan.md) lands without waiting for him; it is still rendered and looked at by the
+development agent (hard rule 11). What a builder or a landing finds on the way is worked on without asking and shown to him, and
+an answer on the state says what of the report's list was fixed and what beside it. It covers the security fixes, not other UI
+work.
+
 ## 2026-12-24 · Microsoft updates (W-42): the result recorded, the build after the security fixes
 
 Given the result of the proof P0 with three options, the owner: "Ergebnis in den Plan, W-42 bleibt geparkt, danach setzen wir es

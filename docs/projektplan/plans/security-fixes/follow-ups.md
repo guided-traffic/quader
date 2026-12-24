@@ -763,9 +763,8 @@ pre-assessment" the one that read first.
   wrappers pass on whatever their reader met. Turned around, a missing mark costs a vague sentence and the technical details,
   never a wrong instruction. Marking the artifact limit for that is small and gives its sentence the number it lacked. What
   helps where nothing can be set is to say so: the reader stops searching, and the row already says that it is not retried. A
-  pointer to the project is a support decision the owner has not taken, and the preview shows him the sentence. All of it is
-  the development agent's: it follows R-CUR-034 and R-UI-299, changes no code a client reads and refuses no package more or
-  less.
+  pointer to the project is a support decision the owner has not taken. All of it is the development agent's: it follows
+  R-CUR-034 and R-UI-299, changes no code a client reads and refuses no package more or less.
 
   **Checked in the code by the decider** (a scratch copy of `a27d7b8004`, which is the landing branch `fc16546f1d` with
   SRF-PUBWALK-1):
@@ -886,6 +885,6 @@ pre-assessment" the one that read first.
   upstream sent another package or broke the protocol. The step reads "Reading what the upstream sent", and the technical
   details name the file in the archive. The API's `bound` has `raisedBy` and `setting`. What is refused, and every code a
   client reads, stays as it is.
-- **For the owner:** nothing to decide before the build. It is a UI change: the preview with the renders of the sentences in
-  both languages goes to him before it lands, and it lands on his "freigeben". Left out on purpose, and his to add at the
-  preview if he wants it: a sentence that tells an administrator whom to report such a package to.
+- **For the owner:** nothing to decide before the build. It is a UI change: the sentences are rendered in both languages and
+  looked at before it lands, and it does not wait for him (his word of 2026-12-24, in the plan). Left out on purpose, and his to
+  add if he wants it: a sentence that tells an administrator whom to report such a package to.

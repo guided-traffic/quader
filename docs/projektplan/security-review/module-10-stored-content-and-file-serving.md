@@ -99,6 +99,13 @@ hashes trusted for integrity. Every MD5, SHA-1 and asymmetric use with file and 
 - **Severity / CWE:** Low / CWE-1007
 - **Status:** Suspicion (verified: `CheckKey` and `Reserved.Owner` accept such keys on every input path;
   not verified: how the UI and the API consumers render them, and whether any reader folds case)
+- **Fixed:** 2026-12-24, by the change "a plain reader of a file no longer sees who downloaded it last or which other
+  repositories share its property sets, and a property key can no longer imitate one that Quader sets" (package
+  SRL-FILEDETAIL-1; R-STOR-020, Q-STOR-872). A key holds no character that is not displayed (the Unicode categories Cf, Zl and
+  Zp), and a reserved namespace is reserved in every letter case; the property editor follows the same rules. Unit tests hold
+  both. What stays is H-5044: a key in letters of another script, or with a character outside those categories that a font draws
+  as nothing, can still look like one of Quader's; it forges nothing for a program and never stands under **Set by Quader**
+  (SRF-KEYBLANK-1).
 - **Module:** Stored content and file serving
 - **Location:** `internal/properties/properties.go:56-70` (`CheckKey`, `isControl`),
   `internal/properties/properties.go:129-141` (`Reserved.Owner`)
@@ -188,6 +195,10 @@ hashes trusted for integrity. Every MD5, SHA-1 and asymmetric use with file and 
 - **Severity / CWE:** Low / CWE-200
 - **Status:** Confirmed (for an authenticated reader of the repository; an anonymous reader of a public
   repository was not traced)
+- **Fixed:** 2026-12-24, by the same change as SR-132 (package SRL-FILEDETAIL-1; R-STOR-021, Q-STOR-873). A repository's own
+  list of property sets answers name, description and keys; which other repositories have a set is told to holders of
+  `repositories:read-config` alone. The integration test of the area `files` assigns a set to a second repository and reads both
+  answers.
 - **Module:** Stored content and file serving
 - **Location:** `internal/api/v1/properties_api.go:333-348` (`ListRepositoryPropertySets`),
   `:146-157` (`propertySetRep`); `internal/properties/sets/sets.go:118-123` (`ForRepository`),
@@ -414,6 +425,9 @@ KiB preamble limit lifted at the first part, Go's 10 MiB of headers per part, no
 - **Severity / CWE:** Low / CWE-359
 - **Status:** Confirmed for a caller with `read` on the path; whether an anonymous reader of a public
   repository reaches the route was not traced through the authentication stage
+- **Fixed:** 2026-12-24, by the same change as SR-132 (package SRL-FILEDETAIL-1; R-STOR-015, Q-STOR-874). The last downloader is
+  named to who manages the file or holds `identities:read`; everyone else reads `null` and keeps the count and the time, and the
+  file's page shows no empty row. The question writes no refusal to the audit log. A unit table over seven callers holds it.
 - **Module:** Stored content and file serving
 - **Location:** `internal/files/children.go:44-53` (`Stats`), `internal/items/read.go:168-191`
   (`DownloadStats`), `internal/meta/postgres/queries/files.sql:267-272` (`GetItemStats`),

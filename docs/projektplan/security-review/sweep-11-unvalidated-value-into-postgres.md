@@ -377,6 +377,10 @@ casts behind plain-string path parameters, about a dozen formats' facts) are nam
 - **Severity / CWE:** Info / CWE-20
 - **Status:** Confirmed for the path (Go's server lets header bytes from 0x80 pass:
   `httpguts.ValidHeaderFieldValue` refuses control bytes only; the refusal by PostgreSQL not run)
+- **Fixed:** 2026-12-24, by the change "a sign-in, a command-line login or a CI token exchange no longer fails when the client's
+  User-Agent holds broken characters" (package SRI-AUTH-2; R-ARCH-028, Q-ARCH-1596, Q-ARCH-1710). The three writers of a
+  User-Agent store valid UTF-8, cut by characters; one step each in the integration areas `login` and `ci` holds it. The
+  `client_id` of the device login goes to a text column in the same way (read, not run); SRF-DEVICEID-1 takes it.
 - **Module:** Sweep: A foreign text or number reaches a PostgreSQL parameter or cast in a form the database
   refuses, so a transaction, a batch or a sweep fails instead of the input being refused
 - **Location:** `internal/httpserver/chain.go:356`; `internal/api/login/login.go:153`, `:267`;

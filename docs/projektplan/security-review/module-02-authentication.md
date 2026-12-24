@@ -309,6 +309,9 @@ own key.
 - **Severity / CWE:** Info / CWE-694
 - **Status:** Confirmed (read `decodeClaims` and `jws.DecodeObject`); no path was found on which the two readings of a
   payload differ inside Quader
+- **Fixed:** 2026-12-24, by the change "a sign-in always ends on a page of the web interface, and a token lifetime too large to
+  store is refused instead of shortened" (package SRI-AUTH-1; R-AUTH-006, Q-AUTH-810). The ID token's payload and the userinfo
+  answer are read by the reader of the header: one JSON object that names each member once, at any depth.
 - **Module:** Authentication
 - **Location:** `internal/auth/oidc/idtoken.go:73` (`decodeClaims`), `internal/auth/jws/parse.go:179` (`DecodeObject`)
 - **Description:** The protected header is read with `DecodeObject`, which refuses a member name given twice. The
@@ -333,6 +336,9 @@ own key.
   verified: the endpoint branch `resolveHost` of `internal/httpserver`, and whether an installation that holds Ollama
   keys can run without `server.base_url`: a login provider requires it at start-up, so a key can only be left from an
   earlier configuration or registered through a personal access token)
+- **Fixed:** 2026-12-24, by the same change as SR-261 (package SRI-AUTH-1; R-AUTH-050, R-OPS-005, Q-AUTH-811). A signed token
+  request is verified only against a configured address; without one it is `401`, names `server.base_url`, and is not counted as
+  a failed credential.
 - **Module:** Authentication
 - **Location:** `internal/auth/stage.go:824` (`signedURL`), `:787` (`byOllamaKey`);
   `internal/httpserver/clientaddr.go:255` (base URL from `req.Host`)
@@ -357,6 +363,8 @@ own key.
 - **Severity / CWE:** Info / CWE-20
 - **Status:** Confirmed (`SafeReturnTo` and the redirect were read; what a browser does with an encoded dot
   segment was not run)
+- **Fixed:** 2026-12-24, by the same change as SR-261 (package SRI-AUTH-1; R-AUTH-005, Q-AUTH-812). A return address with a dot
+  segment before its query, plain or percent-encoded and the fragment included, becomes `/ui/`.
 - **Module:** Authentication
 - **Location:** `internal/auth/oidc/service.go:285` (`SafeReturnTo`); `internal/api/login/login.go:169`
   (`http.Redirect` of the callback); `internal/ci/account/service.go:268` (the connect flow's return path)
@@ -387,6 +395,9 @@ own key.
 
 - **Severity / CWE:** Info / CWE-190
 - **Status:** Confirmed (handler and validation read; no run)
+- **Fixed:** 2026-12-24, by the same change as SR-261 (package SRI-AUTH-1; R-AUTH-040, Q-AUTH-813). The number of seconds is cut
+  to just outside the bounds before it becomes a duration, so the existing refusal answers it, for a rotation's overlap as well;
+  the API description states the bounds.
 - **Module:** Authentication
 - **Location:** `internal/api/v1/authsettings_api.go:213` (`duration`); `internal/auth/token/settings.go:262`
   (`validate`); `internal/api/v1/openapi.yaml:41638` (patch schema without a maximum)

@@ -379,6 +379,12 @@ the `secretKeep` place (secrets_store.go:173-188) and the exact pointers of the 
 - **Status:** Confirmed (`decideAutoClaim` read; the behaviour is the decision Q-REPO-106 of the spec, option (a),
   "decided by the development agent", with the cost named there; it has no H-id under `docs/security`.
   Not traced: how each format's merge treats a name that has a local version and no claim.)
+- **Fixed:** 2026-12-24, by the change "a repository keeps protecting newly published names against a public package of the same
+  name beyond its first thousand, and says so when it no longer can" (package SRL-AUTOCLAIM-1; R-REPO-023, R-REPO-061,
+  Q-REPO-747). Automatic claims are counted apart from the ones made by hand, 10,000 to a repository, so a claim by hand is
+  never refused because of them, and at that number the section **Names** says that new names are no longer claimed and what
+  protects them. Its builder measured the claim index of a full repository at 27 ms to load and the first publish's read beside
+  10,000 claims at 3 ms. What stays is H-5045: a name first published at that bound is not claimed.
 - **Module:** Outbound requests, proxy, mirror, virtual
 - **Location:** `internal/repository/routing.go:1059-1061` (`decideAutoClaim`), `:832-842` (`AutoClaimLimit`);
   `internal/repository/claims.go:36-37` (`MaxClaims`)

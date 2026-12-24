@@ -311,6 +311,8 @@ whether that feeds a circuit breaker.
 - **Status:** Confirmed by reading for the check and for the two places that multiply the stored number
   again. Not traced: whether the write of the raw number into the `interval` column succeeds for every
   value that passes the check.
+- **Fixed:** 2026-12-24, by the same change as SR-324 (package SRI-AUTH-2; R-CI-016, Q-CI-260). A CI issuer's `maxTtlSeconds` is
+  compared in whole seconds before it is multiplied, at the one place the API, the configuration and a restore pass.
 - **Module:** Sweep: A number from a cursor, a query, a header or a file is used in arithmetic or as an index
   without a lower and upper bound
 - **Location:** `internal/ci/issuers_validate.go:149-158` (`buildIssuer`:

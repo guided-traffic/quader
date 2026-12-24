@@ -242,7 +242,10 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   file. A preview's approval ("freigeben") needs no record beyond the landing's commit.
 - **UI previews**: a UI change is shown to him as a private preview page before it lands and lands on his "freigeben"; criticism
   means rework and a new preview. At night a change whose option he already chose lands after the agent's own look, and its
-  preview is shown in the morning.
+  preview is shown in the morning. **The security fixes are the exception** (the owner, 2026-12-24: "Alles freigegeben, jetzt
+  und in Zukunft für das Security Audit. Bitte alle was du unterwegs findest bearbeiten aber auch präsentieren."): a UI change
+  of a package of [their plan](plans/security-fixes-plan.md) lands after the agent has rendered it and looked at it, and what is
+  found on the way is worked on and shown to him.
 
 ## 6 · The owner's installation and repositories
 

@@ -514,13 +514,13 @@ the final name is:
     repository (they name no `signing.identity`).
   - Web: make web-test, make web-i18n then make web-i18n-check, make ui-layout-test, make ui-states (the dialogs of the signing
     identity, English and German).
-  - Renders, looked at by the builder, never committed, and shown to the owner as a preview before the change lands
-    ([rules.md](../../rules.md#5--decisions-and-the-owners-answers)): `make ui-renders GREP=admin-settings-signing`, English and
-    German, light and dark, 1440 and 390 px, as the administrator: the states "create" (**More options** open, **Key type**
-    "ECDSA P-256"), "helm" (a P-384 identity with the line that npm packages are not signed) and "helm-refused" (its reason
-    changed to the key_type refusal with the new sentence). From ui-states with pictures: "Import key and certificate, as it
-    opens" (the new hint) and "its key refused" (the new sentence under the field). A native select's open list is not in a
-    screenshot; the web unit test holds the two entries. No docs shot shows these screens.
+  - Renders, looked at by the builder and never committed ([rules.md](../../rules.md#5--decisions-and-the-owners-answers)):
+    `make ui-renders GREP=admin-settings-signing`, English and German, light and dark, 1440 and 390 px, as the administrator:
+    the states "create" (**More options** open, **Key type** "ECDSA P-256"), "helm" (a P-384 identity with the line that npm
+    packages are not signed) and "helm-refused" (its reason changed to the key_type refusal with the new sentence). From
+    ui-states with pictures: "Import key and certificate, as it opens" (the new hint) and "its key refused" (the new sentence
+    under the field). A native select's open list is not in a screenshot; the web unit test holds the two entries. No docs shot
+    shows these screens.
   - Always: build, go vet, make lint, make cyclo, make generate-check, make versions-check, coverage -check and -links, make
     test, the white-label scan.
   - Before the gate: grep test/integration and web/e2e for "rsa-", "RSA 3072", "KeyRSA" and "privateKey.algorithm", and docs/

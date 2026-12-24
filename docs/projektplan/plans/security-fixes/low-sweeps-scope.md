@@ -310,8 +310,7 @@ the final name is:
   - Renders, looked at by the builder and not committed (hard rule 11), in English and German, light and dark, wide and narrow:
     the Signatures section of a version and of a file as an internal and as an external user; a receipt's technical details with
     the new sentence; a file's Details as an external user; a Maven snapshot's earlier builds as both; a local VSX version's
-    block as both. The owner is shown a preview before the change lands
-    ([rules.md](../../rules.md#5--decisions-and-the-owners-answers)).
+    block as both.
   - Cost: under one second for the unit legs, about 0.1 s for `transfer`, nothing for a format's e2e leg. Nothing grows with the
     number of formats.
 - **Gate:**
