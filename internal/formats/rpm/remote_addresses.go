@@ -20,8 +20,8 @@ import (
 //	repodata/<digest>-<type> ─▶ InspectFill: the scan, while the file streams to the client that leads the fetch
 //	repodata/<other>         ─▶ PrepareFill: the scan, before the document is stored
 //
-// A file in a compression Quader does not read is passed on unexamined unless the root's repomd.xml names it as a list of packages;
-// the zchunk forms of those lists are such files (H-4987).
+// Every form of a file is examined, the zchunk form dnf5 and zypper prefer too (Q-RPM-214); one in a compression Quader does not read is
+// refused (Q-RPM-215).
 
 var (
 	_ formats.FillInspector = remoteAdapter{}
@@ -56,9 +56,7 @@ func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, 
 // checkAddresses refuses a metadata file that sends its clients to another server, 502 with what it names; entries are what the root's
 // snapshot says of the file.
 func checkAddresses(ctx context.Context, p string, entries []repodata.UpstreamData, body io.Reader) error {
-	listed := slices.ContainsFunc(entries, func(d repodata.UpstreamData) bool {
-		return d.Type == repodata.Primary.Type() || d.Type == repodata.Filelists.Type() || d.Type == repodata.Other.Type()
-	})
+	listed := slices.ContainsFunc(entries, func(d repodata.UpstreamData) bool { return repodata.IsList(d.Type) })
 	err := repodata.CheckAddresses(untrusted.WithContext(ctx, body), p, listed, repodata.DefaultLimits().Bytes)
 	switch {
 	case err == nil:

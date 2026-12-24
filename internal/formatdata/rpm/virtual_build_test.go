@@ -110,6 +110,26 @@ func TestR_RPM_019_TheMembersOfARootShareTheSumOfTheirRows(t *testing.T) {
 	}
 }
 
+// TestR_RPM_019_AMemberThatNamesTheZchunkFormsAloneIsMerged: a member whose repomd.xml names its lists in their zchunk form alone keeps its
+// packages in the merge. Three files of a few hundred bytes, microseconds.
+func TestR_RPM_019_AMemberThatNamesTheZchunkFormsAloneIsMerged(t *testing.T) {
+	files := memberFiles{}
+	onePackage(files, "a")
+	vb, in := virtualOf(repodata.DefaultLimits(), files)
+	for i := range in[0].md.Data {
+		in[0].md.Data[i].Type += "_zck" // the location's extension says how the file is compressed
+	}
+	merged, _, err := vb.merge(t.Context(), "", in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []repodata.Kind{repodata.Primary, repodata.Filelists, repodata.Other} {
+		if merged[k].Total != 1 {
+			t.Errorf("the merged %s holds %d packages, want 1", k.Type(), merged[k].Total)
+		}
+	}
+}
+
 // TestR_RPM_020_AMembersDocumentIsReadWhenTheMergeComesToIt: the members' module files merge from their streams, one after the other; a
 // document that does not read names the member that holds it, and a file that is gone its member too, not the virtual repository. Bytes,
 // microseconds.

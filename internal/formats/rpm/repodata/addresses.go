@@ -49,17 +49,14 @@ const (
 )
 
 // CheckAddresses scans a metadata file as an upstream serves it, compressed as its location's extension says and decompressed to at most
-// max bytes; a file that names another server is a *ForeignAddress. listed says that repomd.xml names it as primary, filelists or other:
-// such a file must be XML Quader can decompress. Any other passes when its content is no XML (modules.yaml, a product's certificate, a
-// database) or its extension names a compression Quader does not read (zchunk, H-4987).
+// max bytes; a file that names another server is a *ForeignAddress. listed says that repomd.xml names it as a list of packages (IsList):
+// such a file must be XML. Any other passes when its content is none (modules.yaml, a product's certificate, a database). A file in a
+// compression a client reads and Quader does not is refused, whatever it is named as (Q-RPM-215).
 func CheckAddresses(r io.Reader, location string, listed bool, max int64) error {
 	src := &source{r: r}
 	br := bufio.NewReader(src)
 	plain := untrusted.Limit(br, max)
-	if how := readAs(br, location); how != asText || listed {
-		if how == unread && !listed {
-			return nil
-		}
+	if listed || compressed(br, location) {
 		var err error
 		if plain, err = Decompress(br, location, max); err != nil {
 			return src.or(err)
@@ -68,26 +65,17 @@ func CheckAddresses(r io.Reader, location string, listed bool, max int64) error 
 	return src.or(scanAddresses(plain, location, listed))
 }
 
-// How a client reads a file that repomd.xml names: libsolv decompresses by the extension alone, and its gzip reader passes on what does
-// not begin as gzip does.
-const (
-	asText = iota
-	decompressed
-	unread
-)
-
-func readAs(br *bufio.Reader, location string) int {
+// compressed reports whether a client decompresses a file that repomd.xml names: libsolv goes by the extension alone, and its gzip reader
+// passes on what does not begin as gzip does.
+func compressed(br *bufio.Reader, location string) bool {
 	switch path.Ext(location) {
-	case ".zst", ".xz", ".bz2":
-		return decompressed
-	case ".lzma", ".zck":
-		return unread
+	case ".zst", ".zck", ".xz", ".bz2", ".lzma":
+		return true
 	case ".gz":
-		if magic, _ := br.Peek(2); bytes.Equal(magic, []byte{0x1f, 0x8b}) { //nolint:errcheck // a shorter file is no gzip stream
-			return decompressed
-		}
+		magic, _ := br.Peek(2) //nolint:errcheck // a shorter file is no gzip stream
+		return bytes.Equal(magic, []byte{0x1f, 0x8b})
 	}
-	return asText
+	return false
 }
 
 // source remembers the error of the file's own reader, which says nothing about the file.

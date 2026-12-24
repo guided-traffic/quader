@@ -89,8 +89,8 @@ func TestR_RPM_016_AFileThatNamesAnotherServerIsFound(t *testing.T) {
 		"a base in a CDATA section":       {text: "<m><![CDATA[" + base + "]]></m>", want: pass},
 		"no XML":                          {location: "x-modules.yaml", text: "---\ndocument: modulemd\nlocation: <" + elsewhere + ">\n", want: pass},
 		"nothing":                         {text: "", want: pass},
-		"a compression Quader reads not":  {location: "x-primary.xml.zck", text: "\x00ZCK1<m>" + base, want: pass},
-		"that, as a list":                 {location: "x-primary.xml.zck", text: "\x00ZCK1", listed: true, want: other},
+		"a compression Quader reads not":  {location: "x-prestodelta.xml.lzma", text: "]\x00\x00<m>" + base, want: other},
+		"no zchunk file":                  {location: "x-updateinfo.xml.zck", text: "\x00ZCK1<m>" + base, want: other},
 		"no XML, as a list":               {text: "name: a", listed: true, want: other},
 		"no gzip stream, as a list":       {location: "x-primary.xml.gz", text: "<m/>", listed: true, want: other},
 		"a cut gzip stream":               {location: "x-updateinfo.xml.gz", text: gz(t, "<m>"+wide+"</m>")[:60], want: other},
@@ -128,13 +128,19 @@ func TestR_RPM_016_AFileThatNamesAnotherServerIsFound(t *testing.T) {
 	}
 }
 
-// TestR_RPM_016_CreaterepoFilesPassTheScan: the files createrepo_c wrote without --baseurl pass, the one it wrote with it does not.
-// Unit, microseconds, 2 to 4 KB each.
+// TestR_RPM_016_CreaterepoFilesPassTheScan: the files createrepo_c wrote without --baseurl pass, the one it wrote with it does not; the
+// same of their zchunk forms, whatever repomd.xml names them as. Unit, microseconds, 1 to 4 KB each.
 func TestR_RPM_016_CreaterepoFilesPassTheScan(t *testing.T) {
-	for name, passes := range map[string]bool{"primary.xml": true, "filelists.xml": true, "other.xml": true, "primary-baseurl.xml": false} {
-		err := repodata.CheckAddresses(bytes.NewReader(testdata(t, "createrepo", name)), name, true, 1<<20)
-		if passes != (err == nil) {
-			t.Errorf("%s: %v", name, err)
+	for name, passes := range map[string]bool{
+		"primary.xml": true, "filelists.xml": true, "other.xml": true, "primary-baseurl.xml": false,
+		"primary.xml.zck": true, "primary-dict.xml.zck": true, "primary-baseurl.xml.zck": false,
+	} {
+		for _, listed := range []bool{true, false} {
+			err := repodata.CheckAddresses(bytes.NewReader(testdata(t, "createrepo", name)), name, listed, 1<<20)
+			var foreign *repodata.ForeignAddress
+			if passes != (err == nil) || !passes && (!errors.As(err, &foreign) || foreign.Address != elsewhere+"el10/") {
+				t.Errorf("%s, listed %t: %v", name, listed, err)
+			}
 		}
 	}
 }

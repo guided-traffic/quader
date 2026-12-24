@@ -186,22 +186,9 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 	if err != nil {
 		return 0, 0, err
 	}
-	prim, ok := md.Find("primary")
-	if !ok {
-		return 0, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The repomd.xml of "+rootName(r.Root)+" names no primary.")
-	}
-	loc := under(r.Root, prim.Location)
-	body, found, err := read(ctx, up, loc, maxPrimaryDownload)
-	switch {
-	case err != nil:
+	prim, body, err := readPrimary(ctx, up, read, r.Root, md)
+	if err != nil {
 		return 0, 0, err
-	case !found:
-		return 0, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream has no "+loc+", which its repomd.xml names.")
-	case body == nil:
-		return 0, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's "+loc+" is larger than 256 MiB.")
-	}
-	if !matches(body, prim.ChecksumType, prim.Checksum) {
-		return 0, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The upstream's "+loc+" is not the file its repomd.xml names.")
 	}
 	plain, err := repodata.Decompress(bytes.NewReader(body), prim.Location, repodata.DefaultLimits().Bytes)
 	if err != nil {
@@ -220,6 +207,41 @@ func (s *Store) parsePrimary(ctx context.Context, up discover.Upstream, read Roo
 		return 0, 0, err
 	}
 	return len(batch), int64(len(body)), nil
+}
+
+// readPrimary reads the primary a root's repomd.xml names, compressed: the first of its forms the remote has, so that an offline remote
+// whose clients fetched the zchunk form alone is parsed from it (Q-RPM-214).
+func readPrimary(ctx context.Context, up discover.Upstream, read RootReader, root string, md *repodata.UpstreamRepoMD) (repodata.UpstreamData, []byte, error) {
+	missing := errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The repomd.xml of "+rootName(root)+" names no primary.")
+	for i, d := range md.Lists(repodata.Primary) {
+		body, err := readList(ctx, up, read, under(root, d.Location), d)
+		if !errors.Is(err, errNoList) && errs.KindOf(err) != errs.NotFound {
+			return d, body, err
+		}
+		if i == 0 {
+			missing = errs.Wrap(err, "")
+		}
+	}
+	return repodata.UpstreamData{}, nil, missing
+}
+
+// errNoList is under the error of a list the upstream does not have.
+var errNoList = errors.New("rpm: the upstream does not have the list")
+
+// readList reads the list d names at loc, compressed, held to its checksum.
+func readList(ctx context.Context, up discover.Upstream, read RootReader, loc string, d repodata.UpstreamData) ([]byte, error) {
+	body, found, err := read(ctx, up, loc, maxPrimaryDownload)
+	switch {
+	case err != nil:
+		return nil, err
+	case !found:
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream has no "+loc+", which its repomd.xml names.", errs.WithCause(errNoList))
+	case body == nil:
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's "+loc+" is larger than 256 MiB.")
+	case !matches(body, d.ChecksumType, d.Checksum):
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The upstream's "+loc+" is not the file its repomd.xml names.")
+	}
+	return body, nil
 }
 
 // ReadRemoteRoot is the parse of a read of the index of one root (remote-curation.md Q-CUR-297, the run of a queue row that names the

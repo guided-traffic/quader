@@ -76,12 +76,18 @@ func DefaultLimits() Limits {
 	}
 }
 
-// Decompress returns the decompressed stream of a metadata file by the extension of its location: .zst, .xz, .gz, .bz2 or none,
-// capped at max bytes.
+// Decompress returns the decompressed stream of a metadata file by the extension of its location: .zst, .zck, .xz, .gz, .bz2 or
+// none, capped at max bytes.
 func Decompress(r io.Reader, location string, max int64) (io.Reader, error) {
 	switch {
 	case strings.HasSuffix(location, ".zst"):
 		return untrusted.NewZstdReaderMax(r, max)
+	case strings.HasSuffix(location, ".zck"):
+		zr, err := newZchunk(r, max)
+		if err != nil && !untrusted.IsTooLarge(err) {
+			return nil, invalid(location, "not a zchunk file Quader reads: %v", err)
+		}
+		return zr, err
 	case strings.HasSuffix(location, ".xz"):
 		return untrusted.NewXZReaderMax(r, max)
 	case strings.HasSuffix(location, ".gz"):

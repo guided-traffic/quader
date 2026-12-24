@@ -233,7 +233,7 @@ is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `in
 | `ollama` | a manifest by digest: it reads | a blob: a list's child reads | – |
 | `pub` | an archive: identity, no entry written through a link | – | an archive another rule refuses, with a mark ([H-4998](../spec/formats/pub.md#h-4998--quader-stops-reading-an-upstreams-archive-at-the-first-rule-it-breaks)) |
 | `pypi` | – | a wheel or an sdist: read, nothing refused | – |
-| `rpm` | a metadata file whose name carries no digest: names no other server | a metadata file whose name carries its digest: names no other server | a package until the parse ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)); a zchunk list ([H-4987](../spec/formats/rpm.md#h-4987--a-zchunk-list-of-packages-is-passed-on-unexamined)) |
+| `rpm` | a metadata file whose name carries no digest: names no other server | a metadata file whose name carries its digest: names no other server | a package until the parse ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)), and one only `primary_zck` names ([H-5002](../spec/formats/rpm.md#h-5002--a-package-that-only-the-zchunk-form-of-primary-names-has-no-row)) |
 | `rubygems` | – | a `.gem`: its specification against its path | – |
 | `terraform` | a provider zip, a module archive: checked as an upload | – | – |
 | `vsx` | – | a `.vsix`: identity and Open VSX's signature | – |

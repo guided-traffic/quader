@@ -445,11 +445,11 @@ func (vb *virtualBuild) merge(ctx context.Context, root string, inputs []memberI
 	choice := repodata.NewMerge(nil)
 	var kept int64
 	for _, in := range inputs {
-		d, ok := in.md.Find("primary")
-		if !ok {
+		lists := in.md.Lists(repodata.Primary)
+		if len(lists) == 0 {
 			continue
 		}
-		r, err := vb.data(ctx, root, in, d)
+		r, err := vb.data(ctx, root, in, lists[0])
 		if err != nil {
 			return build.Merged{}, nil, err
 		}
@@ -500,11 +500,11 @@ func (vb *virtualBuild) merge(ctx context.Context, root string, inputs []memberI
 func (vb *virtualBuild) follow(ctx context.Context, root string, inputs []memberInput, choice *repodata.Merge, k repodata.Kind, out *repodata.Chunker) error {
 	seen := map[string]bool{}
 	for _, in := range inputs {
-		d, ok := in.md.Find(k.Type())
-		if !ok {
+		lists := in.md.Lists(k)
+		if len(lists) == 0 {
 			continue
 		}
-		r, err := vb.data(ctx, root, in, d)
+		r, err := vb.data(ctx, root, in, lists[0])
 		if err != nil {
 			return err
 		}

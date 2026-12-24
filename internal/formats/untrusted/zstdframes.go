@@ -42,13 +42,14 @@ type zstdFrames struct {
 
 // zstdFrame is what a frame's header declares and what became of it.
 type zstdFrame struct {
-	header   int64 // the bytes of the header
-	window   int64 // the window; the content's size for a frame of one segment
-	size     int64 // the content's size, -1 where the header states none
-	single   bool  // one segment, which has no window descriptor
-	checksum bool
-	cut      bool // decoded with the bound, though the frame declares that it reaches back further
-	over     bool // a later frame that declares more than the bound, which the module refuses
+	header     int64  // the bytes of the header
+	window     int64  // the window; the content's size for a frame of one segment
+	size       int64  // the content's size, -1 where the header states none
+	dictionary uint32 // the dictionary it names, 0 for none
+	single     bool   // one segment, which has no window descriptor
+	checksum   bool
+	cut        bool // decoded with the bound, though the frame declares that it reaches back further
+	over       bool // a later frame that declares more than the bound, which the module refuses
 }
 
 // newZstdFrames reads r for a decoder that holds a window of at most window bytes and whose caller takes at most limit bytes of content.
@@ -133,7 +134,7 @@ func (z *zstdFrames) nextFrame() error {
 		z.raw = !ok
 		return nil
 	}
-	f, ok := z.readHeader(head)
+	f, ok := readZstdHeader(&z.src)
 	if !ok {
 		z.raw = true
 		return nil
@@ -159,8 +160,13 @@ func (z *zstdFrames) nextFrame() error {
 	return z.allocate(window)
 }
 
-// readHeader reads the frame header (RFC 8878, 3.1.1.1) head begins. ok is false for one the module refuses.
-func (z *zstdFrames) readHeader(head []byte) (f zstdFrame, ok bool) {
+// readZstdHeader reads the frame header (RFC 8878, 3.1.1.1) src begins with and hands none of it on. ok is false for one the module
+// refuses, and where src ends or fails within it.
+func readZstdHeader(src *lookahead) (f zstdFrame, ok bool) {
+	head, ok := src.peek(5)
+	if !ok {
+		return f, false
+	}
 	d := head[4]
 	if string(head[:4]) != "\x28\xb5\x2f\xfd" || d&0x08 != 0 {
 		return f, false
@@ -176,9 +182,12 @@ func (z *zstdFrames) readHeader(head []byte) (f zstdFrame, ok bool) {
 		at++
 	}
 	f.header = at + stated
-	if head, ok = z.src.peek(int(f.header)); !ok {
+	if head, ok = src.peek(int(f.header)); !ok {
 		return f, false
 	}
+	var id [4]byte
+	copy(id[:], head[at-dictionary:at])
+	f.dictionary = binary.LittleEndian.Uint32(id[:])
 	if stated > 0 {
 		var le [8]byte
 		copy(le[:], head[at:])

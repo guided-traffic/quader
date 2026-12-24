@@ -22602,10 +22602,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-106 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+108 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 106 questions</summary>
+<summary>Q-RPM: 108 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22715,6 +22715,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-210](spec/formats/rpm.md#q-rpm-210--a-modules-file-is-read-one-bounded-document-at-a-time) | A modules file is read one bounded document at a time | Decided by the development agent on 2026-12-23 | (a). | — |
 | [Q-RPM-212](spec/formats/rpm.md#q-rpm-212--a-repository-whose-metadata-send-its-clients-to-another-server-is-refused) | A repository whose metadata send its clients to another server is refused | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-RPM-213](spec/formats/rpm.md#q-rpm-213--a-metadata-file-is-examined-by-a-scan-for-the-one-element-while-it-is-fetched) | A metadata file is examined by a scan for the one element, while it is fetched | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-RPM-214](spec/formats/rpm.md#q-rpm-214--the-zchunk-form-of-a-list-is-read-by-a-reader-of-its-own) | The zchunk form of a list is read, by a reader of its own | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-RPM-215](spec/formats/rpm.md#q-rpm-215--a-metadata-file-in-a-compression-quader-does-not-read-is-refused) | A metadata file in a compression Quader does not read is refused | Decided by the development agent on 2026-12-24 | (a). | — |
 
 </details>
 

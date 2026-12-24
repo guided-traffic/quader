@@ -52,10 +52,12 @@ func zstdByNeed(frames *zstdFrames, r io.Reader) (io.Reader, error) {
 
 // openZstd opens the module's decoder on the reader's goroutine and in its low-memory mode: it holds a window and 1 MiB, where it would
 // otherwise allocate twice the window. It always streams: the module would decode a small *bytes.Buffer whole, into a slice of the size
-// the frame declares.
-func openZstd(r io.Reader, max, window int64) (*zstd.Decoder, error) {
-	zr, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(uint64(max)), //nolint:gosec // G115: positive bounds
-		zstd.WithDecoderMaxWindow(uint64(window)), zstd.WithDecoderLowmem(true), zstd.WithDecodeBuffersBelow(0)) //nolint:gosec // G115: positive bounds
+// the frame declares. more are options besides these.
+func openZstd(r io.Reader, max, window int64, more ...zstd.DOption) (*zstd.Decoder, error) {
+	zr, err := zstd.NewReader(r, append([]zstd.DOption{
+		zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxMemory(uint64(max)), //nolint:gosec // G115: positive bounds
+		zstd.WithDecoderMaxWindow(uint64(window)), zstd.WithDecoderLowmem(true), zstd.WithDecodeBuffersBelow(0), //nolint:gosec // G115: positive bounds
+	}, more...)...)
 	if err != nil {
 		return nil, Refused("The content is not a valid Zstandard stream.", errs.WithCause(err))
 	}

@@ -41,6 +41,28 @@ func (m *UpstreamRepoMD) Find(typ string) (UpstreamData, bool) {
 	return UpstreamData{}, false
 }
 
+// zchunkSuffix ends the type of a file's zchunk form (primary_zck).
+const zchunkSuffix = "_zck"
+
+// IsList reports whether typ is a list of packages: primary, filelists or other, or the zchunk form of one, which dnf5 and zypper read
+// where repomd.xml names it (Q-RPM-212).
+func IsList(typ string) bool {
+	typ = strings.TrimSuffix(typ, zchunkSuffix)
+	return typ == Primary.Type() || typ == Filelists.Type() || typ == Other.Type()
+}
+
+// Lists are the data elements of a list of packages, the form Quader reads first before its zchunk form (Q-RPM-214); none when repomd.xml
+// names neither.
+func (m *UpstreamRepoMD) Lists(k Kind) []UpstreamData {
+	var out []UpstreamData
+	for _, typ := range []string{k.Type(), k.Type() + zchunkSuffix} {
+		if d, ok := m.Find(typ); ok {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
 // validChecksum reports whether sum is a hex checksum of the type typ, one of SHA-1 ("sha" or "sha1") and SHA-2: the checksums Quader
 // holds a file to. MD5 is not one (Q-RPM-38).
 func validChecksum(typ, sum string) bool {

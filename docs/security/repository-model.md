@@ -382,4 +382,4 @@ Component: the shadowing check's `NameServer` of Debian and RPM (R-REPO-048, for
 | Format | What the offline remote stores |
 |---|---|
 | Debian | the index in a compression the parse does not prefer, never parsed, or an index file without its suite's release document |
-| RPM | `primary_zck` or `primary_db` alone, or a `primary` at a name without a hash that no longer is the one `repomd.xml` names |
+| RPM | `primary_db` alone, or a `primary` at a name without a hash that no longer is the one `repomd.xml` names |

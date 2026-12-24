@@ -87,7 +87,7 @@ func TestR_RPM_016_ARepoMDThatSendsItsClientsElsewhereIsNoSnapshot(t *testing.T)
 
 // TestR_RPM_016_AMetadataFileThatSendsItsClientsElsewhereIsNotStored: the primary createrepo_c writes with --baseurl is refused at its
 // fill with 502 and the address, under a name that carries its digest, which streams to its client, and under one that does not; the one
-// it writes without passes both ways. A package is not examined. Milliseconds; the fixtures, 2 KB each.
+// it writes without passes both ways; the same of the zchunk form. A package is not examined. Milliseconds; the fixtures, 1 to 2 KB each.
 func TestR_RPM_016_AMetadataFileThatSendsItsClientsElsewhereIsNotStored(t *testing.T) {
 	const address = "https://packages.quader.invalid/el10/"
 	h, _ := remoteWorld(tree(upstreamKey(), newRemotePkg("libfoo", "1.0", "1.el10", "x86_64")), nil)
@@ -97,13 +97,10 @@ func TestR_RPM_016_AMetadataFileThatSendsItsClientsElsewhereIsNotStored(t *testi
 	if !ok {
 		t.Fatal("the remote examines no file whose name carries its digest")
 	}
-	hashed := func(b []byte) formats.Path {
+	fill := func(b []byte, name string) (inspected, prepared error) {
 		sum := sha256.Sum256(b)
-		return formats.Path{Path: remoteRoot + "/repodata/" + hex.EncodeToString(sum[:]) + "-primary.xml.gz"}
-	}
-	plain := formats.Path{Path: remoteRoot + "/repodata/primary.xml.gz"}
-	fill := func(b []byte) (inspected, prepared error) {
-		p := hashed(b)
+		p := formats.Path{Path: remoteRoot + "/repodata/" + hex.EncodeToString(sum[:]) + "-" + name}
+		plain := formats.Path{Path: remoteRoot + "/repodata/" + name}
 		if s, streams := ad.(formats.FillStreamer); !hook.InspectsFill(p) || !streams || !s.StreamsFill(p) || hook.InspectsFill(plain) {
 			t.Error("a file whose name carries its digest is examined while it streams, any other by PrepareFill")
 		}
@@ -111,21 +108,26 @@ func TestR_RPM_016_AMetadataFileThatSendsItsClientsElsewhereIsNotStored(t *testi
 		_, prepared = ad.PrepareFill(context.Background(), rc, plain, "", bytes.NewReader(b), int64(len(b)))
 		return inspected, prepared
 	}
-	inspected, prepared := fill(gzipped(t, createrepo(t, "primary-baseurl.xml")))
-	refusedNaming(t, "its name carries its digest", inspected, address)
-	refusedNaming(t, "its name does not", prepared, address)
-	if inspected, prepared = fill(gzipped(t, createrepo(t, "primary.xml"))); inspected != nil || prepared != nil {
-		t.Errorf("a primary without a base: %v, %v", inspected, prepared)
+	const gz, zck = "primary.xml.gz", "primary.xml.zck"
+	for name, body := range map[string][]byte{gz: gzipped(t, createrepo(t, "primary-baseurl.xml")), zck: createrepo(t, "primary-baseurl.xml.zck")} {
+		inspected, prepared := fill(body, name)
+		refusedNaming(t, name+", its name carries its digest", inspected, address)
+		refusedNaming(t, name+", its name does not", prepared, address)
+	}
+	for name, body := range map[string][]byte{gz: gzipped(t, createrepo(t, "primary.xml")), zck: createrepo(t, "primary.xml.zck")} {
+		if inspected, prepared := fill(body, name); inspected != nil || prepared != nil {
+			t.Errorf("%s without a base: %v, %v", name, inspected, prepared)
+		}
 	}
 	if hook.InspectsFill(formats.Path{Path: remoteRoot + "/Packages/a-1-1.noarch.rpm"}) {
 		t.Error("a package is examined as metadata")
 	}
 }
 
-// TestR_RPM_016_AnIndexInAnUnreadCompressionIsRefused: a file in a compression Quader does not read is refused where the root's snapshot
-// names it as primary, filelists or other, whatever else it names it as, and passed on where it names it as anything else. Milliseconds,
-// bytes.
-func TestR_RPM_016_AnIndexInAnUnreadCompressionIsRefused(t *testing.T) {
+// TestR_RPM_016_AListThatIsNoXMLIsRefused: a file that is no XML is refused where the root's snapshot names it as primary, filelists or
+// other or as the zchunk form of one, whatever its name says and whatever else it is named as, and passed on where it names it as anything
+// else. Milliseconds, bytes.
+func TestR_RPM_016_AListThatIsNoXMLIsRefused(t *testing.T) {
 	h, _ := remoteWorld(tree(upstreamKey(), newRemotePkg("libfoo", "1.0", "1.el10", "x86_64")), nil)
 	if r := serve(t, h, remoteRoot+"/repodata/"+RepoMD); r.Code != http.StatusOK {
 		t.Fatalf("repomd.xml = %d %s", r.Code, r.Body.String())
@@ -133,17 +135,20 @@ func TestR_RPM_016_AnIndexInAnUnreadCompressionIsRefused(t *testing.T) {
 	tw := twinOf(h)
 	snap, _, _ := tw.RemoteRoot(context.Background(), nil, h.Ref().ID, remoteRoot)
 	hook := New().remote.(formats.FillInspector)
-	for typ, refused := range map[string]bool{"primary": true, "filelists": true, "other": true, "productid": false} {
+	for typ, refused := range map[string]bool{
+		"primary": true, "filelists": true, "other": true, "primary_zck": true, "filelists_zck": true, "other_zck": true,
+		"primary_db": false, "updateinfo_zck": false, "productid": false,
+	} {
 		sum := strings.Repeat("ab", 32)
 		data := func(typ string) string {
-			return `<data type="` + typ + `"><checksum type="sha256">` + sum + `</checksum><location href="repodata/` + sum + `-x.xml.lzma"/></data>`
+			return `<data type="` + typ + `"><checksum type="sha256">` + sum + `</checksum><location href="repodata/` + sum + `-x.xml"/></data>`
 		}
 		snap.RepoMD = []byte(`<repomd xmlns="http://linux.duke.edu/metadata/repo">` + data("susedata") + data(typ) + `</repomd>`)
 		tw.remote.roots[rootKey(h.Ref().ID, remoteRoot)] = snap
 		_, err := hook.InspectFill(context.Background(), formats.RemoteContext{Repo: h.Repo(), Data: tw},
-			formats.Path{Path: remoteRoot + "/repodata/" + sum + "-x.xml.lzma"}, formattest.Spool([]byte("]\x00\x00")))
+			formats.Path{Path: remoteRoot + "/repodata/" + sum + "-x.xml"}, formattest.Spool([]byte("name: a")))
 		if refused {
-			refusedNaming(t, typ, err, "a compression Quader does not read")
+			refusedNaming(t, typ, err, "its content is no XML")
 		} else if err != nil {
 			t.Errorf("%s: %v", typ, err)
 		}
