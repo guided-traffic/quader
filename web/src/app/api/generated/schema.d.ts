@@ -24934,6 +24934,7 @@ export interface components {
             /** Format: int64 */
             limitValue: number | null;
             released: boolean;
+            /** @description `<kind>:<name>` of the principal who released the blob; null for a caller who is not internal or asks through a Bastion too (Q-MAL-179). */
             releasedBy: string | null;
             /** Format: date-time */
             releasedAt: string | null;
@@ -25428,7 +25429,10 @@ export interface components {
              */
             limitValue: number | null;
             released: boolean;
-            /** @description `<kind>:<name>` of the principal who released the blob; null without a release or a principal record. */
+            /**
+             * @description `<kind>:<name>` of the principal who released the blob; null without a release or a principal record, and for a caller who is not
+             *     internal or asks through a Bastion (Q-MAL-179).
+             */
             releasedBy: string | null;
             /** Format: date-time */
             releasedAt: string | null;
@@ -25481,7 +25485,8 @@ export interface components {
         };
         MalwareRelease: {
             sha256: string;
-            reason: string;
+            /** @description The reason it was released with; null for a caller who is not internal or asks through a Bastion (Q-MAL-179). */
+            reason: string | null;
             state: components["schemas"]["MalwareFindState"];
             /** @description The name the scanner gave in the verdict that was released (the signature of an infected one, clamd's heuristic of an unscannable one). */
             signature: string | null;
@@ -25489,6 +25494,7 @@ export interface components {
             reasonCode: string | null;
             /** @description The bound the released verdict passed (unscannable, `limits_exceeded`). */
             limit: components["schemas"]["MalwareLimit"] | null;
+            /** @description `<kind>:<name>` of the principal that granted it; null when it is gone, and as `reason` (Q-MAL-179). */
             releasedBy: string | null;
             /** Format: date-time */
             releasedAt: string;
@@ -26696,9 +26702,10 @@ export interface components {
             package: string | null;
             version: string | null;
             sha256: string;
-            reason: string;
+            /** @description The reason it was released with; null for a caller who is not internal or asks through a Bastion (Q-MAL-179). */
+            reason: string | null;
             refusedReason: components["schemas"]["SignatureGateRefusedReason"];
-            /** @description `<kind>:<name>` of the principal that granted it; null when it is gone. */
+            /** @description `<kind>:<name>` of the principal that granted it; null when it is gone, and as `reason` (Q-MAL-179). */
             releasedBy: string | null;
             /** Format: date-time */
             releasedAt: string;
@@ -26729,7 +26736,9 @@ export interface components {
         };
         /** @description The release that passes the artifact in the repository since. */
         SignatureRefusalRelease: {
-            reason: string;
+            /** @description The reason it was released with; null for a caller who is not internal or asks through a Bastion (Q-MAL-179). */
+            reason: string | null;
+            /** @description `<kind>:<name>` of the principal that granted it; null when it is gone, and as `reason` (Q-MAL-179). */
             releasedBy: string | null;
             /** Format: date-time */
             releasedAt: string;
@@ -28857,11 +28866,14 @@ export interface components {
             publicKey: string;
             /** Format: date-time */
             createdAt: string;
-            /** @description `<kind>:<name>` of who created the key; null for a key created without a request or whose creator is gone. */
+            /**
+             * @description `<kind>:<name>` of who created the key; null for a key created without a request or whose creator is gone, and for a caller who
+             *     is not internal or asks through a Bastion (Q-API-652).
+             */
             createdBy: string | null;
             /** Format: date-time */
             promotedAt: string | null;
-            /** @description `<kind>:<name>` of who made the key primary; null for none, a restore's replay included. */
+            /** @description `<kind>:<name>` of who made the key primary; null for none, a restore's replay included, and as `createdBy` (Q-API-652). */
             promotedBy: string | null;
             /**
              * Format: date-time
@@ -28870,7 +28882,7 @@ export interface components {
             withheldAt: string | null;
             /** Format: date-time */
             retiredAt: string | null;
-            /** @description `<kind>:<name>` of who retired the key; null for none. */
+            /** @description `<kind>:<name>` of who retired the key; null for none, and as `createdBy` (Q-API-652). */
             retiredBy: string | null;
         };
         /** @description The public half of an Ollama remote's own key (formats/ollama.md R-OLL-011). The private half is never part of an answer. */

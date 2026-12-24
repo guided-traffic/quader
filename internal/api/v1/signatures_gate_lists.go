@@ -130,7 +130,10 @@ func (s *Server) refusalRep(ctx context.Context, f signatures.Refusal) gen.Signa
 		Reason: gen.SignatureGateReason(f.Reason), FirstAt: f.FirstAt, LastAt: f.LastAt, Count: f.Count,
 	}
 	if f.Release != nil {
-		out.Release = &gen.SignatureRefusalRelease{Reason: f.Release.Reason, ReleasedBy: optionalText(f.Release.ReleasedByName), ReleasedAt: f.Release.ReleasedAt}
+		names := internalCaller(ctx) // who released it, and why (Q-MAL-179)
+		out.Release = &gen.SignatureRefusalRelease{
+			Reason: nameFor(names, f.Release.Reason), ReleasedBy: nameFor(names, f.Release.ReleasedByName), ReleasedAt: f.Release.ReleasedAt,
+		}
 	}
 	return out
 }

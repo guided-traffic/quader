@@ -191,6 +191,15 @@ describe('Block signer with released artifacts of the signer (R-SIG-071)', () =>
     expect(page.api.calls.at(-1)).toEqual({ op: 'createBlock', body: { kind: 'fingerprint', value: 'ABCDEF0123456789', reason: 'The release key was stolen.' } });
   });
 
+  it('R-SIG-071 a release whose name and reason are withheld from the reader is listed with its time and no gap for them', async () => {
+    const page = await render(TRIAGE, (fake) => {
+      withReleases(fake);
+      fake.impactAnswer = { ...fake.impactAnswer, released: [{ ...two[0]!, reason: null, releasedBy: null }], releasedCount: 1 };
+    });
+    const dialog = await fill(page);
+    expect(text(dialog.querySelector('[data-testid="block-released"] .released-meta')!)).toMatch(/^by someone \S/);
+  });
+
   it('R-SIG-071 choosing the withdrawal names exactly the listed releases in the block\'s request', async () => {
     const page = await render(TRIAGE, withReleases);
     const dialog = await fill(page);

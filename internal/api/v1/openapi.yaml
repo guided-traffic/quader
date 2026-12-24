@@ -51497,6 +51497,7 @@ components:
           type: boolean
         releasedBy:
           type: [string, "null"]
+          description: "`<kind>:<name>` of the principal who released the blob; null for a caller who is not internal or asks through a Bastion too (Q-MAL-179)."
         releasedAt:
           type: [string, "null"]
           format: date-time
@@ -52207,7 +52208,9 @@ components:
           type: boolean
         releasedBy:
           type: [string, "null"]
-          description: "`<kind>:<name>` of the principal who released the blob; null without a release or a principal record."
+          description: |
+            `<kind>:<name>` of the principal who released the blob; null without a release or a principal record, and for a caller who is not
+            internal or asks through a Bastion (Q-MAL-179).
         releasedAt:
           type: [string, "null"]
           format: date-time
@@ -52276,7 +52279,8 @@ components:
           type: string
           pattern: "^[0-9a-f]{64}$"
         reason:
-          type: string
+          type: [string, "null"]
+          description: The reason it was released with; null for a caller who is not internal or asks through a Bastion (Q-MAL-179).
         state:
           $ref: "#/components/schemas/MalwareFindState"
         signature:
@@ -52292,6 +52296,7 @@ components:
             - type: "null"
         releasedBy:
           type: [string, "null"]
+          description: "`<kind>:<name>` of the principal that granted it; null when it is gone, and as `reason` (Q-MAL-179)."
         releasedAt:
           type: string
           format: date-time
@@ -54284,12 +54289,13 @@ components:
           type: string
           pattern: "^[0-9a-f]{64}$"
         reason:
-          type: string
+          type: [string, "null"]
+          description: The reason it was released with; null for a caller who is not internal or asks through a Bastion (Q-MAL-179).
         refusedReason:
           $ref: "#/components/schemas/SignatureGateRefusedReason"
         releasedBy:
           type: [string, "null"]
-          description: "`<kind>:<name>` of the principal that granted it; null when it is gone."
+          description: "`<kind>:<name>` of the principal that granted it; null when it is gone, and as `reason` (Q-MAL-179)."
         releasedAt:
           type: string
           format: date-time
@@ -54354,9 +54360,11 @@ components:
       description: The release that passes the artifact in the repository since.
       properties:
         reason:
-          type: string
+          type: [string, "null"]
+          description: The reason it was released with; null for a caller who is not internal or asks through a Bastion (Q-MAL-179).
         releasedBy:
           type: [string, "null"]
+          description: "`<kind>:<name>` of the principal that granted it; null when it is gone, and as `reason` (Q-MAL-179)."
         releasedAt:
           type: string
           format: date-time
@@ -57252,13 +57260,15 @@ components:
           format: date-time
         createdBy:
           type: [string, "null"]
-          description: "`<kind>:<name>` of who created the key; null for a key created without a request or whose creator is gone."
+          description: |
+            `<kind>:<name>` of who created the key; null for a key created without a request or whose creator is gone, and for a caller who
+            is not internal or asks through a Bastion (Q-API-652).
         promotedAt:
           type: [string, "null"]
           format: date-time
         promotedBy:
           type: [string, "null"]
-          description: "`<kind>:<name>` of who made the key primary; null for none, a restore's replay included."
+          description: "`<kind>:<name>` of who made the key primary; null for none, a restore's replay included, and as `createdBy` (Q-API-652)."
         withheldAt:
           type: [string, "null"]
           format: date-time
@@ -57268,7 +57278,7 @@ components:
           format: date-time
         retiredBy:
           type: [string, "null"]
-          description: "`<kind>:<name>` of who retired the key; null for none."
+          description: "`<kind>:<name>` of who retired the key; null for none, and as `createdBy` (Q-API-652)."
     OllamaRemoteKey:
       type: object
       description: The public half of an Ollama remote's own key (formats/ollama.md R-OLL-011). The private half is never part of an answer.

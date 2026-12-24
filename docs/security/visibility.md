@@ -67,6 +67,16 @@ their sign-in names are what password guessing and phishing start from.
 | An internal caller at the main installation's own door, no member | named | withheld |
 | A member, a holder of `projects:read` | named | named |
 
+Who acted on something every reader sees is told by the same boundary, for the same reason. The state and the time stay for everyone:
+
+| What is seen | Withheld (`null`) unless the caller is internal and at the main installation's own door | Decided in |
+|---|---|---|
+| A repository's signing key | who created, promoted and retired it | [Q-API-652](../spec/api-and-ui.md#q-api-652--a-signing-key-names-who-created-promoted-and-retired-it-to-an-internal-caller) |
+| A released file, a release of the malware scan or of a signature gate | who released it; the written reason | [Q-MAL-179](../spec/malware-scanning.md#q-mal-179--who-released-a-file-and-why-is-told-to-an-internal-caller-only) |
+| A file's malware check | the scanner's replica | [Q-MAL-131](../spec/malware-scanning.md#q-mal-131--the-replica-is-named-to-an-internal-caller-only) |
+
+No role changes it: an external auditor or manager reads null for its own act too, and the audit log keeps the name.
+
 While nothing is `public`, a caller without a credential is answered `401` for every project key, stored or not, before the project
 is read ([Q-AUTHZ-469](../spec/authorization.md#q-authz-469--no-project-key-is-told-to-a-caller-without-a-credential-while-nothing-is-public)).
 

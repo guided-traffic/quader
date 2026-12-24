@@ -40,11 +40,11 @@ func TestR_HEX_022_TheSetupWritesThePrimaryKey(t *testing.T) {
 	if got := signingKeysServer(nil).setupPublicKey(ctx, named, nil, 7); got != "" {
 		t.Errorf("a server without a custody gave %q", got)
 	}
-	rep := signingKeyRep(repokeys.Key{Kind: repokeys.KindRSA, PublicKey: string(pem)})
+	rep := signingKeyRep(repokeys.Key{Kind: repokeys.KindRSA, PublicKey: string(pem)}, true)
 	if rep.SshFingerprint == nil || *rep.SshFingerprint != "SHA256:O1LOYhHFW4kcrblKAxROaDEzLD8bn1seWbe5tq8TRsk" {
 		t.Errorf("the key's fingerprint in Mix's form = %v", rep.SshFingerprint)
 	}
-	if rep := signingKeyRep(repokeys.Key{Kind: "openpgp", PublicKey: string(pem)}); rep.SshFingerprint != nil {
+	if rep := signingKeyRep(repokeys.Key{Kind: "openpgp", PublicKey: string(pem)}, true); rep.SshFingerprint != nil {
 		t.Errorf("an OpenPGP key has Mix's fingerprint %q", *rep.SshFingerprint)
 	}
 }

@@ -263,12 +263,13 @@ func (s *Server) releaseReps(ctx context.Context, r *http.Request, sv SignatureS
 			return nil, err
 		}
 	}
+	names := internalCaller(ctx)
 	for _, rel := range rels {
 		v := views[rel.Repo]
 		if v == nil {
 			continue
 		}
-		rep := releaseRep(rel.Repo, rel.Release)
+		rep := releaseRep(rel.Repo, rel.Release, names)
 		rep.Format = v.g.repo.Format
 		var stored bool
 		var err error

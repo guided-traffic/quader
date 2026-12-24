@@ -39,7 +39,7 @@ flowchart LR
 
 | Operation | Permission | What changes | Event (journaled) |
 |---|---|---|---|
-| List the keys | `read` on the repository | nothing; the answer holds fingerprints, states, times and public certificates, never a private key | none |
+| List the keys | `read` on the repository | nothing; the answer holds fingerprints, states, times and public certificates, never a private key; who created, promoted and retired a key only for an internal caller at the main installation's own door ([visibility.md](visibility.md#who-reads-what), Q-API-652) | none |
 | Fetch `signing-key.asc` | `read` on the repository, decided on the file with no package ([R-DEB-004](../spec/formats/debian.md)) | nothing; the primary and the next certificate as one block, the SHA-256 as its ETag | none |
 | Fetch RPM's `repomd.xml.key` of a root | `read` on the repository | nothing; the same bytes as `signing-key.asc` | none |
 | Fetch Alpine's `-/keys/` and a key file | `read` on the repository | nothing; the list names the primary's and the next key's file, a file is one PEM public key, the SHA-256 as its ETag | none |

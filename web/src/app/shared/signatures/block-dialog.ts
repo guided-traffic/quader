@@ -104,7 +104,7 @@ export const BLOCK_RELEASES_SHOWN = 5;
                           >{{ r.repository }}</a
                         >
                         <span class="secondary released-meta"
-                          ><span translate="no">{{ r.reason }}</span> · <ng-container i18n="@@malware.released-by">by {{ principal(r.releasedBy) }}</ng-container
+                          >@if (r.reason) {<span translate="no">{{ r.reason }}</span> ·&ngsp;}<ng-container i18n="@@malware.released-by">by {{ principal(r.releasedBy) }}</ng-container
                           >&ngsp;<quader-time-ago [at]="r.releasedAt" absolute="title"
                         /></span>
                       </li>

@@ -9,8 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repokeys"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -174,5 +176,93 @@ func TestR_API_089_PromoteAnswersTheListRetireAndReinstateReachTheCustody(t *tes
 	w = s.keysDo(func(w http.ResponseWriter, r *http.Request) { s.PromoteSigningKey(w, r, "p", "apt-local") }, "POST", "")
 	if w.Code != 409 || !strings.Contains(w.Body.String(), "signing_key_state") {
 		t.Errorf("no next key = %d %s", w.Code, w.Body)
+	}
+}
+
+// namedKeys is a custody whose every answer is a key three people acted on.
+type namedKeys struct {
+	*fakeCustody
+	key repokeys.Key
+}
+
+func (n namedKeys) CreateNext(context.Context, repokeys.NewKey) (repokeys.Key, error) {
+	return n.key, nil
+}
+
+func (n namedKeys) Reinstate(context.Context, int64, string, string) (repokeys.Key, error) {
+	return n.key, nil
+}
+
+// namesFor are the callers an answer names an administrator to, or not: an internal caller at the main installation's own door alone.
+var namesFor = []struct {
+	name  string
+	ctx   func(context.Context) context.Context
+	names bool
+}{
+	{"a caller without a credential", func(ctx context.Context) context.Context {
+		return httpcaller.WithPrincipal(ctx, httpcaller.Principal{Kind: httpcaller.KindAnonymous, Anonymous: true})
+	}, false},
+	{"an external user", func(ctx context.Context) context.Context {
+		return httpcaller.WithPrincipal(ctx, httpcaller.Principal{Kind: httpcaller.KindUser, ID: "u-2", Name: "pia", External: true})
+	}, false},
+	{"an internal user through a Bastion", func(ctx context.Context) context.Context {
+		ctx = httpcaller.WithPrincipal(ctx, httpcaller.Principal{Kind: httpcaller.KindUser, ID: "u-1", Name: "alice"})
+		return bastionmain.WithRecognition(ctx, bastionmain.Recognition{Bastion: "partners", BastionID: "b-1"})
+	}, false},
+	{"an internal user", func(ctx context.Context) context.Context {
+		return httpcaller.WithPrincipal(ctx, httpcaller.Principal{Kind: httpcaller.KindUser, ID: "u-1", Name: "alice"})
+	}, true},
+}
+
+// TestR_API_089_AKeyNamesWhoRotatedItToInternalCallersOnly: the list and the answers of create, promote and reinstate name who created,
+// promoted and retired a key to an internal caller at the main installation's own door; for every other caller the three are null and
+// the states and times stay. Fakes, microseconds.
+func TestR_API_089_AKeyNamesWhoRotatedItToInternalCallersOnly(t *testing.T) {
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	key := repokeys.Key{
+		Kind: "openpgp", Fingerprint: strings.Repeat("A", 40), State: repokeys.StateRetired, CreatedAt: at, CreatedBy: "user:olga",
+		PromotedAt: &at, PromotedBy: "user:noor", RetiredAt: &at, RetiredBy: "sa:rotation",
+	}
+	s := signingKeysServer(namedKeys{&fakeCustody{keys: []repokeys.Key{key}}, key})
+	for op, c := range map[string]struct {
+		body string
+		do   func(http.ResponseWriter, *http.Request)
+	}{
+		"list":    {"", func(w http.ResponseWriter, r *http.Request) { s.ListSigningKeys(w, r, "p", "apt-local") }},
+		"create":  {`{"generate": true}`, func(w http.ResponseWriter, r *http.Request) { s.CreateNextSigningKey(w, r, "p", "apt-local") }},
+		"promote": {"", func(w http.ResponseWriter, r *http.Request) { s.PromoteSigningKey(w, r, "p", "apt-local") }},
+		"reinstate": {"", func(w http.ResponseWriter, r *http.Request) {
+			s.ReinstateSigningKey(w, r, "p", "apt-local", key.Fingerprint)
+		}},
+	} {
+		for _, caller := range namesFor {
+			t.Run("R-API-089 "+op+" for "+caller.name, func(t *testing.T) {
+				w := s.keysDo(func(w http.ResponseWriter, r *http.Request) { c.do(w, r.WithContext(caller.ctx(r.Context()))) }, "POST", c.body)
+				var doc map[string]any
+				if err := json.Unmarshal(w.Body.Bytes(), &doc); err != nil || w.Code/100 != 2 {
+					t.Fatalf("%d %s: %v", w.Code, w.Body, err)
+				}
+				if keys, ok := doc["keys"].([]any); ok {
+					doc = keys[0].(map[string]any)
+				}
+				want := map[string]any{"createdBy": nil, "promotedBy": nil, "retiredBy": nil}
+				if caller.names {
+					want = map[string]any{"createdBy": "user:olga", "promotedBy": "user:noor", "retiredBy": "sa:rotation"}
+				}
+				for member, name := range want {
+					if got, present := doc[member]; !present || got != name {
+						t.Errorf("%s = %v (present: %v), want %v", member, got, present, name)
+					}
+				}
+				for _, member := range []string{"createdAt", "promotedAt", "retiredAt"} {
+					if doc[member] != "2026-12-01T09:00:00Z" {
+						t.Errorf("%s = %v, want the time for every caller", member, doc[member])
+					}
+				}
+				if doc["state"] != "retired" {
+					t.Errorf("state = %v", doc["state"])
+				}
+			})
+		}
 	}
 }

@@ -41,10 +41,10 @@ function sameQuery(a: Readonly<Record<string, string | null>>, b: Readonly<Recor
 
 /**
  * The section **Releases** of the security dashboard's view **Signatures** (R-SIG-074, Q-SIG-424): every release of the repositories the
- * reader reads, the newest first, with the artifact as its pages name it, the repository, the release's reason and the gate's reason at
- * the release, who released it and when; **Withdraw release** for the holder of R-SIG-070's rights, which asks first. The view's
- * repository filter applies, and its own filter is a signer: a blocked signer or a trust anchor for a reader of the settings, or the signer
- * a block's dialog links with. Opened by such a link, the section opens itself.
+ * reader reads, the newest first, with the artifact as its pages name it, the repository, the release's reason (to a reader who is told
+ * it) and the gate's reason at the release, who released it and when; **Withdraw release** for the holder of R-SIG-070's rights, which
+ * asks first. The view's repository filter applies, and its own filter is a signer: a blocked signer or a trust anchor for a reader of
+ * the settings, or the signer a block's dialog links with. Opened by such a link, the section opens itself.
  */
 @Component({
   selector: 'quader-signature-releases',
@@ -109,8 +109,12 @@ function sameQuery(a: Readonly<Record<string, string | null>>, b: Readonly<Recor
             </th>
             <td class="release-repo"><a [routerLink]="repositoryLink(rel.repository)" translate="no">{{ rel.repository }}</a></td>
             <td class="release-why">
-              <span translate="no">{{ rel.reason }}</span>
-              <span class="secondary block"><ng-container i18n="@@sig.releases.refused-for">Refused for:</ng-container>&ngsp;{{ reasonWord(rel.refusedReason) }}</span>
+              @if (rel.reason) {
+                <span translate="no">{{ rel.reason }}</span>
+                <span class="secondary block"><ng-container i18n="@@sig.releases.refused-for">Refused for:</ng-container>&ngsp;{{ reasonWord(rel.refusedReason) }}</span>
+              } @else {
+                {{ reasonWord(rel.refusedReason) }}
+              }
             </td>
             <td class="nowrap">
               <quader-time-ago [at]="rel.releasedAt" absolute="title" />
@@ -185,7 +189,10 @@ export class SignatureReleases {
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { id: 'artifact', label: $localize`:@@sig.refusals.col.artifact:Artifact`, width: '14rem' },
     { id: 'repository', label: $localize`:@@sig.refusals.col.repository:Repository`, width: '13rem' },
-    { id: 'reason', label: $localize`:@@sig.releases.col.reason:Reason of the release`, width: '16rem', prefer: true },
+    // A reader the releases' reasons are withheld from (Q-MAL-179) reads the gate's reason in their place, under its own title.
+    this.list.items().some((r) => !r.reason)
+      ? { id: 'reason', label: $localize`:@@sig.releases.col.refused-for:Refused for`, width: '16rem', prefer: true }
+      : { id: 'reason', label: $localize`:@@sig.releases.col.reason:Reason of the release`, width: '16rem', prefer: true },
     { id: 'released', label: $localize`:@@sig.releases.col.released:Released` },
     ...(this.canRelease() ? [{ id: 'actions', label: $localize`:@@malware.col.actions:Actions`, hideLabel: true }] : []),
   ]);

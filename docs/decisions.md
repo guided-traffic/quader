@@ -17270,10 +17270,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-274 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+275 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 274 questions</summary>
+<summary>Q-API: 275 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17551,6 +17551,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-640](spec/api-and-ui.md#q-api-640--a-search-text-holds-at-most-256-characters-in-every-list) | A search text holds at most 256 characters in every list | Decided by the development agent on 2026-12-24 (SR-205, SR-222, SR-249, SR-308) | (a) One rule where every list is read: the search texts `q` and `keyword` hold at most 256 characters, every filter is UTF-8 without a NUL | — |
 | [Q-API-650](spec/api-and-ui.md#q-api-650--a-badges-row-is-keyed-by-the-hash-of-its-subject) | A badge's row is keyed by the hash of its subject | Decided by the development agent on 2026-12-24 (package SRF-BADGEPATH-1) | (b) Key the row by the SHA-256 of its subject and raise the bound | — |
 | [Q-API-651](spec/api-and-ui.md#q-api-651--a-badges-row-takes-the-longest-subject-a-path-allows) | A badge's row takes the longest subject a path allows | Decided by the development agent on 2026-12-24 (package SRF-BADGEPATH-1) | (a) `/` and the path rule's 4,096 bytes, counted in bytes as the rule counts | — |
+| [Q-API-652](spec/api-and-ui.md#q-api-652--a-signing-key-names-who-created-promoted-and-retired-it-to-an-internal-caller) | A signing key names who created, promoted and retired it to an internal caller | Decided by the development agent on 2026-12-24 (SR-224) | (a) The three names to an internal caller at the main installation's own door | — |
 
 </details>
 
@@ -21112,10 +21113,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-146 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+147 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 146 questions</summary>
+<summary>Q-MAL: 147 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21265,6 +21266,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-176](spec/malware-scanning.md#q-mal-176--the-model-check-stands-in-for-clamav-only-at-a-bound-of-size-and-for-a-whole-file) | The model check stands in for ClamAV only at a bound of size and for a whole file | Decided by the development agent on 2026-12-23 in building package SRF-MALWARE-1 | (a) A bound of size, and a file the check accounted for whole | [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav) |
 | [Q-MAL-177](spec/malware-scanning.md#q-mal-177--whether-a-pytorch-archive-is-whole-is-read-from-its-directory-alone) | Whether a PyTorch archive is whole is read from its directory alone | Decided by the development agent on 2026-12-23 in building package SRF-MALWARE-1 | (a) The central directory names nothing but the records `torch.save` writes | — |
 | [Q-MAL-178](spec/malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps) | What shows a stored file through malware's scope withholds what an examination keeps | Decided by the development agent on 2026-12-24 in building package SRL-FINDS-1 | (a) `malwareScope` drops what an examination withholds | [ADR-600](#adr-600--what-a-requests-examination-withholds-is-one-leaf-value-read-once-per-call-by-each-surface) |
+| [Q-MAL-179](spec/malware-scanning.md#q-mal-179--who-released-a-file-and-why-is-told-to-an-internal-caller-only) | Who released a file and why is told to an internal caller only | Decided by the development agent on 2026-12-24 (SR-225) | (a), for a file's release and for an artifact's release of the signature gate alike: | — |
 
 </details>
 

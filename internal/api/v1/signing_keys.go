@@ -43,15 +43,17 @@ func (s *Server) signingKeyTarget(w http.ResponseWriter, r *http.Request, projec
 	return custody, v.NumericID(), true
 }
 
-func signingKeyRep(k repokeys.Key) gen.SigningKey {
+// signingKeyRep is a key as an answer shows it: who created, promoted and retired it is told only where names is set, which is
+// internalCaller; when is told to every reader (Q-API-652).
+func signingKeyRep(k repokeys.Key, names bool) gen.SigningKey {
 	return gen.SigningKey{
 		Kind: gen.SigningKeyKind(k.Kind), Fingerprint: k.Fingerprint, KeyName: optString(k.KeyName), KeyId: optString(keyID(k)),
 		SshFingerprint: optString(sshFingerprint(k)),
 		Algorithm:      k.Algorithm, Bits: k.Bits,
 		KeyCreatedAt: k.KeyCreated, BoundSince: optTime(k.BoundSince), State: gen.SigningKeyState(k.State),
-		Origin: gen.SigningKeyOrigin(k.Origin), PublicKey: k.PublicKey, CreatedAt: k.CreatedAt, CreatedBy: optString(k.CreatedBy),
-		PromotedAt: k.PromotedAt, PromotedBy: optString(k.PromotedBy), WithheldAt: k.WithheldAt, RetiredAt: k.RetiredAt,
-		RetiredBy: optString(k.RetiredBy),
+		Origin: gen.SigningKeyOrigin(k.Origin), PublicKey: k.PublicKey, CreatedAt: k.CreatedAt, CreatedBy: nameFor(names, k.CreatedBy),
+		PromotedAt: k.PromotedAt, PromotedBy: nameFor(names, k.PromotedBy), WithheldAt: k.WithheldAt, RetiredAt: k.RetiredAt,
+		RetiredBy: nameFor(names, k.RetiredBy),
 	}
 }
 
@@ -71,10 +73,10 @@ func sshFingerprint(k repokeys.Key) string {
 	return repokeys.RSASSHFingerprintOf(k.PublicKey)
 }
 
-func signingKeyListRep(l repokeys.Listing) gen.SigningKeyList {
+func signingKeyListRep(l repokeys.Listing, names bool) gen.SigningKeyList {
 	out := gen.SigningKeyList{Kind: gen.SigningKeyListKind(l.Kind), Rotation: gen.SigningKeyListRotation(l.Rotation), Keys: make([]gen.SigningKey, 0, len(l.Keys))}
 	for _, k := range l.Keys {
-		out.Keys = append(out.Keys, signingKeyRep(k))
+		out.Keys = append(out.Keys, signingKeyRep(k, names))
 	}
 	return out
 }
@@ -94,7 +96,7 @@ func (s *Server) ListSigningKeys(w http.ResponseWriter, r *http.Request, project
 		httpserver.Problem(w, r, errs.Wrap(err, "api.listSigningKeys"))
 		return
 	}
-	writeJSON(w, r, http.StatusOK, signingKeyListRep(l))
+	writeJSON(w, r, http.StatusOK, signingKeyListRep(l, internalCaller(r.Context())))
 }
 
 // CreateNextSigningKey implements POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys.
@@ -129,7 +131,7 @@ func (s *Server) CreateNextSigningKey(w http.ResponseWriter, r *http.Request, pr
 		httpserver.Problem(w, r, errs.Wrap(err, "api.createNextSigningKey"))
 		return
 	}
-	writeJSON(w, r, http.StatusCreated, signingKeyRep(k))
+	writeJSON(w, r, http.StatusCreated, signingKeyRep(k, internalCaller(r.Context())))
 }
 
 // PromoteSigningKey implements POST /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/promote.
@@ -143,7 +145,7 @@ func (s *Server) PromoteSigningKey(w http.ResponseWriter, r *http.Request, proje
 		httpserver.Problem(w, r, errs.Wrap(err, "api.promoteSigningKey"))
 		return
 	}
-	writeJSON(w, r, http.StatusOK, signingKeyListRep(l))
+	writeJSON(w, r, http.StatusOK, signingKeyListRep(l, internalCaller(r.Context())))
 }
 
 // RetireSigningKey implements DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/signing-keys/{fingerprint}: it retires the
@@ -171,5 +173,5 @@ func (s *Server) ReinstateSigningKey(w http.ResponseWriter, r *http.Request, pro
 		httpserver.Problem(w, r, errs.Wrap(err, "api.reinstateSigningKey"))
 		return
 	}
-	writeJSON(w, r, http.StatusOK, signingKeyRep(k))
+	writeJSON(w, r, http.StatusOK, signingKeyRep(k, internalCaller(r.Context())))
 }

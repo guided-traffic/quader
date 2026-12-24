@@ -249,6 +249,8 @@ refuses it whatever it reads of the members; a path grant on the virtual reposit
 says under its count that it counts only what the reader may read. The lists of releases (the repository's, the installation's and the impact's) ask the same read:
 a release is named by a stored file the caller reads and left out where it reads none
 ([Q-SIG-505](../spec/signatures.md#q-sig-505--a-list-of-releases-names-a-release-by-a-file-the-caller-reads-and-leaves-out-the-others)).
+Who released an artifact and the written reason are null for a caller who is not internal or asks through a Bastion
+([visibility.md](visibility.md#who-reads-what), Q-MAL-179).
 The lists of findings, refused downloads and releases answer an unknown repository in their filter as an unreadable one, with an empty page
 ([permissions.md](permissions.md#what-a-refusal-reveals)). They, the preview and a signature's original leave out what an open request's
 examination stored, for a caller who does not decide the request ([remote-curation.md](remote-curation.md), Q-MAL-178).

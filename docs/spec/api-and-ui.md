@@ -3491,6 +3491,8 @@ the paths `/signing-keys` of [openapi.yaml](../../api/openapi.yaml). Tests: `Tes
 
 - A remote of a format that does not declare keys for its remotes (`signingKeys.remotes` of the format catalog, Q-HEX-4), and a
   repository of a format that declares no keys, answer `422 not_applicable`.
+- **Who** created, promoted and retired a key is named to an internal caller at the main installation's own door; every other caller reads
+  null and keeps the states and the times, in the list and in the answers of the writes ([Q-API-652](#q-api-652--a-signing-key-names-who-created-promoted-and-retired-it-to-an-internal-caller)).
 - The public block a client fetches stays the format's route (`signing-key.asc` of Debian and RPM, `-/keys/<key name>` of Alpine), since a
   client reaches it with the format's credentials.
 
@@ -45339,6 +45341,24 @@ character.
 | (b) (a) and refuse a pattern as the package | A clear `422` | Decided for every format in Q-API-635 |
 
 **Choice:** (a). **Applied in the spec:** R-API-030.
+
+### Q-API-652 · A signing key names who created, promoted and retired it to an internal caller
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-224) — selected from the options below; it stands until the owner
+objects. Built: `signingKeyRep` of [signing_keys.go](../../internal/api/v1/signing_keys.go). Test:
+`TestR_API_089_AKeyNamesWhoRotatedItToInternalCallersOnly` (unit).
+
+Context: `GET …/signing-keys` needs `read`, so the keys of a `public` repository named the administrators who rotate them to a visitor
+without an account.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The three names to an internal caller at the main installation's own door (chosen) | The rule of [Q-MAL-131](malware-scanning.md#q-mal-131--the-replica-is-named-to-an-internal-caller-only) and [Q-AUTHZ-470](authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members); no change of the schema | An internal reader who does not manage the repository still reads them |
+| (b) To who manages the repository only | The narrowest that still serves the manager | A second rule for the same kind of name |
+| (c) No names in the API; the audit log keeps them | The smallest answer; no screen shows them | A manager who may not read the audit log loses who rotated the key |
+
+**Choice:** (a). The states and times stay for every reader: a client needs them to follow a rotation. An external manager reads null
+for its own act too. **Applied in the spec:** R-API-089.
 
 ### Q-UI-2371 · The form says why a format refuses a key in the reader's language
 

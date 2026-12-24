@@ -23081,14 +23081,18 @@ type MalwareQueueLane string
 // MalwareRelease defines model for MalwareRelease.
 type MalwareRelease struct {
 	// Limit The bound the released verdict passed (unscannable, `limits_exceeded`).
-	Limit  *MalwareLimit `json:"limit"`
-	Reason string        `json:"reason"`
+	Limit *MalwareLimit `json:"limit"`
+
+	// Reason The reason it was released with; null for a caller who is not internal or asks through a Bastion (Q-MAL-179).
+	Reason *string `json:"reason"`
 
 	// ReasonCode The reason of the verdict that was released (unscannable, failed).
 	ReasonCode *string   `json:"reasonCode"`
 	ReleasedAt time.Time `json:"releasedAt"`
-	ReleasedBy *string   `json:"releasedBy"`
-	Sha256     string    `json:"sha256"`
+
+	// ReleasedBy `<kind>:<name>` of the principal that granted it; null when it is gone, and as `reason` (Q-MAL-179).
+	ReleasedBy *string `json:"releasedBy"`
+	Sha256     string  `json:"sha256"`
 
 	// Signature The name the scanner gave in the verdict that was released (the signature of an infected one, clamd's heuristic of an unscannable one).
 	Signature *string          `json:"signature"`
@@ -23281,7 +23285,8 @@ type MalwareStatus struct {
 	Released   bool       `json:"released"`
 	ReleasedAt *time.Time `json:"releasedAt"`
 
-	// ReleasedBy `<kind>:<name>` of the principal who released the blob; null without a release or a principal record.
+	// ReleasedBy `<kind>:<name>` of the principal who released the blob; null without a release or a principal record, and for a caller who is not
+	// internal or asks through a Bastion (Q-MAL-179).
 	ReleasedBy *string    `json:"releasedBy"`
 	ScannedAt  *time.Time `json:"scannedAt"`
 
@@ -23364,8 +23369,10 @@ type MalwareSummary struct {
 	Refused     bool       `json:"refused"`
 	Released    bool       `json:"released"`
 	ReleasedAt  *time.Time `json:"releasedAt"`
-	ReleasedBy  *string    `json:"releasedBy"`
-	ScannedAt   *time.Time `json:"scannedAt"`
+
+	// ReleasedBy `<kind>:<name>` of the principal who released the blob; null for a caller who is not internal or asks through a Bastion too (Q-MAL-179).
+	ReleasedBy *string    `json:"releasedBy"`
+	ScannedAt  *time.Time `json:"scannedAt"`
 
 	// Scanner The unit that made the verdict: `malware-scanner-clamav` (R-MAL-036), or `malware-model-check` where Quader's model check
 	// decided it (R-MAL-044); null for a verdict that names none.
@@ -29420,9 +29427,12 @@ type SignatureRefusalPage struct {
 
 // SignatureRefusalRelease The release that passes the artifact in the repository since.
 type SignatureRefusalRelease struct {
-	Reason     string    `json:"reason"`
+	// Reason The reason it was released with; null for a caller who is not internal or asks through a Bastion (Q-MAL-179).
+	Reason     *string   `json:"reason"`
 	ReleasedAt time.Time `json:"releasedAt"`
-	ReleasedBy *string   `json:"releasedBy"`
+
+	// ReleasedBy `<kind>:<name>` of the principal that granted it; null when it is gone, and as `reason` (Q-MAL-179).
+	ReleasedBy *string `json:"releasedBy"`
 }
 
 // SignatureRelease A release of one artifact for one repository's gate (R-SIG-070), with the artifact named as its pages name it (Q-SIG-424): the
@@ -29432,13 +29442,15 @@ type SignatureRelease struct {
 	Format  string  `json:"format"`
 	Package *string `json:"package"`
 	Path    *string `json:"path"`
-	Reason  string  `json:"reason"`
+
+	// Reason The reason it was released with; null for a caller who is not internal or asks through a Bastion (Q-MAL-179).
+	Reason *string `json:"reason"`
 
 	// RefusedReason A reason of the gate (R-SIG-068), or `pending` while a check or a fetch of the artifact's signatures is due.
 	RefusedReason SignatureGateRefusedReason `json:"refusedReason"`
 	ReleasedAt    time.Time                  `json:"releasedAt"`
 
-	// ReleasedBy `<kind>:<name>` of the principal that granted it; null when it is gone.
+	// ReleasedBy `<kind>:<name>` of the principal that granted it; null when it is gone, and as `reason` (Q-MAL-179).
 	ReleasedBy *string `json:"releasedBy"`
 	Repository string  `json:"repository"`
 	Sha256     string  `json:"sha256"`
@@ -29706,7 +29718,8 @@ type SigningKey struct {
 	BoundSince *time.Time `json:"boundSince"`
 	CreatedAt  time.Time  `json:"createdAt"`
 
-	// CreatedBy `<kind>:<name>` of who created the key; null for a key created without a request or whose creator is gone.
+	// CreatedBy `<kind>:<name>` of who created the key; null for a key created without a request or whose creator is gone, and for a caller who
+	// is not internal or asks through a Bastion (Q-API-652).
 	CreatedBy *string `json:"createdBy"`
 
 	// Fingerprint The fingerprint in the kind's form; for `openpgp` the v4 fingerprint, upper-case hexadecimal; for `rsa` the SHA-256 of the
@@ -29729,14 +29742,14 @@ type SigningKey struct {
 	Origin     SigningKeyOrigin `json:"origin"`
 	PromotedAt *time.Time       `json:"promotedAt"`
 
-	// PromotedBy `<kind>:<name>` of who made the key primary; null for none, a restore's replay included.
+	// PromotedBy `<kind>:<name>` of who made the key primary; null for none, a restore's replay included, and as `createdBy` (Q-API-652).
 	PromotedBy *string `json:"promotedBy"`
 
 	// PublicKey The public part as the kind serves it; for `openpgp` the ASCII-armored certificate.
 	PublicKey string     `json:"publicKey"`
 	RetiredAt *time.Time `json:"retiredAt"`
 
-	// RetiredBy `<kind>:<name>` of who retired the key; null for none.
+	// RetiredBy `<kind>:<name>` of who retired the key; null for none, and as `createdBy` (Q-API-652).
 	RetiredBy *string `json:"retiredBy"`
 
 	// SshFingerprint The key's fingerprint as `mix hex.repo show` prints it, for `rsa`: `SHA256:` and the unpadded Base64 of the SHA-256 of the key's

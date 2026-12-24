@@ -3989,6 +3989,8 @@ CREATE TABLE signature_releases (
 - **Who:** the holders of `vulnerabilities:triage` (`admin`, `security-admin`, `auditor`) together with `read` on the repository or
   `content:metadata-read`, the triage rule of [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-013. A project's Owner does not:
   a release weakens the gate (R-SIG-061).
+- **Who released it and why** is told to an internal caller at the main installation's own door; every other caller reads null
+  ([Q-MAL-179](malware-scanning.md#q-mal-179--who-released-a-file-and-why-is-told-to-an-internal-caller-only)).
 - **Where:** the security dashboard's view of signatures, at a refused download, and the banner of a refused version for the holder of
   these rights (R-SIG-074): a `security-admin` has no dashboard and triages on the projects' screens
   ([api-and-ui.md](api-and-ui.md) R-UI-158).
@@ -4136,6 +4138,8 @@ In `api/openapi.yaml` under the tag `signatures`:
   with the same empty page ([Q-API-630](api-and-ui.md#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one)).
 - **The refused downloads and the releases** leave out a file an open request's examination stored, for a caller who does not decide the
   remote's requests ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)).
+- **`releasedBy` and `reason`** of a release, in the lists and at a refused download, are null for a caller who is not internal or asks
+  through a Bastion ([Q-MAL-179](malware-scanning.md#q-mal-179--who-released-a-file-and-why-is-told-to-an-internal-caller-only)).
 - **A release** names its artifact: `format`, and `path`, `package` and `version` of a stored file that holds its bytes and whose path the
   caller may read in the repository ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
   Every list of releases (the repository's, the installation's, the impact's `released`) leaves out a release the caller reads no such file
@@ -4245,7 +4249,8 @@ in the main view of a repository; a plain user sees why a download is refused wh
 - **Security dashboard › Signatures** (R-SIG-038) gains the list **Refused downloads** (`GET /api/v1/signatures/refusals`): repository,
   artifact, reason, last refusal, count; **Release for this repository** for the holder of R-SIG-070's rights, a dialog that names the one
   repository and the reason it refuses and asks for a reason; "No refused downloads." when empty. A closed section **Releases** lists every
-  release of the repositories the reader reads (artifact, repository, the release's reason and the gate's reason then, who, when), filtered
+  release of the repositories the reader reads (artifact, repository, the release's reason and the gate's reason then, who, when; for a
+  reader who is not told the first, the gate's reason alone under **Refused for**, [Q-MAL-179](malware-scanning.md#q-mal-179--who-released-a-file-and-why-is-told-to-an-internal-caller-only)), filtered
   by the view's repository and by a signer, with **Withdraw release**, which asks first ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
 - **Admin area › Settings › Signatures** (R-SIG-036) and a project's **Trust anchors** (R-SIG-037): removing or switching off an anchor,
   narrowing its material, blocking a signer and switching project anchors off ask with the impact of R-SIG-071 when it is not 0. Blocking a

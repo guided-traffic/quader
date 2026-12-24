@@ -82901,7 +82901,7 @@
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:191</note>
         <note category="location">src/app/features/vulnerabilities/signature-releases.ts:67,68</note>
         <note category="location">src/app/features/vulnerabilities/signature-releases.ts:68</note>
-        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:249</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:256</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -83080,7 +83080,7 @@
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.ts:266</note>
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:213</note>
-        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:190</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:197</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -83877,7 +83877,7 @@
     <unit id="sig.withdraw">
       <notes>
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:201</note>
-        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:184</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:188</note>
         <note category="location">src/app/shared/signatures/gate-act.ts:34,37</note>
         <note category="location">src/app/shared/signatures/gate-releases.ts:53</note>
       </notes>
@@ -83888,7 +83888,7 @@
     <unit id="sig.refusals.col.artifact">
       <notes>
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:203</note>
-        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:186</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:190</note>
       </notes>
       <segment>
         <source>Artifact</source>
@@ -83897,7 +83897,7 @@
     <unit id="sig.refusals.col.repository">
       <notes>
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:204</note>
-        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:187</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:191</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -83947,7 +83947,7 @@
       <notes>
         <note category="location">src/app/features/vulnerabilities/signature-releases.ts:77</note>
         <note category="location">src/app/features/vulnerabilities/signature-releases.ts:77</note>
-        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:251</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:258</note>
       </notes>
       <segment>
         <source>Signer</source>
@@ -83971,7 +83971,7 @@
     </unit>
     <unit id="sig.releases.refused-for">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:113</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:114</note>
       </notes>
       <segment>
         <source>Refused for:</source>
@@ -83979,7 +83979,7 @@
     </unit>
     <unit id="sig.releases.hint">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:180</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:184</note>
       </notes>
       <segment>
         <source>Artifacts released for one repository, which it serves whatever their signatures say.</source>
@@ -83987,7 +83987,7 @@
     </unit>
     <unit id="sig.releases.caption-all">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:181</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:185</note>
       </notes>
       <segment>
         <source>Releases of the repositories</source>
@@ -83995,7 +83995,7 @@
     </unit>
     <unit id="sig.releases.empty-all">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:182</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:186</note>
       </notes>
       <segment>
         <source>No artifact is released.</source>
@@ -84003,15 +84003,23 @@
     </unit>
     <unit id="sig.releases.empty-filtered">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:183</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:187</note>
       </notes>
       <segment>
         <source>No release matches the filters.</source>
       </segment>
     </unit>
+    <unit id="sig.releases.col.refused-for">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:194</note>
+      </notes>
+      <segment>
+        <source>Refused for</source>
+      </segment>
+    </unit>
     <unit id="sig.releases.col.reason">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:188</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:195</note>
       </notes>
       <segment>
         <source>Reason of the release</source>
@@ -84019,7 +84027,7 @@
     </unit>
     <unit id="sig.releases.col.released">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:189</note>
+        <note category="location">src/app/features/vulnerabilities/signature-releases.ts:196</note>
       </notes>
       <segment>
         <source>Released</source>
@@ -106239,7 +106247,7 @@
     <unit id="sig.gate.passes">
       <notes>
         <note category="location">src/app/views/signatures/signature-gate.ts:129,130</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:196,197</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:198,199</note>
       </notes>
       <segment>
         <source>Passes</source>
@@ -106264,7 +106272,7 @@
     <unit id="sig.gate.released">
       <notes>
         <note category="location">src/app/views/signatures/signature-gate.ts:172,173</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:360</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:362</note>
       </notes>
       <segment>
         <source>Released for this repository</source>
@@ -106280,7 +106288,7 @@
     </unit>
     <unit id="sig.gate.release-reason">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:184</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:185</note>
       </notes>
       <segment>
         <source>Reason:</source>
@@ -106288,8 +106296,8 @@
     </unit>
     <unit id="sig.gate.passes-why">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:198,200</note>
-        <note category="location">src/app/views/signatures/signature-gate.ts:361</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:200,202</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:363</note>
       </notes>
       <segment>
         <source>A signature this repository accepts verifies it.</source>
@@ -106297,7 +106305,7 @@
     </unit>
     <unit id="sig.gate.through-index">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:203,205</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:205,207</note>
       </notes>
       <segment>
         <source>Signed through its image index</source>
@@ -106305,7 +106313,7 @@
     </unit>
     <unit id="sig.gate.label">
       <notes>
-        <note category="location">src/app/views/signatures/signature-gate.ts:324</note>
+        <note category="location">src/app/views/signatures/signature-gate.ts:326</note>
       </notes>
       <segment>
         <source>Signature check of this repository</source>

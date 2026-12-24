@@ -297,6 +297,21 @@ describe('The releases of every repository in the dashboard (R-SIG-074)', () => 
     await expectAccessible(page.root);
   });
 
+  it('R-SIG-070 a reader the names and reasons are withheld from reads what each artifact was refused for under that title, and "someone"', async () => {
+    const page = await renderScreen(SignatureReleases, {
+      capabilities: ['content:metadata-read'],
+      setup: (get) => ((get(SignaturesApi) as FakeSignaturesApi).releaseList = { 'web/docker-local': [{ ...image, reason: null, releasedBy: null }] }),
+    });
+    buttonByText(page.root, 'Releases').click();
+    await settle(page.fixture);
+    const heads = [...page.root.querySelectorAll('[data-testid="signature-releases"] thead th')].map((th) => text(th));
+    expect(heads).toContain('Refused for');
+    expect(heads).not.toContain('Reason of the release');
+    const [row] = rowsOf(page.root);
+    expect(row?.[2]).toBe('Signer not accepted');
+    expect(row?.[3]).toContain('someone');
+  });
+
   it('R-SIG-074 a link with a signer opens the section filtered to that signer, as a chip; a reader without the triage right gets no action', async () => {
     const page = await renderScreen(SignatureReleases, {
       capabilities: ['content:metadata-read', 'settings:read'],

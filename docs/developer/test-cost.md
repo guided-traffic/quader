@@ -5589,3 +5589,16 @@ file (storage.md Q-STOR-872 to Q-STOR-874). Measured on the development machine 
 | Integration, `transfer` | the existing read of the statistics, as a reader and as an administrator | within its subtest's 0.43 s | none | none measurable |
 
 With 25 formats nothing grows: the namespaces come from the catalogue, and no format's client takes part.
+
+## 229. What the names on a release and on a signing key add (SRL-ACTORNAMES-1, 2026-12-24)
+
+Who rotated a signing key, who released a file and why are told to an internal caller only (api-and-ui.md Q-API-652, malware-scanning.md
+Q-MAL-179). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_API_089_AKeyNamesWhoRotatedItToInternalCallersOnly`, `TestR_MAL_021_R_SIG_070_AReleaseNamesWhoAndWhyToInternalCallersOnly` | under 0.01 s each | one key, one release | none measurable |
+| Unit, `internal/api/edge` | `TestR_MAL_022_WhoReleasedAFileIsNamedWhereTheContextSaysSo` | under 0.01 s | one verdict | none measurable |
+| Web unit | one case each of `malware-finds`, `signature-gate`, `repository-signature-gate`, `signature-settings` | 0.2 s together | one release each | 0.2 s in the job `web` |
+
+With 25 formats nothing grows: a release and a key have one representation for every format.

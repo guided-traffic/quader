@@ -1,5 +1,6 @@
 import { SignatureReads } from '../../api/signature-reads';
-import { SignatureGatePlatform, SignatureGateView, SignaturesApi } from '../../api/signatures-api';
+import { SignatureGatePlatform, SignatureGateView, SignatureRelease, SignaturesApi } from '../../api/signatures-api';
+import { FakeSignaturesApi, signatureRelease } from '../../api/testing/fakes-signatures';
 import { expectAccessible, renderScreen, settle, text } from '../../testing/screen';
 import { SignatureGate } from './signature-gate';
 
@@ -21,8 +22,9 @@ const platform = (p: string, digest: string, over: Partial<SignatureGatePlatform
   ...over,
 });
 
-async function gate(view: SignatureGateView) {
+async function gate(view: SignatureGateView, setup?: (api: FakeSignaturesApi) => void) {
   const r = await renderScreen(SignatureGate, {
+    setup: (get) => setup?.(get(SignaturesApi) as FakeSignaturesApi),
     providers: [{ provide: SignatureReads, useExisting: SignaturesApi }],
     inputs: {
       gate: view,
@@ -82,6 +84,20 @@ describe('A refused image index names each platform\'s decision (R-SIG-074, R-SI
       'linux/arm64 Not checked yet',
       'linux/s390x Not fetched yet: decided when a client pulls it.',
     ]);
+  });
+
+  it('R-SIG-070 a released artifact shows who released it and why; a reader both are withheld from reads "by someone" and no line for the reason', async () => {
+    const released = async (release: Partial<SignatureRelease>): Promise<string> => {
+      const view: SignatureGateView = { onlyVerified: true, anchors: [], decision: 'pass', reason: null, passedBy: { kind: 'release', signature: null } };
+      const { root } = await gate(view, (api) => (api.releaseList = { 'portal/docker-local': [signatureRelease({ sha256: 'd'.repeat(64), ...release })] }));
+      return text(root.querySelector('[data-testid="gate-released"]')!);
+    };
+    const told = await released({ reason: 'Needed for the hotfix.' });
+    expect(told).toContain('by noor');
+    expect(told).toContain('Reason: Needed for the hotfix.');
+    const withheld = await released({ reason: null, releasedBy: null });
+    expect(withheld).toContain('by someone');
+    expect(withheld).not.toContain('Reason');
   });
 
   it('R-SIG-074 no platform passes: the count alone, without the sentence about digests', async () => {

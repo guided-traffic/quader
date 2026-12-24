@@ -409,11 +409,12 @@ func (s *Server) ListSignatureReleases(w http.ResponseWriter, r *http.Request, p
 	writeJSON(w, r, http.StatusOK, out)
 }
 
-// releaseRep is a release without the name of its artifact, which releaseReps adds.
-func releaseRep(repo qname.Repo, rel signatures.GateRelease) gen.SignatureRelease {
+// releaseRep is a release without the name of its artifact, which releaseReps adds. Who released it, and the reason, are told only where
+// names is set, which is internalCaller (Q-MAL-179).
+func releaseRep(repo qname.Repo, rel signatures.GateRelease, names bool) gen.SignatureRelease {
 	return gen.SignatureRelease{
-		Repository: repo.String(), Sha256: hex.EncodeToString(rel.Subject[:]), Reason: rel.Reason,
-		RefusedReason: gen.SignatureGateRefusedReason(rel.RefusedReason), ReleasedBy: optionalText(rel.ReleasedByName), ReleasedAt: rel.ReleasedAt,
+		Repository: repo.String(), Sha256: hex.EncodeToString(rel.Subject[:]), Reason: nameFor(names, rel.Reason),
+		RefusedReason: gen.SignatureGateRefusedReason(rel.RefusedReason), ReleasedBy: nameFor(names, rel.ReleasedByName), ReleasedAt: rel.ReleasedAt,
 	}
 }
 
@@ -469,7 +470,7 @@ func (s *Server) CreateSignatureRelease(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	// The check found a file the caller reads; one removed since names the release by nothing.
-	out := releaseRep(repo.Name, rel)
+	out := releaseRep(repo.Name, rel, internalCaller(ctx))
 	out.Format = repo.Format
 	if len(reps) == 1 {
 		out = reps[0]
