@@ -6,10 +6,12 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/vsx/platform"
+	"github.com/guided-traffic/quader/internal/formats/vsx/query"
 	"github.com/guided-traffic/quader/internal/formats/vsx/rows"
 )
 
@@ -67,7 +69,8 @@ func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.R
 }
 
 // restSearchParams are the parameters of the upstream's search for a client's: the text, the category, the platform, the page within
-// maxSearchSize and the sort, checked as Open VSX checks them; the upstream is asked for no versions. tp and all are the platform and
+// maxSearchSize and the sort, checked as Open VSX checks them, the text and the category at most as long as a value of the gallery's query
+// (query.MaxValue); the upstream is asked for no versions. tp and all are the platform and
 // the includeAllVersions the hits are rendered with.
 func restSearchParams(q url.Values) (params url.Values, tp string, all bool, err error) {
 	size, err := bounded(q, "size", searchSize, maxQuerySize)
@@ -107,6 +110,9 @@ func restSearchParams(q url.Values) (params url.Values, tp string, all bool, err
 	}
 	for _, k := range []string{"query", "category"} {
 		if s := q.Get(k); s != "" {
+			if utf8.RuneCountInString(s) > query.MaxValue {
+				return nil, "", false, invalidQuery(k + ": parameter must not exceed " + strconv.Itoa(query.MaxValue) + " characters")
+			}
 			params.Set(k, s)
 		}
 	}

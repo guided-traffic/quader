@@ -94,17 +94,29 @@ func PrefixQuery(s string) string {
 	return strings.Join(parts, " & ")
 }
 
+// maxPattern is the most code points of a folded text [Pattern] makes a pattern of. It lies above every bound a request's search text has
+// where it is read (256 characters in a list, 511 in a VS Code search), so it is met only by a caller that forgot one: PostgreSQL compiles
+// a pattern several times as long as the text, and seconds long at tens of thousands of characters.
+const maxPattern = 1024
+
+// matchesNothing is a regular expression no text matches, alone and between ^ and $: a character before the text's start.
+const matchesNothing = ".^"
+
 // Pattern returns a regular expression in PostgreSQL's syntax (the ~ operator) that matches a text holding s anywhere, with every
 // code point of Fold(s) standing for its whole simple case folding class: the question is folded here, and the database compares
 // code points it is given, never a letter it classifies. It serves a column that is not stored folded (a filter over a page); a
 // column that is stored folded is compared with Fold(s) itself. Every code point is written as a \u or \U escape inside a bracket,
-// so nothing of s is an operator. "" for an empty s, which the statements read as no filter.
+// so nothing of s is an operator. "" for an empty s, which the statements read as no filter. A folded text of more than maxPattern code
+// points gives the pattern no text matches: cut, it would find rows the text does not name.
 //
 // The column's text is not normalized: a stored "ö" (o and a combining diaeresis) is not found by "ö".
 func Pattern(s string) string {
 	f := Fold(s)
 	if f == "" {
 		return ""
+	}
+	if utf8.RuneCountInString(f) > maxPattern {
+		return matchesNothing
 	}
 	var b strings.Builder
 	for _, r := range f {

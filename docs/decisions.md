@@ -17270,10 +17270,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-273 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+274 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 273 questions</summary>
+<summary>Q-API: 274 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17548,6 +17548,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-637](spec/api-and-ui.md#q-api-637--a-scope-holds-the-characters-of-npms-scopes-and-debians-suites) | A scope holds the characters of npm's scopes and Debian's suites | Decided by the development agent on 2026-12-24 (SR-242) | (a), without a rule for the first character: npm has scopes such as `@-xun`. | — |
 | [Q-API-638](spec/api-and-ui.md#q-api-638--a-value-of-the-client-setup-holds-no-direction-mark-and-no-token-placeholder) | A value of the client setup holds no direction mark and no token placeholder | Decided by the development agent on 2026-12-24 (SR-195, SR-269) | (a) `422` naming the parameter | — |
 | [Q-API-639](spec/api-and-ui.md#q-api-639--the-verify-command-quotes-the-image-as-one-word) | The verify command quotes the image as one word | Decided by the development agent on 2026-12-24 (SR-090) | (a) Quote the prefix and the image as one shell word; the digest's placeholder stays outside | — |
+| [Q-API-640](spec/api-and-ui.md#q-api-640--a-search-text-holds-at-most-256-characters-in-every-list) | A search text holds at most 256 characters in every list | Decided by the development agent on 2026-12-24 (SR-205, SR-222, SR-249, SR-308) | (a) One rule where every list is read: the search texts `q` and `keyword` hold at most 256 characters, every filter is UTF-8 without a NUL | — |
 | [Q-API-650](spec/api-and-ui.md#q-api-650--a-badges-row-is-keyed-by-the-hash-of-its-subject) | A badge's row is keyed by the hash of its subject | Decided by the development agent on 2026-12-24 (package SRF-BADGEPATH-1) | (b) Key the row by the SHA-256 of its subject and raise the bound | — |
 | [Q-API-651](spec/api-and-ui.md#q-api-651--a-badges-row-takes-the-longest-subject-a-path-allows) | A badge's row takes the longest subject a path allows | Decided by the development agent on 2026-12-24 (package SRF-BADGEPATH-1) | (a) `/` and the path rule's 4,096 bytes, counted in bytes as the rule counts | — |
 

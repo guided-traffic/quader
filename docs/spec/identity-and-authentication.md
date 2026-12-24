@@ -4164,11 +4164,12 @@ default) every SCIM route answers `404`.
 | `/Groups/{id}` | GET, PUT, PATCH (members add, remove, replace, `members[value eq "<id>"]`; `displayName`, `externalId`), DELETE | Memberships get source `scim` |
 
 Media type `application/scim+json` (`application/json` is accepted alike). Errors use the SCIM error schema (`status`, `scimType`,
-`detail`), the refusals of the chain below the base path (`401`, `429`) included; the request ID is in its header as on every answer.
-PATCH accepts, beside the RFC's form, the quirks Microsoft's and Okta's published guides describe: the operation's name in any case,
-`"False"` as a string, an operation without a path whose value is an object of attributes, `emails[type eq "work"].value`. An
-attribute Quader does not keep is ignored. A name or `externalId` another resource holds is `409 uniqueness`; a value Quader refuses
-is `400 invalidValue`; a filter outside `<attribute> eq "<value>"` is `400 invalidFilter`. The routes are listed in the OpenAPI
+`detail`), the refusals of the chain below the base path (`401`, `429`) included; the request ID is in its header as on every answer. PATCH
+accepts, beside the RFC's form, the quirks Microsoft's and Okta's published guides describe: the operation's name in any case, `"False"` as
+a string, an operation without a path whose value is an object of attributes, `emails[type eq "work"].value`. An attribute Quader does not
+keep is ignored. A name or `externalId` another resource holds is `409 uniqueness`; a value Quader refuses is `400 invalidValue`; a filter
+outside `<attribute> eq "<value>"` is `400 invalidFilter`. A `startIndex` past the last resource, however large, answers `200` with the
+total and no resources; one above 2,147,483,647 is read, and named in the answer, as that number. The routes are listed in the OpenAPI
 document with free-form SCIM bodies, so that the route table and the authorization step know them; the protocol is SCIM's.
 
 **Mapping:**

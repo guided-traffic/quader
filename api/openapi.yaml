@@ -3515,6 +3515,7 @@ paths:
           description: Case-insensitive substring of the username, the display name or the email.
           schema:
             type: string
+            maxLength: 256
         - name: status
           in: query
           schema:
@@ -4302,6 +4303,7 @@ paths:
           description: Case-insensitive substring of the name.
           schema:
             type: string
+            maxLength: 256
         - name: origin
           in: query
           schema:
@@ -4666,6 +4668,7 @@ paths:
           description: Case-insensitive substring of the name.
           schema:
             type: string
+            maxLength: 256
         - name: project
           in: query
           description: A project key; keeps the service accounts of that project.
@@ -4779,6 +4782,7 @@ paths:
           description: Case-insensitive substring of the name.
           schema:
             type: string
+            maxLength: 256
         - name: sort
           in: query
           description: "`name`, the one order of this list."
@@ -6035,6 +6039,7 @@ paths:
           description: Case-insensitive substring of the name.
           schema:
             type: string
+            maxLength: 256
         - name: sort
           in: query
           description: "`name`, the one order of this list."
@@ -10776,6 +10781,7 @@ paths:
           description: Case-insensitive substring of the key or the display name.
           schema:
             type: string
+            maxLength: 256
         - name: sort
           in: query
           description: "`key` (default) or `-key`."
@@ -11724,6 +11730,7 @@ paths:
           description: Case-insensitive substring of the key, of `<project>/<key>` or of the description.
           schema:
             type: string
+            maxLength: 256
         - name: name
           in: query
           description: |
@@ -11921,6 +11928,7 @@ paths:
           in: query
           schema:
             type: string
+            maxLength: 256
         - name: state
           in: query
           schema:
@@ -13260,7 +13268,7 @@ paths:
         - {name: repository, in: query, description: "`<project>/<key>`: the pipelines that reach the repository.", schema: {type: string}}
         - {name: pipeline, in: query, description: "A pipeline's `key`: that pipeline.", schema: {type: string}}
         - {name: writes, in: query, description: "true: the pipelines that deploy, overwrite or delete somewhere.", schema: {type: boolean}}
-        - {name: q, in: query, description: "Text in the issuer, the name, the pins, the mappings, their policies and groups, or a repository reached; case-insensitive.", schema: {type: string}}
+        - {name: q, in: query, description: "Text in the issuer, the name, the pins, the mappings, their policies and groups, or a repository reached; case-insensitive.", schema: {type: string, maxLength: 256}}
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -13304,7 +13312,7 @@ paths:
         - {name: repository, in: query, description: "`<project>/<key>`: that repository.", schema: {type: string}}
         - {name: pipeline, in: query, description: "A pipeline's `key`: the repositories it reaches.", schema: {type: string}}
         - {name: writes, in: query, description: "true: the pipelines' writes only.", schema: {type: boolean}}
-        - {name: q, in: query, description: The repository's name or format; case-insensitive., schema: {type: string}}
+        - {name: q, in: query, description: The repository's name or format; case-insensitive., schema: {type: string, maxLength: 256}}
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -18817,6 +18825,7 @@ paths:
           description: Case-insensitive substring of the name, or what the format's search matches (the description, the keywords).
           schema:
             type: string
+            maxLength: 256
         - name: namePrefix
           in: query
           schema:
@@ -18839,6 +18848,7 @@ paths:
           in: query
           schema:
             type: string
+            maxLength: 256
         - name: dependsOn
           in: query
           description: |
@@ -23317,7 +23327,7 @@ paths:
           description: Keeps the projects whose key or display name holds the text, case-insensitively.
           schema:
             type: string
-            maxLength: 128
+            maxLength: 256
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -23877,7 +23887,7 @@ paths:
         - {name: blockReason, in: query, description: "malicious or triage.", schema: {$ref: "#/components/schemas/VulnerabilityBlockReason"}}
         - {name: detectedFrom, in: query, description: "Detected at or after (RFC 3339).", schema: {type: string, format: date-time}}
         - {name: detectedTo, in: query, description: "Detected before (RFC 3339).", schema: {type: string, format: date-time}}
-        - {name: q, in: query, description: "A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary. A text that is one CVE identifier (`CVE-<year>-<digits>`, any case) also finds, exactly, the advisories that name it among their upstream CVEs (R-VULN-020, Q-VULN-392).", schema: {type: string}}
+        - {name: q, in: query, description: "A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary. A text that is one CVE identifier (`CVE-<year>-<digits>`, any case) also finds, exactly, the advisories that name it among their upstream CVEs (R-VULN-020, Q-VULN-392).", schema: {type: string, maxLength: 256}}
         - name: sort
           in: query
           description: The sort order of R-VULN-020.
@@ -23942,7 +23952,7 @@ paths:
         - {name: blockReason, in: query, description: "malicious or triage.", schema: {$ref: "#/components/schemas/VulnerabilityBlockReason"}}
         - {name: detectedFrom, in: query, description: "Detected at or after (RFC 3339).", schema: {type: string, format: date-time}}
         - {name: detectedTo, in: query, description: "Detected before (RFC 3339).", schema: {type: string, format: date-time}}
-        - {name: q, in: query, description: "A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary. A text that is one CVE identifier (`CVE-<year>-<digits>`, any case) also finds, exactly, the advisories that name it among their upstream CVEs (R-VULN-020, Q-VULN-392).", schema: {type: string}}
+        - {name: q, in: query, description: "A text that occurs, in any case, in the package name, the advisory identifier, one of its aliases or the summary. A text that is one CVE identifier (`CVE-<year>-<digits>`, any case) also finds, exactly, the advisories that name it among their upstream CVEs (R-VULN-020, Q-VULN-392).", schema: {type: string, maxLength: 256}}
         - name: sort
           in: query
           description: The sort order of R-VULN-020.
@@ -27065,7 +27075,7 @@ paths:
           description: A substring of the rule's subject, compared without case.
           schema:
             type: string
-            maxLength: 1024
+            maxLength: 256
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -31550,6 +31560,7 @@ paths:
           description: "The text to match."
           schema:
             type: string
+            maxLength: 256
         - name: kinds
           in: query
           description: "Kinds to suggest."
@@ -31663,6 +31674,7 @@ paths:
           description: "A search on the subject's name or address."
           schema:
             type: string
+            maxLength: 256
         - name: sort
           in: query
           description: "Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case."
@@ -31746,6 +31758,7 @@ paths:
           description: "A search on the subject's name or address."
           schema:
             type: string
+            maxLength: 256
         - name: sort
           in: query
           description: "Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case."
@@ -31876,6 +31889,7 @@ paths:
           description: "A search on the subject's name or address."
           schema:
             type: string
+            maxLength: 256
         - name: sort
           in: query
           description: "Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case."
@@ -31958,6 +31972,7 @@ paths:
           description: "A search on the subject's name or address."
           schema:
             type: string
+            maxLength: 256
         - name: sort
           in: query
           description: "Sort field; `name` is the name a list shows, a user's display name where it has one, without regard to case."

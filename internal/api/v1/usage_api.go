@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -582,6 +583,12 @@ func (s *Server) SuggestLimitSubjects(w http.ResponseWriter, r *http.Request, pa
 		reader, err = s.holds(ctx, string(authz.LimitsRead))
 	}
 	project := limitParam(params.Project)
+	if err == nil {
+		err = edge.CheckFilter("q", limitParam(params.Q))
+	}
+	if err == nil {
+		err = edge.CheckFilter("project", project)
+	}
 	if err == nil && !reader && (project == "" || !s.owns(ctx, project)) {
 		err = errs.E(errs.Forbidden, errs.CodeForbidden, "An Owner asks for the subjects of its own project.")
 	}
@@ -728,6 +735,9 @@ func parseUsageQuery(r *http.Request) (usageQuery, error) {
 	}
 	if len(uq.kinds) == 0 {
 		uq.kinds = limits.SubjectKinds()
+	}
+	if err := edge.CheckFilter("q", v["q"]...); err != nil {
+		return uq, err
 	}
 	uq.state, uq.q = v.Get("state"), textfold.Fold(v.Get("q"))
 	switch st := uq.state; st {

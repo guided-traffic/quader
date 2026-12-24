@@ -6,7 +6,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -755,6 +757,9 @@ func (s *Server) LookupProjectPrincipals(w http.ResponseWriter, r *http.Request,
 		err = lookupParams(params, &query)
 	}
 	if err == nil {
+		err = edge.CheckFilter("q", params.Q)
+	}
+	if err == nil {
 		query.InstanceAccounts, err = s.holds(r.Context(), string(authz.IdentitiesRead))
 	}
 	var found []project.Found
@@ -776,7 +781,7 @@ func (s *Server) LookupProjectPrincipals(w http.ResponseWriter, r *http.Request,
 // kinds, repeated or comma-separated, into the lookup (422).
 func lookupParams(params gen.LookupProjectPrincipalsParams, query *project.Lookup) error {
 	var fields []errs.FieldError
-	if len(params.Q) > maxLookupQuery {
+	if utf8.RuneCountInString(params.Q) > maxLookupQuery {
 		fields = append(fields, errs.AtMost("q", maxLookupQuery, errs.UnitCharacters))
 	}
 	if params.Limit != nil {

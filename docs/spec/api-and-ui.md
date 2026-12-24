@@ -671,6 +671,13 @@ Priority: **MVP** · Covers: API-001
 An unknown query parameter answers 400 `malformed_request`, a sort field outside the set 422 `validation_failed` at `sort`. Sparse field selection
 is not offered in v1.
 
+What a filter's value may hold ([Q-API-640](#q-api-640--a-search-text-holds-at-most-256-characters-in-every-list)):
+
+| Value | Rule | Else, at the parameter's name |
+|---|---|---|
+| Every filter | Valid UTF-8 without a NUL character | 400 `malformed_request` |
+| The search texts `q` and `keyword` | At most 256 characters; a search with a smaller bound of its own keeps it (the suggestions and the documentation search 100, the lookup of a project's principals 128) | 422 `validation_failed` naming the bound |
+
 A list that every signed-in caller may ask and that shows only what the caller reads answers its filter `repository` alike for a repository
 the caller does not read and for a name no repository has: 200 without items. A text that is no `<project>/<key>` answers 422
 ([Q-API-630](#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one)).
@@ -679,6 +686,7 @@ Acceptance criteria:
 
 - `GET /api/v1/repositories?format=npm&class=remote` returns only remote npm repositories.
 - `GET /api/v1/repositories?fromat=npm` answers 400 naming `fromat`.
+- `GET /api/v1/packages?q=` with 257 characters answers 422 naming `q` and 256, and `q=a%00` 400 naming `q`.
 
 ### R-API-012 · Optimistic concurrency with ETag and If-Match
 Priority: **MVP** · Covers: quader-only
@@ -48693,3 +48701,34 @@ order of its paths, by which it is paged. An answer without the member (the audi
 a scanner's work) reads "acme-1.0.gem, built for one Ruby version". The check reads the address after a gem's version in any text or
 name outside a detail; `acme-20251224.gem`, whose digits are its version, stays a name. **Applied in the spec:** R-UI-283, R-API-029,
 [formats/rubygems.md](formats/rubygems.md) R-GEMS-024.
+
+### Q-API-640 · A search text holds at most 256 characters in every list
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-205, SR-222, SR-249, SR-308) — selected from the options below; it stands
+until the owner objects. Built: `CheckFilter` and `ParseList` of [list.go](../../internal/api/edge/list.go), `Pattern` of
+[textfold.go](../../internal/textfold/textfold.go), `restSearchParams` of [restsearch.go](../../internal/formats/vsx/restsearch.go). Tests:
+`TestR_API_011_AListHoldsItsFiltersToTheirBounds`, `TestR_API_011_TheUsageListsBoundTheirSearch`,
+`TestR_HA_013_ATextPastTheBoundMatchesNothing` (unit), one case of the integration area `search`.
+
+Context: a list's search text had no bound but the request line's, and the database matches it as a pattern several times as long. A text of
+50,000 characters kept PostgreSQL busy until the statement timeout of five seconds, in the lists of packages, users, groups and findings
+alike [V-run], and on a public installation without signing in. A filter with a NUL character was an internal error (500), because the
+database takes none in a text [V-run].
+
+| Option | For | Against |
+|---|---|---|
+| (a) One rule where every list is read: the search texts `q` and `keyword` hold at most 256 characters, every filter is UTF-8 without a NUL (chosen) | The number the malware finds and the signature findings had already; a new list has it from the start | A rule by the filter's name: a list that calls its search text otherwise is added to it |
+| (b) A bound on every filter | Covers filters compared for equality too | Refuses real requests: paths, and lists of names in one parameter, are longer, and an equal comparison costs the database nothing extra |
+| (c) A bound in the package list alone | Three lines | Ten more lists stay open |
+
+**Choice:** (a). The usage lists, the subjects of a limit, the audit log's timeline and export, the suggestions and the lookup of a project's
+principals read their filters beside `ParseList` and call the same `CheckFilter`; a smaller bound is checked first, so that a refusal names
+the bound that holds. What reads its question elsewhere:
+
+| Where | Bound | Beyond it |
+|---|---|---|
+| Open VSX's search of a VS Code repository, `query` and `category` | 511 characters, as the gallery's query ([formats/vsx.md](formats/vsx.md) R-VSX-010) | 400 with the format's sentence |
+| SCIM's `startIndex` (SR-249) | 2,147,483,647, what a page of a list can start at; more was an internal error | Read as that number: `200` with the total and no resources ([R-AUTH-039](identity-and-authentication.md)) |
+| `textfold.Pattern`, for a search no request's bound reached | 1,024 code points | The pattern that matches nothing. A text cut to the bound would find what it does not name |
+
+**Applied in the spec:** R-API-011; [formats/vsx.md](formats/vsx.md) R-VSX-010.

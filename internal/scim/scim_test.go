@@ -3,6 +3,7 @@ package scim
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -196,5 +197,22 @@ func TestR_AUTH_039_TheMetricLabels(t *testing.T) {
 		if res, verb := op.labels(); res != want[0] || verb != want[1] {
 			t.Errorf("%s: %s %s, want %v", op, res, verb, want)
 		}
+	}
+}
+
+// TestR_AUTH_039_APagePastEveryResource: a startIndex below 1 is 1, and one past what a page can start at is the last start there is, a
+// number beyond 64 bits too, so that a provider paging past the end reads an empty page. Unit tier, microseconds.
+func TestR_AUTH_039_APagePastEveryResource(t *testing.T) {
+	for sent, want := range map[string]int{
+		"0": 1, "-5": 1, "1": 1, "101": 101, "2147483647": math.MaxInt32, "2147483649": math.MaxInt32, "4294967297": math.MaxInt32,
+		"99999999999999999999": math.MaxInt32, "-99999999999999999999": 1,
+	} {
+		start, _, err := page(httptest.NewRequest(http.MethodGet, PathPrefix+"Users?startIndex="+sent, nil))
+		if err != nil || start != want {
+			t.Errorf("startIndex=%s: %d, %v, want %d", sent, start, err, want)
+		}
+	}
+	if _, _, err := page(httptest.NewRequest(http.MethodGet, PathPrefix+"Users?startIndex=x", nil)); err == nil {
+		t.Error("a startIndex that is no number was taken")
 	}
 }

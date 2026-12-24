@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"time"
-	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -62,9 +61,6 @@ func (s *Server) signatureFindingsQuery(ctx context.Context, sv SignatureService
 		if !slices.Contains(fq.Kinds, v) {
 			fq.Kinds = append(fq.Kinds, v)
 		}
-	}
-	if utf8.RuneCountInString(fq.Q) > 256 {
-		return fq, refusedParam(errs.AtMost("q", 256, errs.UnitCharacters))
 	}
 	var err error
 	if fq.RepoID, err = repositoryIDFilter(ctx, sv.Repos, lq.First("repository")); err != nil {

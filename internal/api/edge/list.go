@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -78,12 +79,33 @@ func (q ListQuery) First(name string) string {
 	return ""
 }
 
+// SearchTextMax is the most characters a search text holds, the filters q and keyword of every list (R-API-011, Q-API-640): the database
+// matches it as a pattern several times as long, and compiling one of tens of thousands of characters took it seconds.
+const SearchTextMax = 256
+
+// CheckFilter holds the values of one filter to the rules of every list (R-API-011, Q-API-640): each is UTF-8 without a NUL, which the
+// database takes in no text, else 400 malformed_request ([UnreadParam]); a search text, by the name q or keyword, holds at most
+// [SearchTextMax] characters, else 422 validation_failed ([RefusedParam]). No other filter is bounded here: paths and lists of names are
+// longer. [ParseList] applies it to every declared filter; an operation that reads a filter without ParseList calls it, after its own
+// bound where that is smaller, so that the refusal names the smaller one.
+func CheckFilter(name string, values ...string) error {
+	for _, v := range values {
+		if !utf8.ValidString(v) || strings.IndexByte(v, 0) >= 0 {
+			return UnreadParam(name, errs.ReasonPlainText, "must be valid UTF-8 without a NUL character")
+		}
+		if (name == "q" || name == "keyword") && utf8.RuneCountInString(v) > SearchTextMax {
+			return RefusedParam(errs.AtMost(name, SearchTextMax, errs.UnitCharacters))
+		}
+	}
+	return nil
+}
+
 // ParseList reads limit, cursor, the declared filters, sort and includeTotal.
 // An unknown parameter and a value of another type answer 400
 // malformed_request ([UnreadParam]), a sort the list does not take and a limit below 1
-// 422 validation_failed ([RefusedParam]), and a cursor that does not decode or
-// was issued for other filters or another sort 400 invalid_cursor. A limit
-// above api.page_size_max is clamped to it (Q-API-16).
+// 422 validation_failed ([RefusedParam]), a filter's value as [CheckFilter] says, and
+// a cursor that does not decode or was issued for other filters or another sort 400
+// invalid_cursor. A limit above api.page_size_max is clamped to it (Q-API-16).
 func ParseList(r *http.Request, spec ListSpec, cfg config.API) (ListQuery, error) {
 	vals, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
@@ -119,6 +141,9 @@ func ParseList(r *http.Request, spec ListSpec, cfg config.API) (ListQuery, error
 	}
 	for _, f := range spec.Filters {
 		if vs, ok := vals[f]; ok {
+			if err := CheckFilter(f, vs...); err != nil {
+				return ListQuery{}, err
+			}
 			q.Filter[f] = vs
 		}
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/vsx/names"
+	"github.com/guided-traffic/quader/internal/formats/vsx/query"
 	"github.com/guided-traffic/quader/internal/formats/vsx/rows"
 )
 
@@ -320,11 +321,16 @@ func TestR_VSX_010_ASearchIsPassedToTheUpstreamAndRenderedFromTheRows(t *testing
 	asked = nil
 	for _, q := range []string{
 		"sortBy=name", "sortOrder=up", "size=-1", "size=1001", "offset=x", "offset=2147483648", "offset=9223372036854775807",
-		"targetPlatform=linux-x65", "includeAllVersions=links",
+		"targetPlatform=linux-x65", "includeAllVersions=links", "query=" + strings.Repeat("a", 512), "category=" + strings.Repeat("a", 512),
 	} {
 		if resp := restGet(t, h, "api/-/search?"+q); resp.Code != http.StatusBadRequest || asked != nil {
 			t.Errorf("search %s answered %d, asked %v, want 400 and nothing asked", q, resp.Code, asked)
 		}
+	}
+	// 511 characters, the longest value of the gallery's query, counted as characters.
+	longest := strings.Repeat("ü", query.MaxValue)
+	if resp := restGet(t, h, "api/-/search?"+url.Values{"query": {longest}, "category": {longest}}.Encode()); resp.Code != http.StatusOK || asked.Get("query") != longest {
+		t.Errorf("a text and a category of %d characters answer %d", query.MaxValue, resp.Code)
 	}
 	p = restPage[restSearchEntry]{}
 	restDecode(t, galleryHost(t, kitRemote(kitKept, kitRefused)), "api/-/search?query=core", &p)

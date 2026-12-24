@@ -110,8 +110,8 @@ func toAuditEvent(e audit.Entry) auditEventView {
 	}
 }
 
-// onceEach returns the single value of every named query parameter, or 400 when a
-// parameter that takes one value is repeated.
+// onceEach returns the single value of every named query parameter, or 400 when a parameter that takes one value is repeated or its
+// value is not what a list's filter may hold ([edge.CheckFilter]): the export and the timeline read the log's filters without ParseList.
 func onceEach(vals url.Values, names ...string) (map[string]string, error) {
 	out := map[string]string{}
 	for _, n := range names {
@@ -120,6 +120,9 @@ func onceEach(vals url.Values, names ...string) (map[string]string, error) {
 			return nil, edge.RepeatedParam(n)
 		}
 		if len(v) == 1 {
+			if err := edge.CheckFilter(n, v[0]); err != nil {
+				return nil, err
+			}
 			out[n] = v[0]
 		}
 	}

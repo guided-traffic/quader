@@ -2,7 +2,9 @@ package v1
 
 import (
 	"net/http/httptest"
+	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -126,6 +128,26 @@ func TestR_LIM_034_TheUsageListSortsByTheNameItShows(t *testing.T) {
 		}
 		if !slices.Equal(got, want) {
 			t.Errorf("ascending %v: %v, want %v", asc, got, want)
+		}
+	}
+}
+
+// TestR_API_011_TheUsageListsBoundTheirSearch: the usage lists read q beside ParseList and hold it to the same rules. Go unit, a request of
+// 300 bytes, microseconds.
+func TestR_API_011_TheUsageListsBoundTheirSearch(t *testing.T) {
+	for _, c := range []struct {
+		q      string
+		status int // 0: taken
+	}{{strings.Repeat("ü", 256), 0}, {strings.Repeat("a", 257), 422}, {"a\x00", 400}, {"\xff", 400}} {
+		_, err := parseUsageQuery(httptest.NewRequest("GET", "/api/v1/usage?"+url.Values{"q": {c.q}}.Encode(), nil))
+		if c.status == 0 {
+			if err != nil {
+				t.Errorf("a text of 256 characters: %v", err)
+			}
+			continue
+		}
+		if st, _, f := problemOf(t, err); st != c.status || len(f) != 1 || f[0].Pointer != "q" {
+			t.Errorf("q of %d bytes: %d %+v, want %d at q", len(c.q), st, f, c.status)
 		}
 	}
 }

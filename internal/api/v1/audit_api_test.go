@@ -50,6 +50,15 @@ func TestR_OPS_017_AuditFilter(t *testing.T) {
 			t.Fatalf("%v %v", got, err)
 		}
 	})
+	t.Run("R-API-011 a filter of the export and the timeline is UTF-8 without a NUL", func(t *testing.T) {
+		for _, bad := range []string{"actor=a%00", "actor=%FF"} {
+			vals, _ := url.ParseQuery(bad)
+			_, err := onceEach(vals, "action", "actor")
+			if st, code, f := problemOf(t, err); st != 400 || code != "malformed_request" || len(f) != 1 || f[0].Pointer != "actor" {
+				t.Errorf("%s: %d %s %+v", bad, st, code, f)
+			}
+		}
+	})
 	t.Run("R-OPS-017 the export refuses a parameter it does not declare", func(t *testing.T) {
 		vals, _ := url.ParseQuery("from=x&limit=5")
 		if err := onlyParams(vals, []string{"from", "to"}); err == nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -167,6 +168,12 @@ func TestR_AUTHZ_026_TheLookupBoundsItsInput(t *testing.T) {
 	}
 	if w := s.get("/api/v1/projects/web/principals?q=" + strings.Repeat("a", 129)); w.Code != 422 {
 		t.Errorf("a prefix of 129 characters: %d", w.Code)
+	}
+	if w := s.get("/api/v1/projects/web/principals?q=" + url.QueryEscape(strings.Repeat("ü", 128))); w.Code != 200 {
+		t.Errorf("a prefix of 128 characters of two bytes: %d %s", w.Code, w.Body)
+	}
+	if w := s.get("/api/v1/projects/web/principals?q=al%00"); w.Code != 400 {
+		t.Errorf("a prefix with a NUL: %d", w.Code)
 	}
 	if w := s.get("/api/v1/projects/docs/principals?q=al"); w.Code != 404 {
 		t.Errorf("another project: %d", w.Code)

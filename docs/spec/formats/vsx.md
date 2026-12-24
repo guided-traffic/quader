@@ -444,7 +444,9 @@ flowchart LR
   `includeAllVersions`: passed to the upstream's search without versions, each hit read as R-VSX-007 reads a search's hit and rendered
   from the rows as Open VSX's `SearchEntryJson` (its newest version of the platform asked, its `.vsix` and icon, `allVersions` with each
   version's engine where asked); a hit the caller may not read, the view hides or the upstream does not have is left out; `offset` and
-  `totalSize` are the upstream's. An upstream that cannot be reached answers an empty page (H-4440).
+  `totalSize` are the upstream's. `query` and `category` hold at most 511 characters each, as a value of the gallery's query (R-VSX-007),
+  else `400` ([Q-API-640](../api-and-ui.md#q-api-640--a-search-text-holds-at-most-256-characters-in-every-list)). An upstream that cannot be
+  reached answers an empty page (H-4440).
 - The files below `api/{ns}/{ext}/[{tp}/]{v}/file/{name}`: the `.vsix`, its `.sha256` and `.sigzip` (R-VSX-012, R-VSX-015), and the
   version's documents as R-VSX-008 serves them.
 - `api/version` answers `{"version": "1.5.0"}`, the Open VSX server version whose API this page follows (open-vsx.org answers

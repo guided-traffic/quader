@@ -94,6 +94,9 @@ func parseSuggest(params gen.GetSearchSuggestionsParams) (suggestRequest, error)
 	if n := utf8.RuneCountInString(text); n < suggestMinText || n > suggestMaxText {
 		return suggestRequest{}, refusedParam(errs.Between("q", suggestMinText, suggestMaxText, errs.UnitCharacters).Saying("must hold 2 to 100 characters after trimming"))
 	}
+	if err := edge.CheckFilter("q", text); err != nil {
+		return suggestRequest{}, err
+	}
 	text = textfold.Fold(text)
 	sr := suggestRequest{text: text, typed: strings.TrimSpace(params.Q), terms: suggestTerms(text), kinds: map[string]bool{}, limit: suggestDefaultLimit}
 	asked := defaultSuggestKinds()

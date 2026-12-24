@@ -133,6 +133,28 @@ func TestR_HA_013_PatternMatchesEveryCaseOfTheQuestion(t *testing.T) {
 	}
 }
 
+// TestR_HA_013_ATextPastTheBoundMatchesNothing: a folded text of maxPattern code points gives its pattern, one more gives the pattern no
+// text matches, alone and between the anchors of a whole text. The case search of the integration tier shows it to PostgreSQL. Unit tier,
+// a pattern of 20 KB, under a millisecond.
+func TestR_HA_013_ATextPastTheBoundMatchesNothing(t *testing.T) {
+	longest := strings.Repeat("ö", maxPattern)
+	if got := Pattern(longest); got != strings.Repeat(Pattern("ö"), maxPattern) {
+		t.Errorf("a text of %d code points gives a pattern of %d bytes", maxPattern, len(got))
+	}
+	over := longest + "ö"
+	nothing := Pattern(over)
+	if len(nothing) > 10 || nothing == "" {
+		t.Fatalf("a text of %d code points gives %d bytes", maxPattern+1, len(nothing))
+	}
+	for _, p := range []string{nothing, "^" + nothing + "$"} {
+		for _, text := range []string{"", "a", "a\nb", "\n", over} {
+			if regexp.MustCompile(goSyntax(p)).MatchString(text) {
+				t.Errorf("%s matches a text of %d bytes", p, len(text))
+			}
+		}
+	}
+}
+
 // goSyntax turns PostgreSQL's \uXXXX and \UXXXXXXXX escapes into Go's \x{...}.
 func goSyntax(p string) string {
 	var b strings.Builder

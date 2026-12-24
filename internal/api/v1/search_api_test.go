@@ -53,7 +53,7 @@ func readSuggestProblem(t *testing.T, w *httptest.ResponseRecorder) suggestProbl
 }
 
 // TestR_API_060_TheSuggestionsCheckTheirParameters: q of 2 to 100 characters after trimming, the known kinds, a limit of 1 to 10;
-// every other value answers 422 validation_failed, a limit that is no number 400 malformed_request, with the parameter as the pointer.
+// every other value answers 422 validation_failed, a limit that is no number and a text with a NUL 400 malformed_request, with the parameter as the pointer.
 func TestR_API_060_TheSuggestionsCheckTheirParameters(t *testing.T) {
 	s := newSetup(t, nil, authed)
 	long := strings.Repeat("a", 101)
@@ -67,10 +67,11 @@ func TestR_API_060_TheSuggestionsCheckTheirParameters(t *testing.T) {
 		{"a limit of 11", "q=npm&limit=11", "limit"},
 		{"a limit of 0", "q=npm&limit=0", "limit"},
 		{"a limit that is no number", "q=npm&limit=five", "limit"},
+		{"a text with a NUL", "q=np%00m", "q"},
 	}
 	for _, c := range cases {
 		status, code := 422, errs.CodeValidation
-		if c.query == "q=npm&limit=five" {
+		if c.query == "q=npm&limit=five" || c.query == "q=np%00m" {
 			status, code = 400, errs.CodeInvalid
 		}
 		t.Run(fmt.Sprintf("R-API-060 %s answers %d", c.name, status), func(t *testing.T) {

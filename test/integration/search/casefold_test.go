@@ -127,4 +127,18 @@ func TestR_HA_013_NoIndexOrStoredColumnFoldsCase(t *testing.T) {
 			}
 		})
 	}
+
+	// The longest pattern a text gives compiles; the pattern of a longer text matches nothing, alone and anchored as a whole name is.
+	t.Run("R-HA-013 the pattern of a text is bounded", func(t *testing.T) {
+		st := st.For(t)
+		for n, want := range map[int]string{1024: "true|true", 1025: "false|false"} {
+			text := strings.Repeat("ö", n)
+			if got := st.Text(`SELECT ($1::text ~ $2) || '|' || ($1 ~ ('^' || $2 || '$'))`, text, textfold.Pattern(text)); got != want {
+				t.Errorf("%d characters match their own pattern: %s, want %s", n, got, want)
+			}
+		}
+		if got := st.Text(`SELECT (E'' ~ $1) || '|' || (E'a\nb' ~ $1)`, textfold.Pattern(strings.Repeat("a", 1025))); got != "false|false" {
+			t.Errorf("the pattern of a longer text matches an empty text or one of two lines: %s", got)
+		}
+	})
 }

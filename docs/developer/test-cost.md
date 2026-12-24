@@ -5532,3 +5532,17 @@ signatures.md Q-SIG-542). Measured on the development machine (`darwin/arm64`) [
 
 The check of 16 gems of rubygems.org and the pushes and downloads with `gem` 4.0.16 were measurements, run once; nothing of them is kept.
 With 25 formats nothing grows: the words and the gate's sentence are the same for every format.
+
+## 225. What the bounds of the search texts add (SRL-LISTTEXT-1, 2026-12-24)
+
+A list's search text holds at most 256 characters, and a filter is UTF-8 without a NUL (api-and-ui.md Q-API-640). Measured on the
+development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/edge`, `internal/textfold`, `internal/scim` | `TestR_API_011_AListHoldsItsFiltersToTheirBounds`, `TestR_HA_013_ATextPastTheBoundMatchesNothing`, `TestR_AUTH_039_APagePastEveryResource` | under 0.01 s each | texts up to 1 KB | none measurable |
+| Unit, `internal/api/v1`, `internal/formats/vsx` | `TestR_API_011_TheUsageListsBoundTheirSearch`, a few requests more in the tests of the audit log, the suggestions, the principals' lookup and the Open VSX search | under 0.01 s each | texts below 1 KB | none measurable |
+| Integration, `search`, `identity` | one subtest of three statements in `TestR_HA_013_NoIndexOrStoredColumnFoldsCase`, one request more in `TestR_AUTH_039_SCIMProvisioning` | 0.02 s, under 0.01 s | texts of 1 KB | none measurable |
+
+The requests with a text of 50,000 characters, before and after, were a measurement, run once. With 25 formats nothing grows: the rule holds
+by the filter's name, whatever format the repository has.

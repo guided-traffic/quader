@@ -236,7 +236,8 @@ live replica runs a release below its `requires-app` (the contract guard), and o
 8. **Case is folded in Go, never in SQL** ([ha-and-helm.md](../spec/ha-and-helm.md) Q-HA-511). A column a search compares in any
    case, or a text vector, holds text folded by [textfold](../../internal/textfold/textfold.go) (`Fold`, or `WordText` for a
    vector's words), written by the row's writer; the query folds its question the same way. A filter over a column that is not
-   stored folded takes `textfold.Pattern` with `~`. No `lower()`, `upper()`, `ILIKE`, `~*`, letter class or `jsonb_to_tsvector`
+   stored folded takes `textfold.Pattern` with `~`; a text above 1,024 code points gives the pattern that matches nothing (Q-API-640), so
+   it is used to find rows, never negated to leave rows out. No `lower()`, `upper()`, `ILIKE`, `~*`, letter class or `jsonb_to_tsvector`
    in a query or a new migration: `TestRealTree` names it (R-HA-013). A question of a vector is `prefix_tsquery(…)` of
    `textfold.PrefixQuery` (migration 00287), never a cast to `tsquery` and never `to_tsquery` itself: the parser cuts a word such as
    `1e5x` into `1e5` and `x` in the vector, only the same parser cuts the question alike, and `prefix_tsquery` marks the last part

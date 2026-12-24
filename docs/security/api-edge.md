@@ -109,7 +109,18 @@ Every string member of a request body has a bound in the document, and a test fa
 handler decodes, a string of more than twice its bound: whatever a handler forgets to check, no free text, pattern or key reaches it
 longer than that. The exact bound is the handler's validation, which answers it with its own code beside the request's other
 violations. Query and path parameters are not part of this: they are bounded by the request line and the header limit
-(`server.max_header_bytes`), and a parameter's grammar is its handler's.
+(`server.max_header_bytes`), and a parameter's grammar is its handler's; what a list's filters may hold is the next section.
+
+## Search texts and filters
+
+The database matches a search text as a regular expression several times as long as the text, and compiling one of 50,000 characters lasted
+until the statement timeout. So the text is bounded where it is read ([Q-API-640](../spec/api-and-ui.md#q-api-640--a-search-text-holds-at-most-256-characters-in-every-list)):
+
+| Line | Where | Rule |
+|---|---|---|
+| Every list | `ParseList` and `CheckFilter` ([list.go](../../internal/api/edge/list.go)) | `q` and `keyword` at most 256 characters (`422`); every filter UTF-8 without a NUL (`400`), which the database would refuse as an internal error |
+| A VS Code repository's searches | [query.go](../../internal/formats/vsx/query/query.go), [restsearch.go](../../internal/formats/vsx/restsearch.go) | 511 characters a value |
+| Every pattern of a text | `textfold.Pattern` ([textfold.go](../../internal/textfold/textfold.go)) | A text above 1,024 code points becomes the pattern that matches nothing, so a search that forgot its bound costs the database nothing |
 
 ## Stored outcomes of idempotent requests
 

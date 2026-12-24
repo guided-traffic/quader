@@ -176,6 +176,10 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 		if l["totalResults"] != float64(1) {
 			t.Fatalf("filter: %v", l)
 		}
+		l = scimWant(t, sb.scimCall(http.MethodGet, "/Users?startIndex=2147483649", tok, ""), 200, "")
+		if r, ok := l["Resources"].([]any); l["totalResults"] == float64(0) || !ok || len(r) != 0 {
+			t.Fatalf("a page past every resource: %v", l)
+		}
 		scimWant(t, sb.scimCall(http.MethodGet, "/Users?filter="+url.QueryEscape(`userName sw "b"`), tok, ""), 400, "invalidFilter")
 		g := scimWant(t, sb.scimCall(post, "/Groups", tok, fmt.Sprintf(`{"schemas":["urn:ietf:params:scim:schemas:core:2.0:Group"],
 			"displayName":"team-web","externalId":"g-web","members":[{"value":%q}]}`, bobID)), 201, "")

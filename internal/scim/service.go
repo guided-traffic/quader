@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"mime"
 	"net/http"
 	"strconv"
@@ -282,11 +283,13 @@ func page(r *http.Request) (start, count int, err error) {
 	start, count = 1, defaultCount
 	qv := r.URL.Query()
 	if v := qv.Get("startIndex"); v != "" {
+		// A number beyond an int reads as the nearest one. The store counts in 32 bits, and a page that starts past every resource is
+		// empty, whatever number asked for it.
 		n, perr := strconv.Atoi(v)
-		if perr != nil {
+		if perr != nil && !errors.Is(perr, strconv.ErrRange) {
 			return 0, 0, invalidValue("startIndex is not a number.")
 		}
-		start = max(n, 1)
+		start = min(max(n, 1), math.MaxInt32)
 	}
 	if v := qv.Get("count"); v != "" {
 		n, perr := strconv.Atoi(v)

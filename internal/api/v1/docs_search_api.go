@@ -178,19 +178,20 @@ func docHitAfter(key []string) (*rows.DocHit, bool) {
 }
 
 // SearchDocumentation implements GET /api/v1/search/documentation (R-ANS-058).
-func (s *Server) SearchDocumentation(w http.ResponseWriter, r *http.Request, _ gen.SearchDocumentationParams) {
+func (s *Server) SearchDocumentation(w http.ResponseWriter, r *http.Request, p gen.SearchDocumentationParams) {
 	if err := s.anonymousGate(r.Context()); err != nil {
 		httpserver.Problem(w, r, err)
+		return
+	}
+	// The search's own bound comes before ParseList's larger one (edge.CheckFilter), so that a longer text reads this one.
+	text, ok := docSearchText(p.Q)
+	if !ok {
+		httpserver.Problem(w, r, refusedParam(errs.Between("q", docSearchMinText, docSearchMaxText, errs.UnitCharacters).Saying("must hold 2 to 100 characters after trimming")))
 		return
 	}
 	lq, err := ParseList(r, ListSpec{Filters: []string{"q", "project"}}, s.o.API.Config)
 	if err != nil {
 		httpserver.Problem(w, r, err)
-		return
-	}
-	text, ok := docSearchText(lq.First("q"))
-	if !ok {
-		httpserver.Problem(w, r, refusedParam(errs.Between("q", docSearchMinText, docSearchMaxText, errs.UnitCharacters).Saying("must hold 2 to 100 characters after trimming")))
 		return
 	}
 	after, ok := docHitAfter(lq.After)

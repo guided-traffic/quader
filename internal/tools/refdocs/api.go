@@ -70,7 +70,7 @@ func apiPage(raw []byte) ([]byte, error) {
 		"Every operation of the management API of this version, by area, with the permission a caller needs.")
 	d.para("The paths are below `/api/v1/`, the raw transfer of files below `/files/`. The OpenAPI document itself is served at `/api/v1/openapi.yaml` and `/api/v1/openapi.json` " +
 		"without sign-in; an error is `application/problem+json` with a code of [Error codes](error-codes.md). The package protocols of the " +
-		"formats are not part of this API.")
+		"formats are not part of this API. The search text of a list (`q`) holds at most 256 characters; a longer one is refused.")
 	d.table([]string{"Permission", "Who may call"}, [][]string{
 		{"Anyone", "Every caller, also without a credential"},
 		{"Signed in", "Every caller with a valid credential"},
