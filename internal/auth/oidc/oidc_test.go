@@ -231,6 +231,20 @@ func TestR_AUTH_007_ClaimMapping(t *testing.T) {
 		}
 	})
 
+	t.Run("R-AUTH-007 email_verified vouches only for the claim email: an address of another claim is unverified", func(t *testing.T) {
+		contact := func(c claims) { c["contact"] = "victim@corp.example" }
+		mapped := testProvider(t, func(c *config.AuthOIDCProvider) { c.Claims.Email = "contact" })
+		m, lerr := mapped.mapClaims(base(contact), nil, "admin")
+		if lerr != nil || m.claims.Email != "victim@corp.example" || m.claims.EmailVerified {
+			t.Fatalf("mapped: %+v %v", m.claims, lerr)
+		}
+		// The same token under the default mapping: the provider vouches for the address that is stored.
+		m, lerr = p.mapClaims(base(contact), nil, "admin")
+		if lerr != nil || m.claims.Email != "a@example.com" || !m.claims.EmailVerified {
+			t.Fatalf("default: %+v %v", m.claims, lerr)
+		}
+	})
+
 	t.Run("R-AUTH-006 userinfo fills claims the ID token lacks; dotted paths reach nested objects", func(t *testing.T) {
 		nested := testProvider(t, func(c *config.AuthOIDCProvider) { c.Claims.Groups = "realm_access.roles" })
 		v := base(func(c claims) { delete(c, "email"); delete(c, "groups") })

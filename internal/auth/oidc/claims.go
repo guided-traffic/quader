@@ -84,7 +84,7 @@ func (p *Provider) mapClaims(v validated, userinfo claims, breakGlass string) (m
 	if e, ok := merged(v.claims, userinfo, cfg.Claims.Email); ok {
 		m.claims.Email, _ = e.(string)
 	}
-	m.claims.EmailVerified = emailVerified(v.claims, userinfo)
+	m.claims.EmailVerified = emailVerified(v.claims, userinfo, cfg.Claims.Email)
 	if p.scimClaim != "" {
 		m.claims.SCIMByClaim = true
 		if x, ok := merged(v.claims, userinfo, p.scimClaim); ok {
@@ -153,9 +153,13 @@ func normalizeUsername(raw any, prefix, breakGlass string) (string, bool) {
 	return name, true
 }
 
-// emailVerified reads email_verified as a boolean; some providers send the
-// string "true".
-func emailVerified(id, userinfo claims) bool {
+// emailVerified says whether the provider vouches for the address read from emailClaim. email_verified speaks of the standard claim
+// email only (OpenID Connect Core 1.0 §5.1), so an address of another claim is never verified (Q-AUTH-703): its flag would claim a
+// pending link at a public issuer. The flag is a boolean; some providers send the string "true".
+func emailVerified(id, userinfo claims, emailClaim string) bool {
+	if emailClaim != config.OIDCEmailClaim {
+		return false
+	}
 	v, ok := merged(id, userinfo, "email_verified")
 	if !ok {
 		return false

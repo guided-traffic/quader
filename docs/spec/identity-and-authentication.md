@@ -612,7 +612,7 @@ Two provider entries with the same issuer resolve to the same user.
 | Quader attribute | Default claim | Rule |
 |---|---|---|
 | Username | `preferred_username` | The value goes through Unicode NFC; a value that then holds a character outside ASCII is refused, so no other letter becomes an ASCII one (`ſam` is no `sam`, `İsmail` no `ismail`); then it is folded to lower case (the one fold of [ha-and-helm.md](ha-and-helm.md) Q-HA-511) and `username_prefix` is prepended. The result must match `^[a-z0-9][a-z0-9._@+-]{0,127}$` and must not be reserved (`anonymous`, `authenticated`, `system`, `me`, the local administrator username; see below). Otherwise the login fails with `username_invalid`. |
-| Email | `email` | Stored together with `email_verified`. It grants nothing and never links a returning identity; at a public issuer a verified one claims a pending link (below). The administrators' user search finds it and marks an unverified one (R-UI-024). An address an administrator changes loses the flag. |
+| Email | `email` | Stored together with `email_verified`, which vouches for the claim `email` only: an address of another claim is stored as unverified ([Q-AUTH-703](#q-auth-703--email_verified-vouches-only-for-the-claim-email)). It grants nothing and never links a returning identity; at a public issuer a verified one claims a pending link (below). The administrators' user search finds it and marks an unverified one (R-UI-024). An address an administrator changes loses the flag. |
 | Display name | `name` | Free text, at most 256 characters. |
 | Groups | `groups` | See R-AUTH-008. |
 
@@ -665,7 +665,7 @@ it.
 | Provider | The login claims the pending link of the mapped username |
 |---|---|
 | Private issuer (`public_issuer: false`) | by the name: the provider's administrators assign it |
-| Public issuer | only with `email_verified: true` and an address equal to the user's stored one: the domain compared without regard to case, the local part exactly ([RFC 5321](https://www.rfc-editor.org/rfc/rfc5321) §2.4) |
+| Public issuer | only with a verified address (`email_verified: true`, read from the claim `email`) equal to the user's stored one: the domain compared without regard to case, the local part exactly ([RFC 5321](https://www.rfc-editor.org/rfc/rfc5321) §2.4) |
 | Either, the administrator gave the subject | no pending link: the create or a patch of the user linked the identity at once (R-AUTH-016), and the login is a returning one |
 
 A login at a public issuer that may not claim the link changes nothing of the user, its stored address included.
@@ -689,6 +689,9 @@ A login at a public issuer that may not claim the link changes nothing of the us
 | The identity resolves to the local administrator | `local_administrator` (R-AUTH-014) |
 | `require_verified_email` is set and `email_verified` is not `true` | `email_unverified` |
 | `login_requires_groups` is non-empty and none of its values is in the raw group claim | `not_in_allowed_group` |
+
+Startup MUST refuse `require_verified_email: true` together with another `claims.email` than `email`, naming both keys: every login
+would fail ([Q-AUTH-703](#q-auth-703--email_verified-vouches-only-for-the-claim-email)).
 
 **Providers with open registration.** A provider entry sets `public_issuer: true` wherever users choose or change their own
 usernames: open sign-up, a public SaaS instance, and a connector of a public service behind a private issuer, such as a broker
@@ -731,13 +734,13 @@ Configuration (same provider entry as R-AUTH-004):
 ```yaml
         claims:
           username: preferred_username   # default (proposed)
-          email: email                   # default (proposed)
+          email: email                   # default (proposed); an address of another claim is never verified
           display_name: name             # default (proposed)
           groups: groups                 # default (proposed)
         username_prefix: ""              # default (proposed)
         sync_username: true              # default (proposed)
         jit: true                        # default (proposed)
-        require_verified_email: false    # default (proposed)
+        require_verified_email: false    # default (proposed); true only with claims.email: email
         login_requires_groups: []        # default (proposed): any authenticated identity of this issuer
         public_issuer: false             # default (proposed); true wherever users choose their names; forced for known public issuers
 ```
@@ -757,6 +760,8 @@ Acceptance criteria:
   leaves the stored address; a login with `email_verified: true` and `carla@CORP.example` claims the link. A user created with the
   subject of its identity, or a pending user patched with it, signs in by that subject at once; a subject linked to another user is
   refused with `409 identity_already_linked` and leaves the pending link.
+- With `claims.email: contact`, a login with `email_verified: true` stores the address of `contact` as unverified; with
+  `require_verified_email: true` beside it, startup fails and the message names both keys.
 - A provider with issuer `https://gitlab.com`, `jit: true` and no `login_requires_groups` makes
   startup fail with a message naming the provider. With `login_requires_groups: [acme]` and the
   group rule `match_regex: "acme/quader-(.+)"` it starts; with the rule
@@ -7949,7 +7954,8 @@ subject and without a stored address answers `422`. **Applied in the spec:** R-A
 registration), R-AUTH-016.
 
 **As built:** the domain of the two addresses is compared without regard to case and the local part exactly (RFC 5321 §2.4), in Go,
-since Quader folds case and the database does not (Q-HA-511). A login that may not claim the link fails with `pending_link_unverified`
+since Quader folds case and the database does not (Q-HA-511). With another `claims.email` than `email` no address is verified, so only
+the subject links the account (Q-AUTH-703). A login that may not claim the link fails with `pending_link_unverified`
 (Q-AUTH-671). The 422 is `subject_or_email_required`, its entry at `/email` with the reason `one_of_two`; a patch that leaves such a link on a user without an
 address answers it too. A patch links a pending user by its subject (Q-AUTH-671). Code:
 [pending.go](../../internal/auth/principal/pending.go), [users_api.go](../../internal/api/v1/users_api.go).
@@ -8417,6 +8423,26 @@ What browsers send, run on 2026-12-24 with the UI, a provider double and Playwri
 | A link on another site's page | `cross-site` | failed |
 
 **Applied in the spec:** R-AUTH-047; [security/connected-accounts.md](../security/connected-accounts.md#who-can-start-a-connect).
+
+### Q-AUTH-703 · `email_verified` vouches only for the claim `email`
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-067) — selected from the options below; it stands until the owner
+objects. Built: `emailVerified` of [claims.go](../../internal/auth/oidc/claims.go), `validateClaims` of
+[login.go](../../internal/config/login.go).
+
+Context: the address of a login came from the configurable `claims.email`, its flag always from `email_verified`, which speaks of the
+claim `email` ([OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) §5.1). With another claim the flag vouched
+for a value the provider never checked, and at a public issuer that pair claims a pending link (Q-AUTH-667).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The flag counts only while `claims.email` is `email`; the start-up refuses `require_verified_email: true` with another claim (chosen) | What OpenID Connect says the flag means; no new setting | An operator whose provider vouches for the mapped claim too cannot say so |
+| (b) A setting `claims.email_verified` | Covers a provider with a flag of its own for its own claim | A setting for a case nobody has shown; a wrong value opens the hole again |
+| (c) The start-up refuses another `claims.email` at a public issuer | The clearest message | Refuses a mapping used for display and search only, and leaves the flag wrong at a private issuer |
+
+**Choice:** (a). With a mapped claim, users show an unverified address, and an account created ahead at a public issuer is linked by its
+subject only. The start-up refuses the pair because every sign-in would fail with `email_unverified`. **Applied in the spec:** R-AUTH-007,
+Q-AUTH-667.
 
 ## What this does not cover
 

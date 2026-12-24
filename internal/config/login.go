@@ -99,6 +99,10 @@ const (
 	OIDCClientAuthNone  = "none"
 )
 
+// OIDCEmailClaim is the standard claim of the e-mail address, the default of claims.email and the only claim email_verified speaks
+// of (OpenID Connect Core 1.0 §5.1, Q-AUTH-703).
+const OIDCEmailClaim = "email"
+
 // Values of group_sync.on_missing_claim (Q-AUTH-4).
 const (
 	OnMissingClear = "clear"
@@ -195,7 +199,7 @@ func (p AuthOIDCProvider) Defaulted() AuthOIDCProvider {
 		p.Claims.Username = "preferred_username"
 	}
 	if p.Claims.Email == "" {
-		p.Claims.Email = "email"
+		p.Claims.Email = OIDCEmailClaim
 	}
 	if p.Claims.DisplayName == "" {
 		p.Claims.DisplayName = "name"
@@ -278,17 +282,26 @@ func (p AuthOIDCProvider) validate(r *Report, key string) {
 	if d.DiscoveryRefresh < time.Minute {
 		r.Add(key+".discovery_refresh", "must be at least 1m")
 	}
-	for name, v := range map[string]string{"username": d.Claims.Username, "email": d.Claims.Email, "display_name": d.Claims.DisplayName, "groups": d.Claims.Groups} {
-		if strings.HasPrefix(v, ".") || strings.HasSuffix(v, ".") || strings.Contains(v, "..") {
-			r.Add(key+".claims."+name, "%q is not a claim path", v)
-		}
-	}
+	validateClaims(r, key, d)
 	switch d.GroupSync.OnMissingClaim {
 	case OnMissingClear, OnMissingKeep, OnMissingDeny:
 	default:
 		r.Add(key+".group_sync.on_missing_claim", "must be clear, keep or deny")
 	}
 	p.validateRules(r, key, d)
+}
+
+// validateClaims checks the claim paths, and that require_verified_email reads an address the provider can vouch for: no address of
+// another claim than email is verified, so such an entry would refuse every sign-in (Q-AUTH-703).
+func validateClaims(r *Report, key string, d AuthOIDCProvider) {
+	for name, v := range map[string]string{"username": d.Claims.Username, "email": d.Claims.Email, "display_name": d.Claims.DisplayName, "groups": d.Claims.Groups} {
+		if strings.HasPrefix(v, ".") || strings.HasSuffix(v, ".") || strings.Contains(v, "..") {
+			r.Add(key+".claims."+name, "%q is not a claim path", v)
+		}
+	}
+	if d.RequireVerifiedEmail && d.Claims.Email != OIDCEmailClaim {
+		r.Add(key+".require_verified_email", "is true, but claims.email is %q: email_verified vouches for the claim %q only, so every sign-in would be refused; take one of the two settings out", d.Claims.Email, OIDCEmailClaim)
+	}
 }
 
 func (p AuthOIDCProvider) validateClientAuth(r *Report, key string, d AuthOIDCProvider) {

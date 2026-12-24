@@ -98,6 +98,23 @@ func TestLoginConfig(t *testing.T) {
 		}
 	})
 
+	t.Run("R-AUTH-007 require_verified_email with an e-mail claim other than email stops the load and names both keys; each alone starts", func(t *testing.T) {
+		const require, mapped = "        require_verified_email: true\n", "        claims: {email: contact}\n"
+		_, err := loadLogin(t, corpYAML+require+mapped)
+		if err == nil {
+			t.Fatal("the contradictory entry loads")
+		}
+		msgs := strings.Join(issuesOf(t, err), "\n")
+		if !strings.Contains(msgs, "auth.oidc.providers.corp.require_verified_email") || !strings.Contains(msgs, `claims.email is "contact"`) {
+			t.Fatal(msgs)
+		}
+		for _, y := range []string{require, mapped, require + "        claims: {email: email}\n"} {
+			if _, err := loadLogin(t, corpYAML+y); err != nil {
+				t.Errorf("%s: %v", y, err)
+			}
+		}
+	})
+
 	t.Run("R-AUTH-004 the whole provider map comes from the environment as JSON", func(t *testing.T) {
 		l, err := loadLogin(t, "", `QUADER_AUTH_OIDC_PROVIDERS={"corp":{"display_name":"C","issuer":"https://idp.example.com","client_id":"t","client_auth_method":"none"}}`)
 		if err != nil {

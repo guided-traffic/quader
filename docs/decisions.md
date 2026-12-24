@@ -18097,10 +18097,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-156 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+157 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 156 questions</summary>
+<summary>Q-AUTH: 157 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18260,6 +18260,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-700](spec/identity-and-authentication.md#q-auth-700--a-shared-session-read-copies-the-rows-part-of-the-entry-whole) | A shared session read copies the row's part of the entry whole | Decided by the development agent on 2026-12-23 (SR-006) | (b) Split the entry: what the row says is one struct, copied by value; only the kept `last_seen_at` and its lock stand outside | — |
 | [Q-AUTH-701](spec/identity-and-authentication.md#q-auth-701--withdrawing-a-persons-credentials-ends-the-command-line-logins-the-person-approved) | Withdrawing a person's credentials ends the command-line logins the person approved | Decided by the development agent on 2026-12-24 (SR-068) | (a) Withdrawing a person's credentials ends the logins the person approved and nobody collected | — |
 | [Q-AUTH-702](spec/identity-and-authentication.md#q-auth-702--a-connect-starts-only-from-a-page-of-quaders-own-origin) | A connect starts only from a page of Quader's own origin | Decided by the development agent on 2026-12-24 (SR-065) | (a) The origin rule of R-AUTH-012 on the `GET`: an `Origin` of the base URL, or none and `Sec-Fetch-Site: same-origin` | — |
+| [Q-AUTH-703](spec/identity-and-authentication.md#q-auth-703--email_verified-vouches-only-for-the-claim-email) | `email_verified` vouches only for the claim `email` | Decided by the development agent on 2026-12-24 (SR-067) | (a) The flag counts only while `claims.email` is `email`; the start-up refuses `require_verified_email: true` with another claim | — |
 
 </details>
 

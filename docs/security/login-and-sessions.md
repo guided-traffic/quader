@@ -90,10 +90,11 @@ lock or a rotation reaches every replica.
 - **Claims and gates** ([claims.go](../../internal/auth/oidc/claims.go)): the username in NFC, lower case, with the prefix,
   against the pattern and the reserved names (the local administrator username among them); `require_verified_email`;
   `login_requires_groups`; the group rules, whose results outside the group-name rule are dropped. All of this runs before the
-  provisioner sees the login, so a gated identity creates no user (Q-AUTH-36). Without `require_verified_email` an account may
-  claim any address: no decision reads it, and the administrators' user list and user page mark an address the provider did not
-  verify **Not verified**, so a lookup by address cannot pass such an account off as the owner (R-UI-024). An address an
-  administrator changes loses the flag.
+  provisioner sees the login, so a gated identity creates no user (Q-AUTH-36). `email_verified` counts only for the claim `email`: an
+  address of another `claims.email` is unverified, and the start-up refuses `require_verified_email` beside one (Q-AUTH-703).
+  Without `require_verified_email` an account may claim any address: no decision reads it, and the administrators' user list and
+  user page mark an address the provider did not verify **Not verified**, so a lookup by address cannot pass such an account off as
+  the owner (R-UI-024). An address an administrator changes loses the flag.
 - **The user of the login** (`resolveUser` in [provisioner.go](../../internal/auth/principal/provisioner.go)): the user linked to
   (`iss`, `sub`), which an administrator may give at the user's creation or by a patch of a pending user (Q-AUTH-671); else a pending
   link of the provider that the user of the name holds and the login may claim (`pendingClaimable` in
@@ -104,7 +105,7 @@ lock or a rotation reaches every replica.
   | Provider | Claims the pending link of the name | Who else can take the account |
   |---|---|---|
   | Private issuer | the name | whoever the provider gives the name ([H-2881](#h-2881--at-a-private-issuer-whoever-the-provider-gives-the-name-claims-the-pending-account)) |
-  | Public issuer (`public_issuer`, gitlab.com, accounts.google.com) | `email_verified: true` and the stored address | whoever reads the stored address's mailbox |
+  | Public issuer (`public_issuer`, gitlab.com, accounts.google.com) | `email_verified: true` and the stored address, from the claim `email` only | whoever reads the stored address's mailbox |
   | Either, with the subject given at the creation or by a patch | no pending link: (`iss`, `sub`) | nobody but that identity |
 
   A login that may not claim the link changes nothing of the user, its stored address included. `public_issuer` is true wherever users

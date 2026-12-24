@@ -59,13 +59,15 @@ auth:
         rp_initiated_logout: true   # default: end the provider session
         claims:
           username: preferred_username  # default; a.b reads a nested claim
-          email: email              # default
+          # default; an address read from another claim is never verified
+          email: email
           display_name: name        # default
           groups: groups            # default
         username_prefix: ""         # default
         sync_username: true         # default: rename when the claim changes
         jit: true                   # default: create users at first sign-in
-        require_verified_email: false  # default
+        # default; start-up refuses true with another claims.email than email
+        require_verified_email: false
         login_requires_groups: []   # default: admit only these group values
         # default; true wherever users choose their own names, also a
         # GitHub connector behind your own broker; gitlab.com and
@@ -79,7 +81,7 @@ With the Helm chart, list the provider under `secrets.oidc` with its Kubernetes 
 ## Users from claims
 
 The username claim is prefixed, lower-cased and must match `^[a-z0-9][a-z0-9._@+-]{0,127}$`. E-mail and display name are
-updated at every sign-in. A first sign-in resolves in this order:
+updated at every sign-in. A first sign-in resolves in order:
 
 1. The identity (issuer and subject) is linked: that user.
 2. A pending link of this username and provider: it completes.
@@ -87,12 +89,12 @@ updated at every sign-in. A first sign-in resolves in this order:
 4. `jit` on: a new user, joining the auto-join groups.
 5. Otherwise `not_provisioned`.
 
-At a `public_issuer` a pending link needs the user's verified address or its subject: under **More options** of **New user**, for an
-existing user in `PATCH /api/v1/users/{username}`. Start-up refuses `jit` without `login_requires_groups`, a `match_regex` without a
-namespace such as `acme/`, and `auth.scim.link_by: username`.
+At a `public_issuer` a pending link needs the user's verified address (only with `claims.email: email`) or its subject: under **More
+options** of **New user**, for an existing user in `PATCH /api/v1/users/{username}`. Start-up refuses `jit` without
+`login_requires_groups`, a `match_regex` without a namespace such as `acme/`, and `auth.scim.link_by: username`.
 
-A user who has not signed in for `auth.users.dormancy_period` (90 days) is warned in the audit log (`user.dormancy_warning`), then
-disabled by the nightly task `user-dormancy`; its tokens answer `401 principal_disabled` until it signs in through the provider again.
+A user without a sign-in for `auth.users.dormancy_period` (90 days) gets an audit warning (`user.dormancy_warning`), then the nightly
+task `user-dormancy` disables it; its tokens answer `401 principal_disabled` until it signs in through the provider again.
 
 ## Group synchronization
 
