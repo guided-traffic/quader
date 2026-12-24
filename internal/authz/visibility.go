@@ -74,8 +74,8 @@ func (s Subject) Internal() bool {
 	if s.Anonymous || s.Kind == principal.KindAnonymous || s.External || isSystem(s) || isCertificate(s) || isLink(s) {
 		return false // a system subject, the certificate subject and the link subject are never internal or external (R-AUTHZ-002)
 	}
-	if kindOf(s) == kindCI && s.CI != nil {
-		return s.ciInternal()
+	if kindOf(s) == kindCI {
+		return s.CI != nil && s.ciInternal() // without its bundle a token holds nothing, no level either (Q-AUTHZ-541)
 	}
 	return kindOf(s) != kindBastion
 }

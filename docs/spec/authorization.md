@@ -299,6 +299,7 @@ set or who is a member of a group that marks its members external. The level `in
 | The local administrator | yes (it is never external) |
 | A technical token (`qdr_sat_`, R-AUTH-045) of a service account of the instance, of a project or of a repository | yes, unless the user who issued it is external now, or was when it was deleted ([Q-AUTHZ-430](#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is)) |
 | A CI token of a private issuer (`public_issuer: false`, [ci-federation.md](ci-federation.md) R-CI-005) | through a contribution whose mapping's writer is not external (or no user wrote it) and, if bound, whose triggering user is an active internal user (Q-AUTHZ-423, Q-AUTHZ-430) |
+| A CI subject without the bundle its token was exchanged with | no: it holds nothing (no request makes one, [Q-AUTHZ-541](#q-authz-541--a-ci-subject-without-its-bundle-is-not-internal-and-an-unreadable-repository-document-is-disabled-and-hidden)) |
 | A CI token of a public issuer (gitlab.com, github.com) | no: it reads what is `public` and what its mappings grant (Q-AUTHZ-268, changed 2026-12-10); the bundle carries the issuer's setting as the exchange read it, and switching an issuer public ends its tokens ([ci-federation.md](ci-federation.md) Q-CI-112) |
 | The anonymous subject | no |
 | A Bastion registration (`bastion:<name>`) | no: it reads nothing on its own credential ([Q-AUTHZ-320](#q-authz-320--a-bastion-registration-is-not-internal-a-bastion-reads-for-the-caller-it-forwards-for)) |
@@ -5269,8 +5270,8 @@ document. The repository model must not name a format (R-ARCH-008), and the deci
 For `ownershipDomain`: (i) ignore it, every repository is its own domain; (ii) build shared domains now, without the
 conflict check of a join (409 `ownership_conflict`); (iii) refuse it with 422 `not_applicable` until R-AUTHZ-020 is built.
 
-**Choice:** (b) and (iii). An unreadable repository document makes the index read the setting as `enforce`, failing closed as
-`requireAuthentication` does.
+**Choice:** (b) and (iii). An unreadable repository document makes the index read the setting as `enforce`, failing closed; the index
+also reads such a repository as unlisted, disabled and hidden ([Q-AUTHZ-541](#q-authz-541--a-ci-subject-without-its-bundle-is-not-internal-and-an-unreadable-repository-document-is-disabled-and-hidden)).
 
 **Rationale:** (a) and (i) both leave an operator believing something is in force that is not, which is the argument of
 R-REPO-008 against silently dropped settings; (ii) would let a join hand names to the domain's owners without anyone deciding
@@ -9371,6 +9372,25 @@ repositories, and public projects for an API create without a level. The dialog,
 
 **Choice:** (a). Stored levels and the stored default stay. **Applied in the spec:** R-AUTHZ-033 rules 1 and 5, R-AUTHZ-037 rule 3;
 [api-and-ui.md](api-and-ui.md) R-API-076.
+
+### Q-AUTHZ-541 · A CI subject without its bundle is not internal, and an unreadable repository document is disabled and hidden
+
+Status: **Decided by the development agent on 2026-12-24** (package SRI-AUTHZ-1, SR-266) — selected from the options below; it stands
+until the owner objects. **Built:** `Subject.Internal` of [visibility.go](../../internal/authz/visibility.go), `addRepositories` of
+[index.go](../../internal/authz/index.go). Tests: `TestR_AUTHZ_030_WhoReadsByEachLevel`,
+`TestR_AUTHZ_015_AnUnreadableRepositoryDocumentIsDisabledAndHidden` (unit).
+
+Context: two states nothing produces today were read openly. A CI subject that carries no bundle held no grant and yet read what is
+`internal`; a repository whose stored document does not parse was enabled in the index, while the repository layer loads the same row as
+disabled, and it followed the instance's `hide_existence`.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Both are closed in the decision point (chosen)** | It refuses on its own, whatever a later caller hands it, and says the same as the repository layer | Tests that build a CI subject give it a bundle |
+| (b) Leave them, because nothing reaches them | No code | A test held the open default as the rule, so a later mistake would pass unseen |
+
+**Choice:** (a). `remote.cacheFillAction` of an unreadable document needs no reading: a disabled repository fills nothing. **Applied in the
+spec:** R-AUTHZ-030, [Q-AUTHZ-155](#q-authz-155--the-ownership-settings-of-a-repository-the-formats-default-whenever-the-member-is-absent-no-shared-domain-before-r-authz-020).
 
 ## What this does not cover
 

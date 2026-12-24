@@ -2,6 +2,7 @@ package repository
 
 import (
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -42,6 +43,20 @@ func TestR_ARCH_008_AnUnfoldableNameFailsClosedInRouting(t *testing.T) {
 		r := f.route(v, "ACME.Widgets")
 		if !slices.Equal(memberKeys(r), []string{"team"}) || r.Decision.Kind != DecidedByClaim {
 			t.Fatalf("route = %+v", r)
+		}
+	})
+	t.Run("R-REPO-005 the patterns decide on the folded name, as the claims do", func(t *testing.T) {
+		if r := f.route(f.virtual("less", "folding", []string{"team"}, nil, exclude("acme.*")), "ACME.Widgets"); r.Admitted {
+			t.Errorf("a virtual repository that excludes the name admits it: %+v", r)
+		}
+		f.repo("team-less", Local, "folding", exclude("acme.*"))
+		for what, r := range map[string]Route{
+			"the member excludes the name":                    f.route(f.virtual("over", "folding", []string{"team-less"}, nil), "ACME.Widgets"),
+			"the nested virtual repository excludes the name": f.route(f.virtual("outer", "folding", []string{"less"}, nil), "ACME.Widgets"),
+		} {
+			if !r.Admitted || len(r.Members) != 0 || !slices.Contains(slices.Collect(maps.Values(r.Dropped)), DropNotAdmitted) {
+				t.Errorf("%s: %+v, want no member and one dropped as not admitted", what, r)
+			}
 		}
 	})
 	t.Run("R-ARCH-008 a name the rule rejects is not admitted by the virtual repository and reaches no member", func(t *testing.T) {

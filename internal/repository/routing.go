@@ -219,7 +219,8 @@ func routeOf(cat *catalog.Registry, idx *claimIndex, refusal bool, nameOf func(i
 	// asked (fail closed). A format whose folding is no validation never gets here.
 	unfoldable := false
 	if n, ok := cat.NormalizeName(virtual.Format, name); ok {
-		name = n
+		// The patterns below decide on the folded name too, whatever spelling the caller passed (R-REPO-005).
+		name, req.Name = n, n
 	} else {
 		unfoldable = name != ""
 	}

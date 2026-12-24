@@ -18326,10 +18326,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-202 questions on [spec/authorization.md](spec/authorization.md).
+203 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 202 questions</summary>
+<summary>Q-AUTHZ: 203 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18534,6 +18534,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-472](spec/authorization.md#q-authz-472--the-endpoint-an-explanation-is-asked-on-decides-whether-the-repository-exists) | The endpoint an explanation is asked on decides whether the repository exists | Decided by the development agent on 2026-12-24 (SR-073) | (a) The request's endpoint decides existence, for every caller and every subject | — |
 | [Q-AUTHZ-473](spec/authorization.md#q-authz-473--a-wiki-route-decides-the-wiki-of-the-package-it-serves-and-the-kit-serves-it-to-a-caller-without-the-wiki) | A Wiki route decides the wiki of the package it serves, and the kit serves it to a caller without the wiki | Decided by the development agent on 2026-12-24 (SR-074) | (b) The handler asks `Host.WikiReadable` for the package, on a virtual repository for each member, and check 15 serves the `Wiki` routes too | — |
 | [Q-AUTHZ-540](spec/authorization.md#q-authz-540--while-public-is-unavailable-the-default-level-counts-as-at-most-internal) | While public is unavailable, the default level counts as at most internal | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-AUTHZ-541](spec/authorization.md#q-authz-541--a-ci-subject-without-its-bundle-is-not-internal-and-an-unreadable-repository-document-is-disabled-and-hidden) | A CI subject without its bundle is not internal, and an unreadable repository document is disabled and hidden | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-AUTHZ-550](spec/authorization.md#q-authz-550--another-login-on-an-account-in-use-needs-roleswrite) | Another login on an account in use needs roles:write | Decided by the development agent on 2026-12-24 | (a) Once a user has a linked identity, another way to sign in needs `roles:write` | — |
 
 </details>
@@ -22308,10 +22309,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-381 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+382 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 381 questions</summary>
+<summary>Q-REPO: 382 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22696,6 +22697,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-746](spec/repositories-and-proxy.md#q-repo-746--every-name-a-local-repository-takes-fits-a-claim-whose-pattern-has-up-to-1024-bytes) | Every name a local repository takes fits a claim, whose pattern has up to 1,024 bytes | Decided by the development agent on 2026-12-24 | a pattern has up to 1,024 bytes and the claim of every name is written; `AutoClaim` refuses a longer name with its reason; the index is a set by literal. | — |
 | [Q-REPO-747](spec/repositories-and-proxy.md#q-repo-747--automatic-claims-have-a-bound-of-their-own-and-reaching-it-is-shown-where-claims-are-edited) | Automatic claims have a bound of their own, and reaching it is shown where claims are edited | Decided by the development agent on 2026-12-24 | (a) Automatic claims have their own bound of 10,000, and reaching it is shown | — |
 | [Q-REPO-810](spec/repositories-and-proxy.md#q-repo-810--a-mounted-secret-is-sent-over-https-only) | A mounted secret is sent over https only | Decided by the development agent on 2026-12-24 | (a) A mounted secret needs https, or http to a loopback address; the port stays free | — |
+| [Q-REPO-811](spec/repositories-and-proxy.md#q-repo-811--a-route-decides-on-one-spelling-of-the-name) | A route decides on one spelling of the name | Decided by the development agent on 2026-12-24 | (a), as R-REPO-005 says: the patterns match the normalized name. | — |
 
 </details>
 

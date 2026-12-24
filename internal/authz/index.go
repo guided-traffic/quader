@@ -300,7 +300,8 @@ func parseRepoConfig(raw []byte) (c struct {
 	// Unlisted narrows what a level reads (leveledBy, R-GENERIC-018).
 	Unlisted bool `json:"unlisted"`
 	// Disabled is read for the fixed rule of the system subjects (system.go) and for the reach a Bastion keeps answers on
-	// (reach.go): a client's request on a disabled repository is answered by the repository layer.
+	// (reach.go): a client's request on a disabled repository is answered by the repository layer. A document that does not parse
+	// counts as disabled (addRepositories).
 	Disabled bool `json:"disabled"`
 	Remote   struct {
 		CacheFillAction string `json:"cacheFillAction"`
@@ -506,8 +507,9 @@ func (b *builder) addRepositories(rows []q.AuthzBuildRepositoriesRow, members []
 			info.hide = "inherit"
 		}
 		if !ok {
-			info.ownership = OwnershipEnforce // an unreadable document fails closed
-			info.unlisted = true              // and lets a level read no listing
+			// An unreadable document fails closed (Q-AUTHZ-541): disabled, as the repository layer loads the same row, hidden, and read
+			// by a level in no listing. A disabled repository is asked to fill nothing, so cacheFill needs no value.
+			info.ownership, info.unlisted, info.disabled, info.hide = OwnershipEnforce, true, true, "true"
 		}
 		b.x.repos[info.Name] = info
 		b.byID[r.ID] = info

@@ -15944,6 +15944,22 @@ nobody verifies either that the host is the one the folder names. The refresh to
 address. A declared account of the project `upstream` (R-REPO-077) is no reference and is unchanged, as is an outbound proxy's password
 ([H-3534](../security/egress.md#h-3534--a-password-to-an-http-proxy-crosses-the-network-in-clear)). **Applied in the spec:** R-REPO-033, R-OPS-029.
 
+### Q-REPO-811 · A route decides on one spelling of the name
+
+Status: **Decided by the development agent on 2026-12-24** (package SRI-AUTHZ-1, SR-267) — selected from the options below; it stands
+until the owner objects. Built: `routeOf` of [routing.go](../../internal/repository/routing.go). Test:
+`TestR_ARCH_008_AnUnfoldableNameFailsClosedInRouting` (unit).
+
+Context: routing folded the name of a request by the format's rule for pins and claims and matched the include and exclude patterns (R-REPO-005)
+against the name as the caller wrote it. Every caller found passes a folded name, so nothing was decided wrongly; the rule rested on them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The folded name decides the patterns too (chosen) | One line; no present or future caller has to know | Guards a state nothing reaches |
+| (b) A check of the format kit that every name a format hands out is folded | Holds the callers to it | A cost for every format, and the function still treats one name in two ways |
+
+**Choice:** (a), as R-REPO-005 says: the patterns match the normalized name.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream

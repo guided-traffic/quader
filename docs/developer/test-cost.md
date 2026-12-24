@@ -5729,3 +5729,18 @@ PyPI's reader takes up to 150,000 entries (formats/pypi.md R-PYPI-005, Q-PYPI-38
 
 The read of 59 real files from pypi.org and the memory of a read were measurements, run once (Q-PYPI-380); nothing of them is kept. No
 integration case and no e2e leg. With 25 formats nothing grows.
+
+## 238. What the closed defaults of permissions, secrets and publish forms add (SRL-PATTERNFOLD-1, SRL-VISDEFAULT-1, SRL-ANSSIG-1, SRL-SECRETREF-1, SRL-FORMS-1 and SRI-AUTHZ-1, 2026-12-24)
+
+A name pattern's spelling, the level of a create while `public` is off, who signs a collection version, how a mounted secret travels, how
+long a publish form is and two states nothing produces (Q-ANS-250, Q-ANS-251, Q-AUTHZ-540, Q-AUTHZ-541, Q-HELM-110, Q-REPO-810, Q-REPO-811,
+Q-SIG-610). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, format kit | the pattern's spelling in check 10, for every format | not measurable | names in memory | none measurable |
+| Unit, `internal/visibility`, `internal/project`, `internal/repository`, `internal/authz`, `internal/proxy/upstream` | `TestR_AUTHZ_033_TheDefaultThatApplies`, `TestR_AUTHZ_033_TheLevelAProjectIsCreatedWith`, `TestR_AUTHZ_033_NoLevelOfACreateIsPublicWhilePublicIsUnavailable`, `TestR_AUTHZ_015_AnUnreadableRepositoryDocumentIsDisabledAndHidden`, `TestR_REPO_033_AMountedSecretTravelsOnlyOverHTTPS`, one case each of `TestRemoteSecrets` and `TestR_ARCH_008_AnUnfoldableNameFailsClosedInRouting`, one row of `TestR_AUTHZ_030_WhoReadsByEachLevel` | under 0.01 s each | values in memory | none measurable |
+| Unit, `internal/formats/helm`, `internal/formats/ansible` | `TestR_HELM_009_AFormIsReadNoFurtherThanAnUploadMayBeLong`, `TestR_ANS_008_AFormIsReadNoFurtherThanItsArchiveAllows` | 0.01 s, 0.06 s | a form of 60 KB; about 1 MiB generated while it is read | none measurable |
+| Integration, `ansiblelocal`, `ansiblevirtual` | one case of `TestR_SIG_031_ASignaturePostedForALocalVersionIsServed`, one request in the test of the virtual repository: the ownership is asked in the transaction of the change | 0.5 s, 0.01 s | an archive and a signature of bytes | about 0.5 s in the job `integration` |
+
+With 25 formats nothing grows but the kit's one comparison per format.

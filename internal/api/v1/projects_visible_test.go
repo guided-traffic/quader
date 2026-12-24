@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/project"
 )
 
@@ -16,7 +17,10 @@ func TestR_AUTHZ_035_TheProjectsACallerSees(t *testing.T) {
 	external := user
 	external.External = true
 	service := authz.Subject{Kind: "service_account", ID: "s1", Name: "bot"}
-	ci := authz.Subject{Kind: "ci", Name: "ci", Mappings: []string{"ci:gitlab/acme"}}
+	ci := authz.Subject{
+		Kind: "ci", Name: "ci", Mappings: []string{"ci:gitlab/acme"},
+		CI: &claims.Frozen{Version: claims.FrozenVersion, Mappings: []string{"ci:gitlab/acme"}, Contributions: []claims.FrozenMapping{{Ref: "ci:gitlab/acme", ID: "m-1", Tier: "system"}}},
+	}
 	anonymous := authz.Subject{Anonymous: true}
 
 	priv := project.Project{Key: "shut", Visibility: "private"}

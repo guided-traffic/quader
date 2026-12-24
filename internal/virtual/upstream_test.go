@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
@@ -25,7 +26,10 @@ const idUpstream = 6
 // external with read on npm-all and npm-local) and the project service account's token. A request through a Bastion is decided
 // on the same subject: it carries no mark of the channel (Q-AUTHZ-321), so row 5 is the service account's row.
 var (
-	ciToken = authz.Subject{Kind: principal.KindCI, Name: "ci", Mappings: []string{"ci:gitlab/web-build"}, TokenID: "cit-1", AuthMethod: "bearer"}
+	ciToken = authz.Subject{
+		Kind: principal.KindCI, Name: "ci", Mappings: []string{"ci:gitlab/web-build"}, TokenID: "cit-1", AuthMethod: "bearer",
+		CI: &claims.Frozen{Version: claims.FrozenVersion, Mappings: []string{"ci:gitlab/web-build"}, Contributions: []claims.FrozenMapping{{Ref: "ci:gitlab/web-build", ID: "m-1", Tier: "system"}}},
+	}
 	erin    = func() authz.Subject { s := subjectFor("user-erin"); s.External = true; return s }()
 	saToken = authz.Subject{Kind: principal.KindServiceAccount, ID: "sa-deployer", Name: "it/deployer", TokenID: "sat-1", AuthMethod: "bearer"}
 	// scopedCI is the CI token of a job that requested the scope read on npm-all by its exact name (R-AUTHZ-013, Q-AUTHZ-163).

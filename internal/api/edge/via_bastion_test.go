@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
@@ -25,7 +26,10 @@ func TestR_BAS_008_AForwardAndACheckAreDecidedOnTheCallersSubject(t *testing.T) 
 		"a user through a personal token":                {Kind: caller.KindUser, ID: "u1", Name: "dana", Credential: bearer("t1")},
 		"an external user through a personal token":      {Kind: caller.KindUser, ID: "u2", Name: "erin", External: true, Credential: bearer("t2")},
 		"a technical token of a project service account": {Kind: caller.KindServiceAccount, ID: "sa1", Name: "web/partner", Credential: bearer("t3")},
-		"a CI token":            {Kind: caller.KindCI, Name: "ci", Mappings: []string{"ci:gitlab/acme"}, Credential: bearer("t4")},
+		"a CI token": {
+			Kind: caller.KindCI, Name: "ci", Mappings: []string{"ci:gitlab/acme"}, Credential: bearer("t4"),
+			CI: &claims.Frozen{Version: claims.FrozenVersion, Mappings: []string{"ci:gitlab/acme"}, Contributions: []claims.FrozenMapping{{Ref: "ci:gitlab/acme", ID: "m-1", Tier: "system"}}},
+		},
 		"the anonymous subject": {Anonymous: true, Kind: caller.KindAnonymous},
 	}
 	for name, p := range callers {

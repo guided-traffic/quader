@@ -52,7 +52,7 @@ func scopedToNpmAll(s Subject) Subject {
 }
 
 func TestR_AUTHZ_041_AMemberOfUpstreamIsDecidedOnItsLevelThroughATeamsVirtualRepository(t *testing.T) {
-	ci := Subject{Kind: principal.KindCI, Name: "ci", Mappings: []string{"ci:gitlab/web-build"}, TokenID: "cit-1", AuthMethod: "bearer"}
+	ci := bearer(ciSubject(frozenOf("101", systemTier("gitlab-internal/web-build", nil))))
 	erin := bearer(external(userSub("user-erin", "erin")))
 	// A request a Bastion forwards is decided on the caller's own subject, which carries no mark of the channel (Q-AUTHZ-321): row 5
 	// is the service account's token as it is at the main installation's door.
@@ -115,7 +115,7 @@ func TestR_AUTHZ_009_TheGrantIndexFollowsAMemberOfUpstream(t *testing.T) {
 	})
 	t.Run("a listing through npm-all reads the member's rows as reads through it", func(t *testing.T) {
 		e := upstreamRowsEngine(t, "internal")
-		sub := scopedToNpmAll(Subject{Kind: principal.KindCI, Name: "ci", Mappings: []string{"ci:gitlab/web-build"}, TokenID: "cit-1", AuthMethod: "bearer"})
+		sub := scopedToNpmAll(bearer(ciSubject(frozenOf("101", systemTier("gitlab-internal/web-build", nil)))))
 		idx, err := e.Begin(t.Context(), sub, webNpmAll)
 		if err != nil {
 			t.Fatal(err)

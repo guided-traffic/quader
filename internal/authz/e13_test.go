@@ -42,7 +42,7 @@ var (
 	bobSub    = userSub(idBob, "bob", idDevs)
 	carolSub  = userSub(idCarol, "carol")
 	botSub    = Subject{Kind: principal.KindServiceAccount, ID: idBot, Name: "ci-bot"}
-	ciSub     = Subject{Kind: principal.KindCI, Name: "ci", Mappings: []string{"ci:gitlab-internal/acme"}}
+	ciSub     = Subject{Kind: principal.KindCI, Name: "ci", Mappings: []string{"ci:gitlab-internal/acme"}, CI: frozenOf("101", systemTier("gitlab-internal/acme", nil))}
 	adminSub  = userSub(idAudit, "ops-admin", idOps)
 	breakSub  = Subject{Kind: principal.KindBreakGlass, ID: "user-root", Name: "root"}
 	tokenScop = func(s Subject, sc scope.Scope) Subject { s.Scope = &sc; return s }
