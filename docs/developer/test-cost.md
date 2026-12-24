@@ -5274,3 +5274,16 @@ A replica keeps a refused badge address by its hash (api-and-ui.md Q-API-633). M
 | Unit, `internal/api/v1` | `TestR_API_087_ARefusalKeepsNoneOfItsAddress`, `TestR_API_087_AKeptPictureHoldsItsOwnAddressAlone` | 0.05 s, under 0.01 s | two versions of 60 KiB, a query of 4 KiB | none measurable |
 
 The memory of a full cache (16,384 refusals, 3.3 MB) was a measurement, run once; nothing of it is kept. With 25 formats nothing grows.
+
+## 206. What the finds without an examination's files add (SRL-FINDS-1, 2026-12-24)
+
+The malware finds and the signatures' lists leave out what an open request's examination stored (malware-scanning.md Q-MAL-178). Measured
+on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_CUR_015_TheFindsWithholdWhatAnExaminationStored`, `TestR_CUR_015_TheGateWithholdsWhatAnExaminationStored` | 1.6 s, of which the suite's shared API document takes 1.5, and under 0.01 s | fakes, no bytes | none measurable |
+| Unit, `internal/signatures/gate` | one case of `TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches` | under 0.01 s | fakes | none measurable |
+| Integration, `signatures` | `TestR_SIG_034_AnAttachmentWithoutAFileSaysWhichPackageItIsOf` | 0.4 s | one signature of about 120 bytes | 0.4 s in the job `integration` |
+
+With 25 formats nothing grows: the scope asks a format only for a path's package and version.

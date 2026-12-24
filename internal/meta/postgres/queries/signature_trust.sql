@@ -172,13 +172,14 @@ SELECT f.signature_id, f.kind, f.scheme, f.role, f.reason, f.signer, f.subject_s
 
 -- name: SignatureFindingFiles :many
 -- Where the signatures of a page are held within the repositories asked: per repository with an attachment, the files of the
--- subject's blob there ('' when the repository holds only the attachment, as an npm registry signature's), at most per_signature rows
--- per signature.
-SELECT x.signature_id, x.repo_id, x.project_key, x.repo_key, x.format, x.path
-  FROM (SELECT h.signature_id, h.repo_id, h.project_key, h.repo_key, h.format, h.path,
-               row_number() OVER (PARTITION BY h.signature_id ORDER BY h.project_key, h.repo_key, h.path) AS n
+-- subject's blob there ('' when the repository holds only the attachment, as an npm registry signature's: then a row per location of the
+-- attachment, with the subject's name), at most per_signature rows per signature.
+SELECT x.signature_id, x.repo_id, x.project_key, x.repo_key, x.format, x.path, x.location, x.subject_name
+  FROM (SELECT h.signature_id, h.repo_id, h.project_key, h.repo_key, h.format, h.path, h.location, h.subject_name,
+               row_number() OVER (PARTITION BY h.signature_id ORDER BY h.project_key, h.repo_key, h.path, h.location) AS n
           FROM (SELECT DISTINCT a.signature_id, r.id AS repo_id, pr.key AS project_key, r.key AS repo_key, r.format,
-                       COALESCE(i.path, '')::text AS path
+                       COALESCE(i.path, '')::text AS path, (CASE WHEN i.id IS NULL THEN a.location ELSE '' END)::text AS location,
+                       (CASE WHEN i.id IS NULL THEN COALESCE(s.subject_name, '') ELSE '' END)::text AS subject_name
                   FROM signature_attachments a
                   JOIN signatures s ON s.id = a.signature_id AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
                   JOIN repositories r ON r.id = a.repo_id
@@ -188,7 +189,7 @@ SELECT x.signature_id, x.repo_id, x.project_key, x.repo_key, x.format, x.path
                  WHERE a.signature_id = ANY(sqlc.arg(signature_ids)::bigint[])
                    AND (sqlc.arg(all_repos)::boolean OR a.repo_id = ANY(sqlc.arg(repo_ids)::bigint[]))) AS h) AS x
  WHERE x.n <= sqlc.arg(per_signature)::bigint
- ORDER BY x.signature_id, x.project_key, x.repo_key, x.path;
+ ORDER BY x.signature_id, x.project_key, x.repo_key, x.path, x.location;
 
 -- name: SignatureViews :many
 -- The signatures of the subjects (or npm's subject names) attached in the repositories asked, with their object's scheme, media type
@@ -236,14 +237,15 @@ SELECT repo_id, signature_id, location, COALESCE(item_id, 0)::bigint AS item_id,
  ORDER BY signature_id, repo_id, location;
 
 -- name: SignatureObjectHolders :many
--- The repositories that hold an attachment of a signature of the object (the permission of its download, R-SIG-034).
-SELECT DISTINCT r.id AS repo_id, pr.key AS project_key, r.key AS repo_key, r.format
+-- The repositories that hold an attachment of a signature of the object (the permission of its download, R-SIG-034), each with the
+-- attachment's location and the subject's name.
+SELECT DISTINCT r.id AS repo_id, pr.key AS project_key, r.key AS repo_key, r.format, a.location, COALESCE(s.subject_name, '')::text AS subject_name
   FROM signatures s
   JOIN signature_attachments a ON a.signature_id = s.id AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
   JOIN repositories r ON r.id = a.repo_id
   JOIN project pr ON pr.id = r.project_id
  WHERE s.object_sha256 = sqlc.arg(sha256)::bytea
- ORDER BY pr.key, r.key;
+ ORDER BY pr.key, r.key, a.location;
 
 -- name: SignatureDueRows :many
 -- The due signatures whose time has come, by priority and then not_before, but those the run has in flight; with their object, what

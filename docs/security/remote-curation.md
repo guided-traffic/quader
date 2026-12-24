@@ -311,11 +311,13 @@ sequenceDiagram
   | the search field's suggestions | the same, by the versions' ids | `view.Suggest` (Q-API-632) |
   | the files view, its search, a download through the API, a checksum file | the files, and a folder that holds nothing else (its first 200 files are read) | `files.keptFrom` |
   | the findings lists, detail, summary, trend, export, advisory page, version and package reports, the list's and a hit's grades, badges | the findings of a withheld version (of an image, its tag's manifests no other tag stands for), not listed and not counted | `report.withhold` (R-VULN-019, Q-VULN-374) |
+  | the malware finds, a blob's status; the signature findings, the refused downloads, the gate's preview and releases, a signature's original | the files of a withheld version, not listed and not counted; content held only by them answers `404` | `malwareScope.withholds` (R-MAL-022, Q-MAL-178) |
 
   What is withheld is read per request from the open entries with an asker and the requests' examination rows, the stored versions
   of their names and the files their examinations recorded, against the rules of the answering replica; a system subject and a
   decider read everything. What still tells an asker of its examination:
-  [H-3701](#h-3701--an-asker-learns-of-its-examination-through-what-the-examination-is-not).
+  [H-3701](#h-3701--an-asker-learns-of-its-examination-through-what-the-examination-is-not) and, for images,
+  [H-5032](#h-5032--a-layer-of-a-withheld-tag-is-shown-while-another-tag-of-its-image-is-delivered).
 
 ## The link to a provider's own search
 
@@ -529,7 +531,8 @@ link, and an operator that logs searches per visitor.
 
 Component: the examination at once of a request (R-CUR-015, Q-CUR-283). Subject: a reader of a remote in mode `onlyAllowed` whose
 upstream is private, with `remote.delivery.examineOnRequest` on (the default). Live. The entry, the queue, the tab Upstream, the packages
-API, the suggestions, the files view and the findings lists keep what the examination found from the asker; three channels stay:
+API, the suggestions, the files view and the findings lists (vulnerabilities, malware, signatures) keep what the examination found
+from the asker; three channels stay:
 
 | Channel | What it tells | Why it stays |
 |---|---|---|
@@ -612,3 +615,19 @@ a hidden entry is told, but:
 
 Each answers one guess, or a structure the upstream shows anyone. What makes it real: a private registry whose namespaces are confidential
 to some of the remote's readers, or a manager who hands out a narrowed token of their own to hide names from its holder.
+
+### H-5032 · A layer of a withheld tag is shown while another tag of its image is delivered
+
+Component: `Classify` of the OCI and Ollama formats and `Withheld.Version`
+([withheld.go](../../internal/remotecuration/withheld.go)), asked by the files view and by malware's scope (Q-MAL-178). Subject: an image
+of a remote with one delivered tag and an open request for another. Live. A manifest and a blob are stored under a digest, which names the
+image and no tag, so they are withheld only while no tag of the image is delivered. Until the decision a reader who does not decide is
+shown:
+
+| Surface | What shows |
+|---|---|
+| the files view | the withheld tag's manifests and layers, by their digests |
+| the malware finds, the signature lists | a verdict on one of them, by its digest |
+
+The tag itself stays withheld, and so do its vulnerability findings, which ask the tags that stand for a manifest (Q-VULN-374). What makes
+it real: a reader who compares the digests before and after an ask, and learns that the upstream has the tag.

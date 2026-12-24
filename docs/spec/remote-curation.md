@@ -1542,6 +1542,7 @@ CREATE INDEX remote_delivery_request_askers_principal ON remote_delivery_request
   | the suggestions of the search field (R-API-061) | a package with no delivered version not suggested; another marked by its delivered versions |
   | the files view, its search, a download through the API (R-API-025, R-UI-010) | the examined files not listed and answered `404`; a folder that holds nothing else not listed |
   | the findings lists, their counts, badges and export, a search hit's grade ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019) | a finding of a withheld version (of an image, of its tag's manifests) neither listed nor counted; read alone it answers `404` |
+  | the malware finds and a blob's status ([malware-scanning.md](malware-scanning.md) R-MAL-022), the signature findings, the refused downloads, the gate's preview and releases, a signature's original ([signatures.md](signatures.md) R-SIG-034, R-SIG-038, R-SIG-072, R-SIG-073) | the file of a withheld version neither listed nor counted; content held only by such files answers `404` |
 
   What is withheld is what an open entry with an asker, or a request's examination row, names and the rules do not deliver: of its name
   every stored version that is not delivered (also one its examination is still writing), and the package itself while none of its
@@ -2989,6 +2990,9 @@ Made in the same change as this page, each named in a decision block below or on
 - Q-CUR-284 (2026-12-15): R-CUR-015 (the codes of `examinationRefused`, the findings lists' row), R-CUR-018 (the sentence);
   [api-and-ui.md](api-and-ui.md) R-UI-214 and Q-UI-2154; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019 and
   Q-VULN-374; [../security/remote-curation.md](../security/remote-curation.md) narrows H-3701.
+- [Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)
+  (2026-12-24): R-CUR-015 (the row of the malware finds and the signatures' lists);
+  [../security/remote-curation.md](../security/remote-curation.md) records H-5032.
 - R-CUR-034 to R-CUR-036 (2026-12-20, plan DL-WHY): R-CUR-011 (the classes, the step `parse`, the retries), R-CUR-012 (the row's
   failure), R-CUR-018 (the failure's cell and the opened row); [api-and-ui.md](api-and-ui.md) R-UI-299, Q-UI-2460 and Q-UI-2461;
   [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-086 and Q-REPO-696; [operations-and-observability.md](operations-and-observability.md)
@@ -5453,7 +5457,10 @@ R-CUR-015; [api-and-ui.md](api-and-ui.md) R-API-081, Q-UI-2152. Code: `Withheld`
 [service.go](../../internal/packages/view/service.go), `keptFrom` of [kept.go](../../internal/files/kept.go). The findings lists followed on
 2026-12-15 ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019, Q-VULN-374): `withhold` of
 [report.go](../../internal/vuln/report/report.go); the search field's suggestions on 2026-12-24
-([Q-API-632](api-and-ui.md#q-api-632--the-suggestions-leave-out-by-id-what-a-requests-examination-withholds)).
+([Q-API-632](api-and-ui.md#q-api-632--the-suggestions-leave-out-by-id-what-a-requests-examination-withholds));
+the malware finds and the lists of the signatures on 2026-12-24
+([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)):
+`withholds` of [malware_scope_withheld.go](../../internal/api/v1/malware_scope_withheld.go).
 
 ### Q-CUR-284 · A refused examination is stored as a code
 

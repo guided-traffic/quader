@@ -13782,8 +13782,9 @@ insensitive), so the database's `row_readable` and the Go filter decide the same
 (`HideOrigin`).
 
 **Consequences.** A reader's call on remotes costs two indexed reads more, and one read of stored versions per remote with an open entry. A version
-written between the item's commit and its examination row is covered by the entry's name. The vulnerability findings lists read their
-own scope and do not ask it (H-3701).
+written between the item's commit and its examination row is covered by the entry's name. The vulnerability findings lists ask it since
+2026-12-15 (Q-VULN-374), the malware finds and the lists of the signatures since 2026-12-24
+([Q-MAL-178](spec/malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)).
 
 **Alternatives considered.** A column on the package rows marking an examination's content: a write on every examination, allow and
 decline, and a backfill of the rules' changes. A filter in each surface of its own: five readings of the same rule.
@@ -21071,10 +21072,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-145 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+146 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 145 questions</summary>
+<summary>Q-MAL: 146 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21223,6 +21224,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-175](spec/malware-scanning.md#q-mal-175--a-member-that-states-more-bytes-than-the-blob-has-is-read-to-the-blobs-end) | A member that states more bytes than the blob has is read to the blob's end | Decided by the development agent on 2026-12-23 in building package SRF-SCAN-1 (SR-062) | (b) Read to the blob's end; only a member whose first byte lies outside is passed over | — |
 | [Q-MAL-176](spec/malware-scanning.md#q-mal-176--the-model-check-stands-in-for-clamav-only-at-a-bound-of-size-and-for-a-whole-file) | The model check stands in for ClamAV only at a bound of size and for a whole file | Decided by the development agent on 2026-12-23 in building package SRF-MALWARE-1 | (a) A bound of size, and a file the check accounted for whole | [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav) |
 | [Q-MAL-177](spec/malware-scanning.md#q-mal-177--whether-a-pytorch-archive-is-whole-is-read-from-its-directory-alone) | Whether a PyTorch archive is whole is read from its directory alone | Decided by the development agent on 2026-12-23 in building package SRF-MALWARE-1 | (a) The central directory names nothing but the records `torch.save` writes | — |
+| [Q-MAL-178](spec/malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps) | What shows a stored file through malware's scope withholds what an examination keeps | Decided by the development agent on 2026-12-24 in building package SRL-FINDS-1 | (a) `malwareScope` drops what an examination withholds | [ADR-600](#adr-600--what-a-requests-examination-withholds-is-one-leaf-value-read-once-per-call-by-each-surface) |
 
 </details>
 
@@ -25248,7 +25250,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-371](spec/vulnerability-scanning.md#q-vuln-371--a-client-audit-through-a-virtual-repository-honours-the-claims-of-the-local-repositories-it-reaches-through-nested-ones) | A client audit through a virtual repository honours the claims of the local repositories it reaches through nested ones | Decided by the development agent on 2026-12-14 in building package RS-11 | (a) The local effective members, nested ones' included | — |
 | [Q-VULN-372](spec/vulnerability-scanning.md#q-vuln-372--epss-scores-are-stored-per-cve-and-read-when-a-finding-is-listed) | EPSS scores are stored per CVE and read when a finding is listed | Decided by the development agent on 2026-12-15 in building package SW-17 | (a) `vuln_epss` per CVE (integers of 1/100,000) and `vuln_epss_file`, replaced whole by a run; the list reads a finding's score through a lateral over its alias group's names | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
 | [Q-VULN-373](spec/vulnerability-scanning.md#q-vuln-373--the-scores-carry-their-attribution-and-a-question-about-them-answers-400-while-the-source-is-off) | The scores carry their attribution, and a question about them answers 400 while the source is off | Decided by the development agent on 2026-12-15 in building package SW-17 | (a) `epssSource` (name, link, attribution, model, day) on the list and the detail while the source is on; `epssFrom` and the sort by `epss` answer `400` while it is off | [ADR-583](#adr-583--epss-scores-are-a-table-of-their-own-read-when-a-finding-is-listed) |
-| [Q-VULN-374](spec/vulnerability-scanning.md#q-vuln-374--the-findings-lists-leave-out-what-a-requests-examination-keeps-from-a-reader) | The findings lists leave out what a request's examination keeps from a reader | Decided by the development agent on 2026-12-15 | (a) The report's scope carries the withheld versions and packages of the caller's remotes, and every findings statement leaves them out in SQL | — |
+| [Q-VULN-374](spec/vulnerability-scanning.md#q-vuln-374--the-findings-lists-leave-out-what-a-requests-examination-keeps-from-a-reader) | The findings lists leave out what a request's examination keeps from a reader | Decided by the development agent on 2026-12-15 | (a) The report's scope carries the withheld versions and packages of the caller's remotes, and every findings statement leaves them out in SQL | [ADR-600](#adr-600--what-a-requests-examination-withholds-is-one-leaf-value-read-once-per-call-by-each-surface) |
 | [Q-VULN-375](spec/vulnerability-scanning.md#q-vuln-375--a-malicious-finding-sorts-above-every-exploit-probability) | A malicious finding sorts above every exploit probability | Decided by the development agent on 2026-12-15 | (a). | — |
 | [Q-VULN-378](spec/vulnerability-scanning.md#q-vuln-378--a-range-below-its-runtimes-oldest-line-is-at-its-end-of-life) | A range below its runtime's oldest line is at its end of life | Decided by the development agent on 2026-12-16 | (b), for every range a format declares: each reader tells its ceiling, the bound from which a clause admits nothing (`<w` at or below, `<=w`, `=w` or a bare `w` below, a prefix `==w.*`, `~=w` or go-version's `~> w` whose next release is at or below), and a range every alternative of which has one at or below the oldest line's first version (`<line>.0`) is below it: go-version for `required_version` (`goVersionCeiling` of runtimeeol), node-semver for `engines.node` and `kubeVersion` (`Range.Below`), PEP 440 for `Requires-Python` (`SpecifierSet.Below`) and `requires_ansible` (`Specifier.Below`). | — |
 | [Q-VULN-379](spec/vulnerability-scanning.md#q-vuln-379--a-line-the-data-marks-ended-without-a-day-has-ended) | A line the data marks ended without a day has ended | Decided by the development agent on 2026-12-16 | (a). | — |

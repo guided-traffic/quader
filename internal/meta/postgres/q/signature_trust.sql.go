@@ -703,11 +703,12 @@ func (q *Queries) SignatureEpoch(ctx context.Context) (SignatureEpochRow, error)
 }
 
 const signatureFindingFiles = `-- name: SignatureFindingFiles :many
-SELECT x.signature_id, x.repo_id, x.project_key, x.repo_key, x.format, x.path
-  FROM (SELECT h.signature_id, h.repo_id, h.project_key, h.repo_key, h.format, h.path,
-               row_number() OVER (PARTITION BY h.signature_id ORDER BY h.project_key, h.repo_key, h.path) AS n
+SELECT x.signature_id, x.repo_id, x.project_key, x.repo_key, x.format, x.path, x.location, x.subject_name
+  FROM (SELECT h.signature_id, h.repo_id, h.project_key, h.repo_key, h.format, h.path, h.location, h.subject_name,
+               row_number() OVER (PARTITION BY h.signature_id ORDER BY h.project_key, h.repo_key, h.path, h.location) AS n
           FROM (SELECT DISTINCT a.signature_id, r.id AS repo_id, pr.key AS project_key, r.key AS repo_key, r.format,
-                       COALESCE(i.path, '')::text AS path
+                       COALESCE(i.path, '')::text AS path, (CASE WHEN i.id IS NULL THEN a.location ELSE '' END)::text AS location,
+                       (CASE WHEN i.id IS NULL THEN COALESCE(s.subject_name, '') ELSE '' END)::text AS subject_name
                   FROM signature_attachments a
                   JOIN signatures s ON s.id = a.signature_id AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
                   JOIN repositories r ON r.id = a.repo_id
@@ -717,7 +718,7 @@ SELECT x.signature_id, x.repo_id, x.project_key, x.repo_key, x.format, x.path
                  WHERE a.signature_id = ANY($1::bigint[])
                    AND ($2::boolean OR a.repo_id = ANY($3::bigint[]))) AS h) AS x
  WHERE x.n <= $4::bigint
- ORDER BY x.signature_id, x.project_key, x.repo_key, x.path
+ ORDER BY x.signature_id, x.project_key, x.repo_key, x.path, x.location
 `
 
 type SignatureFindingFilesParams struct {
@@ -734,11 +735,13 @@ type SignatureFindingFilesRow struct {
 	RepoKey     string
 	Format      string
 	Path        string
+	Location    string
+	SubjectName string
 }
 
 // Where the signatures of a page are held within the repositories asked: per repository with an attachment, the files of the
-// subject's blob there (” when the repository holds only the attachment, as an npm registry signature's), at most per_signature rows
-// per signature.
+// subject's blob there (” when the repository holds only the attachment, as an npm registry signature's: then a row per location of the
+// attachment, with the subject's name), at most per_signature rows per signature.
 func (q *Queries) SignatureFindingFiles(ctx context.Context, arg SignatureFindingFilesParams) ([]SignatureFindingFilesRow, error) {
 	rows, err := q.db.Query(ctx, signatureFindingFiles,
 		arg.SignatureIds,
@@ -760,6 +763,8 @@ func (q *Queries) SignatureFindingFiles(ctx context.Context, arg SignatureFindin
 			&i.RepoKey,
 			&i.Format,
 			&i.Path,
+			&i.Location,
+			&i.SubjectName,
 		); err != nil {
 			return nil, err
 		}
@@ -1123,23 +1128,26 @@ func (q *Queries) SignatureLockState(ctx context.Context, id int64) ([]string, e
 }
 
 const signatureObjectHolders = `-- name: SignatureObjectHolders :many
-SELECT DISTINCT r.id AS repo_id, pr.key AS project_key, r.key AS repo_key, r.format
+SELECT DISTINCT r.id AS repo_id, pr.key AS project_key, r.key AS repo_key, r.format, a.location, COALESCE(s.subject_name, '')::text AS subject_name
   FROM signatures s
   JOIN signature_attachments a ON a.signature_id = s.id AND NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
   JOIN repositories r ON r.id = a.repo_id
   JOIN project pr ON pr.id = r.project_id
  WHERE s.object_sha256 = $1::bytea
- ORDER BY pr.key, r.key
+ ORDER BY pr.key, r.key, a.location
 `
 
 type SignatureObjectHoldersRow struct {
-	RepoID     int64
-	ProjectKey string
-	RepoKey    string
-	Format     string
+	RepoID      int64
+	ProjectKey  string
+	RepoKey     string
+	Format      string
+	Location    string
+	SubjectName string
 }
 
-// The repositories that hold an attachment of a signature of the object (the permission of its download, R-SIG-034).
+// The repositories that hold an attachment of a signature of the object (the permission of its download, R-SIG-034), each with the
+// attachment's location and the subject's name.
 func (q *Queries) SignatureObjectHolders(ctx context.Context, sha256 []byte) ([]SignatureObjectHoldersRow, error) {
 	rows, err := q.db.Query(ctx, signatureObjectHolders, sha256)
 	if err != nil {
@@ -1154,6 +1162,8 @@ func (q *Queries) SignatureObjectHolders(ctx context.Context, sha256 []byte) ([]
 			&i.ProjectKey,
 			&i.RepoKey,
 			&i.Format,
+			&i.Location,
+			&i.SubjectName,
 		); err != nil {
 			return nil, err
 		}

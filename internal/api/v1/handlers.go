@@ -31,6 +31,7 @@ import (
 	"github.com/guided-traffic/quader/internal/proxy/offline"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/quota"
+	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/statusbadge"
 	badgestore "github.com/guided-traffic/quader/internal/statusbadge/store"
 	"github.com/guided-traffic/quader/internal/sysstate"
@@ -243,6 +244,10 @@ type Options struct {
 	// (delivery_requests_api.go); a nil member answers their operations with 503.
 	DeliveryRequests DeliveryRequestsServices
 	// <<< T-24 requests
+
+	// Withheld reads what the requests' examinations keep from a caller who does not decide a remote's requests (remote-curation.md
+	// Q-CUR-283), for the malware finds and the lists of the signatures (malware_scope_withheld.go); nil withholds nothing.
+	Withheld remotecuration.WithheldReader
 
 	// >>> M2 packages
 	// Packages are the services of the package operations (packages_api.go); a

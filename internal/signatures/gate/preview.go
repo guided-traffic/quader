@@ -39,6 +39,9 @@ type PreviewRequest struct {
 	// An item whose holder is not among them is one the caller cannot pull through Repo: it is read and neither examined nor counted. Nil
 	// judges every item over Members.
 	Through func(ctx context.Context, path string) ([]Repo, error)
+	// Kept reports whether the repository of the id keeps its item at the path from the caller (remote-curation.md Q-CUR-283): such an item
+	// is read and neither examined nor counted. Nil keeps none; it is asked only with Through.
+	Kept func(ctx context.Context, holder int64, path string) (bool, error)
 }
 
 // Example is a refused artifact a preview shows.
@@ -162,8 +165,8 @@ type previewGroup struct {
 }
 
 // previewGroups parts a batch by the members the gate reads for each item (PreviewRequest.Through), in the order the items came, and
-// leaves out an item whose holder the caller does not read the path in; without Through, one group of every item over Members. A
-// repository that is not virtual reads no members: its items form one group.
+// leaves out an item whose holder the caller does not read the path in or that its holder keeps (Kept); without Through, one group of
+// every item over Members. A repository that is not virtual reads no members: its items form one group.
 func previewGroups(ctx context.Context, req PreviewRequest, holders map[int64]Repo, items []StoredItem) ([]previewGroup, error) {
 	if req.Through == nil {
 		return []previewGroup{{members: req.Members, items: items}}, nil
@@ -183,6 +186,15 @@ func previewGroups(ctx context.Context, req PreviewRequest, holders map[int64]Re
 		}
 		if !slices.ContainsFunc(ms, func(m Repo) bool { return m.ID == holders[it.RepoID].ID }) {
 			continue
+		}
+		if req.Kept != nil {
+			kept, err := req.Kept(ctx, it.RepoID, it.Path)
+			if err != nil {
+				return nil, err
+			}
+			if kept {
+				continue
+			}
 		}
 		if !virtual {
 			ms = req.Members

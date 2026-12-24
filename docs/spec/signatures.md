@@ -1812,6 +1812,10 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
 
 - The findings of a repository the caller does not read and of a name no repository has are the same empty page
   ([Q-API-630](api-and-ui.md#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one)).
+- The findings and a signature's original leave out what a request's examination stored and nobody decided yet, for a caller who does not
+  decide the remote's requests, a holder of `content:metadata-read` included
+  ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)); the
+  original of a signature held only there answers `404`.
 - **Built** ([http-api.md](../developer/http-api.md)): every operation of the table, the Ansible operation of R-SIG-031 with the formats'
   package. The version list carries the member per row from one statement for the page's files and one count per project of the rows'
   repositories, none per row. `covering` lists the releases Debian's coverage port names (`formats.SignatureCoverage`) with the
@@ -1954,7 +1958,8 @@ dashboard.
   R-UI-158, [Q-UI-1005](api-and-ui.md#q-ui-1005--malware-and-signatures-are-entries-of-their-own-under-security-audit); until 2026-11-23 a view of the dashboard), for the holder of `content:metadata-read`.
 - **The list** (`GET /api/v1/signatures/findings`): one row per signature that is `invalid` or `blocked`, with the artifact (repository,
   path, package and version), the kind, the signer as it claims, the reason, when it was found, and the number of repositories that hold it;
-  filters kind and repository; newest first. An empty list says "No invalid signatures."
+  filters kind and repository; newest first. An empty list says "No invalid signatures." What an open request's examination stored
+  shows only to those who decide the request (R-SIG-034).
 - No action in stage 1: nothing is released, because nothing is refused; a holder of `security-settings:write` finds **Block signer** on the
   admin page. Stage 3 adds the refused downloads of gated repositories and their releases (R-SIG-070, R-SIG-074).
 
@@ -3974,6 +3979,8 @@ CREATE TABLE signature_releases (
   ([api-and-ui.md](api-and-ui.md) R-UI-158).
 - **A block of its signer** withdraws no release by itself: the block's impact lists the released artifacts apart and its dialog offers to
   withdraw them in the same act (R-SIG-071, [Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
+- **What an open request's examination stored** is released by who decides the remote's requests; to any other triager the artifact answers
+  `404` until the decision ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)).
 - **Recorded:** `signature.release.granted`, not journaled (it widens); `signature.release.withdrawn`, journaled, which reaches the Bastions
   as a feed entry (R-SIG-075).
 
@@ -4067,6 +4074,8 @@ from locking a team out.
   the items of its members whose path the caller may read through it, each judged over the members the caller reads that path in
   ([Q-SIG-502](#q-sig-502--the-preview-of-a-virtual-repository-reads-a-member-where-the-caller-pulls-through-it)); a remote its cache (what it
   has not stored, it does not know).
+- What an open request's examination stored in the holding repository is neither counted nor named for a caller who does not decide its
+  requests ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)).
 - Permission: whoever may change the member: `repositories:read-config`, or the project's Owner.
 - The section of R-SIG-074 asks before it saves a narrowing whose preview refuses anything, and shows the examples.
 
@@ -4088,8 +4097,8 @@ with a path grant and for one without a read, are held against the pull by R-SIG
 Acceptance criteria:
 
 - Unit (`internal/signatures/gate`, milliseconds): batches, chosen anchors, a signature file that passes as it is, examples newest first, the
-  limit, a virtual repository read in part: only the items the caller reads, each over the members it reads their path in, and a local
-  repository read in part and not at all (`TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches`).
+  limit, a virtual repository read in part: only the items the caller reads, each over the members it reads their path in, a local
+  repository read in part and not at all, and an item its holder keeps from the caller (`TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches`).
 - Integration (area `signatures`, in `TestR_SIG_070_…`, about 1 s): the preview of `files-internal` with files signed by the release key, one
   also by a second key, a released one and an unsigned one answers 3 passing and 1 `missing` with any anchor, and 2 passing, 1 `notChosen`
   and 1 `missing` with only the second key's anchor chosen.
@@ -4110,6 +4119,8 @@ In `api/openapi.yaml` under the tag `signatures`:
 
 - **The filter `repository`** of the refusals and of the releases answers a repository the caller does not read and a name no repository has
   with the same empty page ([Q-API-630](api-and-ui.md#q-api-630--a-filter-by-a-repository-no-one-has-is-the-empty-page-of-a-hidden-one)).
+- **The refused downloads and the releases** leave out a file an open request's examination stored, for a caller who does not decide the
+  remote's requests ([Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)).
 - **A release** names its artifact: `format`, and `path`, `package` and `version` of a stored file that holds its bytes and whose path the
   caller may read in the repository ([Q-SIG-424](#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)).
   Every list of releases (the repository's, the installation's, the impact's `released`) leaves out a release the caller reads no such file

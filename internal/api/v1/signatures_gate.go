@@ -101,7 +101,7 @@ func (s *Server) readableOf(ctx context.Context, sv SignatureServices, repos []r
 	if len(holders) > 0 {
 		var sc *malwareScope
 		var err error
-		if ctx, sc, err = s.malwareScopeOf(ctx, MalwareServices{Decider: sv.Decider}, holders); err != nil {
+		if ctx, sc, err = s.malwareScopeOf(ctx, sv.Decider, sv.Repos, holders); err != nil {
 			return ctx, nil, err
 		}
 		for _, h := range holders {
@@ -175,7 +175,7 @@ func (s *Server) gateView(ctx context.Context, r *http.Request, sv SignatureServ
 		holders[i] = malware.Holder{RepoID: m.NumericID(), ProjectKey: m.Name.Project, RepoKey: m.Name.Key}
 	}
 	var err error
-	if ctx, g.scope, err = s.malwareScopeOf(ctx, MalwareServices{Decider: sv.Decider}, holders); err != nil {
+	if ctx, g.scope, err = s.malwareScopeOf(ctx, sv.Decider, sv.Repos, holders); err != nil {
 		return ctx, g, err
 	}
 	keys := []qname.Repo{repo.Name}
@@ -265,11 +265,23 @@ func (g gateReader) through(ctx context.Context, path string) ([]sgate.Repo, err
 	return out, nil
 }
 
+// kept reports whether the holder keeps its item at the path from the caller: a request's examination stored it and the caller does not
+// decide the holder's requests (malware_scope_withheld.go, Q-MAL-178). It is asked of the item and not in through, which names the
+// members whose attachments the pull's gate reads.
+func (g gateReader) kept(ctx context.Context, holder int64, path string) (bool, error) {
+	return g.scope.withholds(ctx, malware.Item{RepoID: holder, Path: path})
+}
+
 // itemView answers the members the gate reads for a stored item of the holder at the path (none for a repository that is not virtual),
-// and whether the caller reads the item at all: when the holder is among the repositories through answers.
+// and whether the caller reads the item at all: when the holder is among the repositories through answers and does not keep it.
 func (g gateReader) itemView(ctx context.Context, holder int64, path string) ([]sgate.Repo, bool, error) {
 	ms, err := g.through(ctx, path)
 	ok := slices.ContainsFunc(ms, func(m sgate.Repo) bool { return m.ID == holder })
+	if ok && err == nil {
+		var kept bool
+		kept, err = g.kept(ctx, holder, path)
+		ok = !kept
+	}
 	if g.repo.Class != repository.Virtual {
 		ms = nil
 	}
@@ -300,6 +312,7 @@ func (s *Server) PreviewRepositorySignatureGate(w http.ResponseWriter, r *http.R
 		g.gr.Setting = setting
 		p, err = sv.Gate.Preview(ctx, sgate.PreviewRequest{
 			Repo: g.gr, Members: g.gateMembers(), Limit: sv.PreviewLimit, Deadline: time.Now().Add(previewTime), Through: g.through,
+			Kept: g.kept,
 		})
 	}
 	if err != nil {

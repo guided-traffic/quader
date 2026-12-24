@@ -345,6 +345,15 @@ type sigDecider struct {
 	authz.Decider
 	shapes  map[qname.Repo]authz.ReadShape
 	allowed map[string]bool
+	// manage are the repositories the caller holds manage on; every other question to DecideOn is refused.
+	manage map[qname.Repo]bool
+}
+
+func (d sigDecider) DecideOn(_ context.Context, _ *authz.Index, _ authz.Subject, c authz.Coordinate) authz.Decision {
+	if slices.Equal(c.Actions, []authz.Action{authz.Manage}) && d.manage[c.Repository] {
+		return authz.Decision{Outcome: authz.Allow}
+	}
+	return authz.Decision{Outcome: authz.DenyVisible, Reason: authz.ReasonNoGrant}
 }
 
 func (d sigDecider) Begin(context.Context, authz.Subject, ...qname.Repo) (*authz.Index, error) {

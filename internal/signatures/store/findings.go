@@ -83,6 +83,7 @@ func (s *Store) Findings(ctx context.Context, fq signatures.FindingsQuery) ([]si
 		for _, f := range files {
 			holders[f.SignatureID] = append(holders[f.SignatureID], signatures.Holder{
 				RepoID: f.RepoID, ProjectKey: f.ProjectKey, RepoKey: f.RepoKey, Format: f.Format, Path: f.Path,
+				Location: f.Location, SubjectName: f.SubjectName,
 			})
 		}
 		blocks := map[int64]signatures.BlockRecord{}

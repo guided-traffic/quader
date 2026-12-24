@@ -186,7 +186,7 @@ func (s *Store) Counts(ctx context.Context, vq signatures.ViewQuery) (map[[32]by
 }
 
 // ObjectHolders answers the repositories that hold an attachment of a signature of the object (the permission of its download,
-// R-SIG-034).
+// R-SIG-034), one entry per location of an attachment.
 func (s *Store) ObjectHolders(ctx context.Context, sha256 [32]byte) ([]signatures.Holder, error) {
 	var out []signatures.Holder
 	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
@@ -196,7 +196,9 @@ func (s *Store) ObjectHolders(ctx context.Context, sha256 [32]byte) ([]signature
 		}
 		out = make([]signatures.Holder, 0, len(rows))
 		for _, r := range rows {
-			out = append(out, signatures.Holder{RepoID: r.RepoID, ProjectKey: r.ProjectKey, RepoKey: r.RepoKey, Format: r.Format})
+			out = append(out, signatures.Holder{
+				RepoID: r.RepoID, ProjectKey: r.ProjectKey, RepoKey: r.RepoKey, Format: r.Format, Location: r.Location, SubjectName: r.SubjectName,
+			})
 		}
 		return nil
 	})

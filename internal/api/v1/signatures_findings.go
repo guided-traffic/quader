@@ -89,7 +89,7 @@ func (s *Server) signatureFindingsPage(ctx context.Context, sv SignatureServices
 	if err != nil {
 		return Page[gen.SignatureFinding]{}, err
 	}
-	ctx, sc, err := s.malwareScopeOf(ctx, MalwareServices{Decider: sv.Decider}, holderRepos(holders))
+	ctx, sc, err := s.malwareScopeOf(ctx, sv.Decider, sv.Repos, holderRepos(holders))
 	if err != nil {
 		return Page[gen.SignatureFinding]{}, err
 	}
@@ -109,7 +109,7 @@ func (s *Server) signatureFindingsPage(ctx context.Context, sv SignatureServices
 	}
 	out := Page[gen.SignatureFinding]{Items: []gen.SignatureFinding{}, NextCursor: next}
 	for _, f := range finds {
-		seen, err := sc.visible(ctx, holderItems(f.Holders, sc))
+		seen, err := sc.visible(ctx, sc.holderItems(ctx, f.Holders))
 		if err != nil {
 			return Page[gen.SignatureFinding]{}, err
 		}

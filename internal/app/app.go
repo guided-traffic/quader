@@ -878,6 +878,8 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		UpstreamCatalogue: a.upstreamCatalogueAPI(),
 		// The list of damaged blobs and the recheck of one blob (wire_storage_scrub.go).
 		Storage: a.storageAPI(),
+		// What a request's examination stored is the deciders' until an allow (remote-curation.md Q-CUR-283).
+		Withheld: a.examinedReader(),
 		// The malware scanning's operations and the member malware of a file (wire_malware.go).
 		Malware: a.malwareAPI(),
 		// The operations of the delivery by signed links of the object store (wire_downloadlinks.go).

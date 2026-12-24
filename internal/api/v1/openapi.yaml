@@ -24751,8 +24751,9 @@ paths:
         with `read` on some repositories sees the items in those, and a blob only with them. A page may hold fewer finds than
         `limit` when the caller reads only some items of a repository; `nextCursor` is null only on the last page. A find lists at
         most 100 of its items and 100 of its repositories; `itemCount`, `repositoryCount` and `itemsTruncated` say how many the
-        caller may see. Filters: `state` (repeatable), `released`, `repository` (`<project>/<key>`), `q` (a fragment of a path or
-        of the signature, any case). An unknown filter answers `400`.
+        caller may see. Files of a version an open request's examination stored are left out for a caller who does not decide the
+        remote's requests, a holder of `content:metadata-read` included (Q-MAL-178). Filters: `state` (repeatable), `released`,
+        `repository` (`<project>/<key>`), `q` (a fragment of a path or of the signature, any case). An unknown filter answers `400`.
       x-quader-permission:
         authenticated: true
       parameters:
@@ -24799,7 +24800,8 @@ paths:
       description: |
         The verdict of a blob, who made it (`scanner`, `modelCheck`) and the release that passes it, if any: the status check of a
         download (R-MAL-022). The caller needs `read` on a repository that holds an item over the blob; a blob no such repository
-        holds answers `404`, whatever its verdict. A blob held by a repository the caller reads whose scanning has not reached it answers `pending`.
+        holds answers `404`, whatever its verdict, and so does one held only by files of an open request's examination for a caller who
+        does not decide the request (Q-MAL-178). A blob held by a repository the caller reads whose scanning has not reached it answers `pending`.
       x-quader-permission:
         public: true
       responses:
@@ -25316,7 +25318,8 @@ paths:
       description: |
         The bytes of a signature object as they arrived (R-SIG-001, R-SIG-003), with the media type the format gave it, else
         `application/octet-stream`, as an attachment. The caller needs `read` on a repository that holds an attachment of a signature
-        of the object, or `content:metadata-read`; every other caller gets `404`, whether the object exists or not.
+        of the object, or `content:metadata-read`; every other caller gets `404`, whether the object exists or not, and so does one who
+        does not decide the open request whose examination alone stored it (Q-MAL-178).
       x-quader-permission:
         public: true
       responses:
@@ -25961,8 +25964,9 @@ paths:
         path), the signer as it claims, the reason, when it was found and the number of repositories. A holder of
         `content:metadata-read` sees every entry; a caller with `read` on some repositories sees the files in those, and an entry only
         with them. A page may hold fewer entries than `limit`; `nextCursor` is null only on the last page. An entry lists at most 100
-        files and 100 repositories. Filters: `kind` (repeatable), `repository` (`<project>/<key>`), `q` (a fragment of the signer's
-        subject, identity or key ID, any case). An unknown filter answers `400`. Every text a signature carries is text and is never
+        files and 100 repositories. Files of a version an open request's examination stored are left out for a caller who does not
+        decide the remote's requests (Q-MAL-178). Filters: `kind` (repeatable), `repository` (`<project>/<key>`), `q` (a fragment of
+        the signer's subject, identity or key ID, any case). An unknown filter answers `400`. Every text a signature carries is text and is never
         rendered as markup.
       x-quader-permission:
         authenticated: true
@@ -26008,7 +26012,8 @@ paths:
         counts and names only the stored items whose path the caller may read in the repository, as the caller's download would judge
         them; a caller who reads none gets an answer with nothing examined (Q-SIG-504). A remote repository previews its cache, a
         virtual repository the items of its members whose path the caller may read through it, each over the members the caller reads
-        that path in (Q-SIG-502). It reads at most
+        that path in (Q-SIG-502). A file an open request's examination stored is not counted for a caller who does not decide the
+        request (Q-MAL-178). It reads at most
         `signatures.gate.preview_limit` items or for 10 s; beyond either `complete` is false and the counts are lower bounds.
         `examples` are up to 20 refused artifacts, the newest first. A reference that names no anchor in force matches nothing (fail
         closed). `422 not_applicable` on a Debian repository and a system repository of `upstream`, `409 signatures_not_enabled`
@@ -26070,6 +26075,7 @@ paths:
       description: |
         The artifacts a holder of the triage right released for this repository's gate (R-SIG-070), newest first, at most 1,000. Needs
         `read` on the repository or `content:metadata-read`; every other caller gets `404`, as for a repository that does not exist.
+        A release of a file an open request's examination stored is left out for a caller who does not decide the request (Q-MAL-178).
       x-quader-permission:
         authenticated: true
       responses:
@@ -26192,7 +26198,8 @@ paths:
       summary: List the releases of every repository's signature gate
       description: |
         The releases of every repository (R-SIG-070, Q-SIG-424), the newest first, each with its artifact named as its pages name it.
-        A holder of `content:metadata-read` sees every release; a caller with `read` on some repositories sees the releases of those.
+        A holder of `content:metadata-read` sees every release; a caller with `read` on some repositories sees the releases of those;
+        neither sees one of a file an open request's examination stored unless it decides the request (Q-MAL-178).
         Filters: `repository` (`<project>/<key>`); a signer as a block names it (`signerKind` with `signer`, and for an identity
         optionally `signerIssuer`), or `anchor` (an anchor's ID), each the releases of artifacts with a counting signature of that
         signer or a trust of that anchor in the repository's view, read over at most `signatures.gate.preview_limit` signatures; a
@@ -26238,7 +26245,8 @@ paths:
         latest refusal first, with the path, the package and version the format gives it, the digest, the reason of the last refusal,
         the first and the last refusal, their count, and the release that passes the artifact since. A pending answer is no refusal.
         A holder of `content:metadata-read` sees every entry; a caller with `read` on some repositories sees the entries of those
-        whose path it may read. A page may hold fewer entries than `limit`; `nextCursor` is null only on the last page. Filters:
+        whose path it may read. An entry of a file an open request's examination stored is left out for a caller who does not decide the
+        remote's requests (Q-MAL-178). A page may hold fewer entries than `limit`; `nextCursor` is null only on the last page. Filters:
         `repository` (`<project>/<key>`), `reason`.
       x-quader-permission:
         authenticated: true

@@ -49,7 +49,7 @@ The tab **Signatures** names the origin, then each signature with signer, time, 
 **Formats:** every format but Debian
 
 **Settings › Signatures** of a repository holds **Only artifacts with a verified signature can be downloaded from this repository** and the
-**Accepted trust anchors**: any anchor of the repository, the public Sigstore included, or the ones you tick. Before a change refuses anything,
+**Accepted trust anchors**: any anchor of the repository, the public Sigstore included, or those you tick. Before a change refuses anything,
 Quader asks, with numbers per reason and examples. **Set up client** names the accepted
 anchors.
 
@@ -63,14 +63,14 @@ Whoever may push an image there may read it unsigned to sign it, audited. A hold
 
 **Who:** holders of `content:metadata-read` (auditor, admin)
 
-**Security audit › Signatures** lists the **Refused downloads** per repository and artifact, each with **Release for this repository**.
-The closed **Releases** lists every release you may read, by repository and signer; below stand invalid and blocked signers'
-signatures.
+**Security audit › Signatures** lists **Refused downloads** per repository and artifact, each with **Release for this repository**;
+the closed **Releases** by repository and signer; and invalid and blocked signers' signatures. A file fetched to examine an open
+request shows only to its deciders.
 
 ## Quader's receipt attestation
 
 With a signing identity, Quader signs a receipt of every artifact a repository receives: the bytes, when and from whom, and
-the verdicts of signatures, malware scan and vulnerabilities. It says nothing of who made the content. It follows the
+the verdicts of signatures, malware scan and vulnerabilities. It says nothing of who made the content, follows the
 first verdicts, or an hour, and is renewed when the malware verdict changes.
 
 **Set up client**'s step **Verify** shows the command; no internet is needed:
@@ -87,7 +87,7 @@ cosign verify-attestation --trusted-root root.json \
   quader.example.com/web/docker-local/app@sha256:<digest>
 ```
 
-The receipt has no log entry or timestamp, hence the two `--insecure-ignore-…` flags. What it must say is your policy (cosign's
+The receipt has no log entry or timestamp, hence the `--insecure-ignore-…` flags. What it must say is your policy (cosign's
 `--policy`, your cluster's policy engine).
 
 ## Trust anchors
@@ -115,7 +115,7 @@ cosign 3 with your CA's certificate writes a format neither `cosign verify` nor 
 
 **Project owners may add trust anchors for their project** (off by default) lets each Owner add anchors for the project's repositories under
 its **Settings › Trust anchors**. **Block signer** (fingerprint, issuer and serial, key ID or Sigstore
-identity, with a reason) makes every signature of that signer **Signed · signer not trusted** at once. **Withdraw these
+identity, with a reason) makes that signer's signatures **Signed · signer not trusted** at once. **Withdraw these
 releases** withdraws its artifacts' releases too. Removing an anchor, blocking a signer or switching project anchors off first counts what it would refuse.
 
 ## Signing identity

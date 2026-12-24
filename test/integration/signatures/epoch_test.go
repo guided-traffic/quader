@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -184,6 +185,35 @@ func TestR_SIG_017_ARefreshedRootChecksTheVerdictsItMayHaveDecidedAgain(t *testi
 	}
 	if got := due(); got != "" {
 		t.Fatalf("a refresh that stored nothing made %q due", got)
+	}
+}
+
+// TestR_SIG_034_AnAttachmentWithoutAFileSaysWhichPackageItIsOf: an npm registry signature hangs on its version's document and on no
+// file, so the holders of its original and of its finding carry the attachment's location and the subject's name in place of a path: by
+// them the API decides whether an examination keeps the version from the caller (remote-curation.md R-CUR-015). Integration in process,
+// under a second, one row of bytes.
+func TestR_SIG_034_AnAttachmentWithoutAFileSaysWhichPackageItIsOf(t *testing.T) {
+	e := newEpochEnv(t, 0)
+	e.st.Repository("web/files", "local", "generic", `{}`)
+	ctx := context.Background()
+	id := e.npmSignature(1, "SHA256:a", "invalid", signatures.ReasonDigestMismatch, false)
+	sum, err := hex.DecodeString(e.st.Text(`SELECT encode(object_sha256, 'hex') FROM signatures`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	original, err := e.s.ObjectHolders(ctx, [32]byte(sum))
+	if err != nil {
+		t.Fatal(err)
+	}
+	finds, err := e.s.Findings(ctx, signatures.FindingsQuery{Limit: 10})
+	if err != nil || len(finds) != 1 || finds[0].SignatureID != id {
+		t.Fatalf("the findings: %+v, %v", finds, err)
+	}
+	for what, holders := range map[string][]signatures.Holder{"original": original, "finding": finds[0].Holders} {
+		if len(holders) != 1 || holders[0].RepoKey != "files" || holders[0].Path != "" ||
+			holders[0].Location != "tool/-/tool-1.0.1.tgz#/dist/signatures/0" || holders[0].SubjectName != "tool@1.0.1" {
+			t.Errorf("the holders of the %s: %+v", what, holders)
+		}
 	}
 }
 

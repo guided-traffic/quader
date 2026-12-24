@@ -891,11 +891,11 @@ func (s *Server) signatureHoldersSeen(ctx context.Context, sv SignatureServices,
 	if len(holders) == 0 {
 		return ctx, 0, nil
 	}
-	ctx, sc, err := s.malwareScopeOf(ctx, MalwareServices{Decider: sv.Decider}, holderRepos(holders))
+	ctx, sc, err := s.malwareScopeOf(ctx, sv.Decider, sv.Repos, holderRepos(holders))
 	if err != nil {
 		return ctx, 0, err
 	}
-	seen, err := sc.visible(ctx, holderItems(holders, sc))
+	seen, err := sc.visible(ctx, sc.holderItems(ctx, holders))
 	return ctx, len(seen), err
 }
 
@@ -908,14 +908,19 @@ func holderRepos(holders []signatures.Holder) []malware.Holder {
 	return out
 }
 
-// holderItems are holders as malware's scope decides items; a holder without a path in a repository read only in part is left out.
-func holderItems(holders []signatures.Holder, sc *malwareScope) []malware.Item {
+// holderItems are holders as malware's scope decides items; a holder without a path in a repository read only in part is left out, any
+// other one carries the package its attachment lies under ([malwareScope.attached]).
+func (sc *malwareScope) holderItems(ctx context.Context, holders []signatures.Holder) []malware.Item {
 	out := make([]malware.Item, 0, len(holders))
 	for _, h := range holders {
 		if h.Path == "" && !sc.all[h.RepoID] {
 			continue
 		}
-		out = append(out, malware.Item{RepoID: h.RepoID, ProjectKey: h.ProjectKey, RepoKey: h.RepoKey, Format: h.Format, Path: h.Path})
+		it := malware.Item{RepoID: h.RepoID, ProjectKey: h.ProjectKey, RepoKey: h.RepoKey, Format: h.Format, Path: h.Path}
+		if h.Path == "" {
+			it.Package, it.Version = sc.attached(ctx, h)
+		}
+		out = append(out, it)
 	}
 	return out
 }

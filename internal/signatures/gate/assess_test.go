@@ -96,7 +96,8 @@ func TestR_SIG_070_AReleasePassesInItsRepositoryAlone(t *testing.T) {
 // with only the release key's anchor chosen one passes, one is not_chosen and one is missing; the newest refused artifact comes first;
 // a limit below the items answers complete false with lower counts; a virtual repository previews its members' items over their
 // attachments, and for a caller who reads a member in part only the items it reads, each over the members it reads its path in; a local
-// repository read in part counts only the items the caller reads, and one read not at all answers the empty preview. Unit, milliseconds.
+// repository read in part counts only the items the caller reads, and one read not at all answers the empty preview;
+// an item its holder keeps from the caller is not counted. Unit, milliseconds.
 func TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches(t *testing.T) {
 	st := &fakeStore{
 		files: map[[32]byte]FileState{blobD: FileRead},
@@ -166,6 +167,20 @@ func TestR_SIG_072_ThePreviewJudgesTheStoredItemsInBatches(t *testing.T) {
 	if part.Examined != 3 || part.Artifacts != 2 || part.Pass != 1 || part.Refused[ReasonMissing] != 1 || len(part.Examples) != 1 ||
 		part.Examples[0].Path != "tools/e.bin" || len(st.rowRepos) != 2 || !slices.Equal(st.rowRepos[0], []int64{7, 8}) || !slices.Equal(st.rowRepos[1], []int64{8}) {
 		t.Errorf("a virtual repository read in part: %+v, rows read in %v", part, st.rowRepos)
+	}
+	// An item its holder keeps from the caller is left out, and the other member's items are judged over both members still
+	// (remote-curation.md Q-CUR-283).
+	st.rowRepos = nil
+	kept, err := g.Preview(ctx, PreviewRequest{
+		Repo: virtual, Members: []Repo{filesInternal, filesOther}, Limit: 100,
+		Through: func(context.Context, string) ([]Repo, error) { return []Repo{filesInternal, filesOther}, nil },
+		Kept:    func(_ context.Context, holder int64, _ string) (bool, error) { return holder == 7, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept.Examined != 1 || len(kept.Examples) != 1 || kept.Examples[0].Path != "tools/e.bin" || len(st.rowRepos) != 1 || !slices.Equal(st.rowRepos[0], []int64{7, 8}) {
+		t.Errorf("a virtual repository whose member keeps its items: %+v, rows read in %v", kept, st.rowRepos)
 	}
 	// A local repository read in part counts and names only the items whose path the caller reads in it, and one read not at all
 	// answers the empty preview (Q-SIG-504).

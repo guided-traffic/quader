@@ -91,7 +91,7 @@ func (s *Server) refusalsPage(ctx context.Context, sv SignatureServices, lq List
 	if err != nil {
 		return Page[gen.SignatureRefusal]{}, err
 	}
-	ctx, sc, err := s.malwareScopeOf(ctx, MalwareServices{Decider: sv.Decider}, holderRepos(holders))
+	ctx, sc, err := s.malwareScopeOf(ctx, sv.Decider, sv.Repos, holderRepos(holders))
 	if err != nil {
 		return Page[gen.SignatureRefusal]{}, err
 	}
@@ -110,7 +110,7 @@ func (s *Server) refusalsPage(ctx context.Context, sv SignatureServices, lq List
 	}
 	out := Page[gen.SignatureRefusal]{Items: []gen.SignatureRefusal{}, NextCursor: next}
 	for _, f := range rows {
-		seen, err := sc.visible(ctx, holderItems([]signatures.Holder{f.Holder}, sc))
+		seen, err := sc.visible(ctx, sc.holderItems(ctx, []signatures.Holder{f.Holder}))
 		if err != nil {
 			return Page[gen.SignatureRefusal]{}, err
 		}

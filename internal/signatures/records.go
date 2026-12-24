@@ -253,6 +253,9 @@ type Holder struct {
 	Format     string
 	// Path is the item path of the subject's file; "" when the repository holds only the attachment (npm's registry signature).
 	Path string
+	// Location is the attachment's (an item path or path#pointer) and SubjectName the subject's name (npm: <name>@<version>) of a holder
+	// without a Path: what still says which package the signature is of.
+	Location, SubjectName string
 }
 
 // VersionBlob is the blob of one file of a version in a repository (R-SIG-034, the version list); Version is the version as the list
