@@ -185,7 +185,7 @@ flowchart LR
 
 | Package | Responsibility |
 |---|---|
-| [condapkg](../../internal/formats/conda/condapkg) | Names, file names and subdirs (R-CONDA-003); the bounded readers of `.conda` and `.tar.bz2` (R-CONDA-004), the decoder of an info member charged through `workmem` (Q-CONDA-81); the record and its three forms (R-CONDA-005), the kinds of its members (`checkKinds`, Q-CONDA-76); the facts of `about.json` and an entry of `depends` (`ParseAbout`, `ParseDepend`) |
+| [condapkg](../../internal/formats/conda/condapkg) | Names, file names and subdirs (R-CONDA-003); the bounded readers of `.conda` and `.tar.bz2` (R-CONDA-004), the walk of `info/` held to `StreamBytes` and `MaxInfoEntries` in both (Q-CONDA-86), the decoder of an info member charged through `workmem` (Q-CONDA-81); the record and its three forms (R-CONDA-005), the kinds of its members (`checkKinds`, Q-CONDA-76); the facts of `about.json` and an entry of `depends` (`ParseAbout`, `ParseDepend`) |
 | [version](../../internal/formats/conda/version) | conda's `VersionOrder` and the stored sort key (R-CONDA-003); the version part of a match spec (`ParseSpec`, R-CONDA-023) and a version's leading numbers (`Numbers`) |
 | [repodata](../../internal/formats/conda/repodata) | The shard index and shard codecs (R-CONDA-006), the classic index's streaming writer and reader (R-CONDA-007), the check for addresses (`CheckAddresses`, `Shard.Address`, Q-CONDA-79), the part that names other channels (`FindRelations`, `CopyWithout`, Q-CONDA-83), the merge of a virtual (R-CONDA-018), each record held to its file name (`recordIdentity`, Q-CONDA-77) |
 

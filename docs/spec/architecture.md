@@ -7821,6 +7821,7 @@ Priority: **MVP** · Covers: quader-only
   R-NUGET-005), and runs within the same deadline. A pass that digests each entry as it streams sets them on the tar reader with
   `PassBounds` (its entries and inflated bytes; its ratio holds over the whole stream so far, since xz and Zstandard decode ahead of the
   entry that is read, Q-ARCH-1401; what it reads into memory stays bounded as above, [formats/conan.md](formats/conan.md) Q-CONAN-39;
+  conda sets the entries alone, for a walk that keeps three files of `info/`, [formats/conda.md](formats/conda.md) Q-CONDA-86;
   Ansible sets the ratio's form alone and keeps the defaults, [formats/ansible.md](formats/ansible.md) Q-ANS-176), and
   on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
@@ -20937,7 +20938,7 @@ Measured on 2026-12-24 [V] over 175 `.conda` files of 2019 to 2022, 171 of Anaco
 
 | | By the declared window | By need |
 |---|---|---|
-| Read by the package reader | 0 | 174; conda 4.12.0's `info/` unpacks to more than 64 MiB |
+| Read by the package reader | 0 | 174; conda 4.12.0's `info/` unpacks to more than 64 MiB, a bound that has gone since ([Q-CONDA-86](formats/conda.md#q-conda-86--what-info-holds-is-bounded-as-a-pass-that-keeps-nothing-in-both-forms)), and needs a window above 64 MiB |
 | Unpacked by the malware walk | 0 | 166; three reach back more than 64 MiB, six are conda itself, whose test data nests archives four deep |
 | Allocated by a read | — | median 0.6 MiB, 90 % within 3.3 MiB, at most 72 MiB |
 | Members with the bytes of `zstd -d` | — | 346 of 350; the other four end after right bytes, at a match more than 64 MiB back |

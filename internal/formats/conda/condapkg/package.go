@@ -14,17 +14,21 @@ import (
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
-// The bounds of a read (R-CONDA-004, Q-CONDA-25).
+// The bounds of a read (R-CONDA-004). What the walk of info/ decompresses is held to the caller's StreamBytes, in both forms (Q-CONDA-86).
 const (
 	// MaxInfoFileBytes bounds each of info/index.json, info/run_exports.json and info/about.json.
 	MaxInfoFileBytes = 1 << 20
-	// MaxInfoBytes bounds a .conda's info member, compressed, and what its walk decompresses.
-	MaxInfoBytes = 64 << 20
+	// MaxInfoEntries bounds the entries the walk of info/ passes, and those before an info/ that lies last (H-4050). It is the bound of a
+	// pass that keeps nothing but their names (R-ARCH-028): packages ship their test suites in info/, more files than the default 10,000.
+	MaxInfoEntries = 50_000
 	// maxMetadataBytes bounds a .conda's metadata.json.
 	maxMetadataBytes = 64 << 10
 	// formatVersion is the conda_pkg_format_version of a .conda (CEP-35).
 	formatVersion = 2
 )
+
+// infoEntries is the bound of entries a walk applies; a test lowers it to cross it with a few.
+var infoEntries = MaxInfoEntries
 
 // The info files Quader reads.
 const (
@@ -56,10 +60,10 @@ type Package struct {
 
 // Read reads the package file f names from src within l (R-ARCH-028) and checks it against its path's subdir (R-CONDA-004): a .conda's
 // metadata.json and its info member, a .tar.bz2's info/ entries, and index.json against the file name and the subdir. l's Deadline
-// bounds the whole read and its StreamBytes what the walk of a .tar.bz2 decompresses; a .conda's info member has its own bound,
-// MaxInfoBytes, and what its decoder allocates is charged to the work memory of ctx until the read ends (Q-CONDA-81). A file it does not
-// read is 400 conda_invalid_package with the reason; a cancelled context, a failure of the source and the memory guard's refusal pass
-// through.
+// bounds the whole read and its StreamBytes what the walk of info/ decompresses, in a .conda the compressed info member too; its Entries
+// does not reach the walk, which has [MaxInfoEntries]. What the decoder of a .conda allocates is charged to the work memory of ctx until
+// the read ends (Q-CONDA-81). A file it does not read is 400 conda_invalid_package with the reason; a cancelled context, a failure of the
+// source and the memory guard's refusal pass through.
 func Read(ctx context.Context, src Source, f FileName, subdir string, l untrusted.Limits) (Package, error) {
 	// The guard's wait ends with the request, not with the deadline of the read: a read that finds no room is the guard's refusal.
 	work := workmem.NewMeter(ctx, 1) // exact: each charge is known before its work
@@ -149,10 +153,11 @@ func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits, 
 	if err != nil {
 		return infoFiles{}, err
 	}
+	maxInfo := l.Tighten(untrusted.DefaultLimits()).StreamBytes
 	z, err := untrusted.NewZipDeclared(ctx, ra, src.Size(), untrusted.Limits{
 		Entries: 3, UncompressedBytes: maxMetadataBytes, Ratio: untrusted.DefaultLimits().Ratio, ManifestEntryBytes: maxMetadataBytes,
-		// Only what is not larger than an info member counts towards the declared total; the pkg member is never read.
-		StreamBytes: 3 * MaxInfoBytes, DeclaredEntryCap: MaxInfoBytes,
+		// Only a member no larger than an info member may be counts towards the declared total; the pkg member is never read.
+		StreamBytes: 3 * maxInfo, DeclaredEntryCap: maxInfo,
 	})
 	if err != nil {
 		return infoFiles{}, err
@@ -177,7 +182,7 @@ func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits, 
 	if err := checkMetadata(z, *members["metadata.json"]); err != nil {
 		return infoFiles{}, err
 	}
-	rc, err := z.OpenEntry(*members["info-"+f.Stem()+".tar.zst"], MaxInfoBytes)
+	rc, err := z.OpenEntry(*members["info-"+f.Stem()+".tar.zst"], maxInfo)
 	if err != nil {
 		return infoFiles{}, err
 	}
@@ -206,10 +211,12 @@ func checkMetadata(z *untrusted.ZipReader, e untrusted.ZipEntry) error {
 
 // walkInfo walks a .conda's info member to its end: every entry lies below info/, the info files Quader reads are regular files read
 // whole, and the tar reader's rules hold for every entry (a name used twice, a second spelling of an info file Quader reads, a link that
-// leaves the archive, a hard link). What the decoder allocates is charged to work before it does.
+// leaves the archive, a hard link). It keeps nothing else, so its bounds are those of a pass: l's StreamBytes and [MaxInfoEntries]
+// (Q-CONDA-86). What the decoder allocates is charged to work before it does.
 func walkInfo(ctx context.Context, r io.Reader, l untrusted.Limits, work *workmem.Meter) (infoFiles, error) {
-	lim := l.Tighten(untrusted.Limits{StreamBytes: MaxInfoBytes, ManifestEntryBytes: MaxInfoFileBytes})
-	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ZstdCharged(work.Add), untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
+	lim := l.Tighten(untrusted.Limits{ManifestEntryBytes: MaxInfoFileBytes})
+	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ZstdCharged(work.Add), untrusted.PassBounds(infoEntries, 0),
+		untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
 	var fs infoFiles
 	for {
 		e, err := tr.Next()
@@ -237,8 +244,9 @@ func walkInfo(ctx context.Context, r io.Reader, l untrusted.Limits, work *workme
 
 // readTarBz2 reads a .tar.bz2 until the run of info/ entries has ended (Q-CONDA-26): conda-package-handling writes info/ first, so the
 // walk stops before the first entry outside info/ after one inside it, and decompresses the whole file only when info/ lies at its end
-// (H-4050). Every entry the walk passes is held to the tar reader's rules; the entry it stops before and every one after it are not seen
-// (H-4051), so a hard link of the content to a file of info/, which Python's tarfile writes after info/, never refuses the file (H-4053).
+// (H-4050). Its bounds are walkInfo's (Q-CONDA-86). Every entry the walk passes is held to the tar reader's rules; the entry it stops
+// before and every one after it are not seen (H-4051), so a hard link of the content to a file of info/, which Python's tarfile writes
+// after info/, never refuses the file (H-4053).
 func readTarBz2(ctx context.Context, src Source, l untrusted.Limits) (infoFiles, error) {
 	rc, err := src.Open()
 	if err != nil {
@@ -248,7 +256,7 @@ func readTarBz2(ctx context.Context, src Source, l untrusted.Limits) (infoFiles,
 	lim := l.Tighten(untrusted.Limits{ManifestEntryBytes: MaxInfoFileBytes})
 	inRun := false
 	runEnds := func(name string) bool { return inRun && !inInfo(strings.TrimPrefix(name, "./")) }
-	tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.Bzip2Compressed(), untrusted.ContainedSymlinks(),
+	tr := untrusted.NewTarGz(ctx, rc, lim, untrusted.Bzip2Compressed(), untrusted.PassBounds(infoEntries, 0), untrusted.ContainedSymlinks(),
 		untrusted.SourceSize(src.Size()), untrusted.StopBefore(runEnds), untrusted.ReservedNames(reserved))
 	var fs infoFiles
 	for {

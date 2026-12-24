@@ -5051,3 +5051,16 @@ development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/conda` | `TestR_CONDA_014_AClassicIndexIsReadOnceForAllItsFiles`, `TestR_CONDA_014_AReplicaKeepsABoundedNumberOfClassicFiles`, `TestR_CONDA_014_TheBoundsHoldAnacondaMain` (no data), `TestR_CONDA_014_TheReadOfAClassicIndexIsCharged`, `TestR_CONDA_014_AClassicIndexAnswersAsAScanOfIt`, `TestR_CONDA_014_RequestsAtOnceReadAClassicIndexOnce` | under 0.01 s each | indexes of at most five records, under 1 KB | none measurable |
 
 The reads of five of Anaconda's indexes and one of conda-forge's were measurements, run once; nothing of them is kept. With 25 formats nothing grows.
+
+## 188. What the bounds of a conda package's `info/` add (SRF-CONDAINFO-1, 2026-12-24)
+
+The walk of `info/` is held to 2 GiB, 30 s and 50,000 entries in both forms of a package (formats/conda.md Q-CONDA-86). Measured on the
+development machine (`darwin/arm64`, busy) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda/condapkg` | `TestR_CONDA_004_ALargeInfoIsRead` | 0.06 s and 0.16 s; 2.6 s with the race detector and coverage of every package | two files of about 8 and 30 kB: 65 MiB of zeros, written in chunks and never held, and 10,001 empty entries | the unit job: about 2 s |
+| Unit, `internal/formats/conda/condapkg` | `TestR_CONDA_004_TheWalkOfInfoIsBounded`, in place of a case that wrote 64 MiB | 0.02 s | files of at most 2 kB, 1 MiB of zeros | none measurable |
+
+The size and the count are what is tested. The read of 99 real packages, the installs with conda and the reads at the bounds were
+measurements, run once; nothing of them is kept. With 25 formats nothing grows.

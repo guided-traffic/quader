@@ -3,6 +3,7 @@ package condapkg_test
 import (
 	"archive/tar"
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -45,8 +46,7 @@ func TestR_CONDA_004_ThePackagesCondaWritesAreRead(t *testing.T) {
 
 // R-CONDA-004: a .conda is refused for its envelope (CEP-35) and for its info member: a member deflated, one too many or missing, a
 // format version other than 2, an info file above its bound or compressed past the ratio, index.json twice or missing, an entry outside info/, a link that leaves
-// the package, and an info member that decompresses past 64 MiB. Each 400 conda_invalid_package; the last about 0.1 s, the rest
-// microseconds; files under 2 KB.
+// the package. Each 400 conda_invalid_package; microseconds; files under 2 KB.
 func TestR_CONDA_004_AConda(t *testing.T) {
 	const stem = "acme-hello-1.0.0-py_0"
 	info := infoOf(indexHello)
@@ -113,9 +113,6 @@ func TestR_CONDA_004_AConda(t *testing.T) {
 		{"index.json a link", func() source {
 			return condaOf(t, stem, append(info[1:], entry{name: "info/index.json", body: "about.json", typ: tar.TypeSymlink}))
 		}, "is not a regular file"},
-		{"an info member past 64 MiB", func() source {
-			return condaOf(t, stem, append(info, entry{name: "info/zeros", zeros: condapkg.MaxInfoBytes + 1}))
-		}, "unpacks to more than 67108864 bytes"},
 	}
 	if _, err := read(t, condaOf(t, stem, info), helloConda, "noarch"); err != nil {
 		t.Fatalf("the built package: %v", err)
@@ -130,6 +127,55 @@ func TestR_CONDA_004_AConda(t *testing.T) {
 			wantRefused(t, err, c.what)
 		})
 	}
+}
+
+// R-CONDA-004 (Q-CONDA-86): info/ is held to the bounds of a pass that keeps nothing, whatever a package ships in it: a test suite of
+// 65 MiB, and one of more entries than the tar reader's default of 10,000, are read. The zeros are written in chunks and never held.
+// About 0.1 s; files of about 8 and 30 kB.
+func TestR_CONDA_004_ALargeInfoIsRead(t *testing.T) {
+	const stem = "acme-hello-1.0.0-py_0"
+	many := infoOf(indexHello)
+	for i := len(many); i <= untrusted.DefaultLimits().Entries; i++ {
+		many = append(many, entry{name: fmt.Sprintf("info/test/%d", i)})
+	}
+	for name, info := range map[string][]entry{
+		"65 MiB":         append(infoOf(indexHello), entry{name: "info/test/zeros", zeros: 65 << 20}),
+		"10,001 entries": many,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if p, err := read(t, condaOf(t, stem, info), helloConda, "noarch"); err != nil || p.Index.Name != "acme-hello" || p.RunExports == nil {
+				t.Fatalf("%+v, %v", p.Index, err)
+			}
+		})
+	}
+}
+
+// R-CONDA-004 (Q-CONDA-86): what the walk of info/ passes is bounded alike in both forms: the caller's StreamBytes, compressed and
+// decompressed (the .tar.bz2 in TestR_CONDA_004_ATarBz2), and the walk's own count of entries. Milliseconds; files of at most 2 KB, 1 MiB
+// of zeros decompressed.
+func TestR_CONDA_004_TheWalkOfInfoIsBounded(t *testing.T) {
+	const stem = "acme-hello-1.0.0-py_0"
+	const bz2 = "acme-hello-1.0.0-py_0.tar.bz2"
+	lim := untrusted.DefaultLimits()
+	lim.StreamBytes = 1 << 20
+	_, err := condapkg.Read(t.Context(), condaOf(t, stem, append(infoOf(indexHello), entry{name: "info/zeros", zeros: 1<<20 + 1})),
+		fileName(t, helloConda), "noarch", lim)
+	wantRefused(t, err, "unpacks to more than 1048576 bytes")
+	lim.StreamBytes = 100
+	_, err = condapkg.Read(t.Context(), condaOf(t, stem, infoOf(indexHello)), fileName(t, helloConda), "noarch", lim)
+	wantRefused(t, err, "larger than 100 bytes")
+	if _, err := condapkg.Read(t.Context(), condaOf(t, stem, infoOf(indexHello)), fileName(t, helloConda), "noarch", untrusted.Limits{}); err != nil {
+		t.Errorf("limits the caller left unset: %v", err)
+	}
+
+	defer condapkg.SetInfoEntries(3)()
+	if _, err := read(t, condaOf(t, stem, infoOf(indexHello)), helloConda, "noarch"); err != nil {
+		t.Errorf("as many entries as the bound: %v", err)
+	}
+	_, err = read(t, condaOf(t, stem, append(infoOf(indexHello), entry{name: "info/one-more"})), helloConda, "noarch")
+	wantRefused(t, err, "holds more than 3 entries")
+	_, err = read(t, fixture(t, bz2), bz2, "noarch")
+	wantRefused(t, err, "holds more than 3 entries")
 }
 
 // R-CONDA-004: what older tools wrote (testdata/old/make-fixtures.sh) is read: every Zstandard frame of conda-package-handling before 2.0.2
@@ -290,7 +336,8 @@ func FuzzR_CONDA_004_ReadTarBz2(f *testing.F) {
 func fuzzRead(f *testing.F, file string) {
 	fn := fileName(f, file)
 	lim := untrusted.DefaultLimits()
-	lim.Entries, lim.StreamBytes = 200, 8<<20
+	lim.StreamBytes = 8 << 20
+	f.Cleanup(condapkg.SetInfoEntries(200))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		p, err := condapkg.Read(context.Background(), source(data), fn, "noarch", lim)
 		if err != nil {

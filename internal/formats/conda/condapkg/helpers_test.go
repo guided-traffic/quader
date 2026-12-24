@@ -80,6 +80,9 @@ func tarZst(t testing.TB, entries []entry) []byte {
 		if _, err := tw.Write([]byte(e.body)); err != nil {
 			t.Fatal(err)
 		}
+		if e.zeros == 0 {
+			continue
+		}
 		chunk := make([]byte, 1<<20)
 		for left := e.zeros; left > 0; left -= int64(len(chunk)) {
 			if _, err := tw.Write(chunk[:min(left, int64(len(chunk)))]); err != nil {
