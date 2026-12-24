@@ -329,7 +329,7 @@ section "What the builder proves with the real tool" of each package names the r
   | (b) Refuse a root that names one | no code | Fedora 43 names one, so Fedora would stop working |
   | (c) Leave the documented gap | nothing to build | for Fedora's roots SR-059 stays open, and their metadata are unsigned (H-4001) |
 
-  If the run shows that no supported client takes the file, the package falls away and the gap's text says so.
+  SRF-RPMBASE-1's run (2026-12-24) showed that dnf5 and zypper take the file and dnf 4 does not, so (a) is built and H-4987 closes with it.
 - **Where:** `internal/formats/rpm/repodata/stream.go` (`Decompress`), a new file beside it.
 - **Tests:** unit: a fixture written by the `zck` tool from the committed `primary` (under 3 KB) reads to the same bytes; a damaged header, a chunk larger than declared and a total above the bound are refused; a short fuzz seed list. Milliseconds.
 - **What the builder proves with the real tool:** the fixture above, and once Fedora 43's `primary_zck` against its `primary`: equal content, seconds. Whether Fedora's files use a dictionary was not looked at.
@@ -346,7 +346,7 @@ section "What the builder proves with the real tool" of each package names the r
 3. **SRF-CONDA-1**, then **SRF-CONDA-2** (same files).
 4. **SRF-RPMBASE-1**: may run beside the conda packages, no shared file.
 5. **SRF-ARCHIVE-1**: needs 1 and 3; the mildest effect.
-6. **SRF-RPMZCK-1**: only if the run in SRF-RPMBASE-1 asks for it, then directly after it.
+6. **SRF-RPMZCK-1**: directly after SRF-RPMBASE-1, whose run asks for it.
 
 With two builders: VSX-1, CONDA-1, CONDA-2, ARCHIVE-1 in one line, APK-1, RPM-1, RPM-2 in the other. The JSON object reader is the one shared piece between VSX-1 and CONDA-1: whichever starts first adds it.
 

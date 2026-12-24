@@ -112,16 +112,17 @@ number is never less severe than a higher one.
 ## Fixed
 
 A fixed finding keeps its text; its row below says `Fixed` and its text names the change. A row that says `Partly fixed` names
-in its text what is left and the package that takes it. Fixed on 2026-12-23 and 2026-12-24: the four High (SR-001 to SR-004), 53
+in its text what is left and the package that takes it. Fixed on 2026-12-23 and 2026-12-24: the four High (SR-001 to SR-004), 55
 Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010, SR-011, SR-012, SR-013, SR-014, SR-016, SR-017, SR-018, SR-019, SR-020,
 SR-021, SR-022, SR-023, SR-024, SR-025, SR-026, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034, SR-035, SR-036, SR-037,
 SR-038, SR-039, SR-040, SR-041, SR-042, SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049, SR-050, SR-051, SR-052, SR-053,
-SR-054, SR-055, SR-056, SR-060, SR-061 and SR-062) and 54 Low and Info (SR-063, SR-071, SR-079, SR-096, SR-098, SR-109, SR-111,
-SR-115, SR-119, SR-122, SR-136, SR-150, SR-151, SR-152, SR-153, SR-154, SR-156, SR-162, SR-164, SR-167, SR-168, SR-170, SR-171,
-SR-186, SR-194, SR-198, SR-199, SR-201, SR-202, SR-203, SR-204, SR-206, SR-211, SR-212, SR-213, SR-216, SR-217, SR-218, SR-219,
-SR-220, SR-221, SR-237, SR-238, SR-246, SR-250, SR-265, SR-271, SR-277, SR-281, SR-304, SR-311, SR-312, SR-321 and SR-326).
-Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not), SR-058 (a `.vsix` is held to one spelling, the other
-formats are not) and SR-166. The plan of the fixes is [plans/security-fixes-plan.md](plans/security-fixes-plan.md).
+SR-054, SR-055, SR-056, SR-057, SR-058, SR-060, SR-061 and SR-062) and 59 Low and Info (SR-063, SR-065, SR-066, SR-067, SR-068,
+SR-071, SR-079, SR-096, SR-098, SR-109, SR-111, SR-115, SR-119, SR-120, SR-122, SR-136, SR-150, SR-151, SR-152, SR-153, SR-154,
+SR-156, SR-162, SR-164, SR-167, SR-168, SR-170, SR-171, SR-186, SR-194, SR-198, SR-199, SR-201, SR-202, SR-203, SR-204, SR-206,
+SR-211, SR-212, SR-213, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-237, SR-238, SR-246, SR-250, SR-265, SR-271, SR-277,
+SR-281, SR-304, SR-311, SR-312, SR-321 and SR-326). Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not),
+SR-059 (every metadata file is examined, the zchunk lists are not) and SR-166. The plan of the fixes is
+[plans/security-fixes-plan.md](plans/security-fixes-plan.md).
 
 ## Second readings
 
@@ -197,18 +198,18 @@ group files name each.
 | [SR-054](security-review/sweep-04-decoded-size-not-bounded-by-input.md#sr-054) | Medium | Fixed | A v2 APKINDEX is split into one slice header per paragraph before its signature is checked | sweep 4 | `internal/formats/apk/apkindex/apkindex.go` |
 | [SR-055](security-review/sweep-05-superlinear-work-no-context.md#sr-055) | Medium | Fixed | A PyPI upstream page's versions are deduplicated by a linear search per file, on every page read and file fetch | sweep 5 | `internal/formats/pypi/remote.go` |
 | [SR-056](security-review/sweep-08-copy-hook-not-like-publish.md#sr-056) | Medium | Fixed | npm, NuGet, Helm and PyPI add a file to a version the target holds without the ownership decision | sweep 8 | `internal/formats/helm/copy.go` |
-| [SR-057](security-review/sweep-09-two-readers-disagree.md#sr-057) | Medium | Confirmed | A second info member of an upstream's classic conda index passes the base_url check and is served as stored | sweep 9 | `internal/formats/conda/remote.go` |
-| [SR-058](security-review/sweep-09-two-readers-disagree.md#sr-058) | Medium | Partly fixed | The shared zip and tar readers take two names that differ only in letter case as two entries | sweep 9 | `internal/formats/untrusted/zip.go` |
-| [SR-059](security-review/sweep-09-two-readers-disagree.md#sr-059) | Medium | Confirmed | A plain RPM remote serves an upstream primary whose packages name an xml:base, and its own rows skip them | sweep 9 | `internal/formats/rpm/remote.go` |
+| [SR-057](security-review/sweep-09-two-readers-disagree.md#sr-057) | Medium | Fixed | A second info member of an upstream's classic conda index passes the base_url check and is served as stored | sweep 9 | `internal/formats/conda/remote.go` |
+| [SR-058](security-review/sweep-09-two-readers-disagree.md#sr-058) | Medium | Fixed | The shared zip and tar readers take two names that differ only in letter case as two entries | sweep 9 | `internal/formats/untrusted/zip.go` |
+| [SR-059](security-review/sweep-09-two-readers-disagree.md#sr-059) | Medium | Partly fixed | A plain RPM remote serves an upstream primary whose packages name an xml:base, and its own rows skip them | sweep 9 | `internal/formats/rpm/remote.go` |
 | [SR-060](security-review/sweep-09-two-readers-disagree.md#sr-060) | Medium | Fixed | An upstream's v3 apk index keeps its pkgname-spec, on a remote and as the first holder of a virtual's merge | sweep 9 | `internal/formats/apk/remote.go` |
 | [SR-061](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-061) | Medium | Fixed | The signature check job stops at a signature whose statement or certificate text PostgreSQL refuses | sweep 11 | `internal/signatures/scheme/sigstore/bundle.go` |
 | [SR-062](security-review/sweep-12-caller-number-unchecked.md#sr-062) | Medium | Fixed | The zip walk of the scanner adds a member's declared size to its offset before comparing with the blob's size | sweep 12 | `internal/malware/unpack/zip.go` |
 | [SR-063](security-review/module-01-http-edge.md#sr-063) | Low | Fixed | The scan walk of a JPEG avatar stops at a byte the decoder skips, so the scan and visit bounds do not hold | 1 | `internal/avatar/process.go` |
 | [SR-064](security-review/module-01-http-edge.md#sr-064) | Low | Confirmed | The listeners accept RSA certificates and offer RSA-authenticated TLS 1.2 suites, and TLS 1.2 is the default | 1 | `internal/httpserver/tls.go` |
-| [SR-065](security-review/module-01-http-edge.md#sr-065) | Low | Confirmed | The connect start changes state on a GET and refuses only two values of Sec-Fetch-Site | 1 | `internal/api/login/connect.go` |
-| [SR-066](security-review/module-02-authentication.md#sr-066) | Low | Confirmed | The failed-credential throttle counts an IPv6 client per address, not per /64 | 2 | `internal/auth/stage.go` |
-| [SR-067](security-review/module-02-authentication.md#sr-067) | Low | Confirmed | `email_verified` is read from the fixed claim while the address comes from the configurable e-mail claim | 2 | `internal/auth/oidc/claims.go` |
-| [SR-068](security-review/module-02-authentication.md#sr-068) | Low | Confirmed | An approved command-line login still mints its token after the approver's sessions ended and tokens were revoked | 2 | `internal/auth/clilogin/service.go` |
+| [SR-065](security-review/module-01-http-edge.md#sr-065) | Low | Fixed | The connect start changes state on a GET and refuses only two values of Sec-Fetch-Site | 1 | `internal/api/login/connect.go` |
+| [SR-066](security-review/module-02-authentication.md#sr-066) | Low | Fixed | The failed-credential throttle counts an IPv6 client per address, not per /64 | 2 | `internal/auth/stage.go` |
+| [SR-067](security-review/module-02-authentication.md#sr-067) | Low | Fixed | `email_verified` is read from the fixed claim while the address comes from the configurable e-mail claim | 2 | `internal/auth/oidc/claims.go` |
+| [SR-068](security-review/module-02-authentication.md#sr-068) | Low | Fixed | An approved command-line login still mints its token after the approver's sessions ended and tokens were revoked | 2 | `internal/auth/clilogin/service.go` |
 | [SR-069](security-review/module-02-authentication.md#sr-069) | Low | Confirmed | RSA (RS256) is accepted for the local administrator's security key | 2 | `internal/auth/oidc/securitykey.go` |
 | [SR-070](security-review/module-02-authentication.md#sr-070) | Low | Confirmed | A group that marks its members external takes a role holder without roles:write | 2 | `internal/auth/principal/groups.go` |
 | [SR-071](security-review/module-03-authorization-core.md#sr-071) | Low | Fixed | An anonymous caller tells an existing project key from a missing one by GET /projects/{key} | 3 | `internal/api/v1/projects_api.go` |
@@ -260,7 +261,7 @@ group files name each.
 | [SR-117](security-review/module-08-os-and-infrastructure-formats.md#sr-117) | Low | Suspicion | Terraform's publish routes decide the package's deploy right after the body is spooled and parsed | 8 | `internal/formats/terraform/upload.go` |
 | [SR-118](security-review/module-08-os-and-infrastructure-formats.md#sr-118) | Low | Suspicion | Terraform repositories sign with a generated RSA key although the clients are said to read ECDSA | 8 | `internal/formatdata/terraform/keys.go` |
 | [SR-119](security-review/module-08-os-and-infrastructure-formats.md#sr-119) | Low | Fixed | A second location element of an upstream package survives the relocation in a virtual RPM repository | 8 | `internal/formats/rpm/repodata/upstream.go` |
-| [SR-120](security-review/module-08-os-and-infrastructure-formats.md#sr-120) | Low | Suspicion | Ansible MANIFEST.json and FILES.json are decoded with case-insensitive, merging member names | 8 | `internal/formats/ansible/collection/archive.go` |
+| [SR-120](security-review/module-08-os-and-infrastructure-formats.md#sr-120) | Low | Fixed | Ansible MANIFEST.json and FILES.json are decoded with case-insensitive, merging member names | 8 | `internal/formats/ansible/collection/archive.go` |
 | [SR-121](security-review/module-08-os-and-infrastructure-formats.md#sr-121) | Low | Confirmed | apk v3 indexes are signed with RSA, and an RPM remote takes SHA-1 as a file's only binding | 8 | `internal/formats/apk/adb/sign.go` |
 | [SR-122](security-review/module-08-os-and-infrastructure-formats.md#sr-122) | Low | Fixed | Zstandard streams of upstream metadata are decoded with the window their frame declares | 8 | `internal/formats/untrusted/zstd.go` |
 | [SR-123](security-review/module-08-os-and-infrastructure-formats.md#sr-123) | Low | Suspicion | A conda remote without a shard index scans its whole classic index for every file it has not stored | 8 | `internal/formats/conda/remote.go` |

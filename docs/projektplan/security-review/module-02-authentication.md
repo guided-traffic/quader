@@ -150,6 +150,12 @@ own key.
 - **Severity / CWE:** Low / CWE-307
 - **Status:** Confirmed (read every place that builds the bucket and `AddressBucket`; the limiter behind it in
   `internal/kv` was not read)
+- **Fixed:** 2026-12-24, by the change "changing the address inside one IPv6 network no longer escapes the limits on rejected
+  credentials and CI token exchanges" (package SRL-THROTTLE-1; R-AUTH-038, R-CI-021, Q-AUTH-704). One constructor builds the
+  bucket, an IPv6 address as its `/64`, for every rejected credential, npm's legacy login and a Bastion's tokens; the CI token
+  exchange counts the same way. Both exempt lists are judged on the full address, before the fold. Shown by the builder in unit
+  tests only, no client was run over IPv6. What stays: the audit events of refused CI exchanges still count by the full address
+  (SRF-IPV6FOLD-1).
 - **Module:** Authentication
 - **Location:** `internal/auth/stage.go:549`, `:573` (`countFailure`), `:772`; `internal/auth/grant.go:83`;
   `internal/auth/link.go:109`; `internal/auth/limiter.go:133` (`NewAddressThrottle`) against `:141` (`AddressBucket`)
@@ -176,6 +182,12 @@ own key.
 - **Severity / CWE:** Low / CWE-345
 - **Status:** Confirmed for the code path (`mapClaims` to `pendingClaimable`); the trigger needs a configuration with
   `claims.email` set to another claim than `email`, and no provider was checked for such a claim
+- **Fixed:** 2026-12-24, by the change "an e-mail address read from a custom claim is no longer treated as verified by the
+  provider" (package SRL-OIDCEMAIL-1; R-AUTH-007, Q-AUTH-667, Q-AUTH-703). An address read from any claim but `email` is stored
+  as not verified, so at a public issuer an account created ahead is linked by its subject only; a configuration that also sets
+  `require_verified_email: true` does not start and names both keys. It holds from the next sign-in: an address stored as
+  verified keeps the mark until then. Not verified by anyone: whether a common public provider offers an e-mail claim its users
+  set freely.
 - **Module:** Authentication
 - **Location:** `internal/auth/oidc/claims.go:84` and `:87` (`mapClaims`), `:158` (`emailVerified`);
   `internal/auth/principal/pending.go:33` (`pendingClaimable`); `internal/config/login.go:73` (`AuthOIDCClaims.Email`)
@@ -204,6 +216,13 @@ own key.
 - **Severity / CWE:** Low / CWE-613
 - **Status:** Confirmed (read `Approve`, `mint`, the three polls, `CLILoginConsume`, `CLILoginDecider`, `lockOwner`;
   no statement outside `login.sql`'s `CLILogin*` queries touches `cli_login`)
+- **Fixed:** 2026-12-24, by the change "revoking all tokens, ending sessions or disabling a user also ends the command-line
+  logins that user approved" (package SRL-CLILOGIN-1; R-AUTH-010, R-AUTH-016, R-AUTH-029, R-AUTH-034, R-AUTH-036, Q-AUTH-701).
+  Revoking all tokens, ending one or more sessions and disabling a user end, in the same transaction, the logins that user
+  approved and no tool collected; the waiting tool is told that its login expired. A plain sign-out keeps them. The withdrawal
+  sets `expires_at` to `created_at` and not to `now()`, as proposed above: `now()` is the start of the transaction, and the
+  builder's test showed a poll begun before the withdrawal that still counted the login valid. What stays is H-4981, an approval
+  given in the very moment of the withdrawal. No real npm or Terraform client was run.
 - **Module:** Authentication
 - **Location:** `internal/auth/clilogin/service.go:287` (`mint`), `internal/auth/clilogin/decide.go:75` (`Approve`),
   `internal/meta/postgres/queries/login.sql:520` (`CLILoginConsume`), `internal/auth/token/revoke.go:181`

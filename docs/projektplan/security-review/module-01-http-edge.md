@@ -171,6 +171,13 @@ upload and processing; headers and content types of raw file serving; the login 
 - **Status:** Confirmed. Traced: the route, its one origin guard, the cookie that reaches it, the flow state and the
   callback's binding. Not verified: whether a provider grants without asking again (that is the provider's behaviour,
   not Quader's code), which decides whether the flow ends without a second act of the user.
+- **Fixed:** 2026-12-24, by the change "connecting an account at a CI provider starts only from Quader's own pages, not from a
+  link in a mail or on another site" (package SRL-CONNECT-1; R-AUTH-047, R-AUTH-012, Q-AUTH-702). The start stays a `GET` and
+  goes on only when `session.SameOrigin` holds; anything else returns to Connected accounts with `connect=failed` and no flow
+  cookie. Run by the builder with Chromium 156, Firefox 157 and WebKit 27.2 (Safari itself was not run): a click on Connect
+  works in all three, the address opened directly and a link on another site fail. A new tab by ⌘-click fails in WebKit, which
+  sends `none` there; that is left. What stays is H-4983: a link in a README on Quader itself still starts a connect
+  (SRF-READMEAUTH-1).
 - **Module:** HTTP edge
 - **Location:** `internal/api/login/connect.go:32` (`HandleConnectStart`, the guard at line 39),
   `internal/api/login/login.go:108` (the route), `internal/ci/account/service.go:251` (`Start`), `:304` (`Callback`),

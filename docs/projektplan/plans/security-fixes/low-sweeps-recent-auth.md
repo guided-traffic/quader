@@ -110,7 +110,6 @@ the final name is:
 - **Depends on / collides with, by its decider:** Of the other groups of this judgement: whatever takes SR-070 or SR-075 changes internal/auth/principal/guards.go and groups.go; build after or in the same slot. SRL-API-1 changes groups.go (DeleteGroup) and the same spec pages: one after the other. Of the existing plan: none in the queue touches manager.go; SRF-GROUPUI-1 (web only) and SRF-AUTH-1 (internal/auth/session) are neighbours without a shared file. The landed fix of SR-001 (ecd594a97e) is the base.
 - **What a user or administrator notices:** A security administrator, or a token with identities:write alone, gets 403 naming roles:write when adding a login at another provider, fixing the subject of a waiting link, or changing the address while a link waits, on an account that already signs in; an administrator does these. A CI token cannot do them. Creating users and giving a new user its first login are unchanged. The audit event of a changed user names the provider and subject that were added.
 - **Lands after:** SRL-GROUPGUARD-1
-- **Shares files with** (not built side by side): SRL-CLILOGIN-1
 - **Decisions** (made by the deciding agent; each becomes a decision block of the specification):
 
   **SR-254** (holds as reported): A holder of identities:write links a login identity to a project Owner and signs in as it

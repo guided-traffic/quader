@@ -909,6 +909,11 @@ RSA as a per-repository choice.
 - **Status:** Suspicion (verified: both documents are decoded into Go structs through
   `untrusted.UnmarshalJSON`, which adds no check of member names; not verified: what ansible-galaxy does
   with an archive whose two readings differ)
+- **Fixed:** 2026-12-24, with SR-058, by the change "a package whose metadata file has a twin that differs only in letter case
+  is refused in every format" (package SRF-ARCHIVE-1; R-ANS-010, R-ANS-031, Q-ARCH-1587, Q-ARCH-1593): `MANIFEST.json` and
+  `FILES.json` are read by their exact member names, and a member used twice is refused. Of 323 collections of the public Galaxy
+  the builder read, the new rule refuses none. What stays: the signature check still reads the two documents without regard to
+  letter case, which can only cause a needless `digest_mismatch` (SRF-TWINNAMES-1).
 - **Module:** OS and infrastructure formats
 - **Location:** `internal/formats/ansible/collection/archive.go:345` (`manifestDoc`), line 355
   (`readManifest`), line 460 (`filesDoc`), line 472 (`checkFiles`), line 437 (`reduceInfo`, raw members);

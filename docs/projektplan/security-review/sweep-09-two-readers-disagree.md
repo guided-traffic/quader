@@ -59,6 +59,15 @@ client behaviour each finding assumes was not run.
   `handleRemoteRepodata`, `writeFilteredClassic`, `Rewrite`). Not run: that conda takes the last of two `info`
   members (Python's `json` does) and reads `info.base_url` (CEP-15; the spec's own H-4103 says it does), and that
   mamba's reader takes the first of two `base_url` members of one object.
+- **Fixed:** 2026-12-24, by the change "a conda channel whose index sends clients to another server for its packages is
+  recognised wherever the index says so" (package SRF-CONDA-2; R-CONDA-007, R-CONDA-012, R-CONDA-013, R-CONDA-018, Q-CONDA-79,
+  Q-CONDA-80). A classic index is read to its end before it is stored: a `base_url`, `url` or `urls` that is not empty, at any
+  depth, or a second `info` is refused with 502 `upstream_error`, which names the member and its place; the stored copy stays
+  served. A shard is held to the same rule, and an index Quader builds leaves such a record out. Run by the builder with conda
+  26.9.4, mamba 2.9.0 and 2.10.0 and pixi 0.87.0, about 50 cases: which form a client follows differs from client to client and
+  from version to version, so one rule refuses them all. Of 36 indexes and 22 shards of the public channels none is refused.
+  Measured by the builder: conda-forge's `linux-64` takes 1.9 to 2.0 s of one core. What stays is H-4103: a channel that needs
+  such an address is not served, and one uploaded package can bring one in (SRF-CONDAPLACE-1).
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/conda/remote.go:371` (`checkClassic`, the loop at line 378, the check at 388),
@@ -109,14 +118,22 @@ client behaviour each finding assumes was not run.
   zip reader and npm's tarball reader refuse the case. Not verified: what each client does with such an archive
   (VS Code's extraction writing both entries to one file on Windows and macOS is the reviewer's knowledge of
   `vs/base/node/zip.ts`, not checked here).
-- **Partly fixed:** 2026-12-23, for a `.vsix`, by the change "a VS Code extension whose archive could unpack to another
+- **Fixed:** by two changes. 2026-12-23, for a `.vsix`, by the change "a VS Code extension whose archive could unpack to another
   package.json than the one Quader checked is refused" (package SRF-VSX-1; R-ARCH-028, R-VSX-014, R-VSX-028, Q-ARCH-1586,
   Q-VSX-118). A publish and a remote's download refuse an archive in which another entry could take the place of
   `extension/package.json` or `extension.vsixmanifest`: another letter case, a backslash, a missing slash, an Info-ZIP Unicode
   Path field. The builder ran it with code-server 4.151.0 and eight files: the later entry replaced the one Quader had checked.
   Of 30 popular extensions of open-vsx.org the new rules refuse none. Two different names an entry gets from such fields are
-  refused in every zip. Left: the other formats, which the plan's package SRF-ARCHIVE-1 takes. Found beside it, and older:
-  H-4917, an extension whose `package.json` is above 1 MiB is refused, GitLens among them (SRF-VSXMEMBER-1).
+  refused in every zip. Found beside it, and older: H-4917, an extension whose `package.json` is above 1 MiB is refused, GitLens
+  among them (SRF-VSXMEMBER-1). 2026-12-24, for PyPI, Cargo, pub, CRAN, Composer, Helm, Ansible and Conda, by the change "a
+  package whose metadata file has a twin that differs only in letter case is refused in every format" (package SRF-ARCHIVE-1;
+  R-ARCH-028, Q-ARCH-1586, and the rule of each format's page): the member a format reads by its name has one spelling, and an
+  archive with a second one is refused at the upload. Other files may still differ in letter case alone, against the
+  recommendation below, which would refuse real packages. At a remote's fill only CRAN, Conda and Ansible answer 502; the other
+  remotes store the file without its facts or read no archive there. npm, NuGet and Go refused such a twin before. Read by the
+  builder with the old and the new reader: about 2,650 real packages of the eight formats, none refused by the new rule and each
+  read the same. What stays is H-4988: in a PyPI source distribution, a pub and a conda package an entry below a link can
+  replace the file Quader read (SRF-TARLINK-1).
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/untrusted/zip.go:541-549` (the key of `c.names`),
@@ -158,6 +175,14 @@ client behaviour each finding assumes was not run.
 - **Status:** Confirmed for the server path (read: `Rewrite`, `PrepareFill`, `snapshotChecksum`, `parsePrimary`,
   `remoteRow`, the virtual's rule at `virtual_build.go:454`). Not run: that dnf and zypper fetch a package from the
   `xml:base` of its `location` (it is what `createrepo_c --baseurl` writes it for).
+- **Partly fixed:** 2026-12-24, by the change "an RPM repository whose metadata send dnf to another server is refused instead of
+  passed on" (package SRF-RPMBASE-1; R-RPM-015, R-RPM-016, R-RPM-019, Q-RPM-212, Q-RPM-213). A `repomd.xml` or a metadata file
+  whose location has an `xml:base`, or is an address, is refused with 502 `upstream_error` and not stored; the stored snapshot
+  stays served. Run by the builder on 2026-12-24 against a bare repository: dnf 4.20.0 and dnf5 take the package from the other
+  server, zypper 1.14.102 from the repository. Rocky, AlmaLinux, CentOS Stream, Fedora 43, EPEL 10, Tumbleweed and Docker CE
+  were read once each and none is refused. Files stored before are not examined again. What stays with it is H-4986, a
+  repository built with `--baseurl` is not served. Open: the zchunk lists (`primary_zck` and its two siblings), which dnf5 and
+  zypper prefer and Quader passes on unexamined (H-4987); the plan's package SRF-RPMZCK-1 takes them.
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/rpm/remote.go:176` (`Rewrite`: unchanged), `remote.go:116` (`PrepareFill`: the
