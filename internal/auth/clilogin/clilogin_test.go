@@ -1,6 +1,8 @@
 package clilogin
 
 import (
+	"context"
+	"errors"
 	"net/netip"
 	"strings"
 	"testing"
@@ -206,5 +208,25 @@ func TestR_AUTH_034_TheURLsOfTheStartAreHTTPS(t *testing.T) {
 	}
 	if got, err := httpsBase("https://quader.test/"); err != nil || got != "https://quader.test" {
 		t.Fatalf("httpsBase = %q %v", got, err)
+	}
+}
+
+// TestR_AUTH_036_ADevicesToolNameIsText: a client_id that is empty, too long, no UTF-8 or holds a control character is refused with
+// invalid_request before anything is stored; another name goes on to the next check (here the origin of the approval page, which is
+// missing). Unit: no I/O.
+func TestR_AUTH_036_ADevicesToolNameIsText(t *testing.T) {
+	for name, refused := range map[string]bool{
+		"release-script":         false,
+		"Prüfwerkzeug 7":         false,
+		"":                       true,
+		strings.Repeat("a", 257): true,
+		"a\nb":                   true,
+		"tool\xff":               true, // no UTF-8: a text column takes none
+	} {
+		_, err := (&Service{}).AuthorizeDevice(context.Background(), DeviceStart{ClientID: name})
+		var oe *OAuthError
+		if got := errors.As(err, &oe) && oe.Code == ErrInvalidRequest; got != refused {
+			t.Errorf("client_id %q: %v, refused %v, want %v", name, err, got, refused)
+		}
 	}
 }

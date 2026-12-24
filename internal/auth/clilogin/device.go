@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
@@ -63,10 +64,10 @@ type DeviceGrant struct {
 // (invalid_request, invalid_scope); any other error is the server's.
 func (s *Service) AuthorizeDevice(ctx context.Context, in DeviceStart) (DeviceGrant, error) {
 	name := strings.TrimSpace(in.ClientID)
-	if name == "" || len(name) > maxClientName || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+	if name == "" || len(name) > maxClientName || !utf8.ValidString(name) || strings.IndexFunc(name, unicode.IsControl) >= 0 {
 		return DeviceGrant{}, &OAuthError{
 			Code:        ErrInvalidRequest,
-			Description: "client_id names the tool: 1 to 256 characters without control characters",
+			Description: "client_id names the tool: 1 to 256 characters of UTF-8 without control characters",
 		}
 	}
 	var sc []byte
