@@ -313,8 +313,8 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 }
 
 // PrepareFill reads a fetched document before anything is stored (R-CONDA-012, R-CONDA-013): a shard index conda does not read, a
-// classic index whose info names a base_url (H-4103) or that is no JSON object up to its info, and a terms.json that is no JSON object are
-// 502, and the stored copy stays.
+// classic index that names a place of its own for its files (H-4103) or is out of form, and a terms.json that is no JSON object are 502,
+// and the stored copy stays.
 func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	if p.Path == FileTerms {
 		return formats.Prepared{}, checkTerms(body, size)
@@ -364,31 +364,32 @@ func readStoredIndex(r io.Reader, size int64) (repodata.ShardIndex, error) {
 	return ix, nil
 }
 
-// checkClassic reads a classic index until its info is read (conda-index writes it first; otherwise the whole document) and refuses one
-// whose info names a base_url: a client would fetch its files from that base and not from Quader (CEP-15). Such an index is served as a
-// built one, which R-CONDA-018 builds; until then the remote answers 502 for it (H-4103).
+// checkClassic reads a classic index to its end, keeping nothing of it, and refuses one that names a place of its own for its files,
+// wherever it does so (Q-CONDA-79): the stored bytes are what a client is sent, and it would fetch its files from there and not from
+// Quader. A document cut short, or one that names info or a section twice, is refused as well: two clients take different ones [V-run].
 func checkClassic(ctx context.Context, r io.Reader, zst bool) error {
 	rd, closeFn, err := classicReader(r, zst)
 	if err != nil {
 		return invalidUpstream("classic index", err)
 	}
 	defer closeFn()
-	cr := repodata.NewReader(rd, untrusted.DefaultLimits())
-	for !cr.InfoRead() {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if _, err := cr.Next(); errors.Is(err, io.EOF) {
-			break
-		} else if err != nil {
-			return invalidUpstream("classic index", err)
-		}
+	return checked(ctx, "classic index", repodata.NewReader(untrusted.WithContext(ctx, rd), untrusted.DefaultLimits()).CheckAddresses())
+}
+
+// checked is the answer to a check for addresses of an upstream's index or shard: 502 for one that names an address (H-4103) and for one
+// conda does not read.
+func checked(ctx context.Context, what string, err error) error {
+	if err == nil {
+		return nil
 	}
-	if b := cr.Info().BaseURL; b != "" {
-		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's classic index names its files at another base ("+
-			strconv.Quote(truncate(b, 200))+"); a Conda remote serves no such index yet, only its shard index (formats/conda.md H-4103).")
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
-	return nil
+	if a, ok := errors.AsType[*repodata.AddressError](err); ok {
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's "+what+" names a place of its own for its files, "+a.Error()+
+			": a client would fetch them from there and not from Quader. A Conda remote serves no such channel (formats/conda.md H-4103).", errs.WithCause(err))
+	}
+	return invalidUpstream(what, err)
 }
 
 // classicReader is the decompressed stream of a stored classic index: a .zst within R-ARCH-028's StreamBytes and window.

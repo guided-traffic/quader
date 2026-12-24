@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
@@ -177,4 +180,42 @@ func FuzzR_CONDA_007_ReadClassic(f *testing.F) {
 			}
 		}
 	})
+}
+
+// FuzzR_CONDA_013_NoAddressPasses: a JSON document that passes the check for addresses holds none in the tree another reader builds of it.
+func FuzzR_CONDA_013_NoAddressPasses(f *testing.F) {
+	f.Add(`{"info":{"subdir":"noarch"},"packages":{"a-1-0.tar.bz2":{"name":"a","url":""}},"v3":{"whl":{"a-1-0":{"urls":[],"x":["url"]}}}}`)
+	f.Add(`{"packages":{"a-1-0.tar.bz2":{"\u0075rl" : [ "https://cdn.example.test/"]}},"base_url":null}`)
+	f.Fuzz(func(t *testing.T, doc string) {
+		var top map[string]any
+		if repodata.NewReader(iotest.HalfReader(strings.NewReader(doc)), untrusted.Limits{}).CheckAddresses() != nil || json.Unmarshal([]byte(doc), &top) != nil {
+			return
+		}
+		for _, sec := range []string{"packages", "packages.conda"} {
+			recs, _ := top[sec].(map[string]any)
+			for _, r := range recs { // the keys are file names, not members
+				if holdsAddress(r) {
+					t.Fatalf("a record's address passed: %q", doc)
+				}
+			}
+			delete(top, sec)
+		}
+		if holdsAddress(top) {
+			t.Fatalf("an address passed: %q", doc)
+		}
+	})
+}
+
+func holdsAddress(v any) bool {
+	switch v := v.(type) {
+	case []any:
+		return slices.ContainsFunc(v, holdsAddress)
+	case map[string]any:
+		for k, x := range v {
+			if s := fmt.Sprint(x); (k == "url" || k == "urls" || k == "base_url") && x != nil && s != "" && s != "[]" && s != "map[]" || holdsAddress(x) {
+				return true
+			}
+		}
+	}
+	return false
 }

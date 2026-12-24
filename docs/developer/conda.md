@@ -82,8 +82,8 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [remote.go](../../internal/formats/conda/remote.go) | The descriptor's remote rows; `UpstreamRequest` below the index's bases (`belowBase`), `PrepareFill` (a classic index with a `base_url` refused, H-4103), `Rewrite` of the bases, the gate, the index cache, a file's record from its shard or the classic index |
-| [remote_fill.go](../../internal/formats/conda/remote_fill.go) | `InspectFill`: a shard held to its hash and its one name (`holdShard`, Q-CONDA-42), a file to its record or marked `conda.unverified` (Q-CONDA-41); `commitFill` writes the record row |
+| [remote.go](../../internal/formats/conda/remote.go) | The descriptor's remote rows; `UpstreamRequest` below the index's bases (`belowBase`), `PrepareFill` (a classic index read to its end by `checkClassic`, one that names an address refused, Q-CONDA-79, H-4103), `Rewrite` of the bases, the gate, the index cache, a file's record from its shard or the classic index |
+| [remote_fill.go](../../internal/formats/conda/remote_fill.go) | `InspectFill`: a shard held to its hash and its one name (`holdShard`, Q-CONDA-42) and refused when it names an address (Q-CONDA-80), a file to its record or marked `conda.unverified` (Q-CONDA-41); `commitFill` writes the record row |
 | [handlers_remote.go](../../internal/formats/conda/handlers_remote.go) | The five routes of a remote: the shard index, `repodata.json[.zst]` as stored or inflated while it is sent, a shard, a file (a `HEAD` is the probe), `terms.json`; for a package-scoped caller the shard index without the names it may not read (`filterIndex`, Q-CONDA-47) |
 | [delivery.go](../../internal/formats/conda/delivery.go) | Delivery rules: the filtered shard index and filtered shards in the rendition cache (Q-CONDA-44); the classic index under rules is the build (below); a caller's shard by its owners' names (`shardReadable`, Q-CONDA-47) |
 | [filter.go](../../internal/formats/conda/filter.go) | A caller's read of a channel's documents: `readAccess`, a local's `callerFilter` by the files it holds (Q-CONDA-37), a remote's `remoteFilter` by name (Q-CONDA-47), whose request fills the remote's documents for such a caller on the repository's populate check (`WithRepositoryFill`, Q-CONDA-68) |
@@ -185,7 +185,7 @@ flowchart LR
 |---|---|
 | [condapkg](../../internal/formats/conda/condapkg) | Names, file names and subdirs (R-CONDA-003); the bounded readers of `.conda` and `.tar.bz2` (R-CONDA-004); the record and its three forms (R-CONDA-005), the kinds of its members (`checkKinds`, Q-CONDA-76); the facts of `about.json` and an entry of `depends` (`ParseAbout`, `ParseDepend`) |
 | [version](../../internal/formats/conda/version) | conda's `VersionOrder` and the stored sort key (R-CONDA-003); the version part of a match spec (`ParseSpec`, R-CONDA-023) and a version's leading numbers (`Numbers`) |
-| [repodata](../../internal/formats/conda/repodata) | The shard index and shard codecs (R-CONDA-006), the classic index's streaming writer and reader (R-CONDA-007), the merge of a virtual (R-CONDA-018), each record held to its file name (`recordIdentity`, Q-CONDA-77) |
+| [repodata](../../internal/formats/conda/repodata) | The shard index and shard codecs (R-CONDA-006), the classic index's streaming writer and reader (R-CONDA-007), the check for addresses (`CheckAddresses`, `Shard.Address`, Q-CONDA-79), the merge of a virtual (R-CONDA-018), each record held to its file name (`recordIdentity`, Q-CONDA-77) |
 
 ## Tests
 

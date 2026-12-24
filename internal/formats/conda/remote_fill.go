@@ -18,6 +18,7 @@ import (
 // reads a package file as an upload's is read.
 //
 //	shard ─▶ every record's name is the shard's (Q-CONDA-42), else 502 upstream_package_mismatch, nothing stored
+//	         it names no place of its own for its files (Q-CONDA-80), else 502 upstream_error, nothing stored
 //	file  ─▶ condapkg.Read: the file its path names, in its subdir (R-CONDA-004), else 502 upstream_package_mismatch
 //	         the record's size, where it names one, else 502 upstream_integrity_mismatch
 //	         OnCommit: the version, the properties, the record from the bytes (commitFill), conda.unverified on a file no record names
@@ -55,7 +56,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		return nil, nil
 	case cp.kind == kindShard:
 		f, _ := a.pendingOf(rc, p)
-		return nil, checkShard(p.Path, f, sp)
+		return nil, checkShard(ctx, p.Path, f, sp)
 	case cp.kind == kindFile:
 		f, known := a.pendingOf(rc, p)
 		return a.f.inspectFile(ctx, cp, f, known, sp)
@@ -67,7 +68,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 // of its file name where Quader reads it, is that name. A client takes a record's name from the record, so a shard that listed builds of
 // another name would add them to that name from a channel a virtual repository does not take it from. A shard fetched without what the
 // index said of it is refused: nothing could hold it to a name.
-func checkShard(path string, f fetch, sp formats.Spooled) error {
+func checkShard(ctx context.Context, path string, f fetch, sp formats.Spooled) error {
 	if len(f.owners) != 1 {
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
 			"The shard "+pathBase(path)+" is named by "+strconv.Itoa(len(f.owners))+" package names of the upstream's shard index, not one; it is not stored.")
@@ -81,12 +82,13 @@ func checkShard(path string, f fetch, sp formats.Spooled) error {
 	if err != nil {
 		return err
 	}
-	_, err = holdShard(body, f.owners[0])
+	_, err = holdShard(ctx, body, f.owners[0])
 	return err
 }
 
-// holdShard reads a shard the index gives to owner and holds every record to that name (Q-CONDA-42).
-func holdShard(body []byte, owner string) (repodata.Shard, error) {
+// holdShard reads a shard the index gives to owner, holds every record to that name (Q-CONDA-42) and refuses a shard that names a place of
+// its own for its files (Q-CONDA-80): its name is the hash of its bytes, so nothing can be taken out of it.
+func holdShard(ctx context.Context, body []byte, owner string) (repodata.Shard, error) {
 	s, err := repodata.ReadShard(body, shardLimits())
 	if err != nil {
 		return repodata.Shard{}, invalidUpstream("shard of "+owner, err)
@@ -103,6 +105,9 @@ func holdShard(body []byte, owner string) (repodata.Shard, error) {
 					"its own name's records only, and this one is not stored (formats/conda.md Q-CONDA-42).")
 			}
 		}
+	}
+	if err := checked(ctx, "shard of "+owner, s.Address()); err != nil {
+		return repodata.Shard{}, err
 	}
 	return s, nil
 }

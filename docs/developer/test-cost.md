@@ -4896,3 +4896,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 The runs with conda, mamba and pixi and the read of twelve public indexes were measurements, run once; nothing of them is kept. With 25
 formats nothing grows: `CompactJSON` is tested once, and a format that uses it adds a row to its own refusal table.
+
+## 178. What the check of a conda index for addresses adds (SRF-CONDA-2, 2026-12-24)
+
+A conda remote stores no index and no shard that sends a client past Quader for a file (formats/conda.md Q-CONDA-79, Q-CONDA-80). Measured
+on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | `TestR_CONDA_013_AClassicIndexNamesNoPlaceOfItsOwn`, `TestR_CONDA_014_AShardNamesNoPlaceOfItsOwn` | under 0.01 s each | 20 indexes and 8 shards of about 200 bytes | none measurable |
+| Unit, `internal/formats/conda/repodata` | three rows of `TestR_CONDA_018_ARecordIsHeldToItsFileName`; the two seeds of `FuzzR_CONDA_013_NoAddressPasses` | under 0.01 s | documents of about 100 bytes | none measurable |
+
+The runs with conda, two mambas and pixi and the pass over 36 public indexes were measurements, run once; nothing of them is kept. With 25
+formats nothing grows.

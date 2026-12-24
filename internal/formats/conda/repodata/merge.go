@@ -41,8 +41,8 @@ type Member struct {
 type MergeStats struct {
 	// Written is the records written.
 	Written int
-	// Unreadable is the records left out because their file name is no conda file name, names the other section's type, or another
-	// package file than the record's members (recordIdentity).
+	// Unreadable is the records left out because their file name is no conda file name or names the other section's type, or because their
+	// members name another package file or an address of their own (recordIdentity).
 	Unreadable int
 	// Duplicate is the records left out because the index already lists their file name.
 	Duplicate int
@@ -172,6 +172,7 @@ func (m *merge) meet(name string, i int) error {
 // recordIdentity is whether a record is of the file it stands under: its name, version and build are the file name's, and its subdir and
 // fn, where it has them, the index's and the file's. A client takes these from the members of these exact names, not from the file name,
 // and every decision about a record (the member its name comes from, the rules, a caller's read) is taken on the file name (Q-CONDA-77).
+// A record with a url or urls of its own (Q-CONDA-80) is not of the file either: a client would fetch that address.
 func recordIdentity(e Entry, f condapkg.FileName, subdir string) bool {
 	members, err := untrusted.JSONObject(e.Record, untrusted.Limits{})
 	if err != nil {
@@ -187,6 +188,11 @@ func recordIdentity(e Entry, f condapkg.FileName, subdir string) bool {
 		}
 		var got *string
 		if json.Unmarshal(raw, &got) != nil || got == nil || *got != m.want {
+			return false
+		}
+	}
+	for _, name := range []string{keyURL, keyURLs} {
+		if raw, present := members[name]; present && !jsonEmpty(raw) {
 			return false
 		}
 	}

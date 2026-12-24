@@ -108,8 +108,8 @@ func TestR_CONDA_018_TheMergeOfMembersByName(t *testing.T) {
 }
 
 // TestR_CONDA_018_ARecordIsHeldToItsFileName: a client takes a record's name, version and build from its members, by their exact names,
-// so a merge takes a record only where these say what the file name says, and subdir and fn where the record has them; another is left
-// out and counted. A record that two readers read differently refuses the member's index: of a name used twice conda and mamba take the
+// so a merge takes a record only where these say what the file name says, and subdir and fn where the record has them, and where it names no
+// address of its own; another is left out and counted. A record that two readers read differently refuses the member's index: of a name used twice conda and mamba take the
 // first, conda's classic solver the last [V-run]. Unit tier, documents of about 200 bytes, microseconds.
 func TestR_CONDA_018_ARecordIsHeldToItsFileName(t *testing.T) {
 	for _, c := range []struct {
@@ -127,6 +127,9 @@ func TestR_CONDA_018_ARecordIsHeldToItsFileName(t *testing.T) {
 		{name: "another build", record: `{"name":"a","version":"1","build":"9"}`, unreadable: 1},
 		{name: "another subdir", record: `{"name":"a","version":"1","build":"0","subdir":"linux-64"}`, unreadable: 1},
 		{name: "another fn", record: `{"name":"a","version":"1","build":"0","fn":"b-1-0.conda"}`, unreadable: 1},
+		{name: "empty addresses, and a base_url, which no client reads there", record: `{"name":"a","version":"1","build":"0","url":"","urls":[],"base_url":"x"}`, written: 1},
+		{name: "a url", record: `{"name":"a","version":"1","build":"0","url":"https://cdn.example.test/a-1-0.conda"}`, unreadable: 1},
+		{name: "urls", record: `{"name":"a","version":"1","build":"0","urls":["https://cdn.example.test/a-1-0.conda"]}`, unreadable: 1},
 		{name: "a name that is no text", record: `{"name":["a"],"version":"1","build":"0"}`, unreadable: 1},
 		{name: "name twice, the last the file name's", record: `{"name":"b","name":"a","version":"1","build":"0"}`, refused: true},
 		{name: "name twice, the first the file name's", record: `{"name":"a","\u006eame":"b","version":"1","build":"0"}`, refused: true},

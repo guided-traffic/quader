@@ -234,7 +234,7 @@ func catalogueShard(ctx context.Context, u discover.Upstream, ix *remoteIndex, s
 		return repodata.Shard{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch,
 			"The upstream's shard of "+name+" does not have the hash its index names.")
 	}
-	return holdShard(resp.Body, name)
+	return holdShard(ctx, resp.Body, name)
 }
 
 // storedShard reads a name's shard through u as an artifact, which the engine fetches through the gate and stores: held to its hash and
@@ -247,7 +247,7 @@ func storedShard(ctx context.Context, u discover.Upstream, _ *remoteIndex, subdi
 	case !found || body == nil:
 		return repodata.Shard{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The shard of "+name+" its index names could not be read.")
 	}
-	return holdShard(body, name)
+	return holdShard(ctx, body, name)
 }
 
 // eachClassicRecord calls fn for each record of a subdir's classic index the upstream has, the .zst where it has one, read through u by

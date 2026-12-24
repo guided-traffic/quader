@@ -19491,10 +19491,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-73 questions on [spec/formats/conda.md](spec/formats/conda.md).
+75 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 73 questions</summary>
+<summary>Q-CONDA: 75 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19571,6 +19571,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-75](spec/formats/conda.md#q-conda-75--the-resolution-explanation-of-an-index-or-a-shard-decides-the-members-as-the-request-does) | The resolution explanation of an index or a shard decides the members as the request does | Decided by the development agent on 2026-12-18 (package CONDA-VN) | (a) `Classify` says it: `PathInfo.NameFiltered`, read where a descriptor is built | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 | [Q-CONDA-76](spec/formats/conda.md#q-conda-76--a-file-is-refused-when-a-member-of-its-indexjson-would-reach-clients-as-something-they-read-differently) | A file is refused when a member of its `index.json` would reach clients as something they read differently | Decided by the development agent on 2026-12-23 (package SRF-CONDA-1) | (a) A text that is no UTF-8, half a surrogate pair, a member named twice and a member the clients type of another kind refuse the file; `url`, `urls` and `fn` are left out; every other member is kept | — |
 | [Q-CONDA-77](spec/formats/conda.md#q-conda-77--a-record-whose-members-do-not-say-what-its-file-name-says-is-left-out-and-counted) | A record whose members do not say what its file name says is left out and counted | Decided by the development agent on 2026-12-23 (package SRF-CONDA-1) | (a) `name`, `version` and `build`, and `subdir` and `fn` where present, are compared by their exact names; a record that differs is left out and counted | — |
+| [Q-CONDA-79](spec/formats/conda.md#q-conda-79--a-remote-reads-a-changed-classic-index-to-its-end-before-it-stores-it) | A remote reads a changed classic index to its end before it stores it | Decided by the development agent on 2026-12-24 (package SRF-CONDA-2) | (a), by a scan for the names alone. | — |
+| [Q-CONDA-80](spec/formats/conda.md#q-conda-80--base_url-url-and-urls-are-addresses-at-any-depth-of-an-index-or-a-shard) | `base_url`, `url` and `urls` are addresses at any depth of an index or a shard | Decided by the development agent on 2026-12-24 (package SRF-CONDA-2) | (a) The three names, by their exact spelling, at any depth, refuse a classic index and a shard unless empty (`""`, `null`, `[]`, `{}`); an index Quader writes leaves out a record with a `url` or `urls` of its own | — |
 
 </details>
 

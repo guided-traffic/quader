@@ -11,6 +11,7 @@ Quader answers a refusal with a problem document; conda, mamba and pixi print th
 | 405 | `method_not_allowed` | A publish to a remote repository | Publish to a local repository, or through a virtual one |
 | 405 | `no_deploy_target` | A publish to a virtual repository without a deployment target | Publish to one of its local members |
 | 409 | `conda_file_exists` | The channel holds this file name with other bytes, or held it and it is in the trash | Publish a new build number |
+| 502 | `upstream_error` | The upstream could not be read, or its index names a place of its own for its files, which would send you past Quader; the answer says which | Tell an administrator |
 | 502 | `upstream_integrity_mismatch` | The upstream sent a file whose `sha256` or size is not its record's; nothing was kept | Tell an administrator; do not work around it |
 | 502 | `upstream_package_mismatch` | The upstream's shard or file names another package than the one asked for; nothing was kept | Tell an administrator |
 | 503 | `unavailable` | A virtual repository's classic index is being built | The client retries after `Retry-After`; clients that read shards are not affected |

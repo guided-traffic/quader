@@ -88,7 +88,33 @@ requirement names.
 | pixi 0.87.0 types a record's members: with half a surrogate pair in one, a known member twice, a text for `timestamp`, a time past the year 9999, `null` for a list or another wrong kind it reads no record of that package's name ("failed to extract repodata records"); the channel's other names stay readable, and conda and mamba read all of them | [V-run] 2026-12-23 | R-CONDA-004, Q-CONDA-76, H-4955 |
 | Of a record's `name` used twice, conda 26.9.4 and mamba 2.9.0 take the first, conda with `--solver classic` the last, and pixi 0.87.0 refuses the record; none of them reads `Name` | [V-run] 2026-12-23 | R-CONDA-018, Q-CONDA-77 |
 | conda-forge (`linux-64`, `noarch`), bioconda (`linux-64`, `noarch`) and Anaconda's `main` (`linux-64`, `noarch`, `osx-64`, `win-64`), `r` (`linux-64`, `noarch`) and `msys2` (`win-64`, `noarch`): of 1,901,239 records none holds a name twice, a text that is no UTF-8, a typed member of another kind, `url` or `urls`, or another `name`, `version`, `build`, `subdir` or `fn` than its file name's | [V-live] 2026-12-23 | Q-CONDA-76, Q-CONDA-77 |
+| Which server a package comes from when a classic index names another place for it: the table [below](#an-index-that-names-another-place-for-its-files) | [V-run] 2026-12-24 | R-CONDA-013, Q-CONDA-80 |
+| conda-forge (`linux-64`, `linux-aarch64`, `linux-ppc64le`, `noarch`, `osx-64`, `osx-arm64`, `win-64`), bioconda (five subdirs), Anaconda's `main` (ten), `r` (six) and `msys2` (six), nvidia's and pytorch's `linux-64`: no `base_url`, `url` or `urls` in any letter case at any depth of the 36 indexes, their `info` holds `subdir` alone, none has a member beside CEP-36's; nor do 22 shards of conda-forge's `linux-64` (13,921 records) | [V-live] 2026-12-24 | Q-CONDA-80 |
 | Python's `tarfile` (3.14.10, under conda-package-handling 2.6.0) writes the second path of one file as a hard link entry after the first. conda-package-handling writes `info/` first, so in a `.tar.bz2` a content file that is one with a file of `info/` is the link, after `info/`; a `.conda`'s two tars hold no link between them; two files of `info/` that are one are a link inside `info/` in both forms. conda-package-handling extracts every such file | [V-run] | R-CONDA-004, H-4053 |
+
+### An index that names another place for its files
+
+Run on 2026-12-24 with conda 26.9.4 (its default solver and `--solver classic`), mamba 2.9.0 of the image, mamba 2.10.0 of conda-forge and
+pixi 0.87.0, offline against two logging servers, one package of a few hundred bytes [V-run]. **Other** is a file fetched from the place
+the index names, **channel** one fetched beside the index.
+
+| The classic index holds | conda | conda, classic solver | mamba 2.9.0 | mamba 2.10.0 | pixi |
+|---|---|---|---|---|---|
+| `info.base_url`, `repodata_version` 1 | channel | **other** | channel | channel | **other** |
+| the same, `repodata_version` 2 | **other** | **other** | **other** | **other** | **other** |
+| a second `info` with a `base_url` behind the records, version 1 / 2 | channel / **other** | **other** | channel / **other** | channel / **other** | refuses the index |
+| `base_url` twice, the address first, then `""`, version 2 | **other** | channel | **other** | **other** | refuses the index |
+| `base_url` twice, `""` first, then the address, version 2 | fails | **other** | fails | fails | refuses the index |
+| `base_url` beside an empty `BASE_URL`, version 2 | **other** | **other** | **other** | **other** | **other** |
+| `BASE_URL` or a record's `URL` alone | channel | channel | channel | channel | channel |
+| a record's `url` or `urls` | channel | channel | channel | **other** | channel |
+| a record's `url` twice, the address first | channel | channel | channel | **other** | channel |
+| the same `url` in a document that is no JSON (a `\` before a quote outside a text) | channel | refuses the index | channel | **other** | refuses the index |
+| `url` of a wheel in `v3.whl` | no such package | no such package | no such package | no such package | **other** |
+| the three names deeper in a record, a record's `fn`, `channel`, or an address as its file name | channel | channel | channel | channel | channel, none for the file name |
+
+In a shard every client that reads shards takes a package whose record has `url` or `urls` from the channel; pixi takes a wheel by its `url`
+in `v3.whl` from the other place.
 
 ## The format
 
@@ -497,7 +523,8 @@ A remote's upstream URL is a channel (`https://conda.anaconda.org/conda-forge/`)
   upstream's is asked only when that host is in the remote's `extraHosts` (R-REPO-038); otherwise the answer is `502`.
 - **Shards are content-addressed**: a stored shard is never asked again, also after the upstream's index stopped naming it, so a client
   with an older index keeps working (CEP-16's week). A shard is held to its hash and to the one name the index gives it: a record of
-  another name answers `502 upstream_package_mismatch` and nothing is stored (Q-CONDA-42).
+  another name answers `502 upstream_package_mismatch` and nothing is stored (Q-CONDA-42), and so does, as `upstream_error`, a shard that
+  names an address for a file (Q-CONDA-80): its bytes cannot be changed.
 - **One read of the index per replica**: the gate reads the stored shard index once per change and hands the file's base, its shard's
   name and its record to the fetch it lets through (Q-CONDA-40).
 - **Package files** never change once stored (R-REPO-041): conda-forge's `max-age=1200` on a file [V-live] is no reason to ask again.
@@ -514,14 +541,19 @@ Priority: **P2** · Covers: PKG-CONDA-011, PKG-CONDA-015
 Status: **Built**: the platform's part (CONDA-1): `RemoteDocument.Open` reads a stored document as a stream
 ([remote.go](../../../internal/formats/remote.go), `openOf` of [metadata.go](../../../internal/proxy/metadata.go)); the format's part
 (CONDA-7): [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go),
-[remote.go](../../../internal/formats/conda/remote.go); integration `condaremote`, unit `TestR_CONDA_012_AClassicIndexWithABaseIsRefused`.
+[remote.go](../../../internal/formats/conda/remote.go); integration `condaremote`; the check for addresses (SRF-CONDA-2): `CheckAddresses`
+of [address.go](../../../internal/formats/conda/repodata/address.go), unit `TestR_CONDA_013_AClassicIndexNamesNoPlaceOfItsOwn`.
 
 - **The classic index** is fetched as the upstream's `repodata.json.zst` (conda-forge's linux-64: 62 MB instead of 484 MB [V-live]) and
   stored once (Q-CONDA-9). `.zst` is served as stored; `repodata.json` by decompressing the stored document while it is sent, never whole
   in memory, through `RemoteDocument.Open` ([remote.go](../../../internal/formats/remote.go) [V]). An upstream without `.zst` is fetched as `repodata.json` and stored as it came;
   its `.zst` then answers `404`, which every client takes [V-run]. A remote with a delivery rule serves the build of its stored index
-  under the rules (R-CONDA-018); an upstream index that names a `base_url` in its `info` (CEP-15; the remote reads the top-level `info`
-  member of the document while it stores it) answers `502` (Q-CONDA-43, H-4103).
+  under the rules (R-CONDA-018).
+- **An index names no address of its own** (Q-CONDA-79, Q-CONDA-80): before a changed index is stored it is read to its end, and one with a
+  `base_url`, `url` or `urls` that is not empty, at any depth, or with a second `info` or section, is refused: `502 upstream_error` says
+  which member and where, and a stored copy stays served (R-REPO-029, H-4103). A `304` reads nothing. conda-forge's `linux-64` of 2026-12-24
+  (62,698,494 bytes, 486,760,666 inflated, 842,566 records) took 2.0 s of one core and 25 MB of the whole process, its `noarch` 0.9 s,
+  measured on the development machine.
 - **Periods** (Q-CONDA-12): a shard index, a classic index and `terms.json` are fresh for `remote.metadataTtlSeconds` (default `1200`, the
   `max-age` conda-forge sends [V-live]), then revalidated with the upstream's `ETag` (R-REPO-027); the upstream's `404` is remembered for
   `notFoundTtlSeconds` (default `600`, R-REPO-028); a stored index stays served while the upstream fails (R-REPO-029).
@@ -536,6 +568,8 @@ Acceptance criteria:
 - Integration (`condaremote`): `repodata.json` is the decompressed `.zst` the stub served, with the upstream asked once for both; an
   upstream without `.zst` answers the plain document and `404` for `.zst`; a stale index revalidated with `If-None-Match`; a platform
   subdir's `404` remembered.
+- Unit (`conda`): an address in the info, a record, a member Quader does not know, behind the records, named twice or spelled with an
+  escape is `502`; empty ones and the names in another letter case pass.
 - Unit (`proxy`): a stored document of 3 MB streams to its digest without being held whole, a read that breaks after its first byte
   fails with the stored object's error, a lost object is `503 content_unavailable` before the first byte
   (`TestR_CONDA_013_AStoredDocumentIsReadAsAStream`).
@@ -746,11 +780,11 @@ sequenceDiagram
   `.tar.bz2` records, the second writes its `.conda` records, so both sections are written without holding either. A name is the claiming
   member's, else the first member's whose subdir or `noarch` holds a record of it that the member delivers. The built index lists the
   records in the members' order, each as its member wrote it, compacted, a file name once. A record whose file name is no conda file name
-  (H-4054), or whose `name`, `version` or `build`, or `subdir` or `fn` where it has them, is not the file name's and the index's, is left
-  out (Q-CONDA-77): a client takes them from the members of these exact names, so such a record would bring a name in from a member it does
-  not come from, or a version the rules refuse. The merge holds the names met and a 128-bit hash of each file
-  name written, never a record, within 500,000 names and 2,000,000 records [I] (conda-forge's noarch: 24,416 and 406,250 [V-live]); a
-  merge past either fails, and the old build stays served.
+  (H-4054), or whose `name`, `version` or `build`, or `subdir` or `fn` where it has them, is not the file name's and the index's, or that
+  has a `url` or `urls` that is not empty (Q-CONDA-80), is left out (Q-CONDA-77): a client takes all of these from the members of these exact
+  names, so such a record would bring a name in from a member it does not come from, a version the rules refuse, or a file past Quader.
+  The merge holds the names met and a 128-bit hash of each file name written, never a record, within 500,000 names and 2,000,000 records
+  [I] (conda-forge's noarch: 24,416 and 406,250 [V-live]); a merge past either fails, and the old build stays served.
 - **When**: a request reads the remote members' classic indexes through their engines, then the fingerprint of the members' stored
   states (their revisions and stored indexes, settings, rules and the format's claims). A build of the same fingerprint is served. One
   of an older state is served too, and the next build is asked for, at least `conda.virtual_index_interval` after the last (default
@@ -770,7 +804,7 @@ Acceptance criteria:
   one member; after a publish the old build is served while the next waits for the interval; after the interval a request builds again;
   the remote's classic index under a rule is its build. Unit (`conda/repodata`): the streaming merge over three members of a few records,
   a name in `noarch` of the first, a claim, a member's rule, a file name twice, a record Quader cannot read; a record with `name` twice,
-  `Name` beside `name`, another `version`, `build`, `subdir` or `fn`. Unit (`conda`): the build's
+  `Name` beside `name`, another `version`, `build`, `subdir` or `fn`, a `url`, `urls`. Unit (`conda`): the build's
   choice over a local and a remote member's stored indexes; a local repository's reindex.
 
 ### R-CONDA-019 · Virtual: uploads go to the deploy target
@@ -1049,6 +1083,8 @@ list of what a version declares and R-SIG-044's row (CONDA-11, made).
   another name or version than the one the claims, the rules and the caller's read were asked about.
 - **Upstream bases are not followed blindly**: an upstream index that names files on another host gets them fetched only from a host the
   remote's `extraHosts` names (R-CONDA-012).
+- **No index sends a client past Quader.** Conda channels are not signed, so whoever answers for an upstream could name another host for the
+  files, past the hold to the record, the scans and the audit. A classic index or a shard that does is not stored (Q-CONDA-79, Q-CONDA-80).
 
 ## Decisions
 
@@ -1444,7 +1480,7 @@ linux-64 `repodata.json` is 483,915,216 bytes [V-live]; the merge must hold no m
 
 | Option | For | Against |
 |---|---|---|
-| (a) Two passes per member in resolution order: names and `.tar.bz2` records, then `.conda` records; the records in the members' order (chosen) | Nothing but names and hashes of file names held; no spool; one member at a time | Each member's index decompressed and read twice: conda-forge's noarch as the one member took 5.1 s of one core, measured once; with Q-CONDA-77's reading 6.1 s against 4.6 s without it, `linux-64` 14.3 s against 10.4 s, measured in one run on 2026-12-23 |
+| (a) Two passes per member in resolution order: names and `.tar.bz2` records, then `.conda` records; the records in the members' order (chosen) | Nothing but names and hashes of file names held; no spool; one member at a time | Each member's index decompressed and read twice: conda-forge's noarch as the one member took 5.1 s of one core, measured once; with Q-CONDA-77's reading 6.1 s against 4.6 s without it, `linux-64` 14.3 s against 10.4 s, measured in one run on 2026-12-23; since Q-CONDA-79's scan by pieces 4.6 s (before 6.1 s) and 10.0 s (before 13.5 s), measured in one run on 2026-12-24 |
 | (b) One pass per member, the `.conda` records spooled to a temporary file | One read per member | A spool of up to hundreds of MB per build, and a place to keep it |
 | (c) Every member open at once, a merge sorted by file name | A sorted index | A name's member is known only after every member was read: a pass for the names first anyway |
 
@@ -1661,7 +1697,7 @@ Context: R-CONDA-013 serves such an index as the built one of R-CONDA-018, which
 | (b) Served as stored | Works | The client fetches the files from the base, past Quader's checks and rules |
 | (c) The base rewritten while the document is sent | Serves | A streaming rewrite CONDA-9's build replaces |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-013; H-4103.
+**Choice:** (a). Q-CONDA-79 and Q-CONDA-80 say where and for which members it is checked. **Applied in the spec:** R-CONDA-013; H-4103.
 
 ### Q-CONDA-44 · Under delivery rules a remote filters at the request
 
@@ -2164,6 +2200,49 @@ record's members. The merge compared the name alone and read it without regard t
 document (Q-ARCH-1593), since conda's two solvers take different ones [V-run]. A shard is held to its name whole (Q-CONDA-42), because its
 bytes cannot be changed. **Applied in the spec:** R-CONDA-018; H-4054.
 
+### Q-CONDA-79 · A remote reads a changed classic index to its end before it stores it
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-CONDA-2) — selected from the options below; it stands until the
+owner objects. Built: `checkClassic` of [remote.go](../../../internal/formats/conda/remote.go) over `Reader.CheckAddresses` of
+[address.go](../../../internal/formats/conda/repodata/address.go).
+
+Context: the check of Q-CONDA-43 stopped at the first `info`, read without regard to letter case and the last of two members. A second
+`info` behind the records, `base_url` named twice, or an empty `BASE_URL` beside it passed, and the stored bytes are what a client is sent
+(SR-057).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The whole document at the fill, once per changed index (chosen) | Nothing unchecked is ever stored; a `304` costs nothing | 2.0 s of one core for conda-forge's `linux-64` [V-live] |
+| (b) While it is sent | No wait at the fill | The client has the bytes before the verdict |
+| (c) Always an index Quader writes | The members disappear, and H-4103 closes | 10 s of one core and a stored build for every channel; the upstream's bytes and validators are lost; a feature, not a fix |
+
+**Choice:** (a), by a scan for the names alone. It takes every text that a colon follows for a name, whatever stands around it, so neither
+the order of two members nor a document that is no JSON hides one from it (mamba 2.10.0 takes an address from one [V-run]); it refuses
+what JSON does not write outside a text. Compacting every record as a build does took 3.0 s in the same run, and would refuse a channel for a record
+that names something else twice. `info` alone is read strictly, by exact names, a name used twice refused at any depth (Q-ARCH-1593).
+**Applied in the spec:** R-CONDA-013.
+
+### Q-CONDA-80 · `base_url`, `url` and `urls` are addresses at any depth of an index or a shard
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-CONDA-2) — selected from the options below; it stands until the
+owner objects. Built: [address.go](../../../internal/formats/conda/repodata/address.go), `holdShard` of
+[remote_fill.go](../../../internal/formats/conda/remote_fill.go), `recordIdentity` of
+[merge.go](../../../internal/formats/conda/repodata/merge.go).
+
+Context: `base_url` is not the only member a client fetches from. mamba takes a record's `url`, or the first of `urls`, since 2.10.0, and
+pixi a wheel's `url` in the section `v3`, of a classic index and of a shard
+([the run](#an-index-that-names-another-place-for-its-files)).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The three names, by their exact spelling, at any depth, refuse a classic index and a shard unless empty (`""`, `null`, `[]`, `{}`); an index Quader writes leaves out a record with a `url` or `urls` of its own (chosen) | One rule for what clients read today and for the sections of a later CEP; no index of the five preset channels has one [V-live] | A name no client reads, deeper in one record, refuses the channel too |
+| (b) `base_url` of `info`, `url` and `urls` of a record and of `v3` | Refuses only what a client follows today | The next section or client opens the hole again |
+| (c) The record taken out of what the remote passes on | One record costs itself | The upstream's bytes change, and a shard no longer hashes to its name |
+
+**Choice:** (a). `BASE_URL` or `URL` alone passes: no client reads it [V-run], and beside `base_url` it hides nothing, since names are read
+exactly. No client followed a record's `url` in a shard; it is refused there as well, because mamba reads the same member of the classic
+index. **Applied in the spec:** R-CONDA-012, R-CONDA-013, R-CONDA-018; H-4103.
+
 ## What this does not cover
 
 
@@ -2293,8 +2372,8 @@ tool that links files of `info/` to each other, or one that writes `info/` last.
 ### H-4054 · A record whose file name Quader cannot read is left out of a built index
 
 Component: the merge of R-CONDA-018 (Q-CONDA-30). Subject: a remote member whose upstream lists a file name outside CEP-26, or one whose
-record names another package, version, build, subdir or file (Q-CONDA-77). Live with CONDA-9. The record is counted and left out, so a client of the virtual does
-not see the file. What makes it real: a channel older than CEP-26 (H-4052); conda-forge's noarch has no such file name [V-live].
+record names another package, version, build, subdir or file (Q-CONDA-77) or an address in `url` or `urls` (Q-CONDA-80). Live with
+CONDA-9. The record is counted and left out, so a client of the virtual does not see the file. What makes it real: a channel older than CEP-26 (H-4052); conda-forge's noarch has no such file name [V-live].
 
 ### H-4055 · One record past 256 KiB fails the build of a classic index
 
@@ -2332,10 +2411,13 @@ flow from a staging channel to a release channel.
 
 ### H-4103 · A channel whose classic index names a `base_url` is not served to a client without shards
 
-Component: the remote's classic index (R-CONDA-013, Q-CONDA-43). Subject: an upstream whose `repodata.json` names its files at another
-base (CEP-15), read by conda before 26.5.0. Live with CONDA-7. The remote answers `502` with the reason; a client that reads shards is not
-affected. The build of R-CONDA-018 reads only what the remote stored, so it does not serve such a channel either. What makes it real: a
-channel served from a CDN that writes `base_url` into its classic index.
+Component: the remote's classic index and shards (R-CONDA-012, R-CONDA-013, Q-CONDA-43, Q-CONDA-80). Subject: an upstream whose
+`repodata.json` or shard names an address for its files: a `base_url` (CEP-15), a record's `url` or `urls`, a wheel's `url` in `v3`. Live
+with CONDA-7. The remote answers `502` with the reason, for a classic index whole, for a shard to every client that needs that name. A client
+that reads shards is not affected by the classic index. The build of R-CONDA-018 reads only what the remote stored, so it does not serve such
+a channel either. What makes it real: a channel served from a CDN that writes `base_url` into its classic index, a channel that offers
+wheels, or one uploaded package whose `index.json` holds a member of these names, `base_url` or one deeper in another member, which a
+channel's index passes on.
 
 ### H-4106 · A version the upstream dropped is served by its file but listed in no index
 

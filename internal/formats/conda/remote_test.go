@@ -5,15 +5,20 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"io"
 	"net/url"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // What the remote decides without a stack: where a shard index sends a client and the remote, what a classic index and a shard are held
@@ -68,25 +73,104 @@ func TestR_CONDA_012_AServedShardIndexNamesNoBase(t *testing.T) {
 	}
 }
 
-func TestR_CONDA_012_AClassicIndexWithABaseIsRefused(t *testing.T) {
-	based := []byte(`{"info":{"subdir":"noarch","base_url":"https://cdn.example.test/pkgs/"},"packages":{},"packages.conda":{}}`)
-	plain := []byte(`{"info":{"subdir":"noarch"},"packages":{},"packages.conda":{}}`)
-	zst, err := repodata.Compress(based)
+// TestR_CONDA_013_AClassicIndexNamesNoPlaceOfItsOwn: an upstream's classic index that names an address for its files, wherever a client
+// could read it, is a 502 that names the gap; what names none passes. Each document is read whole and one byte at a time, so that a name
+// split between two reads is found too. Unit tier, documents of about 200 bytes, microseconds.
+func TestR_CONDA_013_AClassicIndexNamesNoPlaceOfItsOwn(t *testing.T) {
+	const addr = `"https://cdn.example.test/pkgs/"`
+	doc := func(info, record, tail string) string {
+		return `{"info":{"subdir":"noarch"` + info + `},"packages":{},"packages.conda":{"a-1-0.conda":{"name":"a"` + record + `}},"repodata_version":1` + tail + `}`
+	}
+	for _, c := range []struct{ name, doc, at string }{
+		{"no address", doc("", `,"depends":["url","base_url"],"license":"url"`, `,"removed":["b-1-0.conda"],"v3":{"whl":{}}`), ""},
+		{"empty ones", doc(`,"base_url":""`, `,"url":"","urls":[ ]`, `,"v3":{"whl":{"a-1-0":{"url":null,"urls":{}}}}`), ""},
+		{"BASE_URL and Url, which no client reads", doc(`,"BASE_URL":`+addr, `,"Url":`+addr, ""), ""},
+		{"a base", doc(`,"base_url":`+addr, "", ""), `"base_url" ("https://cdn.example.test/pkgs/") in its member "info"`},
+		{"a base beside an empty BASE_URL", doc(`,"base_url":`+addr+`,"BASE_URL":""`, "", ""), `"base_url" (`},
+		{"a base spelled with an escape", doc(`,"base\u005furl":`+addr, "", ""), `"base_url" (`},
+		{"base_url twice, the last empty", doc(`,"base_url":`+addr+`,"base_url":""`, "", ""), `names "/base_url" twice`},
+		{"a second info behind the records", doc("", "", `,"info":{"subdir":"noarch","base_url":`+addr+`}`), `names "info" twice`},
+		{"a second section behind the first", doc("", "", `,"packages.conda":{"a-1-0.conda":{}}`), `names "packages.conda" twice`},
+		{"a base deeper in the info", doc(`,"x":{"base_url":`+addr+`}`, "", ""), `"base_url" in its member "info"`},
+		{"a record's url", doc("", `,"url":`+addr, ""), `"url" in the record of "a-1-0.conda"`},
+		{"a record's url twice, the last empty", doc("", `,"url":`+addr+`,"url":""`, ""), `"url" in the record of`},
+		{"a record's url spelled with escapes", doc("", `,"\u0075r\u006C" : `+addr, ""), `"url" in the record of`},
+		{"a record's urls", doc("", `,"urls": [ `+addr+`]`, ""), `"urls" in the record of`},
+		{"a url that is a number", doc("", `,"url":1`, ""), `"url" in the record of`},
+		{"a url inside v3", doc("", "", `,"v3":{"whl":{"a-1-0":{"name":"a","url":`+addr+`}}}`), `"url" in its member "v3"`},
+		{"a base beside the info", doc("", "", `,"base_url":`+addr), `"base_url" in its member "base_url"`},
+		{"a quote behind a backslash outside a text", doc("", `,"x":\","url":`+addr+`,"y":\"`, ""), "not valid JSON"},
+		{"a record that is a list", `{"packages":{"a-1-0.tar.bz2":[]}}`, "not a JSON object"},
+		{"a document cut short", `{"info":{"subdir":"noarch"},"packages":{"a-1-0.tar.bz2":{}`, "ends inside the document"},
+	} {
+		for how, r := range map[string]io.Reader{"whole": strings.NewReader(c.doc), "by the byte": iotest.OneByteReader(strings.NewReader(c.doc))} {
+			err := checkClassic(context.Background(), r, false)
+			if c.at == "" {
+				if err != nil {
+					t.Errorf("%s, %s: %v", c.name, how, err)
+				}
+				continue
+			}
+			e, ok := errs.As(err)
+			if !ok || e.Kind != errs.UpstreamFailed || e.Code != errs.CodeUpstreamError || !strings.Contains(e.Detail, c.at) {
+				t.Errorf("%s, %s: %v, want a 502 that says %s", c.name, how, err, c.at)
+			}
+			if ok && strings.Contains(e.Detail, "place of its own") != strings.Contains(e.Detail, "H-4103") {
+				t.Errorf("%s: the refusal does not name its gap: %v", c.name, err)
+			}
+		}
+	}
+	zst, err := repodata.Compress([]byte(doc("", `,"url":`+addr, "")))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range []struct {
-		name  string
-		doc   []byte
-		zst   bool
-		taken bool
-	}{{"plain with a base", based, false, false}, {".zst with a base", zst, true, false}, {"without a base", plain, false, true}} {
-		err := checkClassic(context.Background(), bytes.NewReader(c.doc), c.zst)
-		if c.taken != (err == nil) {
-			t.Errorf("%s: %v", c.name, err)
+	p := formats.Path{Path: "noarch/" + FileRepodataZst}
+	if _, err := (remoteAdapter{}).PrepareFill(context.Background(), formats.RemoteContext{}, p, "", bytes.NewReader(zst), int64(len(zst))); err == nil ||
+		!strings.Contains(err.Error(), "H-4103") {
+		t.Errorf("the fill of a compressed index with a record's url: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := checkClassic(ctx, strings.NewReader(doc("", "", "")), false); !errors.Is(err, context.Canceled) {
+		t.Errorf("a cancelled check: %v", err)
+	}
+}
+
+// TestR_CONDA_014_AShardNamesNoPlaceOfItsOwn: a shard is passed on under the hash of its bytes, so one that names an address for a file is
+// refused whole. Unit tier, shards of about 200 bytes, microseconds.
+func TestR_CONDA_014_AShardNamesNoPlaceOfItsOwn(t *testing.T) {
+	const addr = `"https://cdn.example.test/a-1-0.conda"`
+	doc := func(record, tail string) string {
+		return `{"packages":{},"packages.conda":{"a-1-0.conda":{"name":"a","version":"1","build":"0"` + record + `}}` + tail + `}`
+	}
+	for _, c := range []struct{ name, doc, at string }{
+		{"no address", doc(`,"license":"url"`, `,"removed":[],"v3":{"whl":{}}`), ""},
+		{"empty ones", doc(`,"url":null,"urls":[]`, `,"base_url":"","v3":{"whl":{"a-1-0":{"url":"","urls":{}}}}`), ""},
+		{"Url, which no client reads", doc(`,"Url":`+addr, ""), ""},
+		{"a record's url", doc(`,"url":`+addr, ""), `"url" in the record of "a-1-0.conda"`},
+		{"a record's urls", doc(`,"urls":[`+addr+`]`, ""), `"urls" in the record of "a-1-0.conda"`},
+		{"a url deeper in a record", doc(`,"x":[{"url":`+addr+`}]`, ""), `"url" in the record of "a-1-0.conda"`},
+		{"a url inside v3", doc("", `,"v3":{"whl":{"a-1-0":{"url":`+addr+`}}}`), `"url" in its member "v3"`},
+		{"a base", doc("", `,"base_url":`+addr), `"base_url" in its member "base_url"`},
+	} {
+		var w untrusted.MsgpackWriter
+		if err := w.JSON([]byte(c.doc), untrusted.Limits{}); err != nil {
+			t.Fatal(err)
 		}
-		if err != nil && !strings.Contains(err.Error(), "H-4103") {
-			t.Errorf("%s: the refusal does not name its gap: %v", c.name, err)
+		body, err := repodata.Compress(w.Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := holdShard(context.Background(), body, "a")
+		if c.at == "" {
+			if err != nil || len(s.Conda) != 1 {
+				t.Errorf("%s: %d records, %v", c.name, len(s.Conda), err)
+			}
+			continue
+		}
+		if e, ok := errs.As(err); !ok || e.Kind != errs.UpstreamFailed || e.Code != errs.CodeUpstreamError || !strings.Contains(e.Detail, c.at) ||
+			!strings.Contains(e.Detail, "H-4103") {
+			t.Errorf("%s: %v, want a 502 that says %s", c.name, err, c.at)
 		}
 	}
 }
@@ -95,13 +179,13 @@ func TestR_CONDA_014_AShardHoldsItsOwnNamesRecordsOnly(t *testing.T) {
 	own := condatest.Spec{Name: "acme-own", Version: "1.0", Build: "py_0", Noarch: "python"}
 	other := condatest.Spec{Name: "acme-other", Version: "9.0", Build: "py_0", Noarch: "python"}
 	ch := condatest.NewChannel([]condatest.Spec{own}, condatest.ChannelOptions{Foreign: map[string]condatest.Spec{"noarch/" + own.Name: other}})
-	if _, err := holdShard(ch.Shards[ch.ShardPath("noarch", own.Name)], own.Name); err == nil {
+	if _, err := holdShard(context.Background(), ch.Shards[ch.ShardPath("noarch", own.Name)], own.Name); err == nil {
 		t.Fatal("a shard that lists a record of another name was held")
 	} else if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamPackageMismatch {
 		t.Errorf("the refusal is %v, want %s", err, errs.CodeUpstreamPackageMismatch)
 	}
 	ok := condatest.NewChannel([]condatest.Spec{own}, condatest.ChannelOptions{})
-	s, err := holdShard(ok.Shards[ok.ShardPath("noarch", own.Name)], own.Name)
+	s, err := holdShard(context.Background(), ok.Shards[ok.ShardPath("noarch", own.Name)], own.Name)
 	if err != nil || len(s.Conda) != 1 {
 		t.Errorf("the shard of its own name: %d records, %v", len(s.Conda), err)
 	}

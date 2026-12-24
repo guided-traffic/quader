@@ -74,4 +74,5 @@ lists every code.
 | `credentials_required`, `invalid_token` | no `~/.netrc` line for the host, or a token that is unknown, expired or revoked |
 | `conda_invalid_package` | the file is no conda package, or its `index.json` contradicts its path or holds a member that clients cannot read; the answer names it |
 | `conda_file_exists` | the channel holds this file name with other bytes: publish a new build number |
+| `upstream_error` (502) with "names a place of its own for its files" | the channel's index sends clients to another address for its packages, past Quader, so it is not kept; the answer names the member. A channel that offers wheels by address is one. If the address itself serves a channel, a remote can point there |
 | `upstream_integrity_mismatch` | the upstream sent a file whose `sha256` or size is not its record's; nothing was kept |

@@ -105,8 +105,8 @@ type Entry struct {
 
 // Info is what the reader keeps of a classic index's info: the subdir and the base_url of CEP-15.
 type Info struct {
-	Subdir  string `json:"subdir"`
-	BaseURL string `json:"base_url"`
+	Subdir  string
+	BaseURL string
 }
 
 // Reader reads a classic repodata.json as a stream (R-CONDA-007, Q-CONDA-32): one record at a time, never the document. It reads at
@@ -125,6 +125,7 @@ type Reader struct {
 	first   bool // no member read yet in the open object
 	started bool
 	done    bool
+	address *addressScan // set by CheckAddresses, which reads for addresses and yields no record
 }
 
 // NewReader returns a reader of the classic index r.
@@ -137,8 +138,28 @@ func NewReader(r io.Reader, l untrusted.Limits) *Reader {
 // writes it first).
 func (r *Reader) Info() Info { return r.info }
 
-// InfoRead reports whether the document's info has been read: a remote reads a stored index no further than its info (R-CONDA-013).
-func (r *Reader) InfoRead() bool { return r.seen["info"] }
+// CheckAddresses reads the document to its end, in place of Next: an *AddressError where a member of it, at any depth, names a place of its
+// own for the files (Q-CONDA-79), a refusal where the document is out of form as Next refuses it. It keeps no record and does not check one
+// further than its texts end, so it costs a fraction of Next, and a record Next would refuse passes.
+func (r *Reader) CheckAddresses() error {
+	r.address = &addressScan{}
+	for {
+		if _, err := r.Next(); errors.Is(err, io.EOF) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+	}
+}
+
+// addressIn reads the value of the member key for addresses; place and key say where it stands.
+func (r *Reader) addressIn(place, key string) error {
+	*r.address = addressScan{text: r.address.text[:0]}
+	if addressName(key) && place == placeMember {
+		r.address.member, r.address.value = key, valueNext
+	}
+	return inPlace(r.scan(r.address.feed), place, key)
+}
 
 // Next returns the next record, or io.EOF after the document's end.
 func (r *Reader) Next() (Entry, error) {
@@ -209,10 +230,7 @@ func (r *Reader) topMember() error {
 		if err != nil {
 			return err
 		}
-		if err := untrusted.UnmarshalJSON(raw, r.lim, &r.info); err != nil {
-			return untrusted.Refused("the info of the classic index is not an object of strings", errs.WithCause(err))
-		}
-		return nil
+		return r.readInfo(raw)
 	case keyPackages, keyPackagesConda:
 		if err := r.expect('{'); err != nil {
 			return err
@@ -223,7 +241,43 @@ func (r *Reader) topMember() error {
 		}
 		return nil
 	}
-	return r.skip()
+	if r.address == nil {
+		return r.skip()
+	}
+	return r.addressIn(placeMember, key)
+}
+
+// readInfo reads the info's subdir and base_url by their exact names, as the clients do; an info that two parsers read differently (a
+// member named twice, at any depth) is refused.
+func (r *Reader) readInfo(raw []byte) error {
+	invalid := func(err error) error {
+		return untrusted.Refused("the info of the classic index is not an object of strings", errs.WithCause(err))
+	}
+	raw, err := untrusted.CompactJSON(raw, r.lim)
+	if err != nil {
+		if e, ok := errs.As(err); ok && untrusted.IsRefused(err) {
+			return untrusted.Refused("the info of the classic index: "+e.Detail, errs.WithCause(err))
+		}
+		return err
+	}
+	members, err := untrusted.JSONObject(raw, r.lim)
+	if err != nil {
+		return invalid(err)
+	}
+	for name, to := range map[string]*string{keySubdir: &r.info.Subdir, keyBaseURL: &r.info.BaseURL} {
+		if v, ok := members[name]; ok {
+			if err := json.Unmarshal(v, to); err != nil {
+				return invalid(err)
+			}
+		}
+	}
+	if r.address == nil {
+		return nil
+	}
+	if r.info.BaseURL != "" {
+		return &AddressError{Member: keyBaseURL, In: `its member "info"`, Value: r.info.BaseURL}
+	}
+	return inPlace((&addressScan{}).feed(raw), placeMember, "info")
 }
 
 // record reads one member of the open section.
@@ -231,6 +285,14 @@ func (r *Reader) record() (Entry, error) {
 	file, err := r.key()
 	if err != nil {
 		return Entry{}, err
+	}
+	if r.address != nil {
+		if c, err := r.peek(); err != nil {
+			return Entry{}, err
+		} else if c != '{' {
+			return Entry{}, notAnObject(file)
+		}
+		return Entry{}, r.addressIn(placeRecord, file)
 	}
 	raw, err := r.value(MaxRawRecordBytes)
 	if err != nil {
@@ -244,9 +306,13 @@ func (r *Reader) record() (Entry, error) {
 		return Entry{}, err
 	}
 	if rec[0] != '{' {
-		return Entry{}, untrusted.Refused(fmt.Sprintf("the record of %q in the classic index is not a JSON object", file))
+		return Entry{}, notAnObject(file)
 	}
 	return Entry{Type: r.section, File: file, Record: rec}, nil
+}
+
+func notAnObject(file string) error {
+	return untrusted.Refused(fmt.Sprintf("the record of %q in the classic index is not a JSON object", file))
 }
 
 // end reads past the document's '}': only white space may follow.
@@ -324,21 +390,22 @@ func (r *Reader) expect(want byte) error {
 // value reads the next value's bytes, at most max of them; skip passes over a value of any size. Both hold its nesting to the bound.
 func (r *Reader) value(max int) ([]byte, error) {
 	var out []byte
-	err := r.scan(func(c byte) error {
-		if len(out) == max {
+	err := r.scan(func(p []byte) error {
+		if len(out)+len(p) > max {
 			return untrusted.TooLarge(fmt.Sprintf("a value of the classic index is larger than %d bytes", max))
 		}
-		out = append(out, c)
+		out = append(out, p...)
 		return nil
 	})
 	return out, err
 }
 
-func (r *Reader) skip() error { return r.scan(func(byte) error { return nil }) }
+func (r *Reader) skip() error { return r.scan(func([]byte) error { return nil }) }
 
-// scan hands each byte of the next value to keep: a string, an object or an array with everything inside, or a literal up to the byte
-// that ends it. It checks no more of the value than is needed to find its end; what the reader keeps is checked by a decoder after.
-func (r *Reader) scan(keep func(byte) error) error {
+// scan hands the bytes of the next value to keep, in pieces it must not hold on to: a string, an object or an array with everything
+// inside, or a literal up to the byte that ends it. It checks no more of the value than is needed to find its end; what the reader keeps
+// is checked by a decoder after.
+func (r *Reader) scan(keep func([]byte) error) error {
 	c, err := r.peek()
 	if err != nil {
 		return err
@@ -346,43 +413,65 @@ func (r *Reader) scan(keep func(byte) error) error {
 	if c != '"' && c != '{' && c != '[' {
 		return r.literal(keep)
 	}
-	depth, inString := 0, false
+	end := valueEnd{maxDepth: r.lim.JSONDepth}
 	for {
-		c, err := r.br.ReadByte()
-		if err != nil {
+		if _, err := r.br.Peek(1); err != nil {
 			return r.cut(err)
 		}
-		if err := keep(c); err != nil {
+		piece, _ := r.br.Peek(r.br.Buffered())
+		n, done, err := end.find(piece)
+		if err != nil {
 			return err
 		}
-		switch {
-		case inString && c == '\\':
-			c, err = r.br.ReadByte()
-			if err != nil {
-				return r.cut(err)
-			}
-			if err := keep(c); err != nil {
-				return err
-			}
-		case inString:
-			inString = c != '"'
-		case c == '"':
-			inString = true
-		case c == '{' || c == '[':
-			if depth++; depth > r.lim.JSONDepth {
-				return untrusted.TooLarge(fmt.Sprintf("the classic index is nested deeper than %d levels", r.lim.JSONDepth))
-			}
-		case c == '}' || c == ']':
-			depth--
+		if err := keep(piece[:n]); err != nil {
+			return err
 		}
-		if depth == 0 && !inString {
+		_, _ = r.br.Discard(n)
+		if done {
 			return nil
 		}
 	}
 }
 
+// valueEnd finds the end of a string, an object or an array read in pieces.
+type valueEnd struct {
+	maxDepth, depth  int
+	inString, escape bool
+}
+
+// find returns how much of p belongs to the value and whether it ends there.
+func (v *valueEnd) find(p []byte) (n int, done bool, err error) {
+	for i, c := range p {
+		switch {
+		case v.escape:
+			v.escape = false
+		case v.inString:
+			switch c {
+			case '\\':
+				v.escape = true
+			case '"':
+				v.inString = false
+				if v.depth == 0 {
+					return i + 1, true, nil
+				}
+			}
+		case c == '"':
+			v.inString = true
+		case c == '{' || c == '[':
+			if v.depth++; v.depth > v.maxDepth {
+				return i, false, untrusted.TooLarge(fmt.Sprintf("the classic index is nested deeper than %d levels", v.maxDepth))
+			}
+		case c == '}' || c == ']':
+			if v.depth--; v.depth == 0 {
+				return i + 1, true, nil
+			}
+		}
+	}
+	return len(p), false, nil
+}
+
 // literal reads a number, true, false or null up to the byte after it.
-func (r *Reader) literal(keep func(byte) error) error {
+func (r *Reader) literal(keep func([]byte) error) error {
 	n := 0
 	for ; ; n++ {
 		c, err := r.br.ReadByte()
@@ -395,7 +484,7 @@ func (r *Reader) literal(keep func(byte) error) error {
 			}
 			return r.br.UnreadByte()
 		}
-		if err := keep(c); err != nil {
+		if err := keep([]byte{c}); err != nil {
 			return err
 		}
 	}

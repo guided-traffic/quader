@@ -271,6 +271,8 @@ func mustReader(raw []byte, l untrusted.Limits) *untrusted.MsgpackReader {
 type Shard struct {
 	Packages []ShardRecord
 	Conda    []ShardRecord
+	// other are the members ReadShard does not know, by name, read for addresses alone (Address).
+	other []ShardRecord
 }
 
 // ShardRecord is one record of a shard: the file name and the record's MessagePack value as the shard holds it.
@@ -333,7 +335,7 @@ func WriteShard(s Shard) ([]byte, [32]byte, error) {
 
 // ReadShard reads a compressed shard within l, as [ReadShardIndex] reads an index: packages is required (rattler reads no shard
 // without it), packages.conda optional, each a map of file names to maps, a file named once; removed and every other member are
-// passed over. A record is kept as the shard holds it.
+// kept for Address alone. A record is kept as the shard holds it.
 func ReadShard(compressed []byte, l untrusted.Limits) (Shard, error) {
 	r, err := openMsgpack(compressed, l)
 	if err != nil {
@@ -353,7 +355,8 @@ func ReadShard(compressed []byte, l untrusted.Limits) (Shard, error) {
 			s.Conda = recs
 			return err
 		}
-		_, err := r.Skip()
+		raw, err := r.Skip()
+		s.other = append(s.other, ShardRecord{File: key, Raw: raw})
 		return err
 	})
 	if err != nil {
