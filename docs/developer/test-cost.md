@@ -5099,3 +5099,16 @@ development machine (`darwin/arm64`) [V].
 
 The read of 1,403 real tarballs, the runs with npm and pnpm, and the cost of the hash (Q-NPM-141) were measurements, run once; nothing of them
 is kept. No integration case and no e2e leg. With 25 formats nothing grows: the rule is npm's own reader's.
+
+## 190. What the padding of real packages adds (SRF-REALPKG-1, 2026-12-24)
+
+The shared tar reader and npm's own take zeros after the gzip stream as padding (architecture.md Q-ARCH-1601). Measured on the development
+machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/untrusted` | `TestR_ARCH_028_OnlyZerosMayFollowTheGzipStream` (12 archives), `TestR_ARCH_028_ThePaddingAfterTheGzipStreamEndsWithItsSource` (2 reads) | 0.01 s together | archives of about 100 bytes, at most 100 KiB of zeros after one, 1 MiB made as it is read | none measurable |
+| Unit, `internal/formats/npm/tarball`, `internal/formats/pub/archive` | one case each | under 0.01 s each | archives below 1 KiB and 40 KiB of zeros | none measurable |
+
+The read of 458 real archives and the runs with the clients were measurements, run once; nothing of them is kept. No integration case and no
+e2e leg. With 25 formats nothing grows: the rule is the shared reader's.

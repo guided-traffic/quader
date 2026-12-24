@@ -17610,10 +17610,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-485 questions on [spec/architecture.md](spec/architecture.md).
+486 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 485 questions</summary>
+<summary>Q-ARCH: 486 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18102,6 +18102,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1598](spec/architecture.md#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs) | A package's Zstandard tar is held to the window its content needs | Decided by the development agent on 2026-12-24 | (a) By need: at most the bound's window, less where the stated size or a short look at the blocks shows that the content is small; (b) The bound's window for every such frame | — |
 | [Q-ARCH-1599](spec/architecture.md#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it) | A PAX global header is passed over only as git archive writes it | Decided by the development agent on 2026-12-24 | (a) The one above; (a) The one above | — |
 | [Q-ARCH-1600](spec/architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind) | An entry of a tar has one extension header of a kind | Decided by the development agent on 2026-12-24 | (a) The table; (a) The table; (a) The table | — |
+| [Q-ARCH-1601](spec/architecture.md#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive) | Only zero padding may follow the gzip stream of an archive | Decided by the development agent on 2026-12-24 | (a) Zeros to the end of the file, in every gzip-compressed tar | — |
 
 </details>
 

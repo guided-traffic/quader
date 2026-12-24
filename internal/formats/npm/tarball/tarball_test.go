@@ -520,8 +520,24 @@ func TestStreamErrors(t *testing.T) {
 		wantBad(t, append(append([]byte(nil), good...), good...), Limits{})
 	})
 
-	t.Run("R-NPM-007 bytes after the gzip stream are refused", func(t *testing.T) {
-		wantBad(t, append(append([]byte(nil), good...), 0), Limits{})
+	t.Run("R-NPM-007 bytes after the gzip stream are refused, zero padding is read and digested", func(t *testing.T) {
+		padded := append(append([]byte(nil), good...), make([]byte, 40<<10)...)
+		res, err := validate(t, padded, Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.SHA512 != sha512.Sum512(padded) || res.Size != int64(len(padded)) {
+			t.Fatalf("the digest or the size (%d of %d) is not the file's", res.Size, len(padded))
+		}
+		for name, data := range map[string][]byte{
+			"another byte": append(append([]byte(nil), good...), 'x'),
+			"after zeros":  append(append([]byte(nil), padded...), 'x'),
+		} {
+			if _, err := validate(t, data, Limits{}); err == nil || !strings.Contains(err.Error(), "only zero padding may follow it") {
+				t.Errorf("%s: %v", name, err)
+			}
+		}
+		wantTooLarge(t, padded, Limits{MaxCompressedBytes: int64(len(padded)) - 1})
 	})
 
 	t.Run("R-NPM-007 data after the tar end blocks is refused, zero padding is not", func(t *testing.T) {

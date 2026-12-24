@@ -744,7 +744,7 @@ then `compress/gzip` with multistream off, then a reader that caps the inflated 
 walker looks at each header, reads every regular file through one SHA-256 and keeps its size and sum (40 bytes, counted
 against `MaxPathBytes`); content is kept only of `package.json` (1 MiB) and the first top-level README (64 KiB). The rest is
 still inflated, so the inflation cap is what bounds the cost of a bomb. After the last entry the rest of the inflated stream must be zero padding, the gzip
-trailer is verified, and nothing may follow the gzip member.
+trailer is verified, and the rest of the file must be zero padding too (`untrusted.OnlyZeros`, Q-ARCH-1601).
 
 Two more rules sit beside the per-entry limits. The inflating reader caps the whole archive at `MaxTotalRatio` (100) times the compressed bytes the inflater has consumed plus 8 MiB, so a publish that costs gigabytes of inflation
 pays for them in upload (Q-NPM-54). The walker keeps the link entries, and `linkChains` runs after the last entry: a link target that passes through another link before its last component is refused, because the lexical check

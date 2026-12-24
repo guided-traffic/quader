@@ -7788,7 +7788,8 @@ Priority: **MVP** · Covers: quader-only
   and the number of values to the JSON bounds and every declared length to what is left of the
   document, then a cursor; `MsgpackWriter` writes the shortest encodings,
   [formats/conda.md](formats/conda.md) Q-CONDA-29), `NewTarGz` and `NewZip` (entry count, declared and read bytes, ratio, duplicate
-  names, links; for a tar only zeros after its end, held to the ratio of an entry, Q-ARCH-1395, the extension headers of the guard, below,
+  names, links; for a tar only zeros after its end, held to the ratio of an entry, Q-ARCH-1395, and after its gzip stream,
+  [Q-ARCH-1601](#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive), the extension headers of the guard, below,
   and a PAX global header only for a format that asks and only as `git archive` writes it,
   [Q-ARCH-1599](#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it); for zip one reading of the central
   directory, below, and its names against those of the local headers;
@@ -21079,6 +21080,64 @@ Measured on 2026-12-24 [V]: 7,101 packages from the public registries, up to 58 
 | 331 Alpine, every member | 16,022 | 16,022 | 0 |
 
 **Applied in the spec:** R-ARCH-028; a clause in the reader's requirement of each format.
+
+### Q-ARCH-1601 · Only zero padding may follow the gzip stream of an archive
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-REALPKG-1) — selected from the options below; it stands until the
+owner objects. Built: `finish` and `OnlyZeros` of [tar.go](../../internal/formats/untrusted/tar.go), `Validate` of
+[tarball.go](../../internal/formats/npm/tarball/tarball.go). Tests: `TestR_ARCH_028_OnlyZerosMayFollowTheGzipStream`,
+`TestR_ARCH_028_ThePaddingAfterTheGzipStreamEndsWithItsSource`, a row of npm's and of pub's reader (unit, milliseconds).
+
+Context: older versions of `dart pub` and npm wrote packages whose file ends in zeros after the gzip stream. Quader refused every byte there,
+so widely used versions could not be published, and showed no README at a remote.
+
+| What follows the stream of a gzip-compressed tar | Answer |
+|---|---|
+| Nothing, or zeros up to the end of the file | Read. A digest and a size cover the whole file |
+| Any other byte, an empty or a second gzip member, zeros and then a member | Refused: `the archive holds data after its gzip stream; only zero padding may follow it` |
+
+The zeros are stored bytes: they count against the size bound of the upload or the fill, and have none of their own. After a plain tar, or one
+compressed with Zstandard, bzip2 or xz, no byte may follow.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Zeros to the end of the file, in every gzip-compressed tar (chosen) | Reads the real packages; whoever reads such an archive reads the same files | A client that decodes the file to its very end stops with an error; it reads no other files |
+| (b) Also an empty gzip member | Tolerates one more writer | No real package holds one, and a member is what readers of several members go on to |
+| (c) Ignore everything after the first stream | Refuses nothing a client installs | One reader sees the files of a second member, another does not |
+| (d) Keep the refusal and word it better | No reader changes | Refuses `provider` 4.3.3, `path` 1.6.4 and `dio` 3.0.10 for bytes that mean nothing; a published version cannot be packed again |
+| (e) A fixed bound on the padding | A number to state | Refuses a writer with a larger record, though the bytes cost nothing (as Q-ARCH-1395 for the zeros inside the stream) |
+
+**Choice:** (a). The rule against trailing data keeps two readers from seeing two archives (R-ARCH-028), and zeros have one reading. npm's own
+reader has the same rule, which narrows [formats/npm.md](formats/npm.md#q-npm-18--tarball-archives-that-two-readers-could-resolve-differently)
+Q-NPM-18.
+
+Every reader of a gzip-compressed tar, and what its client makes of an archive that ends in some thousand zeros, run on 2026-12-24 [V-run]:
+
+| Reader | Client |
+|---|---|
+| npm tarball | npm 11.21.3 installs it |
+| pub package | Dart 3.14.4 installs it |
+| Helm chart, in a Helm and an OCI repository | Helm 4.3.3 shows and renders it |
+| Cargo `.crate` | Cargo 1.100.1 builds it |
+| PyPI source distribution | pip 26.3 and uv 0.12.23 install it |
+| Ansible collection (upload, README, signature check) and role | `ansible-galaxy` of ansible-core 2.17.14 and 2.21.6 installs both |
+| Conan `.tgz` | Conan 2.36.0 unpacks it |
+| CRAN package | R 4.6.2 unpacks it |
+| Terraform module | Terraform 1.17.3 installs it; a forge's archive Quader writes anew, without the zeros |
+| Terraform provider documentation | None: Quader alone reads it |
+| Hex contents and documentation | Hex 2.8.0 refuses it as damaged and unpacks nothing. Quader takes it like the others: `mix hex.publish` writes no such file |
+| ClamAV database | Not run. The publisher's signature covers every byte after the header, so zeros there would be the publisher's own |
+
+Gems and the outer tar of a Hex package are not compressed, Conda packages use Zstandard or bzip2: the rule does not reach them.
+
+Real packages, read by the readers before and after [V]:
+
+| Packages | Files | Refused for the bytes after the stream, before | After |
+|---|---|---|---|
+| pub: up to three versions of each of the 150 most used names | 437 | 123 | 0 |
+| npm: the versions the sample of [Q-NPM-141](formats/npm.md#q-npm-141--a-tarball-with-one-reading-is-read-a--inside-a-name-an-equal-copy-of-a-file-the-header-of-git-archive) found refused | 21 | 21 | 0 |
+
+**Applied in the spec:** R-ARCH-028; [formats/npm.md](formats/npm.md) R-NPM-007, Q-NPM-18; [formats/pub.md](formats/pub.md) R-PUB-004.
 
 ## What this does not cover
 

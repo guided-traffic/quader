@@ -242,6 +242,8 @@ flowchart LR
 - **The tar.gz** through `untrusted`'s reader ([tar.go](../../../internal/formats/untrusted/tar.go) `NewTarGz` [V]), at most 100 MiB
   compressed (Q-PUB-8; above, `413 payload_too_large` and nothing more is read), its files at most 256 MiB, pub.dev's bound of what a
   package inflates to (Q-PUB-50; a header past it is refused before its content is inflated), and within the other bounds of R-ARCH-028.
+  Zeros after the gzip stream, which older versions of the client wrote, are padding
+  ([Q-ARCH-1601](../architecture.md#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive)); any other byte there is refused.
   Refused, as the client's extraction refuses them (`io.dart` `extractTarGz` [V-doc]): a path used twice after normalizing, a path outside
   the package (`..`, absolute), a file named `.`; and a link whose target leaves the package or is its own folder, which the client skips.
   Refused beyond the client (Q-PUB-36): a name with `\` or `:` (on Windows the client reads it as another path), a second spelling of

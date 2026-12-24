@@ -66,7 +66,7 @@ func (rd *reader) readContents() error {
 			return rd.contentsErr(member, in, err, false)
 		}
 	}
-	// The walk read the gzip stream to its end and found nothing after it; what is left of the member is hashed too.
+	// The walk read the gzip stream to its end and what may follow it; what is left of the member is hashed too.
 	if _, err := io.Copy(w, member); err != nil {
 		return rd.outerErr(err)
 	}

@@ -224,6 +224,10 @@ func TestR_PUB_004_TheArchiveIsUntrusted(t *testing.T) {
 			t.Errorf("%s: %s %d", name, c, status)
 		}
 	}
+	padded := append(append([]byte{}, good...), make([]byte, 7445)...) // as html_unescape 2.0.0 on pub.dev
+	if a, err := Read(context.Background(), bytes.NewReader(padded), untrusted.Limits{}); err != nil || a.SHA256 != sha256.Sum256(padded) || a.Size != int64(len(padded)) {
+		t.Errorf("zero padding after the archive: %v, a digest of %d bytes of %d", err, a.Size, len(padded))
+	}
 	three := build(t, file(PubspecFile, spec), file("a", "x"), file("b", "x"), file("c", "x"))
 	if _, err := Read(context.Background(), bytes.NewReader(three), untrusted.Limits{Entries: 3}); !strings.Contains(err.Error(), "more than 3 entries") {
 		t.Errorf("four entries within three: %v", err)

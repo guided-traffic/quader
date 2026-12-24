@@ -316,13 +316,12 @@ func Validate(ctx context.Context, r io.Reader, lim Limits) (*Result, error) {
 		return nil, classify(st, err)
 	}
 	// Anything after the end-of-archive blocks must be padding, and the gzip
-	// stream must end cleanly: its CRC is checked at that EOF.
-	if err := drainZeros(inflated); err != nil {
+	// stream must end cleanly: its CRC is checked at that EOF. What follows the
+	// stream must be padding too, up to the end of the file (Q-ARCH-1601).
+	if err := onlyZeros(inflated, "the tarball holds data after the end of its tar archive"); err != nil {
 		return nil, classify(st, err)
 	}
-	if _, err := br.Peek(1); err == nil {
-		return nil, manifest.BadPublish("the tarball holds data after its gzip stream")
-	} else if !errors.Is(err, io.EOF) {
+	if err := onlyZeros(br, "the tarball holds data after its gzip stream; only zero padding may follow it"); err != nil {
 		return nil, classify(st, err)
 	}
 
@@ -358,23 +357,13 @@ func classify(st *state, err error) error {
 	}
 }
 
-// drainZeros reads r to its end and requires every byte to be zero.
-func drainZeros(r io.Reader) error {
-	buf := make([]byte, 32<<10)
-	for {
-		n, err := r.Read(buf)
-		for _, b := range buf[:n] {
-			if b != 0 {
-				return manifest.BadPublish("the tarball holds data after the end of its tar archive")
-			}
-		}
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
+// onlyZeros reads r to its end and answers refusal when a byte is not zero.
+func onlyZeros(r io.Reader, refusal string) error {
+	padding, err := untrusted.OnlyZeros(r)
+	if err == nil && !padding {
+		err = manifest.BadPublish(refusal)
 	}
+	return err
 }
 
 // walker is the state of one pass over the tar entries.

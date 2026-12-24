@@ -139,8 +139,8 @@ func ResolveLink(links map[string]string, name string) (string, bool) {
 // directory's trailing slash does not make a second name), a link (a contained
 // symbolic link only when [ContainedSymlinks] admits it), an entry a client would
 // write through such a link, a device, another spelling of a name the format
-// reserves ([ReservedNames]), data after the archive's end, and what [GuardedTar]
-// refuses of the header blocks. It never writes anything: an entry name is a
+// reserves ([ReservedNames]), data after the archive's end but zero padding, and what
+// [GuardedTar] refuses of the header blocks. It never writes anything: an entry name is a
 // label, not a file-system path.
 type TarReader struct {
 	ctx context.Context
@@ -459,13 +459,14 @@ func (t *TarReader) Files() int { return t.regular }
 // Declared is the sum of the declared sizes of the regular files seen so far.
 func (t *TarReader) Declared() int64 { return t.declared }
 
-// zeroChunk is what finish compares the bytes after an archive's end with, a chunk at a time: one comparison of memory instead of a
+// zeroChunk is what finish and OnlyZeros compare the bytes after an archive's end with, a chunk at a time: one comparison of memory instead of a
 // loop over every byte, which the race detector and the coverage counters slowed past the kit's bound (Q-ARCH-1395).
 var zeroChunk [32 << 10]byte
 
 // finish checks what follows the archive: zero padding only, held to the ratio of an entry (a writer pads to its record, GNU tar to
 // 10 KiB, well within the read-ahead allowance; a stream of zeros past it is a bomb, Q-ARCH-1395), then the end of the gzip stream
-// (its checksum is verified at that point), and no second member.
+// (its checksum is verified at that point), and after it zero padding only, up to the end of the source: no second member (Q-ARCH-1601).
+// Those zeros are stored bytes, which the bound of the source holds. After a stream of another compression nothing may follow.
 func (t *TarReader) finish() error {
 	buf := make([]byte, len(zeroChunk))
 	start, zeros := t.cr.n, int64(0)
@@ -484,12 +485,37 @@ func (t *TarReader) finish() error {
 			return err
 		}
 	}
-	if _, err := t.br.Peek(1); err == nil {
-		return Refused("the archive holds data after its gzip stream")
-	} else if !errors.Is(err, io.EOF) {
-		return err
+	if t.codec != nil {
+		if _, err := t.br.Peek(1); err == nil {
+			return Refused("the archive holds data after its " + t.codec.name + " stream")
+		} else if !errors.Is(err, io.EOF) {
+			return err
+		}
+		return nil
 	}
-	return nil
+	padding, err := OnlyZeros(t.cr) // through the count, which looks at the context
+	if err == nil && !padding {
+		err = Refused("the archive holds data after its gzip stream; only zero padding may follow it")
+	}
+	return err
+}
+
+// OnlyZeros reads r to its end and answers whether every byte is zero; it stops at the first chunk that holds another. It is the padding
+// after a gzip stream for a format that walks its archive with a reader of its own (Q-ARCH-1601).
+func OnlyZeros(r io.Reader) (bool, error) {
+	buf := make([]byte, len(zeroChunk))
+	for {
+		n, err := r.Read(buf)
+		if !bytes.Equal(buf[:n], zeroChunk[:n]) {
+			return false, nil
+		}
+		if errors.Is(err, io.EOF) {
+			return true, nil
+		}
+		if err != nil {
+			return false, err
+		}
+	}
 }
 
 // classify turns what the layers returned into the error of the reader: a bound or the deadline a layer met, else the source's own

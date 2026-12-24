@@ -477,8 +477,9 @@ Processing:
        equal copy counts against every bound below and in `dist.fileCount` and `dist.unpackedSize`, as on npmjs.com, and once in what
        Quader reads from the files;
    - further archive rules, so that two readers cannot resolve the archive differently (Q-NPM-18), each answering 400
-     `npm_bad_publish`: the file is one gzip member, with no byte after it, and the tar archive ends in nothing but zero padding; an
-     entry is a regular file, a directory, a symbolic link or a hard link (no device, FIFO or sparse file); a PAX global header is
+     `npm_bad_publish`: the file is one gzip member, and nothing but zero padding follows it
+     ([Q-ARCH-1601](../architecture.md#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive)) or the end of the tar
+     archive; an entry is a regular file, a directory, a symbolic link or a hard link (no device, FIFO or sparse file); a PAX global header is
      refused but for the one `git archive` writes first, which is passed over and counts as an entry
      ([Q-ARCH-1599](../architecture.md#q-arch-1599--a-pax-global-header-is-passed-over-only-as-git-archive-writes-it)); before an entry
      stands at most one PAX header, or one GNU long name and one GNU long link
@@ -654,8 +655,8 @@ Acceptance criteria:
   global header of `git archive` are published (`TestR_NPM_007_AnArchiveOfOneReadingIsRead`,
   `TestR_NPM_007_TheTarballsOfRealPackersAreRead`).
 - A tarball with a symbolic link to `../../etc/passwd`, a hard link to `other/package.json`, an
-  entry below a link, any other PAX global header, an entry with two PAX headers, a `Package.json` next to `package.json`, bytes after
-  its gzip stream or data after its tar end blocks answers 400 `npm_bad_publish`; a tarball
+  entry below a link, any other PAX global header, an entry with two PAX headers, a `Package.json` next to `package.json`, or a byte
+  that is not zero after its gzip stream or its tar end blocks answers 400 `npm_bad_publish`; a tarball
   whose `package.json` declares 2 GiB answers 413 `npm_too_large` without reading or allocating
   it, and so does one whose `package.json` compresses by more than 100:1.
 
@@ -3895,6 +3896,8 @@ runs behind the guard of `untrusted`, which refuses an entry whose extension hea
 
 Narrowed on 2026-12-24 by [Q-NPM-141](#q-npm-141--a-tarball-with-one-reading-is-read-a--inside-a-name-an-equal-copy-of-a-file-the-header-of-git-archive):
 real packages hold a `./` inside a name, a file twice with the same content, and the global header of `git archive`. Each has one reading.
+Narrowed the same day by [Q-ARCH-1601](../architecture.md#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive): zeros after the
+gzip member are padding, which older versions of npm wrote.
 
 **Applied in the spec:** R-NPM-007 step 3 (the bullet on further archive rules) and its
 acceptance criterion. Code: `internal/formats/npm/tarball`.

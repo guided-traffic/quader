@@ -3,7 +3,7 @@ Every error answer of the repository carries a JSON body with `error`, `message`
 | Status | Code | What it means in Quader | What to do |
 |---|---|---|---|
 | 400 | `npm_invalid_name` | The package name breaks npm's rules, or a new name differs from a name the repository holds only in `-`, `_` or `.` | Choose another name |
-| 400 | `npm_bad_publish` | The publish request or its tarball is malformed or ambiguous: a second `package.json`, a link that leaves the package, data after the archive | Publish with an unmodified client from the package directory |
+| 400 | `npm_bad_publish` | The publish request or its tarball is malformed or ambiguous: a second `package.json`, a link that leaves the package, anything but zero padding after the archive | Publish with an unmodified client from the package directory |
 | 400 | `npm_manifest_mismatch` | The manifest of the request and the `package.json` in the tarball disagree on dependencies, binaries, engines or install scripts | Publish with an unmodified client from the package directory |
 | 400 | `npm_invalid_tag` | A dist-tag named like a version range (`1.x`), a tag on a version the package does not have, or the removal of `latest` | Use another tag name; move `latest` instead of removing it |
 | 400 | `npm_virtual_rev` | pnpm 11 before 11.28.12 or 12 before 12.20.0 unpublished or deprecated through a virtual repository, sending back the merged document's revision | Run the command against the deployment target the message names (`--registry`), or update pnpm |
