@@ -351,7 +351,8 @@ Status: **Built** (CONAN-3: [login.go](../../../internal/formats/conan/login.go)
   authentication stage reads the request's Basic credentials first, so a password that is no Quader token is refused there with `401`
   before the route runs, as npm's legacy login (R-AUTH-035); for a token the route answers `200 text/plain` with **that token** through
   `Host.Logins().Legacy` ([logins.go](../../../internal/formats/logins.go) [V]) (Q-CONAN-5). No token is minted; the user name is not
-  read. A request without Basic credentials answers `401` with the challenge. The repository must exist and be of the format, so the
+  read. A request without Basic credentials answers `401` with the challenge. Such a `401` to a valid token says nothing about the token:
+  a Bastion goes on serving it ([bastion.md](../bastion.md) Q-BAS-604). The repository must exist and be of the format, so the
   answer tells which names do
   ([H-2720](../identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists)).
 - **`v2/users/check_credentials`** answers `200 text/plain` with the caller's name (`alice`; `sa:<name>` for a service account, `ci:<name>`

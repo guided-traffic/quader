@@ -280,6 +280,49 @@ func TestR_BAS_036_ACredentialWithoutKeptAnswersCountsEachTime(t *testing.T) {
 	}
 }
 
+// TestR_BAS_020_AHandlers401ToAnAcceptedTokenKeepsTheTokenUsable: a 401 the main installation marks with the token it accepted, as a
+// login route's to a form it does not take, keeps the token's answer and is no failed authentication, whether the Bastion has seen the
+// token or not; marked invalid it is the token's rejection on every route, counted once (Q-BAS-604).
+func TestR_BAS_020_AHandlers401ToAnAcceptedTokenKeepsTheTokenUsable(t *testing.T) {
+	const login = "/api/conan/web/npm-all/v2/users/authenticate" // the repository the double knows, so its access check agrees
+	for _, c := range []struct {
+		name          string
+		invalid       bool
+		status, count int
+	}{
+		{"marked with the token", false, http.StatusOK, 0},
+		{"marked invalid", true, http.StatusUnauthorized, 1},
+	} {
+		for _, seen := range []bool{false, true} {
+			s := coreSite(t, nil)
+			inner := s.main.doFn
+			subject, _, _ := s.site.subject(s.full)
+			if c.invalid {
+				subject = iface.Subject{Kind: iface.SubjectInvalid}
+			}
+			s.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+				if strings.HasSuffix(f.Request.URL.Path, "/users/authenticate") {
+					return resp(http.StatusUnauthorized, marking(iface.ClassPass, iface.ReadFull, "web/npm-all", subject),
+						http.Header{"Www-Authenticate": {`Basic realm="quader"`}}, `{}`), nil
+				}
+				return inner(f)
+			}
+			if seen {
+				s.get(npmDoc, "Authorization", bearer(s.full))
+			}
+			for range 2 {
+				if w := s.get(login, "Authorization", bearer(s.full)); w.Code != http.StatusUnauthorized {
+					t.Fatalf("%s, seen %v: the login route is %d", c.name, seen, w.Code)
+				}
+			}
+			if w := s.get(npmDoc, "Authorization", bearer(s.full)); w.Code != c.status || s.guard.failedCount() != c.count {
+				t.Errorf("%s, seen %v: the token's next document is %d with %d failed authentications, want %d and %d", c.name, seen,
+					w.Code, s.guard.failedCount(), c.status, c.count)
+			}
+		}
+	}
+}
+
 // swapStore is the shared answer store with a hook before the write of a rejection.
 type swapStore struct {
 	shared.AnswerStore

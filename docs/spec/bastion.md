@@ -953,12 +953,14 @@ recognized Bastion request; no format code is involved, because the dispatcher k
 
   | Answer with the subject `invalid` | What it says of the credential |
   |---|---|
-  | `401` without `insufficient_scope`; on the link route the `404` (R-BAS-139) | rejected; without a credential, asked to sign in (H-442) |
+  | `401`; on the link route the `404` (R-BAS-139) | rejected; without a credential, asked to sign in (H-442) |
   | any other status, such as a throttled address's `429` and an outage's `503` | nothing: it was not checked |
 
 - Details the table leaves open ([Q-BAS-71](#q-bas-71--the-mark-stage-is-an-edge-package-and-learns-the-caller-from-the-authentication-stage)):
-  the subject is `invalid` on every `401` but one whose challenge says `insufficient_scope` (R-BAS-052) and on a credential that is no
-  token (a session cookie), and `anonymous` for a caller without a credential; on the registry's token service, whose credential the
+  the subject is `invalid` on a `401` to no accepted token, whose credential was rejected or whose caller is anonymous and asked to sign
+  in, and on a credential that is no token (a session cookie). A token the main installation accepted stands on a handler's `401` as on
+  every other status: such a `401`, a login route's to a form of the token it does not take, is about the request ([Q-BAS-604](#q-bas-604--a-handlers-401-to-an-accepted-token-states-the-token)). The
+  subject is `anonymous` for a caller without a credential; on the registry's token service, whose credential the
   chain does not authenticate, it is the caller the token service accepted (Q-BAS-187) and, before that verdict, the chain's caller,
   `anonymous`; a response that no route matched or that the decision refused carries the repository when the route is
   known and no `Quader-Bastion-Read` (on `/files/` too: the raw file handler tells the marking the decision once the service allowed
@@ -971,6 +973,10 @@ Acceptance criteria:
 - Unit, with the real authentication stage: an unknown token is `401`, a throttled address `429` and a failing token store `503`, each
   `invalid` (`TestR_BAS_013_TheAuthenticationStagesRefusalStatesInvalidAndTheStatusSaysWhy`); on the token service the `401` is
   `invalid`, the `429` and the `503` `anonymous` (`TestR_BAS_013_TheTokenServiceStatesInvalidOnItsVerdictOnly`).
+- Unit: a handler's `401` names the token it was answered to, whatever its challenge says, and is `invalid` for an anonymous caller, an
+  unknown token and a session (`TestR_BAS_013_AHandlers401LeavesAnAcceptedTokenStanding`); so on Conan's login route behind the real
+  authentication stage and login service (`TestR_BAS_013_ALoginRoutesRefusalIsNoStatementAboutTheToken`). At the Bastion such a `401` keeps
+  the token usable and counts nothing (`TestR_BAS_020_AHandlers401ToAnAcceptedTokenKeepsTheTokenUsable`).
 - Through the in-process main installation: a tarball `GET` with `$FULL` carries `Quader-Bastion-Class: artifact`,
   `Quader-Bastion-Read: full`; the package document with `$FULL` carries `shared` and with `$PART` `private`; `-/v1/search`
   carries `pass`; a missing name in `web/npm-local` with `$FULL` carries `absent`, and a name `$PART` may not read carries `pass`
@@ -3899,7 +3905,8 @@ Priority: **MVP** · Covers: DIST-025
   [Q-BAS-202](#q-bas-202--a-registry-tokens-expiry-is-the-one-the-main-installation-reported-remembered-per-replica) on 2026-11-23).
 - **`insufficient_scope` is no statement about the credential.** A `401` whose challenge carries `error="insufficient_scope"` is marked
   with the subject the authentication stage accepted, not `invalid`; the Bastion replays it, keeps no answer for it and counts no failed
-  authentication, also when a main installation marks it `invalid` (Q-BAS-198). Every other `401` stays `invalid` (Q-BAS-71, H-442).
+  authentication, also when a main installation marks it `invalid` (Q-BAS-198). For an accepted token this is one case of R-BAS-013's rule
+  ([Q-BAS-604](#q-bas-604--a-handlers-401-to-an-accepted-token-states-the-token)); the main installation reads the challenge for the anonymous registry token alone, which names no token.
 - *Built on 2026-11-22, the main installation's side (package B):* the cap is `bastionmain.CapRegistryShape`, applied by the marking to
   every caller whose credential carries a grant (an anonymous registry token included) and by the check
   ([shape.go](../../internal/bastionmain/shape.go), [mark.go](../../internal/api/bastionmark/mark.go),
@@ -10856,7 +10863,8 @@ is no token. A `401` is `invalid` whatever the principal was: the Bastion cannot
 revisit (b) if the recognition and the principal become one value in a domain package.
 
 *Read on 2026-12-24 ([Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too)):* so `invalid`
-alone is no rejection; a throttled address's `429` and an outage's `503` carry it too, and the status decides.
+alone is no rejection; a throttled address's `429` and an outage's `503` carry it too, and the status decides. *Revised on 2026-12-24
+([Q-BAS-604](#q-bas-604--a-handlers-401-to-an-accepted-token-states-the-token)):* a `401` is `invalid` only when no token was accepted.
 
 **Applied in the spec:** R-BAS-013, R-BAS-008 (the counters); code: `internal/api/bastionmark`, `internal/httpserver/context.go`,
 `internal/httpserver/chain.go`, `internal/auth/stage.go`, `internal/app/wire_bastion.go`.
@@ -19518,6 +19526,44 @@ defaults (2026-12-24) [V]:
 code: `stepCredentials` in [request.go](../../internal/bastion/engine/request.go).
 Tests: [malformed_test.go](../../internal/bastion/engine/malformed_test.go), unit.
 
+### Q-BAS-604 · A handler's `401` to an accepted token states the token
+
+Status: **Decided by the development agent** on 2026-12-24 (SRF-BASTIONREPEAT-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: R-BAS-013, R-BAS-020, R-BAS-036, [Q-BAS-71](#q-bas-71--the-mark-stage-is-an-edge-package-and-learns-the-caller-from-the-authentication-stage),
+[formats/conan.md](formats/conan.md) R-CONAN-008. The marking stated `invalid` on every `401`, and a Bastion keeps that as the credential's
+rejection for the answer period. Conan's login route answers `401` to a valid token too: to one sent as Bearer, to a CI identity's, and to
+every one while `auth.clients.npm_legacy_login` is off. The Bastion then refused that token on every route and counted a failed
+authentication. No other read route of a format answers `401` to an accepted token today.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `invalid` on a `401` only when no token was accepted; an accepted token stands whatever the handler answers (chosen) | One condition; no new value and no interface version; it holds for every route a later format adds; the token service follows it already ([Q-BAS-599](#q-bas-599--a-rejected-credential-is-refused-on-the-registrys-core-routes-too)) | Each repeat of such a request is forwarded, like every answer of a login route; a handler's `401` that does mean the token has ended (on writes only, which a Bastion refuses itself) names the token, and the feed's `token` entry ends its answers |
+| (b) Change Conan's route alone: take a Bearer token too, or answer another status | The marking stays | Another status than `401` changes what the client does with a refused login; the next route with a `401` of its own has the fault again |
+| (c) The Bastion ignores `invalid` for a credential it holds a usable accepted answer for | Nothing changes at the main installation | A token revoked a moment ago would be served until the feed entry arrives; a token the Bastion has not seen is still kept as rejected |
+| (d) Leave it | No code | A valid token is refused on every route of that Bastion for the answer period |
+
+**Choice:** (a). A handler's `401` to a caller the authentication stage accepted is a statement about the request, and the Bastion acts on
+the marking for a whole period. The line that stated `invalid` on every `401` was written for the anonymous caller who is asked to sign in,
+and stays for that one (H-442). It takes nothing from the timeout: a token that was accepted is no guess. A request carries one credential
+at most, so an accepted token's marking is never about another one.
+
+Measured once with a real Conan client, a main installation and one Bastion replica as processes (2026-12-24) [V]:
+
+| Step | Before | With (a) |
+|---|---|---|
+| Login with a service account's token as a password, download of a package | served | served |
+| One plain request to `v2/users/authenticate` with that token as Bearer | `401` | `401` |
+| The recipe's latest revision with the token | `401 invalid_token`, not forwarded | `200` from what the Bastion keeps |
+| The download again, the client's cache emptied | refused, the client asks for a login | downloaded |
+| 25 such requests to the login route, then another token the Bastion had not seen | not run | 25 forwarded, no timeout, `200` |
+
+**Applied in the spec:** R-BAS-013, R-BAS-052, H-442, [formats/conan.md](formats/conan.md) R-CONAN-008; a note at Q-BAS-71; code:
+`state.marking` in [mark.go](../../internal/api/bastionmark/mark.go); the Bastion's code is unchanged. Tests:
+[mark_test.go](../../internal/api/bastionmark/mark_test.go), [login_mark_test.go](../../internal/api/bastionmark/login_mark_test.go),
+[rejected_test.go](../../internal/bastion/engine/rejected_test.go), unit.
+
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 
 Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects.
@@ -19779,14 +19825,15 @@ package the lookups do not see (a version withheld in the format's own rows).
 
 Stage: R-BAS-013, `Quader-Bastion-Subject` on a `401`. Subject: the Bastion's picture of its callers.
 
-Live on every `401` of a recognized request. The header cannot tell a rejected credential from an anonymous caller who must
-sign in (a repository that requires authentication, anonymous access off): both are `invalid`, because the Bastion has no use for
-the credential either way. The authentication stage's `429` and `503` state `invalid` as well, although no credential was checked
+Live on every `401` to no accepted token. The header cannot tell a rejected credential from an anonymous caller who must
+sign in (a repository that requires authentication, anonymous access off): both are `invalid`, because there is no credential the
+Bastion could use either way. A token the main installation accepted is not among them: since 2026-12-24 it stands on a handler's `401`
+([Q-BAS-604](#q-bas-604--a-handlers-401-to-an-accepted-token-states-the-token)). The authentication stage's `429` and `503` state `invalid` as well, although no credential was checked
 (R-BAS-013); the Bastion takes only a `401` for a rejection. A Bastion that counted `invalid` subjects as failed authentications would
 count the anonymous callers; the failed-authentication timeout of R-BAS-036 counts credentials the main installation rejected, which the Bastion
 knows from the request it sent (a credential present) and not from this header. What makes it real: a change of the Bastion that
-reads the header for that count. Narrowed on 2026-11-22: a `401` whose challenge says `insufficient_scope`, the refusal of a registry
-token whose grant lacks the route's action, carries the subject the authentication stage accepted (R-BAS-052). Narrowed on 2026-12-03
+reads the header for that count. An anonymous registry
+token's `401` that says `insufficient_scope` is `anonymous` (R-BAS-052). Narrowed on 2026-12-03
 ([Q-BAS-560](#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on)): the read
 flow tells the anonymous caller's `401` by the request it sent, which carried no credential, and learns the anonymous shape by a check, so
 nothing of it rests on this header any more.

@@ -97,13 +97,15 @@ func TestR_BAS_080_TheDecisionPointDoesNotSeeTheGrant(t *testing.T) {
 
 // TestR_BAS_052_InsufficientScopeIsNoStatementAboutTheCredential: a 401 whose challenge says insufficient_scope - the
 // enforcement point's answer to a registry token whose grant lacks the route's action - is marked with the subject the
-// authentication stage accepted, so a Bastion neither counts it as a failed authentication nor keeps the token as invalid;
-// every other 401 stays invalid (R-BAS-052, H-442).
+// authentication stage accepted, so a Bastion neither counts it as a failed authentication nor keeps the token as invalid. So is
+// every other 401 to an accepted token, whatever its challenge says (R-BAS-013, Q-BAS-604); only the anonymous registry token needs
+// the challenge read, because it names no token.
 func TestR_BAS_052_InsufficientScopeIsNoStatementAboutTheCredential(t *testing.T) {
-	for name, c := range map[string]struct{ challenge, want string }{
-		"insufficient_scope": {`Bearer realm="https://packages.example.com/v2/_token",service="packages.example.com",scope="repository:web/mk-local/x:pull",error="insufficient_scope"`, "token=t-1; principal=p-1; expires=1800000300"},
-		"invalid_token":      {`Bearer realm="https://packages.example.com/v2/_token",service="packages.example.com",error="invalid_token"`, "invalid"},
-		"a bare challenge":   {`Bearer realm="quader"`, "invalid"},
+	const accepted = "token=t-1; principal=p-1; expires=1800000300"
+	for name, c := range map[string]struct{ challenge, want, anonymous string }{
+		"insufficient_scope": {`Bearer realm="https://packages.example.com/v2/_token",service="packages.example.com",scope="repository:web/mk-local/x:pull",error="insufficient_scope"`, accepted, "anonymous"},
+		"invalid_token":      {`Bearer realm="https://packages.example.com/v2/_token",service="packages.example.com",error="invalid_token"`, accepted, "invalid"},
+		"a bare challenge":   {`Bearer realm="quader"`, accepted, "invalid"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newRig(t)
@@ -112,6 +114,10 @@ func TestR_BAS_052_InsufficientScopeIsNoStatementAboutTheCredential(t *testing.T
 			rec := r.do("GET", "/api/mk/web/mk-local/d/left-pad", hRecognize, "forward", hCred, "registry")
 			if rec.Code != http.StatusUnauthorized || rec.Header().Get(iface.HeaderSubject) != c.want || markingOf(t, rec).Class != iface.ClassPass {
 				t.Fatalf("%d subject %q %v", rec.Code, rec.Header().Get(iface.HeaderSubject), rec.Header())
+			}
+			rec = r.do("GET", "/api/mk/web/mk-local/d/left-pad", hRecognize, "forward", hCred, "registry-anon")
+			if rec.Code != http.StatusUnauthorized || rec.Header().Get(iface.HeaderSubject) != c.anonymous {
+				t.Fatalf("the anonymous registry token: %d subject %q, want %q", rec.Code, rec.Header().Get(iface.HeaderSubject), c.anonymous)
 			}
 		})
 	}

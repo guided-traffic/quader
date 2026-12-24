@@ -90,7 +90,8 @@ type state struct {
 
 	mu sync.Mutex
 	// subject is the caller the main installation accepted: invalid until the authentication stage accepts one, so also on the
-	// stage's 429 and 503, which are no verdict on the credential (R-BAS-013).
+	// stage's 429 and 503, which are no verdict on the credential (R-BAS-013). A token it accepted stands whatever the handler
+	// answers (Q-BAS-604).
 	subject iface.Subject
 	// grant is the grant of a registry token (R-OCI-005), nil for every other credential: a ceiling the decision point does
 	// not see, so the read shape is capped at partial (R-BAS-052, Q-BAS-167) and a package shape is full only on an image
@@ -144,7 +145,7 @@ func (s *state) noteCaller(p caller.Principal) {
 // authenticates the credential of its request itself and not the chain's authentication stage: the registry's token
 // service, which presents the Basic credential or the form's password of a token request to the stage on its own
 // (R-OCI-004, R-BAS-051). The marking then states that caller (Q-BAS-187), as it states the caller the chain's stage
-// accepted on every other route; a refusal of the token service is a 401 and invalid like every other. Before its verdict, on its
+// accepted on every other route; a token the service refuses is never noted, so its 401 is invalid. Before its verdict, on its
 // 429, 503 and 405, the caller the chain's stage noted stands: the anonymous one. It is a no-op on a request that is no recognized
 // Bastion request.
 func NoteCaller(ctx context.Context, p caller.Principal) {
@@ -256,11 +257,12 @@ func (s *state) marking(status int, h http.Header) iface.Marking {
 	mk := iface.Marking{Class: iface.ClassPass, Interface: iface.InterfaceVersion, Subject: s.subject}
 	match, kind, read, whole, decided, grant := s.match, s.kind, s.read, s.whole, s.decided, s.grant
 	s.mu.Unlock()
-	if status == http.StatusUnauthorized && !insufficientScope(h) {
-		// A rejected credential, or a caller the main installation asks to sign in: either way the credential
-		// is of no use to the Bastion (R-BAS-013). A registry token whose grant lacks the route's action is
-		// another matter: the credential is valid and the client fetches a token for the scope the challenge
-		// names, so the subject the authentication stage accepted stands (R-BAS-052).
+	if status == http.StatusUnauthorized && mk.Subject.Kind != iface.SubjectToken && !insufficientScope(h) {
+		// A caller the main installation asks to sign in: whatever it presented is of no use to the Bastion (R-BAS-013). A token
+		// that was accepted stands on a handler's 401 as on every other status: that 401 is about the request, a login route that
+		// wants another form of the token or a grant that lacks the route's action, and a Bastion would keep invalid as the token's
+		// rejection on every route (Q-BAS-604). The challenge is read for the anonymous registry token, which names no token: its
+		// client fetches one for the scope the challenge names (R-BAS-052).
 		mk.Subject = iface.Subject{Kind: iface.SubjectInvalid}
 	}
 	if match == nil {

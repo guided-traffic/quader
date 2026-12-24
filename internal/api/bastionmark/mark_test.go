@@ -538,6 +538,34 @@ func TestR_BAS_013_SubjectHeader(t *testing.T) {
 	})
 }
 
+// TestR_BAS_013_AHandlers401LeavesAnAcceptedTokenStanding: a handler's 401 to a token the authentication stage accepted is a
+// statement about the request (a login route that wants another form of it), not about the token, so the marking names the token as on
+// every other status. A 401 to no accepted token stays invalid: the stage refused the credential, there was none, or it is a session,
+// which a Bastion cannot use (R-BAS-013, Q-BAS-604, H-442).
+func TestR_BAS_013_AHandlers401LeavesAnAcceptedTokenStanding(t *testing.T) {
+	for _, challenge := range []string{`Bearer realm="quader"`, `Bearer realm="quader", error="invalid_token"`, `Basic realm="quader"`, ""} {
+		for cred, want := range map[string]string{
+			"token": "token=t-1; principal=p-1; expires=1900000000", "token-no-expiry": "token=t-2; principal=p-2",
+			"registry": "token=t-1; principal=p-1; expires=1800000300", "anon": "invalid", "bad": "invalid", "session": "invalid",
+		} {
+			r := newRig(t)
+			r.status = http.StatusUnauthorized
+			r.respond = func(w http.ResponseWriter) {
+				if challenge != "" {
+					w.Header().Set("WWW-Authenticate", challenge)
+				}
+			}
+			rec := r.do("GET", "/api/mk/web/mk-local/s/left-pad", hRecognize, "forward", hCred, cred)
+			if got := rec.Header().Get(iface.HeaderSubject); rec.Code != http.StatusUnauthorized || got != want {
+				t.Errorf("%s, challenge %q: %d subject %q, want %q", cred, challenge, rec.Code, got, want)
+			}
+			if mk := markingOf(t, rec); mk.Class != iface.ClassPass {
+				t.Errorf("%s, challenge %q: class %q", cred, challenge, mk.Class)
+			}
+		}
+	}
+}
+
 // rigLimits names the subject's limits at the Bastion's place of the principal p-2 alone (R-BAS-096), as the composition root
 // resolves them from the index.
 func rigLimits(_ context.Context, p caller.Principal, _ string) *iface.SubjectLimits {

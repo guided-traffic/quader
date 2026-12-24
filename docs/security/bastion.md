@@ -340,8 +340,11 @@ backstop; a Bastion sends none. The code is
   repository and no secret. `GET` and `HEAD` on those routes are decided as the caller's own request. The probe gets there with anonymous
   access off as well: it is admitted for routing only.
 - **The subject header carries IDs and an expiry.** `token=<token ID>; principal=<principal ID>; expires=<unix seconds>`, `anonymous` or
-  `invalid` (no caller was accepted: every `401`, a throttle's `429`, an outage's `503`, a session cookie): no name, no group. Only the
-  `401` rejects a credential (R-BAS-013). [H-442](../spec/bastion.md#h-442--a-401-states-the-subject-as-invalid-whether-the-credential-was-rejected-or-none-was-sent)
+  `invalid` (no caller was accepted: a `401` that rejects the credential or asks an anonymous caller to sign in, a throttle's `429`, an
+  outage's `503`, a session cookie): no name, no group. Only the `401` rejects a credential (R-BAS-013). A token that was accepted stands
+  on a handler's `401`, so a login route's refusal does not make a Bastion refuse a valid token
+  ([Q-BAS-604](../spec/bastion.md#q-bas-604--a-handlers-401-to-an-accepted-token-states-the-token)). A handler's `401`
+  that means the token has ended is answered on writes only, which a Bastion refuses itself; the feed's `token` entry ends its answers. [H-442](../spec/bastion.md#h-442--a-401-states-the-subject-as-invalid-whether-the-credential-was-rejected-or-none-was-sent)
   records what `invalid` does not say.
 
 ## What the request flow enforces
@@ -488,7 +491,7 @@ registry token's shape itself as well (Q-BAS-198). The cap stays on the reposito
 | A token answer's marking names the token service's caller | The marking states the Quader token the token service accepted, not the anonymous caller the chain saw on `/v2/_token`, so a Bastion never takes a narrowed token for the anonymous caller from a token answer | R-BAS-051, Q-BAS-187 |
 | The check verifies a registry token on every replica | The check's stage counts its paths as served, so the answer for a registry token does not depend on the families the replica that answers the interface serves | R-BAS-052, Q-BAS-190 |
 | The Bastion reads an anonymous registry token's payload without verifying it | The one bit it uses, "anonymous", can only lower what is read: the request is forwarded without a credential, which any client may send | R-BAS-052, Q-BAS-168 |
-| `401 insufficient_scope` is no longer `invalid` | A client that reuses a token for another image is not counted toward the failed-authentication timeout of its address; every other `401` still is | R-BAS-052 |
+| `401 insufficient_scope` is no longer `invalid` | A client that reuses a token for another image is not counted toward the failed-authentication timeout of its address; since 2026-12-24 neither is any other `401` to an accepted token (Q-BAS-604) | R-BAS-052 |
 | Signed Debian indexes pass through | The Bastion cannot forge an `InRelease`; clients verify it with the key of their source line. It can serve an older genuine one ([H-1246](../spec/bastion.md#h-1246--a-compromised-bastion-can-serve-an-older-genuine-document-of-a-repository)) | R-BAS-055 |
 | Signed RPM metadata pass through | The Bastion cannot forge a `repomd.xml.asc`; clients verify it with the repository's key from `signing-key.asc` or `repomd.xml.key`. It can pair a `repomd.xml` with the signature of the next generation for a short time ([H-4016](../spec/formats/rpm.md#h-4016--through-a-bastion-a-repomdxml-can-meet-the-signature-of-another-generation)) | R-BAS-141, R-RPM-031 |
 | The ClamAV definitions without certificates | No certificate is verified at a Bastion and none is vouched for to the main installation; the certificate subject stays where TLS ends at Quader | R-BAS-056, Q-BAS-176 |
@@ -821,7 +824,7 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-441](../spec/bastion.md#h-441--absent-rests-on-the-notes-of-the-cores-lookups-not-on-the-routes): the class `absent` rests on the
   notes of the core's lookups;
 - [H-442](../spec/bastion.md#h-442--a-401-states-the-subject-as-invalid-whether-the-credential-was-rejected-or-none-was-sent): a `401`
-  states the subject as `invalid` whatever the reason (the read flow no longer rests on it: it tells the anonymous caller's `401` by the
+  to no accepted token states the subject as `invalid`, rejected or not sent (the read flow no longer rests on it: it tells the anonymous caller's `401` by the
   request it sent, [Q-BAS-560](../spec/bastion.md#q-bas-560--the-anonymous-callers-401-is-learned-by-one-check-and-the-bastion-answers-the-challenge-from-then-on));
 - [H-445](../spec/bastion.md#h-445--a-bastion-clock-ahead-of-the-main-installations-shortens-the-feed-lookback): a Bastion
   clock ahead of the main installation's shortens the feed lookback;
