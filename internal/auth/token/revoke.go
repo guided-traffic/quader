@@ -176,8 +176,9 @@ func (s *Service) RevokeByValue(ctx context.Context, c principal.Caller, raw str
 }
 
 // RevokeAll revokes every active token of a principal (R-AUTH-029
-// `DELETE /users/{u}/tokens`). The cache entries of the principal's tokens go
-// with a change of kind principal.
+// `DELETE /users/{u}/tokens`), and ends the command-line logins the principal
+// approved and nobody collected, whose tokens do not exist yet (Q-AUTH-701). The
+// cache entries of the principal's tokens go with a change of kind principal.
 func (s *Service) RevokeAll(ctx context.Context, c principal.Caller, principalID, reason string) (int, error) {
 	if !principal.IsID(principalID) {
 		return 0, principal.NotFound("The principal")
@@ -185,6 +186,10 @@ func (s *Service) RevokeAll(ctx context.Context, c principal.Caller, principalID
 	var n int
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs := principal.Queries(tx)
+		// Before the owner's lock, the order of a poll: one that came first has minted, and its token is revoked below.
+		if err := qs.CLILoginWithdraw(ctx, principalID); err != nil {
+			return err
+		}
 		// The lock a create takes on the owner (lockOwner): a token created at the
 		// same time either commits before the revocation reads, and is revoked with
 		// the others, or is created after the revocation.

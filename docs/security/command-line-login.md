@@ -86,6 +86,10 @@ sequenceDiagram
   The code of a verification issues a new public ID, so the browser that typed the code last holds the login.
 - **One approval mints one token.** Every poll reads the row from PostgreSQL; the approved row is consumed with a conditional update in
   the transaction that inserts the token, so two polls of one approval on two replicas mint one.
+- **An approval ends with the approver's credentials.** Revoking all tokens of the approver, ending one or more of the approver's sessions
+  or disabling the approver ends every login the approver approved and no tool collected, in the same transaction
+  ([Q-AUTH-701](../spec/identity-and-authentication.md#q-auth-701--withdrawing-a-persons-credentials-ends-the-command-line-logins-the-person-approved)); the
+  terminal is told that its login expired. A sign-out does not.
 
 ## What an anonymous caller can do
 
@@ -124,3 +128,16 @@ a public ID or a token value.
   a Terraform login's code reaches whatever listens on the loopback port of the approving browser's machine.
 - [H-3655](../spec/identity-and-authentication.md#h-3655--a-terraform-logins-token-reads-every-terraform-repository-of-the-person-not-only-the-hosts):
   a Terraform login's token reads every Terraform repository of the person, on every host, and the client stores it in plain text.
+- [H-4981](#h-4981--an-approval-given-while-the-approvers-credentials-are-withdrawn-still-mints-its-token): an approval given in the moment
+  the approver's credentials are withdrawn still mints its token.
+
+### H-4981 · An approval given while the approver's credentials are withdrawn still mints its token
+
+Stage: the approval of a command-line login (R-AUTH-034, R-AUTH-036). Subject: a person whose sessions end or whose tokens are all revoked
+while someone who holds one of the sessions approves a login. Live on every installation.
+
+The withdrawal ends the approvals that are committed when it runs. One that commits after it stays: from a request that was under way, or
+from one a replica still accepted with the ended session within `auth.revocation_bound` (2 s by default). The login then mints one token of
+the person at its next poll, as a token created directly in that moment also stays; a disabled person gets none unless enabled again
+within `auth.cli_login.ttl`. What makes it real: a stolen session that approves a login in the very seconds its owner ends it. The token is
+in the person's list and `cli_login.approved` in the audit log; revoking all tokens once more ends both.

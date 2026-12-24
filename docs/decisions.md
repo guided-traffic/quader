@@ -18097,10 +18097,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-154 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+155 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 154 questions</summary>
+<summary>Q-AUTH: 155 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18258,6 +18258,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-698](spec/identity-and-authentication.md#q-auth-698--the-local-administrator-bounds-no-ci-job) | The local administrator bounds no CI job | Decided by the development agent on 2026-12-23 (SR-001) | (a) The tier is refused whatever `if_unknown` says, with the detail `triggering_user_local_administrator` | — |
 | [Q-AUTH-699](spec/identity-and-authentication.md#q-auth-699--the-owner-filter-answers-a-missing-account-as-a-foreign-one) | The owner filter answers a missing account as a foreign one | Decided by the development agent on 2026-12-23 (SR-213) | (a) The caller's own tokens for both | — |
 | [Q-AUTH-700](spec/identity-and-authentication.md#q-auth-700--a-shared-session-read-copies-the-rows-part-of-the-entry-whole) | A shared session read copies the row's part of the entry whole | Decided by the development agent on 2026-12-23 (SR-006) | (b) Split the entry: what the row says is one struct, copied by value; only the kept `last_seen_at` and its lock stand outside | — |
+| [Q-AUTH-701](spec/identity-and-authentication.md#q-auth-701--withdrawing-a-persons-credentials-ends-the-command-line-logins-the-person-approved) | Withdrawing a person's credentials ends the command-line logins the person approved | Decided by the development agent on 2026-12-24 (SR-068) | (a) Withdrawing a person's credentials ends the logins the person approved and nobody collected | — |
 
 </details>
 

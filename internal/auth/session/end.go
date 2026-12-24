@@ -70,13 +70,17 @@ func (s *Store) Logout(r *http.Request) (LoggedOut, error) {
 // EndForPrincipal ends every session of a principal on the caller's
 // transaction, with the change in the area auth, and returns the IDs of the
 // sessions it ended and of those it withdrew after they had ended (Q-AUTHZ-262).
-// It takes the principal's row lock first, as a sign-in and a re-authentication
-// do, so no session of the principal starts or is replaced while it runs. The
-// identity area calls it when it disables or deletes a user (R-AUTH-016); the
-// caller records its own event. reason is one of the End constants.
+// It ends the command-line logins the principal approved and nobody collected
+// (Q-AUTH-701), then takes the principal's row lock, as a sign-in and a
+// re-authentication do, so no session of the principal starts or is replaced
+// while it runs: call it before anything else locks that row. The caller records
+// its own event. reason is one of the End constants.
 func (s *Store) EndForPrincipal(ctx context.Context, tx meta.Tx, principalID, reason string) (ended, withdrawn []string, err error) {
 	qs, err := queries(tx)
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := qs.CLILoginWithdraw(ctx, principalID); err != nil {
 		return nil, nil, err
 	}
 	if _, err := qs.LockPrincipal(ctx, principalID); err != nil {
@@ -114,14 +118,19 @@ func (s *Store) EndPrincipalSessions(ctx context.Context, principalID string, ac
 // R-AUTH-010) and reports whether there was one: a live session ends, a session
 // that had ended already is withdrawn (Q-AUTHZ-262), and either is found; a
 // session of another principal, and one withdrawn already, matches nothing, so a
-// repeated end answers found once and then not. reason is one of the End
-// constants; the event auth.session.ended names the actor.
+// repeated end answers found once and then not. The command-line logins the
+// principal approved and nobody collected end with any of its sessions, since a
+// login does not record which session approved it (Q-AUTH-701). reason is one of
+// the End constants; the event auth.session.ended names the actor.
 func (s *Store) EndOne(ctx context.Context, principalID, sessionID, reason string, actor audit.Actor) (bool, error) {
 	found := false
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		found = false
 		qs, err := queries(tx)
 		if err != nil {
+			return err
+		}
+		if err := qs.CLILoginWithdraw(ctx, principalID); err != nil {
 			return err
 		}
 		if _, err := qs.LockPrincipal(ctx, principalID); err != nil {
@@ -151,13 +160,17 @@ func (s *Store) EndOne(ctx context.Context, principalID, sessionID, reason strin
 // EndExcept ends every session of a principal but keepID (DELETE
 // /users/me/sessions?keepCurrent=true), withdraws every one that had ended
 // already, the sessions keepID replaced included (Q-AUTHZ-262), and returns the
-// IDs of both, under the principal's row lock.
+// IDs of both, under the principal's row lock. The command-line logins the
+// principal approved and nobody collected end too (Q-AUTH-701).
 func (s *Store) EndExcept(ctx context.Context, principalID, keepID, reason string, actor audit.Actor) ([]string, error) {
 	var ids []string
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		ids = nil
 		qs, err := queries(tx)
 		if err != nil {
+			return err
+		}
+		if err := qs.CLILoginWithdraw(ctx, principalID); err != nil {
 			return err
 		}
 		if _, err := qs.LockPrincipal(ctx, principalID); err != nil {
@@ -328,7 +341,9 @@ func endedOf[R ~endStatementRow](rows []R) ([]string, []endedSession) {
 }
 
 // EndAll ends every session, in batches of at most 1000 per transaction
-// (quader admin sessions end --all, R-AUTH-015). It returns the number ended.
+// (quader admin sessions end --all, R-AUTH-015), and in the first one every
+// approved command-line login nobody collected (Q-AUTH-701). It returns the
+// number of sessions ended.
 func (s *Store) EndAll(ctx context.Context, actor audit.Actor) (int, error) {
 	total := 0
 	for {
@@ -337,6 +352,11 @@ func (s *Store) EndAll(ctx context.Context, actor audit.Actor) (int, error) {
 			qs, err := queries(tx)
 			if err != nil {
 				return err
+			}
+			if total == 0 {
+				if err := qs.CLILoginWithdrawAll(ctx); err != nil {
+					return err
+				}
 			}
 			rows, err := qs.EndAllSessions(ctx)
 			if err != nil || len(rows) == 0 {

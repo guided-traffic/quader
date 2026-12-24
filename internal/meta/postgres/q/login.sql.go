@@ -660,6 +660,30 @@ func (q *Queries) CLILoginRefusePoll(ctx context.Context, arg CLILoginRefusePoll
 	return err
 }
 
+const cLILoginWithdraw = `-- name: CLILoginWithdraw :exec
+UPDATE cli_login SET expires_at = created_at
+ WHERE decided_by = $1::text::uuid AND status = 'approved'
+`
+
+// Withdrawing a person's credentials ends the logins the person approved and no tool collected (R-AUTH-034, Q-AUTH-701): the revocation of
+// all tokens, the end of sessions and the disable run it first in their transaction, before they lock or write the principal's row, since a
+// poll locks the login's row first and its owner's second. The expiry goes back to the start of the login, not to now(): a poll compares it
+// with the start of its own transaction, which may be older than this one.
+func (q *Queries) CLILoginWithdraw(ctx context.Context, principalID string) error {
+	_, err := q.db.Exec(ctx, cLILoginWithdraw, principalID)
+	return err
+}
+
+const cLILoginWithdrawAll = `-- name: CLILoginWithdrawAll :exec
+UPDATE cli_login SET expires_at = created_at WHERE status = 'approved'
+`
+
+// CLILoginWithdraw for everybody, with the end of every session (R-AUTH-015).
+func (q *Queries) CLILoginWithdrawAll(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, cLILoginWithdrawAll)
+	return err
+}
+
 const claimBreakGlassChallenge = `-- name: ClaimBreakGlassChallenge :many
 WITH expired AS (
     DELETE FROM break_glass_challenge_used WHERE expires_at < now()

@@ -64,7 +64,7 @@ created with it. [Permissions](../administer/permissions.md) explains the action
 |---|---|
 | **Rotate** | A new value, same description and scope; the old one stays valid **Not at all**, **One hour** or **One day** |
 | **Revoke** | Ends the token on every replica within seconds, for good, with the tokens created from it |
-| **Revoke all tokens** | In **Advanced** at the end of the page |
+| **Revoke all tokens** | In **Advanced** at the end of the page; also ends a command-line login you approved that has not received its token yet |
 | Expiry | The token answers `401` `invalid_token`; nothing renews it. **Show revoked and expired tokens** lists it until its record is deleted, 90 days later by default |
 
 > [!WARNING]

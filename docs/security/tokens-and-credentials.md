@@ -253,7 +253,8 @@ the declarations are in `api/openapi.yaml` (Q-AUTH-43).
   the token's tree in one statement and runs the cascade in the next, which sees every child that committed while it waited
   ([service.go](../../internal/auth/token/service.go) `lineageCheck`, [revoke.go](../../internal/auth/token/revoke.go) `revokeTree`;
   `TestR_AUTH_029_ARevocationAndADerivationAtTheSameTime`, `TestR_AUTH_027_ARevokedTokenStillCachedMintsNothing`). Revoking all tokens of a
-  principal locks the principal row a create locks.
+  principal locks the principal row a create locks, and first ends the command-line logins the person approved and no tool collected
+  ([command-line-login.md](command-line-login.md#what-binds-the-token-to-the-person-who-started-the-login)).
 
 ## Tokens in the browser: the client setup page
 

@@ -161,7 +161,7 @@ func (s *Service) PollDevice(ctx context.Context, deviceCode string, src audit.S
 func deviceRefusal(r q.CLILoginDevicePollRow) (rf OAuthError, refused bool) {
 	switch {
 	case r.Expired:
-		return OAuthError{Code: ErrExpiredToken, Description: "the login expired before it was approved: start it again"}, true
+		return OAuthError{Code: ErrExpiredToken, Description: "the login expired: start it again"}, true
 	case r.Status == StatusConsumed:
 		return OAuthError{Code: ErrInvalidGrant, Description: "the token of this device code was collected already"}, true
 	case r.Status == StatusDenied:

@@ -48,7 +48,8 @@ The page **Sign-in failed** names a reason; **Start the sign-in again** returns 
 ### Sign out
 
 User menu › **Sign out** ends this session in every tab; depending on the installation also at your identity provider. Your other
-browsers stay signed in: **Settings › Sessions › End all other sessions** ends them.
+browsers stay signed in: **Settings › Sessions › End all other sessions** ends them. Ending a session there also ends a command-line login
+you approved that has not received its token yet; start it again.
 
 ## The screen
 

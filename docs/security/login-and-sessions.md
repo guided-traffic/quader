@@ -191,7 +191,9 @@ Tested by `TestR_AUTH_014_NoLoginProviderReachesTheLocalAdministrator`, which pl
   it queued. The end of the other own sessions keeps only the current session and withdraws the sessions it replaced too, so a stolen
   copy of the browser's earlier session loses its delete jobs (the user's own jobs queued before the sign-in stop with it). The end of
   every local administrator session takes the local administrator principal's row lock first. `auth.session.ended` names the sessions a withdrawal
-  ended and, apart (`withdrawn_ids`), those it withdrew after they had ended.
+  ended and, apart (`withdrawn_ids`), those it withdrew after they had ended. The end of one, of the other or of
+  every session, an administrator's end and a disable also end the command-line logins the person approved and no tool collected
+  ([command-line-login.md](command-line-login.md#what-binds-the-token-to-the-person-who-started-the-login)).
 
 ## CSRF
 

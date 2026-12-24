@@ -858,8 +858,9 @@ type DisableOptions struct {
 // ErrNotDormant is the answer of DisableUser with DormantFor for a user that is no longer dormant.
 var ErrNotDormant = errors.New("principal: the user is no longer dormant")
 
-// DisableUser disables a user: it ends the sessions, makes every token of the
-// user fail with principal_disabled and, with RevokeTokens, revokes them
+// DisableUser disables a user: it ends the sessions and the approved
+// command-line logins nobody collected, makes every token of the user fail with
+// principal_disabled and, with RevokeTokens, revokes them
 // (R-AUTH-016). The break-glass account cannot be disabled here.
 func (m *Manager) DisableUser(ctx context.Context, c Caller, name string, o DisableOptions) error {
 	err := m.db.InTx(ctx, func(tx meta.Tx) error { return m.disableUserTx(ctx, tx, c, name, o) })
@@ -897,6 +898,10 @@ func (m *Manager) disableUserTx(ctx context.Context, tx meta.Tx, c Caller, name 
 		if !dormant {
 			return ErrNotDormant
 		}
+	}
+	// Whether or not the tokens are revoked: an enable must not bring back a login approved before (Q-AUTH-701).
+	if err := qs.CLILoginWithdraw(ctx, id); err != nil {
+		return err
 	}
 	if _, err := qs.IdentitySetPrincipalStatus(ctx, q.IdentitySetPrincipalStatusParams{ID: id, Status: string(StatusDisabled)}); err != nil {
 		return err

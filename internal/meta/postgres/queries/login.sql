@@ -549,3 +549,15 @@ SELECT c.id::text AS id, c.status, (c.expires_at <= now())::boolean AS expired, 
 -- name: CLILoginEnd :exec
 -- A refused exchange of a known code ends its login (Q-AUTH-689): the code is spent, the record is gone, and session-cleanup deletes the row.
 UPDATE cli_login SET expires_at = now() WHERE id = sqlc.arg(id)::text::uuid;
+
+-- name: CLILoginWithdraw :exec
+-- Withdrawing a person's credentials ends the logins the person approved and no tool collected (R-AUTH-034, Q-AUTH-701): the revocation of
+-- all tokens, the end of sessions and the disable run it first in their transaction, before they lock or write the principal's row, since a
+-- poll locks the login's row first and its owner's second. The expiry goes back to the start of the login, not to now(): a poll compares it
+-- with the start of its own transaction, which may be older than this one.
+UPDATE cli_login SET expires_at = created_at
+ WHERE decided_by = sqlc.arg(principal_id)::text::uuid AND status = 'approved';
+
+-- name: CLILoginWithdrawAll :exec
+-- CLILoginWithdraw for everybody, with the end of every session (R-AUTH-015).
+UPDATE cli_login SET expires_at = created_at WHERE status = 'approved';

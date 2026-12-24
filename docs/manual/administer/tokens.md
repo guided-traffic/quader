@@ -32,6 +32,7 @@ A token acts as its owner and its scope only narrows that. Quader keeps its SHA-
 
 A user's page lists the user's tokens with **Revoke**, and **Revoke all tokens** under **Advanced**. Nobody creates a personal token
 for somebody else. A disabled user's tokens answer `401 principal_disabled` until the user is enabled, unless they were revoked with it.
+Revoking all tokens or disabling the user also ends the command-line logins the user approved that have not received their token yet.
 
 A service account has one **technical token** per system that uses it, under **Technical tokens** on its page:
 

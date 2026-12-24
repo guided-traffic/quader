@@ -1097,6 +1097,10 @@ the session, and `404` after that. Nothing that authenticates a request reads th
 [storage.md](storage.md) R-STOR-018 does, to stop when the session that queued it was withdrawn ([authorization.md](authorization.md)
 Q-AUTHZ-261, Q-AUTHZ-262).
 
+The end of one or of the other own sessions, an administrator's end of a user's sessions, a disable and the end of every session also end
+the command-line logins the person approved and no tool collected, whichever session approved them; a sign-out does not
+([Q-AUTH-701](#q-auth-701--withdrawing-a-persons-credentials-ends-the-command-line-logins-the-person-approved)).
+
 API:
 
 | Method and path | Purpose | Permission | Status codes |
@@ -1127,6 +1131,8 @@ Acceptance criteria:
 - Ending a session through the API makes the next request with that cookie fail with 401
   `session_expired` within the revocation bound of R-AUTH-023. This holds on every replica, also
   with Valkey stopped.
+- After the end of one session, of the other sessions or of a user's sessions, the poll of an approved command-line login of that user
+  mints no token (R-AUTH-034).
 - A 21st login of the same user ends the oldest session. 30 concurrent logins of one user, spread
   over three `web` replicas, leave exactly `max_per_user` active sessions.
 - In the `scatter` profile with `idle_timeout: 5m`, a session used every 30 s for 20 minutes, each
@@ -1472,7 +1478,7 @@ a revocation, a disable or a session end commits through the change log
 | `quader admin token revoke --id <uuid>` or `--value-stdin` | Revokes a token (R-AUTH-029). |
 | `quader admin break-glass status` or `unlock` or `end-sessions` | Shows the lockout state, when a replica first mounted the newest password (`passwordFirstSeenAt`, R-AUTH-014), the sessions, the relying party ID and the declared security keys (`rpId`, `securityKeys`, R-AUTH-048), clears a lockout, or ends every local administrator session (reason `revoked`). |
 | `quader admin user disable <username> [--keep-tokens]` | Disables a user (R-AUTH-016). |
-| `quader admin sessions end --user <username>` or `--all` | Ends sessions. |
+| `quader admin sessions end --user <username>` or `--all` | Ends sessions, and the approved command-line logins nobody collected (Q-AUTH-701). |
 
 This replaces the catalog's file-drop bootstrap token (TOK-041). There is no request file and no
 token file on disk. The token reaches only the operator's terminal or the Kubernetes Job that
@@ -1665,12 +1671,12 @@ three switches; the table fixes the behavior that replaces each:
 
 **Disable.** `POST /api/v1/users/{username}/disable` does the following:
 
-- ends all sessions;
+- ends all sessions, and the command-line logins the user approved and no tool collected (Q-AUTH-701);
 - makes every token of the user fail with 401 `principal_disabled`;
 - with `revokeTokens: true` (the default), also revokes the tokens with reason
   `principal_disabled`.
 
-Enabling a user does not resurrect revoked tokens. Dormancy (R-AUTH-021) disables without
+Enabling a user does not resurrect revoked tokens or an ended command-line login. Dormancy (R-AUTH-021) disables without
 revoking.
 
 **Delete:**
@@ -3112,6 +3118,8 @@ already rotated value revoke the live successor; that is deliberate. Its rules:
   token's own revocation fields stay unchanged. Quader cannot tell a holder's rotation from a
   thief's, so a leaked predecessor always ends the chain; the legitimate holder creates a new
   token.
+- Revoking all tokens of a user also ends the command-line logins the user approved and no tool collected, whose tokens do not exist yet
+  ([Q-AUTH-701](#q-auth-701--withdrawing-a-persons-credentials-ends-the-command-line-logins-the-person-approved)).
 - Revoking an already revoked or expired token answers 204, so the operation is idempotent.
 - Every revocation writes `token.revoked` with reason and actor. The revocations of CI tokens by a
   mapping, an issuer or the bulk revoke of [ci-federation.md](ci-federation.md) R-CI-020 write
@@ -3520,13 +3528,24 @@ OIDC session.
 | Pending | 202, body `{}`, `Retry-After: 2`. npm parses the body as JSON before checking the status, so the body must be JSON. |
 | Approved | Mint the PAT (`createdVia: npm-web-login`, no description: the token lists word it "npm login on <time>" from `createdVia` and `createdAt`, Q-UI-1653), mark the row consumed, answer 200 `{"token": "qdr_pat_…"}`. The secret is generated at this moment and is never stored. Its lifetime is the decided one, capped again by the personal token maximum in force ([Q-AUTH-647](#q-auth-647--the-tokens-lifetime-is-capped-by-the-personal-token-maximum-at-the-offer-and-at-the-mint)). |
 | Denied | 403 `{"error": "denied"}` |
-| Expired, consumed or unknown | 404 `{"error": "not_found"}` |
+| Expired, consumed, withdrawn or unknown | 404 `{"error": "not_found"}` |
 
 **Polls on any replica.** Each poll reads the row from PostgreSQL; no replica keeps a login's state
 (R-AUTH-042, Q-AUTH-12). An approved login is consumed with
 `UPDATE cli_login SET status = 'consumed' WHERE id = $1 AND status = 'approved' RETURNING …`, in the
 same transaction that inserts the PAT. Two polls of one `doneUrl` that reach two replicas at the
 same moment therefore mint one token: the second finds no approved row and gets 404.
+
+**A withdrawn approval.** Withdrawing the approver's credentials ends every login the approver approved and no tool collected, in the
+same transaction, for every kind of login ([Q-AUTH-701](#q-auth-701--withdrawing-a-persons-credentials-ends-the-command-line-logins-the-person-approved)):
+
+| Ends them | Leaves them |
+|---|---|
+| the revocation of all the user's tokens, by the user or an administrator | the revocation of one token |
+| the end of one own session, of the other own sessions, of a user's sessions, of every session | a sign-out, a timeout, an eviction, a re-authentication |
+| the disable of the user, with or without its tokens | the end of the sessions of a removed login provider (R-AUTH-009), which keeps the tokens too |
+
+npm's poll then gets 404, the device grant's `expired_token` and Terraform's exchange `invalid_grant`; the login is started again.
 
 npm treats any 4xx answer, on the start call or on a poll, as "web login unsupported" and falls
 back to the username and password prompt. There, a user can still type a PAT as password
@@ -3635,6 +3654,8 @@ Acceptance criteria:
   in through the test IdP and approving lets the command finish. `~/.npmrc` then contains
   `//quader.test/api/npm/web/npm-all/:_authToken=qdr_pat_`, and `npm whoami` prints the user.
 - Polling the same `doneUrl` after success gives 404. A denied login makes npm stop polling.
+- A login approved and not collected gives 404 and mints no token once the approver revoked all tokens, ended one or the other sessions,
+  or an administrator ended the approver's sessions or disabled the approver, also after an enable. A sign-out leaves it.
 - Two polls of one approved `doneUrl`, sent at the same moment to two different `web` replicas:
   exactly one gets 200 with a token, the other 404, and
   `SELECT count(*) FROM api_token WHERE created_via = 'npm-web-login'` grows by one.
@@ -3731,7 +3752,7 @@ applies ([architecture.md](architecture.md) R-ARCH-034).
 statement. A poll that arrives less than `interval` after the previous poll of the same device
 code, on whichever replica, answers `slow_down`; §3.5 then makes the client add 5 s to its interval
 for every later poll. An approved request is consumed with the conditional update of R-AUTH-034,
-so it yields exactly one token however many replicas the polls reach.
+so it yields exactly one token however many replicas the polls reach. An approval withdrawn as in R-AUTH-034 answers `expired_token`.
 
 **Approval.** The approval page requires the typed user code, a session, CSRF protection and
 recent authentication.
@@ -8339,6 +8360,31 @@ longer declared was admitted once no key was declared.
 
 **Choice:** (b). Both answer a person the same; (b) removes the cause.
 `TestR_AUTH_023_ASharedLookupKeepsEveryFieldOfTheSession` requires every field to survive the copy. **Applied in the spec:** R-AUTH-048.
+
+### Q-AUTH-701 · Withdrawing a person's credentials ends the command-line logins the person approved
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-068) — selected from the options below; it stands until the owner
+objects. Built: `CLILoginWithdraw` and `CLILoginWithdrawAll` of [login.sql](../../internal/meta/postgres/queries/login.sql), run by
+`RevokeAll` ([revoke.go](../../internal/auth/token/revoke.go)), `EndForPrincipal`, `EndOne`, `EndExcept` and `EndAll`
+([end.go](../../internal/auth/session/end.go)) and `disableUserTx` ([manager.go](../../internal/auth/principal/manager.go)).
+
+Context: an approval stores who decided; the token is minted at the next poll or exchange. Revoking all tokens or ending the sessions left
+the approved login alive, so a new token of the person appeared up to `auth.cli_login.ttl` (10 minutes) later; a disable did the same once
+the user was enabled again.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Withdrawing a person's credentials ends the logins the person approved and nobody collected (chosen) | No column and no check in the poll; revoking all tokens includes the one about to be minted | Ending one session also ends an approval another session of the person gave; every withdrawal must carry the statement |
+| (b) Store the approving session and ask at the mint whether it was withdrawn | Exact; the rule the delete jobs have (Q-AUTHZ-261) | A column and a second mechanism, since the revocation of all tokens still needs (a); a sign-out right after an approval would end the login |
+| (c) Document it beside H-15 | No code | Breaks the promise of the button a person under attack reaches for |
+
+**Choice:** (a). The price of its breadth is one repeated login. The statement comes first in its transaction, before the person's row is
+locked or written: a poll locks the login's row first and the person's second, so the two do not deadlock, and a poll that came first
+has minted a token the revocation then finds. A SCIM update that renames and deactivates a user at once has written the person's row
+before; a deadlock there is repeated by the database layer (R-ARCH-019). It sets `expires_at` to the row's `created_at` and not to `now()`: `now()` is the start of a
+transaction, and a poll that began before the withdrawal would still read a later expiry and mint. What it does not reach is
+[H-4981](../security/command-line-login.md#h-4981--an-approval-given-while-the-approvers-credentials-are-withdrawn-still-mints-its-token).
+**Applied in the spec:** R-AUTH-010, R-AUTH-015, R-AUTH-016, R-AUTH-029, R-AUTH-034, R-AUTH-036.
 
 ## What this does not cover
 
