@@ -408,7 +408,7 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 	}
 	// >>> M2 virtual
 	if rel != nil {
-		if _, _, err := writeVirtual(ctx, qs, rows[0].ID, rel, nil); err != nil {
+		if _, err := s.saveVirtual(ctx, tx, qs, rows[0], rel, nil); err != nil {
 			return Stored{}, err
 		}
 		// A new virtual repository puts its local members in front of its remote members (R-REPO-048, Q-REPO-502).
@@ -635,7 +635,7 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	// >>> M2 virtual
 	pinsChanged := false
 	if rel != nil {
-		if _, pinsChanged, err = writeVirtual(ctx, qs, row.ID, rel, curRel); err != nil {
+		if pinsChanged, err = s.saveVirtual(ctx, tx, qs, row, rel, curRel); err != nil {
 			return Stored{}, err
 		}
 	}
@@ -660,12 +660,22 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 		}
 	}
 	// <<< M2 virtual
-	if s.hooks != nil {
-		if err := s.hooks.OnUpdated(ctx, tx, c, before, out.Repository); err != nil {
-			return Stored{}, err
-		}
+	if err := s.updatedHooks(ctx, tx, qs, c, row, before, out.Repository); err != nil {
+		return Stored{}, err
 	}
 	return out, nil
+}
+
+// updatedHooks runs, in the update's transaction, what follows a changed document: the names of a claim holder whose claims begin or
+// end to make names internal, and the hooks of the other areas.
+func (s *Service) updatedHooks(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, before, after Repository) error {
+	if err := s.reevaluateHolder(ctx, tx, qs, row, before, after); err != nil {
+		return err
+	}
+	if s.hooks == nil {
+		return nil
+	}
+	return s.hooks.OnUpdated(ctx, tx, c, before, after)
 }
 
 // lockForUpdate locks the repository an update writes and returns its row and its project's level. The project is locked FOR

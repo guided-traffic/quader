@@ -478,8 +478,20 @@ SELECT v.id::text AS id, v.canonical_id::text AS canonical_id, v.aliases::text[]
 -- transaction of a commit: the claims rule of R-VULN-010 must not take a second connection while the commit holds one. The
 -- prefilter only narrows (an exact claim, or a literal prefix of the name); a pattern with an escape is always returned and the
 -- caller matches every row with the pattern semantics of the claim index. The key is the qualified name <project>/<key>.
+-- shares_virtual says whether the holder is an effective member of a virtual repository of the format that the repository repo_id, the
+-- evaluated one, is an effective member of (R-REPO-018, as ListOtherClaims reads it): where a claim of scope members is in effect.
+WITH RECURSIVE up(virtual_id) AS (
+    SELECT m.virtual_id FROM virtual_members m WHERE m.member_id = sqlc.arg(repo_id)::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN up ON up.virtual_id = m.member_id
+), sharing(id) AS (
+    SELECT u.virtual_id FROM up u JOIN repositories v ON v.id = u.virtual_id AND v.format = sqlc.arg(format)::text
+  UNION
+    SELECT m.member_id FROM sharing s JOIN virtual_members m ON m.virtual_id = s.id
+)
 SELECT c.repo_id::bigint AS repo_id, (rp.key || '/' || r.key)::text AS key, r.config::text AS config,
-       c.pattern::text AS pattern, c.scope::text AS scope, c.source::text AS source
+       c.pattern::text AS pattern, c.scope::text AS scope, c.source::text AS source,
+       (c.repo_id IN (SELECT s.id FROM sharing s))::boolean AS shares_virtual
   FROM namespace_claims c
   JOIN repositories r ON r.id = c.repo_id
   JOIN project rp ON rp.id = r.project_id
@@ -492,8 +504,18 @@ SELECT c.repo_id::bigint AS repo_id, (rp.key || '/' || r.key)::text AS key, r.co
 -- name: VulnClaimHoldersForItem :many
 -- VulnClaimHolders for the name of an item (the commit hook, Q-VULN-82): the same prefilter, with the name read from the item.
 -- trash: the item is the one the hook commits; VulnItemVersion is the one liveness check.
+WITH RECURSIVE up(virtual_id) AS (
+    SELECT m.virtual_id FROM virtual_members m WHERE m.member_id = sqlc.arg(repo_id)::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN up ON up.virtual_id = m.member_id
+), sharing(id) AS (
+    SELECT u.virtual_id FROM up u JOIN repositories v ON v.id = u.virtual_id AND v.format = sqlc.arg(format)::text
+  UNION
+    SELECT m.member_id FROM sharing s JOIN virtual_members m ON m.virtual_id = s.id
+)
 SELECT c.repo_id::bigint AS repo_id, (rp.key || '/' || r.key)::text AS key, r.config::text AS config,
-       c.pattern::text AS pattern, c.scope::text AS scope, c.source::text AS source
+       c.pattern::text AS pattern, c.scope::text AS scope, c.source::text AS source,
+       (c.repo_id IN (SELECT s.id FROM sharing s))::boolean AS shares_virtual
   FROM namespace_claims c
   JOIN repositories r ON r.id = c.repo_id
   JOIN project rp ON rp.id = r.project_id

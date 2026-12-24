@@ -146,7 +146,7 @@ func (rd *commitReads) steps(ctx context.Context, tx meta.Tx, eco Ecosystem, c v
 	}
 	for i, f := range eco.Formats {
 		steps = append(steps, func(e *store.Eval) (err error) {
-			rd.holders[i], err = e.ClaimHoldersForItem(ctx, f, c.ItemID)
+			rd.holders[i], err = e.ClaimHoldersForItem(ctx, f, c.ItemID, c.RepoID)
 			return err
 		})
 	}
@@ -185,7 +185,7 @@ func (s *Service) evaluateCommit(ctx context.Context, tx meta.Tx, ev *store.Eval
 	if trigger == "" {
 		trigger = vuln.TriggerPublish
 	}
-	claims := newTxClaims(ev)
+	claims := newTxClaims(ev, rv.ID)
 	for i, f := range eco.Formats {
 		holders := rd.holders[i]
 		if f == row.Format {

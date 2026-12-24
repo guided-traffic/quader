@@ -1712,6 +1712,9 @@ patterns.
   needs `repositories:write-config` as well ([Q-REPO-105](#q-repo-105--a-global-claim-is-changed-only-with-repositorieswrite-config-also-when-it-is-narrowed-or-dropped)).
   A request that removes or narrows a claim while a local member holds a name it kept asks first (R-REPO-048 "Configuration
   changes").
+  Where a claim is in effect also decides for which stored versions its names are internal, so that no public advisory is matched
+  against them: those of its own repository, of the local repositories that share such a virtual repository with it, and with `global`
+  of every local repository of the format ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-010).
 - **In a virtual repository**, for a package name n without an applicable pin rule: if a claim in
   effect in V covers n (a `global` claim of any local repository of the format, or a `members`
   claim of a member of V), only the local members of V whose claims are the most specific match for

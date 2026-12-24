@@ -630,32 +630,35 @@ type ClaimHolder struct {
 	Pattern string
 	Scope   string
 	Source  string
+	// SharesVirtual is true when the holder shares a virtual repository of the format with the evaluated repository.
+	SharesVirtual bool
 }
 
 // ClaimHolders returns the claims of the local repositories of the format that can cover the normalized name, from PostgreSQL in
-// the transaction. The query narrows by the name; the caller matches the patterns.
-func (e *Eval) ClaimHolders(ctx context.Context, format, name string) ([]ClaimHolder, error) {
-	rows, err := e.qs.VulnClaimHolders(ctx, q.VulnClaimHoldersParams{Format: format, Name: name})
+// the transaction, each with its reach to the evaluated repository repoID. The query narrows by the name; the caller matches the
+// patterns.
+func (e *Eval) ClaimHolders(ctx context.Context, format, name string, repoID int64) ([]ClaimHolder, error) {
+	rows, err := e.qs.VulnClaimHolders(ctx, q.VulnClaimHoldersParams{Format: format, Name: name, RepoID: repoID})
 	if err != nil {
 		return nil, fmt.Errorf("claims of %s: %w", format, err)
 	}
 	out := make([]ClaimHolder, len(rows))
 	for i, r := range rows {
-		out[i] = ClaimHolder{RepoID: r.RepoID, Key: r.Key, Config: r.Config, Pattern: r.Pattern, Scope: r.Scope, Source: r.Source}
+		out[i] = ClaimHolder{RepoID: r.RepoID, Key: r.Key, Config: r.Config, Pattern: r.Pattern, Scope: r.Scope, Source: r.Source, SharesVirtual: r.SharesVirtual}
 	}
 	return out, nil
 }
 
 // ClaimHoldersForItem is [Eval.ClaimHolders] for the name of an item's version: the commit hook asks before it knows the name
 // (Q-VULN-82).
-func (e *Eval) ClaimHoldersForItem(ctx context.Context, format string, itemID int64) ([]ClaimHolder, error) {
-	rows, err := e.qs.VulnClaimHoldersForItem(ctx, q.VulnClaimHoldersForItemParams{Format: format, ItemID: itemID})
+func (e *Eval) ClaimHoldersForItem(ctx context.Context, format string, itemID, repoID int64) ([]ClaimHolder, error) {
+	rows, err := e.qs.VulnClaimHoldersForItem(ctx, q.VulnClaimHoldersForItemParams{Format: format, ItemID: itemID, RepoID: repoID})
 	if err != nil {
 		return nil, fmt.Errorf("claims of %s: %w", format, err)
 	}
 	out := make([]ClaimHolder, len(rows))
 	for i, r := range rows {
-		out[i] = ClaimHolder{RepoID: r.RepoID, Key: r.Key, Config: r.Config, Pattern: r.Pattern, Scope: r.Scope, Source: r.Source}
+		out[i] = ClaimHolder{RepoID: r.RepoID, Key: r.Key, Config: r.Config, Pattern: r.Pattern, Scope: r.Scope, Source: r.Source, SharesVirtual: r.SharesVirtual}
 	}
 	return out, nil
 }

@@ -96,14 +96,18 @@ func (c *stmtCounter) statements() []string {
 	return out
 }
 
-// fixedClaims is a claim index of fixed claims: the package name and the key of the repository that claims it.
-type fixedClaims map[string]string
+// fixedClaims is a claim index of fixed claims of scope members, by package name; no two repositories share a virtual one.
+type fixedClaims map[string]repository.ClaimMatch
 
 func (f fixedClaims) ClaimsFor(_ context.Context, _, name string) ([]repository.ClaimMatch, error) {
-	if repo, ok := f[name]; ok {
-		return []repository.ClaimMatch{{Repository: repo, Pattern: name, Scope: "members", Source: "auto"}}, nil
+	if m, ok := f[name]; ok {
+		return []repository.ClaimMatch{m}, nil
 	}
 	return nil, nil
+}
+
+func (fixedClaims) SharesVirtual(context.Context, string, int64, int64) (bool, error) {
+	return false, nil
 }
 
 // serviceDB is e.service with the database it runs on, traced when a tracer is given.
@@ -607,6 +611,11 @@ func (f forbiddenClaims) ClaimsFor(context.Context, string, string) ([]repositor
 	return nil, nil
 }
 
+func (f forbiddenClaims) SharesVirtual(context.Context, string, int64, int64) (bool, error) {
+	f.t.Error("the commit's evaluation read the reach of a claim from the replica's snapshot")
+	return false, nil
+}
+
 type forbiddenRepos struct {
 	repository.Reader
 	t *testing.T
@@ -623,7 +632,7 @@ func (f forbiddenRepos) List(ctx context.Context) ([]repository.Repository, erro
 }
 
 // R-VULN-010, R-VULN-011: the commit hook reads the claims rule and the repository in its own transaction. With a claim index and a
-// snapshot that fail the test when they are read, a name that a claim of another repository covers is internal (the claim is
+// snapshot that fail the test when they are read, a name that a global claim of another repository covers is internal (the claim is
 // written to the table after the replica's index loaded, so only a read in the transaction sees it), and the name is matched
 // again once the claim is gone.
 func TestR_VULN_011_TheCommitEvaluationReadsTheClaimsAndTheRepositoryInItsTransaction(t *testing.T) {
@@ -646,10 +655,10 @@ func TestR_VULN_011_TheCommitEvaluationReadsTheClaimsAndTheRepositoryInItsTransa
 	}
 	e.addAdvisory("npm", "MAL-2026-9101", "", "malicious", "critical")
 	e.addAffected("npm", "MAL-2026-9101", 0, name, everyVersionRange, nil, true, nil)
-	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'quader-test-txclaim*', 'manual', 'members' FROM repositories WHERE key = 'npm-local'`)
+	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'quader-test-txclaim*', 'manual', 'global' FROM repositories WHERE key = 'npm-local'`)
 	commit()
 	if got := e.findings("npm-noclaim", name, "", ""); got != 0 {
-		t.Errorf("%d findings of a name that a claim of npm-local covers", got)
+		t.Errorf("%d findings of a name that a global claim of npm-local covers", got)
 	}
 	if got := e.st.Number(`SELECT count(*) FROM vuln_claimed_match WHERE name = $1`, name); got != 1 {
 		t.Errorf("%d claimed-name matches, want 1", got)
@@ -662,11 +671,14 @@ func TestR_VULN_011_TheCommitEvaluationReadsTheClaimsAndTheRepositoryInItsTransa
 }
 
 // R-VULN-010, Q-VULN-65 (C6): the scope question the data rule asks, answered by the rule of the miss: a remote of a public
-// upstream and a local repository that holds public packages are in scope, an unrecognised upstream and a claimed name are not.
+// upstream and a local repository that holds public packages are in scope, an unrecognised upstream and a name a claim
+// in effect there covers are not.
 func TestR_VULN_010_InScopeIsTheRuleOfTheMiss(t *testing.T) {
 	e := newEnv(t)
 	e.publish("npm-local", "quader-test-scope", "1.0.0")
-	svc := e.service(evaluate.Options{Claims: fixedClaims{"quader-test-scope": "it/npm-local"}})
+	svc := e.service(evaluate.Options{Claims: fixedClaims{"quader-test-scope": {
+		Repository: "it/npm-local", RepoID: e.st.Number(`SELECT id FROM repositories WHERE key = 'npm-local'`), Scope: repository.ScopeMembers,
+	}}})
 	ctx := context.Background()
 	for _, tc := range []struct {
 		repo, name string
@@ -677,6 +689,7 @@ func TestR_VULN_010_InScopeIsTheRuleOfTheMiss(t *testing.T) {
 		{"npm-vendor", "left-pad", true},
 		{"npm-noclaim", "left-pad", true},
 		{"npm-local", "quader-test-scope", false},
+		{"npm-noclaim", "quader-test-scope", true},
 		{"files-internal", "left-pad", false},
 	} {
 		repo, err := e.rep.App.Repositories().ByName(ctx, qr(tc.repo))

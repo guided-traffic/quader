@@ -161,8 +161,8 @@ func (a *App) wireVuln(ctx context.Context, in infra, repo repositoryArea, vir v
 		Covered:     func(r repository.Repository) bool { return evaluate.RepositoryCovered(public, r) },
 		Imports:     out.imports,
 		NameDecides: func(r repository.Repository) bool { return evaluate.NameDecides(public, r) },
-		Internal: func(ctx context.Context, format, name string) (bool, error) {
-			_, internal, err := rule.Claim(ctx, format, name)
+		Internal: func(ctx context.Context, format, name string, repo int64) (bool, error) {
+			_, internal, err := rule.Claim(ctx, format, name, repo)
 			return internal, err
 		},
 		Enabled: vcfg.Enabled, Enforcement: vuln.Enforcement(vcfg.Enforcement),

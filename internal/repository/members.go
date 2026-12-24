@@ -422,6 +422,21 @@ func pinsEqual(a, b []relPin) bool {
 	})
 }
 
+// saveVirtual is writeVirtual for a save: where the member list changes, the names of the claims it brings into effect or takes out of
+// it are evaluated again (R-VULN-010).
+func (s *Service) saveVirtual(ctx context.Context, tx meta.Tx, qs *q.Queries, row q.Repository, rel, old *virtualRel) (pinsChanged bool, err error) {
+	var reach *claimReach
+	if old == nil || !slices.EqualFunc(old.members, rel.members, func(a, b relRef) bool { return a.id == b.id }) {
+		if reach, err = s.claimReachBefore(ctx, qs, row.Format, row.ID); err != nil {
+			return false, err
+		}
+	}
+	if _, pinsChanged, err = writeVirtual(ctx, qs, row.ID, rel, old); err != nil {
+		return false, err
+	}
+	return pinsChanged, s.reevaluateReach(ctx, tx, qs, reach)
+}
+
 // notifyPins tells the replicas that pin rules changed. They are part of the
 // repository snapshot, which the repo_config change of the update drops; the
 // area claims carries them as well (R-REPO-023), so that everything that routes
@@ -460,7 +475,14 @@ func (s *Service) detachReferences(ctx context.Context, tx meta.Tx, qs *q.Querie
 	if err := locked.check(ids...); err != nil {
 		return err
 	}
+	reach, err := s.claimReachBefore(ctx, qs, row.Format, row.ID)
+	if err != nil {
+		return err
+	}
 	if err := qs.DetachMember(ctx, row.ID); err != nil {
+		return err
+	}
+	if err := s.reevaluateReach(ctx, tx, qs, reach); err != nil {
 		return err
 	}
 	if err := qs.DetachDeployTarget(ctx, row.ID); err != nil {

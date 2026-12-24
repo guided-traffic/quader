@@ -507,9 +507,11 @@ type ClaimMatch struct {
 	// Repository is the qualified name of the claiming repository, empty when the claim index holds an id the replica's
 	// snapshot lacks (a repository created on another replica a moment ago): the holder is then unknown.
 	Repository string
-	Pattern    string
-	Scope      string
-	Source     string
+	// RepoID is its id, which the claim index knows also then.
+	RepoID  int64
+	Pattern string
+	Scope   string
+	Source  string
 }
 
 // ClaimsFor returns the claims of the format that cover the normalized name, the
@@ -531,9 +533,32 @@ func (rt *Routing) ClaimsFor(ctx context.Context, format, name string) ([]ClaimM
 	}
 	var out []ClaimMatch
 	for _, h := range idx.lookup(format, name) {
-		out = append(out, ClaimMatch{Repository: snap.nameOf(h.repoID).String(), Pattern: h.pattern.String(), Scope: h.scope, Source: h.source})
+		out = append(out, ClaimMatch{Repository: snap.nameOf(h.repoID).String(), RepoID: h.repoID, Pattern: h.pattern.String(), Scope: h.scope, Source: h.source})
 	}
 	return out, nil
+}
+
+// SharesVirtual reports whether two repositories, by id, are effective members of one virtual repository of the format in the
+// replica's snapshot, nested ones included (R-REPO-018): where a claim of scope members of the one is in effect for a name in the
+// other (R-REPO-023). A virtual repository of another format, the files protocol's, routes by no claim (Q-REPO-543) and does not count.
+func (rt *Routing) SharesVirtual(ctx context.Context, format string, repo, other int64) (bool, error) {
+	snap, err := rt.src.snapshot(ctx)
+	if err != nil {
+		return false, err
+	}
+	return snap.sharesVirtual(format, repo, other), nil
+}
+
+func (s *snapshot) sharesVirtual(format string, repo, other int64) bool {
+	for vid, ms := range s.memberships[repo] {
+		if _, in := slices.BinarySearch(ms.members, other); !in {
+			continue
+		}
+		if v, ok := s.byID(vid); ok && v.Format == format {
+			return true
+		}
+	}
+	return false
 }
 
 // MostSpecificClaims keeps the claims of equal, highest specificity from the

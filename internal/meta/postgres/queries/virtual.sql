@@ -101,6 +101,20 @@ SELECT up.member_id, up.virtual_id, v.format AS virtual_format
   FROM up JOIN repositories v ON v.id = up.virtual_id
  ORDER BY up.member_id, up.virtual_id;
 
+-- name: EffectiveLocalMembers :many
+-- The local repositories of the format among the effective members of each of the virtual repositories of that format, nested ones
+-- included (R-REPO-018): the repositories a claim of scope members of one of them is in effect for (R-REPO-023). The caller holds the
+-- lock of virtual membership. The recursion keeps each pair once (UNION), so it ends also on a cycle, which a save refuses.
+WITH RECURSIVE down(virtual_id, id) AS (
+    SELECT v.id, v.id FROM repositories v WHERE v.id = ANY(sqlc.arg(ids)::bigint[]) AND v.class = 'virtual' AND v.format = sqlc.arg(format)::text
+  UNION
+    SELECT d.virtual_id, m.member_id FROM down d JOIN virtual_members m ON m.virtual_id = d.id
+)
+SELECT d.virtual_id, d.id AS member_id
+  FROM down d JOIN repositories r ON r.id = d.id
+ WHERE r.class = 'local' AND r.format = sqlc.arg(format)::text
+ ORDER BY d.virtual_id, d.id;
+
 -- name: RepositoryIDsByKeys :many
 -- The ids of the repositories a virtual document names, read without a lock before the save takes their repository locks
 -- (Q-REPO-624): keys of the own project and keys of the project upstream, as LockRepositoriesByKeys resolves them afterwards.

@@ -35,7 +35,7 @@ nuget:
 
 | `matchPublicAdvisories` | remote repository | local repository |
 |---|---|---|
-| `auto` | matched when the upstream host is in `vulnerabilities.matching.public_upstreams` | matched unless a namespace claim of a local repository of the format without `always` covers the name (an internal name) |
+| `auto` | matched when the upstream host is in `vulnerabilities.matching.public_upstreams` | matched unless a namespace claim in effect in the repository covers the name (an internal name, R-VULN-010) |
 | `always` | matched | matched, claimed names included |
 | `never` | not covered | internal |
 

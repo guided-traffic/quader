@@ -50,10 +50,13 @@ const (
 	ScopeNotCovered
 )
 
-// ClaimIndex is the replica's claim index (repository.Routing implements it): the claims that cover a name, from the
-// per-replica copy and without a query.
+// ClaimIndex is the replica's claim index (repository.Routing implements it): the claims that cover a name and the reach of a claim of
+// scope members, from the per-replica copies and without a query.
 type ClaimIndex interface {
 	ClaimsFor(ctx context.Context, format, name string) ([]repository.ClaimMatch, error)
+	// SharesVirtual reports whether the repositories repo and other, by id, are effective members of one virtual repository of the
+	// format, nested ones included (R-REPO-018): where a claim of scope members of the one is in effect for the other (R-REPO-023).
+	SharesVirtual(ctx context.Context, format string, repo, other int64) (bool, error)
 }
 
 // ClaimHolder is what the claims rule needs of the repository that holds a claim.
@@ -78,21 +81,29 @@ type HolderIndex interface {
 	Holder(key string) (ClaimHolder, bool)
 }
 
-// ClaimRule is the internal-names rule of R-VULN-010, in one place for the evaluation and the client audits: a package name
-// is internal when a namespace claim of either scope covers it, held by a local repository of the format that does not set
-// matchPublicAdvisories always. A repository with always declares that it holds public packages, so its claims serve routing
-// only. The evaluation asks [ClaimRule.Claim], which counts every holder of the installation; a client audit asks
-// [ClaimRule.InternalNames], which counts only the holders the audited repository reaches. Claims come from the claim index and the repository setting from the snapshot: the rule costs no query. A [HolderIndex]
+// ClaimRule is the internal-names rule of R-VULN-010, in one place for the evaluation and the client audits: a package name is
+// internal where a namespace claim is in effect that covers it, held by a local repository of the format that does not set
+// matchPublicAdvisories always. A repository with always declares that it holds public packages, so its claims serve routing only.
+//
+//   - [ClaimRule.Claim] decides for a version a local repository stores (Q-VULN-402);
+//   - [ClaimRule.InternalNames] decides for a client audit, by the holders the audited repository reaches (Q-VULN-301);
+//   - [ClaimRule.Claimant] asks for any claim of the installation: the claimed-name matches, which warn and hide nothing.
+//
+// Claims and their reach come from the claim index, the holder's setting from the snapshot: the rule costs no query. A [HolderIndex]
 // brings the holders itself; the commit's evaluation uses one read in its transaction.
 type ClaimRule struct {
 	Claims ClaimIndex
 	Repos  repository.Reader
 }
 
-// Claim reports whether the name is internal for the format and, when it is, the key of the repository whose claim makes it
-// so (the most specific claim's first holder that counts). A claim whose repository the snapshot does not hold counts: a rule
-// that cannot read the setting does not withhold less.
-func (r ClaimRule) Claim(ctx context.Context, format, name string) (claimRepo string, internal bool, err error) {
+// Claim reports whether the name is internal for the versions the local repository repo (its id) stores, and the key of the
+// repository whose claim makes it so: the most specific claim's first holder that counts, among the claims in effect there. These
+// are the repository's own, those of a local repository it shares a virtual repository of the format with, and the global ones. The
+// caller asks for a repository whose scope its names decide (matchPublicAdvisories auto), so its own claim needs no look at its
+// setting, which the snapshot of this replica may not hold yet. Another holder the snapshot does not hold (a repository created on
+// another replica a moment ago) counts only for a global claim: whether it reaches the repository is not known, and a guess would
+// hide a finding.
+func (r ClaimRule) Claim(ctx context.Context, format, name string, repo int64) (claimRepo string, internal bool, err error) {
 	if r.Claims == nil {
 		return "", false, nil
 	}
@@ -100,38 +111,76 @@ func (r ClaimRule) Claim(ctx context.Context, format, name string) (claimRepo st
 	if err != nil {
 		return "", false, err
 	}
-	holders, _ := r.Claims.(HolderIndex)
 	for _, m := range matches {
-		var h ClaimHolder
-		if m.Repository == "" {
-			// The claim index knows the holder's id and this replica's snapshot does not (a repository created on another
-			// replica a moment ago): the holder is unknown, and an unknown holder withholds.
-			return "", true, nil
+		if m.RepoID == repo {
+			return m.Repository, true, nil
 		}
-		if holders != nil {
-			var ok bool
-			if h, ok = holders.Holder(m.Repository); !ok {
-				return m.Repository, true, nil
-			}
-		} else {
-			name, perr := qname.ParseRepo(m.Repository)
-			if perr != nil {
-				return "", false, perr // a claim naming no valid repository is corrupt data, not a holder to guess about
-			}
-			repo, err := r.Repos.ByName(ctx, name)
+		global := m.Scope == repository.ScopeGlobal
+		if !global {
+			shares, err := r.Claims.SharesVirtual(ctx, format, repo, m.RepoID)
 			if err != nil {
-				if errs.KindOf(err) == errs.NotFound {
-					return m.Repository, true, nil // a holder the snapshot does not hold still withholds
-				}
 				return "", false, err
 			}
-			h = ClaimHolder{Key: repo.Name.String(), Format: repo.Format, Class: repo.Class, Settings: repo.VulnerabilitySettings()}
+			if !shares {
+				continue
+			}
 		}
-		if h.counts(format) {
-			return h.Key, true, nil
+		h, known, err := r.holder(ctx, m)
+		if err != nil {
+			return "", false, err
+		}
+		if known && h.counts(format) || !known && global {
+			return m.Repository, true, nil
 		}
 	}
 	return "", false, nil
+}
+
+// Claimant reports whether a claim of any local repository of the format covers the name, wherever it is in effect, and the key of
+// its holder, "" for one this replica does not know yet: what a claimed-name match is recorded by. It hides nothing, so a holder the
+// snapshot does not hold counts.
+func (r ClaimRule) Claimant(ctx context.Context, format, name string) (claimRepo string, claimed bool, err error) {
+	if r.Claims == nil {
+		return "", false, nil
+	}
+	matches, err := r.Claims.ClaimsFor(ctx, format, name)
+	if err != nil {
+		return "", false, err
+	}
+	for _, m := range matches {
+		h, known, err := r.holder(ctx, m)
+		if err != nil {
+			return "", false, err
+		}
+		if !known || h.counts(format) {
+			return m.Repository, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+// holder is the holder of a claim, from the index when it brings its holders and from the replica's snapshot otherwise; known is
+// false for a repository neither holds.
+func (r ClaimRule) holder(ctx context.Context, m repository.ClaimMatch) (h ClaimHolder, known bool, err error) {
+	if m.Repository == "" {
+		return ClaimHolder{}, false, nil // the claim index knows the holder's id and this replica's snapshot does not
+	}
+	if holders, ok := r.Claims.(HolderIndex); ok {
+		h, known = holders.Holder(m.Repository)
+		return h, known, nil
+	}
+	name, err := qname.ParseRepo(m.Repository)
+	if err != nil {
+		return ClaimHolder{}, false, err // a claim naming no valid repository is corrupt data, not a holder to guess about
+	}
+	repo, err := r.Repos.ByName(ctx, name)
+	if err != nil {
+		if errs.KindOf(err) == errs.NotFound {
+			return ClaimHolder{}, false, nil
+		}
+		return ClaimHolder{}, false, err
+	}
+	return ClaimHolder{Key: repo.Name.String(), Format: repo.Format, Class: repo.Class, Settings: repo.VulnerabilitySettings()}, true, nil
 }
 
 // Reach is what a client audit through one repository honours of the claims (R-VULN-010, Q-VULN-301): the local repositories
@@ -266,13 +315,13 @@ func hostOf(raw string) string {
 	return strings.ToLower(u.Hostname())
 }
 
-// scopeOf applies the table of R-VULN-010 with the rule given. For a local repository with matchPublicAdvisories auto the claims
-// decide, and claimRepo names the repository whose claim made the name internal.
+// scopeOf applies the table of R-VULN-010 with the rule given. For a local repository with matchPublicAdvisories auto the claims in
+// effect there decide, and claimRepo names the repository whose claim made the name internal.
 func (s *Service) scopeOf(ctx context.Context, rv repoView, name string, rule ClaimRule) (sc Scope, claimRepo string, err error) {
 	if sc, decided := repositoryScope(s.o.PublicUpstreams, rv); decided {
 		return sc, "", nil
 	}
-	repo, internal, err := rule.Claim(ctx, rv.Format, name)
+	repo, internal, err := rule.Claim(ctx, rv.Format, name, rv.ID)
 	if err != nil {
 		return ScopeMatched, "", err
 	}

@@ -817,28 +817,28 @@ func (r *run) reopen(ctx context.Context, rv repoView, v store.StoredVersion, f 
 	return r.s.o.Recorder.RecordTx(ctx, r.tx, ev)
 }
 
-// claimedMatch is one claimed-name match an evaluation keeps: an advisory that names an internal name.
+// claimedMatch is one claimed-name match an evaluation keeps: an advisory that names a name a claim covers.
 type claimedMatch struct {
 	name, id, claimRepo string
 	kind                advisory.Kind
 	isNew               bool
 }
 
-// recordClaimed records the public advisories that name an internal name (R-VULN-010): one row per advisory and name and, when
-// the row is new, the security event `vulnerability.claimed_name_match` after the transaction committed. A name that is no
-// longer internal, or that an advisory no longer names, loses its rows. The inserts and the prune are independent of each
+// recordClaimed records the public advisories that name a name any local repository claims (R-VULN-010, [ClaimRule.Claimant]): one
+// row per advisory and name and, when the row is new, the security event `vulnerability.claimed_name_match` after the transaction
+// committed. A name no claim covers any longer, or that an advisory no longer names, loses its rows. The inserts and the prune are independent of each
 // other's answers, so they are sent in one round trip (Q-VULN-82). The commit hook sent the inserts with its reads already
 // (Q-VULN-384): when they are the matches the rule decides here, only a prune with rows to remove is left; otherwise the rows it
 // inserted are removed in the round trip that writes the matches as above.
 func (r *run) recordClaimed(ctx context.Context, names []string, byName map[string]*nameAdvisories) error {
-	matches, anyInternal, err := r.claimedMatches(ctx, names, byName)
+	matches, anyClaimed, err := r.claimedMatches(ctx, names, byName)
 	if err != nil {
 		return err
 	}
 	var steps []func(*store.Eval) error
 	if w := r.claimed; w != nil {
 		w.settled = true
-		if anyInternal && w.agrees(names, matches) {
+		if anyClaimed && w.agrees(names, matches) {
 			for i := range matches {
 				matches[i].isNew = w.got.Inserted[matches[i].id]
 			}
@@ -851,9 +851,9 @@ func (r *run) recordClaimed(ctx context.Context, names []string, byName map[stri
 			steps = append(steps, undo)
 		}
 	}
-	// The commit of one version (a publish, a fill) that names no internal name has nothing to prune and costs no statement; the
+	// The commit of one version (a publish, a fill) that names no claimed name has nothing to prune and costs no statement; the
 	// matches of a claim that went are removed by the next job's evaluation of the name (Q-VULN-66).
-	if !anyInternal && r.single {
+	if !anyClaimed && r.single {
 		return r.writeClaimed(ctx, steps, nil)
 	}
 	for i := range matches {
@@ -867,27 +867,27 @@ func (r *run) recordClaimed(ctx context.Context, names []string, byName map[stri
 	return r.writeClaimed(ctx, steps, matches)
 }
 
-// claimedMatches applies the claims rule to the names: the matches of the internal ones, and whether any is internal.
+// claimedMatches are the matches of the names a claim of the installation covers, and whether there is such a name.
 func (r *run) claimedMatches(ctx context.Context, names []string, byName map[string]*nameAdvisories) ([]claimedMatch, bool, error) {
 	var matches []claimedMatch
-	anyInternal := false
+	anyClaimed := false
 	for _, name := range names {
 		var claimRepo string
-		internal := false
+		claimed := false
 		for _, f := range r.eco.Formats {
-			repo, yes, err := r.rule.Claim(ctx, f, name)
+			repo, yes, err := r.rule.Claimant(ctx, f, name)
 			if err != nil {
 				return nil, false, err
 			}
 			if yes {
-				claimRepo, internal = repo, true
+				claimRepo, claimed = repo, true
 				break
 			}
 		}
-		if !internal {
+		if !claimed {
 			continue
 		}
-		anyInternal = true
+		anyClaimed = true
 		na := byName[name]
 		if na == nil {
 			continue
@@ -901,7 +901,7 @@ func (r *run) claimedMatches(ctx context.Context, names []string, byName map[str
 			matches = append(matches, claimedMatch{name: name, id: id, claimRepo: claimRepo, kind: na.live[id]})
 		}
 	}
-	return matches, anyInternal, nil
+	return matches, anyClaimed, nil
 }
 
 // pruneStep removes the matches of the names that are not among the matches kept.
@@ -935,7 +935,7 @@ type claimedWrite struct {
 	settled bool
 }
 
-// agrees reports whether the write is the one the rule decided: the one name it evaluated, made internal, with exactly the
+// agrees reports whether the write is the one the rule decided: the one name it evaluated, claimed, with exactly the
 // advisories and kinds the evaluation read.
 func (w *claimedWrite) agrees(names []string, matches []claimedMatch) bool {
 	if len(names) != 1 || w.got.Name != names[0] || len(matches) != len(w.got.Live) {

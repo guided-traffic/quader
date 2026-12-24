@@ -99,6 +99,137 @@ func TestR_VULN_010_AClaimChangeReevaluatesTheNamesItCovers(t *testing.T) {
 	})
 }
 
+// R-VULN-010, R-REPO-023: the claim of a local repository that shares no virtual repository with this one says nothing about the
+// versions stored here: the first publish of the name into it, whose auto claim is written, leaves this repository's malicious
+// finding open, in the evaluation a job runs and in the one of a commit here. The advisory is recorded as a claimed-name match all the
+// same: that is a warning and hides nothing. Data: one advisory row, three versions of bytes; about 2 s.
+func TestR_VULN_010_AClaimElsewhereLeavesTheFinding(t *testing.T) {
+	e := newEnv(t)
+	e.setComplete("npm", true)
+	e.addVersion("npm-noclaim", "left-pad", "1.0.0")
+	e.addAdvisory("npm", "MAL-2026-1250", "", "malicious", "critical")
+	e.addAffected("npm", "MAL-2026-1250", 0, "left-pad", everyVersionRange, nil, true, nil)
+	e.publish("npm-local", "left-pad", "9.0.0")
+	if got := e.st.Text(`SELECT r.key || ' ' || c.scope FROM namespace_claims c JOIN repositories r ON r.id = c.repo_id WHERE c.pattern = 'left-pad'`); got != "npm-local members" {
+		t.Fatalf("the claim of the name is %q, want npm-local's auto claim", got)
+	}
+	e.queue("npm", "MAL-2026-1250")
+	e.evaluate()
+	if got := e.status("npm-noclaim", "left-pad", "1.0.0"); got != "needs_triage" {
+		t.Errorf("the finding of a repository that shares nothing with the claiming one is %q, want needs_triage", got)
+	}
+	e.publish("npm-noclaim", "left-pad", "1.1.0")
+	if got := e.status("npm-noclaim", "left-pad", "1.1.0"); got != "needs_triage" {
+		t.Errorf("the finding of a version committed there is %q, want needs_triage", got)
+	}
+	if got := e.findings("npm-local", "left-pad", "", ""); got != 0 {
+		t.Errorf("the claiming repository has %d findings of its own name", got)
+	}
+	if got := e.st.Number(`SELECT count(*) FROM vuln_claimed_match WHERE advisory_id = 'MAL-2026-1250' AND name = 'left-pad'`); got != 1 {
+		t.Errorf("%d claimed-name matches, want 1", got)
+	}
+}
+
+// R-VULN-010, R-VULN-011, R-REPO-018: a claim is in effect in every local repository that shares a virtual repository with the
+// claiming one, a nested one included, and a change of the members evaluates the claimed names again without waiting for an advisory.
+// The repository that claims nothing joins and its finding resolves, in the evaluation of a commit as well; it leaves and the finding
+// is detected again; the virtual repository between the two is deleted with the same effect. Data: one advisory row, three versions
+// of bytes; about 4 s, one evaluation per change.
+func TestR_VULN_010_AClaimInASharedVirtualRepositoryHidesTheFindingUntilItIsLeft(t *testing.T) {
+	e := newEnv(t)
+	e.setComplete("npm", true)
+	e.addVersion("npm-noclaim", "@corp/ui", "1.0.0")
+	e.addAdvisory("npm", "MAL-2026-1251", "", "malicious", "critical")
+	e.addAffected("npm", "MAL-2026-1251", 0, "@corp/ui", everyVersionRange, nil, true, nil)
+	e.publish("npm-local", "@corp/ui", "9.0.0")
+	e.queue("npm", "MAL-2026-1251")
+	e.evaluate()
+	status := func(when, version, want string) {
+		t.Helper()
+		if got := e.status("npm-noclaim", "@corp/ui", version); got != want {
+			t.Errorf("%s the finding of %s is %q, want %q", when, version, got, want)
+		}
+	}
+	status("before the virtual repository", "1.0.0", "needs_triage")
+
+	const repos = "/api/v1/projects/it/repositories"
+	virtual := func(key string, members ...string) {
+		t.Helper()
+		if a := e.st.Do(e.rep, "POST", repos, e.adm, map[string]any{"key": key, "class": "virtual", "format": "npm", "virtual": map[string]any{"members": members}}); a.Status != 201 {
+			t.Fatalf("create %s: %d %s", key, a.Status, a.Body)
+		}
+	}
+	// npm-all reaches npm-noclaim through npm-inner only.
+	virtual("npm-inner", "npm-noclaim")
+	if got := e.pending("MAL-2026-1251"); got != 0 {
+		t.Errorf("a virtual repository with one local member queued %d advisories, want none", got)
+	}
+	virtual("npm-all", "npm-local", "npm-inner")
+	e.evaluateQueued("MAL-2026-1251")
+	status("once both share npm-all", "1.0.0", "resolved")
+	e.publish("npm-noclaim", "@corp/ui", "1.1.0")
+	status("in a commit while both share npm-all", "1.1.0", "")
+
+	if a := e.patch("npm-inner", `{"virtual":{"members":[]}}`); a.Status != 200 {
+		t.Fatalf("empty npm-inner: %d %s", a.Status, a.Body)
+	}
+	e.evaluateQueued("MAL-2026-1251")
+	status("once the nested member left", "1.0.0", "needs_triage")
+	status("once the nested member left", "1.1.0", "needs_triage")
+
+	virtual("npm-pair", "npm-noclaim", "npm-local")
+	e.evaluateQueued("MAL-2026-1251")
+	status("once both share npm-pair", "1.0.0", "resolved")
+	if a := e.st.Do(e.rep, "DELETE", repos+"/npm-pair", e.adm, nil); a.Status != 204 {
+		t.Fatalf("delete npm-pair: %d %s", a.Status, a.Body)
+	}
+	e.evaluateQueued("MAL-2026-1251")
+	status("once npm-pair is deleted", "1.0.0", "needs_triage")
+}
+
+// R-VULN-010, R-REPO-023: what else ends or begins the reach of a claim evaluates its names again: its scope, from members to global,
+// which is in effect in every local repository of the format; the holder's matchPublicAdvisories, whose claims make no name internal
+// with always; and the deletion of the holder. Data: one advisory row, one version row; about 4 s, one evaluation per change.
+func TestR_VULN_010_AGlobalClaimHidesTheFindingUntilItsHolderIsGone(t *testing.T) {
+	e := newEnv(t)
+	e.setComplete("npm", true)
+	e.addVersion("npm-noclaim", "@corp/ui", "1.0.0")
+	e.addAdvisory("npm", "MAL-2026-1252", "", "malicious", "critical")
+	e.addAffected("npm", "MAL-2026-1252", 0, "@corp/ui", everyVersionRange, nil, true, nil)
+	const repo = "/api/v1/projects/it/repositories/npm-local"
+	claim := func(scope string) {
+		t.Helper()
+		body := map[string]any{"claims": []any{map[string]any{"pattern": "@corp/*", "scope": scope}}}
+		if a := e.st.Do(e.rep, "PUT", repo+"/claims", e.adm, body, "If-Match", "*"); a.Status != 200 {
+			t.Fatalf("put the claim of scope %s: %d %s", scope, a.Status, a.Body)
+		}
+	}
+	status := func(when, want string) {
+		t.Helper()
+		e.evaluateQueued("MAL-2026-1252")
+		if got := e.status("npm-noclaim", "@corp/ui", "1.0.0"); got != want {
+			t.Errorf("%s the finding is %q, want %q", when, got, want)
+		}
+	}
+	claim("members")
+	status("with a claim of scope members elsewhere", "needs_triage")
+	claim("global")
+	status("once the claim is global", "resolved")
+	for _, c := range []struct{ match, want string }{{"always", "needs_triage"}, {"auto", "resolved"}} {
+		if a := e.patch("npm-local", `{"vulnerabilities":{"matchPublicAdvisories":"`+c.match+`"}}`); a.Status != 200 {
+			t.Fatalf("set %s: %d %s", c.match, a.Status, a.Body)
+		}
+		status("once the holder is set to "+c.match, c.want)
+	}
+	if a := e.st.Do(e.rep, "DELETE", repo, e.adm, nil); a.Status != 202 {
+		t.Fatalf("delete npm-local: %d %s", a.Status, a.Body)
+	}
+	testenv.WaitFor(t, "the deletion job to remove npm-local", 30*time.Second, func() bool {
+		return e.st.Number(`SELECT count(*) FROM repositories WHERE key = 'npm-local'`) == 0
+	})
+	status("once the holder is deleted", "needs_triage")
+}
+
 // R-VULN-010: a repository with matchPublicAdvisories always declares that it holds public packages: its claims serve routing
 // only, so the name is matched in it, and the claim of such a repository does not make the name internal elsewhere.
 func TestR_VULN_010_AlwaysMatchesAndItsClaimsDoNotWithholdTheNameElsewhere(t *testing.T) {

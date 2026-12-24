@@ -180,10 +180,10 @@ func TestR_VULN_015_AnImageIsNeverRefusedForMissingDataWhileTheImageScanningIsOf
 // name is read once a minute per version, and only on the path of a missing-data block.
 func TestR_VULN_015_AClaimedNameOfALocalRepositoryIsServedWithoutAdvisoryData(t *testing.T) {
 	lookups := 0
-	internal := func(_ context.Context, format, name string) (bool, error) {
+	internal := func(_ context.Context, format, name string, repo int64) (bool, error) {
 		lookups++
-		if format != "npm" {
-			t.Errorf("claims asked for the format %q", format)
+		if format != "npm" || repo != 70 {
+			t.Errorf("claims asked for the format %q and the repository %d", format, repo)
 		}
 		switch name {
 		case "quader-test-mal":
@@ -194,7 +194,7 @@ func TestR_VULN_015_AClaimedNameOfALocalRepositoryIsServedWithoutAdvisoryData(t 
 		return false, nil
 	}
 	n := &names{}
-	local := repository.Repository{Name: qr("npm-local"), Format: "npm", Class: repository.Local}
+	local := repository.Repository{ID: "70", Name: qr("npm-local"), Format: "npm", Class: repository.Local}
 	e := New(Options{
 		Enabled: true, States: states{"npm": {}}, Names: n, Internal: internal,
 		NameDecides: func(r repository.Repository) bool { return r.Class == repository.Local },

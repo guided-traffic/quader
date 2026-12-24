@@ -204,8 +204,18 @@ func (q *Queries) VulnCanonicalOfRecords(ctx context.Context, arg VulnCanonicalO
 }
 
 const vulnClaimHolders = `-- name: VulnClaimHolders :many
+WITH RECURSIVE up(virtual_id) AS (
+    SELECT m.virtual_id FROM virtual_members m WHERE m.member_id = $3::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN up ON up.virtual_id = m.member_id
+), sharing(id) AS (
+    SELECT u.virtual_id FROM up u JOIN repositories v ON v.id = u.virtual_id AND v.format = $1::text
+  UNION
+    SELECT m.member_id FROM sharing s JOIN virtual_members m ON m.virtual_id = s.id
+)
 SELECT c.repo_id::bigint AS repo_id, (rp.key || '/' || r.key)::text AS key, r.config::text AS config,
-       c.pattern::text AS pattern, c.scope::text AS scope, c.source::text AS source
+       c.pattern::text AS pattern, c.scope::text AS scope, c.source::text AS source,
+       (c.repo_id IN (SELECT s.id FROM sharing s))::boolean AS shares_virtual
   FROM namespace_claims c
   JOIN repositories r ON r.id = c.repo_id
   JOIN project rp ON rp.id = r.project_id
@@ -219,23 +229,27 @@ SELECT c.repo_id::bigint AS repo_id, (rp.key || '/' || r.key)::text AS key, r.co
 type VulnClaimHoldersParams struct {
 	Format string
 	Name   string
+	RepoID int64
 }
 
 type VulnClaimHoldersRow struct {
-	RepoID  int64
-	Key     string
-	Config  string
-	Pattern string
-	Scope   string
-	Source  string
+	RepoID        int64
+	Key           string
+	Config        string
+	Pattern       string
+	Scope         string
+	Source        string
+	SharesVirtual bool
 }
 
 // The namespace claims of the local repositories of a format that can cover a name, with the holder's scanning inputs, read in the
 // transaction of a commit: the claims rule of R-VULN-010 must not take a second connection while the commit holds one. The
 // prefilter only narrows (an exact claim, or a literal prefix of the name); a pattern with an escape is always returned and the
 // caller matches every row with the pattern semantics of the claim index. The key is the qualified name <project>/<key>.
+// shares_virtual says whether the holder is an effective member of a virtual repository of the format that the repository repo_id, the
+// evaluated one, is an effective member of (R-REPO-018, as ListOtherClaims reads it): where a claim of scope members is in effect.
 func (q *Queries) VulnClaimHolders(ctx context.Context, arg VulnClaimHoldersParams) ([]VulnClaimHoldersRow, error) {
-	rows, err := q.db.Query(ctx, vulnClaimHolders, arg.Format, arg.Name)
+	rows, err := q.db.Query(ctx, vulnClaimHolders, arg.Format, arg.Name, arg.RepoID)
 	if err != nil {
 		return nil, err
 	}
@@ -250,6 +264,7 @@ func (q *Queries) VulnClaimHolders(ctx context.Context, arg VulnClaimHoldersPara
 			&i.Pattern,
 			&i.Scope,
 			&i.Source,
+			&i.SharesVirtual,
 		); err != nil {
 			return nil, err
 		}
@@ -262,8 +277,18 @@ func (q *Queries) VulnClaimHolders(ctx context.Context, arg VulnClaimHoldersPara
 }
 
 const vulnClaimHoldersForItem = `-- name: VulnClaimHoldersForItem :many
+WITH RECURSIVE up(virtual_id) AS (
+    SELECT m.virtual_id FROM virtual_members m WHERE m.member_id = $3::bigint
+  UNION
+    SELECT m.virtual_id FROM virtual_members m JOIN up ON up.virtual_id = m.member_id
+), sharing(id) AS (
+    SELECT u.virtual_id FROM up u JOIN repositories v ON v.id = u.virtual_id AND v.format = $2::text
+  UNION
+    SELECT m.member_id FROM sharing s JOIN virtual_members m ON m.virtual_id = s.id
+)
 SELECT c.repo_id::bigint AS repo_id, (rp.key || '/' || r.key)::text AS key, r.config::text AS config,
-       c.pattern::text AS pattern, c.scope::text AS scope, c.source::text AS source
+       c.pattern::text AS pattern, c.scope::text AS scope, c.source::text AS source,
+       (c.repo_id IN (SELECT s.id FROM sharing s))::boolean AS shares_virtual
   FROM namespace_claims c
   JOIN repositories r ON r.id = c.repo_id
   JOIN project rp ON rp.id = r.project_id
@@ -281,21 +306,23 @@ SELECT c.repo_id::bigint AS repo_id, (rp.key || '/' || r.key)::text AS key, r.co
 type VulnClaimHoldersForItemParams struct {
 	ItemID int64
 	Format string
+	RepoID int64
 }
 
 type VulnClaimHoldersForItemRow struct {
-	RepoID  int64
-	Key     string
-	Config  string
-	Pattern string
-	Scope   string
-	Source  string
+	RepoID        int64
+	Key           string
+	Config        string
+	Pattern       string
+	Scope         string
+	Source        string
+	SharesVirtual bool
 }
 
 // VulnClaimHolders for the name of an item (the commit hook, Q-VULN-82): the same prefilter, with the name read from the item.
 // trash: the item is the one the hook commits; VulnItemVersion is the one liveness check.
 func (q *Queries) VulnClaimHoldersForItem(ctx context.Context, arg VulnClaimHoldersForItemParams) ([]VulnClaimHoldersForItemRow, error) {
-	rows, err := q.db.Query(ctx, vulnClaimHoldersForItem, arg.ItemID, arg.Format)
+	rows, err := q.db.Query(ctx, vulnClaimHoldersForItem, arg.ItemID, arg.Format, arg.RepoID)
 	if err != nil {
 		return nil, err
 	}
@@ -310,6 +337,7 @@ func (q *Queries) VulnClaimHoldersForItem(ctx context.Context, arg VulnClaimHold
 			&i.Pattern,
 			&i.Scope,
 			&i.Source,
+			&i.SharesVirtual,
 		); err != nil {
 			return nil, err
 		}

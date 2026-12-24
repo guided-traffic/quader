@@ -223,7 +223,14 @@ func (s *Service) deleteNow(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 	if err := s.onDelete(ctx, tx, c, r); err != nil {
 		return err
 	}
+	reach, err := s.claimReachBefore(ctx, qs, row.Format, row.ID)
+	if err != nil {
+		return err
+	}
 	if _, err := qs.DeleteRepositoryRow(ctx, row.ID); err != nil {
+		return err
+	}
+	if err := s.reevaluateReach(ctx, tx, qs, reach); err != nil {
 		return err
 	}
 	res.Done = true
@@ -330,6 +337,12 @@ func (s *Service) finishDelete(ctx context.Context, a DeleteArgs) error {
 		if err != nil {
 			return err
 		}
+		// A global claim made its names internal in every repository of the format (R-VULN-010); one of scope members reaches no other
+		// repository any more, since the detach took this one out of the virtual repositories.
+		global, err := qs.ClaimPatternsOf(ctx, q.ClaimPatternsOfParams{RepoIds: []int64{a.RepoID}, Scopes: []string{ScopeGlobal}})
+		if err != nil {
+			return err
+		}
 		// <<< M2 virtual
 		// A system repository of the project upstream that the catalog no longer declares (Q-REPO-490): its row of
 		// upstream_repository, whose key restricts the deletion, goes first; no other repository has one.
@@ -346,6 +359,9 @@ func (s *Service) finishDelete(ctx context.Context, a DeleteArgs) error {
 		// >>> M2 virtual
 		if claims > 0 {
 			if err := s.notif.Notify(tx, cluster.AreaClaims, 1, claimsPayload{ID: r.ID, Key: r.Name.String(), Op: "deleted"}); err != nil {
+				return err
+			}
+			if err := s.queueClaimedNames(ctx, tx, qs, rows[0].Format, global); err != nil {
 				return err
 			}
 		}

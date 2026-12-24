@@ -90,7 +90,8 @@ In a virtual repository with a local and a remote member, a public package could
 A virtual repository with local and remote members, no pin rule, no claim and the first-publish claim off warns
 `dependency_confusion_unprotected`.
 
-Client audits through the claimant, or a virtual repository holding it, omit the name's public advisories.
+Audits through the claimant or its virtual repositories omit the name's public advisories; its findings are hidden in the
+claimant and local members beside it.
 
 ## Settings that are set through the API
 

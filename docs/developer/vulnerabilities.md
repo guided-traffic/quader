@@ -472,13 +472,17 @@ Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (t
   `SKIP LOCKED` (`VulnDismissalsEndedLock`), each returned by `vuln.StatusAfterDismissal` through the evaluation's `VulnSetFindingStatus`, with the
   history row `reopened` (`dismissal_expired`) and `vulnerability.finding.reopened` in the reopen's shape (`block: set` and the journal entry when it
   blocks again). A re-detection after the end passed returns the same way (`redetected` reads `DismissalOver`, computed by `now()` in the statement).
-- **The claims rule** is one exported value: `evaluate.ClaimRule{Claims, Repos}`. `Claim(ctx, format, name)` counts every holder of the installation
-  and serves the evaluation, the download gate and the report; `InternalNames(ctx, format, repo, names)` and `ReachKey` count only the holders an audit
+- **The claims rule** is one exported value: `evaluate.ClaimRule{Claims, Repos}`. `Claim(ctx, format, name, repo)` counts the claims in effect in the
+  repository of that id (its own, one it shares a virtual repository with: `ClaimIndex.SharesVirtual`, a global one; Q-VULN-402) and serves the evaluation,
+  the download gate and the report; `Claimant(ctx, format, name)` counts every holder of the installation, for the claimed-name matches; `InternalNames(ctx, format, repo, names)` and `ReachKey` count only the holders an audit
   through `repo` reaches (`Reach`: `repo` when local, its local members when virtual, none for a remote; Q-VULN-301) and serve the client audits through
   `store.Audits`. `Service.Claims()` returns it over the replica's claim index.
-- **A claim change re-evaluates.** `repository.Service.reevaluateClaimed` ([claims.go](../../internal/repository/claims.go)) queues the advisories of
-  the names an added or removed manual claim covers (`QueueAdvisoriesOfClaimedNames` in [claims.sql](../../internal/meta/postgres/queries/claims.sql))
-  and enqueues `vuln-evaluate` with a delay of 5 s, so the worker's claim index has the claim when the run decides the scope.
+- **A change of a claim, or of where it is in effect, re-evaluates** ([claimreach.go](../../internal/repository/claimreach.go)). `queueClaimedNames` queues
+  the advisories of the names the patterns cover (`QueueAdvisoriesOfClaimedNames` in [claims.sql](../../internal/meta/postgres/queries/claims.sql))
+  and enqueues `vuln-evaluate` with a delay of 5 s, so the worker's claim index and snapshot have the change when the run decides the scope. Its callers:
+  `reevaluateClaimed` (a manual claim, its scope), `reevaluateHolder` (`matchPublicAdvisories` to or from `always`), `finishDelete` (global claims), and
+  `claimReachBefore` with `reevaluateReach` around every write of a member list (`saveVirtual`, `detachReferences`, `deleteNow`). A new path that writes
+  `virtual_members` needs that pair.
 - **The remote miss.** `Service.EvaluateMiss` returns the whole verdict (Q-VULN-38) and writes nothing.
 - **The npm remote fill** records the version (Q-VULN-37) in the commit that caches the tarball, and the removal of a cached tarball deletes it: see
   [npm.md](npm.md#remote-fills-record-the-version). No other path gives a cached file a version (Q-VULN-67).
@@ -495,7 +499,7 @@ Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (t
 - **The commit takes no second connection.** The commit holds a pool connection, and concurrent commits that wait for one row lock hold the others, so nothing the hook reads may load through the pool: not the
   repository snapshot, not the claim index, not the state cache (`TestR_NUGET_006_ConcurrentPushesOfOneVersion`, `TestR_VULN_011_TenPublishesOfOneVersionWithDifferentBuildsDoNotStarveTheCommit`). The hook reads the repository row
   (`viewInTx`), the data state and the claims in its transaction. The claims come from `txClaims` ([txclaims.go](../../internal/vuln/evaluate/txclaims.go)), a `HolderIndex` over `Eval.ClaimHolders` (the claims of the format's
-  local repositories that can cover the name, with the holder's document, one statement per name) matched by `repository.MatchClaims` (the order and pattern semantics of the claim index); `ClaimRule` stays the one rule
+  local repositories that can cover the name, with the holder's document and whether it shares a virtual repository with the committed version's, one statement per name) matched by `repository.MatchClaims` (the order and pattern semantics of the claim index); `ClaimRule` stays the one rule
   (Q-VULN-70) and takes the holder from the index instead of the snapshot. The jobs keep the replica's index: a worker's batch does not wait on a row lock.
 - **Queue and rescan.** `vuln-evaluate` reads and deletes only the queued advisories of the ecosystems the build has an adapter for; `vuln-rescan`'s checkpoint carries the repository and its inputs
   (`fingerprint`) and the job resumes at the cursor while they are unchanged. `Service.InScope` answers the scope question of R-VULN-010 for a stored version's data rule.
@@ -548,7 +552,7 @@ import is not covered either ([Q-VULN-344](../spec/vulnerability-scanning.md#q-v
 
 In a local repository with `auto` the claims
 decide by name: `PolicyOf` sets `ClaimFormat` (`Options.NameDecides`, wired to `evaluate.NameDecides`), and `Decide` lifts a missing-data block when
-`Options.Internal` (`evaluate.ClaimRule.Claim`) finds the version's name internal; the name is read only on that path.
+`Options.Internal` (`evaluate.ClaimRule.Claim`) finds the version's name internal in the policy's `ClaimRepository`; the name is read only on that path.
 
 The refusal needs no code in a format: the npm and NuGet `WriteError` and the problem writer render kind, code, text and headers of an `errs`
 error already, so the npm body, the NuGet line and the problem details of R-VULN-016 are one error.
@@ -606,7 +610,7 @@ How it works:
 |---|---|
 | `report.Service.Scope` / `PackageScope` | classifies the physical repositories with `authz.ReadScope`; a repository read whole goes to the statements as `whole` (its numeric ID), the versions read in part as `rows` (`repositoryId\x1fname\x1fversion`, built by `store.RowEntry`), decided once per distinct version; the package views load the stored versions of the package as candidates ([Q-VULN-50](../spec/vulnerability-scanning.md)); then `withhold` adds what a request's examination keeps from a caller who does not decide on a remote (`rc.WithheldReader`, Q-VULN-374) as `withheld_rows` (`store.RowEntry`, each stored spelling of the version, so the statements compare exactly and fold no case in SQL, R-HA-013; an image's withheld tags and the manifests no other tag stands for, `VulnWithheldImageDigests`) and `withheld_packages`, which every scoped statement excludes, and drops those versions from the holders |
 | `queries/vuln_api.sql` | the filter block is generated into `VulnFindingsList` and `VulnFindingsCount` (the same text); the sort key is `(k_num, k_txt, id)` compared bytewise, so the cursor is `[k_num, k_txt, id]`. `VulnFindingsList` is `WITH base AS NOT MATERIALIZED (filter)` and ten branches, one per sort and direction, each ordering by the expression of an index of [00039](../../internal/meta/postgres/migrations/00039_vulnerabilities_list_indexes.sql) and comparing the cursor against it ([Q-VULN-68](../spec/vulnerability-scanning.md)); a new sort is a branch and an index. `package` also matches the lowercased filter value for NuGet. `blocked`/`blockReason` filters take the repositories' policy as arrays of repository IDs (`enabled_repos`, `malicious_repos`). Every repository set that enters a statement (`whole`, `repos`, `keys`, the policy arrays and the leading part of each `rows` and `package_rows` entry) is a list of repository IDs compared with `f.repo_id` (`p.repo_id` in the package view); the candidate and pair statements return `repo_id`, the finding rows return `repo_id` next to the qualified name `repo_key` of the answer, and Go keeps its topology keyed by ID (Q-VULN-112: `view.Topology`, `report.Snapshot.Topo`; `Topology.ID` and `Topology.IDs` look a name up once per request, `Topology.Name` renders it, no row is parsed into a name). See [Repositories as IDs in the statements](#repositories-as-ids-in-the-statements-r-vuln-028) |
-| one scope function | `report.evaluation` calls `evaluate.ScopeOf` ([scope.go](../../internal/vuln/evaluate/scope.go)) with `Options.Rule` (the `evaluate.ClaimRule` of the audits); `ClaimedMatches` asks the same rule for the holder ([Q-VULN-70](../spec/vulnerability-scanning.md)) |
+| one scope function | `report.evaluation` calls `evaluate.ScopeOf` ([scope.go](../../internal/vuln/evaluate/scope.go)) with `Options.Rule` (the `evaluate.ClaimRule` of the audits); `ClaimedMatches` asks `Claimant` of it for the holder ([Q-VULN-70](../spec/vulnerability-scanning.md)) |
 | one view of the source state | `store.ReadSources` is the one statement over `vuln_source_state`; `report.SourceViews` the one view, for `Sources`, the `vulnerabilityData` facts (`app/vuln_facts.go`) and the gauges |
 | the repository filter | `Snapshot.ExpandFor(caller, keys)` expands a virtual repository only when the caller reads it |
 | the project filter | `findingRepos` ([vulnerabilities_api.go](../../internal/api/v1/vulnerabilities_api.go)) turns `project` and `repository` into the physical repositories of the statement, as IDs (`findingRepoNames` is the name form; they intersect; an unknown or unreadable project is an empty set, never a 404); list, count, export, summary and trend share it |

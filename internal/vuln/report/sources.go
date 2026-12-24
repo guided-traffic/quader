@@ -224,7 +224,7 @@ func (s *Service) sourceConfig() SourceConfig {
 	}
 }
 
-// ClaimedMatch is a public advisory that names an internal name (R-VULN-010).
+// ClaimedMatch is a public advisory that names a name a local repository claims (R-VULN-010).
 type ClaimedMatch struct {
 	Ecosystem, Advisory, Name string
 	Kind                      advisory.Kind
@@ -252,8 +252,9 @@ func (s *Service) ClaimedMatches(ctx context.Context, after *store.ClaimedAfter,
 	out := make([]ClaimedMatch, 0, len(rows))
 	for _, r := range rows {
 		m := ClaimedMatch{Ecosystem: r.Ecosystem, Advisory: r.Advisory, Name: r.Name, Kind: r.Kind, FirstSeenAt: r.FirstSeenAt}
-		// The holder is the rule's: the most specific claim of a local repository that does not set always (R-VULN-010).
-		if holder, internal, err := s.rule.Claim(ctx, formatOf[r.Ecosystem], r.Name); err == nil && internal {
+		// The holder is the rule's: the most specific claim of a local repository that does not set always, wherever it is in effect
+		// (R-VULN-010).
+		if holder, claimed, err := s.rule.Claimant(ctx, formatOf[r.Ecosystem], r.Name); err == nil && claimed {
 			m.ClaimRepository = holder
 		}
 		out = append(out, m)

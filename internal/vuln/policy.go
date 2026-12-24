@@ -43,6 +43,8 @@ type Policy struct {
 	// with matchPublicAdvisories auto, R-VULN-010): a claimed name is internal and needs no advisory data. Empty when the
 	// repository alone decides. The enforcer fills it.
 	ClaimFormat string
+	// ClaimRepository is that repository's id: only a claim in effect there makes a name internal. 0 where ClaimFormat is empty.
+	ClaimRepository int64
 }
 
 // Imports is the data the installation imports to check its versions (R-VULN-003, R-VULN-044, Q-VULN-344): the OSV ecosystems of

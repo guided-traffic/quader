@@ -136,6 +136,51 @@ func (q *Queries) DetachPinMember(ctx context.Context, id int64) error {
 	return err
 }
 
+const effectiveLocalMembers = `-- name: EffectiveLocalMembers :many
+WITH RECURSIVE down(virtual_id, id) AS (
+    SELECT v.id, v.id FROM repositories v WHERE v.id = ANY($2::bigint[]) AND v.class = 'virtual' AND v.format = $1::text
+  UNION
+    SELECT d.virtual_id, m.member_id FROM down d JOIN virtual_members m ON m.virtual_id = d.id
+)
+SELECT d.virtual_id, d.id AS member_id
+  FROM down d JOIN repositories r ON r.id = d.id
+ WHERE r.class = 'local' AND r.format = $1::text
+ ORDER BY d.virtual_id, d.id
+`
+
+type EffectiveLocalMembersParams struct {
+	Format string
+	Ids    []int64
+}
+
+type EffectiveLocalMembersRow struct {
+	VirtualID int64
+	MemberID  int64
+}
+
+// The local repositories of the format among the effective members of each of the virtual repositories of that format, nested ones
+// included (R-REPO-018): the repositories a claim of scope members of one of them is in effect for (R-REPO-023). The caller holds the
+// lock of virtual membership. The recursion keeps each pair once (UNION), so it ends also on a cycle, which a save refuses.
+func (q *Queries) EffectiveLocalMembers(ctx context.Context, arg EffectiveLocalMembersParams) ([]EffectiveLocalMembersRow, error) {
+	rows, err := q.db.Query(ctx, effectiveLocalMembers, arg.Format, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EffectiveLocalMembersRow{}
+	for rows.Next() {
+		var i EffectiveLocalMembersRow
+		if err := rows.Scan(&i.VirtualID, &i.MemberID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertVirtualDeployTarget = `-- name: InsertVirtualDeployTarget :exec
 INSERT INTO virtual_deploy_targets (virtual_id, target_id)
 VALUES ($1::bigint, $2::bigint)

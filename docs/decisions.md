@@ -24937,10 +24937,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-258 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+260 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 258 questions</summary>
+<summary>Q-VULN: 260 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25202,6 +25202,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-395](spec/vulnerability-scanning.md#q-vuln-395--the-free-text-search-q-reads-the-records-and-then-the-findings-it-matches-through-trigram-indexes) | The free-text search `q` reads the records and then the findings it matches, through trigram indexes | Decided by the development agent on 2026-12-20 | Q-VULN-394's (d), with the findings read first as well. | — |
 | [Q-VULN-396](spec/vulnerability-scanning.md#q-vuln-396--the-analysers-version-of-grype-names-its-syft-and-a-new-one-of-either-outdates-an-analysis) | The analyser's version of Grype names its Syft, and a new one of either outdates an analysis | Decided by the development agent on 2026-12-20 | (a) One version that names both, compared whole: `0.124.0+syft.1.58.0` | — |
 | [Q-VULN-399](spec/vulnerability-scanning.md#q-vuln-399--the-holes-of-a-sparse-entry-count-as-what-the-layer-unpacks-to) | The holes of a sparse entry count as what the layer unpacks to | Decided by the development agent on 2026-12-23 | (a) An entry costs the larger of its size and its bytes in the stream; one larger than what is left of `max_uncompressed_size` is refused by its header | — |
+| [Q-VULN-401](spec/vulnerability-scanning.md#q-vuln-401--a-change-of-where-a-claim-is-in-effect-queues-the-claimed-names-in-its-own-transaction) | A change of where a claim is in effect queues the claimed names, in its own transaction | Decided by the development agent on 2026-12-24 | (a) The change queues the advisories of the claimed names, and the commit reads the shared virtual repositories with the claims | — |
+| [Q-VULN-402](spec/vulnerability-scanning.md#q-vuln-402--a-claim-makes-a-name-internal-only-where-it-is-in-effect) | A claim makes a name internal only where it is in effect | Decided by the development agent on 2026-12-24 | (a) A claim counts where it is in effect: its own repository, those that share a virtual repository with it, all for `global` | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

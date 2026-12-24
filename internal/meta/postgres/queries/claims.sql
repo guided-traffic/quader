@@ -218,18 +218,31 @@ SELECT repo_id, pattern, source, scope, reserved
  ORDER BY repo_id, pattern COLLATE "C";
 
 -- name: QueueAdvisoriesOfClaimedNames :execrows
--- Queues for the evaluation the advisories of the ecosystem that name a package an added or removed namespace claim covers, in the
--- claim's transaction (R-VULN-010, R-VULN-011): the exact names, and the names that start with the literal of a wildcard claim. The
--- evaluation applies the claim rule itself, so a name the prefix takes and a "*" stops short of costs an evaluation and changes
--- nothing. One already queued takes a new enqueue time, as VulnPendingAdd does.
+-- Queues for the evaluation the advisories of the ecosystem that name a package one of the claims covers, in the transaction that
+-- changes the claims or where they are in effect (R-VULN-010, R-VULN-011): the exact names, and the names that start with the literal
+-- of a wildcard claim. The evaluation applies the claim rule itself, so a name the prefix takes and a "*" stops short of costs an
+-- evaluation and changes nothing. One already queued takes a new enqueue time, as VulnPendingAdd does. Every name and every prefix is
+-- one range of the index vuln_affected_name: the database orders text by its bytes (Q-HA-510), so the names with a prefix lie between
+-- it and it followed by the last character there is. The OFFSET 0 keeps the planner from comparing every pattern with every name.
 INSERT INTO vuln_pending_evaluation (ecosystem, advisory_id, enqueued_at)
-SELECT d.ecosystem, d.advisory_id, clock_timestamp()
-  FROM (SELECT DISTINCT a.ecosystem, a.advisory_id
-          FROM vuln_affected a
-         WHERE a.ecosystem = sqlc.arg(ecosystem)::text
-           AND (a.name = ANY(sqlc.arg(names)::text[])
-                OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(prefixes)::text[]) AS p(prefix) WHERE starts_with(a.name, p.prefix)))) d
+SELECT sqlc.arg(ecosystem)::text, d.advisory_id, clock_timestamp()
+  FROM (SELECT h.advisory_id
+          FROM unnest(sqlc.arg(names)::text[]) AS n(name)
+         CROSS JOIN LATERAL (SELECT a.advisory_id FROM vuln_affected a
+                              WHERE a.ecosystem = sqlc.arg(ecosystem)::text AND a.name = n.name OFFSET 0) h
+        UNION
+        SELECT h.advisory_id
+          FROM unnest(sqlc.arg(prefixes)::text[]) AS p(prefix)
+         CROSS JOIN LATERAL (SELECT a.advisory_id FROM vuln_affected a
+                              WHERE a.ecosystem = sqlc.arg(ecosystem)::text
+                                AND a.name >= p.prefix AND a.name < p.prefix || chr(1114111) OFFSET 0) h) d
 ON CONFLICT (ecosystem, advisory_id) DO UPDATE SET enqueued_at = clock_timestamp();
+
+-- name: ClaimPatternsOf :many
+-- The distinct patterns of the repositories' claims of the scopes: the names a change of where the claims are in effect queues for the
+-- evaluation (R-VULN-010).
+SELECT DISTINCT pattern FROM namespace_claims
+ WHERE repo_id = ANY(sqlc.arg(repo_ids)::bigint[]) AND scope = ANY(sqlc.arg(scopes)::text[]);
 
 -- name: ReservedClaimPatterns :many
 -- The patterns of a repository's reservations (R-AUTHZ-018 rule 1, R-REPO-023): read by the ownership check of a write in its

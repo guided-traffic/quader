@@ -243,6 +243,20 @@ func (f fakeClaims) ClaimsFor(_ context.Context, format, name string) ([]reposit
 	return f[format+"/"+name], nil
 }
 
+// SharesVirtual says that no two repositories share a virtual one; [sharedClaims] has pairs that do.
+func (fakeClaims) SharesVirtual(context.Context, string, int64, int64) (bool, error) {
+	return false, nil
+}
+
+type sharedClaims struct {
+	fakeClaims
+	pairs map[[2]int64]bool
+}
+
+func (s sharedClaims) SharesVirtual(_ context.Context, _ string, repo, other int64) (bool, error) {
+	return s.pairs[[2]int64{repo, other}], nil
+}
+
 type fakeRepos map[string]repository.Repository
 
 func (f fakeRepos) ByName(_ context.Context, name qname.Repo) (repository.Repository, error) {
@@ -261,42 +275,74 @@ func (f fakeRepos) ListProject(context.Context, string) ([]repository.Repository
 	return nil, nil
 }
 
-// R-VULN-010: a name is internal when a claim of a local repository of the format that does not set always covers it; the
-// claim of a repository with always, of a remote or of another format does not count.
+// R-VULN-010: a name is internal for the versions of a local repository only when a claim in effect there covers it: its own, one of
+// a local repository it shares a virtual repository of the format with, or a global one. A claimed-name match asks the installation.
 func TestR_VULN_010_ClaimRule(t *testing.T) {
+	const (
+		own, sibling, stranger, vendored, nuget, remote, missing int64 = 1, 2, 3, 4, 5, 6, 7
+	)
 	local := func(key, format string) repository.Repository {
 		return repository.Repository{Name: qr(key), Class: repository.Local, Format: format}
 	}
-	repos := fakeRepos{"npm-local": local("npm-local", "npm"), "npm-nugetish": local("npm-nugetish", "nuget"), "npm-remote": {Name: qr("npm-remote"), Class: repository.Remote, Format: "npm"}}
-	claims := fakeClaims{
-		"npm/@acme/ui":   {{Repository: "it/npm-local", Pattern: "@acme/*"}},
-		"npm/other":      {{Repository: "it/npm-nugetish"}},
-		"npm/remote-one": {{Repository: "it/npm-remote"}},
-		"npm/ghost":      {{Repository: "it/missing"}},
-		"npm/two":        {{Repository: "it/npm-remote"}, {Repository: "it/npm-local"}},
-		// The claim index holds a repository id the snapshot lacks (created on another replica a moment ago): the claim
-		// comes without a name and withholds like any holder the snapshot does not hold.
-		"npm/unnamed": {{Repository: ""}},
+	cat := catalog.NewRegistry()
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "npm", Classes: []catalog.Class{catalog.Local}, Layout: "plain", ProtocolBasePath: "/api/npm/{project}/{key}/",
+		PatternSubject: catalog.SubjectPath,
+	}, Ecosystem: "npm"})
+	always, err := repository.Build(vendored, 1, qr("npm-vendored"), repository.Local, "npm", []byte(`{"vulnerabilities":{"matchPublicAdvisories":"always"}}`), cat)
+	if err != nil {
+		t.Fatal(err)
 	}
-	rule := ClaimRule{Claims: claims, Repos: repos}
+	repos := fakeRepos{
+		"npm-local": local("npm-local", "npm"), "npm-sibling": local("npm-sibling", "npm"), "npm-stranger": local("npm-stranger", "npm"),
+		"npm-vendored": always, "npm-nugetish": local("npm-nugetish", "nuget"),
+		"npm-remote": {Name: qr("npm-remote"), Class: repository.Remote, Format: "npm"},
+	}
+	members, global := repository.ScopeMembers, repository.ScopeGlobal
+	claim := func(key string, id int64, scope string) repository.ClaimMatch {
+		return repository.ClaimMatch{Repository: "it/" + key, RepoID: id, Scope: scope}
+	}
 	cases := map[string]struct {
-		internal bool
-		repo     string
+		claims   []repository.ClaimMatch
+		internal bool   // for a version it/npm-local stores
+		by       string // the repository named
+		claimant string // the holder of a claimed-name match, "-" for none
 	}{
-		"@acme/ui": {true, "it/npm-local"}, "other": {false, ""}, "remote-one": {false, ""}, "ghost": {true, "it/missing"}, "two": {true, "it/npm-local"}, "free": {false, ""},
-		"unnamed": {true, ""},
+		"no claim":                            {nil, false, "", "-"},
+		"its own":                             {[]repository.ClaimMatch{claim("npm-local", own, members)}, true, "it/npm-local", "it/npm-local"},
+		"its own, before the snapshot has it": {[]repository.ClaimMatch{{RepoID: own, Scope: members}}, true, "", ""},
+		"of a repository it shares a virtual with":  {[]repository.ClaimMatch{claim("npm-sibling", sibling, members)}, true, "it/npm-sibling", "it/npm-sibling"},
+		"of one it shares nothing with":             {[]repository.ClaimMatch{claim("npm-stranger", stranger, members)}, false, "", "it/npm-stranger"},
+		"global, of one it shares nothing with":     {[]repository.ClaimMatch{claim("npm-stranger", stranger, global)}, true, "it/npm-stranger", "it/npm-stranger"},
+		"of one that holds public packages":         {[]repository.ClaimMatch{claim("npm-vendored", vendored, members)}, false, "", "-"},
+		"global, of one that holds public packages": {[]repository.ClaimMatch{claim("npm-vendored", vendored, global)}, false, "", "-"},
+		"global, of another format":                 {[]repository.ClaimMatch{claim("npm-nugetish", nuget, global)}, false, "", "-"},
+		"global, of a remote":                       {[]repository.ClaimMatch{claim("npm-remote", remote, global)}, false, "", "-"},
+		"of a holder the snapshot lacks":            {[]repository.ClaimMatch{{RepoID: missing, Scope: members}}, false, "", ""},
+		"global, of a holder the snapshot lacks":    {[]repository.ClaimMatch{{RepoID: missing, Scope: global}}, true, "", ""},
+		"global, of a holder the reader lacks":      {[]repository.ClaimMatch{claim("missing", missing, global)}, true, "it/missing", "it/missing"},
+		"the first in effect, past a stranger's":    {[]repository.ClaimMatch{claim("npm-stranger", stranger, members), claim("npm-sibling", sibling, members)}, true, "it/npm-sibling", "it/npm-stranger"},
 	}
-	for name, want := range cases {
-		repo, internal, err := rule.Claim(context.Background(), "npm", name)
-		if err != nil || internal != want.internal || repo != want.repo {
-			t.Errorf("Claim(%q) = %q, %v, %v; want %q, %v", name, repo, internal, err, want.repo, want.internal)
+	shares := map[[2]int64]bool{{own, sibling}: true, {own, vendored}: true}
+	for what, c := range cases {
+		rule := ClaimRule{Claims: sharedClaims{fakeClaims{"npm/x": c.claims}, shares}, Repos: repos}
+		by, internal, err := rule.Claim(context.Background(), "npm", "x", own)
+		if err != nil || internal != c.internal || by != c.by {
+			t.Errorf("%s: Claim = %q, %v, %v; want %q, %v", what, by, internal, err, c.by, c.internal)
+		}
+		claimant, claimed, err := rule.Claimant(context.Background(), "npm", "x")
+		if want := c.claimant != "-"; err != nil || claimed != want || want && claimant != c.claimant {
+			t.Errorf("%s: Claimant = %q, %v, %v; want %q", what, claimant, claimed, err, c.claimant)
 		}
 	}
 	// A holder the snapshot cannot read is an error, never an answer: a failing read must not pass for "withheld".
-	for name, claim := range map[string]string{"unreadable": "it/broken", "malformed": "no-slash"} {
-		failing := ClaimRule{Claims: fakeClaims{"npm/" + name: {{Repository: claim}}}, Repos: repos}
-		if repo, internal, err := failing.Claim(context.Background(), "npm", name); err == nil {
-			t.Errorf("Claim(%q) = %q, %v, nil; want an error", name, repo, internal)
+	for what, key := range map[string]string{"unreadable": "it/broken", "malformed": "no-slash"} {
+		failing := ClaimRule{Claims: fakeClaims{"npm/x": {{Repository: key, RepoID: missing, Scope: global}}}, Repos: repos}
+		if repo, internal, err := failing.Claim(context.Background(), "npm", "x", own); err == nil {
+			t.Errorf("Claim, %s = %q, %v, nil; want an error", what, repo, internal)
+		}
+		if repo, claimed, err := failing.Claimant(context.Background(), "npm", "x"); err == nil {
+			t.Errorf("Claimant, %s = %q, %v, nil; want an error", what, repo, claimed)
 		}
 	}
 	if got, err := (ClaimRule{}).InternalNames(context.Background(), "npm", qr("npm-local"), []string{"x"}); err != nil || len(got) != 0 {

@@ -69,9 +69,10 @@ type Options struct {
 	// NameDecides reports whether the namespace claims decide the scope of a version of the repository by its name (R-VULN-010:
 	// a local repository with matchPublicAdvisories auto); nil decides none by name.
 	NameDecides func(repository.Repository) bool
-	// Internal reports whether a package name is an internal name of the format (evaluate.ClaimRule.Claim): a missing-data
-	// block of a repository whose claims decide is lifted for an internal name (R-VULN-015, Q-VULN-75). Nil lifts none.
-	Internal func(ctx context.Context, format, name string) (bool, error)
+	// Internal reports whether a package name of the format is internal for the versions the repository of the id stores
+	// (evaluate.ClaimRule.Claim): a missing-data block of a repository whose claims decide is lifted for an internal name
+	// (R-VULN-015, Q-VULN-75). Nil lifts none.
+	Internal func(ctx context.Context, format, name string, repo int64) (bool, error)
 	// Evaluator evaluates a remote miss; nil evaluates none (only the missing-data rule applies).
 	Evaluator vuln.Evaluator
 	// Names reads the package and version of a stored version when a download is refused; nil names the path only.
@@ -128,7 +129,7 @@ func (e *Enforcer) PolicyOf(r repository.Repository) vuln.Policy {
 	p := r.VulnerabilityPolicy(e.o.Enabled, e.o.Enforcement)
 	p.Covered = e.o.Imports.Imported(p.Ecosystem) && (e.o.Covered == nil || e.o.Covered(r))
 	if e.o.NameDecides != nil && e.o.NameDecides(r) {
-		p.ClaimFormat = r.Format
+		p.ClaimFormat, p.ClaimRepository = r.Format, r.NumericID()
 	}
 	return p
 }
@@ -157,7 +158,7 @@ func (e *Enforcer) internal(ctx context.Context, p vuln.Policy, versionID int64)
 	if !ok {
 		return false
 	}
-	in, err := e.o.Internal(ctx, p.ClaimFormat, pkg)
+	in, err := e.o.Internal(ctx, p.ClaimFormat, pkg, p.ClaimRepository)
 	if err != nil {
 		e.log.WarnContext(ctx, "the claims of a version's name could not be read", "version", versionID, "error", err)
 		return false

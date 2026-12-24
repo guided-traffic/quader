@@ -63,6 +63,38 @@ func (q *Queries) BumpClaimsVersion(ctx context.Context, id int64) (BumpClaimsVe
 	return i, err
 }
 
+const claimPatternsOf = `-- name: ClaimPatternsOf :many
+SELECT DISTINCT pattern FROM namespace_claims
+ WHERE repo_id = ANY($1::bigint[]) AND scope = ANY($2::text[])
+`
+
+type ClaimPatternsOfParams struct {
+	RepoIds []int64
+	Scopes  []string
+}
+
+// The distinct patterns of the repositories' claims of the scopes: the names a change of where the claims are in effect queues for the
+// evaluation (R-VULN-010).
+func (q *Queries) ClaimPatternsOf(ctx context.Context, arg ClaimPatternsOfParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, claimPatternsOf, arg.RepoIds, arg.Scopes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var pattern string
+		if err := rows.Scan(&pattern); err != nil {
+			return nil, err
+		}
+		items = append(items, pattern)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const claimReservationOwners = `-- name: ClaimReservationOwners :many
 SELECT o.id::text AS id, o.repo_id, o.pattern, o.owner_kind,
        COALESCE(o.principal_id::text, '')::text AS principal_id,
@@ -771,12 +803,17 @@ func (q *Queries) MembershipsOfMember(ctx context.Context, repoID int64) ([]Memb
 
 const queueAdvisoriesOfClaimedNames = `-- name: QueueAdvisoriesOfClaimedNames :execrows
 INSERT INTO vuln_pending_evaluation (ecosystem, advisory_id, enqueued_at)
-SELECT d.ecosystem, d.advisory_id, clock_timestamp()
-  FROM (SELECT DISTINCT a.ecosystem, a.advisory_id
-          FROM vuln_affected a
-         WHERE a.ecosystem = $1::text
-           AND (a.name = ANY($2::text[])
-                OR EXISTS (SELECT 1 FROM unnest($3::text[]) AS p(prefix) WHERE starts_with(a.name, p.prefix)))) d
+SELECT $1::text, d.advisory_id, clock_timestamp()
+  FROM (SELECT h.advisory_id
+          FROM unnest($2::text[]) AS n(name)
+         CROSS JOIN LATERAL (SELECT a.advisory_id FROM vuln_affected a
+                              WHERE a.ecosystem = $1::text AND a.name = n.name OFFSET 0) h
+        UNION
+        SELECT h.advisory_id
+          FROM unnest($3::text[]) AS p(prefix)
+         CROSS JOIN LATERAL (SELECT a.advisory_id FROM vuln_affected a
+                              WHERE a.ecosystem = $1::text
+                                AND a.name >= p.prefix AND a.name < p.prefix || chr(1114111) OFFSET 0) h) d
 ON CONFLICT (ecosystem, advisory_id) DO UPDATE SET enqueued_at = clock_timestamp()
 `
 
@@ -786,10 +823,12 @@ type QueueAdvisoriesOfClaimedNamesParams struct {
 	Prefixes  []string
 }
 
-// Queues for the evaluation the advisories of the ecosystem that name a package an added or removed namespace claim covers, in the
-// claim's transaction (R-VULN-010, R-VULN-011): the exact names, and the names that start with the literal of a wildcard claim. The
-// evaluation applies the claim rule itself, so a name the prefix takes and a "*" stops short of costs an evaluation and changes
-// nothing. One already queued takes a new enqueue time, as VulnPendingAdd does.
+// Queues for the evaluation the advisories of the ecosystem that name a package one of the claims covers, in the transaction that
+// changes the claims or where they are in effect (R-VULN-010, R-VULN-011): the exact names, and the names that start with the literal
+// of a wildcard claim. The evaluation applies the claim rule itself, so a name the prefix takes and a "*" stops short of costs an
+// evaluation and changes nothing. One already queued takes a new enqueue time, as VulnPendingAdd does. Every name and every prefix is
+// one range of the index vuln_affected_name: the database orders text by its bytes (Q-HA-510), so the names with a prefix lie between
+// it and it followed by the last character there is. The OFFSET 0 keeps the planner from comparing every pattern with every name.
 func (q *Queries) QueueAdvisoriesOfClaimedNames(ctx context.Context, arg QueueAdvisoriesOfClaimedNamesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, queueAdvisoriesOfClaimedNames, arg.Ecosystem, arg.Names, arg.Prefixes)
 	if err != nil {

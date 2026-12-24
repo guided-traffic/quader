@@ -454,6 +454,29 @@ func TestR_VULN_015_MissingDataAppliesOnlyToVersionsInScope(t *testing.T) {
 	}
 }
 
+// R-VULN-010, R-VULN-015: a claim lifts the missing-data block of a name only where it is in effect. npm-local's auto claim of the
+// name leaves the block of a repository that shares no virtual repository with it; the same claim made global lifts it. Data: two
+// versions of bytes; about 2 s.
+func TestR_VULN_015_AClaimElsewhereDoesNotLiftTheMissingDataBlock(t *testing.T) {
+	e := newEnv(t, options{})
+	const strict = "npm-strict-auto"
+	e.st.Repository(strict, "local", "npm", `{"local":{"autoClaim":false},"vulnerabilities":{"onMissingData":"block"}}`)
+	r := e.replica("web-1")
+	for _, repo := range []string{strict, rNPM} {
+		e.publish(r, repo, mal, "1.0.0")
+	}
+	e.states.set("npm", advisory.DataState{})
+	get := func() testenv.Answer { return e.do(r, "GET", tgzPath(strict, mal, "1.0.0"), e.tokAdmin) }
+	if a := get(); a.Status != http.StatusForbidden || npmError(t, a)["code"] != errs.CodeVulnerabilityDataMissing {
+		t.Fatalf("with a claim elsewhere: %d %s, want the missing-data block", a.Status, a.Body)
+	}
+	if a := e.st.Do(r, "PUT", "/api/v1/projects/it/repositories/"+rNPM+"/claims", e.tokAdmin,
+		map[string]any{"claims": []any{map[string]any{"pattern": mal, "scope": "global"}}}, "If-Match", "*"); a.Status != 200 {
+		t.Fatalf("put the global claim: %d %s", a.Status, a.Body)
+	}
+	testenv.WaitFor(t, "the global claim to lift the block", 10*time.Second, func() bool { return get().Status == 200 })
+}
+
 // R-VULN-015, R-VULN-021, Q-VULN-344: an installation that imports npm's advisory data only reads a NuGet repository that blocks missing
 // data as not covered, in the report and at the gate alike, because both read the one import list: the summary counts it under
 // ecosystem_not_imported, not as waiting for data, and its download is served while NuGet's data is not there; the npm repository of

@@ -18,10 +18,8 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
-	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
-	"github.com/guided-traffic/quader/internal/vuln"
 )
 
 // Namespace claims (R-REPO-023). A claim is a name pattern on a local repository;
@@ -294,7 +292,7 @@ func MatchClaims(claims []StoredClaim, name string) []ClaimMatch {
 	})
 	out := make([]ClaimMatch, len(hits))
 	for i, h := range hits {
-		out[i] = ClaimMatch{Repository: h.c.Repository, Pattern: h.p.String(), Scope: h.c.Scope, Source: h.c.Source}
+		out[i] = ClaimMatch{Repository: h.c.Repository, RepoID: h.c.RepoID, Pattern: h.p.String(), Scope: h.c.Scope, Source: h.c.Source}
 	}
 	return out
 }
@@ -774,7 +772,7 @@ func (s *Service) applyClaimChange(ctx context.Context, tx meta.Tx, qs *q.Querie
 	if len(ch.added)+len(ch.removed) == 0 {
 		return version, nil // a change of reservations alone changes no name's resolution
 	}
-	if err := s.reevaluateClaimed(ctx, tx, qs, r, ch.added, ch.removed); err != nil {
+	if err := s.reevaluateClaimed(ctx, tx, qs, row.Format, ch.added, ch.removed); err != nil {
 		return 0, err
 	}
 	// The format's data port follows the change in the same transaction (the build of Debian's virtual repositories, R-DEB-025).
@@ -782,44 +780,6 @@ func (s *Service) applyClaimChange(ctx context.Context, tx meta.Tx, qs *q.Querie
 		return 0, err
 	}
 	return version, nil
-}
-
-// claimSettle delays the evaluation that a claim change queues past the change-log propagation bound (R-ARCH-018: milliseconds
-// with Valkey, cluster.epoch_poll_interval without it), so that the worker's claim index holds the change when it decides the
-// names' scope.
-const claimSettle = 5 * time.Second
-
-// reevaluateClaimed queues, in the claim's transaction, the advisories that name a package an added or removed pattern covers, and
-// wakes the evaluation (R-VULN-010, R-VULN-011): a name a claim makes internal loses its public findings, and the claimed-name
-// matches of a name a removed claim no longer covers are pruned, without waiting for the next change of an advisory. A scope change
-// alone changes no name's scope. A repository of a format without vulnerability scanning queues nothing.
-func (s *Service) reevaluateClaimed(ctx context.Context, tx meta.Tx, qs *q.Queries, r Repository, added []claimChange, removed []string) error {
-	eco := r.VulnerabilityEcosystem()
-	if eco == "" || len(added)+len(removed) == 0 {
-		return nil
-	}
-	var names, prefixes []string
-	patterns := append([]string(nil), removed...)
-	for _, a := range added {
-		patterns = append(patterns, a.Pattern)
-	}
-	for _, p := range patterns {
-		cp, err := ParseClaimPattern(p)
-		if err != nil {
-			continue // a stored pattern was validated when it was written
-		}
-		if cp.kind == claimExact {
-			names = append(names, cp.literal)
-		} else {
-			prefixes = append(prefixes, cp.literal)
-		}
-	}
-	n, err := qs.QueueAdvisoriesOfClaimedNames(ctx, q.QueueAdvisoriesOfClaimedNamesParams{Ecosystem: eco, Names: names, Prefixes: prefixes})
-	if err != nil || n == 0 || s.jobs == nil {
-		return err
-	}
-	_, err = s.jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{Kind: vuln.KindEvaluate, DedupKey: vuln.DedupEvaluate, Delay: claimSettle})
-	return err
 }
 
 // claimOverlaps returns the warning claim_overlaps for the manual claims that
