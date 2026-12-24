@@ -56,6 +56,10 @@ crafted values is unverified.
   npm, pnpm, Yarn and APT read each crafted line (reasoned from the file formats, nothing was run); a path through
   the web client that takes `scope` from a link was not found (`web/src/app/features/setup/client-setup.ts` passes
   none).
+- **Fixed:** 2026-12-24, by the change "a command or build file line shown for a package holds its name and version as plain
+  values, or the request is refused" (package SRL-SNIPPET-1; R-API-030, Q-API-637). `scope` takes letters, digits and `. _ ~ +
+  -` after one optional `@`; any other is `422` naming it. The `+` is there for a Debian suite, which the APT templates write
+  from the same value.
 - **Module:** Sweep: A caller's, a publisher's or an upstream's value is written into a served URL, document,
   command or report without the escaping of that output's language
 - **Location:** `internal/api/v1/packages_api.go:1089-1091` (`setupValues`), `:1184-1190` (`clientSetup`, the only

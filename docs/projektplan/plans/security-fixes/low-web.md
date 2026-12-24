@@ -40,7 +40,7 @@ the final name is:
   4. A display name (the Ansible role's) that is not of the plain set in a string context is treated as absent: the template's PackageExample stands. No 422 for a value the caller did not send.
   5. One pass: the replacement of <package> (quoted name plus the VersionSpec with the version put in, or name@version by default), <package-head>, <package-leaf> and <version> are computed first and applied with one strings.NewReplacer, as substituteFile does.
   6. clientSetup: scope, after its '@', must be ASCII letters, digits and . _ ~ - (npm's scope grammar), else 422; it is written unquoted into .npmrc and .yarnrc.yml. The comment that calls the name rule a validation is corrected: the rule passes a pattern, and the snippet's own rule makes that harmless.
-  7. setupValues additionally refuses a value that holds a bidirectional control (bidi.Contains, SR-195 part 3) and a value that holds the token placeholder `{{token}}` (SR-269, Info, same function, one line each).
+  7. setupValues additionally refuses a value that holds a bidirectional control (bidi.Contains, SR-195 part 3) and a value that holds the token placeholder `{{token}}` (SR-269, Info, same function, one line each). As built, `kind` and `client` are held to both as well (Q-API-638).
   8. Rider if module 5's group has not cut its own package for it: SR-090, one shellQuote around ImagePrefix/image in verifySnippet (setup_verify.go:119), digest placeholder outside the quotes.
   9. Kit check 8: InString is allowed only on an install template of Lang shell that places the package. No static scan for quotes; the sh run below is the proof.
   - Not built: per-context escaping, a version validator per format, a strict name check on 25 descriptors.

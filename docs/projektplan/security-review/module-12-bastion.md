@@ -461,9 +461,10 @@ secrets on the bastion's disk.
   `401` rejects a credential, on a `GET` too: the main installation marks its throttle and an outage as invalid as well, so one
   audit during an outage would have made a valid token refused for five minutes. A malformed credential on these routes gets
   `401` instead of `503` while the main installation is unreachable. A token request counts in the budgets and makes no usage
-  row, since it names no repository. Not run: a real client against an exhausted budget. What stays: the registry's core routes
-  (`GET` and `HEAD` of `/v2/`, `/v2/_token` and `/v2/_catalog`) forward a credential already kept as invalid; SRF-BASTIONCORE-1
-  takes it.
+  row, since it names no repository. Not run: a real client against an exhausted budget. The registry's core routes (`GET` and
+  `HEAD` of `/v2/`, `/v2/_token` and `/v2/_catalog`) follow since SRF-BASTIONCORE-1 (2026-12-24, Q-BAS-599): a credential kept
+  as invalid gets the Bastion's own `401` there too. What stays is H-5039: requests with one rejected token that are under way
+  before the first answer is back are each forwarded and counted (SRF-BASTIONCOUNT-1).
 - **Module:** Bastion
 - **Location:** `internal/bastion/engine/request.go:181` (`ServeHTTP`, default branch at 197),
   `internal/bastion/engine/write.go:19` (`write`), `internal/bastion/engine/write.go:42` (`forwardWithBody`),

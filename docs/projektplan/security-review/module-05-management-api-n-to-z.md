@@ -126,6 +126,9 @@ that exists today and that no other module's scope names (list the directory).
 - **Severity / CWE:** Low / CWE-78 (CWE-116)
 - **Status:** Confirmed (code path traced from the query parameter to the snippet line; that a UI path lets
   another person choose the `package` value was only partly checked: the two callers found pass a stored name)
+- **Fixed:** 2026-12-24, by the change "a command or build file line shown for a package holds its name and version as plain
+  values, or the request is refused" (package SRL-SNIPPET-1; R-SIG-055, Q-API-639). The verify command quotes the prefix and the
+  image as one shell word; the digest's placeholder stays outside. The builder's new tests failed first.
 - **Module:** Management API handlers, files n to z
 - **Location:** `internal/api/v1/setup_verify.go:111-119` (`verifySnippet`),
   `internal/api/v1/packages_api.go:1081-1106` (`setupValues`), `internal/api/v1/packages_api.go:1209-1219`
@@ -360,6 +363,9 @@ that exists today and that no other module's scope names (list the directory).
   `fillSnippet` passes `client`, `credentials`, `bastion`, `address` and `root` only, `root` is held to rpm's
   folder grammar and `address` to a listed base URL, and the callers that pass `package` and `version` ask with
   `credentials=none` and fill no token.
+- **Fixed:** 2026-12-24, by the same change as SR-090 (package SRL-SNIPPET-1; R-API-030, Q-API-638). A package, version, scope,
+  kind or client that holds the token's placeholder is refused with `422`. What stays: a file really named with that text still
+  reaches a generic snippet through `path`.
 - **Module:** Management API handlers, files n to z
 - **Location:** `internal/api/v1/packages_api.go:1081-1106` (`setupValues`), `internal/api/v1/setup_snippets.go:32`
   (`tokenPlaceholder`), `:182-197` (credentials rewritten before the package is substituted),

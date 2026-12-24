@@ -50,6 +50,11 @@ embedded by production code.
 - **Severity / CWE:** Low / CWE-694
 - **Status:** Confirmed (key construction, the exclusive mode and the answer with the existing job traced;
   not verified: whether an item path may hold a `:`, which decides one of the three collision ways below)
+- **Fixed:** 2026-12-24, by the change "a large copy, move, restore or delete asked for while a similar one runs now runs as it
+  was asked, and the trash can no longer names a repository you cannot see" (package SRL-FILEJOBS-1; R-STOR-018, R-STOR-019,
+  R-STOR-023, Q-STOR-867). A queued copy, move, restore or delete is one job per request and caller: its key is the kind and the
+  SHA-256 of the whole request and the job's subject. The builder's regression tests failed first. What stays, as decided: two
+  different jobs may work on overlapping paths at once, and each decides per item (read, not tested).
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:** `internal/files/copy.go:638` (`enqueueCopy`, key at line 654),
   `internal/files/trash.go:567` (`enqueueRestore`), `internal/files/trash.go:581` (`selectionKey`),
@@ -401,6 +406,13 @@ copy's target package and version are not in the key (its `TargetPath` is empty)
 - **Severity / CWE:** Low / CWE-203 (observable discrepancy), CWE-200
 - **Status:** Confirmed. The path from the two routes to the 403 text is traced in the code; no request was
   sent.
+- **Fixed:** 2026-12-24, by the same change as SR-177 (package SRL-FILEJOBS-1; R-STOR-023, R-AUTHZ-016, Q-STOR-868). An entry or
+  a deletion in a repository the caller cannot see is left out as an unknown id is, and when nothing is left the answer is the
+  `404` of an unknown id; who sees the repository keeps the `403` with its name. The builder's regression tests failed first.
+  Beyond the plan, a queued restore stores only the ids the caller's plan holds, and one whose caller has lost sight of all it
+  names ends with that `404`; where only some are lost, those entries are left out without a message. What stays: who holds
+  `deploy` only through a package's name gets the `404` when asking by the repository's name, although the listing without it
+  shows the entries (SRF-TRASHDEPLOY-1); it hides too much and tells nothing.
 - **Module:** SQL and coordination, deployment artefacts, secrets in the repository
 - **Location:**
   - `internal/api/v1/openapi.yaml:17160` (`DELETE /api/v1/trash-can/items`), `:17287`

@@ -17,28 +17,25 @@ of [rpm.md](../../../spec/formats/rpm.md); SRF-CONDAINFO-1 in Q-CONDA-86 and SRF
 [conda.md](../../../spec/formats/conda.md); SRF-TFSYMLINK-1 in Q-TF-121 and Q-TF-122 of
 [terraform.md](../../../spec/formats/terraform.md); SRF-RPMPRIMARYDB-1 in Q-RPM-217 of [rpm.md](../../../spec/formats/rpm.md);
 SRF-GEMPLATFORM-1 in Q-GEMS-63 and Q-GEMS-64, and SRF-GEMREFUSED-1 in Q-GEMS-65 to Q-GEMS-67 of
-[rubygems.md](../../../spec/formats/rubygems.md).
+[rubygems.md](../../../spec/formats/rubygems.md); SRF-BASTIONCORE-1 in Q-BAS-599 of [bastion.md](../../../spec/bastion.md).
 
-The commits the frames name (`7db69e12ed` SRF-CONDA-2, `499da55675` SRF-RPMBASE-1, `2987f2888a` SRF-ARCHIVE-1, `69f422abb2`
-SRF-ANSBOUNDS-1, `8b107a9332` SRF-TARLINK-1, `f84a9ca03b` SRF-RPMZCK-1, `bd9461e477` SRF-PUBVERSION-1, `5831852091`
-SRF-TARGLOBAL-1, `f0f3462ce7` and `e45e147f60` SRF-TARLOCAL-1, `a26a1c6ecd` SRF-REFETCH-1, `083a208bdb` SRF-NPMDOT-1,
-`4c49decbfe` and `0a75478aae` SRF-REALPKG-1, `31418a0eea` SRF-PUBLOCALVERSION-1, `6b280e5d5b` SRF-RPMZCKSAME-1, `c2dffcd59f`
-SRL-CONDACACHE-1, `fe72a6857e` SRF-NPMREMOTELINK-1, `c7abb27637` SRF-CONDAINFO-1, `f699227c11` SRF-CONDADETECT-1, `a8e674d2e6`
-SRL-BASTIONBODY-1, `1909eef0bf` SRF-TFSYMLINK-1, `f769b772d9` SRF-GEMPLATFORM-1, `a6f5e595a8` SRF-GEMREFUSED-1) are the
-builders' own; these packages landed the same day, as did what the frames call the branch `landing-sr`, so "built, not on
-`main`" is out of date and every package below starts from `main`. SRF-GEMSHA1-1's frame names SRF-GEMPLATFORM-1's change in the
-form SRF-GEMREFUSED-1 was built on, `8c9c3bc205`. Built and not landed is `a27d7b8004` SRF-PUBWALK-1. "The decider" is the agent
-that decided, "the pre-assessment" the one that read first.
+The commits the frames name (`8b107a9332` SRF-TARLINK-1, `a8e674d2e6` SRL-BASTIONBODY-1, `1909eef0bf` SRF-TFSYMLINK-1,
+`a6f5e595a8` SRF-GEMREFUSED-1) are the builders' own; these packages landed the same day, as did what the frames call the branch
+`landing-sr`, so "built, not on `main`" is out of date and every package below starts from `main`. SRF-GEMSHA1-1's frame names
+SRF-GEMPLATFORM-1's change, landed too, in the form SRF-GEMREFUSED-1 was built on, `8c9c3bc205`. Built and not landed are
+`a27d7b8004` SRF-PUBWALK-1 and `f35aa85cbf` SRF-PUBRATIO-1. "The decider" is the agent that decided, "the pre-assessment" the
+one that read first.
 
 ### SRF-PUBWALK-1: A pub remote stores an upstream's archive only when Quader read it to its end
 
-- **State:** built on 2026-12-24 (`a27d7b8004`; Q-PUB-62, Q-PUB-63, H-5026) and held back. Its builder ran the fill over 370
-  real archives of 241 packages, 22 of them over 16 MiB, the largest 90.8 MB: 368 are read, and `flutter_pdfview` 1.3.2 and
-  `flutter_soloud` 1.0.0 are refused, each for one test file that compresses by more than 100:1 while the archive compresses by
-  1.4 to 1.6:1. On `main` both are stored with `pub.unread`. So "none of 1,783 real archives is refused" holds for those
-  archives and not in general. SRF-RATIO-1's part for pub is built on this commit, corrects its pages and lands in the same
-  chain; a prototype with it reads all 370. The failed download's sentence for a bound is wrong until SRF-BOUNDSENTENCE-1; the
-  owner sees a preview after that. The gap H-4998 stands on `main` until this package removes it.
+- **State:** built on 2026-12-24 (`a27d7b8004`; Q-PUB-62, Q-PUB-63, H-5026); it waits for the owner's look at its preview, with
+  SRF-PUBRATIO-1 directly above it. Its builder ran the fill over 370 real archives of 241 packages, 22 of them over 16 MiB, the
+  largest 90.8 MB: 368 are read, and `flutter_pdfview` 1.3.2 and `flutter_soloud` 1.0.0 are refused, each for one test file that
+  compresses by more than 100:1 while the archive compresses by 1.4 to 1.6:1. On `main` both are stored with `pub.unread`. So
+  "none of 1,783 real archives is refused" holds for those archives and not in general. SRF-PUBRATIO-1, the first part of
+  SRF-RATIO-1, is built on this commit, corrects its pages and lands in the same chain; a prototype with it read all 370. The
+  failed download's sentence for a bound is wrong until SRF-BOUNDSENTENCE-1, and the preview says so. The gap H-4998 stands on
+  `main` until this package removes it.
 - **Findings:** none of the report; reported by the builder of SRF-TARLINK-1 as the gap H-4998 of `docs/spec/formats/pub.md`
   ("Quader stops at the first [rule] and stores the archive as it came with `pub.unread`, so the entry after it is not seen").
   The find is wider than reported: not only a harmless rule ends the read before such an entry. Every rule and every bound of
@@ -225,7 +222,7 @@ that decided, "the pre-assessment" the one that read first.
   - Manual: `docs/manual/formats/pub.md` (what a remote refuses and with which code; what the mark of an unread archive
     means), `reference/error-codes.md` through the catalogue.
   - Plan: the package's rows.
-- **Depends on / collides with:** lands in one chain with pub's part of SRF-RATIO-1, which is built on it. After SRF-TARLINK-1
+- **Depends on / collides with:** lands in one chain with SRF-PUBRATIO-1, which is built on it. After SRF-TARLINK-1
   (`8b107a9332`, landed since): the same branch of `InspectFill`, its test and Q-PUB-59. After SRF-REALPKG-1, landed since, as a
   hard condition: without its padding rule this package answers `502` for about one real archive in nine (60 of 550; 212 of
   1,205 in the pre-assessment's sample). No hunk shared with SRF-TARGLOBAL-1 and SRF-TARLOCAL-1, which change the shared reader
@@ -238,20 +235,25 @@ that decided, "the pre-assessment" the one that read first.
   of Quader's, with a sentence that says Quader refused it and which entry and rule; the Downloads tab shows the refusal as
   Quader's, not retried. Until now such an archive was stored and marked, without README, changelog and license. An archive
   whose `pubspec.yaml` alone Quader does not read is stored and marked as before. Of the builder's 370 real archives two are
-  refused until pub's part of SRF-RATIO-1 is in. Nothing to set.
+  refused until SRF-PUBRATIO-1 is in. Nothing to set.
 - **For the owner:** none. One line for the release notes: a pub remote no longer stores an archive it could not read to its
   end.
 
 ### SRF-RATIO-1: Packages with one file that compresses very well, flutter_pdfview among them, are no longer refused, and 24 old npm versions can be published
 
+- **State:** two packages. Part 1 is SRF-PUBRATIO-1, built on 2026-12-24 (`f35aa85cbf`; Q-PUB-64) on SRF-PUBWALK-1's commit; it
+  waits with that package for the owner's look. Its builder recounted the pre-assessment's records: 80 of 1,397 real archives
+  were refused before, none is now, and fetched nine real archives again: 5 were read before, 9 are now. Part 2 is the row
+  SRF-RATIO-2 of the plan and starts once part 1 has landed.
 - **Findings:** none of the report; reported by the builder of SRF-ANSBOUNDS-1 from reading (its frame left "the streaming
   passes of pub, Terraform, RubyGems and the ClamAV database" for a measurement), and by runs of the builders of SRF-REALPKG-1
   and SRF-PUBWALK-1 and of SRF-NPMOLD-1's decider. The find falls apart by format:
   - **pub: it holds and is wider than reported.** The reader refuses 80 of 1,397 real archives [pre-assessment's run]: 62
-    versions of `flutter_pdfview` (every release from 1.0.0+10 of December 2019 up to 2.0.0 of 2026-12-11), 17 of
-    `flutter_soloud` (1.0.0 to 2.0.2) and `flutter_taglib` 1.3.1, each for one PDF or WAV file of its example or test folder.
-    As archives they compress by 1.4:1 to 5.9:1. The two packages count 494,577 and 252,522 downloads in 30 days (the public
-    registry's score, read on 2026-12-24). SRF-PUBWALK-1 turns each refusal into a `502` of a remote.
+    versions of `flutter_pdfview` (every release from 1.0.0+10 of December 2019 up to 2.0.0-beta.5 of 2026-12-10; 2.0.0 never
+    was refused, as the builder of part 1 corrected), 17 of `flutter_soloud` (1.0.0 to 2.0.2) and `flutter_taglib` 1.3.1, each
+    for one PDF or WAV file of its example or test folder. As archives they compress by 1.4:1 to 5.9:1. The two packages count
+    494,577 and 252,522 downloads in 30 days (the public registry's score, read on 2026-12-24). SRF-PUBWALK-1 turns each refusal
+    into a `502` of a remote.
   - **npm: the 28 refused versions hold, the named cause does not.** npm's reader holds the ratio over the whole tarball
     already (Q-NPM-54); what refuses them is its allowance of 8 MiB.
   - **Terraform and the ClamAV database: the per-file form is there and refuses no real package** (0 of 998 module archives, 0
@@ -313,7 +315,7 @@ that decided, "the pre-assessment" the one that read first.
   | (b) 100:1 against the archive's whole length, which every caller knows since the archive is spooled | the order no longer counts; the nearest real archive would be at 15.4:1 [pre-assessment's run]; the same worst case | needs a change of the shared reader and of `Read`'s signature with three callers; a second form beside the one Ansible, Conan, CRAN and Hex have; Terraform's rewrite streams an answer of unknown length and could not take it; no real archive needs it today |
   | (c) No ratio for pub's pass, the 256 MiB and 100 MiB alone | refuses nothing the public registry accepts; for pub the ratio guards little: 250 MiB of zeros inflate in about 0.1 s [run] | a format may only tighten a default (R-ARCH-028); Q-ARCH-1401 and Q-ANS-176 declined it; a new option of the shared reader for one format |
   | (d) A higher number per file | every bound keeps its form | `corrupted.pdf` of `flutter_pdfview` compresses by 297:1 [run], so the number would have to be near what deflate can reach at all; the archive of many small files of zeros stays open; a format may not raise a default |
-  | (e) Leave it, with the gap stated (H-5026 of SRF-PUBWALK-1) | nothing to build | with SRF-PUBWALK-1 a remote answers `502` for every release of `flutter_pdfview` between December 2019 and 2026-12-11 |
+  | (e) Leave it, with the gap stated (H-5026 of SRF-PUBWALK-1) | nothing to build | with SRF-PUBWALK-1 a remote answers `502` for every release of `flutter_pdfview` from December 2019 up to 2.0.0-beta.5 of 2026-12-10 |
 
   *Where the rule lives for the other passes that stream (part 2)*
 
@@ -418,15 +420,14 @@ that decided, "the pre-assessment" the one that read first.
     by the decider; the pre-assessment ran pub's unit tests on that commit with the option.
   - Read, SRF-TFSYMLINK-1 (`1909eef0bf`): it rewrites `module_repack.go` and changes `archive.go` and `moduledoc.go`, and no
     file of `internal/formats/untrusted`.
-  - Where the pre-assessment was wrong or is changed: (1) the margin of pub's nearest archive is 67.6:1, not 53.6:1.
-    (2) "Current" packages: the refused versions are not the newest of their packages, which are read as built; they are
-    every release of `flutter_pdfview` from 1.0.0+10 of December 2019 up to 2.0.0 of 2026-12-11. (3) It takes the option per
-    call and leaves ClamAV; its own
-    measurement was run with a switch in the reader, which is the rule chosen here. (4) "The three Terraform passes have to
-    change together" holds for the option, not for the rule; and the reindex asks no ratio for what it passes over. (5) npm:
-    32 MiB leaves 5 % over `fast-csv`; 64 MiB is taken. (6) It names no collision with SRF-TFSYMLINK-1. Confirmed of it: the
-    counts of the nine pub and four npm files read again, npm's form, RubyGems, the 72 entries of the provider zip (by a
-    range request of its end record).
+  - Where the pre-assessment was wrong or is changed: (1) the margin of pub's nearest archive is 67.6:1, not 53.6:1. (2)
+    "Current" packages: the refused versions are not the newest of their packages, which are read as built; they are every
+    release of `flutter_pdfview` from 1.0.0+10 of December 2019 up to 2.0.0-beta.5 of 2026-12-10. (3) It takes the option per
+    call and leaves ClamAV; its own measurement was run with a switch in the reader, which is the rule chosen here. (4) "The
+    three Terraform passes have to change together" holds for the option, not for the rule; and the reindex asks no ratio for
+    what it passes over. (5) npm: 32 MiB leaves 5 % over `fast-csv`; 64 MiB is taken. (6) It names no collision with
+    SRF-TFSYMLINK-1. Confirmed of it: the counts of the nine pub and four npm files read again, npm's form, RubyGems, the 72
+    entries of the provider zip (by a range request of its end record).
   - Not checked by the decider: the counts over 1,397 pub archives, 998 modules, 299 provider zips, 200 gems and three
     ClamAV databases (the pre-assessment's records were read, not run again); the 24 npm versions not fetched; any integration
     area; any client; the Downloads tab; modules from other forges than GitHub; pub archives over 30 MiB.
@@ -512,218 +513,8 @@ that decided, "the pre-assessment" the one that read first.
   repository. 24 old npm versions that the registry serves (`jsdom`, `fast-csv`, `forever`) can be published and promoted. A
   refused archive names the archive, not a file: "the archive compresses by more than 100:1 at entry …". A Terraform module
   or a ClamAV database made of many small files of zeros is refused where it was read. Nothing to set.
-- **For the owner:** none. One line for the release notes: flutter_pdfview, a Flutter package with half a million downloads
-  a month, could not be published in any release between December 2019 and this month; it now reads, also through a remote.
-
-### SRF-BASTIONCORE-1: A token a Bastion already knows as rejected is refused there at `docker login` too, and no longer cuts off colleagues behind the same address
-
-- **Findings:** none of the report; two points reported by the builder of SRL-BASTIONBODY-1 (`a8e674d2e6`, Q-BAS-598).
-  (1) holds, and is wider and heavier than reported. `GET` and `HEAD` of `/v2/`, `/v2/_token` and `/v2/_catalog` forward a
-  credential whose kept answer is `invalid`, every time, also while the address is in the failed-authentication timeout. It is
-  no way to guess tokens: another unknown token is refused `429 auth_timeout`. The harm is the count: each repeat is one request
-  at the main installation (R-BAS-020 promises one per answer period) and one more failed authentication, so one stale token
-  in a client's credential store puts the whole address into the timeout, and a colleague behind it whose token that Bastion
-  has not seen yet gets `429`. The refusal SRL-BASTIONBODY-1 gave the token form is bypassed by registry clients that send the
-  form first and then the `GET` with Basic (`formats/oci.md`, Q-OCI-52 and Q-OCI-57, records that they do).
-  (2) holds in half. The main installation does state the subject `invalid` on the authentication stage's `429` (a throttled
-  address) and `503` (the token store fails) on every route the chain's stage authenticates. On the token service it states
-  `anonymous` there, not `invalid`. Neither is a defect of the marking: the subject says whom the main installation accepted,
-  the status says what it decided. The defect was the Bastion's reading on `main`, which SRL-BASTIONBODY-1 corrects.
-- **Size:** S: two lines of code in `internal/bastion/engine` and comments in three files, five unit tests of milliseconds, two
-  pinning tests on the main installation's side, the pages. No interface version, no setting, no migration, no stored format,
-  no screen.
-- **What is built:**
-  1. **The rule.** A credential whose kept answer is `invalid` is refused at the Bastion on every route that reads a credential,
-     for the answer period: `401 invalid_token` with the challenge of the path family, no request to the main installation, no
-     further failed authentication. The registry's version check, its token service by `GET` and its catalog now follow the rule
-     every read and, with SRL-BASTIONBODY-1, every read with a body follow already.
-  2. **Where the step stands.** `ServeHTTP` runs `stepCredentials`, `stepBudget` and `stepKeptInvalid` for every `GET` and
-     `HEAD` before it branches to `core` or `read`, the three steps `write` runs for a read with a body. The call inside `read`
-     goes; `read` has no other caller. The link route keeps its own check with the route's `404`.
-  3. **Who is not touched.** A request without a credential (the Bastion's own challenge, its anonymous token and catalog, the
-     token service's `405` to `HEAD`), a credential with a usable answer, a signed token request, a download grant and a Xet
-     token: none of them holds a kept `invalid` answer. A rejected registry token and the Quader token a client then signs in
-     with are two credentials with two keys.
-  4. **The main installation's marking stays as it is, and the rule of its reading is written down.** `Quader-Bastion-Subject`
-     names the caller the main installation accepted. `invalid` means that it accepted none. Only the status tells why: a `401`
-     that is not `insufficient_scope` (on the link route the `404`) is a rejected credential; every other status says nothing
-     about the credential, a throttled address's `429` and an outage's `503` included. On the token service the subject before
-     its verdict is the chain's caller, `anonymous`. The Bastion keeps `invalid` and counts a failed authentication on that
-     `401` alone (Q-BAS-598, `recordSubject`; `recordLink` for a link).
-  5. **Not built here** (SRF-BASICOFF-1 takes both): a valid token sent once as Basic to a main installation whose Basic switch
-     is off is kept as `invalid` under the key it has as Bearer (the scheme `Token` and the bare form have keys of their own for
-     this reason, Q-BAS-203); a kept `invalid` answer names no token, so no feed entry ends it when an owner is enabled again.
-- **Decisions** (the development agent's: a Q- block on `bastion.md` that names Q-BAS-598 as its precedent, a note at Q-BAS-71
-  and at Q-BAS-187, and H-442 widened; no new H- gap):
-
-  *What a core route of the registry does with a credential whose kept answer is invalid*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) Refuse it at the Bastion, as every read does (**chosen**) | R-BAS-020's one request per period and R-BAS-036's count hold on every route [run: 5 repeats cost 1 request and 1 failure instead of 5 and 5]; a stale token no longer puts its address into the timeout [run, the real guard at its defaults: a colleague's token answers 200 where it answered `429`]; `GET` and `POST` of the token service answer alike; the client reads the same status and challenge as before [run, against the double] | a token that becomes valid again within the period (its owner is enabled) is no longer accepted at once by a `GET` sign-in: it waits up to the answer period, 5 minutes at the default, as on every read [run] |
-  | (b) Forward it, but hold it to the timeout like a credential without an answer | a sign-in still repairs a token that became valid again | the first 20 repeats are still forwarded and counted, so the address still reaches the timeout and the colleague still gets `429` [derived from `keepInvalid`; the pre-assessment's run]; `GET` behaves differently from `POST` and from every read |
-  | (c) Forward it and count it once per period | the colleague is not cut off; a sign-in repairs at once | one request at the main installation per attempt stays, bounded only by the request and miss figures; a third behaviour for one credential state; the repair holds for registry clients only, a token of any other format waits the period anyway |
-  | (d) Document it as a gap | no code | SRL-BASTIONBODY-1's refusal stays bypassed by a client's own second attempt; one stale token cuts off an address; the fix is one line |
-
-  *Where the step stands*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) In `ServeHTTP`, for every `GET` and `HEAD` before the branch (**chosen**) | one place for both flows, the order `write` has; a core route added later cannot leave it out; `read` loses its own call | `ServeHTTP` grows by one condition |
-  | (b) In `core`, as the builder proposed | the smallest change | two places hold the step for a `GET`, and the next flow that branches off before `read` forgets it again, which is how this find arose |
-
-  *Whether the main installation's marking changes*
-
-  | Option | For | Against |
-  |---|---|---|
-  | (a) No: the subject names the accepted caller, the status is the verdict, and the specification says so (**chosen**) | it is what the link route does since it was built (R-BAS-139: "a throttled address and an outage, which the Bastion keeps nothing of") and what H-442 already says of every `401`; the Bastion's own guard has to stay whatever the main installation states (Q-BAS-198); no interface version, no change on the wire | the value `invalid` means "rejected" only together with the status; the token service's `anonymous` before its verdict is said of a request that carried a credential |
-  | (b) Leave the header out when nothing was decided about the credential (the pre-assessment's option B) | the header states only what is known; R-BAS-013's table becomes literally true | a `401` to a caller without a credential stays `invalid` (H-442), so a reader needs the status and its own request anyway; Q-BAS-187 declined the omission once; an interface version, a new edge function for the token service and changed tests on both sides for no difference a client, an administrator or the Bastion's flow can observe [derived: every reader that acts on `invalid` checks the status] |
-  | (c) A third value on the wire for "not decided" | explicit | as (b), and a value an older Bastion refuses as a malformed marking |
-  | (d) Only the token service: `invalid` instead of `anonymous` before its verdict | one line; the two routes agree | a changed statement on the wire that no reader acts on; it would make `invalid` on a `429` more common, not rarer |
-
-  **Chosen:** (a), (a) and (a).
-
-  **Why:** the owner decided how long a Bastion keeps what the main installation said (Q-BAS-8: "widening a right may take the
-  period"), and R-BAS-020 applies it to a rejected credential: "a refused caller costs the main installation one request per
-  period". The core routes were the one place where that did not hold, by omission and not by a decision: no block gives them
-  an exemption, and Q-BAS-598 already closed the same gap for the token form. The cost of (a) is real and is said: after an
-  owner is enabled again, a sign-in through a Bastion answers `401` for up to the answer period. It is the cost every other
-  format's client has today, and R-BAS-020 names it. Against it stands a failure that needs no attacker: a pull loop with a
-  stale token is enough to cut off everybody behind one NAT whose token the Bastion has not seen, which Q-BAS-36 chose the
-  timeout's form to prevent. No real package or image is refused that was served: only a credential the main installation
-  itself rejected within the period is answered earlier. For the marking, the weight of the specification is on the Bastion's
-  side already: the link route reads the status, H-442 says that the header cannot tell why a `401` is `invalid`, and
-  Q-BAS-198 gives the Bastion its own guard against a marking that would put a puller into the timeout. A header that stays
-  silent on a `429` would still be `invalid` on an anonymous caller's `401`, so it would not free any reader from the status.
-  What is wrong is the text: R-BAS-013's table says "`invalid` on a `401` for a rejected credential" while Q-BAS-71 gives every
-  request that never reached a successful authentication the subject `invalid`, and the comment at `iface.SubjectInvalid` lists
-  rejections only. The text is corrected. It is the development agent's decision: it revises none of the owner's and follows
-  his rule of Q-BAS-8.
-
-  **Checked in the code by the decider** (`main` at `9c90e3089a` and the builder's commit `a8e674d2e6`, by reading and in
-  scratch copies of both trees; unit level, the engine's double of the main installation, the real guard where said, the
-  real authentication stage and Mark stage with a token store that returns the errors):
-  - Read: `ServeHTTP` (`request.go`) runs `stepCredentials` and `stepBudget` for `GET` and `HEAD` and branches to `core` or
-    `read`. `stepCredentials` returns before `Guard.AuthTimeout` when any credential answer is held, an `invalid` one included.
-    `core` goes to `passCore` (`registry.go`), `forward`, `process`, `recordAnswers` and `keepInvalid`, which keeps the answer
-    again and calls `FailedAuth`. On `a8e674d2e6` `stepKeptInvalid` is called in `read` and in `write`, not in `core`; `read`
-    has one caller.
-  - By run, as it is (`9c90e3089a` and `a8e674d2e6` alike), one rejected credential five times, `GET` and `HEAD` of `/v2/`,
-    `/v2/_token` and `/v2/_catalog`, as a Basic password and on `/v2/` and the catalog as a registry token: 5 requests at the
-    main installation and 5 failed authentications each; in the timeout the same credential is forwarded once more and another
-    unknown token is `429`. An npm document for comparison: 1 and 1, and none in the timeout.
-  - By run, with the step before the branch: 1 request and 1 failed authentication on each of them; in the timeout none; another
-    unknown token still `429`. The repeat answers `401` with the challenge the first answer carried (Bearer with
-    `error="invalid_token"` on `/v2/` and the catalog, Basic on the token service) and the distribution's error body, which now
-    has a `detail.code`. The whole package `internal/bastion/engine` passes with it (6.6 s).
-  - By run, a sign-in whose form is refused and that is tried again as a `GET`, twice: on `main` 2 requests and 1 failed
-    authentication each time; on `a8e674d2e6` 2 and 2, then 1 and 1; with the step 1 and 1, then none.
-  - By run, the real guard at its defaults (20 failures in 600 s, 900 s): after 25 `GET /v2/_token` or `GET /v2/` with one stale
-    token (25 requests at the main installation), a colleague's valid token that the Bastion has not seen answers `429
-    auth_timeout`; with the step 1 request and the colleague's `200`.
-  - By run, a rejected registry token on `/v2/` and then the token service with the valid Quader token: `GET` and `POST` answer
-    `200` before and after. A valid token, 15 requests on the three routes: 15 forwards and no failure, before and after.
-    Without a credential `/v2/`, `GET` and `HEAD` of the token service answer `401`, `200` and `405`, before and after.
-  - By run, a token the main installation rejected and accepts again: before, a document is still `401`, a `GET` of the token
-    service `200`, and the document `200` at once after it; with the step all three are `401` until 5 minutes have passed.
-  - By run, the main installation's marking: on the catalog an unknown token and a disabled owner are `401` `invalid`, a
-    throttled address `429` `invalid`, a failing token store `503` `invalid`. On the token service, `GET` and `POST`, the `401`
-    is `invalid`, the `429` and the `503` are `anonymous`, and a `HEAD` is `405` `anonymous`. Read why: `Stage.Authenticate`
-    returns the anonymous caller for `/v2/_token`, `caller.Stage` notes it, and `token.go` calls `NoteCaller` only after its own
-    authentication succeeded; `state.marking` (`mark.go`) forces `invalid` on a `401` that is not `insufficient_scope`.
-  - By run, what such a marking does at the Bastion: on `main` one `429` or `503` marked `invalid` on a document makes the valid
-    token's next read `401` and counts a failed authentication; on `a8e674d2e6`, with and without the step, the next request is
-    `200` and nothing is counted, on all four routes. On `main` the same marking on `/v2/` is kept as well and only the next
-    forward of a core route repaired it. So this package must not land before SRL-BASTIONBODY-1's status check.
-  - Read: who reads the subject. `recordSubject` (a `401` only, since `a8e674d2e6`), `recordLink` (`invalid` only with the
-    route's `404`), `learnShape` (skips `429` and `5xx` and needs an accepted subject or a request sent without a credential),
-    `stepBudget` and `learnSubject` (a token subject only). The check has kinds of its own (`throttled`, `anonymous_refused`).
-    No other product code reads `SubjectInvalid`.
-  - Read: the interface guard (`surface_test.go`) parses the package without comments, so the corrected comment at
-    `iface.SubjectInvalid` moves no interface version. `ParseMarking` accepts a marking without a subject today.
-  - Read: `auth.clients.basic.enabled` is on by default, and its own description says that off gives no OCI registry client a
-    token. By run with a double that refuses every Basic request: a valid token as Basic is `401`, then as Bearer a document is
-    `401` on `main` too and `/v2/` is `200`; with the step `/v2/` is `401` as well. No sign-in that works today is lost by it.
-  - Read: the landing branch (`fc16546f1d`) changes nothing under `internal/bastion`, `internal/api/bastionmark`,
-    `internal/api/registry`, `internal/bastionmain`, `internal/auth` or the Bastion's pages.
-  - Where the pre-assessment was wrong or is changed: its trace and its numbers held wherever the decider ran them again. It
-    left open whether the interface guard records comments (it does not). It ties this package to SRL-BASTIONBODY-1 by the
-    function it calls; the tie is the status check (above). It proposes to change the subject of the token form's throttle and
-    outage rows in SRL-BASTIONBODY-1's test to `anonymous`; the rows are added and the `invalid` rows stay, because the
-    Bastion's guard is against a marking the main installation does not give today. Its option C was not run again.
-  - Not checked by the decider: any integration area; a real registry client; a real throttled address or a stopped database
-    (the token store returned the errors); the main installation's real `401` body against the Bastion's own (compared against
-    the double only); the step with Valkey and several replicas, where a kept `invalid` answer is shared; whether the grace
-    period of an unreachable main installation extends a kept `invalid` answer; `make lint`, `make cyclo`, the race detector;
-    the second attempt by `GET` after a refused form in a client (read in `formats/oci.md`, not observed).
-- **Where:**
-  - `internal/bastion/engine/request.go`: `ServeHTTP` (the third step of the `GET` and `HEAD` branch) and the comment of `core`.
-    `internal/bastion/engine/readflow.go`: `read` loses its call; the comment of `stepKeptInvalid` names the core routes.
-    `internal/bastion/engine/registry.go`: the comment of `passCore`.
-  - Comments only: `internal/bastion/iface/marking.go` (`SubjectInvalid`: no caller was accepted; a rejection only on a `401`,
-    on the link route a `404`), `internal/api/bastionmark/mark.go` (the state's first subject and `NoteCaller`: what stands
-    before the token service's verdict).
-  - Nothing under `web/`, nothing in `api/openapi.yaml`, no chart value.
-- **Tests:** all unit, milliseconds each, bodies of bytes, the harness's clock; no CI leg gains a second, a format added later
-  adds nothing.
-  - `internal/bastion/engine`, beside `TestR_BAS_036_ACredentialAReadWithABodyShowsInvalidIsAFailedAuthentication`: one table
-    over `GET` and `HEAD` of `/v2/`, `/v2/_token` and `/v2/_catalog`, a Basic password and a registry token: a rejected
-    credential costs one request and one failed authentication, its repeat is `401` with the route's own challenge and no
-    request, also while the guard is in the timeout; a valid token is forwarded each time; a `429` and a `503` marked `invalid`
-    or `anonymous` leave the token usable.
-  - The same file: a form refused `401` followed by a `GET` with the same password costs one request together; a rejected
-    registry token on `/v2/` does not refuse the Quader token at the token service; with the real guard at its defaults 25
-    repeats of one stale token leave a colleague's unseen token served.
-  - In SRL-BASTIONBODY-1's table the token form gains the rows of a throttle and an outage with the subject `anonymous`, which
-    is what the main installation states there; the `invalid` rows stay.
-  - `internal/api/bastionmark`: the real authentication stage behind the Mark stage with a throttled address and a failing
-    token store: `429` and `503` state `invalid`, an unknown token `401` `invalid`.
-  - `internal/api/registry` (`bastion_test.go`): the token service's `401` states `invalid`, its `429` and `503` `anonymous`,
-    with `auth.Stage` as the chain's stage and as the token service's.
-  - Integration: no new case.
-- **What the builder proves with the real tool:** nothing of a third party's format is read here, so one run, not a test: a
-  registry client's sign-in through a Bastion (the Bastion case of the set `oci`, on a kind cluster with a name of its own)
-  with a revoked token twice, then with a valid token from the same address, and a pull. The builder reads
-  `quader_bastion_main_requests_total` by `kind` before and after: the second sign-in adds no forward, the valid sign-in and
-  the pull work. The numbers go into the decision block.
-- **Gate:** `internal/bastion/...`, `internal/api/bastionmark`, `internal/api/registry` as packages; the integration areas
-  `bastion`, `bastionshared` and `conventions`, as SRL-BASTIONBODY-1 (`images_test.go` replays both pull sequences through a
-  Bastion). A test that expects a rejected credential to be forwarded again on a core route states the behaviour this package
-  changes: it is reported with its name and changed with the specification's sentence, not bent.
-- **Docs:**
-  - Spec `bastion.md`: R-BAS-013 (the table's row of the subject and the details: `invalid` means that no caller was accepted,
-    a rejection is the `401`, on the link route the `404`; before the token service's verdict the subject is the chain's
-    caller); R-BAS-036 (a kept `invalid` credential is refused on every route, the core routes named); R-BAS-051 (the version
-    check, the token service and the catalog forward a credential unless its kept answer is `invalid`); H-442 (widened: also a
-    `429` and a `503` of the authentication stage state `invalid`); a note at Q-BAS-71 and at Q-BAS-187; a Q- block with the
-    three tables and the runs; its row in `docs/decisions.md`.
-  - Developer `bastion.md`: the step table (a step of its own after the budgets for every `GET`, `HEAD` and read with a body,
-    so row 5 no longer names it for the read with a body alone), the row on a token answer's subject (what it states on a
-    `429` and a `503`).
-    `test-cost.md`: the rows of the new tests.
-  - Security `bastion.md`: the failed-authentication timeout (a rejected token is counted once per answer period on every
-    route, so a stale token cannot put its address into the timeout by itself) and the line on the subject header.
-  - Manual `bastion/limits-and-blocking.md`: one sentence: a token the installation rejected is refused by the Bastion for the
-    answer period, also at sign-in; a token whose owner was enabled again works there at the latest after that period.
-  - Plan: the package's rows.
-- **Depends on / collides with:** after SRL-BASTIONBODY-1 (`a8e674d2e6`, landed since), never before it: it calls that commit's
-  `stepKeptInvalid`, and without its status check one `429` on `/v2/` would refuse a valid token on the core routes for the
-  period. It changes that package's hunk in `readflow.go`, its test table in `budget_test.go` and the same paragraphs of
-  R-BAS-036, the developer page's step table, the security page and the manual page: built on it, in the same chain or the next,
-  not side by side. With the other packages that wait (SRF-PUBWALK-1, SRF-GEMREFUSED-1) and the landing branch only
-  `docs/decisions.md` (the generated index) and `docs/developer/test-cost.md` are shared.
-- **What a user or administrator notices:** a client that signs in again through a Bastion with a token the installation has
-  just rejected gets the same `401` at once, from the Bastion, with the plain sentence "The token is not valid."; the
-  installation's own sentence (a disabled owner, the hint for a dormant account) is in the first answer only. The main
-  installation sees one request per token and answer period instead of one per attempt. An address behind which one client
-  keeps trying a stale token no longer runs into the timeout after failed sign-ins, so colleagues with new tokens are not
-  refused `429`. A token whose owner was enabled again works through a Bastion at the latest after the answer period (5
-  minutes by default, `bastion.answers.period`), now also for `docker login`; until now a `GET` sign-in worked at once while
-  every other read waited. Nothing to set.
-- **For the owner:** none to decide. One line for the release notes: a rejected token is refused by a Bastion at registry
-  sign-in as on every other read, and one client's stale token no longer blocks sign-ins of others behind the same address.
-  To know: after an account is enabled again, its tokens work through a Bastion after up to the answer period, sign-in
-  included.
+- **For the owner:** none. One line for the release notes: flutter_pdfview, a Flutter package with half a million downloads a
+  month, could not be published in any release from December 2019 up to 2.0.0-beta.5; it now reads, also through a remote.
 
 ### SRF-GEMSHA1-1: A gem signed in the older SHA-1 form is no longer called an invalid signature; its page says the signature uses a weak algorithm
 
@@ -968,15 +759,15 @@ that decided, "the pre-assessment" the one that read first.
 - **Findings:** none of the report; reported by the builder of SRF-PUBWALK-1 (commit `a27d7b8004`, H-5026 of
   `docs/spec/formats/pub.md`): a pub or Ansible remote that refuses an upstream's archive at a bound of Quader's reader shows
   "The file is larger than the repository's limit allows, so it was not stored. A Maintainer or Owner can raise the limit in the
-  repository's settings." No setting of the repository changes that bound. The find is wider than reported, in three ways.
-  (1) The sentence hangs on the code `upstream_item_too_large` (and on `payload_too_large` and `npm_too_large`), and the code
-  has five kinds of cause: the repository's or the installation's artifact limit, a limit an operator sets, an archive reader's
+  repository's settings." No setting of the repository changes that bound. The find is wider than reported, in three ways. (1)
+  The sentence hangs on the code `upstream_item_too_large` (and on `payload_too_large` and `npm_too_large`), and the code has
+  five kinds of cause: the repository's or the installation's artifact limit, a limit an operator sets, an archive reader's
   bound, a document reader's bound, and a wrapper around whatever bound a reader met. The sentence is true for the first alone.
   (2) The same archive bound under another code is called the upstream's: Conda, CRAN, VS Code extensions and NuGet say "The
   upstream answered with another package than the one asked for", Go and Terraform that the upstream's answer is not what the
   protocol says, Alpine that the package does not match its checksum. R-UI-299 forbids that. (3) Real packages meet it: two of
   370 archives of the public pub registry (`flutter_pdfview` 1.3.2, `flutter_soloud` 1.0.0) are refused for one test file that
-  compresses by more than 100:1. This package changes the words, not what is refused; SRF-RATIO-1 is the package that ends
+  compresses by more than 100:1. This package changes the words, not what is refused; SRF-PUBRATIO-1 is the package that ends
   that refusal.
 - **Size:** M. One mechanism (about 150 lines: the keys, who raises a bound, the readers' marks, the failure's description),
   about 35 one-line sites, twelve new keys with their words in two languages, the sentences of the screen, the API's two
@@ -1081,8 +872,9 @@ that decided, "the pre-assessment" the one that read first.
   11. **Not built here**, each with its place: the bounds of the document readers (a nesting depth, a MessagePack document,
       `ReadAll` and `Limit`, a Zstandard or xz window, Composer's entry, Alpine's index) are SRF-BOUNDKEYS-1's, which then only
       adds keys with their `raisedBy`; the class of a reader's rule (a name twice, a damaged archive) is SRF-REFUSEDDOC-1's; the
-      ratio per file that refuses real packages is SRF-RATIO-1's, pub's entries SRF-PUBENTRIES-1's; who raises each of the about
-      sixty other keys, and sizes written as sizes in the generic sentence, are a find of their own (SRF-BOUNDWHO-1).
+      ratio per file that refuses real packages is SRF-PUBRATIO-1's and SRF-RATIO-2's, pub's entries SRF-PUBENTRIES-1's; who
+      raises each of the about sixty other keys, and sizes written as sizes in the generic sentence, are a find of their own
+      (SRF-BOUNDWHO-1).
 - **Decisions** (the development agent's: a Q- block on `remote-curation.md` under R-CUR-034 that also narrows H-4538, a note at
   Q-REPO-742 of `repositories-and-proxy.md`, the sentence list of R-UI-299):
 
@@ -1255,7 +1047,7 @@ that decided, "the pre-assessment" the one that read first.
 - **Depends on / collides with:** after SRF-PUBWALK-1 (`a27d7b8004`: `refusedArchive` of pub, the catalogue text of the code)
   and after SRF-GEMREFUSED-1 (`a6f5e595a8`: `untrusted/tar.go`). Before SRF-BOUNDKEYS-1, and never beside it: the same list of
   keys, enum, words and German messages, and it builds on `raisedBy`. Not beside SRF-REFUSEDDOC-1 and SRF-REFUSALKIND-1
-  (`codeRows` and `describe` of `failure.go`, the download words) nor beside SRF-RATIO-1 and SRF-PUBENTRIES-1 where they touch
+  (`codeRows` and `describe` of `failure.go`, the download words) nor beside SRF-RATIO-2 and SRF-PUBENTRIES-1 where they touch
   `untrusted/tar.go` or a test that names the ratio's refusal; either order. SRF-BUSYTEXT-1 adds a sentence elsewhere in
   `download-words.ts`: the later one rebases and runs `make web-i18n` again. `api/openapi.yaml`, `internal/errs/bounds.go` and
   `messages.de.xlf` are touched by several packages: the later landing rebases.

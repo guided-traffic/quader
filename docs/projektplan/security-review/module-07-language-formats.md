@@ -92,6 +92,16 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
   read). Not verified: whether the conformance kit's check 13 runs against the symbols route of a remote, and
   no test was run. That an upstream symbol file's permission is repository-level is a stated design
   (R-NUGET-013); the missing claim refusal on the direct road is stated nowhere as a gap.
+- **Fixed:** 2026-12-24, by the change "a NuGet remote no longer serves or fetches the debug symbols of a claimed name, and a
+  later symbol package no longer replaces another package's" (package SRL-NUGETSYM-1; R-NUGET-013, R-NUGET-015, R-NUGET-022,
+  R-REPO-023, R-REPO-025, Q-NUGET-266). A remote's symbol file is decided at its path before the engine is asked, and the format
+  host refuses a claimed routing name where a target names no package, so a Debian pool file with an unusual name follows a
+  global claim too. The builder's regression tests failed first for the reason the finding names. Two points go beyond the plan:
+  a stored symbol file of a claimed name is no longer served on `/files/` either, and a key whose file name is no NuGet ID
+  answers `404` on the remote itself, as through a virtual repository. The builder counted once: none of 309,124 file names of
+  40 public APT archives has a routing name Debian's rule cannot fold. Not run: a real debugger or symbol client. What stays,
+  read and not run: `/files/` through a virtual repository routes by the package alone, so a member's claim or a pin rule does
+  not see a symbol file there (SRF-SYMBOLVIRT-1).
 - **Module:** Language formats
 - **Location:** `internal/formats/nuget/handlers_symbols_serve.go:301` (`remoteSymbols`),
   `internal/formats/nuget/paths.go:191` (`Classify`: a `.symbols/` path gets a `RoutingName`, no `Package`),
@@ -407,6 +417,12 @@ upstream metadata in HTML (PyPI simple index); Go's sumdb proxying; NuGet URLs b
 
 - **Severity / CWE:** Low / CWE-639 (authorization bypass through a user-controlled key), CWE-345
 - **Status:** Confirmed for the server's path; what a debugger verifies of the file it gets is not verified
+- **Fixed:** 2026-12-24, by the same change as SR-106 (package SRL-NUGETSYM-1; R-NUGET-021, Q-NUGET-267). Among the files of one
+  key the symbol package pushed first answers, the request's checksums are asked in the statement before its limit, and a
+  Windows PDB of the age the key conventions keep for Portable PDBs is unparseable. The builder's integration case, two packages
+  and 101 foreign rows, failed before the change. Counted once by the builder: 20 symbol packages of much used packages hold 89
+  PDBs, all Portable; 36 older packages hold 37 Windows PDBs, none of the refused age. What stays is H-5033: a key is not bound
+  to the package whose assembly it names, so whoever pushes a key's file first answers the requests that name no checksum.
 - **Module:** Language formats
 - **Location:** `internal/formats/nuget/handlers_symbols_serve.go:254-292` (`localSymbol`),
   `internal/meta/postgres/queries/nuget_symbols.sql:78-98` (`NuGetSymbolFiles`),

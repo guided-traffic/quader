@@ -45,7 +45,7 @@ the final name is:
 - **What is built:**
   - The unit is the project of a run's or a rule's repository (`repositories.project_id`); all instance-wide rules together are one unit.
   1. Waiting places are per unit: `enqueueRun` refuses when the unit of the rule already has `cleanup.queue_size` waiting runs; the count over the installation goes. A person gets the existing `429 cleanup_queue_full`, whose sentence now names the project (or the instance-wide rules); a scheduled rule is put off to the next dispatch as today. `CleanupRunsOpenCounts` returns the running runs and the unit's waiting runs.
-  2. Start order: `CleanupRunsQueued` gives a free slot to the waiting run whose unit has the fewest running runs, counting the runs picked before it in the same statement, then to the oldest (`queued_at`, `id`).
+  2. Start order: `CleanupRunsQueued` gives a free slot to the waiting run whose unit has the fewest running runs, counting the runs picked before it in the same statement, then to the oldest (`queued_at`, `id`). As built (Q-STOR-869), a run that just ended still counts for its unit while its own slot is given away; without that, and with one slot, the project whose run ended would win again on age.
   3. Dispatch order: `CleanupRulesDue` and `CleanupRulesWithDueMarks` read in turns over the units: every unit's longest-due rule first, then every unit's second, inside that by due time and ID. Their limit of 100 becomes a parameter so that a test can lower it.
   4. Not built: a bound on the number of rules, a new setting, interrupting a running run.
   5. The text of `cleanup.queue_size` in `internal/config/cleanup.go` says per project.

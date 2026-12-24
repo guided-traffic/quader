@@ -116,6 +116,14 @@ Content-Security-Policy and Trusted Types.
   the quoting reaches a reader through the UI is not: the UI sends the name and version of a stored version only, and
   the stored versions of CRAN and pub are parsed by their format; the other formats' version grammars were not
   checked)
+- **Fixed:** 2026-12-24, by the change "a command or build file line shown for a package holds its name and version as plain
+  values, or the request is refused" (package SRL-SNIPPET-1; R-API-030, R-ARCH-008, R-ARCH-010, Q-API-634). A template that
+  writes a value inside quotes of its own says so (`SetupTemplate.InString`), and a value there is written only when it is
+  plain: letters, marks, digits, connectors and `@ / . + : = ~ ^ -`. Any other is `422` naming the parameter. The builder's new
+  tests failed first for the reason the finding names. It compared 34,200 lines, every template with 7 packages and 4 versions,
+  before and after: only CRAN and pub's local install differ, with a name neither format can store. pub's local install was run
+  with a real Dart client; the CRAN commands were not run with a real R client, nor a PowerShell or cmd snippet in its own
+  shell.
 - **Module:** Web UI and untrusted markup
 - **Location:** `internal/api/v1/setup_snippets.go:386` (`substitutePackage`), `:612` (`shellSafe`), `:621`
   (`shellQuote`); `internal/api/v1/packages_api.go:1081` (`setupValues`); templates
@@ -219,6 +227,9 @@ Q-API-189.
 - **Severity / CWE:** Low / CWE-74
 - **Status:** Confirmed (code path traced to the answered snippet; delivery to a reader other than the caller not
   verified, as in the finding before)
+- **Fixed:** 2026-12-24, by the same change as SR-189 (package SRL-SNIPPET-1; R-API-030, Q-API-635). All placeholders of a
+  template are replaced in one pass, so a value that spells one is not read again. The format's name rule still takes a pattern;
+  a quoted command holds it as one word, and a snippet that is a string or a file refuses it.
 - **Module:** Web UI and untrusted markup
 - **Location:** `internal/api/v1/packages_api.go:1214` (`clientSetup`, `names.Normalize(pkg)`);
   `internal/formats/maven/format.go:133` and `:156` (`Normalize`, `hasPattern`); `internal/formats/cran/format.go:127`;
@@ -252,6 +263,10 @@ Q-API-189.
 
 - **Severity / CWE:** Low / CWE-94
 - **Status:** Confirmed (traced to the answered snippet; delivery to a reader other than the caller not verified)
+- **Fixed:** 2026-12-24, by the same change as SR-189 (package SRL-SNIPPET-1; R-API-030, Q-API-636). The rule of plain values
+  holds for every language except shell, PowerShell, cmd and XML, which quote or escape; it is the default for a language added
+  later. The builder found the real names it read in the formats' own registries plain, CRAN's whole list of 52,424 and 25,926
+  Open VSX extension IDs among them.
 - **Module:** Web UI and untrusted markup
 - **Location:** `internal/api/v1/setup_snippets.go:559` (`quoterFor`, the default returns the value as it is);
   `internal/formats/setup.go:34` (the `Lang` comment: "substitutes into python and text as it is");
@@ -434,6 +449,9 @@ R-ARCH-029.
 - **Severity / CWE:** Low / CWE-451 (misrepresentation of information in the user interface)
 - **Status:** Confirmed for the missing second line (grep over the whole UI and the renderer); the paths by
   which a name with such a character is stored are module 19's findings and were not traced again.
+- **Partly fixed:** 2026-12-24, by the same change as SR-189 (package SRL-SNIPPET-1; R-API-030, Q-API-638): a value of a client
+  setup's request that holds a direction mark is refused with `422`. Open: a README's code still keeps the marks; the plan's
+  package SRL-READMEBIDI-1 takes it.
 - **Module:** Web UI and untrusted markup
 - **Location:** `internal/packages/readme/render.go` (no call of `internal/bidi`; the vulnerability texts
   are filtered, `docs/security/vulnerability-scanning.md:307`), `web/src/app/shared/package-readme.ts`

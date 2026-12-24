@@ -203,6 +203,16 @@ dispatcher's 6 Identity/AnswersAnonymous routes), of which about 170 were read a
 - **Status:** Confirmed for cargo's `me` and Conan's `v2/users/authenticate` (stage, dispatcher and handler
   traced); for Terraform's discovery the route table and the handler were read, the match of the path below
   `/api/terraform/<project>/<key>/` was taken from `format.go:483` and `:568` and not traced further
+- **Fixed:** 2026-12-24, by the change "without signing in, nobody can find out which repository names exist by asking cargo's
+  login page or Terraform's discovery document" (package SRL-ROUTES-1; R-ARCH-008, R-TF-002, R-CARGO-014, Q-ARCH-1602; ADR-550
+  and ADR-907 amended). Terraform's discovery document below a repository's path answers a caller without a credential with the
+  same `401` for every name, before any lookup; such a caller reaches the handler only on a host bound to the repository, and
+  `Register` refuses the flag on any other route. Cargo's `me` is a constant answer: `303` to the token page for every name,
+  `404` on an endpoint that names no page of the web interface. The builder ran the changed tests against the old code first:
+  they failed for the reason the finding names. Not run: a real `cargo`, `terraform` or `tofu`. What stays, as decided: the
+  login routes of npm and Conan still tell whether a name is a repository of the format (H-2720, which now names Conan's route
+  and callers with any valid token; SRF-LOGINNAMES-1 decides it for good), and behind a Bastion `me` can still answer `401`
+  while the main installation has no public repository (H-4673).
 - **Module:** Sweep: A filter, an id or a reference is resolved before the access decision, so the answer tells a
   hidden thing from a missing one
 - **Location:** `internal/api/dispatch/dispatcher.go:509-545` (`serveRoute`: `route.Identity` skips the coarse
