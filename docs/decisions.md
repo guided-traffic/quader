@@ -19949,10 +19949,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-148 questions on [spec/formats/debian.md](spec/formats/debian.md).
+149 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 148 questions</summary>
+<summary>Q-DEB: 149 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20104,6 +20104,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-301](spec/formats/debian.md#q-deb-301--an-offline-remote-serves-the-names-of-the-package-files-it-holds) | An offline remote serves the names of the package files it holds | Decided by the development agent on 2026-12-21 | (a). | — |
 | [Q-DEB-302](spec/formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed) | Debian's files follow the platform's journal, and its own event carries only where a file is listed | Decided by the development agent on 2026-12-22 | (a) The platform's journal moves the files; one event of Debian's names every coordinate a file has after a change, and its replay sets them | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
 | [Q-DEB-303](spec/formats/debian.md#q-deb-303--debian-journals-every-stored-package-file) | Debian journals every stored package file | Decided by the development agent on 2026-12-22 | (a) `StoredJournal` | — |
+| [Q-DEB-380](spec/formats/debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa) | A DSA key below 2048 bits verifies nothing, the floor of RSA | Decided by the development agent on 2026-12-24 | (a) The floor of RSA for every signing key: RSA and DSA from 2048 bits, a DSA subgroup from 224 bits, never ElGamal; checked at the save with the reason and at every verification | — |
 
 </details>
 

@@ -117,7 +117,7 @@ A local or virtual repository gets its first key when it is created. Its section
 | Local, virtual | **Architectures** | `amd64`, `arm64` | Indexes built for each; stored files add theirs |
 | Local, virtual | **Compression**, **Origin**, **Label** | none, `quader`, the key | `xz` beside gzip; the `Origin` and `Label` of every `Release` |
 | Virtual | **Suites**, **Components** | none, `main` | Suites served besides those of the local members; the components merged |
-| Remote | **Upstream keys** | the archive's, for a preset | The archive's public keys; with them Quader verifies every release before it stores it |
+| Remote | **Upstream keys** | the archive's, for a preset | The archive's keys (RSA, DSA: from 2048 bits), which verify every release before Quader stores it |
 | Remote | **Suites**, **Components**, **Architectures**, **Translations**, **Source packages** | none, `main`, `amd64`, `en`, off | What a mirror copies; **Suites** is required |
 
 A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu**, **Ubuntu security updates** and **Ubuntu ports**; each brings its archive keys. A remote of another archive verifies nothing until **Replace the keys** gets its `PGP PUBLIC KEY BLOCK`, and cannot be a mirror or a virtual member without them:

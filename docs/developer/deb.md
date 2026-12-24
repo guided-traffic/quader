@@ -321,7 +321,8 @@ the packet's hash tag before the signature is (`bad_signature`).
 
 **Certificates** (`ParseCertificates`) reads one or more armor blocks (anything between them but white space is refused), 1 to 32 certificates in at
 most 256 KiB. It refuses a block that does not parse (the module's own reader would skip it), secret key material, and a certificate that is revoked,
-expired or not yet valid at `now`, cannot sign, or has an RSA key below 2048 bits, as `ErrInvalid`. `ParseStoredCertificates` reads a stored set
+expired or not yet valid at `now`, cannot sign, or has a signing key of RSA or DSA below 2048 bits (`tooWeak`, Q-DEB-380), as `ErrInvalid`; `signingKeys` leaves such a key out
+of every verification. `ParseStoredCertificates` reads a stored set
 without the validity check, so a key that expired after it was saved does not break the verification by the others (Q-DEB-89). Debian 13's archive
 keyring (9 certificates, 55,918 bytes binary, 75,803 armored) is a test fixture.
 

@@ -72,7 +72,8 @@ A remote passes on, unread, the SQLite databases some upstreams offer beside the
 `dnf reposync --download-metadata` copies them. The yum of Enterprise Linux 7 and older is not supported.
 
 A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched a folder's
-metadata: **Test the connection** runs the test that offers the key, **Enter the keys yourself** opens the field.
+metadata: **Test the connection** offers the key.
+RSA and DSA keys need at least 2048 bits.
 
 The tab **Upstream** lists the folders a lookup reads (a preset's, such as Rocky's BaseOS, AppStream, CRB and extras, else the address),
 with **Read the index** beside each unread one. A typed lookup reads them in turn until one lists the package, charged to you.

@@ -157,7 +157,7 @@ deb:
 ```
 
 - `deb.upstreamKeys` is checked on save: a block that does not parse (only `PGP PUBLIC KEY BLOCK` armor), holds secret key material, or
-  holds a revoked, expired or non-signing key or an RSA key below 2048 bits answers `422 invalid_value` at `/deb/upstreamKeys`. A
+  holds a revoked, expired or non-signing key or a signing key of RSA or DSA below 2048 bits answers `422 invalid_value` at `/deb/upstreamKeys`. A
   remote without keys carries the warning `deb_upstream_unverified` and cannot be a mirror (`422 deb_upstream_keys_required`). An
   update that removes fingerprints is journaled as the part `debUpstreamKeysRemoved` of `repository.narrowed`.
 - A virtual repository gets its own signing key at its creation and its first build at once; later builds follow a member's publication (at most

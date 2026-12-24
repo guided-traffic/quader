@@ -40,10 +40,13 @@ const (
 	AlgorithmEd25519 uint8 = 27
 )
 
-// The least RSA modulus an imported signing key may have, and the least a configured upstream certificate may have.
+// The least RSA modulus an imported signing key may have, and the floors of an upstream's signing key, below which it verifies nothing
+// (Q-DEB-380): the RSA modulus, the DSA prime and the DSA subgroup.
 const (
-	MinImportRSABits   = 3072
-	MinUpstreamRSABits = 2048
+	MinImportRSABits           = 3072
+	MinUpstreamRSABits         = 2048
+	MinUpstreamDSABits         = 2048
+	MinUpstreamDSASubgroupBits = 224
 )
 
 // ClockSkew is how far after the verifier's now a signature's creation time may lie (Q-DEB-35).

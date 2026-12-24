@@ -1001,14 +1001,16 @@ Priority: **P2** · Covers: PKG-DEB-021
 
 - **`deb.upstreamKeys`** holds the upstream archive's public certificates, ASCII-armored (1 to 32, at most 256 KiB: Debian 13's
   archive keyring holds 9 certificates in 75,839 bytes, verified), checked on save: a block that does not parse, holds secret key
-  material, or holds a revoked, expired or non-signing key or an RSA key below 2048 bits answers 422 `invalid_value` with the
+  material, or holds a revoked, expired or non-signing key or a signing key too weak to trust (RSA or DSA below 2048 bits,
+  [Q-DEB-380](#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) answers 422 `invalid_value` with the
   reason. The repository document lists them read-only in `deb.upstreamKeyList`, each with its fingerprint, its user ID and its
   creation time ([api-and-ui.md](../api-and-ui.md) Q-UI-2064). `deb.upstreamKeys: null` removes them; the remote's settings offer it as
   **Remove the keys**, asked first with every key named ([api-and-ui.md](../api-and-ui.md) Q-UI-2097).
 - **With keys**, a release document is stored only when at least one of its signatures verifies with a key of the set that is
   valid **now** (not expired, not revoked) and was valid at the signature's creation time, whose creation time lies before the
   signature's, with a signature creation time no more than 10 minutes after the PostgreSQL time, and a hash of SHA-256 or
-  stronger (Q-DEB-35); signatures by other keys are ignored while one verifies. A key the operator left in the set after it
+  stronger (Q-DEB-35); signatures by other keys are ignored while one verifies, and a key too weak to trust verifies nothing, whenever
+  it was saved (Q-DEB-380). A key the operator left in the set after it
   expired can therefore not sign a backdated release. The verifying key's fingerprint is recorded with the release (R-DEB-023).
 - **No signature gate.** A repository's gate "only artifacts with a verified signature" (stage 3 of [signatures.md](../signatures.md),
   R-SIG-061) is not offered for Debian: apt checks the index's signature and no package's, so no `.deb` carries a
@@ -5454,6 +5456,26 @@ each, and one `GET` each for a replay whose window holds them.
 
 **Choice:** (a). What it leaves is in
 [H-4704](../storage.md#h-4704--a-file-stored-again-after-its-deletion-stays-in-the-trash-can-after-a-restore).
+
+### Q-DEB-380 · A DSA key below 2048 bits verifies nothing, the floor of RSA
+
+Status: **Decided by the development agent on 2026-12-24** (SRL-PGP-1) — selected from the options below; it stands until the owner
+objects. **Built:** `tooWeak` and `signingKeys` of [certs.go](../../../internal/openpgp/certs.go); unit
+`TestR_DEB_020_ADSAKeyBelow2048BitsVerifiesNothing`, `TestR_DEB_020_TheFloorOfAnUpstreamsSigningKey`,
+`TestR_TF_016_ADSAKeyOf2048BitsVerifies`. R-DEB-020, R-RPM-017, R-TF-016, R-SIG-015.
+
+Context: the check of an upstream's certificates refused an RSA key below 2048 bits and judged no other algorithm by its strength, so a
+DSA key of 1024 bits, about 80 bits of security, verified a remote's index. Every OpenPGP check of an upstream takes its keys from the
+one function: the releases of a Debian remote, the metadata of an RPM remote and the providers of a Terraform remote.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The floor of RSA for every signing key: RSA and DSA from 2048 bits, a DSA subgroup from 224 bits, never ElGamal; checked at the save with the reason and at every verification (chosen) | One rule for every format, no setting. A set saved earlier and the keys a Terraform registry returns are judged too. A DSA key of 2048 bits is as strong as the RSA key accepted beside it | An archive or provider signed only with an old DSA key is refused |
+| (b) A DSA key signs nothing | The rule of an artifact's signature details | HashiCorp's registry takes DSA keys from publishers ([terraform.md](terraform.md)) and Terraform verifies them, so Quader would refuse a provider the client installs |
+| (c) As (b), with DSA allowed for Terraform | Refuses nothing Terraform takes | A second rule and a parameter, and a key of any size again |
+
+**Choice:** (a). The signature details of an artifact stay as they are: a DSA signature is shown there as a weak algorithm
+([signatures.md](../signatures.md) R-SIG-013).
 
 ## What this does not cover
 

@@ -2,8 +2,10 @@ package openpgp
 
 import (
 	"bytes"
+	"crypto/dsa" //nolint:staticcheck // only the size of an upstream's key is read; the module verifies
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	pgp "github.com/ProtonMail/go-crypto/openpgp"
@@ -12,8 +14,9 @@ import (
 
 // ParseCertificates reads the armored public certificates of an upstream archive (deb.upstreamKeys, R-DEB-020): one or more
 // armor blocks holding 1 to Limits.MaxCertificates certificates, in at most Limits.MaxCertificateBytes. A block that does not
-// parse, holds secret key material, or holds a certificate that is revoked, expired or not yet valid at now, cannot sign, or is
-// an RSA key below 2048 bits answers ErrInvalid with the reason. A certificate listed twice is kept once.
+// parse, holds secret key material, or holds a certificate that is revoked, expired or not yet valid at now, cannot sign, or has a
+// signing key too weak to trust (tooWeak: RSA or DSA below 2048 bits) answers ErrInvalid with the reason. A certificate listed twice
+// is kept once.
 func ParseCertificates(armored []byte, now time.Time, lim Limits) ([]Certificate, error) {
 	return parseCertificates(armored, now, lim, true)
 }
@@ -21,7 +24,7 @@ func ParseCertificates(armored []byte, now time.Time, lim Limits) ([]Certificate
 // ParseStoredCertificates reads the certificates of an upstream archive that were checked when they were saved: the structure, the
 // bounds and the absence of secret key material are checked again, the validity of each certificate is not. A key that expired after
 // it was saved stays in the set, and the verification judges it by the time of the signature and by now (Q-DEB-35): a certificate
-// that is expired or revoked then verifies no signature, while the others still do.
+// that is expired or revoked then verifies no signature, while the others still do. Nor does a key too weak to trust (signingKeys).
 func ParseStoredCertificates(armored []byte, lim Limits) ([]Certificate, error) {
 	return parseCertificates(armored, time.Time{}, lim, false)
 }
@@ -72,7 +75,8 @@ func parseCertificates(armored []byte, now time.Time, lim Limits, strict bool) (
 }
 
 // checkCertificateAs checks a certificate; strict adds the checks of its validity and strength, which a saved set is not judged by
-// again (ParseStoredCertificates).
+// again (ParseStoredCertificates). A certificate one of whose signing keys is too weak is refused whole, with that reason and not with
+// "cannot sign".
 func checkCertificateAs(e *pgp.Entity, now time.Time, strict bool) error {
 	name := fingerprint(e.PrimaryKey)
 	if e.PrivateKey != nil {
@@ -93,17 +97,38 @@ func checkCertificateAs(e *pgp.Entity, now time.Time, strict bool) error {
 	if self != nil && e.PrimaryKey.KeyExpired(self, now) {
 		return invalid("certificate %s is expired or not yet valid", name)
 	}
-	if len(signingKeys(e)) == 0 {
-		return invalid("certificate %s cannot sign", name)
-	}
-	for _, s := range signingKeys(e) {
-		if uint8(s.pub.PubKeyAlgo) == AlgorithmRSA {
-			if bits, err := s.pub.BitLength(); err != nil || bits < MinUpstreamRSABits {
-				return invalid("certificate %s has an RSA key below %d bits", name, MinUpstreamRSABits)
-			}
+	keys := markedSigningKeys(e)
+	for _, k := range keys {
+		if why := tooWeak(k.pub); why != "" {
+			return invalid("certificate %s has %s", name, why)
 		}
 	}
+	if len(keys) == 0 {
+		return invalid("certificate %s cannot sign", name)
+	}
 	return nil
+}
+
+// tooWeak says why a signature by pk counts for nothing, or "" for a key strong enough (Q-DEB-380): an RSA modulus or a DSA prime below
+// 2048 bits, a DSA subgroup below 224 bits, and ElGamal, whose signatures no OpenPGP implementation makes any more.
+func tooWeak(pk *packet.PublicKey) string {
+	switch pk.PubKeyAlgo {
+	case packet.PubKeyAlgoRSA, packet.PubKeyAlgoRSASignOnly:
+		if bits, err := pk.BitLength(); err != nil || bits < MinUpstreamRSABits {
+			return fmt.Sprintf("an RSA key below %d bits", MinUpstreamRSABits)
+		}
+	case packet.PubKeyAlgoDSA:
+		key, ok := pk.PublicKey.(*dsa.PublicKey)
+		if !ok || key.P.BitLen() < MinUpstreamDSABits {
+			return fmt.Sprintf("a DSA key below %d bits", MinUpstreamDSABits)
+		}
+		if key.Q.BitLen() < MinUpstreamDSASubgroupBits {
+			return fmt.Sprintf("a DSA key with a subgroup below %d bits", MinUpstreamDSASubgroupBits)
+		}
+	case packet.PubKeyAlgoElGamal:
+		return "an ElGamal key for signing"
+	}
+	return ""
 }
 
 // signerKey is a key of a certificate that can make data signatures: the primary key or a signing subkey.
@@ -113,7 +138,14 @@ type signerKey struct {
 	sub     *pgp.Subkey       // nil for the primary key
 }
 
+// signingKeys are the keys of a certificate a signature may verify with: those marked for signing and not too weak. Every verification
+// takes its keys from here, so the floor holds for a set saved earlier too.
 func signingKeys(e *pgp.Entity) []signerKey {
+	return slices.DeleteFunc(markedSigningKeys(e), func(k signerKey) bool { return tooWeak(k.pub) != "" })
+}
+
+// markedSigningKeys are the keys a certificate marks for data signatures, whatever their strength.
+func markedSigningKeys(e *pgp.Entity) []signerKey {
 	var out []signerKey
 	self, _ := e.PrimarySelfSignature()
 	if canSign(e.PrimaryKey, self) {
