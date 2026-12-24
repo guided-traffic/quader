@@ -1441,7 +1441,8 @@ it: a full reader's fetch that replaces the entry says nothing about what the ot
      [Q-BAS-553](#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once)), a `grants` entry for a read-shape, package or URL answer, a `content` entry naming its repository for a URL
      answer (a `content` entry leaves a package answer usable and makes the cache entry stale instead, R-BAS-022); 15 s covers the main installation's revocation bound (at most 10 s, R-AUTH-023) and the clock skew between Bastion
      replicas;
-  4. `o` is not earlier than the start of the replica's feed history plus 15 s (R-BAS-026).
+  4. `o` is not earlier than the start of the replica's feed history plus 15 s (R-BAS-026); for a credential answer that says `invalid`,
+     which allows nothing, not earlier than that start ([Q-BAS-605](#q-bas-605--a-rejection-is-usable-from-the-start-of-the-feed-history)).
 - A refused or invalid answer is kept like an allowed one, so a refused caller costs the main installation one request per
   period, plus those under way when the first answer came; a widening of a right may take the period to reach the Bastion (owner). A
   request that waited for another's fetch (R-BAS-025) reads its credential's answer again before it sends one of its own
@@ -1471,6 +1472,10 @@ Acceptance criteria:
 
 - `TestR_BAS_020_AnAnswerObtainedBeforeARevocationIsNeverUsedAfterIt`: an answer whose request left before a `token` entry
   arrived is not used, also when it reaches the replica (or Valkey) after the entry was applied.
+- Unit: a rejection obtained at the start of the feed history is usable, one obtained before it and an allowance inside the 15 s are not
+  (`TestR_BAS_020_ARejectionIsUsableFromTheStartOfTheFeedHistory`); after a reset a build's 200 requests with one stale token are one
+  request, and a token known before is served (`TestR_BAS_020_ARejectionIsKeptAtOnceAfterAFeedReset`); a rejection another replica kept is
+  judged by the own history (`TestR_BAS_034_ARejectionAnotherReplicaKeptIsJudgedByTheOwnHistory`).
 - A token that expires 30 s after its answer was obtained is refused at the Bastion from its expiry on, also while the main
   installation is unreachable.
 - With `period: 5m`, a policy that grants `$NONE` read on `npm-all` reaches the Bastion within 5 minutes and 5 seconds.
@@ -1844,7 +1849,8 @@ builder's debounce; an entry of the kind `catalogue` changes no answer.
   unreachable state of a start ends, when the start read returns a page that says `more: false`; a first page that says
   more is not that read.
 - **Reset.** On `reset: true` the replica drops every answer it holds and ignores every answer in Valkey obtained before the
-  reset (rule 4 with the reset time as the history start).
+  reset (rule 4 with the reset time as the history start). For 15 s it uses no answer but a
+  rejection obtained after the reset, so a rejected credential is one request and one failure then too ([Q-BAS-605](#q-bas-605--a-rejection-is-usable-from-the-start-of-the-feed-history)).
 - **Bound.** While the main installation is reachable, a narrowing committed at the main installation is in force at every
   Bastion replica within `poll_interval` plus one feed round trip (3 s with the defaults). While it is not, the grace period of
   R-BAS-027 applies (H-383).
@@ -19563,6 +19569,39 @@ Measured once with a real Conan client, a main installation and one Bastion repl
 `state.marking` in [mark.go](../../internal/api/bastionmark/mark.go); the Bastion's code is unchanged. Tests:
 [mark_test.go](../../internal/api/bastionmark/mark_test.go), [login_mark_test.go](../../internal/api/bastionmark/login_mark_test.go),
 [rejected_test.go](../../internal/bastion/engine/rejected_test.go), unit.
+
+### Q-BAS-605 · A rejection is usable from the start of the feed history
+
+Status: **Decided by the development agent** on 2026-12-24 (SRF-BASTIONREPEAT-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: rule 4 of R-BAS-020, R-BAS-026, R-BAS-036, [Q-BAS-600](#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period).
+After a feed reset no answer obtained in the first 15 s was usable, a rejection neither, so each repeat of a rejected token was forwarded and
+counted. The reset had dropped every kept answer, so the timeout that a build's 20 repeats started refused the address's known tokens too,
+for 15 minutes. A reset follows a restore of the main installation, a failover that lost commits, or a cursor its feed no longer covers;
+a replica's normal start has no such window, because its history starts in the past.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A credential answer that says `invalid` is usable when it was obtained at or after the start of the history; every other answer keeps the 15 s (chosen) | One request and one failure per period hold in the window too; no allowance is used earlier | Rule 4 has a second half; the margin's part for clock skew no longer covers a rejection: a replica may use one that another replica obtained up to the skew before its own reset, and refuse a token the restore brought back for at most the answer period |
+| (b) Count a rejection once in the window, forward every repeat | The address is not locked out | The main installation gets every repeat just when it has come back; "kept" would mean two things |
+| (c) Leave the window and document it | No code | One build's burst with a stale token locks out every token of the address, just when a restore has made tokens stale in numbers |
+
+**Choice:** (a). The 15 s keep an allowance from being used that is older than a narrowing the feed no longer carries. A rejection allows
+nothing, and no feed entry ever matches it, so the margin protects nothing there. A rejection kept from before the reset is still asked
+again. Requests that left before the reset and are answered after it are judged by when they left, so each still counts.
+
+Shown on the harness's clock with the guard at its defaults (2026-12-24) [V]; no run with a real client, which would need a restore:
+
+| Step | Before | With (a) |
+|---|---|---|
+| 200 requests with one stale token, 2 s after a reset | 20 forwarded, timeout started | 1 forwarded, no timeout |
+| Then a token the Bastion knew before the reset | refused, `429 auth_timeout` | served |
+| A valid token 1 s, 2 s, 16 s and 17 s after the reset, requests forwarded | 1, 1, 1, 0 | 1, 1, 1, 0 |
+
+**Applied in the spec:** R-BAS-020, R-BAS-026; code: `State.Check` in [answers.go](../../internal/bastion/answers/answers.go) and
+`answerBase` in [answerstore.go](../../internal/bastion/engine/answerstore.go). Tests:
+[answers_test.go](../../internal/bastion/answers/answers_test.go), [rejected_test.go](../../internal/bastion/engine/rejected_test.go), unit.
 
 ### Q-API-624 · A Bastion shows no pictures of projects and repositories
 

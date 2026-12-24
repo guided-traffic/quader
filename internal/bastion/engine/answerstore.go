@@ -275,6 +275,7 @@ func identity(sub iface.Subject) (tokenID, principalID string, exp *time.Time) {
 func answerBase(kind answers.Kind, o time.Time, sub iface.Subject, repo string) answers.Answer {
 	id, pid, exp := identity(sub)
 	a := answers.Answer{Kind: kind, ObtainedAt: o, TokenID: id, PrincipalID: pid, TokenExpiresAt: exp, Repository: repo}
+	a.Invalid = kind == answers.Credential && sub.Kind == iface.SubjectInvalid
 	if sub.Kind == iface.SubjectToken && sub.Limits != nil {
 		a.Rules = sub.Limits.Rules // a rule entry of the feed names one of them (Q-BAS-553, Q-BAS-555)
 	}

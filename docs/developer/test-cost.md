@@ -5442,7 +5442,7 @@ With 25 formats only the table over the name rules grows, by some microseconds a
 
 ## 218. What the rules for a refused credential add (SRF-BASTIONREPEAT-1, 2026-12-24)
 
-When a refused credential is a failed authentication at a Bastion, and what the Bastion keeps of it (bastion.md Q-BAS-603, Q-BAS-604). Measured on
+When a refused credential is a failed authentication at a Bastion, and what the Bastion keeps of it (bastion.md Q-BAS-603 to Q-BAS-605). Measured on
 the development machine (`darwin/arm64`) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
@@ -5450,5 +5450,6 @@ the development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastion/engine` | the three tests of `malformed_test.go`: 18 kinds of credential 25 times each with the double and with the real guard, 25 different ones, 20 guesses with and without them | 0.16 s together | bodies below 100 bytes | none measurable |
 | Unit, `internal/bastion/engine` | `TestR_BAS_020_AHandlers401ToAnAcceptedTokenKeepsTheTokenUsable` (4 cases) | 0.02 s | bodies below 100 bytes | none measurable |
 | Unit, `internal/api/bastionmark` | `TestR_BAS_013_AHandlers401LeavesAnAcceptedTokenStanding` (24 requests), `TestR_BAS_013_ALoginRoutesRefusalIsNoStatementAboutTheToken` (7 requests through Conan's real route) | 0.04 s together | no body | none measurable |
+| Unit, `internal/bastion/answers`, `internal/bastion/engine` | `TestR_BAS_020_ARejectionIsUsableFromTheStartOfTheFeedHistory`, `TestR_BAS_020_ARejectionIsKeptAtOnceAfterAFeedReset`, `TestR_BAS_034_ARejectionAnotherReplicaKeptIsJudgedByTheOwnHistory`: the harness's clock, a burst of 200 requests, two engines on one store | 0.03 s together | bodies below 100 bytes | none measurable |
 
 The runs with real clients were a measurement, run once; nothing of them is kept. With 25 formats nothing grows.

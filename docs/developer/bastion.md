@@ -719,6 +719,8 @@ is filled by a `GET` and answered from it ([headfill.go](../../internal/bastion/
 **Answers** ([answerstore.go](../../internal/bastion/engine/answerstore.go)): an LRU in memory (`answers.max_entries`, and `keptBytes` of it in bytes) and, when `Shared.Shared()` is
 true, records in `shared.AnswerStore`, which signs and verifies them itself (Q-BAS-93): the engine hands over plain JSON. `answerStore.get` judges every
 answer with `answers.State.Check` (the four rules, through `Link.AnswerState`) at every use, counts `quader_bastion_answers_total`, and drops what fails.
+Rule 4 gives a rejection (`Answer.Invalid`, set by `answerBase`) no margin after the start of the feed history, so it is kept at once after a
+reset (Q-BAS-605); memory, the shared records and `putInvalid` judge by the same function.
 A rejection goes through `putInvalid` (from `keepInvalid` and `recordCheck`), which writes the answer and says in one step whether a usable
 `invalid` one was kept; only the first counts a failed authentication. Memory decides among the replica's own requests (`lruCache.swap`), the
 shared record it replaced (`Swap`) among the replicas. A repeat known from memory writes no shared record, because the first one's write may

@@ -323,6 +323,105 @@ func TestR_BAS_020_AHandlers401ToAnAcceptedTokenKeepsTheTokenUsable(t *testing.T
 	}
 }
 
+// resetFeed lets the replica's feed answer with a reset now, as after a restore of the main installation, and then go on.
+func resetFeed(h *harness) {
+	set := func(a iface.FeedAnswer) {
+		h.main.mu.Lock()
+		h.main.feedAns = a
+		h.main.mu.Unlock()
+	}
+	cursor := iface.Cursor{At: h.clock.now()}.String()
+	set(iface.FeedAnswer{Reset: true, Cursor: cursor})
+	h.tick()
+	set(iface.FeedAnswer{Cursor: cursor})
+}
+
+// TestR_BAS_020_ARejectionIsKeptAtOnceAfterAFeedReset: in the 15 s after a feed reset, in which no allowance is used, a rejected token is
+// one request and one failed authentication like at any other time, so one build with a stale token does not lock its address out; one
+// rejected before the reset is asked again (Q-BAS-605).
+func TestR_BAS_020_ARejectionIsKeptAtOnceAfterAFeedReset(t *testing.T) {
+	ask := func(s *siteHarness, tok string) int { return s.get(npmDoc, "Authorization", bearer(tok)).Code }
+	costs := func(s *siteHarness, tok string) int {
+		n := s.main.count()
+		ask(s, tok)
+		return s.main.count() - n
+	}
+
+	s := coreSite(t, nil)
+	if first, second := costs(s, s.bad), costs(s, s.bad); first != 1 || second != 0 {
+		t.Fatalf("before the reset a rejected token costs %d and %d requests", first, second)
+	}
+	s.clock.advance(time.Second)
+	resetFeed(s.harness)
+	for i, want := range []int{1, 0, 0} {
+		if got := costs(s, s.bad); got != want || s.guard.failedCount() != 2 {
+			t.Errorf("after the reset, request %d with the token rejected before it: %d requests, %d failed authentications in all, want %d and 2",
+				i+1, got, s.guard.failedCount(), want)
+		}
+		s.clock.advance(4 * time.Second)
+	}
+
+	s = coreSite(t, nil)
+	resetFeed(s.harness)
+	for i, c := range []struct {
+		after time.Duration
+		want  int
+	}{{time.Second, 1}, {time.Second, 1}, {14 * time.Second, 1}, {time.Second, 0}} {
+		s.clock.advance(c.after)
+		if got := costs(s, s.full); got != c.want {
+			t.Errorf("request %d with a valid token after the reset costs %d requests, want %d", i+1, got, c.want)
+		}
+	}
+
+	s = coreSite(t, nil)
+	useGuard(t, s, 1)
+	ask(s, s.full)
+	resetFeed(s.harness)
+	s.clock.advance(2 * time.Second)
+	n := s.main.count()
+	for range 8 * parallel {
+		ask(s, s.bad)
+	}
+	if got := s.main.count() - n; got != 1 {
+		t.Errorf("a build's %d requests with a stale token after a reset are %d requests at the main installation, want 1", 8*parallel, got)
+	}
+	if code := ask(s, s.full); code != http.StatusOK {
+		t.Errorf("then a token known before the reset is %d", code)
+	}
+}
+
+// TestR_BAS_034_ARejectionAnotherReplicaKeptIsJudgedByTheOwnHistory: of two replicas that share their answers one uses the rejection the
+// other kept after this one's feed reset, also within the 15 s, and not one kept before it.
+func TestR_BAS_034_ARejectionAnotherReplicaKeptIsJudgedByTheOwnHistory(t *testing.T) {
+	for _, before := range []bool{false, true} {
+		clk := &testClock{t: epoch}
+		st := shared.NewLocal(1, clk.now)
+		st.Shared = func() bool { return true }
+		a := newSiteHarness(t, options{state: st, clock: clk})
+		b := newHarness(t, options{state: st, clock: clk, main: a.main})
+		ask := func(h *harness) { h.get(npmDoc, "Authorization", bearer(a.bad)) }
+		if before {
+			ask(a.harness)
+			clk.advance(time.Second)
+		}
+		resetFeed(b)
+		clk.advance(time.Second)
+		if !before {
+			ask(a.harness)
+		}
+		n := a.main.count()
+		ask(b)
+		want := 0
+		if before {
+			want = 1
+		}
+		if got, f := a.main.count()-n, b.guard.failedCount(); got != want || f != want {
+			t.Errorf("a rejection the other replica kept before the reset (%v): %d requests, %d failed authentications, want %d and %d",
+				before, got, f, want, want)
+		}
+	}
+}
+
 // swapStore is the shared answer store with a hook before the write of a rejection.
 type swapStore struct {
 	shared.AnswerStore

@@ -116,6 +116,40 @@ func TestR_BAS_026_AReplicaWithoutHistoryUsesNoAnswerAndOldOnesStayOut(t *testin
 	}
 }
 
+// TestR_BAS_020_ARejectionIsUsableFromTheStartOfTheFeedHistory: an answer that rejects its credential needs no margin after the start
+// of the feed history, because it allows nothing; every answer that allows or describes something keeps it (rule 4, Q-BAS-605).
+func TestR_BAS_020_ARejectionIsUsableFromTheStartOfTheFeedHistory(t *testing.T) {
+	s := state(t0.Add(10*time.Second), NewFeedLog())
+	s.HistoryStart = t0
+	rejected := func(after time.Duration) Answer {
+		return Answer{Kind: Credential, Invalid: true, ObtainedAt: t0.Add(after)}
+	}
+	for _, c := range []struct {
+		name string
+		a    Answer
+		want Reason
+	}{
+		{"a rejection obtained before the start", rejected(-time.Nanosecond), BeforeStart},
+		{"a rejection obtained at the start", rejected(0), Usable},
+		{"a rejection obtained a second after it", rejected(time.Second), Usable},
+		{"an accepted token's answer inside the margin", Answer{Kind: Credential, TokenID: "t1", ObtainedAt: t0.Add(9 * time.Second)}, BeforeStart},
+		{"a URL answer inside the margin", Answer{Kind: URL, ObtainedAt: t0.Add(9 * time.Second)}, BeforeStart},
+		{"the mark on an answer of another kind", Answer{Kind: Shape, Invalid: true, ObtainedAt: t0.Add(9 * time.Second)}, BeforeStart},
+	} {
+		if got := s.Check(c.a); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	s.HistoryStart = time.Time{}
+	if got := s.Check(rejected(time.Second)); got != BeforeStart {
+		t.Errorf("a rejection without a history: %q", got)
+	}
+	s.HistoryStart, s.Now = t0, t0.Add(5*time.Minute)
+	if got := s.Check(rejected(0)); got != PeriodOver {
+		t.Errorf("a rejection at the end of its period: %q", got)
+	}
+}
+
 func TestR_BAS_026_AnEntryIsAppliedOnceAndPruned(t *testing.T) {
 	log := NewFeedLog()
 	e := iface.FeedEntry{ID: "e1", At: t0, Kind: iface.FeedToken, Tokens: []string{"t1"}}

@@ -8,7 +8,8 @@
 //  1. now < o + period, extended by the grace period only while the main installation is unreachable;
 //  2. now < the token's expiry, never extended;
 //  3. no feed entry that matches the answer was received after o − [SkewMargin];
-//  4. o is not earlier than the start of the replica's feed history plus [SkewMargin].
+//  4. o is not earlier than the start of the replica's feed history plus [SkewMargin]; for a rejection ([Answer.Invalid]) not
+//     earlier than that start.
 //
 // where o is the Bastion's clock when the request that produced the answer was sent. Work package 4 stores
 // answers (memory) and work package 6 stores them signed in Valkey; neither decides validity itself.
@@ -66,6 +67,9 @@ type Answer struct {
 	// Rules are the rules of the Bastion's place the main installation named for the subject ([iface.SubjectLimits]); a rule
 	// entry of the feed that names one of them makes the answer stale (Q-BAS-553, Q-BAS-555). Empty when it named none.
 	Rules []string
+	// Invalid says that a Credential answer is the main installation's rejection of the credential. It allows nothing and no feed
+	// entry matches it, so rule 4 gives it no margin (Q-BAS-605).
+	Invalid bool `json:",omitempty"`
 }
 
 // Reason says why an answer is not usable.
@@ -110,10 +114,20 @@ func (s State) Check(a Answer) Reason {
 	if s.Log != nil && s.Log.matches(a) {
 		return Revoked
 	}
-	if s.HistoryStart.IsZero() || a.ObtainedAt.Before(s.HistoryStart.Add(SkewMargin)) {
+	if s.HistoryStart.IsZero() || a.ObtainedAt.Before(s.HistoryStart.Add(a.startMargin())) {
 		return BeforeStart
 	}
 	return Usable
+}
+
+// startMargin is what rule 4 adds to the start of the feed history: [SkewMargin], because an answer may allow what a narrowing the
+// history does not hold has ended, and nothing for a rejection, which allows nothing. With the margin a rejected credential would be
+// asked again and counted at every use for 15 s after a feed reset (Q-BAS-605).
+func (a Answer) startMargin() time.Duration {
+	if a.Kind == Credential && a.Invalid {
+		return 0
+	}
+	return SkewMargin
 }
 
 // Usable reports whether the answer may be used.

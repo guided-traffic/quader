@@ -18620,10 +18620,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-506 questions on [spec/bastion.md](spec/bastion.md).
+507 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 506 questions</summary>
+<summary>Q-BAS: 507 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19133,6 +19133,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-602](spec/bastion.md#q-bas-602--a-catalogue-row-is-keyed-by-the-sha-256-of-its-path-and-a-path-stays-at-most-4-kib) | A catalogue row is keyed by the SHA-256 of its path, and a path stays at most 4 KiB | Decided by the development agent on 2026-12-24 (SRF-LONGPATH-2) | the hash as the key, and the bound as it was (option (a) of both tables). | — |
 | [Q-BAS-603](spec/bastion.md#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication) | A credential refused by its form is no failed authentication | Decided by the development agent on 2026-12-24 (SRF-BASTIONREPEAT-1) | (a) It is none: refused as before, counted in the anonymous request class and in the refused counter, never toward the timeout | — |
 | [Q-BAS-604](spec/bastion.md#q-bas-604--a-handlers-401-to-an-accepted-token-states-the-token) | A handler's `401` to an accepted token states the token | Decided by the development agent on 2026-12-24 (SRF-BASTIONREPEAT-1) | (a) `invalid` on a `401` only when no token was accepted; an accepted token stands whatever the handler answers | — |
+| [Q-BAS-605](spec/bastion.md#q-bas-605--a-rejection-is-usable-from-the-start-of-the-feed-history) | A rejection is usable from the start of the feed history | Decided by the development agent on 2026-12-24 (SRF-BASTIONREPEAT-1) | (a) A credential answer that says `invalid` is usable when it was obtained at or after the start of the history; every other answer keeps the 15 s | — |
 
 </details>
 
