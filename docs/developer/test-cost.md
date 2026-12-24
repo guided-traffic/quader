@@ -5064,3 +5064,11 @@ development machine (`darwin/arm64`, busy) [V].
 
 The size and the count are what is tested. The read of 99 real packages, the installs with conda and the reads at the bounds were
 measurements, run once; nothing of them is kept. With 25 formats nothing grows.
+
+## 189. What the pin of a conda channel's detectors adds (SRF-CONDADETECT-1, 2026-12-24)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda/repodata` | one row each in `TestR_CONDA_013_AClassicIndexNamesNoOtherChannel` and `TestR_CONDA_012_TheUpstreamBasesAreRewritten` (formats/conda.md Q-CONDA-87) | under 0.01 s [V] | two documents of about 300 bytes | none measurable |
+
+The install through a remote of prefix.dev was a measurement, run once. With 25 formats nothing grows.

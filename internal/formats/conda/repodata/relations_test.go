@@ -37,6 +37,8 @@ func TestR_CONDA_013_AClassicIndexNamesNoOtherChannel(t *testing.T) {
 		rest = `"packages":{"a-1-0.tar.bz2":{"channel_relations":{"base":"../x"},"summary":"\"info\":{\"channel_relations\":1}"}},` +
 			`"packages.conda":{},"removed":["b-1-0.conda"],"repodata_version":2,"v3":{"channel_relations":{"base":"../y"}}`
 		rel = `"channel_relations":{"base":"../conda-forge"}`
+		// A member that names packages of the channel itself passes (Q-CONDA-87).
+		detectors = `"virtual_package_detectors": {"acme-detect": ["__acme", "__acme_abi"]}`
 	)
 	first := func(info string) string { return `{"info":` + info + `,` + rest + `}` }
 	last := func(info string) string { return `{` + rest + `,"info":` + info + `}` }
@@ -45,6 +47,7 @@ func TestR_CONDA_013_AClassicIndexNamesNoOtherChannel(t *testing.T) {
 		{"the first member", first(`{` + rel + `,"subdir":"noarch"}`), first(`{"subdir":"noarch"}`)},
 		{"the last member", first(`{"subdir":"noarch",` + rel + `}`), first(`{"subdir":"noarch"}`)},
 		{"between two", first(`{"subdir":"noarch",` + rel + `,"x":[1,{"y":2}]}`), first(`{"subdir":"noarch","x":[1,{"y":2}]}`)},
+		{"beside the channel's detectors", first(`{"subdir":"noarch",` + rel + `,` + detectors + `}`), first(`{"subdir":"noarch",` + detectors + `}`)},
 		{"alone", first(`{` + rel + `}`), first(`{}`)},
 		{"the info behind the records", last(`{"subdir":"noarch",` + rel + `}`), last(`{"subdir":"noarch"}`)},
 		{"a text", first(`{"channel_relations":"../sib","subdir":"noarch"}`), first(`{"subdir":"noarch"}`)},

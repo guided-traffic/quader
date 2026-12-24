@@ -95,6 +95,8 @@ requirement names.
 | conda-package-handling 1.7.0 writes a `metadata.json` of 0 bytes. It and 2.0.1 compress both tars at level 22 without stating the size, so each declares a window of 128 MiB whatever it holds. The changelog fixes the first in 1.8.0; 2.0.2 compresses at level 19, and 2.1.0 states the size [V-doc] | [V-run] 2026-12-24 | R-CONDA-004, Q-ARCH-1598, Q-CONDA-82 |
 | conda 26.9.4, mamba 2.9.0 and pixi 0.87.0 each install a package of conda-package-handling 1.7.0 and one of 2.0.1, its file linked, without a warning | [V-run] 2026-12-24 | R-CONDA-004, Q-CONDA-82 |
 | A channel's `info` may hold `channel_relations`: `base` and `overrides`, channels a client reads beside this one, before or after it, each a path from this channel's address that starts with `../`, also `../../<x>/<y>`; both index forms carry the same. Whether a client asks its user before it reads such a channel is left open | [V-doc] CEP-42, read on 2026-12-24 | R-CONDA-006, R-CONDA-012, R-CONDA-013, Q-CONDA-83 |
+| A channel's `info` may hold `virtual_package_detectors`: an object from the name of a detector package of the same channel to 1 to 16 names of virtual packages, at most 64 detectors, alike in `repodata.json` and in a shard index. The detector is fetched from the channel that registers it. pixi asks its user once per channel before it runs one. The text is a draft and may change. The heads of five channels' `noarch/repodata.json` (conda-forge on two hosts, Anaconda's `main`, prefix.dev's bioconda and robostack-staging) hold none [V-live] | [V-doc] the draft "Channel Registration of Virtual Package Detectors" (pull request 192 of conda/ceps) and pixi's `docs/advanced/virtual_package_detectors.md`, read on 2026-12-24 | R-CONDA-012, R-CONDA-013, Q-CONDA-87 |
+| prefix.dev answers an index and a package file with `303` to `packages.prefix.dev`, which a remote follows (R-REPO-039). The shard index of its bioconda names `shards.prefix.dev` as `shards_base_url`: without that host in `extraHosts` the connection test passes, a shard answers `502 foreign_host_denied` and conda 26.9.4 ends with an error; with it, conda installed `any2fasta` from the remote, its dependencies from one of conda-forge | [V-run] 2026-12-24 | R-CONDA-012 |
 
 ### An index that names another place for its files
 
@@ -538,7 +540,8 @@ A remote's upstream URL is a channel (`https://conda.anaconda.org/conda-forge/`)
   index a client gets names `""` for both, so that the client asks Quader for every file and shard (`RemoteAdapter.Rewrite`,
   [remote.go](../../../internal/formats/remote.go) [V]). These two members are rewritten and `channel_relations` is left out
   (Q-CONDA-83); every other byte of an upstream's shard index and every byte of its shards pass unchanged, so the upstream's hashes stay
-  true (Q-CONDA-8). A base on another host than the upstream's is asked only when that host is in the remote's `extraHosts` (R-REPO-038);
+  true (Q-CONDA-8). So passes `virtual_package_detectors`, which names packages of the channel itself; an index Quader writes holds none
+  (Q-CONDA-87). A base on another host than the upstream's is asked only when that host is in the remote's `extraHosts` (R-REPO-038);
   otherwise the answer is `502`.
 - **Shards are content-addressed**: a stored shard is never asked again, also after the upstream's index stopped naming it, so a client
   with an older index keeps working (CEP-16's week). A shard is held to its hash and to the one name the index gives it: a record of
@@ -575,7 +578,8 @@ without channel relations (SRF-CONDARELATIONS-1): [relations.go](../../../intern
   under the rules (R-CONDA-018).
 - **An index that names other channels is not served as stored** (Q-CONDA-83, Q-CONDA-84): it is sent as a copy without its
   `channel_relations`, every other byte as the upstream wrote it; `.zst` is compressed again while it is sent. The copy has an `ETag` of its
-  own and no `Content-Length`. A replica looks once per stored document: at its head where `info` comes first, else at the whole. Of
+  own and no `Content-Length`. `virtual_package_detectors` stays, except in an index Quader writes (Q-CONDA-87). A replica looks once per
+  stored document: at its head where `info` comes first, else at the whole. Of
   prefix.dev's bioconda `noarch` of 2026-12-24 (7,735,784 bytes, 53,520,872 inflated) the plain copy took 0.03 s of one core and `.zst`
   0.17 s, of an index of the size of conda-forge's `linux-64` (62,706,546 and 486,816,804 bytes) 0.3 s and 1.7 s, and the look past its
   records 0.7 s, measured on the development machine.
@@ -2343,7 +2347,8 @@ says `"base": "../conda-forge"` [V-live, 2026-12-24]. On Quader's address that p
 decides at the other repository. What decides is that an untrusted document would choose repositories of the installation, and their order,
 that neither the administrator nor the user named. The member goes by its exact name and whatever its value, so one of a wrong kind keeps
 no client from the channel. A list of the members `info` may hold was not taken: it would drop members nobody has examined. An upload cannot
-set the member: `info` is Quader's. **Applied in the spec:** R-CONDA-006, R-CONDA-012, R-CONDA-013; H-5001.
+set the member: `info` is Quader's. One such member, a channel's detectors, has been examined since and passes (Q-CONDA-87). **Applied in
+the spec:** R-CONDA-006, R-CONDA-012, R-CONDA-013; H-5001.
 
 ### Q-CONDA-84 · A classic index loses its channel relations while it is sent
 
@@ -2463,6 +2468,34 @@ and 9 MiB charged; 1 GiB in a `.tar.bz2` 9.6 s, as before. conda 26.9.4 installe
 
 **Applied in the spec:** R-CONDA-004, [R-ARCH-028](../architecture.md#r-arch-028--resource-limits-for-untrusted-package-content); H-4050,
 H-5020.
+
+### Q-CONDA-87 · A remote passes on what its channel registers as detectors, and Quader writes none
+
+Status: **Decided by the development agent** on 2026-12-24 (package SRF-CONDADETECT-1) — selected from the options below; it stands until
+the owner objects. It answers what Q-CONDA-83 left open for one member. Built already: `rewriteInfo` of
+[shards.go](../../../internal/formats/conda/repodata/shards.go), `CopyWithout` of
+[relations.go](../../../internal/formats/conda/repodata/relations.go); pinned by `TestR_CONDA_012_TheUpstreamBasesAreRewritten` and
+`TestR_CONDA_013_AClassicIndexNamesNoOtherChannel`.
+
+Context: `virtual_package_detectors` names packages of the channel that a client may run to learn what the machine offers. It is a draft
+([above](#client-behaviour-this-page-relies-on)); no channel looked at uses it.
+
+| An index of | `virtual_package_detectors` |
+|---|---|
+| a remote, for a caller who may read every name, without a delivery rule | as the upstream sent it |
+| a remote under a delivery rule, or for a caller whose read depends on the name | left out |
+| a virtual or a local repository | none |
+
+| Option | For | Against |
+|---|---|---|
+| (a) A remote passes it on, an index Quader writes has none (chosen) | The client fetches the detector through the same remote, under its rules and scans; no code on a draft | The same remote says it to one caller and not to another (H-5021) |
+| (b) `info` is written from a list of known members | No member reaches a client unexamined | Every remote's classic index becomes a copy; each later CEP is broken until Quader learns it |
+| (c) Cut it everywhere, as `channel_relations` | One answer | Takes a feature of the upstream from the plain remote, though it points nowhere outside the repository |
+| (d) Carry and merge it in the indexes Quader writes | Works in every class | Built on a draft; a virtual would pick the program by the order of its members |
+
+**Choice:** (a). `channel_relations` goes because it chooses other repositories of the installation. This member chooses nothing outside the
+repository it stands in, and whether to run a detector is asked by the client. Where Quader writes the index, a registration could name a
+package that a rule or the caller's read hides. **Applied in the spec:** R-CONDA-012, R-CONDA-013; H-5021.
 
 ## What this does not cover
 
@@ -2744,3 +2777,10 @@ bytes were sent while they arrived. The answer says that the content needs a win
 install of one of these files through Quader. The malware scanner has the same bound
 ([H-5000](../../security/malware-scanning.md#h-5000--a-zstd-stream-that-reaches-back-more-than-64-mib-is-not-scanned)), so one change moves
 both.
+
+### H-5021 · A channel's detectors do not reach a client of an index Quader writes
+
+Component: the indexes Quader writes (Q-CONDA-87). Subject: a client that supports detectors, and a remote under a delivery rule, a caller
+whose read depends on the name, a virtual or a local repository. Dormant: no channel looked at registers a detector. Such a client cannot
+satisfy a dependency on a virtual package that only a detector provides. What makes it real: the draft adopted, and a channel that uses it
+behind one of these indexes.
