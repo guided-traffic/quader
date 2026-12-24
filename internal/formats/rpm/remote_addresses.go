@@ -19,9 +19,10 @@ import (
 //	repodata/<digest>-<type> ─▶ InspectFill: the scan, while the file streams to the client that leads the fetch
 //	repodata/<other>         ─▶ PrepareFill: the scan, before the document is stored
 //	primary, primary_zck     ─▶ in the same scan: the text of each is the one repomd.xml states for the list (Q-RPM-216)
+//	primary_db, …_db         ─▶ passed on as named: held to their name and checksum like any file, their content not read
 //
-// Every form of a file is examined, the zchunk form dnf5 and zypper prefer too (Q-RPM-214); one in a compression Quader does not read is
-// refused (Q-RPM-215).
+// The XML lists are examined in both their forms, the zchunk form dnf5 and zypper prefer too (Q-RPM-214); a file in a compression Quader
+// does not read is refused (Q-RPM-215). The SQLite form of the lists is no XML, so the scan passes it (Q-RPM-217, H-5022).
 
 var (
 	_ formats.FillInspector = remoteAdapter{}

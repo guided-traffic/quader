@@ -243,7 +243,7 @@ is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `in
 | `ollama` | a manifest by digest: it reads | a blob: a list's child reads | – |
 | `pub` | an archive: identity, no entry written through a link | – | an archive another rule refuses, with a mark ([H-4998](../spec/formats/pub.md#h-4998--quader-stops-reading-an-upstreams-archive-at-the-first-rule-it-breaks)) |
 | `pypi` | – | a wheel or an sdist: read, nothing refused | – |
-| `rpm` | a metadata file whose name carries no digest: names no other server; a form of `primary` beside the other: the same text | a metadata file whose name carries its digest: the same two | a package until the parse ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)); a form of `primary` stored while no snapshot held it ([H-5002](../spec/formats/rpm.md#h-5002--a-form-of-primary-stored-while-no-snapshot-held-it-is-served-as-stored)) |
+| `rpm` | a metadata file whose name carries no digest: names no other server; a form of `primary` beside the other: the same text | a metadata file whose name carries its digest: the same two | a package until the parse ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)); a form of `primary` stored while no snapshot held it ([H-5002](../spec/formats/rpm.md#h-5002--a-form-of-primary-stored-while-no-snapshot-held-it-is-served-as-stored)); the content of the lists' SQLite form, which no supported client reads ([H-5022](../spec/formats/rpm.md#h-5022--a-remote-passes-the-sqlite-form-of-the-package-lists-on-without-reading-it)) |
 | `rubygems` | – | a `.gem`: its specification against its path | – |
 | `terraform` | a provider zip, a module archive: checked as an upload | – | – |
 | `vsx` | – | a `.vsix`: identity and Open VSX's signature | – |
@@ -540,6 +540,8 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
   served before it is scanned.
 - [H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it): an RPM package fetched before its
   root's parse is checked against its row only by that parse.
+- [H-5022](../spec/formats/rpm.md#h-5022--a-remote-passes-the-sqlite-form-of-the-package-lists-on-without-reading-it): an RPM remote passes the
+  SQLite databases some upstreams offer beside their package lists on without reading them; no supported client reads them.
 - [H-3611](#h-3611--a-remote-that-passes-through-sends-the-upstream-one-request-per-download): a remote that passes through sends the upstream one request per download.
 - [H-4645](../spec/formats/hex.md#h-4645--a-package-served-stale-during-an-outage-is-not-checked-against-a-key-the-upstream-revoked-since): a Hex package served stale while the upstream is down is not checked against a key the upstream revoked since; a change of the settings' keys ends it.
 - [H-3920](#h-3920--a-version-the-upstream-deleted-shows-no-mark-until-something-else-fetches-its-document): a version the upstream deleted shows no mark until something else fetches its document.

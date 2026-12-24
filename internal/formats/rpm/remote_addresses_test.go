@@ -2,17 +2,22 @@ package rpm
 
 import (
 	"bytes"
+	"compress/bzip2"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/klauspost/compress/zstd"
+	"github.com/ulikunitz/xz"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -240,6 +245,103 @@ func TestR_RPM_016_TheTwoFormsOfPrimaryAreOneText(t *testing.T) {
 					t.Errorf("%s: %v", at, err)
 				}
 			}
+		}
+	}
+}
+
+// TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed: the database createrepo_c writes beside its lists passes as primary_db, filelists_db
+// and other_db, in each compression real roots use, under a name with its digest and without, and repomd.xml is served with its entries. It
+// is held to its name and to the checksum repomd.xml states: with one byte changed it is 502 upstream_integrity_mismatch. Its content is
+// not read (Q-RPM-217, H-5022). 0.04 s, 0.5 s with the race detector; the fixture, 2.4 KB, 104 KB decompressed.
+func TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed(t *testing.T) {
+	written := createrepo(t, "primary.sqlite.bz2")
+	database, err := io.ReadAll(bzip2.NewReader(bytes.NewReader(written)))
+	if err != nil || !bytes.HasPrefix(database, []byte("SQLite format 3\x00")) {
+		t.Fatalf("the fixture is no SQLite database: %v", err)
+	}
+	enc, err := zstd.NewWriter(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var asXZ bytes.Buffer
+	w, err := xz.WriterConfig{DictCap: 1 << 16}.NewWriter(&asXZ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(database); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for ext, body := range map[string][]byte{
+		"bz2": written, "gz": gzipped(t, database), "zst": enc.EncodeAll(database, nil), "xz": asXZ.Bytes(),
+	} {
+		databasesPass(t, ext, body, true)
+		databasesPass(t, ext, body, false)
+	}
+}
+
+// databasesPass checks that a remote passes on body as each SQLite form a repomd.xml names, under names with its SHA-256 or without; the
+// document states its SHA-512, so that the checksum and the digest of the name are told apart.
+func databasesPass(t *testing.T, ext string, body []byte, hashed bool) {
+	t.Helper()
+	const md = remoteRoot + "/repodata/" + RepoMD
+	sum256, sum512 := sha256.Sum256(body), sha512.Sum512(body)
+	entry := func(typ, checksumType string, sum []byte, file string) string {
+		return fmt.Sprintf(`<data type="%s"><checksum type="%s">%x</checksum><location href="repodata/%s"/></data>`, typ, checksumType, sum, file)
+	}
+	list := gzipped(t, createrepo(t, "primary.xml"))
+	listSum := sha256.Sum256(list)
+	doc := `<repomd xmlns="http://linux.duke.edu/metadata/repo">` + entry("primary", "sha256", listSum[:], "primary.xml.gz")
+	files := map[string][]byte{remoteRoot + "/repodata/primary.xml.gz": list}
+	paths := map[string]string{}
+	for _, typ := range []string{"primary_db", "filelists_db", "other_db"} {
+		file := strings.TrimSuffix(typ, "_db") + ".sqlite." + ext
+		if hashed {
+			file = hex.EncodeToString(sum256[:]) + "-" + file
+		}
+		doc += entry(typ, "sha512", sum512[:], file)
+		paths[typ] = remoteRoot + "/repodata/" + file
+		files[paths[typ]] = body
+	}
+	doc += `</repomd>`
+	files[md] = []byte(doc)
+	h, _ := remoteWorld(files, nil)
+	if r := serve(t, h, md); r.Code != http.StatusOK || r.Body.String() != doc {
+		t.Fatalf("%s: repomd.xml = %d %s; want the upstream's bytes", ext, r.Code, r.Body.String())
+	}
+	ad := New().remote
+	rc := formats.RemoteContext{Repo: h.Repo(), Data: twinOf(h)}
+	prepare := func(p formats.Path, b []byte) error {
+		_, err := ad.PrepareFill(context.Background(), rc, p, "", bytes.NewReader(b), int64(len(b)))
+		return err
+	}
+	damaged := bytes.Clone(body)
+	damaged[len(damaged)/2] ^= 1
+	for typ, at := range paths {
+		p, label := formats.Path{Path: at}, fmt.Sprintf("%s as .%s, its name with its digest %t", typ, ext, hashed)
+		if r := serve(t, h, at); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), body) {
+			t.Errorf("%s: %d and %d bytes; want the upstream's %d", label, r.Code, r.Body.Len(), len(body))
+		}
+		if !hashed {
+			if err := prepare(p, body); err != nil {
+				t.Errorf("%s: %v", label, err)
+			}
+			if e, ok := errs.As(prepare(p, damaged)); !ok || e.Kind != errs.UpstreamFailed || e.Code != errs.CodeUpstreamIntegrityMismatch {
+				t.Errorf("%s, one byte changed: %v; want 502 upstream_integrity_mismatch", label, e)
+			}
+			continue
+		}
+		if _, err := ad.(formats.FillInspector).InspectFill(context.Background(), rc, p, formattest.Spool(body)); err != nil {
+			t.Errorf("%s: %v", label, err)
+		}
+		rq, err := h.NewRequest(context.Background(), http.MethodGet, at, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d, err := ad.BeforeArtifact(context.Background(), h, rq, p); err != nil || !bytes.Equal(d.SHA256, sum256[:]) || !bytes.Equal(d.SHA512, sum512[:]) {
+			t.Errorf("%s: held to %x and %x, %v; want the SHA-256 of its name and the SHA-512 repomd.xml states", label, d.SHA256, d.SHA512, err)
 		}
 	}
 }

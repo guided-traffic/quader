@@ -52,8 +52,8 @@ const (
 // CheckAddresses scans a metadata file as an upstream serves it, compressed as its location's extension says and decompressed to at most
 // max bytes; a file that names another server is a *ForeignAddress. named is what repomd.xml says of it: a list of packages must be XML,
 // and a form of primary beside the other is refused when its text is another one (Q-RPM-216), which the same pass finds. Any other file
-// passes when its content is no XML (modules.yaml, a product's certificate, a database). A file in a compression a client reads and Quader
-// does not is refused, whatever it is named as (Q-RPM-215).
+// passes when its content is no XML (modules.yaml, a product's certificate, the SQLite form of a list: Q-RPM-217, H-5022). A file in a
+// compression a client reads and Quader does not is refused, whatever it is named as (Q-RPM-215).
 func CheckAddresses(r io.Reader, location string, named Named, max int64) error {
 	if named.Unstated {
 		return invalid(location, "its repomd.xml names primary beside it and no open-checksum of SHA-1 or SHA-2 for either, so nothing says that the two are one list")

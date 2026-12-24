@@ -47,8 +47,6 @@ Clients fetch the key file again before a new key is promoted. While it is annou
 
 ![Signing keys of a local RPM repository during a rotation: the command that fetches the key file again, the primary key and the announced next key](../shots/rpm-signing-keys.light.webp)
 
-On an endpoint with exposure rules the same snippet works ([below](#on-a-customer-endpoint)).
-
 ## Create a repository
 
 **New RPM repository** asks the class and the key. A local repository's **Folder depth** stands in **Advanced settings**. A remote offers
@@ -69,6 +67,9 @@ Quader checked it; openSUSE's own file holds an expired copy.
 
 A remote answers `502` for metadata that send dnf to another server, as `createrepo_c --baseurl` writes them, and for a package list
 whose zchunk form is another list than the plain one.
+
+A remote passes on, unread, the SQLite databases some upstreams offer beside their package lists. dnf and zypper do not use them;
+`dnf reposync --download-metadata` copies them. The yum of Enterprise Linux 7 and older is not supported.
 
 A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched a folder's
 metadata: **Test the connection** runs the test that offers the key, **Enter the keys yourself** opens the field.
@@ -102,15 +103,14 @@ versions it exposes, signed with the repository's key, so the `.repo` file and t
   installs what it lists. A package fetched once through the default endpoint shows up within the virtual repository's
   `virtual.mergedMetadataTtlSeconds`, at most an hour, at dnf's next metadata refresh.
 
-The same holds on any endpoint for a reader who may not fill a remote member (`remote.cacheFillAction: deploy` without Deploy on it).
-That reader's metadata list the member's cached packages only, signed with the same key. Groups, advisories and modules stay where the
-endpoint has no rules.
+On any endpoint, a reader who may not fill a remote member (`remote.cacheFillAction: deploy` without Deploy on it) gets metadata that list
+the member's cached packages only, signed with the same key. Groups, advisories and modules stay where the endpoint has no rules.
 
 ### Size the cache for large roots
 
-An endpoint with rules, and a reader who may not fill a remote member, read a root's metadata cut at the request. Each replica keeps a
-cut file in `config.cache.rendition_bytes` only up to an eighth of that budget; above it every request cuts the root again, which costs
-seconds of CPU. Size the budget at eight times the largest cut file (measured on 2026-12-18, every package kept):
+The metadata such an endpoint or reader gets are cut at the request. Each replica keeps a cut file in `config.cache.rendition_bytes` only
+up to an eighth of that budget; above it every request cuts the root again, which costs seconds of CPU. Size the budget at eight times the
+largest cut file (measured on 2026-12-18, every package kept):
 
 | Root | Packages | Largest cut file | Budget that keeps it |
 |---|---|---|---|
@@ -118,18 +118,17 @@ seconds of CPU. Size the budget at eight times the largest cut file (measured on
 | Rocky Linux 9 BaseOS | 1,887 | `primary`, 10.9 MB | about 87 MB |
 | EPEL 9 | 26,820 | `filelists`, 17.6 MB | about 141 MB |
 
-The default of 256 MiB keeps all three. Every format and endpoint shares the budget, so leave room beside the largest root. A larger
-budget needs a larger `packages.resources.limits.memory`; the chart refuses a limit the caches would fill. A cut of EPEL's size holds
-up to about 150 MiB of heap while it runs. Several at once for different endpoints can close the memory guard, and clients then see
-`503 server_busy`: add `packages` replicas or memory ([Scale the roles](../operate/maintenance.md#scale-the-roles)).
+The default of 256 MiB keeps all three. Every format and endpoint shares it, so leave room. More needs a larger
+`packages.resources.limits.memory`; the chart refuses a limit the caches would fill. A cut of EPEL's size holds up to about 150 MiB of heap
+while it runs. Several at once can close the memory guard, and clients see `503 server_busy`: add `packages` replicas or memory
+([Scale the roles](../operate/maintenance.md#scale-the-roles)).
 
 ## Vulnerabilities and cleanup
 
 A remote of **Rocky Linux** (`dl.rockylinux.org`) is checked against Rocky Linux's advisories, one of **AlmaLinux**
 (`repo.almalinux.org`) against AlmaLinux's, each package in the major release its release names: `kernel-core` `5.14.0-503.el9` is
 checked in release 9. Every other repository reads **Not scanned**: other distributions publish no advisories Quader reads, and a
-local repository's packages are your own. Findings, grades and the download block work as everywhere
-([Vulnerabilities](../security/vulnerabilities.md)).
+local repository's packages are your own. Findings, grades and the download block: [Vulnerabilities](../security/vulnerabilities.md).
 
 A cleanup rule by release line reads a version's epoch as its line and the first three numbers of its version: `1:2.4.1-3.el9` is 2.4.1
 in line 1.

@@ -74,6 +74,8 @@ with librepo 1.21.2 and rpm 6.1.0 with rpm-sequoia (Fedora 45), and zypper 1.14.
 | The RPM signature header holds the header's digests (`SHA256HEADER` 273, `SHA3_256HEADER` 279) and its signatures (`DSAHEADER` 267, `RSAHEADER` 268, rpm 6's `OPENPGP` 278); `MODULARITYLABEL` is 5096; the header names the payload's digests in `PAYLOADSHA256` 5092 (rpm 4.14's `PAYLOADDIGEST`, its algorithm in 5093), `PAYLOADSHA512` 5121 and `PAYLOADSHA3_256` 5123 | [V-doc] rpm 6.1 `rpmtag.h` | R-RPM-003, R-RPM-030 |
 | `rpmsign --addsign` of rpm 6.1 writes the one signature of a package of format 4 into `RSAHEADER` and refuses a second ("already contains a legacy signature"); it writes every signature of a package of format 6 into `OPENPGP`, a base64 packet per value, and none into `RSAHEADER`; `rpm -qp --qf '%{OPENPGP}'` shows a format 4 package's `RSAHEADER` as `OPENPGP` although the file holds no such tag | [V-run] | R-RPM-030, Q-RPM-51 |
 | `createrepo_c` 1.2.6 writes zstd and no SQLite databases by default; `primary` lists a package's files only below `/etc/`, in a `bin/` directory and `/usr/lib/sendmail` | [V-run] | R-RPM-005 |
+| Where a root names the SQLite form of the lists beside the XML form (`primary_db`, `filelists_db`, `other_db`), dnf 4.20, dnf5 5.4.6 and zypper 1.14.102 install a package and find a file without asking for it, and dnf 4.20 and dnf5 read a changelog so. `dnf reposync --download-metadata` of both copies the three files, and ends with exit 1 where one is refused | [V-run, 2026-12-24] through Quader | Q-RPM-217 |
+| The yum of Enterprise Linux 7 and older downloads the `.sqlite` files where a repository has them, unless told otherwise (yum.conf(5), `mddownloadpolicy`); `createrepo_c --database` is "DEPRECATED: Generate sqlite databases for use with yum" and off by default | [V-doc] | Q-RPM-217, H-5022 |
 
 ## The format
 
@@ -718,7 +720,8 @@ of [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-10
 `FuzzR_RPM_016_Zchunk`. Built (2026-12-24, package SRF-RPMZCKSAME-1): the one checksum of both forms of `primary`, `Named` of
 [upstream.go](../../../internal/formats/rpm/repodata/upstream.go) and the hash in `CheckAddresses`; unit
 `TestR_RPM_016_BothFormsOfPrimaryAreHeldToOneChecksum`, `TestR_RPM_016_AListIsHeldToTheTextItsRepoMDNames`,
-`TestR_RPM_016_TheTwoFormsOfPrimaryAreOneText`.
+`TestR_RPM_016_TheTwoFormsOfPrimaryAreOneText`. Held since 2026-12-24 (package SRF-RPMPRIMARYDB-1): the SQLite form of the lists passes
+as named; unit `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed`.
 
 - **Periods** (Q-RPM-19): `repomd.xml` and its `.asc` are metadata of the remote's period (600 s); a metadata file whose name carries
   its SHA-256 and every package are immutable; any other file (a metadata file of an older upstream without hashes in its name, a key
@@ -737,10 +740,12 @@ of [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-10
   | `repomd.xml`, or a `location` of it that is no metadata file of the root's `repodata/` | the stored snapshot, the refusal recorded with the root (H-4018); `502` with none stored |
   | a `location` in any file of `repodata/`, or a delta's `filename` | `502`, nothing stored; the first client of a file whose name carries its digest receives it cut |
 
-  A relative `href` passes, also one with `..`, which stays on Quader's host. A file whose content is no XML passes; `primary`, `filelists`
-  and `other` and their zchunk forms (`primary_zck`), which dnf5 and zypper prefer, must be XML
+  A relative `href` passes, also one with `..`, which stays on Quader's host. `primary`, `filelists` and `other` and their zchunk forms
+  (`primary_zck`), which dnf5 and zypper prefer, must be XML
   ([Q-RPM-214](#q-rpm-214--the-zchunk-form-of-a-list-is-read-by-a-reader-of-its-own)). A file in a compression Quader does not read is
-  refused ([Q-RPM-215](#q-rpm-215--a-metadata-file-in-a-compression-quader-does-not-read-is-refused)).
+  refused ([Q-RPM-215](#q-rpm-215--a-metadata-file-in-a-compression-quader-does-not-read-is-refused)). Any other file whose content is no XML
+  passes, among them the SQLite form of the lists (`primary_db`, `filelists_db`, `other_db`): it is held to its name and to the checksum
+  `repomd.xml` states, and not read ([Q-RPM-217](#q-rpm-217--the-sqlite-form-of-a-list-is-passed-on-as-named-not-read), H-5022).
 - **One list in both forms** ([Q-RPM-216](#q-rpm-216--the-two-forms-of-primary-are-held-to-one-checksum-of-the-lists-text)). Where a `repomd.xml` names
   `primary` and `primary_zck`, the text of each is held at its fill to one checksum: the `open-checksum` of `primary`, or that of `primary_zck`
   where `primary` states none of SHA-1 or SHA-2. The form that is another text is `502` `upstream_error` with the reason and is not stored; the
@@ -788,6 +793,9 @@ Acceptance criteria:
 - Unit (`rpm/repodata`, `formats/rpm`, `TestR_RPM_016_*`): of a root that names both forms of `primary`, the form whose text is not the one
   stated is refused at its fill, under a name with its digest and without, and the other form and `repomd.xml` are served; a root of one form
   is held to no `open-checksum`.
+- Unit (`formats/rpm`, `TestR_RPM_016_*`): the database `createrepo_c --database` wrote passes as each of the three SQLite forms, in each
+  compression real roots use, under a name with its digest and without, and `repomd.xml` keeps its entries; one changed byte is `502`
+  `upstream_integrity_mismatch`.
 - Integration `rpmremote`: a `primary` whose package names another server answers `502` with that server, twice, and is not stored.
 - Integration `rpmremote`: a package whose bytes differ from the SHA-256 `primary` names answers `502` and is not stored; a changed
   `repomd.xml` at the stub is served after the period and parsed once; the remote's package list shows the stub's packages before any
@@ -1092,6 +1100,8 @@ Built (2026-12-18, package RPM-12): the three clients of Q-RPM-28 install throug
 | `yum` | every one of them | a link to the system's dnf [V-run] |
 | zypper (1.14) | openSUSE Leap 16, Tumbleweed, SLES | credentials after a challenge, from `credentials.d`; the key from `repodata/repomd.xml.key` |
 
+- The yum of Enterprise Linux 7 and older is not served (Q-RPM-5). It can still read a remote, which passes the upstream's bytes; what it
+  reads there Quader may not have examined (H-5022).
 - The e2e set pins AlmaLinux 10 (dnf 4.20, the RHEL family's client with rpm-sequoia), Fedora (dnf5) and openSUSE Leap 16 (zypper)
   (Q-RPM-28); dnf 4.7 and 4.14 were run once [V-run] and differ from dnf 4.20 only in reading a co-signed `.asc`, which Quader never
   writes.
@@ -1490,7 +1500,8 @@ Backports keys in `opensuse-keys`, signatures.md R-SIG-017, Q-SIG-519 and Q-SIG-
   publishes beyond it (Q-RPM-96).
 - **Credentials stay out of URLs** (R-RPM-024); the `.repo` file that holds them is mode 600.
 - **A remote sends its clients nowhere else** (Q-RPM-212): metadata that name another server for a file are refused, so what dnf installs
-  from a remote passed its rules and its digest check, a package aside that a form of `primary` named which no snapshot held (H-5002).
+  from a remote passed its rules and its digest check, a package aside that a form of `primary` named which no snapshot held (H-5002). The
+  SQLite form of the lists, which no client of R-RPM-023 reads, is passed on unread (H-5022).
 - **Untrusted input.** Every RPM header, `repomd.xml`, `primary` of an upstream and attached file is read with declared bounds and a
   fuzz target (R-RPM-003, R-RPM-016, R-RPM-011).
 - **Dependency confusion** through a virtual: a claim of a local name keeps the remote's packages of that name out (R-RPM-019).
@@ -3435,7 +3446,7 @@ lists compressed so [V-run, 2026-12-24]; for `prestodelta` it follows from libso
 
 | Option | For | Against |
 |---|---|---|
-| **(a) Refuse it (chosen)** | No metadata file a client reads is passed on unexamined | A root that names one serves without that file: `502` for it |
+| **(a) Refuse it (chosen)** | No file of `repodata/` passes because Quader could not open its compression | A root that names one serves without that file: `502` for it |
 | (b) Read it | Nothing refused | A further decoder for a format `xz` replaced in 2009; no repository of the presets has such a file |
 | (c) Pass it on | Nothing to build | The gap stays |
 
@@ -3504,6 +3515,58 @@ Both forms of ten of Fedora's roots (44, 45, their updates and Rawhide, x86_64 a
 remote of 45 and its updates dnf5 read the metadata and installed a package [V-run].
 
 **Applied in the spec:** R-RPM-015, R-RPM-016.
+
+### Q-RPM-217 · The SQLite form of a list is passed on as named, not read
+
+Status: **Decided by the development agent on 2026-12-24** (package SRF-RPMPRIMARYDB-1) — selected from the options below; it stands until the
+owner objects. **Built:** nothing new; the behaviour is that of `CheckAddresses` of
+[addresses.go](../../../internal/formats/rpm/repodata/addresses.go), `BeforeArtifact` and `PrepareFill` of
+[remote.go](../../../internal/formats/rpm/remote.go), held by `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed`.
+
+Context: a `repomd.xml` may name its lists a second time as SQLite databases: `primary_db`, `filelists_db` and `other_db`. Each is a whole list
+with columns of its own for a package's name, version, checksum and location. Of 75 real roots 47 name all three, 23 of them roots of four
+presets (Rocky Linux, AlmaLinux, Fedora, EPEL) [V, counted on 2026-12-24]. What Quader decides about a package it decides from the XML list
+alone: whether its file lies on another server, a remote's rows, the shadowing check, the digest of its fill, a virtual repository's merge. Its
+own roots name no database (Q-RPM-5).
+
+**What a remote does with these files**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Pass them on as `repomd.xml` names them, held to their name and checksum, and state the gap (chosen)** | No client of R-RPM-023 reads them to install a package, find a file or show a changelog [V-run]; no real root changes; `dnf reposync --download-metadata` gives a whole copy; `repomd.xml` keeps its bytes and its signature | A second list goes through Quader unread (H-5022) |
+| (b) Refuse them, `502` | Nothing unread passes in this form | `dnf reposync --download-metadata` of dnf 4 and dnf5 fails where a root names them [V-run], 47 of 75 |
+| (c) A `repomd.xml` without the three entries | The served root looks like Quader's own | Gives up Q-RPM-18, as option (e) of Q-RPM-216 would; 18 of the 47 roots are signed, all six of Rocky Linux and AlmaLinux among them, and their signature would no longer fit |
+| (d) Read `primary_db` and hold it to the XML list | The form would be as checked as the XML list, for any client; none of 29 real roots compared (77,392 packages) would be refused [V] | A reader of a database file that has to read at least as widely as the client's own (Q-RPM-213), over a file spooled decompressed (69 MB for Rocky Linux 8 AppStream [V]), after the XML list was fetched and parsed; all for a client Quader does not serve |
+
+**For which clients Quader says that it examined what they read**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The clients of R-RPM-023 (chosen)** | Keeps Q-RPM-5; true for every client the e2e set runs | An older yum can still read a remote, and only the pages say what it reads there |
+| (b) Every client that can read a remote's bytes | No exception | Needs option (d) above, and serves that client through a remote alone: a local or virtual repository has no database and writes zstd |
+
+**How it is held**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A unit case over a database createrepo_c wrote (chosen)** | The cheapest tier that shows it: a later tightening of the scan that refuses such a file fails it | One more fixture, 2.4 KB |
+| (b) The row of `TestR_RPM_016_AListThatIsNoXMLIsRefused` alone | Nothing to add | Placeholder text; no compression, no checksum |
+| (c) `dnf reposync` in the e2e set | The real command | Seconds of a leg for what the unit tier shows |
+
+**Choice:** (a), (a) and (a). The question was who reads the form, and no client Quader serves does. The zchunk form was the opposite case, so it
+got a reader (Q-RPM-214). Options (b) and (c) take away something that works today; (d) is a large reader for a client Quader does not serve. A
+decision to serve clients older than RHEL 8 would change the answer, and would start at Q-RPM-5.
+
+What each client made a remote store, run once on 2026-12-24 through Quader against a root of one package that `createrepo_c --database` wrote
+[V-run]:
+
+| Client | Command | Databases stored |
+|---|---|---|
+| dnf 4.20 (AlmaLinux 10), dnf5 5.4.6 (Fedora 45) | `dnf install`, `dnf provides <file>`, `dnf repoquery --changelogs` | none |
+| zypper 1.14.102 (Leap 16.0) | `zypper install`, `zypper search --file-list <file>` | none |
+| dnf 4.20, dnf5 5.4.6 | `dnf reposync --download-metadata` | the three; the copy's files have the digests of their names |
+
+**Applied in the spec:** R-RPM-016, R-RPM-023, Q-RPM-215.
 
 ## What this does not cover
 
@@ -3619,6 +3682,17 @@ names is missing from the remote's lists and the shadowing check, and is stored 
 vulnerability gate, which go by its path, still hold, and `gpgcheck=1` checks its signature. Live. What makes it real: an upstream that means
 harm, or forged metadata where nothing but TLS protects them (H-4001), together with a reader of the remote or a delayed download. What would
 end it: the parse reading the stored forms of a changed snapshot, and the check bound to the snapshot of the request's start.
+
+### H-5022 · A remote passes the SQLite form of the package lists on without reading it
+
+Component: the examination of a remote's metadata (R-RPM-016, [Q-RPM-217](#q-rpm-217--the-sqlite-form-of-a-list-is-passed-on-as-named-not-read)).
+Subject: `primary_db`, `filelists_db` and `other_db` of a root whose `repomd.xml` names them, 47 of 75 real roots. Each is the file the upstream
+names, by the digest in its name and by the snapshot's checksum. Its content is not read, so the check for another server, the rows, the
+shadowing check and the comparison with the XML list do not reach it. No client of R-RPM-023 reads it; `dnf reposync --download-metadata`
+copies it. The yum of Enterprise Linux 7 and older, which Quader does not serve, downloads it by its documentation. Live. What makes it real:
+such a host pointed at a remote or at a copy made through one, together with an upstream that means harm, or forged metadata where nothing but
+TLS protects them (H-4001). What would end it: a decision to serve those clients, with a reader that holds the form to the XML list. For one
+installation, a virtual repository over the remote ends it: Quader writes its root, which names no database.
 
 ### H-4015 · A virtual cannot extend a distribution's group
 

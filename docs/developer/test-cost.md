@@ -5190,3 +5190,14 @@ The links of the archives a Terraform remote writes and stores (formats/terrafor
 
 The run over the 600 most downloaded modules of the public registry and the installs of five of them were measurements, run once; their counts
 are in Q-TF-121 and nothing of them is kept. With 25 formats nothing grows: the rule is Terraform's own.
+
+## 199. What a database beside an RPM list adds (SRF-RPMPRIMARYDB-1, 2026-12-24)
+
+An RPM remote passes the SQLite form of the package lists on as named, unread (formats/rpm.md Q-RPM-217). Measured on the development machine
+(`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm` | `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed` | 0.04 s; 0.5 s as `make test` builds it (race detector, coverage) | one fixture of 2.4 KB, 104 KB decompressed | the unit leg about 0.5 s |
+
+The runs with dnf 4, dnf5 and zypper through a remote were measurements, run once; nothing of them is kept. With 25 formats nothing grows.

@@ -1,8 +1,8 @@
 #!/bin/sh
 # The part of make-fixtures.sh that runs inside the Fedora image: a spec with an epoch, every kind of dependency, a configuration file,
 # a directory, a ghost, a link and twelve changelog entries, built by rpmbuild into a noarch package and its source package; the
-# repository createrepo_c makes of the two; the metadata decompressed as goldens; the primary it writes with --baseurl; rpm -qp's values
-# of each.
+# repository createrepo_c makes of the two; the metadata decompressed as goldens; the primary it writes with --baseurl; the package list as
+# the SQLite database it writes with --database; rpm -qp's values of each.
 set -eu
 dnf install -y -q rpm-build createrepo_c zstd >/dev/null
 top=/tmp/rpmbuild
@@ -108,6 +108,12 @@ mkdir -p $elsewhere
 cp -p $repo/quader-hello-1.0-1.noarch.rpm $elsewhere/
 createrepo_c --quiet --baseurl https://packages.quader.invalid/el10/ --revision 1767225600 --set-timestamp-to-revision $elsewhere
 zstd -dcq $elsewhere/repodata/*-primary.xml.zst > /out/createrepo/primary-baseurl.xml
+# The SQLite form of the package list (R-RPM-016), of the same repository; createrepo_c writes it on request alone, compressed with bzip2.
+database=/tmp/database
+mkdir -p $database
+cp -p $repo/*.rpm $database/
+createrepo_c --quiet --database --revision 1767225600 --set-timestamp-to-revision $database
+cp $database/repodata/*-primary.sqlite.bz2 /out/createrepo/primary.sqlite.bz2
 qf='name=%{NAME}\nepoch=%{EPOCHNUM}\nversion=%{VERSION}\nrelease=%{RELEASE}\narch=%{ARCH}\nsourcerpm=%{SOURCERPM}\nsummary=%{SUMMARY}\nlicense=%{LICENSE}\nvendor=%{VENDOR}\ngroup=%{GROUP}\npackager=%{PACKAGER}\nurl=%{URL}\nbuildhost=%{BUILDHOST}\nbuildtime=%{BUILDTIME}\nsize=%{LONGSIZE}\narchivesize=%{LONGARCHIVESIZE}\nsha256header=%{SHA256HEADER}\n[file=%{FILENAMES} %{FILEMODES:octal} %{FILEFLAGS}\n][require=%{REQUIRENAME} %{REQUIREFLAGS} %{REQUIREVERSION}\n][provide=%{PROVIDENAME} %{PROVIDEFLAGS} %{PROVIDEVERSION}\n][changelog=%{CHANGELOGTIME} %{CHANGELOGNAME}\n]'
 for f in quader-hello-1.0-1.noarch.rpm quader-hello-1.0-1.src.rpm; do
   rpm -qp --nosignature --nodigest --queryformat "$qf" $repo/$f > /out/createrepo/$f.query
