@@ -50,6 +50,14 @@ func TestR_CI_007_AnExchangeIssuesACIToken(t *testing.T) {
 		}
 	})
 
+	t.Run("R-ARCH-028 an exchange whose User-Agent is no UTF-8 issues a token and its record", func(t *testing.T) {
+		x := x.at(t)
+		tok := x.mint(oidcstub.MintOptions{})
+		wantToken(t, x.post(a, formType, []byte(form(tok).Encode()), "User-Agent", "ci/\xff"))
+		if n := x.stack.Number(`SELECT count(*) FROM ci_token_issuances WHERE user_agent = 'ci/' || chr(65533)`); n != 1 {
+			t.Errorf("%d records with the cleaned User-Agent", n)
+		}
+	})
 	t.Run("R-CI-017 the token installs from the policy's repository and publishes its project's scope", func(t *testing.T) {
 		x := x.at(t)
 		g := wantToken(t, x.exchange(a, x.mint(oidcstub.MintOptions{})))

@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/panics"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // End reasons of a session row (ui_session.end_reason).
@@ -668,7 +669,7 @@ func (s *Store) Create(ctx context.Context, n NewSession) (Created, error) {
 		if err := qs.InsertSession(ctx, q.InsertSessionParams{
 			ID: c.ID, SecretSha256: Hash(c.Secret), CsrfSha256: Hash(c.CSRF), PrincipalID: n.PrincipalID,
 			AuthMethod: method, ProviderID: n.ProviderID, IdpSid: n.IDPSID, IDToken: n.IDToken,
-			IdleS: idle.Seconds(), AbsoluteS: absolute.Seconds(), CreatedAddr: n.ClientAddr, UserAgent: truncate(n.UserAgent, 512),
+			IdleS: idle.Seconds(), AbsoluteS: absolute.Seconds(), CreatedAddr: n.ClientAddr, UserAgent: storedtext.Cut(n.UserAgent, 512),
 			BreakGlassGeneration: breakGlassGeneration(n), BreakGlassKey: breakGlassKey(n),
 		}); err != nil {
 			return err
@@ -749,13 +750,6 @@ func breakGlassKey(n NewSession) string {
 		return ""
 	}
 	return n.BreakGlassKey
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n]
 }
 
 // queries returns the sqlc queries on the transaction behind tx.

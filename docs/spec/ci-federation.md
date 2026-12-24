@@ -1795,7 +1795,8 @@ ci:
 - Using the CI token one second after `expires_in` returns 401 on `npm view`.
 - A system mapping without a bound and a project mapping with `max_ttl_seconds: 1` (with `ci.token.min_ttl: 1s`) match one
   job: `expires_in` is the default 900, and after a second the token reads the system mapping's repositories but no
-  longer the project's (Q-CI-47). `max_ttl_seconds` below `ci.token.min_ttl` is refused at the save.
+  longer the project's (Q-CI-47). `max_ttl_seconds` below `ci.token.min_ttl` or above `ci.token.max_ttl` is refused at the save, however
+  large the number is ([Q-CI-260](#q-ci-260--a-ci-issuers-lifetime-is-compared-in-seconds)).
 - `QUADER_CI_TOKEN_MAX_TTL=12h` with the default `auth.tokens.cit.max_ttl` makes startup fail
   with a message that names both keys.
 
@@ -7063,6 +7064,22 @@ choice may have none (R-CI-040), so every update of such a choice, a new descrip
 **Choice:** (a). **Rationale:** the rule stands for what the API refuses, and the API saves this.
 
 **Applied in the spec:** R-CI-020. Code: `mappingNarrower` in [journal_replay.go](../../internal/ci/journal_replay.go).
+
+### Q-CI-260 · A CI issuer's lifetime is compared in seconds
+
+Status: **Decided by the development agent** on 2026-12-24 (SR-325) — selected from the options below; it stands until the owner objects.
+Built: `buildIssuer` of [issuers_validate.go](../../internal/ci/issuers_validate.go), the one check of the API, the declared issuers and a
+restore's replay.
+
+Context: `maxTtlSeconds` was turned into a duration before it was compared. A number above about 9.2 billion wrapped, and one that wrapped
+into the bounds was stored and shown. The tokens kept the installation's limit.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Compare whole seconds, as a mapping and a delegation do (chosen) | The siblings' form, at the only gate | None found |
+| (b) Also a maximum in the API description | Visible in the reference | The bound is the installation's configuration, which the description names; a second number to keep in step |
+
+**Choice:** (a). The answer stays `422` with `out_of_range` at `/maxTtlSeconds`. **Applied in the spec:** R-CI-016.
 
 ## What this does not cover
 

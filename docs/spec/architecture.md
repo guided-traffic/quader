@@ -7879,7 +7879,8 @@ Priority: **MVP** · Covers: quader-only
   the same ([remote-curation.md](remote-curation.md) Q-CUR-290, [ADR-752](../decisions.md#adr-752--the-xml-reader-of-untrusted-documents-reads-one-declared-us-ascii-whose-bytes-are-ascii)).
 - Foreign text the database would refuse never fails a transaction, a batch or a run: `internal/storedtext` cleans it, or its value is
   refused, before the write ([Q-ARCH-1564](#q-arch-1564--foreign-text-is-cleaned-or-refused-before-it-reaches-the-database); what is read
-  out of a package is cleaned by the writer of its row, [Q-ARCH-1596](#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written); where
+  out of a package, and a request's `User-Agent`, is cleaned by the writer of its row,
+  [Q-ARCH-1596](#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written); where
   that is not so yet: H-4805).
 - A panic in a format handler, a storage hook, `Rewrite`, `Merge` or a job handler is recovered. The
   request answers `500` and the job is retried. The process never crashes, and the log names the
@@ -7935,6 +7936,8 @@ Acceptance criteria:
   exactly and refuses one used twice (`TestR_ARCH_028_JSONObject`, unit).
 - `storedtext` cleans and refuses exactly what PostgreSQL refuses: a table of texts and documents (unit, microseconds), and the same
   documents cast by the database (`TestR_ARCH_028_StorableIsWhatJsonbTakes`, area `conventions`, about 0.04 s beside its database).
+- A sign-in, a command-line login and a CI token exchange whose `User-Agent` holds a byte that is no UTF-8, and a sign-in whose
+  `User-Agent` has a character across the bound, succeed and show it (one step each in the areas `login` and `ci`).
 
 ## Deferred
 
@@ -20837,6 +20840,7 @@ statement: the upload answered `500`, and a remote never stored the file. A path
 | A chart's annotations | `sanitize` of [chart.go](../../internal/formats/helm/chart/chart.go): U+FFFD alone. Helm's validation leaves annotations as written, and without its line breaks the image list is no YAML list. Of two names equal once cleaned the first in sorted order stays, so the index's sum stays the same |
 | An audit event's details | `toRow` of [row.go](../../internal/audit/row.go), after the scrubber |
 | A job's error, result and checkpoint, the list of downloads | [run.go](../../internal/jobs/run.go), [worker.go](../../internal/jobs/worker.go), [store_pg.go](../../internal/fills/store_pg.go) |
+| The `User-Agent` of a session, a command-line login and a CI issuance ([Q-ARCH-1710](#q-arch-1710--a-user-agent-is-cleaned-by-the-writer-of-its-row)) | [session](../../internal/auth/session/store.go), [clilogin](../../internal/auth/clilogin/store.go), [exchange_tx.go](../../internal/ci/exchange_tx.go) |
 
 The journal entry of an audit event is refused, not cleaned (`journalEntry` of [recorder.go](../../internal/audit/recorder.go)): a restore
 replays it, and its sums are over its bytes. **Applied in the spec:** R-ARCH-009, R-ARCH-028, H-4805;
@@ -21208,6 +21212,23 @@ the one format that declares it. **Applied in the spec:** R-ARCH-008's contract 
 [formats/terraform.md](formats/terraform.md) R-TF-002, Q-TF-92; [formats/cargo.md](formats/cargo.md) R-CARGO-014;
 [formats/conan.md](formats/conan.md) R-CONAN-008; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-003, Q-REPO-725;
 [identity-and-authentication.md](identity-and-authentication.md) H-2720.
+
+### Q-ARCH-1710 · A User-Agent is cleaned by the writer of its row
+
+Status: **Decided by the development agent on 2026-12-24** (package SRI-AUTH-2, SR-324) — selected from the options below; it stands until
+the owner objects. Built: the three writers named in the table of
+[Q-ARCH-1596](#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written).
+
+Context: HTTP lets a header hold bytes that are no UTF-8, and PostgreSQL refuses them (SQLSTATE 22021). A sign-in, a command-line login and
+a CI token exchange stored the header as it came and answered `500`; a sign-in also cut it by bytes, through a character.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each writer stores `storedtext.Cut`: valid UTF-8, cut by characters (chosen) | The rule of Q-ARCH-1596; three private cuts go | A new writer has to do the same (H-4805) |
+| (b) The request chain cleans the header once | One place | The sign-ins read the header themselves, so it closes the exchange alone, and the next such reader brings the flaw back |
+
+**Choice:** (a). The bounds stay 512 for a session and a command-line login and 1,024 for a CI issuance, now in characters; the columns have
+no length check. **Applied in the spec:** R-ARCH-028, Q-ARCH-1596.
 
 ## What this does not cover
 

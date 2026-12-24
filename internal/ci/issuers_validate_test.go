@@ -79,7 +79,7 @@ func TestR_CI_001_RefusalsOfTheSettings(t *testing.T) {
 	str := func(s string) *string { return &s }
 	off, five := false, 301
 	long := int64(7200)
-	zero, belowFloor := int64(0), int64(29)
+	zero, belowFloor, wraps := int64(0), int64(29), int64(18446744374)
 	for _, tc := range []struct {
 		name string
 		edit func(*IssuerInput)
@@ -113,6 +113,7 @@ func TestR_CI_001_RefusalsOfTheSettings(t *testing.T) {
 		{"the name of the page of the provisioning pipelines", func(in *IssuerInput) { in.Name = "provisioning" }, "/name reserved"},
 		{"a clock skew above 300", func(in *IssuerInput) { in.ClockSkewSeconds = &five }, "/clockSkewSeconds out_of_range"},
 		{"a max TTL above the ceiling", func(in *IssuerInput) { in.MaxTTLSeconds = &long }, "/maxTtlSeconds out_of_range"},
+		{"a max TTL whose product with a second wraps into the bounds", func(in *IssuerInput) { in.MaxTTLSeconds = &wraps }, "/maxTtlSeconds out_of_range"},
 		{"a max TTL of zero", func(in *IssuerInput) { in.MaxTTLSeconds = &zero }, "/maxTtlSeconds out_of_range"},
 		// R-CI-016, Q-CI-47: a bound below ci.token.min_ttl would refuse every exchange of the issuer.
 		{"a max TTL below ci.token.min_ttl", func(in *IssuerInput) { in.MaxTTLSeconds = &belowFloor }, "/maxTtlSeconds out_of_range"},

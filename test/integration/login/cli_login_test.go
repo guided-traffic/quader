@@ -181,6 +181,14 @@ func TestR_AUTH_034_NpmWebLoginOnTwoReplicas(t *testing.T) {
 			t.Fatalf("a poll of a denied login: %d %s", a.Status, a.Body)
 		}
 	})
+	t.Run("R-ARCH-028 a login started with a User-Agent that is no UTF-8 is shown to the approver", func(t *testing.T) {
+		e := e.at(t)
+		pub, _ := e.startNpm("User-Agent", "npm/\xff")
+		rec := e.st.Do(e.a, "GET", "/api/v1/auth/cli-logins/"+pub, "", nil, e.aliceB.Headers()...)
+		if ua := rec.JSON(t)["requestedUserAgent"]; ua != "npm/\uFFFD" {
+			t.Fatalf("shown as %q: %d %s", ua, rec.Status, rec.Body)
+		}
+	})
 	t.Run("R-AUTH-034 the approver narrows the token to the registry and a shorter lifetime", func(t *testing.T) {
 		e := e.at(t)
 		pub, done := e.startNpm()

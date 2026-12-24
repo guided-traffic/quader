@@ -17642,10 +17642,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-487 questions on [spec/architecture.md](spec/architecture.md).
+488 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 487 questions</summary>
+<summary>Q-ARCH: 488 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18136,6 +18136,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1600](spec/architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind) | An entry of a tar has one extension header of a kind | Decided by the development agent on 2026-12-24 | (a) The table; (a) The table; (a) The table | — |
 | [Q-ARCH-1601](spec/architecture.md#q-arch-1601--only-zero-padding-may-follow-the-gzip-stream-of-an-archive) | Only zero padding may follow the gzip stream of an archive | Decided by the development agent on 2026-12-24 | (a) Zeros to the end of the file, in every gzip-compressed tar | — |
 | [Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside) | A route without an allowing decision answers every repository name alike, a login aside | Decided by the development agent on 2026-12-24 | (a) The two routes that need no repository answer before it is looked up; the logins stay | [ADR-550](#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login), [ADR-907](#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up) |
+| [Q-ARCH-1710](spec/architecture.md#q-arch-1710--a-user-agent-is-cleaned-by-the-writer-of-its-row) | A User-Agent is cleaned by the writer of its row | Decided by the development agent on 2026-12-24 | (a) Each writer stores `storedtext.Cut`: valid UTF-8, cut by characters | — |
 
 </details>
 
@@ -19230,10 +19231,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-121 questions on [spec/ci-federation.md](spec/ci-federation.md).
+122 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 121 questions</summary>
+<summary>Q-CI: 122 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19358,6 +19359,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-149](spec/ci-federation.md#q-ci-149--a-package-binding-may-name-the-repository-the-client-publishes-to) | A package binding may name the repository the client publishes to | Decided by the development agent on 2026-12-21 | (a). | [ADR-909](#adr-909--ovsxs-trusted-publishing-runs-through-the-ci-exchange-npms-port-lifted-into-the-format-contract) |
 | [Q-CI-150](spec/ci-federation.md#q-ci-150--what-a-provisioning-choice-administers-is-compared-as-a-set-of-texts) | What a provisioning choice administers is compared as a set of texts | Decided by the development agent on 2026-12-23 | (a) Compare the member as sets of texts, and test that no member is forgotten | — |
 | [Q-CI-151](spec/ci-federation.md#q-ci-151--a-provisioning-choice-without-ordinary-grants-narrows-like-any-other) | A provisioning choice without ordinary grants narrows like any other | Decided by the development agent on 2026-12-23 | (a) An empty grant narrows on a choice, and on no other mapping | — |
+| [Q-CI-260](spec/ci-federation.md#q-ci-260--a-ci-issuers-lifetime-is-compared-in-seconds) | A CI issuer's lifetime is compared in seconds | Decided by the development agent on 2026-12-24 (SR-325) | (a) Compare whole seconds, as a mapping and a delegation do | — |
 
 </details>
 

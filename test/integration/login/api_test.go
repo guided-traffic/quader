@@ -320,6 +320,27 @@ func TestR_AUTH_042_LoginJourneyOverTheAPI(t *testing.T) {
 		}
 	})
 
+	t.Run("R-ARCH-028 a sign-in whose User-Agent is no UTF-8, or too long with a character across the bound, is listed", func(t *testing.T) {
+		e := e.at(t)
+		c := e.browser()
+		long := strings.Repeat("a", 511) + "\u00fc"
+		for _, ua := range []string{"\xff", long + "b"} {
+			req, _ := http.NewRequest(http.MethodGet, c.authorize(c.startLogin("corp", "?return_to=/ui/repos")), nil)
+			req.Header.Set("User-Agent", ua)
+			if resp, body := c.do(req); resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/ui/repos" {
+				t.Fatalf("sign-in with %q: %d %s", ua, resp.StatusCode, body)
+			}
+			_, body := c.get(e.baseURL + "/api/v1/users/me/sessions")
+			want := "\uFFFD"
+			if ua != "\xff" {
+				want = long
+			}
+			if got := jsonOf(t, body)["items"].([]any)[0].(map[string]any)["userAgent"]; got != want {
+				t.Errorf("listed as %q, want %q", got, want)
+			}
+		}
+	})
+
 	if missing := e.validator.Uncovered("getLoginOptions", "getWhoami", "listOwnSessions", "endOwnSessions", "endOwnSession",
 		"listUserSessions", "endUserSessions", "getPreferences", "updatePreferences", "createToken", "getCurrentUser", "listUsers"); len(missing) > 0 {
 		t.Errorf("R-API-002 operations the journey did not reach: %v", missing)

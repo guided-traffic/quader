@@ -148,11 +148,11 @@ func buildIssuer(in IssuerInput, lim issuerLimits) (Issuer, []errs.FieldError) {
 
 	if in.MaxTTLSeconds != nil {
 		v := *in.MaxTTLSeconds
-		floor := max(lim.TokenMinTTL, time.Second)
-		if d := time.Duration(v) * time.Second; d < floor || d > lim.TokenMaxTTL {
-			fe = append(fe, errs.Between("/maxTtlSeconds", int64(floor/time.Second), int64(lim.TokenMaxTTL/time.Second), errs.UnitSeconds).Saying(
-				fmt.Sprintf("The bound is ci.token.min_ttl (%d) to ci.token.max_ttl (%d) seconds, or null.",
-					int64(floor/time.Second), int64(lim.TokenMaxTTL/time.Second))))
+		// Whole seconds are compared, as for a mapping: a large number wraps as a duration (Q-CI-260).
+		floor, limit := max(int64(lim.TokenMinTTL/time.Second), 1), int64(lim.TokenMaxTTL/time.Second)
+		if v < floor || v > limit {
+			fe = append(fe, errs.Between("/maxTtlSeconds", floor, limit, errs.UnitSeconds).Saying(
+				fmt.Sprintf("The bound is ci.token.min_ttl (%d) to ci.token.max_ttl (%d) seconds, or null.", floor, limit)))
 		}
 		is.MaxTTLSeconds = &v
 	}

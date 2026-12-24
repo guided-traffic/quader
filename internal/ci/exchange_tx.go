@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -18,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // The exchange's one transaction (R-CI-007 steps 3 to 10, R-CI-018, R-CI-020, Q-CI-15, Q-CI-49): the issuer row FOR
@@ -452,7 +452,7 @@ func (s *ExchangeService) record(ctx context.Context, tx meta.Tx, qs exchangeQue
 		Event: id.Event, Environment: id.Environment, Sha: id.SHA, ActorID: id.ActorID,
 		ActorLogin: id.ActorLogin, Workflow: id.Workflow, Claims: string(claimsJSON), Grants: string(grants), RequestedScope: req.Scope,
 		GrantedScope: sc.granted, ExpiresUs: tok.ExpiresAt.UnixMicro(),
-		ClientIp: req.Source.ClientAddr, UserAgent: boundedAgent(req.Source.UserAgent), ClaimGroupsIgnored: ignored,
+		ClientIp: req.Source.ClientAddr, UserAgent: storedtext.Cut(req.Source.UserAgent, 1024), ClaimGroupsIgnored: ignored,
 	}); err != nil {
 		return err
 	}
@@ -503,18 +503,6 @@ func auditPackageExchange(req ExchangeRequest, owner Mapping, issuer string, tok
 	ev := auditSucceeded(req, owner, tok, details)
 	ev.Type = req.Package.Event
 	return ev, nil
-}
-
-// boundedAgent cuts a user agent to 1024 bytes on a rune boundary; the column is text, the header is the caller's.
-func boundedAgent(ua string) string {
-	if len(ua) <= 1024 {
-		return ua
-	}
-	ua = ua[:1024]
-	for !utf8.ValidString(ua) {
-		ua = ua[:len(ua)-1]
-	}
-	return strings.TrimSpace(ua)
 }
 
 // auditSucceeded is ci.exchange.succeeded: the actor is the mapping that owns the token, the subject the token.

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // csrfEventEvery bounds auth.csrf_failed to one per session and minute on each
@@ -120,7 +121,7 @@ func (s *Store) auditCSRF(r *http.Request, sessionID, check string) {
 	}
 	s.csrfLast[sessionID] = now
 	s.cmu.Unlock()
-	details, _ := json.Marshal(map[string]string{"session_id": sessionID, "method": r.Method, "path": truncate(r.URL.Path, 512), "check": check})
+	details, _ := json.Marshal(map[string]string{"session_id": sessionID, "method": r.Method, "path": storedtext.Cut(r.URL.Path, 512), "check": check})
 	s.o.Audit.Record(r.Context(), audit.Event{
 		Type: audit.EventAuthCSRFFailed, Actor: audit.Actor{Kind: "user"}, Outcome: audit.Failure, Reason: "csrf_failed",
 		Source: s.source(r), Details: details,
