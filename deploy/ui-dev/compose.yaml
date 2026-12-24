@@ -10,6 +10,9 @@
 # from tools/versions.env and from the instance (deploy/ui-dev/instance.sh): instance 1 resolves to the names and ports this file
 # had before instances existed, so its containers keep their configuration and are not recreated; instance n is
 # quader-ui-dev<n> with every port plus (n - 1) * 100.
+#
+# The credentials of the three services are fixed and stand in the repository, as the integration stack's do: they listen on 127.0.0.1
+# and hold seed data, so the profile is for a machine whose local users may all read that data, not for a shared host.
 name: ${UI_PROJECT:-quader-ui-dev}
 
 services:
