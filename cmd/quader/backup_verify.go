@@ -22,7 +22,7 @@ func backupVerifyCmd(args []string, s streams) error {
 	all := c.fs.Bool("all", false, "verify every complete backup")
 	deep := c.fs.Bool("deep", false, "download every pool object and recompute its SHA-256")
 	bps := c.fs.Int64("bytes-per-second", 0, "throttle the downloads of --deep; 0 is unlimited")
-	identity := c.fs.String("identity-file", "", "a file of age identities (age-keygen's output), one of which opens a backup encrypted client-side; without one such a backup is checked by its stored bytes, and a wrong one is exit 6 (R-BAK-027)")
+	identity := c.fs.String("identity-file", "", "a file of post-quantum age identities (the output of age-keygen -pq), one of which opens a backup encrypted client-side; without one such a backup is checked by its stored bytes, and a wrong one is exit 6 (R-BAK-027)")
 	ring := c.fs.String("key-ring", "", "with --deep: a directory of the key ring's *.key files, which opens the storage keys the backup holds, so that every encrypted pool object is read and authenticated (R-BAK-031)")
 	trigger := c.fs.String("trigger", string(backup.TriggerManual), "who started the verification: schedule or manual; the chart's CronJob <fullname>-backup-verify passes schedule, and a scheduled verification that cannot be recorded fails")
 	pos, flags, names, err := parseBackup(c, args, 1)

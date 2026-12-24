@@ -18533,10 +18533,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAK
 
-94 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
+95 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
 
 <details>
-<summary>Q-BAK: 94 questions</summary>
+<summary>Q-BAK: 95 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18634,6 +18634,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-148](spec/backup-and-restore.md#q-bak-148--a-blob-list-is-held-to-its-manifest-at-every-read) | A blob list is held to its manifest at every read | Decided by the development agent on 2026-12-23 (finding SR-002) | (a) The restore hashes every read; the sweep opens the checked object again only under the entity tag it had | — |
 | [Q-BAK-190](spec/backup-and-restore.md#q-bak-190--a-table-file-is-read-up-to-the-sizes-its-manifest-names) | A table file is read up to the sizes its manifest names | Decided by the development agent on 2026-12-24 (finding SR-159) | (a), `backup.OpenTableFile` ([tablefile.go](../internal/backup/tablefile.go)). | — |
 | [Q-BAK-191](spec/backup-and-restore.md#q-bak-191--an-object-with-another-reported-checksum-is-not-taken-for-a-blob-already-copied) | An object with another reported checksum is not taken for a blob already copied | Decided by the development agent on 2026-12-24 (finding SR-165) | (a) An object of its size whose store reports no SHA-256 or the blob's | — |
+| [Q-BAK-192](spec/backup-and-restore.md#q-bak-192--a-backup-is-encrypted-to-post-quantum-age-keys-and-to-no-others) | A backup is encrypted to post-quantum age keys and to no others | Decided by the development agent on 2026-12-24 (finding SR-161) | (a) The hybrid type alone, ML-KEM-768 with X25519 | — |
 
 </details>
 

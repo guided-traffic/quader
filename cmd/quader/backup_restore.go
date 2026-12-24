@@ -30,7 +30,7 @@ func backupRestoreCmd(args []string, s streams) error {
 	check := c.fs.Bool("check", false, "run the preconditions of R-BAK-020 and change nothing")
 	skip := c.fs.Bool("skip-revocation-journal", false, "restore without replaying the revocation journal (R-BAK-024)")
 	journalCreds := c.fs.String("journal-credentials-file", "", "credentials that read the source's revocation journal when the blob-store credentials cannot")
-	identity := c.fs.String("identity-file", "", "a file of age identities (age-keygen's output), one of which opens a backup encrypted client-side (R-BAK-027)")
+	identity := c.fs.String("identity-file", "", "a file of post-quantum age identities (the output of age-keygen -pq), one of which opens a backup encrypted client-side (R-BAK-027)")
 	existing := c.fs.String("existing-blobs", backup.ExistingBlobsRefuse, "refuse: restore into empty blob prefixes only; reuse: restore onto this installation's blob prefixes once the installation that wrote them is stopped (R-BAK-025)")
 	deep := c.fs.Bool("deep", false, "read and hash every object the restore keeps, and write again one that is not its blob (R-BAK-025)")
 	accept := c.fs.Bool("accept-unauthenticated", false, "restore a backup that no key of backup.signing.trusted_keys signed: whoever can write to the target decides what is loaded; recorded in system.restored (R-BAK-035)")

@@ -570,7 +570,8 @@ The gaps of the backup itself:
 - [H-47](../spec/backup-and-restore.md#h-47--the-backup-role-can-read-everything-and-delete-backups): the backup role can read everything and delete backups.
 - [H-48](../spec/backup-and-restore.md#h-48--database-files-are-readable-to-every-reader-of-the-target-without-recipients): database files
   are readable to every reader of the target where `backup.encryption.recipients_file` is not set (the default), and in backups written
-  before it was; closed for the table files of every backup written with recipients.
+  before it was; closed for the table files of every backup written with recipients, which are post-quantum age keys and nothing else
+  (Q-BAK-192).
 
 The mechanisms of this page add:
 

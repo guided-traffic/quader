@@ -134,7 +134,7 @@ type BackupSSE struct {
 // BackupEncryption is the optional client-side encryption of a backup's table files (R-BAK-027). Only quader backup create reads
 // it; the file holds public keys, so the backup pod holds nothing that decrypts a backup (R-BAK-028).
 type BackupEncryption struct {
-	RecipientsFile string `yaml:"recipients_file" default:"" doc:"A file of age X25519 recipients (age1…), one per line, # for comments. With it set, every table file is encrypted to them after compression and the manifest names them; restore and verify then need --identity-file. Empty: the target's server-side encryption only (R-BAK-027)."`
+	RecipientsFile string `yaml:"recipients_file" default:"" doc:"A file of post-quantum age recipients (age1pq1…, made with age-keygen -pq of age 1.3 or newer), one per line, # for comments. With it set, every table file is encrypted to them after compression and the manifest names them; restore and verify then need --identity-file. Empty: the target's server-side encryption only (R-BAK-027)."`
 }
 
 // BackupSigning is the signature of a backup's manifest (R-BAK-033, R-BAK-034). The private key is a file that only the pod of

@@ -74,19 +74,22 @@ The audit event `system.restored` records it.
 ## Encrypt the database files
 
 With age recipients, every later table file is encrypted; the backup pod holds only the public keys. The manifest, the blob digests, the
-blobs and older backups stay readable.
+blobs and older backups stay readable. Quader takes only age's post-quantum keys, which `age-keygen` makes with `-pq` from age 1.3 on
+(`age-keygen --version`); a key that begins with `age1` but not with `age1pq1` is refused.
 
 ```shell
 # example: the key pair, once, on a machine of yours
-age-keygen -o quader-backup-identity.txt
-# prints: Public key: age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
+age-keygen -pq -o quader-backup-identity.txt
+# prints: Public key: age1pq1t2avuw5tg7w9v…   1,959 characters; copy all of them
+age-keygen -y quader-backup-identity.txt
+# prints the public key once more
 ```
 
 ```yaml
 backup:
   encryption:
     recipients:   # example; or existingConfigMap or existingSecret with the key recipients.txt
-      - age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
+      - age1pq1t2avuw5tg7w9v…   # the whole key
 ```
 
 Escrow the identity beside the key ring, never in the cluster or the target: without it these backups are lost.

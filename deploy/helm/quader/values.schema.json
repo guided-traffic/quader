@@ -5644,7 +5644,9 @@
               "type": "array",
               "items": {
                 "type": "string",
-                "pattern": "^age1[02-9ac-hj-np-z]{58}$"
+                "minLength": 1959,
+                "maxLength": 1959,
+                "pattern": "^age1pq1[02-9ac-hj-np-z]+$"
               },
               "uniqueItems": true
             },

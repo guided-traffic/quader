@@ -17,7 +17,7 @@ import (
 )
 
 func TestR_BAK_027_TableFilesEncryptedToRecipients(t *testing.T) {
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}

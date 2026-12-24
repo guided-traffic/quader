@@ -1116,7 +1116,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `backup.suspend` | `false`; rendered true while restore.enabled |
 | `backup.adoptTarget` | `false`; adds --adopt-target, to adopt the target of the installation this one was restored from |
 | `backup.encryption` | every table file encrypted to age recipients before upload; without recipients only the target's server-side encryption protects them |
-| `backup.encryption.recipients` | `[]`; age X25519 public keys, rendered into the ConfigMap \<fullname\>-backup-recipients; example: \[age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p\] |
+| `backup.encryption.recipients` | `[]`; post-quantum age public keys (age-keygen -pq of age 1.3 or newer; 1,959 characters each), rendered into the ConfigMap \<fullname\>-backup-recipients; example: \[age1pq1t2avuw5tg7w9v…\] |
 | `backup.encryption.existingConfigMap` | `""`; instead of recipients: your ConfigMap whose key recipients.txt lists them, one per line; example: quader-backup-recipients |
 | `backup.encryption.existingSecret` | `""`; instead of recipients: your Secret with the key recipients.txt; example: quader-backup-recipients |
 | `backup.signing` | the manifest signed, so that whoever can write to the target cannot change what a restore loads; without a key the backup is unsigned and says so |
@@ -1164,7 +1164,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `restore.deep` | `false`; read and hash every object the restore keeps, and write again one that is not its blob |
 | `restore.acceptUnauthenticated` | `""`; the ID of restore.backupId once more restores that backup although no key of config.backup.signing.trusted\_keys signed it: whoever can write to the target then decides what is loaded; recorded in system.restored |
 | `restore.extraArgs` | `[]`; appended to quader backup restore; example: \[--check\] for a run of the preconditions only |
-| `restore.identity.existingSecret` | `""`; your Secret whose key identity.txt (age-keygen's output) opens a backup encrypted to backup.encryption's recipients; mounted in the restore Job only; example: quader-backup-identity |
+| `restore.identity.existingSecret` | `""`; your Secret whose key identity.txt (the output of age-keygen -pq) opens a backup encrypted to backup.encryption's recipients; mounted in the restore Job only; example: quader-backup-identity |
 | `restore.journalCredentials.source` | `runtime`; runtime (the blob store's credential, a plain listing) \| default (the identity of the Job's ServiceAccount lists object versions) \| static (the journalReader of each entry of secrets.storageConnections); anything but runtime keeps a deletion with the runtime credential from hiding a journal entry |
 | `restore.backoffLimit` | `2`; a drain or an eviction is not counted; every retry resumes from the anchor |
 | `restore.activeDeadlineSeconds` | `0`; 0 = not rendered |

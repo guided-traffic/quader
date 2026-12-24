@@ -119,7 +119,7 @@ func (s *source) replaceItems() func() {
 // age recipient, and restores it into an empty installation: refused without the identity (exit 6, naming the recipient), loaded
 // with it.
 func TestR_BAK_027_AnEncryptedBackupRestoresWithItsIdentityOnly(t *testing.T) {
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestR_BAK_027_AnEncryptedBackupRestoresWithItsIdentityOnly(t *testing.T) {
 
 	dst := src.destination()
 	_, err = dst.restore(backup.RestoreOptions{SkipRevocationJournal: true})
-	if backup.ExitCode(err) != backup.ExitPrecondition || !strings.Contains(err.Error(), id.Recipient().String()) {
+	if backup.ExitCode(err) != backup.ExitPrecondition || !strings.Contains(err.Error(), format.ShortKeys(rec.Keys())) {
 		t.Fatalf("restore without the identity: %v, want exit 6 naming the recipient", err)
 	}
 	ids, err := format.ParseIdentities(strings.NewReader(id.String()))

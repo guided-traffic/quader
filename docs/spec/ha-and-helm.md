@@ -5863,7 +5863,7 @@ backup:
   suspend: false                        # rendered true while restore.enabled
   adoptTarget: false                    # adds --adopt-target after a restore (R-BAK-002)
   encryption:                           # table files encrypted to age recipients (backup-and-restore.md R-BAK-027); at most one of the three
-    recipients: []                      # rendered into the ConfigMap <fullname>-backup-recipients; example: [age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p]
+    recipients: []                      # rendered into the ConfigMap <fullname>-backup-recipients; example: [age1pq1t2avuw5tg7w9v…] (age-keygen -pq)
     existingConfigMap: ""               # key recipients.txt; example: quader-backup-recipients
     existingSecret: ""                  # key recipients.txt; example: quader-backup-recipients
   signing:                              # the manifest signed (backup-and-restore.md R-BAK-033)

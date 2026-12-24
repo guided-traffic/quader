@@ -13,13 +13,13 @@ import (
 // R-BAK-027 and Q-BAK-85: a verification reads no plaintext, so a backup encrypted client-side is verified without its identity; an
 // identity that is given must be one of its recipients'.
 func TestR_BAK_027_VerifyWithoutTheIdentityAndWithAWrongOne(t *testing.T) {
-	key, _ := age.GenerateX25519Identity()
-	other, _ := age.GenerateX25519Identity()
+	key, _ := age.GenerateHybridIdentity()
+	other, _ := age.GenerateHybridIdentity()
 	rec, err := format.ParseRecipients(strings.NewReader(key.Recipient().String()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids := func(id *age.X25519Identity) *format.Identities {
+	ids := func(id *age.HybridIdentity) *format.Identities {
 		i, err := format.ParseIdentities(strings.NewReader(id.String()))
 		if err != nil {
 			t.Fatal(err)
@@ -54,7 +54,7 @@ func TestR_BAK_027_VerifyWithoutTheIdentityAndWithAWrongOne(t *testing.T) {
 		t.Fatalf("with another recipient's file: %v, want exit 6 identity_mismatch", err)
 	}
 	for _, w := range []string{key.Recipient().String(), other.Recipient().String()} {
-		if !strings.Contains(err.Error(), w) {
+		if w = format.ShortKeys([]string{w}); !strings.Contains(err.Error(), w) {
 			t.Fatalf("%q lacks %s", err, w)
 		}
 	}

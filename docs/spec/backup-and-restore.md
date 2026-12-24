@@ -2227,13 +2227,16 @@ Priority: **P1** · Covers: quader-only
 | Pool objects | as copied (R-BAK-006, R-BAK-031) | as copied |
 
 - With `backup.encryption.recipients_file` set, every table file is encrypted to the listed [age](https://age-encryption.org/v1)
-  X25519 recipients before upload, after compression. The manifest stays unencrypted so that `list` works. Without the key a backup
+  recipients before upload, after compression. A recipient is of age's post-quantum type (`age1pq1…`, ML-KEM-768 with X25519, made by
+  `age-keygen -pq` of age 1.3 or newer) and of no other: a classical X25519 recipient or identity MUST be refused with a sentence that
+  says how to make one, and a refused line is never repeated (Q-BAK-192). The manifest stays unencrypted so that `list` works. Without the key a backup
   is written as before; nothing refuses a backup without encryption.
 - **The blob list stays plain.** The backup pod reads the previous backup's list for its diff (R-BAK-006) and every retained list for
   the sweep (R-BAK-017), and it holds no private key (R-BAK-028). The list names only pool objects and their sizes, which a lister of
   the pool reads anyway while the pool names blobs by digest (Q-BAK-65 (a), H-1314); it adds which backup held which blob.
 - The backup role needs only the public recipients. `restore` takes `--identity-file`; when none of its identities is one of the
-  backup's recipients it exits `6` (`identity_mismatch`) and names the recipients' public keys. `verify` needs none: its sums are over
+  backup's recipients it exits `6` (`identity_mismatch`) and names the recipients' public keys, each by its first 24 and last 8
+  characters. `verify` needs none: its sums are over
   the stored bytes (Q-BAK-85); an `--identity-file` that is given must open the backup, or it exits `6` the same way. The chart mounts
   the recipients in the backup pod only and the identity (`restore.identity.existingSecret`) in the restore Job only.
 - Pool objects stay unencrypted client-side: they are package content, deduplication across
@@ -4333,6 +4336,22 @@ objects.
 
 **Choice:** (a).
 
+### Q-BAK-192 · A backup is encrypted to post-quantum age keys and to no others
+
+Status: **Decided by the development agent** on 2026-12-24 (finding SR-161) — selected from the options below; it stands until the owner
+objects.
+
+Context: a backup is kept for years in a store others may copy, so whoever breaks X25519 later reads what was copied today. age has a type
+of key against that since release 1.3, and the backup's signature is post-quantum already (Q-BAK-141).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The hybrid type alone, ML-KEM-768 with X25519 (chosen) | One type and nothing to explain; the policy "post-quantum where it exists" holds by construction | The key is made with age 1.3 or newer, which some distributions do not package yet; a public key has 1,959 characters |
+| (b) Both types, the hybrid recommended | Works with every release of age | An administrator picks the weaker type without being told; a second type in tests and pages, which only an existing key would need |
+| (c) A documented gap | No work | The linked library has the type, so nothing forces the exception |
+
+**Choice:** (a). A message names a key by its ends, since a whole one hides the sentence around it. **Applied in the spec:** R-BAK-027.
+
 ## What this does not cover
 
 ### H-46 · Backup integrity is not authenticated
@@ -4371,7 +4390,7 @@ model. Server-side encryption is transparent to any principal with `s3:GetObject
 
 | Installation | State |
 |---|---|
-| `backup.encryption.recipients_file` set | Closed for the table files of every backup written since: reading them needs the escrowed age identity |
+| `backup.encryption.recipients_file` set | Closed for the table files of every backup written since, also against a later break of X25519 (Q-BAK-192): reading them needs the escrowed age identity |
 | Not set (the default, by the owner's choice, Q-BAK-6) | Live: whoever reads the target reads the database |
 | Either | Backups written before the recipients were set stay readable until retention deletes them; the blob list and the pool's names stay readable (R-BAK-027, [H-1314](../security/stored-content-visibility.md#h-1314--the-backups-pool-names-blobs-by-their-digest)) |
 

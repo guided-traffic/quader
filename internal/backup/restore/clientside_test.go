@@ -15,7 +15,7 @@ import (
 
 // encryptTables turns the env's backup into one encrypted client-side to id (R-BAK-027): every table file is age-encrypted over
 // its zstd bytes, the manifest's sizes and SHA-256 are those of the stored objects, and the manifest names the recipient.
-func (e *env) encryptTables(id *age.X25519Identity) {
+func (e *env) encryptTables(id *age.HybridIdentity) {
 	e.t.Helper()
 	for i, t := range e.m.Tables {
 		key := e.layout.Dir(e.id) + t.File
@@ -39,7 +39,7 @@ func (e *env) encryptTables(id *age.X25519Identity) {
 	e.putManifest()
 }
 
-func identities(t *testing.T, id *age.X25519Identity) *format.Identities {
+func identities(t *testing.T, id *age.HybridIdentity) *format.Identities {
 	t.Helper()
 	ids, err := format.ParseIdentities(strings.NewReader(id.String()))
 	if err != nil {
@@ -49,11 +49,11 @@ func identities(t *testing.T, id *age.X25519Identity) *format.Identities {
 }
 
 func TestR_BAK_027_RestoreNeedsTheIdentity(t *testing.T) {
-	key, err := age.GenerateX25519Identity()
+	key, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := age.GenerateX25519Identity()
+	other, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,14 +62,14 @@ func TestR_BAK_027_RestoreNeedsTheIdentity(t *testing.T) {
 
 	t.Run("without --identity-file check 3 refuses and names the recipients' keys", func(t *testing.T) {
 		err := e.check(backup.RestoreOptions{})
-		wantExit(t, err, backup.ExitPrecondition, "check 3", key.Recipient().String(), "--identity-file")
+		wantExit(t, err, backup.ExitPrecondition, "check 3", format.ShortKeys(e.m.Encryption.Recipients), "--identity-file")
 		if backup.ErrorCode(err) != backup.CodeIdentityMismatch {
 			t.Fatalf("failure code %q", backup.ErrorCode(err))
 		}
 	})
 	t.Run("an identity of another recipient is refused and named", func(t *testing.T) {
 		wantExit(t, e.check(backup.RestoreOptions{Identities: identities(t, other)}), backup.ExitPrecondition,
-			"check 3", key.Recipient().String(), other.Recipient().String())
+			"check 3", format.ShortKeys(e.m.Encryption.Recipients), format.ShortKeys([]string{other.Recipient().String()}))
 	})
 	t.Run("the recipient's identity opens the canaries, and the load reads the decrypted rows", func(t *testing.T) {
 		ids := identities(t, key)

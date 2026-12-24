@@ -19,7 +19,7 @@ func TestR_HA_060_BackupVerifyCronJob(t *testing.T) {
 	t.Parallel()
 	_, docs := render(t, required(), append(staticTarget(),
 		"secrets.backupTargetReader.existingSecret=quader-backup-reader",
-		"backup.encryption.recipients[0]=age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p",
+		"backup.encryption.recipients[0]="+testRecipient,
 		"backup.nodeSelector.pool=backup", "backup.verify.schedule=30 6 * * *",
 	)...)
 	cj := find(docs, "CronJob", "quader-backup-verify")

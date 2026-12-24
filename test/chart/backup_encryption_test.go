@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// testRecipient is an age X25519 public key of the form age-keygen prints (example).
-const testRecipient = "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p"
+// testRecipient has the form and the length of a public key that age-keygen -pq prints; it is no key.
+var testRecipient = "age1pq1" + strings.Repeat("q", 1952)
 
 // TestR_BAK_027_ChartKeys: the age recipients reach the backup pod only, from the values, a ConfigMap or a Secret; the age identity
 // reaches the restore Job only, as a Secret, and adds --identity-file; without them nothing changes.
@@ -76,7 +76,9 @@ func TestR_BAK_027_ChartKeys(t *testing.T) {
 		t.Parallel()
 		renderFails(t, required(), backupSets("backup.encryption.recipients={"+testRecipient+"}", "backup.encryption.existingSecret=s"),
 			"backup.encryption.recipients and backup.encryption.existingSecret")
-		renderFails(t, required(), backupSets("backup.encryption.recipients={AGE-SECRET-KEY-1XYZ}"), "recipients")
+		for _, bad := range []string{"AGE-SECRET-KEY-PQ-1XYZ", "age1" + strings.Repeat("q", 58)} { // an identity, a classical recipient
+			renderFails(t, required(), backupSets("backup.encryption.recipients={"+bad+"}"), "recipients")
+		}
 	})
 
 	t.Run("the identity is a Secret of the restore Job only, and adds --identity-file", func(t *testing.T) {

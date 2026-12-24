@@ -10,9 +10,9 @@ import (
 	"filippo.io/age"
 )
 
-func newIdentity(t *testing.T) *age.X25519Identity {
+func newIdentity(t *testing.T) *age.HybridIdentity {
 	t.Helper()
-	id, err := age.GenerateX25519Identity()
+	id, err := age.GenerateHybridIdentity()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,14 +30,29 @@ func TestR_BAK_027_RecipientsAndIdentities(t *testing.T) {
 		t.Fatalf("recipients = %v, want %v (comments and a repeated key skipped)", rec.Keys(), want)
 	}
 
-	t.Run("a file that is not a list of X25519 recipients is refused", func(t *testing.T) {
-		for _, bad := range []string{"", "# only a comment\n", "age1notakey\n", a.String() + "\n"} {
-			if _, err := ParseRecipients(strings.NewReader(bad)); err == nil {
-				t.Errorf("%q was accepted", bad)
+	t.Run("a file that is not a list of recipients is refused, and no line of it repeated", func(t *testing.T) {
+		for _, bad := range []string{"", "# only a comment\n", "age1pq1notakey\n", a.String() + "\n"} {
+			if _, err := ParseRecipients(strings.NewReader(bad)); err == nil || bad != "" && strings.Contains(err.Error(), strings.TrimSpace(bad)) {
+				t.Errorf("%q: %v", bad, err)
 			}
 		}
 		if _, err := ParseIdentities(strings.NewReader(a.Recipient().String())); err == nil || strings.Contains(err.Error(), "age1") {
 			t.Errorf("a recipient as identity: %v (the message must not repeat the line)", err)
+		}
+	})
+
+	t.Run("a classical X25519 key is refused with what to do, and not repeated", func(t *testing.T) {
+		classical, err := age.GenerateX25519Identity()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, recErr := ParseRecipients(strings.NewReader(rec.Keys()[0] + "\n" + classical.Recipient().String()))
+		_, idErr := ParseIdentities(strings.NewReader(classical.String()))
+		for line, err := range map[string]error{classical.Recipient().String(): recErr, classical.String(): idErr} {
+			if err == nil || !strings.Contains(err.Error(), "classical") || !strings.Contains(err.Error(), "age-keygen -pq (age 1.3 or newer)") ||
+				strings.Contains(err.Error(), line) {
+				t.Errorf("a classical key: %v", err)
+			}
 		}
 	})
 
@@ -60,7 +75,7 @@ func TestR_BAK_027_RecipientsAndIdentities(t *testing.T) {
 	m := &Manifest{BackupID: "20261028T020000Z-7f3a", Encryption: Encryption{SSE: "AES256", ClientSide: &clientSide, Recipients: rec.Keys()}}
 
 	t.Run("an identity of either recipient opens the file", func(t *testing.T) {
-		for _, id := range []*age.X25519Identity{a, b} {
+		for _, id := range []*age.HybridIdentity{a, b} {
 			ids, err := ParseIdentities(strings.NewReader("# created: by age-keygen\n# public key: " + id.Recipient().String() + "\n" + id.String() + "\n"))
 			if err != nil {
 				t.Fatal(err)
@@ -93,7 +108,7 @@ func TestR_BAK_027_RecipientsAndIdentities(t *testing.T) {
 		if none.Opens(m) {
 			t.Fatal("no identity opens an encrypted backup")
 		}
-		if _, err := none.Open(m, bytes.NewReader(sealed.Bytes())); err == nil || !strings.Contains(err.Error(), a.Recipient().String()) {
+		if _, err := none.Open(m, bytes.NewReader(sealed.Bytes())); err == nil || !strings.Contains(err.Error(), ShortKeys(rec.Keys())) || len(err.Error()) > 300 {
 			t.Fatalf("no identity: %v, want the recipients named", err)
 		}
 	})
