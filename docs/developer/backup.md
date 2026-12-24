@@ -80,6 +80,7 @@ internal/api/v1/system_deletions_api.go  GET /system/maintenance/deletions and P
 | [format/manifest.schema.json](../../internal/backup/format/manifest.schema.json) | the JSON Schema a test validates every manifest against |
 | [format/clientside.go](../../internal/backup/format/clientside.go) | `Recipients` (`backup.encryption.recipients_file`, `Encrypt`), `Identities` (`--identity-file`, `Opens`, `Open`): the one place that imports age (R-BAK-027) |
 | [format/bloblist.go](../../internal/backup/format/bloblist.go) | `BlobListWriter`/`Reader` (zstd text), `Diff` (referenced vs known: new list and to-copy set), `Union` (the keep set), `SumWriter` |
+| [tablefile.go](../../internal/backup/tablefile.go) | `OpenTableFile`, the one reader of a table file: age, zstd, held to the manifest's sizes and SHA-256 (Q-BAK-190); `OpenHeldTableFile` for one read into memory, at most 64 MiB |
 | [target/store.go](../../internal/backup/target/store.go) | `target.Store`: Head, Get, Put, Writer, List (ordered), Delete, Copy, Probe; the errors |
 | [target/targettest/conformance.go](../../internal/backup/target/targettest/conformance.go) | `Conformance`: the contract suite the in-memory target and the S3 adapter both run |
 | [blob/s3/s3target/target.go](../../internal/blob/s3/s3target/target.go) | `s3target.Target`, `NewTarget`: Head, Get, Put (conditional create), List, Delete, Probe, `CheckSSE` |
@@ -199,7 +200,7 @@ test fails otherwise (R-BAK-004).
 | [restore/restore.go](../../internal/backup/restore/restore.go) | `Restorer`: the lock, the checks, the nine steps, the stall watchdog, the exit mapping, the summary |
 | [restore/checks.go](../../internal/backup/restore/checks.go) | checks 1 to 8 of R-BAK-020, each an exit 6 that names its number; check 1 opens the manifest with `RequireVerified`, or with `AcceptUnauthenticated` for `--accept-unauthenticated` (R-BAK-035) |
 | [restore/blobs.go](../../internal/backup/restore/blobs.go) | step 3: workers, server-side copy with the fall-back to streaming; `blobList`, which every step opens the list with and whose `Drain` compares the SHA-256 (Q-BAK-148) |
-| [restore/source.go](../../internal/backup/restore/source.go) | a table file as a reader that verifies size and SHA-256 on `Close`; the canary rows of check 3 |
+| [restore/source.go](../../internal/backup/restore/source.go) | the table files as the load's source; the canary rows of check 3 |
 | [restore/ports.go](../../internal/backup/restore/ports.go) | `Session` (implemented by `postgres.RestoreSession`), `BlobStore` (`s3target.BlobSink`), `Journal`, `AdoptEnv`/`AdoptReport` |
 | [restore/reuse.go](../../internal/backup/restore/reuse.go) | `--existing-blobs reuse` (R-BAK-025): check 5 on evidence, the resumed mode, the adoption walk with the writer check, the pause of the finish |
 | [restore/claim.go](../../internal/backup/restore/claim.go) | the step `claim` before step 3: the restore's incarnation into every connection's marker, and the wait `DefaultClaimSettle` after a reused one (Q-BAK-133) |
@@ -367,9 +368,9 @@ The delete runs of [backup_targetops.go](../../cmd/quader/backup_targetops.go) r
 `backup.PGFacts` ([pgfacts.go](../../internal/backup/pgfacts.go), `SystemFacts`), the schema step included.
 **Client-side encryption (R-BAK-027).** A table file is `COPY` text → zstd → age (with `Deps.Recipients`) → `SumWriter` → the
 upload ([export.go](../../internal/backup/create/export.go)), so the manifest's `sha256` and `compressedBytes` describe the stored
-object and every size check stays keyless. Every reader of a table file goes through `Identities.Open` after hashing the stored bytes:
-the load and the canaries of the restore ([source.go](../../internal/backup/restore/source.go)) and `backup.ReadBackupKeys`
-(restore check 3 and verify). `backup.RequireIdentity` runs before the first of them: in check 3, and in verify's `checkFiles` only when an
+object and every size check stays keyless. Every reader of a table file goes through `backup.OpenTableFile`, which hashes the stored
+bytes below `Identities.Open`: the load and the canaries of the restore ([source.go](../../internal/backup/restore/source.go)) and
+`backup.ReadBackupKeys` (restore check 3 and verify). `backup.RequireIdentity` runs before the first of them: in check 3, and in verify's `checkFiles` only when an
 identity was given, since a verification reads no plaintext (Q-BAK-85); `--deep` without one counts an encrypted copy of such a backup as
 not authenticated, because its storage keys are encrypted to the recipients. The blob
 list stays plain, because the next run's diff and the sweep read it in the backup pod, which holds no identity. `quader backup list`

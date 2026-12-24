@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -908,33 +907,4 @@ func TestUnescape(t *testing.T) {
 	if _, null := unescape(`\N`); !null {
 		t.Error(`\N is null`)
 	}
-}
-
-func TestFileReaderVerifies(t *testing.T) {
-	mem := targettest.New()
-	z := zstdBytes(t, []byte("a\nb\n"))
-	mem.Set("k", z)
-	read := func(size int64, digest string) error {
-		f, err := openFile(context.Background(), mem, &format.Manifest{}, nil, "k", "k", size, digest, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if b, err := io.ReadAll(f); err != nil || string(b) != "a\nb\n" {
-			t.Fatalf("read %q, %v", b, err)
-		}
-		return f.Close()
-	}
-	if err := read(int64(len(z)), sum(z)); err != nil {
-		t.Fatalf("good file: %v", err)
-	}
-	if err := read(int64(len(z))+1, sum(z)); err == nil || !strings.Contains(err.Error(), "bytes") {
-		t.Fatalf("size: %v", err)
-	}
-	if err := read(int64(len(z)), strings.Repeat("0", 64)); err == nil || !strings.Contains(err.Error(), "SHA-256") {
-		t.Fatalf("digest: %v", err)
-	}
-	if _, err := openFile(context.Background(), mem, &format.Manifest{}, nil, "missing", "missing", 0, "", nil); backup.ExitCode(err) != backup.ExitPrecondition {
-		t.Fatalf("missing: %v", err)
-	}
-	_ = fmt.Sprint
 }

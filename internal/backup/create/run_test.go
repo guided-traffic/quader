@@ -119,6 +119,23 @@ func TestR_BAK_006_CheckExistingSkipsObjectsAPredecessorCopied(t *testing.T) {
 	}
 }
 
+// TestR_BAK_006_CheckExistingCopiesOverAnObjectOfAnotherChecksum: a pool object of the blob's size whose store reports another SHA-256 is
+// not the blob, and the run copies the blob over it. Unit, milliseconds.
+func TestR_BAK_006_CheckExistingCopiesOverAnObjectOfAnotherChecksum(t *testing.T) {
+	e := newEnv(t)
+	d := e.addBlob("alpha")
+	e.putMarker("inst-1", "inc-1")
+	pool := "quader/pool/sha256/" + d.Hex()[:2] + "/" + d.Hex()[2:4] + "/" + d.Hex()
+	e.mem.Set("quader/backups/20200101T000000Z-aaaa/db/items.copy.zst", []byte("partial"))
+	e.mem.Set(pool, []byte("other"))
+	if _, err := e.create(backup.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.mem.Data(pool); string(got) != "alpha" {
+		t.Fatalf("the pool holds %q for the blob", got)
+	}
+}
+
 func TestR_BAK_009_PruningFailureIsAWarningNotAFailedBackup(t *testing.T) {
 	e := newEnv(t)
 	e.prune.err = errorf("delete refused")

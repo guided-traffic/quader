@@ -76,7 +76,7 @@ func TestR_BAK_027_RestoreNeedsTheIdentity(t *testing.T) {
 		if err := e.check(backup.RestoreOptions{Identities: ids}); err != nil {
 			t.Fatal(err)
 		}
-		src := &tableSource{st: e.mem, layout: e.layout, id: e.id, m: e.m, ids: ids}
+		src := &tableSource{st: e.mem, layout: e.layout, m: e.m, ids: ids}
 		f, err := src.Open(context.Background(), "items")
 		if err != nil {
 			t.Fatal(err)

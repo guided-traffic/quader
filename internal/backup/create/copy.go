@@ -307,8 +307,9 @@ func (c *copier) one(ctx context.Context, w copyWork) error {
 }
 
 // existing looks for a pool object an earlier attempt of this backup wrote for one of the candidate copies (backup.copy.check_existing):
-// the plain object of the blob's size, or an encrypted one of the copy's storage key with the copy's stored size and a record of that
-// key. An object verify marked damaged is never found (R-BAK-032 item 8).
+// the plain object of the blob's size, unless its store reports another SHA-256 (the condition of confirmPool; without a reported one the
+// size decides, H-558), or an encrypted one of the copy's storage key with the copy's stored size and a record of that key. An object
+// verify marked damaged is never found (R-BAK-032 item 8).
 func (c *copier) existing(ctx context.Context, e format.BlobEntry, cands []backup.SourceCopy) (string, bool, error) {
 	for _, cp := range cands {
 		pool := format.PoolPlain
@@ -328,9 +329,10 @@ func (c *copier) existing(ctx context.Context, e format.BlobEntry, cands []backu
 			continue
 		case err != nil:
 			return "", false, classify(fmt.Errorf("check the pool object %s: %w", e.Digest.Hex(), err))
-		case o.Size == want && (!cp.Encrypted || recordOf(o.Metadata) == pool):
-			return pool, true, nil
+		case o.Size != want, cp.Encrypted && recordOf(o.Metadata) != pool, !cp.Encrypted && o.SHA256 != "" && o.SHA256 != e.Digest.Hex():
+			continue
 		}
+		return pool, true, nil
 	}
 	return "", false, nil
 }

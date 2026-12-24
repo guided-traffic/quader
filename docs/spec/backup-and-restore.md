@@ -249,6 +249,10 @@ Priority: **MVP** · Covers: OPS-032, OPS-034
 - `sha256`, `bytes` and `compressedBytes` of each file are computed by Quader while the file
   streams; `sha256` and `compressedBytes` are those of the object as stored (encrypted, with R-BAK-027), `bytes` those of the
   `COPY` text; `rows` counts the rows `COPY` produced. `verify` and `restore` check them (R-BAK-019, R-BAK-020).
+- Every reader of a table file MUST stop at the first decompressed byte past `bytes` and at the first stored byte past
+  `compressedBytes`, and fail when fewer came, naming the file and both sizes. `secret_key_canary` and `storage_keys`, which a command
+  holds in memory, MUST NOT be read past 64 MiB whatever the manifest says. A negative size is refused with the manifest
+  (Q-BAK-190).
 - `schema.steps` lists every applied migration step with its file SHA-256 from
   `schema_migration`, read inside the snapshot (R-BAK-023).
 - `secrets.keyIds` is the set of key IDs referenced by sealed values and by `secret_key_canary`
@@ -529,7 +533,8 @@ size: R-BAK-031, R-BAK-032):
 - **Existing objects.** `backup.copy.check_existing: auto` sends `HeadObject` before each copy only
   when the target holds an incomplete `backups/<id>/` directory newer than the previous backup (a
   resumed attempt finds the objects its predecessor copied). The decision is read from the target,
-  not from `backup_run`, which is empty after a restore. `always` checks every time, which avoids
+  not from `backup_run`, which is empty after a restore. A plain object counts with the blob's size, unless the store reports a
+  SHA-256 that is not the digest: then the blob is copied over it (Q-BAK-191). `always` checks every time, which avoids
   extra object versions on a versioned target; `never` never checks. A repeated write is harmless
   either way, because a pool key is its content's digest and, for an encrypted copy, its storage key (R-BAK-032).
 - **Source damage.** A `404` from the source, or a size that differs from `blobs.size`, is checked
@@ -4298,6 +4303,36 @@ the files are compared with it.
 
 **Choice:** (a).
 
+### Q-BAK-190 · A table file is read up to the sizes its manifest names
+
+Status: **Decided by the development agent** on 2026-12-24 (finding SR-159) — selected from the options below; it stands until the owner
+objects.
+
+Context: a table file was decompressed to its end before its SHA-256 was compared. Whoever writes to the target could put a file of the same
+stored size there that decompresses to far more, also below a valid signature, and fill the database's disk or the Job's memory.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One reader for every table file, which counts against the manifest's sizes and bounds the decoder's window at 64 MiB (chosen) | The manifest holds the exact size and is signed; an inflated file ends at the first byte too many | For an unsigned backup the size is the forger's (H-46) |
+| (b) The decoder's window and memory bound alone | Two lines | The database's disk can still be filled |
+| (c) Hash each file before it is loaded | No foreign byte is decompressed | Every restore transfers its large tables twice |
+
+**Choice:** (a), `backup.OpenTableFile` ([tablefile.go](../../internal/backup/tablefile.go)). A backup's own files declare windows of 4 to
+8 MiB, so 64 MiB refuses none.
+
+### Q-BAK-191 · An object with another reported checksum is not taken for a blob already copied
+
+Status: **Decided by the development agent** on 2026-12-24 (finding SR-165) — selected from the options below; it stands until the owner
+objects.
+
+| Option (what the existence check takes for the blob) | For | Against |
+|---|---|---|
+| (a) An object of its size whose store reports no SHA-256 or the blob's (chosen) | The rule the run holds a copy of its own to; an interrupted large backup keeps its progress on every store | An object without a reported checksum is taken by its size (H-558) |
+| (b) Only one with the blob's reported SHA-256 | Closes the case where the store reports one | Large blobs carry a composite checksum, and some stores report none: an interrupted first backup starts them again |
+| (c) Check only after an unfinished run of this installation's run table | A foreign directory turns nothing on | The table is empty after a restore (R-BAK-006), and `always` stays open |
+
+**Choice:** (a).
+
 ## What this does not cover
 
 ### H-46 · Backup integrity is not authenticated
@@ -4309,7 +4344,7 @@ extra `admin` role binding or a token hash whose token the forger knows.
 | Installation | State |
 |---|---|
 | `backup.signing.key_file` set and its public key in `trusted_keys` | **Closed** on 2026-12-23 for every backup written since (R-BAK-033, R-BAK-034); what the signature does not say is [H-4765](../security/backup-and-restore.md#h-4765--a-signature-does-not-say-that-a-backup-is-the-newest-one) and [H-4766](../security/backup-and-restore.md#h-4766--the-backup-pod-can-sign-a-backup-of-its-own-making) |
-| No signing key (the default) | **Live**, and real at a restore: it takes the backup only with `--accept-unauthenticated` (R-BAK-035). Every run warns, and so do the chart's notes |
+| No signing key (the default) | **Live**, and real at a restore: it takes the backup only with `--accept-unauthenticated` (R-BAK-035). The sizes its table files are read up to (R-BAK-003) are the forger's, too. Every run warns, and so do the chart's notes |
 | Either | A backup written before the key was set stays unsigned until it is deleted |
 
 Mitigation where it is live: make a key (`quader backup keygen`, R-BAK-036). Without one, restrict writers to the backup role (R-BAK-015),
@@ -4349,7 +4384,8 @@ Component: `quader backup restore` step 3 (R-BAK-021, Q-STOR-164). Subject: the 
 altered in place keeps its key, and when the blob store copies it server-side the restore confirms only that an object of the listed
 size exists at the new key; the SHA-256 of the bytes is compared when the restore streams, not when the store copies. The tampered
 bytes would be served until the blob is checked (R-STOR-027) or `quader backup verify --deep` hashes the pool. The signature of the backup
-(R-BAK-033) covers a blob's digest and size, not the bytes in the pool. Live in the MVP for
+(R-BAK-033) covers a blob's digest and size, not the bytes in the pool. In the same way a create run that checks for objects already
+copied (R-BAK-006) takes a plain one by its size where the store reports no SHA-256 for it (Q-BAK-191). Live in the MVP for
 every restore that finds the server-side copy available, whenever someone can write to the pool; the clients' own digest checks
 (npm integrity, NuGet package hash) catch most of it. Mitigation: Object Lock on the target, and `quader backup verify --deep` before
 a restore whose source is not trusted.

@@ -18533,10 +18533,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAK
 
-92 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
+94 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
 
 <details>
-<summary>Q-BAK: 92 questions</summary>
+<summary>Q-BAK: 94 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18632,6 +18632,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-146](spec/backup-and-restore.md#q-bak-146--a-restore-without-a-trusted-key-refuses-one-flag-accepts-one-backup-for-one-run) | A restore without a trusted key refuses; one flag accepts one backup for one run | Given to the development agent with the work on finding SR-002 on 2026-12-23, recorded with what was declined | (a) `--accept-unauthenticated` per run, printed and in `system.restored` | — |
 | [Q-BAK-147](spec/backup-and-restore.md#q-bak-147--keygen-writes-the-key-to-a-file-and-prints-only-the-public-half) | `keygen` writes the key to a file and prints only the public half | Decided by the development agent on 2026-12-23 (finding SR-002) | (a), with `--public <file>` and `--public -`: the second gives the public half of a key that a generator put into a Secret, through a pipe. | — |
 | [Q-BAK-148](spec/backup-and-restore.md#q-bak-148--a-blob-list-is-held-to-its-manifest-at-every-read) | A blob list is held to its manifest at every read | Decided by the development agent on 2026-12-23 (finding SR-002) | (a) The restore hashes every read; the sweep opens the checked object again only under the entity tag it had | — |
+| [Q-BAK-190](spec/backup-and-restore.md#q-bak-190--a-table-file-is-read-up-to-the-sizes-its-manifest-names) | A table file is read up to the sizes its manifest names | Decided by the development agent on 2026-12-24 (finding SR-159) | (a), `backup.OpenTableFile` ([tablefile.go](../internal/backup/tablefile.go)). | — |
+| [Q-BAK-191](spec/backup-and-restore.md#q-bak-191--an-object-with-another-reported-checksum-is-not-taken-for-a-blob-already-copied) | An object with another reported checksum is not taken for a blob already copied | Decided by the development agent on 2026-12-24 (finding SR-165) | (a) An object of its size whose store reports no SHA-256 or the blob's | — |
 
 </details>
 

@@ -164,7 +164,7 @@ func (r *Restorer) checkKeys(ctx context.Context, st *state) error {
 	if err := r.d.Keys.RequireKeys("backup", st.m.Secrets.KeyIDs); err != nil {
 		return checkFailure(3, "key ring", backup.CodeKeyRingMismatch, err)
 	}
-	canaries, err := readCanaries(ctx, r.d.Target, r.d.Layout, st.id, st.m, st.ids)
+	canaries, err := readCanaries(ctx, r.d.Target, r.d.Layout, st.m, st.ids)
 	if err != nil {
 		return err
 	}

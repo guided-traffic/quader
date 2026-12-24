@@ -236,7 +236,9 @@ func TestManifest(t *testing.T) {
 	})
 	t.Run("R-BAK-003 Validate names what is missing", func(t *testing.T) {
 		m := sampleManifest()
-		m.Tables = append(m.Tables, m.Tables[0])
+		inflated := m.Tables[0]
+		inflated.Name, inflated.Bytes = "inflated", -1
+		m.Tables = append(m.Tables, m.Tables[0], inflated)
 		m.Secrets.KeyIDs = nil
 		m.Blobs.Damaged[0].Status = "gone"
 		m.Source.Connections = append(m.Source.Connections, m.Source.Connections[0], format0())
@@ -245,7 +247,7 @@ func TestManifest(t *testing.T) {
 			t.Fatal("no error")
 		}
 		// R-BAK-030: the source names each connection once, with its id and its bucket.
-		for _, w := range []string{"listed twice", "secrets.keyIds", "status", "source connection default is listed twice", "an id and a bucket"} {
+		for _, w := range []string{"listed twice", "table inflated has a size of -1 bytes", "secrets.keyIds", "status", "source connection default is listed twice", "an id and a bucket"} {
 			if !strings.Contains(err.Error(), w) {
 				t.Errorf("error lacks %q: %v", w, err)
 			}

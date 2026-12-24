@@ -458,7 +458,7 @@ flowchart LR
 | Whoever writes to the target | With a signing key | Without one ([H-46](../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated)) |
 |---|---|---|
 | Adds a backup of their own | Refused as unsigned or by an unknown key: no restore, no place in retention, a finding of the verification | Taken with `--accept-unauthenticated` |
-| Changes a manifest, a table file or a blob list | Refused, exit `6` for the manifest, exit `1` for a file that differs from it | A consistent change is taken |
+| Changes a manifest, a table file or a blob list | Refused, exit `6` for the manifest, exit `1` for a file that differs from it; a table file is read no further than the sizes the manifest names (Q-BAK-190) | A consistent change is taken |
 | Moves a signed manifest to another backup's ID | Refused: the signed manifest names its own | Does not apply |
 | Takes the signature away | Refused as unsigned; retention keeps the backup and its blobs | Does not apply |
 | Makes many newer backups, so that retention deletes the genuine ones | They fill no place, and the pool sweep stops | Retention deletes the genuine ones |
@@ -492,7 +492,8 @@ guards:
   migrations built; a name that is not in the catalog never reaches a statement, and each identifier is quoted (`pgx.Identifier`).
   A forged manifest an operator accepted can therefore choose rows, not objects.
 - A table file is hashed while it streams and compared with the manifest's size and SHA-256 before the load commits
-  ([source.go](../../internal/backup/restore/source.go)); a damaged file aborts the transaction.
+  ([tablefile.go](../../internal/backup/tablefile.go)); a damaged file aborts the transaction, and an inflated one at the first byte past
+  the manifest's size.
 - The target is only read. The blob store gets one probe object under `_probe/` and the objects of the backup; an object that is
   already there with the right size is kept, a streamed one is hashed before it becomes visible, and one copied server-side is
   checked by size only (H-558).

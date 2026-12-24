@@ -5,11 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"strconv"
 	"strings"
-
-	"github.com/klauspost/compress/zstd"
 
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/target"
@@ -47,7 +44,7 @@ const maxKeyRows = 1 << 16
 
 // ReadBackupKeys reads the rows of storage_keys from the table file of the backup m (R-BAK-031), decrypted with ids when the backup
 // is encrypted client-side (R-BAK-027). A backup whose manifest lists no such table (a database without the table) holds no key.
-// The file is checked against the manifest's size and SHA-256.
+// The file is read through [OpenHeldTableFile], which holds it to the manifest's sizes and SHA-256.
 func ReadBackupKeys(ctx context.Context, st target.Store, l format.Layout, m *format.Manifest, ids *format.Identities) (SealedKeys, error) {
 	t, ok := m.Table(StorageKeysTable)
 	if !ok {
@@ -62,47 +59,34 @@ func ReadBackupKeys(ctx context.Context, st target.Store, l format.Layout, m *fo
 			return nil, fmt.Errorf("the table file of storage_keys of backup %s has no column %s", m.BackupID, c)
 		}
 	}
-	rc, _, err := st.Get(ctx, l.Dir(m.BackupID)+t.File)
+	f, err := OpenHeldTableFile(ctx, st, l, m, ids, t)
 	if err != nil {
 		return nil, fmt.Errorf("the storage keys of backup %s: %w", m.BackupID, err)
 	}
-	defer func() { _ = rc.Close() }()
-	sum := format.NewSumWriter(io.Discard)
-	plain, err := ids.Open(m, io.TeeReader(rc, sum))
-	if err != nil {
-		return nil, fmt.Errorf("the storage keys of backup %s: %w", m.BackupID, err)
-	}
-	zr, err := zstd.NewReader(plain, zstd.WithDecoderConcurrency(1))
-	if err != nil {
-		return nil, err
-	}
-	defer zr.Close()
+	defer func() { _ = f.Close() }()
 	out := SealedKeys{}
-	sc := bufio.NewScanner(zr)
+	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 4096), 1<<20)
 	for sc.Scan() {
 		if len(out) >= maxKeyRows {
 			return nil, fmt.Errorf("the storage keys of backup %s hold more than %d rows", m.BackupID, maxKeyRows)
 		}
-		f := strings.Split(sc.Text(), "\t")
-		if len(f) != len(t.Columns) {
-			return nil, fmt.Errorf("a row of storage_keys of backup %s has %d columns, the manifest names %d", m.BackupID, len(f), len(t.Columns))
+		row := strings.Split(sc.Text(), "\t")
+		if len(row) != len(t.Columns) {
+			return nil, fmt.Errorf("a row of storage_keys of backup %s has %d columns, the manifest names %d", m.BackupID, len(row), len(t.Columns))
 		}
 		k := SealedKey{
-			ID: copyText(f[idx["key_id"]]), Connection: copyText(f[idx["connection_id"]]), Kind: copyText(f[idx["kind"]]),
-			State: copyText(f[idx["state"]]), Sealed: copyText(f[idx["sealed_key"]]),
+			ID: copyText(row[idx["key_id"]]), Connection: copyText(row[idx["connection_id"]]), Kind: copyText(row[idx["kind"]]),
+			State: copyText(row[idx["state"]]), Sealed: copyText(row[idx["sealed_key"]]),
 		}
-		k.Generation, _ = strconv.Atoi(copyText(f[idx["generation"]]))
+		k.Generation, _ = strconv.Atoi(copyText(row[idx["generation"]]))
 		out[k.ID] = k
 	}
 	if err := sc.Err(); err != nil {
 		return nil, fmt.Errorf("the storage keys of backup %s: %w", m.BackupID, err)
 	}
-	if _, err := io.Copy(io.Discard, io.TeeReader(rc, sum)); err != nil {
-		return nil, err
-	}
-	if sum.Bytes() != t.CompressedBytes || sum.SHA256() != t.SHA256 {
-		return nil, fmt.Errorf("%w: the table file of storage_keys of backup %s does not match its manifest", ErrPoolDamaged, m.BackupID)
+	if err := f.Close(); err != nil {
+		return nil, fmt.Errorf("the storage keys of backup %s: %w", m.BackupID, err)
 	}
 	return out, nil
 }

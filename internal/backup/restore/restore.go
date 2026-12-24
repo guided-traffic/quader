@@ -394,7 +394,7 @@ func (r *Restorer) stepLoad(ctx context.Context, st *state, marker *postgres.Res
 	for _, sq := range m.Sequences {
 		plan.Sequences = append(plan.Sequences, postgres.LoadSequence{Name: sq.Name, LastValue: sq.LastValue, IsCalled: sq.IsCalled})
 	}
-	res, err := r.d.Session.Load(ctx, plan, &tableSource{st: r.d.Target, layout: r.d.Layout, id: st.id, m: m, ids: st.ids, progress: r.progress, hook: r.hook})
+	res, err := r.d.Session.Load(ctx, plan, &tableSource{st: r.d.Target, layout: r.d.Layout, m: m, ids: st.ids, progress: r.progress, hook: r.hook})
 	if err != nil {
 		return err
 	}

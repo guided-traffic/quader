@@ -253,6 +253,8 @@ func (m *Manifest) Validate() error {
 			errs = append(errs, fmt.Errorf("table %s has no columns", t.Name))
 		case len(t.SHA256) != 64:
 			errs = append(errs, fmt.Errorf("table %s has no sha256", t.Name))
+		case t.Bytes < 0 || t.CompressedBytes < 0:
+			errs = append(errs, fmt.Errorf("table %s has a size of %d bytes, %d compressed", t.Name, t.Bytes, t.CompressedBytes))
 		}
 		seen[t.Name] = true
 	}

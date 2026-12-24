@@ -3,15 +3,10 @@ package restore
 import (
 	"bufio"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"hash"
 	"io"
 	"strings"
-
-	"github.com/klauspost/compress/zstd"
 
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/format"
@@ -19,94 +14,10 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
-// fileReader streams one object of the backup through age when the backup is encrypted client-side (R-BAK-027), then through
-// zstd. It counts and hashes the bytes of the object as stored, and its
-// Close tells whether they match the manifest's size and SHA-256 (R-BAK-003): a file that was damaged in the target fails
-// the load instead of loading wrong rows. progress is called for every read, so a stalled transfer is noticed (R-BAK-013).
-type fileReader struct {
-	name     string
-	raw      io.ReadCloser
-	h        hash.Hash
-	n        int64
-	zr       *zstd.Decoder
-	wantSize int64
-	wantSum  string
-	progress func()
-	eof      bool
-}
-
-func openFile(ctx context.Context, st target.Store, m *format.Manifest, ids *format.Identities, key, name string, wantSize int64, wantSum string, progress func()) (*fileReader, error) {
-	raw, _, err := st.Get(ctx, key)
-	if err != nil {
-		if errors.Is(err, target.ErrNotFound) {
-			return nil, backup.Failf(backup.ExitPrecondition, backup.CodePrecondition, "%s of the backup is missing from the target (%s)", name, key)
-		}
-		return nil, err
-	}
-	f := &fileReader{name: name, raw: raw, h: sha256.New(), wantSize: wantSize, wantSum: wantSum, progress: progress}
-	plain, err := ids.Open(m, rawReader{f})
-	if err != nil {
-		_ = raw.Close()
-		return nil, fmt.Errorf("%s: %w", name, err)
-	}
-	zr, err := zstd.NewReader(plain)
-	if err != nil {
-		_ = raw.Close()
-		return nil, err
-	}
-	f.zr = zr
-	return f, nil
-}
-
-// rawReader reads the stored bytes and feeds the count and the hash.
-type rawReader struct{ f *fileReader }
-
-func (r rawReader) Read(p []byte) (int, error) {
-	n, err := r.f.raw.Read(p)
-	r.f.h.Write(p[:n])
-	r.f.n += int64(n)
-	if n > 0 && r.f.progress != nil {
-		r.f.progress()
-	}
-	return n, err
-}
-
-// Read returns decompressed bytes.
-func (f *fileReader) Read(p []byte) (int, error) {
-	n, err := f.zr.Read(p)
-	if errors.Is(err, io.EOF) {
-		f.eof = true
-	}
-	return n, err
-}
-
-// Close ends the stream. After the decoder reached the end it drains the rest of the object and compares the size and the
-// SHA-256 with the manifest.
-func (f *fileReader) Close() error {
-	var verr error
-	if f.eof {
-		_, _ = io.Copy(io.Discard, rawReader{f})
-		got := hex.EncodeToString(f.h.Sum(nil))
-		switch {
-		case f.n != f.wantSize:
-			verr = backup.Failf(backup.ExitFailed, backup.CodeInternal, "%s: %d bytes in the target, the manifest says %d; run quader backup verify", f.name, f.n, f.wantSize)
-		case got != f.wantSum:
-			verr = backup.Failf(backup.ExitFailed, backup.CodeInternal, "%s: SHA-256 %s, the manifest says %s; run quader backup verify", f.name, got, f.wantSum)
-		}
-	}
-	f.zr.Close()
-	cerr := f.raw.Close()
-	if verr != nil {
-		return verr
-	}
-	return cerr
-}
-
 // tableSource is the load's view of the backup's table files (postgres.LoadSource).
 type tableSource struct {
 	st       target.Store
 	layout   format.Layout
-	id       format.ID
 	m        *format.Manifest
 	ids      *format.Identities
 	progress func()
@@ -123,7 +34,7 @@ func (s *tableSource) Open(ctx context.Context, table string) (io.ReadCloser, er
 	if s.hook != nil {
 		s.hook("load:" + table)
 	}
-	return openFile(ctx, s.st, s.m, s.ids, s.layout.Dir(s.id)+t.File, t.File, t.CompressedBytes, t.SHA256, s.progress)
+	return backup.OpenTableFile(ctx, s.st, s.layout, s.m, s.ids, t, s.progress)
 }
 
 // copyText helps with the COPY text format of the table files (R-BAK-002): one row per line, tab between columns, \N for
@@ -167,7 +78,7 @@ func unescape(v string) (out string, null bool) {
 }
 
 // readCanaries reads the rows of secret_key_canary from the backup: key ID to sealed canary (R-BAK-020 check 3).
-func readCanaries(ctx context.Context, st target.Store, layout format.Layout, id format.ID, m *format.Manifest, ids *format.Identities) (map[string]string, error) {
+func readCanaries(ctx context.Context, st target.Store, layout format.Layout, m *format.Manifest, ids *format.Identities) (map[string]string, error) {
 	t, ok := m.Table("secret_key_canary")
 	if !ok {
 		return nil, errors.New("the backup has no secret_key_canary file")
@@ -184,7 +95,7 @@ func readCanaries(ctx context.Context, st target.Store, layout format.Layout, id
 	if keyIdx < 0 || sealIdx < 0 {
 		return nil, errors.New("secret_key_canary in the backup has no key_id and ciphertext columns")
 	}
-	f, err := openFile(ctx, st, m, ids, layout.Dir(id)+t.File, t.File, t.CompressedBytes, t.SHA256, nil)
+	f, err := backup.OpenHeldTableFile(ctx, st, layout, m, ids, t)
 	if err != nil {
 		return nil, err
 	}
