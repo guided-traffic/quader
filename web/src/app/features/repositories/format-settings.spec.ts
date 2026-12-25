@@ -349,6 +349,16 @@ describe('Format settings rendered from the schema', () => {
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       await expectAccessible(r.root);
 
+      // Another text put in its place: the fold stays, open and with the text field in it, and says the number of lines of that text.
+      area.focus();
+      for (const [lines, note] of [[12, '12 lines'], [3, '3 lines'], [1, '1 line']] as const) {
+        type(area, Array.from({ length: lines }, () => 'key').join('\n'));
+        await settle(r.fixture);
+        expect(text(toggle.querySelector('.note')!)).toBe(note);
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        expect(document.activeElement).toBe(area);
+      }
+
       // Emptied, as when a preset's URL gives way to another upstream's, the block forgets its fold: a short key put in after it stands open.
       r.fixture.componentRef.setInput('value', { upstreamKeys: '' });
       await settle(r.fixture);

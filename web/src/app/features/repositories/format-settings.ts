@@ -432,11 +432,11 @@ export class FormatSettings {
   protected readonly wholeText = $localize`:@@repo.format.block.whole:Show the whole text`;
   private readonly numbers = new Intl.NumberFormat(inject(LOCALE_ID));
   /** Whether a block folds, decided when it first holds text: a block that grows past its rows while it is typed stays open. */
-  private readonly folds = new Map<string, number>();
+  private readonly folds = new Map<string, boolean>();
 
   /**
-   * The number of lines of a block that stands folded, or 0: a block of more lines than its rows, as it first holds text (a keyring
-   * of a thousand lines would otherwise make the page tens of thousands of pixels long the moment its section opens).
+   * The number of lines a block that stands folded holds now, or 0: a block of more lines than its rows, as it first holds text (a
+   * keyring of a thousand lines would otherwise make the page tens of thousands of pixels long the moment its section opens).
    */
   protected folded(n: SettingNode): number {
     const text = this.text(n);
@@ -445,12 +445,10 @@ export class FormatSettings {
       this.folds.delete(n.id);
       return 0;
     }
-    const known = this.folds.get(n.id);
-    if (known !== undefined) return known;
-    const count = text.split('\n').length;
-    const lines = count > BLOCK_ROWS ? count : 0;
-    this.folds.set(n.id, lines);
-    return lines;
+    const lines = text.split('\n').length;
+    const folds = this.folds.get(n.id) ?? lines > BLOCK_ROWS;
+    this.folds.set(n.id, folds);
+    return folds ? lines : 0;
   }
 
   protected linesNote(lines: number): string {

@@ -12480,7 +12480,8 @@ which [Q-UI-1110](#q-ui-1110--the-page-is-the-one-thing-that-scrolls-a-lists-hea
     **Mirror only these packages**, the include and exclude patterns, the administrator's notes, a description, a `<quader-text-field>`
     that grows (a reason, a claim). The render check `inner-scroll` reports one that scrolls (`area-grow`). A pasted secret key keeps its
     rows. A block of text that holds more lines than its eight rows when it is first shown is a detail: it stands folded behind **Show
-    the whole text** with its number of lines, and grows the page once opened; a block typed past its rows stays open. A Debian remote's
+    the whole text** with its number of lines as they are now, also after another text took its place, and grows the page once opened; a
+    block typed past its rows stays open. A Debian remote's
     upstream keys are never shown as their block (the archive keyring is 1,170 lines, 38,900 px grown): they are listed as keys
     ([Q-UI-2064](#q-ui-2064--a-debian-remotes-upstream-keys-are-shown-as-keys-the-armored-block-only-replaced)). A closed fold contains
     its paint, so a tall field in it does not lengthen the page (in Chromium a clipping box alone did not); the render check `tall-page`
@@ -12539,7 +12540,7 @@ view and **Back to the tree** the entry ([ansible-docs.spec.ts](../../web/src/ap
 command has no cap ([client-command.spec.ts](../../web/src/app/views/packages/client-command.spec.ts)); a growing text area is as tall
 as its wrapped text, bound, typed and at a new width, and waits while it is not laid out
 ([grow-area.spec.ts](../../web/src/app/shared/ui/grow-area.spec.ts)); a block of keys longer than its rows stands folded behind its
-number of lines ([format-settings.spec.ts](../../web/src/app/features/repositories/format-settings.spec.ts)).
+number of lines, which follows its text ([format-settings.spec.ts](../../web/src/app/features/repositories/format-settings.spec.ts)).
 
 ### R-UI-216 · A failure shows every fact of its answer
 Priority: **P1** · Covers: quader-only

@@ -50776,7 +50776,7 @@
     </unit>
     <unit id="repo.format.block.line">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:458</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:456</note>
       </notes>
       <segment>
         <source>1 line</source>
@@ -50785,7 +50785,7 @@
     </unit>
     <unit id="repo.format.block.lines">
       <notes>
-        <note category="location">src/app/features/repositories/format-settings.ts:459</note>
+        <note category="location">src/app/features/repositories/format-settings.ts:457</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="this.numbers.format(lines)"/> lines</source>

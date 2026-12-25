@@ -6170,3 +6170,13 @@ runs of the one test before and after.
 
 `TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild` (`rpmlocal`) only waits longer where it failed before. No end-to-end case and no client.
 With 25 formats nothing grows.
+
+## 268. What four small corrections of the web interface add (BUNDLE-UISMALL-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit (Vitest) | the load of a newly chosen client's CI snippet (`ci-editor-screens.spec.ts`), a refused host and header said once (`upstream-settings.spec.ts`), the help of the anchors' column **Signatures** (`signature-settings.spec.ts`); steps added to a case of `format-settings.spec.ts` and one of `signature-settings.spec.ts` | 0.05 s, 0.02 s and 0.07 s; the longer cases 0.10 s and 0.02 s in all | the fakes' answers of bytes | under 0.3 s in the job that runs `make web-test` |
+
+No render screen, no integration case and no client. With 25 formats nothing grows.
