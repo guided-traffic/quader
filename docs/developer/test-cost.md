@@ -5803,3 +5803,17 @@ a Hex package may take 1 MiB (formats/hex.md Q-HEX-600). Measured on the develop
 
 The read of a module cache of 3,896 zips, the memory of a read the go command's own fetch of a toolchain and the read of 66 Hex packages were measurements, run once; nothing of them is
 kept. No e2e leg. With 25 formats nothing grows.
+
+## 243. What the sign-in of a closed installation adds (SRF-SIGNINOPEN-1, 2026-12-25)
+
+`endpoints.default.auth.anonymous: false` keeps the sign-in open and nothing else (R-AUTH-037, Q-AUTH-1290). Measured on the development
+machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/auth`, `internal/app` | `TestR_AUTH_037_AClosedEndpointWithTheWebInterfaceOpensTheSignInOnly`, `TestR_AUTH_037_TheSignInScreensReadsAreOpenForReadingOnly`, `TestR_EP_010_TheSignInFollowsTheConfiguredSurface` | under 0.01 s each | requests in memory | none measurable |
+| In process, `internal/app` | eight requests more on the replica of `TestEndpointRefusesAnonymousByDefault` | under 0.01 s | none | none measurable |
+| Unit, web | one case of `interceptors.spec.ts` | under 0.01 s | one answer | none measurable |
+| Integration, `endpoints` | `TestR_AUTH_037_AClosedInstallationLetsItsPeopleSignIn`: a database, one replica, eleven requests | 2.4 s | one file of 5 bytes | about 2.4 s in the job `integration` |
+
+No end-to-end case and no client. With 25 formats nothing grows.

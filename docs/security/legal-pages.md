@@ -48,9 +48,9 @@ Tests: [legal_test.go](../../internal/bastion/legal/legal_test.go) (the whole li
 
 ## Who can read them
 
-`GET /api/v1/legal` is always open: on every endpoint that admits a request without a credential, whatever the visibility levels say,
-on the replicas that serve the management API (`api`, `web`, `all`). On an endpoint with `auth.anonymous: false` it is `401` like every
-request without a credential (R-EP-010), as the login options are. It answers the texts and nothing else: no principal, no setting, no
+`GET /api/v1/legal` is always open on the default endpoint, whatever its `auth.anonymous` and the visibility levels say, on the replicas
+that serve the management API (`api`, `web`, `all`): the sign-in screen links to the pages (R-AUTH-037). On a further endpoint with
+`auth.anonymous: false` it is `401` like every request without a credential (R-EP-010). It answers the texts and nothing else: no principal, no setting, no
 name of a repository. Only `GET` and `HEAD` are open; a write to the address stays under the hard limit of `/api/v1` (`401`). The session
 cookie is ignored on it, as on the login options (Q-AUTH-177), so an ended session neither hides the pages nor is told by them. The
 general rate limits of the management API apply.

@@ -57,6 +57,26 @@ func TestR_AUTH_035_TheNpmLegacyLoginIsOpenForItsPutOnly(t *testing.T) {
 	}
 }
 
+func TestR_AUTH_037_TheSignInScreensReadsAreOpenForReadingOnly(t *testing.T) {
+	for _, c := range []struct {
+		method, path string
+		open         bool
+	}{
+		{http.MethodGet, "/api/v1/system/banner", true},
+		{http.MethodHead, "/api/v1/system/theme", true},
+		{http.MethodGet, "/api/v1/system/time-format", true},
+		{http.MethodPut, "/api/v1/system/theme", false},
+		{http.MethodOptions, "/api/v1/system/banner", false},
+		{http.MethodGet, "/api/v1/system/banner/x", false},
+		{http.MethodGet, "/api/v1/system/banne%72", false},
+		{http.MethodGet, "/api/v1/system/maintenance", false},
+	} {
+		if got := alwaysOpen(c.method, c.path); got != c.open {
+			t.Errorf("alwaysOpen(%s %s) = %v, want %v", c.method, c.path, got, c.open)
+		}
+	}
+}
+
 func TestR_AUTH_001_TheNpmExchangeRouteBelowTheRegistryIsAnAddress(t *testing.T) {
 	const tail = "-/npm/v1/oidc/token/exchange/package/@acme%2Fui"
 	for path, want := range map[string]bool{

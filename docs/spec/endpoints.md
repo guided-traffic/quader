@@ -192,7 +192,7 @@ server:
   #     wildcard_host: ""                 # default (proposed)
   #     host_roots: {}                    # default (proposed)
   #     surface: [ui, api, ci_exchange, packages, files]   # default (proposed)
-  #     auth: {token_types: [pat, sat, cit, lnk, olk], bound_tokens_only: false, anonymous: true}   # default (proposed); anonymous: true lets the visibility levels decide (R-AUTH-037) and makes `public` available (R-AUTHZ-033)
+  #     auth: {token_types: [pat, sat, cit, lnk, olk], bound_tokens_only: false, anonymous: true}   # default (proposed); anonymous: true lets the visibility levels decide (R-AUTH-037) and makes `public` available (R-AUTHZ-033); false: nothing is read or written without a credential, people still sign in
   #     exposure: all                     # default (proposed)
   #     cache_fill: true                  # default (proposed)
   #     rate_limit_class: ""              # default (proposed): no endpoint class
@@ -842,8 +842,10 @@ lookup that a rule makes unnecessary:
 3. **Binding.** A token whose scope binds it to endpoints (R-EP-011) is rejected with `401`
    `invalid_token` on every endpoint it does not name. With `auth.bound_tokens_only: true`, an
    unbound token is rejected the same way.
-4. **Anonymous.** With `auth.anonymous: false`, no request on the endpoint becomes anonymous: a
-   request without a credential gets `401` with the challenge of R-AUTH-002. With `true`, such a request
+4. **Anonymous.** With `auth.anonymous: false`, a request without a credential gets `401` with the challenge of R-AUTH-002. On an
+   endpoint without `ui` that holds for every route. Where the configured surface holds `ui`, the default endpoint, the routes of the
+   sign-in stay open (the list "Always unauthenticated" of R-AUTH-037) and nothing else, no operation declared public either
+   ([Q-AUTH-1290](identity-and-authentication.md#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open)). With `true`, such a request
    is the anonymous subject and reads what a `public` level admits ([authorization.md](authorization.md) R-AUTHZ-003), within
    the endpoint's exposure. The default endpoint's value is also the operator's ceiling of `public` content: while it is `false`
    no level can be set to `public` (R-AUTH-037, [Q-EP-86](#q-ep-86--an-endpoints-anonymous-flag-is-the-door-the-levels-are-the-content-and-internal-is-not-bound-to-an-endpoint)).
@@ -890,6 +892,10 @@ Acceptance criteria:
   `packages` pod) is ignored as well, and the request is decided as one without a credential.
 - With project `web` and the artifacts of `web/npm-customers` `public` and an exposure rule of `customers` on it: an anonymous
   `npm view @acme/sdk` succeeds on `default` and gets `E401` on `customers`, whose `auth.anonymous` is `false`.
+- With `auth.anonymous: false` on `default` as well, `GET /ui/`, `GET /auth/oidc/corp/start` and `GET /api/v1/auth/login-options` are
+  served on `default` without a credential, while `/does-not-exist`, `/api/v1/system/ping`, `/api/v1/projects` and a package path answer
+  one identical `401`; `customers` answers all of them with it (`TestEndpointRefusesAnonymousByDefault`,
+  [endpoints_test.go](../../internal/app/endpoints_test.go), in process, 0.5 s).
 - Each case increments `quader_endpoint_credentials_refused_total` with its reason.
 - The cases of the certificate subject are [formats/clamav.md](formats/clamav.md) R-CLAMAV-010's.
 
@@ -2944,7 +2950,8 @@ says whether requests without a credential are admitted (`auth.anonymous`), and 
 | (b) `internal` only on the default endpoint | A level bound to a door | Further endpoints never serve internal content | A new rule beside the exposure that says the same thing; a user's token behaves differently per endpoint |
 | (c) A per-endpoint list of the levels it serves | Configurable | Explicit | Three inputs for one decision |
 
-**Choice:** (a). The default endpoint's `auth.anonymous` is also the ceiling of `public` (Q-AUTH-232).
+**Choice:** (a). The default endpoint's `auth.anonymous` is also the ceiling of `public` (Q-AUTH-232). A closed default endpoint keeps
+its sign-in open ([Q-AUTH-1290](identity-and-authentication.md#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open)).
 
 **Rationale:** the exposure rules are already the ceiling of an outside audience on a further endpoint and bind every subject
 (R-EP-013); a level is a source of `read` like a grant, so the ceiling applies to it unchanged. The development agent would revisit

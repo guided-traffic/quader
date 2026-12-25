@@ -196,9 +196,9 @@ config:
 
 ## Public content and requests without a credential
 
-A request without a credential reads only what is **Public** in a **Public** project, with its open vulnerability findings, and only on
-an endpoint with `auth.anonymous: true`. It never writes; a refused request answers `401`. While something is public, the application
-opens without a sign-in and offers **Continue without signing in**.
+Without a credential a request reads only what is **Public** in a **Public** project, with its open vulnerability findings, and never
+writes; a refused one answers `401`. While something is public, the application opens without a sign-in and offers **Continue without
+signing in**. With `endpoints.default.auth.anonymous: false` only [the sign-in](../operate/endpoints.md#accepted-credentials) answers.
 
 ## Internal and external users
 

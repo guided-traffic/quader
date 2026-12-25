@@ -685,22 +685,24 @@ func (s *Stage) bySession(r *http.Request, path, cookie string) (Result, error) 
 	}}, nil
 }
 
-// noCredential is the last source of R-AUTH-001: the request becomes anonymous if
-// the endpoint allows it (R-AUTH-037), or if
-// the route is one that is always reachable without a credential. An endpoint that
-// admits no anonymous request turns every request without a credential into a 401,
-// those routes included (R-EP-010 item 4), so an outside audience learns nothing
-// from the answer about which routes the endpoint serves (R-EP-005). path and raw
-// are the readings of [rulePaths]: a route of a family the process does not serve is
-// neither always open nor public, and the hard limit of /api/v1 does not apply to it,
-// so it is decided like an unknown path (Q-ARCH-302). The always-open routes read
-// raw, the hard limit reads path.
+// noCredential is the last source of R-AUTH-001: the request becomes anonymous where the endpoint admits requests without a
+// credential (R-AUTH-037). An endpoint that admits none answers 401, with one exception: where its surface holds ui
+// ([EndpointRules.SignIn]), the routes of [alwaysOpen] stay open, so that people can still sign in (R-EP-010 item 4). The operations
+// declared public are not asked there: the reads of projects, packages and search are among them, the decision point does not see
+// the endpoint's door, and a level left public would be read. An endpoint without ui has no exception, so an outside audience
+// learns nothing from the answer about which routes it serves (R-EP-005). path and raw are the readings of [rulePaths]: a route of
+// a family the process does not serve is neither always open nor public, and the hard limit of /api/v1 does not apply to it, so it
+// is decided like an unknown path (Q-ARCH-302). The always-open routes read raw, the hard limit reads path.
 func (s *Stage) noCredential(r *http.Request, path, raw string, ep EndpointRules) (Result, error) {
+	open := path != "" && alwaysOpen(r.Method, raw)
 	if !ep.Anonymous {
+		if ep.SignIn && open {
+			return anonymousResult(), nil
+		}
 		ep.refused(r, Refusal{Reason: RefusedAnonymous})
 		return s.fail(MethodNone, "no_credential", s.unauthenticated(r, path, errs.CodeCredentialsRequired, "This endpoint requires a credential.", false))
 	}
-	if path != "" && (alwaysOpen(r.Method, raw) || (ep.PublicRoute != nil && ep.PublicRoute(r))) {
+	if open || path != "" && ep.PublicRoute != nil && ep.PublicRoute(r) {
 		return anonymousResult(), nil
 	}
 	// Anonymous never passes an unsafe method on /api/v1 (R-AUTH-037 hard limit). Whether it reads anything is the
@@ -1052,20 +1054,18 @@ func sessionAllowed(method, p string) bool {
 	return false
 }
 
-// alwaysOpen lists the routes reachable without a credential whatever the
-// anonymous switches say (R-AUTH-037 "Always unauthenticated"): the login
-// options, the legal pages (R-UI-225), the login tree, the device and CI exchange endpoints, revocation by
-// value, the npm login start and npm's legacy login, and reads of / (the redirect to the UI) and of the
-// UI shell under /ui/, whose data
-// comes from the management API (Q-AUTH-19). A credential sent to one of them is
-// still evaluated. p is the escaped path of [rulePaths]: a route reached only through
-// an escape (/api/v1/tokens/revok%65) is not open.
+// alwaysOpen lists the routes reachable without a credential on every endpoint whose surface holds ui, whatever its auth.anonymous
+// (R-AUTH-037 "Always unauthenticated"): reads of / (the redirect to the UI) and of the UI shell under /ui/, whose data comes from the
+// management API (Q-AUTH-19); the login options, the legal pages (R-UI-225), the banner, the theme and the form of a time, which the
+// sign-in screen shows or follows; the login tree, the device and CI exchange endpoints, revocation by value, the npm login start and
+// npm's legacy login. None of them reads content: a route joins the list with the sign-in that needs it. A credential sent to one of
+// them is still evaluated. p is the escaped path of [rulePaths]: a route reached only through an escape (/api/v1/tokens/revok%65) is
+// not open.
 func alwaysOpen(method, p string) bool {
 	switch {
-	case p == "/" || p == "/ui" || strings.HasPrefix(p, "/ui/"):
-		return !unsafeMethod(method)
-	case p == "/api/v1/legal":
-		return !unsafeMethod(method)
+	case p == "/", p == "/ui", strings.HasPrefix(p, "/ui/"), p == "/api/v1/legal",
+		p == "/api/v1/system/banner", p == "/api/v1/system/theme", p == "/api/v1/system/time-format":
+		return method == http.MethodGet || method == http.MethodHead
 	case p == "/api/v1/auth/login-options", p == "/api/v1/auth/oidc/token",
 		strings.HasPrefix(p, "/api/v1/auth/device/"), strings.HasPrefix(p, "/auth/"),
 		npmLoginStart(p):

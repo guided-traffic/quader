@@ -4874,7 +4874,7 @@
                 "description": "The credentials the endpoint accepts (R-EP-010).",
                 "properties": {
                   "anonymous": {
-                    "description": "Requests without a credential read public content. Further default false, default endpoint true.",
+                    "description": "Requests without a credential read public content; false on default leaves only the sign-in open to them, and no level can be public (R-AUTH-037). Further default false, default endpoint true.",
                     "type": "boolean"
                   },
                   "bound_tokens_only": {

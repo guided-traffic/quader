@@ -174,7 +174,7 @@ Normative rules:
   token type the endpoint does not accept is rejected with 401 `invalid_token` without a database
   lookup; a token bound to other endpoints, or an unbound token where the endpoint accepts only
   bound ones, is rejected with 401 `invalid_token`; and an endpoint with `auth.anonymous: false`
-  makes no request anonymous. With the default endpoint's defaults, every rule of this requirement
+  makes no request anonymous but, where its surface holds `ui`, those of the sign-in (R-AUTH-037). With the default endpoint's defaults, every rule of this requirement
   stays as written.
 - Tokens in query parameters (`?access_token=`) MUST NOT be accepted
   ([RFC 6750](https://www.rfc-editor.org/rfc/rfc6750) §2.3 discourages them; they leak into logs). A download grant is no token: it
@@ -3955,8 +3955,9 @@ but a user flagged external (R-AUTHZ-030).
 R-AUTHZ-035). There is no runtime switch and no YAML ceiling of its own: the switch `anonymousAccess`, its ceiling
 `auth.anonymous.allowed` and the repository field `requireAuthentication` are gone
 ([Q-AUTH-232](#q-auth-232--the-default-endpoints-authanonymous-is-the-operators-ceiling-of-public-content-and-the-runtime-switch-goes)).
-The operator's ceiling is the endpoint's `auth.anonymous` ([endpoints.md](endpoints.md) R-EP-010): on an endpoint where it is
-`false` no request becomes anonymous, and while the default endpoint's is `false` no level can be set to `public`.
+The operator's ceiling is the endpoint's `auth.anonymous` ([endpoints.md](endpoints.md) R-EP-010). `false` closes content, not the
+sign-in: a request without a credential is answered on the list "Always unauthenticated" below, on the endpoint whose surface holds
+`ui`, and on nothing else, a stored `public` level included. While the default endpoint's is `false` no level can be set to `public`.
 
 **Hard limits.** These hold whatever the levels say:
 
@@ -3976,23 +3977,30 @@ The operator's ceiling is the endpoint's `auth.anonymous` ([endpoints.md](endpoi
   callers cannot probe project or repository names.
 - Inside a repository whose artifacts are `public`, a missing package is 404.
 
-**Always unauthenticated.** These endpoints are always reachable without a credential:
+**Always unauthenticated.** On the endpoint whose surface holds `ui`, the default endpoint, these routes are reachable without a
+credential whatever its `auth.anonymous` ([Q-AUTH-1290](#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open)). None of them reads
+content. An endpoint without `ui` that admits no anonymous request answers them with the 401 of an unknown path (R-EP-005), the
+exchanges aside, whose credential is the ID token.
 
 - `GET /api/v1/auth/login-options`;
 - `GET` and `HEAD` of `/api/v1/legal`, the imprint and the privacy notice the sign-in screen links to
   ([api-and-ui.md](api-and-ui.md) R-UI-225); like the login options it ignores the session cookie, so an ended session does not stand
   before them;
-- `/auth/oidc/…`, `/auth/local/login`, `/auth/cli/…`;
+- `GET` and `HEAD` of `/api/v1/system/banner`, `/api/v1/system/theme` and `/api/v1/system/time-format`, which the sign-in screen
+  shows or follows;
+- `/auth/…`: `/auth/oidc/…`, `/auth/local/…`, `/auth/cli/…`, the sign-out and the connect of an account at a CI provider;
 - the device endpoints and `POST /api/v1/tokens/revoke`;
 - the CI exchange (INV-10) and, from P1, the two npm trusted-publishing exchange routes
   (R-AUTH-001, [formats/npm.md](formats/npm.md) R-NPM-022);
-- the npm login start;
+- the npm login start and npm's legacy login (R-AUTH-034, R-AUTH-035);
 - `:8081` operations;
 - `GET` and `HEAD` of `/` (the redirect to the UI) and of the UI shell under `/ui/`: the static
   application carries no data, every
   screen reads through the management API, and an unauthenticated visitor must reach the sign-in
-  screen (Q-AUTH-19);
-- whatever [api-and-ui.md](api-and-ui.md) declares public, for example the OpenAPI document.
+  screen (Q-AUTH-19).
+
+What [api-and-ui.md](api-and-ui.md) declares public, for example the OpenAPI document, is reachable without a credential on an
+endpoint that admits anonymous requests only: the reads of projects, packages and search are declared so too.
 
 **Closing it.** Lowering a level takes effect on every replica within the bound of R-AUTHZ-028, because levels are part of
 the compiled grant index ([authorization.md](authorization.md) R-AUTHZ-036).
@@ -4009,6 +4017,13 @@ Acceptance criteria:
   `curl -si https://quader.test/api/npm/no-such-project/npm-all/lodash` get 401, not 404.
 - `curl -X POST https://quader.test/api/v1/projects/web/repositories` without credentials gets 401 whatever the levels, and so
   does `curl -X POST https://quader.test/api/v%31/projects/web/repositories`.
+- With `endpoints.default.auth.anonymous: false` a browser without a session opens `https://quader.test/`, reaches the sign-in screen
+  with its banner and legal links, and the local administrator signs in
+  (`TestR_AUTH_037_AClosedInstallationLetsItsPeopleSignIn`, [closed_default_test.go](../../test/integration/endpoints/closed_default_test.go),
+  integration, 2.4 s).
+- There, without a credential, `GET /api/v1/projects`, `GET /api/v1/system/ping`, `GET /docs/`, `GET /v2/` and a file of a repository
+  left `public` get 401 `credentials_required` (the same test, and
+  `TestR_AUTH_037_AClosedEndpointWithTheWebInterfaceOpensTheSignInOnly`, [stage_test.go](../../internal/auth/stage_test.go), unit).
 
 ### R-AUTH-038 · Brute-force protection and rate limiting
 Priority: **MVP** · Covers: IAM-042, ADMAPI-012, ADMAPI-050
@@ -5498,7 +5513,7 @@ default endpoint (removed on 2026-11-28, [Q-AUTHZ-16](authorization.md#q-authz-1
 `/api/v1/`: it must then read `anonymousAccess` itself.
 
 **Applied in the spec:** R-AUTH-037 "Always unauthenticated" names `GET` and `HEAD` of `/` and of the
-UI shell under `/ui/`, on an endpoint that admits anonymous requests: an unauthenticated visitor must load the application to reach the sign-in screen
+UI shell under `/ui/`, also on a closed endpoint that serves them ([Q-AUTH-1290](#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open)): an unauthenticated visitor must load the application to reach the sign-in screen
 (api-and-ui.md, sign-in criteria), and the shell holds no data. Code: `auth.EndpointRules.PublicRoute`,
 `app.publicRoute`, `auth.alwaysOpen`.
 
@@ -6973,7 +6988,8 @@ R-UI-056; [visibility.md](../security/visibility.md) (H-882 closed).
 
 ### Q-AUTH-232 · The default endpoint's `auth.anonymous` is the operator's ceiling of public content, and the runtime switch goes
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part
+by [Q-AUTH-1290](#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open)**: the case it would be revisited for occurred, a sign-in is not content.
 
 Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated).
 
@@ -8581,6 +8597,36 @@ domain name they are two letters, so two different domains counted as one where 
 **Choice:** (a). A person whose verified address has the domain in another spelling reads `pending_link_unverified`; the administrator
 corrects the stored address or links the account by its subject. **Applied in the spec:** R-AUTH-007, Q-AUTH-667. Code: `SameAddress` in
 [pending.go](../../internal/auth/principal/pending.go).
+
+### Q-AUTH-1290 · A closed endpoint keeps its sign-in open
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-SIGNINOPEN-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: with `endpoints.default.auth.anonymous: false` the stage answered every request without a credential with 401, the web
+interface and its sign-in included, so nobody could sign in through the browser; a live session did not help, since the shell under
+`/ui/` reads no cookie. The flag had been the door of further endpoints, which have no web interface, until Q-AUTH-232 made the
+default endpoint's the ceiling of `public`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The routes of the sign-in stay open on the endpoint whose surface holds `ui`; `false` means that nothing is read or written without a credential there; an endpoint without `ui` keeps one 401 for everything (chosen) | One key with the meaning a person expects; it stays the ceiling of `public` | A closed default endpoint no longer answers every path alike |
+| (b) Refuse `false` on the endpoint with `ui` at start | No state that cannot work | The operator loses the only ceiling of `public`; the most ordinary hardening becomes a failed rollout |
+| (c) Document that the value switches the web interface off | No code | Nobody wants that value |
+| (d) A second key for the ceiling of `public` | The door stays closed | Two keys decide whether a request without a credential is served (Q-AUTH-232), and there is still no sign-in |
+| (e) As (a), and every operation declared public too | One condition less | The reads of projects, packages and search are declared public, and the decision point does not see the endpoint's door: a level left `public` would be read |
+
+**Choice:** (a), with the fixed list of R-AUTH-037. A route joins the list together with the sign-in that needs it and a test of that
+sign-in.
+
+**Rationale:** a uniform 401 keeps an outside audience from learning which routes an endpoint serves (R-EP-005). That audience is on a
+further endpoint, which cannot hold `ui`. The default endpoint is the address the company's people type into a browser, and with
+`anonymous: true` it tells the same and more. What answers there and its bounds:
+[login-and-sessions.md](../security/login-and-sessions.md#what-answers-without-a-credential-on-a-closed-installation).
+
+**Applied in the spec:** R-AUTH-001, R-AUTH-037, Q-AUTH-19, Q-AUTH-232; [endpoints.md](endpoints.md) R-EP-001, R-EP-010, Q-EP-86;
+[authorization.md](authorization.md) R-AUTHZ-003; [api-and-ui.md](api-and-ui.md) R-UI-004. Code: `EndpointRules.SignIn` in
+[auth.go](../../internal/auth/auth.go), `noCredential` and `alwaysOpen` in [stage.go](../../internal/auth/stage.go).
 
 ## What this does not cover
 

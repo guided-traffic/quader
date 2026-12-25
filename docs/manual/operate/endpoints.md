@@ -93,10 +93,15 @@ endpoints:
 
 ## Accepted credentials
 
-An endpoint refuses a token of a type outside `tokenTypes`, a token bound to other endpoints, an unbound token under
-`boundTokensOnly`, and no credential without `anonymous`: the `401` of an unknown token, audited as `token.rejected`. Anonymous callers
-read only **Public** content; while the default endpoint refuses anonymous reads, nothing can be set **Public**
-([Permissions](../administer/permissions.md)).
+An endpoint answers `401` to a token type outside `tokenTypes`, a token bound elsewhere and, under `boundTokensOnly`, an unbound one,
+audited as `token.rejected`.
+
+| Without a credential | Sign-in, `npm login` | **Public** content |
+|---|---|---|
+| Default | yes | yes |
+| Default, `anonymous: false` | yes | no, and [no level](../administer/permissions.md) is **Public** |
+| Further, `anonymous: true` | only `npm login` | yes |
+| Further | no | no |
 
 ### Bind a token to an endpoint
 

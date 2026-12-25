@@ -532,6 +532,135 @@ func TestR_AUTH_037_AnonymousAccess(t *testing.T) {
 	})
 }
 
+// signInRoutes are the routes a request without a credential reaches on every endpoint that serves the web interface, whatever its
+// auth.anonymous (R-AUTH-037 "Always unauthenticated"): the whole list, one row per rule and method.
+var signInRoutes = []struct{ m, p string }{
+	{"GET", "/"},
+	{"HEAD", "/"},
+	{"GET", "/ui"},
+	{"GET", "/ui/"},
+	{"HEAD", "/ui/login"},
+	{"GET", "/auth/oidc/corp/start"},
+	{"GET", "/auth/oidc/corp/callback"},
+	{"POST", "/auth/local/login"},
+	{"POST", "/auth/local/challenge"},
+	{"POST", "/auth/logout"},
+	{"GET", "/auth/cli/s3cret"},
+	{"GET", "/api/v1/auth/login-options"},
+	{"GET", "/api/v1/legal"},
+	{"HEAD", "/api/v1/legal"},
+	{"GET", "/api/v1/system/banner"},
+	{"HEAD", "/api/v1/system/banner"},
+	{"GET", "/api/v1/system/theme"},
+	{"HEAD", "/api/v1/system/theme"},
+	{"GET", "/api/v1/system/time-format"},
+	{"HEAD", "/api/v1/system/time-format"},
+	{"POST", "/api/v1/auth/device/authorize"},
+	{"POST", "/api/v1/auth/device/token"},
+	{"POST", "/api/v1/tokens/revoke"},
+	{"POST", "/-/v1/login"},
+	{"POST", "/api/npm/it/npm-all/-/v1/login"},
+	{"PUT", "/api/npm/it/npm-all/-/user/org.couchdb.user:alice"},
+}
+
+// TestR_AUTH_037_AClosedEndpointWithTheWebInterfaceOpensTheSignInOnly: with auth.anonymous false, the endpoint whose surface holds ui
+// answers the sign-in's routes without a credential and nothing that reads content, and an endpoint without ui answers every request
+// without a credential with the one 401 (R-EP-010 item 4, R-EP-005).
+func TestR_AUTH_037_AClosedEndpointWithTheWebInterfaceOpensTheSignInOnly(t *testing.T) {
+	s := newStage(&fakeTokens{}, Options{})
+	signIn := closedRules()
+	signIn.SignIn = true
+	// Every operation of the management API as if declared public, the reads of projects, packages and search among them.
+	signIn.PublicRoute = func(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, "/api/v1/") }
+
+	t.Run("R-AUTH-037 the routes of the sign-in are open", func(t *testing.T) {
+		for _, c := range signInRoutes {
+			if got := outcomeOf(s.Authenticate(req(c.m, c.p), signIn)); !got.Anonymous {
+				t.Errorf("%s %s: %+v, want the anonymous result", c.m, c.p, got)
+			}
+		}
+	})
+	t.Run("R-EP-010 everything else is 401, a public operation and a public level too", func(t *testing.T) {
+		const badge = "/api/v1/projects/it/repositories/npm-pub/badges/malware.svg"
+		refusals := 0
+		ep := signIn
+		ep.CredentialsIgnored = func(r *http.Request) bool { return r.URL.Path == badge }
+		ep.Refused = func(_ *http.Request, f Refusal) {
+			if f.Reason == RefusedAnonymous {
+				refusals++
+			}
+		}
+		bearer, basic := `Bearer realm="quader"`, `Basic realm="quader"`
+		probes := []struct{ m, p, challenge string }{
+			{"GET", "/does-not-exist", bearer},
+			{"GET", "/api/v1/projects", bearer},
+			{"GET", "/api/v1/search", bearer},
+			{"GET", "/api/v1/system/ping", bearer},
+			{"GET", "/api/v1/auth/whoami", bearer},
+			{"GET", "/api/v1/auth/code/authorize", bearer},
+			{"GET", badge, bearer},
+			{"GET", "/docs/", bearer},
+			{"GET", "/api/npm/it/npm-all/lodash", basic},
+			{"GET", "/files/it/generic-local/a.bin", basic},
+			{"GET", "/v2/", bearer},
+			// Only the methods of the list, and only the path as received.
+			{"POST", "/", bearer},
+			{"POST", "/ui/", bearer},
+			{"POST", "/api/v1/legal", bearer},
+			{"PUT", "/api/v1/system/theme", bearer},
+			{"GET", "/u%69/", bearer},
+			{"POST", "/api/v1/tokens/revok%65", bearer},
+		}
+		for _, c := range probes {
+			got := outcomeOf(s.Authenticate(req(c.m, c.p), ep))
+			if got.Status != 401 || got.Code != errs.CodeCredentialsRequired || got.Challenge != c.challenge {
+				t.Errorf("%s %s: %+v, want 401 credentials_required with %s", c.m, c.p, got, c.challenge)
+			}
+		}
+		if refusals != len(probes) {
+			t.Errorf("%d refusals counted of %d", refusals, len(probes))
+		}
+		if _, err := s.AuthenticateTokenRequest(req("GET", "/v2/_token"), ep, Presented{method: MethodNone}); err == nil {
+			t.Error("the registry's token service hands an anonymous token out on a closed endpoint")
+		}
+	})
+	t.Run("R-EP-005 an endpoint without the web interface answers each of them like an unknown path", func(t *testing.T) {
+		want := outcomeOf(s.Authenticate(req("GET", "/does-not-exist"), closedRules()))
+		if want.Status != 401 {
+			t.Fatalf("the unknown path: %+v", want)
+		}
+		for _, c := range signInRoutes {
+			got := outcomeOf(s.Authenticate(req(c.m, c.p), closedRules()))
+			if strings.HasPrefix(c.p, "/api/npm/") {
+				got.Challenge = want.Challenge // a package client gets the Basic challenge (R-AUTH-002)
+			}
+			if got != want {
+				t.Errorf("%s %s: %+v, the unknown path: %+v", c.m, c.p, got, want)
+			}
+		}
+	})
+	t.Run("R-ARCH-001 a process opens only what it serves", func(t *testing.T) {
+		for role, open := range map[string]func(string) bool{
+			"packages": func(p string) bool { return p == "/-/v1/login" || strings.HasPrefix(p, "/api/npm/") },
+			"api":      func(p string) bool { return p != "/-/v1/login" && !strings.HasPrefix(p, "/api/npm/") },
+		} {
+			ep := signIn
+			ep.Served = servedBy(role)
+			want := outcomeOf(s.Authenticate(req("GET", "/does-not-exist"), ep))
+			for _, c := range signInRoutes {
+				got := outcomeOf(s.Authenticate(req(c.m, c.p), ep))
+				if open(c.p) != got.Anonymous || !got.Anonymous && got != want {
+					t.Errorf("%s: %s %s: %+v, open %v, the unknown path: %+v", role, c.m, c.p, got, open(c.p), want)
+				}
+			}
+		}
+	})
+	t.Run("R-AUTH-001 a refused credential on an open route is 401, never the anonymous result", func(t *testing.T) {
+		_, err := s.Authenticate(req("GET", "/auth/oidc/corp/start", "Authorization", "Bearer "+newToken(t, token.TypePAT)), signIn)
+		wantErr(t, err, 401, errs.CodeInvalidToken)
+	})
+}
+
 // servedBy is the family rule of httpserver.Endpoint.ServesRequest for the default endpoint of a role: api serves ui, api
 // and ci_exchange, packages serves packages and files, and a path of no family is served by both (the router decides it).
 func servedBy(role string) func(*http.Request) bool {

@@ -14,8 +14,9 @@ import (
 // endpointRules turns an endpoint's configuration into the rules the
 // authentication stage applies after it selected the credential (R-EP-010):
 // sessions only where the surface holds ui, the accepted token types, whether
-// only tokens bound to the endpoint pass, and whether a request without a
-// credential may become anonymous. The defaults are those of R-EP-001: the
+// only tokens bound to the endpoint pass, whether a request without a
+// credential may become anonymous, and whether the sign-in stays open where it
+// may not. The defaults are those of R-EP-001: the
 // default endpoint accepts sessions, PATs, SATs, CI tokens, links and Ollama keys, unbound, and
 // defers to R-AUTH-037; a further endpoint accepts only SATs bound to it and no
 // anonymous request (Q-EP-10). Configuration validation refuses an empty list
@@ -31,6 +32,8 @@ func endpointRules(rt *endpointRuntime) auth.EndpointRules {
 		TokenTypes:      types,
 		BoundTokensOnly: rt.cfg.BoundTokensOnly,
 		Anonymous:       rt.cfg.Anonymous,
+		// The configured surface: npm's login start is a route of packages, which serves no ui (R-AUTH-037).
+		SignIn: rt.cfg.Serves(config.SurfaceUI),
 		// A verified client certificate is the certificate subject's credential (R-EP-010 item 5, formats/clamav.md R-CLAMAV-010).
 		ClientCertificates: rt.cfg.ClientCertificates,
 		// The scan listener's endpoint accepts scan tokens only (R-ARCH-037, wire_scan_listener.go).

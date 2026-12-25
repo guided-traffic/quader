@@ -257,6 +257,15 @@ describe('HTTP layer', () => {
     expect(session.state()).toBe('unknown');
   });
 
+  it('R-UI-004 the 401 of an endpoint that admits no request without a credential ends the session too', async () => {
+    const { client, http, session } = setup();
+    await session.load();
+    const p = client.getJson('/api/v1/repositories').catch((e: unknown) => e);
+    http.expectOne('/api/v1/repositories').flush({ code: 'credentials_required' }, { status: 401, statusText: 'Unauthorized' });
+    expect(((await p) as ApiError).signedOut).toBe(true);
+    expect(session.ended()).toBe(true);
+  });
+
   it('R-UI-042 401 reauthentication_required asks for a recent sign-in and keeps the session', async () => {
     const { client, http, session } = setup();
     await session.load();

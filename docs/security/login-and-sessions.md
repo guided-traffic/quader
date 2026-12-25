@@ -197,6 +197,23 @@ Tested by `TestR_AUTH_014_NoLoginProviderReachesTheLocalAdministrator`, which pl
   every session, an administrator's end and a disable also end the command-line logins the person approved and no tool collected
   ([command-line-login.md](command-line-login.md#what-binds-the-token-to-the-person-who-started-the-login)).
 
+## What answers without a credential on a closed installation
+
+`endpoints.default.auth.anonymous: false` closes content, not the sign-in (R-AUTH-037,
+[Q-AUTH-1290](../spec/identity-and-authentication.md#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open)). `noCredential` of
+[stage.go](../../internal/auth/stage.go) admits the fixed list of `alwaysOpen` on the endpoint whose surface holds `ui`. Everything else
+is 401, the operations declared public included: the decision point does not see the endpoint's door, so this list is the one guard of a
+project left `public`. A further endpoint cannot hold `ui` and answers every request without a credential alike.
+
+| Open on a closed default endpoint | What whoever reaches the address can do with it | Bound |
+|---|---|---|
+| The web interface, the login options, the banner, the legal pages, the theme, the form of a time | Read the application's files and the texts the operator and the administrators wrote for the sign-in screen | None: write nothing internal into the banner or a provider's display name |
+| `/auth/…` | Start and end a provider login; try the local administrator's password where that account is on | `auth.flow_starts` and `auth.flow_callbacks` per address; the lockout ([H-210](#h-210--anyone-who-reaches-the-local-login-can-keep-the-local-administrator-locked)) |
+| npm's login start and legacy login | Learn whether an npm repository of a name exists | `auth.flow_starts`, the failed-credential throttle; [H-2720](../spec/identity-and-authentication.md#h-2720--the-command-line-login-tells-an-unauthenticated-caller-whether-a-repository-key-exists) |
+| npm's login start, the device authorization | Fill rows of `cli_login` | `auth.flow_starts` per address, the rows' lifetime; [H-2721](../spec/identity-and-authentication.md#h-2721--distributed-starts-fill-cli_login-without-a-cap) |
+| The revocation by value | Revoke a token whose value it holds | `auth.token_revocations` |
+| The CI, npm and ovsx exchanges | Nothing without a valid ID token | [ci-federation.md](ci-federation.md) |
+
 ## CSRF
 
 [csrf.go](../../internal/auth/session/csrf.go): an unsafe request authenticated by the cookie needs the `X-CSRF-Token` header

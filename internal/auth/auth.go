@@ -147,9 +147,14 @@ type EndpointRules struct {
 	TokenTypes []token.Type
 	// BoundTokensOnly refuses unbound tokens (auth.bound_tokens_only).
 	BoundTokensOnly bool
-	// Anonymous is true when the endpoint allows anonymous requests
-	// (auth.anonymous), subject to R-AUTH-037.
+	// Anonymous is true when the endpoint admits requests without a credential (auth.anonymous): the visibility levels decide
+	// what they read (R-AUTH-037). False closes content, not the sign-in: see SignIn.
 	Anonymous bool
+	// SignIn is true when the endpoint's configured surface holds ui: while Anonymous is false, the routes that are open without
+	// a credential (R-AUTH-037 "Always unauthenticated") stay open there and nothing else does, no public operation either
+	// (R-EP-010 item 4). It is the configured surface, not the one the process's role leaves of it, which AcceptsSession is:
+	// npm's login start is a route of the family packages. A route the process does not serve stays an unknown path (Served).
+	SignIn bool
 	// ClientCertificates is auth.client_certificates (R-EP-010 item 5): a request without a token whose connection carries a chain
 	// the listener verified is the certificate subject. Configuration allows it on a further endpoint with tls.client_ca_file only.
 	ClientCertificates bool
@@ -160,10 +165,11 @@ type EndpointRules struct {
 	// an outside audience which routes the process serves. Nil: every family is served.
 	Served func(*http.Request) bool
 	// PublicRoute reports whether the request matches a management API operation
-	// that is declared public (or public by a switch): such a request without a
-	// credential reaches its handler as the anonymous principal whatever the
-	// anonymous switches say, because the operation's own declaration decides
-	// (R-AUTH-037 "Always unauthenticated", R-API-008). Nil: none is.
+	// that is declared public (or public by a switch): on an endpoint that admits
+	// requests without a credential, such a request reaches its handler as the
+	// anonymous principal whatever its method, because the operation's own declaration
+	// decides (R-AUTH-037, R-API-008). A closed endpoint does not ask it: among these
+	// operations are the reads of projects, packages and search. Nil: none is.
 	PublicRoute func(*http.Request) bool
 	// CredentialsIgnored reports whether the request matches a management API operation that declares x-quader-credentials: ignored
 	// (a status badge, R-API-087) or a format route that declares a constant answer (formats.Route.Constant, Q-ARCH-1500, Q-REPO-723):

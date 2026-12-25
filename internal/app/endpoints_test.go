@@ -66,29 +66,44 @@ func endpointsJSON(listen string, more string) string {
 	return fmt.Sprintf(`{"customers":{"listen":%q,"base_url":"https://packages.example.com","hosts":["pkgs.example.org"],"wildcard_host":"*.registry.example.com","host_roots":{"pkgs.example.org":"web/docker-hub"},"auth":{"anonymous":true}%s}}`, listen, more)
 }
 
+// sameRefusal checks that every path answers a request without a credential with one and the same 401.
+func sameRefusal(t *testing.T, addr, host string, paths ...string) {
+	t.Helper()
+	var want string
+	for _, p := range paths {
+		code, body := hostGet(t, addr, host, p)
+		var pr map[string]any
+		_ = json.Unmarshal([]byte(body), &pr)
+		if code != 401 || pr["code"] != "credentials_required" {
+			t.Errorf("%s: %d %s", p, code, body)
+		}
+		delete(pr, "instance")
+		delete(pr, "requestId")
+		b, _ := json.Marshal(pr)
+		if want == "" {
+			want = string(b)
+		} else if string(b) != want {
+			t.Errorf("%s: body %s differs from the first path's %s", p, b, want)
+		}
+	}
+}
+
 func TestEndpointRefusesAnonymousByDefault(t *testing.T) {
 	h := startEndpoints(t, "web", map[string]string{
-		"QUADER_SERVER_ENDPOINTS": fmt.Sprintf(`{"customers":{"listen":%q,"base_url":"https://packages.example.com"}}`, anyPort),
+		"QUADER_SERVER_ENDPOINTS": fmt.Sprintf(`{"default":{"auth":{"anonymous":false}},"customers":{"listen":%q,"base_url":"https://packages.example.com"}}`, anyPort),
 	})
-	cust := h.app.EndpointAddr("customers")
 	t.Run("R-EP-010 R-EP-005 a further endpoint answers every request without a credential with the same 401", func(t *testing.T) {
-		var want string
-		for _, p := range []string{"/does-not-exist", "/ui/", "/auth/oidc/corp/start", "/api/v1/system/ping", "/api/npm/it/npm-customers/"} {
-			code, body := hostGet(t, cust, "packages.example.com", p)
-			var pr map[string]any
-			_ = json.Unmarshal([]byte(body), &pr)
-			if code != 401 || pr["code"] != "credentials_required" {
+		sameRefusal(t, h.app.EndpointAddr("customers"), "packages.example.com",
+			"/does-not-exist", "/ui/", "/auth/oidc/corp/start", "/api/v1/auth/login-options", "/api/v1/system/ping", "/api/npm/it/npm-customers/")
+	})
+	t.Run("R-EP-010 R-AUTH-037 the closed default endpoint opens its sign-in and nothing else", func(t *testing.T) {
+		def := h.app.EndpointAddr("default")
+		for _, p := range []string{"/", "/ui/", "/auth/oidc/corp/start", "/api/v1/auth/login-options"} {
+			if code, body := hostGet(t, def, "quader.test", p); code == 401 {
 				t.Errorf("%s: %d %s", p, code, body)
 			}
-			delete(pr, "instance")
-			delete(pr, "requestId")
-			b, _ := json.Marshal(pr)
-			if want == "" {
-				want = string(b)
-			} else if string(b) != want {
-				t.Errorf("%s: body %s differs from the unknown path's %s", p, b, want)
-			}
 		}
+		sameRefusal(t, def, "quader.test", "/does-not-exist", "/api/v1/system/ping", "/api/v1/projects", "/api/npm/it/npm-customers/")
 	})
 }
 

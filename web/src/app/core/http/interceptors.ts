@@ -150,9 +150,9 @@ export const resilienceInterceptor: HttpInterceptorFn = (req, next) => {
 /**
  * Outermost: maps a failed answer to an `ApiError` (R-UI-042) with what the answer told beyond its problem document (R-UI-216:
  * the call, the time, the body and the headers, the failures of the call in a row) and applies the session consequences once,
- * after the retry layer gave up. A 401 that says the caller is signed out (`ApiError.signedOut`: `session_expired`, `unauthenticated`)
- * during use ends the session (dialog "Your session has ended"); 401 `reauthentication_required` asks for recent authentication; a
- * 401 of another code ends nothing and is shown as every failure is; 403 drops the cached decisions.
+ * after the retry layer gave up. A 401 that says the caller is signed out (`ApiError.signedOut`) during use ends the session (dialog
+ * "Your session has ended"); 401 `reauthentication_required` asks for recent authentication; a 401 of another code ends nothing and
+ * is shown as every failure is; 403 drops the cached decisions.
  */
 export const problemInterceptor: HttpInterceptorFn = (req, next) => {
   if (!isApiUrl(req.url)) return next(req);

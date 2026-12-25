@@ -164,7 +164,8 @@ meaning or answers the `404` problem (Q-EP-102).
 ## Credentials per endpoint (R-EP-010, R-EP-011)
 
 `endpointRules(rt)` turns the resolved configuration into `auth.EndpointRules`: `AcceptsSession` only where the surface
-holds `ui` (the default endpoint), `TokenTypes` from `auth.token_types`, `BoundTokensOnly` and `Anonymous`. The stage
+holds `ui` (the default endpoint) and the role serves it, `SignIn` where the configured surface holds `ui`, `TokenTypes` from
+`auth.token_types`, `BoundTokensOnly` and `Anonymous`. The stage
 ([identity.md](identity.md#request-path)) applies them in this order, each with the `401` of an unknown token or of a
 missing credential:
 
@@ -172,7 +173,7 @@ missing credential:
 |---|---|---|
 | a type outside `token_types` (a PAT on `customers`) | `token.Check` gives the type from the prefix | none |
 | a token whose scope names other endpoints, or an unbound one with `bound_tokens_only` | after the validation | one, or the cache |
-| no credential and `anonymous: false` (a session cookie without `ui` counts as none) | `noCredential` | none |
+| no credential and `anonymous: false` (a session cookie without `ui` counts as none), but for the sign-in's routes with `SignIn` ([identity.md](identity.md#request-path)) | `noCredential` | none |
 
 With `auth.client_certificates` (`EndpointRules.ClientCertificates`), a request with no token and no session whose connection carries a
 chain the listener verified is the certificate subject (`byClientCertificate`, R-EP-010 item 5), before `noCredential`; a token on the same

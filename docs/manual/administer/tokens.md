@@ -101,7 +101,7 @@ Each endpoint decides which credentials it accepts, under `server.endpoints.<nam
 |---|---|---|
 | `token_types` | `[pat, sat, cit, lnk, olk]`; `lnk` is a link to a file, read from its address only; `olk` an Ollama server's key, read from its signed token request only | `[sat]` |
 | `bound_tokens_only` | `false` | `true` |
-| `anonymous` | `true`, the ceiling of **Public** | `false` |
+| `anonymous` | `true`, the ceiling of **Public**; `false` leaves only the sign-in open | `false` |
 
 A token with `endpoints` works only there; list `default` to keep the main address. The form shows **Endpoints** to whoever may read
 them, offering those that accept the token's type; the binding is fixed and kept on rotation. A binding to an endpoint that refuses the

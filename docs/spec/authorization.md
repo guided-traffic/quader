@@ -258,8 +258,8 @@ field `requireAuthentication` are gone ([Q-AUTHZ-263](#q-authz-263--visibility-l
   reference answers 422 `principal_not_allowed`, with a detail that names the visibility levels
   ([Q-AUTHZ-279](#q-authz-279--a-policy-entry-a-binding-a-membership-or-an-owner-record-that-names-anonymous-or-authenticated-is-refused)).
 - It never writes, never holds a role or a capability and never becomes a package owner; a level admits only `read`.
-- An endpoint whose `auth.anonymous` is `false` admits no request without a credential ([endpoints.md](endpoints.md) R-EP-010):
-  there a `public` level opens nothing. The default endpoint's `auth.anonymous` is the operator's ceiling of public content
+- An endpoint whose `auth.anonymous` is `false` admits no request without a credential but the default endpoint's sign-in, which reads
+  no content ([endpoints.md](endpoints.md) R-EP-010): there a `public` level opens nothing. The default endpoint's `auth.anonymous` is the operator's ceiling of public content
   ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-037,
   [Q-AUTH-232](identity-and-authentication.md#q-auth-232--the-default-endpoints-authanonymous-is-the-operators-ceiling-of-public-content-and-the-runtime-switch-goes)).
 - A refused request of the anonymous subject answers 401 with the challenge of R-AUTH-002, reads and writes alike

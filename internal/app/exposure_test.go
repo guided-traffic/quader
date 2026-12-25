@@ -35,15 +35,15 @@ func TestR_EP_010_EndpointRulesFromConfiguration(t *testing.T) {
 		switch e.Name {
 		case "default":
 			rules[e.Name] = func() bool {
-				return r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypePAT, token.TypeSAT, token.TypeCIT, token.TypeLNK, token.TypeOLK}) && !r.BoundTokensOnly && r.Anonymous
+				return r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypePAT, token.TypeSAT, token.TypeCIT, token.TypeLNK, token.TypeOLK}) && !r.BoundTokensOnly && r.Anonymous && r.SignIn
 			}
 		case "customers":
 			rules[e.Name] = func() bool {
-				return !r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypeSAT}) && r.BoundTokensOnly && !r.Anonymous
+				return !r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypeSAT}) && r.BoundTokensOnly && !r.Anonymous && !r.SignIn
 			}
 		case "internal":
 			rules[e.Name] = func() bool {
-				return !r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypePAT, token.TypeCIT}) && !r.BoundTokensOnly && r.Anonymous
+				return !r.AcceptsSession && slices.Equal(r.TokenTypes, []token.Type{token.TypePAT, token.TypeCIT}) && !r.BoundTokensOnly && r.Anonymous && !r.SignIn
 			}
 		}
 		if r.Name != e.Name {
@@ -56,6 +56,33 @@ func TestR_EP_010_EndpointRulesFromConfiguration(t *testing.T) {
 				t.Fatal("rules differ from the configuration")
 			}
 		})
+	}
+}
+
+// TestR_EP_010_TheSignInFollowsTheConfiguredSurface: a closed default endpoint keeps its sign-in on every role that serves a part of it,
+// npm's login start on packages included, and one whose surface leaves ui out has none (R-AUTH-037).
+func TestR_EP_010_TheSignInFollowsTheConfiguredSurface(t *testing.T) {
+	for _, c := range []struct {
+		name, role             string
+		surface                []string
+		signIn, acceptsSession bool
+	}{
+		{"every family", "web", nil, true, true},
+		{"on packages", "packages", nil, true, false},
+		{"without ui", "web", []string{"api", "packages"}, false, false},
+	} {
+		srv := config.Server{BaseURL: "https://quader.example.com", Endpoints: map[string]config.Endpoint{
+			"default": {Surface: c.surface, Auth: config.EndpointAuth{Anonymous: ptrTo(false)}},
+		}}
+		e := srv.ResolveEndpoints()[0]
+		ep, err := httpserver.NewEndpoint(e, nil, httpserver.ForRoleFamilies(config.RoleFamilies(c.role)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := endpointRules(&endpointRuntime{cfg: e, ep: ep})
+		if r.Anonymous || r.SignIn != c.signIn || r.AcceptsSession != c.acceptsSession {
+			t.Errorf("%s: anonymous %v, sign-in %v, session %v; want false, %v, %v", c.name, r.Anonymous, r.SignIn, r.AcceptsSession, c.signIn, c.acceptsSession)
+		}
 	}
 }
 

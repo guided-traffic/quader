@@ -41,7 +41,8 @@ revocation journal, so whoever holds only the object-store credential cannot pla
 | Ops `:8081` | `/healthz`, `/readyz`, `/metrics`, without authentication unless `metrics.auth: static` | The `monitoring` namespace |
 | Scan `:8082` on `packages` | One image or blob per scan token | The scanner pods |
 
-Without a credential a caller reads only **Public** content, and only where the endpoint allows anonymous reads; the documentation
+Without a credential a caller reads only **Public** content, and only where the endpoint allows anonymous reads; with
+`endpoints.default.auth.anonymous: false` only the sign-in answers ([Accepted credentials](endpoints.md#accepted-credentials)). The documentation
 under `/docs/` follows the same gate. The system information and the replica list need `settings:read`; the version shows to anonymous
 callers only with `system.public_version`.
 

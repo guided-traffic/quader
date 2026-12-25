@@ -18151,10 +18151,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-164 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+165 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 164 questions</summary>
+<summary>Q-AUTH: 165 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18322,6 +18322,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-812](spec/identity-and-authentication.md#q-auth-812--a-return-address-with-a-dot-segment-becomes-ui) | A return address with a dot segment becomes `/ui/` | Decided by the development agent on 2026-12-24 (SR-263) | (a), wherever the segment stands, also where the cleaned path would stay below `/ui/`: one rule is easier to state than two. | — |
 | [Q-AUTH-813](spec/identity-and-authentication.md#q-auth-813--a-number-of-seconds-is-bounded-before-it-becomes-a-duration) | A number of seconds is bounded before it becomes a duration | Decided by the development agent on 2026-12-24 (SR-264) | (a) The handler cuts the number to just outside the bounds before the product, and the store refuses it as it refuses any other | — |
 | [Q-AUTH-900](spec/identity-and-authentication.md#q-auth-900--the-domain-of-a-pending-links-address-ignores-the-case-of-ascii-letters-only) | The domain of a pending link's address ignores the case of ASCII letters only | Decided by the development agent on 2026-12-24 | (a) Lower A to Z, compare every other character as written | — |
+| [Q-AUTH-1290](spec/identity-and-authentication.md#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open) | A closed endpoint keeps its sign-in open | Decided by the development agent on 2026-12-25 | (a), with the fixed list of R-AUTH-037. | — |
 
 </details>
 

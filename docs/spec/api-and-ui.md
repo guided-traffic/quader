@@ -2697,7 +2697,7 @@ restricted levels, R-API-075):
   levels a repository takes when it is created (R-AUTHZ-033). A `PATCH` is `{"defaultLevel": "internal"}`; the other two
   members are read-only and ignored in a `PATCH` body, so a `GET` body can be sent back (Q-AUTH-45).
 - `publicAvailable` is the default endpoint's `auth.anonymous` ([endpoints.md](endpoints.md) R-EP-010). While it is `false`,
-  a `defaultLevel` of `public` answers 409 `public_not_allowed`.
+  a `defaultLevel` of `public` answers 409 `public_not_allowed`; people still sign in (R-AUTH-037).
 - `publicObjects` lists the projects and the repositories whose artifacts are `public`, at most 100 of each in key order,
   `truncated` when there are more; the UI shows it as the summary of what anyone can read (R-UI-032, R-UI-053). The built-in project
   `upstream` is not listed: its stored `public` admits nobody ([authorization.md](authorization.md) R-AUTHZ-041); its `public`
@@ -5043,8 +5043,8 @@ The flow and its security properties are owned by
   [Q-UI-1751](#q-ui-1751--several-keys-are-one-snippet-each-further-key-the-pages-next-step)). Every screen of a local administrator
   session shows its banner first: the key it was opened with, or a warning that the password alone opened it
   ([Q-UI-1753](#q-ui-1753--the-banner-of-a-local-administrator-session-names-its-key-or-warns-of-the-password-alone)).
-- A 401 during use that says the caller is signed out (`session_expired`, or `unauthenticated` once that answer cleared the cookie)
-  opens a dialog "Your session has ended" with "Sign in again"; editors with unsaved changes first offer "Copy draft as JSON". "Sign
+- A 401 during use that says the caller is signed out (`session_expired`; without the cookie `unauthenticated`, or
+  `credentials_required` where the endpoint admits no request without a credential) opens a dialog "Your session has ended" with "Sign in again"; editors with unsaved changes first offer "Copy draft as JSON". "Sign
   in again" opens `/login?returnTo=<route>` without `ended=1`, since the dialog has said it. The dialog has told the person, so the
   next `whoami` of the tab asks to forget the cookie and its `session_expired` makes a visitor, not the sign-in screen again:
   "Continue without signing in" from that screen leads into the visitor session at once (Q-UI-713). The next load of a page in the
@@ -5135,6 +5135,10 @@ Acceptance criteria:
   walks `session-ended-visitor` (System status, English and German) and `session-ended-visitor-same` (a repository of the public
   project) ([session-end.ts](../../web/e2e/renders/session-end.ts)), which take the browser's cookies away for the visitor instead of
   signing out at the server.
+- With `endpoints.default.auth.anonymous: false`, `/ui/` opens the sign-in screen, and a tab whose cookie is gone shows the dialog at its
+  next read, not a failure. Tests: `TestR_AUTH_037_AClosedInstallationLetsItsPeopleSignIn`
+  ([closed_default_test.go](../../test/integration/endpoints/closed_default_test.go)) and
+  [interceptors.spec.ts](../../web/src/app/core/http/interceptors.spec.ts).
 - Signing out in tab A shows `/logged-out` in tab B within two seconds.
 - With one provider, auto-redirect on, nothing public and `rp_initiated_logout` false,
   signing out lands on `/ui/{locale}/logged-out` and stays there. The browser sends no request to
@@ -13872,7 +13876,7 @@ repository's pages): **Admin area › Settings › General**, the section **Time
 with today's time as its example) and **Save changes**. The factory default is the owner's form, `dmy-weekday`. A reader's own choice
 (R-UI-250) wins.
 
-- **API**: `GET /api/v1/system/time-format` (public, as the banner: the sign-in page writes times in it) answers `{"timeFormat":
+- **API**: `GET /api/v1/system/time-format` (always open, as the banner, R-AUTH-037: the sign-in page writes times in it) answers `{"timeFormat":
   "dmy-weekday"}`; `PUT` with the same body (`settings:write`) replaces it, writes `system.time_format_changed` (`from`, `to`) only when it
   changed, and is refused in read-only maintenance mode. Kept in `system_state` under the key `time_format` beside the banner and the
   mode, read through [sysstate](../../internal/sysstate/store.go) (no migration).
@@ -16272,7 +16276,7 @@ by the rule of every setting (R-API-037, [terraform-provider.md](terraform-provi
 Unset everywhere, it is `warm`. A reader's own choice (R-UI-293) wins over all three. Every Bastion of the installation shows it
 (`display.theme` of its configuration, [bastion.md](bastion.md) R-BAS-128).
 
-- **API.** `GET /api/v1/system/theme` (public: the sign-in page follows it) answers `{"theme": "warm", "declared": false}`; `declared`
+- **API.** `GET /api/v1/system/theme` (always open, R-AUTH-037: the sign-in page follows it) answers `{"theme": "warm", "declared": false}`; `declared`
   is `true` when the values set it. `PUT` with `{"theme": "cold"}` (`settings:write`) stores it, writes `system.theme_changed` (`from`,
   `to`) only when it changed, and is refused in read-only maintenance mode. Kept in `system_state` under the key `theme`, read through
   [sysstate](../../internal/sysstate/theme.go).

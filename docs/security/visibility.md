@@ -32,7 +32,7 @@ group that marks its members external (owner, 2026-11-29, R-AUTH-044).
 | Caller | `private` | `internal` | `public` |
 |---|---|---|---|
 | No credential (the anonymous subject), on an endpoint whose `auth.anonymous` is `true` | — | — | reads |
-| No credential, on an endpoint whose `auth.anonymous` is `false` | — | — | — (401) |
+| No credential, on an endpoint whose `auth.anonymous` is `false` | — | — | — (401; only [the sign-in](login-and-sessions.md#what-answers-without-a-credential-on-a-closed-installation) answers, and it reads no content) |
 | User through a UI session or a personal token, not external | — | reads, within the token's scope | reads |
 | External user (R-AUTH-044), through its session and every one of its tokens | — | — | reads |
 | Technical token of a service account of the instance, of a project or of a repository | — | reads, within the token's scope | reads |

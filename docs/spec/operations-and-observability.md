@@ -3752,7 +3752,7 @@ An administrator sets a message that the UI shows at the top of every screen.
 
 | Method and path | Response | Permission |
 |---|---|---|
-| `GET /api/v1/system/banner` | `200` banner, or `{"enabled":false}`; also served to anonymous callers, because the login page shows it | none |
+| `GET /api/v1/system/banner` | `200` banner, or `{"enabled":false}`; always served without a credential (R-AUTH-037), because the login page shows it | none |
 | `PUT /api/v1/system/banner` | `200` | system administrator |
 
 Audit: `system.banner_changed`.

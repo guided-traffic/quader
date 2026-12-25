@@ -91,7 +91,7 @@ type EndpointTLS struct {
 type EndpointAuth struct {
 	TokenTypes      []string `yaml:"token_types" json:"token_types,omitempty" doc:"Token types accepted, of pat, sat, cit, lnk and olk. Further default [sat], default endpoint all five."`
 	BoundTokensOnly *bool    `yaml:"bound_tokens_only" json:"bound_tokens_only,omitempty" doc:"Only tokens bound to this endpoint. Further default true, default endpoint false."`
-	Anonymous       *bool    `yaml:"anonymous" json:"anonymous,omitempty" doc:"Requests without a credential read public content. Further default false, default endpoint true."`
+	Anonymous       *bool    `yaml:"anonymous" json:"anonymous,omitempty" doc:"Requests without a credential read public content; false on default leaves only the sign-in open to them, and no level can be public (R-AUTH-037). Further default false, default endpoint true."`
 	// ClientCertificates makes the certificate the listener verified against tls.client_ca_file a credential: a request
 	// without a token is the certificate subject (R-EP-010 item 5, formats/clamav.md R-CLAMAV-010). A further endpoint
 	// with tls.client_ca_file only; false by default.

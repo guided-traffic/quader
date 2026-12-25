@@ -127,11 +127,17 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
   `/files/x` is ignored as on an unknown path instead of answering `session_expired`.
 - Anonymous: the endpoint allows it (`EndpointRules.Anonymous`, the operator's ceiling of public content, R-AUTH-037), and
   the method is safe if the path is under `/api/v1/`. There is no runtime switch: what the anonymous subject reads is decided by
-  the visibility levels in the decision point. On an endpoint that allows anonymous requests, a request is anonymous also when the
-  route is in the always-open list (`/auth/`, login options, device endpoints, `POST /api/v1/tokens/revoke`, the CI
-  exchange, the npm login start, `GET`/`HEAD` of `/` and `/ui/…`) or when `EndpointRules.PublicRoute` says the matched
-  management operation is declared public (Q-AUTH-19). An endpoint that allows no anonymous request (a further endpoint
-  by default, R-EP-010) answers every request without a credential with the same 401, the always-open routes included.
+  the visibility levels in the decision point. What passes besides (`noCredential`):
+
+  | Endpoint | The always-open list (`alwaysOpen`) | Operations declared public (`EndpointRules.PublicRoute`, Q-AUTH-19) | Everything else |
+  |---|---|---|---|
+  | `Anonymous` | anonymous | anonymous | anonymous, but an unsafe method under `/api/v1/` |
+  | not `Anonymous`, `SignIn` (its configured surface holds `ui`) | anonymous (Q-AUTH-1290) | 401 | 401 |
+  | not `Anonymous`, no `ui` (a further endpoint by default) | the same 401 (R-EP-010) | 401 | 401 |
+
+  The list is `GET`/`HEAD` of `/`, `/ui/…`, the legal pages, the banner, the theme and the time format; `/auth/…`, the login options, the
+  device endpoints, `POST /api/v1/tokens/revoke`, the CI exchange, npm's login start and legacy login. A route joins it with the sign-in
+  that needs it, never because it is declared public.
 - The NuGet API key (R-AUTH-033, Q-AUTH-186, Q-AUTH-187): `X-NuGet-ApiKey` is read only while `auth.clients.nuget_api_key_header` is on
   (`Options.APIKeyHeader`) and only on a request for which `EndpointRules.APIKeyRoute` answers true. The composition root wires it to
   `Dispatcher.APIKeyRoute` ([dispatcher.go](../../internal/api/dispatch/dispatcher.go)), which runs the dispatcher's own steps up to
