@@ -53,7 +53,7 @@ func WithNamedClientCertificate(name string) ClientOption {
 
 // namedCertGetter gives the named certificate at a handshake of the client's certificate pool, and only to a server that asks for a
 // certificate at all (crypto/tls calls it only then). Which requests use that pool is the round tripper's decision
-// (certChoice.presents); a handshake of the other pool never calls this.
+// (certChoice.presents); a handshake of the other pool never calls this, nor does one with an outbound proxy (dialProxyTLS).
 func (f *Factory) namedCertGetter(name string) func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
 	return func(info *tls.CertificateRequestInfo) (*tls.Certificate, error) {
 		box := f.certs.Load()
@@ -144,7 +144,8 @@ func certificateUnavailable(name string, cause error) error {
 }
 
 // presentingFirstFit is the choice crypto/tls makes from tls.Config.Certificates (the first certificate the server's request accepts,
-// else none), as a GetClientCertificate that also notes the certificate it presents (CertificateNote, a connection test).
+// else none), as a GetClientCertificate that also notes the certificate it presents (CertificateNote, a connection test). Only a
+// target's handshake calls it, never one with an outbound proxy (dialProxyTLS).
 func presentingFirstFit(certs []tls.Certificate) func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
 	return func(info *tls.CertificateRequestInfo) (*tls.Certificate, error) {
 		for i := range certs {

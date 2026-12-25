@@ -337,6 +337,50 @@ func TestEgressPolicy(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-038 the forms that carry an IPv4 address elsewhere are refused by default", func(t *testing.T) {
+		f := New(defaultCfg())
+		for a, rule := range map[string]string{
+			"2002:a9fe:a9fe::1":  "2002::/16",       // 6to4
+			"2001:0:a9fe:a9fe::": "2001::/32",       // Teredo
+			"::ffff:0:a9fe:a9fe": "::ffff:0:0:0/96", // IPv4-translated
+			"64:ff9b:1::a9fe:1":  "nat64_prefixes",  // the local-use NAT64 range, no prefix of it listed
+			"64:ff9b:1:ff::1":    "64:ff9b:1::/48",  // the same range, further in
+		} {
+			var ed *EgressDeniedError
+			if err := f.CheckAddr(netip.MustParseAddr(a)); !errors.As(err, &ed) || !strings.Contains(ed.Rule, rule) {
+				t.Errorf("%s: %v, want the rule %s", a, err, rule)
+			}
+		}
+		for _, a := range []string{"2001:4860:4860::8888", "2001:db8::1", "2003::1", "64:ff9b:2::1"} {
+			if err := f.CheckAddr(netip.MustParseAddr(a)); err != nil {
+				t.Errorf("%s: %v", a, err)
+			}
+		}
+	})
+
+	t.Run("R-REPO-038 a listed prefix of the local-use NAT64 range is checked as the IPv4 address it reaches", func(t *testing.T) {
+		cfg := defaultCfg()
+		cfg.AddressPolicy.NAT64Prefixes = []string{"64:ff9b:1:abcd::/96"}
+		f := New(cfg)
+		if err := f.CheckAddr(netip.MustParseAddr("64:ff9b:1:abcd::808:808")); err != nil {
+			t.Errorf("a public IPv4 address through the listed prefix: %v", err)
+		}
+		for a, rule := range map[string]string{
+			"64:ff9b:1:abcd::a9fe:a9fe": "169.254.0.0/16 through the NAT64 prefix 64:ff9b:1:abcd::/96",
+			"64:ff9b:1:abce::808:808":   "nat64_prefixes",
+		} {
+			var ed *EgressDeniedError
+			if err := f.CheckAddr(netip.MustParseAddr(a)); !errors.As(err, &ed) || !strings.Contains(ed.Rule, rule) {
+				t.Errorf("%s: %v, want the rule %s", a, err, rule)
+			}
+		}
+		cfg = defaultCfg()
+		cfg.AddressPolicy.AllowCIDRs = []string{"64:ff9b:1::/48"}
+		if err := New(cfg).CheckAddr(netip.MustParseAddr("64:ff9b:1:abce::808:808")); err != nil {
+			t.Errorf("allow_cidrs does not lift the rule: %v", err)
+		}
+	})
+
 	t.Run("R-ARCH-022 the object store purpose is not subject to the address policy", func(t *testing.T) {
 		resp, err := get(t, New(defaultCfg()).Client(PurposeObjectStore), srv.URL)
 		if err != nil {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"net/url"
 	"path"
@@ -163,41 +162,10 @@ func noteProxy(ctx context.Context, name string) {
 	}
 }
 
-// proxyAddrs is the set of proxy addresses ("host:port") a client's selector has handed to its transport: a dial to one of them
-// goes to a proxy the administrator configured, so the client's own refusal of private addresses (WithoutPrivateAddresses, a rule
-// about the targets a repository's document names) does not apply to it; the address policy does.
-type proxyAddrs struct{ m sync.Map }
-
-func (a *proxyAddrs) add(u *url.URL) {
-	if a != nil {
-		a.m.Store(canonicalAddr(u), struct{}{})
-	}
-}
-
-func (a *proxyAddrs) has(addr string) bool {
-	if a == nil {
-		return false
-	}
-	_, ok := a.m.Load(addr)
-	return ok
-}
-
-// canonicalAddr is "host:port" of a proxy URL as the transport dials it: the port of the scheme where the URL names none.
-func canonicalAddr(u *url.URL) string {
-	port := u.Port()
-	if port == "" {
-		port = "80"
-		if u.Scheme == "https" {
-			port = "443"
-		}
-	}
-	return net.JoinHostPort(u.Hostname(), port)
-}
-
 // selector is the proxy choice of one client, made per request (R-REPO-037): a named proxy, else the default of the purpose's scope,
 // else proxy_from_environment's proxy, else none. A named proxy or a default sends to the target directly when a bypass pattern
 // matches its host.
-func (f *Factory) selector(purpose, named string, seen *proxyAddrs) func(*http.Request) (*url.URL, error) {
+func (f *Factory) selector(purpose, named string) func(*http.Request) (*url.URL, error) {
 	scope := scopeOf(purpose)
 	env := f.cfg.ProxyFromEnvironment
 	return func(r *http.Request) (*url.URL, error) {
@@ -210,11 +178,11 @@ func (f *Factory) selector(purpose, named string, seen *proxyAddrs) func(*http.R
 			if !ok {
 				return nil, fmt.Errorf("%w: %s", ErrUnknownProxy, named)
 			}
-			return use(r, p, seen)
+			return use(r, p)
 		}
 		if box != nil && scope != "" {
 			if p, ok := box.Default(scope); ok {
-				return use(r, p, seen)
+				return use(r, p)
 			}
 		}
 		if env {
@@ -225,7 +193,7 @@ func (f *Factory) selector(purpose, named string, seen *proxyAddrs) func(*http.R
 }
 
 // use is the URL of p for the request, or none when p's bypass patterns match the target's host.
-func use(r *http.Request, p Proxy, seen *proxyAddrs) (*url.URL, error) {
+func use(r *http.Request, p Proxy) (*url.URL, error) {
 	if p.Bypasses(r.URL.Hostname()) {
 		return nil, nil
 	}
@@ -233,7 +201,6 @@ func use(r *http.Request, p Proxy, seen *proxyAddrs) (*url.URL, error) {
 	if err != nil {
 		return nil, err
 	}
-	seen.add(u)
 	noteProxy(r.Context(), p.Name)
 	return u, nil
 }

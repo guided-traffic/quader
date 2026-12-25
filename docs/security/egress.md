@@ -53,8 +53,8 @@ The order of the rules in `check` ([policy.go](../../internal/outbound/policy.go
 4. A **deny** rule that contains it refuses it.
 5. An address of a **NAT64 prefix** of `address_policy.nat64_prefixes` (default the well-known `64:ff9b::/96`; a network-specific
    `/96` of the cluster's DNS64 is added there) that is not decided by 1 to 4 is checked as the IPv4 address in its last 32 bits
-   (`64:ff9b::a9fe:a9fe` is checked as `169.254.169.254`).
-
+   (`64:ff9b::a9fe:a9fe` is checked as `169.254.169.254`). An address of the local-use NAT64 range `64:ff9b:1::/48` in no listed
+   prefix is refused, because nothing says where in it the IPv4 address stands; the refusal names `nat64_prefixes`.
 6. A client of a remote of a format without package names whose `remote.privateAddresses` is off (`WithoutPrivateAddresses`,
    `checkPrivate`) refuses what 1 to 5 permitted in the **private ranges** `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
    `100.64.0.0/10` and `fc00::/7`, IPv4-mapped and through a NAT64 prefix too. `allow_cidrs` does not lift it: the flag is the
@@ -77,21 +77,23 @@ flowchart LR
   S -- "WithDirect" --> T["target, dialed with the address check"]
   S -- "named / default of the scope" --> K["checkedProxy:<br/>resolve and check the target"]
   K -- refused --> X["egress_denied, nothing sent"]
-  K -- permitted --> P["proxy, dialed with the address check;<br/>CONNECT + Proxy-Authorization: Basic"]
+  K -- permitted --> P["proxy, dialed with the address check;<br/>https: TLS without a client certificate;<br/>CONNECT + Proxy-Authorization: Basic"]
   P --> T2["target, connected by the proxy (H-40)"]
 ```
 
 - **What a proxy receives.** The proxy's user and password go in `Proxy-Authorization` on the `CONNECT` of an `https` target, or on the
   request itself for an `http` target, and never to a target: Go's transport sets the header from the proxy URL alone. Through a
   `CONNECT` the proxy sees the target's host and port, not the request; for an `http://` target it sees the whole request, the
-  repository's credential included.
+  repository's credential included. A client certificate never goes to a proxy: Quader makes the TLS connection to an `https://` proxy
+  itself, with a configuration that holds none (`dialProxyTLS` of [route.go](../../internal/outbound/route.go),
+  [Q-REPO-2270](../spec/repositories-and-proxy.md#q-repo-2270--quader-makes-the-tls-connection-to-an-https-proxy-itself-and-the-proxys-role-decides-what-a-dial-may-reach)).
 - **Which proxy.** A remote's `outboundProxy.mode` (`direct`, `named`, `default`), else the default of the purpose's scope (`remote` →
   `repositories`, `objectstore` → none, every other purpose → `system`), else `proxy_from_environment`. A remote that names a proxy
   the replica does not hold fails the request; it is never sent directly. A host that matches a bypass pattern is reached directly.
 - **The checks.** The target is resolved and checked before the proxy is used (`checkedProxy`). The proxy's own address passes the
-  address policy like every dial. A remote whose `remote.privateAddresses` is off still dials a proxy on a private address, because an
-  administrator set it there; only the addresses the client's selector handed out are exempt, and the rest of the policy applies to
-  them (`proxyAddrs` of [proxies.go](../../internal/outbound/proxies.go)).
+  address policy like every dial. A remote whose `remote.privateAddresses` is off still dials the proxy a request takes on a private
+  address, because an administrator set it there. The exemption is the connection's, not the address's: each round trip records its
+  proxy (`route` of [route.go](../../internal/outbound/route.go)), and the same address as a target is refused.
 - **Where the password lives.** Sealed in `outbound_proxies.password` (R-ARCH-021, re-sealed by `secrets-reencrypt`), or a reference to a
   file under `config_as_code.secrets_dir` whose folder binds the proxy's host
   ([data-and-secret-flow.md](data-and-secret-flow.md#a-reference-goes-only-to-its-domain)). A change of the scheme, host or
@@ -113,7 +115,7 @@ flowchart LR
 |---|---|
 | `127.0.0.0/8`, `::1/128` | loopback |
 | `0.0.0.0/8`, `::/128` | unspecified and "this network" |
-| `::/96` | the deprecated IPv4-compatible range |
+| `::/96`, `2002::/16`, `2001::/32`, `::ffff:0:0:0/96` | IPv6 that carries an IPv4 address: the deprecated IPv4-compatible range, 6to4, Teredo, IPv4-translated |
 | `169.254.0.0/16`, `fe80::/10` | link-local, including the instance metadata address `169.254.169.254` |
 | `fd00:ec2::254/128` | the metadata address of one cloud |
 | `100.100.100.200/32`, `168.63.129.16/32` | the metadata addresses of two other clouds |
@@ -166,11 +168,12 @@ kept-alive connection never carries a request of the other decision:
 | first request to any other host | removed, whatever the flag says | not presented |
 | any hop that is not `https` while the origin is `https` | removed, whatever the rows above say | not presented |
 | any hop to a host that matches none of the certificate's hosts | as the rows above | not presented, whatever the rows above say |
+| the connection to an outbound proxy | none: the proxy's own `Proxy-Authorization` alone | not presented |
 
 A remote whose upstream host matches none of its certificate's hosts is refused at save and in the unsaved upstream test
-(`422 certificate_host_refused`), so the last row is met only by a redirect hop or an `extraHosts` host.
+(`422 certificate_host_refused`), so the row on its hosts is met only by a redirect hop or an `extraHosts` host.
 
-The last row is checked first (`CredentialPolicy.allowed`, Q-ARCH-224): an `https` upstream's credential never travels in cleartext,
+The row on a hop that is not `https` is checked first (`CredentialPolicy.allowed`, Q-ARCH-224): an `https` upstream's credential never travels in cleartext,
 not to its own host over `http`, not to a `sendCredentials` host, not along a forwarded redirect. An `http` upstream is the operator's
 choice of cleartext, and its hops keep the rows above. A credential read from a mounted file is narrower still: a row that says "sent"
 to a host outside the file's domain folder fails the request with `502 upstream_secret_unavailable` and sends nothing
@@ -387,7 +390,8 @@ Stage: the address check of every checked client after DNS resolution ([policy.g
 
 Dormant: `address_policy.nat64_prefixes` takes `/96` prefixes, whose IPv4 address is the last 32 bits. RFC 6052 also allows `/32` to
 `/64`, which place it elsewhere and skip bits 64 to 71; a cluster whose DNS64 uses one is not covered by step 5. Subject: the metadata
-and internal addresses that the deny list protects, reached through a translated address. What makes it real: such a prefix together
+and internal addresses that the deny list protects, reached through a translated address. A shorter prefix inside the local-use range
+`64:ff9b:1::/48` is refused, not missed; `allow_cidrs` can only permit it whole, without a look at the embedded address. What makes it real: such a prefix together
 with an upstream name that resolves to an internal IPv4 address through it.
 
 ### H-282 · The upstream test tells its caller what it sees of an address

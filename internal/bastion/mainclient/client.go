@@ -89,9 +89,12 @@ func New(o Options) (*HTTPClient, error) {
 
 // factoryClient builds the client of the shared outbound factory: TLS 1.2 or later, the system roots plus
 // bastion.main.ca_file read again without a restart (R-BAS-044), the trace context of the Bastion's span. The
-// egress address policy is empty: the destination is operator configuration, not input (H-446).
+// egress address policy permits every address: the destination is operator configuration, not input (H-446).
 func (c *HTTPClient) factoryClient() (*http.Client, error) {
-	cfg := config.Outbound{TLS: config.OutboundTLS{UseSystemRoots: true, MinVersion: "1.2"}}
+	cfg := config.Outbound{
+		TLS:           config.OutboundTLS{UseSystemRoots: true, MinVersion: "1.2"},
+		AddressPolicy: config.OutboundAddressPolicy{AllowCIDRs: []string{"0.0.0.0/0", "::/0"}},
+	}
 	if c.o.CAFile != "" {
 		cfg.TLS.CAFiles = []string{c.o.CAFile}
 	}

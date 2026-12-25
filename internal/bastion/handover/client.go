@@ -76,12 +76,15 @@ func (c *Client) Outcomes() *Outcomes {
 
 // New builds the link client. A CA file that does not load is an error; no connection is tried.
 func New(o Options) (*Client, error) {
-	cfg := config.Outbound{TLS: config.OutboundTLS{UseSystemRoots: true, MinVersion: "1.2"}}
+	cfg := config.Outbound{
+		TLS:           config.OutboundTLS{UseSystemRoots: true, MinVersion: "1.2"},
+		AddressPolicy: config.OutboundAddressPolicy{AllowCIDRs: []string{"0.0.0.0/0", "::/0"}},
+	}
 	if o.CAFile != "" {
 		cfg.TLS.CAFiles = []string{o.CAFile}
 	}
 	// No tracer and no upstream log: the store receives no trace context of Quader's, and a log record would carry the
-	// link's path. The outbound families count the store's answers by code under Purpose. The address policy is empty: the
+	// link's path. The outbound families count the store's answers by code under Purpose. The address policy permits every address: the
 	// host comes from the main installation, as the main installation's own does from the operator (H-446).
 	opts := []outbound.Option{outbound.WithVersion(o.Release), outbound.WithMetrics(o.Metrics)}
 	if o.TrustCheckEvery > 0 {

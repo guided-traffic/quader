@@ -99,13 +99,15 @@ type OutboundTLS struct {
 // OutboundAddressPolicy is the egress address policy, checked at connect time.
 // Independent of the lists, internal/outbound refuses zoned IPv6 addresses,
 // checks IPv4-mapped addresses as IPv4 and checks an address of a NAT64 prefix
-// of nat64_prefixes as the IPv4 address in its last 32 bits as well. The default deny
+// of nat64_prefixes as the IPv4 address in its last 32 bits as well; an address of the
+// local-use NAT64 range 64:ff9b:1::/48 in no such prefix is refused. The default deny
 // list holds loopback, unspecified, link-local (with 169.254.169.254), the IPv6
 // metadata address of one cloud, the metadata addresses of two others
-// (100.100.100.200, 168.63.129.16), the deprecated IPv4-compatible range ::/96,
-// multicast and broadcast.
+// (100.100.100.200, 168.63.129.16), the IPv6 ranges that carry an IPv4 address
+// elsewhere (the deprecated IPv4-compatible ::/96, 6to4 2002::/16, Teredo 2001::/32,
+// IPv4-translated ::ffff:0:0:0/96), multicast and broadcast.
 type OutboundAddressPolicy struct {
-	DenyCIDRs  []string `yaml:"deny_cidrs" default:"[\"127.0.0.0/8\",\"::1/128\",\"0.0.0.0/8\",\"::/128\",\"::/96\",\"169.254.0.0/16\",\"fe80::/10\",\"fd00:ec2::254/128\",\"100.100.100.200/32\",\"168.63.129.16/32\",\"224.0.0.0/4\",\"ff00::/8\",\"255.255.255.255/32\"]"`
+	DenyCIDRs  []string `yaml:"deny_cidrs" default:"[\"127.0.0.0/8\",\"::1/128\",\"0.0.0.0/8\",\"::/128\",\"::/96\",\"2002::/16\",\"2001::/32\",\"::ffff:0:0:0/96\",\"169.254.0.0/16\",\"fe80::/10\",\"fd00:ec2::254/128\",\"100.100.100.200/32\",\"168.63.129.16/32\",\"224.0.0.0/4\",\"ff00::/8\",\"255.255.255.255/32\"]"`
 	AllowCIDRs []string `yaml:"allow_cidrs" default:"[]"`
 	// NAT64Prefixes are the /96 prefixes the cluster's NAT64 gateway translates: the well-known one of RFC 6052 and a
 	// network-specific one of the cluster's DNS64.

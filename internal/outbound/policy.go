@@ -33,7 +33,14 @@ const (
 	// netip.Prefix.Contains is false for every zoned address, so a zoned form
 	// would otherwise pass every CIDR rule unchecked.
 	ruleZoned = "zoned IPv6 addresses"
+	// ruleLocalNAT64 refuses an address of the local-use NAT64 range (RFC 8215) that no listed prefix holds: where in it the gateway
+	// keeps the IPv4 address is known only for a prefix the operator lists. It is no entry of deny_cidrs, which is matched before the
+	// listed prefixes and would refuse them too.
+	ruleLocalNAT64 = "64:ff9b:1::/48, the local-use NAT64 range, and in no prefix of proxy.outbound.address_policy.nat64_prefixes"
 )
+
+// localNAT64 is the range [ruleLocalNAT64] refuses.
+var localNAT64 = netip.MustParsePrefix("64:ff9b:1::/48")
 
 // addressPolicy is the egress policy of R-REPO-038: addresses in allow are
 // permitted even inside a denied range; addresses in deny are refused;
@@ -42,7 +49,8 @@ const (
 // ::ffff:127.0.0.1 is checked as 127.0.0.1), and an address of a NAT64
 // prefix is checked as the IPv4 address in its last 32 bits as well (so
 // 64:ff9b::a9fe:a9fe is refused like 169.254.169.254). The NAT64 prefixes
-// are /96: the gateway reaches the IPv4 address in the last 32 bits.
+// are /96: the gateway reaches the IPv4 address in the last 32 bits. An
+// address of the local-use NAT64 range in none of them is refused.
 type addressPolicy struct {
 	deny, allow, nat64 []netip.Prefix
 	// private are the ranges a client built with [WithoutPrivateAddresses] refuses beside the rules above (privatePrefixes).
@@ -76,14 +84,19 @@ func (p *addressPolicy) check(a netip.Addr) error {
 	if !a.Is6() {
 		return nil
 	}
+	listed := false
 	for _, pre := range p.nat64 {
 		if pre.Contains(a) {
+			listed = true
 			b := a.As16()
 			v4 := netip.AddrFrom4([4]byte{b[12], b[13], b[14], b[15]})
 			if _, denied := p.match(v4); denied != nil {
 				return &EgressDeniedError{Addr: a, Rule: denied.Rule + " through the NAT64 prefix " + pre.String()}
 			}
 		}
+	}
+	if !listed && localNAT64.Contains(a) {
+		return &EgressDeniedError{Addr: a, Rule: ruleLocalNAT64}
 	}
 	return nil
 }

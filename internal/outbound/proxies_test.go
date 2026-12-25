@@ -2,6 +2,7 @@ package outbound
 
 import (
 	"bufio"
+	"crypto/tls"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -60,14 +61,25 @@ type proxyStub struct {
 	tunnels atomic.Int32
 	mu      sync.Mutex
 	auth    []string
+	certs   int // the client certificates its own handshakes received (newTLSProxyStub)
 }
 
-func newProxyStub(t *testing.T, name string) *proxyStub {
+func newProxyStub(t *testing.T, name string) *proxyStub { return startProxyStub(t, name, nil) }
+
+// newTLSProxyStub is a proxyStub reached over TLS with the configuration cfg.
+func newTLSProxyStub(t *testing.T, name string, cfg *tls.Config) *proxyStub {
+	return startProxyStub(t, name, cfg)
+}
+
+func startProxyStub(t *testing.T, name string, cfg *tls.Config) *proxyStub {
 	t.Helper()
 	p := &proxyStub{name: name}
-	p.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	p.srv = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p.mu.Lock()
 		p.auth = append(p.auth, r.Header.Get("Proxy-Authorization"))
+		if r.TLS != nil {
+			p.certs += len(r.TLS.PeerCertificates)
+		}
 		p.mu.Unlock()
 		if r.Method != http.MethodConnect {
 			p.plain.Add(1)
@@ -91,6 +103,12 @@ func newProxyStub(t *testing.T, name string) *proxyStub {
 		_, _ = io.Copy(down, up)
 		_ = down.Close()
 	}))
+	if cfg != nil {
+		p.srv.TLS = cfg
+		p.srv.StartTLS()
+	} else {
+		p.srv.Start()
+	}
 	t.Cleanup(p.srv.Close)
 	return p
 }

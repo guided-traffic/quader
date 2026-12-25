@@ -22363,10 +22363,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-385 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+386 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 385 questions</summary>
+<summary>Q-REPO: 386 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22755,6 +22755,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-1400](spec/repositories-and-proxy.md#q-repo-1400--a-field-an-owner-may-not-set-is-refused-without-a-look-at-what-it-names) | A field an Owner may not set is refused without a look at what it names | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-REPO-1401](spec/repositories-and-proxy.md#q-repo-1401--a-pattern-that-receives-the-credential-stays-below-one-domain) | A pattern that receives the credential stays below one domain | Decided by the development agent on 2026-12-24 | (a), 422 `credential_pattern` at the entry's `pattern`. | — |
 | [Q-REPO-1440](spec/repositories-and-proxy.md#q-repo-1440--a-name-a-remotes-rules-do-not-deliver-is-not-served-and-its-upstream-is-not-asked) | A name a remote's rules do not deliver is not served, and its upstream is not asked | Decided by the development agent on 2026-12-25 | (a), for a first publish and for a configuration change. | — |
+| [Q-REPO-2270](spec/repositories-and-proxy.md#q-repo-2270--quader-makes-the-tls-connection-to-an-https-proxy-itself-and-the-proxys-role-decides-what-a-dial-may-reach) | Quader makes the TLS connection to an https proxy itself, and the proxy's role decides what a dial may reach | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 

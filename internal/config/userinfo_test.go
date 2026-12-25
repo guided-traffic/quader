@@ -121,7 +121,7 @@ func TestEdgeSectionRules(t *testing.T) {
 	t.Run("R-ARCH-022 the default deny list holds the metadata and IPv4-compatible ranges", func(t *testing.T) {
 		l, _ := loadEdge(t, "")
 		deny := strings.Join(l.Config.Proxy.Outbound.AddressPolicy.DenyCIDRs, " ")
-		for _, c := range []string{"::/96", "100.100.100.200/32", "168.63.129.16/32", "169.254.0.0/16", "fd00:ec2::254/128"} {
+		for _, c := range []string{"::/96", "2002::/16", "2001::/32", "::ffff:0:0:0/96", "100.100.100.200/32", "168.63.129.16/32", "169.254.0.0/16", "fd00:ec2::254/128"} {
 			if !strings.Contains(" "+deny+" ", " "+c+" ") {
 				t.Errorf("%s missing from %s", c, deny)
 			}

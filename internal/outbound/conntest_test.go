@@ -294,6 +294,39 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 		}
 	})
 
+	t.Run("the handshake with an https proxy is shown, and its failure is the proxy's", func(t *testing.T) {
+		proxy := newTLSProxyStub(t, "corp", &tls.Config{Certificates: []tls.Certificate{ca.Issue(t, tlstest.Options{}).TLS}, MinVersion: tls.VersionTLS12})
+		pu, _ := url.Parse(proxy.srv.URL)
+		srv, _ := tlsServer(t, ca)
+		cfg := allowLoopback()
+		cfg.TLS.CAFiles = []string{ca.WriteCA(t, t.TempDir(), "ca.crt")}
+		r := runGet(t, New(cfg).Client(PurposeAgentModel, WithProxyURL(pu)), srv.URL, 5*time.Second)
+		wantStates(t, r, StagePassed, StageSkipped, StagePassed, StagePassed, StagePassed)
+
+		cfg.TLS.CAFiles = []string{tlstest.NewCA(t, "no chain's CA").WriteCA(t, t.TempDir(), "other.crt")}
+		r = runGet(t, New(cfg).Client(PurposeAgentModel, WithProxyURL(pu)), srv.URL, 5*time.Second)
+		wantStates(t, r, StagePassed, StageSkipped, StagePassed, StageFailed, StageNotReached)
+		if s := stageOf(t, r, StageTLS); s.Reason != ReasonUnknownAuthority || factOf(s, "issuer") != "test ca" || !strings.Contains(s.Detail, "outbound proxy "+pu.Host) {
+			t.Fatalf("tls: %+v", s)
+		}
+
+		for version, v := range map[string]uint16{"TLS 1.2": tls.VersionTLS12, "TLS 1.3": tls.VersionTLS13} {
+			insists := newTLSProxyStub(t, "corp", &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: v, MaxVersion: v})
+			pu, _ := url.Parse(insists.srv.URL)
+			cfg.TLS.CAFiles = []string{writeCert(t, insists.srv)}
+			r = runGet(t, New(cfg).Client(PurposeRemote, WithClientCertificate(clientCert(t)), WithProxyURL(pu)), srv.URL, 5*time.Second)
+			var failed Stage
+			for _, s := range r.Stages {
+				if s.State == StageFailed {
+					failed = s
+				}
+			}
+			if !strings.Contains(failed.Detail, "outbound proxy "+pu.Host) || failed.Name == "http" {
+				t.Errorf("%s: a proxy that insists on a certificate: %+v", version, r.Stages)
+			}
+		}
+	})
+
 	t.Run("a server that never answers fails the protocol's stage within its bound", func(t *testing.T) {
 		l, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {

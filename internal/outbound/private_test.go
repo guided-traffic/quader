@@ -65,3 +65,31 @@ func TestR_GENERIC_033_AClientWithoutPrivateAddressesRefusesThePrivateRanges(t *
 		}
 	})
 }
+
+// TestR_REPO_037_OnlyTheProxysOwnDialIsExemptFromThePrivateRefusal: a client that refuses private addresses reaches the outbound proxy
+// a request takes on a private address, wherever the proxy comes from, and refuses the proxy's own address as a target. The loopback
+// address of the listener stands for a private one. Unit tier, bytes, milliseconds.
+func TestR_REPO_037_OnlyTheProxysOwnDialIsExemptFromThePrivateRefusal(t *testing.T) {
+	corp := newProxyStub(t, "corp")
+	f := New(allowLoopback())
+	f.policy.private = append(f.policy.private, netip.MustParsePrefix("127.0.0.0/8"))
+	c := f.Client(PurposeRemote, WithoutPrivateAddresses(), WithProxy(corp.proxy(t, "127.0.0.*")))
+
+	const target = "http://93.184.216.34/x.bin"
+	if got, err := body(t, c, target); err != nil || got != "corp" {
+		t.Fatalf("a request through the proxy answered %q (%v)", got, err)
+	}
+	c.CloseIdleConnections()
+	if err := getErr(t, c, corp.srv.URL+"/status"); !errors.Is(err, ErrEgressDenied) {
+		t.Errorf("the proxy's own address as a target, reached directly by a bypass pattern: %v", err)
+	}
+	if n := corp.plain.Load(); n != 1 {
+		t.Errorf("the proxy's port saw %d requests, want the proxied one only", n)
+	}
+
+	// WithProxyURL stands for proxy_from_environment, whose proxy net/http reads once per process.
+	pu, _ := url.Parse(corp.srv.URL)
+	if got, err := body(t, f.Client(PurposeRemote, WithoutPrivateAddresses(), WithProxyURL(pu)), target); err != nil || got != "corp" {
+		t.Errorf("a proxy that no named definition holds answered %q (%v)", got, err)
+	}
+}

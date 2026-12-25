@@ -57,7 +57,8 @@ chose and names it in its result.
 
 Quader checks the address a request goes to before it hands the request to a proxy: an upstream in a range of
 `proxy.outbound.address_policy.deny_cidrs` stays refused through a proxy too. An `https` upstream is reached through a tunnel
-(`CONNECT`), so the proxy sees the host and port, not the request.
+(`CONNECT`), so the proxy sees the host and port, not the request. A proxy at an `https://` address must show a certificate Quader trusts
+([TLS and certificates](../operate/tls-and-certificates.md)) and gets no client certificate: a proxy that insists on one cannot be used.
 
 ## Stop every remote at once
 

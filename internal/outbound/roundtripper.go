@@ -55,7 +55,7 @@ func (rt *roundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 			return nil, err
 		}
 	}
-	out := req.Clone(ctx)
+	out := req.Clone(withRoute(ctx))
 	hop := hopOf(req)
 	if rt.hop != nil {
 		if r, ok := rt.hop.(HopRefuser); ok {

@@ -712,8 +712,21 @@ func (c conn) tcp() (Stage, bool) {
 	case p.connect != "" && !p.connectOK:
 		st.Reason, st.Detail = ReasonProxyRefused, "the proxy "+p.proxy.Host+" answered "+p.connect+" to CONNECT"
 		return st, false
+	case c.unanswered():
+		_, detail := c.t.reasonOf(c.err, c.bound)
+		st.Reason, st.Detail = ReasonProxyRefused, "the proxy "+p.proxy.Host+" ended the connection before it answered CONNECT: "+detail
+		return st, false
 	}
 	return st, true
+}
+
+// unanswered reports that the outbound proxy ended a connection that stood without an answer to CONNECT: one that insists on a client
+// certificate, which Quader never gives a proxy, does so after the handshake with TLS 1.3. A handshake with the proxy that failed is
+// the stage TLS's.
+func (c conn) unanswered() bool {
+	p := c.p
+	return c.err != nil && p.proxy != nil && p.target != nil && p.target.Scheme == "https" && p.connect == "" && !p.gotConn &&
+		p.tlsErr == nil && (p.proxy.Scheme != "https" || p.tlsState != nil) && !c.timedOut()
 }
 
 // tls is the handshake with the target: its version, the certificate and the trust store that verified it, a client certificate

@@ -4517,7 +4517,8 @@ sequenceDiagram
 - A remote repository selects one by name; it is presented only on connections made for that
   repository to its upstream origin and its `extraHosts` with `sendCredentials`, and only to a host among its hosts, a redirect hop
   included. A request that must not present it goes on a connection pool of its own
-  ([Q-REPO-594](#q-repo-594--a-request-that-must-not-present-the-certificate-goes-on-a-connection-pool-of-its-own)).
+  ([Q-REPO-594](#q-repo-594--a-request-that-must-not-present-the-certificate-goes-on-a-connection-pool-of-its-own)). An outbound proxy
+  that asks for a certificate gets none ([Q-REPO-2270](#q-repo-2270--quader-makes-the-tls-connection-to-an-https-proxy-itself-and-the-proxys-role-decides-what-a-dial-may-reach)).
 - The private key is a secret field (R-REPO-033) and never returned.
 - Deleting a certificate in use answers 409 `certificate_in_use` naming the repositories.
 - Expiry is exported as `quader_client_certificate_expiry_timestamp_seconds{name}` so alerts can
@@ -4662,7 +4663,11 @@ Built: the table, the API, the per-request choice in the outbound factory and th
   otherwise, and holds the proxy's row until it commits; to an Owner, who may name none, the refusal does not say whether it does
   (Q-REPO-1400). The upstream test answers the proxy it went through (`outboundProxy`).
 - The target is checked by the address rules of R-REPO-038 before the request goes to the proxy, and the proxy's own address
-  is checked like every other; a remote that refuses private addresses still reaches a proxy an administrator set on one.
+  is checked like every other. A remote that refuses private addresses still reaches the proxy a request takes on one, one of
+  `proxy_from_environment` too; the same address as a target is refused.
+- Quader makes the TLS connection to an `https://` proxy itself: the roots of R-REPO-035, the proxy's host as the name verified, no
+  client certificate, HTTP/1.1. A proxy that insists on a certificate refuses the connection, and a connection test shows that as the
+  proxy's failure ([Q-REPO-2270](#q-repo-2270--quader-makes-the-tls-connection-to-an-https-proxy-itself-and-the-proxys-role-decides-what-a-dial-may-reach)).
 - A sealed password is bound to the proxy's address: a change of its scheme, host or port that keeps it answers 422 `value_needed`
   ([Q-REPO-572](#q-repo-572--a-proxys-kept-password-does-not-follow-a-change-of-its-address)); a reference's folder binds the host
   as for every secret field (Q-REPO-493).
@@ -4759,7 +4764,8 @@ Priority: **MVP** · Covers: quader-only
   addresses in a denied range are refused; everything else is permitted.
 - Denied by default: loopback, unspecified, link-local (IPv4 and IPv6, which includes the
   169.254.169.254 cloud metadata endpoints), the IPv6 metadata address `fd00:ec2::254`, the metadata
-  addresses `100.100.100.200` and `168.63.129.16`, the deprecated IPv4-compatible range `::/96`, multicast and
+  addresses `100.100.100.200` and `168.63.129.16`, the IPv6 ranges that carry an IPv4 address elsewhere (the deprecated
+  IPv4-compatible `::/96`, 6to4 `2002::/16`, Teredo `2001::/32`, IPv4-translated `::ffff:0:0:0/96`), multicast and
   broadcast, and the IPv4-mapped IPv6 forms of all of these (ranges per the IANA
   [IPv4](https://www.iana.org/assignments/iana-ipv4-special-registry/) and
   [IPv6](https://www.iana.org/assignments/iana-ipv6-special-registry/) special-purpose registries).
@@ -4769,7 +4775,9 @@ Priority: **MVP** · Covers: quader-only
   An IPv4-mapped IPv6 address is checked as the IPv4 address it maps to. An address of a NAT64 prefix of
   `nat64_prefixes` (the well-known `64:ff9b::/96` by default, `/96` only) that no rule decides is checked as
   the IPv4 address in its last 32 bits, so `64:ff9b::a9fe:a9fe` is refused like `169.254.169.254`; a shorter
-  prefix is not checked ([H-78](../security/egress.md#h-78--a-nat64-prefix-shorter-than-96-is-not-checked)).
+  prefix is not checked ([H-78](../security/egress.md#h-78--a-nat64-prefix-shorter-than-96-is-not-checked)). An address of the
+  local-use NAT64 range `64:ff9b:1::/48` ([RFC 8215](https://www.rfc-editor.org/rfc/rfc8215)) in no listed prefix is refused, and
+  the refusal names `nat64_prefixes`; an `allow_cidrs` entry permits it as it does every range.
 - Private ranges ([RFC 1918](https://www.rfc-editor.org/rfc/rfc1918)), shared address space and
   unique-local IPv6 are permitted by default, unlike for webhooks
   ([R-OPS-042](operations-and-observability.md)): remote URLs are set by repository administrators,
@@ -4797,6 +4805,9 @@ proxy:
         - fe80::/10
         - fd00:ec2::254/128
         - ::/96
+        - 2002::/16
+        - 2001::/32
+        - ::ffff:0:0:0/96
         - 100.100.100.200/32
         - 168.63.129.16/32
         - 224.0.0.0/4
@@ -4804,7 +4815,7 @@ proxy:
         - 255.255.255.255/32
       allow_cidrs: []             # default (proposed)
       # allow_cidrs: [127.0.0.1/32]  # example: a local sidecar registry
-      nat64_prefixes: ["64:ff9b::/96"]   # default; add the cluster's network-specific /96, e.g. 2001:db8:64::/96
+      nat64_prefixes: ["64:ff9b::/96"]   # default; add the cluster's own /96, e.g. 2001:db8:64::/96 or 64:ff9b:1::/96
 ```
 
 Acceptance criteria:
@@ -7429,6 +7440,10 @@ address in the NAT64 prefix can stand for an internal IPv4 address that the deny
 **Choice:** (a). The deny list adds `::/96`, `100.100.100.200/32` and `168.63.129.16/32`, the deprecated IPv4-compatible range and
 two metadata addresses of other clouds. *Amended on 2026-11-29:* the prefixes are a setting with the well-known one as its default,
 `proxy.outbound.address_policy.nat64_prefixes` (`/96` only), so (c)'s exactness comes without (c)'s unprotected default.
+*Amended on 2026-12-25* (package SRI-OUTBOUND-1, SR-274): the deny list adds 6to4 `2002::/16`, Teredo `2001::/32` and
+IPv4-translated `::ffff:0:0:0/96`, on which no package registry lives, as `::/96` before. The local-use NAT64 range `64:ff9b:1::/48` is
+refused by a fixed rule where no listed prefix holds the address, not by a deny entry: the deny list is matched first and would refuse
+the listed `/96` too. Reading the embedded address of each form in code was not taken: more code for forms no known installation uses.
 
 **Rationale:** A zoned address is a local-host address and no remote repository needs one, so refusing it costs nothing. The NAT64
 check follows the translation of the well-known prefix, which is the one the cluster DNS64 setups use by default. The development
@@ -15971,6 +15986,29 @@ against the name as the caller wrote it. Every caller found passes a folded name
 | (b) A check of the format kit that every name a format hands out is folded | Holds the callers to it | A cost for every format, and the function still treats one name in two ways |
 
 **Choice:** (a), as R-REPO-005 says: the patterns match the normalized name.
+
+### Q-REPO-2270 · Quader makes the TLS connection to an https proxy itself, and the proxy's role decides what a dial may reach
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-OUTBOUND-1, SR-275, SR-276) — selected from the options below; it
+stands until the owner objects. **Built:** `route` and `dialProxyTLS` of [route.go](../../internal/outbound/route.go), `checkedProxy` and
+the dial of [factory.go](../../internal/outbound/factory.go). Tests (unit): `TestR_REPO_034_AnHTTPSProxyReceivesNoClientCertificate`,
+`TestR_REPO_037_OnlyTheProxysOwnDialIsExemptFromThePrivateRefusal`, `TestR_REPO_037_AnHTTPSProxyThatNeverEndsItsHandshakeFailsInTime`.
+
+Context: `net/http` makes the handshake with an https proxy with the configuration of the target's, so a proxy that asks for a client
+certificate got the one [Q-REPO-593](#q-repo-593--a-client-certificate-stores-the-hosts-it-may-be-presented-to) (the owner's) gives only
+to its hosts; the two pools of [Q-REPO-594](#q-repo-594--a-request-that-must-not-present-the-certificate-goes-on-a-connection-pool-of-its-own)
+decide by the target and did not help. Beside it, a client that refuses private addresses exempted every address its proxies ever had:
+the proxy's own port was reachable as a target where a bypass pattern matched its host, and a proxy of `proxy_from_environment` on a
+private address was refused.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each round trip records the proxy it takes; the dial of that address is exempt from the private-address refusal, and Quader makes its TLS connection with a configuration that holds no certificate (chosen)** | Exact per connection; one record closes both; no address set that only grows | Quader keeps the handshake's timeout and trace events itself |
+| (b) A flag of the request, "the tunnel stands", which the certificate's callback reads | Few lines | Two dials of one request share it: the answer to one `CONNECT` lets the other's handshake with the proxy present the certificate |
+| (c) Refuse a bypass pattern that matches the proxy's own host | A check at the save | Refuses `*.corp.example` for a proxy inside `corp.example`, a common setting |
+
+**Choice:** (a). An attempt that finds its https proxy replaced meanwhile fails before a byte is sent. **Rationale:** it restores the
+owner's rule by structure. **Applied in the spec:** R-REPO-034, R-REPO-037; [security/egress.md](../security/egress.md#outbound-proxies).
 
 ### Q-REPO-1440 · A name a remote's rules do not deliver is not served, and its upstream is not asked
 

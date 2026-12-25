@@ -8,10 +8,13 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // certSource is a CertificateSource of one named certificate; nil hosts stand for the loopback address the test servers listen on.
@@ -169,5 +172,69 @@ func TestR_REPO_034_AConnectionIsReusedOnlyUnderItsOwnCertificateDecision(t *tes
 	}
 	if got[0].conn == got[1].conn || got[2].conn != got[0].conn || got[3].conn != got[1].conn {
 		t.Fatalf("seen %+v: want one connection per decision, each reused by its own requests", got)
+	}
+}
+
+// TestR_REPO_034_AnHTTPSProxyReceivesNoClientCertificate: an outbound proxy reached over TLS that asks for a client certificate gets
+// none, the target behind it gets the client's (Q-REPO-593), and for an http target no certificate is noted. Unit tier, two loopback
+// TLS servers, bytes, tens of milliseconds.
+func TestR_REPO_034_AnHTTPSProxyReceivesNoClientCertificate(t *testing.T) {
+	srv, seen := recordingServer(t)
+	cfg := allowLoopback()
+	cfg.TLS.CAFiles = []string{writeCert(t, srv)} // every test server of httptest shows the same certificate
+	f := New(cfg)
+	f.UseCertificates(certSource{name: "partner", cert: clientCert(t)})
+	for name, cert := range map[string]ClientOption{
+		"a named certificate":         WithNamedClientCertificate("partner"),
+		"a certificate of the client": WithClientCertificate(clientCert(t)),
+	} {
+		t.Run(name, func(t *testing.T) {
+			proxy := newTLSProxyStub(t, "corp", &tls.Config{ClientAuth: tls.RequestClientCert, MinVersion: tls.VersionTLS12})
+			p := proxy.proxy(t)
+			p.Username, p.Password = "quader", func() (observability.Secret, error) { return "s3cret", nil }
+			c := f.Client(PurposeRemote, cert, WithProxy(p))
+			before := len(seen())
+			if _, err := body(t, c, srv.URL); err != nil {
+				t.Fatal(err)
+			}
+			if got := seen()[before:]; len(got) != 1 || !got[0].cert {
+				t.Errorf("the target saw %+v, want one request with the certificate", got)
+			}
+			var note CertificateNote
+			req, _ := http.NewRequestWithContext(WithCertificateNote(t.Context(), &note), http.MethodGet, "http://127.0.0.1:1/", nil)
+			resp, err := c.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = resp.Body.Close()
+			if note.Subject() != "" {
+				t.Errorf("an http target noted the certificate %q", note.Subject())
+			}
+			proxy.mu.Lock()
+			defer proxy.mu.Unlock()
+			if proxy.certs != 0 || proxy.tunnels.Load() != 1 || proxy.plain.Load() != 1 {
+				t.Errorf("the proxy received %d certificates over %d tunnels and %d plain requests", proxy.certs, proxy.tunnels.Load(), proxy.plain.Load())
+			}
+			if len(proxy.auth) != 2 || proxy.auth[0] == "" || proxy.auth[1] != proxy.auth[0] {
+				t.Errorf("the proxy was sent the credentials %q", proxy.auth)
+			}
+		})
+	}
+}
+
+// TestR_REPO_037_AnHTTPSProxyThatNeverEndsItsHandshakeFailsInTime: the client's bound of a TLS handshake holds for the proxy's. Unit
+// tier, no data, 100 ms.
+func TestR_REPO_037_AnHTTPSProxyThatNeverEndsItsHandshakeFailsInTime(t *testing.T) {
+	silent, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = silent.Close() })
+	pu := &url.URL{Scheme: "https", Host: silent.Addr().String()}
+	c := New(allowLoopback()).Client(PurposeRemote, WithProxyURL(pu), func(s *clientSettings) { s.tlsHandshake = 100 * time.Millisecond })
+	start := time.Now()
+	err = getErr(t, c, "https://127.0.0.1:1/")
+	if err == nil || !timeOut(err) || time.Since(start) > 5*time.Second {
+		t.Errorf("got %v after %s, want a timeout", err, time.Since(start))
 	}
 }

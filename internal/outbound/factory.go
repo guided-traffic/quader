@@ -430,26 +430,32 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 		dialer.Control = control(check, onDeny)
 	}
 	base := s.dialFor(dialer)
-	// A client that refuses private addresses still reaches a proxy the administrator configured on one: the refusal is about the
-	// targets a repository's document names, and the target behind the proxy is checked with it (checkedProxy). The address policy
-	// applies to the proxy's address as to every other.
-	var seen *proxyAddrs
-	var toProxy func(ctx context.Context, network, addr string) (net.Conn, error)
+	// A client that refuses private addresses still reaches the outbound proxy a request takes on one: the refusal is about the targets a
+	// repository's document names, and the target behind the proxy is checked with it (checkedProxy). The address policy applies to the
+	// proxy's address as to every other.
+	toProxy := base
 	if s.noPrivate && s.egress {
-		seen = &proxyAddrs{}
 		pd := &net.Dialer{Timeout: s.connect, KeepAlive: 30 * time.Second, Control: control(f.policy.checker(false), onDeny), Resolver: f.resolver}
 		toProxy = s.dialFor(pd)
 	}
 	as := f.dialAs
 	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
+		proxy, err := routeFrom(ctx).leg(addr)
+		if err != nil {
+			return nil, err
+		}
 		d := base
-		if seen.has(addr) {
+		if proxy != nil {
 			d = toProxy
 		}
 		if to, ok := as[addr]; ok {
 			addr = to
 		}
-		return d(ctx, network, addr)
+		conn, err := d(ctx, network, addr)
+		if err != nil || proxy == nil || !proxy.tls {
+			return conn, err
+		}
+		return f.dialProxyTLS(ctx, conn, proxy, roots, s.tlsHandshake)
 	}
 	tr := &http.Transport{
 		DialContext:           dial,
@@ -495,11 +501,11 @@ func (f *Factory) transport(purpose string, s clientSettings, roots *x509.CertPo
 	switch {
 	case s.fixedProxy != nil:
 		p := *s.fixedProxy
-		proxy = func(r *http.Request) (*url.URL, error) { return use(r, p, seen) }
+		proxy = func(r *http.Request) (*url.URL, error) { return use(r, p) }
 	case s.proxy != nil:
 		proxy = s.proxy
 	case !s.direct:
-		proxy = f.selector(purpose, s.named, seen)
+		proxy = f.selector(purpose, s.named)
 	}
 	if proxy != nil {
 		tr.Proxy = f.checkedProxy(proxy, s.egress, check, onDeny)
@@ -515,7 +521,7 @@ func (s clientSettings) dialFor(d *net.Dialer) func(ctx context.Context, network
 	return d.DialContext
 }
 
-// checkedProxy wraps a proxy selector so that the target behind a proxy is
+// checkedProxy wraps a proxy selector so that the request's route records the proxy it takes (route), and the target behind a proxy is
 // resolved and checked by quader itself before the request goes out; the proxy
 // connects on its own and quader cannot see that connection (H-6).
 func (f *Factory) checkedProxy(sel func(*http.Request) (*url.URL, error), egress bool, check func(netip.Addr) error, onDeny func()) func(*http.Request) (*url.URL, error) {
@@ -525,8 +531,19 @@ func (f *Factory) checkedProxy(sel func(*http.Request) (*url.URL, error), egress
 		if pr != nil && err == nil {
 			pr.proxyTaken(p)
 		}
-		if err != nil || p == nil || !egress {
-			return p, err
+		if err != nil {
+			return nil, err
+		}
+		way := routeFrom(r.Context())
+		if way == nil {
+			if p == nil {
+				return nil, nil
+			}
+			return nil, errNoRoute
+		}
+		p = way.take(p)
+		if p == nil || !egress {
+			return p, nil
 		}
 		host := r.URL.Hostname()
 		if a, perr := netip.ParseAddr(host); perr == nil {

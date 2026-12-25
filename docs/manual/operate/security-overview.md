@@ -52,7 +52,7 @@ Every listener serves HTTPS with a pair per kind of pod, every connection to a d
 rotate without a restart ([TLS and certificates](tls-and-certificates.md)). The NetworkPolicies hold ingress rules only, one per port.
 Outgoing requests to upstreams, identity providers and advisory sources pass the egress address policy
 (`proxy.outbound.address_policy`). By default it refuses loopback, link-local and the clouds' metadata addresses, also behind a NAT64
-prefix; private ranges are allowed until you add them to `deny_cidrs`. The object store is not checked.
+prefix; a cluster whose NAT64 prefix lies in `64:ff9b:1::/48` lists it in `nat64_prefixes`, or its upstreams are refused. Private ranges are allowed until you add them to `deny_cidrs`. The object store is not checked.
 
 ## The security architecture
 
