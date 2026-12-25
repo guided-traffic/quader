@@ -150,24 +150,24 @@ type anchorMaterial struct {
 	Sigstore  *gen.SignatureAnchorSigstore  `json:"sigstore,omitempty"`
 }
 
-// signatureAnchorRep renders an anchor. withMaterial false leaves out the material, the note and the creator: the installation's
-// anchors as a project's page lists them (R-SIG-037), which the project's members read without settings:read.
-func signatureAnchorRep(a signatures.AnchorRecord, withMaterial bool) gen.SignatureAnchor {
+// signatureAnchorRep renders an anchor. full false leaves out the material, the note, the creator and the number of signatures it knows,
+// which is counted over the whole installation: the installation's anchors as a project's page lists them (R-SIG-037), which the
+// project's members read without settings:read.
+func signatureAnchorRep(a signatures.AnchorRecord, full bool) gen.SignatureAnchor {
 	out := gen.SignatureAnchor{
 		Id: a.ID, Scope: gen.SignatureAnchorScope(a.Scope), Project: optionalText(a.ProjectKey), Key: a.Key, Title: a.Title,
 		Kind: gen.SignatureAnchorKind(a.Kind), Enabled: a.Enabled, Applied: a.Applied, Version: a.Version,
 		CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, Fingerprints: make([]gen.SignatureFingerprint, 0, len(a.Fingerprints)),
-		Signatures: a.Signatures,
 	}
 	for _, f := range a.Fingerprints {
 		out.Fingerprints = append(out.Fingerprints, gen.SignatureFingerprint{
 			Kind: f.Kind, Value: f.Value, Subject: optionalText(f.Subject), NotAfter: optionalTime(f.NotAfter),
 		})
 	}
-	if !withMaterial {
+	if !full {
 		return out
 	}
-	out.Note, out.CreatedBy = optionalText(a.Note), optionalText(a.CreatedBy)
+	out.Note, out.CreatedBy, out.Signatures = optionalText(a.Note), optionalText(a.CreatedBy), &a.Signatures
 	var m anchorMaterial
 	// The store answers the material it validated on save; a document that does not decode is shown without it rather than failing
 	// the list of every anchor.

@@ -163,7 +163,7 @@ and the deploy target the grant index uses for the virtual gate (R-AUTHZ-009) ar
 ### For whom a prefix is reserved is shown to who manages the repository or reads its configuration
 
 A reservation's owners and who added them are names of users, groups, service accounts and CI mappings. `GET …/claims`
-([claims_api.go](../../internal/api/v1/claims_api.go) `readsReservationOwners`,
+([claims_api.go](../../internal/api/v1/claims_api.go) `readsRepositoryConfiguration`,
 [Q-API-629](../spec/repositories-and-proxy.md#q-api-629--for-whom-a-prefix-is-reserved-is-configuration)) is open to every reader of the
 repository, an anonymous one of a public repository included, and splits what it says:
 

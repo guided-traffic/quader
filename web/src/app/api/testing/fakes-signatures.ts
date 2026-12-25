@@ -407,7 +407,8 @@ export class FakeSignaturesApi extends SignaturesApi {
     return {
       projectAnchors: this.current.projectAnchors,
       items: structuredClone(this.projectList[project] ?? []),
-      installation: structuredClone(this.anchorList.filter((a) => a.applied)),
+      // The reduced form of R-SIG-037: without the note, the creator and the number of signatures.
+      installation: this.anchorList.filter((a) => a.applied).map((a) => structuredClone({ ...a, note: null, createdBy: null, signatures: null })),
     };
   }
 

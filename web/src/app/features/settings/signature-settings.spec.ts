@@ -391,6 +391,27 @@ describe('Trust anchors in a project (R-SIG-037)', () => {
     expect(text(root)).toContain('Release key');
   });
 
+  it('R-SIG-037 the project\'s own anchors carry the column of their signatures, the installation\'s below do not: what the whole installation holds is not told here', async () => {
+    const { root } = await renderScreen(ProjectSignatureAnchors, {
+      inputs: { project: 'web' },
+      setup: (get) => {
+        asMember('reader')(get);
+        const api = get(SignaturesApi) as FakeSignaturesApi;
+        api.current = signatureSettings({ projectAnchors: true });
+        api.anchorList = [own];
+        api.projectList = { web: [signatureAnchor({ id: 9, scope: 'project', project: 'web', title: 'Team key', signatures: 4 })] };
+      },
+    });
+    const [mine, installation] = [...root.querySelectorAll('quader-anchor-table')];
+    const headings = (t: Element) => [...t.querySelectorAll('thead th')].map((th) => text(th));
+    expect(headings(mine!).some((h) => h.startsWith('Signatures'))).toBe(true);
+    expect(text(mine!.querySelector('td.num')!)).toBe('4');
+    expect(headings(installation!).some((h) => h.startsWith('Signatures'))).toBe(false);
+    expect(installation!.querySelector('td.num')).toBeNull();
+    // The heading and the row have the same cells: nothing of the row moved under another heading.
+    expect(installation!.querySelectorAll('tbody tr:first-child > *').length).toBe(installation!.querySelectorAll('thead th').length);
+  });
+
   it('R-SIG-037 read-only for a member', async () => {
     const { root } = await renderScreen(ProjectSignatureAnchors, {
       inputs: { project: 'web' },

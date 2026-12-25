@@ -15837,7 +15837,7 @@ there. **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-0
 ### Q-API-629 · For whom a prefix is reserved is configuration
 
 Status: **Decided by the development agent on 2026-12-24** (package SRL-CLAIMOWNERS-1, SR-086) — selected from the options below; it
-stands until the owner objects. Built: `readsReservationOwners` and `toClaimsRep` of [claims_api.go](../../internal/api/v1/claims_api.go).
+stands until the owner objects. Built: `readsRepositoryConfiguration` and `toClaimsRep` of [claims_api.go](../../internal/api/v1/claims_api.go).
 Tests: `TestR_REPO_023_AReservationWithoutItsOwnersSaysNothingOfThem`, `TestR_REPO_023_WhoReadsTheOwnersOfAReservation` (unit,
 milliseconds), one case of `TestClaimsAPI` (integration `repository`).
 

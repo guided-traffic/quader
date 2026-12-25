@@ -22906,10 +22906,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-284 questions on [spec/signatures.md](spec/signatures.md).
+285 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 284 questions</summary>
+<summary>Q-SIG: 285 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23116,7 +23116,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-225](spec/signatures.md#q-sig-225--the-anchors-offered-are-the-projects-list-and-for-settingsread-the-installations-own) | The anchors offered are the project's list and, for `settings:read`, the installation's own | Decided by the development agent | (a) The project's list for everyone, the installation's own list (switched-off anchors too) for the holder of `settings:read`; a stored reference neither names is **Trust anchor not in use (removed or switched off)** | — |
 | [Q-SIG-226](spec/signatures.md#q-sig-226--an-images-platforms-are-said-to-pass-through-their-index-where-the-answer-decides-it) | An image's platforms are said to pass through their index where the answer decides it | Decided by the development agent | (a); the development agent would take (c) when a team asks why a platform passes that the screen does not show. | — |
 | [Q-SIG-227](spec/signatures.md#q-sig-227--the-section-releases-lists-one-repositorys-releases) | The section Releases lists one repository's releases | Decided by the development agent | (a) The section asks for a repository (the view's repository filter by default) and lists its releases; a release's artifact is named where a refused download of the same bytes shows it | — |
-| [Q-SIG-228](spec/signatures.md#q-sig-228--the-client-setups-line-is-read-from-the-full-repository-document) | The client setup's line is read from the full repository document | Decided by the development agent | (a), and since 2026-11-28 (b) for the sentence alone: the reduced view carries `signatureGate`, the effective `onlyVerified`, so every reader setting up a client learns of the gate; the anchors stay the writer's. | — |
+| [Q-SIG-228](spec/signatures.md#q-sig-228--the-client-setups-line-is-read-from-the-full-repository-document) | The client setup's line is read from the full repository document | Decided by the development agent | (a), and since 2026-11-28 (b) for the sentence alone: the reduced view carries `signatureGate`, the effective `onlyVerified`, so every reader setting up a client learns of the gate; the anchors stay the writer's, also in the answers of an artifact's signatures (Q-SIG-2080). | — |
 | [Q-SIG-229](spec/signatures.md#q-sig-229--the-gates-decision-is-a-block-above-the-signatures-and-the-banner-names-the-version) | The gate's decision is a block above the signatures, and the banner names the version | Decided by the development agent | (a) Per repository a block above its signatures in the version's tab and in the file's section: that it serves only verified artifacts, the accepted anchors, the decision with the reason, the release with who, when and why; the version's banner names the version where the repository holds one file of it, else the file | — |
 | [Q-SIG-230](spec/signatures.md#q-sig-230--the-impact-of-a-block-is-a-step-of-its-dialog-and-an-impact-that-cannot-be-read-asks-nothing-more) | The impact of a block is a step of its dialog, and an impact that cannot be read asks nothing more | Decided by the development agent | (a) **Block signer** asks the impact on its first submit; above 0 the dialog shows the count and the repositories and its button reads **Block signer and refuse them**; a removal, a switch-off and project anchors switched off add the count to their question; an impact that fails leaves the screen's own question | — |
 | [Q-SIG-231](spec/signatures.md#q-sig-231--no-screen-narrows-an-anchors-material-so-none-asks-its-impact) | No screen narrows an anchor's material, so none asks its impact | Decided by the development agent | (a) Nothing asked: the change has no screen; `PATCH` of the material through the API counts as `narrow` for whoever asks the impact | — |
@@ -23197,6 +23197,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-1250](spec/signatures.md#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read) | An OpenPGP signature with a critical notation is not read | Decided by the development agent on 2026-12-25 | (a) The packet is not read, as one with an unknown critical subpacket type | — |
 | [Q-SIG-1251](spec/signatures.md#q-sig-1251--the-signed-text-of-an-inline-signature-is-the-message-the-object-itself-is) | The signed text of an inline signature is the message the object itself is | Decided by the development agent on 2026-12-25 | (a) One reading: the message is the object's own, or the signature is `malformed` | — |
 | [Q-SIG-1252](spec/signatures.md#q-sig-1252--a-nuget-signatures-content-type-is-id-data-and-its-attribute-says-so) | A NuGet signature's content type is id-data, and its attribute says so | Decided by the development agent on 2026-12-25 | (a) The rules of the table | — |
+| [Q-SIG-2080](spec/signatures.md#q-sig-2080--the-accepted-anchors-are-told-to-who-reads-the-repositorys-configuration-and-an-anchors-count-to-who-reads-the-installations-settings) | The accepted anchors are told to who reads the repository's configuration, and an anchor's count to who reads the installation's settings | Decided by the development agent on 2026-12-25 | (a) The tables above, the gate's by the rule that already tells a reservation's owners ([Q-API-629](spec/repositories-and-proxy.md#q-api-629--for-whom-a-prefix-is-reserved-is-configuration)) | — |
 
 </details>
 

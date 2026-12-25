@@ -5876,6 +5876,19 @@ function gateView(decision: Schema<'SignatureGateView'>['decision'], over: Parti
   };
 }
 
+/**
+ * A gate's member as the reader of the page gets it (R-SIG-073, Q-SIG-2080): the accepted anchors only who reads the repository's
+ * configuration, which the server's own answer of its document shows (only the reduced one carries `signatureGate`); null else.
+ */
+async function gateFor(page: Page, repo: string): Promise<(gate: Schema<'SignatureGateView'>) => Schema<'SignatureGateView'>> {
+  const told = await page.evaluate(async (url) => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${url}: ${res.status}`);
+    return !('signatureGate' in ((await res.json()) as object));
+  }, `/api/v1/projects/${mainProject}/repositories/${repo}`);
+  return (gate) => (told ? gate : { ...gate, anchors: null });
+}
+
 /** Each repository of a version's signatures answer with the gate's member. */
 async function withGate(page: Page, url: string, gate: Schema<'SignatureGateView'>): Promise<void> {
   await routeWith<'SignatureVersionReport'>(page, url, (body) => ({ ...body, repositories: body.repositories.map((r) => ({ ...r, gate })) }));
@@ -5901,13 +5914,14 @@ async function* refusedVersionWalk(page: Page): AsyncGenerator<string> {
   const releases = `**/api/v1/projects/${mainProject}/repositories/*/signatures/releases`;
   const refused: Schema<'SignatureStatus'> = { state: 'none', stale: false, refused: true, refusedReason: 'missing' };
   let sha = '';
+  const seen = await gateFor(page, manyVersionsPackage.repo);
   await answerWith<'PackageVersion'>(page, details, (b) => {
     sha = b.files[0]?.sha256 ?? '';
     return { ...b, signatures: refused, files: b.files.map((f) => ({ ...f, signatures: refused })) };
   });
   await expect(page.locator('main [data-testid="signature-banner"]').first()).toBeVisible();
   yield '';
-  await withGate(page, report, gateView('refused'));
+  await withGate(page, report, seen(gateView('refused')));
   await page.getByRole('tab', { name: ui('pkg.tab.signatures', locale) }).click();
   await expect(page.locator('main [data-testid="gate-refused"]')).toBeVisible();
   yield 'signatures';
@@ -5919,7 +5933,7 @@ async function* refusedVersionWalk(page: Page): AsyncGenerator<string> {
     await dialog.getByRole('textbox').fill('The vendor signs its releases from 3.6.0 on; the hotfix of ticket OPS-4711 needs this one today.');
     yield 'release';
     await dialog.getByRole('button', { name: ui('sig.release.cancel', locale) }).click();
-    await withGate(page, report, gateView('pass', { passedBy: { kind: 'release', signature: null } }));
+    await withGate(page, report, seen(gateView('pass', { passedBy: { kind: 'release', signature: null } })));
     await page.route(releases, (route) =>
       answer<'SignatureReleaseList'>(route, {
         items: [
@@ -5952,6 +5966,7 @@ async function* refusedVersionWalk(page: Page): AsyncGenerator<string> {
 async function* gateImage(page: Page): AsyncGenerator<string> {
   const details = `**/api/v1/packages/*/versions/${signedImage.tag}`;
   const report = `**/api/v1/packages/*/versions/${signedImage.tag}/signatures`;
+  const seen = await gateFor(page, 'images');
   await page.route(details, (route) =>
     amend<'PackageVersion'>(route, (body) => {
     const given: unknown[] = Array.isArray(body.metadata['platforms']) ? body.metadata['platforms'] : [];
@@ -5972,7 +5987,7 @@ async function* gateImage(page: Page): AsyncGenerator<string> {
       ...body,
       repositories: body.repositories.map((r) => {
         const own = r.signatures.find((e) => !e.platform) ?? r.signatures[0];
-        return { ...r, gate: gateView('pass', { anchors: [], passedBy: { kind: 'signature', signature: own?.id ?? null } }) };
+        return { ...r, gate: seen(gateView('pass', { anchors: [], passedBy: { kind: 'signature', signature: own?.id ?? null } })) };
       }),
     })),
   );
@@ -5997,6 +6012,7 @@ async function* gateImageRefused(page: Page): AsyncGenerator<string> {
     { decision: 'not_stored', reason: null, passedBy: null },
   ];
   const decided = (i: number) => decisions[i % decisions.length]!;
+  const seen = await gateFor(page, 'images');
   const fallback = ['linux/amd64', 'linux/arm64', 'linux/arm/v7', 'linux/s390x'].map((platform, i) => ({
     platform,
     digest: `sha256:${String(i + 1).repeat(64)}`,
@@ -6006,7 +6022,7 @@ async function* gateImageRefused(page: Page): AsyncGenerator<string> {
       ...body,
       repositories: body.repositories.map((r) => ({
         ...r,
-        gate: gateView('refused', { platforms: fallback.map((p, i) => ({ ...p, ...decided(i) })) }),
+        gate: seen(gateView('refused', { platforms: fallback.map((p, i) => ({ ...p, ...decided(i) })) })),
       })),
     })),
   );
@@ -6024,19 +6040,22 @@ async function* gateImageRefused(page: Page): AsyncGenerator<string> {
 async function* refusedFileWalk(page: Page): AsyncGenerator<string> {
   const item = `**/api/v1/projects/${mainProject}/repositories/${signedFile.repo}/items?**`;
   const report = `**/api/v1/projects/${mainProject}/repositories/${signedFile.repo}/signatures?**`;
+  const seen = await gateFor(page, signedFile.repo);
   await answerWith<'Item'>(page, item, (b) => ({ ...b, signatures: b.signatures && { ...b.signatures, refused: true, refusedReason: 'not_chosen' } }));
   await expect(page.locator('main [data-testid="signature-refused"]')).toBeVisible();
   yield '';
   await page.route(report, (route) =>
     amend<'SignatureFileReport'>(route, (body) => ({
       ...body,
-      gate: gateView('refused', {
-        reason: 'not_chosen',
-        anchors: [
-          { ref: 'installation/build-server-key', title: 'Build server key', kind: 'public-key', scope: 'installation', removed: false },
-          { ref: 'installation/old-build-server', title: null, kind: null, scope: 'installation', removed: true },
-        ],
-      }),
+      gate: seen(
+        gateView('refused', {
+          reason: 'not_chosen',
+          anchors: [
+            { ref: 'installation/build-server-key', title: 'Build server key', kind: 'public-key', scope: 'installation', removed: false },
+            { ref: 'installation/old-build-server', title: null, kind: null, scope: 'installation', removed: true },
+          ],
+        }),
+      ),
     })),
   );
   const { toggle } = sectionHeaded(page, ui('files.signatures', locale));
@@ -7982,8 +8001,9 @@ export const screens: readonly Screen[] = [
   // A repository's gate at a version, an image and a file (R-SIG-074): what a plain user meets, and the release for an administrator.
   { id: 'package-version-signature-refused', path: `${ver(P, manyVersionsPackage, signedVersions.none)}?tab=files`, kinds: ['plain', 'admin'], de: ['admin'], walk: refusedVersionWalk },
   { id: 'package-version-signature-gate-oci', path: `${ver(P, ociPackage, signedImage.tag)}?tab=signatures`, kinds: ['plain'], walk: gateImage },
-  // A refused image index names each platform's decision, and that a passing platform is still served by its digest (R-SIG-074).
-  { id: 'package-version-signature-gate-oci-refused', path: `${ver(P, ociPackage, signedImage.tag)}?tab=signatures`, kinds: ['plain'], walk: gateImageRefused, de: true },
+  // A refused image index names each platform's decision, and that a passing platform is still served by its digest (R-SIG-074), to
+  // who is told the accepted anchors, a removed one among them.
+  { id: 'package-version-signature-gate-oci-refused', path: `${ver(P, ociPackage, signedImage.tag)}?tab=signatures`, kinds: ['admin'], walk: gateImageRefused, de: true },
   { id: 'files-signature-refused', path: `${P}/repositories/${signedFile.repo}/files/${signedFile.folder}/${signedFile.name}`, kinds: ['plain', 'admin'], de: ['admin'], walk: refusedFileWalk },
   { id: 'files-signatures', path: `${P}/repositories/${signedFile.repo}/files/${signedFile.folder}/${signedFile.name}`, kinds: ['plain'], de: true, walk: signatureFile },
   { id: 'vulnerabilities', path: `${P}/vulnerabilities`, kinds: all, de: ['admin'], walk: filtersOpen(findingChips), tables: 'quader-vulnerability-report > quader-data-table' },

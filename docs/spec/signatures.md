@@ -1127,7 +1127,8 @@ Priority: **P1** · Covers: quader-only
 | List the anchors of the installation and the shipped ones, the blocks, the switch | `settings:read`: `admin`, `security-admin`, `auditor` |
 | Write an anchor of the installation, switch a shipped one, block a signer, change the switch | `security-settings:write`: `admin`, `security-admin`; adding or changing an anchor, lifting a block and the switch with a recent authentication, removing an anchor and blocking a signer without ([Q-API-1400](api-and-ui.md#q-api-1400--a-write-that-adds-trust-a-route-or-a-key-asks-for-a-recent-sign-in-a-write-that-takes-one-away-does-not)) |
 | List every project's anchors and remove one | read: `settings:read`; remove: `security-settings:write` |
-| A project's anchors | read: the project's members (their names and fingerprints are what a member sees at a signature); write: the project's Owner while the switch is on, and a holder of `security-settings:write`; adding and changing with a recent authentication |
+| A project's anchors | read: the project's members (their names and fingerprints are what a member sees at a signature; the number of signatures an anchor of the installation knows is `null` to them, Q-SIG-2080); write: the project's Owner while the switch is on, and a holder of `security-settings:write`; adding and changing with a recent authentication |
+| The trust anchors a repository's gate accepts (R-SIG-073) | `manage` on the repository, `repositories:read-config`, `repositories:write-config`, the project's Owner ([Q-SIG-2080](#q-sig-2080--the-accepted-anchors-are-told-to-who-reads-the-repositorys-configuration-and-an-anchors-count-to-who-reads-the-installations-settings)) |
 | The page Signatures under Security audit | `content:metadata-read` (the dashboard's rule, [api-and-ui.md](api-and-ui.md) R-UI-158) |
 | Attach a signature to a local Ansible version, or remove one (R-SIG-031) | `deploy`, or `delete`, on the version's path and its ownership, as a publish |
 
@@ -1834,7 +1835,7 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
   repositories, none per row. `covering` lists the releases Debian's coverage port names (`formats.SignatureCoverage`) with the
   signatures attached to each in the repository, its state read as a publisher's would be. An anchor's and a block's `{id}` in a path is digit text. The settings carry `enabled` (signatures.enabled) besides the table's
   members; a project's list carries the switch (`projectAnchors`) and, under `installation`, the installation's applied anchors without
-  their material, because a member holds no `settings:read`
+  their material, note, creator and number of signatures, because a member holds no `settings:read`
   ([Q-SIG-123](#q-sig-123--the-api-the-project-list-the-virtual-members-and-the-original)). An Owner's removal of a project anchor while the
   switch is off answers `403 project_anchors_disabled`; an administrator removes one whatever the switch says.
 - **The member `signatures` of a stored file and of a version** (the items API, a version's files, a version's summary in the package
@@ -1956,12 +1957,17 @@ Priority: **P1** · Covers: quader-only
 - While the switch is on, the project's settings page shows a closed section **Trust anchors** with the project's anchors and, for its
   Owner, **Add trust anchor** (the form of R-SIG-036); members see the list. While it is off the section is not shown, and a project that
   holds anchors shows them to its Owner with "Not applied: project anchors are switched off by an administrator."
-- The installation's anchors are listed read-only below the project's ("Also trusted in this project"), so an Owner sees the whole scope.
+- The installation's anchors are listed read-only below the project's ("Also trusted in this project"), so an Owner sees the whole scope,
+  without the column **Signatures**: that number counts the whole installation ([Q-SIG-2080](#q-sig-2080--the-accepted-anchors-are-told-to-who-reads-the-repositorys-configuration-and-an-anchors-count-to-who-reads-the-installations-settings)).
 
 - **Built** (package 4): the section `quader-project-signature-anchors` after **Details** of the project's settings; an administrator
   removes a project's anchor through the installation's route whatever the switch says, an Owner through the project's.
 
-Acceptance criteria: web unit (Vitest, under a second): the section is hidden with the switch off and no anchors; read-only for a member.
+Acceptance criteria:
+
+- Unit (`TestR_SIG_037_AProjectsListKeepsTheInstallationsCountsToItself`, microseconds): `signatures` is null in the reduced form.
+- Web unit (Vitest, under a second): the section is hidden with the switch off and no anchors; read-only for a member; only the project's
+  own table has the column **Signatures**.
 
 ### R-SIG-038 · The page Signatures under Security audit
 Priority: **P1** · Covers: quader-only
@@ -4176,6 +4182,8 @@ In `api/openapi.yaml` under the tag `signatures`:
   gate applies; the version list carries them per version.
 - **The signatures answer** of a version and of a file (R-SIG-034) gains per repository `gate`: `{"onlyVerified", "anchors": [{"ref",
   "title", "kind", "scope", "removed"}], "decision": "pass" | "refused" | "pending", "reason", "passedBy": {"signature"} | {"release"}}`.
+  `anchors` is empty for any anchor and `null` for a caller who neither manages the repository nor reads its configuration; the decision and
+  its reason are every reader's ([Q-SIG-2080](#q-sig-2080--the-accepted-anchors-are-told-to-who-reads-the-repositorys-configuration-and-an-anchors-count-to-who-reads-the-installations-settings)).
   A version's answer of an image index adds `platforms`: per platform, in the index's order, `{"platform", "digest", "decision", "reason",
   "passedBy"}`, what the gate decides of a pull of that platform's manifest by its digest (R-SIG-063); `not_stored` for one no holder stores
   ([Q-SIG-226](#q-sig-226--an-images-platforms-are-said-to-pass-through-their-index-where-the-answer-decides-it)).
@@ -4253,6 +4261,8 @@ in the main view of a repository; a plain user sees why a download is refused wh
   with its reason, **Not checked yet** or "Not fetched yet: decided when a client pulls it.", after "<n> of <m> platforms pass. A platform
   that passes is still served when a client pulls it by its digest."; ten, and **Show all N platforms** grows the list in place. A pending
   artifact shows nothing more than **Not checked yet**.
+  The gate's block names the accepted trust anchors to who reads the repository's configuration (Q-SIG-2080); any other reader has the
+  decision and its reason without that line.
 - **Security dashboard › Signatures** (R-SIG-038) gains the list **Refused downloads** (`GET /api/v1/signatures/refusals`): repository,
   artifact, reason, last refusal, count; **Release for this repository** for the holder of R-SIG-070's rights, a dialog that names the one
   repository and the reason it refuses and asks for a reason; "No refused downloads." when empty. A closed section **Releases** lists every
@@ -7523,7 +7533,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) The reduced view carries `signatures.onlyVerified` | | Every reader sees it | A member of the configuration in the consumer view, decided at R-REPO-010, not here |
 
 **Choice:** (a), and since 2026-11-28 (b) for the sentence alone: the reduced view carries `signatureGate`, the effective `onlyVerified`,
-so every reader setting up a client learns of the gate; the anchors stay the writer's. A reader learns that a gate is on, which the first
+so every reader setting up a client learns of the gate; the anchors stay the writer's, also in the answers of an artifact's signatures
+(Q-SIG-2080). A reader learns that a gate is on, which the first
 refusal tells anyway. **Applied in the spec:** R-SIG-074, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-010.
 
 ### Q-SIG-229 · The gate's decision is a block above the signatures, and the banner names the version
@@ -7535,7 +7546,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (a) Per repository a block above its signatures in the version's tab and in the file's section: that it serves only verified artifacts, the accepted anchors, the decision with the reason, the release with who, when and why; the version's banner names the version where the repository holds one file of it, else the file (chosen) | | One place for the gate and its actions; the banner says what a client asked for (`chart-render-kit 3.5.0`, not `chart-render-kit-3.5.0.tgz`), as Q-SIG-213 does for the client | A version with several files names each refused file |
 | (b) The decision inside the details of each signature | | Near the signatures | The decision is the repository's, not a signature's |
 
-**Choice:** (a). **Applied in the spec:** R-SIG-074.
+**Choice:** (a). **Applied in the spec:** R-SIG-074. The accepted anchors stand there for who reads the repository's configuration
+(Q-SIG-2080).
 
 ### Q-SIG-230 · The impact of a block is a step of its dialog, and an impact that cannot be read asks nothing more
 
@@ -9108,6 +9120,37 @@ CI job could sign another owner's version or remove its signatures.
 **Choice:** (a). The locks follow every publish: the package's row, the claim's row, then the version's row; the earlier order was a removal's
 reversed. What the version itself answers (404, 422) is told after the ownership passed. An account that signs and does not own the
 collection needs `manage` or a place among its owners. **Applied in the spec:** R-SIG-021, R-SIG-031, R-SIG-034.
+
+### Q-SIG-2080 · The accepted anchors are told to who reads the repository's configuration, and an anchor's count to who reads the installation's settings
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-SIGVIEW-1, SR-314, SR-315) — selected from the options below; it
+stands until the owner objects.
+
+Context: two answers told a reader more than the page they belong to. The signatures of an artifact named the trust anchors the
+repository's gate accepts, by title and key, to everyone who may read the artifact, an anonymous caller and with it every Bastion's pages
+included, while the repository's document withholds the same list (Q-SIG-228). A project's list of anchors told its members how many
+signatures of the whole installation each installation anchor knows.
+
+| Member | Manages the repository or reads its configuration | Every other reader |
+|---|---|---|
+| `gate.anchors` of an artifact's signatures | the list; empty: any anchor | `null` |
+| `gate`'s `onlyVerified`, `decision`, `reason`, `passedBy`, `platforms` | told | told |
+
+| Member | The administration's list, a project's own anchors | The installation's anchors in a project's list |
+|---|---|---|
+| `signatures` of an anchor | the number | `null`; the screen has no such column |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The tables above, the gate's by the rule that already tells a reservation's owners ([Q-API-629](repositories-and-proxy.md#q-api-629--for-whom-a-prefix-is-reserved-is-configuration)) (chosen) | One rule with the repository's document; closed at the source, so a Bastion's documents hold nothing to strip | A reader learns that the signer is not accepted, not who would be |
+| (b) The accepted anchors for every internal caller | An employee who signs sees whom the repository accepts | The signatures answer tells what the repository's document withholds from the same reader |
+| (c) A count per project instead of `null` | A number that means something to the Owner | A statement more for a figure nobody asked for |
+| (d) An empty list instead of `null` | No nullable member | Reads as "any trust anchor" |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-021, R-SIG-037, R-SIG-073, R-SIG-074. Code: `gateViewRep` of
+[signatures_gate_members.go](../../internal/api/v1/signatures_gate_members.go), `readsRepositoryConfiguration` of
+[claims_api.go](../../internal/api/v1/claims_api.go), `signatureAnchorRep` of
+[signatures_api.go](../../internal/api/v1/signatures_api.go).
 
 ## What this does not cover
 

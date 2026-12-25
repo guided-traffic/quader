@@ -26078,7 +26078,7 @@ type ProjectRole string
 
 // ProjectSignatureAnchorList defines model for ProjectSignatureAnchorList.
 type ProjectSignatureAnchorList struct {
-	// Installation The installation's anchors that apply in the project's scope ("Also trusted in this project"), without material, note and creator.
+	// Installation The installation's anchors that apply in the project's scope ("Also trusted in this project"), without material, note, creator and number of signatures.
 	Installation []SignatureAnchor `json:"installation"`
 
 	// Items The project's own anchors.
@@ -28688,7 +28688,7 @@ type SessionList struct {
 }
 
 // SignatureAnchor A trust anchor (R-SIG-015). It carries the member of its kind; its material is public data. In the installation's anchors of
-// a project's list the material, the note and the creator are left out.
+// a project's list the material, the note, the creator and the number of signatures are left out.
 type SignatureAnchor struct {
 	// Applied False for a switched-off anchor and for a project anchor while project anchors are switched off.
 	Applied bool `json:"applied"`
@@ -28716,8 +28716,9 @@ type SignatureAnchor struct {
 	// Scope Where an anchor comes from (R-SIG-016): shipped with Quader, declared in the Helm values, added by an administrator, or added by a project's Owner.
 	Scope SignatureAnchorScope `json:"scope"`
 
-	// Signatures The number of signatures it knows in the installation's scope.
-	Signatures int64 `json:"signatures"`
+	// Signatures The number of signatures it knows in the installation's scope; null in the installation's anchors of a project's list, whose
+	// readers are not told what the whole installation holds (Q-SIG-2080).
+	Signatures *int64 `json:"signatures"`
 
 	// Sigstore A Sigstore identity (R-SIG-015, Q-SIG-27); `identity` or `identityPattern`.
 	Sigstore  *SignatureAnchorSigstore `json:"sigstore,omitempty"`
@@ -29084,12 +29085,13 @@ type SignatureFileReport struct {
 	// Covering As in the version's answer.
 	Covering []SignatureCovering `json:"covering"`
 
-	// Gate The gate of the repository of an entry, while it is on (R-SIG-073): the accepted anchors (empty for any anchor) and what it
-	// decides now of the entry's artifacts in this repository, with the settings and anchors as they are. A version is `refused`
-	// when one of its artifacts is (the first one's reason), else `pending` when one is, else `pass`. `passedBy` says what passed:
-	// a release of the repository, or the counting signature of the id (the first artifact's); null when nothing of the entry is an
-	// artifact or nothing passed. `platforms`, on a version's answer of an image index alone, decides each platform apart, in the
-	// index's order. Absent while the repository's gate is off.
+	// Gate The gate of the repository of an entry, while it is on (R-SIG-073): the accepted anchors (empty for any anchor; null for a
+	// caller who neither manages the repository nor reads its configuration, Q-SIG-2080) and what it decides now of the entry's
+	// artifacts in this repository, with the settings and anchors as they are. A version is `refused` when one of its artifacts is
+	// (the first one's reason), else `pending` when one is, else `pass`. `passedBy` says what passed: a release of the repository,
+	// or the counting signature of the id (the first artifact's); null when nothing of the entry is an artifact or nothing passed.
+	// `platforms`, on a version's answer of an image index alone, decides each platform apart, in the index's order. Absent while
+	// the repository's gate is off.
 	Gate   *SignatureGateView `json:"gate,omitempty"`
 	Origin *SignatureOrigin   `json:"origin"`
 	Path   string             `json:"path"`
@@ -29251,14 +29253,15 @@ type SignatureGateRefusedCounts struct {
 // SignatureGateRefusedReason A reason of the gate (R-SIG-068), or `pending` while a check or a fetch of the artifact's signatures is due.
 type SignatureGateRefusedReason string
 
-// SignatureGateView The gate of the repository of an entry, while it is on (R-SIG-073): the accepted anchors (empty for any anchor) and what it
-// decides now of the entry's artifacts in this repository, with the settings and anchors as they are. A version is `refused`
-// when one of its artifacts is (the first one's reason), else `pending` when one is, else `pass`. `passedBy` says what passed:
-// a release of the repository, or the counting signature of the id (the first artifact's); null when nothing of the entry is an
-// artifact or nothing passed. `platforms`, on a version's answer of an image index alone, decides each platform apart, in the
-// index's order. Absent while the repository's gate is off.
+// SignatureGateView The gate of the repository of an entry, while it is on (R-SIG-073): the accepted anchors (empty for any anchor; null for a
+// caller who neither manages the repository nor reads its configuration, Q-SIG-2080) and what it decides now of the entry's
+// artifacts in this repository, with the settings and anchors as they are. A version is `refused` when one of its artifacts is
+// (the first one's reason), else `pending` when one is, else `pass`. `passedBy` says what passed: a release of the repository,
+// or the counting signature of the id (the first artifact's); null when nothing of the entry is an artifact or nothing passed.
+// `platforms`, on a version's answer of an image index alone, decides each platform apart, in the index's order. Absent while
+// the repository's gate is off.
 type SignatureGateView struct {
-	Anchors      []SignatureGateAnchor     `json:"anchors"`
+	Anchors      *[]SignatureGateAnchor    `json:"anchors"`
 	Decision     SignatureGateViewDecision `json:"decision"`
 	OnlyVerified bool                      `json:"onlyVerified"`
 	PassedBy     *SignatureGatePassedBy    `json:"passedBy"`
@@ -29548,12 +29551,13 @@ type SignatureRepositoryReport struct {
 	// Terraform remote's upstream SHA256SUMS that names its zips (Q-SIG-499); empty for every other format.
 	Covering []SignatureCovering `json:"covering"`
 
-	// Gate The gate of the repository of an entry, while it is on (R-SIG-073): the accepted anchors (empty for any anchor) and what it
-	// decides now of the entry's artifacts in this repository, with the settings and anchors as they are. A version is `refused`
-	// when one of its artifacts is (the first one's reason), else `pending` when one is, else `pass`. `passedBy` says what passed:
-	// a release of the repository, or the counting signature of the id (the first artifact's); null when nothing of the entry is an
-	// artifact or nothing passed. `platforms`, on a version's answer of an image index alone, decides each platform apart, in the
-	// index's order. Absent while the repository's gate is off.
+	// Gate The gate of the repository of an entry, while it is on (R-SIG-073): the accepted anchors (empty for any anchor; null for a
+	// caller who neither manages the repository nor reads its configuration, Q-SIG-2080) and what it decides now of the entry's
+	// artifacts in this repository, with the settings and anchors as they are. A version is `refused` when one of its artifacts is
+	// (the first one's reason), else `pending` when one is, else `pass`. `passedBy` says what passed: a release of the repository,
+	// or the counting signature of the id (the first artifact's); null when nothing of the entry is an artifact or nothing passed.
+	// `platforms`, on a version's answer of an image index alone, decides each platform apart, in the index's order. Absent while
+	// the repository's gate is off.
 	Gate *SignatureGateView `json:"gate,omitempty"`
 
 	// Members For a virtual repository, the members that hold the version and that the caller may read; the attachments listed are those of every member the caller reads the version through (R-SIG-027). Empty otherwise.

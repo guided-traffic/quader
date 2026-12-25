@@ -32,8 +32,8 @@ export interface GateSigning {
 
 /**
  * What a repository's gate decides of a version, an image or a file (R-SIG-074, R-SIG-073 `gate`), above its signatures: that the
- * repository serves only artifacts with a verified signature, the anchors it accepts (a removed one in red), and the decision in the
- * words of R-SIG-068. A refused artifact says why, and the page's place `GATE_ACT` (views/acts.ts) offers **Release for this repository**
+ * repository serves only artifacts with a verified signature, the anchors it accepts (a removed one in red) to a reader who is told
+ * them (its managers and the readers of its configuration), and the decision in the words of R-SIG-068. A refused artifact says why, and the page's place `GATE_ACT` (views/acts.ts) offers **Release for this repository**
  * to the holder of R-SIG-070's rights; a released one says so, by whom, when and why, with **Withdraw release** at the same place; one
  * that waits for its check says nothing more than **Not checked yet** (R-SIG-074). An image index that passes on its own signature says
  * of each platform that it is signed through its index (R-SIG-063); a refused one lists each platform with the decision the answer gives
@@ -51,26 +51,29 @@ export interface GateSigning {
         <span class="material-icons inline gate-icon" aria-hidden="true">policy</span>
         <span i18n="@@sig.gate.head">This repository serves only artifacts with a verified signature.</span>
       </p>
-      <p class="gate-anchors">
-        <span class="muted" i18n="@@sig.gate.accepted">Accepted trust anchors:</span>&ngsp;
-        @if (g.anchors.length === 0) {
-          <span i18n="@@sig.gate.any">Any trust anchor of this repository</span>
-        } @else {
-          @for (a of g.anchors; track a.ref; let last = $last) {
-            @if (a.removed) {
-              <span class="removed" data-testid="gate-anchor-removed"
-                ><span class="material-icons inline" aria-hidden="true">error</span
-                ><span><span i18n="@@sig.gate.removed">Trust anchor not in use (removed or switched off)</span>&ngsp;<code translate="no">{{ a.ref }}</code></span></span
-              >
-            } @else {
-              <span translate="no">{{ a.title }}</span>&ngsp;<span class="muted">({{ scopeWords(a.scope) }})</span>
-            }
-            @if (!last) {
-              <span class="muted">, </span>
+      <!-- Null for a reader who is not told which anchors the repository accepts (R-SIG-073): no line, never "any". -->
+      @if (g.anchors; as anchors) {
+        <p class="gate-anchors">
+          <span class="muted" i18n="@@sig.gate.accepted">Accepted trust anchors:</span>&ngsp;
+          @if (anchors.length === 0) {
+            <span i18n="@@sig.gate.any">Any trust anchor of this repository</span>
+          } @else {
+            @for (a of anchors; track a.ref; let last = $last) {
+              @if (a.removed) {
+                <span class="removed" data-testid="gate-anchor-removed"
+                  ><span class="material-icons inline" aria-hidden="true">error</span
+                  ><span><span i18n="@@sig.gate.removed">Trust anchor not in use (removed or switched off)</span>&ngsp;<code translate="no">{{ a.ref }}</code></span></span
+                >
+              } @else {
+                <span translate="no">{{ a.title }}</span>&ngsp;<span class="muted">({{ scopeWords(a.scope) }})</span>
+              }
+              @if (!last) {
+                <span class="muted">, </span>
+              }
             }
           }
-        }
-      </p>
+        </p>
+      }
       @if (actionError(); as e) {
         <quader-error-notice [error]="e" />
       }

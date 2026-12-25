@@ -56,7 +56,7 @@ import { Count } from '../../shared/ui/figure';
         />
         <h3 class="also" i18n="@@sig.project.also">Also trusted in this project</h3>
         <p class="muted" i18n="@@sig.project.also-note">The anchors of the installation apply in every project; a project cannot switch them off.</p>
-        <quader-anchor-table [anchors]="l.installation" [caption]="installationCaption" [emptyText]="installationEmpty" [showState]="false" />
+        <quader-anchor-table [anchors]="l.installation" [caption]="installationCaption" [emptyText]="installationEmpty" [showState]="false" [showSignatures]="false" />
       </quader-disclosure>
     }
   `,

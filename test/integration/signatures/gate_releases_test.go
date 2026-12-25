@@ -70,8 +70,8 @@ const signedTrust = `SELECT count(*)::text FROM signature_trust t JOIN signature
 // block of its fingerprint counts the same two (R-SIG-071). The preview of files-internal answers 3 passing and 1 missing with any anchor,
 // and 2 passing, 1 not_chosen and 1 missing with only the second key's anchor (R-SIG-072; the specification's company CA is a second
 // OpenPGP key here). The refused downloads list one row per artifact with its count for an administrator and an auditor, none for a
-// caller without a grant, 401 anonymously; the items answer and the file's signatures answer carry refused and gate; the releases list
-// answers the auditor (R-SIG-073). The pusher of an image reads it in a gated OCI repository to sign it, its HEAD counted nowhere and its
+// caller without a grant, 401 anonymously; the items answer and the file's signatures answer carry refused and gate, the accepted anchors
+// for a manager and null for a plain reader; the releases list answers the auditor (R-SIG-073). The pusher of an image reads it in a gated OCI repository to sign it, its HEAD counted nowhere and its
 // GET once as a writer's read, a reader is refused with the image's name (R-SIG-064, Q-SIG-211, Q-SIG-213, Q-SIG-422). A refused image
 // index answers each platform's decision, and a released platform is served by its digest (indexPlatforms). A block lists the
 // released artifacts of its signer apart and withdraws them only when asked; the installation's list of releases (R-SIG-071, Q-SIG-424,
@@ -224,6 +224,14 @@ func TestR_SIG_070_ReleasesPreviewImpactAndTheAPI(t *testing.T) {
 		rep := e.call("GET", "/api/v1/projects/web/repositories/files-internal/signatures?path=tools/a.bin", e.tokRita, nil, http.StatusOK).JSON(t)
 		if g, _ := rep["gate"].(map[string]any); g["decision"] != "pass" || g["passedBy"].(map[string]any)["kind"] != "signature" {
 			t.Fatalf("the file's gate: %v", rep["gate"])
+		} else if list, ok := g["anchors"].([]any); !ok || len(list) != 0 {
+			t.Fatalf("a manager reads the accepted anchors %v, want an empty list: any anchor", g["anchors"])
+		}
+		// A plain reader is told what the gate decides, not which anchors the repository accepts (Q-SIG-2080).
+		rep = e.call("GET", "/api/v1/projects/web/repositories/files-internal/signatures?path=tools/a.bin", u.tokRex, nil, http.StatusOK).JSON(t)
+		g, _ := rep["gate"].(map[string]any)
+		if anchors, has := g["anchors"]; !has || anchors != nil || g["decision"] != "pass" {
+			t.Fatalf("a plain reader's gate: %v", rep["gate"])
 		}
 		var list struct{ Items []map[string]any }
 		if err := json.Unmarshal(e.call("GET", releases, u.tokAuditor, nil, http.StatusOK).Body, &list); err != nil {

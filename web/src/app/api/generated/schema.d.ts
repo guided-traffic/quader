@@ -10080,9 +10080,9 @@ export interface paths {
         /**
          * List the trust anchors of a project
          * @description The project's own anchors, each with `applied` (false while the switch is off, R-SIG-019), the switch itself, and the
-         *     installation's anchors that judge in the project's scope as well, read-only and without their notes and material, so that the
-         *     project's page shows the whole scope (R-SIG-037, R-SIG-016). The members of the project read it, and a holder of
-         *     `settings:read` (R-SIG-021); a project the caller cannot see answers `404`.
+         *     installation's anchors that judge in the project's scope as well, read-only and without their notes, material and number of
+         *     signatures, so that the project's page shows the whole scope (R-SIG-037, R-SIG-016). The members of the project read it, and
+         *     a holder of `settings:read` (R-SIG-021); a project the caller cannot see answers `404`.
          */
         get: operations["listProjectSignatureAnchors"];
         put?: never;
@@ -26536,7 +26536,7 @@ export interface components {
         };
         /**
          * @description A trust anchor (R-SIG-015). It carries the member of its kind; its material is public data. In the installation's anchors of
-         *     a project's list the material, the note and the creator are left out.
+         *     a project's list the material, the note, the creator and the number of signatures are left out.
          */
         SignatureAnchor: {
             /** Format: int64 */
@@ -26566,9 +26566,10 @@ export interface components {
             fingerprints: components["schemas"]["SignatureFingerprint"][];
             /**
              * Format: int64
-             * @description The number of signatures it knows in the installation's scope.
+             * @description The number of signatures it knows in the installation's scope; null in the installation's anchors of a project's list, whose
+             *     readers are not told what the whole installation holds (Q-SIG-2080).
              */
-            signatures: number;
+            signatures: number | null;
         };
         SignatureAnchorList: {
             items: components["schemas"]["SignatureAnchor"][];
@@ -26578,7 +26579,7 @@ export interface components {
             projectAnchors: boolean;
             /** @description The project's own anchors. */
             items: components["schemas"]["SignatureAnchor"][];
-            /** @description The installation's anchors that apply in the project's scope ("Also trusted in this project"), without material, note and creator. */
+            /** @description The installation's anchors that apply in the project's scope ("Also trusted in this project"), without material, note, creator and number of signatures. */
             installation: components["schemas"]["SignatureAnchor"][];
         };
         NewSignatureAnchor: {
@@ -26697,16 +26698,17 @@ export interface components {
             removed: boolean;
         };
         /**
-         * @description The gate of the repository of an entry, while it is on (R-SIG-073): the accepted anchors (empty for any anchor) and what it
-         *     decides now of the entry's artifacts in this repository, with the settings and anchors as they are. A version is `refused`
-         *     when one of its artifacts is (the first one's reason), else `pending` when one is, else `pass`. `passedBy` says what passed:
-         *     a release of the repository, or the counting signature of the id (the first artifact's); null when nothing of the entry is an
-         *     artifact or nothing passed. `platforms`, on a version's answer of an image index alone, decides each platform apart, in the
-         *     index's order. Absent while the repository's gate is off.
+         * @description The gate of the repository of an entry, while it is on (R-SIG-073): the accepted anchors (empty for any anchor; null for a
+         *     caller who neither manages the repository nor reads its configuration, Q-SIG-2080) and what it decides now of the entry's
+         *     artifacts in this repository, with the settings and anchors as they are. A version is `refused` when one of its artifacts is
+         *     (the first one's reason), else `pending` when one is, else `pass`. `passedBy` says what passed: a release of the repository,
+         *     or the counting signature of the id (the first artifact's); null when nothing of the entry is an artifact or nothing passed.
+         *     `platforms`, on a version's answer of an image index alone, decides each platform apart, in the index's order. Absent while
+         *     the repository's gate is off.
          */
         SignatureGateView: {
             onlyVerified: boolean;
-            anchors: components["schemas"]["SignatureGateAnchor"][];
+            anchors: components["schemas"]["SignatureGateAnchor"][] | null;
             /** @enum {string} */
             decision: "pass" | "refused" | "pending";
             reason: components["schemas"]["SignatureGateReason"] | null;

@@ -157,7 +157,7 @@ func (s *Server) GetRepositoryClaims(w http.ResponseWriter, r *http.Request, pro
 		return
 	}
 	// The reduced form has a tag of its own, which no write takes: a caller whose rights change gets no 304 on the other form.
-	owners := s.readsReservationOwners(r.Context(), repoKey)
+	owners := s.readsRepositoryConfiguration(r.Context(), repoKey)
 	tag := ETag(set.Version, claimsView(owners, auto))
 	if NotModified(w, r, tag) {
 		return
@@ -166,11 +166,12 @@ func (s *Server) GetRepositoryClaims(w http.ResponseWriter, r *http.Request, pro
 	writeJSON(w, r, http.StatusOK, toClaimsRep(set, owners))
 }
 
-// readsReservationOwners reports whether the caller is told for whom a prefix is reserved and who set it (R-REPO-023, Q-API-629): it
-// holds manage on the repository, so whoever may write the claims reads the owners it writes back, or it reads the repository's
-// configuration (repositories:read-config, repositories:write-config, an Owner of the project). A question: a refusal is not audited, and
-// a decision that fails withholds.
-func (s *Server) readsReservationOwners(ctx context.Context, key qname.Repo) bool {
+// readsRepositoryConfiguration reports whether the caller is told what only the repository's configuration says: for whom a prefix is
+// reserved and who set it (R-REPO-023, Q-API-629), which trust anchors its signature gate accepts (R-SIG-073, Q-SIG-2080). It holds manage
+// on the repository, so whoever may write a member reads what it writes back, or it reads the repository's configuration
+// (repositories:read-config, repositories:write-config, an Owner of the project). A question: a refusal is not audited, and a decision
+// that fails withholds.
+func (s *Server) readsRepositoryConfiguration(ctx context.Context, key qname.Repo) bool {
 	ctx, acc, err := requestHolder(ctx, s.o.Repositories.Authz, key)
 	if err != nil {
 		return false

@@ -115,8 +115,9 @@ func gateMemberOf(ctx context.Context, sv SignatureServices, repo repository.Rep
 }
 
 // gateViewRep is the member gate of an entry: the accepted anchors, the summary of its files and, for an image index, each platform's
-// decision, judged in the same assessment; nil while no gate applies.
-func gateViewRep(ctx context.Context, sv SignatureServices, repo repository.Repository, members []repository.Repository, fs []gateFile, plats []gatePlatform) (*gen.SignatureGateView, error) {
+// decision, judged in the same assessment; nil while no gate applies. The accepted anchors are the repository's configuration: only who
+// reads it is told them, every other reader gets null and they are not read (Q-SIG-2080).
+func (s *Server) gateViewRep(ctx context.Context, sv SignatureServices, repo repository.Repository, members []repository.Repository, fs []gateFile, plats []gatePlatform) (*gen.SignatureGateView, error) {
 	if !gateApplies(sv, repo) {
 		return nil, nil
 	}
@@ -124,9 +125,13 @@ func gateViewRep(ctx context.Context, sv SignatureServices, repo repository.Repo
 	if err != nil {
 		return nil, err
 	}
-	anchors, err := gateAnchors(ctx, sv, repo)
-	if err != nil {
-		return nil, err
+	var anchors *[]gen.SignatureGateAnchor
+	if s.readsRepositoryConfiguration(ctx, repo.Name) {
+		list, err := gateAnchors(ctx, sv, repo)
+		if err != nil {
+			return nil, err
+		}
+		anchors = &list
 	}
 	own := got[:min(len(fs), len(got))]
 	sum := summarize(own)

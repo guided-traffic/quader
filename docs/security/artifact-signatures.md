@@ -249,7 +249,9 @@ right, which reads unsigned images so that it can sign them, audited and counted
 | An administrator (`security-settings:write`) | remove or switch off an anchor, block a signer: the gate refuses at once; change an anchor's material: what only it passed waits for the recomputation (503); add an anchor: it passes after the recomputation | `POST /api/v1/signatures/impact` counts before the change what it makes the gates refuse, by the gate's own decision under the change (R-SIG-071); bounded, so a count beyond `preview_limit` says it is a lower bound ([H-1225](#h-1225--the-impact-of-a-block-of-an-identity-is-a-lower-bound-beyond-the-preview-limit)); the narrowing reaches the Bastions as `content` of every gated repository |
 | The operator | `signatures.enabled: false` switches every gate off ([H-1198](#h-1198--switching-the-signature-checks-off-lifts-every-repositorys-gate)) | the repository's section says so |
 
-**What a caller learns of a repository's gate is what its pull shows.** The preview and a release judge only the stored files whose path
+**What a caller learns of a repository's gate is what its pull shows.** At an artifact every reader sees that the gate is on, the decision
+and its reason; which anchors it accepts, only who manages the repository or reads its configuration, so no Bastion shows them
+([Q-SIG-2080](../spec/signatures.md#q-sig-2080--the-accepted-anchors-are-told-to-who-reads-the-repositorys-configuration-and-an-anchors-count-to-who-reads-the-installations-settings)). The preview and a release judge only the stored files whose path
 the caller may read in the repository, and through a virtual repository a member's signatures for a path only where the caller may read
 that path through it (R-SIG-065, [Q-SIG-502](../spec/signatures.md#q-sig-502--the-preview-of-a-virtual-repository-reads-a-member-where-the-caller-pulls-through-it),
 Q-SIG-503, [Q-SIG-504](../spec/signatures.md#q-sig-504--every-repositorys-preview-counts-only-what-the-caller-may-read)). A holder of

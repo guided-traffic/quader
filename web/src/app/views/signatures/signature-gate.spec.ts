@@ -86,6 +86,18 @@ describe('A refused image index names each platform\'s decision (R-SIG-074, R-SI
     ]);
   });
 
+  it('R-SIG-073 a gate of any anchor says so; a reader who is not told the accepted anchors gets no line of them, and the decision with its reason as everyone', async () => {
+    const line = (r: HTMLElement) => r.querySelector('.gate-anchors');
+    const refused = refusedIndex([]);
+    const { root: any } = await gate(refused);
+    expect(text(line(any)!)).toBe('Accepted trust anchors: Any trust anchor of this repository');
+    const { root: reader } = await gate({ ...refused, anchors: null });
+    expect(line(reader)).toBeNull();
+    expect(text(reader)).not.toContain('trust anchors:');
+    expect(text(reader.querySelector('[data-testid="gate-refused"]')!)).toBe(text(any.querySelector('[data-testid="gate-refused"]')!));
+    await expectAccessible(reader);
+  });
+
   it('R-SIG-070 a released artifact shows who released it and why; a reader both are withheld from reads "by someone" and no line for the reason', async () => {
     const released = async (release: Partial<SignatureRelease>): Promise<string> => {
       const view: SignatureGateView = { onlyVerified: true, anchors: [], decision: 'pass', reason: null, passedBy: { kind: 'release', signature: null } };

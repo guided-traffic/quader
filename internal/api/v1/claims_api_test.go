@@ -117,8 +117,8 @@ func TestR_REPO_023_WhoReadsTheOwnersOfAReservation(t *testing.T) {
 	} {
 		t.Run("R-REPO-023 "+name, func(t *testing.T) {
 			s := &Server{o: Options{Access: c.access, Repositories: RepositoryServices{Authz: c.dec}}}
-			if got := s.readsReservationOwners(t.Context(), qr("npm-local")); got != c.want {
-				t.Errorf("readsReservationOwners = %v, want %v", got, c.want)
+			if got := s.readsRepositoryConfiguration(t.Context(), qr("npm-local")); got != c.want {
+				t.Errorf("readsRepositoryConfiguration = %v, want %v", got, c.want)
 			}
 		})
 	}

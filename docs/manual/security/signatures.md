@@ -1,6 +1,6 @@
 # Signatures
 
-Read who signed an artifact and whether an anchor knows the signer, serve only verified artifacts, and set Quader's signing identity.
+Read who signed an artifact, serve only verified ones, and set Quader's signing identity.
 
 A signature says who signed an artifact, not that it is safe: the [malware scan](malware-scanning.md) and
 [vulnerability findings](vulnerabilities.md) check that.
@@ -50,12 +50,13 @@ The tab **Signatures** names the origin, then each signature with signer, time, 
 
 **Settings › Signatures** of a repository holds **Only artifacts with a verified signature can be downloaded from this repository** and the
 **Accepted trust anchors**: any anchor of the repository, the public Sigstore included, or those you tick. Before a change refuses anything,
-Quader asks, with numbers per reason and examples. **Set up client** names them.
+Quader asks, with numbers and examples. Who manages the repository or reads its settings sees the accepted anchors, every reader the
+decision.
 
 A refused download gets `signature_not_verified`; the version's page shows a banner with the reason, its tab **Files** says **Refused here**.
 An unsigned Ansible collection offers **Add signature** to its publishers. A multi-platform image is decided
 per platform: a passing one is served by digest. A version still being checked makes the client retry.
-Whoever may push an image there may read it unsigned to sign it, audited. A holder of `vulnerabilities:triage` can
+Whoever may push an image may read it unsigned to sign it, audited. A holder of `vulnerabilities:triage` can
 **Release for this repository** with a reason; it holds until withdrawn, even if its signer is blocked.
 
 ## Under Security audit
@@ -72,7 +73,7 @@ With a signing identity, Quader signs a receipt of every artifact it receives: t
 a well-known registry's address), and the verdicts of signatures, malware scan and vulnerabilities. It never says who made the content,
 follows the first verdicts, or an hour, and is renewed with the malware verdict.
 
-**Set up client**'s step **Verify** shows the command; no internet is needed:
+**Set up client**'s step **Verify** shows the command; no internet needed:
 
 ```shell
 # example: an image of the repository web/docker-local
@@ -109,13 +110,13 @@ cluster's).
 | **Public key** | A raw key, such as `cosign sign-blob --key`'s or a registry's npm key |
 | **Sigstore identity** | A CI job's keyless signature: the OIDC issuer, the identity or a pattern, the public or your own trust root, whose logs must prove the signature |
 
-If your own Sigstore keeps no log, leave logs out of its trust root.
+If your Sigstore keeps no log, leave logs out of its trust root.
 
 cosign 3 with your CA's certificate writes a format neither `cosign verify` nor Quader reads (**Scheme not supported**): sign with
 `--new-bundle-format=false`, or use Notation.
 
 **Project owners may add trust anchors for their project** (off by default) lets its Owners do so under
-**Settings › Trust anchors**. **Block signer** (fingerprint, issuer and serial, key ID or Sigstore
+**Settings › Trust anchors**, beside the installation's. **Block signer** (fingerprint, issuer and serial, key ID or Sigstore
 identity; with a reason) makes its signatures **Signed · signer not trusted**. **Withdraw these
 releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off first counts the refusals.
 
@@ -141,4 +142,4 @@ internet; `signatures.trust_root.url` names a mirror.
 A remote asks its upstream in the background for the signatures of what it fetched, at most 600 requests an hour. For an
 image these are its referrers and cosign's `.sig` and `.att` tags, at most four manifests, asked by `HEAD`, which Docker Hub does not count
 as pulls. A tag pulled again is asked at most daily; a mirror asks for every tag it keeps. Switch **Fetch the upstream's
-signatures** in the repository's **Settings › Signatures** off for an upstream with tight limits.
+signatures** in **Settings › Signatures** off for an upstream with tight limits.

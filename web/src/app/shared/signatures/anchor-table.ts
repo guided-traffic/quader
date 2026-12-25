@@ -79,7 +79,9 @@ export interface AnchorRowControls {
               <quader-no-value />
             }
           </td>
-          <td class="num">{{ a.signatures | number }}</td>
+          @if (showSignatures()) {
+            <td class="num">{{ a.signatures | number }}</td>
+          }
           @if (showState()) {
             <td class="state-cell">
               @if (c.toggle) {
@@ -146,6 +148,8 @@ export class AnchorTable {
   readonly project = input(false);
   /** The column of whether it applies. */
   readonly showState = input(true);
+  /** The column of the signatures it knows; off for the installation's anchors on a project's page, whose readers are not told (Q-SIG-2080). */
+  readonly showSignatures = input(true);
   /** Rows whose change is being saved. */
   readonly busy = input<ReadonlySet<number>>(new Set());
   readonly switched = output<{ readonly anchor: SignatureAnchor; readonly on: boolean }>();
@@ -155,12 +159,16 @@ export class AnchorTable {
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { id: 'title', label: $localize`:@@sig.anchor.col.title:Trust anchor`, width: '10rem', prefer: true },
     { id: 'expiry', label: $localize`:@@sig.anchor.col.expiry:Expires` },
-    {
-      id: 'signatures',
-      label: $localize`:@@sig.anchor.col.signatures:Signatures`,
-      numeric: true,
-      help: $localize`:@@sig.anchor.col.signatures-help:The signatures this anchor knows in the installation's scope.`,
-    },
+    ...(this.showSignatures()
+      ? [
+          {
+            id: 'signatures',
+            label: $localize`:@@sig.anchor.col.signatures:Signatures`,
+            numeric: true,
+            help: $localize`:@@sig.anchor.col.signatures-help:The signatures this anchor knows in the installation's scope.`,
+          },
+        ]
+      : []),
     ...(this.showState() ? [{ id: 'state', label: $localize`:@@sig.anchor.col.state:State` }] : []),
     ...(this.anyRemove() ? [{ id: 'actions', label: $localize`:@@sig.anchor.col.actions:Actions`, hideLabel: true }] : []),
   ]);

@@ -656,7 +656,7 @@ func (s *Server) entryGate(ctx context.Context, sv SignatureServices, in sigVers
 	if err != nil {
 		return nil, err
 	}
-	return gateViewRep(ctx, sv, repo, members, fs, plats)
+	return s.gateViewRep(ctx, sv, repo, members, fs, plats)
 }
 
 // versionDocuments are, per holder, the blobs of the documents it holds the version as instead of files (a remote's OCI tag, whose
@@ -829,7 +829,7 @@ func (s *Server) fileSignatureReport(ctx context.Context, sv SignatureServices, 
 	if out.Covering, err = s.covering(ctx, sv, repo.NumericID(), repoKey, repo.Format, string(repo.Class), scopeProject(repo), ss); err != nil {
 		return out, err
 	}
-	if out.Gate, err = gateViewRep(ctx, sv, repo, nil, []gateFile{{holder: repo, path: it.Path, blob: it.Digest}}, nil); err != nil {
+	if out.Gate, err = s.gateViewRep(ctx, sv, repo, nil, []gateFile{{holder: repo, path: it.Path, blob: it.Digest}}, nil); err != nil {
 		return out, err
 	}
 	out.Origin, err = signatureOrigin(ctx, sv, it, s.tellsUpstreamAddress(ctx, it))
