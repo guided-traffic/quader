@@ -9,9 +9,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// maxEntryBytes bounds a stored entry as Describe reads it: an entry Render wrote, whose files of primary are bounded by the package's.
-const maxEntryBytes = 64 << 20
-
 // Description is what the version screens show of a package (formats/rpm.md R-RPM-026), read from its stored primary and other entries.
 type Description struct {
 	Summary, Description, URL, License, Vendor, Packager, Group, SourceRPM string
@@ -92,8 +89,9 @@ func Describe(primary, other []byte, changes int) (Description, error) {
 	return d, nil
 }
 
+// decodeFrame reads a stored entry, which is within the readers' bound of an element (Limits.EntryBytes).
 func decodeFrame(frame []byte, v any) error {
-	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(frame), maxEntryBytes)
+	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(frame), int64(DefaultLimits().ElementBytes))
 	if err != nil {
 		return err
 	}

@@ -29,10 +29,17 @@ const maxPublishedLocation = repodata.MaxLocationBytes + len("members/") + 64 + 
 // an advisory, a group or a module names packages the endpoint may hide. The files are primary, filelists and other, in that order, and
 // depend on the published files and on keep alone, so one generation under one view always gives the same names (ExposedRepoMD).
 func Expose(open Source, keep Keep) ([]File, error) {
+	return expose(open, keep, repodata.DefaultLimits())
+}
+
+// expose is Expose of a root whose members' files were read within lim.
+func expose(open Source, keep Keep, lim repodata.Limits) ([]File, error) {
 	merged := Merged{{}, {}, {}}
 	// Of a package that is kept, Expose holds the checksum alone: the sum of the rows is bounded by nothing but their number (Q-RPM-209).
-	lim := repodata.DefaultLimits()
 	lim.LocationBytes, lim.KeptBytes = maxPublishedLocation, math.MaxInt64
+	// A virtual repository wrote the location of a member's element anew, which makes the element and that token longer by at most this.
+	const relocated = len("&quot;") * maxPublishedLocation
+	lim.ElementBytes, lim.TokenBytes = lim.ElementBytes+relocated, lim.TokenBytes+relocated
 	kept := map[string]bool{}
 	listed := 0
 	err := read(open, repodata.Primary, func(r io.Reader) error {

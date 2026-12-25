@@ -218,7 +218,8 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request) (*incoming, b
 }
 
 // read reads the spooled package's header and renders its entries (R-RPM-003, R-RPM-005): what the metadata of its root will list of
-// it, rendered once, here, and stored with its row. The header is read within the deadline of the limits. fileTime is the upload's time,
+// it, rendered once, here, and stored with its row. A package whose entries a reader of the root's metadata would refuse is refused by
+// the rendering (Q-RPM-2900). The header is read within the deadline of the limits. fileTime is the upload's time,
 // the file time of the entries.
 func (f *Format) read(ctx context.Context, sp formats.Spooled, rp rpmPath, root, href string, fileTime int64) (*incoming, error) {
 	ctx, cancel := untrusted.DefaultLimits().Tighten(f.Descriptor().Limits).Context(ctx)
@@ -251,7 +252,7 @@ func (f *Format) read(ctx context.Context, sp formats.Spooled, rp rpmPath, root,
 // checkVersion refuses a version, release or architecture that would make the file name split at another place than the header's
 // (R-RPM-004, Q-RPM-208): empty, starting with a dot, or holding a hyphen or a slash, and an architecture of anything but letters, digits
 // and underscores, since the name's last dot is where its architecture begins. It also refuses one longer than the reader of a primary
-// takes (Q-RPM-209): the root's metadata would not read back.
+// takes (Q-RPM-209): the root's metadata would not read back. The bounds of an entry and of a token are repodata.Render's.
 func checkVersion(pkg *rpmfile.Package) error {
 	for _, f := range []struct {
 		tag, v string

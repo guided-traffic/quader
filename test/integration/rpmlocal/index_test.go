@@ -81,6 +81,20 @@ func (e *env) waitRoot(r string) unit {
 	return unit{}
 }
 
+// waitRetried is waitRoot after a build a test made fail: until the job's retry has published, the unit may read failed.
+func (e *env) waitRetried(r string) {
+	e.t.Helper()
+	seq := e.changeSeq(r)
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		for _, u := range e.units(r, seq) {
+			if u.Unit == r && u.PublishedSeq >= seq {
+				return
+			}
+		}
+	}
+	e.t.Fatalf("%s did not publish change %d within a minute", r, seq)
+}
+
 // repomd is a root's repomd.xml as a client reads it.
 type repomd struct {
 	Revision int64 `xml:"revision"`
@@ -465,7 +479,7 @@ func TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild(t *testing.T) {
 			t.Error("repomd.xml changed although the build stopped before its commit")
 		}
 		once.Do(func() { close(read) })
-		e.waitRoot(root)
+		e.waitRetried(root)
 		if got := e.listed(root); len(got) != 51 {
 			t.Errorf("after the retry primary lists %d packages", len(got))
 		}

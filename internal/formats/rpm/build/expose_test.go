@@ -144,6 +144,42 @@ func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 	}
 }
 
+// TestR_RPM_029_AMembersLargestElementIsStillCut (Q-RPM-2900): an element of a remote member that takes the whole bound of its reader
+// grows where a virtual repository writes its location anew, by the member path and by the escapes the upstream did not need; Expose
+// still reads and lists it. The bound is lowered to 4 KiB, one package. Microseconds.
+func TestR_RPM_029_AMembersLargestElementIsStillCut(t *testing.T) {
+	lim := repodata.DefaultLimits()
+	lim.ElementBytes = 4 << 10
+	id := strings.Repeat("0", 64)
+	element := `<package type="rpm"><name>a</name><arch>noarch</arch><version epoch="0" ver="1" rel="1"/><checksum type="sha256" pkgid="YES">` +
+		id + `</checksum><location href='` + strings.Repeat(`"`, repodata.MaxLocationBytes) + `'/><description></description></package>`
+	element = strings.Replace(element, "<description>", "<description>"+strings.Repeat("a", lim.ElementBytes-len(element)), 1)
+	merged := build.Merged{{}, {}, {}}
+	n, err := repodata.ReadPrimary(strings.NewReader(string(repodata.Primary.Head(1))+element+string(repodata.Primary.Tail())), lim, func(p repodata.PackageRow) error {
+		merged[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+p.Location))
+		return nil
+	})
+	if err != nil || n != 1 {
+		t.Fatalf("a member's element of the whole bound: %d packages, %v", n, err)
+	}
+	merged[repodata.Filelists].Add([]byte(`<package pkgid="` + id + `"/>`))
+	merged[repodata.Other].Add([]byte(`<package pkgid="` + id + `"/>`))
+	for _, c := range merged {
+		c.Flush()
+	}
+	virtual, err := build.RenderMerged(merged, nil, time.Unix(1, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := build.ExposeWithin(sourceOf(t, virtual), func(repodata.PackageRow) bool { return true }, lim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := unzstd(t, files[0].Body); !strings.Contains(text, `packages="1"`) {
+		t.Error("the cut of the virtual's metadata does not list the package")
+	}
+}
+
 // exposeFrames renders the stored frames of packages of the specs, noarch, under their file names.
 func exposeFrames(t *testing.T, specs ...rpmtest.Spec) []build.Frames {
 	t.Helper()

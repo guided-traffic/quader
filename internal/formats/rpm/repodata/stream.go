@@ -39,9 +39,9 @@ type Limits struct {
 	Bytes int64
 	// Elements is how many child elements of the root (packages, updates, groups) the file may hold.
 	Elements int
-	// ElementBytes bounds one child element as it is kept for a merge.
+	// ElementBytes bounds one child element as it is kept for a merge. An entry Quader writes is held to less (EntryBytes).
 	ElementBytes int
-	// TokenBytes bounds one token of the XML: a tag with its attributes, a run of text, a comment.
+	// TokenBytes bounds one token of the XML: a tag with its attributes, a run of text, a comment. Render holds what it writes to the same.
 	TokenBytes int
 	// StringBytes bounds one value read: a name, a version, a location (R-RPM-003's string bound).
 	StringBytes int
@@ -75,6 +75,13 @@ func DefaultLimits() Limits {
 		LocationBytes: MaxLocationBytes, KeptBytes: 256 << 20, ModuleBytes: 4 << 20, ModuleIndicators: 100_000,
 	}
 }
+
+// entryRoom is what Quader itself may add to an entry after it was rendered: a change of the folder depth writes a location of up to
+// MaxLocationBytes in place of a shorter one, and a virtual repository puts members/<key>/ before it.
+const entryRoom = 2 << 10
+
+// EntryBytes bounds a package's entry as Render writes it, so that every reader of a root's files takes it (Q-RPM-2900).
+func (l Limits) EntryBytes() int { return l.ElementBytes - entryRoom }
 
 // Decompress returns the decompressed stream of a metadata file by the extension of its location: .zst, .zck, .xz, .gz, .bz2 or
 // none, capped at max bytes.

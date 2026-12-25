@@ -244,9 +244,7 @@ func writeDeps(w *xmlw, list depList) {
 			w.line(2, "<"+list.element+">")
 			opened = true
 		}
-		w.indent(3)
-		w.raw("<rpm:entry")
-		w.attr("name", e.name)
+		w.start(3, "rpm:entry", []string{"name", e.name})
 		if e.flags != "" {
 			w.attr("flags", e.flags)
 			for _, kv := range [...][2]string{{"epoch", e.epoch}, {"ver", e.ver}, {"rel", e.rel}} {

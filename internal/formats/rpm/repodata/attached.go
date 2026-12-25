@@ -1,9 +1,11 @@
 package repodata
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/xml"
+	"errors"
 	"io"
 
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -71,35 +73,56 @@ func CheckAttached(ctx context.Context, name string, data []byte, lim Limits) er
 	return invalid(name, "not an attached document of a root")
 }
 
-// locationStart opens the location element of a primary entry as Render writes it.
-const locationStart = `<location href="`
+// locationStart is how the line of the location element of a primary entry starts, as Render writes it.
+const locationStart = `  <location href="`
 
-// RelocatePrimary returns a package's primary frame with its location href replaced, compressed into one frame again: what a change
-// of the folder depth makes of a stored entry whose root moved (R-RPM-002, Q-RPM-45). The entry is one Render wrote, whose text and
-// attributes are escaped, so its one location element is the only place the bytes `<location href="` stand.
+// RelocatePrimary returns a package's primary frame with its location href replaced: what a change of the folder depth makes of a stored
+// entry whose root moved (R-RPM-002, Q-RPM-45). The entry is one Render wrote, whose text and attributes are escaped, so its one location
+// element is the only line that starts with locationStart. It is copied line by line into its new frame and never held uncompressed; the
+// room Render left holds the longest location (Limits.EntryBytes).
 func RelocatePrimary(frame []byte, href string) ([]byte, error) {
-	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(frame), 64<<20)
+	lim := DefaultLimits()
+	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(frame), int64(lim.ElementBytes))
 	if err != nil {
 		return nil, err
 	}
-	entry, err := io.ReadAll(zr)
-	if err != nil {
-		return nil, err
+	enc, release := entryEncoder()
+	defer release()
+	var moveErr error
+	moved, err := frameOf(enc, Primary, lim.TokenBytes, lim.ElementBytes, func(w *xmlw) {
+		moveErr = relocate(w, bufio.NewReader(zr), href)
+	})
+	if moveErr != nil {
+		return nil, moveErr
 	}
-	start := bytes.Index(entry, []byte(locationStart))
-	if start < 0 || bytes.Contains(entry[start+1:], []byte(locationStart)) {
-		return nil, invalid("primary", "the entry holds no single location element")
+	return moved, err
+}
+
+// relocate copies the primary entry of r to w with the location href.
+func relocate(w *xmlw, r *bufio.Reader, href string) error {
+	locations := 0
+	for lineStart := true; ; {
+		// A line longer than the buffer comes in parts; the location's is shorter.
+		line, err := r.ReadSlice('\n')
+		if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, bufio.ErrBufferFull) {
+			return err
+		}
+		if lineStart && bytes.HasPrefix(line, []byte(locationStart)) {
+			if !bytes.HasSuffix(line, []byte("/>\n")) {
+				return invalid("primary", "the location element is not closed")
+			}
+			locations++
+			w.empty(1, "location", "href", href)
+		} else if _, err := w.out.Write(line); err != nil {
+			return err
+		}
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		lineStart = err == nil
 	}
-	end := bytes.Index(entry[start:], []byte("/>\n"))
-	if end < 0 {
-		return nil, invalid("primary", "the location element is not closed")
+	if locations != 1 {
+		return invalid("primary", "the entry holds no single location element")
 	}
-	var out bytes.Buffer
-	w := &xmlw{out: &out}
-	out.Write(entry[:start])
-	w.raw(`<location href="`)
-	w.esc(utf8ish(href), true)
-	w.raw(`"/>` + "\n")
-	out.Write(entry[start+end+3:])
-	return Frame(out.Bytes()), nil
+	return nil
 }

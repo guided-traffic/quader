@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
@@ -66,7 +67,13 @@ func TestR_RPM_002_RelocatePrimary(t *testing.T) {
 	if got, want := plain(t, moved), plain(t, want.Primary); got != want {
 		t.Fatalf("relocated entry:\n%s\nwant:\n%s", got, want)
 	}
-	if _, err := repodata.RelocatePrimary(repodata.Frame([]byte("<package/>")), "x.rpm"); !errors.Is(err, repodata.ErrInvalid) {
-		t.Fatalf("an entry without location: %v; want ErrInvalid", err)
+	if !bytes.Equal(moved, want.Primary) {
+		t.Error("the relocated entry's frame is not the one Render writes")
+	}
+	const line = "  <location href=\"x.rpm\"/>\n"
+	for _, entry := range []string{"<package/>", "<package>\n" + line + line + "</package>\n", "<package>\n" + strings.TrimSuffix(line, "/>\n")} {
+		if _, err := repodata.RelocatePrimary(repodata.Frame([]byte(entry)), "x.rpm"); !errors.Is(err, repodata.ErrInvalid) {
+			t.Errorf("an entry without one location: %v; want ErrInvalid: %s", err, entry)
+		}
 	}
 }

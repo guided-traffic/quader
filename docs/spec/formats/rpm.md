@@ -173,12 +173,13 @@ integration `TestR_RPM_002_AChangeOfTheFolderDepth`. Built (2026-12-17, package 
   `rpm_path_depth` and names the depth; nothing is stored above a root, so no package is ever left out of the metadata
   silently (Q-RPM-2).
 - **A change of the depth** is taken when every stored package, live or in the trash can, lies at least as deep as the new depth, and
-  refused with `409` `rpm_depth_conflict` naming how many do not and the first of them. It is refused as well while a root holds an
-  attached document (R-RPM-011), which belongs to the root it was uploaded at, and when two live packages of one `<NEVRA>` would share
-  a new root (R-RPM-010). A taken change moves every package's row to its new root with the location of its `primary` entry rewritten
-  (no package file is read), builds every new root at once and retires the old roots: their files stay served for `rpm.metadata_keep`
-  and then go (Q-RPM-46). An upload that read the old depth and commits after the change answers `409` `rpm_depth_conflict` and is
-  uploaded again (Q-RPM-45). Clients then need their `baseurl` changed; the settings page says so before it saves (R-RPM-026).
+  refused with `409` `rpm_depth_conflict` naming how many do not and the first of them. It is refused as well while a root holds an attached
+  document (R-RPM-011), which belongs to the root it was uploaded at, and when two live packages of one `<NEVRA>` would share a new root
+  (R-RPM-010). A taken change moves every package's row to its new root with the location of its `primary` entry rewritten (no package file
+  is read, no entry held uncompressed), builds every new root at once and retires the old roots: their files stay served for
+  `rpm.metadata_keep` and then go (Q-RPM-46). An upload that read the old depth and commits after the change answers `409`
+  `rpm_depth_conflict` and is uploaded again (Q-RPM-45). Clients then need their `baseurl` changed; the settings page says so before it
+  saves (R-RPM-026).
 - Variables of the `baseurl` (`$releasever`, `$basearch`) are the client's: a layout `el<release>/<arch>/` with depth 2 lets one
   `.repo` file serve every host (`baseurl=<repo>/el$releasever/$basearch/`); the guide shows it (R-RPM-025).
 - **Generated paths.** `repodata/` below a root is Quader's: a `PUT` there answers `409` `generated_item`, and so does a `DELETE`
@@ -271,6 +272,8 @@ unit `TestR_RPM_005_*` against `createrepo_c`'s goldens; 2026-12-17, package RPM
 [build.go](../../../internal/formatdata/rpm/build.go), unit `TestR_RPM_011_RenderAGeneration`, integration
 `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`). Built (2026-12-18, package RPM-12): dnf 4, dnf5 and zypper read
 the metadata in the e2e set `rpm`, `TestR_RPM_032_R_RPM_023_R_RPM_024_TheClients` of [rpm_test.go](../../../test/e2e/rpm_test.go).
+Built (2026-12-25, package SRF-RPMSELFREAD-1): the bounds of an entry, `entryWriter` of
+[entry.go](../../../internal/formats/rpm/repodata/entry.go).
 
 For every root of a local or virtual repository Quader writes, as `createrepo_c` does by default (Q-RPM-5):
 
@@ -293,6 +296,9 @@ For every root of a local or virtual repository Quader writes, as `createrepo_c`
   header and stored, each as one zstd frame, with its row. They are written straight into their frames, so an entry is never held
   uncompressed ([Q-RPM-1750](#q-rpm-1750--a-packages-entries-are-written-straight-into-their-frames)). A build writes each file as the frame of the file's head, the frames of its
   packages and the frame of its end, concatenated without decompressing anything.
+- **What Quader writes, every reader of Quader reads** ([Q-RPM-2900](#q-rpm-2900--an-entry-is-held-to-its-readers-bounds-while-it-is-written)): a
+  package's entry is counted while it is written, by the bounds of the readers of R-RPM-016. One with a token above 256 KiB (a tag with
+  its attributes, or a run of text, escaped) or of more than 67,106,816 bytes (64 MiB less 2 KiB) refuses the package (`rpm_malformed`).
 - **As `createrepo_c` 1.2.6 renders them**, with its rules of what is left out: a requirement of `rpmlib(…)`, of a file the package lists
   in `primary`, of what it provides itself or repeated, and of `libc.so.6` all but the highest; an entry whose epoch is no number. The
   file's time is the upload's, where `createrepo_c` takes the file's. A control character in a name, version, path or dependency
@@ -304,7 +310,10 @@ Acceptance criteria:
 
 - Unit (`rpm/repodata`): the entries rendered for the fixture packages equal, after canonical XML formatting, those `createrepo_c`
   1.2.6 wrote for them (goldens of a few KB in `testdata/`); a file of three packages' frames decompresses to the well-formed document
-  with `packages="3"`; rendering allocates less than one entry of a package whose escaped paths are far larger than its header.
+  with `packages="3"`; rendering allocates less than one entry of a package whose joined paths are far larger than its header.
+- Unit (`rpm/repodata`, `TestR_RPM_005_WhatRenderWritesEveryReaderReads`, `TestR_RPM_005_AnEntryLeavesRoomForItsLocation`), with lowered
+  bounds: a value at the bound of a token renders and reads through the readers of a root; one byte more is refused by both, naming the
+  part. An entry one element past its bound is refused naming the list; one at the bound still reads at its longest location.
 - Integration `rpmlocal`: a root's `repomd.xml` names `primary`, `filelists` and `other`, each fetched by its `location` matches its
   `checksum` and `size` and is served `immutable`; `primary` lists the root's packages with their `location href` relative to the root.
 - e2e `rpm`: every client of R-RPM-032 installs through repositories Quader built.
@@ -430,8 +439,10 @@ sequenceDiagram
   name the package needs, so the path says which package it holds before its body is read.
 - **What is checked**, each a `422` with its code and nothing stored: the file is an RPM (R-RPM-003, `rpm_malformed`; a version, release or
   architecture with `-` or `/`, starting with `.` or empty is no RPM either, nor is one longer than R-RPM-004's lengths or an architecture
-  of other characters than its), its name is valid (R-RPM-004, `rpm_name_invalid`), the file name is the header's (`rpm_file_name`), and the
-  path lies at the depth or below (R-RPM-002, `rpm_path_depth`); a path below `repodata/` answers `409` `generated_item`.
+  of other characters than its, nor one whose entries the readers of the root's metadata refuse, R-RPM-005: the answer names the part, as in
+  "the description takes more than 262144 bytes in the repository's metadata"), its name is valid (R-RPM-004, `rpm_name_invalid`), the file
+  name is the header's (`rpm_file_name`), and the path lies at the depth or below (R-RPM-002, `rpm_path_depth`); a path below
+  `repodata/` answers `409` `generated_item`.
 - **Source packages** (`.src.rpm`, arch `src`) are taken and indexed as `createrepo_c` indexes them (Q-RPM-17).
 - **The answer** is `201` with a JSON object of the package: `path`, `root`, `nevra`, `name`, `evr`, `arch`, `sha256`, `size` and
   `changeSeq`, the root's `change_seq` the upload raised; `200` with the same object for a repeat (R-RPM-010). The metadata follow within
@@ -443,8 +454,8 @@ sequenceDiagram
 Acceptance criteria:
 
 - Unit (`formats/rpm`): a text file at a package's path answers `422` `rpm_malformed`, a package whose architecture holds a dot or has 65
-  bytes and one whose version has 257 too; a package under another name `422` `rpm_file_name` naming its own;
-  `PUT el10/x86_64/repodata/hello-1.0-1.noarch.rpm` answers `409`.
+  bytes, one whose version has 257 and one whose description passes 256 KiB once escaped too, the last naming the description; a package
+  under another name `422` `rpm_file_name` naming its own; `PUT el10/x86_64/repodata/hello-1.0-1.noarch.rpm` answers `409`.
 - Integration `rpmlocal`: the `PUT` of a package under its own name (the request `curl -T` sends to a URL ending in `/`) answers `201`,
   writes its row with its entries and its properties, and marks its root; a reader without credentials gets `401`, one without
   `deploy` `403`.
@@ -1338,7 +1349,8 @@ flowchart LR
   (Q-RPM-93). Each generation the retention keeps (R-RPM-012) is cut the same way, so a client in the middle of an update finds its files.
   The attached documents (`comps`, `updateinfo`, `modules`) and any other file of a tree answer `404` there. A virtual's member path is
   decided on the member row's `<EVR>`, its epoch included. The cut reads what Quader published: a location of up to 1,097 bytes, a member's
-  1,024 below `members/<memberKey>/`, and up to 2,000,000 packages, of which it keeps the checksums alone (Q-RPM-209).
+  1,024 below `members/<memberKey>/`, an element larger than a member's by that location written anew (Q-RPM-2900), and up to 2,000,000
+  packages, of which it keeps the checksums alone (Q-RPM-209).
 - **A member the caller may not fill**, every remote member on an endpoint that does not fill (`cache_fill: false`, the default of a
   further endpoint, R-EP-019). A virtual's cut lists such a member's package only where the member caches the file at its member path,
   with the SHA-256 the package element names, so every package it lists can be downloaded there (R-EP-018, Q-RPM-96, Q-RPM-98); a local
@@ -3206,7 +3218,8 @@ name of 64 KiB and a million names made some 64 GiB of paths out of a header of 
 | (c) No bound, the charge of Q-RPM-207 alone | No number | The signature check runs in a job without a request, where nothing is charged |
 
 **Choice:** (b), refused with `422` `rpm_malformed`. **Applied in the spec:** R-RPM-003. The metadata's rendering holds
-none of it a second time ([Q-RPM-1750](#q-rpm-1750--a-packages-entries-are-written-straight-into-their-frames)).
+none of it a second time ([Q-RPM-1750](#q-rpm-1750--a-packages-entries-are-written-straight-into-their-frames)). An upload is also held to
+the size of its entry, which the paths reach with their markup before this bound (Q-RPM-2900).
 
 ### Q-RPM-207 · The reader of a package charges its header, its lists and its paths, until the request ends
 
@@ -3283,10 +3296,10 @@ a megabyte reaches [I].
 - **The members of a virtual's root share the sum**, some eight members of that size. Past it the refusal names the virtual repository: the
   member read last may be small and valid. The read of that member goes on without keeping anything, and one that passes the bound by itself
   is named.
-- **What Quader writes reads back.** An upload is held to the same lengths; before, an architecture of up to 245 bytes passed. The cut
-  for an endpoint (R-RPM-029) reads published files, whose location a virtual lengthens by `members/<memberKey>/`, and keeps one checksum a
-  package: it has a bound of 1,097 bytes for a location and none on the sum. The 2,000,000 elements of a file bound it, and the files whose
-  elements are no packages.
+- **What Quader writes reads back.** An upload is held to the same lengths, and its entries to the readers' bounds of a token and of an
+  element (Q-RPM-2900); before, an architecture of up to 245 bytes passed. The cut for an endpoint (R-RPM-029) reads published files, whose
+  location a virtual lengthens by `members/<memberKey>/`, and keeps one checksum a package: it has a bound of 1,097 bytes for a location and
+  none on the sum. The 2,000,000 elements of a file bound it, and the files whose elements are no packages.
 
 **Applied in the spec:** R-RPM-004, R-RPM-009, R-RPM-016, R-RPM-019, R-RPM-029.
 
@@ -3621,7 +3634,7 @@ more before it was written. Allocated by the renderer alone, measured once (2026
 
 | Package | Before | With (a) |
 |---|---|---|
-| 128 files of 64 KiB below a `bin/` directory, every byte escaped: two entries of 40 MiB | 274 MiB | 6 MiB |
+| 128 files of 64 KiB below a `bin/` directory, every byte escaped: two entries of 40 MiB; refused since Q-RPM-2900 | 274 MiB | 6 MiB |
 | Five dependency lists of 1,000,000 entries | 4.9 GiB | 6 MiB |
 | 60,000 files at usual lengths | not measured | 7 MiB, a frame of 345 KB |
 
@@ -3634,8 +3647,71 @@ more before it was written. Allocated by the renderer alone, measured once (2026
 
 **Choice:** (a). At 1 MiB the frame of the 60,000 files is 7 % larger than at 8 MiB. Still in memory, in the header's proportion: the sets
 of provided names, of the files of `primary` and of requirements seen, by which `createrepo_c`'s rules leave requirements out. dnf 4.7,
-dnf 4.20, dnf5 5.4.6 and zypper 1.14.102 read a root whose package of 20,000 files has such frames [V]. **Applied in the spec:**
-R-RPM-005, Q-RPM-206.
+dnf 4.20, dnf5 5.4.6 and zypper 1.14.102 read a root whose package of 20,000 files has such frames [V]. A change of the folder depth
+moves an entry the same way (`RelocatePrimary`, Q-RPM-2900). **Applied in the spec:** R-RPM-005, Q-RPM-206.
+
+### Q-RPM-2900 · An entry is held to its readers' bounds while it is written
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-RPMSELFREAD-1) — selected from the options below; it stands until
+the owner objects. **Built:** `entryWriter` of [entry.go](../../../internal/formats/rpm/repodata/entry.go), `Limits` and `EntryBytes` of
+[stream.go](../../../internal/formats/rpm/repodata/stream.go), `Render`, `RelocatePrimary` of
+[attached.go](../../../internal/formats/rpm/repodata/attached.go), `Expose` of [expose.go](../../../internal/formats/rpm/build/expose.go); unit
+`TestR_RPM_005_WhatRenderWritesEveryReaderReads`, `TestR_RPM_005_AnEntryLeavesRoomForItsLocation`, `TestR_RPM_009_WhatAnUploadRefuses`,
+`TestR_RPM_029_AMembersLargestElementIsStillCut`.
+
+Context: the readers of a root's lists refuse a token above 256 KiB and a package element above 64 MiB. The renderer did not know the two
+numbers, and a value within the header's 64 KiB can pass the first once it is escaped. Such a package was stored, and a virtual repository
+above it, the cut for an endpoint with rules (R-RPM-029) and a remote that points at the repository then refused the whole list.
+
+**Where the rule is enforced**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The renderer counts each entry as the readers count it, by their `Limits` (chosen)** | No memory, no second pass; one source of the numbers; a refusal while the publisher still holds the package | The readers' other rules hold by how an entry is written; a unit test reads entries at each bound with the real readers |
+| (b) The upload reads its entries back before it stores them | Covers a rule added to the readers later | An element is held whole while it is read, up to 64 MiB an upload, and every upload pays for a second decoding |
+| (c) Store it, and leave the package out of the virtual, the cut and the page | No upload is refused | A package missing without a word makes a client install another one |
+| (d) Raise the readers' bounds | No upload is refused | The header lets in entries of several hundred MiB, and the merge copies an element twice |
+
+**The numbers**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The readers' own, an entry less 2 KiB (chosen)** | No new number. The 2 KiB hold what Quader adds later: a location of 1,024 bytes after a change of the folder depth, `members/<memberKey>/` in a virtual | A file list at the bound of Q-RPM-206 no longer uploads, for its markup |
+| (b) The entry counted with its longest location | Exact to the byte | A rule that takes a paragraph, for 2 KiB |
+| (c) A lower bound of an entry, 16 or 32 MiB | A smaller worst case | The largest real entry has 14.6 MiB; a header at its bound holds twice that package's files |
+| (d) A bound on a value's escaped form in the header's reader | Refused before rendering | The header's reader would have to know how a list escapes and which values share a token |
+
+**The answer**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `422` `rpm_malformed` with a sentence that names the part and the bound (chosen)** | The code of every other bound of a package | "Malformed" for a package rpm installs; the sentence carries the meaning |
+| (b) A code of its own | Says what it is | A second code for one bound among several |
+| (c) `413` `payload_too_large` | A size | The file is not too large, and that answer names the repository's limit |
+
+**Whom it reaches**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) An upload into a local repository, the one write that renders (chosen)** | A remote serves what its upstream serves; a restore and a reindex use what is stored | A package taken out of a remote meets the rule when it is uploaded |
+| (b) A remote's fetched package too | One rule for every class | A remote would refuse a package its upstream lists, for a list it does not write |
+
+**Choice:** (a) in each. No package a build tool is known to make comes near. Fedora 43 `Everything`, 77,664 packages, a byte count over the
+three lists [V, measured 2026-12-25]:
+
+| List | Largest entry | Largest token |
+|---|---|---|
+| `primary` | 1,739,576 bytes (`kernel-debug-core`, 16,846 dependencies) | 42,745 bytes, a description |
+| `filelists` | 15,303,801 bytes (`gstreamer1-doc`, 136,619 files) | 316 bytes |
+| `other` | 42,237 bytes (`microcode_ctl`) | 11,426 bytes, a changelog entry with its author |
+
+- **The margin** is a factor of 4.4 for an entry and of 6 for a token. Without escaped characters no token reaches the bound: the longest
+  are two header strings, 128 KiB. A package of 290,000 files, about what a header holds, fits while its paths average below some 214 bytes.
+- **The cut for an endpoint** reads what a virtual's merge wrote. An element of a remote member at the reader's bound grows where its
+  location is written anew, by the member path and by escapes the upstream did not need; `Expose` takes that much more.
+- **A remote's lists** keep the readers' numbers (R-RPM-016, H-4014). The sum of a root's entries is not held (H-5068).
+
+**Applied in the spec:** R-RPM-002, R-RPM-005, R-RPM-009, R-RPM-029, Q-RPM-206, Q-RPM-209, Q-RPM-1750.
 
 ## What this does not cover
 
@@ -3785,16 +3861,15 @@ them to the publication port in memory: about 15 MB for 10,000 packages and 150 
 Live since RPM-5. Not measured. What makes it real: a root of 100,000 packages on a replica with a tight memory limit; roots by release
 and architecture keep each small (H-4008).
 
-### H-5068 · An upload whose metadata Quader's own readers refuse is stored
+### H-5068 · The lists of a local root together are not held to the readers' bounds
 
-Component: the upload (R-RPM-009) and the readers of a root's metadata (R-RPM-016). Subject: a package whose entry passes a bound of
-`DefaultLimits` of [stream.go](../../../internal/formats/rpm/repodata/stream.go): a run of text above 256 KiB, which a value within the
-header's 64 KiB reaches once escaped, or an entry above 64 MiB. The upload holds only the version, the architecture and the location to
-the readers (Q-RPM-209). The local repository lists the package; the build of the same root in every virtual repository above it fails
-with `member_invalid` and keeps the last good generation, and the package's version page and a change of the folder depth fail on an entry
-above 64 MiB. The readers' refusal was run [V], what follows from it read in the code. Live since RPM-4. What makes it real: a caller with
-deploy on a member who means harm; no package a build tool makes is known to come near. What would end it: an upload that reads its own
-entries back before it stores them.
+Component: the upload (R-RPM-009) and the readers of a root's metadata (R-RPM-016). Subject: a local root whose packages, each within the
+bounds of an entry (Q-RPM-2900), together pass what `DefaultLimits` of [stream.go](../../../internal/formats/rpm/repodata/stream.go) lets a
+whole list hold: 4 GiB decompressed, 2,000,000 elements, 256 MiB of rows. The repository goes on publishing the root; its build in every
+virtual repository above fails with `member_invalid` and keeps the last good generation, and the cut for an endpoint with rules fails. Read in
+the code, not run. Live since RPM-4. What makes it real: a holder of `deploy` on a member who means harm; Fedora's `Everything`, one of the
+largest real roots, stands at a fifth of the first bound. What would end it: the size of each entry kept with its row and their sum with
+the root, and a refusal at the upload, the restore and the change of the folder depth that says the root is full.
 
 ### H-4018 · A remote's refused metadata are recorded but shown nowhere
 

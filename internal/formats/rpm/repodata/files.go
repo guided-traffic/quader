@@ -77,13 +77,29 @@ var entryEncoders = sync.Pool{New: func() any {
 	return enc
 }}
 
-// frameOf returns the frame of what write writes, compressed by enc as it is written.
-func frameOf(enc *zstd.Encoder, write func(*xmlw)) ([]byte, error) {
+// entryEncoder takes an encoder of entries and returns it with what puts it back.
+func entryEncoder() (enc *zstd.Encoder, release func()) {
+	enc = entryEncoders.Get().(*zstd.Encoder) //nolint:forcetypeassert // the pool holds nothing else
+	return enc, func() {
+		enc.Reset(nil)
+		entryEncoders.Put(enc)
+	}
+}
+
+// frameOf returns the frame of the entry of kind k that write writes, compressed by enc as it is written. An entry of more than max bytes or
+// with a token of more than token bytes is an *rpmfile.Error that names the part of the package (Q-RPM-2900).
+func frameOf(enc *zstd.Encoder, k Kind, token, max int, write func(*xmlw)) ([]byte, error) {
 	var frame bytes.Buffer
 	enc.Reset(&frame)
-	w := bufio.NewWriter(enc)
-	write(&xmlw{out: w})
-	if err := errors.Join(w.Flush(), enc.Close()); err != nil {
+	out := bufio.NewWriter(enc)
+	x := &xmlw{}
+	entry := &entryWriter{out: out, of: x, kind: k, token: token, max: max}
+	x.out = entry
+	write(x)
+	if entry.err != nil {
+		return nil, entry.err
+	}
+	if err := errors.Join(out.Flush(), enc.Close()); err != nil {
 		return nil, fmt.Errorf("repodata: an entry does not compress: %w", err)
 	}
 	return frame.Bytes(), nil

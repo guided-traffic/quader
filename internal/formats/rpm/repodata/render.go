@@ -11,8 +11,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/klauspost/compress/zstd"
-
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 )
 
@@ -44,7 +42,10 @@ type Facts struct {
 // package; in a descriptive field it becomes U+FFFD; a string that is not UTF-8 is read as Latin-1.
 //
 // Each entry is written straight into its frame and never held uncompressed: escaped paths take up to five times the header's (Q-RPM-1750).
-func Render(p *rpmfile.Package, f Facts) (Frames, error) {
+// What it writes, every reader of DefaultLimits reads: an entry past one of their bounds is an *rpmfile.Error too (Q-RPM-2900).
+func Render(p *rpmfile.Package, f Facts) (Frames, error) { return render(p, f, DefaultLimits()) }
+
+func render(p *rpmfile.Package, f Facts, lim Limits) (Frames, error) {
 	if err := checkIdentifiers(p, f); err != nil {
 		return Frames{}, err
 	}
@@ -59,13 +60,10 @@ func Render(p *rpmfile.Package, f Facts) (Frames, error) {
 		}
 	}
 	epoch := strconv.FormatUint(uint64(p.Epoch), 10)
-	enc := entryEncoders.Get().(*zstd.Encoder) //nolint:forcetypeassert // the pool holds nothing else
-	defer func() {
-		enc.Reset(nil)
-		entryEncoders.Put(enc)
-	}()
+	enc, release := entryEncoder()
+	defer release()
 	var out Frames
-	for _, e := range []struct {
+	for k, e := range []struct {
 		frame *[]byte
 		write func(*xmlw)
 	}{
@@ -74,7 +72,7 @@ func Render(p *rpmfile.Package, f Facts) (Frames, error) {
 		{&out.Other, func(w *xmlw) { other(w, p, f, epoch) }},
 	} {
 		var err error
-		if *e.frame, err = frameOf(enc, e.write); err != nil {
+		if *e.frame, err = frameOf(enc, Kind(k), lim.TokenBytes, lim.EntryBytes(), e.write); err != nil {
 			return Frames{}, err
 		}
 	}
@@ -255,6 +253,8 @@ type xmlw struct {
 		io.Writer
 		io.StringWriter
 	}
+	// element is the last element started: the one an entry's current token belongs to.
+	element string
 }
 
 func (w *xmlw) raw(s string) { _, _ = w.out.WriteString(s) }
@@ -273,6 +273,7 @@ func (w *xmlw) line(depth int, s string) {
 
 func (w *xmlw) start(depth int, name string, attrs []string) {
 	w.indent(depth)
+	w.element = name
 	w.raw("<")
 	w.raw(name)
 	for i := 0; i+1 < len(attrs); i += 2 {

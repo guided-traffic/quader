@@ -118,7 +118,8 @@ func TestR_RPM_009_AnUploadStoresThePackageWithItsRowAndFrames(t *testing.T) {
 
 // TestR_RPM_009_WhatAnUploadRefuses: a file that is no RPM, a name rpm refuses, a file name that is not the package's, a package above
 // the folder depth, a write below repodata/, and an architecture and a version longer than the reader of the root's metadata takes
-// (Q-RPM-209); nothing is stored. Milliseconds.
+// (Q-RPM-209), and a description whose escaped form is longer than those readers take (Q-RPM-2900), named by the answer; nothing is
+// stored. 53 KB at most, milliseconds.
 func TestR_RPM_009_WhatAnUploadRefuses(t *testing.T) {
 	h := newHost(t, 2)
 	good := pkg("hello", "1.0", "1", "noarch")
@@ -146,6 +147,10 @@ func TestR_RPM_009_WhatAnUploadRefuses(t *testing.T) {
 	}
 	if r := mustServe(t, h, http.MethodPut, "el10/x86_64/world-1.0-1.noarch.rpm", good, http.StatusUnprocessableEntity, ""); !strings.Contains(r.Body.String(), "hello-1.0-1.noarch.rpm") {
 		t.Errorf("the refusal of a file name names no file name: %s", r.Body.String())
+	}
+	large := rpmtest.Build(rpmtest.Spec{Name: "hello", Version: "1.0", Release: "1", Arch: "noarch", Description: strings.Repeat("&", 53<<10)})
+	if r := mustServe(t, h, http.MethodPut, "el10/x86_64/hello-1.0-1.noarch.rpm", large, http.StatusUnprocessableEntity, "rpm_malformed"); !strings.Contains(r.Body.String(), "the description takes more than 262144 bytes") {
+		t.Errorf("the refusal of a description names it not: %s", r.Body.String())
 	}
 	if tw := twinOf(h); len(tw.rows) != 0 || len(tw.published) != 0 {
 		t.Errorf("a refused upload wrote: %d rows", len(tw.rows))
