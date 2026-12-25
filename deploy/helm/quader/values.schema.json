@@ -5229,7 +5229,9 @@
                     "enum": [
                       "pat",
                       "sat",
-                      "cit"
+                      "cit",
+                      "lnk",
+                      "olk"
                     ]
                   }
                 },
@@ -5315,7 +5317,9 @@
                   "enum": [
                     "pat",
                     "sat",
-                    "cit"
+                    "cit",
+                    "lnk",
+                    "olk"
                   ]
                 }
               },

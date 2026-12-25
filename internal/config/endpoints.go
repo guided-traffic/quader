@@ -148,9 +148,13 @@ type ResolvedEndpoint struct {
 // Serves reports whether the surface holds the family.
 func (e ResolvedEndpoint) Serves(family string) bool { return slices.Contains(e.Surface, family) }
 
-func boolp(b bool) *bool          { return &b }
-func strp(s string) *string       { return &s }
-func defaultTokenTypes() []string { return []string{"pat", "sat", "cit", "lnk", "olk"} }
+func boolp(b bool) *bool    { return &b }
+func strp(s string) *string { return &s }
+
+// tokenTypes are the token types an endpoint can accept and the default endpoint does by default; the chart's values schema lists the
+// same. lnk is a link to one stored file, read from the path of the link route only (storage.md R-STOR-113); olk an Ollama key, read
+// from the signed request of the registry's token service only (identity-and-authentication.md R-AUTH-050).
+func tokenTypes() []string { return []string{"pat", "sat", "cit", "lnk", "olk"} }
 
 // ResolveEndpoints returns the default endpoint first and the further endpoints
 // by name, each with every default applied. It assumes a validated section.
@@ -187,7 +191,7 @@ func (s *Server) resolveEndpoint(name string) ResolvedEndpoint {
 		r.Listen, r.BaseURL, r.MaxInFlight = s.Listen, s.BaseURL, s.MaxInFlight
 		r.TrustedProxies, r.TLS = s.TrustedProxies, s.TLS
 		r.Surface = orList(ep.Surface, Surfaces())
-		r.TokenTypes = orList(ep.Auth.TokenTypes, defaultTokenTypes())
+		r.TokenTypes = orList(ep.Auth.TokenTypes, tokenTypes())
 		r.BoundTokensOnly, r.Anonymous = orBool(ep.Auth.BoundTokensOnly, false), orBool(ep.Auth.Anonymous, true)
 		r.ClientCertificates = orBool(ep.Auth.ClientCertificates, false)
 		r.Exposure = orStr(ep.Exposure, ExposureAll)
@@ -532,19 +536,17 @@ func (s *Server) validateEndpointPolicy(r *Report, base string, ep Endpoint, e R
 	// empty list of accepted types as no restriction, so "accept no token" must
 	// not silently become "accept every token" (R-EP-010).
 	if ep.Auth.TokenTypes != nil && len(ep.Auth.TokenTypes) == 0 {
-		r.Add(base+".auth.token_types", "is empty; list at least one of pat, sat, cit, lnk, olk")
+		r.Add(base+".auth.token_types", "is empty; list at least one of %s", strings.Join(tokenTypes(), ", "))
 	}
 	for _, t := range e.TokenTypes {
-		switch t {
-		case "pat", "sat", "cit", "lnk", "olk":
-			// lnk is a link to one stored file, read from the path of the link route only (storage.md R-STOR-113); olk an Ollama key,
-			// read from the signed request of the registry's token service only (identity-and-authentication.md R-AUTH-050).
-		case "bst":
+		switch {
+		case slices.Contains(tokenTypes(), t):
+		case t == "bst":
 			// The Bastion token is accepted by the Bastion interface of the default endpoint and nowhere else; no
 			// list of accepted types can widen that (R-BAS-005).
 			r.Add(base+".auth.token_types", "lists bst: a Bastion token is accepted only on the Bastion interface, never as an endpoint's credential (R-BAS-005); list pat, sat, cit, lnk or olk")
 		default:
-			r.Add(base+".auth.token_types", "%q is not a token type (pat, sat, cit, lnk, olk)", t)
+			r.Add(base+".auth.token_types", "%q is not a token type (%s)", t, strings.Join(tokenTypes(), ", "))
 		}
 	}
 	validateClientCertificates(r, base, e)

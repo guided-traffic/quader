@@ -3888,7 +3888,7 @@ the type `olk` and its row in [service.go](../../internal/auth/token/service.go)
   own. A service account holds no Ollama key yet (Deferred).
 - **Listed with the keys.** The token lists of R-AUTH-028 show a key only when `type=olk` is asked for, so a token screen shows tokens;
   `GET /api/v1/ollama-keys` lists the caller's keys ([Q-AUTH-685](#q-auth-685--the-token-lists-show-an-ollama-key-only-when-its-type-is-asked-for)).
-- **The endpoint's types.** `olk` joins the default endpoint's default `auth.token_types` (`[pat, sat, cit, lnk, olk]`, `defaultTokenTypes`
+- **The endpoint's types.** `olk` joins the default endpoint's default `auth.token_types` (`[pat, sat, cit, lnk, olk]`, `tokenTypes`
   of [endpoints.go](../../internal/config/endpoints.go)); a further endpoint's default `[sat]` does not hold it ([endpoints.md](endpoints.md) R-EP-010).
 
 | Method and path | What | Caller |

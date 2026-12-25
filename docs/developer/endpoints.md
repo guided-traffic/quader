@@ -417,6 +417,9 @@ missing file). Once the files area is merged, the same assertions run against it
 **A new route family.** Add the constant to `config.Surfaces`, the case to `FamilyOf`, the row to the table in
 [spec/endpoints.md](../spec/endpoints.md) R-EP-005, and the family to `values.schema.json` (`surface` enum).
 
+**A new token type an endpoint can accept.** Add it to `tokenTypes` of [endpoints.go](../../internal/config/endpoints.go) and to both
+`tokenTypes` enums of `values.schema.json`; `TestR_EP_010_TheChartNamesEveryTokenTypeAnEndpointAccepts` compares them.
+
 **A new per-endpoint setting.** Add the key to `config.Endpoint` (a pointer when zero is a valid value), its default to
 `resolveEndpoint`, its check to `validateEndpoints`, its field to `httpserver.Endpoint`/`NewEndpoint`, the chart key to
 `quader.endpoint` and `quader.endpointsConfig` (and `values.schema.json`), and regenerate the schema with `go generate

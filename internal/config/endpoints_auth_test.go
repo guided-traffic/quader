@@ -1,6 +1,8 @@
 package config
 
 import (
+	"encoding/json"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -65,5 +67,44 @@ func TestR_CLAMAV_010_ClientCertificatesNeedAFurtherEndpointThatVerifiesThem(t *
 				t.Fatalf("err = %v", err)
 			}
 		})
+	}
+}
+
+// TestR_EP_010_TheChartNamesEveryTokenTypeAnEndpointAccepts: the enum of auth.tokenTypes in the chart's values schema, of the default
+// endpoint and of a further one, is the list the configuration accepts and defaults to, so a values file can write the default list
+// down. Reads one file of the repository, milliseconds.
+func TestR_EP_010_TheChartNamesEveryTokenTypeAnEndpointAccepts(t *testing.T) {
+	raw, err := os.ReadFile("../../deploy/helm/quader/values.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type endpoint struct {
+		Properties struct {
+			Auth struct {
+				Properties struct {
+					TokenTypes struct {
+						Items struct{ Enum []string }
+					} `json:"tokenTypes"`
+				}
+			}
+		}
+	}
+	var schema struct {
+		Properties struct {
+			Endpoints struct {
+				Properties           struct{ Default endpoint }
+				AdditionalProperties endpoint
+			}
+		}
+	}
+	if err := json.Unmarshal(raw, &schema); err != nil {
+		t.Fatal(err)
+	}
+	for name, ep := range map[string]endpoint{
+		"the default endpoint": schema.Properties.Endpoints.Properties.Default, "a further endpoint": schema.Properties.Endpoints.AdditionalProperties,
+	} {
+		if got := ep.Properties.Auth.Properties.TokenTypes.Items.Enum; !slices.Equal(got, tokenTypes()) {
+			t.Errorf("%s: the chart takes %v, the configuration %v", name, got, tokenTypes())
+		}
 	}
 }
