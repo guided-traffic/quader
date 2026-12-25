@@ -59,6 +59,15 @@ describe('Admin area › Settings › Signatures (R-SIG-036)', () => {
     await expectAccessible(root);
   });
 
+  it('R-UI-300 the help of the column Signatures says where they are counted: the installation for its anchors, its project for a project\'s', async () => {
+    const team = signatureAnchor({ id: 9, scope: 'project', project: 'web', title: 'Team key', signatures: 4 });
+    const { root } = await render(ADMIN, (api) => (api.projectList = { web: [team] }));
+    const [installation, projects] = [...root.querySelectorAll('quader-anchor-table')];
+    expect(helpSigns(installation!)).toEqual([['About the column Signatures', "The signatures this anchor knows in the installation's scope."]]);
+    expect(text(projects!)).toContain('Team key');
+    expect(helpSigns(projects!)).toEqual([['About the column Signatures', 'The signatures this anchor knows in its project.']]);
+  });
+
   it('R-SIG-036 the switch is a check box for the security settings\' writer and text for an auditor, who is offered no action', async () => {
     const admin = await render(ADMIN);
     const section = admin.root.querySelector('section[aria-labelledby="sig-project-anchors"]')!;
@@ -406,6 +415,8 @@ describe('Trust anchors in a project (R-SIG-037)', () => {
     const headings = (t: Element) => [...t.querySelectorAll('thead th')].map((th) => text(th));
     expect(headings(mine!).some((h) => h.startsWith('Signatures'))).toBe(true);
     expect(text(mine!.querySelector('td.num')!)).toBe('4');
+    // The number counts the anchor's own project (R-UI-300), and its help says so.
+    expect(helpSigns(mine!)).toEqual([['About the column Signatures', 'The signatures this anchor knows in its project.']]);
     expect(headings(installation!).some((h) => h.startsWith('Signatures'))).toBe(false);
     expect(installation!.querySelector('td.num')).toBeNull();
     // The heading and the row have the same cells: nothing of the row moved under another heading.

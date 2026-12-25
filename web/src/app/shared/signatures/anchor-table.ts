@@ -24,7 +24,7 @@ export interface AnchorRowControls {
 /**
  * A list of trust anchors (R-SIG-015, R-SIG-036, R-SIG-037): per anchor its title with what identifies its material under it (the
  * subject or fingerprint of its first certificate or key, a Sigstore identity's issuer), its kind, where it comes from, the first
- * expiry of its material, the signatures it knows in the installation's scope, and whether it applies. The page decides per row what
+ * expiry of its material, the signatures it knows (`countedIn`), and whether it applies. The page decides per row what
  * it offers (`controls`): a shipped anchor only its switch, an administrator's its switch and **Remove**, an anchor of the Helm
  * configuration both, greyed out with the key that sets it as their tooltip (R-UI-270); a project anchor that no longer applies says why. `project` names the project that owns each anchor instead of
  * where it comes from.
@@ -150,6 +150,8 @@ export class AnchorTable {
   readonly showState = input(true);
   /** The column of the signatures it knows; off for the installation's anchors on a project's page, whose readers are not told (Q-SIG-2080). */
   readonly showSignatures = input(true);
+  /** Where the signatures are counted, which the column's help says: the installation, or each anchor's own project (R-UI-300). */
+  readonly countedIn = input<'installation' | 'project'>('installation');
   /** Rows whose change is being saved. */
   readonly busy = input<ReadonlySet<number>>(new Set());
   readonly switched = output<{ readonly anchor: SignatureAnchor; readonly on: boolean }>();
@@ -165,7 +167,10 @@ export class AnchorTable {
             id: 'signatures',
             label: $localize`:@@sig.anchor.col.signatures:Signatures`,
             numeric: true,
-            help: $localize`:@@sig.anchor.col.signatures-help:The signatures this anchor knows in the installation's scope.`,
+            help:
+              this.countedIn() === 'project'
+                ? $localize`:@@sig.anchor.col.signatures-help-project:The signatures this anchor knows in its project.`
+                : $localize`:@@sig.anchor.col.signatures-help:The signatures this anchor knows in the installation's scope.`,
           },
         ]
       : []),

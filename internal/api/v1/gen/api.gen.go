@@ -28806,8 +28806,8 @@ type SignatureAnchor struct {
 	// Scope Where an anchor comes from (R-SIG-016): shipped with Quader, declared in the Helm values, added by an administrator, or added by a project's Owner.
 	Scope SignatureAnchorScope `json:"scope"`
 
-	// Signatures The number of signatures it knows in the installation's scope; null in the installation's anchors of a project's list, whose
-	// readers are not told what the whole installation holds (Q-SIG-2080).
+	// Signatures The number of signatures it knows in the installation's scope, for a project's anchor in its project's; null in the
+	// installation's anchors of a project's list, whose readers are not told what the whole installation holds (Q-SIG-2080).
 	Signatures *int64 `json:"signatures"`
 
 	// Sigstore A Sigstore identity (R-SIG-015, Q-SIG-27); `identity` or `identityPattern`.

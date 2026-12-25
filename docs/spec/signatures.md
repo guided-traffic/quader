@@ -912,7 +912,8 @@ CREATE TABLE signature_anchors (
 | **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the private Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), and is at most 1 MiB |
 
 - **What every anchor shows:** its title, its kind, its scope, the fingerprints of its material, the expiry of its certificates and keys,
-  whether it is switched on, and the number of signatures it knows in the installation's scope (read from `signature_trust.anchor_ids`).
+  whether it is switched on, and the number of signatures it knows (read from `signature_trust.anchor_ids`): in the installation's scope,
+  for a project's anchor in its project's.
 - An anchor's material is public data: no secret is accepted (a PEM block of a private key, an OpenPGP secret key answer 422
   `secret_material`).
 - **What the table leaves open, decided** ([Q-SIG-121](#q-sig-121--the-bounds-and-checks-of-anchor-material-the-table-leaves-open)): a CA
@@ -1968,7 +1969,9 @@ Priority: **P1** · Covers: quader-only
 - **The lists' form** ([api-and-ui.md](api-and-ui.md) [Q-UI-969](api-and-ui.md#q-ui-969--the-signatures-lists-keep-one-form-a-table-at-1440-and-1024-px-blocks-at-390-px)): a
   list of anchors (here and in a project, R-SIG-037) has the columns **Trust anchor**, **Expires**, **Signatures**, **State** and the
   row's action; the kind and the source (or the project) are a line under the anchor's name, the expiry a relative time with the date
-  as its title, amber with "expired" under it once passed ([api-and-ui.md](api-and-ui.md) Q-UI-1876). **Blocked signers** has
+  as its title, amber with "expired" under it once passed ([api-and-ui.md](api-and-ui.md) Q-UI-1876). The help of **Signatures** says
+  where they are counted (R-UI-300): "The signatures this anchor knows in the installation's scope.", and for a project's anchors, here
+  and on the project's page, "The signatures this anchor knows in its project." **Blocked signers** has
   **Signer** (the reason under it), **Signatures**, **Blocked** and the row's action. Each list is a table at 1,440 and 1,024 px and
   stands as blocks only at 390 px.
 

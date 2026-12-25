@@ -10043,7 +10043,7 @@ export interface paths {
          * @description The anchors of the installation (R-SIG-015, R-SIG-016): without `scope` the shipped ones, those of the Helm values and the
          *     administrator's, in that order and then by title; `scope=project` every project's anchors with their project (R-SIG-019).
          *     Each carries its material, its fingerprints and expiries, whether it applies and the number of signatures it knows in the
-         *     installation's scope.
+         *     installation's scope, a project's anchor in its project's.
          */
         get: operations["listSignatureAnchors"];
         put?: never;
@@ -26665,8 +26665,8 @@ export interface components {
             fingerprints: components["schemas"]["SignatureFingerprint"][];
             /**
              * Format: int64
-             * @description The number of signatures it knows in the installation's scope; null in the installation's anchors of a project's list, whose
-             *     readers are not told what the whole installation holds (Q-SIG-2080).
+             * @description The number of signatures it knows in the installation's scope, for a project's anchor in its project's; null in the
+             *     installation's anchors of a project's list, whose readers are not told what the whole installation holds (Q-SIG-2080).
              */
             signatures: number | null;
         };

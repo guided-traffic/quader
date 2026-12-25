@@ -50,6 +50,7 @@ import { Count } from '../../shared/ui/figure';
           [anchors]="items()"
           [caption]="ownCaption"
           [emptyText]="ownEmpty"
+          countedIn="project"
           [controls]="controls"
           [busy]="busy()"
           (remove)="remove($event)"
