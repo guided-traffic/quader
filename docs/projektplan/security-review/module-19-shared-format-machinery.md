@@ -251,7 +251,7 @@ logs); facts served about the build; tools a release runs on untrusted input.
   store asks `repository.CheckPath` for every file and folder it writes, before anything is stored; a removal is not held to it.
   The format kit's host applies the same rule. Its builder found one format that stored such a path: an npm publish with a name
   of 200 and a version of 66 characters answered `201` and now `400 invalid_path`. Unit tests hold it. What stays is H-5059: a
-  copy or a move in a generic repository can compose a path above 4,096 bytes; the plan's follow-up SRF-COPYPATH-1 takes it.
+  copy or a move in a generic repository could compose a path above 4,096 bytes; the follow-up SRF-COPYPATH-1 mended it.
 - **Module:** Shared format machinery and packages no module names
 - **Location:** `internal/formats/formats.go:123` (`Path = repository.Cleaned`); `internal/formathost/ingest.go:410`
   (`ingestor.commit`); `internal/items/commit.go:208` (`Store.Commit`); `internal/items/publish.go:67` (`Publish`)

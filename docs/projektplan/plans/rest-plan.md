@@ -259,7 +259,7 @@ Every list grows the page (R-UI-215), every load shows the spinner (R-UI-217), a
 | Block G's ⚪ items, provenance levels | FULL.md G | not begun; parked |
 | Importers of PyPI, Helm, OCI, Go and Maven | none: import.md's scope is npm, NuGet and Ansible Galaxy | specified nowhere |
 | The parked hardenings and format features | [decisions-13-plus.md](decisions-13-plus.md), [decisions-54-plus.md](decisions-54-plus.md) | parked is not decided |
-| Microsoft updates (W-42) | [w42-plan.md](w42-plan.md) | parked |
+| Microsoft updates (W-42) | [w42-plan.md](w42-plan.md) | three questions answered, the start postponed without a date (2026-12-25) |
 
 ## Waiting for the owner
 

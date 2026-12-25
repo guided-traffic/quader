@@ -115,7 +115,8 @@ number is never less severe than a higher one.
 2026-12-25. The other ten get none. Eight are written down as gaps, with no change of the code, and their rows stay as they
 were: SR-075 (H-394), SR-082 (H-5060), SR-097 (H-5017), SR-121 (H-5062, H-5063), SR-134 (H-552), SR-140 (H-5064), SR-178
 (H-5035) and SR-256 (H-18). Two do not hold: SR-099, as [oci-uploads.md](../security/oci-uploads.md) says why, and SR-241
-([second readings](#second-readings)).
+([second readings](#second-readings)). So the list is through since 2026-12-25; what is still built are rows found on the way,
+which stand in [the plan](plans/security-fixes-plan.md#the-queue).
 
 A fixed finding keeps its text; its row below says `Fixed` and its text names the change and, where something stays open, the
 gap that holds it. Fixed: the four High (SR-001 to SR-004), the 58 Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010,

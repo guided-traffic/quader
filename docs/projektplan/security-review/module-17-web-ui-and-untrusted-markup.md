@@ -48,7 +48,7 @@ Content-Security-Policy and Trusted Types.
   is refused from its last bytes, in every format that reads zips and in NuGet's own reader; a zip64 record counts whenever its
   locator is there, so a package between 2 and 4 GiB as Python writes it stays readable. Of 8,873 real archives compared none is
   newly refused. Seen beside it and not this finding's: the shared bound of 10,000 entries refuses a few real wheels
-  (`torch-2.0.1+cu118` has 10,092; read, not run); the plan's package SRF-PYPIENTRIES-1 takes it.
+  (`torch-2.0.1+cu118` has 10,092; read, not run); since SRF-PYENTRIES-1 Python has a bound of its own (Q-PYPI-380).
 - **Module:** Web UI and untrusted markup
 - **Location:** `internal/formats/untrusted/zip.go:132-146` (`openZip`), `:410-440` (`scanCentral`),
   `:445-496` (`endRecord`), `:594-619` (`checkLocal`); the standard library's

@@ -1,12 +1,15 @@
 # Plan W-42: Microsoft updates for isolated Windows Servers, through Quader
 
-> **State (2026-12-24):** open. The owner decided on 2026-12-24: "Ergebnis in den Plan, W-42 bleibt geparkt, danach setzen wir es um." W-42 stays
-> parked until the fixes of the security review are through ([security-fixes-plan.md](security-fixes-plan.md)), and is then built by the plan. Design
-> 2 is chosen: Quader alone serves the isolated servers, no WSUS. The proof P0 ran in the night of 2026-12-23 to 2026-12-24: a Windows Server 2019 and
-> a Windows Server 2025 without internet scanned, downloaded and installed their cumulative updates from a sample server, and took the update files
-> over HTTPS. It set four conditions, designed in section D. The full record is [w42-p0-results.md](w42-p0-results.md). Nothing is built, nothing is
-> in `docs/spec`. Nineteen packages, 57.5 builder-days (section F). Three questions for the owner are in section J. A package that lands is deleted
-> here in the same commit.
+> **State (2026-12-25):** open, and postponed without a date. The owner decided on 2026-12-24: "Ergebnis in den Plan, W-42
+> bleibt geparkt, danach setzen wir es um." On 2026-12-25 he answered the three questions of section J and first wanted to begin
+> on the next evening, then decided: "B, wir machen erstmal die anderen Restliste fertig. Dann verschieben wir den Start von W42
+> auf unbestimmt." So the rows of [security-fixes-plan.md](security-fixes-plan.md#the-order-of-the-follow-ups) come first, and
+> W-42 starts when he says so. It is then built by this plan. Design 2 is chosen: Quader alone serves the isolated servers, no
+> WSUS. The proof P0 ran in the night of 2026-12-23 to 2026-12-24: a Windows Server 2019 and a Windows Server 2025 without
+> internet scanned, downloaded and installed their cumulative updates from a sample server, and took the update files over
+> HTTPS. It set four conditions, designed in section D. The full record is [w42-p0-results.md](w42-p0-results.md). Nothing is
+> built, nothing is in `docs/spec`. Nineteen packages, 57.5 builder-days (section F; the cleanup he added is not in the sum). A
+> package that lands is deleted here in the same commit.
 
 Written by the development agent on 2026-12-24 against `main` at `6cb0470b6`, and revised the same day after three second readings. Marks: **[code]**
 read in this repository on that day, with file and line; **[spec]** read in this repository's specification; **[V]** verified in a Microsoft source or
@@ -285,10 +288,11 @@ Rows of the format in PostgreSQL, per repository:
 **An approval is an allowing delivery rule**, a decline a blocking one. The mode is `onlyAllowed` and the format accepts no other: with "everything
 except what is blocked" each synced update would be an approval, 107 GB for two products.
 
-**Who approves** (question 2 of section J; recommended is both):
+**Who approves** (question 2 of section J, answered on 2026-12-25: both):
 
-- **The repository's rule:** products × classifications × "days after the release". After each run a task writes the allowing rules, with a system
-  actor and the note "by the rule".
+- **The repository's rule:** products × classifications × "days after the release". The days are a setting with 3 in the field, and the wait has a
+  switch of its own: off, the rule approves an update as soon as it is synced. After each run a task writes the allowing rules, with a system actor and
+  the note "by the rule".
 - **A person**, on the approvals screen or by the API. A person's decision always wins over the rule, in both directions.
 
 **What the rule approves:** an update that is old enough and that no other update supersedes which is itself old enough. The second half matters.
@@ -563,6 +567,9 @@ P0 checked no signature. So it is a fact shown on the file (MU-15, last and opti
 - **What an approval costs is shown before it is given:** "KB5143580, 11.6 GiB, 1.9 GiB of it still to download."
 - **Superseded:** 30 days after a newer approved update is offered, an update that the *rule* approved and that is no step of an approved one is
   withdrawn, and its files are removed. The 30 days are a setting (0 keeps everything). A person's approval is never withdrawn by a task.
+- **Cleanup on demand** (the owner, 2026-12-25: "Und wir brauchen einen Weg alte Updates die niemand mehr braucht auch wieder zu löschen."): a list of
+  the superseded updates that are still offered or stored, those a person approved included, with their size, and a preview of what goes and what it
+  frees. A person starts it. Not in the estimate of MU-13 yet.
 - **Declined:** the offer ends at once, the files go as with every discarded version (D.4).
 - **Withdrawn by Microsoft:** D.4. The files stay until a person declines the update.
 - **The general cleanup of unused cache files** does not fit: an offered update that no server has fetched yet is unused and wanted. The format fixes
@@ -668,7 +675,7 @@ get their number at landing. Paths of new files are proposals.
 | **MU-10** | The approvals screen | MU-6a | 3.5 | yes |
 | **MU-11** | Setup page, guide, manual, the operator's part | MU-7a; T3 | 2.5 | yes |
 | **MU-12** | The publisher check | MU-6a; question 3 | 3 | yes, small |
-| **MU-13** | Withdrawal and cleanup | MU-6b | 2.5 | yes, small |
+| **MU-13** | Withdrawal and cleanup, the one on demand of D.9 included | MU-6b | 2.5 | yes, small |
 | **MU-14** | Defender definitions | MU-7b, MU-9, MU-13; T7 | 2.5 | yes, small |
 | **MU-15** | Microsoft's signature shown on a cabinet (optional) | MU-5a | 2.5 | yes, small |
 
@@ -1175,7 +1182,8 @@ the owner's own hardware, written down (P0, P0b), repeated only when the protoco
 
 ## J. Decisions for the owner
 
-In the order they block a package. One is asked at a time. What was decided without him, and is told to him, is at the end of D.10.
+In the order they block a package. **All three were answered on 2026-12-25;** the options stay as they were put to him. What was decided without him,
+and is told to him, is at the end of D.10.
 
 **1 · Whether and when the second proof P0b runs on his hardware** (blocks MU-7a, MU-11 and MU-14; what it needs is in section E)
 
@@ -1186,6 +1194,9 @@ In the order they block a package. One is asked at a time. What was decided with
 | c) None | Nothing to provide | The first real server is a user's, and the manual keeps the sentence that says so |
 
 **Recommended: a)**, because T1 and T2 cost an evening and settle the two assumptions the client's address rests on.
+
+**His answer: a).** "Option A, du kannst während der Entwicklung jederzeit mit Windows VMs arbeiten. Ich denke das ist für die Entwicklung wichtig". The
+word for test machines holds while W-42 is built, not before.
 
 **2 · How updates are approved** (blocks MU-6b)
 
@@ -1198,6 +1209,10 @@ In the order they block a package. One is asked at a time. What was decided with
 **Recommended: b).** It is the simple path of his product rule; a) is one click away in the same form, and c) can follow. With a) MU-6b still builds
 the steps, about 1 day less.
 
+**His answer: b), with two additions.** "Option B, aber mit einstellbarem Zeitfenster. Ich finde es aber wichtig, dass ich das Zeitfenster ausschalten
+kann. Und wir brauchen einen Weg alte Updates die niemand mehr braucht auch wieder zu löschen. Also ein Clean-Up". So the wait gets a switch (D.4) and
+superseded updates a cleanup with a preview and their size (D.9); no task withdraws a person's approval by itself.
+
 **3 · Whether Microsoft's checksum counts as "checked"** where ClamAV cannot read a file (blocks MU-12)
 
 | Option | For | Against |
@@ -1206,7 +1221,9 @@ the steps, about 1 day less.
 | **b) Yes, named as such** | Strict repositories work. The checksum says the file is Microsoft's, which for deltas and images says more than a scan | "Checked" then has a third meaning beside ClamAV and the model check |
 | c) Raise ClamAV's limits for everybody | No new idea | Up to 14:30 minutes a file, still nothing from 2 GiB on |
 
-**Recommended: b)**, with the sentence of D.8 on every such file. Until it is answered a) holds and default installations work.
+**Recommended: b)**, with the sentence of D.8 on every such file.
+
+**His answer: "B".** Microsoft's checksum counts as "checked", named as such, with that sentence.
 
 The screens of MU-5b and MU-8 to MU-15 go to him as renders before they land, as every screen does.
 

@@ -5,6 +5,68 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-25 · The 88 packages of the gaps plan belong to the current fix run
+
+At 17:19 the owner wrote "Alles bis W42 freigegeben" ([below](#2026-12-25--everything-until-the-start-of-w-42-is-released)).
+The development agent read that as the list of the follow-ups only. It told him that the 88 packages of
+[gaps-plan.md](plans/gaps-plan.md) stay outside, because of his rule of 2026-12-21 that each is discussed with him on its own
+("Aber nicht jetzt"), and that one sentence of his would release them. At 17:24 he asked: "Was ist das: 88 Pakete des
+Gaps-Plans", and got the plan's numbers. At about 17:30 he answered: "Ist hiermit teil der aktuellen Session. Plan das also in
+den aktuellen fix lauf mit ein. Wir wollen uns die ganze nächste Woche um die Fixes kümmern."
+
+So the 88 packages are released into the current fix run and are planned into [its
+order](plans/security-fixes-plan.md#the-order-of-the-follow-ups); a planner took the count of the open gaps again on `main` the
+same day ([the result](plans/gaps-plan.md#read-against-main-on-2026-12-25)). This word replaces his rule of 2026-12-21: no
+package waits for a discussion of its own. What only he can decide, the parked OWNER rows and the plan's question for him, is
+still put to him, one at a time. What a package changes is shown to him as the finds on the way are. At most four builders work
+at once, as before, and W-42 stays postponed.
+
+## 2026-12-25 · Civitai as a source of models: planned, and two answers
+
+The owner: "Bitte den Support von AI-Modellen von civitai.com und civitai.red einplanen". The plan is written; its page lands
+with the next chain. It recommends one format with remotes only. The two sites are one service, so they are two one-click
+upstreams of that format. The development agent's default, until he says otherwise: it is built after the current fix run, the
+packages of the gaps plan included.
+
+Its questions are put to him one at a time. The terms of the sites: "Option A", both are one-click choices, with a note on the
+terms and a confirmation when the remote is created, and a new version of the terms asks again. The content level a new remote
+starts with: "Option a", PG-13 for civitai.com and no bound for civitai.red, a value in the field that can be changed. The
+third, which classes there are, waits for his answer (recommended: a remote alone).
+
+## 2026-12-25 · Everything until the start of W-42 is released
+
+After the notes on the state of that afternoon, the owner: "Alles bis W42 freigegeben". The development agent reads it so:
+everything shown to him so far and everything of [the list of the
+follow-ups](plans/security-fixes-plan.md#the-order-of-the-follow-ups) is released, screens included, and what he was told with
+"it stands until he objects" stands. That covers 1,000 active repositories per project, the memory limit of 2Gi of the role
+`api`, the readiness threshold of 2 and the migration that removes files with a path longer than 2,048 bytes. It does not start
+W-42 and does not change how many builders work at once. The packages of [gaps-plan.md](plans/gaps-plan.md) were not read into
+it; he released them himself a little later
+([above](#2026-12-25--the-88-packages-of-the-gaps-plan-belong-to-the-current-fix-run)).
+
+## 2026-12-25 · Everything found on the way is planned and built, the whole list first
+
+When the list of the security review was through, the owner: "Ich will das du alles fertig baust, auch was du jetzt unterwegs
+noch gefunden hast.", and a little later: "Okay, dann bitte alles was du unterwegs gefunden hast einplanen und umsetzen." So
+every row a builder, a decider or a landing reported is planned and built; a row that needs a choice goes to the deciding agent
+first, and only what nobody but him can answer is asked. The order stands in [the
+plan](plans/security-fixes-plan.md#the-order-of-the-follow-ups). Nothing else starts before the list is through: "B, wir machen
+erstmal die anderen Restliste fertig." The packages of [gaps-plan.md](plans/gaps-plan.md) were not part of it at first; since
+the evening of the same day they are ([above](#2026-12-25--the-88-packages-of-the-gaps-plan-belong-to-the-current-fix-run)).
+
+## 2026-12-25 · Microsoft updates (W-42): the three answers, the start postponed without a date
+
+The three questions of [the plan's section J](plans/w42-plan.md#j-decisions-for-the-owner) were put to him one at a time.
+Whether and when the second proof runs on his hardware: "Option A, du kannst während der Entwicklung jederzeit mit Windows VMs
+arbeiten. Ich denke das ist für die Entwicklung wichtig" (before the first server route is built and after the first usable
+version). How updates are approved: "Option B, aber mit einstellbarem Zeitfenster. Ich finde es aber wichtig, dass ich das
+Zeitfenster ausschalten kann. Und wir brauchen einen Weg alte Updates die niemand mehr braucht auch wieder zu löschen. Also ein
+Clean-Up" (a rule per repository; the wait is a setting with a switch of its own; the cleanup shows a preview and the size, and
+no task withdraws a person's approval by itself, which is the development agent's reading, told to him). Whether Microsoft's
+checksum counts as "checked": "B" (yes, named as such). Asked then whether W-42 starts beside the rest of the list, he said: "B,
+wir machen erstmal die anderen Restliste fertig. Dann verschieben wir den Start von W42 auf unbestimmt." The word for test
+machines is read as holding for the time of the development, so nothing was left running.
+
 ## 2026-12-24 · The screens of the security fixes land without his look
 
 Three packages of the security fixes waited for his look at their screens. The owner: "Alles freigegeben, jetzt und in Zukunft
@@ -21,8 +83,9 @@ Given the result of the proof P0 with three options, the owner: "Ergebnis in den
 um. Bitte alle Testergebnisse sauber dokumentieren", and he ordered a build plan. So the result is recorded in full
 ([w42-p0-results.md](plans/w42-p0-results.md)), W-42 stays parked while the security fixes run, and it is built after them by
 [its plan](plans/w42-plan.md). The plan's three questions for him ([its section J](plans/w42-plan.md#j-decisions-for-the-owner))
-are asked one at a time when it leaves parking. This ends the state of 2026-12-02
-([below](#2026-12-02--microsoft-updates-for-isolated-windows-servers-w-42-parked)), in which the build waited for his word.
+were answered on 2026-12-25 ([above](#2026-12-25--microsoft-updates-w-42-the-three-answers-the-start-postponed-without-a-date)).
+This ends the state of 2026-12-02 ([below](#2026-12-02--microsoft-updates-for-isolated-windows-servers-w-42-parked)), in which
+the build waited for his word.
 
 ## 2026-12-24 · The way from a finished package to the push stays as it is
 
@@ -83,10 +146,10 @@ dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren
 "SIG-WORDS mit einplanen" (a file with only a registry's signature never reads "no signature" above it). And of the security review's
 report on the branch `security-review`: it moves to main unedited and is worked in a run of its own later; the branch is deleted.
 
-Once the plan stood (89 packages, one question): "Punkt 9: Jede der 89 Lücken muss mit mir leider einzeln besprochen werden. Aber
-nicht jetzt. Bitte dokumentiere alles und fahre mit deinen anderen Aufgaben fort." Every package of
-[gaps-plan.md](plans/gaps-plan.md) is put to him on its own, when he asks for it, and is built only on his word on it
-([step 4](plans/gaps-plan.md#continue-in-a-separate-session)).
+Once the plan stood (89 packages, one question): "Punkt 9: Jede der 89 Lücken muss mit mir leider einzeln besprochen werden.
+Aber nicht jetzt. Bitte dokumentiere alles und fahre mit deinen anderen Aufgaben fort." Every package of
+[gaps-plan.md](plans/gaps-plan.md) was to be put to him on its own, when he asks for it, and built only on his word on it. His
+word of 2026-12-25 replaces this ([above](#2026-12-25--the-88-packages-of-the-gaps-plan-belong-to-the-current-fix-run)).
 
 ## 2026-12-20 · The next formats: CRAN, editor extensions, Hex; and four small items
 

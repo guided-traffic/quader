@@ -1,7 +1,7 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State: planned on 2026-12-21; GAP-48 landed with chain 71 ("Ja, GAP-48 ist freigegeben"), so 88 packages of about 171 builder-days [I] are left; every one of them waits for its own discussion with the owner** (the owner,
-2026-12-21: "Punkt 9: Jede der 89 Lücken muss mit mir leider einzeln besprochen werden. Aber nicht jetzt.", [step 4](#continue-in-a-separate-session)). The 1,410 open `H-…` headings of `05ce724f4` are triaged and
+**State: planned on 2026-12-21; GAP-48 landed with chain 71 ("Ja, GAP-48 ist freigegeben"), so 88 packages of about 171 builder-days [I] are left. The owner released them into the current fix run on 2026-12-25; 87 are to build, GAP-49 is in work** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen
+fix lauf mit ein.", [step 4](#continue-in-a-separate-session)); a planner took the count again the same day (step 5) and placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of `05ce724f4` are triaged and
 consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5 builder-days [I] (80 code packages of 163.5 days,
 9 documentation packages of 10 days), **one question for the owner** (the parked items, [question 1](#questions-for-the-owner)). Once every
 package has landed about 935 headings remain [I]: the 829 accepted limits that stay, the 90 dormant gaps, the 9 parked
@@ -26,14 +26,16 @@ seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter 
    to them (`grep -rn 'H-<n>' docs/`), and their rows in the triage files, in the same change. A narrowed heading is rewritten to
    its rest, keeps its number, and keeps its row with a note. What a package changes in behaviour updates `docs/` and
    `docs/manual/` in the same change.
-4. **Every package is discussed with the owner on its own before it is built** (the owner, 2026-12-21: "Punkt 9: Jede der 89
-   Lücken muss mit mir leider einzeln besprochen werden. Aber nicht jetzt. Bitte dokumentiere alles und fahre mit deinen anderen
-   Aufgaben fort."). Not now, not in an unattended turn: when he asks for it. Then one package per presentation, in the order of the
-   [overview](#packages): what its gaps mean for whom (who meets it, what happens, live or dormant), the change, the cost in
-   builder-days and test time, the options where there are any, and a recommendation with its reason. The [question on the parked
-   items](#questions-for-the-owner) is the first of these discussions. His word on a package is written in its section here and in
-   [decisions.md](../decisions.md) before anything of it is built; a package he declines has its gaps kept as accepted limits or
-   parked, as he says. Nothing of this plan is built before his word on it.
+4. **The 88 packages are released into the current fix run** (the owner, 2026-12-25: "Ist hiermit teil der aktuellen Session.
+   Plan das also in den aktuellen fix lauf mit ein. Wir wollen uns die ganze nächste Woche um die Fixes kümmern.",
+   [decisions.md](../decisions.md#2026-12-25--the-88-packages-of-the-gaps-plan-belong-to-the-current-fix-run)). They are
+   planned into [the order of that run](security-fixes-plan.md#the-order-of-the-follow-ups), [lane by
+   lane](#read-against-main-on-2026-12-25), and at most four builders work at once, as before. No package waits for a
+   discussion of its own any more, in step 2 neither. What only he can decide is still put to him, one question at a time: the
+   parked OWNER rows and the [question on the parked items](#questions-for-the-owner). What a package changes is shown to him
+   as the finds on the way are. Until that day another rule held (the owner, 2026-12-21: "Punkt 9: Jede der 89 Lücken muss mit
+   mir leider einzeln besprochen werden. Aber nicht jetzt. Bitte dokumentiere alles und fahre mit deinen anderen Aufgaben
+   fort."): each package was to be discussed with him before it was built.
 5. Before the first package, and again before the documentation packages, the [count](#count) is taken again on `main`. A heading
    added since `05ce724f4` is triaged with the columns of [gaps-triage/README.md](gaps-triage/README.md) into its group's file and
    planned here; a heading that went has its row deleted.
@@ -49,6 +51,72 @@ triage files hold exactly one row for each of the 1,410 [V].
 
 On `306fe391d` (main when this plan was written, four commits after `05ce724f4`) the count is the same: no heading added, none
 removed, none retitled [V] ([changes](#changes-since-05ce724f4)).
+
+## Read against main on 2026-12-25
+
+A planner read this plan against `main` (`432039f96f`) and against the files of every bundle and package of [the fix
+run](security-fixes-plan.md#the-order-of-the-follow-ups). Nothing was built or tested for it; hours are estimates [I].
+
+**The count:** 1,527 open headings, 847 on spec pages and 680 on security pages, against 1,410 at the triage. 139 were added
+and 22 are gone. 58 of the added stand in [the changes](#changes-since-05ce724f4) already; 81 have no triage row. The planner
+proposes 24 of them PLANNED, 19 ACCEPT, 7 DORMANT and 1 CLOSE (H-4987), and 30 are to be triaged. Three of the 30 come first,
+since each is something real that Quader refuses: H-4973 (a gem), H-4986 (an RPM repository) and H-4871 (a model that stays
+unscannable); then H-4981, H-5010 and H-4815. Chain 29 removes H-4917 and H-5059 and adds H-5081, H-5082, H-5083 and H-5085.
+
+**The packages:** other work has finished none of them. GAP-47 is taken over by SRF-RANGEWAIT-1. Nine are narrower than their
+sections say (GAP-2, GAP-3, GAP-10, GAP-33, GAP-35, GAP-37, GAP-41, GAP-55 and GAP-77), 78 are unchanged. 87 are to build: 38
+of size S, 38 M and 11 L. The large ones (GAP-1, GAP-4, GAP-17, GAP-21, GAP-22, GAP-51, GAP-60, GAP-67, GAP-71, GAP-72 and
+GAP-73) are cut into 23 parts, so there are 99 builds. Decided packages of the run take single gaps over: SRF-LOGINNAMES-1
+H-2720 from GAP-10, the bundles FAILWORDS and BOUNDWORDS H-4538 from GAP-41, SRF-RPMBUILDSTREAM-1 and SRF-VIRTSHARED-1 H-4017
+and H-4137 from GAP-55. SRF-FORMATCACHE-1 comes before GAP-53, GAP-54, GAP-60, GAP-20 and GAP-45.
+
+**The time** [I]; no package of this plan had been built when it was read, so the first few show whether it holds. The run
+without this plan: 87 items, 107 builder hours, 47 hours by the clock. With it: 186 items, 276 hours, 95 hours by the clock, or
+135 if everything takes half as long again. So these packages add about 2.0 to 3.4 days, and the whole run ends after about 4.0
+to 5.6 days if it goes on through the nights. What limits it is the number of builders, not the landing.
+
+**The lanes.** Packages that change the same files follow one another; the fourteen lanes run beside each other. The order in a
+lane, with this plan's packages alone:
+
+| Lane | Order |
+|---|---|
+| CI and tests | GAP-38, GAP-65, GAP-64, GAP-80 |
+| Malware, models, images, advisories | GAP-26, GAP-27, GAP-29, GAP-16, GAP-30, GAP-46, GAP-28, GAP-43, GAP-77, GAP-72a, GAP-68 |
+| Single formats (only the packages of one format follow each other) | GAP-49, GAP-17a, GAP-14, GAP-23, GAP-18, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-35, GAP-13, GAP-75, GAP-72b, GAP-71b, GAP-79 |
+| The shared readers of archives | GAP-22a, GAP-24, GAP-22b, GAP-25 |
+| Sign-in, endpoints, limits | GAP-50, GAP-10, GAP-33, GAP-9, GAP-39, GAP-45 |
+| Alpine | GAP-51a, GAP-15, GAP-21a, GAP-20, GAP-52, GAP-55, GAP-78 |
+| RubyGems, npm, Maven, pub | GAP-3, GAP-59, GAP-61, GAP-73a, GAP-73b |
+| Screens (only the packages of one screen follow each other) | GAP-32, GAP-40, GAP-67a, GAP-69, GAP-70, GAP-66, GAP-71a, GAP-67b |
+| Bastion | GAP-7, GAP-34, GAP-5, GAP-4a, GAP-4b, GAP-8, GAP-57, GAP-42, GAP-63 |
+| RPM and Debian | GAP-51c, GAP-21b, GAP-41, GAP-2, GAP-31, GAP-56, GAP-76, GAP-74 |
+| Conda and CRAN | GAP-51b, GAP-36, GAP-53, GAP-60b, GAP-60a, GAP-54 |
+| Downloads from a remote | GAP-47, inside SRF-RANGEWAIT-1 |
+| Restore, storage, files | GAP-37, GAP-12, GAP-6, GAP-1a, GAP-11, GAP-1b |
+| Documentation | GAP-81 to GAP-89 |
+
+**Free to start, no two of them share a file:** GAP-49 (in work), GAP-23, GAP-7 (a migration, and the Bastion's interface),
+GAP-37, GAP-10, GAP-36, GAP-41, GAP-35, GAP-74, GAP-12 and GAP-67a. The packages that let something real through come before
+them as soon as what they wait for stands in an assembled chain: GAP-22a after the bundle CONDAWIN, GAP-51a after APK, GAP-51b
+after CONDA, GAP-51c after SRF-RPMREPODATA-1, and GAP-50 after REPO and its decision.
+
+**A deciding agent settles first:** GAP-50, GAP-14, GAP-21, GAP-18, GAP-4a, GAP-39, GAP-53 (GAP-54 follows its answer) and
+GAP-73a.
+
+**For the owner, one at a time.** Only the first holds anything back, one measurement of GAP-64.
+
+| Question | Recommended |
+|---|---|
+| Whether a measurement at public registries may name a contact address, and which (the question of SRF-MAVENENTRIES-1, open in [open.md](../open.md#4--waiting-for-the-owner)) | yes, with an address he names |
+| H-2170: a Debian package's page says that it runs scripts at installation | yes, with the scripts' text |
+| H-891: the shared documentation fragments of an Ansible collection | merge those of collections the installation holds, name the others |
+| H-2120 and H-2141: a role's page shows its platforms, its licence and its entry points | leave it parked |
+| H-2183: an upload of an Ansible collection is checked as Galaxy's own import checks it | leave it parked |
+| H-35: a cached NuGet package is compared with a digest of its upstream | leave it parked |
+| H-22: a change of permissions needs a second person | leave it parked |
+
+No questions any more: H-46 (signed backups, built by the security fixes) and H-746 (landed). Eleven parked headings are not
+asked and come back when he names one: H-1, H-2, H-803, H-810, H-821, H-1188, H-1189, H-1192, H-1215, H-2081 and H-2200.
 
 ## Triage
 

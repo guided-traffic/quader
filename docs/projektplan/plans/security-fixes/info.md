@@ -1330,7 +1330,7 @@ decision blocks take the next free numbers when a package starts. SRI-GOSUMDB-1 
 **Seen on the way,** not part of any package:
 
 - A copy and a move compose target paths outside the item store's commit, and nothing checks their length: H-5059, which the
-  follow-up SRF-COPYPATH-1 takes. A restore brings back paths that were stored before.
+  follow-up SRF-COPYPATH-1 mended. A restore brings back paths that were stored before.
 - The number of repositories of a project is not bounded: the follow-up SRF-REPOCOUNT-1 takes it.
 - Some forms of the UI keep one Idempotency-Key for their whole life, so a corrected form may meet `idempotency_key_reused`. To
   be looked at in the running UI.
