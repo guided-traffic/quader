@@ -266,6 +266,9 @@ func (s *Service) declare(ctx context.Context, tx meta.Tx, qs *q.Queries, d decl
 		if postgres.IsState(err, stateAccountOutsideProject) {
 			return nil, fmt.Errorf("%w: %s belongs to a project and takes no system role (role_not_allowed)", ErrDeclared, d.ref)
 		}
+		if postgres.IsState(err, stateSCIMConnector) {
+			return nil, fmt.Errorf("%w: %s is the SCIM connector and holds no role", ErrDeclared, d.ref)
+		}
 		return nil, err
 	}
 	c := &declaredChange{event: EventRoleBound, binding: d}

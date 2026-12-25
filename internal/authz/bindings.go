@@ -121,8 +121,12 @@ func (s *Service) BindRole(ctx context.Context, actor Subject, role Role, ref st
 }
 
 // bindingWriteError turns the refusal of the integrity trigger for a project service
-// account into the answer of the validation: role_not_allowed (Q-AUTHZ-175).
+// account into the answer of the validation: role_not_allowed (Q-AUTHZ-175), and the
+// one for the SCIM connector into 409 managed_by_config (Q-AUTH-660).
 func bindingWriteError(err error) error {
+	if postgres.IsState(err, stateSCIMConnector) {
+		return scimConnectorNotGrantable()
+	}
 	if postgres.IsState(err, stateAccountOutsideProject) {
 		return roleProblem("/principal", errs.ReasonRoleNotAllowed, "The service account belongs to a project and takes no system role.")
 	}

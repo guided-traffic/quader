@@ -18153,10 +18153,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-165 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+166 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 165 questions</summary>
+<summary>Q-AUTH: 166 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18325,6 +18325,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-813](spec/identity-and-authentication.md#q-auth-813--a-number-of-seconds-is-bounded-before-it-becomes-a-duration) | A number of seconds is bounded before it becomes a duration | Decided by the development agent on 2026-12-24 (SR-264) | (a) The handler cuts the number to just outside the bounds before the product, and the store refuses it as it refuses any other | — |
 | [Q-AUTH-900](spec/identity-and-authentication.md#q-auth-900--the-domain-of-a-pending-links-address-ignores-the-case-of-ascii-letters-only) | The domain of a pending link's address ignores the case of ASCII letters only | Decided by the development agent on 2026-12-24 | (a) Lower A to Z, compare every other character as written | — |
 | [Q-AUTH-1290](spec/identity-and-authentication.md#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open) | A closed endpoint keeps its sign-in open | Decided by the development agent on 2026-12-25 | (a), with the fixed list of R-AUTH-037. | — |
+| [Q-AUTH-1360](spec/identity-and-authentication.md#q-auth-1360--a-token-of-the-scim-connector-carries-the-empty-scope-and-no-policy-names-the-connector) | A token of the SCIM connector carries the empty scope, and no policy names the connector | Decided by the development agent on 2026-12-25 | (a) The connector's tokens carry the empty scope, and policies refuse the account | — |
 
 </details>
 

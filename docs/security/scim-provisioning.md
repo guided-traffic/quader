@@ -47,11 +47,20 @@ administrator's own disable, which SCIM never lifts, stays reversible
 ## The connector and its token
 
 The identity provider authenticates with a service-account token (`qdr_sat_`) of the SCIM connector: the service account `scim` that
-`quader migrate` creates and marks (`service_account.scim_connector`) while `auth.scim.enabled`. The account holds no role and joins no
-group; the schema refuses both (SQLSTATE `AI012`). The SCIM routes admit a token of this account alone, as a bearer token; a session
-cookie and every other credential answer `401`, another principal's token `403`. On every other route the token is a token of an account
-with nothing: it reads at most public content. So a leaked connector token reaches no repository, policy, CI mapping or other token —
-but it reaches every identity SCIM may change ([H-2730](#h-2730--a-leaked-scim-token-can-make-an-account-a-role-holder)).
+`quader migrate` creates and marks (`service_account.scim_connector`) while `auth.scim.enabled`. The SCIM routes admit a token of this
+account alone, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. On every
+other route the token reads public content and nothing else, for two reasons
+([Q-AUTH-1360](../spec/identity-and-authentication.md#q-auth-1360--a-token-of-the-scim-connector-carries-the-empty-scope-and-no-policy-names-the-connector)):
+
+| Rule | What it stops | Where |
+|---|---|---|
+| Every token of the account carries the empty scope; a request that names one is `422 invalid_scope` | Repositories of the level internal, and any grant the account might get | `scopeForAccount`, `connectorScope` of [scim.go](../../internal/auth/token/scim.go) |
+| The account joins no group, holds no role and stands in no permission policy: `409 managed_by_config`, and the schema refuses the row (SQLSTATE `AI012`) | A grant that would look effective | [00215](../../internal/meta/postgres/migrations/00215_scim_connector.sql), [00358](../../internal/meta/postgres/migrations/00358_scim_connector_policies.sql) |
+| An existing account `scim` with a role, a group, a policy entry or a technical token is not made the connector: `quader migrate` stops and says what to remove | An older token of the account that would pass the SCIM routes | `EnsureSCIMConnectorTx` of [scim.go](../../internal/auth/principal/scim.go) |
+
+A connector token issued before this rule keeps the scope it was stored with until it is issued or declared again; a rotation keeps it
+too. So a leaked connector token reaches no protected repository, policy, CI mapping or other token, but it reaches every identity SCIM
+may change ([H-2730](#h-2730--a-leaked-scim-token-can-make-an-account-a-role-holder)).
 
 Where the token lives:
 

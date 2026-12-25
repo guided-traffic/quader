@@ -2506,6 +2506,7 @@ export interface paths {
          *     at most `auth.tokens.max_active_per_principal.sat` technical tokens with a live secret (`409 token_limit_reached`) and
          *     at most `auth.tokens.max_technical_tokens_per_account` in all (`409 technical_token_limit_reached`). The secret is in this
          *     answer only and the answer is never cached.
+         *     A token of the SCIM connector carries the empty scope: a request that names one is `422 invalid_scope` (R-AUTH-039).
          */
         post: operations["createServiceAccountTechnicalToken"];
         delete?: never;
@@ -3546,7 +3547,8 @@ export interface paths {
          *     `errors`, each named by its rule (`unknown` for a principal, a repository, a format or an action, `pattern`, `duplicate`,
          *     `action_not_allowed`, `not_for_kind`, `outside_project`, `auto_join`). An entry
          *     for `anonymous` or `authenticated` answers `422 principal_not_allowed`: a visibility level opens content to everyone
-         *     or to every internal subject (R-AUTHZ-003, R-AUTHZ-033). A policy of a project is created
+         *     or to every internal subject (R-AUTHZ-003, R-AUTHZ-033). An entry for the SCIM connector answers `409
+         *     managed_by_config` (R-AUTH-039). A policy of a project is created
          *     under `/api/v1/projects/{projectKey}/policies`.
          *     A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
          *     mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
@@ -3592,6 +3594,7 @@ export interface paths {
          *     produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
          *     answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
          *     or a holder of `policies:write`, creates it.
+         *     An entry for the SCIM connector answers `409 managed_by_config` (R-AUTH-039).
          *     A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
          *     mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
          *     caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
@@ -3831,7 +3834,8 @@ export interface paths {
          * @description Idempotent (R-AUTHZ-022): `201` for a new binding, `200` for one that exists. An existing binding keeps
          *     its `source`, so a binding the configuration declares answers `200` and stays `configuration`
          *     (Q-AUTHZ-171). Roles bind to users, groups and service accounts only (`422 role_not_allowed`); a role
-         *     on an auto-join group is `409 auto_join_admin_conflict`. A new binding writes `authz.role.bound` and
+         *     on an auto-join group is `409 auto_join_admin_conflict`. The SCIM connector holds no role (`409
+         *     managed_by_config`, R-AUTH-039). A new binding writes `authz.role.bound` and
          *     carries `Quader-Authz-Epoch`; for an existing one the header is the current epoch.
          */
         put: operations["bindRole"];

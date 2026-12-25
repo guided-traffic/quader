@@ -47,6 +47,16 @@ const pgForeignKeyViolation = "23503"
 // with its project (AI003); the validation matched them, so it meets only a project that is gone.
 const stateNameOfProject = "AI003"
 
+// stateSCIMConnector is the SQLSTATE of the triggers that keep the SCIM connector out of authz_role_binding and both tables of policy
+// entries (AI012, Q-AUTH-660, Q-AUTH-1360).
+const stateSCIMConnector = "AI012"
+
+// scimConnectorNotGrantable is the 409 of a write that would grant something to the SCIM connector.
+func scimConnectorNotGrantable() error {
+	return errs.E(errs.Conflict, errs.CodeManagedByConfig,
+		"The service account is the SCIM connector, which auth.scim of the Helm configuration manages: it holds no role and no permission policy names it.")
+}
+
 func notFoundPolicy(name string) error {
 	return errs.E(errs.NotFound, errs.CodeNotFound, fmt.Sprintf("The permission policy %q does not exist.", name))
 }
@@ -632,12 +642,18 @@ func writeChildren(ctx context.Context, qs *q.Queries, id string, rp *resolvedPo
 			err := qs.AuthzInsertProjectEntry(ctx, q.AuthzInsertProjectEntryParams{
 				PolicyID: id, ProjectID: rp.project, PrincipalID: e.id, Actions: e.actions.Strings(),
 			})
+			if postgres.IsState(err, stateSCIMConnector) {
+				return scimConnectorNotGrantable()
+			}
 			if err != nil {
 				return err
 			}
 			continue
 		}
 		if err := qs.AuthzInsertEntry(ctx, q.AuthzInsertEntryParams{PolicyID: id, PrincipalID: e.id, Actions: e.actions.Strings()}); err != nil {
+			if postgres.IsState(err, stateSCIMConnector) {
+				return scimConnectorNotGrantable()
+			}
 			if postgres.IsState(err, stateAccountOutsideProject) {
 				// The trigger the validation precedes: a project service account in a
 				// global policy (Q-AUTHZ-175, Q-AUTHZ-198).

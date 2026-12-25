@@ -2509,7 +2509,8 @@ Representation:
 - Malformed JSON answers 400. Semantic validation answers 422 `validation_failed` with each problem named by its rule
   (R-API-009): `unknown` (a principal, a repository, a format, an action), `pattern`, `duplicate`, `action_not_allowed`,
   `not_for_kind` (Q-AUTHZ-452); an entry for `anonymous` or `authenticated` answers 422 `principal_not_allowed`
-  (Q-AUTHZ-279). `pattern` also for a
+  (Q-AUTHZ-279). An entry for the SCIM connector answers 409 `managed_by_config`
+  ([Q-AUTH-1360](identity-and-authentication.md#q-auth-1360--a-token-of-the-scim-connector-carries-the-empty-scope-and-no-policy-names-the-connector)). `pattern` also for a
   bare key in a global policy and for a selector with a `/` in a project policy (R-AUTHZ-004), and for a path pattern
   with an upper-case letter in a policy that covers a repository of a format with lower-case paths (NuGet, Q-AUTHZ-253),
   and for a path pattern the format of a covered repository places inside a package (Q-AUTHZ-255), and for every path pattern
@@ -2557,7 +2558,7 @@ Priority: **MVP** · Covers: IAM-002, IAM-016, ADMAPI-001
 |---|---|---|---|
 | `GET /api/v1/roles` | The fixed roles and their capabilities (R-AUTHZ-010) | 200 | any authenticated subject |
 | `GET /api/v1/role-bindings?role=&principal=` | List bindings | 200 | `roles:read` |
-| `PUT /api/v1/role-bindings/{role}/{principalRef}` | Bind (idempotent) | 201 new, 200 existing (a binding from the configuration stays one, Q-AUTHZ-171); 409 `auto_join_admin_conflict`; 422 `role_not_allowed`, unknown role or principal | `roles:write` |
+| `PUT /api/v1/role-bindings/{role}/{principalRef}` | Bind (idempotent) | 201 new, 200 existing (a binding from the configuration stays one, Q-AUTHZ-171); 409 `auto_join_admin_conflict`, `managed_by_config` for the SCIM connector (Q-AUTH-660); 422 `role_not_allowed`, unknown role or principal | `roles:write` |
 | `DELETE /api/v1/role-bindings/{role}/{principalRef}` | Unbind | 204; 404; 409 `role_binding_managed_by_configuration` for a binding from the configuration (R-AUTHZ-010) | `roles:write` |
 | `GET /api/v1/authz/me` | The caller's effective capabilities, scope summary, principal set, whether it is internal (`internal`, R-AUTHZ-030) and its project memberships with their roles (`projects`: `[{"key": "web", "role": "owner"}]`, R-AUTHZ-026) | 200 | any subject |
 

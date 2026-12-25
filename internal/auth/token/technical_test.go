@@ -116,3 +116,10 @@ func TestR_AUTH_022_ATokensDescriptionHoldsNoBidirectionalControl(t *testing.T) 
 		}
 	}
 }
+
+// TestR_AUTH_039_TheConnectorsScopeAdmitsNothing: the scope the declared and every issued token of the SCIM connector is stored with.
+func TestR_AUTH_039_TheConnectorsScopeAdmitsNothing(t *testing.T) {
+	if got, want := string(connectorScope().Marshal()), `{"inherit":false,"admin":false,"repositories":[],"system":[]}`; got != want {
+		t.Fatalf("the connector's scope is %s, want %s", got, want)
+	}
+}

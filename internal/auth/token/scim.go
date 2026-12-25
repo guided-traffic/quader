@@ -1,6 +1,7 @@
 package token
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -20,6 +21,26 @@ import (
 
 // SCIMTechnicalName is the name of the connector's technical token.
 const SCIMTechnicalName = "scim"
+
+// connectorScope is the scope of every token of the SCIM connector's account (Q-AUTH-1360): it admits nothing, so that outside SCIM
+// the identity provider's token reads public content alone, whatever level a repository has and whatever is granted to the account. The
+// SCIM routes admit by the principal, not by the scope.
+func connectorScope() scope.Scope { return scope.Scope{} }
+
+// scopeForAccount gives the request of a secret of the account id the scope the account's tokens must have: a token of the SCIM connector
+// carries connectorScope, and a request that names one is 422 invalid_scope. Every other account's request stays as it is.
+func scopeForAccount(ctx context.Context, tx meta.Tx, id string, r CreateRequest) (CreateRequest, error) {
+	connector, err := principal.Queries(tx).ScimIsConnector(ctx, id)
+	if err != nil || !connector {
+		return r, principal.DBErr("token.connector_scope", err)
+	}
+	if named := bytes.TrimSpace(r.Scope); len(named) > 0 && string(named) != "null" {
+		return r, errs.E(errs.Unprocessable, errs.CodeInvalidScope,
+			"The scope is invalid: the account is the SCIM connector, whose tokens carry none. They manage users and groups through SCIM and read public content alone; leave the scope out.")
+	}
+	r.Scope = connectorScope().Marshal()
+	return r, nil
+}
 
 // errSCIMDeclared is the refusal of an issue or a revocation beside a declared connector token.
 func errSCIMDeclared() error {
@@ -88,10 +109,7 @@ func (s *Service) ApplyDeclaredSCIMTx(ctx context.Context, tx meta.Tx, c princip
 	if err != nil {
 		return SCIMDeclaredResult{}, err
 	}
-	sc, err := scope.Parse(nil, s.o.Scope)
-	if err != nil {
-		return SCIMDeclaredResult{}, err
-	}
+	sc := connectorScope()
 	id := principal.NewID()
 	issuer, err := IssuerOf(ctx, qs, c.Actor)
 	if err != nil {

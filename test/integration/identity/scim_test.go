@@ -20,8 +20,11 @@ import (
 	"github.com/guided-traffic/quader/internal/app"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/project"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/scim"
 	"github.com/guided-traffic/quader/test/integration/idapi"
 )
@@ -49,11 +52,25 @@ func (r *replica) serveSCIM(val *apitest.Validator, enabled bool) *served {
 	h := idapi.Handler(r.t, idapi.Components{
 		Name: r.name, DB: r.db, Changes: r.changes, Stage: r.stage, Manager: r.manager, Tokens: r.tokens, Settings: r.settings,
 		Recorder: r.recorder, Auth: auth, BaseURL: baseURL, Validator: val, SCIM: svc,
+		Options: func(engine *authz.Engine, o *v1.Options) {
+			o.Authz.Engine = engine
+			o.Authz.Policies = authz.NewService(authz.ServiceOptions{
+				DB: r.db, Changes: r.changes, Principals: r.principals, Repositories: noRepositories{}, Recorder: r.recorder,
+			})
+			o.Authz.Projects = project.New(project.Options{
+				DB: r.db, Changes: r.changes, Principals: r.principals, Repositories: noRepositories{}, Policies: o.Authz.Policies, Recorder: r.recorder,
+			})
+		},
 	})
 	s := &served{replica: r, srv: httptest.NewServer(h)}
 	r.t.Cleanup(s.srv.Close)
 	return s
 }
+
+// noRepositories is the reader of a policy service whose tests name repositories by pattern only.
+type noRepositories struct{ repository.Reader }
+
+func (noRepositories) List(context.Context) ([]repository.Repository, error) { return nil, nil }
 
 // scimCall is a SCIM request with its media type.
 func (s *served) scimCall(method, path, bearer, body string) reply {
@@ -119,9 +136,29 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 	fx := e.newFixture(a)
 	bgID := e.insertBreakGlass("breakglass")
 	b := e.newReplica("b", replicaOpts{valkey: vkLive})
+	e.project("web")
+	e.repository("web", "npm-open")
+	e.repository("web", "npm-inner")
+	e.exec(`UPDATE project SET visibility = 'public' WHERE key = 'web'`)
+	e.exec(`UPDATE repositories SET visibility_artifacts = CASE key WHEN 'npm-open' THEN 'public' ELSE 'internal' END`)
 	val := apitest.New(t, v1.EmbeddedYAML())
 	sa, sb := a.serveSCIM(val, true), b.serveSCIM(val, true)
 	ctx := context.Background()
+
+	// An account scim that a policy names, or that has a technical token, is not made the connector: the run stops and names what to
+	// remove (Q-AUTH-660).
+	early := a.serviceAccount("scim")
+	e.exec(`INSERT INTO authz_policy (id, name, resource_type) VALUES (gen_random_uuid(), 'early', 'repository')`)
+	e.exec(`INSERT INTO authz_policy_entry (policy_id, principal_id, actions) SELECT id, $1::uuid, ARRAY['read'] FROM authz_policy WHERE name = 'early'`, early.ID)
+	if err := e.migrateSCIM(""); err == nil || !strings.Contains(err.Error(), "permission policies") {
+		t.Fatalf("an account a policy names became the connector: %v", err)
+	}
+	e.exec(`DELETE FROM authz_policy WHERE name = 'early'`)
+	a.sat(early)
+	if err := e.migrateSCIM(""); err == nil || !strings.Contains(err.Error(), "technical tokens") {
+		t.Fatalf("an account with a technical token became the connector: %v", err)
+	}
+	e.exec(`DELETE FROM principal WHERE id = $1::uuid`, early.ID)
 
 	// quader migrate creates the connector; the settings page issues its token.
 	if err := e.migrateSCIM(""); err != nil {
@@ -152,6 +189,46 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 		connector := e.scalarText(`SELECT principal_id::text FROM service_account WHERE scim_connector`)
 		if _, err := e.admin.Exec(ctx, `INSERT INTO authz_role_binding (role, principal_id) VALUES ('admin', $1::uuid)`, connector); err == nil {
 			t.Fatal("a role was bound to the connector")
+		}
+	})
+
+	t.Run("R-AUTH-039 outside SCIM the connector's token reads public content alone, and nothing can be granted to it", func(t *testing.T) {
+		sa, sb := sa.at(t), sb.at(t)
+		a, e := a.at(t), e.at(t)
+		repos := []string{"web/npm-open", "web/npm-inner"}
+		if got := sb.allowed(t, a.sat(a.serviceAccount("inner-bot")).Secret, "read", repos...); got != "[true true]" {
+			t.Fatalf("another account reads the public and the internal repository: %s", got)
+		}
+		if got := sb.allowed(t, tok, "read", repos...); got != "[true false]" {
+			t.Fatalf("the connector's token reads the public and the internal repository: %s, want [true false]", got)
+		}
+		const tokens = "/api/v1/service-accounts/scim/technical-tokens"
+		want(t, sa.call(post, tokens, fx.adminToken, map[string]any{"name": "wide", "scope": map[string]any{"inherit": true, "admin": false, "repositories": []any{}, "system": []any{}}}), 422, "invalid_scope")
+		rp := sa.call(post, tokens, fx.adminToken, map[string]any{"name": "second"})
+		want(t, rp, 201, "")
+		if n := e.scalar(`SELECT count(*) FROM api_token t JOIN service_account s ON s.principal_id = t.principal_id AND s.scim_connector
+			WHERE t.scope::jsonb <> '{"inherit": false, "admin": false, "repositories": [], "system": []}'::jsonb`); n != 0 {
+			t.Fatalf("%d tokens of the connector carry a scope that is not the empty one", n)
+		}
+		policy := func(name string, repo string) map[string]any {
+			return map[string]any{
+				"name": name, "resources": map[string]any{"repositories": []string{repo}},
+				"entries": []any{map[string]any{"principal": "sa:scim", "actions": []string{"read"}}},
+			}
+		}
+		want(t, sa.call(post, "/api/v1/permission-policies", fx.adminToken, policy("for-scim", "*/npm-*")), 409, "managed_by_config")
+		want(t, sa.call(post, "/api/v1/projects/web/policies", fx.adminToken, policy("for-scim", "npm-*")), 409, "managed_by_config")
+		want(t, sa.call(http.MethodPut, "/api/v1/role-bindings/auditor/sa%3Ascim", fx.adminToken, nil), 409, "managed_by_config")
+		connector := e.scalarText(`SELECT principal_id::text FROM service_account WHERE scim_connector`)
+		e.exec(`INSERT INTO authz_policy (id, name, resource_type) VALUES (gen_random_uuid(), 'global', 'repository')`)
+		e.exec(`INSERT INTO authz_policy (id, name, resource_type, project_id) SELECT gen_random_uuid(), 'web/own', 'repository', id FROM project WHERE key = 'web'`)
+		for table, insert := range map[string]string{
+			"authz_policy_entry":         `INSERT INTO authz_policy_entry (policy_id, principal_id, actions) SELECT id, $1::uuid, ARRAY['read'] FROM authz_policy WHERE name = 'global'`,
+			"authz_project_policy_entry": `INSERT INTO authz_project_policy_entry (policy_id, project_id, principal_id, actions) SELECT id, project_id, $1::uuid, ARRAY['read'] FROM authz_policy WHERE name = 'web/own'`,
+		} {
+			if _, err := e.admin.Exec(ctx, insert, connector); !postgres.IsState(err, "AI012") {
+				t.Errorf("%s names the connector: %v, want SQLSTATE AI012", table, err)
+			}
 		}
 	})
 

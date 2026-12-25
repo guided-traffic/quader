@@ -15,9 +15,13 @@ UPDATE service_account SET scim_connector = true
 RETURNING principal_id::text AS id;
 
 -- name: ScimHoldsGrants :one
--- Whether a service account holds a role or a group membership: an account that does is never made the connector.
+-- What keeps a service account from becoming the connector: a role or a group membership, an entry of a permission policy, and a
+-- technical token of its own, which the SCIM routes would accept with the scope it has.
 SELECT (EXISTS (SELECT 1 FROM authz_role_binding b WHERE b.principal_id = sqlc.arg(id)::text::uuid)
-        OR EXISTS (SELECT 1 FROM group_membership m WHERE m.member_id = sqlc.arg(id)::text::uuid))::boolean AS holds;
+        OR EXISTS (SELECT 1 FROM group_membership m WHERE m.member_id = sqlc.arg(id)::text::uuid))::boolean AS roles_or_groups,
+       (EXISTS (SELECT 1 FROM authz_policy_entry e WHERE e.principal_id = sqlc.arg(id)::text::uuid)
+        OR EXISTS (SELECT 1 FROM authz_project_policy_entry e WHERE e.principal_id = sqlc.arg(id)::text::uuid))::boolean AS policies,
+       EXISTS (SELECT 1 FROM technical_token t WHERE t.service_account_id = sqlc.arg(id)::text::uuid)::boolean AS tokens;
 
 -- name: ScimIsConnector :one
 SELECT EXISTS (SELECT 1 FROM service_account WHERE principal_id = sqlc.arg(id)::text::uuid AND scim_connector);

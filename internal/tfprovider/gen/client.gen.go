@@ -5256,6 +5256,7 @@ type ClientInterface interface {
 	// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 	// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 	// or a holder of `policies:write`, creates it.
+	// An entry for the SCIM connector answers `409 managed_by_config` (R-AUTH-039).
 	// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
 	// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
 	// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
@@ -5277,6 +5278,7 @@ type ClientInterface interface {
 	// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 	// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 	// or a holder of `policies:write`, creates it.
+	// An entry for the SCIM connector answers `409 managed_by_config` (R-AUTH-039).
 	// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
 	// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
 	// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
@@ -6175,6 +6177,7 @@ func (c *Client) SetProjectMember(ctx context.Context, projectKey ProjectKey, pr
 // produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 // answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 // or a holder of `policies:write`, creates it.
+// An entry for the SCIM connector answers `409 managed_by_config` (R-AUTH-039).
 // A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
 // mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
 // caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
@@ -6206,6 +6209,7 @@ func (c *Client) CreateProjectPermissionPolicyWithBody(ctx context.Context, proj
 // produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 // answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 // or a holder of `policies:write`, creates it.
+// An entry for the SCIM connector answers `409 managed_by_config` (R-AUTH-039).
 // A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
 // mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
 // caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
@@ -8995,6 +8999,7 @@ type ClientWithResponsesInterface interface {
 	// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 	// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 	// or a holder of `policies:write`, creates it.
+	// An entry for the SCIM connector answers `409 managed_by_config` (R-AUTH-039).
 	// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
 	// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
 	// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
@@ -9016,6 +9021,7 @@ type ClientWithResponsesInterface interface {
 	// produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 	// answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 	// or a holder of `policies:write`, creates it.
+	// An entry for the SCIM connector answers `409 managed_by_config` (R-AUTH-039).
 	// A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
 	// mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
 	// caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
@@ -14267,6 +14273,7 @@ func (c *ClientWithResponses) SetProjectMemberWithResponse(ctx context.Context, 
 // produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 // answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 // or a holder of `policies:write`, creates it.
+// An entry for the SCIM connector answers `409 managed_by_config` (R-AUTH-039).
 // A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
 // mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
 // caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
@@ -14294,6 +14301,7 @@ func (c *ClientWithResponses) CreateProjectPermissionPolicyWithBodyWithResponse(
 // produced in `Quader-Authz-Epoch` and the policy's `ETag`. Warnings do not block saving; a rule that fails
 // answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
 // or a holder of `policies:write`, creates it.
+// An entry for the SCIM connector answers `409 managed_by_config` (R-AUTH-039).
 // A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
 // mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
 // caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the

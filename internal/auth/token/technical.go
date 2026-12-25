@@ -98,7 +98,10 @@ func (s *Service) CreateTechnicalTx(ctx context.Context, tx meta.Tx, acct princi
 	if err := validTechnical(r.Name, r.Description); err != nil {
 		return Created{}, err
 	}
-	req := secretRequest(r.Request, r.Name)
+	req, err := scopeForAccount(ctx, tx, acct.ID, secretRequest(r.Request, r.Name))
+	if err != nil {
+		return Created{}, err
+	}
 	req.OwnerID, req.Project, req.Repository = acct.ID, acct.Project, acct.Repository
 	sp, err := s.prepareCreate(ctx, req)
 	if err != nil {
@@ -140,7 +143,10 @@ func (s *Service) NewSecretTx(ctx context.Context, tx meta.Tx, acct principal.Se
 	if !technicalName.MatchString(name) {
 		return Created{}, principal.NotFound("The technical token")
 	}
-	req := secretRequest(r, name)
+	req, err := scopeForAccount(ctx, tx, acct.ID, secretRequest(r, name))
+	if err != nil {
+		return Created{}, err
+	}
 	req.OwnerID, req.Project, req.Repository = acct.ID, acct.Project, acct.Repository
 	sp, err := s.prepareCreate(ctx, req)
 	if err != nil {

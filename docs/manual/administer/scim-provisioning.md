@@ -32,6 +32,9 @@ scim:
 Roll out. The migration creates the service account `scim`, the SCIM connector. With `existingSecret`, put a token into the Secret
 first: `quader admin scim token generate` prints one, and the migration stores its hash.
 
+The connector's token manages users and groups. Elsewhere it reads only public content, and no group, role or permission policy accepts
+the account `scim`. If you already have an account `scim` with grants or tokens, the migration stops and names what to remove.
+
 | Link rule | The first sign-in completes the SCIM user's link when | Use it with |
 |---|---|---|
 | `username` | the mapped username equals `userName` | Dex and other brokers without a directory ID; refused behind a public issuer |

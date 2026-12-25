@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -21,7 +22,8 @@ import (
 // write of it (Q-AUTH-662); a group is never adopted. Every call is one transaction through the same rows, changes and events as
 // an administrator's, with the caller's source scim.
 
-// stateSCIMConnector is the SQLSTATE of the triggers that keep the SCIM connector out of groups and role bindings (00213).
+// stateSCIMConnector is the SQLSTATE of the triggers that keep the SCIM connector out of groups, role bindings and permission policies
+// (00215, 00358).
 const stateSCIMConnector = "AI012"
 
 // scimConnectorNotGroupable refuses the SCIM connector as a group member: a group's grants would reach the identity provider's
@@ -670,8 +672,8 @@ func (m *Manager) SCIMConnector(ctx context.Context) (ServiceAccount, bool, erro
 
 // EnsureSCIMConnectorTx creates the service account scim and marks it as the SCIM connector inside tx, unless the connector exists
 // (quader migrate while auth.scim.enabled, Q-AUTH-660); created reports a new account. An unmarked instance account of that name is
-// marked when it holds no role and no membership; one that does stops the run, because its grants would reach the identity
-// provider's token.
+// marked when it holds no role, no membership, no entry of a permission policy and no technical token; one that does stops the run,
+// because its grants would reach the identity provider's token, and its tokens the SCIM routes.
 func (m *Manager) EnsureSCIMConnectorTx(ctx context.Context, tx meta.Tx, c Caller) (sa ServiceAccount, created bool, err error) {
 	if sa, ok, err := SCIMConnectorTx(ctx, tx); err != nil || ok {
 		return sa, false, err
@@ -694,8 +696,18 @@ func (m *Manager) EnsureSCIMConnectorTx(ctx context.Context, tx meta.Tx, c Calle
 		if err != nil {
 			return ServiceAccount{}, false, err
 		}
-		if holds {
-			return ServiceAccount{}, false, fmt.Errorf("the service account %s holds a role or a group membership and cannot become the SCIM connector; remove them, or rename the account", SCIMConnectorName)
+		var what []string
+		for _, h := range []struct {
+			holds bool
+			what  string
+		}{{holds.RolesOrGroups, "its roles and group memberships"}, {holds.Policies, "its entries in permission policies"}, {holds.Tokens, "its technical tokens"}} {
+			if h.holds {
+				what = append(what, h.what)
+			}
+		}
+		if len(what) > 0 {
+			return ServiceAccount{}, false, fmt.Errorf("the service account %s holds grants or tokens and cannot become the SCIM connector; remove %s, or delete the account",
+				SCIMConnectorName, strings.Join(what, ", "))
 		}
 	}
 	marked, err := qs.ScimMarkConnector(ctx, sa.ID)

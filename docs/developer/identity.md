@@ -367,6 +367,10 @@ and `CreateTx` refuse a SAT without a technical token (`notTechnical`), so a sec
 stage hands the technical token's ID on as `Credential.TechnicalTokenID` ([principal.go](../../internal/httpserver/caller/principal.go)),
 the subject of the download budgets of package 2 ([usage-and-limits.md](usage-and-limits.md)).
 
+`CreateTechnicalTx` and `NewSecretTx` pass the request through `scopeForAccount` ([scim.go](../../internal/auth/token/scim.go)): a secret
+of the SCIM connector's account gets the empty scope, and a request that names one is `422 invalid_scope` (Q-AUTH-1360). A new path that
+makes a secret of a service account calls it too.
+
 Every secret records its issuer (`api_token.issuer_id`, `issuer_was_external`, migration
 [00224](../../internal/meta/postgres/migrations/00224_credential_issuer.sql), Q-AUTHZ-430, Q-AUTHZ-431): `insertTx` of
 [service.go](../../internal/auth/token/service.go) and the SCIM tokens of [scim.go](../../internal/auth/token/scim.go) take it from

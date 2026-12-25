@@ -4254,11 +4254,12 @@ the link through one of two settings:
 
 **The connector** ([Q-AUTH-660](#q-auth-660--the-scim-connector-is-a-marked-service-account-without-any-role)). The IdP
 authenticates with a token of the SCIM connector, the service account `scim` that `quader migrate` creates and marks
-(`service_account.scim_connector`) while `auth.scim.enabled`. It holds no role and joins no group (the schema refuses both,
-`AI012`); the SCIM routes accept a token of this account alone, as a bearer token: a session cookie and every other credential
+(`service_account.scim_connector`) while `auth.scim.enabled`. It holds no role, joins no group and stands in no permission policy (`409
+managed_by_config`; the schema refuses all three, `AI012`); the SCIM routes accept a token of this account alone, as a bearer token: a session cookie and every other credential
 answer `401`, another principal's token `403`. Its authority over users and groups is this requirement's rules, enforced in the
-SCIM handler with a caller of source `scim`, never a grant: on every other route the connector's token is a token of an account
-with nothing.
+SCIM handler with a caller of source `scim`, never a grant. Every token of the account carries the empty scope, so on every other route
+it reads public content alone; a request for one that names a scope is `422 invalid_scope`
+([Q-AUTH-1360](#q-auth-1360--a-token-of-the-scim-connector-carries-the-empty-scope-and-no-policy-names-the-connector)).
 
 **The connector's token** ([Q-AUTH-661](#q-auth-661--the-connectors-token-is-declared-in-the-values-or-issued-on-the-settings-page)),
 a service-account token (`qdr_sat_`) of the technical token `scim`:
@@ -7854,9 +7855,10 @@ so under Q-AUTHZ-69 it could not deactivate an administrator.
 | (b) A service account bound to `security-admin` | The decision point decides | No handler rule | The token would reach policies, CI and tokens; it still could not change an administrator |
 | (c) A new system role `identity` | A role of its own | A grant like any other | A role whose holders the IdP could then fill; one more capability set to review |
 
-**Choice:** (a). The schema refuses a role binding or a group membership of the marked account (`AI012`), and the API answers
-`409 managed_by_config` before it gets there. An unmarked instance account named `scim` is marked by `quader migrate` only while it
-holds no role and no membership; otherwise the run stops naming it.
+**Choice:** (a). The schema refuses a role binding, a group membership or a policy entry of the marked account (`AI012`), and the API
+answers `409 managed_by_config`. An unmarked instance account named `scim` is marked by `quader migrate` only while it holds no role, no
+membership, no policy entry and no technical token; otherwise the run stops and names what to remove. Its tokens carry the empty scope
+(Q-AUTH-1360).
 
 **Applied in the spec:** R-AUTH-039. Code: [00215_scim_connector.sql](../../internal/meta/postgres/migrations/), the connector in
 [scim.go](../../internal/auth/principal/scim.go), the handler's admission in [service.go](../../internal/scim/service.go).
@@ -8627,6 +8629,28 @@ further endpoint, which cannot hold `ui`. The default endpoint is the address th
 **Applied in the spec:** R-AUTH-001, R-AUTH-037, Q-AUTH-19, Q-AUTH-232; [endpoints.md](endpoints.md) R-EP-001, R-EP-010, Q-EP-86;
 [authorization.md](authorization.md) R-AUTHZ-003; [api-and-ui.md](api-and-ui.md) R-UI-004. Code: `EndpointRules.SignIn` in
 [auth.go](../../internal/auth/auth.go), `noCredential` and `alwaysOpen` in [stage.go](../../internal/auth/stage.go).
+
+### Q-AUTH-1360 · A token of the SCIM connector carries the empty scope, and no policy names the connector
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-SCIM-1, SR-184) — selected from the options below; it stands
+until the owner objects. Built: `connectorScope`, `scopeForAccount` of [scim.go](../../internal/auth/token/scim.go),
+[00358_scim_connector_policies.sql](../../internal/meta/postgres/migrations/00358_scim_connector_policies.sql),
+`scimConnectorNotGrantable` of [store.go](../../internal/authz/store.go).
+
+Context: Q-AUTH-660 says the connector's token has nothing outside SCIM. Its scope inherited the account's rights, so it read every
+repository of the level internal, and a permission policy could name the account.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The connector's tokens carry the empty scope, and policies refuse the account (chosen) | One place closes the class, a later kind of grant included; naming the connector gives a reason instead of an entry without effect | A migration; tokens issued before keep their scope until they are replaced |
+| (b) Only refuse the account in policies | Smallest change | Repositories of the level internal stay readable |
+| (c) Refuse the connector on every route but SCIM | Strongest separation | A special case on every request; public content needs no protection |
+| (d) Document it | No code | A credential a third party holds reads internal repositories for no purpose |
+
+**Choice:** (a). The scope is set where any secret of a service account is made, not only for the token `scim`, because the technical-token
+routes issue further tokens of the account and the SCIM routes admit every one. A request that names a scope is `422 invalid_scope`.
+Triggers on both tables of policy entries cover every writer. Stored tokens are not rewritten. **Applied in the spec:** R-AUTH-039,
+Q-AUTH-660, [authorization.md](authorization.md) R-AUTHZ-021 and R-AUTHZ-022.
 
 ## What this does not cover
 

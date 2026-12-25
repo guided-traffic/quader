@@ -317,15 +317,25 @@ func (q *Queries) ScimGroups(ctx context.Context, arg ScimGroupsParams) ([]ScimG
 
 const scimHoldsGrants = `-- name: ScimHoldsGrants :one
 SELECT (EXISTS (SELECT 1 FROM authz_role_binding b WHERE b.principal_id = $1::text::uuid)
-        OR EXISTS (SELECT 1 FROM group_membership m WHERE m.member_id = $1::text::uuid))::boolean AS holds
+        OR EXISTS (SELECT 1 FROM group_membership m WHERE m.member_id = $1::text::uuid))::boolean AS roles_or_groups,
+       (EXISTS (SELECT 1 FROM authz_policy_entry e WHERE e.principal_id = $1::text::uuid)
+        OR EXISTS (SELECT 1 FROM authz_project_policy_entry e WHERE e.principal_id = $1::text::uuid))::boolean AS policies,
+       EXISTS (SELECT 1 FROM technical_token t WHERE t.service_account_id = $1::text::uuid)::boolean AS tokens
 `
 
-// Whether a service account holds a role or a group membership: an account that does is never made the connector.
-func (q *Queries) ScimHoldsGrants(ctx context.Context, id string) (bool, error) {
+type ScimHoldsGrantsRow struct {
+	RolesOrGroups bool
+	Policies      bool
+	Tokens        bool
+}
+
+// What keeps a service account from becoming the connector: a role or a group membership, an entry of a permission policy, and a
+// technical token of its own, which the SCIM routes would accept with the scope it has.
+func (q *Queries) ScimHoldsGrants(ctx context.Context, id string) (ScimHoldsGrantsRow, error) {
 	row := q.db.QueryRow(ctx, scimHoldsGrants, id)
-	var holds bool
-	err := row.Scan(&holds)
-	return holds, err
+	var i ScimHoldsGrantsRow
+	err := row.Scan(&i.RolesOrGroups, &i.Policies, &i.Tokens)
+	return i, err
 }
 
 const scimIsConnector = `-- name: ScimIsConnector :one
