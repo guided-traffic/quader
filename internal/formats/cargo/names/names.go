@@ -35,6 +35,11 @@ func Valid(name string) error {
 	return nil
 }
 
+// Rune reports a character a crate name may hold.
+func Rune(r rune) bool {
+	return letter(r) || r >= '0' && r <= '9' || r == '-' || r == '_'
+}
+
 func rule(name string) string {
 	switch {
 	case name == "":
@@ -45,7 +50,7 @@ func rule(name string) string {
 		return "its first character is not an ASCII letter"
 	}
 	for i := 1; i < len(name); i++ {
-		if c := name[i]; !letter(c) && (c < '0' || c > '9') && c != '-' && c != '_' {
+		if !Rune(rune(name[i])) {
 			return "it holds a character other than ASCII letters, digits, - and _"
 		}
 	}
@@ -55,7 +60,7 @@ func rule(name string) string {
 	return ""
 }
 
-func letter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
+func letter[T byte | rune](c T) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
 
 // Canonical is the identity of a crate in a repository (R-CARGO-004): the name in lower case with every "-" read as "_", so that
 // Acme-Core, acme_core and ACME-CORE are one crate.

@@ -897,6 +897,21 @@ func (Resolver) ReadScope(_ context.Context, rq *formats.Request, _ []qname.Repo
 	return kitScope{h: h}, nil
 }
 
+// KeepsAway implements formats.Resolver for a repository that is not virtual with its delivery rules, as the production host's asks them
+// (R-CUR-002): a term that is no name of the format keeps nothing away.
+func (r Resolver) KeepsAway(ctx context.Context, rq *formats.Request, member formats.RepoRef, term string) (bool, error) {
+	h, ok := rq.Host.(*Host)
+	if !ok || rq.Repo.Class == formats.Virtual || member.Name != rq.Repo.Name {
+		return r.unsupportedResolver.KeepsAway(ctx, rq, member, term)
+	}
+	if n := h.f.Descriptor().Names; n != nil {
+		if term, ok = n.Normalize(term); !ok {
+			return false, nil
+		}
+	}
+	return rq.Repo.Delivery().KeepsAway(term), nil
+}
+
 // kitScope is the read scope Allow and the endpoint's ceiling stand for: every repository is read whole while Allow is nil on an
 // endpoint without rules, and row by row otherwise. A package and each of its versions are decided on the package document's path,
 // by the ceiling as well, as the decision point decides them (Q-AUTHZ-250, Q-AUTHZ-255).

@@ -114,9 +114,12 @@ func (f *Format) handleRemoteInfo(ctx context.Context, rq *formats.Request, w ht
 }
 
 // remoteQueryInfo is a remote's .info of a version that is not canonical (`master`): passed through as a Volatile query, kept per
-// replica for the metadata period, and answered only when the version it names is delivered and readable. The caller decided the read
-// of the request's path.
+// replica for the metadata period, and answered only when the version it names is delivered and readable. A module the delivery rules
+// refuse whole is refused before the upstream is asked (R-CUR-002). The caller decided the read of the request's path.
 func remoteQueryInfo(ctx context.Context, rq *formats.Request, module, v string) ([]byte, error) {
+	if err := formats.Undelivered(rq, module, "", rules.KindDocument); err != nil {
+		return nil, err
+	}
 	res, err := rq.Host.Remote().Query(ctx, rq, formats.Query{Path: rq.Path, TTL: metadataTTL(rq), Package: module})
 	if err != nil {
 		return nil, err

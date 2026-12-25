@@ -216,6 +216,7 @@ func conformance(t testing.TB) formattest.Fixture {
 			},
 			Package: "hello", Refused: "2.0", Kept: "1.0",
 			Passthrough: []string{"dists/stable/InRelease"},
+			NoQueries:   "the one query asks for an index by its path (exchangeIndex), which names no package",
 			Artifact:    "pool/main/h/hello/hello_2.0_amd64.deb", KeptArtifact: "pool/main/h/hello/hello_1.0_amd64.deb",
 			NoHeld: "a remote serves its upstream's signed release and indexes unchanged (Q-CUR-9), which Quader cannot change without breaking " +
 				"the upstream's signature: a package the upstream dropped stays downloadable by its pool path, and a virtual repository over the " +

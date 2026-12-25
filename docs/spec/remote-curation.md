@@ -205,6 +205,10 @@ Priority: **P1** · Covers: quader-only
   ([Q-CUR-278](#q-cur-278--a-namespace-a-block-covers-whole-is-kept-from-the-upstream-in-search-and-listing)): it is where a person finds
   what no rule allows yet (R-CUR-009). Its lookup by exact name is guarded the same way and, for a reader in mode `onlyAllowed`, hides what
   the search hides ([Q-CUR-280](#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides)).
+- **The search guard holds for every query of a client** ([Q-CUR-1350](#q-cur-1350--a-query-names-no-package-the-remote-keeps-from-its-upstream-and-a-search-text-is-read-word-by-word)): a query about one
+  package (a version range, a branch, a page of tags) is not sent where the rules do not deliver the package or, on a remote addressed
+  directly, a global claim covers it; a free text is read word by word, and one word kept away keeps the whole text here. Both are
+  answered from what the remote holds; Go refuses with the reason. Background work and the catalogue ask for themselves.
 - **The mirror's scope** is `remote.mirror.include` (R-CUR-017), no longer the include patterns.
 
 Acceptance criteria:
@@ -214,6 +218,8 @@ Acceptance criteria:
 - Integration (area `npm`, inside the case of R-CUR-003): a remote with `section @acme/* block` refuses `npm view @acme/util` with the
   refusal of R-CUR-004 and the counting stub records no request; after an examination download of `@acme/util@1.0.0`
   (R-CUR-014) `GET /api/v1/packages?repository=…` lists it with `available: false` and the reason `blocked`.
+- Unit (`internal/formathost`, milliseconds): a client's query about a package that is blocked, not allowed or claimed is not sent; a
+  member's query about a claimed name, a background one and one about a delivered package are.
 
 ### R-CUR-003 · Where the rules decide: before a fill, at the serve point, in documents
 Priority: **P1** · Covers: SEC-007
@@ -250,7 +256,8 @@ asked at three places, always with the decision of R-CUR-001 on the repository's
   no-store`, and a package whose every version is refused answers the refusal at its document and its file; in mode `onlyAllowed` with
   one version allowed the documents list that version alone and its file is served, while the other version's file and every document of
   a package without a rule answer the refusal; and no request the rules refuse asks the upstream anything (a document, a file, an
-  exchange or a query).
+  exchange or a query). A request that carries the package's name in a query (the fixture's `Queries`) sends none where the rules
+  deliver nothing of the package, whatever it answers; a format that builds queries names those requests or the reason there are none.
 
 Acceptance criteria:
 
@@ -7263,6 +7270,52 @@ R-GENERIC-030; [formats/maven.md](formats/maven.md) R-MVN-012, R-MVN-014, R-MVN-
 `TestR_GENERIC_025_NoDigestOfAFileTheRulesRefuse`, `TestR_GENERIC_030_AMemberWhoseRulesRefuseTheFileIsPassedOver`,
 `TestR_MVN_012_NoDigestOfAFileTheRulesRefuse`, `TestR_MVN_016_AMemberWhoseRulesRefuseTheFileIsPassedOver`,
 `TestR_STOR_010_ChecksumFiles`.
+
+### Q-CUR-1350 · A query names no package the remote keeps from its upstream, and a search text is read word by word
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-SEARCHGUARD-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: R-CUR-002 promised the search guard for every forwarded search, and each format had to ask it. Conan, Go, VS Code, Cargo and
+Ansible Galaxy did not, or only through a virtual repository: a search, a version range or a branch's `.info` told the upstream a name
+that a block or a claim protects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The one place every query passes withholds a query about a package; a format whose search is a free text asks the guard for each word of it (chosen)** | No member added to the format contract; an exact name is judged exactly, so a block of `boost-*` keeps no version range of `boost` here; the kit holds every format to it | A format with a free text still has to ask; the kit's `Queries` finds the one that forgets |
+| (b) One call in each format that lacks it | A few lines | The next format forgets it again; an exact name is judged with the stems of a typed prefix |
+| (c) A documented gap | Nothing to build | R-CUR-002 already promises the guard |
+
+**Choice:** (a), the host withholds a query about a package and the format asks for each word of a text.
+
+```mermaid
+flowchart LR
+  Q["a client's query"] --> K{"about one package?"}
+  K -- "yes: a range, a branch, a tag page" --> P{"the rules deliver it, and<br/>no global claim covers it?"}
+  K -- "no: a typed text" --> W{"each word: kept away<br/>from the member?"}
+  P -- yes --> U["upstream"]
+  P -- no --> H["what the remote holds;<br/>Go: 403 with the reason"]
+  W -- none --> U
+  W -- one --> H
+```
+
+- **A query about a package** answers `formats.ErrOffline` in `remote.Query`, as for a remote that may not ask, so every format answers
+  as it does without its upstream. A member's request asks no claim there: a pin rule may send a claimed name to the member (R-REPO-023),
+  and only the virtual repository's resolution knows it.
+- **A text's words** are the runs of characters a name of the format may hold, each as typed and without the punctuation at its ends. A
+  word that is no name of the format keeps nothing away. In mode `onlyAllowed` a word no `allow` covers keeps the search here.
+- **Conan's pattern** gives every run of name characters it spells before the first `/`, not only its start: `*acme-secret*` names the
+  recipe as `acme-secret*` does.
+- **Ansible's role search** gives the words of all four parameters. A search kept here finds no role: a remote keeps no role search.
+
+**Applied in the spec:** R-CUR-002, R-CUR-003; [architecture.md](architecture.md) R-ARCH-013;
+[formats/conan.md](formats/conan.md) R-CONAN-019; [formats/ansible.md](formats/ansible.md) R-ANS-056;
+[formats/cargo.md](formats/cargo.md) Q-CARGO-1650; [formats/vsx.md](formats/vsx.md) Q-VSX-1690; [formats/go.md](formats/go.md) Q-GO-1770.
+Code: `withheld` of [query.go](../../internal/formathost/query.go), [searchguard.go](../../internal/formats/searchguard/searchguard.go),
+`NameWords` of [pattern.go](../../internal/formats/conan/refs/pattern.go), `roleSearchKept` of
+[role_search.go](../../internal/formats/ansible/role_search.go). Tested by
+`TestR_CUR_002_AQueryNamesNoPackageTheRemoteKeepsFromItsUpstream`, `TestR_CUR_002_ASearchTextIsReadWordByWord`,
+`TestR_CONAN_019_APatternOfAProtectedNameStaysHere`, `TestR_ANS_056_ASearchForAProtectedNameStaysHere` and kit check 23 (unit).
 
 ## What this does not cover
 

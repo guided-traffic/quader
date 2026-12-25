@@ -18,15 +18,17 @@ import (
 )
 
 // CheckDelivery is check 23 (remote-curation.md R-CUR-003, R-CUR-004, R-CUR-022), for a format with the class remote: against a remote
-// repository whose rules refuse one version of the fixture's package, no document of the format lists that version and the version's
-// file answers 403 with Cache-Control: no-store in the format's shape; against one whose rules refuse the package whole, every document
-// of the package and its file answer that refusal, and a listing of the whole repository answers without the package; in mode onlyAllowed with an allow of Kept alone, the documents list Kept and not
-// Refused, Kept's file is served and Refused's refused, and with no rule every document answers the refusal (R-CUR-001); against one
-// whose package's allow carries a range of versions that holds Kept and not Refused (R-CUR-026), no document lists Refused and its file
-// answers the refusal with the reason outsideRange. No request the rules refuse asks the fake upstream anything (MemRemote.Asked): the
-// in-memory remote refuses a document or a file of the package before the upstream as formathost's step 5a does, so what the check
-// finds is a format that asks past it (an exchange, a query, a path of no package) before the rules decide. Checks 21 and 22 of
-// R-ARCH-010 were taken (the package shapes, the upstream catalogue), so the delivery rules are the next free number (R-ARCH-010).
+// repository whose rules refuse one version of the fixture's package, no document of the format lists that version and the version's file
+// answers 403 with Cache-Control: no-store in the format's shape; against one whose rules refuse the package whole, every document of the
+// package and its file answer that refusal, and a listing of the whole repository answers without the package; in mode onlyAllowed with an
+// allow of Kept alone, the documents list Kept and not Refused, Kept's file is served and Refused's refused, and with no rule every document
+// answers the refusal (R-CUR-001); against one whose package's allow carries a range of versions that holds Kept and not Refused
+// (R-CUR-026), no document lists Refused and its file answers the refusal with the reason outsideRange. No request the rules refuse asks the
+// fake upstream anything (MemRemote.Asked): the in-memory remote refuses a document or a file of the package before the upstream as
+// formathost's step 5a does, so what the check finds is a format that asks past it (an exchange, a query, a path of no package) before the
+// rules decide. A request that sends the package's name upstream in a query (Queries) sends none under a rule that refuses the package
+// whole, and none in mode onlyAllowed with no rule for it (R-CUR-002). Checks 21 and 22 of R-ARCH-010 were taken (the package shapes, the
+// upstream catalogue), so the delivery rules are the next free number (R-ARCH-010).
 //
 // A format without package names runs the path variant instead (formats/generic.md R-GENERIC-024, repositories-and-proxy.md Q-REPO-545):
 // its rules are path sections, and the check serves files of its own (deliveryPaths).
@@ -65,6 +67,12 @@ type DeliveryFixture struct {
 	// a version is a tag, and its document is the version's file, Artifact and KeptArtifact). The checks then hold the files alone, and
 	// check 24's held case, which needs a list, does not apply.
 	NoLists string
+	// Queries are the escaped request paths of the requests that send the package's exact name to the upstream in a query
+	// (RemoteAdapter.UpstreamQuery): a search for it, a branch's document, a list's further page. Each asks the fake upstream a query
+	// without rules, and none under a rule that refuses the package whole or in mode onlyAllowed with no rule for it, whatever it answers
+	// (R-CUR-002). A format whose adapter builds queries names them, or in NoQueries the reason no query of it names a package.
+	Queries   []string
+	NoQueries string
 	// NoRange is the reason the format ranks no version (a model's tag, Q-OLL-17): a range of a package's allow holds none, and the
 	// range case of check 23 does not apply.
 	NoRange string
@@ -211,6 +219,18 @@ func (r rulesRemote) EnsureCurrent(ctx context.Context, rq *formats.Request, p f
 	return r.RemoteFetcher.EnsureCurrent(ctx, rq, p, variant)
 }
 
+// Query withholds a query about a package the rules do not deliver, as formathost's Query does before the engine (R-CUR-002).
+func (r rulesRemote) Query(ctx context.Context, rq *formats.Request, q formats.Query) (*formats.QueryResult, error) {
+	pkg := r.f.Classify(q.Path).Package
+	if pkg == "" {
+		pkg = q.Package
+	}
+	if set := formats.Delivery(rq); set != nil && pkg != "" && !set.Package(pkg).Delivered {
+		return nil, formats.ErrOffline
+	}
+	return r.RemoteFetcher.Query(ctx, rq, q)
+}
+
 func (r rulesRemote) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, d formats.Digests, w http.ResponseWriter) error {
 	if err := r.refusal(rq, p, rules.KindArtifact); err != nil {
 		return err
@@ -286,7 +306,41 @@ func (r *run) delivery() {
 	r.refusedUnasked(fx, whole, fx.Artifact, "the file "+fx.Artifact+" of a package the rules refuse whole")
 	r.refusedUnasked(fx, onlyKept, fx.Artifact, "the file "+fx.Artifact+" of a version no rule allows in mode onlyAllowed")
 	r.servedOnce(fx, onlyKept, fx.KeptArtifact, "as the version mode onlyAllowed's allow delivers")
+	r.deliveryQueries(fx, whole, onlyNone)
 	r.deliveryRange(fx)
+}
+
+// deliveryQueries is the query case of check 23 (R-CUR-002): a request of Queries asks the fake upstream a query without rules, and none
+// under each of the rules, which deliver nothing of the package. What else it asks (the upstream's discovery document) names no package.
+func (r *run) deliveryQueries(fx *DeliveryFixture, refusing ...*DeliveryRules) {
+	switch reason := strings.TrimSpace(fx.NoQueries); {
+	case len(fx.Queries) > 0 && reason != "":
+		r.failf("the Delivery fixture names Queries and the reason NoQueries there are none")
+	case len(fx.Queries) == 0 && reason == "" && buildsQueries(r.f.Remote()):
+		r.failf("the format's remote adapter builds queries and the Delivery fixture names neither Queries nor the reason NoQueries")
+	}
+	queries := func(d *DeliveryRules, p string) []string {
+		_, asked, _ := r.deliveryRequest(fx, d, p)
+		return slices.DeleteFunc(asked, func(a string) bool { return !strings.HasPrefix(a, "query ") })
+	}
+	for _, p := range fx.Queries {
+		if len(queries(nil, p)) == 0 {
+			r.failf("%s asks the upstream no query without rules: the fixture's Queries name the requests that do", p)
+		}
+		for _, d := range refusing {
+			if asked := queries(d, p); len(asked) > 0 {
+				r.failf("%s told the upstream the name of a package the rules do not deliver, in mode %s (%s)", p, d.Mode, strings.Join(asked, ", "))
+			}
+		}
+	}
+}
+
+// buildsQueries reports whether a remote adapter builds queries itself, not with [formats.RemoteBase], whose refusal it is told by.
+func buildsQueries(a formats.RemoteAdapter) (own bool) {
+	defer func() { own = recover() != nil || own }() // an adapter that reads the empty request it is asked with builds queries
+	_, base := formats.RemoteBase{}.UpstreamQuery(context.Background(), formats.RemoteContext{}, formats.Query{})
+	_, err := a.UpstreamQuery(context.Background(), formats.RemoteContext{}, formats.Query{})
+	return err == nil || err.Error() != base.Error()
 }
 
 // The files of the path variant of check 23, each the request path of a file and its canonical path, as for every format whose

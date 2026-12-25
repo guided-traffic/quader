@@ -210,14 +210,18 @@ type searchAnswer struct {
 }
 
 // search answers a filter that names no extension through the upstream's search (R-VSX-007, R-VSX-012): the text (or the tag), the
-// category, the page and the sort passed through, the answer kept nowhere. A remote that may not ask its upstream answers no extension:
-// the search needs the upstream (H-4440).
+// category, the page and the sort passed through, the answer kept nowhere. A remote that may not ask its upstream, or keeps a word of the
+// search from it (keptAway), answers no extension: the search needs the upstream (H-4440).
 func (f *Format) search(ctx context.Context, rq *formats.Request, flt query.Filter, flags query.Flags) (galleryResult, error) {
 	st, err := portOf(rq.Host.FormatData(ID))
 	if err != nil {
 		return galleryResult{}, err
 	}
-	res, err := rq.Host.Remote().Query(ctx, rq, formats.Query{Path: formats.Path{Path: pathSearch}, Params: searchParams(flt)})
+	params := searchParams(flt)
+	if away, err := keptAway(ctx, rq, rq.RepoRef(), params); err != nil || away {
+		return result(nil, 0), err
+	}
+	res, err := rq.Host.Remote().Query(ctx, rq, formats.Query{Path: formats.Path{Path: pathSearch}, Params: params})
 	switch {
 	case errors.Is(err, formats.ErrOffline), errs.KindOf(err) == errs.NotFound:
 		return result(nil, 0), nil

@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cargo/names"
 	"github.com/guided-traffic/quader/internal/formats/cargo/semver"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -23,6 +24,8 @@ const (
 	perPageMax     = 100
 	// maxSearchCrates bounds the crates a search of a local repository reads, the exact name first and then by name (H-4068).
 	maxSearchCrates = 1000
+	// maxSearchWords is how many words a query passed to an upstream has (Q-CARGO-1650).
+	maxSearchWords = 16
 )
 
 // searchAnswer is the body of a search, the fields Cargo reads (R-CARGO-014).
@@ -41,7 +44,8 @@ type searchCrate struct {
 
 // handleSearch is GET api/v1/crates?q=<q>&per_page=<n> (R-CARGO-014, Q-CARGO-14): per_page is 10 by default and at most 100, and a value
 // that is no number is the default. A remote passes the query to its upstream (remoteSearch); a local, and a remote that cannot ask its
-// upstream for the caller, answer from their rows (rowsSearch); a virtual answers its members' searches (virtualSearch).
+// upstream for the caller or keeps a word of the query from it (keptAway), answer from their rows (rowsSearch); a virtual answers its
+// members' searches (virtualSearch).
 func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	query := rq.URL.Query()
 	perPage, err := strconv.Atoi(query.Get("per_page"))
@@ -72,12 +76,27 @@ func (f *Format) search(ctx context.Context, rq *formats.Request, q string, perP
 		return nil, err
 	}
 	if rq.Repo.Class == formats.Remote {
-		out, err := remoteSearch(ctx, rq, all, q, perPage)
-		if err != nil || out != nil {
-			return out, err
+		away, err := keptAway(ctx, rq, rq.RepoRef(), q)
+		if err != nil {
+			return nil, err
+		}
+		if !away {
+			if out, err := remoteSearch(ctx, rq, all, q, perPage); err != nil || out != nil {
+				return out, err
+			}
 		}
 	}
 	return rowsSearch(ctx, rq, all, q, perPage)
+}
+
+// keptAway reports whether a search is kept from the member's upstream (R-CUR-002, R-CARGO-014): a word of q names a crate the
+// configuration keeps away from the member, or q has more words than the guard reads. The rows answer such a search.
+func keptAway(ctx context.Context, rq *formats.Request, member formats.RepoRef, q string) (bool, error) {
+	words := searchguard.Words(q, names.Rune, "-_")
+	if len(words) > maxSearchWords {
+		return true, nil
+	}
+	return searchguard.KeepsAway(ctx, rq, member, words)
 }
 
 // rowsSearch answers a search from the repository's rows: the crates whose canonical name contains the canonical q and of which the

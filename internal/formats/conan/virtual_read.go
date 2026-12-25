@@ -120,9 +120,9 @@ func virtualFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter
 // virtualSearch is the recipe search of a virtual repository (R-CONAN-021): each member the caller may read is searched as a request made
 // for it, a local member over its rows, a remote member through its upstream with what it holds (searchUpstream), the local members first
 // and each tier by position, and each reference is named once. A name a claim, a pin rule or a pattern of the virtual repository keeps away
-// from a member is not taken from it (R-REPO-023), and a remote member is not asked for a pattern of one such name. A remote member that
-// could not be asked leaves the answer partial. The members are planned anywhere in each (the search's PathInfo.NameFiltered): a caller
-// whose grants name packages searches a member as it would directly, and readable keeps the hits to those packages.
+// from a member is not taken from it (R-REPO-023), and a remote member is not asked for a pattern that spells one (R-CUR-002). A remote
+// member that could not be asked leaves the answer partial. The members are planned anywhere in each (the search's PathInfo.NameFiltered): a
+// caller whose grants name packages searches a member as it would directly, and readable keeps the hits to those packages.
 func virtualSearch(ctx context.Context, rq *formats.Request, st Store, p refs.Pattern) ([]refs.Ref, bool, error) {
 	plan, err := rq.Host.Resolver().Plan(ctx, rq, rq.Path, (&Format{}).Classify(rq.Path))
 	if err != nil || !plan.Admitted || len(plan.Members) == 0 {
@@ -189,7 +189,11 @@ func searchMember(ctx context.Context, rq *formats.Request, st Store, p refs.Pat
 			return nil, false, err
 		}
 	}
-	found, partial, err := searchUpstream(ctx, mrq, st, p, all)
+	away, err := keptAway(ctx, rq, m.Member, p)
+	if err != nil {
+		return nil, false, err
+	}
+	found, partial, err := searchUpstream(ctx, mrq, st, p, all, away)
 	if errs.IsMemberFailure(err) && ctx.Err() == nil {
 		return nil, true, nil
 	}

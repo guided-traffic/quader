@@ -3813,7 +3813,7 @@ format's settings and, once the engine resolved the discovery document of a `Dis
 The request types of the pass-through and of the fan-out over the members of a virtual repository are in `RemoteFetcher` and
 `Resolver`, which the blocks leave to the code and name here (Q-ARCH-270, Q-ARCH-271, Q-ARCH-272). `RemoteFetcher.Query` takes a
 `Query` (the repository path of a `Volatile` request, its already normalised parameters, the period its answer is kept and the package it
-is about where `Classify` of the path names none, which the populate check decides, [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream)) and
+is about where `Classify` of the path names none, which the populate check and the search guard decide, [remote-curation.md](remote-curation.md) Q-CUR-1350, [ADR-319](../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream)) and
 returns a `QueryResult` (the upstream's answer as received, shared with the cache); `RemoteFetcher.Gate` runs
 `RemoteAdapter.BeforeArtifact` without fetching, for the cached tier of a remote member of a virtual repository.
 `RemoteFetcher.Probed` takes a `Probe` (the package name, the version, the files of the content the answer names and, for a probe
@@ -5076,7 +5076,8 @@ fixes their order and the components involved.
    format asks (at most one hour; Q-ARCH-270). A current copy is served to every caller without contacting the upstream. A
    repository that may not contact its upstream (offline, `proxy.global_offline`, the cache view, `only-if-cached`) or a caller
    who may not fill it (R-AUTHZ-008, R-EP-019) is served from that cache only, and a miss answers `formats.ErrOffline`, which
-   the format turns into its own cache-only answer. Identical queries in flight on one replica wait for one contact. The
+   the format turns into its own cache-only answer. So does a client's query about a package the remote's rules do not deliver
+   or a global claim covers ([remote-curation.md](remote-curation.md) R-CUR-002). Identical queries in flight on one replica wait for one contact. The
    answer is stored as neither a cache entry nor an item, and a missing resource at the upstream writes no negative entry.
    For a format whose addressing follows a discovery document (`Discoverer`), the host resolves it as step 2 below says,
    with the request's mode and populate check, before the adapter builds the request, and hands it over as

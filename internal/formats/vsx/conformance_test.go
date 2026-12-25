@@ -475,6 +475,7 @@ func conformance() formattest.Fixture {
 			Package: "kit.core", Refused: kitRefused, Kept: kitKept,
 			Documents: kitLists,
 			Listings:  []string{"api/-/search?query=kit&includeAllVersions=true"},
+			Queries:   []string{"api/-/search?query=kit.core"},
 			Held: &formattest.HeldFixture{
 				Dropped: func() *formattest.MemRemote { return kitRemote(kitKept) },
 				Hold:    heldRefused, Lists: kitLists,

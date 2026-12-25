@@ -23,6 +23,11 @@ func (names) Normalize(s string) (string, bool) {
 	return normalizeName(s)
 }
 
+// nameRune reports a character a collection's name may hold, in either case.
+func nameRune(r rune) bool {
+	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '.'
+}
+
 // normalizeName folds a request's "<ns>.<name>" to lower case and checks it.
 func normalizeName(s string) (string, bool) {
 	l := strings.ToLower(s)

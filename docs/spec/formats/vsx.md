@@ -446,7 +446,7 @@ flowchart LR
   version's engine where asked); a hit the caller may not read, the view hides or the upstream does not have is left out; `offset` and
   `totalSize` are the upstream's. `query` and `category` hold at most 511 characters each, as a value of the gallery's query (R-VSX-007),
   else `400` ([Q-API-640](../api-and-ui.md#q-api-640--a-search-text-holds-at-most-256-characters-in-every-list)). An upstream that cannot be
-  reached answers an empty page (H-4440).
+  reached answers an empty page (H-4440), and so does a search a word of which is a protected ID, which is not sent (Q-VSX-1690).
 - The files below `api/{ns}/{ext}/[{tp}/]{v}/file/{name}`: the `.vsix`, its `.sha256` and `.sigzip` (R-VSX-012, R-VSX-015), and the
   version's documents as R-VSX-008 serves them.
 - `api/version` answers `{"version": "1.5.0"}`, the Open VSX server version whose API this page follows (open-vsx.org answers
@@ -500,7 +500,7 @@ the engine's (R-REPO-024) and was not run against a vsx upstream).
   (paged by `size` and `offset`, at most 50 pages of 100, a list past them refused with its bound, R-CUR-034; a page of more than the 100
   entries asked for is no page: `502`, refused with its bound before entry 101 is read, the stored copy stays, Q-VSX-780) as documents with the
   metadata period (R-REPO-024), an absence with the negative period (R-REPO-028); the
-  search `api/-/search` passed through (UpstreamQuery); the files `api/{ns}/{ext}/[{tp}/]{v}/file/{name}` as content.
+  search `api/-/search` passed through (UpstreamQuery) unless the search guard keeps a word of it (Q-VSX-1690); the files `api/{ns}/{ext}/[{tp}/]{v}/file/{name}` as content.
 - The upstream's gallery adapter (`vscode/gallery`) is never read, so no upstream that speaks only the gallery API can be a remote's
   upstream (R-VSX-016).
 - **Redirects**: open-vsx.org answers a file with `302` to its content host `openvsx.eclipsecontent.org` [V-live]; the remote follows the
@@ -977,8 +977,8 @@ order), per extension (Q-VSX-30):
   without a hit that a claim or a pin rule keeps away from the member that found it (`Resolver.KeepsAway` [V]); each ID once, from the
   member the virtual would serve it from. A page is the window of that list: the remote members are asked from the offset past the local
   members' hits; a remote hit left out leaves its page shorter; `TotalCount` is the sum of the members' counts (H-4449).
-  A text that a claim, a pin rule or a delivery rule keeps away from a remote member is not sent to its upstream, and a member the
-  caller may not fill is not searched (Q-VSX-96).
+  A text or category with a word that a claim, a pin rule or a delivery rule keeps away from a remote member is not sent to its upstream
+  (Q-VSX-1690), and a member the caller may not fill is not searched (Q-VSX-96).
 - A remote member that cannot be read is left out and the merge is partial (R-REPO-020): `Cache-Status: quader; detail=partial`; a merge
   that lists no version is `502`, not `404`.
 - The gallery IDs are the same in every member and in the virtual (Q-VSX-11): an editor moved from a remote's URL to the virtual's keeps
@@ -3184,6 +3184,28 @@ entry is a statement of the page's transaction, so one answer within the byte bo
 download names the bound as Quader's and does not retry it (R-CUR-034). `offset`, `totalSize` and `extensions` are read by their exact
 names, and one named twice makes the page unreadable. What one entry holds in its own lists is not counted.
 **Applied in the spec:** R-VSX-012, R-VSX-013.
+
+### Q-VSX-1690 · A search with a word that is a protected extension ID is not sent
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-SEARCHGUARD-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: the search guard (R-CUR-002) was asked only through a virtual repository (Q-VSX-96), and only for the whole text. The two
+searches of a remote addressed directly, the gallery's and `api/-/search`, sent their text as typed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The search's words become a member of `formats.Query`, and the host asks the guard | No call in the format | A change of the format contract for what an existing call does |
+| **(b) The format asks `Resolver.KeepsAway` before it queries, as the virtual search does (chosen)** | An existing call; the answer both handlers give without their upstream | A new format has to make the call, which kit check 23 finds |
+
+**Choice:** (b), both searches ask the guard for each word. The text and the category are read word by word, `acme.secret tools` as `acme.secret` and `tools`, on the remote and
+through a virtual repository. A word that is no extension ID keeps nothing away. A kept search is an empty page on the remote; through a
+virtual repository the member adds nothing.
+
+**Applied in the spec:** R-VSX-010, R-VSX-012, R-VSX-031; [remote-curation.md](../remote-curation.md) Q-CUR-1350. Code: `keptAway` of
+[restsearch.go](../../../internal/formats/vsx/restsearch.go), asked by [gallery.go](../../../internal/formats/vsx/gallery.go) and
+[virtualsearch.go](../../../internal/formats/vsx/virtualsearch.go). Tested by `TestR_VSX_012_ASearchForAProtectedExtensionStaysHere` and
+`TestR_VSX_031_ASearchIsOneWindowOverTheMembers`.
 
 ## What this does not cover
 

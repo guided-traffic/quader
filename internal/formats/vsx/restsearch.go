@@ -10,6 +10,8 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
+	"github.com/guided-traffic/quader/internal/formats/vsx/names"
 	"github.com/guided-traffic/quader/internal/formats/vsx/platform"
 	"github.com/guided-traffic/quader/internal/formats/vsx/query"
 	"github.com/guided-traffic/quader/internal/formats/vsx/rows"
@@ -31,7 +33,7 @@ func searchSort(s string) bool {
 // through the caller's view, as the gallery's search renders them (R-VSX-007): each hit read through the engine, the caller's right
 // and the view decided once for all of them before the upstream is asked for any, a hit left out that the caller may not read, the view
 // hides or the upstream no longer has. allVersions are rendered from the rows where asked, the upstream is asked without them. A remote
-// that may not ask its upstream finds nothing (H-4440). A local searches its rows
+// that may not ask its upstream, or keeps a word of the search from it (keptAway), finds nothing (H-4440). A local searches its rows
 // (localsearch.go), a virtual its members (virtualsearch.go).
 func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	params, tp, all, err := restSearchParams(rq.URL.Query())
@@ -50,6 +52,11 @@ func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.R
 	}
 	offset, _ := strconv.Atoi(params.Get("offset"))
 	empty := restPage[restSearchEntry]{Offset: offset, Extensions: []restSearchEntry{}}
+	if away, err := keptAway(ctx, rq, rq.RepoRef(), params); err != nil {
+		return err
+	} else if away {
+		return writeJSON(rq, w, empty)
+	}
 	res, err := rq.Host.Remote().Query(ctx, rq, formats.Query{Path: formats.Path{Path: pathSearch}, Params: params})
 	switch {
 	case errors.Is(err, formats.ErrOffline), errs.KindOf(err) == errs.NotFound:
@@ -66,6 +73,12 @@ func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.R
 		return err
 	}
 	return writeJSON(rq, w, restPage[restSearchEntry]{Offset: a.Offset, TotalSize: max(a.TotalSize, len(hits)), Extensions: hits})
+}
+
+// keptAway reports whether the search guard keeps a search from the member's upstream (R-CUR-002): a word of the text or the category the
+// parameters carry is an extension ID the configuration keeps away from the member. Any other word is no name and keeps nothing away.
+func keptAway(ctx context.Context, rq *formats.Request, member formats.RepoRef, params url.Values) (bool, error) {
+	return searchguard.KeepsAway(ctx, rq, member, searchguard.Words(params.Get("query")+" "+params.Get("category"), names.IDRune, "._-+$~"))
 }
 
 // restSearchParams are the parameters of the upstream's search for a client's: the text, the category, the platform, the page within

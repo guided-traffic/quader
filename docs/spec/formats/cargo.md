@@ -537,7 +537,8 @@ integration `cargovirtual`.
   `{"crates":[{"name","max_version","description"}],"meta":{"total":<n>}}`, `max_version` the highest version that is not yanked, else
   the highest, and `description` that version's; a `per_page` that is no number is the default. A local reads at most the first 1,000
   matching crates (Q-CARGO-37, H-4068). A remote passes the query to its upstream's `api` (R-CARGO-015) as a `Volatile` query, kept per replica for the metadata
-  period, for a caller who may fill the remote; a caller who may not gets the remote's stored crates as a local answers them. A virtual
+  period, for a caller who may fill the remote; a caller who may not gets the remote's stored crates as a local answers them, and so does
+  everyone for a query with a word a rule or a claim protects, or of more than 16 words (Q-CARGO-1650). A virtual
   answers its local members' matches first and then its remote members', each name once, `total` the sum of the members' totals
   (H-4133); a name a claim or a pin rule keeps from a member is not taken from it, and a remote member whose upstream fails answers from
   its stored crates (Q-CARGO-57).
@@ -2052,6 +2053,27 @@ aliases and without a rule on unknown members: it takes exact names, passes unkn
 delivery rule reads it.
 **Applied in the spec:** R-CARGO-016, Q-CARGO-49.
 
+### Q-CARGO-1650 · A search with a word a rule or a claim protects is not sent
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-SEARCHGUARD-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a Cargo search went to the upstream as typed, on a remote and through a virtual repository, also when it named a crate a claim
+or a block protects (R-CUR-002).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The guard for a text moves into the one place every query passes | No format can forget it | A change of the format contract over 15 callers, and a member's request that carries its virtual repository |
+| **(b) The format asks `Resolver.KeepsAway` for each word before it queries (chosen)** | The contract as it stands; a virtual repository's claims and pin rules count | One call per format, which kit check 23 holds it to |
+| (c) A setting like NuGet's `forwardSearch` | No search leaves at all | Open by default, one more setting |
+
+**Choice:** (b), the format asks the guard for each word. The words are the runs of ASCII letters, digits, `-` and `_` of `q`, each also without `-` and `_` at its ends. A query
+of more than 16 words is not sent. A kept word sends nothing, and the stored crates answer, as for a caller who may not fill the remote.
+
+**Applied in the spec:** R-CARGO-014, H-4064; [remote-curation.md](../remote-curation.md) Q-CUR-1350. Code: `keptAway` of
+[search.go](../../../internal/formats/cargo/search.go), asked by [search_virtual.go](../../../internal/formats/cargo/search_virtual.go).
+Tested by `TestR_CARGO_014_ASearchForAProtectedCrateStaysHere`.
+
 ## What this does not cover
 
 ### H-4060 · A dependency written without `registry =` is a crates.io dependency outside Quader
@@ -2088,7 +2110,8 @@ Component: the virtual merge and the search (R-CARGO-019, R-CARGO-014). Subject:
 deleted or `autoClaim` is off, and the search through a remote. The search's part is live since CARGO-5, the merge's since CARGO-8. A public crate of the same name adds its
 versions, and a miss of an internal name reaches the remote's upstream, which learns the name; a remote's search answers the upstream's
 list and its `max_version`, which can name a version a delivery rule holds back. What makes it real: a virtual over a local and a remote of
-crates.io; a manual claim of the organization's names (`acme_*`) closes the first.
+crates.io; a manual claim of the organization's names (`acme_*`) closes the first and keeps a search for such a name here (Q-CARGO-1650);
+any other search still tells the upstream its text.
 
 ### H-4065 · A second spelling of a canonical name in another member is left out silently
 

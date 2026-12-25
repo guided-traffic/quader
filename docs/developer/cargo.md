@@ -41,7 +41,7 @@ flowchart LR
 | [delete.go](../../internal/formats/cargo/delete.go) | `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored` (R-CARGO-013): a removed `.crate`'s row goes to the trash or becomes the tombstone, so its line leaves the index file; the restore lists it again at its place |
 | [copy.go](../../internal/formats/cargo/copy.go) | `OnItemsCopied` (R-CARGO-013): a copy is a publish of the source's line, cksum and yank, decided by the publish's `admissible` |
 | [yank.go](../../internal/formats/cargo/yank.go) | Cargo's yank and unyank and the platform's `Yanker` in one function (R-CARGO-012): the line's `yanked`, the reason, the revision, `package.metadata_changed` |
-| [search.go](../../internal/formats/cargo/search.go) | The search of a local (R-CARGO-014): the canonical `q` in the canonical name, an exact name first, `max_version` and `total` of what the caller may read |
+| [search.go](../../internal/formats/cargo/search.go) | The search of a local (R-CARGO-014): the canonical `q` in the canonical name, an exact name first, `max_version` and `total` of what the caller may read; `keptAway`: a remote's search with a protected word, or of more than 16, is answered from the rows (Q-CARGO-1650) |
 | [owners.go](../../internal/formats/cargo/owners.go) | Owners `403` with the sentence that names the repository's members; the token page `/me` redirects to, a constant answer of [routes.go](../../internal/formats/cargo/routes.go) that is the same for every repository name ([Q-ARCH-1602](../spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)) |
 | [filter.go](../../internal/formats/cargo/filter.go) | `readAccess` by the host's read scope; `readable`, the one filter of every list: the endpoint's and the delivery rules' view and the caller's read of each version's `.crate` |
 | [errors.go](../../internal/formats/cargo/errors.go) | Cargo's error list in the shape `galaxy`, the two challenges of a `401` (R-CARGO-008); `cargo_name_taken`, `cargo_version_exists` |
@@ -95,7 +95,7 @@ flowchart LR
   hook --> rows[("cargo_versions")]
   rec --> rows
   rows --> held
-  q["GET api/v1/crates?q="] --> s["search.go remoteSearch<br/>Volatile, upstream's api"]
+  q["GET api/v1/crates?q="] --> s["search.go remoteSearch<br/>Volatile, upstream's api;<br/>keptAway: the rows"]
 ```
 
 What the platform asks of the remote adapter beside a client's request:

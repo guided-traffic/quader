@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -23,6 +24,9 @@ import (
 
 // roleSearchPath is the repository path of the pass-through, the key the engine keeps an answer under with its parameters.
 const roleSearchPath = dirRoles + "/search"
+
+// noRoles is an upstream's answer to a search that finds no role.
+const noRoles = `{"count":0,"next":null,"next_link":null,"previous":null,"previous_link":null,"results":[]}`
 
 // roleSearchTTL is how long a replica keeps an upstream's answer to one search.
 const roleSearchTTL = time.Minute
@@ -100,7 +104,18 @@ func (remoteAdapter) UpstreamQuery(ctx context.Context, rc formats.RemoteContext
 	return req, nil
 }
 
-// remoteRoleSearch answers `ansible-galaxy role search` (R-ANS-056): the upstream's answer with the roles the caller may see.
+// roleSearchKept reports whether the search guard keeps a role search from the remote's upstream (R-CUR-002): a word of what the client
+// typed is a name the configuration keeps away from the remote.
+func roleSearchKept(ctx context.Context, rq *formats.Request, params url.Values) (bool, error) {
+	var typed []string
+	for _, k := range roleSearchWords() {
+		typed = append(typed, params.Get(k))
+	}
+	return searchguard.KeepsAway(ctx, rq, rq.RepoRef(), searchguard.Words(strings.Join(typed, " "), nameRune, "._"))
+}
+
+// remoteRoleSearch answers `ansible-galaxy role search` (R-ANS-056): the upstream's answer with the roles the caller may see, and none for
+// a search kept from the upstream (roleSearchKept), as a role search is not kept.
 func (f *Format) remoteRoleSearch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	params, err := roleSearchParams(rq.URL.Query())
 	if err != nil {
@@ -113,7 +128,14 @@ func (f *Format) remoteRoleSearch(ctx context.Context, rq *formats.Request, w ht
 	if err := requireV1(ctx, rq); err != nil {
 		return err
 	}
-	res, err := rq.Host.Remote().Query(ctx, rq, formats.Query{Path: formats.Path{Path: roleSearchPath}, Params: params, TTL: roleSearchTTL})
+	away, err := roleSearchKept(ctx, rq, params)
+	if err != nil {
+		return err
+	}
+	res := &formats.QueryResult{Body: []byte(noRoles)}
+	if !away {
+		res, err = rq.Host.Remote().Query(ctx, rq, formats.Query{Path: formats.Path{Path: roleSearchPath}, Params: params, TTL: roleSearchTTL})
+	}
 	if errors.Is(err, formats.ErrOffline) {
 		return errs.E(errs.Unavailable, errs.CodeUnavailable,
 			"The repository may not ask its upstream now, and a role search is not kept: search again when it may.")

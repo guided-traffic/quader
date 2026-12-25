@@ -18,7 +18,8 @@ import (
 // metrics. The populate check is the request's, as for an artifact, so a caller who may not fill
 // the repository is served from the cache only. A format whose upstream addressing follows a
 // discovery document gets it resolved, as a fetch does, before its adapter builds the request
-// (Q-ARCH-282).
+// (Q-ARCH-282). A query about a package the remote keeps from its upstream is not sent: it answers
+// ErrOffline, as for a remote that may not ask (withheld, R-CUR-002).
 func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query) (*formats.QueryResult, error) {
 	rem, err := proxy.NewRemote(*rq.Repo)
 	if err != nil {
@@ -31,7 +32,13 @@ func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query
 	ra, settings := f.Remote(), formatSettings(rq.Repo.Config, f.Descriptor().ID)
 	disc := formats.RemoteCapabilities(f.Descriptor().ID).Discovery
 	pr := principalOf(ctx)
-	mode, pop := r.queryChecks(ctx, rq, queryInfo(f, q), q.Path)
+	info := queryInfo(f, q)
+	if away, err := r.withheld(ctx, rq, info.Package); err != nil {
+		return nil, err
+	} else if away {
+		return nil, formats.ErrOffline
+	}
+	mode, pop := r.queryChecks(ctx, rq, info, q.Path)
 	res, err := r.e.Query(ctx, proxy.QueryRequest{
 		Remote: rem, Path: q.Path.Path,
 		Build: func(ctx context.Context, b proxy.UpstreamBase) (*http.Request, error) {
@@ -64,6 +71,23 @@ func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query
 	return &formats.QueryResult{
 		ContentType: res.ContentType, Body: res.Body, FetchedAt: res.FetchedAt, Cached: res.Cached, Collapsed: res.Collapsed,
 	}, nil
+}
+
+// withheld reports whether a client's query tells the upstream a package the remote keeps from it (R-CUR-002): one its delivery rules do
+// not deliver, or, on a remote addressed directly, one a global claim covers (R-REPO-023). A member's request asks no claim: a pin rule of
+// the virtual repository may send a claimed name to the member, and only the virtual repository's resolution knows it. Background work and
+// the catalogue's reads are exempt, as in request.
+func (r *remote) withheld(ctx context.Context, rq *formats.Request, pkg string) (bool, error) {
+	if _, bg := backgroundFrom(ctx); bg || pkg == "" || ctx.Value(catalogueFlow{}) != nil {
+		return false, nil
+	}
+	if set := formats.Delivery(rq); set != nil && !set.Package(pkg).Delivered {
+		return true, nil
+	}
+	if r.h.o.Refusal == nil || rq.Addressed() != rq.Repo.Name {
+		return false, nil
+	}
+	return r.h.o.Refusal.RemoteRefused(ctx, *rq.Repo, pkg, nil)
 }
 
 // queryChecks are the mode and the populate check of a query: the caller's, or, for a query a format makes while it works for a pass or a

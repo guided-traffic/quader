@@ -532,8 +532,10 @@ func TestR_VSX_031_ASearchIsOneWindowOverTheMembers(t *testing.T) {
 		}
 	}
 	asks = nil
-	if answer(t, h, "api/-/search?"+url.Values{"query": {"acme.secret"}}.Encode(), nil); len(asks) != 0 {
-		t.Errorf("a claimed name was sent to an upstream: %v", asks)
+	for _, text := range []string{"acme.secret", "python acme.secret, tools"} {
+		if answer(t, h, "api/-/search?"+url.Values{"query": {text}}.Encode(), nil); len(asks) != 0 {
+			t.Errorf("a claimed name was sent to an upstream for %q: %v", text, asks)
+		}
 	}
 }
 

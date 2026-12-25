@@ -198,3 +198,33 @@ func TestR_ANS_056_ACallerWhoReadsSomeRolesSearchesAndLooksUpThose(t *testing.T)
 		}
 	}
 }
+
+// TestR_ANS_056_ASearchForAProtectedNameStaysHere: a role search with a word a rule of the remote blocks answers no role, not the 503 of an
+// upstream that may not be asked, and sends the upstream nothing, whichever parameter carries the word; another search is sent. Unit, no
+// payload.
+func TestR_ANS_056_ASearchForAProtectedNameStaysHere(t *testing.T) {
+	for query, asks := range map[string]bool{
+		"autocomplete=acme.secret": false, "autocomplete=nginx+Acme.Secret.&page_size=1000": false, "username_autocomplete=acme.secret": false,
+		"autocomplete=nginx&username_autocomplete=acme": true,
+	} {
+		up := &formattest.MemRemote{
+			Docs: map[string][]byte{RootDocument: []byte(`{"available_versions":{"v3":"v3/","v1":"v1/"}}`)},
+			Queries: func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
+				return &formats.QueryResult{ContentType: "application/json", Body: []byte(noRoles)}, nil
+			},
+		}
+		o := hostOptions()
+		o.Class, o.Remote = formats.Remote, up
+		o.Delivery = &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindSection, Pattern: "acme.*", Effect: rc.Block}}}
+		res, err := formattest.NewHost(New(), o).Serve(t.Context(), http.MethodGet, "v1/search/roles/", nil, false, func(r *http.Request) { r.URL.RawQuery = query })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"count":0`) || !strings.Contains(res.Body.String(), `"results":[]`) {
+			t.Errorf("%s: %d %s", query, res.Code, res.Body)
+		}
+		if asked := slices.Contains(up.Asked(), "query "+roleSearchPath); asked != asks {
+			t.Errorf("%s: asked the upstream %v, want %v", query, asked, asks)
+		}
+	}
+}

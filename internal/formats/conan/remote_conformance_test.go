@@ -140,7 +140,7 @@ func remoteConformance(fx *formattest.Fixture) {
 	fx.Delivery = &formattest.DeliveryFixture{
 		Remote:   func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) },
 		Upstream: kitUpstream, Package: kitPackage, Refused: kitRefused, Kept: kitKept,
-		Listings: []string{search}, Seed: storedUpstream(up),
+		Listings: []string{search}, Queries: []string{search, pathSearch + "?q=" + kitPackage}, Seed: storedUpstream(up),
 		Artifact: refused.Path("conanfile.py"), KeptArtifact: recipe.Path("conanfile.py"),
 		Held: &formattest.HeldFixture{
 			Dropped: droppedRemote, Hold: holdRefused, Lists: []string{search},

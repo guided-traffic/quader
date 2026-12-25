@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/go/modpath"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/upstreamurl"
 )
 
@@ -102,8 +103,8 @@ func lookupTarget(s string) (module, v string, ok bool) {
 	return m, v, true
 }
 
-// handleSumDB answers `sumdb/<name>/<path>` of a remote (R-GO-014), of a virtual repository through a member (virtualSumDB), and of a
-// local repository as a database it does not relay (notRelayed).
+// handleSumDB answers `sumdb/<name>/<path>` of a remote (R-GO-014), a lookup of a version the delivery rules refuse with their 403, of a
+// virtual repository through a member (virtualSumDB), and of a local repository as a database it does not relay (notRelayed).
 func (f *Format) handleSumDB(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	if rq.Repo.Class == formats.Virtual {
 		return f.virtualSumDB(ctx, rq, w)
@@ -117,14 +118,14 @@ func (f *Format) handleSumDB(ctx context.Context, rq *formats.Request, w http.Re
 		return notRelayed(sub, "This repository relays no checksum database "+name+".")
 	}
 	target := formats.Target{Path: rq.Path.Path, Actions: []formats.Action{formats.ActionRead}}
-	ttl := sumTTL
+	ttl, looked := sumTTL, ""
 	switch {
 	case sub == sumSupported:
 		return f.sumSupported(ctx, rq, w, target, db)
 	case sub == sumLatest:
 		ttl = sumLatestTTL
 	case strings.HasPrefix(sub, sumLookup):
-		module, _, ok := lookupTarget(strings.TrimPrefix(sub, sumLookup))
+		module, v, ok := lookupTarget(strings.TrimPrefix(sub, sumLookup))
 		if !ok {
 			return errs.E(errs.NotFound, errs.CodeNotFound, "The path names no lookup of a module version.")
 		}
@@ -133,13 +134,19 @@ func (f *Format) handleSumDB(ctx context.Context, rq *formats.Request, w http.Re
 			// GONOSUMDB keeps it from asking.
 			return errs.E(errs.NotFound, errs.CodeNotFound, module+" is private to this repository: add its prefix to GONOSUMDB")
 		}
-		target.Package = module
+		target.Package, looked = module, v
 	case strings.HasPrefix(sub, sumTile) && !strings.Contains(sub, ".."):
 	default:
 		return errs.E(errs.NotFound, errs.CodeNotFound, "The checksum database "+db.Name+" has no path "+sub+".")
 	}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
+	}
+	if target.Package != "" {
+		// A version the delivery rules refuse is refused before the database is told its name (R-CUR-002).
+		if err := formats.Undelivered(rq, target.Package, looked, rules.KindDocument); err != nil {
+			return err
+		}
 	}
 	res, err := rq.Host.Remote().Query(ctx, rq, formats.Query{Path: rq.Path, TTL: ttl, Package: target.Package})
 	switch {

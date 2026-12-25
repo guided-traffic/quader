@@ -153,11 +153,11 @@ func mergedLocalHits(ctx context.Context, rq *formats.Request, st Store, members
 }
 
 // remoteHits asks a remote member's upstream for its part of the window of s, where before hits of other members lie before its first: its
-// hits that the member serves, and its whole count. An upstream that may not be asked, one without a search and a query that names what
-// is kept away from the member find nothing. The upstream is asked for one hit where the window ends before the member's first, as only
-// its answer says how many it has.
+// hits that the member serves, and its whole count. An upstream that may not be asked, one without a search and a query a word of which is
+// kept away from the member (keptAway) find nothing. The upstream is asked for one hit where the window ends before the member's first, as
+// only its answer says how many it has.
 func remoteHits(ctx context.Context, rq *formats.Request, m vmember, s localSearch, params url.Values, before int) ([]extension, int, error) {
-	away, err := rq.Host.Resolver().KeepsAway(ctx, rq, m.Member, s.Text)
+	away, err := keptAway(ctx, rq, m.Member, params)
 	if err != nil || away {
 		return nil, 0, err
 	}

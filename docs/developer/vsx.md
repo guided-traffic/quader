@@ -165,8 +165,8 @@ flowchart TB
   rule are decided when an answer reads it.
 - **The merge ranks as the engine walks**: local, stored, remote, then position. Change one order and a version's `.vsix` comes from
   another member than its facts.
-- **An upstream never sees a claimed name**: the plan leaves the member out of a lookup, `KeepsAway` is asked for a search's text and for
-  each of its hits.
+- **An upstream never sees a claimed name**: the plan leaves the member out of a lookup, `KeepsAway` is asked for each word of a search
+  (`keptAway`, on a remote addressed directly too, Q-VSX-1690) and for each of its hits.
 - `readRemotePart` reads through the member's own request, so the member's rules, settings and credentials apply, not the virtual's.
 
 ## Curation: rules, release age, control manifest

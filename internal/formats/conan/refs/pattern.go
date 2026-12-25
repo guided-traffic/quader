@@ -234,6 +234,31 @@ func (p Pattern) Names() (from, to string) {
 	return lead.String(), lead.String() + "\x7f"
 }
 
+// NameWords are the runs of a name's characters the pattern spells before its first "/", in lower case: what a search for it tells a
+// remote's upstream of a recipe's name (R-CUR-002). A pattern that names the whole name, as zlib/* does, has that name alone.
+func (p Pattern) NameWords() []string {
+	var out []string
+	var run strings.Builder
+	end := func() {
+		if run.Len() > 0 {
+			out = append(out, run.String())
+			run.Reset()
+		}
+	}
+	for _, t := range p.tokens {
+		if t.kind == literal && t.r == '/' {
+			break
+		}
+		if c := unicode.ToLower(t.r); t.kind == literal && nameChar(c) {
+			run.WriteRune(c)
+			continue
+		}
+		end()
+	}
+	end()
+	return out
+}
+
 // Match reports whether the pattern matches one of r's prefixes.
 func (p Pattern) Match(r Ref) bool {
 	switch {

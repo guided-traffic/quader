@@ -19191,10 +19191,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-69 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+70 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 69 questions</summary>
+<summary>Q-CARGO: 70 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19267,6 +19267,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-67](spec/formats/cargo.md#q-cargo-67--auth-required-follows-the-anonymous-read-of-the-repository) | `auth-required` follows the anonymous read of the repository | Decided by the development agent on 2026-12-18 (FIX-2) | (a) `false` exactly when the decision point lets an anonymous caller read the repository, asked through `Host.ReadableAnonymously` | [ADR-709](#adr-709--the-host-answers-whether-a-caller-without-a-credential-may-read-the-repository) |
 | [Q-CARGO-68](spec/formats/cargo.md#q-cargo-68--the-e2e-cases-give-cargo-the-token-both-ways-the-setup-does) | The e2e cases give Cargo the token both ways the setup does | Decided by the development agent on 2026-12-18 (CARGO-10) | (a) Case 1 runs the snippets as `client-setup` renders them, `cargo login` included; case 2 gives the revoked token by `CARGO_REGISTRIES_CARGO_ALL_TOKEN` | — |
 | [Q-CARGO-740](spec/formats/cargo.md#q-cargo-740--a-line-of-an-index-file-is-read-by-its-members-exact-names-each-once) | A line of an index file is read by its members' exact names, each once | Decided by the development agent on 2026-12-25 (package SRL-JSONMEMBERS-1) | (a) The members by their exact names, each once; a line that names one twice is unreadable | — |
+| [Q-CARGO-1650](spec/formats/cargo.md#q-cargo-1650--a-search-with-a-word-a-rule-or-a-claim-protects-is-not-sent) | A search with a word a rule or a claim protects is not sent | Decided by the development agent on 2026-12-25 | (b), the format asks the guard for each word. | — |
 
 </details>
 
@@ -19786,10 +19787,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-198 questions on [spec/remote-curation.md](spec/remote-curation.md).
+199 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 198 questions</summary>
+<summary>Q-CUR: 199 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19991,6 +19992,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-343](spec/remote-curation.md#q-cur-343--a-reader-of-some-names-sees-the-queue-and-the-catalogue-of-those-names) | A reader of some names sees the queue and the catalogue of those names | Decided by the development agent on 2026-12-23 | (a), with three cases: | — |
 | [Q-CUR-344](spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view) | The address a file was fetched from follows the configuration's consumer view | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-CUR-440](spec/remote-curation.md#q-cur-440--the-digest-of-a-stored-file-is-told-only-where-the-rules-deliver-the-file) | The digest of a stored file is told only where the rules deliver the file | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-CUR-1350](spec/remote-curation.md#q-cur-1350--a-query-names-no-package-the-remote-keeps-from-its-upstream-and-a-search-text-is-read-word-by-word) | A query names no package the remote keeps from its upstream, and a search text is read word by word | Decided by the development agent on 2026-12-25 | (a), the host withholds a query about a package and the format asks for each word of a text. | — |
 
 </details>
 
@@ -20376,10 +20378,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-46 questions on [spec/formats/go.md](spec/formats/go.md).
+47 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 46 questions</summary>
+<summary>Q-GO: 47 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20429,6 +20431,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-780](spec/formats/go.md#q-go-780--a-remote-checks-a-zip-as-the-go-command-checks-one-it-downloads) | A remote checks a zip as the go command checks one it downloads | Decided by the development agent on 2026-12-25 | (b) A remote checks as `zip.CheckZip` does and hashes every entry as `dirhash.HashZip` does; a publish keeps the rules of `zip.Create` | — |
 | [Q-GO-781](spec/formats/go.md#q-go-781--the-names-of-a-module-zips-entries-may-take-32-mib) | The names of a module zip's entries may take 32 MiB | Decided by the development agent on 2026-12-25 | (b) 32 MiB for Go alone | — |
 | [Q-GO-860](spec/formats/go.md#q-go-860--a-lookup-in-sumgolangorg-needs-the-signature-of-both-its-keys) | A lookup in sum.golang.org needs the signature of both its keys | Decided by the development agent on 2026-12-25 | (a) The client keeps the oldest key; the note of every `/lookup/` answer is opened with each further key before the client sees it | — |
+| [Q-GO-1770](spec/formats/go.md#q-go-1770--a-branchs-info-and-a-checksum-lookup-of-what-the-rules-refuse-are-not-sent) | A branch's `.info` and a checksum lookup of what the rules refuse are not sent | Decided by the development agent on 2026-12-25 | (a), the rules decide before the query. | — |
 
 </details>
 
@@ -25069,10 +25072,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-108 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+109 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 108 questions</summary>
+<summary>Q-VSX: 109 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25184,6 +25187,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-118](spec/formats/vsx.md#q-vsx-118--a-vsix-unpacks-to-the-packagejson-quader-checked) | A `.vsix` unpacks to the `package.json` Quader checked | Decided by the development agent on 2026-12-23 (package SRF-VSX-1) | (b) The two members have one spelling (Q-ARCH-1586), and an entry lands where its name says | — |
 | [Q-VSX-119](spec/formats/vsx.md#q-vsx-119--a-search-and-a-query-take-an-offset-of-at-most-2147483647) | A search and a query take an offset of at most 2,147,483,647 | Decided by the development agent on 2026-12-23 (package SRF-VSX-1) | (a) `400` "offset: parameter must not exceed 2147483647" | — |
 | [Q-VSX-780](spec/formats/vsx.md#q-vsx-780--a-page-of-an-upstreams-versions-holds-at-most-the-100-entries-asked-for) | A page of an upstream's versions holds at most the 100 entries asked for | Decided by the development agent on 2026-12-25 (package SRL-VSXPAGE-1) | (a) Read the list entry by entry and refuse entry 101 before it is decoded | — |
+| [Q-VSX-1690](spec/formats/vsx.md#q-vsx-1690--a-search-with-a-word-that-is-a-protected-extension-id-is-not-sent) | A search with a word that is a protected extension ID is not sent | Decided by the development agent on 2026-12-25 | (b), both searches ask the guard for each word. | — |
 
 </details>
 

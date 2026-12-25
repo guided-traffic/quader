@@ -506,7 +506,7 @@ kit's remote, delivery and catalogue checks (`TestR_GO_001_R_GO_022_Conformance`
   upstream, never `404`, so that a client does not move on to a `direct` it may have kept.
 - **Delivery rules** (R-CUR-001) act on the module path and the canonical version: a held-back version is left out of the list and of
   `@latest`'s choice, and its `.info`, `.mod` and `.zip` answer the platform's refusal `403 not_allowed_in_repository` (R-CUR-003,
-  Q-GO-28) before the upstream is asked.
+  Q-GO-28) before the upstream is asked. A non-canonical `.info` of a module the rules refuse whole answers it as well, unasked (Q-GO-1770).
 
 Acceptance criteria:
 
@@ -688,7 +688,8 @@ flowchart LR
   it took by a copy included (Q-GO-41, Q-GO-42).
 - **`latest`, `lookup/<emodule>@<version>`, `tile/<H>/<L>/<K>[.p/<W>]`, `tile/<H>/data/<K>[.p/<W>]`** are passed to the database's URL
   by `RemoteFetcher.Query` (`Volatile`, bounded by `MaxDocumentBytes`), kept per replica 60 s (`latest`) and one hour (the rest, the
-  engine's bound); the database's `404` and `410` answer `404`, a failure answers `502`. Nothing is stored. A virtual sends them
+  engine's bound); the database's `404` and `410` answer `404`, a failure answers `502`. A lookup of a module or a version the relaying remote's
+  delivery rules refuse is not sent and answers their `403 not_allowed_in_repository` (Q-GO-1770). Nothing is stored. A virtual sends them
   through its first member in the resolution order that relays the database. A repository that does not relay the database, or a caller
   who may not fill and finds no cached answer, gets `404`: with the go command's database at the repository, that fails the check.
 - **A lookup of a private path is not sent**: a path the remote's `privatePaths` match, a module a local member of the virtual holds,
@@ -1852,6 +1853,26 @@ signatures. Quader checked the Ed25519 one alone, because x/mod could not read t
 answer `502`; Quader has no such build. The relay (R-GO-014) passes the notes on as they come, and the client verifies them.
 
 **Applied in the spec:** R-GO-012.
+
+### Q-GO-1770 · A branch's `.info` and a checksum lookup of what the rules refuse are not sent
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-SEARCHGUARD-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a non-canonical `.info` (`@v/main.info`) and a lookup in the checksum database are queries, and both left the installation before
+the delivery rules were asked: the upstream and the database learned the name of a blocked module.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The delivery rules decide the module before the query and, for a lookup, the version too; the answer is their `403` with the reason (chosen)** | The same refusal on every road of the module; an exact name, no stem of a pattern | A module fetched past Quader, by a second proxy in `GOPROXY`, cannot be checked through the relay |
+| (b) The search guard's `KeepsAway` in the relay, answered with the `404` of a private module | A few lines | It withholds stems, so a block of `github.com/acme/x-*` refuses a delivered `github.com/acme/x`; its hint to `GONOSUMDB` is wrong for a blocked module |
+
+**Choice:** (a), the rules decide before the query. A claimed module keeps the `404` of a private one (R-GO-014). The lookup Quader makes itself for a file it stores is of a
+delivered version, or background work, and is not asked again.
+
+**Applied in the spec:** R-GO-011, R-GO-014; [remote-curation.md](../remote-curation.md) Q-CUR-1350. Code: `remoteQueryInfo` of
+[handlers_remote.go](../../../internal/formats/go/handlers_remote.go), `handleSumDB` of [relay.go](../../../internal/formats/go/relay.go).
+Tested by `TestR_GO_014_AModuleTheRulesRefuseIsNoQuery`.
 
 ## What this does not cover
 

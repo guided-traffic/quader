@@ -11,6 +11,8 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -200,5 +202,42 @@ func TestR_GO_014_ACallerWhoMayReadSomeModulesIsRelayedTheDatabase(t *testing.T)
 	want := []string{"query " + lookup, "query " + db + "latest", "query " + db + "latest", "query " + db + "tile/8/0/000.p/1", "query " + db + "tile/8/data/000.p/1"}
 	if got := up.Asked(); !slices.Equal(got, want) {
 		t.Errorf("the remote was asked %q, want %q", got, want)
+	}
+}
+
+// TestR_GO_014_AModuleTheRulesRefuseIsNoQuery: a branch's .info of a module the delivery rules block and a lookup of a version they refuse
+// answer their 403 and ask neither the upstream nor the checksum database; a version beside it is looked up. Unit, one lookup line.
+func TestR_GO_014_AModuleTheRulesRefuseIsNoQuery(t *testing.T) {
+	l := newFakeLog(t)
+	l.hold("git.example.com/acme/lib", "v1.0.0", "h1:zip", "h1:mod")
+	lookup := "sumdb/" + l.name + "/lookup/git.example.com/acme/"
+	for _, c := range []struct {
+		path   string
+		status int
+		asked  []string
+	}{
+		{"git.example.com/acme/secret/@v/main.info", http.StatusForbidden, nil},
+		{lookup + "secret@v1.0.0", http.StatusForbidden, nil},
+		{lookup + "lib@v1.1.0", http.StatusForbidden, nil},
+		{lookup + "lib@v1.0.0", http.StatusOK, []string{"query " + lookup + "lib@v1.0.0"}},
+	} {
+		up := &formattest.MemRemote{Queries: l.query}
+		o := hostOptions()
+		o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
+		o.Document = map[string]any{"go": map[string]any{"checksumDatabase": l.vkey + " https://" + l.name + "/"}}
+		o.Delivery = &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{
+			{Kind: rc.KindPackage, Name: "git.example.com/acme/secret", Effect: rc.Block},
+			{Kind: rc.KindVersion, Name: "git.example.com/acme/lib", Version: "v1.1.0", Effect: rc.Block},
+		}}
+		res, err := formattest.NewHost(New(), o).Serve(t.Context(), http.MethodGet, c.path, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Code != c.status || c.status == http.StatusForbidden && !strings.Contains(res.Body.String(), "is not allowed in") {
+			t.Errorf("%s: %d %q, want %d", c.path, res.Code, res.Body, c.status)
+		}
+		if got := up.Asked(); !slices.Equal(got, c.asked) {
+			t.Errorf("%s asked %q, want %q", c.path, got, c.asked)
+		}
 	}
 }

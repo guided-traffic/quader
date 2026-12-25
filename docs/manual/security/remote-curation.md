@@ -80,7 +80,8 @@ Back to **Everything except what is blocked**, the allow rules stay.
 When the registry cannot be asked, the tab says why and until when.
 
 Where only allowed packages are delivered, other readers see those and a count; one they look up that is not allowed offers only
-**Request every version**. A search, level, lookup or request naming what a block protects (`acme` of `acme/*`) is not sent to the registry.
+**Request every version**. A search, level, lookup, request or client's query naming what a block protects (`acme` of `acme/*`)
+is not sent to the registry.
 
 ### When the registry has no search
 

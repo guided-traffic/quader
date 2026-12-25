@@ -641,6 +641,39 @@ func (r rewriter) Rewrite(ctx context.Context, rc formats.RemoteContext, p forma
 	return r.fn(doc, ln, ctx, rc, p)
 }
 
+// querying is a remote adapter that builds queries of its own.
+type querying struct{ formats.RemoteAdapter }
+
+func (querying) UpstreamQuery(ctx context.Context, rc formats.RemoteContext, _ formats.Query) (*http.Request, error) {
+	return http.NewRequestWithContext(ctx, http.MethodGet, rc.Upstream.String(), nil)
+}
+
+// TestR_CUR_003_AnAdapterThatBuildsQueriesNamesThem: check 23 fails for a format that passes queries to its upstream and whose fixture names
+// neither the requests that carry a package's name in one nor why there are none, and for a named request that asks no query.
+func TestR_CUR_003_AnAdapterThatBuildsQueriesNamesThem(t *testing.T) {
+	f := override{remote: querying{testformat.New().Remote()}}
+	for name, c := range map[string]struct {
+		queries []string
+		reason  string
+		want    string
+	}{
+		"R-CUR-003 neither fails":                         {nil, "", "names neither Queries nor the reason NoQueries"},
+		"R-CUR-003 both fail":                             {[]string{"left-pad"}, "x", "names Queries and the reason NoQueries"},
+		"R-CUR-003 a named request without a query fails": {[]string{"left-pad"}, "", "left-pad asks the upstream no query without rules"},
+		"R-CUR-003 the reason alone passes":               {nil, "no query of the format names a package", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := sharedFixture()
+			d := *fx.Delivery
+			d.Queries, d.NoQueries = c.queries, c.reason
+			fx.Delivery = &d
+			if got := checkMessages(f, fx, formattest.CheckDelivery); (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+				t.Fatalf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 func TestR_ARCH_010_CleanMethodCoverage(t *testing.T) {
 	// the HEAD request of the content cases is served by the GET route, like the
 	// dispatcher does

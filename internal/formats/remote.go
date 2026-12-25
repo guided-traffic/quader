@@ -834,7 +834,8 @@ type Query struct {
 	// TTL is how long the answer is kept; 0 keeps nothing. The engine cuts it to one hour.
 	TTL time.Duration
 	// Package is the package the query is about, where the format's Classify of Path names none (OCI: the image name of a tags
-	// window or of the referrers), so that a fill permission scoped by package decides it (R-OCI-022).
+	// window or of the referrers), so that a fill permission scoped by package decides it (R-OCI-022), and so that a query about a
+	// package the remote's rules do not deliver or a global claim covers is not sent: it answers [ErrOffline] (R-CUR-002).
 	Package string
 }
 
@@ -867,6 +868,6 @@ type Exchange struct {
 
 // ErrOffline is the answer of [RemoteFetcher.Exchange] and of [RemoteFetcher.Query] for a remote
 // repository in offline mode, and for every one while proxy.global_offline is on (R-REPO-030,
-// R-REPO-031); Query answers it as well for a caller who may not fill the repository and for the
-// cache view.
+// R-REPO-031); Query answers it as well for a caller who may not fill the repository, for the
+// cache view and for a package the remote keeps from its upstream (R-CUR-002).
 var ErrOffline = errors.New("formats: the remote repository may not contact its upstream")

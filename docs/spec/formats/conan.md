@@ -706,11 +706,15 @@ Status: **Built** (CONAN-6: [query.go](../../../internal/formats/conan/query.go)
   seconds per query (Q-CONAN-22). The references the remote holds are added, so one the upstream dropped is still found.
 - An upstream that cannot answer leaves the references the remote stores: their search over the rows, marked partial
   (R-REPO-029); its failure is the answer where none matches.
+- A pattern that spells a name the rules or a claim keep from the upstream is not sent, on the remote and through a virtual repository:
+  the held references answer, marked partial ([remote-curation.md](../remote-curation.md) R-CUR-002, Q-CUR-1350).
 - Version ranges therefore resolve against the upstream's versions, the stored ones while the upstream is away.
 
 Acceptance criteria:
 
 - Integration (`conanremote`): `q=zlib/*` through the remote lists the stub's versions; the stub stopped lists the stored versions.
+- Unit (`internal/formats/conan`): under a block of `acme-*` the patterns `acme-*`, `*acme-secret*` and `acme-secret/*` ask nothing, on
+  the remote and through a virtual; under a block of `boost-*` the range `boost/*` is still asked of the remote.
 
 ### R-CONAN-020 · Remote: the preset, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-CONAN-011

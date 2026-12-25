@@ -95,6 +95,7 @@ func remoteConformance(fx *formattest.Fixture) {
 		Documents:    []string{kitPath(kindList, ""), kitPath(kindLatest, "")},
 		Artifact:     kitPath(kindZip, kitRefused),
 		KeptArtifact: kitPath(kindZip, kitKept),
+		Queries:      []string{kitPath(kindInfo, "main")},
 		Held: &formattest.HeldFixture{
 			Dropped: func() *formattest.MemRemote { return kitRemote(kitKept) },
 			Hold:    holdRefused,

@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conan/refs"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -20,14 +21,15 @@ const cacheStatusPartial = "quader; detail=partial"
 
 // searchUpstream is the recipe search of a remote (R-CONAN-019): the upstream's answer to the client's pattern, what the pattern matches and
 // the caller may read of it, with the references the remote holds and the upstream names no more. An upstream that cannot answer leaves the
-// held references, partial; its failure is the answer where the remote holds none.
-func searchUpstream(ctx context.Context, rq *formats.Request, st Store, p refs.Pattern, all bool) (out []refs.Ref, partial bool, err error) {
+// held references, partial; its failure is the answer where the remote holds none. A pattern that is kept away from the upstream (away,
+// keptAway) is answered from the held references as well.
+func searchUpstream(ctx context.Context, rq *formats.Request, st Store, p refs.Pattern, all, away bool) (out []refs.Ref, partial bool, err error) {
 	if from, to := p.Names(); from == to {
 		return nil, false, nil // the pattern matches no reference
 	}
 	held, err := searchRows(ctx, rq, st, p, all)
-	if err != nil {
-		return nil, false, err
+	if err != nil || away {
+		return held, away, err
 	}
 	up, err := askUpstream(ctx, rq, p)
 	if err != nil {
@@ -54,6 +56,16 @@ func searchUpstream(ctx context.Context, rq *formats.Request, st Store, p refs.P
 		return nil, false, searchTooLarge()
 	}
 	return out, false, nil
+}
+
+// keptAway reports whether the search guard keeps a pattern over several names from the member's upstream (R-CUR-002, R-CONAN-019): a word
+// it spells of a name is kept away from the member. A pattern of one name is the query's package, which the host judges exactly
+// (formats.Query.Package): a blocked boost-* keeps no version range of boost from the upstream.
+func keptAway(ctx context.Context, rq *formats.Request, member formats.RepoRef, p refs.Pattern) (bool, error) {
+	if oneName(p) != "" {
+		return false, nil
+	}
+	return searchguard.KeepsAway(ctx, rq, member, p.NameWords())
 }
 
 // askUpstream passes the client's pattern to the upstream and reads the references it answers; one that is no reference of Conan 2 or that

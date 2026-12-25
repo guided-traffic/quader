@@ -19,6 +19,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/vsx/rows"
 	"github.com/guided-traffic/quader/internal/formats/vsx/version"
 	"github.com/guided-traffic/quader/internal/formats/vsx/vsxtest"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
 // The gallery's answers over rows (R-VSX-007 to R-VSX-009): unit, in memory, rows of a few versions and answers of a few kilobytes.
@@ -363,6 +365,35 @@ func TestR_VSX_008_AMemberIsReadFromTheStoredVSIX(t *testing.T) {
 	} {
 		if resp := get(p); resp.Code != http.StatusNotFound {
 			t.Errorf("%s: %d", p, resp.Code)
+		}
+	}
+}
+
+// TestR_VSX_012_ASearchForAProtectedExtensionStaysHere: a search of the gallery or of the REST API with a word that is an extension the
+// remote's rules block finds nothing and sends the upstream nothing, wherever the word stands; a text that names no extension is sent.
+// Unit, no payload.
+func TestR_VSX_012_ASearchForAProtectedExtensionStaysHere(t *testing.T) {
+	for _, c := range []struct {
+		text string
+		asks bool
+	}{{"acme.secret", false}, {"python (ACME.Secret) tools", false}, {"acme secret", true}, {"kit.core", true}} {
+		for _, rest := range []bool{false, true} {
+			up := kitSearching(kitKept)
+			h := formattest.NewHost(New(), formattest.HostOptions{
+				Data: newTwin(), Class: formats.Remote, RemoteURL: kitUpstream, Remote: up,
+				Delivery: &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindSection, Pattern: "acme.*", Effect: rc.Block}}},
+			})
+			if err := storedUpstream(up)(h); err != nil {
+				t.Fatal(err)
+			}
+			if rest {
+				answer(t, h, "api/-/search?"+url.Values{"query": {c.text}}.Encode(), &restPage[searchHit]{})
+			} else {
+				ask(t, h, `{"filters":[{"criteria":[{"filterType":8,"value":"Microsoft.VisualStudio.Code"},{"filterType":10,"value":"`+c.text+`"}]}],"flags":0}`)
+			}
+			if asked := slices.Contains(up.Asked(), "query "+pathSearch); asked != c.asks {
+				t.Errorf("%q, REST %v: asked the upstream %v, want %v", c.text, rest, asked, c.asks)
+			}
 		}
 	}
 }

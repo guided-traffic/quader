@@ -94,6 +94,7 @@ func remoteConformance(fx *formattest.Fixture) {
 		Upstream: kitUpstream,
 		Package:  names.Canonical(kitCrate), Refused: kitRefused, Kept: kitKept,
 		Documents:    []string{index},
+		Queries:      []string{pathCrates + "?q=" + kitCrate},
 		Seed:         storedIndex(kitRemote(kitKept, kitRefused).Docs[index]),
 		Artifact:     names.CratePath(kitCrate, kitRefused),
 		KeptArtifact: names.CratePath(kitCrate, kitKept),

@@ -5987,3 +5987,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/edge` | `TestR_API_010_ACursorIsSealed`, `TestR_API_010_AListWithoutCursorKeysIsNotServed` | under 0.01 s | cursors of about 200 bytes | nothing |
 
 The walks of the lists run through the seal unchanged, in the unit and the integration tier. With 25 formats nothing grows.
+
+## 255. What the search guard of every client query adds (SRL-SEARCHGUARD-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost`, `internal/formats/searchguard` | `TestR_CUR_002_AQueryNamesNoPackageTheRemoteKeepsFromItsUpstream` (eleven cases), `TestR_CUR_002_ASearchTextIsReadWordByWord` | under 0.01 s | names of a few bytes | nothing |
+| Unit, `internal/formats/{conan,cargo,vsx,ansible,go}` | `TestR_CONAN_019_APatternOfAProtectedNameStaysHere`, `TestR_CARGO_014_ASearchForAProtectedCrateStaysHere`, `TestR_VSX_012_ASearchForAProtectedExtensionStaysHere`, `TestR_ANS_056_ASearchForAProtectedNameStaysHere`, `TestR_GO_014_AModuleTheRulesRefuseIsNoQuery` | under 0.01 s each | searches in memory | nothing |
+| Kit, check 23 of the seven formats that name `Queries` | three requests for each query of the fixture | milliseconds | the fixture's | nothing |
+| Unit, `internal/formats/formattest` | `TestR_CUR_003_AnAdapterThatBuildsQueriesNamesThem` | 0.1 s | the test format's fixture | nothing |
+
+No integration case and no client. A new format whose adapter builds queries names one or two requests in its fixture.

@@ -48,8 +48,15 @@ who can make Quader download how much, and what is kept of content that no clien
   | the check of an allow, a download ahead's preview | not asked: a decider's explicit act | sent |
   | the shadowing check of a first publish or a configuration change | not the guard: the rules' decision on the name itself, as at a client's read | nothing sent, the member counts as not serving the name ([Q-REPO-1440](../spec/repositories-and-proxy.md#q-repo-1440--a-name-a-remotes-rules-do-not-deliver-is-not-served-and-its-upstream-is-not-asked)) |
 
-  A virtual repository's forwarded search and NuGet's remote search also withhold, in mode `onlyAllowed`, every term no allowing rule
-  covers (`Routing.KeepsAway`); the catalogue does not, since a reader finds there what is not allowed yet and asks for it (R-CUR-009). A
+  A client's own query is held to the same guard, on a remote and through a virtual repository
+  ([Q-CUR-1350](../spec/remote-curation.md#q-cur-1350--a-query-names-no-package-the-remote-keeps-from-its-upstream-and-a-search-text-is-read-word-by-word)):
+
+  | What a client sends | Asked of the guard | Withheld |
+  |---|---|---|
+  | a query about one package: a version range, a branch, a page of tags | the rules' decision on the package; on a remote addressed directly the global claims | answered from what the remote holds; Go answers `403` with the reason |
+  | a free text: NuGet, VS Code, Cargo, Conan's pattern, Ansible's role search | each word that is a name of the format | what the remote holds, or an empty page |
+
+  A client's search also withholds, in mode `onlyAllowed`, every term no allowing rule covers (`Routing.KeepsAway`); the catalogue does not, since a reader finds there what is not allowed yet and asks for it (R-CUR-009). A
   download ahead's preview of a section and the check of an allow are not held back: each is a decider's explicit act for what the
   rules keep away (R-CUR-014, Q-CUR-281). A reader's ask tells no more than the reader's lookup: in mode `onlyAllowed` it asks the
   upstream nothing, in either mode nothing for a withheld name, and answers `201` whether the upstream has the name or not; the allow

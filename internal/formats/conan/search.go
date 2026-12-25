@@ -39,9 +39,12 @@ func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.R
 	case formats.Virtual:
 		found, partial, err = virtualSearch(ctx, rq, st, p)
 	case formats.Remote:
-		var all bool
+		var all, away bool
 		if all, err = readAccess(ctx, rq); err == nil {
-			found, partial, err = searchUpstream(ctx, rq, st, p, all)
+			away, err = keptAway(ctx, rq, rq.RepoRef(), p)
+		}
+		if err == nil {
+			found, partial, err = searchUpstream(ctx, rq, st, p, all, away)
 		}
 	default:
 		var all bool

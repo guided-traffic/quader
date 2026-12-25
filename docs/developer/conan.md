@@ -148,7 +148,7 @@ flowchart TB
 | What does the merge's cache key on? | The local members' `rev_seq` (`RevSeqs`): an upload to a local member drops the virtual's merged answers of the name |
 | A file below `metadata/`? | `FirstMatch`: the first member that has the file (Q-CONAN-68) |
 | A remote member whose upstream deleted the reference? | `goneUpstream` reads the member's `EntryState`: what it holds alone, its stored answer only where it holds nothing, as `handleDocument` answers on the remote (Q-CONAN-51) |
-| A remote member's search? | Asked as the member's own request (`searchUpstream`), not asked for one name a claim keeps away; one that cannot be asked leaves the answer partial |
+| A remote member's search? | Asked as the member's own request (`searchUpstream`), not asked for a pattern that spells a name kept away from it; one that cannot be asked leaves the answer partial |
 
 ### The client through a virtual repository
 
@@ -237,7 +237,7 @@ flowchart TB
 | [remote.go](../../internal/formats/conan/remote.go) | The remote adapter: the paths below the upstream, the types and the SHA-256 an answer states, the versions an answer names or takes with it (R-CONAN-017, R-CONAN-018) |
 | [documents.go](../../internal/formats/conan/documents.go) | An upstream's JSON answers: read within bounds, joined with what is held, rendered; `metadata/` files |
 | [fill.go](../../internal/formats/conan/fill.go) | A fetched file: its manifest first, the check, its rows and its version |
-| [query.go](../../internal/formats/conan/query.go) | The recipe search passed through, and its answer without the upstream (R-CONAN-019) |
+| [query.go](../../internal/formats/conan/query.go) | The recipe search passed through, and its answer without the upstream (R-CONAN-019); `keptAway`: a pattern that spells a protected name is not sent (Q-CUR-1350) |
 | [catalogue.go](../../internal/formats/conan/catalogue.go), [catalogue_read.go](../../internal/formats/conan/catalogue_read.go), [presets.go](../../internal/formats/conan/presets.go) | The search, the lookup by exact name and the probe of a version; the lookup's reading of a copied text (Q-CONAN-59, Q-CONAN-60); the preset ConanCenter (R-CONAN-020) |
 | [probe_hint.go](../../internal/formats/conan/probe_hint.go) | The connection test's hint and fact from the ping's header (Q-CONAN-24) |
 | [mirror.go](../../internal/formats/conan/mirror.go), [shadow.go](../../internal/formats/conan/shadow.go) | The mirror's names and plan, the recipe files of a revision (Q-CONAN-61); the shadowing check's reading of the search (Q-CONAN-62) |

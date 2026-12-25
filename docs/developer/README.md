@@ -266,7 +266,7 @@ quader/
 │   ├── formats/              # format contract and registry; one directory per format (<id>/, generic/ the raw files); all/ registers
 │   │                         # every format; shared leaves catalog/ (the facts of every format), untrusted/ (limits of untrusted
 │   │                         # content), versionkey/, indexbuild/, indexhold/ (the 503 of an index withheld after a
-│   │                         # restore), formattest/ (the kit)
+│   │                         # restore), searchguard/ (a search text read word by word), formattest/ (the kit)
 │   ├── formatdata/           # the data port of each format with side tables (<id>/, no generic/), sqlc-backed tables and the
 │   │                         # format's jobs such as oci-sweep; indexjob/ the shared frame of index builds,
 │   │                         # layersweep/ of the sweeps of layers no manifest names (OCI, Ollama)

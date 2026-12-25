@@ -84,12 +84,15 @@ func rule(s string) string {
 	return ""
 }
 
-func nameChar(c byte) bool {
+// IDRune reports a character an extension ID may hold.
+func IDRune(r rune) bool { return r == '.' || nameChar(r) }
+
+func nameChar[T byte | rune](c T) bool {
 	switch {
 	case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
 		return true
 	}
-	return strings.IndexByte("_-+$~", c) >= 0
+	return strings.ContainsRune("_-+$~", rune(c))
 }
 
 // String is the ID as given, <namespace>.<name>.

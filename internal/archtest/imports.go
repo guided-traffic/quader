@@ -252,6 +252,9 @@ func formatAllowed() []string {
 		// The answer of an index a job builds while it is withheld after a restore, over the contract alone: every such format refuses it
 		// with one check and one text (repositories-and-proxy.md R-REPO-081, Q-ARCH-1534).
 		"internal/formats/indexhold",
+		// The search guard's reading of a free text, over the contract alone: every format that forwards one asks about its words with it
+		// (remote-curation.md R-CUR-002).
+		"internal/formats/searchguard",
 		// The scan that bounds a YAML document's node tree before it is built, a leaf: a format's reader of YAML refuses and charges by
 		// its count (formats/rubygems.md Q-GEMS-34).
 		"internal/formats/yamlscan",

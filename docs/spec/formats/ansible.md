@@ -2353,7 +2353,7 @@ Galaxy of 2026-11-25, recorded in `internal/formats/ansible/testdata/roles/`):
   whose package `role/<id>` the repository's patterns admit, its rules deliver and the caller may read; a hit's `url` and `related` are the
   repository's, a hit names no `download_url`, `github_user` or `github_repo` (R-ANS-020), `count` is the upstream's less the hits left out of the page (none for a page left empty, on which `ansible-galaxy` would fail), and the page links are the
   repository's search with the words that passed. For a caller whose read depends on the role the page is its own: `count` the hits it
-  lists, `num_pages` the page asked, no `next` link (Q-ANS-168). A repository that may not ask its upstream answers 503. A virtual repository answers by
+  lists, `num_pages` the page asked, no `next` link (Q-ANS-168). A search with a word the remote's rules or a claim protect is not sent and finds no role ([remote-curation.md](../remote-curation.md) Q-CUR-1350). A repository that may not ask its upstream answers 503. A virtual repository answers by
   its first remote member that answers (a member without the `v1` API is passed over), with the member's id in every hit (Q-ANS-19).
 - **Roles cached before.** A role whose archive was cached before the remote kept facts has no package: it appears when its archive is
   filled again, and a role whose package came without facts gets its name and README at its next lookup
