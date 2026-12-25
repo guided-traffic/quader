@@ -3124,6 +3124,7 @@ Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
   `nuget.`, `oci.`) are written by Quader and the formats alone. A client's write of one answers `422 reserved_property`, naming the
   key and the namespace; a read shows them with the others and `reservedPrefixes` names the namespaces. The letter case does not count (`Npm.x` is refused as `npm.x` is,
   [Q-STOR-872](#q-stor-872--a-property-key-shows-every-character-it-holds-and-a-reserved-namespace-is-reserved-in-every-letter-case)).
+  A stored key that breaks the rule on hidden characters or on the letter case is read and removed by its exact bytes, never set.
   A new format reserves its own by declaring it.
 - Writable in local repositories and remote caches. Through a virtual repository the read answers the properties of the item it
   serves: the first member the routing admits for the path (local members in order, then the remote members' caches; no upstream is
@@ -16061,6 +16062,10 @@ Context: a client could set `npm.deprecated` with an invisible character in it, 
 **Choice:** (a). The joiners are refused too: a key is an identifier, not a text or a file name from elsewhere. What stays is
 [H-5044](../security/item-properties.md#h-5044--a-key-in-letters-of-another-script-can-look-like-one-of-quaders). A stored key is
 grouped under **Set by Quader** only by its exact bytes, so a look-alike never stands there. **Applied in the spec:** R-STOR-020.
+
+**Amended on 2026-12-25 (package SRF-OLDKEY-1): a removal takes a stored key as it stands.** The rule also refused the removal of a key
+stored before it. A read by `keys`, a `null` in the patch and `DELETE` now name such a key by its exact bytes (`checkStoredKey`); a key
+spelled as Quader or a format writes it stays `422 reserved_property`. Unit `TestR_STOR_020_ARemovalTakesAStoredKeyAsItStands`.
 
 ### Q-STOR-873 · A repository's own list of property sets does not name the sets' other repositories
 

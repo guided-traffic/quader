@@ -80,6 +80,38 @@ func TestR_STOR_020_ReservedNamespacesComeFromTheFormats(t *testing.T) {
 	}
 }
 
+// TestR_STOR_020_ARemovalTakesAStoredKeyAsItStands: a key with a character that is not displayed, or spelled like a reserved namespace in
+// another letter case, cannot be written, and a stored one is removed or read by its exact bytes. A key Quader or a format writes stays
+// out of a client's reach, and a form no key ever had stays refused.
+func TestR_STOR_020_ARemovalTakesAStoredKeyAsItStands(t *testing.T) {
+	for _, k := range []string{"npm\u200b.x", "stage\u202e", "Npm.deprecated", "QUADER.x"} {
+		for _, none := range []string{"null", "[]"} {
+			ch, err := ParsePatch([]byte(`{"`+k+`":`+none+`}`), reserved())
+			if err != nil || !reflect.DeepEqual(ch.Remove, []string{k}) || len(ch.Set) != 0 {
+				t.Errorf("a patch of %q to %s = %+v, %v", k, none, ch, err)
+			}
+		}
+		keys, err := ParseKeys([]string{k})
+		if err != nil || !reflect.DeepEqual(keys, []string{k}) {
+			t.Errorf("ParseKeys(%q) = %q, %v", k, keys, err)
+		}
+		if err := (Change{Remove: keys}).CheckReserved(reserved()); err != nil {
+			t.Errorf("the removal of %q: %v", k, err)
+		}
+		if _, err := ParsePatch([]byte(`{"`+k+`":"v"}`), reserved()); err == nil {
+			t.Errorf("a patch writes %q", k)
+		}
+	}
+	if err := (Change{Remove: []string{"Npm.x", "npm.x"}}).CheckReserved(reserved()); code(err) != errs.CodeReservedProperty || !strings.Contains(err.Error(), `"npm.x"`) {
+		t.Errorf("the removal of a format's key: %v", err)
+	}
+	for _, k := range []string{"", "a=b", "a\x00b", strings.Repeat("k", 256)} {
+		if _, err := ParseKeys([]string{k}); code(err) != errs.CodeValidation {
+			t.Errorf("ParseKeys(%q): %v", k, err)
+		}
+	}
+}
+
 func TestR_STOR_020_MergePatch(t *testing.T) {
 	ch, err := ParsePatch([]byte(`{"stage":"qa","targets":["linux","darwin","linux"],"obsolete":null,"empty":[]}`), reserved())
 	if err != nil {

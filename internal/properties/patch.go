@@ -37,7 +37,8 @@ func (c Change) Keys() []string {
 // whose members are keys; a string sets the key to that one value, an array of strings to those values (a value twice is kept once,
 // an empty array removes the key), null removes the key, and a key the object does not name stays. A body that is no JSON object, or
 // names a key twice, is a 400 malformed_request; a key or a value against the rules of R-STOR-020 is a 422 validation_failed with one
-// entry per offender; a key below a reserved namespace is the 422 reserved_property of [Reserved.Refusal].
+// entry per offender; a key below a reserved namespace is the 422 reserved_property of [Reserved.Refusal]. A key the patch removes is
+// taken as it is stored ([Change.CheckReserved]).
 func ParsePatch(body []byte, reserved Reserved) (Change, error) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
@@ -69,15 +70,20 @@ func ParsePatch(body []byte, reserved Reserved) (Change, error) {
 			return Change{}, malformed("it is not JSON")
 		}
 		ptr := "/" + pointerEscape(key)
-		if why := CheckKey(key); why != "" {
+		values, isNull, why := patchValues(raw)
+		removes := why == "" && (isNull || len(values) == 0)
+		check := CheckKey
+		if removes {
+			check = checkStoredKey
+		}
+		if why := check(key); why != "" {
 			fields = append(fields, errs.InvalidValue(ptr, errs.ReasonKey, "the key "+why))
 			continue
 		}
-		values, isNull, why := patchValues(raw)
 		switch {
 		case why != "":
 			fields = append(fields, errs.InvalidValue(ptr, errs.ReasonSyntax, why))
-		case isNull || len(values) == 0:
+		case removes:
 			ch.Remove = append(ch.Remove, key)
 		default:
 			for i, v := range values {
@@ -105,9 +111,14 @@ func ParsePatch(body []byte, reserved Reserved) (Change, error) {
 	return ch, nil
 }
 
-// CheckReserved refuses a change that names a key below a reserved namespace, the first such key in byte order.
+// CheckReserved refuses a change that names a key below a reserved namespace, the first such key in byte order. A key it removes counts
+// as below one only in the namespace's own spelling, the one Quader and the formats write: a stored `Npm.x` is a client's, and a client
+// removes it (storage.md Q-STOR-872).
 func (c Change) CheckReserved(reserved Reserved) error {
 	for _, k := range c.Keys() {
+		if _, set := c.Set[k]; !set && !reserved.writes(k) {
+			continue
+		}
 		if err := reserved.Refusal(k); err != nil {
 			return err
 		}
@@ -155,7 +166,7 @@ func pointerEscape(s string) string {
 }
 
 // ParseKeys reads the repeated query parameter keys of a properties read or delete (R-API-011, R-API-026): each one key, held to the
-// rules of a key; a comma cannot occur in a key, so `keys=a,b` is refused rather than read as two keys. A key twice is read once.
+// rules of a stored key; a comma cannot occur in a key, so `keys=a,b` is refused rather than read as two keys. A key twice is read once.
 func ParseKeys(values []string) ([]string, error) {
 	var out []string
 	for _, k := range values {
@@ -164,7 +175,7 @@ func ParseKeys(values []string) ([]string, error) {
 				"The query parameter \"keys\" names one key each time it is given (keys=a&keys=b); a comma cannot occur in a key, so "+strconv.Quote(k)+" is no list.",
 				errs.WithFields(errs.InvalidValue("keys", errs.ReasonSyntax, "names one key each time it is given; a comma cannot occur in a key")))
 		}
-		if why := CheckKey(k); why != "" {
+		if why := checkStoredKey(k); why != "" {
 			return nil, errs.E(errs.Invalid, errs.CodeValidation, "The query parameter \"keys\" holds "+strconv.Quote(k)+", whose key "+why+".",
 				errs.WithFields(errs.InvalidValue("keys", errs.ReasonSyntax, "the key "+why)))
 		}

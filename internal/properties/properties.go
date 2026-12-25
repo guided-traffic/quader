@@ -56,6 +56,18 @@ func (s Set) add(key, value string) {
 // CheckKey returns why a key cannot be a property key, "" for a valid one: 1 to 255 characters, no control character, none that is not
 // displayed and none of `= , ; |` (R-STOR-020).
 func CheckKey(k string) string {
+	if why := checkStoredKey(k); why != "" {
+		return why
+	}
+	if strings.ContainsFunc(k, isInvisible) {
+		return "contains a character that is not displayed"
+	}
+	return ""
+}
+
+// checkStoredKey is CheckKey for a key a read or a removal names, which may be stored from before a key with a character that is not
+// displayed was refused: such a key is named as it stands (storage.md Q-STOR-872).
+func checkStoredKey(k string) string {
 	switch {
 	case k == "":
 		return "is empty"
@@ -67,8 +79,6 @@ func CheckKey(k string) string {
 		return "contains one of = , ; |"
 	case strings.ContainsFunc(k, isControl):
 		return "contains a control character"
-	case strings.ContainsFunc(k, isInvisible):
-		return "contains a character that is not displayed"
 	}
 	return ""
 }
@@ -145,6 +155,12 @@ func (r Reserved) Owner(key string) (prefix, owner string, ok bool) {
 		}
 	}
 	return "", "", false
+}
+
+// writes reports whether Quader or a format wrote the key: its first bytes are a reserved namespace as it is spelled. A stored key in
+// another letter case is a client's from before the case stopped counting, and only a client removes it.
+func (r Reserved) writes(key string) bool {
+	return slices.ContainsFunc(r.Prefixes(), func(p string) bool { return strings.HasPrefix(key, p) })
 }
 
 // hasPrefixFold reports whether s begins with prefix under Unicode's simple case folding. It compares as many characters as prefix

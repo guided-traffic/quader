@@ -26,7 +26,7 @@ format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, 
 
 - **One model, no store** ([internal/properties](../../internal/properties)): `CheckKey`, `CheckValue`, `Reserved` (`quader.` and every
   format's `PropertyPrefix`, read from the catalogue's `Entry.PropertyPrefix`, ADR-335; compared without regard to letter case,
-  Q-STOR-872), `ParsePatch` (RFC 7396), `ParseKeys`,
+  Q-STOR-872; a removal takes a stored look-alike: `checkStoredKey`, `Change.CheckReserved`), `ParsePatch` (RFC 7396), `ParseKeys`,
   `ParseHeader` (RFC 8941 with RFC 9651 display strings, fuzzed: `FuzzR_STOR_009_Header`), `CutMatrix`, `Merge`.
 - **The decisions** ([files/properties.go](../../internal/files/properties.go)): a read decides `read` like the item's description; a
   write decides `annotate` on the path, then on every item of a recursive change inside the store's transaction (`Check`). A virtual

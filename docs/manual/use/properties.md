@@ -50,7 +50,8 @@ The value must match whole; you see only files you may list, never those in the 
 
 - A key is up to 255 characters without `=`, `,`, `;`, `|` or an invisible character; a value up to 2,400 characters.
 - Keys below `quader.` and below a format's own namespace (`npm.`, `nuget.`, `oci.`, `deb.`, `ansible.`, `clamav.`) are Quader's: you see
-  them and cannot change them. Upper case makes no difference: `Npm.x` is refused too.
+  them and cannot change them. Upper case makes no difference: `Npm.x` is refused too. An older key of that form can be removed, not
+  changed.
 - Through a virtual repository you read the properties of the member's file it serves; change them in that member.
 - A package version's properties are those of its main file (the npm tarball, the NuGet package).
 - One file holds up to 1,000 values, and one change reaches up to 100,000 files (the defaults; the administrator can raise both).

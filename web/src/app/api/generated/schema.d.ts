@@ -6180,7 +6180,7 @@ export interface paths {
          * Remove properties of a file or folder
          * @description Removes the keys named by `keys` (at least one; repeat the parameter per key), with all their values, from the item and, with
          *     `recursive=true`, from every item below it (R-STOR-020, R-API-026). The same as a merge patch that sets each key to `null`:
-         *     the same permission, refusals and audit event.
+         *     the same permission, refusals and audit event. A stored key is named as it stands, also one that could not be set today.
          */
         delete: operations["deleteItemProperties"];
         options?: never;
