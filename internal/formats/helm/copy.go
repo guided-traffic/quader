@@ -2,11 +2,14 @@ package helm
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 var (
@@ -56,8 +59,8 @@ func (*Format) CopyFetchFailed(path string, cause error) error {
 //     copied from the source's row (the platform's deprecation included; an unread row's read queued, Q-HELM-42), and package.published
 //     with the source repository.
 //
-// The provenance file signs the archive's bytes and file name, which the copy keeps, so it verifies in the target as in the source. A
-// version the target holds with the same archive is the same copy again: it takes a provenance file it lacked, and refuses another
+// The provenance file the copy brings is held to the archive as an upload's is, whatever class the source has (checkCopiedProv,
+// Q-HELM-900). It signs the archive's bytes and file name, which the copy keeps, so it verifies in the target as in the source. A version the target holds with the same archive is the same copy again: it takes a provenance file it lacked, and refuses another
 // (helm_provenance_exists, Q-HELM-39). A move leaves the source the version's tombstone (OnItemsRemoved, reason move).
 func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.CopyEvent) error {
 	if e.Version == "" {
@@ -70,6 +73,9 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	lead, prov := copiedChart(e)
 	if lead == nil {
 		return errs.E(errs.Conflict, errs.CodeConflict, e.Package+" "+e.Version+" brought no chart archive; it is not copied.")
+	}
+	if err := checkCopiedProv(ctx, st, e, lead, prov); err != nil {
+		return err
 	}
 	name, ver := e.TargetPackage, e.TargetVersion
 	// The package row lock first and the revision row last, in every hook: no two transactions wait on each other in a circle.
@@ -95,6 +101,34 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 			name+" "+e.SourceVersion.DisplayVersion+" is published; a published chart version is never replaced. Publish a new version.")
 	}
 	return storeCopied(ctx, tx, st, e, copiedVersion{pkg: pkg, first: len(live) == 0, lead: lead, prov: prov})
+}
+
+// checkCopiedProv holds a provenance file the copy brings to the archive beside it, as an upload does (R-HELM-023, Q-HELM-900): it signs
+// the archive's file name and names its SHA-256. A remote stores the file as its upstream sent it, possibly before the archive, so the
+// copy reads its bytes, at most chartarchive.MaxProvenanceBytes; one the target holds already is not read again.
+func checkCopiedProv(ctx context.Context, st Store, e formats.CopyEvent, lead, prov *formats.CopiedItem) error {
+	if prov == nil || prov.Unchanged {
+		return nil
+	}
+	file := pathBase(prov.Target.Path)
+	if prov.Size > chartarchive.MaxProvenanceBytes {
+		return untrusted.UploadRefusedBecause(file, "It is larger than 64 KiB, the most a provenance file has.")
+	}
+	data, err := st.StoredProvenance(ctx, sum32(prov.SHA256), prov.Size)
+	if err != nil {
+		return err
+	}
+	pf, err := chartarchive.ParseProvenance(data)
+	if errors.Is(err, chartarchive.ErrInvalidProvenance) {
+		return untrusted.UploadRefusedBecause(file, unreadProvenance(err))
+	}
+	if err != nil {
+		return err
+	}
+	if why := foreignProvenance(pf, e.TargetPackage, e.SourceVersion.DisplayVersion, sum32(lead.SHA256)); why != "" {
+		return untrusted.UploadRefusedBecause(file, why)
+	}
+	return nil
 }
 
 // copiedVersion is a chart version the copier stores in the target.

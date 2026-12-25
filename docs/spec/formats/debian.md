@@ -369,7 +369,8 @@ curl -fsS -u "ci-bot:${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
   | nothing of the name | the first version, auto-claimed for the caller (R-REPO-023) |
 
   A source file listed in no distribution (a remote's whose index is not read yet) is refused with `deb_distribution_required`, a remote's
-  file whose control data the describe job has not read yet with `conflict` (R-DEB-037).
+  file whose control data the describe job has not read yet with `not_described_yet` (R-DEB-037), and a remote's file an upload would refuse
+  with `upload_would_be_refused`, the file and the reason ([Q-DEB-1170](#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)).
 
 Acceptance criteria:
 
@@ -1718,7 +1719,9 @@ regularly carries is shown wherever it is present
   ar headers and the control archive of the stored file with ranged reads (no transaction is held while it reads), and writes the row.
   A file whose control data Quader refuses (one an upload would be refused for, R-DEB-007), or whose stored object is lost, gets the
   paragraph its parsed index row gives (`Package`, `Version`, the architecture of the index, else of the file name, and the short
-  description), so no file is tried again for ever; only a blob store that fails makes the job try again. The row of another file of the
+  description), so no file is tried again for ever. The fill marked such a file with the property `deb.unread`, the code of the upload's
+  refusal, listed or not, and no copy takes it into a local repository
+  ([Q-DEB-1170](#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)); only a blob store that fails makes the job try again. The row of another file of the
   same package, version and architecture that the repository no longer holds (one fetched again is a new item) is replaced.
 - **When it runs.** The commit of a cached package file queues it in the fill's transaction (R-DEB-022); the row exists seconds later, and
   a package page that is open reads it again by itself (R-UI-213). A file whose job failed after its attempts is described by the task
@@ -4770,7 +4773,8 @@ the target's canonical pool path (Q-DEB-5).
 | (b) The request names the target's coordinates | Exact control | A field of the copy API only one format reads; the copy dialog has none (R-UI-013) |
 | (c) Refuse a file whose suites the target lacks | Nothing unexpected in the target | Every first promotion into an empty repository fails |
 
-**Choice:** (a). **Rationale:** an upload creates a suite by naming it; a copy names what the source lists, so it behaves as the upload
+**Choice:** (a), and since 2026-12-25 a remote's file its fill could not read is refused before the copier runs
+([Q-DEB-1170](#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)). **Rationale:** an upload creates a suite by naming it; a copy names what the source lists, so it behaves as the upload
 that put the file into the source. The coordinates can be changed afterwards (R-DEB-009). The target's build lists and signs the copy with
 its own key: no `dists/` file travels, since those are generated items (`generated_item`). A source file in no suite has nothing to
 carry and is refused (`deb_distribution_required`). A remote's file the describe job has not read has no source package and so no
@@ -5481,6 +5485,30 @@ one function: the releases of a Debian remote, the metadata of an RPM remote and
 **Choice:** (a). The signature details of an artifact stay as they are: a DSA signature is shown there as a weak algorithm
 ([signatures.md](../signatures.md) R-SIG-013).
 
+### Q-DEB-1170 · A package file the upload refuses is marked at its fill and stays in the remote
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-COPYREAD-1, SR-235 of the security review) — selected from the
+options below; it stands until the owner objects.
+
+**Built:** `InspectFill` and `markUnread` of [remote_fill.go](../../../internal/formats/deb/remote_fill.go), `commitFill` of
+[hooks.go](../../../internal/formats/deb/hooks.go); the refusal is the platform's ([Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)). Test:
+`TestR_DEB_036_AStoredPackageFileHasTheVersionItsOwnControlDataDeclares` (unit, milliseconds, packages of a few hundred bytes).
+
+Context: a remote stores and serves a package file whose control archive Quader's reader refuses, and describes it by its index row
+(H-2093). A copy took every described file, so a local repository listed, in an index it signs, a file its own upload answers `422`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fill, which runs the upload's reader anyway, marks the file `deb.unread` with the refusal's code; the platform refuses its copy (chosen) | No byte read at the copy, no migration, the pattern of the other formats | A package with an unusual compression that the upload refuses cannot be promoted, as it cannot be uploaded |
+| (b) A column the describe job writes | Typed | A schema change, and the job repeats what the fill decided |
+| (c) The copy opens the control archive | No mark | R-STOR-019 reads no byte at a copy |
+| (d) A documented gap | No code | Q-STOR-741 stays untrue for Debian |
+
+**Choice:** (a). A file no index lists is marked too. A file fetched again with bytes the reader takes loses the mark. A copy of a file whose
+row the describe job has not written still answers `not_described_yet` first.
+
+**Applied in the spec:** R-DEB-006, R-DEB-037, Q-DEB-158, H-2093.
+
 ## What this does not cover
 
 ### H-2170 · A package's maintainer scripts are not read, so its page cannot say that it runs code on install
@@ -5603,8 +5631,8 @@ rows no longer render.
 
 Component: the job `deb-remote-describe` (R-DEB-037). Subject: a cached package file whose control archive Quader refuses (one an upload
 would be refused for) or whose stored object is lost. It is described once by the paragraph its parsed index row gives: the package, the
-version, the architecture and the short description, without Maintainer, Depends or Homepage, which the index row does not keep. Live for
-such a file.
+version, the architecture and the short description, without Maintainer, Depends or Homepage, which the index row does not keep. A file an
+upload would refuse stays in the remote: a copy of its version is refused (Q-DEB-1170). Live for such a file.
 
 ### H-2094 · The row of a cached package file is written seconds after its fill
 

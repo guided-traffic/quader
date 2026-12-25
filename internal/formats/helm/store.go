@@ -43,6 +43,9 @@ type Store interface {
 	IndexRows(ctx context.Context, repoID int64, begin func(rows.Revision) error, row func(*rows.IndexRow) error) error
 	// StoredVersions lists at most limit live versions of a chart (their canonical forms), the newest upload first.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
+	// StoredProvenance reads a stored provenance file by its digest and size, for a copy that brings it (Q-HELM-900); the caller asks for
+	// at most chartarchive.MaxProvenanceBytes.
+	StoredProvenance(ctx context.Context, sha256 [32]byte, size int64) ([]byte, error)
 	// RecordPublished records package.published of an upload in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 	RemoteStore

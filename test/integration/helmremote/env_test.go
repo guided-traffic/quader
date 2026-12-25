@@ -27,11 +27,13 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
+	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/test/helmstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/stubkit"
@@ -231,4 +233,25 @@ func chart(t *testing.T, name, version, seed string) []byte {
 		t.Fatal(err)
 	}
 	return b.Bytes()
+}
+
+// provenance is the provenance file of c as `helm package --sign` writes it, signed with a key made here: a copy brings no other
+// (R-HELM-023, Q-HELM-900).
+func provenance(t *testing.T, c helmstub.Chart) []byte {
+	t.Helper()
+	created := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	secret, _, _, err := openpgp.Generate("Chart publisher", created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := openpgp.ParseSecret(secret, nil, time.Now(), openpgp.DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := "name: " + c.Name + "\nversion: " + c.Version + "\n...\nfiles:\n  " + c.File() + ": sha256:" + digest(c.Body) + "\n"
+	msg, err := openpgp.ClearSign([]byte(text), []*openpgp.Key{key}, created.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return msg
 }

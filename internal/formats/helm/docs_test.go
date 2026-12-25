@@ -105,7 +105,7 @@ func TestR_HELM_021_ARemotesArchiveIsReadByTheJobItsFillQueues(t *testing.T) {
 	if d := viewOf(t, h, kitChart, kitKept, full); d.HasReadme || d.Metadata[memberChartFiles] != nil {
 		t.Fatalf("an unread row shows %+v", d)
 	}
-	tw.holdArchive(e.archive)
+	tw.holdBlob(e.archive)
 	if opened := tw.runDescribes(ctx); opened != 1 {
 		t.Fatalf("the job opened %d archives, want 1", opened)
 	}

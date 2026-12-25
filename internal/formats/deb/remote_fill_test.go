@@ -17,7 +17,8 @@ import (
 // with its epoch, in the fill's transaction: a stored file never waits for a parse of its index to have the version the delivery rules
 // hold it to, and one no parsed index lists has it too. An index row that lists the file's digest under another version is a signed
 // index that does not describe the file: 502 upstream_package_mismatch and no row. A row of the path with another digest describes
-// other bytes, so the file's own version stands; a file whose control data Quader refuses is listed by its index row as before.
+// other bytes, so the file's own version stands; a file whose control data Quader refuses is listed by its index row as before and marked
+// with the code its upload is refused with, listed or not, which keeps it out of a local repository (deb.unread, Q-DEB-1170).
 func TestR_DEB_036_AStoredPackageFileHasTheVersionItsOwnControlDataDeclares(t *testing.T) {
 	const path = "pool/main/h/hello/hello_2.0-1_amd64.deb"
 	d, err := debgen.Build(debgen.Hello("hello", "1:2.0-1", "amd64"))
@@ -50,11 +51,13 @@ func TestR_DEB_036_AStoredPackageFileHasTheVersionItsOwnControlDataDeclares(t *t
 	if ins := inspect(d.Bytes); ins == nil || ins.Package != "hello" || ins.Version != "1:2.0-1" {
 		t.Fatalf("the inspection of the package = %+v, want hello 1:2.0-1", ins)
 	}
-	if ins := inspect([]byte("no package")); ins != nil {
-		t.Fatalf("the inspection of a file Quader cannot read = %+v, want none: the file is stored as it came", ins)
+	if ins := inspect([]byte("no package")); ins == nil || ins.Package != "" || ins.Version != "" {
+		t.Fatalf("the inspection of a file Quader cannot read = %+v, want one that names no package: the file is stored as it came", ins)
 	}
 
-	// fill commits the file with the inspection of body under the index rows given, and returns the versions of hello.
+	// fill commits the file with the inspection of body under the index rows given, and returns the versions of hello and the code the
+	// file is marked with (deb.unread, "" for none).
+	unread := ""
 	fill := func(body []byte, entries map[string]rows.Entry) ([]string, error) {
 		t.Helper()
 		port := entryPort{twinPort: twinPort{twinStore: newTwin()}, entries: entries}
@@ -67,6 +70,7 @@ func TestR_DEB_036_AStoredPackageFileHasTheVersionItsOwnControlDataDeclares(t *t
 				Inspection: inspect(body), Packages: w, Data: port,
 			})
 		})
+		unread = h.ItemProperties(it.ID)["deb.unread"]
 		vs, _, _ := h.Packages().Versions(ctx, h.Ref(), "hello")
 		out := make([]string, 0, len(vs))
 		for _, v := range vs {
@@ -77,23 +81,29 @@ func TestR_DEB_036_AStoredPackageFileHasTheVersionItsOwnControlDataDeclares(t *t
 	listed := func(version string, digest [32]byte) map[string]rows.Entry {
 		return map[string]rows.Entry{path: {Package: "hello", Version: version, Architecture: "amd64", Path: path, SHA256: digest}}
 	}
+	odd, err := debgen.Build(debgen.Hello("Hello_World", "1:2.0-1", "amd64"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		name    string
 		body    []byte
 		entries map[string]rows.Entry
 		want    string
+		unread  string
 	}{
-		{"no parsed index lists it", d.Bytes, nil, "1:2.0-1"},
-		{"its index lists it", d.Bytes, listed("1:2.0-1", sum), "1:2.0-1"},
-		{"the newest index lists other bytes at the path", d.Bytes, listed("2.0-1", [32]byte{1}), "1:2.0-1"},
-		{"Quader cannot read it and its index lists it", []byte("no package"), listed("1:2.0-1", sha256.Sum256([]byte("no package"))), "1:2.0-1"},
+		{"no parsed index lists it", d.Bytes, nil, "1:2.0-1", ""},
+		{"its index lists it", d.Bytes, listed("1:2.0-1", sum), "1:2.0-1", ""},
+		{"the newest index lists other bytes at the path", d.Bytes, listed("2.0-1", [32]byte{1}), "1:2.0-1", ""},
+		{"Quader cannot read it and its index lists it", []byte("no package"), listed("1:2.0-1", sha256.Sum256([]byte("no package"))), "1:2.0-1", errs.CodeDebInvalidArchive},
+		{"its name is outside the grammar and its index lists it", odd.Bytes, listed("1:2.0-1", sha256.Sum256(odd.Bytes)), "1:2.0-1", errs.CodeDebInvalidControl},
 	} {
-		if vs, err := fill(c.body, c.entries); err != nil || len(vs) != 1 || vs[0] != c.want {
-			t.Errorf("%s: versions %v, %v; want %s", c.name, vs, err, c.want)
+		if vs, err := fill(c.body, c.entries); err != nil || len(vs) != 1 || vs[0] != c.want || unread != c.unread {
+			t.Errorf("%s: versions %v, marked %q, %v; want %s, marked %q", c.name, vs, unread, err, c.want, c.unread)
 		}
 	}
-	if vs, err := fill([]byte("no package"), nil); err != nil || len(vs) != 0 {
-		t.Errorf("a file Quader cannot read and no index lists: versions %v, %v; want none", vs, err)
+	if vs, err := fill([]byte("no package"), nil); err != nil || len(vs) != 0 || unread == "" {
+		t.Errorf("a file Quader cannot read and no index lists: versions %v, marked %q, %v; want none and the mark", vs, unread, err)
 	}
 	vs, err := fill(d.Bytes, listed("2.0-1", sum))
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamPackageMismatch || len(vs) != 0 {

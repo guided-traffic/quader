@@ -19993,10 +19993,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-149 questions on [spec/formats/debian.md](spec/formats/debian.md).
+150 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 149 questions</summary>
+<summary>Q-DEB: 150 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20124,7 +20124,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-152](spec/formats/debian.md#q-deb-152--upload-package-on-the-screen-offers-the-repositorys-own-suites-and-components) | Upload package on the screen offers the repository's own suites and components | Decided by the development agent on 2026-12-10 | (a). | — |
 | [Q-DEB-153](spec/formats/debian.md#q-deb-153--upload-package-takes-several-suites-and-components-as-names-separated-by-commas) | Upload package takes several suites and components as names separated by commas | Decided by the development agent on 2026-12-10 | (b). | — |
 | [Q-DEB-157](spec/formats/debian.md#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step) | A change of a suite raises its change_seq and enqueues the index build in the transaction's pre-commit step | Decided by the development agent on 2026-12-10 | (a). | — |
-| [Q-DEB-158](spec/formats/debian.md#q-deb-158--a-copied-package-file-keeps-its-coordinates-and-the-target-creates-the-suites-and-components-it-lacks) | A copied package file keeps its coordinates, and the target creates the suites and components it lacks | Decided by the development agent on 2026-12-14 | (a). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
+| [Q-DEB-158](spec/formats/debian.md#q-deb-158--a-copied-package-file-keeps-its-coordinates-and-the-target-creates-the-suites-and-components-it-lacks) | A copied package file keeps its coordinates, and the target creates the suites and components it lacks | Decided by the development agent on 2026-12-14 | (a), and since 2026-12-25 a remote's file its fill could not read is refused before the copier runs ([Q-DEB-1170](spec/formats/debian.md#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)). | [ADR-496](#adr-496--a-copy-writes-what-the-targets-publish-writes-at-once-from-the-sources-rows-and-leaves-the-rest-to-the-targets-jobs) |
 | [Q-DEB-159](spec/formats/debian.md#q-deb-159--a-move-out-of-a-local-repository-is-journaled-as-a-deletion) | A move out of a local repository is journaled as a deletion | Decided by the development agent on 2026-12-14 | (a). | — |
 | [Q-DEB-160](spec/formats/debian.md#q-deb-160--the-gate-of-a-package-file-whose-index-rows-are-gone-parses-its-indexes-and-waits-10-seconds) | The gate of a package file whose index rows are gone parses its indexes and waits 10 seconds | Decided by the development agent on 2026-12-14 | (a), bounded at 10 s, the bound the shadowing check waits for its fill (repositories-and-proxy.md Q-REPO-270), polled at 50 ms doubling to 1 s; a parse that has not ended answers as before. | — |
 | [Q-DEB-161](spec/formats/debian.md#q-deb-161--a-release-or-an-index-that-is-gone-is-fetched-again-by-the-parse) | A release or an index that is gone is fetched again by the parse | Decided by the development agent on 2026-12-14 | (a). | — |
@@ -20149,6 +20149,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-302](spec/formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed) | Debian's files follow the platform's journal, and its own event carries only where a file is listed | Decided by the development agent on 2026-12-22 | (a) The platform's journal moves the files; one event of Debian's names every coordinate a file has after a change, and its replay sets them | [ADR-569](#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself) |
 | [Q-DEB-303](spec/formats/debian.md#q-deb-303--debian-journals-every-stored-package-file) | Debian journals every stored package file | Decided by the development agent on 2026-12-22 | (a) `StoredJournal` | — |
 | [Q-DEB-380](spec/formats/debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa) | A DSA key below 2048 bits verifies nothing, the floor of RSA | Decided by the development agent on 2026-12-24 | (a) The floor of RSA for every signing key: RSA and DSA from 2048 bits, a DSA subgroup from 224 bits, never ElGamal; checked at the save with the reason and at every verification | — |
+| [Q-DEB-1170](spec/formats/debian.md#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote) | A package file the upload refuses is marked at its fill and stays in the remote | Decided by the development agent on 2026-12-25 | (a) The fill, which runs the upload's reader anyway, marks the file `deb.unread` with the refusal's code; the platform refuses its copy | — |
 
 </details>
 
@@ -20756,10 +20757,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-46 questions on [spec/formats/helm.md](spec/formats/helm.md).
+47 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 46 questions</summary>
+<summary>Q-HELM: 47 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20809,6 +20810,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-46](spec/formats/helm.md#q-helm-46--a-file-a-chart-archive-holds-twice-with-the-same-content-counts-once) | A file a chart archive holds twice with the same content counts once | Decided by the development agent on 2026-12-24 | (a) An equal copy counts once, on both walks of the chart reader; every other format keeps its refusal | — |
 | [Q-HELM-80](spec/formats/helm.md#q-helm-80--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken) | A deploy through `/files/` is decided on its path before its body is taken | Decided by the development agent on 2026-12-24 | (a) Decide on the chart, the canonical version and the path before the body where the path names them, on the coordinate the publish decides again | — |
 | [Q-HELM-110](spec/formats/helm.md#q-helm-110--an-uploads-form-is-held-to-the-upload-limit-as-a-whole) | An upload's form is held to the upload limit as a whole | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-HELM-900](spec/formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive) | A copy holds the provenance file it brings to the archive | Decided by the development agent on 2026-12-25 | (a) The copy reads the `.prov`, at most 64 KiB, and runs the upload's check on it | — |
 
 </details>
 

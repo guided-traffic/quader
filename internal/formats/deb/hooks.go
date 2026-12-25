@@ -81,7 +81,7 @@ func byHashFilled(ctx context.Context, tx formats.Tx, c formats.CommitEvent) err
 // version, the first file of a version as its lead and the file of another architecture beside it. Which package and version a file
 // is comes from its own control data, which the fill read (InspectFill), else from the remote's parsed index rows (R-DEB-022): the
 // version row is the version the delivery rules hold the stored file to (R-DEB-036). A file neither names, a source package's file and
-// every file under dists/ get no row. The row of deb_binaries the screens read, with the file's control paragraph, is written by the
+// every file under dists/ get no row. A file Quader's reader refused is marked, listed or not (markUnread). The row of deb_binaries the screens read, with the file's control paragraph, is written by the
 // job the commit queues (R-DEB-037). A cached file gets no row of deb_coordinates and no raise of a suite: nothing builds an index of a
 // remote. The suites and components its parsed index rows list it in are recorded beside it, so that a virtual repository that never
 // listed the file lists it after the upstream dropped it (R-DEB-025, Q-DEB-13).
@@ -98,8 +98,11 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		return err
 	}
 	name, version, ok, err := fillIdentity(c, e, found)
-	if err != nil || !ok {
+	if err != nil {
 		return err
+	}
+	if !ok {
+		return markUnread(ctx, c)
 	}
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, name, name)
 	if err != nil {
@@ -123,6 +126,9 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: version, DisplayVersion: version, LeadItem: &c.Item}); err != nil {
 			return err
 		}
+	}
+	if err := markUnread(ctx, c); err != nil {
+		return err
 	}
 	if _, _, err := c.Packages.BumpRevision(ctx, pkg); err != nil {
 		return err

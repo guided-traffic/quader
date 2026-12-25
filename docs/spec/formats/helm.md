@@ -492,6 +492,7 @@ R-HELM-012).
 
   | Target holds | Outcome |
   |---|---|
+  | anything, and the copy brings a `.prov` that is no signed message of at most 64 KiB, signs another archive or names another SHA-256 | `upload_would_be_refused` with the upload's reason, whatever class the source has ([Q-HELM-900](#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)) |
   | the version, same archive | `unchanged`; a `.prov` it lacked is added, another one refused `helm_provenance_exists` ([Q-HELM-39](#q-helm-39--a-copy-adds-a-missing-provenance-file-to-the-same-version-and-refuses-another)) |
   | the version, other bytes, or its tombstone of other bytes | `helm_version_exists`, also with `overwrite` |
   | a chart whose name differs only by case | `helm_name_confused` (Q-HELM-3) |
@@ -940,7 +941,9 @@ ownership; it goes with its archive whatever the removal's reason, into the tras
 
 - **A provenance file** is an OpenPGP cleartext-signed message: the chart's `Chart.yaml`, then `files:` with `<archive>: sha256:<hex>`
   ([V-live] a file `helm package --sign` wrote with an Ed25519 key, which `helm verify` accepted). On upload Quader reads the text within
-  64 KiB; the archive's line must name the stored archive's SHA-256, else `400` (Q-HELM-12).
+  64 KiB; the archive's line must name the stored archive's SHA-256, else `400` (Q-HELM-12). A remote stores the file as its upstream sent
+  it, unread; a copy that brings it holds it to the same check
+  ([Q-HELM-900](#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)).
 - **Signatures** (R-SIG-022): the declaration names one kind, `openpgp`, role `publisher`, source `sibling`: the subject is the archive
   whose SHA-256 the signed text names, the signed content the cleartext (`SignatureLocatorCleartext`,
   [signatures.go](../../../internal/formats/signatures.go) [V]), the platform's OpenPGP verifier checks it against the keys the
@@ -1763,6 +1766,31 @@ form of empty parts was read without an end.
 | (c) Write it down as a gap | No code | The bound is a few lines |
 
 **Choice:** (a). Empty parts up to the limit cost less than the archive the same request may send.
+
+### Q-HELM-900 · A copy holds the provenance file it brings to the archive
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-COPYREAD-1, SR-236 of the security review) — selected from the
+options below; it stands until the owner objects.
+
+**Built:** `checkCopiedProv` of [copy.go](../../../internal/formats/helm/copy.go) over `StoredProvenance` of
+[store.go](../../../internal/formatdata/helm/store.go). Test: `TestR_HELM_023_ACopiedProvenanceFileSignsTheArchiveBesideIt` (unit,
+milliseconds, files of a few hundred bytes).
+
+Context: a remote stores a `.prov` as its upstream sent it, possibly before the archive, and nothing reads it. A copy linked it to the
+version, new or held, so a local repository could hold a provenance file of another chart that its upload answers `400`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The copy reads the `.prov`, at most 64 KiB, and runs the upload's check on it (chosen) | One rule for a file, however it arrives; one small read per signed chart | A read in the copy's transaction, as Conan's copy reads its manifest |
+| (b) The fill marks a `.prov` that does not fit | No read at the copy | The archive may not be there yet, and one fetched later leaves the mark stale |
+| (c) A documented gap | No code | The version page shows a signature that names another chart |
+
+**Choice:** (a). The file is read when the copy brings it, not when the target holds it already. A blob store that does not answer fails
+the copy as itself. Composer's half of the finding is written down instead
+([H-5049](../../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)):
+the entry is the upstream's by R-COMPOSER-013, and an upstream that means harm ships a matching `composer.json`.
+
+**Applied in the spec:** R-HELM-012, R-HELM-023.
 
 ## What this does not cover
 

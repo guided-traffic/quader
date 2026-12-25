@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/helm/chart"
@@ -148,8 +149,19 @@ func (t *twin) runDescribes(ctx context.Context) int {
 	return opened
 }
 
-// holdArchive lets the twin's job read an archive's bytes by their digest, as the blob store would.
-func (t *twin) holdArchive(data []byte) {
+// StoredProvenance reads the bytes a test let the twin hold (holdBlob).
+func (t *twin) StoredProvenance(_ context.Context, sum [32]byte, _ int64) ([]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	b, ok := t.facts.blobs[sum]
+	if !ok {
+		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "the twin holds no blob of the digest")
+	}
+	return b, nil
+}
+
+// holdBlob lets the twin read a stored file's bytes by their digest, as the blob store would.
+func (t *twin) holdBlob(data []byte) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.facts.blobs == nil {

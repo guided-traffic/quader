@@ -14001,7 +14001,10 @@ queues the target's index build). What a publish queues for the target is queued
 - A copy from a generic repository, or from a repository of another format, into a format's repository is refused (`422 not_a_package`,
   [Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
 - A file of a remote that an upload would refuse is refused by the platform before the copier runs, by the mark the remote's own read left
-  ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
+  ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)): npm, PyPI, Maven, Debian, pub and
+  RubyGems. Helm's copier reads the provenance file it brings
+  ([Q-HELM-900](formats/helm.md#q-helm-900--a-copy-holds-the-provenance-file-it-brings-to-the-archive)). Composer's and Cargo's
+  remotes read no archive ([H-5049](../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)).
 - Where the source's rows lack what the target needs (a remote's cache of a format that keeps no rows per file), the copier may read the
   stored file through the host. The platform reads no byte.
 
@@ -16221,8 +16224,9 @@ Status: **Decided by the development agent on 2026-12-25** (package SRL-COPYMARK
 options below; it stands until the owner objects.
 
 **Built:** `formats.PropertyUnread` and `untrusted.UnreadCode`; the marks of PyPI
-([remote_fill.go](../../internal/formats/pypi/remote_fill.go)), Maven ([remote_fill.go](../../internal/formats/maven/remote_fill.go)) and
-npm ([describe.go](../../internal/formatdata/npm/describe.go)), beside those of pub and RubyGems; `refuseUnread` of
+([remote_fill.go](../../internal/formats/pypi/remote_fill.go)), Maven ([remote_fill.go](../../internal/formats/maven/remote_fill.go)),
+npm ([describe.go](../../internal/formatdata/npm/describe.go)) and Debian ([remote_fill.go](../../internal/formats/deb/remote_fill.go)),
+beside those of pub and RubyGems; `refuseUnread` of
 [formathost/copy.go](../../internal/formathost/copy.go); Conan's own check answers the same code. Tests: unit
 `TestR_STOR_019_AFileItsRemoteCouldNotReadIsNotCopied`, `TestR_PYPI_013_AFileAnUploadWouldRefuseIsMarked`,
 `TestR_MVN_014_APOMADeployWouldRefuseIsMarked`, `TestR_NPM_050_ATarballAPublishWouldRefuseIsMarked`; integration

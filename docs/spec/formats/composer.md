@@ -505,7 +505,8 @@ deleted and its version promoted into a local, unit `TestR_COMPOSER_016_AFilledA
   cannot be moved back there. The target's checks are an upload's: its claim, the bound of 20,000 versions
   (`composer_too_many_versions`) and R-COMPOSER-011's once (`composer_version_exists`); the audit event names `copiedFrom`. A remote's stored version copied into a local keeps its entry but
   for `dist`, which the local writes, and `source` and `notification-url`, which no entry of Quader carries (a promotion of what a remote
-  fetched).
+  fetched). Nothing opens its archive, so what the entry says is not compared with the `composer.json` inside
+  ([H-5049](../../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)).
 - **A remote's archive** deleted is gone for good (R-STOR-018, no trash can): the row that names it, found by the archive's SHA-256,
   becomes the version's tombstone, and the next request fetches and stores the archive again with the row live; the upstream decides
   its bytes, as at the first fetch. An earlier archive of a dev version, which the row no longer names, takes no row with it.
@@ -1216,7 +1217,8 @@ of PKG-COMPOSER-008 (Q-COMPOSER-20: the metadata names every archive), `search`,
   the one of the version its address names, which the delivery rules decided (Q-COMPOSER-55), and names the SHA-1 the archive was held
   to, never one the upstream wrote for other bytes after the check (Q-COMPOSER-54). Archives of version-control hosts announce none, and
   Quader stores what it fetched first and serves those bytes for ever (H-4210). No record says an archive was checked: every `shasum`
-  Quader states is the stored archive's (Q-COMPOSER-21).
+  Quader states is the stored archive's (Q-COMPOSER-21). A version copied into a local keeps the upstream's entry
+  ([H-5049](../../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)).
 - **A version never changes** once uploaded (R-COMPOSER-011): every `composer.lock` that recorded its `shasum` stays true, and a deleted
   version cannot come back with other bytes. A remote's archive an administrator deleted comes back with what its upstream serves at
   the next request, held to the entry's `shasum` where the upstream gives one (R-COMPOSER-013).
@@ -2112,6 +2114,9 @@ Context: the commit of a remote's archive reads the stored document again, insid
 of the versions a remote holds are charged after their rows are read, not while. **Applied in the spec:** R-COMPOSER-005.
 
 ## What this does not cover
+
+A version copied out of a remote states what its upstream's entry says, which nothing compared with the archive:
+[H-5049](../../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated).
 
 ### H-4210 · A remote's archive from a version-control host is checked against nothing its publisher stated
 

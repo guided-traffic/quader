@@ -50,22 +50,35 @@ func readProvenance(sp formats.Spooled) (chartarchive.Provenance, error) {
 	}
 	pf, err := chartarchive.ParseProvenance(data)
 	if errors.Is(err, chartarchive.ErrInvalidProvenance) {
-		return chartarchive.Provenance{}, invalidProvenance("The provenance file is refused: " + err.Error() + ".")
+		return chartarchive.Provenance{}, invalidProvenance(unreadProvenance(err))
 	}
 	return pf, err
 }
 
-// checkProvenance holds a provenance file to the archive it belongs with (R-HELM-023, Q-HELM-12): it signs the archive's file name and
-// names the archive's SHA-256, as `helm verify` checks it.
+// checkProvenance holds a provenance file to the archive it belongs with (R-HELM-023, Q-HELM-12), with the upload's refusal.
 func checkProvenance(pf chartarchive.Provenance, name, display string, sum [32]byte) error {
-	if want := chart.ArchiveName(name, display); pf.Archive != want {
-		return invalidProvenance("The provenance file signs " + pf.Archive + ", not " + want + ".")
-	}
-	if pf.Digest != sum {
-		return invalidProvenance("The provenance file names sha256:" + hex.EncodeToString(pf.Digest[:]) + " for " + pf.Archive +
-			", but the archive's SHA-256 is " + hex.EncodeToString(sum[:]) + ".")
+	if why := foreignProvenance(pf, name, display, sum); why != "" {
+		return invalidProvenance(why)
 	}
 	return nil
+}
+
+// foreignProvenance says why a provenance file does not belong with the archive, "" when it does: it signs the archive's file name and
+// names the archive's SHA-256, as `helm verify` checks it.
+func foreignProvenance(pf chartarchive.Provenance, name, display string, sum [32]byte) string {
+	if want := chart.ArchiveName(name, display); pf.Archive != want {
+		return "The provenance file signs " + pf.Archive + ", not " + want + "."
+	}
+	if pf.Digest != sum {
+		return "The provenance file names sha256:" + hex.EncodeToString(pf.Digest[:]) + " for " + pf.Archive +
+			", but the archive's SHA-256 is " + hex.EncodeToString(sum[:]) + "."
+	}
+	return ""
+}
+
+// unreadProvenance says why a provenance file is none Quader reads: err wraps chartarchive.ErrInvalidProvenance.
+func unreadProvenance(err error) string {
+	return "The provenance file is refused: " + err.Error() + "."
 }
 
 // handleProvUpload is POST <repo>api/prov (R-HELM-009, R-HELM-023): a provenance file, in the form's field prov or as the whole body, for

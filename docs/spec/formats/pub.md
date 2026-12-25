@@ -542,7 +542,9 @@ expiry of a discontinuation in [discontinue.go](../../../internal/formats/pub/di
   (`ItemsCopier`) carries the row with the source's spelling of the version (H-5018), its pubspec, texts, retraction and publish time, the
   search's attributes and the dependencies (R-PUB-021), not the package's discontinuation, and runs the publish's checks in the target:
   another spelling of the name is `pub_name_taken`, the version with other bytes, in the trash or in a tombstone younger than 90 days
-  `pub_version_exists`, also for a caller with `overwrite`. `RemovalLocker` keeps a delete and a commit of one version apart.
+  `pub_version_exists`, also for a caller with `overwrite`. Out of a remote, an archive marked `pub.unread` is refused with
+  `upload_would_be_refused` and the reason a publish gives ([Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it));
+  one marked `pub.unchecked` alone was read and is copied. `RemovalLocker` keeps a delete and a commit of one version apart.
 
 Acceptance criteria:
 
@@ -1763,7 +1765,8 @@ stored listing carries each version's pubspec, within the same bound (`maxPubspe
 | (c) Q-PUB-41 as it stands, no row | Nothing new | The version is lost to the remote when the upstream drops it |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-016. Narrowed by Q-PUB-62: only an archive read to its end whose pubspec alone Quader does
-not take is stored so; the mark never holds the code of a bound.
+not take is stored so; the mark never holds the code of a bound. Since 2026-12-25 the mark also keeps the archive out of a local
+repository (R-PUB-013, [Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 
 ### Q-PUB-45 · The stage Format reads the listing of `meta` as far as the probe's 64 KiB reach
 
@@ -2251,7 +2254,7 @@ remote. Live since PUB-6, narrowed by PUB-7 and to the pubspec by Q-PUB-62. Its 
 against the archive's, and it has no README, CHANGELOG, license or SDK constraint, so the version's page shows none. An archive whose
 version the stored listing stops naming between its fetch and its commit records no row and is not held when the upstream drops it. What
 makes it real: a package on pub.dev whose pubspec is larger than the reader's bound or uses YAML the reader refuses. While the upstream
-lists the version it is served as every other.
+lists the version it is served as every other. It is not copied into a local repository (R-PUB-013).
 
 ### H-5026 · A remote does not serve an archive that is past a bound or a rule of Quader's
 

@@ -65,7 +65,9 @@ directory for the cluster: a row of `deb_remote_signature_events` is the claim, 
 ([R-DEB-037](../spec/formats/debian.md#r-deb-037--a-package-file-a-remote-cached-is-described-by-its-control-paragraph)): the reader of an
 upload, with the bounds of R-DEB-034, never the data archive. Its ranged reads of the stored blob are not verified against the digest: the
 paragraph is display text, the file was verified against its index when it was stored, and a paragraph the reader refuses leaves the
-version described only by its parsed index row. Nothing it reads decides what is served. The task `describe` queues the job again for
+version described only by its parsed index row. The fill, which ran the same reader first, marked such a file `deb.unread`; the remote
+serves it, and a copy into a local repository, whose index Quader signs, is refused
+([Q-DEB-1170](../spec/formats/debian.md#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)). Nothing the job reads decides what is served. The task `describe` queues the job again for
 a file whose job failed, with the bounds of [formats/npm.md](../spec/formats/npm.md) Q-NPM-92 and no request to an upstream, and so does a
 copy refused for it, coalesced per package as the fill's (Q-NPM-132).
 

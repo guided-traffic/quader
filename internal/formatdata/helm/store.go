@@ -8,10 +8,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/helm/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -40,11 +42,25 @@ type Options struct {
 	Source func(ctx context.Context) audit.Source
 	Actor  func(ctx context.Context) audit.Actor
 	// Blobs opens a stored archive by its digest, verified as it is read: the README and values the job helm-describe reads
-	// (describe.go, formats/helm.md Q-HELM-42). Nil opens none: the job then fails for good.
+	// (describe.go, formats/helm.md Q-HELM-42), and a provenance file a copy brings (StoredProvenance). Nil opens none: the job then fails
+	// for good, and so does the copy.
 	Blobs BlobOpener
 	// Jobs queues the fill of a remote's index that the shadowing check asks for (remote_names.go) and the job helm-describe; nil queues
 	// none.
 	Jobs Jobs
+}
+
+// StoredProvenance implements the port: the whole file from the blob store, verified as it is read.
+func (s *Store) StoredProvenance(ctx context.Context, sha256 [32]byte, size int64) ([]byte, error) {
+	if s.o.Blobs == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "helm: the data port reads no blob")
+	}
+	rc, err := s.o.Blobs.Open(ctx, sha256, size)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rc.Close() }()
+	return io.ReadAll(io.LimitReader(rc, chartarchive.MaxProvenanceBytes+1))
 }
 
 // Store implements the data port of the format.

@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/chartarchive"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
@@ -57,6 +58,7 @@ func copyChart(t *testing.T, src, dst *formattest.Host, name, ver string) error 
 		if err != nil {
 			t.Fatal(err)
 		}
+		twinOf(dst).holdBlob(data)
 		ci := formats.CopiedItem{Source: it.Ref, Version: it.Version, SHA256: it.Digests.SHA256, Size: it.Size}
 		held, ok, err := dst.Items().Stat(ctx, dst.Ref(), formats.Path{Path: p})
 		switch {
@@ -179,6 +181,46 @@ func TestR_HELM_012_ACopiedProvenanceFileThatReplacedAnotherIsRefused(t *testing
 	wantAnswer(t, r, err, http.StatusCreated, "")
 	if err := copyChart(t, src, dst, "nginx", "1.0.0"); !hasCode(err, errs.CodeHelmProvenanceExists) {
 		t.Fatalf("a provenance file that replaced the target's: %v", err)
+	}
+}
+
+// TestR_HELM_023_ACopiedProvenanceFileSignsTheArchiveBesideIt: a provenance file a copy brings is held to its archive as an upload's is,
+// for a version the target lacks and for one it holds with the same archive: one that signs another chart, that names another digest or
+// that is no signed message refuses the copy with upload_would_be_refused and the upload's reason, and nothing of it reaches the target;
+// so does one of more than 64 KiB. The matching file's copy is TestR_HELM_012_ACopyIsDecidedAsAnUploadOfTheSameArchive. Milliseconds;
+// archives and files of a few hundred bytes, one of 64 KiB.
+func TestR_HELM_023_ACopiedProvenanceFileSignsTheArchiveBesideIt(t *testing.T) {
+	archive := chartOf("nginx", "1.0.0", "1.0.0")
+	for name, c := range map[string]struct {
+		prov []byte
+		says string
+	}{
+		"another chart's": {provFor("redis", "1.0.0", chartOf("redis", "1.0.0", "1.0.0")), "The provenance file signs redis-1.0.0.tgz, not nginx-1.0.0.tgz."},
+		"another build's": {provFor("nginx", "1.0.0", chartOf("nginx", "1.0.0", "other bytes")), "The provenance file names sha256:"},
+		"no signed text":  {[]byte("signed, honestly"), "The provenance file is refused: "},
+		"too large":       {bytes.Repeat([]byte("a"), chartarchive.MaxProvenanceBytes+1), "It is larger than 64 KiB"},
+	} {
+		for _, held := range []bool{false, true} {
+			src, dst := copyPair(t)
+			for _, h := range []*formattest.Host{src, dst} {
+				if h == dst && !held {
+					continue
+				}
+				if r, err := pushForm(h, "nginx-1.0.0.tgz", archive); err != nil || r.Code != http.StatusCreated {
+					t.Fatalf("push: %v %d", err, r.Code)
+				}
+			}
+			// The source keeps a file its remote stored beside the archive, which nothing read.
+			src.PutItem(ArchivePath("nginx", "1.0.0")+suffixProvenance, mediaProvenance, c.prov)
+			err := copyChart(t, src, dst, "nginx", "1.0.0")
+			e, ok := errs.As(err)
+			if !ok || e.Code != errs.CodeUploadWouldBeRefused || !strings.HasPrefix(e.Detail, "An upload of nginx-1.0.0.tgz.prov would be refused: "+c.says) {
+				t.Errorf("%s, a version the target holds %v: %v, want the upload's reason", name, held, err)
+			}
+			if _, _, ok := dst.VersionRows("nginx", "1.0.0"); ok != held {
+				t.Errorf("%s: the target holds the version %v, want %v", name, ok, held)
+			}
+		}
 	}
 }
 

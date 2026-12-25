@@ -70,7 +70,8 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	e.repo("helm-mirror", "mirror", mirrorOf("tiny"))
 	e.st.Exec(`INSERT INTO mirror_state (repo_id, next_pass_at) SELECT id, now() + interval '1 hour' FROM repositories WHERE key = $1`, "helm-mirror")
 	// R-HELM-012: a signed and an unsigned chart a remote holds without a .prov, copied into a local repository of their own.
-	signed := helmstub.Chart{Name: "signed", Version: "0.1.0", Body: chart(t, "signed", "0.1.0", "m"), Prov: []byte("a provenance file of signed\n")}
+	signed := helmstub.Chart{Name: "signed", Version: "0.1.0", Body: chart(t, "signed", "0.1.0", "m")}
+	signed.Prov = provenance(t, signed)
 	unsigned := helmstub.Chart{Name: "unsigned", Version: "0.1.0", Body: chart(t, "unsigned", "0.1.0", "n")}
 	e.stub.SetCharts("signed", signed, unsigned)
 	e.repo("helm-signed", "signed")

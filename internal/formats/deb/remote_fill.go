@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The binary package files a remote repository caches say what they are in their own control data, which is what dpkg installs them
@@ -35,9 +36,16 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 // hook runs before the last bytes go out.
 func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 
+// propUnread marks a remote's package file an upload would refuse, with the upload's code (formats.PropertyUnread).
+const propUnread = "deb." + formats.PropertyUnread
+
+// unreadPackage is the payload of the fill of a file Quader's reader refuses: the code an upload of it is refused with.
+type unreadPackage struct{ code string }
+
 // InspectFill reads the control data of the spooled package file within the bounds of R-DEB-034, as an upload's (R-DEB-007). A file
-// whose control data Quader's reader refuses is stored as before, with no inspection: it is described by the index row that lists it,
-// if any (R-DEB-037). Whether the file is the one its index lists is decided in the commit (commitFill), which reads the index row.
+// whose control data Quader's reader refuses is stored as before and marked with the refusal's code (propUnread, Q-DEB-1170): it is
+// described by the index row that lists it, if any (R-DEB-037), and no copy brings it into a local repository. Whether the file is the
+// one its index lists is decided in the commit (commitFill), which reads the index row.
 func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, _ formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	ra, err := sp.ReaderAt()
 	if err != nil {
@@ -48,10 +56,11 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		if e, ok := errs.As(err); ok && (e.Kind == errs.Unprocessable || e.Kind == errs.TooLarge) {
-			return nil, nil //nolint:nilnil // no inspection: the file is stored as it came and described by its index row
+		code, refused := untrusted.UnreadCode(err)
+		if !refused {
+			return nil, err
 		}
-		return nil, err
+		return &formats.Inspection{Payload: &unreadPackage{code: code}}, nil
 	}
 	return &formats.Inspection{Package: in.name(), Version: in.version(), Payload: in}, nil
 }
@@ -82,4 +91,18 @@ func inspected(c formats.CommitEvent) *incoming {
 	}
 	in, _ := c.Inspection.Payload.(*incoming)
 	return in
+}
+
+// markUnread writes the mark of a file the fill's reader refused (propUnread), and takes the mark of the bytes it replaced off one it read.
+func markUnread(ctx context.Context, c formats.CommitEvent) error {
+	var props map[string]string
+	if c.Inspection != nil {
+		if u, ok := c.Inspection.Payload.(*unreadPackage); ok {
+			props = map[string]string{propUnread: u.code}
+		}
+	}
+	if props == nil && !c.Replaced {
+		return nil
+	}
+	return c.Packages.SetProperties(ctx, c.Item, props)
 }

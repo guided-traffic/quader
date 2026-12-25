@@ -346,7 +346,9 @@ func formWithProv(filename string, data, prov []byte) (contentType string, body 
 func pushSigned(name, version string) func(h *formattest.Host) error {
 	return func(h *formattest.Host) error {
 		archive := chartOf(name, version, version)
-		ct, body := formWithProv(name+"-"+version+".tgz", archive, provFor(name, version, archive))
+		prov := provFor(name, version, archive)
+		twinOf(h).holdBlob(prov)
+		ct, body := formWithProv(name+"-"+version+".tgz", archive, prov)
 		r, err := post(h, ct, body)
 		if err == nil && r.Code != http.StatusCreated {
 			err = fmt.Errorf("push %s %s with its provenance file: %d %s", name, version, r.Code, r.Body.String())
