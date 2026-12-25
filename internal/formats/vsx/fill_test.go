@@ -124,8 +124,8 @@ func TestR_VSX_014_AVsixThatIsNotTheOneAskedForIsNotStored(t *testing.T) {
 	}
 	// A member above its bound is the upstream's .vsix refused by Quader's bound: the wrapper keeps the leaf's mark (R-CUR-034).
 	_, err := inspect(t, rc, asked, spool(vsixWithLargePackage(t)))
-	if b, ok := errs.BoundOf(err); codeOf(err) != errs.CodeUpstreamPackageMismatch || !ok || b.Limit != vsix.MaxMember {
-		t.Errorf("a package.json above 1 MiB: %v (bound %+v, %v), want 502 upstream_package_mismatch with the bound", err, b, ok)
+	if b, ok := errs.BoundOf(err); codeOf(err) != errs.CodeUpstreamPackageMismatch || !ok || b.Limit != vsix.MaxPackage {
+		t.Errorf("a package.json above its bound: %v (bound %+v, %v), want 502 upstream_package_mismatch with the bound", err, b, ok)
 	}
 	_, empty := fillHost(t, nil)
 	empty.Data = newTwin()
@@ -239,7 +239,7 @@ func vsixWithLargePackage(t *testing.T) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	w := zip.NewWriter(&buf)
-	f, err := w.CreateRaw(&zip.FileHeader{Name: vsix.PackageMember, Method: zip.Deflate, CompressedSize64: 64, UncompressedSize64: vsix.MaxMember + 1})
+	f, err := w.CreateRaw(&zip.FileHeader{Name: vsix.PackageMember, Method: zip.Deflate, CompressedSize64: 64, UncompressedSize64: vsix.MaxPackage + 1})
 	if err == nil {
 		_, err = f.Write(make([]byte, 64))
 	}

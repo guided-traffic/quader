@@ -25124,10 +25124,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-110 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+111 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 110 questions</summary>
+<summary>Q-VSX: 111 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25241,6 +25241,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-780](spec/formats/vsx.md#q-vsx-780--a-page-of-an-upstreams-versions-holds-at-most-the-100-entries-asked-for) | A page of an upstream's versions holds at most the 100 entries asked for | Decided by the development agent on 2026-12-25 (package SRL-VSXPAGE-1) | (a) Read the list entry by entry and refuse entry 101 before it is decoded | — |
 | [Q-VSX-1690](spec/formats/vsx.md#q-vsx-1690--a-search-with-a-word-that-is-a-protected-extension-id-is-not-sent) | A search with a word that is a protected extension ID is not sent | Decided by the development agent on 2026-12-25 | (b), both searches ask the guard for each word. | — |
 | [Q-VSX-2800](spec/formats/vsx.md#q-vsx-2800--a-window-that-reaches-the-end-counts-the-hits-it-lists) | A window that reaches the end counts the hits it lists | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-VSX-4430](spec/formats/vsx.md#q-vsx-4430--a-packagejson-of-a-vsix-may-hold-4-mib) | A `package.json` of a `.vsix` may hold 4 MiB | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 

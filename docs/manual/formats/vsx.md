@@ -53,9 +53,9 @@ npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://quader.exampl
 | Case | Answer |
 |---|---|
 | the same file again | accepted |
-| another file of a published version, or one that lies in the trash can | `409 vsx_version_exists`; `--skip-duplicate` goes on past the first |
+| another file of a version published or in the trash can | `409 vsx_version_exists`; `--skip-duplicate` skips the first |
 | no `.vsix`, or manifests that name different extensions or can be overwritten when unpacked | `400 vsx_invalid_package` |
-| over 256 MiB | `413 payload_too_large` |
+| over 256 MiB, or `package.json` over 4 MiB | `413 payload_too_large` |
 
 - `ovsx unpublish acme.hello@1.0.0` moves a version to the trash can, without `@1.0.0` the whole extension; it needs **delete**.
 - `ovsx create-namespace` succeeds and creates nothing. To keep a publisher's name for your team, claim `<publisher>.*` under

@@ -564,8 +564,8 @@ calls them, `InspectFill` of [fill.go](../../../internal/formats/vsx/fill.go), t
 At a remote's fill of a `.vsix`, before the item is stored (`PrepareFill`, `OnFill`):
 
 - **The archive** is read through the untrusted zip reader of R-ARCH-028 (`NewZip`, `ReadEntry`) [V]: the central directory within the
-  member count and ratio bounds; the members `extension/package.json` (at most 1 MiB, R-ARCH-028's JSON reader) and `extension.vsixmanifest`
-  (at most 1 MiB, its XML reader) read with `ReadEntry`'s bound, under the reader's `Entries`, `Ratio` and `Deadline` of R-ARCH-028 [V];
+  member count and ratio bounds; the members `extension/package.json` (at most 4 MiB, Q-VSX-4430; R-ARCH-028's JSON reader) and
+  `extension.vsixmanifest` (at most 1 MiB, its XML reader) read with `ReadEntry`'s bound, under the reader's `Entries`, `Ratio` and `Deadline` of R-ARCH-028 [V];
   nothing is extracted. The bytes stream to storage while their SHA-256 is taken.
 - **One reading** (Q-VSX-118): an archive in which another entry could take the place of either member when an editor unpacks it, and a
   member that says twice who the extension is, are refused as an archive that does not read. `package.json` is read by exact names.
@@ -850,8 +850,8 @@ integration `vsxlocal` (`publish_test.go`, `delete_test.go`).
 
 Before the commit, in this order:
 
-- **The archive** is read as at a fill (R-VSX-014): the untrusted zip reader, `extension/package.json` and `extension.vsixmanifest`
-  within their bounds, nothing extracted. A body that is no such zip, that lacks either member, spells one of them a second way or names
+- **The archive** is read as at a fill (R-VSX-014): the untrusted zip reader, `extension/package.json` (at most 4 MiB, Q-VSX-4430) and
+  `extension.vsixmanifest` (at most 1 MiB), nothing extracted. A body that is no such zip, that lacks either member, spells one of them a second way or names
   the extension twice in one (Q-VSX-118) is `400` `vsx_invalid_package`; a member past its bound is `413`.
 - **The identity**: `publisher`, `name` and `version` of `package.json` equal `Publisher`, `Id` and `Version` of the manifest's
   `Identity`, the names compared without case; the target platform is the `Identity`'s `TargetPlatform`, `universal` without it, and the
@@ -3151,7 +3151,7 @@ another's (SR-058, SR-238).
 `package.json` is read by exact names, as the editor reads it: `Publisher` beside `publisher` counts for nothing. A spelling the editor
 was not seen to follow, such as a dot at the end, is refused too. The documents a manifest names (readme, icon) are only shown and are not
 held to one spelling. Run once over 30 popular extensions of open-vsx.org on 2026-12-23 (11 to 4,906 entries): these rules refuse none, and
-the names cost at most 6.4 ms. One of the 30 is refused by the older bound of a member (H-4917).
+the names cost at most 6.4 ms. The largest `package.json` among them holds 1.07 MiB (Q-VSX-4430).
 
 **Applied in the spec:** R-VSX-014, R-VSX-028.
 
@@ -3228,6 +3228,30 @@ a search that found one claimed extension answered no hit and a count of 1.
 
 **Applied in the spec:** R-VSX-031, H-4449. Code: `virtualHits.count` of [virtualsearch.go](../../../internal/formats/vsx/virtualsearch.go). Tested
 by `TestR_VSX_031_ASearchIsOneWindowOverTheMembers` (unit).
+
+### Q-VSX-4430 · A `package.json` of a `.vsix` may hold 4 MiB
+
+Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-RATIO-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: `package.json` and the manifest were held to 1 MiB each. An extension's commands, menus and settings stand in its `package.json`:
+GitLens 2026.12.230408 of open-vsx.org has one of 1,118,706 bytes, so it could be neither published nor fetched through a remote. Read
+from 30 popular extensions of open-vsx.org on 2026-12-23 [V]: the next largest `package.json` holds 334,941 bytes, the largest
+`extension.vsixmanifest` 7,414.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) 4 MiB for `package.json`; 1 MiB stays for the manifest and for each document it names (chosen)** | Takes the largest seen with 3.7 times its size to spare; only the member that needs it gets it | Two bounds |
+| (b) 4 MiB for every member | One number | A readme or icon of 4 MiB is held in memory for a page; no manifest comes near 1 MiB |
+| (c) `package.json` read as a stream, only the members needed | No bound on its size | The identity must be known to stand once in it (Q-VSX-118), so all of it is read anyway |
+
+**Choice:** (a). The ratio of the entry and the JSON reader's 64 levels and 2,000,000 values stay. A crafted `package.json` costs up to 20
+times its size in memory while it is read (79 MiB for 4 MiB; GitLens 6 MiB) [V], so 20 times its size is
+charged to the replica's memory guard before it is read (Q-ARCH-1080): without room the request waits, then is `503` `server_busy`.
+
+**Applied in the spec:** R-VSX-014, R-VSX-028, architecture.md R-ARCH-028. Code: `MaxPackage` and `packageJSON` of
+[vsix.go](../../../internal/formats/vsx/vsix/vsix.go). Tested by `TestR_VSX_014_AnExtensionWithManyCommandsIsRead` and
+`TestR_VSX_014_AMemberAboveItsBoundCarriesTheBound` (unit).
 
 ## What this does not cover
 
@@ -3492,10 +3516,3 @@ to everyone, with a token set. **Live**: open-vsx.org answers the search `200` w
 Bearer token [V-live 2026-12-22], so the stage Credential passes a token the registry never reads; the remote's reads work, for they need
 none. A Quader repository that the token may not read answers `404`, as for one that does not exist, so the test fails the stage Format
 with `vsx_registry_absent`, not the stage Credential: the installation names no repository's existence to who may not read it.
-
-### H-4917 · An extension whose `package.json` is larger than 1 MiB is refused
-
-Component: the reads of a `.vsix` (R-VSX-014, R-VSX-028), `MaxMember` of [vsix.go](../../../internal/formats/vsx/vsix/vsix.go). Subject: a
-publish (`413`) and a remote's fill (`502`, nothing stored). **Live**: GitLens 2026.12.230408 of open-vsx.org has a `package.json` of
-1,118,706 bytes, so a remote does not deliver it; it was the one of 30 popular extensions read on 2026-12-23. What would close it: a
-larger bound for the member, 4 MiB for example, and with it R-ARCH-028's 1 MiB per manifest entry for this format.

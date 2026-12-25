@@ -6,8 +6,8 @@
 // Both members are returned as written, and where they disagree the disagreement is reported, never resolved: a caller decides which
 // member a fact is taken from (Open VSX 1.5.0 takes the identity, the platform, the pre-release flag, the dependencies and the pack
 // from the manifest and the engine from package.json, ExtensionProcessor.java). Names, versions and platforms are strings here; their
-// rules are the leaves formats/vsx/names, version and platform. A leaf: it imports errs, internal/formats/untrusted and the standard
-// library only.
+// rules are the leaves formats/vsx/names, version and platform. A leaf: it imports errs, workmem, internal/formats/untrusted and
+// the standard library only.
 package vsix
 
 import (
@@ -21,6 +21,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The members read, by the names vsce writes and Open VSX looks up (exact names, ArchiveUtil.readEntry).
@@ -29,8 +30,16 @@ const (
 	ManifestMember = "extension.vsixmanifest"
 )
 
-// MaxMember bounds each of the two members (R-VSX-014: at most 1 MiB each).
-const MaxMember = 1 << 20
+// The bounds of what is read (R-VSX-014, Q-VSX-4430): MaxPackage of package.json, which holds an extension's commands, menus and
+// settings and grows with them, MaxMember of the manifest and of each document it names.
+const (
+	MaxPackage = 4 << 20
+	MaxMember  = 1 << 20
+)
+
+// packageCost is how many times its size package.json costs in memory at most while it is read, measured at 79 MiB for
+// a crafted one of 4 MiB (Q-VSX-4430).
+const packageCost = 20
 
 // Universal is the target platform of a .vsix whose manifest names none (Open VSX's TargetPlatform.NAME_UNIVERSAL).
 const Universal = "universal"
@@ -95,19 +104,21 @@ type Info struct {
 	Documents map[string]string
 }
 
-// Read opens the .vsix in ra, size bytes long, within l and reads its two members, each at most MaxMember. An archive the zip reader
-// refuses, a member that crosses a bound and a member that is no JSON or XML of the expected shape are untrusted's TooLarge (413) or
-// Refused (422); a missing member is Refused with ErrMissingMember under it. The end of ctx and a failure of the source pass through.
+// Read opens the .vsix in ra, size bytes long, within l and reads its two members, package.json up to MaxPackage and the manifest up to
+// MaxMember. An archive the zip reader refuses, a member that crosses a bound and a member that is no JSON or XML of the expected shape
+// are untrusted's TooLarge (413) or Refused (422); a missing member is Refused with ErrMissingMember under it. What package.json costs is
+// charged to the work memory of ctx until Read ends; the memory guard's refusal, the end of ctx and a failure of the source pass through.
 func Read(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) (Info, error) {
 	z, err := open(ctx, ra, size, l)
 	if err != nil {
 		return Info{}, err
 	}
-	pkg, err := member(z, PackageMember)
+	pkg, release, err := packageJSON(ctx, z)
 	if err != nil {
 		return Info{}, err
 	}
-	man, err := member(z, ManifestMember)
+	defer release()
+	man, err := member(z, ManifestMember, MaxMember)
 	if err != nil {
 		return Info{}, err
 	}
@@ -160,19 +171,44 @@ func unpacksAsNamed(name string, dir bool) bool {
 	return top == "extension" && dir
 }
 
-// member reads the entry of that exact name, within MaxMember. A member declared above MaxMember is refused with the bound marked: the
+// member reads the entry of that exact name, of at most limit bytes. A member declared above it is refused with the bound marked: the
 // bound is Quader's, which a remote's download names as Quader's and does not retry (remote-curation.md R-CUR-034).
-func member(z *untrusted.ZipReader, name string) ([]byte, error) {
+func member(z *untrusted.ZipReader, name string, limit int64) ([]byte, error) {
+	e, ok := find(z, name)
+	if !ok {
+		return nil, untrusted.Refused("the .vsix holds no "+name, errs.WithCause(ErrMissingMember))
+	}
+	if e.Size > limit {
+		return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, fmt.Sprintf("entry %q is larger than %d bytes", name, limit),
+			errs.WithBound(errs.BoundVsixMemberBytes, limit, e.Size))
+	}
+	return z.ReadEntry(e, limit)
+}
+
+// find is the entry of that exact name that is no folder.
+func find(z *untrusted.ZipReader, name string) (untrusted.ZipEntry, bool) {
 	for _, e := range z.Entries() {
 		if e.Name == name && !e.Dir {
-			if e.Size > MaxMember {
-				return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, fmt.Sprintf("entry %q is larger than %d bytes", name, MaxMember),
-					errs.WithBound(errs.BoundVsixMemberBytes, MaxMember, e.Size))
-			}
-			return z.ReadEntry(e, MaxMember)
+			return e, true
 		}
 	}
-	return nil, untrusted.Refused("the .vsix holds no "+name, errs.WithCause(ErrMissingMember))
+	return untrusted.ZipEntry{}, false
+}
+
+// packageJSON reads package.json once the memory its reading costs is charged; release gives that back.
+func packageJSON(ctx context.Context, z *untrusted.ZipReader) (data []byte, release func(), err error) {
+	if e, ok := find(z, PackageMember); ok {
+		if release, err = workmem.Charge(ctx, packageCost*min(e.Size, MaxPackage)); err != nil {
+			return nil, nil, err
+		}
+		defer func() {
+			if err != nil {
+				release()
+			}
+		}()
+	}
+	data, err = member(z, PackageMember, MaxPackage)
+	return data, release, err
 }
 
 // readPackage reads package.json by the exact names of its members, as the editor does, and refuses one that says twice who the

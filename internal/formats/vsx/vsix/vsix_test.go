@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"os"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -334,7 +336,7 @@ func TestR_VSX_014_OptionalFactsReadLeniently(t *testing.T) {
 	}
 }
 
-// R-VSX-014: the bounds of the untrusted readers hold: a member above 1 MiB and a ratio bomb of declared size are refused before a
+// R-VSX-014: the bounds of the untrusted readers hold: a package.json above 4 MiB, a manifest above 1 MiB and a ratio bomb of declared size are refused before a
 // byte is inflated, a member count above the limit, a missing member, a body that is no zip, a declaration in the manifest, a JSON
 // document nested too deep and one that is no JSON are refused.
 func TestR_VSX_014_BoundsOfTheUntrustedReader(t *testing.T) {
@@ -348,9 +350,13 @@ func TestR_VSX_014_BoundsOfTheUntrustedReader(t *testing.T) {
 		large  string // the detail of a TooLarge, empty for a Refused
 		cause  error
 	}{
-		{name: "a member above 1 MiB", data: pack(t, []entry{
+		{name: "a package.json above 4 MiB", data: pack(t, []entry{
 			{name: ManifestMember, body: man},
-			{name: PackageMember, body: junk, raw: true, declaredSize: MaxMember + 1},
+			{name: PackageMember, body: junk, raw: true, declaredSize: 4<<20 + 1},
+		}), large: "larger than 4194304 bytes"},
+		{name: "a manifest above 1 MiB", data: pack(t, []entry{
+			{name: ManifestMember, body: junk, raw: true, declaredSize: 1<<20 + 1},
+			{name: PackageMember, body: pkg},
 		}), large: "larger than 1048576 bytes"},
 		{name: "a ratio bomb of declared size", data: pack(t, []entry{
 			{name: ManifestMember, body: man},
@@ -487,17 +493,55 @@ func TestR_VSX_014_TheIdentityIsReadAsTheEditorReadsIt(t *testing.T) {
 	}
 }
 
-// R-VSX-014, R-CUR-034: a member declared above 1 MiB is refused with the bound marked, what was counted, the bound and the member's
-// declared size, so that a remote's download names the refusal as Quader's. Unit, an archive of under a kilobyte.
+// R-VSX-014, Q-VSX-4430: a package.json of more than 1 MiB, as an extension with many commands and settings ships it, is read, its
+// identity and its engine with it. What reading it costs is charged to the memory guard first and given back, and a guard without room
+// ends the read with its own refusal. Unit, 1 MiB of commands in an archive of 100 KB.
+func TestR_VSX_014_AnExtensionWithManyCommandsIsRead(t *testing.T) {
+	var commands strings.Builder
+	for i := 0; commands.Len() <= 1<<20; i++ {
+		fmt.Fprintf(&commands, `{"command":"hello.command%d","title":"Command %d","category":"Hello"},`, i, i*7919)
+	}
+	e := hello()
+	pkg := strings.TrimSuffix(e.packageJSON(), "}") + `,"contributes":{"commands":[` + strings.TrimSuffix(commands.String(), ",") + `]}}`
+	data := pack(t, []entry{{name: ManifestMember, body: e.manifest()}, {name: PackageMember, body: pkg}})
+	read := func(guard *formattest.WorkLedger) (Info, error) {
+		return Read(guard.In(t.Context()), bytes.NewReader(data), int64(len(data)), untrusted.DefaultLimits())
+	}
+	guard := &formattest.WorkLedger{}
+	info, err := read(guard)
+	if err != nil {
+		t.Fatalf("a package.json of %d bytes: %v", len(pkg), err)
+	}
+	if guard.Charged != 20*int64(len(pkg)) || guard.Held != 0 {
+		t.Errorf("charged %d and still held %d for %d bytes", guard.Charged, guard.Held, len(pkg))
+	}
+	if _, err := read(&formattest.WorkLedger{Refuse: true}); errs.KindOf(err) != errs.Unavailable {
+		t.Errorf("with the memory taken: %v, want the guard's refusal", err)
+	}
+	if p := info.Package; p.Publisher != "acme" || p.Name != "hello" || p.Version != "1.0.0" || p.Engine != "^1.90.0" {
+		t.Errorf("read %+v", p)
+	}
+}
+
+// R-VSX-014, R-CUR-034: a member declared above its bound, 4 MiB for package.json and 1 MiB for the manifest, is refused with the bound
+// marked, what was counted, the bound and the member's declared size, so that a remote's download names the refusal as Quader's. Unit,
+// archives of under a kilobyte.
 func TestR_VSX_014_AMemberAboveItsBoundCarriesTheBound(t *testing.T) {
-	data := pack(t, []entry{
-		{name: ManifestMember, body: hello().manifest()},
-		{name: PackageMember, body: strings.Repeat("\x00", 64), raw: true, declaredSize: MaxMember + 1},
-	})
-	_, err := readBytes(data, untrusted.DefaultLimits())
-	b, ok := errs.BoundOf(err)
-	if !untrusted.IsTooLarge(err) || !ok || b.Limit != MaxMember || b.Value != MaxMember+1 || b.Key != errs.BoundVsixMemberBytes {
-		t.Fatalf("%v (bound %+v, %v), want too large with the bound of %s", err, b, ok, PackageMember)
+	junk := strings.Repeat("\x00", 64)
+	for _, c := range []struct {
+		member string
+		limit  int64
+		other  entry
+	}{
+		{PackageMember, 4 << 20, entry{name: ManifestMember, body: hello().manifest()}},
+		{ManifestMember, 1 << 20, entry{name: PackageMember, body: hello().packageJSON()}},
+	} {
+		data := pack(t, []entry{c.other, {name: c.member, body: junk, raw: true, declaredSize: uint64(c.limit) + 1}})
+		_, err := readBytes(data, untrusted.DefaultLimits())
+		b, ok := errs.BoundOf(err)
+		if !untrusted.IsTooLarge(err) || !ok || b.Limit != c.limit || b.Value != c.limit+1 || b.Key != errs.BoundVsixMemberBytes {
+			t.Errorf("%s: %v (bound %+v, %v), want too large with the bound %d", c.member, err, b, ok, c.limit)
+		}
 	}
 }
 

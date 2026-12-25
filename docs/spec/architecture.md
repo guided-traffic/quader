@@ -7809,7 +7809,7 @@ Priority: **MVP** · Covers: quader-only
   - 64 MiB of uncompressed bytes read;
   - a compression ratio of 100:1, beyond 128 KiB: of an entry for what is read into memory and for every entry of a zip, of the archive as
     read so far for what a tar reader streams and does not keep ([Q-ARCH-4300](#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format));
-  - 1 MiB per manifest entry;
+  - 1 MiB per manifest entry; 4 MiB for the `package.json` of a VS Code extension ([formats/vsx.md](formats/vsx.md) Q-VSX-4430);
   - 16 MiB for the entry names of a tar together, what the reader keeps of its links' names included, and as much for the targets of
     its links ([formats/conan.md](formats/conan.md) Q-CONAN-80); for a zip 16 MiB for the names and as much for the extra fields and the
     comments of its central directory ([formats/pypi.md](formats/pypi.md) Q-PYPI-380; Go's module zips declare 32 MiB of names, below);

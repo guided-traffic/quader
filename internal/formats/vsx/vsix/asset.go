@@ -41,7 +41,7 @@ func ReadAssets(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Lim
 	if err != nil {
 		return nil, err
 	}
-	man, err := member(z, ManifestMember)
+	man, err := member(z, ManifestMember, MaxMember)
 	if err != nil {
 		return nil, err
 	}
