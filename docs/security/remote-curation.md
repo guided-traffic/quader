@@ -46,6 +46,7 @@ who can make Quader download how much, and what is kept of content that no clien
   | the link to a provider's site | not per term: the guard cannot see the typed text | the link carries no text wherever something can be protected (Q-CUR-279) |
   | a reader's ask for an allow | the name and each level above it | neither checked at the upstream nor examined; the ask answers `201` (Q-CUR-282) |
   | the check of an allow, a download ahead's preview | not asked: a decider's explicit act | sent |
+  | the shadowing check of a first publish or a configuration change | not the guard: the rules' decision on the name itself, as at a client's read | nothing sent, the member counts as not serving the name ([Q-REPO-1440](../spec/repositories-and-proxy.md#q-repo-1440--a-name-a-remotes-rules-do-not-deliver-is-not-served-and-its-upstream-is-not-asked)) |
 
   A virtual repository's forwarded search and NuGet's remote search also withhold, in mode `onlyAllowed`, every term no allowing rule
   covers (`Routing.KeepsAway`); the catalogue does not, since a reader finds there what is not allowed yet and asks for it (R-CUR-009). A

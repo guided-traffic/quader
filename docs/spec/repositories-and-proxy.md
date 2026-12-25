@@ -1948,7 +1948,9 @@ R-NUGET-015):
    Q-REPO-494). Negative entries (R-REPO-028) are not consulted. They live in Valkey, and a value
    read from Valkey may make Quader refuse, never admit a write ([architecture.md](architecture.md)
    R-ARCH-030). A path for which R holds only a negative entry goes on to step 3.
-3. R offline (R-REPO-030, R-REPO-031) and nothing stored: not served; no upstream request.
+3. Nothing stored, and R's delivery rules do not deliver n (a block, or no allow in mode `onlyAllowed`,
+   [Q-REPO-1440](#q-repo-1440--a-name-a-remotes-rules-do-not-deliver-is-not-served-and-its-upstream-is-not-asked)) or R is offline
+   (R-REPO-030, R-REPO-031): not served; no upstream request.
 4. R's circuit open (R-REPO-029) and nothing stored: undetermined; no upstream request.
 5. Otherwise a probe: one `GET` of that path through R's fetch client, with its egress rules, TLS
    verification, credentials, redirect rules, size limits and fetch slots (R-REPO-033 to
@@ -2109,7 +2111,8 @@ sequenceDiagram
   claim removed or narrowed; the delete of its repository, the button **Delete repository**). No screen removes a claim: the API
   asks.
 - Not checked: a write of the product (the reconcile, R-REPO-067), switching off, a claim added (the warning `claim_overlaps`
-  marks one that overlaps), and a remote's delivery rules, which are no part of the exposure set (as at a publish).
+  marks one that overlaps), and a change of a remote's delivery rules: a name whose block is lifted is offered beside the local one
+  where no claim covers it (H-10).
 
 Acceptance criteria (`npm-all` = [`npm-local`, `npm-remote`], `nuget-all` = [`nuget-local`,
 `nuget-remote`], counting stub upstreams; `ci-bot` holds `deploy` but not `manage` on the local
@@ -15960,6 +15963,27 @@ against the name as the caller wrote it. Every caller found passes a folded name
 
 **Choice:** (a), as R-REPO-005 says: the patterns match the normalized name.
 
+### Q-REPO-1440 · A name a remote's rules do not deliver is not served, and its upstream is not asked
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-PUBLISHPROBE-1, SR-131) — selected from the options below; it stands
+until the owner objects. Built: `vremotes.Probe` of [virtual_remotes.go](../../internal/formathost/virtual_remotes.go). Test:
+`TestR_CUR_002_TheShadowingProbeAsksNoUpstreamForANameTheRulesBlock` (unit).
+
+Context: the first publish of an internal name asked the upstream of every exposed remote member for it, a member whose rules block the name
+included. The block that keeps the name from the upstream (R-CUR-002) did not hold there, and a publish failed while that upstream was down.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Not served, decided as a client's read of the path is (chosen)** | A name the member delivers to nobody cannot be shadowed; exact on the name, for a block and for the mode `onlyAllowed` alike | A block lifted later puts the upstream's package beside the local one, unasked, where the publish claimed nothing |
+| (b) Undetermined | The member keeps counting | A `deploy` holder gets 503 for every new name the rules protect, for good |
+| (c) The search guard (`KeepsAway`) decides | Reuses a guard | It also holds the stem of a blocked prefix, a public package the member does deliver, whose shadowing then goes unasked |
+
+**Choice:** (a), for a first publish and for a configuration change. A stored document still counts as served: reading it tells the upstream
+nothing. The decision is taken without the caller, a publish of the system included. **Rationale:** the automatic claim keeps the name where
+it is on, and a change of delivery rules asked no shadowing question before either (H-10).
+
+**Applied in the spec:** R-REPO-048 (step 3 and "Not checked"), H-10.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -16051,7 +16075,11 @@ remains, live with the MVP:
   registries included. The name of an internal package that was never resolved through Quader
   before thereby reaches the upstream operator once. Claiming the internal prefix beforehand
   (`@acme/*`, `Acme.*`) removes the probe: with a claim of the publishing repository the check does
-  not run, and with a claim in effect in the virtual repository nothing there is exposed.
+  not run, and with a claim in effect in the virtual repository nothing there is exposed. A delivery
+  rule of the remote member that blocks the name ends that member's probe too (Q-REPO-1440).
+- **A lifted block asks nothing.** A name published while a remote member's rules blocked it is offered
+  by that member beside the local package once the block is lifted. The automatic claim of the
+  publish covers the name; live only where `autoClaim` is off or its limit was reached.
 
 ### H-503 · A mirror stores a malicious version before anyone asked for it
 

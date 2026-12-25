@@ -22339,10 +22339,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-382 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+383 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 382 questions</summary>
+<summary>Q-REPO: 383 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22728,6 +22728,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-747](spec/repositories-and-proxy.md#q-repo-747--automatic-claims-have-a-bound-of-their-own-and-reaching-it-is-shown-where-claims-are-edited) | Automatic claims have a bound of their own, and reaching it is shown where claims are edited | Decided by the development agent on 2026-12-24 | (a) Automatic claims have their own bound of 10,000, and reaching it is shown | — |
 | [Q-REPO-810](spec/repositories-and-proxy.md#q-repo-810--a-mounted-secret-is-sent-over-https-only) | A mounted secret is sent over https only | Decided by the development agent on 2026-12-24 | (a) A mounted secret needs https, or http to a loopback address; the port stays free | — |
 | [Q-REPO-811](spec/repositories-and-proxy.md#q-repo-811--a-route-decides-on-one-spelling-of-the-name) | A route decides on one spelling of the name | Decided by the development agent on 2026-12-24 | (a), as R-REPO-005 says: the patterns match the normalized name. | — |
+| [Q-REPO-1440](spec/repositories-and-proxy.md#q-repo-1440--a-name-a-remotes-rules-do-not-deliver-is-not-served-and-its-upstream-is-not-asked) | A name a remote's rules do not deliver is not served, and its upstream is not asked | Decided by the development agent on 2026-12-25 | (a), for a first publish and for a configuration change. | — |
 
 </details>
 

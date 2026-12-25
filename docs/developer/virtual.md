@@ -630,7 +630,7 @@ type Remotes interface {
 | `RemoteDoc` | `proxy.Document`: `Digest`, `Bytes`, `ExpiresAt`, `Stale`; `Fetched` is true when the call contacted the upstream (its `CacheStatus` is not a hit) |
 | `EntryState.Stored`, `GoneAt` | R-REPO-048 steps 1 and 2: any variant stored, the gone mark |
 | `EntryState.Negative`, `Offline`, `CircuitOpenFor` | only for the explanation: a peek at the negative entry (the L1, then Valkey; unavailable Valkey means false), `remote.availability.mode`/the global switch, the circuit copy's remaining open time. The shadowing check ignores all three |
-| `Probe` | offline: `NotServed`; open circuit: `Undetermined` with the remaining time; else one GET through the fetch client, storing nothing and writing no negative entry |
+| `Probe` | a name the member's delivery rules do not deliver: `NotServed`, decided before the engine is called; offline: `NotServed`; open circuit: `Undetermined` with the remaining time; else one GET through the fetch client, storing nothing and writing no negative entry |
 
 `RemoteCall` carries the remote and virtual repositories, the path, variant and package, the subject (for the audit and the upstream log, with
 `flight_role: probe` for a probe) and the endpoint. Two more lines complete the wiring for the formats with a virtual class: the Host

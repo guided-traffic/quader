@@ -239,14 +239,23 @@ func (v *vremotes) byID(ctx context.Context, id int64) (repository.Repository, b
 	return repository.Repository{}, false, nil
 }
 
-// Probe implements [virtual.Remotes].
+// Probe implements [virtual.Remotes]. A name the member's delivery rules do not deliver is not served, and its upstream is not asked
+// (R-CUR-002): the decision a client's read of the path meets (step 5a), taken without the caller, since what the member delivers does
+// not depend on who publishes. It is not [repository.Routing]'s KeepsAway, which also holds the stem of a blocked prefix, a name the
+// member may deliver (Q-REPO-1440).
 func (v *vremotes) Probe(ctx context.Context, rc virtual.RemoteCall) (virtual.ProbeResult, error) {
 	if v.o.Engine == nil {
 		return virtual.ProbeResult{}, errReadOnly()
 	}
-	rq, err := v.request(ctx, rc)
+	// Without the subject: the member's rules let a system subject pass.
+	rq, err := v.request(ctx, virtual.RemoteCall{
+		Remote: rc.Remote, Addressed: rc.Addressed, Path: rc.Path, Variant: rc.Variant, Package: rc.Package, Endpoint: rc.Endpoint, MayFill: rc.MayFill,
+	})
 	if err != nil {
 		return virtual.ProbeResult{}, err
+	}
+	if rq.Undelivered != nil {
+		return virtual.ProbeResult{Outcome: virtual.NotServed}, nil //nolint:nilerr // the member's refusal is the answer: it does not serve the name
 	}
 	res, err := v.o.Engine.Probe(ctx, rq.Remote, rc.Path, rq.Adapter)
 	if err != nil {
