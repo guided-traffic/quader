@@ -58,7 +58,8 @@ function receipt(id: number, repository: string, location: string, origin: Origi
     attestation: {
       receivedAt: received,
       issuedAt: later(received, 6),
-      origin: origin ?? { kind: 'uploaded', principalKind: 'user', principalName: 'priya' },
+      // A receipt states the kind of account alone (R-SIG-051).
+      origin: { upstreamUrl: null, ...(origin ?? { kind: 'uploaded', principalKind: 'user' }), principalName: null, ci: null },
       signatures: [],
       signaturesOmitted: 0,
       malware: { state: 'clean', database: 'main-62.daily-27450.bytecode-339', databaseBuiltAt: later(received, -14_400), scannedAt: later(received, 4), released: false },

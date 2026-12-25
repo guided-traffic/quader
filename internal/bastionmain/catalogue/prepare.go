@@ -55,11 +55,16 @@ func triageMembers() map[string]bool {
 	}
 }
 
-// originPrincipal are the members of a signature's origin (SignatureOrigin) that name who uploaded the artifact: the principal and
-// the CI job's claims (B.10). kind and at stay.
+// originPrincipal are the members of a signature's origin (SignatureOrigin) that say who uploaded the artifact: the principal and the
+// CI job's claims (B.10), null in every document. The anonymous answer of the main installation names nobody already (signatures.md
+// Q-SIG-2240); the strip holds that, and nulls the kind of account a decoded receipt states. kind and at stay.
 func originPrincipal() map[string]bool {
 	return map[string]bool{"principalKind": true, "principalName": true, "ci": true}
 }
+
+// uploaderMember names who uploaded a file in a version's metadata (a Maven snapshot's earlier builds). The anonymous answer of the main
+// installation leaves it out already; the strip holds that for every document.
+const uploaderMember = "uploader"
 
 // Prepared is a document after the post-processing: its bytes, the times taken out of it by JSON pointer, and the signature
 // objects it names (their SHA-256).
@@ -236,7 +241,7 @@ func stripObject(o map[string]any, at string, times map[string]any, rw Rewrite) 
 				times[ptr] = val
 			}
 			delete(o, k)
-		case counters[k] || triage[k] || tools[k] || (malwareState && internal[k]):
+		case counters[k] || triage[k] || tools[k] || (malwareState && internal[k]) || k == uploaderMember:
 			delete(o, k)
 		case k == "releasedBy":
 			o[k] = nil // the principal who released a blob or a version (B.10); the member is nullable in every shape
@@ -280,21 +285,20 @@ func (rw Rewrite) fileDownload(o map[string]any) {
 }
 
 // stripOrigin keeps of a signature's origin what it was and when, never who uploaded it or the CI job's claims, and the upstream
-// only when it is a public registry (B.10). A member origin that is no object (a download event's "bastion") is a word and stays.
+// only when it is a public registry (B.10): a withheld member is null, as the main installation answers it. A member origin that is no
+// object (a download event's "bastion") is a word and stays.
 func stripOrigin(v any, at string, times map[string]any, rw Rewrite) any {
 	o, ok := v.(map[string]any)
 	if !ok {
 		return strip(v, at, times, rw)
 	}
 	for k := range originPrincipal() {
-		delete(o, k)
+		if _, has := o[k]; has {
+			o[k] = nil
+		}
 	}
 	if u, has := o["upstreamUrl"]; has {
-		if s := rw.upstream(u); s == nil {
-			delete(o, "upstreamUrl")
-		} else {
-			o["upstreamUrl"] = s
-		}
+		o["upstreamUrl"] = rw.upstream(u)
 	}
 	return strip(o, at, times, rw)
 }

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,10 +41,7 @@ func cases() map[string]statement.Facts {
 	upload := base("npm", "local", "@acme/ui/-/ui-1.2.0.tgz", tarball)
 	sum512 := sha512.Sum512(tarball)
 	upload.Name, upload.Version, upload.SHA512 = "@acme/ui", "1.2.0", sum512[:]
-	upload.Origin = statement.Origin{Kind: statement.OriginUpload, PrincipalKind: "ci_mapping", PrincipalName: "gitlab-platform", CI: map[string]any{
-		"issuer": "gitlab", "project_path": "platform/ui", "pipeline_id": "48211", "job_id": "991204", "ref": "main", "ref_type": "branch",
-		"ref_protected": true, "pipeline_source": "push", "sha": "3e9d1c", "user_email": "ada@example.com",
-	}}
+	upload.Origin = statement.Origin{Kind: statement.OriginUpload, PrincipalKind: "ci"}
 	upload.Signatures = []statement.Signature{{
 		Role: "provenance", Scheme: "sigstore-bundle", Integrity: "valid", Identity: "https://gitlab.example.com/platform/ui//.gitlab-ci.yml@refs/heads/main",
 		Issuer: "https://gitlab.example.com", KeyIDs: []string{"9a41"},
@@ -58,30 +56,36 @@ func cases() map[string]statement.Facts {
 
 	index := base("oci", "local", "app/_manifests/sha256:5f1c", []byte(`{"schemaVersion":2}`))
 	index.Name, index.MediaType = "app", "application/vnd.oci.image.index.v1+json"
-	index.Origin = statement.Origin{Kind: statement.OriginUpload, PrincipalKind: "user", PrincipalName: "ada"}
+	index.Origin = statement.Origin{Kind: statement.OriginUpload, PrincipalKind: "user"}
 	index.Malware = statement.Malware{State: "clean", Database: "main-62", DatabaseBuiltAt: built, ScannedAt: scanned}
 	index.Vulnerabilities = statement.Vulnerabilities{State: "evaluated", Grade: "B", Counts: &statement.Counts{High: 1, Medium: 3}, DataAt: dataAt}
 
 	infected := base("generic", "local", "tools/eicar.com", []byte("X5O!"))
 	infected.Name = "tools/eicar.com"
-	infected.Origin = statement.Origin{Kind: statement.OriginUpload, PrincipalKind: "service_account", PrincipalName: "deployer"}
+	infected.Origin = statement.Origin{Kind: statement.OriginUpload, PrincipalKind: "service_account"}
 	infected.Malware = statement.Malware{State: "infected", Database: "main-62", DatabaseBuiltAt: built, ScannedAt: scanned}
 
 	pending := base("nuget", "local", "acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg", []byte("nupkg"))
 	pending.Name, pending.Version = "acme.widgets", "1.2.3"
-	pending.Origin = statement.Origin{Kind: statement.OriginUpload, PrincipalKind: "user", PrincipalName: "ada"}
+	pending.Origin = statement.Origin{Kind: statement.OriginUpload, PrincipalKind: "user"}
 	pending.Signatures = []statement.Signature{{Role: "publisher", Scheme: "nuget-cms", Integrity: "pending"}}
 	pending.Malware = statement.Malware{State: statement.MalwarePending}
 	pending.Vulnerabilities = statement.Vulnerabilities{State: "pending_data"}
 
+	copied := base("generic", "local", "tools/copied.bin", []byte("copied"))
+	copied.Name = "tools/copied.bin"
+	copied.Origin = statement.Origin{Kind: statement.OriginUpload}
+	copied.Malware = statement.Malware{State: statement.MalwareNotScanned}
+
 	return map[string]statement.Facts{
-		"upload-with-ci-claims": upload, "remote-fill": fill, "oci-index": index, "infected": infected, "checks-not-answered": pending,
+		"upload-by-a-ci-job": upload, "upload-without-a-kind": copied, "remote-fill": fill, "oci-index": index, "infected": infected, "checks-not-answered": pending,
 	}
 }
 
-// TestR_SIG_051_TheStatementsOfTheReceiptEqualTheirGoldenFiles: the statements of an upload with CI claims, a remote fill, an OCI index,
-// an item with an infected verdict and one whose checks have not answered equal their golden files; each is an in-toto statement v1 with
-// the predicate type receipt v1 and the subject's digests, and none carries a trust state or an e-mail address. Unit, milliseconds, bytes.
+// TestR_SIG_051_TheStatementsOfTheReceiptEqualTheirGoldenFiles: the statements of a CI job's upload, of a file no kind of
+// account was recorded for (a copy), a remote fill, an OCI index, an item with an infected verdict and one whose checks have not answered
+// equal their golden files; each is an in-toto statement v1 with the predicate type receipt v1 and the subject's digests, none carries a
+// trust state or an e-mail address, and its origin names no account and no pipeline. Unit, milliseconds, bytes.
 func TestR_SIG_051_TheStatementsOfTheReceiptEqualTheirGoldenFiles(t *testing.T) {
 	for name, f := range cases() {
 		t.Run(name, func(t *testing.T) {
@@ -118,9 +122,17 @@ func TestR_SIG_051_TheStatementsOfTheReceiptEqualTheirGoldenFiles(t *testing.T) 
 				Subject       []struct {
 					Digest map[string]string `json:"digest"`
 				} `json:"subject"`
+				Predicate struct {
+					Origin map[string]any `json:"origin"`
+				} `json:"predicate"`
 			}
 			if err := json.Unmarshal(got, &st); err != nil {
 				t.Fatal(err)
+			}
+			for member := range st.Predicate.Origin {
+				if !slices.Contains([]string{"kind", "principalKind", "upstream", "fetchedAt"}, member) {
+					t.Errorf("the origin carries %q: %v", member, st.Predicate.Origin)
+				}
 			}
 			if st.Type != statement.Type || st.PredicateType != statement.PredicateType || len(st.Subject) != 1 || st.Subject[0].Digest["sha256"] == "" {
 				t.Errorf("not an in-toto statement of receipt v1: %s", got)
@@ -159,9 +171,9 @@ func TestR_SIG_051_AStatementKeepsToItsBounds(t *testing.T) {
 }
 
 // TestR_SIG_055_AStatementReadsBackAsItsFacts: Read is Build's inverse for what a statement carries (the facts the screens show at a
-// version and a file: the time of receipt, the origin with a pipeline's claims, the integrity states, the malware and the vulnerability
-// state with their dates), with the defaults Build writes and without the e-mail claim Build drops; what is no receipt v1 or is beyond
-// the bounds is refused (a statement cut at its bounds reads back in the test above). Unit, milliseconds, the five golden cases.
+// version and a file: the time of receipt, the origin with the kind of account, the integrity states, the malware and the vulnerability
+// state with their dates), with the defaults Build writes; what is no receipt v1 or is beyond
+// the bounds is refused (a statement cut at its bounds reads back in the test above). Unit, milliseconds, the six golden cases.
 func TestR_SIG_055_AStatementReadsBackAsItsFacts(t *testing.T) {
 	for name, f := range cases() {
 		t.Run(name, func(t *testing.T) {
@@ -177,15 +189,6 @@ func TestR_SIG_055_AStatementReadsBackAsItsFacts(t *testing.T) {
 			want.Host = ""
 			if want.Vulnerabilities.State == "" {
 				want.Vulnerabilities.State = "not_covered"
-			}
-			if want.Origin.CI != nil {
-				ci := map[string]any{}
-				for k, v := range want.Origin.CI {
-					if k != "user_email" {
-						ci[k] = v
-					}
-				}
-				want.Origin.CI = ci
 			}
 			if !reflect.DeepEqual(got.Facts, want) || got.SignaturesOmitted != 0 {
 				t.Errorf("read back:\n%+v\nwant:\n%+v", got.Facts, want)

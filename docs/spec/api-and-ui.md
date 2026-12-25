@@ -3603,6 +3603,10 @@ elsewhere; it is read into `Operation.Part`, as `x-quader-maintenance` is read i
   `malware_not_checked`, `vulnerability_data_missing`, or `malware_check_pending` and `signature_check_pending` while a check runs). The
   view adapter names the members and the paths (`ContentMetadata`, `ContentPaths`), and the API drops them; a list and a search carry no
   such member.
+- A member that names who uploaded a file (a Maven snapshot's `earlierBuilds`, an OCI tag's `earlier`) is given a second time without the
+  name (`OutsideMetadata`), and the API answers that one to a caller who is not internal at the main installation's own door
+  ([Q-SIG-2251](signatures.md#q-sig-2251--a-format-gives-a-member-that-names-who-uploaded-a-second-time-without-the-name)). Unit:
+  `TestR_API_058_AMemberThatNamesWhoUploadedIsReplacedForAnOutsideCaller`.
 - Today's operations with `x-quader-part: wiki`: `getPackageVersionReadme`; the documentation operations of
   [formats/ansible.md](formats/ansible.md) (T-19) join with their requirement.
 - A test walks the document and fails when an operation whose response schema holds a README or a documentation body lacks
@@ -36930,8 +36934,9 @@ time, a grade card without "Checked …" and a malware verdict without its scan'
 Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
 owner objects.
 
-Context: R-SIG-035, bastion.md R-BAS-106 (the catalogue strips who uploaded an artifact and an internal anchor's title). The signatures
-read "Uploaded by · 35 minutes ago" and "Trust anchor · Added by an administrator".
+Context: R-SIG-035, bastion.md R-BAS-106 (the catalogue strips who uploaded an artifact and an internal anchor's title); since
+[Q-SIG-2240](signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file) the main installation answers an outside caller without the name too.
+The signatures read "Uploaded by · 35 minutes ago" and "Trust anchor · Added by an administrator".
 
 | Option | What it means | For | Against |
 |---|---|---|---|

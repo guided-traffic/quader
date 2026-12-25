@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -123,7 +124,7 @@ func TestR_SIG_034_VersionSignatures(t *testing.T) {
 			}
 			return items.Item{ID: 71, Kind: items.KindFile, Digest: tgz, Path: path}, true, nil
 		}
-		out, err := (&Server{}).versionSignatureReport(context.Background(), sv(st), in, nil, sigReads{item: lookup})
+		out, err := (&Server{}).versionSignatureReport(internalContext(), sv(st), in, nil, sigReads{item: lookup})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -337,6 +338,11 @@ func TestR_SIG_027_AVirtualEntryReadsEveryMemberTheCallerReadsTheVersionThrough(
 	})
 }
 
+// internalContext is the context of a signed-in internal user's request at the main installation's own door.
+func internalContext() context.Context {
+	return httpcaller.WithPrincipal(context.Background(), httpcaller.Principal{Kind: httpcaller.KindUser, ID: "u-1", Name: "alice"})
+}
+
 func TestR_SIG_034_TheMemberSignatures(t *testing.T) {
 	st, in, tgz := sigFixture()
 	on := &Server{o: Options{Signatures: SignatureServices{Store: st, Enabled: true, Repos: sigRepos()}}}
@@ -380,7 +386,7 @@ func TestR_SIG_034_TheMemberSignatures(t *testing.T) {
 		}
 	})
 	t.Run("R-SIG-034 the file's answer reads the file's subject and the registry signature of its npm version", func(t *testing.T) {
-		out, err := on.fileSignatureReport(context.Background(), on.o.Signatures, local, items.Item{ID: 71, Kind: items.KindFile, Digest: tgz, Path: "ui/-/ui-1.0.0.tgz", CreatedBy: "user:alice", CreatedAt: sigT0()})
+		out, err := on.fileSignatureReport(internalContext(), on.o.Signatures, local, items.Item{ID: 71, Kind: items.KindFile, Digest: tgz, Path: "ui/-/ui-1.0.0.tgz", CreatedBy: "user:alice", CreatedAt: sigT0()})
 		if err != nil {
 			t.Fatal(err)
 		}

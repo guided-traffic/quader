@@ -30,21 +30,7 @@
     "receivedAt": "2026-11-21T10:02:03.456Z",
     "origin": {
       "kind": "upload",
-      "principal": {
-        "kind": "ci_mapping",
-        "name": "gitlab-platform"
-      },
-      "ci": {
-        "issuer": "gitlab",
-        "job_id": "991204",
-        "pipeline_id": "48211",
-        "pipeline_source": "push",
-        "project_path": "platform/ui",
-        "ref": "main",
-        "ref_protected": true,
-        "ref_type": "branch",
-        "sha": "3e9d1c"
-      }
+      "principalKind": "ci"
     },
     "signatures": [
       {

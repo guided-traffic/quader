@@ -99,10 +99,12 @@ flowchart LR
 - `Delete` does not ask, so what a manager is shown can be deleted. `TestR_EP_014_EveryReadAsksWhatIsKept` holds the callers of
   `items.Live` to the list it names: a new read goes through `look`.
 
-**The address of the upstream** is kept from a caller at the item's description, not at the read: `edge.DescribeItem` takes whether to show
-`upstreamUrl`, and `describeItem` of [upstream_address.go](../../internal/api/v1/upstream_address.go) answers it for the management API
+**The address of the upstream** is kept from a caller at the item's description, not at the read: `edge.DescribeItem` takes an
+`edge.ItemAudience`, whose `Address` says whether to show `upstreamUrl`, and `describeItem` of [upstream_address.go](../../internal/api/v1/upstream_address.go) answers it for the management API
 (`tellsUpstreamAddress`, [Q-CUR-344](../spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)).
-A new caller of `DescribeItem` asks it too; the answers of a deploy pass `false`, since an upload has no address.
+A new caller of `DescribeItem` asks it too; the answers of a deploy leave it out, since an upload has no address. `Names` says whether
+`created.by` and `modified.by` name the principal: `edge.InternalCaller(ctx)`, everywhere
+([Q-SIG-2240](../spec/signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file)). `audienceOf` answers both for the management API.
 
 **The last downloader** is kept the same way: `GetItemStats` asks `tellsDownloader` of [items_api.go](../../internal/api/v1/items_api.go)
 (`manage` on the file or `identities:read`, [Q-STOR-874](../spec/storage.md#q-stor-874--who-downloaded-a-file-last-is-told-to-who-manages-the-file))

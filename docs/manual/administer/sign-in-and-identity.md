@@ -203,7 +203,7 @@ signing in**. With `endpoints.default.auth.anonymous: false` only [the sign-in](
 ## Internal and external users
 
 **Internal** admits every signed-in person and token, but external users and their tokens. An external user reads what it
-is a member of, what a policy grants and what is **Public**. A user is external with **External user** ticked or in a group with
+is a member of, what a policy grants and what is **Public**, never the uploader. **External user** makes a user external, or a group with
 **Members are external**. Tick it on the provider's partners group: they start external. For a role holder, both need `roles:write`.
 
 ![A group's page with Members are external ticked](../shots/admin-group-external.light.webp)

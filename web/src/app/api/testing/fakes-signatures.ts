@@ -124,7 +124,7 @@ export function issuedNpmEntry(over: Partial<SignatureEntry> = {}): SignatureEnt
 
 /**
  * The receipt attestation this installation issued of an image's manifest (signatures.md R-SIG-051, R-SIG-055): `source` issued,
- * `issuedBy` set, the decoded statement in `attestation` (an upload by a pipeline, a provenance, a clean verdict, grade A), served as a
+ * `issuedBy` set, the decoded statement in `attestation` (an upload by a CI job, a provenance, a clean verdict, grade A), served as a
  * referrer.
  */
 export function issuedReceiptEntry(over: Partial<SignatureEntry> = {}): SignatureEntry {
@@ -157,7 +157,7 @@ export function issuedReceiptEntry(over: Partial<SignatureEntry> = {}): Signatur
     attestation: {
       receivedAt: '2026-11-21T08:42:00Z',
       issuedAt: '2026-11-21T08:42:06Z',
-      origin: { kind: 'uploaded', principalKind: 'ci', principalName: 'portal-release', ci: { repositoryPath: 'platform/portal', ref: 'main', runId: '88231', refProtected: true } },
+      origin: { kind: 'uploaded', principalKind: 'ci', principalName: null, ci: null, upstreamUrl: null },
       signatures: [{ role: 'provenance', scheme: 'sigstore-bundle', integrity: 'valid', identity: 'https://gitlab.example.com/platform/portal//.gitlab-ci.yml@refs/heads/main' }],
       signaturesOmitted: 0,
       malware: { state: 'clean', database: 'main-62.daily-27450.bytecode-339', databaseBuiltAt: '2026-11-21T06:10:00Z', scannedAt: '2026-11-21T08:42:04Z', released: false },
@@ -180,7 +180,7 @@ export function repositoryReport(over: Partial<SignatureRepositoryReport> = {}):
     attestations: [],
     receiptPending: false,
     covering: [],
-    origin: { kind: 'uploaded', principalKind: 'user', principalName: 'priya', at: '2026-11-21T08:42:00Z' },
+    origin: { kind: 'uploaded', principalKind: 'user', principalName: 'priya', ci: null, upstreamUrl: null, at: '2026-11-21T08:42:00Z' },
     ...over,
   };
 }
@@ -197,7 +197,7 @@ export function fileReport(over: Partial<SignatureFileReport> = {}): SignatureFi
     attestations: [],
     receiptPending: false,
     covering: [],
-    origin: { kind: 'uploaded', principalKind: 'user', principalName: 'priya', at: '2026-11-21T08:42:00Z' },
+    origin: { kind: 'uploaded', principalKind: 'user', principalName: 'priya', ci: null, upstreamUrl: null, at: '2026-11-21T08:42:00Z' },
     ...over,
   };
 }

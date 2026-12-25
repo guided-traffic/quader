@@ -56,7 +56,7 @@ func (l Links) Children(repo qname.Repo, path string) string {
 	return l.base() + repoAPI(repo) + "/children?path=" + url.QueryEscape(path)
 }
 
-// Stamp is a time and the principal behind it (R-STOR-016 "created" and "modified").
+// Stamp is a time and the principal behind it (R-STOR-016 "created" and "modified"); By is null for a reader who is not told names.
 type Stamp struct {
 	At time.Time `json:"at"`
 	By *string   `json:"by"`
@@ -130,17 +130,27 @@ func nonEmpty(s string) *string {
 	return &s
 }
 
+// ItemAudience says what the reader of a file's description, and of the origin of its signatures, is told beyond the file; the zero value
+// tells neither.
+type ItemAudience struct {
+	// Address: the address a remote fetched the file from (remote-curation.md Q-CUR-344).
+	Address bool
+	// Names: who uploaded the file and who changed it last, and a CI upload's claims ([InternalCaller], signatures.md Q-SIG-2240).
+	Names bool
+}
+
 // DescribeItem renders the description of the item. Its media type is the one a raw download serves it with, by the table of content
-// types (types.Served, R-OPS-034); a nil table is Quader's own part. address says whether the reader is told the address a remote
-// fetched the file from (remote-curation.md Q-CUR-344); without it upstreamUrl is null.
-func DescribeItem(it items.Item, l Links, types *items.ContentTypes, address bool) ItemView {
+// types (types.Served, R-OPS-034); a nil table is Quader's own part. A member the audience is not told is null.
+func DescribeItem(it items.Item, l Links, types *items.ContentTypes, to ItemAudience) ItemView {
 	v := ItemView{
 		Repository: it.Repository, Path: it.Path, Kind: it.Kind,
-		Created:   Stamp{At: it.CreatedAt, By: nonEmpty(it.CreatedBy)},
-		Modified:  Stamp{At: it.ModifiedAt, By: nonEmpty(it.ModifiedBy)},
+		Created: Stamp{At: it.CreatedAt}, Modified: Stamp{At: it.ModifiedAt},
 		UpdatedAt: it.UpdatedAt, ItemURL: l.Item(it.Repository, it.Path),
 	}
-	if address {
+	if to.Names {
+		v.Created.By, v.Modified.By = nonEmpty(it.CreatedBy), nonEmpty(it.ModifiedBy)
+	}
+	if to.Address {
 		v.UpstreamURL = nonEmpty(it.UpstreamURL)
 	}
 	if it.Kind == items.KindFolder {

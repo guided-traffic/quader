@@ -59,7 +59,12 @@ func (s *Server) tellsUpstreamAddress(ctx context.Context, it items.Item) bool {
 	return ok && presetName(repo.Format, remote.URL) != ""
 }
 
+// audienceOf is what the caller is told of a stored item beyond the file: the address it was fetched from, and who uploaded it.
+func (s *Server) audienceOf(ctx context.Context, it items.Item) edge.ItemAudience {
+	return edge.ItemAudience{Address: s.tellsUpstreamAddress(ctx, it), Names: internalCaller(ctx)}
+}
+
 // describeItem is the description of a stored item for the caller (storage.md R-STOR-016).
 func (s *Server) describeItem(ctx context.Context, it items.Item, l edge.Links) edge.ItemView {
-	return edge.DescribeItem(it, l, s.o.ContentTypes, s.tellsUpstreamAddress(ctx, it))
+	return edge.DescribeItem(it, l, s.o.ContentTypes, s.audienceOf(ctx, it))
 }

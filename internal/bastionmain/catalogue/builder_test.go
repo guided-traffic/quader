@@ -142,7 +142,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 		return `{"items":[{"version":"1.0.0","downloadCount":3,"lastDownloadedAt":"` + f.now + `","malware":` + unit + `}]}`, true
 	case v:
 		return `{"version":"1.0.0","repositories":[{"key":"acme/npm-local","class":"local"}],
-			"metadata":{"publisher":"sa:release-bot"},
+			"metadata":{"publisher":"sa:release-bot","earlierBuilds":[{"number":2,"uploader":"carol"}]},
 			"files":[{"path":"left-pad/-/left-pad-1.0.0.tgz","downloadUrl":"` + base + `/api/npm/acme/npm-local/left-pad/-/left-pad-1.0.0.tgz",
 			"contentUrl":"/api/v1/projects/acme/repositories/npm-local/content/left-pad/-/left-pad-1.0.0.tgz",
 			"upstreamUrl":"https://npm.internal.corp/left-pad.tgz",
@@ -163,6 +163,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 	case v + "/signatures":
 		return `{"repositories":[{"repository":"acme/npm-local","origin":{"kind":"uploaded","principalKind":"user","principalName":"alice",
 			"ci":{"project_path":"acme/web"},"at":"2026-11-01T00:00:00Z"},
+			"attestations":[{"source":"issued","attestation":{"origin":{"kind":"uploaded","principalKind":"ci","principalName":null,"ci":null}}}],
 			"signatures":[{"original":"` + base + `/api/v1/signatures/objects/` + sigObject + `","computedAt":"` + f.now + `",
 			"trust":{"state":"internal","anchors":[{"id":3,"title":"Company release CA","scope":"installation"},{"id":1,"title":"Public Sigstore","scope":"shipped"}]}}]}]}`, true
 	case "/api/v1/signatures/objects/" + sigObject:
@@ -392,12 +393,21 @@ func TestR_BAS_106_NoDocumentNamesAnInternalIdentityOrTheMainInstallation(t *tes
 		}
 	}
 	sig := string(docs["packages/"+pkgID+"/versions/1.0.0/signatures"])
+	// Who uploaded is null and never absent, in the version's origin and in the one a receipt states; a build keeps its other members.
+	for _, want := range []string{
+		`"origin":{"at":"2026-11-01T00:00:00Z","ci":null,"kind":"uploaded","principalKind":null,"principalName":null}`,
+		`"attestation":{"origin":{"ci":null,"kind":"uploaded","principalKind":null,"principalName":null}}`,
+	} {
+		if !strings.Contains(sig, want) {
+			t.Errorf("the signatures lack %s: %s", want, sig)
+		}
+	}
 	if !strings.Contains(sig, "Public Sigstore") || !strings.Contains(sig, `"state":"internal"`) ||
 		!strings.Contains(sig, bastionURL+"/ui/data/v1/signatures/objects/"+sigObject) {
 		t.Errorf("the signatures lost what they show: %s", sig)
 	}
 	if v := string(docs["packages/"+pkgID+"/versions/1.0.0"]); !strings.Contains(v, bastionURL+"/ui/en/projects/acme") || !strings.Contains(v, `"releasedBy":null`) ||
-		!strings.Contains(v, `"contentUrl":"/api/npm/acme/npm-local/left-pad/-/left-pad-1.0.0.tgz"`) || !strings.Contains(v, `"publisher":null`) {
+		!strings.Contains(v, `"contentUrl":"/api/npm/acme/npm-local/left-pad/-/left-pad-1.0.0.tgz"`) || !strings.Contains(v, `"publisher":null`) || !strings.Contains(v, `"earlierBuilds":[{"number":2}]`) {
 		t.Errorf("the version: %s", v)
 	}
 }
@@ -610,7 +620,7 @@ func TestR_BAS_104_ASignedGenericFileGetsItsReportOfSignatures(t *testing.T) {
 			t.Errorf("the signed file's report lacks %s: %s", want, sig)
 		}
 	}
-	for _, bad := range []string{"carol", "principalKind", "Company release CA", "internal.corp", "acme/web", "checkedAt", "computedAt"} {
+	for _, bad := range []string{"carol", "Company release CA", "internal.corp", "acme/web", "checkedAt", "computedAt"} {
 		if strings.Contains(sig, bad) {
 			t.Errorf("the signed file's report holds %q: %s", bad, sig)
 		}

@@ -6043,3 +6043,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/openpgp`, `internal/repository`, `internal/signatures/anchors`, `internal/formats/deb` | a weak key's reason and name: assertions in four existing tests | under 0.01 s | a key of 1 KB that exists | nothing |
 
 No end-to-end case and no client. With 25 formats nothing grows.
+
+## 259. What naming the uploader to internal callers alone adds (SRL-ORIGIN-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/edge`, `internal/api/v1` | the audience test over four callers; a file's description, an upload's origin and an import task, each for an outside and an internal caller | under 0.01 s each | none | none measurable |
+| Unit, `internal/packages/view`, `internal/formats/maven`, `internal/formats/oci` | the member without the name and who gets it: two tests, one assertion | under 0.01 s | none | none measurable |
+| Unit, `internal/signing/statement`, `internal/signing/attest`, `internal/bastionmain/catalogue` | one golden file more, a table of recorded kinds in place of one case, adapted assertions | under 0.01 s | a statement of 1 KB | none measurable |
+| Unit, web | two cases of `maven-builds.spec.ts`, the words of a kind without a name | 0.15 s | none | none measurable |
+| Integration, `transfer`, `signing`, `mavenlocal` | assertions in three existing cases, one request more | milliseconds | none | nothing |
+
+No end-to-end case and no client. With 25 formats nothing grows.

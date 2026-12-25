@@ -1,8 +1,8 @@
 // Package statement is Quader's receipt attestation as a statement (signatures.md R-SIG-051, Q-SIG-61): an in-toto statement v1 whose
-// predicate, receipt v1, says that this installation received the artifact with this digest, when, from which uploader or upstream, and
-// what its checks said at the time. Each fact is one that stays true once signed or carries its date: the trust state of a signature is
-// left out (it follows the anchors of a scope), the vulnerability state is a snapshot named by the date of its advisory data, and no
-// e-mail address and no secret is in it.
+// predicate, receipt v1, says that this installation received the artifact with this digest, when, from which kind of account or which
+// upstream, and what its checks said at the time. Each fact is one that stays true once signed or carries its date: the trust state of a signature is
+// left out (it follows the anchors of a scope), the vulnerability state is a snapshot named by the date of its advisory data. One signed
+// document serves every reader of the artifact, so it names no account, no pipeline and no secret (Q-SIG-2240).
 //
 // The package builds the statement's bytes from the facts the job gathers (Facts); it reads nothing and signs nothing. Its output is
 // deterministic for the same facts, so a golden file holds every case.
@@ -21,8 +21,8 @@ import (
 const (
 	// Type is the in-toto statement v1 (in-toto attestation framework, spec/v1/statement.md).
 	Type = "https://in-toto.io/Statement/v1"
-	// PredicateType is receipt v1: a fixed URI of this repository with its version, resolving to the section that defines it. A change
-	// that removes or renames a field is v2; an added field keeps v1.
+	// PredicateType is receipt v1: a fixed URI of this repository with its version, resolving to the section that defines it. From the
+	// first stable release on a change that removes or renames a field is v2; an added field keeps v1.
 	PredicateType = "https://github.com/guided-traffic/quader/blob/main/docs/spec/signatures.md#receipt-attestation-v1"
 	// PayloadType is the DSSE payload type of an in-toto statement (R-SIG-052).
 	PayloadType = "application/vnd.in-toto+json"
@@ -74,13 +74,11 @@ type Facts struct {
 	IssuedAt        time.Time
 }
 
-// Origin is how the artifact arrived (R-SIG-010): an upload by a principal, with a pipeline's claims for a CI upload, or a remote's fill.
+// Origin is how the artifact arrived (R-SIG-010): an upload by a kind of account, or a remote's fill.
 type Origin struct {
 	Kind string // OriginUpload or OriginFill
-	// An upload: the principal's kind and name as the audit records them, and a CI upload's issuer and allowlisted claims (R-CI-020),
-	// never user_email.
-	PrincipalKind, PrincipalName string
-	CI                           map[string]any
+	// PrincipalKind is an upload's kind of account: user, service_account, ci or anonymous; "" where none was recorded.
+	PrincipalKind string
 	// A fill: the remote's upstream and when it was fetched.
 	Upstream  string
 	FetchedAt time.Time
@@ -169,17 +167,11 @@ type artifact struct {
 	Size      int64  `json:"size"`
 }
 
-type principal struct {
-	Kind string `json:"kind"`
-	Name string `json:"name"`
-}
-
 type origin struct {
-	Kind      string         `json:"kind"`
-	Principal *principal     `json:"principal,omitempty"`
-	CI        map[string]any `json:"ci,omitempty"`
-	Upstream  string         `json:"upstream,omitempty"`
-	FetchedAt *stamp         `json:"fetchedAt,omitempty"`
+	Kind          string `json:"kind"`
+	PrincipalKind string `json:"principalKind,omitempty"`
+	Upstream      string `json:"upstream,omitempty"`
+	FetchedAt     *stamp `json:"fetchedAt,omitempty"`
 }
 
 type signature struct {
@@ -241,7 +233,7 @@ func stampOf(t time.Time) *stamp {
 	return &s
 }
 
-// ErrTooLarge is a statement that does not fit MaxBytes even without its signatures: its CI claims are larger than R-SIG-010 lets in.
+// ErrTooLarge is a statement that does not fit MaxBytes even without its signatures: its path and names alone are.
 var ErrTooLarge = errors.New("statement: larger than 16 KiB without its signatures")
 
 // SubjectName is the name of an attested item as the statement's subject names it (R-SIG-051): <host>/<project>/<repository>/<path> for
@@ -312,26 +304,7 @@ func originOf(o Origin) origin {
 	if o.Kind == OriginFill {
 		return origin{Kind: OriginFill, Upstream: o.Upstream, FetchedAt: stampOf(o.FetchedAt)}
 	}
-	out := origin{Kind: OriginUpload}
-	if o.PrincipalKind != "" {
-		out.Principal = &principal{Kind: o.PrincipalKind, Name: o.PrincipalName}
-	}
-	if len(o.CI) > 0 {
-		out.CI = withoutEmail(o.CI)
-	}
-	return out
-}
-
-// withoutEmail drops an e-mail claim a record might still carry: R-CI-020 keeps none, and the statement never names one.
-func withoutEmail(ci map[string]any) map[string]any {
-	out := make(map[string]any, len(ci))
-	for k, v := range ci {
-		if k == "user_email" || k == "email" {
-			continue
-		}
-		out[k] = v
-	}
-	return out
+	return origin{Kind: OriginUpload, PrincipalKind: o.PrincipalKind}
 }
 
 func signaturesOf(in []Signature) []signature {
@@ -343,7 +316,7 @@ func signaturesOf(in []Signature) []signature {
 }
 
 // Receipt is a statement read back (R-SIG-055): the facts it carries, as Build took them, and the number of signatures Build left out.
-// Host is not read (the subject's name begins with it but does not mark where it ends), and the CI claims are what the statement holds.
+// Host is not read (the subject's name begins with it but does not mark where it ends).
 type Receipt struct {
 	Facts
 	SignaturesOmitted int
@@ -378,7 +351,7 @@ func Read(b []byte) (Receipt, error) {
 		Project: p.Repository.Project, Repository: p.Repository.Key, Format: p.Repository.Format, Class: p.Repository.Class,
 		Path: p.Artifact.Path, Name: p.Artifact.Name, Version: p.Artifact.Version, MediaType: p.Artifact.MediaType, Size: p.Artifact.Size,
 		SHA256: [32]byte(sum), ReceivedAt: time.Time(p.ReceivedAt), IssuedAt: time.Time(p.IssuedAt),
-		Origin: Origin{Kind: p.Origin.Kind, CI: p.Origin.CI, Upstream: p.Origin.Upstream, FetchedAt: timeOf(p.Origin.FetchedAt)},
+		Origin: Origin{Kind: p.Origin.Kind, PrincipalKind: p.Origin.PrincipalKind, Upstream: p.Origin.Upstream, FetchedAt: timeOf(p.Origin.FetchedAt)},
 		Malware: Malware{
 			State: p.Malware.State, Database: p.Malware.Database, DatabaseBuiltAt: timeOf(p.Malware.DatabaseBuiltAt),
 			ScannedAt: timeOf(p.Malware.ScannedAt), Released: p.Malware.Released,
@@ -387,9 +360,6 @@ func Read(b []byte) (Receipt, error) {
 	}
 	if s512, err := hex.DecodeString(st.Subject[0].Digest["sha512"]); err == nil && len(s512) == 64 {
 		f.SHA512 = s512
-	}
-	if p.Origin.Principal != nil {
-		f.Origin.PrincipalKind, f.Origin.PrincipalName = p.Origin.Principal.Kind, p.Origin.Principal.Name
 	}
 	for _, s := range p.Signatures {
 		f.Signatures = append(f.Signatures, Signature(s))

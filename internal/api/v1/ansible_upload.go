@@ -25,5 +25,5 @@ func (s *Server) GetAnsibleImportTask(w http.ResponseWriter, r *http.Request, pr
 		httpserver.Problem(w, r, errs.Wrap(err, "api.getAnsibleImportTask"))
 		return
 	}
-	writeJSON(w, r, http.StatusOK, ansibleTaskRep(t))
+	writeJSON(w, r, http.StatusOK, ansibleTaskRep(t, internalCaller(r.Context())))
 }

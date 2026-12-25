@@ -607,8 +607,9 @@ export function blockKindWords(kind: SignatureBlockKind): string {
 }
 
 /**
- * The line of who uploaded or where it came from (R-SIG-010, R-SIG-035), without the time, which the screen adds. An upload that names no
- * one (a Bastion's catalogue strips who uploaded, bastion.md R-BAS-106) is "Uploaded" alone (Q-UI-1452).
+ * The line of who uploaded or where it came from (R-SIG-010, R-SIG-035), without the time, which the screen adds. An upload that says
+ * nothing of who (a caller who is not internal, Q-SIG-2240, and every page of a Bastion, bastion.md R-BAS-106) is "Uploaded" alone
+ * (Q-UI-1452); a receipt says the kind of account and no name (R-SIG-051).
  */
 export function originWords(o: SignatureOrigin): string {
   if (o.kind === 'fetched') {
@@ -616,7 +617,7 @@ export function originWords(o: SignatureOrigin): string {
     return from ? $localize`:@@sig.origin.fetched:Fetched from ${from}:upstream:` : $localize`:@@sig.origin.fetched-remote:Fetched from the remote's upstream`;
   }
   const name = o.principalName ?? '';
-  if (!o.ci && !o.principalKind && !name) return $localize`:@@sig.origin.uploaded:Uploaded`;
+  if (!o.ci && !name) return uploadedByKind(o.principalKind);
   if (o.ci) {
     const parts = [o.ci.repositoryPath, o.ci.ref, o.ci.runId ? $localize`:@@sig.origin.run:run ${o.ci.runId}:id:` : undefined]
       .filter((p): p is string => !!p)
@@ -626,9 +627,23 @@ export function originWords(o: SignatureOrigin): string {
   switch (o.principalKind) {
     case 'service_account':
       return $localize`:@@sig.origin.service-account:Uploaded by the service account ${name}:name:`;
+    default:
+      return $localize`:@@sig.origin.user:Uploaded by ${name}:name:`;
+  }
+}
+
+/** An upload of which only the kind of account is known, or nothing. */
+function uploadedByKind(kind: string | null): string {
+  switch (kind) {
+    case 'user':
+      return $localize`:@@sig.origin.kind-user:Uploaded by a user`;
+    case 'service_account':
+      return $localize`:@@sig.origin.kind-service-account:Uploaded by a service account`;
+    case 'ci':
+      return $localize`:@@sig.origin.kind-ci:Uploaded by a CI job`;
     case 'anonymous':
       return $localize`:@@sig.origin.anonymous:Uploaded without signing in`;
     default:
-      return $localize`:@@sig.origin.user:Uploaded by ${name}:name:`;
+      return $localize`:@@sig.origin.uploaded:Uploaded`;
   }
 }

@@ -269,7 +269,8 @@ What the handlers decide and what they leave to the store:
   to Debian's `formats.SignatureCoverage`; [signatures_covering.go](../../internal/api/v1/signatures_covering.go)), each with the
   signatures attached to it in the repository and its state read as a publisher's (R-SIG-030).
 - **Origin** (`signatureOrigin`, R-SIG-010): the store's `artifact_origins` row, else `fetched` from the item's upstream URL, which it
-  names only where `tellsUpstreamAddress` says so (Q-CUR-344), else the principal the item names. The CI snapshot is read by claim name (`project_path`, `ref_protected`, ...); `user_email` is never mapped.
+  names only where `tellsUpstreamAddress` says so (Q-CUR-344), else the principal the item names. An upload's kind of account, name and CI
+  snapshot are null for a caller `edge.InternalCaller` refuses (Q-SIG-2240); a receipt's decoded origin has the kind alone, for everyone. The CI snapshot is read by claim name (`project_path`, `ref_protected`, ...); `user_email` is never mapped.
 - **Anchors**: a create is read with the material members kept as raw JSON, checked for the key's grammar, the title and exactly the
   kind's member (`anchorInput`), and the store validates the material (422 at the member: `invalid_value` with the reason `secret_material`, or the reason of the rule the material breaks). A PATCH
   merges into the stored material of the kind (`anchorPatch`) and hands the store only the members the patch names, with the If-Match

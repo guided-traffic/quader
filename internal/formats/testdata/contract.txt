@@ -1024,6 +1024,7 @@ formats.ViewData: field Incomplete bool
 formats.ViewData: field Keywords []string
 formats.ViewData: field Licenses []string
 formats.ViewData: field Metadata map[string]any
+formats.ViewData: field OutsideMetadata map[string]any
 formats.ViewData: field Readme string
 formats.ViewData: field ReadmeBase string
 formats.ViewData: field ReadmeFile string

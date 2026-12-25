@@ -244,7 +244,8 @@ read them.
 Component: the names of a local repository's models (R-HF-020, R-HF-022). Subject: a reader who trusts a model by its organisation's
 name. Live since FC-12 built `create_repo`. In Quader the first segment of `{org}/{name}` is a name, not an account: whoever holds
 `deploy` on the repository can create `google/{name}`, and the model's page shows the name as created. Only the repository's members
-decide who writes; no rule ties a first segment to a principal. What makes it real: a repository with many writers whose readers choose
+decide who writes; no rule ties a first segment to a principal. A model created without an organization is named `<account>/{name}`, so its name
+tells the creator's account to every reader ([Q-SIG-2253](../spec/signatures.md#q-sig-2253--what-a-publisher-signed-what-an-upstream-states-and-a-packages-own-name-stay-for-every-reader)). What makes it real: a repository with many writers whose readers choose
 a model by its organisation's name.
 
 ### H-4372 · A remote's commit hash is the upstream's word

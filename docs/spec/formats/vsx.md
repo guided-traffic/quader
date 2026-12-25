@@ -872,7 +872,7 @@ Before the commit, in this order:
   publishes at once store one file.
 - **After the commit**, as for every format: the malware gate before the first delivery (R-MAL-013, R-VSX-020), OSV's records by the
   folded ID in both spellings (Q-VSX-34), the receipt attestation of stage 2 (R-SIG-044). Quader adds **no registry signature** to a
-  local `.vsix` (Q-VSX-29, H-4446): the version shows **No signature** with its uploader as the origin (R-SIG-010), and its REST document
+  local `.vsix` (Q-VSX-29, H-4446): the version shows **No signature** with its uploader as the origin, named to internal callers (R-SIG-010), and its REST document
   lists no `signature` and no `publicKey`.
 - Open VSX's own publish checks for secrets, similar names, namespace ownership and blocklists are not run (H-4448).
 
@@ -1260,7 +1260,8 @@ web unit `client-setup.spec.ts`, render `setup-vsx-local`.
   --registryUrl <repo> --trusted-publishing`; **In GitLab CI, no token**, a job whose `id_tokens` sets `OVSX_ID_TOKEN` with `aud:
   <server.base_url>` and runs the same command on a protected tag. Each says in one sentence that an administrator maps the job to the
   extension first (R-VSX-027). Neither stands where `ci.exchange.enabled` is off or on a Bastion's setup.
-- **An extension's page** of a local shows **No signature** (Q-VSX-102) and who uploaded each version (Q-VSX-29); of a virtual, each
+- **An extension's page** of a local shows **No signature** (Q-VSX-102) and, to an internal caller, who uploaded each version (Q-VSX-29);
+  any other reads "Uploaded" ([Q-SIG-2240](../signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file)); of a virtual, each
   version's member where the caller may read it (R-REPO-019, Q-VSX-103).
 - Rendered before landing as R-VSX-025 says, with the three creation flows, a local extension of three versions, the upload dialog with a
   refusal, and a virtual's extension with versions from a local and a remote member.
@@ -1779,7 +1780,7 @@ VSX's form [V-doc].
 
 | Option | For | Against |
 |---|---|---|
-| (a) None; the receipt attestation of stage 2 for every `.vsix`; the version shows **No signature** and its uploader (chosen) | Nothing made that no editor reads; no key per repository | `ovsx verify` against Quader fails for a local version (H-4446), and a remote of this repository stores it **Not signed** |
+| (a) None; the receipt attestation of stage 2 for every `.vsix`; the version shows **No signature** and its uploader, to internal callers since Q-SIG-2240 (chosen) | Nothing made that no editor reads; no key per repository | `ovsx verify` against Quader fails for a local version (H-4446), and a remote of this repository stores it **Not signed** |
 | (b) A key per repository, Ed25519, in Open VSX's form | `ovsx verify` and a remote of another Quader check it | A key per repository with its rotation, a new scheme and the worker's signing, for one command and no editor |
 | (c) The installation's identity | One key | Its key types are not Ed25519, and Open VSX's form knows no other |
 
@@ -2873,7 +2874,7 @@ read.
 | (b) A new member of the version document | One read | An API change for every format, asked for by one |
 | (c) The table **Repositories** alone | Nothing to build | It does not say which of two members a virtual serves from |
 
-A version only a remote holds keeps its block as it was. While Quader hides its repositories (a Bastion, R-UI-274) the block asks nothing.
+To a caller who is not told who uploaded, **Origin** reads "Uploaded" (Q-SIG-2240). A version only a remote holds keeps its block as it was. While Quader hides its repositories (a Bastion, R-UI-274) the block asks nothing.
 
 **Choice:** (a). **Applied in the spec:** R-VSX-034. Built: `vsxHolders` of
 [vsx-facts.ts](../../../web/src/app/views/packages/vsx-facts.ts); web unit `vsx-facts.spec.ts`, render `package-version-vsx-own`.

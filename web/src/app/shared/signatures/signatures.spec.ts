@@ -1,7 +1,7 @@
 import german from '../../../locale/messages.de.xlf' with { loader: 'text' };
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { Component, signal } from '@angular/core';
-import { SignatureBadgeState, SignatureEntry } from '../../api/signatures-api';
+import { SignatureBadgeState, SignatureEntry, SignatureOrigin } from '../../api/signatures-api';
 import { FakeRepositoriesApi, GENERIC_FORMAT, OCI_FORMAT } from '../../api/testing/fakes-catalog';
 import { FormatDescriptor, RepositoriesApi } from '../../api/repositories-api';
 import { issuedNpmEntry, issuedReceiptEntry, repositoryReport, sigstoreEntry } from '../../api/testing/fakes-signatures';
@@ -492,12 +492,20 @@ describe('The words of the signatures (R-SIG-009, R-SIG-010, R-SIG-035)', () => 
     expect(certificateWords({ certificateNotBefore: '2025-01-01T00:00:00Z', certificateNotAfter: '2028-01-01T00:00:00Z' }, now, date)).toBe('valid until 2028-01-01');
   });
 
+  const origin = (over: Partial<SignatureOrigin>): SignatureOrigin => ({ kind: 'uploaded', principalKind: null, principalName: null, ci: null, upstreamUrl: null, ...over });
+
   it('R-SIG-010 the origin of a pipeline names its repository, ref and run', () => {
-    expect(originWords({ kind: 'uploaded', principalKind: 'ci', principalName: 'ci:portal', ci: { repositoryPath: 'platform/portal', ref: 'main', runId: '88231' } })).toBe(
+    expect(originWords(origin({ principalKind: 'ci', principalName: 'ci:portal', ci: { repositoryPath: 'platform/portal', ref: 'main', runId: '88231' } }))).toBe(
       'Uploaded by CI job platform/portal · main · run 88231',
     );
-    expect(originWords({ kind: 'fetched', upstreamUrl: 'https://registry.npmjs.org/', at: '2026-11-21T08:00:00Z' })).toBe('Fetched from https://registry.npmjs.org/');
+    expect(originWords(origin({ kind: 'fetched', upstreamUrl: 'https://registry.npmjs.org/', at: '2026-11-21T08:00:00Z' }))).toBe('Fetched from https://registry.npmjs.org/');
     expect(knownKindsSentence([])).toBe('This format has no signatures of the publisher.');
+  });
+
+  it('R-SIG-010 R-SIG-051 an origin that names nobody says the kind of account a receipt states, and "Uploaded" where none is told', () => {
+    const words = (['user', 'service_account', 'ci', 'anonymous', null] as const).map((principalKind) => originWords(origin({ principalKind })));
+    expect(words).toEqual(['Uploaded by a user', 'Uploaded by a service account', 'Uploaded by a CI job', 'Uploaded without signing in', 'Uploaded']);
+    expect(originWords(origin({ principalKind: 'user', principalName: 'priya' }))).toBe('Uploaded by priya');
   });
 
   it('R-SIG-009 the German sentence of a PyPI file names its kinds in German, none in English', () => {

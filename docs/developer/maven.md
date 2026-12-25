@@ -180,7 +180,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [view.go](../../internal/formats/maven/view.go) | `Describe`: the description, the licences and the metadata members `pom`, `licenses`, `dependencies` (by scope), `files` (POM, main, classified, each with its `.asc`), `java` and `plugin` as content of the main JAR's path; `Find` by the description (R-MVN-021) |
+| [view.go](../../internal/formats/maven/view.go) | `Describe`: the description, the licences and the metadata members `pom`, `licenses`, `dependencies` (by scope), `files` (POM, main, classified, each with its `.asc`), `java` and `plugin` as content of the main JAR's path; `Find` by the description (R-MVN-021); `earlierBuilds` gives the builds a second time without the uploader (`OutsideMetadata`, Q-SIG-2251) |
 | [dependencies.go](../../internal/formats/maven/dependencies.go) | `RangeHolds`: a range by Maven's order, a plain version its own text alone (Q-MVN-35), the rest unknown (R-MVN-023) |
 | [cleanup.go](../../internal/formats/maven/cleanup.go) | `VersionLine`: the leading numbers (R-MVN-004, R-MVN-025) |
 | [vulnerability.go](../../internal/formats/maven/vulnerability.go) | The OSV ecosystem `Maven`, the name `groupId:artifactId` as written, Maven Resolver's order (R-MVN-023) |

@@ -25320,6 +25320,7 @@ paths:
                       principalName: web-release
                       at: "2026-11-21T09:12:44Z"
                       ci: {issuer: gitlab, kind: gitlab, repositoryPath: web/ui, runId: "8812", ref: main, refProtected: true}
+                      upstreamUrl: null
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -45745,7 +45746,7 @@ components:
           format: date-time
         by:
           type: [string, "null"]
-          description: "`<kind>:<name>` of the principal, such as `user:alice` or `ci:acme/web`; null when the principal has no record."
+          description: "`<kind>:<name>` of the principal, such as `user:alice` or `ci:acme/web`; null when the principal has no record, and for a caller who is not internal at the main installation's own door (Q-SIG-2240)."
     Digests:
       type: object
       properties:
@@ -47489,7 +47490,8 @@ components:
               `configs[<digest>].model`, the facts of the labels, and a model's facts as `key`, `value` and `plain` for the four of the
               facts line), which are content of the config blobs and absent for a caller who may not read them (Q-OCI-273); a Helm
               chart's `chartFiles`; a tag's `earlier` images (R-OCI-058: at most the 100 newest the tag named before, newest
-              first, each `replacedAt`, `replacedBy`, `digest`, `size`, `platforms`, `keptUntil`) and their number `earlierCount`.
+              first, each `replacedAt`, `replacedBy` (only for an internal caller), `digest`, `size`, `platforms`, `keptUntil`) and
+              their number `earlierCount`.
             - ClamAV definitions (R-CLAMAV-003, R-UI-194): `database`, `version`, `state`, `storedAt`, `file`, `filesRemovedAt` and
               the facts of the container's header (`builtAt`, `buildTimeText`, `signatures`, `functionalityLevel`, `builder`, …).
             - Conan (formats/conan.md R-CONAN-026, R-CONAN-027): `kind` (`conan-recipe`), `recipe`, `revision`, `dependencies`,
@@ -53416,27 +53418,35 @@ components:
     SignatureOrigin:
       type: object
       additionalProperties: false
-      required: [kind]
+      required: [kind, principalKind, principalName, ci, upstreamUrl]
       description: |
         Where the artifact came from (R-SIG-010, R-SIG-035): `uploaded` by a principal (`principalKind` `user`, `service_account`,
-        `ci`, ...), with the CI job's claims for an upload from CI; or `fetched` from the remote's upstream at `at`.
+        `ci`, ...), with the CI job's claims for an upload from CI; or `fetched` from the remote's upstream at `at`. Who uploaded it
+        (`principalKind`, `principalName`, `ci`) is told to an internal caller at the main installation's own door and `null` for every
+        other (Q-SIG-2240). The origin a receipt states (`attestation.origin`) holds the kind of account for every caller, never a name
+        or claims (R-SIG-051).
       properties:
         kind:
           type: string
           enum: [uploaded, fetched]
         principalKind:
-          type: string
+          type: [string, "null"]
+          description: The kind of account that uploaded it; `null` for none recorded and for a caller who is not internal.
         principalName:
-          type: string
+          type: [string, "null"]
+          description: The account that uploaded it; `null` for none and for a caller who is not internal.
         at:
           type: string
           format: date-time
         ci:
-          $ref: "#/components/schemas/SignatureOriginCI"
+          oneOf:
+            - $ref: "#/components/schemas/SignatureOriginCI"
+            - type: "null"
+          description: The claims of the CI job that uploaded it; `null` for none and for a caller who is not internal.
         upstreamUrl:
-          type: string
+          type: [string, "null"]
           description: |
-            The address the remote fetched the artifact from, told to the readers `Item.upstreamUrl` is told to; absent for the others
+            The address the remote fetched the artifact from, told to the readers `Item.upstreamUrl` is told to; `null` for the others
             and for an upload (Q-CUR-344).
     SignatureRepositoryReport:
       type: object
@@ -57013,7 +57023,7 @@ components:
             refused.
     AnsibleImportTask:
       type: object
-      required: [id, state, namespace, name, version, createdAt, finishedAt, error, messages]
+      required: [id, state, namespace, name, version, createdAt, finishedAt, createdBy, error, messages]
       description: The import task of a publish (R-ANS-009), final when it is created.
       properties:
         id:
@@ -57035,8 +57045,8 @@ components:
           type: string
           format: date-time
         createdBy:
-          type: string
-          description: The id of the principal that published.
+          type: [string, "null"]
+          description: The id of the principal that published; `null` for none and for a caller who is not internal (Q-SIG-2240).
         error:
           oneOf:
             - type: object

@@ -3472,6 +3472,7 @@ type (
 		// core drops the members for a caller who may not read every path (R-API-058, formats/oci.md R-OCI-040, ADR-284)
 		ContentMetadata []string
 		ContentPaths    []string
+		OutsideMetadata map[string]any // members of Metadata that name who uploaded, without the name; each replaces its member for a caller who is not internal (signatures.md Q-SIG-2251)
 		Metadata    map[string]any
 		Readme      string
 		ReadmeFile  string

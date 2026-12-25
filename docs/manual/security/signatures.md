@@ -22,7 +22,7 @@ Without a badge the details say **Not checked yet**, **Scheme not supported**, *
 or **No signature**; beside a registry's signature or a receipt, **No signature of the publisher**. A registry's signature is no badge; a
 file's **Signature** and its entry name it: **Registry signature verified**.
 
-The tab **Signatures** names the origin, then each signature with signer, time, certificate, anchor and CI job
+The tab **Signatures** names the origin, to your company the uploader, and each signature's signer, time, certificate, anchor and CI job
 (**Published from**). A virtual repository lists each readable member.
 
 | Format | What is checked |
@@ -69,8 +69,8 @@ request shows only to its deciders.
 
 ## Quader's receipt attestation
 
-With a signing identity, Quader signs a receipt of every artifact it receives: the bytes, when and from whom (only
-a well-known registry's address), and the verdicts of signatures, malware scan and vulnerabilities. It never says who made the content,
+With a signing identity, Quader signs a receipt of every artifact received: the bytes, when, the kind of account or
+well-known registry, and the verdicts of signatures, malware and vulnerabilities. It never says who made the content,
 follows the first verdicts, or an hour, and is renewed with the malware verdict.
 
 **Set up client**'s step **Verify** shows the command; no internet needed:

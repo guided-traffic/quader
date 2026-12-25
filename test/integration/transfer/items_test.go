@@ -108,6 +108,16 @@ func TestR_AUTHZ_016_HiddenExistence(t *testing.T) {
 			t.Fatalf("on the other replica: %d", res.status)
 		}
 		problemOf(t, a.put("", "/files/it/private/y.txt", "y"), 401, "unauthenticated")
+		// Who uploaded the file is told to people of the company alone (R-STOR-016); when is told to every reader.
+		description := "/api/v1/projects/it/repositories/private/items?path=x.txt"
+		for user, named := range map[string]bool{"": false, "admin": true} {
+			m := a.get(user, description).json(t)
+			for _, stamp := range []string{"created", "modified"} {
+				if s, ok := m[stamp].(map[string]any); !ok || (s["by"] != nil) != named || s["at"] == nil {
+					t.Errorf("%s as %q reads %v, want its time and a name: %v", stamp, user, m[stamp], named)
+				}
+			}
+		}
 		if res := a.get("", secret); res.status != 401 {
 			t.Errorf("anonymous on generic-local, which is not public: %d", res.status)
 		}

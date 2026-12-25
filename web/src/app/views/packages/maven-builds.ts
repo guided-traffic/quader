@@ -10,7 +10,8 @@ import { VersionSize } from './version-size';
 
 /**
  * **Earlier builds** of a snapshot version (formats/maven.md R-MVN-009, R-MVN-021, Q-MVN-46): its builds below the newest, newest first,
- * each named by its number and when it was built, with its size and who deployed it. The build's stamp and the version a POM pins it by
+ * each named by its number and when it was built, with its size and, for a caller who is told it (Q-SIG-2240), who deployed it. The build's
+ * stamp and the version a POM pins it by
  * open from the row's details button (R-UI-256, R-UI-283), each with its copy action. Ten rows, then **Show all** grows the page
  * (R-UI-215). The data come with the version's page, which reads them again while it is seen (R-UI-213) and shows the spinner while it
  * loads (R-UI-217).
@@ -22,7 +23,7 @@ import { VersionSize } from './version-size';
   template: `
     <h2 class="builds-heading" i18n="@@pkg.maven.builds.heading">Earlier builds</h2>
     <p class="hint" i18n="@@pkg.maven.builds.hint">Each stays downloadable while it is kept. The version resolves to its newest build.</p>
-    <quader-data-table class="maven-builds" [caption]="caption" [columns]="columns" [empty]="false" data-testid="maven-builds">
+    <quader-data-table class="maven-builds" [caption]="caption" [columns]="columns()" [empty]="false" data-testid="maven-builds">
       @for (b of shown(); track b.build) {
         <tr>
           <th scope="row"
@@ -51,13 +52,15 @@ import { VersionSize } from './version-size';
             </ng-template>
           </th>
           <td class="num"><quader-version-size [bytes]="b.size" /></td>
-          <td>
-            @if (b.uploader) {
-              <span translate="no">{{ b.uploader }}</span>
-            } @else {
-              <quader-no-value />
-            }
-          </td>
+          @if (named()) {
+            <td>
+              @if (b.uploader) {
+                <span translate="no">{{ b.uploader }}</span>
+              } @else {
+                <quader-no-value />
+              }
+            </td>
+          }
         </tr>
       }
     </quader-data-table>
@@ -152,11 +155,13 @@ export class MavenBuildsBlock {
   protected readonly caption = $localize`:@@pkg.maven.builds.caption:Earlier builds of this snapshot version`;
   protected readonly copyStamp = $localize`:@@pkg.maven.builds.copy-stamp:Copy the build stamp`;
   protected readonly copyPin = $localize`:@@pkg.maven.builds.copy-pin:Copy the version`;
-  protected readonly columns: readonly TableColumn[] = [
+  /** Some listed build names who deployed it; else the column is left out. */
+  protected readonly named = computed(() => this.builds().some((b) => b.uploader !== ''));
+  protected readonly columns = computed((): readonly TableColumn[] => [
     { id: 'build', label: $localize`:@@pkg.maven.builds.col.build:Build`, prefer: true, width: '14rem' },
     { id: 'size', label: $localize`:@@pkg.earlier.col.size:Size`, numeric: true },
-    { id: 'uploader', label: $localize`:@@pkg.maven.builds.col.uploader:Deployed by` },
-  ];
+    ...(this.named() ? [{ id: 'uploader', label: $localize`:@@pkg.maven.builds.col.uploader:Deployed by` }] : []),
+  ]);
 
   protected pinned(b: MavenBuild): string {
     return pinnedVersion(this.version(), b.build);

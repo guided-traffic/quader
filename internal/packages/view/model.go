@@ -184,6 +184,8 @@ type Data struct {
 	// caller who may not read every one of those paths (formats.ViewData.ContentMetadata).
 	ContentMetadata []string
 	ContentPaths    []string
+	// OutsideMetadata replaces members of Metadata for a caller who is not told who uploaded (formats.ViewData.OutsideMetadata).
+	OutsideMetadata map[string]any
 	Readme          string
 	ReadmeFile      string
 	// ReadmeHTML: Readme is an upstream's HTML, sanitized and not rendered (R-ANS-039).

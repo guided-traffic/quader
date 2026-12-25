@@ -58,8 +58,7 @@ SELECT i.id, i.repo_id, i.path, i.blob_sha256, COALESCE(i.size, 0)::bigint AS si
        b.sha512, r.key AS repo_key, p.key AS project_key, r.format, r.class,
        COALESCE(r.config -> 'remote' ->> 'url', '')::text AS remote_url,
        EXISTS (SELECT 1 FROM upstream_repository u WHERE u.repository_id = r.id AND u.kind = 'system')::boolean AS system_repo,
-       COALESCE(o.principal_kind, '')::text AS principal_kind, COALESCE(o.principal_name, '')::text AS principal_name,
-       COALESCE(o.ci::text, '')::text AS ci
+       COALESCE(o.principal_kind, '')::text AS principal_kind
   FROM items i
   JOIN repositories r ON r.id = i.repo_id
   JOIN project p ON p.id = r.project_id
@@ -86,8 +85,6 @@ type SigningAttestItemRow struct {
 	RemoteUrl     string
 	SystemRepo    bool
 	PrincipalKind string
-	PrincipalName string
-	Ci            string
 }
 
 // The statements of the receipt attestations (signatures.md R-SIG-051 to R-SIG-054; internal/signing/attest): what the job signing reads
@@ -96,7 +93,8 @@ type SigningAttestItemRow struct {
 // the signature store's RecordIssued, as npm's registry signature is. A time travels as RFC 3339 text in UTC with microseconds (” for
 // none), as the other statements of the signing do.
 // An item the job attests: its path, blob, size and digests, when and how it arrived, its repository with the upstream address a remote
-// is configured with (” for another class), and the origin of an upload (R-SIG-010). No row: the item is gone or is no file.
+// is configured with (” for another class), and the kind of account that uploaded it (” for none recorded): a statement names no
+// account (R-SIG-051), so the job reads none. No row: the item is gone or is no file.
 func (q *Queries) SigningAttestItem(ctx context.Context, itemID int64) ([]SigningAttestItemRow, error) {
 	rows, err := q.db.Query(ctx, signingAttestItem, itemID)
 	if err != nil {
@@ -124,8 +122,6 @@ func (q *Queries) SigningAttestItem(ctx context.Context, itemID int64) ([]Signin
 			&i.RemoteUrl,
 			&i.SystemRepo,
 			&i.PrincipalKind,
-			&i.PrincipalName,
-			&i.Ci,
 		); err != nil {
 			return nil, err
 		}

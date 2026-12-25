@@ -21058,7 +21058,7 @@ export interface components {
         Stamp: {
             /** Format: date-time */
             at: string;
-            /** @description `<kind>:<name>` of the principal, such as `user:alice` or `ci:acme/web`; null when the principal has no record. */
+            /** @description `<kind>:<name>` of the principal, such as `user:alice` or `ci:acme/web`; null when the principal has no record, and for a caller who is not internal at the main installation's own door (Q-SIG-2240). */
             by: string | null;
         };
         Digests: {
@@ -22191,7 +22191,8 @@ export interface components {
              *       `configs[<digest>].model`, the facts of the labels, and a model's facts as `key`, `value` and `plain` for the four of the
              *       facts line), which are content of the config blobs and absent for a caller who may not read them (Q-OCI-273); a Helm
              *       chart's `chartFiles`; a tag's `earlier` images (R-OCI-058: at most the 100 newest the tag named before, newest
-             *       first, each `replacedAt`, `replacedBy`, `digest`, `size`, `platforms`, `keptUntil`) and their number `earlierCount`.
+             *       first, each `replacedAt`, `replacedBy` (only for an internal caller), `digest`, `size`, `platforms`, `keptUntil`) and
+             *       their number `earlierCount`.
              *     - ClamAV definitions (R-CLAMAV-003, R-UI-194): `database`, `version`, `state`, `storedAt`, `file`, `filesRemovedAt` and
              *       the facts of the container's header (`builtAt`, `buildTimeText`, `signatures`, `functionalityLevel`, `builder`, …).
              *     - Conan (formats/conan.md R-CONAN-026, R-CONAN-027): `kind` (`conan-recipe`), `recipe`, `revision`, `dependencies`,
@@ -26229,21 +26230,27 @@ export interface components {
         };
         /**
          * @description Where the artifact came from (R-SIG-010, R-SIG-035): `uploaded` by a principal (`principalKind` `user`, `service_account`,
-         *     `ci`, ...), with the CI job's claims for an upload from CI; or `fetched` from the remote's upstream at `at`.
+         *     `ci`, ...), with the CI job's claims for an upload from CI; or `fetched` from the remote's upstream at `at`. Who uploaded it
+         *     (`principalKind`, `principalName`, `ci`) is told to an internal caller at the main installation's own door and `null` for every
+         *     other (Q-SIG-2240). The origin a receipt states (`attestation.origin`) holds the kind of account for every caller, never a name
+         *     or claims (R-SIG-051).
          */
         SignatureOrigin: {
             /** @enum {string} */
             kind: "uploaded" | "fetched";
-            principalKind?: string;
-            principalName?: string;
+            /** @description The kind of account that uploaded it; `null` for none recorded and for a caller who is not internal. */
+            principalKind: string | null;
+            /** @description The account that uploaded it; `null` for none and for a caller who is not internal. */
+            principalName: string | null;
             /** Format: date-time */
             at?: string;
-            ci?: components["schemas"]["SignatureOriginCI"];
+            /** @description The claims of the CI job that uploaded it; `null` for none and for a caller who is not internal. */
+            ci: components["schemas"]["SignatureOriginCI"] | null;
             /**
-             * @description The address the remote fetched the artifact from, told to the readers `Item.upstreamUrl` is told to; absent for the others
+             * @description The address the remote fetched the artifact from, told to the readers `Item.upstreamUrl` is told to; `null` for the others
              *     and for an upload (Q-CUR-344).
              */
-            upstreamUrl?: string;
+            upstreamUrl: string | null;
         };
         /** @description What one repository shows of a version's signatures (R-SIG-034), and its gate while it is on (R-SIG-073). */
         SignatureRepositoryReport: {
@@ -28703,8 +28710,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             finishedAt: string;
-            /** @description The id of the principal that published. */
-            createdBy?: string;
+            /** @description The id of the principal that published; `null` for none and for a caller who is not internal (Q-SIG-2240). */
+            createdBy: string | null;
             error: {
                 code: string;
                 description: string;
@@ -52286,7 +52293,8 @@ export interface operations {
                      *               "runId": "8812",
                      *               "ref": "main",
                      *               "refProtected": true
-                     *             }
+                     *             },
+                     *             "upstreamUrl": null
                      *           }
                      *         }
                      *       ]

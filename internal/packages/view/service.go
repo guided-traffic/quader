@@ -142,6 +142,8 @@ type Scope struct {
 	// hold is the question of the serve point of stored content whether a download of the file would be served to the caller now
 	// (WithHold); nil asks nothing.
 	hold Hold
+	// uploaders: the caller is told who uploaded (ScopeRequest.Uploaders).
+	uploaders bool
 }
 
 // Hold answers what a download of the stored file at a path of a repository would answer the caller now: the code of the check that
@@ -229,6 +231,9 @@ type ScopeRequest struct {
 	// Decides reports whether the caller decides the requests of a remote repository (manage, remote-curation.md R-CUR-005); nil
 	// decides none. Of a remote it does not decide, the caller is not shown what a request's examination withholds (Q-CUR-283).
 	Decides func(repoID int64) bool
+	// Uploaders says that the caller is told who uploaded a file (edge.InternalCaller, signatures.md Q-SIG-2240); false replaces the
+	// members of a version's metadata that name it (Data.OutsideMetadata).
+	Uploaders bool
 }
 
 // Scope builds the scope of a caller: the repositories that need no per-row
@@ -236,7 +241,7 @@ type ScopeRequest struct {
 // repositories the caller may read; they decide which of them a version is shown
 // in.
 func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, virtualReadable []int64, r ScopeRequest) (Scope, error) {
-	sc := Scope{topo: topo, virtualReadable: map[int64]bool{}, wiki: rs.MayReadWiki, readable: rowfilter.Filter{}}
+	sc := Scope{topo: topo, virtualReadable: map[int64]bool{}, wiki: rs.MayReadWiki, readable: rowfilter.Filter{}, uploaders: r.Uploaders}
 	sc.packageRead = func(id int64, name string) bool {
 		key := topo.Name(id)
 		return topo.Admits(id, name) && (rs.Shape(key) == authz.ReadAll || rs.MayRead(key, name, ""))
@@ -2052,7 +2057,8 @@ func (s *Service) otherVersions(ctx context.Context, sc Scope, a Adapter, held o
 // readableMetadata is the metadata of a version without the members the caller may not read: the wiki's for a caller who may not read
 // the wiki (R-API-058), and those the format read from a file's content beyond the version's document for a caller who may not read
 // that file (an image's configuration, formats/oci.md R-OCI-040) or to whom a download of it would not be served now. Such content
-// that is held is named by the member contentHeld ({"code": …}, the code a download of the file would answer, see heldCode).
+// that is held is named by the member contentHeld ({"code": …}, the code a download of the file would answer, see heldCode). A member
+// that names who uploaded is the format's other one for a caller who is not told it (Data.OutsideMetadata).
 func readableMetadata(ctx context.Context, sc Scope, repo qname.Repo, name, version string, data Data, wiki bool) map[string]any {
 	var drop []string
 	if !wiki {
@@ -2064,11 +2070,18 @@ func readableMetadata(ctx context.Context, sc Scope, repo qname.Repo, name, vers
 	} else if held = heldCode(ctx, sc, repo, data); held != "" {
 		drop = append(slices.Clone(drop), data.ContentMetadata...)
 	}
-	if len(drop) == 0 {
+	outside := data.OutsideMetadata
+	if sc.uploaders {
+		outside = nil
+	}
+	if len(drop) == 0 && len(outside) == 0 {
 		return data.Metadata
 	}
 	out := make(map[string]any, len(data.Metadata)+1)
 	for k, v := range data.Metadata {
+		if o, replaced := outside[k]; replaced {
+			v = o
+		}
 		if !slices.Contains(drop, k) {
 			out[k] = v
 		}

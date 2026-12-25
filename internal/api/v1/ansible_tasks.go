@@ -31,15 +31,16 @@ type ansibleTask struct {
 	Version    string               `json:"version"`
 	CreatedAt  time.Time            `json:"createdAt"`
 	FinishedAt time.Time            `json:"finishedAt"`
-	CreatedBy  string               `json:"createdBy,omitempty"`
+	CreatedBy  *string              `json:"createdBy"`
 	Error      *ansibleTaskError    `json:"error"`
 	Messages   []ansibleTaskMessage `json:"messages"`
 }
 
-func ansibleTaskRep(t rows.Task) ansibleTask {
+// ansibleTaskRep is a task as the caller reads it: who published only where names is set (internalCaller, signatures.md Q-SIG-2240).
+func ansibleTaskRep(t rows.Task, names bool) ansibleTask {
 	out := ansibleTask{
 		ID: t.ID, State: t.State, Namespace: t.Namespace, Name: t.Name, Version: t.Version, CreatedAt: t.CreatedAt, FinishedAt: t.FinishedAt,
-		CreatedBy: t.CreatedBy, Messages: make([]ansibleTaskMessage, 0, len(t.Messages)),
+		CreatedBy: nameFor(names, t.CreatedBy), Messages: make([]ansibleTaskMessage, 0, len(t.Messages)),
 	}
 	if t.ErrorCode != "" {
 		out.Error = &ansibleTaskError{Code: t.ErrorCode, Description: t.ErrorDescription}
@@ -58,13 +59,15 @@ func (s *Server) ListAnsibleImportTasks(w http.ResponseWriter, r *http.Request, 
 	if !ok {
 		return
 	}
+	names := internalCaller(r.Context())
+	rep := func(t rows.Task) ansibleTask { return ansibleTaskRep(t, names) }
 	lq, err := ParseList(r, ListSpec{Filters: []string{"state", "package", "version"}}, s.o.API.Paging)
 	readsTarget := true
 	if err == nil && repo.Name != (qname.Repo{Project: projectKey, Key: repoKey}) {
 		readsTarget, err = s.readsRepository(r.Context(), repo.Name)
 	}
 	if err == nil && !readsTarget {
-		WritePage(w, r, MapPage(NewPage(lq, []rows.Task(nil), func(t rows.Task) []string { return []string{t.ID} }), ansibleTaskRep))
+		WritePage(w, r, MapPage(NewPage(lq, []rows.Task(nil), func(t rows.Task) []string { return []string{t.ID} }), rep))
 		return
 	}
 	if err == nil && lq.After != nil && len(lq.After) != 1 {
@@ -86,5 +89,5 @@ func (s *Server) ListAnsibleImportTasks(w http.ResponseWriter, r *http.Request, 
 		httpserver.Problem(w, r, errs.Wrap(err, "api.listAnsibleImportTasks"))
 		return
 	}
-	WritePage(w, r, MapPage(NewPage(lq, list, func(t rows.Task) []string { return []string{t.ID} }), ansibleTaskRep))
+	WritePage(w, r, MapPage(NewPage(lq, list, func(t rows.Task) []string { return []string{t.ID} }), rep))
 }

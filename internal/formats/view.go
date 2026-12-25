@@ -259,6 +259,9 @@ type ViewData struct {
 	// may not read every one of the paths, the decision the format's serving of the files makes (R-API-058).
 	ContentMetadata []string
 	ContentPaths    []string
+	// OutsideMetadata holds the members of Metadata that name who uploaded a file, as a caller reads them who is not told it (signatures.md
+	// Q-SIG-2240): each replaces the member of the same name for a caller who is not internal at the main installation's own door.
+	OutsideMetadata map[string]any
 	// Readme and ReadmeFile are the README source and the name of its file; set
 	// only with ViewReadme.
 	Readme     string

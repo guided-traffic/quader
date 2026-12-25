@@ -22,7 +22,7 @@ func TestDescribeItem(t *testing.T) {
 	}
 
 	t.Run("R-STOR-016 a file is described with digests, urls, package null and the content address as ETag", func(t *testing.T) {
-		raw, err := json.Marshal(DescribeItem(file, links, nil, true))
+		raw, err := json.Marshal(DescribeItem(file, links, nil, ItemAudience{Address: true, Names: true}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -73,20 +73,20 @@ func TestDescribeItem(t *testing.T) {
 		} {
 			it := file
 			it.Path, it.MediaType = c.path, c.stored
-			if got := *DescribeItem(it, links, types, true).MediaType; got != c.want || got != types.Served(c.path, c.stored) {
+			if got := *DescribeItem(it, links, types, ItemAudience{Address: true, Names: true}).MediaType; got != c.want || got != types.Served(c.path, c.stored) {
 				t.Errorf("%s stored as %q: described as %q, want %q", c.path, c.stored, got, c.want)
 			}
 		}
 	})
 
 	t.Run("R-API-025 a file carries the relative content route, a folder none", func(t *testing.T) {
-		raw, _ := json.Marshal(DescribeItem(file, links, nil, true))
+		raw, _ := json.Marshal(DescribeItem(file, links, nil, ItemAudience{Address: true, Names: true}))
 		var m map[string]any
 		_ = json.Unmarshal(raw, &m)
 		if m["contentUrl"] != "/api/v1/projects/it/repositories/generic-local/content/tools/wid%20get/widget%202.3.bin" {
 			t.Errorf("contentUrl = %v", m["contentUrl"])
 		}
-		raw, _ = json.Marshal(DescribeItem(items.Item{Repository: qr("generic-local"), Path: "tools", Kind: items.KindFolder}, links, nil, true))
+		raw, _ = json.Marshal(DescribeItem(items.Item{Repository: qr("generic-local"), Path: "tools", Kind: items.KindFolder}, links, nil, ItemAudience{Address: true, Names: true}))
 		m = map[string]any{}
 		_ = json.Unmarshal(raw, &m)
 		if _, has := m["contentUrl"]; has {
@@ -94,11 +94,26 @@ func TestDescribeItem(t *testing.T) {
 		}
 	})
 
+	t.Run("R-STOR-016 who uploaded and who changed the file is told only to a reader who is told names, the times to every reader", func(t *testing.T) {
+		changed := file
+		changed.ModifiedBy = "sa:deployer"
+		for names, want := range map[bool][2]any{true: {"user:alice", "sa:deployer"}, false: {}} {
+			raw, _ := json.Marshal(DescribeItem(changed, links, nil, ItemAudience{Address: true, Names: names}))
+			var m map[string]map[string]any
+			_ = json.Unmarshal(raw, &m)
+			for i, stamp := range []string{"created", "modified"} {
+				if by, has := m[stamp]["by"]; !has || by != want[i] || m[stamp]["at"] != "2026-10-28T09:14:03.117Z" {
+					t.Errorf("names %v: %s = %v, want by %v", names, stamp, m[stamp], want[i])
+				}
+			}
+		}
+	})
+
 	t.Run("R-STOR-016 the address a remote fetched a file from is told only to a reader who is shown it, null otherwise", func(t *testing.T) {
 		cached := file
 		cached.UpstreamURL = "https://registry.example.org/widget/-/widget-2.3.tgz"
 		for shown, want := range map[bool]any{true: cached.UpstreamURL, false: nil} {
-			raw, _ := json.Marshal(DescribeItem(cached, links, nil, shown))
+			raw, _ := json.Marshal(DescribeItem(cached, links, nil, ItemAudience{Address: shown}))
 			var m map[string]any
 			_ = json.Unmarshal(raw, &m)
 			if got, has := m["upstreamUrl"]; !has || got != want {
@@ -109,7 +124,7 @@ func TestDescribeItem(t *testing.T) {
 
 	t.Run("R-STOR-016 a folder carries explicit and the listing, no size and no digests", func(t *testing.T) {
 		folder := items.Item{Repository: qr("generic-local"), Path: "tools", Kind: items.KindFolder, Explicit: true}
-		raw, _ := json.Marshal(DescribeItem(folder, links, nil, true))
+		raw, _ := json.Marshal(DescribeItem(folder, links, nil, ItemAudience{Address: true, Names: true}))
 		var m map[string]any
 		_ = json.Unmarshal(raw, &m)
 		if m["kind"] != "folder" || m["explicit"] != true || m["listingUrl"] != "https://quader.example.com/api/v1/projects/it/repositories/generic-local/children?path=tools" {

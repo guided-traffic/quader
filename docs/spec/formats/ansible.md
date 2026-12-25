@@ -451,7 +451,8 @@ Priority: **P1** · Covers: PKG-ANSIBLE-003
 - A task is readable with `read` on the repository whose URL the publish answered. Through a virtual repository the task is looked up in
   its deploy target at the time of the read, without asking for `read` on the target; a task whose target has changed since is 404
   (R-ANS-024). The id is a random UUID and only the publish answers it. A task shows the collection, the version, its state and the
-  messages of the import; the management API's answer (R-ANS-061) also names the publisher by its principal ID.
+  messages of the import; the management API's answer (R-ANS-061) also names the publisher by its principal ID to an internal caller; `createdBy` is `null` to any
+  other ([Q-SIG-2252](../signatures.md#q-sig-2252--createdby-of-an-ansible-import-task-is-null-for-an-outside-caller)).
 - The list of a repository's tasks (`GET …/ansible/imports`) needs `read` on it; a virtual repository lists its deployment target's tasks
   only to a caller who may also read the target, asked without an audit event, and an empty list to any other: the list names every
   upload of the target, failed ones and their uploaders included, which the random id keeps out of reach for the single task.

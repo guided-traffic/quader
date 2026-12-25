@@ -116,7 +116,7 @@ The POM's description stands under the title, its licence, homepage and source r
 | **Details** | the dependencies by scope (`compile`, `provided`, `runtime`, `test`), an optional one marked; under **Package details** the POM's name, packaging and parent, the Java the classes need, a plugin's prefix, the source tag and a snapshot version's newest build |
 
 A file's stored name, its build stamp, its SHA-256 and its SHA-1 are in its details, each with a copy button. A snapshot version lists its
-**Earlier builds** under its files, each by its number and the time it was built, ten at first, then **Show all**. A build's details
+**Earlier builds** under its files, each by its number, the time it was built and, inside your company, who deployed it; ten at first, then **Show all**. A build's details
 give its stamp and the version that pins it in a POM, such as `4.3-20261212.093011-12`.
 
 ## A file still being scanned

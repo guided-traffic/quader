@@ -139,9 +139,10 @@ type receipt struct {
 		Database string `json:"database"`
 	} `json:"malware"`
 	Origin struct {
-		Kind      string `json:"kind"`
-		Upstream  string `json:"upstream"`
-		FetchedAt string `json:"fetchedAt"`
+		Kind          string `json:"kind"`
+		PrincipalKind string `json:"principalKind"`
+		Upstream      string `json:"upstream"`
+		FetchedAt     string `json:"fetchedAt"`
 	} `json:"origin"`
 	Artifact struct {
 		Name      string `json:"name"`
@@ -252,7 +253,7 @@ func TestR_SIG_053_AFilesAttestationWaitsForItsVerdictAndFollowsTheMalwareState(
 		f.fetched(repo, "tool/a.bin", "a fetched file: "+repo, from)
 	}
 	raw, p := f.await("the attestation at the bound of wait_for_checks", "files", "tools/a.bin", func(raw []byte, p receipt) bool { return raw != nil })
-	if p.Malware.State != statement.MalwarePending || p.Origin.Kind != statement.OriginUpload || p.Artifact.Name != "tools/a.bin" {
+	if p.Malware.State != statement.MalwarePending || p.Origin.Kind != statement.OriginUpload || p.Origin.PrincipalKind != "user" || p.Artifact.Name != "tools/a.bin" {
 		t.Fatalf("the first attestation: %+v", p)
 	}
 	for repo, from := range fetched {

@@ -1,7 +1,9 @@
 package oci
 
 import (
+	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -75,7 +77,8 @@ func TestR_OCI_058_AMovedTagRecordsTheImageItNamed(t *testing.T) {
 
 // TestR_OCI_058_AVersionPageListsTheTagsEarlierImages: the version page's data carry the earlier images the port read, newest first, with
 // the pusher's name, the image's size, its platforms and the day the retention keeps it until; an image a tag still names carries no
-// day, a replacement without a principal no name, and a tag never moved carries neither member. Microseconds.
+// day, a replacement without a principal no name, and a tag never moved carries neither member. The list of a caller who is not told who
+// uploaded names no pusher (signatures.md Q-SIG-2240). Microseconds.
 func TestR_OCI_058_AVersionPageListsTheTagsEarlierImages(t *testing.T) {
 	tw := newTwin()
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
@@ -104,6 +107,18 @@ func TestR_OCI_058_AVersionPageListsTheTagsEarlierImages(t *testing.T) {
 	}
 	if _, ok := out[8].Metadata["earlier"]; ok {
 		t.Error("a tag never moved lists earlier images")
+	}
+	// A caller who is not told who uploaded reads the same images without the pusher of the one that replaced each.
+	outside, _ := out[7].OutsideMetadata["earlier"].([]map[string]any)
+	if len(outside) != 2 {
+		t.Fatalf("the list for an outside caller: %v", out[7].OutsideMetadata)
+	}
+	for i, e := range outside {
+		want := maps.Clone(list[i])
+		delete(want, "replacedBy")
+		if !reflect.DeepEqual(e, want) {
+			t.Errorf("earlier image %d for an outside caller: %v, want %v", i, e, want)
+		}
 	}
 }
 

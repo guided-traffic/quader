@@ -585,6 +585,11 @@ Priority: **P1** · Covers: quader-only
 The owner's decision ([Q-SIG-12](#q-sig-12--quader-signs-in-a-publishers-name)): Quader does not sign in a publisher's name; it records who
 uploaded, for an upload from CI the verified claims of the pipeline, and shows it as origin.
 
+- **For whom:** the account's name, its kind and a CI job's claims are shown to an internal caller at the main installation's own door:
+  a signed-in internal user, a service account, a job of a private CI (`edge.InternalCaller`, `Subject.Internal()` of R-AUTHZ-030). An
+  anonymous visitor, an external user, a job of a public CI and every request through a Bastion read that it was an upload, and when
+  ([Q-SIG-2240](#q-sig-2240--who-is-shown-who-uploaded-a-file)). A withheld member is null (Q-SIG-2245).
+  What a publisher signed, what an upstream states and a package's own name stay for every reader (Q-SIG-2253).
 - **What is kept today, verified on 2026-11-21:** `items.created_by` and `package_versions.created_by` name the principal; a CI token's
   principal is its identity mapping (kind `ci_mapping`, [ci-federation.md](ci-federation.md) "No user subject"), not the job. The job's
   verified claims stay only in `ci_token_issuances`, keyed by the token and deleted `ci.issuances.retention` (one year by default) after
@@ -613,13 +618,16 @@ uploaded, for an upload from CI the verified claims of the pipeline, and shows i
 - Every file a client sent records it, the bytes a format stores out of the client's package as an ordinary item included (NuGet's
   `.nuspec`, PyPI's `.metadata`); a generated item records none
   ([Q-SIG-52](#q-sig-52--the-origin-is-recorded-at-every-file-a-client-sent)).
-- It lives as long as the item and travels with backups; it is the input of stage 2's attestation of origin (R-SIG-043).
+- It lives as long as the item and travels with backups; stage 2's attestation takes the kind of account from it, never the name
+  (R-SIG-051).
 
 Acceptance criteria:
 
 - Integration (area `signatures`, `TestR_SIG_010_…`, about 2 s): an npm publish with a CI token of a mapping stores the job's project path,
   pipeline, ref and `ref_protected` at the tarball and its provenance bundle; a publish with a personal access token stores the user and
   no `ci`; the claims are there after the issuance record was removed.
+- Unit (`internal/api/v1`, `TestR_STOR_016_R_SIG_010_WhoUploadedAFileIsNamedToInternalCallersOnly`, milliseconds): the description and the
+  origin of an upload name nobody to an outside caller and the principal to an internal one.
 
 ## The work
 
@@ -1895,7 +1903,9 @@ default, details on demand" ([CLAUDE.md](../../CLAUDE.md)): the plain user sees 
   cosign."). A block shows its date and reason.
 - **Origin:** the file's and version's details carry **Uploaded by** (a user, a service account, or "CI job <project path> · <ref> ·
   pipeline <id>" with `ref_protected`) or **Fetched from** the remote's upstream and time (R-SIG-010); to a reader the address is not told
-  to, the line reads "Fetched from the remote's upstream" with the time. The commit a CI job built from
+  to, the line reads "Fetched from the remote's upstream" with the time, and to a reader who is not shown who uploaded, "Uploaded" with
+  the time (Q-SIG-2240). A receipt's details name the kind of account alone: "Uploaded by a user", "Uploaded by a service account",
+  "Uploaded by a CI job", "Uploaded without signing in", and "Uploaded" where no kind was recorded. The commit a CI job built from
   stands as the word "commit" with its hash behind the button "Commit of the build", never cut into the line ([api-and-ui.md](api-and-ui.md)
   R-UI-283).
 - **OCI:** the image's section lists signatures and, apart, **Attestations and SBOMs** with their types and sizes (R-SIG-024).
@@ -2728,9 +2738,7 @@ with its database, the vulnerability scan's state". Each fact is weighed by whet
     "receivedAt": "2026-11-21T10:02:03.456Z",
     "origin": {
       "kind": "upload",
-      "principal": {"kind": "ci_mapping", "name": "gitlab-platform"},
-      "ci": {"issuer": "gitlab", "kind": "gitlab", "repository_path": "platform/ui", "run_id": "48211", "job_id": "991204",
-             "ref": "main", "ref_type": "branch", "ref_protected": true, "event": "push", "sha": "3e9d…"}
+      "principalKind": "ci"
     },
     "signatures": [
       {"role": "provenance", "scheme": "sigstore-bundle", "integrity": "valid",
@@ -2756,20 +2764,23 @@ malware scanning `"malware": {"state": "not_scanned"}`; an OCI subject is the ma
   `https://in-toto.io/Statement/v1`, subjects matched by digest, `name` informative. The subject carries the item's SHA-256, and for an npm
   tarball also its SHA-512, npm's integrity.
 - **The predicate type** is a fixed URI of this repository with its version, resolving to this section (a type URI should resolve and
-  should carry a version, the framework's `field_types.md`). A change that removes or renames a field is `v2`; an added field keeps `v1`.
+  should carry a version, the framework's `field_types.md`). From the first stable release on, a change that removes or renames a field is
+  `v2`; an added field keeps `v1` (Q-SIG-2247).
 - **What is in, and why each stays true:**
 
   | Field | Source | Stays true because |
   |---|---|---|
-  | `receivedAt`, `origin` | the item's commit; `artifact_origins` (R-SIG-010); for a fill the remote's upstream and the fill's time | facts of the receipt, which never change |
+  | `receivedAt`, `origin` | the item's commit; `artifact_origins` (R-SIG-010); for a fill the remote's upstream and the fill's time | facts of the receipt, which never change. An upload names the kind of account alone, `principalKind`: `user`, `service_account`, `ci` or `anonymous`, absent where no kind was recorded (Q-SIG-2246) |
   | `signatures` | stage 1's signatures attached to the subject in this repository at the issue: role, scheme, the integrity state, identity, issuer, key IDs | the integrity state is a fact of the bytes; the **trust state is left out**, because it depends on the anchors of a scope and is recomputed when they change (R-SIG-012), so a signed copy would contradict the screens after the next anchor change |
   | `malware` | the blob's verdict (R-MAL-002): state, database version and date, scan time | a snapshot with its date; a change of the state makes the attestation again (R-SIG-053), a rescan that keeps the state does not |
   | `vulnerabilities` | the version's evaluation state (R-VULN-001), its grade (R-VULN-038), its open findings per severity, the advisory data's date | a snapshot as of `dataAt`, named so; it is not made again when advisories change, which would sign most versions daily; whoever needs today's state asks the API |
   | `issuedAt` | the signing time | Quader's claim; no log and no timestamp proves it (Q-SIG-63) |
 
-- **Left out:** the trust state, a project's anchors, the uploader's e-mail address (R-CI-020 keeps no `user_email`), any secret.
+- **Left out:** the trust state, a project's anchors, any secret, and who uploaded: the account's name and the pipeline's claims. One signed
+  document serves every reader, and only an internal caller is shown them (Q-SIG-2240). A publisher who wants to show provenance to the
+  outside signs in CI.
 - **One statement per attested item:** a NuGet version's `.nupkg` and `.snupkg` get one each; an OCI index gets one for the index.
-- **Bounds:** a statement of at most 16 KiB; the CI claims as R-SIG-010 bounds them; at most 32 entries in `signatures` (R-SIG-013).
+- **Bounds:** a statement of at most 16 KiB; at most 32 entries in `signatures` (R-SIG-013).
 
 - **Built** ([internal/signing/statement](../../internal/signing/statement/statement.go), the facts read by
   [internal/signing/attest](../../internal/signing/attest/attest.go)): the statement and its bounds; more than 16 KiB leaves out signatures and
@@ -2778,15 +2789,17 @@ malware scanning `"malware": {"state": "not_scanned"}`; an OCI subject is the ma
   repository, so it names that URL only where every reader may read it: in a remote whose upstream, as configured when the receipt is
   issued, is a preset of its format
   ([Q-CUR-344](remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)). A receipt
-  issued before stays as it was signed. An image's `artifact` names the image and the media type
+  issued before stays as it was signed ([Q-SIG-2248](#q-sig-2248--a-receipt-signed-before-keeps-what-it-states)). An image's `artifact` names the image and the media type
   and no tag (Q-SIG-181); an image's malware state is the worst verdict of its config and layers; the vulnerability snapshot is the report's
   evaluation of the version in its repository ([Q-SIG-190](#q-sig-190--the-vulnerability-snapshot-is-the-reports-evaluation-read-over-every-repository)).
 
 Acceptance criteria:
 
-- Unit (`internal/signing/statement`, milliseconds): the statements of an upload with CI claims, a remote fill, an OCI index, an item with
-  an `infected` verdict and one whose checks have not answered equal their golden files; no statement carries a trust state or an e-mail
-  address.
+- Unit (`internal/signing/statement`, milliseconds): the statements of an upload by a CI job, an upload without a recorded kind, a remote
+  fill, an OCI index, an item with an `infected` verdict and one whose checks have not answered equal their golden files; no statement
+  carries a trust state, an account's name, a CI job's claims or an e-mail address.
+- Unit (`internal/signing/attest`, `TestR_SIG_051_AnUploadStatesTheKindOfAccountAndAFillItsUpstream`, microseconds): each recorded kind and
+  what the receipt states of it.
 
 ### R-SIG-052 · The envelope, the trusted root, and how a client verifies
 Priority: **P1** · Covers: quader-only
@@ -3018,7 +3031,8 @@ In `api/openapi.yaml` under the tag `signatures`:
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/attestation?path=` | the bundle of the item's attestation; 404 when it has none | as reading the item |
 
 - The signatures answers of R-SIG-034 list Quader's signatures with `source: "issued"`, `issuedBy` (`identity`, `subject`, `fingerprint`)
-  and, for an attestation, the decoded predicate in `attestation` and `servedAs` (`referrer` or `api`).
+  and, for an attestation, the decoded predicate in `attestation` and `servedAs` (`referrer` or `api`). The decoded origin of an upload
+  carries `principalKind` as the receipt states it, to every reader; `principalName` and `ci` are null (Q-SIG-2246).
 - The client setup (R-API-030) gains the tab `verify` while an identity is current ([Q-SIG-71](#q-sig-71--the-client-setup-gains-a-tab-verify-while-an-identity-is-current)):
   `npm.verify.signatures` (`npm audit signatures`), and for every client of every format but `clamav` `<client>.verify.attestation` (the
   download of the trusted root and the cosign command of R-SIG-052, with the identity's first URI, the predicate type and, for a file, its
@@ -3035,7 +3049,7 @@ Acceptance criteria:
   done; 6.2 s run alone, nearly all of it that parse): a receipt's entry carries its decoded statement and `servedAs`, an image's `servedReason`, a bundle that does not decode keeps
   `servedAs` alone, a signature that is no receipt carries none of the three, and every answer validates against the API document
   (`specDocument`); `internal/signing/statement` (`TestR_SIG_055_AStatementReadsBackAsItsFacts`, milliseconds) and `internal/signing/bundle`
-  (a subtest, milliseconds): `Read` is `Build`'s inverse over the five golden cases, and what is no receipt v1 or beyond the bounds is
+  (a subtest, milliseconds): `Read` is `Build`'s inverse over the six golden cases, and what is no receipt v1 or beyond the bounds is
   refused. The store's read is the integration area `signing`'s: `TestR_SIG_054_…` asserts `servedAs` and the decoded statement of the
   local image's receipt, and `referrer`, then `api` with `hides_signature` after the older signature tag (two calls, under 0.1 s).
 
@@ -4952,6 +4966,9 @@ Status: **Decided by the owner on 2026-11-21** — option (a), as recommended; s
 
 **Applied in the spec:** R-SIG-043.
 
+**Narrowed by the owner on 2026-12-23** ([Q-SIG-2240](#q-sig-2240--who-is-shown-who-uploaded-a-file)): the origin a receipt states of an
+upload is the kind of account.
+
 ### Q-SIG-12 · Quader signs in a publisher's name
 
 Status: **Decided by the owner on 2026-11-21** — option (a), as recommended.
@@ -4963,6 +4980,9 @@ Status: **Decided by the owner on 2026-11-21** — option (a), as recommended.
 | (c) Yes, per repository opt-in | | Limited damage | The same weakness, smaller |
 
 **Applied in the spec:** R-SIG-010.
+
+**Narrowed by the owner on 2026-12-23** ([Q-SIG-2240](#q-sig-2240--who-is-shown-who-uploaded-a-file)): the recorded origin is shown to
+internal callers.
 
 ### Q-SIG-13 · The signing identity
 
@@ -5314,7 +5334,7 @@ expired.
 | (b) Join the issuance record by the audit event's token | | No copy | Gone after the retention; audit retention differs |
 | (c) Per version | | Fewer rows | Generic files have no version; companions differ |
 
-**Choice:** (a). **Applied in the spec:** R-SIG-010.
+**Choice:** (a). The row feeds the pages whole; the statement takes only the kind of account (Q-SIG-2246). **Applied in the spec:** R-SIG-010.
 
 ### Q-SIG-41 · A time proof counts only from a log or an authority the scope trusts
 
@@ -5609,7 +5629,8 @@ owner objects.
 
 **Choice:** (a). The development agent would revisit (b) at stage 3: a gate that passes an artifact may issue a verification summary beside
 the receipt. Revisited at stage 3 and kept: no verification summary
-([Q-SIG-92](#q-sig-92--no-verification-summary-of-the-gates-decision)). **Applied in the spec:** R-SIG-051.
+([Q-SIG-92](#q-sig-92--no-verification-summary-of-the-gates-decision)). Of the origin of an upload the statement holds the kind of account
+alone (Q-SIG-2246). **Applied in the spec:** R-SIG-051.
 
 ### Q-SIG-62 · The envelope: a Sigstore bundle with a DSSE envelope and the leaf certificate
 
@@ -7630,7 +7651,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `SignatureViews` reads the bundle (`signature_objects.raw`, about 2.5 KiB) of an issued attestation alone, and the API decodes its DSSE payload with `bundle.Payload` and `statement.Read`, `Build`'s inverse, within the statement's bounds (16 KiB, 32 signatures, the CI claims through R-SIG-010's allowlist); a bundle that does not decode leaves the member out (chosen) | | The signed bytes are the one source: what the screen shows is what a verifier reads; no migration and no second copy that could disagree | A decode per receipt per answer: microseconds for a statement of a kilobyte |
+| (a) `SignatureViews` reads the bundle (`signature_objects.raw`, about 2.5 KiB) of an issued attestation alone, and the API decodes its DSSE payload with `bundle.Payload` and `statement.Read`, `Build`'s inverse, within the statement's bounds (16 KiB, 32 signatures); a bundle that does not decode leaves the member out (chosen) | | The signed bytes are the one source: what the screen shows is what a verifier reads; no migration and no second copy that could disagree | A decode per receipt per answer: microseconds for a statement of a kilobyte |
 | (b) The job writes the facts into a column of `signing_attestations` when it issues | | No decode on read | A migration and a copy of the statement beside the statement |
 | (c) The browser downloads the bundle and decodes it | | No change of the answer | A request per receipt, and the screen would parse a signed format |
 
@@ -8865,7 +8886,7 @@ repository signature, Ansible Galaxy's signing service, Terraform's registry `SH
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One wording true with the list empty and filled: the kinds' sentence "This format has no signatures of the publisher." in every case, and a file's fact of the state `none` "No signature of the publisher", its section's line "No signature of the publisher, and who uploaded the file or where it was fetched from." (chosen) | | Words only, no request and no field more; the words say what the badge stands for (Q-SIG-1) and deny nothing a list can hold; "of the publisher" is Q-SIG-235's phrase, in German "des Herausgebers" | A file with nothing listed reads "No signature of the publisher" in its fact and "No signature" in its opened details, two words for one state that do not contradict each other |
+| (a) One wording true with the list empty and filled: the kinds' sentence "This format has no signatures of the publisher." in every case, and a file's fact of the state `none` "No signature of the publisher", its section's line "No signature of the publisher, and where the file came from." (chosen; the line's second half reads so since Q-SIG-2240, true for a reader who is not shown who uploaded) | | Words only, no request and no field more; the words say what the badge stands for (Q-SIG-1) and deny nothing a list can hold; "of the publisher" is Q-SIG-235's phrase, in German "des Herausgebers" | A file with nothing listed reads "No signature of the publisher" in its fact and "No signature" in its opened details, two words for one state that do not contradict each other |
 | (b) Drop the kinds' sentence when the list is not empty, keep "This format has no signatures." otherwise | | The sentence of an empty list stays | False for Open VSX even with the list empty (the registry signs, a local upload lacks it); leaves the fact and the line |
 | (c) A member `listed` in the member `signatures` (a registry's signature, this installation's own or a receipt stands in the details), and the fact chooses between "No signature" and "No signature of the publisher" | | The fact says exactly what the details say | An API field and its count for every file and version read; a file's member reads its subject by digest, and npm's registry signature of a version is asked by its name, so a tarball's fact would need a second query; more than the words need |
 
@@ -9354,6 +9375,207 @@ until the owner objects. It replaces [Q-SIG-428](#q-sig-428--the-charts-certific
 
 **Choice:** (a). `rotationPolicy` stays `Always`. **Applied in the spec:** R-SIG-045, R-SIG-046; [ha-and-helm.md](ha-and-helm.md) R-HA-071,
 Q-HA-385.
+
+### Q-SIG-2240 · Who is shown who uploaded a file
+
+Status: **Decided by the owner on 2026-12-23: "Option b".** It narrows Q-SIG-11 and Q-SIG-12.
+
+Context: a file's description (`created.by`, `modified.by`), the origin in the signatures answers, a Maven snapshot's earlier builds, the
+earlier images of an OCI tag, an Ansible import task and Quader's signed receipt named the account that uploaded, for a CI job with its
+project path, branch, commit, workflow and login, to whoever may read the file, an anonymous visitor of a public repository included.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every reader of the file, as before | Nothing changes; the documentation says it plainly | No work; a customer who verifies a receipt reads which pipeline built the artifact | Account names and pipeline paths go to anonymous visitors of a public repository, while a Bastion's pages already leave them out |
+| (b) Only people of the company (chosen) | Signed-in internal users, service accounts and private CI see "Uploaded by …"; anonymous visitors, external users, public CI and requests through a Bastion see "Uploaded" and the time. The receipt says for every reader only that it was an upload, by which kind of account, and when: one signed document cannot differ per reader | What a Bastion's pages do already. A publisher who wants to show provenance to the outside signs in CI | Changes what the signed receipt states and so narrows Q-SIG-11 and Q-SIG-12 |
+| (c) Hide on the pages and in the API, leave the receipt | Outside callers lose the names on the pages and in the API | Cheapest | Whoever fetches the receipt still reads the names |
+
+**Choice:** (b). npm's publisher is one fact in five places of its own; [npm.md](../security/npm.md) says what holds for it. **Applied in
+the spec:** R-SIG-010, R-SIG-035, R-SIG-051, R-SIG-055; [storage.md](storage.md) R-STOR-007, R-STOR-016; [api-and-ui.md](api-and-ui.md)
+R-API-058; [bastion.md](bastion.md) R-BAS-106; [formats/maven.md](formats/maven.md) R-MVN-009; [formats/oci.md](formats/oci.md) R-OCI-058;
+[formats/ansible.md](formats/ansible.md) R-ANS-009.
+
+### Q-SIG-2241 · A service account counts as a person of the company
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Yes, as every internal subject (chosen) | A technical token of the instance, a project or a repository reads the names | The option's own words name service accounts; `Subject.Internal()` counts it already (R-AUTHZ-030) | A technical token reads the names of every repository it can read (the known breadth of H-1052) |
+| (b) Only users | | Tighter | Against the words of the option the owner chose, and a second audience rule |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-010.
+
+### Q-SIG-2242 · Private CI is what `Subject.Internal()` calls internal
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The CI rule of `Subject.Internal()` (chosen) | A token of an issuer that is not public, whose mapping was written by an internal user and is unbound or bound to an active internal user (Q-AUTHZ-268, Q-AUTHZ-423) | The one existing rule | A job on a private issuer that an external user started is outside, which the short word "private CI" does not say |
+| (b) The issuer's public flag alone | | Easy to explain | A second rule beside the one the visibility levels use; it would name people to a job an external user started |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-010.
+
+### Q-SIG-2243 · The audience test is `edge.InternalCaller`
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `edge.InternalCaller`, called by the management API's `internalCaller` (chosen) | One body: an internal subject at the main installation's own door | Reachable from the deploy answers (`internal/api/rawfiles`); every caller keeps the name it uses | One function moves |
+| (b) The two lines copied into `rawfiles` | | No move | A second rule that can drift |
+| (c) A method of `authz.Subject` that reads `Subject.Bastion` | | Reachable from format code too | That field and the recognition in the context differ in two cases, so it would change what Q-MAL-131 built |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-010. Code: [subject.go](../../internal/api/edge/subject.go).
+
+### Q-SIG-2244 · A request through a Bastion never reads who uploaded
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Never a name (chosen) | A recognised forward is an outside caller, whoever signed in at the Bastion | The owner's rule that a Bastion reveals nothing internal, and the words of his option | An internal user who signs in at a Bastion reads less than at the main installation |
+| (b) Names to an internal user also through a Bastion | | The same person reads the same everywhere | Against both |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-010; [bastion.md](bastion.md) R-BAS-106.
+
+### Q-SIG-2245 · A withheld member is null, not absent
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Null and required, for `upstreamUrl` of the same object too (chosen) | `SignatureOrigin` always has `principalKind`, `principalName`, `ci` and `upstreamUrl` | One reading for a client: null means none or not shown; `Stamp.by` is that already | More required members |
+| (b) Absent | | No change of the schema | A second convention beside `Stamp.by` |
+
+**Choice:** (a). In a version's format metadata a replaced member keeps the metadata's own convention: what does not apply is absent.
+**Applied in the spec:** R-SIG-010.
+
+### Q-SIG-2246 · The receipt states the kind of account as `origin.principalKind`
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `principalKind` with `user`, `service_account`, `ci`, `anonymous`, absent where no kind was recorded (chosen) | The emergency administrator is written as `user` | The word of the API's member; a closed set a verifier's policy can test | The object `principal` goes, a change of shape |
+| (b) `principal` kept with `kind` alone | | Smallest change | An object named for an identity that holds none |
+| (c) The recorded kind as it is | | No mapping | Publishes that the emergency administrator uploaded, a fact about how the installation is run |
+
+**Choice:** (a). A receipt is signed, so it states no kind that nobody recorded: a file copied between local repositories has none, and
+`anonymous` would be false for it. **Applied in the spec:** R-SIG-051, R-SIG-055.
+
+### Q-SIG-2247 · The predicate stays receipt v1
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `receipt-attestation-v1` changes in place (chosen) | R-SIG-051's rule of versions counts from the first stable release | No installation is in use and nothing was released as stable; a second version would be a switch only older receipts need | A field went without a new version |
+| (b) `v2` | | R-SIG-051's rule as it was written | The verify command, the referrer's annotation and the stored rows change for nobody's benefit |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-051.
+
+### Q-SIG-2248 · A receipt signed before keeps what it states
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Left as it is (chosen) | It is made again when its malware state, the signing identity or the item changes (R-SIG-053); the decoded member of the API names nobody even for an old receipt | No migration of stored data | The bytes of an old receipt still state the name and the claims until then |
+| (b) Sign all again by discovery | | No old receipt stays | A column and a discovery rule only old data needs |
+| (c) Stop serving old receipts | | No name leaves | The job cannot tell an old receipt without the same column |
+
+**Choice:** (a). An operator who wants none left installs a new signing identity, which makes every receipt again. **Applied in the spec:**
+R-SIG-051.
+
+### Q-SIG-2249 · The page of an outside caller says "Uploaded", without the kind of account
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `principalKind` is null in the origin of the signatures answers (chosen) | The line reads "Uploaded" and the time | The words of the option the owner chose | The receipt's details on the same page say the kind |
+| (b) The kind, as the receipt states it | | One statement on the page | More than his option, also in an installation that signs no receipts |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-035.
+
+### Q-SIG-2250 · The answer of a deploy follows the rule of the description
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The same rule as the description (chosen) | An internal deployer reads `by`; an external one reads null, also for its own upload | One document, one rule | An external deployer is not told its own name |
+| (b) Always null | | No audience test in `rawfiles` | One caller would read two descriptions of one file |
+| (c) Always named | | A deployer knows who it is | An overwrite by an external user would answer the first uploader's name in `created.by` |
+
+**Choice:** (a). **Applied in the spec:** [storage.md](storage.md) R-STOR-007.
+
+### Q-SIG-2251 · A format gives a member that names who uploaded a second time, without the name
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+Context: two formats name accounts of this installation in a version's metadata: Maven, who deployed each earlier build of a snapshot
+(`earlierBuilds[].uploader`), and OCI, whose push replaced each earlier image of a tag (`earlier[].replacedBy`). npm's are Q-SIG-2240's
+exception.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `ViewData.OutsideMetadata`: the member as an outside caller reads it; the view service picks (chosen) | The adapters know no caller; the zero value of a scope is the outside caller, so a scope built elsewhere names nobody | Typed, a few lines, beside the wiki's and the content's members (R-API-058) | A third class of members to know |
+| (b) Tell the format's adapter who asks | | No second copy of the member | The audience enters every format's view code |
+| (c) Drop the names for everyone | | Simplest | Internal users lose "Deployed by" and "Replaced by", which the owner's option keeps for them |
+
+**Choice:** (a). **Applied in the spec:** R-API-058; R-MVN-009; R-OCI-058.
+
+### Q-SIG-2252 · `createdBy` of an Ansible import task is null for an outside caller
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Null unless the caller is internal (chosen) | | The same fact under the same rule | An id names nobody by itself |
+| (b) Remove the member | | No screen reads it | A script of the company loses who published |
+| (c) Leave it | | No work | The id links every upload of one account for an outside reader |
+
+**Choice:** (a). **Applied in the spec:** [formats/ansible.md](formats/ansible.md) R-ANS-009.
+
+### Q-SIG-2253 · What a publisher signed, what an upstream states and a package's own name stay for every reader
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) They stay (chosen) | A signature's certificate identity, PyPI's `publisher` statement (the signed certificate names the same), VSX's `publishedBy`, a package's `authors`, a Hugging Face model named `<account>/<name>` | This rule withholds what Quader recorded about its own accounts, not what a publisher published or how a package is called | A provenance signature's identity can name a pipeline path, also in the receipt's list of signatures; a model created without an organization names its creator's account |
+| (b) Withhold those too | | No pipeline path and no account name anywhere | A reader could no longer verify a publisher's signature; a model could not be fetched by its name |
+
+**Choice:** (a). **Applied in the spec:** R-SIG-010, R-SIG-035.
+
+### Q-SIG-2254 · The Bastion's strip stays as a second hold
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1, SR-226) — selected from the options below; it stands until
+the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) It nulls the three members of every `origin` and deletes `uploader` (chosen) | The main installation's anonymous answer names nobody already | A later member of the same name cannot reach a Bastion; null keeps the shape of the main installation's document | Two places know the members; a decoded receipt's kind is nulled too, so its details at a Bastion read "Uploaded" while its bytes state the kind |
+| (b) No rule for the origin in the strip | | Less code | The strip is the Bastion's own guarantee (R-BAS-106) |
+
+**Choice:** (a). OCI's `replacedBy` is no member of the strip: the word also names a package's successor (pub), and the anonymous answer
+leaves it out at its source. **Applied in the spec:** [bastion.md](bastion.md) R-BAS-106.
 
 ### H-1176 · Without a current P-256 signing identity, `npm audit signatures` through a virtual npm repository reports local packages as missing a registry signature
 

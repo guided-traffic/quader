@@ -3,6 +3,7 @@ package oci
 import (
 	"context"
 	"encoding/hex"
+	"maps"
 	"strings"
 	"time"
 
@@ -296,7 +297,7 @@ const maxEarlier = 100
 // earlierImages adds to the version page of each tag the manifests it named before and the repository still holds (R-OCI-058):
 // `earlier`, newest first, at most maxEarlier, each with replacedAt, replacedBy (absent for no principal), digest, size (absent while
 // not known), platforms and keptUntil (absent while a tag names it), and `earlierCount`. A tag never moved, and a remote's tag, gets
-// neither.
+// neither. A caller who is not told who uploaded reads the list without replacedBy: the replacement was the next image's push.
 func earlierImages(ctx context.Context, st Store, ids []int64, out map[formats.VersionID]formats.ViewData) error {
 	got, err := st.EarlierImages(ctx, ids, maxEarlier)
 	if err != nil {
@@ -307,14 +308,11 @@ func earlierImages(ctx context.Context, st Store, ids []int64, out map[formats.V
 		if !ok || len(e.Images) == 0 {
 			continue
 		}
-		list := make([]map[string]any, len(e.Images))
+		list, outside := make([]map[string]any, len(e.Images)), make([]map[string]any, len(e.Images))
 		for i, im := range e.Images {
 			m := map[string]any{
 				"replacedAt": im.ReplacedAt.UTC().Format(time.RFC3339), "digest": "sha256:" + hex.EncodeToString(im.Digest[:]),
 				"platforms": append([]string{}, im.Platforms...),
-			}
-			if im.ReplacedBy != "" {
-				m["replacedBy"] = im.ReplacedBy
 			}
 			if size := imageSize(im.Size); !size.Unknown {
 				m["size"] = size.Bytes
@@ -322,9 +320,15 @@ func earlierImages(ctx context.Context, st Store, ids []int64, out map[formats.V
 			if im.KeptUntil != nil {
 				m["keptUntil"] = im.KeptUntil.UTC().Format(time.RFC3339)
 			}
+			outside[i] = maps.Clone(m)
+			if im.ReplacedBy != "" {
+				m["replacedBy"] = im.ReplacedBy
+			}
 			list[i] = m
 		}
 		d.Metadata["earlier"], d.Metadata["earlierCount"] = list, e.Total
+		d.OutsideMetadata = map[string]any{"earlier": outside}
+		out[formats.VersionID(id)] = d
 	}
 	return nil
 }

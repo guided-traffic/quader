@@ -157,8 +157,8 @@ through the API to whoever may read the item, and an image's is written as a ref
 older signature (R-SIG-054); a virtual repository leaves it out of its referrers where any member holds an older `.sig` or `.att` tag of
 the digest. The signatures answers decode its statement for their readers of R-SIG-034 (R-SIG-055, Q-SIG-234), which
 include a holder of `content:metadata-read` without `read`: what it adds is the receipt's own snapshot of facts those answers already show
-(the origin with the CI claims through R-SIG-010's allowlist, the integrity states) and of the malware and vulnerability states, within the
-statement's bounds and without an e-mail address; the bundle itself stays with the item's readers. Retiring an uploaded identity drops its sealed key from the database
+(that it was an upload, and by which kind of account, the integrity states) and of the malware and vulnerability states, within the
+statement's bounds and without an account's name or a pipeline's claims; the bundle itself stays with the item's readers. Retiring an uploaded identity drops its sealed key from the database
 ([Q-SIG-149](../spec/signatures.md#q-sig-149--retiring-an-uploaded-identity-drops-its-sealed-key)), and a worker drops an opened key once its
 identity neither signs nor waits to.
 
@@ -176,12 +176,13 @@ identity neither signs nor waits to.
 
 **What a signature of Quader proves, and what it does not.** npm's signature proves that this installation's local repository serves the
 version with that integrity. The receipt attestation proves that this installation received the bytes of that digest, when, from which
-uploader or that it was fetched, and what its checks said then, with the dates of those checks. The upstream's address stands in it only
+kind of account or that it was fetched, and what its checks said then, with the dates of those checks. The upstream's address stands in it only
 where the remote's upstream is a preset of its format, because every reader of the file reads the same signed document
 ([Q-CUR-344](../spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)); a receipt
 issued before that rule keeps what it says ([H-5042](remote-curation.md#h-5042--an-address-is-judged-by-the-repository-the-file-lies-in-now-not-by-the-remote-that-fetched-it)). Neither proves who made the content, that the uploader's
-account was not taken over, or that the content is safe today: the uploader's pipeline claims are the claims Quader verified at the upload
-(R-SIG-010), and the malware and vulnerability states are snapshots (R-SIG-051).
+account was not taken over, or that the content is safe today. The receipt names no account and no pipeline, because every reader of the
+file reads it and only internal callers are shown who uploaded ([Q-SIG-2240](../spec/signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file));
+a receipt issued before that rule keeps what it says until it is made again. The malware and vulnerability states are snapshots (R-SIG-051).
 
 **Who holds the key, and what that holder can do.**
 
@@ -196,7 +197,7 @@ account was not taken over, or that the content is safe today: the uploader's pi
 
 **What a taken-over worker can make clients believe:** that any npm package of any name and integrity was served by a local repository of the
 installation (a valid registry signature under the listed key, which `npm audit signatures` accepts for any registry that lists that key),
-and that any digest was received from any uploader with any pipeline's claims and found clean (an attestation that `cosign
+and that any digest was received from any kind of account and found clean (an attestation that `cosign
 verify-attestation` with Quader's identity accepts). It can do so while it runs and, with a copy of the key, after it is gone, until an
 administrator retires the identity and, for attestations, until the certificate expires, because no verifier of Quader's attestations
 asks for revocation ([H-1190](#h-1190--a-copied-attestation-outlives-what-it-says)).
@@ -451,7 +452,7 @@ Component: the signing identity and the job `signing` (R-SIG-045, R-SIG-049). Su
 attestations: pipelines that run `npm audit signatures`, clusters and pipelines that run `cosign verify-attestation` with Quader's identity.
 Live from stage 2 in an installation with an identity. Whoever holds the private key (a worker process, a reader of the Secret of the Helm
 values, a role that holds the key ring and the database for an uploaded key) signs any package name and integrity as served by a local
-repository and any digest as received, from any uploader, with any pipeline claims and a clean verdict. A taken-over worker also writes the
+repository and any digest as received, from any kind of account, with a clean verdict. A taken-over worker also writes the
 facts an honest attestation states, so even a correct key states false facts. What bounds it: the key is loaded by the worker alone; the
 Helm way keeps it out of the database; an administrator retires a key believed taken, which takes it out of npm's keys at once. What makes it
 real: a flaw that runs code in the worker (H-1166 is one way in) or read access to the Secret.

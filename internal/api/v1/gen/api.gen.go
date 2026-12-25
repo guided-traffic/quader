@@ -15416,8 +15416,8 @@ type AgentUsageSums struct {
 type AnsibleImportTask struct {
 	CreatedAt time.Time `json:"createdAt"`
 
-	// CreatedBy The id of the principal that published.
-	CreatedBy *string `json:"createdBy,omitempty"`
+	// CreatedBy The id of the principal that published; `null` for none and for a caller who is not internal (Q-SIG-2240).
+	CreatedBy *string `json:"createdBy"`
 	Error     *struct {
 		Code        string `json:"code"`
 		Description string `json:"description"`
@@ -25158,7 +25158,8 @@ type PackageVersion struct {
 	//   `configs[<digest>].model`, the facts of the labels, and a model's facts as `key`, `value` and `plain` for the four of the
 	//   facts line), which are content of the config blobs and absent for a caller who may not read them (Q-OCI-273); a Helm
 	//   chart's `chartFiles`; a tag's `earlier` images (R-OCI-058: at most the 100 newest the tag named before, newest
-	//   first, each `replacedAt`, `replacedBy`, `digest`, `size`, `platforms`, `keptUntil`) and their number `earlierCount`.
+	//   first, each `replacedAt`, `replacedBy` (only for an internal caller), `digest`, `size`, `platforms`, `keptUntil`) and
+	//   their number `earlierCount`.
 	// - ClamAV definitions (R-CLAMAV-003, R-UI-194): `database`, `version`, `state`, `storedAt`, `file`, `filesRemovedAt` and
 	//   the facts of the container's header (`builtAt`, `buildTimeText`, `signatures`, `functionalityLevel`, `builder`, …).
 	// - Conan (formats/conan.md R-CONAN-026, R-CONAN-027): `kind` (`conan-recipe`), `recipe`, `revision`, `dependencies`,
@@ -25245,7 +25246,8 @@ type PackageVersion struct {
 //     `configs[<digest>].model`, the facts of the labels, and a model's facts as `key`, `value` and `plain` for the four of the
 //     facts line), which are content of the config blobs and absent for a caller who may not read them (Q-OCI-273); a Helm
 //     chart's `chartFiles`; a tag's `earlier` images (R-OCI-058: at most the 100 newest the tag named before, newest
-//     first, each `replacedAt`, `replacedBy`, `digest`, `size`, `platforms`, `keptUntil`) and their number `earlierCount`.
+//     first, each `replacedAt`, `replacedBy` (only for an internal caller), `digest`, `size`, `platforms`, `keptUntil`) and
+//     their number `earlierCount`.
 //   - ClamAV definitions (R-CLAMAV-003, R-UI-194): `database`, `version`, `state`, `storedAt`, `file`, `filesRemovedAt` and
 //     the facts of the container's header (`builtAt`, `buildTimeText`, `signatures`, `functionalityLevel`, `builder`, …).
 //   - Conan (formats/conan.md R-CONAN-026, R-CONAN-027): `kind` (`conan-recipe`), `recipe`, `revision`, `dependencies`,
@@ -29340,19 +29342,26 @@ type SignatureLogEntry struct {
 }
 
 // SignatureOrigin Where the artifact came from (R-SIG-010, R-SIG-035): `uploaded` by a principal (`principalKind` `user`, `service_account`,
-// `ci`, ...), with the CI job's claims for an upload from CI; or `fetched` from the remote's upstream at `at`.
+// `ci`, ...), with the CI job's claims for an upload from CI; or `fetched` from the remote's upstream at `at`. Who uploaded it
+// (`principalKind`, `principalName`, `ci`) is told to an internal caller at the main installation's own door and `null` for every
+// other (Q-SIG-2240). The origin a receipt states (`attestation.origin`) holds the kind of account for every caller, never a name
+// or claims (R-SIG-051).
 type SignatureOrigin struct {
 	At *time.Time `json:"at,omitempty"`
 
-	// Ci The normalised identity of the CI job that uploaded (R-CI-031), as the token's issuance recorded it (R-SIG-010); never an e-mail address.
-	Ci            *SignatureOriginCI  `json:"ci,omitempty"`
-	Kind          SignatureOriginKind `json:"kind"`
-	PrincipalKind *string             `json:"principalKind,omitempty"`
-	PrincipalName *string             `json:"principalName,omitempty"`
+	// Ci The claims of the CI job that uploaded it; `null` for none and for a caller who is not internal.
+	Ci   *SignatureOriginCI  `json:"ci"`
+	Kind SignatureOriginKind `json:"kind"`
 
-	// UpstreamUrl The address the remote fetched the artifact from, told to the readers `Item.upstreamUrl` is told to; absent for the others
+	// PrincipalKind The kind of account that uploaded it; `null` for none recorded and for a caller who is not internal.
+	PrincipalKind *string `json:"principalKind"`
+
+	// PrincipalName The account that uploaded it; `null` for none and for a caller who is not internal.
+	PrincipalName *string `json:"principalName"`
+
+	// UpstreamUrl The address the remote fetched the artifact from, told to the readers `Item.upstreamUrl` is told to; `null` for the others
 	// and for an upload (Q-CUR-344).
-	UpstreamUrl *string `json:"upstreamUrl,omitempty"`
+	UpstreamUrl *string `json:"upstreamUrl"`
 }
 
 // SignatureOriginKind defines model for SignatureOrigin.Kind.
@@ -29391,7 +29400,10 @@ type SignatureReceipt struct {
 	Malware SignatureReceiptMalware `json:"malware"`
 
 	// Origin Where the artifact came from (R-SIG-010, R-SIG-035): `uploaded` by a principal (`principalKind` `user`, `service_account`,
-	// `ci`, ...), with the CI job's claims for an upload from CI; or `fetched` from the remote's upstream at `at`.
+	// `ci`, ...), with the CI job's claims for an upload from CI; or `fetched` from the remote's upstream at `at`. Who uploaded it
+	// (`principalKind`, `principalName`, `ci`) is told to an internal caller at the main installation's own door and `null` for every
+	// other (Q-SIG-2240). The origin a receipt states (`attestation.origin`) holds the kind of account for every caller, never a name
+	// or claims (R-SIG-051).
 	Origin SignatureOrigin `json:"origin"`
 
 	// ReceivedAt When Quader stored the artifact.
@@ -29936,7 +29948,7 @@ type SnippetMarkKind string
 type Stamp struct {
 	At time.Time `json:"at"`
 
-	// By `<kind>:<name>` of the principal, such as `user:alice` or `ci:acme/web`; null when the principal has no record.
+	// By `<kind>:<name>` of the principal, such as `user:alice` or `ci:acme/web`; null when the principal has no record, and for a caller who is not internal at the main installation's own door (Q-SIG-2240).
 	By *string `json:"by"`
 }
 

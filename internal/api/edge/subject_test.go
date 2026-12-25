@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
@@ -160,5 +161,28 @@ func TestR_OPS_015_ActorFrom(t *testing.T) {
 	}
 	if got := ActorFrom(caller.AnonymousPrincipal()); got.Kind != "anonymous" || got.ID != "" {
 		t.Fatalf("anonymous actor = %+v", got)
+	}
+}
+
+// TestR_AUTHZ_030_AnInternalCallerIsAnInternalSubjectAtTheOwnDoor: an answer may name the company's people and hosts to an internal subject
+// whose request reached the main installation itself; the same subject through a Bastion, an external user and the anonymous caller are
+// told none. Unit, microseconds.
+func TestR_AUTHZ_030_AnInternalCallerIsAnInternalSubjectAtTheOwnDoor(t *testing.T) {
+	user := caller.Principal{Kind: caller.KindUser, ID: "u1", Name: "dana"}
+	external := user
+	external.External = true
+	inside := caller.WithPrincipal(t.Context(), user)
+	for name, c := range map[string]struct {
+		ctx  context.Context
+		want bool
+	}{
+		"an internal user":                   {inside, true},
+		"an internal user through a Bastion": {bastionmain.WithRecognition(inside, bastionmain.Recognition{Bastion: "partners", BastionID: "b-1"}), false},
+		"an external user":                   {caller.WithPrincipal(t.Context(), external), false},
+		"the anonymous caller":               {t.Context(), false},
+	} {
+		if got := InternalCaller(c.ctx); got != c.want {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
 	}
 }

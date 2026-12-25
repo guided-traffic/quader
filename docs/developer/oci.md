@@ -1042,7 +1042,7 @@ before it. Two hooks record, in the commit's transaction, through `Store.RecordT
 | A tag is deleted or moved to the trash | `recordRemovedTag` in `onLocalRemoved` ([hooks_remove.go](../../internal/formats/oci/hooks_remove.go)) | the digest the tag named; nothing when the same event removes that manifest |
 
 The version page reads them with `Store.EarlierImages` from `earlierImages` of [view.go](../../internal/formats/oci/view.go), only for
-`ViewDetails|ViewFacts`, as `metadata.earlier` (the 100 newest) and `metadata.earlierCount`; "kept until" is the retention's own rule
+`ViewDetails|ViewFacts`, as `metadata.earlier` (the 100 newest; without `replacedBy` in `OutsideMetadata`, Q-SIG-2251) and `metadata.earlierCount`; "kept until" is the retention's own rule
 (the later of the mark, else the replacement, and the last pull by digest, else the creation, plus the window), none while a tag or an
 index a tag names holds the digest. The block is [earlier-images.ts](../../web/src/app/views/packages/earlier-images.ts); the guide's part
 "Set a tag back" is [guide/set-back.md](../../internal/formats/oci/guide/set-back.md). The renders seed 150 rows by SQL

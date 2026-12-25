@@ -67,7 +67,7 @@ describe('The signatures at a file (R-SIG-035, R-SIG-032)', () => {
     await openSection(fixture, root, 'Signatures');
     expect(text(root.querySelector('[data-testid="signature-entry"]')!)).toContain('Origin confirmed by registry');
     const above = text(root.querySelector('.file-view')!).split('Origin confirmed by registry')[0]!;
-    expect(above).toContain('No signature of the publisher, and who uploaded the file');
+    expect(above).toContain('No signature of the publisher, and where the file came from');
     expect(above).toContain('This format has no signatures of the publisher.');
     expect(above.replaceAll('No signature of the publisher', '')).not.toMatch(/No signature|no signatures\./);
   });

@@ -169,7 +169,7 @@ describe("A generic repository's files at the Bastion (R-UI-229)", () => {
         path: 'tools/agent 1.9.tar.gz',
         state: 'verified_public',
         signatures: [sigstoreEntry({ repository: 'platform/downloads', source: 'sibling', path: 'tools/agent 1.9.tar.gz', trust: null, state: 'valid' })],
-        origin: { kind: 'uploaded', at: '2026-11-21T08:42:00Z' },
+        origin: { kind: 'uploaded', principalKind: null, principalName: null, ci: null, upstreamUrl: null, at: '2026-11-21T08:42:00Z' },
       }),
     );
     await settled(fixture);

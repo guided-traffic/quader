@@ -56,15 +56,19 @@ func TestR_SIG_053_ANewAttestationLooksAgainSoonThenLessOftenAndNeverAfterItsBou
 	}
 }
 
-// TestR_SIG_051_AnUploadNamesItsPrincipalAndAFillItsUpstream: the origin of an upload carries the principal and the CI claims the
-// record kept. A fill's says when it was fetched, and the URL only where the remote's upstream is a preset of its format, since the
-// signed document serves every reader of the file: none for a path of its own on a preset's host, nor for a copy in a local repository.
-// Unit, microseconds.
-func TestR_SIG_051_AnUploadNamesItsPrincipalAndAFillItsUpstream(t *testing.T) {
+// TestR_SIG_051_AnUploadStatesTheKindOfAccountAndAFillItsUpstream: the origin of an upload carries the kind of account the record holds:
+// the emergency administrator as a user, and none where no kind was recorded or a kind that uploads nothing was. A fill's says when it was
+// fetched, and the URL only where the remote's upstream is a preset of its format, since the signed document serves every reader of the
+// file: none for a path of its own on a preset's host, nor for a copy in a local repository. Unit, microseconds.
+func TestR_SIG_051_AnUploadStatesTheKindOfAccountAndAFillItsUpstream(t *testing.T) {
 	at := time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC)
-	up := item{SigningAttestItemRow: q.SigningAttestItemRow{Class: "local", PrincipalKind: "ci_mapping", PrincipalName: "gitlab", Ci: `{"issuer":"gitlab","ref":"main"}`}, receivedAt: at}
-	if o := originOf(up); o.Kind != statement.OriginUpload || o.PrincipalName != "gitlab" || o.CI["ref"] != "main" {
-		t.Errorf("upload: %+v", o)
+	for recorded, want := range map[string]string{
+		"user": "user", "service_account": "service_account", "ci": "ci", "anonymous": "anonymous", "break_glass": "user", "": "", "system": "",
+	} {
+		up := item{SigningAttestItemRow: q.SigningAttestItemRow{Class: "local", PrincipalKind: recorded}, receivedAt: at}
+		if o := originOf(up); o != (statement.Origin{Kind: statement.OriginUpload, PrincipalKind: want}) {
+			t.Errorf("an upload recorded as %q: %+v, want the kind %q", recorded, o, want)
+		}
 	}
 	const from = "https://ghcr.io/v2/acme-internal/app/blobs/sha256:aa"
 	for name, c := range map[string]struct{ class, remote, want string }{

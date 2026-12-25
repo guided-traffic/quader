@@ -1478,6 +1478,7 @@ async function* collectionUploadGated(page: Page): AsyncGenerator<string> {
       version: '2.4.0-rc.3',
       createdAt: at,
       finishedAt: at,
+      createdBy: null,
       error: null,
       messages: [{ level: 'INFO', message: 'Collection acme.platform_kubernetes_infrastructure 2.4.0-rc.3 stored (sha256 d3499c41a2b7…)', time: at }],
     }),
@@ -1584,6 +1585,7 @@ async function* collectionUpload(page: Page): AsyncGenerator<string> {
     version: '2.4.0-rc.3',
     createdAt: at,
     finishedAt: at,
+    createdBy: null,
     error: null,
     messages: [
       { level: 'INFO', message: 'Collection acme.platform_kubernetes_infrastructure 2.4.0-rc.3 stored (sha256 d3499c41a2b7…)', time: at },

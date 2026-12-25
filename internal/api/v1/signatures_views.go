@@ -259,9 +259,9 @@ func sigCIRep(c *signatures.SignerCI) *gen.SignatureCertificateCI {
 // ---- origin (R-SIG-010)
 
 // signatureOrigin is the origin of a stored file: the recorded upload, else the remote's upstream and the fill's time, else the
-// principal the item names (an item stored before the origins were recorded); nil for none. address says whether the reader is told the
-// address the file was fetched from (tellsUpstreamAddress); without it the origin says that it was fetched, and when.
-func signatureOrigin(ctx context.Context, sv SignatureServices, it items.Item, address bool) (*gen.SignatureOrigin, error) {
+// principal the item names (an item stored before the origins were recorded); nil for none. A reader who is not told the address or the
+// names (audienceOf) reads that the file was fetched or uploaded, and when; the other members are null.
+func signatureOrigin(ctx context.Context, sv SignatureServices, it items.Item, to edge.ItemAudience) (*gen.SignatureOrigin, error) {
 	if it.ID == 0 {
 		return nil, nil
 	}
@@ -272,23 +272,28 @@ func signatureOrigin(ctx context.Context, sv SignatureServices, it items.Item, a
 	at := it.CreatedAt
 	switch {
 	case ok:
-		out := &gen.SignatureOrigin{
-			Kind: gen.Uploaded, PrincipalKind: optionalText(o.PrincipalKind), PrincipalName: optionalText(o.PrincipalName),
-			At: optionalTime(o.UploadedAt), Ci: originCIRep(o.CI),
+		out := &gen.SignatureOrigin{Kind: gen.Uploaded, At: optionalTime(o.UploadedAt)}
+		if to.Names {
+			out.PrincipalKind, out.PrincipalName, out.Ci = optionalText(o.PrincipalKind), optionalText(o.PrincipalName), originCIRep(o.CI)
 		}
 		return out, nil
 	case it.UpstreamURL != "":
 		out := &gen.SignatureOrigin{Kind: gen.Fetched, At: optionalTime(at)}
-		if address {
+		if to.Address {
 			out.UpstreamUrl = &it.UpstreamURL
 		}
 		return out, nil
 	case it.CreatedBy != "":
+		out := &gen.SignatureOrigin{Kind: gen.Uploaded, At: optionalTime(at)}
+		if !to.Names {
+			return out, nil
+		}
 		kind, name, found := strings.Cut(it.CreatedBy, ":")
 		if !found {
 			kind, name = "", it.CreatedBy
 		}
-		return &gen.SignatureOrigin{Kind: gen.Uploaded, PrincipalKind: optionalText(kind), PrincipalName: optionalText(name), At: optionalTime(at)}, nil
+		out.PrincipalKind, out.PrincipalName = optionalText(kind), optionalText(name)
+		return out, nil
 	}
 	return nil, nil
 }
@@ -614,7 +619,7 @@ func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices,
 		}
 		rep.Covering = append(rep.Covering, cov...)
 	}
-	origin, err := signatureOrigin(ctx, sv, first, s.tellsUpstreamAddress(ctx, first))
+	origin, err := signatureOrigin(ctx, sv, first, s.audienceOf(ctx, first))
 	rep.Origin = origin
 	return rep, err
 }
@@ -832,7 +837,7 @@ func (s *Server) fileSignatureReport(ctx context.Context, sv SignatureServices, 
 	if out.Gate, err = s.gateViewRep(ctx, sv, repo, nil, []gateFile{{holder: repo, path: it.Path, blob: it.Digest}}, nil); err != nil {
 		return out, err
 	}
-	out.Origin, err = signatureOrigin(ctx, sv, it, s.tellsUpstreamAddress(ctx, it))
+	out.Origin, err = signatureOrigin(ctx, sv, it, s.audienceOf(ctx, it))
 	return out, err
 }
 

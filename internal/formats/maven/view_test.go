@@ -349,3 +349,18 @@ func TestR_MVN_021_AVersionIsFoundByItsDescription(t *testing.T) {
 		t.Fatalf("Find by keyword = %v %v, want none", got, err)
 	}
 }
+
+// TestR_MVN_009_AnOutsideCallersEarlierBuildsNameNoUploader: beside the earlier builds with who stored each, the view gives the same list
+// without the uploaders for a caller who is not told who uploaded (R-API-058). Unit, microseconds.
+func TestR_MVN_009_AnOutsideCallersEarlierBuildsNameNoUploader(t *testing.T) {
+	d := formats.ViewData{Metadata: map[string]any{}}
+	earlierBuilds(&d, rows.ViewVersion{EarlierBuildCount: 1, EarlierBuilds: []rows.ViewBuild{{Number: 2, Size: 12, Uploader: "user:priya"}}})
+	inside, outside := d.Metadata[memberEarlier].([]buildView), d.OutsideMetadata[memberEarlier].([]buildView)
+	if len(inside) != 1 || inside[0].Uploader != "user:priya" || len(d.OutsideMetadata) != 1 {
+		t.Fatalf("inside %+v, outside %+v", inside, d.OutsideMetadata)
+	}
+	inside[0].Uploader = ""
+	if !slices.Equal(inside, outside) {
+		t.Errorf("outside %+v, want %+v", outside, inside)
+	}
+}

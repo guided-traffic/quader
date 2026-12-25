@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -15,7 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signing/statement"
 )
 
-// receiptBundle is a receipt the job would store for the fixture's tarball: an upload from a pipeline, a provenance, a clean verdict and
+// receiptBundle is a receipt the job would store for the fixture's tarball: an upload of a CI job, a provenance, a clean verdict and
 // an evaluation, signed by a leaf of a CA of the test.
 func receiptBundle(t *testing.T, tgz [32]byte) []byte {
 	t.Helper()
@@ -23,10 +24,8 @@ func receiptBundle(t *testing.T, tgz [32]byte) []byte {
 	stmt, err := statement.Build(statement.Facts{
 		InstallationID: "6c3e", BaseURL: "https://quader.example.com", Host: "quader.example.com", Project: "web", Repository: "npm-local",
 		Format: "npm", Class: "local", Path: "ui/-/ui-1.0.0.tgz", Name: "ui", Version: "1.0.0", Size: 18342, SHA256: tgz, ReceivedAt: at,
-		IssuedAt: at.Add(3 * time.Second),
-		Origin: statement.Origin{Kind: statement.OriginUpload, PrincipalKind: "ci_mapping", PrincipalName: "gitlab-platform", CI: map[string]any{
-			"issuer": "gitlab", "repository_path": "web/ui", "run_id": "48211", "ref": "main", "ref_protected": true,
-		}},
+		IssuedAt:   at.Add(3 * time.Second),
+		Origin:     statement.Origin{Kind: statement.OriginUpload, PrincipalKind: "ci"},
 		Signatures: []statement.Signature{{Role: "provenance", Scheme: "sigstore-bundle", Integrity: "valid", Identity: "https://gitlab.example.com/web/ui//.gitlab-ci.yml@refs/heads/main"}},
 		Malware:    statement.Malware{State: "clean", Database: "main-62.daily-27450", DatabaseBuiltAt: at.Add(-4 * time.Hour), ScannedAt: at.Add(2 * time.Second)},
 		Vulnerabilities: statement.Vulnerabilities{
@@ -46,7 +45,7 @@ func receiptBundle(t *testing.T, tgz [32]byte) []byte {
 }
 
 // TestR_SIG_055_QuadersReceiptInTheSignaturesAnswers: the signatures answer lists Quader's receipt attestation apart, issued, with its
-// identity, what its statement says (the time of receipt and of issue, the origin with the pipeline's claims, the integrity states, the
+// identity, what its statement says (the time of receipt and of issue, the origin with the kind of account alone, the integrity states, the
 // malware and the vulnerability state with their dates) and where it is served, and with the reason for an image served through the API;
 // a bundle that does not decode keeps where it is served and leaves the statement out; every answer validates against the API document.
 // Unit, 0.03 s in the unit job's mode once the package's shared parse is done, a bundle of about 2.5 KiB signed by a CA of the test.
@@ -105,9 +104,8 @@ func TestR_SIG_055_QuadersReceiptInTheSignaturesAnswers(t *testing.T) {
 			t.Fatalf("%v", att)
 		}
 		origin := att["origin"].(map[string]any)
-		ci, _ := origin["ci"].(map[string]any)
-		if origin["kind"] != "uploaded" || origin["principalName"] != "gitlab-platform" || ci == nil || ci["repositoryPath"] != "web/ui" || ci["refProtected"] != true {
-			t.Fatalf("origin %v", origin)
+		if want := map[string]any{"kind": "uploaded", "principalKind": "ci", "principalName": nil, "ci": nil, "upstreamUrl": nil}; !maps.Equal(origin, want) {
+			t.Fatalf("origin %v, want %v", origin, want)
 		}
 		malware := att["malware"].(map[string]any)
 		vulns := att["vulnerabilities"].(map[string]any)

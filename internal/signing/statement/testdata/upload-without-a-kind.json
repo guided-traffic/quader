@@ -1,0 +1,41 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "name": "quader.example.com/web/generic-local/tools/copied.bin",
+      "digest": {
+        "sha256": "fb30593ca32df57a8a0f19d551710dc880a98b208b6e180b07e6aff59102d148"
+      }
+    }
+  ],
+  "predicateType": "https://github.com/guided-traffic/quader/blob/main/docs/spec/signatures.md#receipt-attestation-v1",
+  "predicate": {
+    "installation": {
+      "id": "6c3e0d2a-1f2e-4b7a-9c1d-5e8f7a6b4c3d",
+      "url": "https://quader.example.com"
+    },
+    "repository": {
+      "project": "web",
+      "key": "generic-local",
+      "format": "generic",
+      "class": "local"
+    },
+    "artifact": {
+      "path": "tools/copied.bin",
+      "name": "tools/copied.bin",
+      "size": 6
+    },
+    "receivedAt": "2026-11-21T10:02:03.456Z",
+    "origin": {
+      "kind": "upload"
+    },
+    "signatures": [],
+    "malware": {
+      "state": "not_scanned"
+    },
+    "vulnerabilities": {
+      "state": "not_covered"
+    },
+    "issuedAt": "2026-11-21T10:02:06.001Z"
+  }
+}

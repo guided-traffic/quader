@@ -446,3 +446,12 @@ Dist-tag moves are not journaled; what a restore reverts is H-51.
 - [H-300](data-and-secret-flow.md#h-300--the-advisory-providers-answer-is-trusted-as-it-is): the advisory provider's answer is trusted as it is.
 - [H-301](data-and-secret-flow.md#h-301--a-replica-holds-up-to-four-audit-bodies-in-memory): a replica holds up to four audit bodies in memory.
 - [H-302](data-and-secret-flow.md#h-302--pnpm-and-yarn-do-not-show-that-an-audit-was-partial): pnpm and Yarn do not show that an audit was partial.
+
+### H-5058 · A local npm repository names the publishing account to every reader
+
+Component: the package document (`_npmUser`, `maintainers`), the search's `publisher`, `publisher` in a version's metadata and `publishedBy` of
+`getNpmVersion`. Subject: the account that published a version of a local npm repository, a user, a service account or a CI mapping. Live
+wherever such a repository is read by someone who is not of the company: an anonymous visitor of a public one, an external user, a caller
+through a Bastion. Everywhere else only internal callers are shown who uploaded
+([Q-SIG-2240](../spec/signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file)). What makes it real: a public npm repository whose
+packages people publish with their own accounts. A publish from CI names the mapping instead.

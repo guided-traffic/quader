@@ -29,10 +29,7 @@
     "receivedAt": "2026-11-21T10:02:03.456Z",
     "origin": {
       "kind": "upload",
-      "principal": {
-        "kind": "user",
-        "name": "ada"
-      }
+      "principalKind": "user"
     },
     "signatures": [],
     "malware": {

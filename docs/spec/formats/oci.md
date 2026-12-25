@@ -2650,7 +2650,7 @@ flowchart LR
   untagged retention (R-OCI-018, Q-OCI-281) bounds what is kept. No blob reference. A remote records none. A removal records for a delete
   and a move to the trash; a tag removed with the manifest it names records nothing, since the row would go with the manifest.
 - **Shown** on the tag's version page, below its content: **Earlier images of this tag**, newest first, each row named by when it was replaced
-  and by whom, with its size, its platforms and, in the column Kept, "until <date>" (or "while another tag names it"); its digest, with a copy action, and
+  and, to an internal caller, by whom ([Q-SIG-2240](../signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file)), with its size, its platforms and, in the column Kept, "until <date>" (or "while another tag names it"); its digest, with a copy action, and
   `docker pull <image prefix>/<name>@<digest>` stand in the row's details (R-UI-283). Ten rows, **Show all** grows the page in place
   (R-UI-215); the block comes with its page's data, so it reads again with its page (R-UI-213) and loads under the page's spinner (R-UI-217)
   with no read of its own. A tag never moved shows no block.
@@ -2658,7 +2658,7 @@ flowchart LR
   retention of the repository (else the installation's); "while another tag names it" when a tag of the name, or an index a tag names,
   holds the digest. A row whose manifest is in the trash is not listed.
 - **API**: the version's view data gain `metadata.earlier` (at most the 100 newest: `replacedAt`, `replacedBy`, `digest`, `size`, `platforms`,
-  `keptUntil`; `replacedBy`, `size` and `keptUntil` absent when unknown or not counting) and `metadata.earlierCount`. `platforms` are an
+  `keptUntil`; `replacedBy`, `size` and `keptUntil` absent when unknown or not counting, `replacedBy` also for a caller who is not internal) and `metadata.earlierCount`. `platforms` are an
   index's entries, a single image's the `os/architecture` of its configuration; that pair is no member of the configuration Q-OCI-273 keeps
   from a caller who may not read the config blob. No act of its own: a tag is set back by a push (`oras tag`, `docker buildx imagetools create`), which the
   guide's part "Set a tag back" names.
@@ -2668,7 +2668,7 @@ Acceptance criteria:
 - Unit (`internal/formats/oci`, the in-memory host and the twin of the data port, milliseconds):
   `TestR_OCI_058_AMovedTagRecordsTheImageItNamed`: a moved tag writes one row with its pusher, a push of the same digest none, a tag that
   returns renews its row, an attachment tag none, a removed tag one. `TestR_OCI_058_AVersionPageListsTheTagsEarlierImages`: the view data's
-  fields, absent ones left out. `TestR_OCI_058_TheGuideNamesHowToSetATagBack`.
+  fields, absent ones left out, and the list of an outside caller without the pusher. `TestR_OCI_058_TheGuideNamesHowToSetATagBack`.
 - Integration (area `oci`, `TestR_OCI_058_ATagsEarlierImageStandsWithItUntilTheRetentionRemovesIt`, about 2 s, bytes): `app:1` pushed as
   first, second, first, second lists the first digest once, with its pusher, its size, its platform and a "kept until" 90 days on; the sweep
   with a clock 91 days on removes the manifest and the row with it, and the page lists none.

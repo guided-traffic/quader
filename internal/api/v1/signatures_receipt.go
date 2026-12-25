@@ -1,8 +1,6 @@
 package v1
 
 import (
-	"encoding/json"
-
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signing/bundle"
@@ -11,7 +9,7 @@ import (
 
 // Quader's receipt attestation in the signatures answers (signatures.md R-SIG-055, R-SIG-056): what its statement says, decoded from
 // the bundle the job signing stored, and where the job serves it. The statement is Quader's own, read back by the job before it was
-// stored, and bounded (16 KiB, 32 signatures, the CI claims of R-SIG-010); a bundle that does not decode leaves the member out and keeps
+// stored, and bounded (16 KiB, 32 signatures); a bundle that does not decode leaves the member out and keeps
 // where it is served. The decoded facts are what the receipt claimed at its issue: the screens show them as such, never as the badge
 // (Q-SIG-1).
 
@@ -71,16 +69,10 @@ func receiptRep(raw []byte) *gen.SignatureReceipt {
 }
 
 // receiptOrigin is the statement's origin in the shape of R-SIG-010's origin: a fill as fetched from its upstream at the fill's time, an
-// upload by its principal with a pipeline's claims through the same allowlist as a stored origin (originCIRep).
+// upload by the kind of its account, which every reader of the receipt is told; the statement names no account and no pipeline.
 func receiptOrigin(o statement.Origin) gen.SignatureOrigin {
 	if o.Kind == statement.OriginFill {
 		return gen.SignatureOrigin{Kind: gen.Fetched, UpstreamUrl: optionalText(o.Upstream), At: optionalTime(o.FetchedAt)}
 	}
-	out := gen.SignatureOrigin{Kind: gen.Uploaded, PrincipalKind: optionalText(o.PrincipalKind), PrincipalName: optionalText(o.PrincipalName)}
-	if len(o.CI) > 0 {
-		if raw, err := json.Marshal(o.CI); err == nil {
-			out.Ci = originCIRep(raw)
-		}
-	}
-	return out
+	return gen.SignatureOrigin{Kind: gen.Uploaded, PrincipalKind: optionalText(o.PrincipalKind)}
 }

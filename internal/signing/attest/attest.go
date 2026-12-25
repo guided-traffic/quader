@@ -17,7 +17,6 @@ import (
 	"context"
 	"crypto"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -26,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -488,9 +488,9 @@ func presetUpstream(format, upstream string) bool {
 	return ok
 }
 
-// originOf is how the item arrived (R-SIG-010): a fill when it was fetched, an upload its principal and a CI job's claims. One signed
-// document serves every reader of the file, so a fill names the URL it was fetched from only where every reader is told it: where the
-// upstream of the item's repository is a preset of its format (remote-curation.md Q-CUR-344).
+// originOf is how the item arrived (R-SIG-010): a fill when it was fetched, an upload the kind of its account. One signed document serves
+// every reader of the file, so an upload names nobody (Q-SIG-2240), and a fill names the URL it was fetched from only where every reader
+// is told it: where the upstream of the item's repository is a preset of its format (remote-curation.md Q-CUR-344).
 func originOf(it item) statement.Origin {
 	if it.fill() {
 		o := statement.Origin{Kind: statement.OriginFill, FetchedAt: it.receivedAt}
@@ -499,14 +499,19 @@ func originOf(it item) statement.Origin {
 		}
 		return o
 	}
-	o := statement.Origin{Kind: statement.OriginUpload, PrincipalKind: it.PrincipalKind, PrincipalName: it.PrincipalName}
-	if it.Ci != "" {
-		var ci map[string]any
-		if json.Unmarshal([]byte(it.Ci), &ci) == nil {
-			o.CI = ci
-		}
+	return statement.Origin{Kind: statement.OriginUpload, PrincipalKind: accountKind(it.PrincipalKind)}
+}
+
+// accountKind is the kind of account a receipt states for a recorded one (R-SIG-051): the emergency administrator is a user, since who
+// that was is a fact of the installation, and a kind nobody recorded, or one that uploads nothing, is none.
+func accountKind(recorded string) string {
+	switch k := principal.Kind(recorded); k {
+	case principal.KindUser, principal.KindServiceAccount, principal.KindCI, principal.KindAnonymous:
+		return string(k)
+	case principal.KindBreakGlass:
+		return string(principal.KindUser)
 	}
-	return o
+	return ""
 }
 
 // subjectPath is the part of a subject's name after the repository: the image for an image, the path for every other item.

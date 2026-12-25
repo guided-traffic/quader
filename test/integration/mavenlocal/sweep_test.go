@@ -56,13 +56,15 @@ func (b brokenBelow) RemoveIn(ctx context.Context, tx meta.Tx, spec items.Remove
 }
 
 // earlierBuilds reads the earlier builds of a snapshot version's page as carol, a reader: their stamps, newest first, and their count.
+// Each names alice, who deployed it: carol is an internal user (R-API-058).
 func (e *env) earlierBuilds(t *testing.T, pkg, version string) ([]string, int) {
 	t.Helper()
 	a := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+url.PathEscape(view.ID("maven", pkg))+"/versions/"+version, e.tokC, nil)
 	var v struct {
 		Metadata struct {
 			Earlier []struct {
-				Build string `json:"build"`
+				Build    string `json:"build"`
+				Uploader string `json:"uploader"`
 			} `json:"earlierBuilds"`
 			Count int `json:"earlierBuildCount"`
 		} `json:"metadata"`
@@ -72,6 +74,9 @@ func (e *env) earlierBuilds(t *testing.T, pkg, version string) ([]string, int) {
 	}
 	var out []string
 	for _, b := range v.Metadata.Earlier {
+		if b.Uploader != "alice" {
+			t.Errorf("build %s names %q as who deployed it, want alice", b.Build, b.Uploader)
+		}
 		out = append(out, b.Build)
 	}
 	return out, v.Metadata.Count

@@ -61,7 +61,7 @@ npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://quader.exampl
 - `ovsx create-namespace` succeeds and creates nothing. To keep a publisher's name for your team, claim `<publisher>.*` under
   **Names** in the repository's settings.
 - **Copy to…** takes a stored version of a remote into a local repository.
-- The page of a version shows **No signature** and who uploaded it.
+- A version's page shows **No signature** and, to your company, the uploader.
 
 ## One gallery: a virtual repository
 

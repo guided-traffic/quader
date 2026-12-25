@@ -328,8 +328,8 @@ export class FileView {
   });
   protected signaturesHint(state: SignatureBadgeState): string {
     return state === 'none'
-      ? $localize`:@@files.signatures-hint-no-publisher:No signature of the publisher, and who uploaded the file or where it was fetched from.`
-      : $localize`:@@files.signatures-hint:Who signed the file, whether a trust anchor knows the signer, and who uploaded it.`;
+      ? $localize`:@@files.signatures-hint-no-publisher:No signature of the publisher, and where the file came from.`
+      : $localize`:@@files.signatures-hint:Who signed the file, whether a trust anchor knows the signer, and where the file came from.`;
   }
   /**
    * A generic file whose name is a signature's (R-SIG-032, Q-SIG-8): "Signature of" the file beside it, by the longest suffix. The

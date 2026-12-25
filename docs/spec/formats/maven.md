@@ -398,7 +398,7 @@ The sweep and its decision `dueBuilds` ([sweep.go](../../../internal/formatdata/
 the members `earlierBuilds` and `earlierBuildCount` of a version's details (`earlierBuilds` of [view.go](../../../internal/formats/maven/view.go));
 unit `TestR_MVN_009_ABuildIsDueOnceSupersededAndUnusedForTheWindow`, `TestR_MVN_009_TheWindowIsTheRepositorysDaysOrTheFieldsDefault`,
 `TestR_MVN_009_ARepositoryABastionLeftUnreportedIsHeld`, `TestR_MVN_009_TheSweepIsOffAndItsWindowHoldsSevenDays`,
-`TestR_MVN_009_ASnapshotVersionListsItsEarlierBuildsNewestFirst`, integration
+`TestR_MVN_009_ASnapshotVersionListsItsEarlierBuildsNewestFirst`, `TestR_MVN_009_AnOutsideCallersEarlierBuildsNameNoUploader`, integration
 `TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case R-MVN-009). The task's entry in the default `maintenance.tasks`
 ([maintenance.go](../../../internal/config/maintenance.go)) and the counter `quader_maven_sweep_builds_removed_total` (LO-91), counted by
 the same integration case. The screen's **Earlier builds** (MVN-10,
@@ -407,6 +407,8 @@ the same integration case. The screen's **Earlier builds** (MVN-10,
 - A build that is no longer its snapshot's newest is **superseded**: it stays downloadable by its stamped name and listed under the
   version's **Earlier builds**, newest first: the details' `earlierBuilds` (each with `build`, `number`, `builtAt`, `storedAt`, the
   `uploader`'s name and `size`, at most 100) and `earlierBuildCount` ([Q-MVN-40](#q-mvn-40--a-versions-page-lists-at-most-100-earlier-builds-and-counts-them-all)).
+  The `uploader` is named to internal callers only ([Q-SIG-2240](../signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file)); where no
+  build names one, the screen has no column **Deployed by**.
 - **By default nothing removes a single build**: a superseded build stays as long as its version, so a build a `pom.xml` pins by its stamp
   (`<version>4.3-20261213.101500-7</version>`) resolves also when every client reads it from its own cache. A cleanup rule or a person
   removes whole versions, a snapshot version with all its builds (Q-MVN-14).

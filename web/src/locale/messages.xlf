@@ -96789,7 +96789,7 @@
         <note category="location">src/app/views/files/file-view.ts:331</note>
       </notes>
       <segment>
-        <source>No signature of the publisher, and who uploaded the file or where it was fetched from.</source>
+        <source>No signature of the publisher, and where the file came from.</source>
       </segment>
     </unit>
     <unit id="files.signatures-hint">
@@ -96797,7 +96797,7 @@
         <note category="location">src/app/views/files/file-view.ts:332</note>
       </notes>
       <segment>
-        <source>Who signed the file, whether a trust anchor knows the signer, and who uploaded it.</source>
+        <source>Who signed the file, whether a trust anchor knows the signer, and where the file came from.</source>
       </segment>
     </unit>
     <unit id="files.copy-download-address">
@@ -99153,7 +99153,7 @@
     <unit id="pkg.earlier.all-newest">
       <notes>
         <note category="location">src/app/views/packages/earlier-images.ts:241</note>
-        <note category="location">src/app/views/packages/maven-builds.ts:148</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:151</note>
       </notes>
       <segment>
         <source>Show the <ph id="0" equiv="shown" disp="this.images().length"/> newest of <ph id="1" equiv="count" disp="this.count()"/></source>
@@ -99162,7 +99162,7 @@
     <unit id="pkg.earlier.all">
       <notes>
         <note category="location">src/app/views/packages/earlier-images.ts:242</note>
-        <note category="location">src/app/views/packages/maven-builds.ts:149</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:152</note>
       </notes>
       <segment>
         <source>Show all <ph id="0" equiv="count" disp="this.count()"/></source>
@@ -99211,7 +99211,7 @@
     <unit id="pkg.earlier.col.size">
       <notes>
         <note category="location">src/app/views/packages/earlier-images.ts:251</note>
-        <note category="location">src/app/views/packages/maven-builds.ts:157</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:162</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -100044,7 +100044,7 @@
     </unit>
     <unit id="pkg.maven.builds.heading">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:23,24</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:24,25</note>
       </notes>
       <segment>
         <source>Earlier builds</source>
@@ -100052,7 +100052,7 @@
     </unit>
     <unit id="pkg.maven.builds.hint">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:24,25</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:25,26</note>
       </notes>
       <segment>
         <source>Each stays downloadable while it is kept. The version resolves to its newest build.</source>
@@ -100060,7 +100060,7 @@
     </unit>
     <unit id="pkg.maven.builds.name">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:30</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:31</note>
       </notes>
       <segment>
         <source>Build <ph id="0" equiv="INTERPOLATION" disp="{{ b.number }}"/></source>
@@ -100068,7 +100068,7 @@
     </unit>
     <unit id="pkg.maven.builds.built">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:31,32</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:32,33</note>
       </notes>
       <segment>
         <source>built <pc id="0" equivStart="START_TAG_QUADER_TIME_AGO" equivEnd="CLOSE_TAG_QUADER_TIME_AGO" type="other" dispStart="&lt;quader-time-ago [at]=&quot;b.builtAt&quot; absolute=&quot;title&quot; /&gt;" dispEnd="&lt;quader-time-ago [at]=&quot;b.builtAt&quot; absolute=&quot;title&quot; /&gt;"></pc></source>
@@ -100076,7 +100076,7 @@
     </unit>
     <unit id="pkg.maven.builds.stamp">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:46,47</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:47,48</note>
         <note category="location">src/app/views/packages/package-version-view.ts:1862</note>
       </notes>
       <segment>
@@ -100085,7 +100085,7 @@
     </unit>
     <unit id="pkg.maven.builds.pin">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:48,49</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:49,50</note>
       </notes>
       <segment>
         <source>Version that names this build</source>
@@ -100093,7 +100093,7 @@
     </unit>
     <unit id="pkg.maven.builds.newest">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:69,72</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:72,75</note>
       </notes>
       <segment>
         <source>The <ph id="0" equiv="INTERPOLATION" disp="{{ builds().length }}"/> newest of <ph id="1" equiv="INTERPOLATION_1" disp="{{ count() }}"/> are listed.</source>
@@ -100101,7 +100101,7 @@
     </unit>
     <unit id="pkg.maven.builds.caption">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:152</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:155</note>
       </notes>
       <segment>
         <source>Earlier builds of this snapshot version</source>
@@ -100109,7 +100109,7 @@
     </unit>
     <unit id="pkg.maven.builds.copy-stamp">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:153</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:156</note>
         <note category="location">src/app/views/packages/package-version-view.ts:1862</note>
       </notes>
       <segment>
@@ -100118,7 +100118,7 @@
     </unit>
     <unit id="pkg.maven.builds.copy-pin">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:154</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:157</note>
       </notes>
       <segment>
         <source>Copy the version</source>
@@ -100126,7 +100126,7 @@
     </unit>
     <unit id="pkg.maven.builds.col.build">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:156</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:161</note>
       </notes>
       <segment>
         <source>Build</source>
@@ -100134,7 +100134,7 @@
     </unit>
     <unit id="pkg.maven.builds.col.uploader">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:158</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:163</note>
       </notes>
       <segment>
         <source>Deployed by</source>
@@ -100142,7 +100142,7 @@
     </unit>
     <unit id="pkg.maven.builds.details">
       <notes>
-        <note category="location">src/app/views/packages/maven-builds.ts:166</note>
+        <note category="location">src/app/views/packages/maven-builds.ts:171</note>
       </notes>
       <segment>
         <source>Stamp of build <ph id="0" equiv="number" disp="b.number"/></source>
@@ -108081,7 +108081,7 @@
     </unit>
     <unit id="sig.origin.fetched">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:616</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:617</note>
       </notes>
       <segment>
         <source>Fetched from <ph id="0" equiv="upstream" disp="from"/></source>
@@ -108089,23 +108089,15 @@
     </unit>
     <unit id="sig.origin.fetched-remote">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:616</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:617</note>
       </notes>
       <segment>
         <source>Fetched from the remote&apos;s upstream</source>
       </segment>
     </unit>
-    <unit id="sig.origin.uploaded">
-      <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:619</note>
-      </notes>
-      <segment>
-        <source>Uploaded</source>
-      </segment>
-    </unit>
     <unit id="sig.origin.run">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:621</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:622</note>
       </notes>
       <segment>
         <source>run <ph id="0" equiv="id" disp="o.ci.runId"/></source>
@@ -108113,7 +108105,7 @@
     </unit>
     <unit id="sig.origin.ci">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:624</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:625</note>
       </notes>
       <segment>
         <source>Uploaded by CI job <ph id="0" equiv="job" disp="parts"/></source>
@@ -108121,26 +108113,58 @@
     </unit>
     <unit id="sig.origin.service-account">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:628</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:629</note>
       </notes>
       <segment>
         <source>Uploaded by the service account <ph id="0" equiv="name" disp="name"/></source>
       </segment>
     </unit>
+    <unit id="sig.origin.user">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-words.ts:631</note>
+      </notes>
+      <segment>
+        <source>Uploaded by <ph id="0" equiv="name" disp="name"/></source>
+      </segment>
+    </unit>
+    <unit id="sig.origin.kind-user">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-words.ts:639</note>
+      </notes>
+      <segment>
+        <source>Uploaded by a user</source>
+      </segment>
+    </unit>
+    <unit id="sig.origin.kind-service-account">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-words.ts:641</note>
+      </notes>
+      <segment>
+        <source>Uploaded by a service account</source>
+      </segment>
+    </unit>
+    <unit id="sig.origin.kind-ci">
+      <notes>
+        <note category="location">src/app/views/signatures/signature-words.ts:643</note>
+      </notes>
+      <segment>
+        <source>Uploaded by a CI job</source>
+      </segment>
+    </unit>
     <unit id="sig.origin.anonymous">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:630</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:645</note>
       </notes>
       <segment>
         <source>Uploaded without signing in</source>
       </segment>
     </unit>
-    <unit id="sig.origin.user">
+    <unit id="sig.origin.uploaded">
       <notes>
-        <note category="location">src/app/views/signatures/signature-words.ts:632</note>
+        <note category="location">src/app/views/signatures/signature-words.ts:647</note>
       </notes>
       <segment>
-        <source>Uploaded by <ph id="0" equiv="name" disp="name"/></source>
+        <source>Uploaded</source>
       </segment>
     </unit>
     <unit id="pkg.vuln.none-repositories">

@@ -1097,6 +1097,9 @@ Response sketch:
 }
 ```
 
+`created.by` follows the rule of the description (R-STOR-016): null to a deployer who is not internal
+([Q-SIG-2250](signatures.md#q-sig-2250--the-answer-of-a-deploy-follows-the-rule-of-the-description)).
+
 Format repositories accept raw deploys only where the format plug-in allows them; the plug-in
 answers `409` with a reason otherwise. In this build a format accepts them when its protocol is
 `/files/` itself (the generic format), or when it publishes the deployed file itself
@@ -2583,6 +2586,9 @@ Priority: **MVP** · Covers: ART-027, ART-001
   "downloadUrl": "https://quader.example.com/files/web/npm-local/@acme/widget/-/widget-1.4.0.tgz"
 }
 ```
+
+`created.by` and `modified.by` name the principal to an internal caller at the main installation's own door; to every other caller, and for
+a file nobody is recorded for, they are `null`, while `at` stays ([Q-SIG-2240](signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file)).
 
 `package` names the package and version the file belongs to, as the file search's hit names it (R-API-028): `id` for
 `GET /api/v1/packages/{packageId}`, the display `name`, the normalized `key` of its address and the `version`; `null` for a file of no

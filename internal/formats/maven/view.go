@@ -184,13 +184,14 @@ type buildView struct {
 	Number   int       `json:"number"`
 	BuiltAt  time.Time `json:"builtAt"`
 	StoredAt time.Time `json:"storedAt"`
-	// Uploader is the name of the principal that stored the build, absent for none.
+	// Uploader is the name of the principal that stored the build, absent for none and for a caller who is not told it.
 	Uploader string `json:"uploader,omitempty"`
 	Size     int64  `json:"size"`
 }
 
 // earlierBuilds adds a snapshot version's live builds below its newest, newest first, at most rows.MaxEarlierBuilds, and the count of
-// them all (R-MVN-009, R-MVN-021); a release and a snapshot version of one build get neither.
+// them all (R-MVN-009, R-MVN-021); a release and a snapshot version of one build get neither. A caller who is not told who uploaded reads
+// the list without the uploaders.
 func earlierBuilds(d *formats.ViewData, r rows.ViewVersion) {
 	if len(r.EarlierBuilds) == 0 {
 		return
@@ -202,7 +203,12 @@ func earlierBuilds(d *formats.ViewData, r rows.ViewVersion) {
 			Uploader: b.Uploader, Size: b.Size,
 		}
 	}
+	outside := slices.Clone(list)
+	for i := range outside {
+		outside[i].Uploader = ""
+	}
 	d.Metadata[memberEarlier], d.Metadata[memberEarlierCount] = list, r.EarlierBuildCount
+	d.OutsideMetadata = map[string]any{memberEarlier: outside}
 }
 
 // scopeRank is the place of a scope in the member dependencies: Maven's scopes in the order compile, provided, runtime, test, system,

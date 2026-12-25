@@ -28,7 +28,7 @@ func sampleStatement(t *testing.T, artifact []byte) []byte {
 	b, err := statement.Build(statement.Facts{
 		InstallationID: "6c3e", BaseURL: "https://quader.example.com", Host: "quader.example.com", Project: "web", Repository: "files",
 		Format: "generic", Class: "local", Path: "tools/tool.tar.gz", Name: "tools/tool.tar.gz", Size: int64(len(artifact)),
-		SHA256: sha256.Sum256(artifact), ReceivedAt: now, IssuedAt: now, Origin: statement.Origin{Kind: statement.OriginUpload, PrincipalKind: "user", PrincipalName: "ada"},
+		SHA256: sha256.Sum256(artifact), ReceivedAt: now, IssuedAt: now, Origin: statement.Origin{Kind: statement.OriginUpload, PrincipalKind: "user"},
 		Malware: statement.Malware{State: "clean", Database: "main-62", DatabaseBuiltAt: now, ScannedAt: now},
 	})
 	if err != nil {
