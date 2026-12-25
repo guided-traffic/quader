@@ -15,6 +15,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/uploads"
 )
 
@@ -186,6 +187,51 @@ func TestR_STOR_011_TheStagedBytesOfAPrincipalAreBoundedAcrossRepositoriesAndRep
 	}
 	if _, err := a.append(w.sc, one.ID, -1, random(16)); err != nil {
 		t.Fatalf("a chunk once a session ended: %v", err)
+	}
+}
+
+// Q-STOR-1420: the statement a start reads answers the bytes and the number of a principal's live sessions on every repository, a group's
+// members each; an ended session and another principal's are not in it. Under 1 s; three sessions of a few bytes.
+func TestR_STOR_011_TheSessionsOfAPrincipalAreCountedAcrossRepositories(t *testing.T) {
+	w := newWorld(t)
+	r := newReplica(t, w.e, w.p, func(*config.Storage) {})
+	ctx := context.Background()
+	held := func() q.UploadStagedBytesRow {
+		t.Helper()
+		w.p.exec(t, "SET search_path TO quader")
+		row, err := q.New(w.p.admin).UploadStagedBytes(ctx, w.sc.Principal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return row
+	}
+	member, other, stranger := w.sc, w.sc, w.sc
+	member.Binding = "acme/tiny" + uploads.Unit + "g1" + uploads.Unit + "x1"
+	second := member
+	second.Binding = "acme/tiny" + uploads.Unit + "g1" + uploads.Unit + "x2"
+	other.Addressed, stranger.Principal = w.p.other, uuid.NewString()
+	var last uploads.Session
+	for i, c := range []struct {
+		repo int64
+		sc   uploads.Scope
+	}{{w.p.repo, stranger}, {w.p.repo, member}, {w.p.repo, second}, {w.p.other, other}} {
+		s, err := r.svc.Start(ctx, c.repo, c.sc, 0, 0)
+		if err != nil {
+			t.Fatalf("start %d: %v", i, err)
+		}
+		if _, err := r.append(c.sc, s.ID, -1, random(5+i)); err != nil {
+			t.Fatalf("append %d: %v", i, err)
+		}
+		last = s
+	}
+	if got := held(); got.Bytes != 6+7+8 || got.Sessions != 3 {
+		t.Fatalf("the principal holds %+v, want 21 bytes in 3 sessions", got)
+	}
+	if err := r.svc.Abort(ctx, last.ID, other); err != nil {
+		t.Fatal(err)
+	}
+	if got := held(); got.Bytes != 6+7 || got.Sessions != 2 {
+		t.Fatalf("once a session ended the principal holds %+v, want 13 bytes in 2 sessions", got)
 	}
 }
 

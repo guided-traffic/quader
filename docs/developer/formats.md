@@ -706,7 +706,8 @@ sequenceDiagram
 
 A blob a later request reads back, not a commit (a xorb, read by its shard), is a held session under `formats.GroupedBinding(model, upload,
 member)`, found by `Uploads().FindBound` and opened by `Uploads().Read`; the sessions of one group count once toward `max_open_sessions`
-([ADR-541](../decisions.md#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back)).
+([ADR-541](../decisions.md#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back)),
+and each toward the principal's live sessions on every repository ([Q-STOR-1420](../spec/storage.md#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository)).
 A route that asks after many blobs at once (an LFS batch) finds their held sessions with one `Uploads().FindMany`, never one `Find` each
 ([ADR-546](../decisions.md#adr-546--the-upload-session-port-finds-the-sessions-of-many-sha-256s-in-one-statement)).
 

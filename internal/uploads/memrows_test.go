@@ -148,13 +148,14 @@ func (m *memRows) findFill(_ context.Context, repo int64, path string) ([]foundF
 	return out, nil
 }
 
-func (m *memRows) staged(_ context.Context, principal string) (int64, error) {
+func (m *memRows) staged(_ context.Context, principal string) (holding, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	var n int64
+	var n holding
 	for _, o := range m.sessions {
 		if !o.Fill && o.Principal == principal && (o.State == StateOpen || o.State == StateCompleting || o.State == StateAssembled) {
-			n += o.Received
+			n.bytes += o.Received
+			n.sessions++
 		}
 	}
 	return n, nil

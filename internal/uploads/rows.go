@@ -117,6 +117,9 @@ type end struct {
 // errLostClaim says that a conditional write found another writer's token: the request lost its claim.
 var errLostClaim = errors.New("the claim on the upload session is lost")
 
+// holding is what a principal's live sessions hold across every repository: the bytes they received and their number.
+type holding struct{ bytes, sessions int64 }
+
 // rows is the service's access to the two tables. pgRows runs the sqlc queries; the unit tests of the state machine substitute a
 // simulation, and the integration tier runs the same code against PostgreSQL. Every method is one transaction, and the lease of a
 // claim and the age of a session are judged by the database's clock.
@@ -126,9 +129,8 @@ type rows interface {
 	insertFill(ctx context.Context, r row) error
 	// findFill are the stages of the item at path that a fill may continue (Q-STOR-851), the one with the most bytes first.
 	findFill(ctx context.Context, repo int64, path string) ([]foundFill, error)
-	// staged is the sum of the received counts of the principal's live sessions across every repository (H-590); an empty principal
-	// is the anonymous callers'.
-	staged(ctx context.Context, principal string) (int64, error)
+	// staged is what the principal's live sessions across every repository hold (H-590); an empty principal is the anonymous callers'.
+	staged(ctx context.Context, principal string) (holding, error)
 	// findDeclared is the id of the newest live session of the scope whose start declared the SHA-256 digest (ADR-537); false for none.
 	findDeclared(ctx context.Context, sc Scope, digest []byte) (uuid.UUID, bool, error)
 	// findDeclaredMany is findDeclared for many digests in one statement: the id of each digest's newest live session, absent for none.
@@ -262,12 +264,13 @@ func (p pgRows) findFill(ctx context.Context, repo int64, path string) (out []fo
 
 func seconds(s float64) time.Duration { return time.Duration(s * float64(time.Second)) }
 
-func (p pgRows) staged(ctx context.Context, principal string) (n int64, err error) {
+func (p pgRows) staged(ctx context.Context, principal string) (out holding, err error) {
 	err = p.do(ctx, func(qs *q.Queries) error {
-		n, err = qs.UploadStagedBytes(ctx, principal)
+		r, err := qs.UploadStagedBytes(ctx, principal)
+		out = holding{bytes: r.Bytes, sessions: r.Sessions}
 		return err
 	})
-	return n, err
+	return out, err
 }
 
 func (p pgRows) findDeclared(ctx context.Context, sc Scope, digest []byte) (id uuid.UUID, found bool, err error) {

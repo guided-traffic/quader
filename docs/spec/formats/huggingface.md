@@ -1385,7 +1385,8 @@ its principal finds; the first xorb creates the group. Below `<repo URL>/api/xet
 | any other path below the session | 404 |
 
 - The xorbs count toward the caller's `storage.uploads.max_staged_bytes` and the upload, whatever its xorbs, as one session toward
-  `max_open_sessions` (R-STOR-117, ADR-541); a xorb that would cross the bound answers 413 or 429 naming the key.
+  `max_open_sessions` (R-STOR-117, ADR-541); a xorb that would cross the bound answers 413 or 429 naming the key. Each xorb is one of the
+  caller's live sessions, of which it holds 16,384 at the default ([Q-STOR-1420](../storage.md#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository)): a xorb above that answers 429.
 - **The end:** a shard whose files are all held removes the xorbs it read; the files wait for the commit as LFS uploads do (R-HF-028). A
   xorb no shard reads, and a file no commit takes, expire as upload sessions (`session_ttl`, `session_max_age`, R-STOR-011 Expiry); a
   later shard of the same upload that names a xorb an earlier one read answers 400
@@ -1762,6 +1763,7 @@ Every upload is untrusted input (R-ARCH-028):
 | a shard's reads of its xorbs | twice each and eight more | 400 |
 | a chunk | 128 KiB uncompressed, 256 KiB compressed | 400 |
 | the bytes staged, the sessions open | `storage.uploads.max_staged_bytes`, `max_open_sessions` | 413, 429 |
+| the caller's live sessions on every repository, each xorb one | one per 16 MiB of `max_staged_bytes`, at least 16,384 ([Q-STOR-1420](../storage.md#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository)) | 429 |
 
 The kit's crafted inputs add: a commit line that is no JSON, a path with `..` and one with `.git`, an `lfsFile` oid of 63 characters, a
 shard whose segment points past its xorb, a chunk whose header declares 129 KiB.

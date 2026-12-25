@@ -146,7 +146,7 @@ func (m *Metrics) FillStages(bytes int64) {
 }
 
 // UploadRejected counts an upload refused for the reason outside the spool (quader_storage_upload_rejections_total): the session
-// service's staged_bytes (R-STOR-011). A nil *Metrics records nothing.
+// service's staged_bytes and open_sessions (R-STOR-011). A nil *Metrics records nothing.
 func (m *Metrics) UploadRejected(reason string) { m.reject(reason) }
 
 func (m *Metrics) reject(reason string) {

@@ -14,21 +14,25 @@
 -- records it as the digest from the first byte and starts only while the scope holds no live session of that digest: one at a time per
 -- blob, so that every request of it finds the same session (UploadFindDeclared). The sessions of one group count as one (ADR-541): a
 -- binding with a unit separator (chr(31)) belongs to the group its part before the last separator names, and a session that joins a
--- live group of the principal's starts whatever the count (a Hugging Face Xet upload's xorbs, formats/huggingface.md R-HF-030).
+-- live group of the principal's starts whatever the count (a Hugging Face Xet upload's xorbs, formats/huggingface.md R-HF-030). The CASE
+-- asks the group first, so that a member's start never counts the other members under the lock (Q-STOR-1420); how many a principal
+-- holds in all is bounded before (UploadStagedBytes).
 INSERT INTO upload_sessions (id, repo_id, addressed_repo_id, binding, principal_id, hash_state, part_size, s3_upload_id, state, connection_id,
                              sealed_data_key, declared_size, digest)
 SELECT sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(addressed_repo_id)::bigint, sqlc.arg(binding)::text,
         NULLIF(sqlc.arg(principal_id)::text, '')::uuid, sqlc.arg(hash_state)::bytea, sqlc.arg(part_size)::bigint,
         sqlc.arg(s3_upload_id)::text, 'open', sqlc.arg(connection_id)::text, NULLIF(sqlc.arg(sealed_data_key)::text, ''),
         NULLIF(sqlc.arg(declared_size)::bigint, 0), sqlc.narg(digest)::bytea
-WHERE ((SELECT count(DISTINCT CASE WHEN strpos(o.binding, chr(31)) > 0 THEN regexp_replace(o.binding, chr(31) || '[^' || chr(31) || ']*$', '')
+WHERE CASE WHEN strpos(sqlc.arg(binding)::text, chr(31)) > 0 AND EXISTS (SELECT 1 FROM upload_sessions g
+        WHERE g.repo_id = sqlc.arg(repo_id)::bigint AND COALESCE(g.principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF(sqlc.arg(principal_id)::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
+          AND g.state IN ('open', 'completing', 'assembled') AND g.origin = 'request' AND strpos(g.binding, chr(31)) > 0
+          AND regexp_replace(g.binding, chr(31) || '[^' || chr(31) || ']*$', '') = regexp_replace(sqlc.arg(binding)::text, chr(31) || '[^' || chr(31) || ']*$', ''))
+      THEN true
+      ELSE (SELECT count(DISTINCT CASE WHEN strpos(o.binding, chr(31)) > 0 THEN regexp_replace(o.binding, chr(31) || '[^' || chr(31) || ']*$', '')
                                     ELSE o.id::text END) FROM upload_sessions o
         WHERE o.repo_id = sqlc.arg(repo_id)::bigint AND COALESCE(o.principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF(sqlc.arg(principal_id)::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
           AND o.state IN ('open', 'completing', 'assembled') AND o.origin = 'request') < sqlc.arg(max_open)::bigint
-     OR (strpos(sqlc.arg(binding)::text, chr(31)) > 0 AND EXISTS (SELECT 1 FROM upload_sessions g
-        WHERE g.repo_id = sqlc.arg(repo_id)::bigint AND COALESCE(g.principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF(sqlc.arg(principal_id)::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
-          AND g.state IN ('open', 'completing', 'assembled') AND g.origin = 'request' AND strpos(g.binding, chr(31)) > 0
-          AND regexp_replace(g.binding, chr(31) || '[^' || chr(31) || ']*$', '') = regexp_replace(sqlc.arg(binding)::text, chr(31) || '[^' || chr(31) || ']*$', ''))))
+      END
   AND (sqlc.narg(digest)::bytea IS NULL OR NOT EXISTS (SELECT 1 FROM upload_sessions d
         WHERE d.addressed_repo_id = sqlc.arg(addressed_repo_id)::bigint AND d.binding = sqlc.arg(binding)::text
           AND COALESCE(d.principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF(sqlc.arg(principal_id)::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
@@ -310,10 +314,10 @@ UPDATE upload_sessions SET writer_until = now() + make_interval(secs => sqlc.arg
  WHERE id = sqlc.arg(id)::text::uuid AND state = 'completing' AND writer = sqlc.arg(writer)::text::uuid;
 
 -- name: UploadStagedBytes :one
--- The bytes the live sessions of one principal stage across every repository (R-STOR-011, H-590): the sum of their received counts,
--- read before a start and before a chunk against storage.uploads.max_staged_bytes. A principal that is none counts as the all-zero
--- uuid, as for the cap on open sessions; the index upload_sessions_staged_per_principal serves the sum. A remote's fill is no caller's
--- (R-STOR-118).
-SELECT COALESCE(sum(received), 0)::bigint AS staged FROM upload_sessions
+-- What the live sessions of one principal stage across every repository (R-STOR-011, H-590): the sum of their received counts,
+-- read before a start and before a chunk against storage.uploads.max_staged_bytes, and their number, read before a start (Q-STOR-1420).
+-- A principal that is none counts as the all-zero uuid, as for the cap on open sessions; the index upload_sessions_staged_per_principal
+-- serves both. A remote's fill is no caller's (R-STOR-118).
+SELECT COALESCE(sum(received), 0)::bigint AS bytes, count(*) AS sessions FROM upload_sessions
  WHERE COALESCE(principal_id, '00000000-0000-0000-0000-000000000000'::uuid) = COALESCE(NULLIF(sqlc.arg(principal_id)::text, '')::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
    AND state IN ('open', 'completing', 'assembled') AND origin = 'request';

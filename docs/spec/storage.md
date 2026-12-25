@@ -622,7 +622,7 @@ Metrics (names per [operations-and-observability.md](operations-and-observabilit
 conventions): `quader_spool_used_bytes` (the budget that running uploads hold), `quader_spool_free_bytes` (free space of the spool volume,
 read at the start too; the image scanner's spool exports both, [operations-and-observability.md](operations-and-observability.md) Q-OPS-237),
 `quader_storage_upload_rejections_total{reason}` with the reasons `too_large`, `spool_budget`, `spool_volume`, `principal_share`,
-`digest_mismatch`, and from the session service and the object store `staged_bytes` (R-STOR-011) and `store_full` (R-STOR-036), and from
+`digest_mismatch`, and from the session service and the object store `staged_bytes`, `open_sessions` (R-STOR-011) and `store_full` (R-STOR-036), and from
 the quotas' admission `quota` and `capacity` (R-STOR-029).
 
 Acceptance criteria:
@@ -1506,6 +1506,12 @@ bodies it has in flight at that moment
 `admitStaged` of [service.go](../../internal/uploads/service.go), the query `UploadStagedBytes`, the index
 `upload_sessions_staged_per_principal`).
 
+**Live sessions per principal.** The same statement counts the principal's live sessions across every repository, each member of a group
+too. At one per 16 MiB of `max_staged_bytes`, and 16,384 at least (the number at the default), a start answers `429 rate_limited` with
+`Retry-After` (30 s); a chunk of an open session is not refused by it. There is no key of its own ([Q-STOR-1420](#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository)).
+Unit `TestR_STOR_011_TheSessionsOfAPrincipalAreBoundedAcrossRepositories`, integration
+`TestR_STOR_011_TheSessionsOfAPrincipalAreCountedAcrossRepositories`.
+
 **A session held for a later commit**
 ([ADR-537](../decisions.md#adr-537--an-upload-session-declares-its-blobs-sha-256-at-its-start-and-waits-assembled-for-the-commit-of-another-request)).
 A protocol whose client names a blob by its SHA-256 and length before its first byte, sends it to URLs that carry no session id, completes
@@ -1536,7 +1542,7 @@ stateDiagram-v2
   A binding `<package>␟<group>␟<member>` (U+001F between the parts, `formats.GroupedBinding`) names one blob of a group: a Hugging Face
   Xet upload's xorbs ([formats/huggingface.md](formats/huggingface.md) R-HF-030). The session is decided on the package; the live sessions
   of one group of a principal count once toward `max_open_sessions`, and a member that joins a live group starts at the cap (the insert of
-  `UploadInsertSession` counts and decides it). `FindBound` finds the session by its binding alone, whatever SHA-256 it declared; `Read`
+  `UploadInsertSession` decides it, the group before the count); each member counts toward the principal's live sessions. `FindBound` finds the session by its binding alone, whatever SHA-256 it declared; `Read`
   opens the bytes of an assembled session that no commit takes but a later request reads back (the staging object, its tails on an
   encrypted connection that never filled a part), as often as asked until `Abort` or expiry; each counts toward `max_staged_bytes` as
   every session. Built by FC-15: [held.go](../../internal/uploads/held.go); unit
@@ -9898,7 +9904,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (b).
 
-**Rationale:** the cap is the bound where the work is created, and the immediate removal keeps a start-and-cancel loop from growing the table at all, which the run alone could not (it removes at a rate, an attacker starts at another). What the cap does not bound is a caller that starts sessions and leaves them open: each holds a place for `session_ttl` (4 h), so one principal blocks itself, and, for an **anonymous** caller, every anonymous caller of the repository, with 100 starts per 4 h (H-590, H-592). A CI job is keyed on its token (`Subject.TokenID`: each exchange issues one), so the sessions of one token do not fill the cap of another token under the same mapping; a job can hold several tokens (several id_tokens), and an issuer that does not make an id_token single-use lets one be exchanged several times, so the token is a finer key than the mapping and not a guarantee of one cap per job. A shorter idle time for sessions that never received a byte was considered and not taken: a caller that sends one byte per session keeps it at `session_ttl` anyway, and the extra key would be a second knob for the same exposure. The index on `(repo_id, COALESCE(principal_id, all-zero uuid))` serves the count (`IS NOT DISTINCT FROM` cannot use an index; a session without a principal is the all-zero uuid for the count), and `(state, last_activity_at)` serves the listing in order; `TestR_STOR_011_TheCapCountAndTheCleaningListingUseTheirIndexes` runs `EXPLAIN` over 60,000 rows and requires both indexes and no sort. The locks of a start are taken in one order, a key share on the addressed repository (a virtual one whose configuration may be updated at the same time locks its row and then its members) before the lock on the target row, so a start through a virtual repository and the update of its configuration never wait for each other in a cycle (`TestR_STOR_011_AStartThroughAVirtualRepositoryDoesNotDeadlockWithItsConfigurationUpdate`); an advisory lock is not used (R-ARCH-017). The development agent would revisit a global cap, or a per-endpoint one for anonymous callers, if H-590 or H-592 shows up in a real installation.
+**Rationale:** the cap is the bound where the work is created, and the immediate removal keeps a start-and-cancel loop from growing the table at all, which the run alone could not (it removes at a rate, an attacker starts at another). The members of a group count as one here and are bounded by [Q-STOR-1420](#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository). What the cap does not bound is a caller that starts sessions and leaves them open: each holds a place for `session_ttl` (4 h), so one principal blocks itself, and, for an **anonymous** caller, every anonymous caller of the repository, with 100 starts per 4 h (H-590, H-592). A CI job is keyed on its token (`Subject.TokenID`: each exchange issues one), so the sessions of one token do not fill the cap of another token under the same mapping; a job can hold several tokens (several id_tokens), and an issuer that does not make an id_token single-use lets one be exchanged several times, so the token is a finer key than the mapping and not a guarantee of one cap per job. A shorter idle time for sessions that never received a byte was considered and not taken: a caller that sends one byte per session keeps it at `session_ttl` anyway, and the extra key would be a second knob for the same exposure. The index on `(repo_id, COALESCE(principal_id, all-zero uuid))` serves the count (`IS NOT DISTINCT FROM` cannot use an index; a session without a principal is the all-zero uuid for the count), and `(state, last_activity_at)` serves the listing in order; `TestR_STOR_011_TheCapCountAndTheCleaningListingUseTheirIndexes` runs `EXPLAIN` over 60,000 rows and requires both indexes and no sort. The locks of a start are taken in one order, a key share on the addressed repository (a virtual one whose configuration may be updated at the same time locks its row and then its members) before the lock on the target row, so a start through a virtual repository and the update of its configuration never wait for each other in a cycle (`TestR_STOR_011_AStartThroughAVirtualRepositoryDoesNotDeadlockWithItsConfigurationUpdate`); an advisory lock is not used (R-ARCH-017). The development agent would revisit a global cap, or a per-endpoint one for anonymous callers, if H-590 or H-592 shows up in a real installation.
 
 **Applied:** R-STOR-011 (configuration, *Expiry*), `internal/uploads/service.go` (`Start`, `endAndRemove`), `internal/uploads/finalize.go` (`complete`), `internal/formathost/uploads.go` (`scopeOf`), `internal/meta/postgres/queries/uploads.sql` (`UploadLockRepository`, `UploadInsertSession`, `UploadListAborted`, `UploadListDone`, `UploadDeleteCleanedBulk`, `UploadMarkCleaned`, `UploadBumpActivity`), migration 00058, `internal/blob/gc_uploads.go` (`cleanSessions`, `inBudget`), `internal/config/storage.go`. Tests: `TestR_STOR_011_AStartAboveTheCapOfOpenSessionsIsRefused`, `TestR_STOR_011_ConcurrentStartsNeverExceedTheCapOfOpenSessions`, `TestR_STOR_011_AnAbortThatRemovedTheObjectsDeletesTheRowAndOneThatDidNotLeavesItForTheRun`, `TestR_STOR_011_ASessionOfACIJobIsKeyedOnItsToken`.
 
@@ -13354,7 +13360,8 @@ principal".
 | (c) The sum inside the claim of a request | One statement fewer | The claim refuses for several reasons already and would have to tell this one apart by reading the rows again |
 
 **Choice:** (a). A finalize is exempt because it is what frees the staged bytes: refusing it at the bound would keep a principal at the
-bound until its sessions expire.
+bound until its sessions expire. The statement of a start also answers the number of the sessions
+([Q-STOR-1420](#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository)).
 
 ### Q-STOR-562 · A full store answers 507, and the write does not fall over
 
@@ -15986,6 +15993,31 @@ Context: the statistics of a file named its last downloader to every reader, on 
 | The file's page | Shows **Last download** and **Last downloader** only with a value |
 
 **Applied in the spec:** R-STOR-015, [api-and-ui.md](api-and-ui.md) R-UI-010.
+
+### Q-STOR-1420 · A principal holds a bounded number of live sessions across every repository
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-UPLOADSESS-1, SR-103 of the security review) — selected from the
+options below; it stands until the owner objects. Code: `principalSessions` and `admitStart` of
+[service.go](../../internal/uploads/service.go), `UploadStagedBytes` and `UploadInsertSession` of
+[uploads.sql](../../internal/meta/postgres/queries/uploads.sql). Tests: `TestR_STOR_011_TheSessionsOfAPrincipalAreBoundedAcrossRepositories`,
+integration `TestR_STOR_011_TheSessionsOfAPrincipalAreCountedAcrossRepositories`, `TestR_STOR_011_TheSessionsOfAGroupCountOnceTowardTheCap`.
+
+Context: the sessions of one group count once toward `max_open_sessions`
+([ADR-541](../decisions.md#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back)), so
+only their bytes bounded a group's members: xorbs of a few bytes opened sessions without end. Every start of the principal counted them
+again while it held the lock of the repository row, for which the starts of every other caller wait.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The statement read before a start counts the sessions too: one per 16 MiB of `max_staged_bytes`, 16,384 at least; the insert asks for a live group before it counts (chosen) | No migration, no key, no further query; it bounds every format's sessions and follows the operator's bytes | Read before the start, so starts in flight pass it by a few, as for the bytes ([Q-STOR-561](#q-stor-561--the-staged-bytes-of-a-principal-are-read-before-each-body-not-held-under-a-lock)) |
+| (b) The group as an indexed column, and a cap per group in the insert | Exact | A migration and one more index on a table every upload writes to; a caller may still open 100 groups on each repository |
+| (c) The gap is documented | No code | One caller could slow a repository's uploads for all |
+
+**Choice:** (a). No upload of a real client comes near it: hf_xet fills its xorbs up to 64 MiB, so the default 256 GiB are about 4,100 of
+them. Measured on 2026-12-25 (`EXPLAIN (ANALYZE)` of the insert, one principal, five runs each): with 4,000 live sessions of one group a
+member's start took about 1 ms (7.6 ms before) and a new group's 11.5 ms (7.7 ms before); with 16,384, the most it can hold, about 3 ms (27 ms before)
+and 44 ms (26 to 43 ms before). A new group asks both questions, once per upload. **Applied in the spec:** R-STOR-011, Q-STOR-176, Q-STOR-561;
+[formats/huggingface.md](formats/huggingface.md) R-HF-030, R-HF-038.
 
 ### Q-API-625 · A picture lives with its owner, and is neither scanned nor counted against a quota
 

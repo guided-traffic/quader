@@ -11814,7 +11814,8 @@ to be read back by a request that is no commit, and each xorb as a session of it
 
 **Consequences.** No table and no migration: the xorbs are staged, bounded by `max_staged_bytes`, expired and cleaned as every session, and
 only their principal finds them (Q-HF-65); the CAS requests that write them carry the Xet token of
-[ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) alone. A principal's open groups are bounded by the cap, a group's members only by the staged bytes.
+[ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item) alone. A principal's open groups are bounded by the cap, a group's members by the staged bytes
+and, since [Q-STOR-1420](spec/storage.md#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository), by the number of live sessions a principal holds across every repository.
 The format contract's `UploadSessions` gains two methods and the package two functions; a format that uses none is unchanged.
 
 **Alternatives considered.** One session per upload with every xorb appended: a shard would read an open multipart upload at random and
@@ -23159,10 +23160,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-393 questions on [spec/storage.md](spec/storage.md).
+394 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 393 questions</summary>
+<summary>Q-STOR: 394 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23559,6 +23560,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-874](spec/storage.md#q-stor-874--who-downloaded-a-file-last-is-told-to-who-manages-the-file) | Who downloaded a file last is told to who manages the file | Decided by the development agent on 2026-12-24 | (a) The name goes to a holder of `manage` on the file or of `identities:read`; the count and the time to every reader | — |
 | [Q-STOR-1220](spec/storage.md#q-stor-1220--a-cell-of-a-cleanup-runs-report-is-never-a-formula) | A cell of a cleanup run's report is never a formula | Decided by the development agent on 2026-12-25 | (a) The report's handler passes every cell through the guard the exports of the audit log, the vulnerabilities and the usage use | — |
 | [Q-STOR-1221](spec/storage.md#q-stor-1221--a-repositorys-list-says-of-an-instance-wide-rule-what-it-does-to-that-repository) | A repository's list says of an instance-wide rule what it does to that repository | Decided by the development agent on 2026-12-25 | (a) One reduced form for every caller: no `spec.repositories`, `createdBy`, `updatedBy` and `lastRun`; `marks` and `warnings` of the listed repository | — |
+| [Q-STOR-1420](spec/storage.md#q-stor-1420--a-principal-holds-a-bounded-number-of-live-sessions-across-every-repository) | A principal holds a bounded number of live sessions across every repository | Decided by the development agent on 2026-12-25 | (a) The statement read before a start counts the sessions too: one per 16 MiB of `max_staged_bytes`, 16,384 at least; the insert asks for a live group before it counts | [ADR-541](#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back) |
 
 </details>
 

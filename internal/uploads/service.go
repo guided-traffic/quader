@@ -82,6 +82,8 @@ type Service struct {
 	// maxSize is storage.uploads.max_size: a session holds one part in the spool at a time, so its blob is bounded by a key of its own,
 	// not by storage.upload.max_size, which a single request's whole body must fit (R-STOR-117).
 	maxSize int64
+	// maxSessions is the most live sessions one principal holds across every repository (principalSessions).
+	maxSessions int64
 	// fillAge is Options.FillMaxAge.
 	fillAge time.Duration
 	// retry is the Retry-After of a session whose connection this replica does not configure: the circuit's open duration, as for
@@ -117,9 +119,14 @@ func newService(r rows, o Options) *Service {
 	return &Service{
 		fillAge: o.FillMaxAge,
 		rows:    r, conns: o.Connections, spool: o.Spool, cfg: o.Storage.Uploads, maxSize: int64(o.Storage.Uploads.MaxSize), retry: retry,
-		log: log, metrics: o.Metrics, keys: o.SessionKeys,
+		log: log, metrics: o.Metrics, keys: o.SessionKeys, maxSessions: principalSessions(int64(o.Storage.Uploads.MaxStagedBytes)),
 	}
 }
+
+// principalSessions is the most live sessions one principal holds across every repository (Q-STOR-1420): one per 16 MiB of
+// storage.uploads.max_staged_bytes, and 16,384 at least, the number at its default of 256 GiB. The sessions of a group count once toward
+// max_open_sessions (ADR-541), so without it a principal could open them without end.
+func principalSessions(maxStagedBytes int64) int64 { return max(16_384, maxStagedBytes/(16<<20)) }
 
 // pin is the connection a session lives on (R-STOR-054): its multipart upload, its tails and the server-side copy of its finalize
 // are there, because a multipart upload exists in one store only and a server-side copy stays inside one.
@@ -310,7 +317,7 @@ func (s *Service) start(ctx context.Context, target int64, sc Scope, declared, l
 	if b := s.bound(row{PartSize: s.PartSize()}, limit); declared > b.bytes {
 		return Session{}, b.refusal()
 	}
-	if err := s.admitStaged(ctx, principal); err != nil {
+	if err := s.admitStart(ctx, principal); err != nil {
 		return Session{}, err
 	}
 	hs, err := newHashes().marshal()
@@ -346,23 +353,46 @@ func (s *Service) start(ctx context.Context, target int64, sc Scope, declared, l
 	return sessionOf(r), nil
 }
 
-// stagingRetry is the Retry-After of a refusal at the staged-bytes bound: the time other uploads of the caller take to end, the
-// same as at the cap on open sessions.
+// stagingRetry is the Retry-After of a refusal at a bound on what a principal's sessions hold: the time other uploads of the caller take
+// to end, the same as at the cap on open sessions.
 const stagingRetry = 30 * time.Second
 
-// admitStaged refuses a start or a chunk while the principal's live sessions stage storage.uploads.max_staged_bytes or more across
-// every repository and replica (R-STOR-011, H-590). The sum is read before the body, so the bytes a chunk adds beyond the bound are
-// at most the bodies in flight; a finalize is never refused here, since it is what frees the staged bytes.
-func (s *Service) admitStaged(ctx context.Context, principal string) error {
-	limit := int64(s.cfg.MaxStagedBytes)
-	if limit <= 0 {
-		return nil
-	}
-	staged, err := s.rows.staged(ctx, principal)
+// admitStart refuses a start while the principal's live sessions stage storage.uploads.max_staged_bytes, or are maxSessions, across every
+// repository and replica (R-STOR-011, H-590, Q-STOR-1420). Both are read before the session exists, so starts in flight may pass the number
+// by a few.
+func (s *Service) admitStart(ctx context.Context, principal string) error {
+	held, err := s.rows.staged(ctx, principal)
 	if err != nil {
 		return err
 	}
-	if staged < limit {
+	if err := s.stagedBound(held.bytes); err != nil {
+		return err
+	}
+	if held.sessions < s.maxSessions {
+		return nil
+	}
+	s.metrics.UploadRejected("open_sessions")
+	return errs.E(errs.RateLimited, errs.CodeRateLimited,
+		fmt.Sprintf("The caller has %d uploads open across every repository, the most one caller may have open is %d; finish or cancel some, or wait for them to expire.", held.sessions, s.maxSessions),
+		errs.WithRetryAfter(stagingRetry))
+}
+
+// admitStaged refuses a chunk while the principal's live sessions stage storage.uploads.max_staged_bytes or more across every repository
+// and replica (R-STOR-011, H-590). The sum is read before the body, so the bytes a chunk adds beyond the bound are at most the bodies in
+// flight; a finalize is never refused here, since it is what frees the staged bytes. A chunk opens no session, so it does not ask their
+// number.
+func (s *Service) admitStaged(ctx context.Context, principal string) error {
+	held, err := s.rows.staged(ctx, principal)
+	if err != nil {
+		return err
+	}
+	return s.stagedBound(held.bytes)
+}
+
+// stagedBound is the refusal of a principal whose sessions stage the bytes, nil below storage.uploads.max_staged_bytes.
+func (s *Service) stagedBound(staged int64) error {
+	limit := int64(s.cfg.MaxStagedBytes)
+	if limit <= 0 || staged < limit {
 		return nil
 	}
 	s.metrics.UploadRejected("staged_bytes")

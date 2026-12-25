@@ -370,7 +370,7 @@ type StorageUploads struct {
 	SessionTTL      time.Duration `yaml:"session_ttl" default:"4h" validate:"min=1m"`
 	SessionMaxAge   time.Duration `yaml:"session_max_age" default:"20h" validate:"min=1m"`
 	MaxOpenSessions int           `yaml:"max_open_sessions" default:"100" validate:"min=1" doc:"Most open upload sessions one principal holds on one repository; a start above it answers 429 (R-STOR-011, Q-STOR-176)."`
-	MaxStagedBytes  ByteSize      `yaml:"max_staged_bytes" default:"256GiB" validate:"min=1MiB" doc:"Most bytes the open upload sessions of one caller stage across every repository and replica; at or above it a start or a chunk answers 429 upload_staging_limit. At least uploads.max_size (R-STOR-011, H-590)."`
+	MaxStagedBytes  ByteSize      `yaml:"max_staged_bytes" default:"256GiB" validate:"min=1MiB" doc:"Most bytes the open upload sessions of one caller stage across every repository and replica; at or above it a start or a chunk answers 429 upload_staging_limit. At least uploads.max_size. The number of the caller's open sessions follows it: one per 16 MiB, at least 16,384; a start above it answers 429 (R-STOR-011, H-590, Q-STOR-1420)."`
 }
 
 // StorageDeployByChecksum configures the deploy by checksum (R-STOR-008).
