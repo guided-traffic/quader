@@ -249,6 +249,10 @@ casts behind plain-string path parameters, about a dozen formats' facts) are nam
 - **Severity / CWE:** Info / CWE-20
 - **Status:** Confirmed for a project's description, a token's description and a yank's reason; the other
   fields named are the same rule seen in code but not followed to their statement
+- **Fixed:** 2026-12-25, by the change "a request to the management API with a NUL character in a text is refused with the
+  field's name instead of ending in an internal error" (package SRI-BODYTEXT-1; R-API-003, Q-API-640). The one scan every JSON
+  body passes refuses U+0000 in a value or a member's name with `400` and the field's pointer. Only U+0000: the database takes
+  the other control characters. The operation that tests an upstream did not pass the scan and does now. A unit test holds it.
 - **Module:** Sweep: A foreign text or number reaches a PostgreSQL parameter or cast in a form the database
   refuses, so a transaction, a batch or a sweep fails instead of the input being refused
 - **Location:** `internal/api/v1/decode.go:76-93`, `:166`; `internal/api/v1/request_bounds.go:354-362`;
@@ -347,6 +351,9 @@ casts behind plain-string path parameters, about a dozen formats' facts) are nam
 - **Severity / CWE:** Info / CWE-20
 - **Status:** Confirmed for the path (only a holder of a Bastion's token can trigger it; a Bastion of this
   code writes closed texts, `internal/bastion/handover/outcomes.go:52-56`)
+- **Fixed:** 2026-12-25, by the same change as SR-320 (package SRI-BODYTEXT-1; R-BAS-016, R-BAS-039, Q-ARCH-1596). A report with
+  U+0000 in any text is refused with `400` before it is stored, which a Bastion does not send again. A Bastion replaces the
+  character in the path and the user agent it reports, so no client's request costs a batch. Unit tests hold it.
 - **Module:** Sweep: A foreign text or number reaches a PostgreSQL parameter or cast in a form the database
   refuses, so a transaction, a batch or a sweep fails instead of the input being refused
 - **Location:** `internal/bastion/iface/served.go:60-93`; `internal/bastionmain/served.go:44-125`;

@@ -216,7 +216,8 @@ None of the four findings is without a package. Riders looked at and left:
   handlers. SRF-HOST-1 does not close them.
 - **SR-102, SR-114, SR-236** (what a copy may bring that a publish refuses): content rules, not the caller's right.
 - **SR-272** (whether path patterns reach below a model): a design question of its own.
-- **SR-305** (the item store applies no path rule itself): narrowed by SRF-HF-1 for the one format found, not closed.
+- **SR-305** (the item store applies no path rule itself): narrowed by SRF-HF-1 for the one format found, closed by
+  SRI-ITEMPATH-1 for every format.
 
 ## Notes
 

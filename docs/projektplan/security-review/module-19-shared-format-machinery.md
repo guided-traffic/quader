@@ -246,6 +246,12 @@ logs); facts served about the build; tools a release runs on untrusted input.
   and `items.Store.Commit` check only that the path is not empty and no folder; no format under `internal/formats`
   calls `repository.CheckPath`). Not verified: the name and version validators of the formats other than Hugging
   Face that build paths from a body, an archive's metadata or an upstream's document
+- **Fixed:** 2026-12-25, by the change "an upload whose name and version make a file path no request could name is refused
+  instead of being stored where nobody can fetch it" (package SRI-ITEMPATH-1; R-ARCH-005, R-STOR-005, Q-ARCH-1960). The item
+  store asks `repository.CheckPath` for every file and folder it writes, before anything is stored; a removal is not held to it.
+  The format kit's host applies the same rule. Its builder found one format that stored such a path: an npm publish with a name
+  of 200 and a version of 66 characters answered `201` and now `400 invalid_path`. Unit tests hold it. What stays is H-5059: a
+  copy or a move in a generic repository can compose a path above 4,096 bytes; the plan's follow-up SRF-COPYPATH-1 takes it.
 - **Module:** Shared format machinery and packages no module names
 - **Location:** `internal/formats/formats.go:123` (`Path = repository.Cleaned`); `internal/formathost/ingest.go:410`
   (`ingestor.commit`); `internal/items/commit.go:208` (`Store.Commit`); `internal/items/publish.go:67` (`Publish`)
@@ -276,6 +282,10 @@ logs); facts served about the build; tools a release runs on untrusted input.
 - **Severity / CWE:** Info / CWE-451
 - **Status:** Confirmed for the set the two functions refuse (read: `bidi.IsControl`, `repository.CheckPath`,
   `api/v1` `path.go`). Not verified: a sink where U+2028 or U+2029 breaks a line (Go's JSON encoders escape both)
+- **Fixed:** 2026-12-25, closed by documentation, by the change "the security page says which characters that are not displayed
+  a path and a display name may hold" (H-133 of [repository-model.md](../../security/repository-model.md)). They reorder
+  nothing, and a display name is not unique: the key identifies a project, the username a person. A property key refuses them
+  since SRL-FILEDETAIL-1. Nothing in the product changed.
 - **Module:** Shared format machinery and packages no module names
 - **Location:** `internal/bidi/bidi.go:13` (`IsControl`); `internal/repository/path.go:78` (`CheckPath`);
   `internal/api/v1/path.go:61`; callers `internal/project/crud.go:30`, `internal/auth/token/service.go:277`,

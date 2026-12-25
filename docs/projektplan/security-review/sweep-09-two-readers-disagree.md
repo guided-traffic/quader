@@ -397,6 +397,9 @@ client behaviour each finding assumes was not run.
 - **Severity / CWE:** Info / CWE-436
 - **Status:** Confirmed for the server path (read: `readUpstreamEntry`, `rewriteListing`, `appendEntry`). Not run:
   that the pub client takes a version's number and name from the entry's `pubspec`, not from its `version`.
+- **Fixed:** 2026-12-25, by the change "a pub remote no longer lists a version whose pubspec names another package or another
+  version" (package SRI-PUBLISTING-1; R-PUB-014, R-PUB-015, Q-PUB-310). The one entry is left out, not the listing. A unit test
+  holds it. Its builder read eight listings of pub.dev with 1,412 versions once: none is left out.
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/pub/rewrite.go:120-151` (`readUpstreamEntry`: `pubspec` kept raw, never read),

@@ -709,6 +709,12 @@ from the other module; take over the `quotaProject` -> `svc.Get` trace of the qu
 
 - **Severity / CWE:** Info / CWE-636 (not failing securely)
 - **Status:** Confirmed
+- **Fixed:** 2026-12-25, by the change "a remote's download queue, catalogue and syncs wait for delivery rules they cannot read
+  instead of treating every version as allowed" (package SRI-CURATION-1; R-CUR-003, R-CUR-005, R-CUR-009, R-CUR-027, Q-CUR-110).
+  The lookup of the rules answers an error: a request gets `503` with a retry hint, and a sync's step is repeated. Unit tests
+  hold it. By its builder's reading the impact does not hold as written: a sync stored no blocked version, because the fill
+  decides again. The real case was a person with only the right to fill the cache, whose start of a blocked version's download
+  was accepted (`202`) in that moment.
 - **Module:** Authorization core
 - **Location:** `internal/repository/delivery.go:159-182` (`Decider.set`);
   `internal/remotecuration/rules/rules.go:363-366` and `:446-449` (a nil `*Set` answers `Delivered`);

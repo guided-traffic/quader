@@ -568,6 +568,10 @@ secrets on the bastion's disk.
   reader refuses `n < 0` as well. Not verified: that a spelling with a sign reaches `serveXorb` at all (the
   main installation's conditional request stands before it and should refuse), and what the range arithmetic
   does with a negative number.
+- **Fixed:** 2026-12-25, by the change "a made-up feed position or block reason sent with a Bastion's token is refused as
+  invalid instead of failing in the database or being stored" (package SRI-BASTIONINTAKE-1; R-HF-034, Q-BAS-851). The number is
+  digits alone, the rule of the main installation's route. A unit test holds it. It was not reachable: the main installation's
+  route refuses a sign before the Bastion answers.
 - **Module:** Bastion
 - **Location:** `internal/bastion/engine/xet.go:78-90` (`xorbOf`), `:136` (`serveXorb`); compare
   `internal/formats/huggingface/xet_read.go:416`
@@ -597,6 +601,10 @@ secrets on the bastion's disk.
 
 - **Severity / CWE:** Info / CWE-20 (improper input validation)
 - **Status:** Confirmed
+- **Fixed:** 2026-12-25, by the same change as SR-287 (package SRI-BASTIONINTAKE-1; R-BAS-015, Q-BAS-850). The main installation
+  takes an entry's ID only as a lower-case UUID and a time only in the years 1 to 9999; anything else is `400 invalid_cursor`.
+  Its builder ran both cursors on the test stack: `500` with the old code, `400` now. Unit tests hold it, and two cursors more
+  in the integration area `bastioniface`.
 - **Module:** Bastion
 - **Location:** `internal/bastion/iface/cursor.go:49-70` (`ParseCursor`),
   `internal/bastionmain/feed.go:686-714` (`Read`, `read`),
@@ -622,6 +630,9 @@ secrets on the bastion's disk.
 
 - **Severity / CWE:** Info / CWE-20 (improper input validation)
 - **Status:** Suspicion
+- **Fixed:** 2026-12-25, by the same change as SR-287 (package SRI-BASTIONINTAKE-1; R-BAS-016, Q-BAS-851). A block's reason is
+  one of the three words the guard writes, or the batch is refused with `422`. A unit test holds the guard's words and the list
+  together.
 - **Module:** Bastion
 - **Location:** `internal/bastion/iface/usage.go:249-253` (`StatusBlock`), `:258-289`
   (`ReplicaStatus.Validate`), `internal/bastionmain/report.go:207` (`acceptStatus`)

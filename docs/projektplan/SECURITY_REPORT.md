@@ -116,7 +116,7 @@ in its text what is left and the package that takes it. Fixed from 2026-12-23 to
 57 Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010, SR-011, SR-012, SR-013, SR-014, SR-016, SR-017, SR-018, SR-019,
 SR-020, SR-021, SR-022, SR-023, SR-024, SR-025, SR-026, SR-027, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034, SR-035,
 SR-036, SR-037, SR-038, SR-039, SR-040, SR-041, SR-042, SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049, SR-050, SR-051,
-SR-052, SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 157 Low and Info (SR-063, SR-064,
+SR-052, SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 166 Low and Info (SR-063, SR-064,
 SR-065, SR-066, SR-067, SR-068, SR-069, SR-071, SR-073, SR-074, SR-076, SR-078, SR-079, SR-081, SR-083, SR-084, SR-086, SR-089,
 SR-090, SR-091, SR-096, SR-098, SR-106, SR-107, SR-108, SR-109, SR-111, SR-113, SR-115, SR-116, SR-117, SR-119, SR-120, SR-122,
 SR-123, SR-124, SR-125, SR-130, SR-132, SR-135, SR-136, SR-137, SR-139, SR-141, SR-144, SR-147, SR-150, SR-151, SR-152, SR-153,
@@ -125,12 +125,13 @@ SR-174, SR-175, SR-176, SR-177, SR-179, SR-180, SR-181, SR-182, SR-183, SR-185, 
 SR-194, SR-196, SR-197, SR-198, SR-199, SR-200, SR-201, SR-202, SR-203, SR-204, SR-205, SR-206, SR-210, SR-211, SR-212, SR-213,
 SR-215, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-222, SR-223, SR-224, SR-225, SR-231, SR-234, SR-237, SR-238, SR-242,
 SR-245, SR-246, SR-247, SR-248, SR-249, SR-250, SR-254, SR-257, SR-258, SR-261, SR-262, SR-263, SR-264, SR-265, SR-266, SR-267,
-SR-269, SR-271, SR-273, SR-277, SR-281, SR-290, SR-291, SR-292, SR-293, SR-294, SR-296, SR-299, SR-302, SR-304, SR-307, SR-308,
-SR-310, SR-311, SR-312, SR-318, SR-319, SR-321, SR-324, SR-325, SR-326, SR-328 and SR-329). Partly fixed: SR-015 (its reader is
-bounded, the metadata renderer is not), SR-146 (the TLS certificates of the chart are ECDSA only, the signing certificate is
-not), SR-166, SR-195 (a request's values are checked, a README's code is not) and SR-309 (the checksum files ask the rules, the
-explanation and the cache tier do not). Written down as a gap and not counted as fixed, their rows unchanged: SR-082 (H-5060),
-SR-178 (H-5035) and SR-256 (H-18). The plan of the fixes is [plans/security-fixes-plan.md](plans/security-fixes-plan.md).
+SR-268, SR-269, SR-271, SR-273, SR-277, SR-281, SR-287, SR-288, SR-289, SR-290, SR-291, SR-292, SR-293, SR-294, SR-296, SR-299,
+SR-302, SR-304, SR-305, SR-306, SR-307, SR-308, SR-310, SR-311, SR-312, SR-317, SR-318, SR-319, SR-320, SR-321, SR-323, SR-324,
+SR-325, SR-326, SR-328 and SR-329). Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not), SR-146 (the TLS
+certificates of the chart are ECDSA only, the signing certificate is not), SR-166, SR-195 (a request's values are checked, a
+README's code is not) and SR-309 (the checksum files ask the rules, the explanation and the cache tier do not). Written down as
+a gap and not counted as fixed, their rows unchanged: SR-082 (H-5060), SR-178 (H-5035) and SR-256 (H-18). The plan of the fixes
+is [plans/security-fixes-plan.md](plans/security-fixes-plan.md).
 
 ## Second readings
 
@@ -417,7 +418,7 @@ group files name each.
 | [SR-265](security-review/module-03-authorization-core.md#sr-265) | Info | Fixed | A declaration of a system role other than admin would admit a token with admin: true of a non-administrator | 3 | `internal/authz/decide.go` |
 | [SR-266](security-review/module-03-authorization-core.md#sr-266) | Info | Fixed | A CI subject without a bundle reads internal, and a repository document that does not parse fails open | 3 | `internal/authz/visibility.go` |
 | [SR-267](security-review/module-03-authorization-core.md#sr-267) | Info | Fixed | A virtual repository's route matches include and exclude patterns on the name as passed | 3 | `internal/repository/routing.go` |
-| [SR-268](security-review/module-03-authorization-core.md#sr-268) | Info | Confirmed | The delivery decider over the snapshot answers delivered when the repository cannot be read | 3 | `internal/repository/delivery.go` |
+| [SR-268](security-review/module-03-authorization-core.md#sr-268) | Info | Fixed | The delivery decider over the snapshot answers delivered when the repository cannot be read | 3 | `internal/repository/delivery.go` |
 | [SR-269](security-review/module-05-management-api-n-to-z.md#sr-269) | Info | Fixed | The client setup accepts the token placeholder in request values | 5 | `internal/api/v1/packages_api.go` |
 | [SR-270](security-review/module-05-management-api-n-to-z.md#sr-270) | Info | Confirmed | A project's usage list marks a subject as blocked for a block at a place of another project | 5 | `internal/api/v1/usage_api.go` |
 | [SR-271](security-review/module-05-management-api-n-to-z.md#sr-271) | Info | Fixed | The 409 of an already queued download shows a queue row hidden from the caller | 5 | `internal/api/v1/remote_downloads_api.go` |
@@ -436,9 +437,9 @@ group files name each.
 | [SR-284](security-review/module-11-cryptography-and-signing.md#sr-284) | Info | Confirmed | The CMS content-type attribute is required but its value is never compared | 11 | `internal/signatures/scheme/nugetcms/nugetcms.go` |
 | [SR-285](security-review/module-11-cryptography-and-signing.md#sr-285) | Info | Suspicion | A cleartext message read from a content blob is not held to begin with its header | 11 | `internal/signatures/scheme/openpgp/content.go` |
 | [SR-286](security-review/module-11-cryptography-and-signing.md#sr-286) | Info | Confirmed | An RSA key of a JWK Set has no upper bound on its modulus | 11 | `internal/auth/jws/jwk.go` |
-| [SR-287](security-review/module-12-bastion.md#sr-287) | Info | Suspicion | The Bastion's xorb number parser accepts a sign and has no lower bound | 12 | `internal/bastion/engine/xet.go` |
-| [SR-288](security-review/module-12-bastion.md#sr-288) | Info | Confirmed | A feed cursor with a non-UUID ID becomes a database error instead of invalid_cursor | 12 | `internal/bastion/iface/cursor.go` |
-| [SR-289](security-review/module-12-bastion.md#sr-289) | Info | Suspicion | A reported block's reason is stored without a length or value check | 12 | `internal/bastion/iface/usage.go` |
+| [SR-287](security-review/module-12-bastion.md#sr-287) | Info | Fixed | The Bastion's xorb number parser accepts a sign and has no lower bound | 12 | `internal/bastion/engine/xet.go` |
+| [SR-288](security-review/module-12-bastion.md#sr-288) | Info | Fixed | A feed cursor with a non-UUID ID becomes a database error instead of invalid_cursor | 12 | `internal/bastion/iface/cursor.go` |
+| [SR-289](security-review/module-12-bastion.md#sr-289) | Info | Fixed | A reported block's reason is stored without a length or value check | 12 | `internal/bastion/iface/usage.go` |
 | [SR-290](security-review/module-13-backup-import-configuration-logging-cli.md#sr-290) | Info | Fixed | ScrubJSON skips a stored document without a trigger substring that Scrub itself would still redact | 13 | `internal/observability/redact_json.go` |
 | [SR-291](security-review/module-13-backup-import-configuration-logging-cli.md#sr-291) | Info | Fixed | The Ansible importer writes the source's version string unescaped into a multipart part header | 13 | `internal/importer/ansible.go` |
 | [SR-292](security-review/module-14-scanners-processes-format-host.md#sr-292) | Info | Fixed | The check of the definition index's signature accepts non-zero padding before the separator | 14 | `internal/malware/database/verify.go` |
@@ -454,8 +455,8 @@ group files name each.
 | [SR-302](security-review/module-16-sql-coordination-deployment-secrets.md#sr-302) | Info | Fixed | The release job installs npm packages with their scripts while the App's write token is stored in the checkout | 16 | `.github/workflows/release.yml` |
 | [SR-303](security-review/module-17-web-ui-and-untrusted-markup.md#sr-303) | Info | Confirmed | Sanitized upstream HTML has no bound on its size after the image rule ran | 17 | `internal/packages/readme/render.go` |
 | [SR-304](security-review/module-18-formats-added-later.md#sr-304) | Info | Fixed | RubyGems remote serves a versions line it cannot read unfiltered to a caller whose view hides versions | 18 | `internal/formats/rubygems/handlers_remote.go` |
-| [SR-305](security-review/module-19-shared-format-machinery.md#sr-305) | Info | Confirmed | The item store applies no path rule to a path a format builds | 19 | `internal/formats/formats.go` |
-| [SR-306](security-review/module-19-shared-format-machinery.md#sr-306) | Info | Confirmed | The bidirectional-control check leaves other invisible and line-breaking characters in names | 19 | `internal/bidi/bidi.go` |
+| [SR-305](security-review/module-19-shared-format-machinery.md#sr-305) | Info | Fixed | The item store applies no path rule to a path a format builds | 19 | `internal/formats/formats.go` |
+| [SR-306](security-review/module-19-shared-format-machinery.md#sr-306) | Info | Fixed | The bidirectional-control check leaves other invisible and line-breaking characters in names | 19 | `internal/bidi/bidi.go` |
 | [SR-307](security-review/module-19-shared-format-machinery.md#sr-307) | Info | Fixed | The e-mail domain of a pending link is compared under the Unicode case fold, which joins two distinct domains | 19 | `internal/auth/principal/pending.go` |
 | [SR-308](security-review/module-19-shared-format-machinery.md#sr-308) | Info | Fixed | A NUL byte in a list filter passes the fold and reaches PostgreSQL as a text parameter | 19 | `internal/api/edge/list.go` |
 | [SR-309](security-review/sweep-01-gate-skipped-on-sibling-path.md#sr-309) | Info | Partly fixed | The resolution explanation and a generic virtual's checksum read tell what a request's examination stored | sweep 1 | `internal/virtual/explain.go` |
@@ -466,13 +467,13 @@ group files name each.
 | [SR-314](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-314) | Info | Confirmed | A project's anchor list shows each installation anchor's signature count of the whole installation | sweep 6 | `internal/api/v1/signatures_api.go` |
 | [SR-315](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-315) | Info | Confirmed | The signatures answer names the anchors a repository's gate accepts to every reader | sweep 6 | `internal/api/v1/signatures_gate_members.go` |
 | [SR-316](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-316) | Info | Confirmed | Service accounts of a project and links of a repository are created without a bound on their number | sweep 7 | `internal/auth/principal/serviceaccounts.go` |
-| [SR-317](security-review/sweep-09-two-readers-disagree.md#sr-317) | Info | Confirmed | A pub remote decides a version on the entry's version and serves the upstream's pubspec, which names its own | sweep 9 | `internal/formats/pub/rewrite.go` |
+| [SR-317](security-review/sweep-09-two-readers-disagree.md#sr-317) | Info | Fixed | A pub remote decides a version on the entry's version and serves the upstream's pubspec, which names its own | sweep 9 | `internal/formats/pub/rewrite.go` |
 | [SR-318](security-review/sweep-10-unescaped-value-in-generated-output.md#sr-318) | Info | Fixed | The UI's "same request with curl" puts the project of the page's address into a single-quoted word unescaped | sweep 10 | `web/src/app/features/repositories/repository-model.ts` |
 | [SR-319](security-review/sweep-10-unescaped-value-in-generated-output.md#sr-319) | Info | Fixed | Setup templates and the CI snippet write the configured base URL into shell text without a quoting function | sweep 10 | `internal/config/server.go` |
-| [SR-320](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-320) | Info | Confirmed | The management API keeps U+0000 in body strings that are bounded by length only | sweep 11 | `internal/api/v1/decode.go` |
+| [SR-320](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-320) | Info | Fixed | The management API keeps U+0000 in body strings that are bounded by length only | sweep 11 | `internal/api/v1/decode.go` |
 | [SR-321](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-321) | Info | Fixed | A Hugging Face commit's summary and description and a tag's message are bounded by length only | sweep 11 | `internal/formats/huggingface/commit.go` |
 | [SR-322](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-322) | Info | Confirmed | List cursors of jobs, delivery rules and cleanup hand their key values to SQL casts unchecked | sweep 11 | `internal/api/edge/list.go` |
-| [SR-323](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-323) | Info | Confirmed | A Bastion's served rows and status texts go to jsonb with U+0000 kept, and the refused batch is sent again | sweep 11 | `internal/bastion/iface/served.go` |
+| [SR-323](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-323) | Info | Fixed | A Bastion's served rows and status texts go to jsonb with U+0000 kept, and the refused batch is sent again | sweep 11 | `internal/bastion/iface/served.go` |
 | [SR-324](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-324) | Info | Fixed | A sign-in and a CI token exchange store the User-Agent with bytes that are no UTF-8 | sweep 11 | `internal/httpserver/chain.go` |
 | [SR-325](security-review/sweep-12-caller-number-unchecked.md#sr-325) | Info | Fixed | A CI issuer's maxTtlSeconds is multiplied into a duration before its bounds are compared | sweep 12 | `internal/ci/issuers_validate.go` |
 | [SR-326](security-review/sweep-12-caller-number-unchecked.md#sr-326) | Info | Fixed | An upstream's RateLimit-Reset is multiplied into a duration before the 6 h cap is applied | sweep 12 | `internal/proxy/upstream/ratelimit.go` |

@@ -224,9 +224,10 @@ Every finding of the group has a package. Riders looked at and left:
 - **SR-155** (read routes with a body run outside the subject's budgets): `write.go`, `forwardWithBody` calls neither `stepBudget` nor
   `chargeUpstream`. It holds by reading, but it belongs to the budgets of R-BAS-095 and R-BAS-096, not to the forwarded headers.
 - **SR-287** (the xorb number parser): another file of the engine, no shared mechanism.
-- **SR-149, SR-288, SR-289, SR-323** (the registration's description, the feed cursor, what a Bastion reports): the main installation's
-  side, none in a file of these packages. SR-288, SR-289 and SR-323 make one small later package: what the holder of a Bastion's token
-  may send is checked before it reaches the database.
+- **SR-149, SR-288, SR-289, SR-323** (the registration's description, the feed cursor, what a Bastion reports): the main
+  installation's side, none in a file of these packages. SR-288, SR-289 and SR-323 were left to one small later package (landed
+  as SRI-BASTIONINTAKE-1 and SRI-BODYTEXT-1): what the holder of a Bastion's token may send is checked before it reaches the
+  database.
 
 ## Notes
 
