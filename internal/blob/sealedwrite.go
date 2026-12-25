@@ -78,8 +78,9 @@ func readerAt(r io.ReadSeeker) io.ReaderAt {
 
 // putSealed writes sp to the encrypted connection c (R-STOR-080): a new data key, the connection's active storage key and the name
 // of its naming function; one PutObject of S(L) bytes with the record up to multipart.threshold, Quader's multipart above it. The
-// payload checksum is taken over the stored bytes, so a section is encrypted once to hash it and once to send it. The copy row
-// records S(L), the storage key and, where the connection enforces payload checksums, verified: Quader encrypted what it hashed.
+// payload checksum is taken over the stored bytes, so a section is encrypted once to hash it and once to send it; the
+// plaintext the first pass read must be the upload's (preparePart). The copy row records S(L), the storage key and, where the connection
+// enforces payload checksums, verified: Quader encrypted what it hashed.
 func (s *Store) putSealed(ctx context.Context, c *Connection, sp *Spooled) (copyWrite, error) {
 	w := copyWrite{conn: c}
 	name, err := c.Name(sp.SHA256)
@@ -93,15 +94,11 @@ func (s *Store) putSealed(ctx context.Context, c *Connection, sp *Spooled) (copy
 	defer sl.key.Destroy()
 	w.key, w.storedSize, w.keyID, w.verified = name, sl.stored, sl.keyID, c.Verifies()
 	if sp.Size <= int64(s.cfg.ObjectStore.Multipart.Threshold) {
-		sec, serr := sl.section(readerAt(sp.Section(0, sp.Size)), 0, sp.Size, true)
-		if serr != nil {
-			return w, serr
+		body, perr := preparePart(sp, 0, sp.Size, payloadAlgorithm(c), sl, true, newPlainSum())
+		if perr != nil {
+			return w, fmt.Errorf("connection %s: %w", c.ID(), perr)
 		}
-		sum, serr := sendChecksum(payloadAlgorithm(c), sec)
-		if serr != nil {
-			return w, serr
-		}
-		err = c.Objects().Put(ctx, name, sec, sec.Size(), sum, sl.md)
+		err = c.Objects().Put(ctx, name, body.body, body.size, body.sum, sl.md)
 	} else {
 		err = s.putMultipart(ctx, c, name, sp, sl)
 	}

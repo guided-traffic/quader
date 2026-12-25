@@ -83,6 +83,10 @@ func (s *Store) writeTo(ctx context.Context, sp *Spooled, cands []*Connection, n
 			if fatal == nil {
 				fatal = r.err
 				cancel()
+				if errors.Is(r.err, ErrSpoolChanged) {
+					s.log.Error("the spool no longer holds the bytes that were uploaded, so nothing is stored; check the volume of the spool",
+						"connection", r.w.conn.ID(), "sha256", sp.SHA256.Hex(), "error", r.err)
+				}
 			}
 		}
 	}
@@ -185,8 +189,10 @@ func PartSize(size, configured int64) int64 {
 }
 
 // putMultipart writes sp as a multipart upload from the spool file: in parts of the plaintext, each stored as it is (sl nil) or as its
-// segments under the write's data key, the last part with the final segment, and the record on the upload (R-STOR-080). The completed
-// object is confirmed with HeadObject: its size, and on an encrypted connection the storage key its record names.
+// segments under the write's data key, the last part with the final segment, and the record on the upload (R-STOR-080). The parts'
+// checksums are taken here, one after the other in their order, since one SHA-256 over the whole plaintext runs with them; it is compared
+// with the upload's before the last part goes out (Q-STOR-1380). The requests run in parallel. The completed object is confirmed with
+// HeadObject: its size, and on an encrypted connection the storage key its record names.
 func (s *Store) putMultipart(ctx context.Context, c *Connection, key string, sp *Spooled, sl *sealing) (err error) {
 	objects := c.Objects()
 	algorithm := c.PayloadChecksum()
@@ -228,6 +234,7 @@ func (s *Store) putMultipart(ctx context.Context, c *Connection, key string, sp 
 		mu       sync.Mutex
 		firstErr error
 	)
+	read := newPlainSum()
 	local := make(chan struct{}, max(1, s.cfg.ObjectStore.Multipart.Concurrency))
 	fail := func(e error) {
 		mu.Lock()
@@ -251,18 +258,25 @@ launch:
 			break launch
 		}
 		off := int64(i) * partSize
-		size := min(partSize, sp.Size-off)
+		body, perr := preparePart(sp, off, min(partSize, sp.Size-off), algorithm, sl, i == n-1, read)
+		if perr != nil {
+			fail(fmt.Errorf("connection %s: part %d: %w", c.ID(), i+1, perr))
+			<-s.parts
+			<-local
+			break launch
+		}
 		wg.Add(1)
-		go func(i int, off, size int64) {
+		go func(i int) {
 			defer wg.Done()
 			defer func() { <-s.parts; <-local }()
-			p, perr := uploadPart(pctx, objects, key, id, i+1, sp, off, size, algorithm, sl, i == n-1)
+			p, perr := objects.UploadPart(pctx, key, id, i+1, body.body, body.size, body.sum)
 			if perr != nil {
 				fail(perr)
 				return
 			}
+			p.Number, p.Size, p.Checksum = i+1, body.size, body.sum
 			parts[i] = p
-		}(i, off, size)
+		}(i)
 	}
 	wg.Wait()
 	if firstErr != nil {
@@ -291,32 +305,83 @@ launch:
 	return nil
 }
 
-// uploadPart sends one part read directly from the spool file: the plain bytes [off, off+size), or with sl their segments under the
-// write's data key, encrypted as they are read (the final segment after the last part's), with the payload checksum of what is sent.
-func uploadPart(ctx context.Context, objects object.Store, key, id string, number int, sp *Spooled, off, size int64, algorithm string, sl *sealing, last bool) (object.Part, error) {
-	body, n := sp.Section(off, size), size
-	if sl != nil {
-		sec, err := sl.section(readerAt(body), off, size, last)
-		if err != nil {
-			return object.Part{}, fmt.Errorf("seal part %d: %w", number, err)
-		}
-		body, n = sec, sec.Size()
-	}
-	sum, err := sendChecksum(algorithm, body)
-	if err != nil {
-		return object.Part{}, fmt.Errorf("hash part %d: %w", number, err)
-	}
-	p, err := objects.UploadPart(ctx, key, id, number, body, n, sum)
-	if err != nil {
-		return object.Part{}, err
-	}
-	p.Number, p.Size, p.Checksum = number, n, sum
-	return p, nil
+// partBody is a part, or the whole of a single request, ready to be sent: its bytes as stored, at their start, and their payload checksum.
+type partBody struct {
+	body io.ReadSeeker
+	size int64
+	sum  object.Checksum
 }
 
-// sendChecksum is the payload checksum of the bytes body yields, in algorithm ("sha256", "md5" or none), taken in a first pass;
-// body is back at its start afterwards, for the request that sends it.
-func sendChecksum(algorithm string, body io.ReadSeeker) (object.Checksum, error) {
+// preparePart makes the body of the plain bytes [off, off+size) of the spool: as they are, or with sl their segments under the write's data
+// key, encrypted as they are read (the final segment after the last part's). With an algorithm it takes the payload checksum of what will
+// be sent in a first pass, and read hashes the plaintext of that same pass: what the store then accepts is what was compared. After the
+// last part read must be the upload's content, else the error is [ErrSpoolChanged]. Without an algorithm there is no first pass, nothing
+// is compared, and the copy is not verified (R-STOR-052).
+func preparePart(sp *Spooled, off, size int64, algorithm string, sl *sealing, last bool, read *plainSum) (partBody, error) {
+	b := partBody{body: sp.Section(off, size), size: size}
+	var plain io.Writer = read
+	if sl != nil {
+		src := &passReader{src: readerAt(b.body), base: off, read: read}
+		sec, err := sl.section(src, off, size, last)
+		if err != nil {
+			return b, fmt.Errorf("seal: %w", err)
+		}
+		defer func() { src.read = nil }() // the request reads the spool again
+		b.body, b.size, plain = sec, sec.Size(), nil
+	}
+	if algorithm == "" {
+		return b, nil
+	}
+	var err error
+	if b.sum, err = sendChecksum(algorithm, b.body, plain); err != nil {
+		return b, fmt.Errorf("hash: %w", err)
+	}
+	if read.n != off+size {
+		return b, fmt.Errorf("the checksum pass read %d plain bytes, the content has %d so far", read.n, off+size)
+	}
+	if last && read.sum() != sp.SHA256 {
+		return b, fmt.Errorf("sha256 %s: %w", sp.SHA256.Hex(), ErrSpoolChanged)
+	}
+	return b, nil
+}
+
+// plainSum is the SHA-256 of the plaintext the checksum passes of one write read, in the order of the content.
+type plainSum struct {
+	h hash.Hash
+	n int64
+}
+
+func newPlainSum() *plainSum { return &plainSum{h: sha256.New()} }
+
+func (s *plainSum) Write(p []byte) (int, error) {
+	s.n += int64(len(p))
+	return s.h.Write(p)
+}
+
+func (s *plainSum) sum() Digest { return Digest(s.h.Sum(nil)) }
+
+// passReader is the spool's section [base, …) as a sealed part's checksum pass reads it: every range goes to read, and one that is not the
+// next of the content fails, so that nothing is left out of the hash. With read nil it reads the section alone.
+type passReader struct {
+	src  io.ReaderAt
+	base int64
+	read *plainSum
+}
+
+func (r *passReader) ReadAt(p []byte, off int64) (int, error) {
+	n, err := r.src.ReadAt(p, off)
+	if r.read != nil {
+		if r.base+off != r.read.n {
+			return 0, fmt.Errorf("blob: the checksum pass read the plaintext at %d, %d is next", r.base+off, r.read.n)
+		}
+		_, _ = r.read.Write(p[:n]) // a hash never fails
+	}
+	return n, err
+}
+
+// sendChecksum is the payload checksum of the bytes body yields, in algorithm ("sha256", "md5" or none), taken in a first pass, which
+// writes them to also as well when it is not nil; body is back at its start afterwards, for the request that sends it.
+func sendChecksum(algorithm string, body io.ReadSeeker, also io.Writer) (object.Checksum, error) {
 	var h hash.Hash
 	switch algorithm {
 	case "sha256":
@@ -326,7 +391,11 @@ func sendChecksum(algorithm string, body io.ReadSeeker) (object.Checksum, error)
 	default:
 		return object.Checksum{}, nil
 	}
-	if _, err := io.Copy(h, body); err != nil {
+	var w io.Writer = h
+	if also != nil {
+		w = io.MultiWriter(h, also)
+	}
+	if _, err := io.Copy(w, body); err != nil {
 		return object.Checksum{}, err
 	}
 	if _, err := body.Seek(0, io.SeekStart); err != nil {

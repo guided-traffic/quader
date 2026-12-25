@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -278,6 +279,27 @@ func TestCommitProtocol(t *testing.T) {
 	})
 }
 
+// spoil overwrites one byte of a spool file behind the upload's back, as a failing volume would.
+func spoil(t *testing.T, sp *blob.Spooled, off int64) {
+	t.Helper()
+	if sp.InMemory() {
+		t.Fatal("the test needs a spool file")
+	}
+	file, err := os.OpenFile(sp.Path(), os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	b := make([]byte, 1)
+	if _, err := file.ReadAt(b, off); err != nil {
+		t.Fatal(err)
+	}
+	b[0] ^= 1
+	if _, err := file.WriteAt(b, off); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestTransfer(t *testing.T) {
 	multipart := func(c *config.Storage) {
 		c.ObjectStore.Multipart.Threshold = 10 << 10
@@ -314,6 +336,21 @@ func TestTransfer(t *testing.T) {
 		}
 		if f.mem.OpenUploads() != 0 {
 			t.Fatal("an upload is still open")
+		}
+	})
+	t.Run("R-STOR-006 parts read from a spool file that changed since the upload complete no object and write no row", func(t *testing.T) {
+		f := newFixture(t, func(c *config.Storage) {
+			multipart(c)
+			c.Connections[0].PayloadChecksum = "sha256"
+		})
+		sp := f.ingest(t, content(10<<10+1, 12))
+		spoil(t, sp, 100)
+		_, err := f.store.Commit(context.Background(), sp, noLink)
+		if !errors.Is(err, blob.ErrSpoolChanged) || errs.KindOf(err) != errs.Internal {
+			t.Fatalf("the commit of a changed spool file: %v, want ErrSpoolChanged as an internal error", err)
+		}
+		if f.mem.Count("abort_multipart") != 1 || f.mem.OpenUploads() != 0 || len(f.mem.Keys("")) != 0 || len(f.db.rows) != 0 {
+			t.Fatalf("aborts=%d open=%d keys=%v rows=%d", f.mem.Count("abort_multipart"), f.mem.OpenUploads(), f.mem.Keys(""), len(f.db.rows))
 		}
 	})
 	t.Run("R-STOR-006 a failed part aborts the multipart upload and writes no row", func(t *testing.T) {

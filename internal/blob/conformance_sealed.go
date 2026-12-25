@@ -57,7 +57,7 @@ func checkSealedObject(ctx context.Context, e *ConformanceEnv) error {
 		return err
 	}
 	key := e.Key("sealed")
-	sum, err := sendChecksum(e.Opts.PayloadChecksum, sec)
+	sum, err := sendChecksum(e.Opts.PayloadChecksum, sec, nil)
 	if err != nil {
 		return err
 	}

@@ -35,6 +35,9 @@ var (
 	// ErrCorrupt: a download failed verification; the held-back bytes were not
 	// released (R-STOR-013).
 	ErrCorrupt = errors.New("stored object failed verification")
+	// ErrSpoolChanged: the spool yielded other bytes to a write than the upload's hashing pass read (Q-STOR-1380). Every connection
+	// would read the same spool, so no other one takes the write, and the request answers 500 as for a spool that cannot be read.
+	ErrSpoolChanged = errors.New("the spool no longer holds the uploaded bytes")
 	// ErrBlobNotFound: no blob row has the digest.
 	ErrBlobNotFound = errors.New("blob not found")
 	// ErrFault is returned by Collector.Run when a test fault hook killed it.

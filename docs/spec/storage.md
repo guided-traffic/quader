@@ -1022,6 +1022,9 @@ Priority: **MVP** · Covers: STOR-023
   SHOULD carry a payload checksum the store verifies (the connection's `payload_checksum`): SHA-256
   where the store supports additional checksums (AWS S3), otherwise `Content-MD5`. A store-side
   mismatch fails the transfer.
+- With a payload checksum, what the checksum passes of a multipart upload read from the spool MUST hash to the upload's SHA-256 before the
+  last part is sent; else the upload is aborted, nothing is stored and the request answers `500` ([Q-STOR-1380](#q-stor-1380--a-write-from-the-spool-is-compared-with-the-upload-before-it-completes)).
+  A single request sends the digest of the upload itself.
 - On any failure the pipeline MUST call `AbortMultipartUpload`; the orphan sweep aborts uploads
   left behind by crashed replicas (R-STOR-026), and operators SHOULD also configure a bucket
   lifecycle rule that aborts incomplete multipart uploads after one day
@@ -5893,20 +5896,23 @@ the streams of the reconciliation and of a restore into an encrypted connection 
   function (R-STOR-086). With `min_copies` above 1, each encrypted connection gets its own data key.
 - **Nonces from a seed.** The writer draws a 32-byte seed from the random source once per write and derives each segment's nonce as the
   first 12 bytes of `HMAC-SHA-256(seed, FMT ‖ " nonce" ‖ u8(mark) ‖ u64(i))`, with the segment's mark (`0x00` data, `0x01` final) and index.
-  The spool does not change during the request, so a part encrypted twice is the same bytes twice.
+  A part encrypted twice is the same bytes twice as long as the spool yields the same bytes; that it yields the uploaded ones is checked
+  (payload checksums, below).
 - **The ciphertext is never kept.** The body of each request is a seekable reader that encrypts its section of the spool as it is read, one
   segment in memory; the SDK's retry seeks back and gets byte for byte what it sent before (Q-STOR-301).
 - **Payload checksums** (the connection's `payload_checksum`, R-STOR-006) are taken over the stored bytes, so the writer encrypts a part once
   to hash it and once to send it; `none` skips the first pass. The blob's own SHA-256 cannot be the checksum of the request on an encrypted
-  connection as it is on a plain one.
+  connection as it is on a plain one; instead the plaintext the first pass reads is hashed beside it and must be the upload's before the
+  last part, or the single request, is sent (R-STOR-006, [Q-STOR-1380](#q-stor-1380--a-write-from-the-spool-is-compared-with-the-upload-before-it-completes)).
 - **One request** (a plaintext up to `multipart.threshold`, and the empty blob): one `PutObject` of `S(L)` bytes with the record.
 - **Quader's multipart**: `CreateMultipartUpload` with the record (the digest is known: the spool hashed it); parts of `part_size` plaintext,
   each stored as its segments; the last part holds the remaining data segments and the final segment; `CompleteMultipartUpload` with each
   part's checksum; then `HeadObject`, whose size must be `S(L)` and whose `quader-key` must be the one written. Another size or record fails
   the write as a wrong size does today: the commit falls over to the next connection and the object is left to the orphan sweep (R-STOR-053).
 - **The copy row**: `stored_size = S(L)`, `storage_key_id` the identifier written, `present`, and verified where the connection enforces
-  payload checksums (R-STOR-052): Quader encrypted what it hashed, and the store refused any other bytes.
-- **Cost**: with a payload checksum, AES-256-GCM twice and SHA-256 once more per stored byte; without, AES-256-GCM once. The proxy's codec
+  payload checksums (R-STOR-052): Quader encrypted the bytes that were uploaded, and the store refused any other.
+- **Cost**: with a payload checksum, AES-256-GCM twice and SHA-256 once more per stored byte and once more per plain byte; without,
+  AES-256-GCM once. The proxy's codec
   measured about 4.5 GB/s per core for encryption on an Apple M5 Pro (research of 2026-11-22, its own report); nothing was measured on
   Quader's hardware.
 
@@ -16068,6 +16074,38 @@ last run with both, and the administrators who wrote it.
 **Choice:** (a). The tab says **Administrators only** where the last run would stand: a dash would say that the rule never ran.
 **Applied in the spec:** R-STOR-037; [api-and-ui.md](api-and-ui.md) R-UI-282. Code: `cleanupListedRule`, `cleanupStoredRule` in
 [cleanup_api.go](../../internal/api/v1/cleanup_api.go).
+
+### Q-STOR-1380 · A write from the spool is compared with the upload before it completes
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-BLOBWRITE-1) — selected from the options below; it stands until
+the owner objects.
+
+**Built:** `preparePart`, `plainSum` and `passReader` of [transfer.go](../../internal/blob/transfer.go), used by `putMultipart` and by
+`putSealed` of [sealedwrite.go](../../internal/blob/sealedwrite.go); `ErrSpoolChanged`; unit, cases of `TestTransfer` and
+`TestR_STOR_080_WritingToAnEncryptedConnection`.
+
+Context: the payload checksum of a multipart upload, and of every encrypted write, is taken over what the spool yields at that moment.
+Nothing compared that with the upload, so a spool volume that returned other bytes than were written left a damaged file whose copy row
+said verified. Only the scrub or a full download found it, when the client that could upload again had gone. The other writers compare
+before they complete.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The checksum pass also hashes the plaintext it reads; the sum is compared before the last part is sent (chosen) | The compared bytes are those the checksum covers, and the store refuses any other. No further read of the spool | One more SHA-256 per plain byte; the checksum passes of one upload run one after the other. The requests stay parallel |
+| (b) A read of the spool of its own, compared with the upload | The passes stay parallel | A read more, and it says nothing about the bytes the other pass read |
+| (c) Such copies are recorded as not verified | Two lines | The store is read again for every large or encrypted upload, and the client is still told that a damaged file was stored |
+
+**Choice:** (a).
+
+- A difference answers the `500` a failing spool answers, not a `503`: every connection would read the same spool, so no other one is tried,
+  and no circuit counts it. One error in the log names the digest and the connection.
+- A checksum pass that did not read exactly the part's plain bytes, in order, fails the write.
+- With `payload_checksum: none` there is no first pass, nothing is compared, and the copy is not verified (R-STOR-052).
+
+Cost, one run on a development machine: the commit of 256 MiB in parts of 16 MiB to the in-memory store took 1.54 s after 1.51 s before, and
+1.50 s after 1.47 s on an encrypted connection.
+
+**Applied in the spec:** R-STOR-006, R-STOR-080.
 
 ## What this does not cover
 

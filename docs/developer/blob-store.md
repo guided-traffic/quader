@@ -26,7 +26,7 @@ the verifying reader or a range.
 | [fence.go](../../internal/blob/fence.go) | `Fence` (the guards refuse every write and every delete outside `_probe/` once it is set, Q-BAK-137), `MarkerWatch` (the component `marker-watch`: reads the markers each minute, sets the fence, writes the sign of life `_probe/predecessor-<incarnation>`, the readiness check `objectStoreMarker`), `Predecessors` (the signs a resume reads, Q-BAK-134, Q-BAK-135) |
 | [spool.go](../../internal/blob/spool.go) | `Spool`: admission, the budget, spool files, the single hashing pass (its file written through `syncwrite.Writer`, flushed every 32 MiB, Q-STOR-486), cleanup |
 | [store.go](../../internal/blob/store.go), [commit.go](../../internal/blob/commit.go) | `Store`, `Ingest`, `Bound` (a body parsed as it arrives, held to `Ingest`'s maximum, ADR-629), `Commit` (the commit protocol), `Lookup` |
-| [transfer.go](../../internal/blob/transfer.go) | single `PutObject` or multipart from the spool file, part sizing, abort |
+| [transfer.go](../../internal/blob/transfer.go) | single `PutObject` or multipart from the spool file, part sizing, abort; `preparePart`, the checksum pass of a part that also hashes the plaintext, compared with the upload before the last part is sent |
 | [staged.go](../../internal/blob/staged.go), [spool_segment.go](../../internal/blob/spool_segment.go) | the staging area of the upload sessions: `SessionKey`, `Staged` (a blob that is in the bucket already, committed by a server-side copy), `Spool.IngestSegment` (one part of a request, behind the recorded tail, through the session's hash functions) |
 | [gc_uploads.go](../../internal/blob/gc_uploads.go) | the session step of a collection run: expiry, `RemoveSession`, the cleaning of each session on its own connection (R-STOR-054) |
 | [sweep.go](../../internal/blob/sweep.go) | the orphan sweep (R-STOR-026): `Collector.Sweep`, `SweepOptions`, `SweepResult`, `SweepCursor`, `SweepJobArgs` and its `Validate`, the walk, the adoption, the mark, the claim of an orphan, the staging step |
@@ -146,7 +146,9 @@ part size is `part_size`, raised so the content fits 10,000 parts (whole MiB, `b
 `Store` over all its connections. Any failure or cancellation aborts the upload with a context of its own. After
 `CompleteMultipartUpload` the object size is checked with `HeadObject`. The payload checksum is the connection's `payload_checksum`: for a
 single request SHA-256 or MD5 of the whole content (known from the hashing pass), for parts the digest of the part (computed by one
-extra read of the part from the spool file) and `ChecksumAlgorithm: SHA256` on `CreateMultipartUpload`. Stage 1 writes no metadata.
+extra read of the part from the spool file, in the order of the parts; the same read feeds one SHA-256 of the whole, which must be the
+upload's before the last part goes out, else `ErrSpoolChanged`:
+[Q-STOR-1380](../spec/storage.md#q-stor-1380--a-write-from-the-spool-is-compared-with-the-upload-before-it-completes)) and `ChecksumAlgorithm: SHA256` on `CreateMultipartUpload`. Stage 1 writes no metadata.
 
 ## Object-store client (R-STOR-030 to R-STOR-033)
 

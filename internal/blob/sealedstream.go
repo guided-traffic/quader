@@ -172,7 +172,7 @@ func (w *sealedStream) put(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	sum, err := sendChecksum(w.alg, sec)
+	sum, err := sendChecksum(w.alg, sec, nil)
 	if err != nil {
 		return err
 	}
@@ -213,7 +213,7 @@ func (w *sealedStream) multipart(ctx context.Context, ps int64) (err error) {
 		if err != nil {
 			return err
 		}
-		sum, err := sendChecksum(w.alg, sec)
+		sum, err := sendChecksum(w.alg, sec, nil)
 		if err != nil {
 			return err
 		}

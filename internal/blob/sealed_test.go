@@ -174,6 +174,34 @@ func TestR_STOR_080_WritingToAnEncryptedConnection(t *testing.T) {
 			t.Fatal("the multipart object reads back other bytes")
 		}
 	})
+	for _, c := range []struct {
+		name      string
+		size, off int
+	}{
+		{"one request of 2 KiB", 2 << 10, 100},
+		{"parts of 64 KiB whose last one changed", 130 << 10, 129 << 10},
+	} {
+		t.Run("R-STOR-080 "+c.name+" from a spool file that changed since the upload stores nothing, on no connection", func(t *testing.T) {
+			f := newSealedFixture(t, func(c *config.Storage) {
+				c.ObjectStore.Multipart.Threshold = 64 << 10
+				c.ObjectStore.Multipart.PartSize = 64 << 10
+				c.Spool.MemoryThreshold = 0
+			}, nil)
+			data := content(c.size, 13)
+			sp, err := f.store.Ingest(context.Background(), bytes.NewReader(data), blob.IngestOptions{ContentLength: int64(len(data))})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer sp.Close()
+			spoil(t, sp, int64(c.off))
+			if _, err := f.store.Commit(context.Background(), sp, noLink); !errors.Is(err, blob.ErrSpoolChanged) {
+				t.Fatalf("the commit of a changed spool file: %v, want ErrSpoolChanged", err)
+			}
+			if keys := append(f.archive.Keys(""), f.plain.Keys("")...); len(keys) != 0 || f.archive.OpenUploads() != 0 || len(f.db.rows) != 0 {
+				t.Fatalf("keys=%v open=%d rows=%d, want nothing stored", keys, f.archive.OpenUploads(), len(f.db.rows))
+			}
+		})
+	}
 	t.Run("R-STOR-080 a multipart object whose HeadObject names another storage key fails the write", func(t *testing.T) {
 		f := newSealedFixture(t, func(c *config.Storage) {
 			c.ObjectStore.Multipart.Threshold = 64 << 10

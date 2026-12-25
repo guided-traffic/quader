@@ -50,7 +50,7 @@ or takeover costs the others. Encryption of the stored content is stage 2 and de
 | Belief | Evidence | Where |
 |---|---|---|
 | A copy exists (`present`) | the store's answer to the write that made it, a size from `HeadObject` after a multipart or a copy, or an object of a live blob the orphan sweep found on a connection without `drain: true` whose marker is absent or names this installation (adoption, Q-STOR-262) | R-STOR-052, R-STOR-026 |
-| A copy is the blob (`verified_at`) | Quader hashed what it wrote and the store refused a wrong payload checksum (the start check establishes whether it does, R-STOR-035), or a read to the end matched the digest | R-STOR-052, R-STOR-055, R-STOR-027 |
+| A copy is the blob (`verified_at`) | Quader hashed what it wrote, found it to be the upload, and the store refused a wrong payload checksum (the start check establishes whether it does, R-STOR-035), or a read to the end matched the digest | R-STOR-052, R-STOR-055, R-STOR-027 |
 | A copy is damaged | only evidence about the object: "no such object", a wrong size, a read to its end with another digest; never a timeout or an open circuit | R-STOR-055, R-STOR-027 |
 | A location belongs to this connection | the marker `_connection` names this installation and this id | R-STOR-051 |
 
