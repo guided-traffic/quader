@@ -17,8 +17,8 @@
 // protection (R-ARCH-005 step 4), which a client retries; another status; or the error class of a request that got no
 // answer (connection_refused, eof, reset, timeout, tls, http2, other_error). Everything but 200 and shed is a failure.
 //
-// Files in /out: tokens (one token per line; each technical token is a subject of the download limits with a budget of its own, so the throughput
-// scenarios spread over all of them), perf-fixture.json ({"tarball_1mib", "tarball_50kib", "local_documents": [...],
+// Files: /secrets/token (one token per line; each technical token is a subject of the download limits with a budget of its own, so the throughput
+// scenarios spread over all of them), /out/perf-fixture.json ({"tarball_1mib", "tarball_50kib", "local_documents": [...],
 // "virtual_documents": [...]}, paths below the target). The result is /out/perf-npm.json.
 // Environment: TARGET (https://localhost:8080), HOST (localhost), HOSTS_ADDR (<pod IP>:8080, what HOST resolves to),
 // DURATION, GATE.
@@ -31,7 +31,7 @@ const TARGET = __ENV.TARGET || 'https://localhost:8080';
 const HOST = __ENV.HOST || 'localhost';
 const DURATION = __ENV.DURATION || '30s';
 const SECONDS = parseInt(DURATION, 10);
-const TOKENS = new SharedArray('tokens', () => open('/out/tokens').split('\n').map((s) => s.trim()).filter((s) => s));
+const TOKENS = new SharedArray('tokens', () => open('/secrets/token').split('\n').map((s) => s.trim()).filter((s) => s));
 const FIXTURE = new SharedArray('fixture', () => [JSON.parse(open('/out/perf-fixture.json'))]);
 const ACCEPT = 'application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8, */*';
 

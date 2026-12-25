@@ -18,7 +18,7 @@
 // A request that never got a response has status 0 and k6's error code and text (<code>:<text>, spaces as _) in the replica column.
 // k6's own summary (handleSummary) goes to /out/summary.json as a cross-check.
 //
-// GET /api/v1/system/replicas needs settings:read: the file /out/token holds tokens of a holder of it, one per line, and the
+// GET /api/v1/system/replicas needs settings:read: the file /secrets/token holds tokens of a holder of it, one per line, and the
 // requests take them in turn, so each token carries its share of RATE and stays below the read class's budget of one token
 // (R-API-016: 50/s, burst 200).
 //
@@ -34,7 +34,7 @@ import exec from 'k6/execution';
 const TARGET = __ENV.TARGET || 'http://quader-control-plane:30080';
 const HOST = __ENV.HOST || 'localhost';
 const PATHS = ['/api/v1/system/ping', '/api/v1/system/replicas'];
-const TOKENS = open('/out/token').split('\n').map((s) => s.trim()).filter((s) => s);
+const TOKENS = open('/secrets/token').split('\n').map((s) => s.trim()).filter((s) => s);
 
 const RATE = Number(__ENV.RATE || 100);
 const CLOSED = (__ENV.LOOP || 'open') === 'closed';

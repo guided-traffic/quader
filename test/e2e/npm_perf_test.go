@@ -78,9 +78,6 @@ func TestNPMPerf(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = os.Chmod(dir, 0o777)
-		if err := os.WriteFile(filepath.Join(dir, "tokens"), []byte(strings.Join(tokens, "\n")+"\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
 		if err := os.WriteFile(filepath.Join(dir, "perf-fixture.json"), fixture, 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -94,6 +91,7 @@ func TestNPMPerf(t *testing.T) {
 			"-v", filepath.Join(cfg.repo, "perf/k6") + ":/scripts:ro", "-v", dir + ":/out",
 			"-e", "TARGET=https://localhost:8080", "-e", "HOST=localhost", "-e", "HOSTS_ADDR=" + web.IP + ":8080",
 		}
+		args = append(args, k6TokenMount(t, strings.Join(tokens, "\n")+"\n")...)
 		if cfg.caFile != "" {
 			args = append(args, "-v", cfg.caFile+":/ca/ca.crt:ro", "-e", "SSL_CERT_FILE=/ca/ca.crt")
 		}

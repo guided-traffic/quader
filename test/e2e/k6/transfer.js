@@ -16,7 +16,7 @@
 // has status 0 and k6's error code and text in the replica column, as in load.js.
 //
 // The paths cycle through 40 names, so the repository holds 40 files however long the test runs; the bodies are
-// random, so an overwrite is a new blob. The token is the file /out/token (a service account with write rights on
+// random, so an overwrite is a new blob. The token is the file /secrets/token (a service account with write rights on
 // generic-local), not an argument: a command line is visible to every process of the machine.
 //
 // Environment: TARGET, HOST, HOSTS_ADDR (as load.js), RATE (clients, which is iterations/s when the answers are quick;
@@ -29,7 +29,7 @@ import crypto from 'k6/crypto';
 const TARGET = __ENV.TARGET || 'http://quader-control-plane:30080';
 const HOST = __ENV.HOST || 'localhost';
 const SIZE = Number(__ENV.SIZE || 262144);
-const TOKEN = open('/out/token').trim();
+const TOKEN = open('/secrets/token').trim();
 
 export const options = {
   hosts: __ENV.HOSTS_ADDR ? { [HOST]: __ENV.HOSTS_ADDR } : {},

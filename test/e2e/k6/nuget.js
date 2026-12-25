@@ -12,7 +12,7 @@
 // `bad` marks a package whose bytes differ from what the repository was filled with. A request without a response has status 0
 // and k6's error code and text in the replica column, as in npm.js.
 //
-// Files in /out: token (tokens that read nuget-all, one per line; never an argument), nuget-fixture.json ({"registration":
+// Files: /secrets/token (tokens that read nuget-all, one per line; never an argument), /out/nuget-fixture.json ({"registration":
 // [path...], "flat": [path...], "etags": {path: weak ETag the document had when the test read it}, "nupkgs": [{"path", "size",
 // "integrity"}...]}, written by the test). The weak ETag of a rendered document is the same on every replica (R-NUGET-030), so
 // the test hands it over and every second round revalidates with it: the 304s do not depend on which VU met the path before.
@@ -25,7 +25,7 @@ import { SharedArray } from 'k6/data';
 
 const TARGET = __ENV.TARGET || 'http://quader-control-plane:30080';
 const HOST = __ENV.HOST || 'localhost';
-const TOKENS = open('/out/token').split('\n').map((s) => s.trim()).filter((s) => s);
+const TOKENS = open('/secrets/token').split('\n').map((s) => s.trim()).filter((s) => s);
 const FIXTURE = new SharedArray('fixture', () => [JSON.parse(open('/out/nuget-fixture.json'))]);
 
 export const options = {

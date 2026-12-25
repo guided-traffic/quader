@@ -11,7 +11,7 @@
 // `bad` marks a tarball whose bytes differ from what was published. A request without a response has status 0 and
 // k6's error code and text in the replica column, as in load.js.
 //
-// Files in /out: token (a token that reads npm-all; never an argument), npm-fixture.json ({"documents": [path...],
+// Files: /secrets/token (a token that reads npm-all; never an argument), /out/npm-fixture.json ({"documents": [path...],
 // "tarballs": [{"path", "size", "integrity"}...]}, written by the test).
 // Environment: TARGET, HOST, HOSTS_ADDR, DURATION, TIMEOUT as load.js; RATE (requests/s, default 120: the npm share
 // of R-HA-059's 150).
@@ -23,7 +23,7 @@ import { SharedArray } from 'k6/data';
 const TARGET = __ENV.TARGET || 'http://quader-control-plane:30080';
 const HOST = __ENV.HOST || 'localhost';
 // one token per line; an iteration takes them in turn (npm_load_test.go haK6Tokens)
-const TOKENS = open('/out/token').split('\n').map((s) => s.trim()).filter((s) => s);
+const TOKENS = open('/secrets/token').split('\n').map((s) => s.trim()).filter((s) => s);
 const FIXTURE = new SharedArray('fixture', () => [JSON.parse(open('/out/npm-fixture.json'))]);
 const ACCEPT = 'application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8, */*';
 

@@ -247,6 +247,8 @@ requirement IDs), the artifacts are in `.out/e2e/`: per k6 run the console log (
 pod watch and the events of the drain, the logs of the drained pods, and the result files `e13-*.json`,
 `e14-drain.json`, `e06-*.json`; `evidence/` holds the pressure samples, the Secrets, the events and the logs of lost pods of every set
 ([Reading a stall](#reading-a-stall)).
+A load's tokens are no artifact: k6 reads them from `/secrets/token`, a folder of its own under `.dev/` that the test removes at its
+end (`k6TokenMount`), because the jobs upload `.out/e2e/` whole.
 
 | Variable | Default | Effect |
 |---|---|---|

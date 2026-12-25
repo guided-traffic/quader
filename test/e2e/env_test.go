@@ -559,8 +559,8 @@ func startK6Closed(t testing.TB, name string, d time.Duration) *k6run {
 }
 
 // k6Opts parameterizes startK6Script: the iterations per second, the console lines that show the load runs
-// (their prefix) and, for a script that needs a credential, a token that is handed over as the file /out/token
-// (never as an argument). files are further inputs of the script, written into /out by name.
+// (their prefix) and, for a script that needs a credential, a token that is handed over as the file /secrets/token
+// (k6TokenMount, never as an argument). files are further inputs of the script, written into /out by name.
 type k6Opts struct {
 	rate   int
 	prefix string
@@ -568,6 +568,26 @@ type k6Opts struct {
 	files  map[string][]byte
 	// closed makes load.js a closed loop (LOOP=closed): rate clients instead of rate arrivals a second.
 	closed bool
+}
+
+// k6TokenMount writes the tokens of a load, one per line, into a directory of their own and returns the arguments of `docker run` that
+// mount it as /secrets. The directory is under .dev, beside the cluster's kubeconfig: cfg.out is what a job uploads, and the Docker
+// daemon of a runner reads the checkout but not /tmp. The test's end removes it.
+func k6TokenMount(t testing.TB, tokens string) []string {
+	t.Helper()
+	dev := filepath.Join(cfg.repo, ".dev")
+	if err := os.MkdirAll(dev, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := os.MkdirTemp(dev, "e2e-k6-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	if err := os.WriteFile(filepath.Join(dir, "token"), []byte(tokens), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return []string{"-v", dir + ":/secrets:ro"}
 }
 
 // startK6Script runs a script of test/e2e/k6 the way startK6 runs load.js.
@@ -578,11 +598,6 @@ func startK6Script(t testing.TB, name, scriptName string, d time.Duration, o k6O
 		t.Fatal(err)
 	}
 	_ = os.Chmod(k.dir, 0o777)
-	if o.token != "" {
-		if err := os.WriteFile(filepath.Join(k.dir, "token"), []byte(o.token), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
 	for name, b := range o.files {
 		if err := os.WriteFile(filepath.Join(k.dir, name), b, 0o644); err != nil {
 			t.Fatal(err)
@@ -600,6 +615,9 @@ func startK6Script(t testing.TB, name, scriptName string, d time.Duration, o k6O
 	}
 	if cfg.k6HostsAddr != "" {
 		args = append(args, "-e", "HOSTS_ADDR="+cfg.k6HostsAddr)
+	}
+	if o.token != "" {
+		args = append(args, k6TokenMount(t, o.token)...)
 	}
 	if o.closed {
 		args = append(args, "-e", "LOOP=closed")
