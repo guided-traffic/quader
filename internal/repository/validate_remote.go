@@ -551,7 +551,10 @@ func (r *remoteResolver) limits(s *RemoteSettings, in remoteInput) {
 	}
 	s.Limits = RemoteLimits{
 		MaxArtifactBytes: l.MaxArtifactBytes.v, MaxMetadataBytes: l.MaxMetadataBytes,
-		MaxConcurrentFetches: intOr(l.MaxConcurrentFetches, 64),
+		MaxConcurrentFetches: intOr(l.MaxConcurrentFetches, 64), MaxUpstreamRequestsPerMinute: l.MaxUpstreamRequestsPerMinute.v,
+	}
+	if n := r.info.PresetPace(s.URL); !l.MaxUpstreamRequestsPerMinute.set && n > 0 {
+		s.Limits.MaxUpstreamRequestsPerMinute = &n
 	}
 	if !l.MaxArtifactBytes.set && r.info.DefaultMaxArtifactBytes != nil {
 		// The format's limit is stored as the value in the field (Q-HF-11); an explicit null keeps the system value.
@@ -567,4 +570,7 @@ func (r *remoteResolver) limits(s *RemoteSettings, in remoteInput) {
 		}
 	}
 	r.rng("/remote/limits/maxConcurrentFetches", s.Limits.MaxConcurrentFetches, 1, 4096, errs.UnitNumber)
+	if n := s.Limits.MaxUpstreamRequestsPerMinute; n != nil {
+		r.rng("/remote/limits/maxUpstreamRequestsPerMinute", *n, 1, catalog.MaxUpstreamRequestsPerMinute, errs.UnitNumber)
+	}
 }

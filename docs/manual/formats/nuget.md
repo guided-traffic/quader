@@ -97,13 +97,13 @@ Push the `.snupkg` beside the package, as `dotnet pack -p:IncludeSymbols=true -p
 | Remote | Its **Symbol server URL**: a remote of nuget.org asks nuget.org's symbol server and keeps what it fetched |
 | Virtual | Its local members first, then its remotes; a name a local member claims is never asked for upstream |
 
-What an endpoint with exposure rules serves of NuGet is on [Endpoints](../operate/endpoints.md#nuget-through-a-customer-endpoint).
+What an endpoint with exposure rules serves: [Endpoints](../operate/endpoints.md#nuget-through-a-customer-endpoint).
 
 ## Settings
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-A remote starts at **nuget.org** (`https://api.nuget.org/v3/index.json`, further hosts `*.nuget.org` and `*.blob.core.windows.net`), with a metadata period of 300 seconds and a remembered "not found" of 1,800 seconds. The format's own settings are in **NuGet settings**:
+A remote starts at **nuget.org** (`https://api.nuget.org/v3/index.json`, further hosts `*.nuget.org` and `*.blob.core.windows.net`), with a metadata period of 300 seconds and a remembered "not found" of 1,800 seconds. The format's own are in **NuGet settings**. Chocolatey limits [requests per minute](../administer/download-limits.md#an-upstreams-limit-per-minute).
 
 | Class | Setting | Default | What it does |
 |---|---|---|---|

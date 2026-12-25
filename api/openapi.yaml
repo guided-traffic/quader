@@ -44463,6 +44463,11 @@ components:
             carries none.
         terms:
           $ref: "#/components/schemas/UpstreamPresetTerms"
+        maxUpstreamRequestsPerMinute:
+          type: [integer, "null"]
+          description: |
+            The `remote.limits.maxUpstreamRequestsPerMinute` a repository on this preset's host starts with, stored with a create or a
+            replace that omits it (R-REPO-3270); absent for a preset without one.
     UpstreamPresetTerms:
       type: object
       required: [url, note, version]
@@ -44631,7 +44636,7 @@ components:
     UpstreamProductAddress:
       type: object
       description: The address the catalog of the running binary declares for the repository (R-REPO-062).
-      required: [url, extraHosts, upstreamKeys]
+      required: [url, extraHosts, upstreamKeys, maxUpstreamRequestsPerMinute]
       properties:
         url:
           type: string
@@ -44646,12 +44651,15 @@ components:
                 $ref: "#/components/schemas/UpstreamArchiveKey"
             - type: "null"
           description: The archive keys of an APT archive; `null` for another format.
+        maxUpstreamRequestsPerMinute:
+          type: [integer, "null"]
+          description: The product's `remote.limits.maxUpstreamRequestsPerMinute` for the address (R-REPO-3270); `null` for no limit.
     UpstreamRepositoryAddressInfo:
       type: object
       description: |
         The stored address (`remote.url`, `remote.extraHosts`, for an APT archive the keys of `deb.upstreamKeys`), whether it differs
         from the product's, and the product's (R-REPO-069, R-REPO-073).
-      required: [url, extraHosts, upstreamKeys, overridden, product]
+      required: [url, extraHosts, upstreamKeys, maxUpstreamRequestsPerMinute, overridden, product]
       properties:
         url:
           type: string
@@ -44666,6 +44674,9 @@ components:
                 $ref: "#/components/schemas/UpstreamArchiveKey"
             - type: "null"
           description: The stored archive keys of an APT archive; `null` for another format.
+        maxUpstreamRequestsPerMinute:
+          type: [integer, "null"]
+          description: The stored `remote.limits.maxUpstreamRequestsPerMinute` (R-REPO-3270); `null` for no limit.
         overridden:
           type: boolean
           description: An administrator set an address that differs from the product's; a release keeps it (Q-REPO-377).
@@ -44966,6 +44977,11 @@ components:
           type: string
           maxLength: 262144
           description: The armored OpenPGP public keys of an APT archive, as `deb.upstreamKeys` (R-DEB-020); `not_applicable` for another format.
+        maxUpstreamRequestsPerMinute:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 60000
+          description: The most requests a minute to the upstream, as `remote.limits.maxUpstreamRequestsPerMinute` (R-REPO-3270); `null` is no limit.
         account:
           oneOf:
             - $ref: "#/components/schemas/UpstreamRepositoryAccount"
@@ -49151,6 +49167,16 @@ components:
               minimum: 1
               maximum: 4096
               default: 64
+            maxUpstreamRequestsPerMinute:
+              type: [integer, "null"]
+              minimum: 1
+              maximum: 60000
+              description: |
+                The most requests the remote starts at its upstream in any minute, together with the other remotes of the same upstream
+                host that have a value, whoever causes them (R-REPO-3270). A third of them may start at once, the others are spread over
+                the minute. What is stored is served at once; anything else waits for its turn, and a request that would wait longer than
+                `proxy.queue_timeout_seconds` answers `503 upstream_paced`. `null` is no limit; an omitted member is the value of the
+                format's preset on the upstream's host, and no limit without one.
         mode:
           type: string
           enum: [pullThrough, mirror]

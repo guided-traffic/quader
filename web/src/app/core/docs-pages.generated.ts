@@ -496,11 +496,13 @@ export interface DocPages {
     | 'the-report'
     | 'what-is-copied';
   'administer/download-limits':
+    | 'an-upstreams-limit-per-minute'
     | 'audit-and-enforce'
     | 'set-limits'
     | 'the-built-in-profiles'
     | 'the-model'
-    | 'the-usage-overview';
+    | 'the-usage-overview'
+    | 'what-the-limits-leave-alone';
   'administer/download-links':
     | 'a-connection-that-cannot-serve-links'
     | 'a-repositorys-opt-out'

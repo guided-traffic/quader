@@ -144,6 +144,7 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 	e.m.lookup(rem.Repo.Name.String(), Metadata, resultMiss)
 	if found && !rq.background() { // a pass waits for the refresh: it has no client to answer with the stored copy
 		st.refresh = time.Duration(rem.Settings.Cache.MetadataRefreshTimeoutSeconds) * time.Second
+		st.holdsStale = e.mayServeStale(rem, en)
 	}
 	st.lost, st.damage = lost, damage
 	rq, sctx, release, err := e.holdBackground(ctx, rq)
@@ -275,6 +276,12 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 		return nil, withStatus(st.budget, CacheStatus{})
 	case res.own != nil:
 		return nil, res.own // a background request's own outcome: pre-empted, the circuit is open, the spool is busy, rate-limited
+	case isPaced(res.err) && rq.background():
+		return nil, pacedFlight(rq, res.err)
+	case isPaced(res.err) && held.found && e.mayServeStale(rem, held.en):
+		// The refresh found no turn of the remote's pace: nothing was sent, and the stored copy answers at once (R-REPO-3270).
+		e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
+		return held.doc(CacheStatus{Hit: true, Stale: true, Detail: detailStalePace, Collapsed: st.collapsed}), nil
 	case isOfflineCut(res.err) && held.found:
 		// The global offline switch cut the refresh: the stored copy answers, as it answers every request after the switch (step 6).
 		e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)

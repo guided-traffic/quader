@@ -179,6 +179,7 @@ func (r *record) finish(status int, respBytes int64, err error) {
 				nullable("flight_role", r.call.FlightRole != "", func() any { return r.call.FlightRole }),
 				nullable("cache_status", r.call.CacheStatus != nil && r.call.CacheStatus() != "", func() any { return r.call.CacheStatus() }))
 			attrs = append(attrs, nullable("slot_wait_ms", r.call.SlotWait != nil, func() any { return float64(r.call.SlotWait.take().Microseconds()) / 1000 }))
+			attrs = append(attrs, nullable("pace_wait_ms", r.call.PaceWait != nil, func() any { return float64(r.call.PaceWait.take().Microseconds()) / 1000 }))
 			if r.call.JobID != "" {
 				attrs = append(attrs, slog.String("job_id", r.call.JobID))
 			}

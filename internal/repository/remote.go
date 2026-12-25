@@ -314,6 +314,9 @@ type RemoteLimits struct {
 	MaxArtifactBytes     *int64 `json:"maxArtifactBytes"`
 	MaxMetadataBytes     *int64 `json:"maxMetadataBytes"`
 	MaxConcurrentFetches int    `json:"maxConcurrentFetches"`
+	// MaxUpstreamRequestsPerMinute is the pace of the remote's upstream requests, shared by the remotes of its upstream host
+	// (R-REPO-3270); nil for none.
+	MaxUpstreamRequestsPerMinute *int `json:"maxUpstreamRequestsPerMinute"`
 }
 
 // SecretField is a secret member of the document (R-REPO-033). A request carries
@@ -451,20 +454,22 @@ type availabilityInput struct {
 }
 
 type remoteLimitsInput struct {
-	MaxArtifactBytes     presentInt64 `json:"maxArtifactBytes"`
-	MaxMetadataBytes     *int64       `json:"maxMetadataBytes"`
-	MaxConcurrentFetches *int         `json:"maxConcurrentFetches"`
+	MaxArtifactBytes             present[int64] `json:"maxArtifactBytes"`
+	MaxMetadataBytes             *int64         `json:"maxMetadataBytes"`
+	MaxConcurrentFetches         *int           `json:"maxConcurrentFetches"`
+	MaxUpstreamRequestsPerMinute present[int]   `json:"maxUpstreamRequestsPerMinute"`
 }
 
-// presentInt64 is a nullable member whose absence differs from its null: an omitted maxArtifactBytes takes the format's default
-// (catalog.Facts.DefaultMaxArtifactBytes), an explicit null the system value (R-REPO-040, Q-HF-11).
-type presentInt64 struct {
+// present is a nullable member whose absence differs from its null: an omitted maxArtifactBytes takes the format's default
+// (catalog.Facts.DefaultMaxArtifactBytes), an explicit null the system value (R-REPO-040, Q-HF-11); an omitted
+// maxUpstreamRequestsPerMinute takes the pace of the preset on the upstream's host, an explicit null none (R-REPO-3270).
+type present[T any] struct {
 	set bool
-	v   *int64
+	v   *T
 }
 
 // UnmarshalJSON runs only for a member the request holds, null included.
-func (p *presentInt64) UnmarshalJSON(b []byte) error {
+func (p *present[T]) UnmarshalJSON(b []byte) error {
 	p.set = true
 	return json.Unmarshal(b, &p.v)
 }

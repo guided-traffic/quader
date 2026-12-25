@@ -2346,7 +2346,8 @@ names, each with a list of versions:
   keyed by package name whose advisories carry a numeric `id` and a string `vulnerable_versions`,
   which the public registry's answer satisfies. Provider failure (no answer within the deadline, a
   refused connection, any status other than 200): 502, with the code of the failure
-  (`upstream_timeout`, `egress_denied`, `upstream_error`, `upstream_auth_failed`, …).
+  (`upstream_timeout`, `egress_denied`, `upstream_error`, `upstream_auth_failed`, …). An audit that finds no turn of the remote's pace
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-3270) was not sent: `503 upstream_paced` with `Retry-After`.
 - The forward is one request through the forwarding remote's upstream client
   ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-033, R-REPO-038, R-REPO-039):
   its egress rules, trust store, redirect rules and credential policy, which sends the remote's

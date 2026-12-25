@@ -46,11 +46,27 @@ func (e *Engine) Exchange(ctx context.Context, rem Remote, req *http.Request, ca
 	if cut.Err() != nil {
 		return nil, ErrOffline
 	}
+	// It takes a turn of the remote's pace when it goes to the upstream's own host, and waits for it as a client's fetch does.
+	waited, err := e.turn(ctx, rem, cl, req.URL, turnAsk{bound: e.o.Config.QueueTimeout()})
+	if err != nil {
+		var u *unsentError
+		if errors.As(err, &u) {
+			err = u.err
+		}
+		return nil, err
+	}
+	if cut.Err() != nil {
+		return nil, ErrOffline
+	}
 	ctx, cancelCut := underCut(ctx, cut)
 	ctx, cancelBound := boundExchange(ctx, upstream.ExchangeHeaderTimeout)
 	cancel := func() { cancelBound(); cancelCut() }
 	// No flight: flight_role stays empty in the upstream log record (Q-REPO-92).
-	rctx := outbound.WithCall(ctx, outbound.Call{OnBehalfOf: caller.Principal, Repo: rem.Repo.Name.String(), Attempt: 1})
+	call := outbound.Call{OnBehalfOf: caller.Principal, Repo: rem.Repo.Name.String(), Attempt: 1}
+	if rem.Settings.Limits.MaxUpstreamRequestsPerMinute != nil {
+		call.PaceWait = outbound.NewSlotWait(waited)
+	}
+	rctx := outbound.WithCall(ctx, call)
 	out := req.Clone(rctx)
 	out.Header.Del("Authorization") // the client's hop policy alone adds the credential
 	start := time.Now()

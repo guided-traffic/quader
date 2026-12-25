@@ -48,6 +48,7 @@ import {
   effectiveUrl,
   normalizedUrl,
   passwordAskedAgain,
+  presetPace,
   shownHosts,
   upstreamDefaultsOf,
   upstreamTestBody,
@@ -93,6 +94,7 @@ const MEMBER_POINTERS = [
   '/remote/cache/notFoundTtlSeconds',
   '/remote/cache/unusedRetentionHours',
   '/remote/limits/maxArtifactBytes',
+  '/remote/limits/maxUpstreamRequestsPerMinute',
   '/remote/availability/mode',
   '/remote/downloadOnProbe',
   '/remote/privateAddresses',
@@ -147,6 +149,9 @@ export function upstreamPointerLabel(pointer: string): string | null {
     return $localize`:@@upstream.unused:Remove cached content no client used`;
   }
   if (pointer.startsWith('/remote/limits/maxArtifactBytes')) return $localize`:@@upstream.max-artifact:Largest file in bytes`;
+  if (pointer.startsWith('/remote/limits/maxUpstreamRequestsPerMinute')) {
+    return $localize`:@@upstream.pace:Requests to the upstream per minute, at most`;
+  }
   if (pointer.startsWith('/remote/availability')) return $localize`:@@upstream.offline:Offline`;
   if (pointer.startsWith('/remote/downloadOnProbe')) {
     return $localize`:@@upstream.download-on-probe:Start the download when a version is asked for`;
@@ -695,6 +700,32 @@ export function upstreamAuthLabel(mode: string): string {
             }
           </div>
 
+          <!-- The pace of the upstream (R-REPO-3270): the preset's as the value in the field while the URL is on its host; empty is
+               no limit. -->
+          <div class="field">
+            <label class="field-label" for="f-remote-limits-maxUpstreamRequestsPerMinute" i18n="@@upstream.pace"
+              >Requests to the upstream per minute, at most</label
+            >
+            <input
+              id="f-remote-limits-maxUpstreamRequestsPerMinute"
+              class="text-input field-w-number"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              spellcheck="false"
+              [value]="upstream().requestsPerMinute ?? presetPace() ?? ''"
+              [attr.aria-invalid]="invalid('/remote/limits/maxUpstreamRequestsPerMinute')"
+              aria-describedby="d-remote-pace"
+              (input)="set({ requestsPerMinute: number($any($event.target).value) })"
+            />
+            <p id="d-remote-pace" class="hint" i18n="@@upstream.pace.hint"
+              >Requests beyond it wait for their turn, and what is stored is served at once. Remotes of the same upstream host share it. Empty: no limit.</p
+            >
+            @for (e of problems('/remote/limits/maxUpstreamRequestsPerMinute'); track $index) {
+              <p class="field-error">{{ message(e) }}</p>
+            }
+          </div>
+
           <!-- The cache's own expiry (storage.md R-STOR-045, the owner's O2 "b" of W-82): kept forever is the default and a value of the
                choice; a period stands in its field, with what it costs. -->
           <div class="field">
@@ -1210,6 +1241,8 @@ export class UpstreamSettings {
   protected readonly periodDefaults = heldWhileFocused(this.proposed, this.periodFocused);
   protected readonly presets = computed<readonly UpstreamPreset[]>(() => this.format().upstreamPresets);
   protected readonly hosts = computed(() => shownHosts(this.upstream(), this.proposed()));
+  /** The pace of the preset on the URL's host, the field's value until the person sets their own (R-REPO-3270). */
+  protected readonly presetPace = computed(() => presetPace(this.presets(), effectiveUrl(this.upstream(), this.proposed())));
 
   private readonly remoteDefaults = computed(() => {
     const r = this.defaults()?.['remote'];

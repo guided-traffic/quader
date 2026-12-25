@@ -25,7 +25,7 @@ A **profile** is a named set of these figures; an empty figure is unlimited. A *
 optionally with single figures changed. Quader tries the repository's rules, then the project's, then the instance's; at each place a
 rule for the caller, else its groups (users and technical tokens; per figure the most generous), else the rule of its kind. An
 administrator is decided at the instance alone. A remote repository also has
-**ceilings**: what all anonymous and all signed-in callers may fetch from its upstream together.
+**ceilings**: what all anonymous and all signed-in callers may fetch from its upstream together per hour.
 
 ## The built-in profiles
 
@@ -86,6 +86,24 @@ allowed value is refused with the most it may be; a lowered maximum lowers the r
 project's service accounts, or a token or CI project that used the project in the last 30 days; for another one, an administrator adds
 the rule. A project and its repositories hold up to 1,000 rules. A technical token's limit is set on its
 service account's page ([Managing tokens](tokens.md)).
+
+## An upstream's limit per minute
+
+**Who:** the project's Owner, and holders of `repositories:write-config`
+
+Some registries allow one address only so many requests a minute. **Requests to the upstream per minute, at most** in a remote's
+**Upstream details**, or on a registry's page under **Address**, spreads what Quader sends, its background downloads included. Empty, the
+default, is no limit.
+
+| A request beyond the number | What happens |
+|---|---|
+| For something stored | Served at once |
+| For something not stored | Waits up to 10 seconds, then `503 upstream_paced` with the time to wait |
+| Of a mirror or a download ahead | Goes on when clients leave room |
+
+Remotes of one upstream host share it, so give each a number. What an upstream allows per hour is for the ceilings.
+
+## What the limits leave alone
 
 The limits bound how much a caller takes, never what it may read ([Permissions](permissions.md)). A user's own view:
 [Your usage and download limits](../use/usage-and-limits.md). Through the API: [Management API](../reference/api.md#limits).

@@ -277,6 +277,7 @@ func (e *Engine) queryFetch(ctx context.Context, rq QueryRequest, cl *upstream.C
 	if err != nil {
 		return nil, err
 	}
+	f.admitted = fetch
 	// The query's slot is one of the repository's query share, a quarter of its share at most (R-REPO-040, Q-REPO-498).
 	hold, wait, err := e.slots.acquireQuery(ctx, rem.id, rem.Settings.Limits.MaxConcurrentFetches, e.o.Config.QueueTimeout())
 	e.m.queueWait.WithLabelValues(rem.Repo.Name.String()).Observe(wait.Seconds())

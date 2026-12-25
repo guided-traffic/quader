@@ -100,6 +100,8 @@ export function repositoryConflictFields(nodes: readonly SettingNode[]): (pointe
         return { label: $localize`:@@upstream.notfound-ttl:Negative cache period in seconds` };
       case '/remote/limits/maxArtifactBytes':
         return { label: $localize`:@@upstream.max-artifact:Largest file in bytes` };
+      case '/remote/limits/maxUpstreamRequestsPerMinute':
+        return { label: $localize`:@@upstream.pace:Requests to the upstream per minute, at most` };
       case '/remote/availability':
         // The check box **Offline** writes `{ mode: 'offline' }`; any other availability is the box unchecked.
         return {

@@ -6529,3 +6529,19 @@ figures are these, rounded up ([Q-HA-8270](../spec/ha-and-helm.md#q-ha-8270--the
 | without a place: a pickle in LZ4 with blocks of 4 MiB, alone and as a tar's entry | 28.2 MiB, 28.7 MiB |
 
 With 25 formats all of it stays the same: none of these tests knows a format's client.
+
+## 293. What the pace of a remote's upstream requests adds (SRF-UPSTREAMPACE-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/cluster/kv` | the four `TestR_REPO_3270_…` of the turns, on a clock of the test | 0.06 s, 0.7 s with the race detector | numbers | nothing |
+| Unit, `internal/proxy` | the six `TestR_REPO_3270_…`, on a clock a wait moves, and two rows of the failure table | 0.03 s at most each, 0.3 s in sum with the race detector | answers of bytes from a stub in the process | nothing measurable |
+| Unit, `internal/repository`, `internal/wellknown`, `internal/formats/catalog`, `internal/outbound`, `internal/formathost` | the field's range, omitted against `null`, the preset's pace, the reconcile's step, the log field, the mirror's wait | under 0.01 s each | documents of bytes | nothing |
+| Web unit | the field in a remote's details and on a registry's page, its words | 0.5 s | fakes | nothing measurable |
+| Integration, `proxy` | `TestR_REPO_3270_ThePacedRemotesOfAHostShareItsTurns` | 5.8 s with its database and two replicas | packages of bytes | 6 s in the area's shard |
+| Integration, `upstream` | a case of the reconcile and one of the address | 0.4 s | none | 0.4 s |
+| Integration, `valkey` | `TestR_REPO_3270_TwoReplicasTakeTheTurnsOfOneHost` | 0.5 s | one key | 0.5 s |
+
+No end-to-end case and no client. With 25 formats nothing grows: a pace knows no format.

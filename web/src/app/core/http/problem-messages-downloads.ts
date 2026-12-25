@@ -25,6 +25,8 @@ export function describeDownloadsProblem(code: string | null): string | null {
       return $localize`:@@problem.catalogue_answer_too_large:The upstream's answer is larger than the catalogue reads.`;
     case 'upstream_assumed_offline':
       return $localize`:@@problem.upstream_assumed_offline:The upstream is assumed offline after repeated failures; Quader retries later.`;
+    case 'upstream_paced':
+      return $localize`:@@problem.upstream_paced:This repository has sent its upstream as many requests as its settings allow in a minute, so nothing was fetched. What is stored is served; try again in a minute.`;
     case 'too_many_rules':
       return $localize`:@@problem.too_many_rules:This repository has as many rules as it may hold. Remove some, or allow a sub-section instead.`;
     case 'invalid_version':

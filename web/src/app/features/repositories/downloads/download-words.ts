@@ -590,6 +590,8 @@ export function serviceSentence(code: string): string | null {
   switch (code) {
     case 'not_cached_offline':
       return $localize`:@@downloads.why.offline:The repository is offline and the file is not in its cache, so Quader sent no request.`;
+    case 'upstream_paced':
+      return $localize`:@@downloads.why.paced:The repository's settings limit how many requests a minute it sends its upstream, and none was free; the next attempt waits for its turn.`;
     case 'spool_busy':
       return $localize`:@@downloads.why.spool-busy:The space for downloads in progress is full; the next attempt waits for room.`;
     case 'preempted':

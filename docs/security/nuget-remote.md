@@ -230,6 +230,8 @@ The gaps of the spec pages whose mechanism this page describes:
   A v2 upstream's packages are checked against the SHA-512 their entries announce.
 - [H-4198](../spec/formats/nuget.md#h-4198--a-powershell-gallery-version-whose-announced-hash-is-wrong-is-refused): a PowerShell Gallery
   version whose announced hash is wrong is refused.
+- [H-4199](../spec/formats/nuget.md#h-4199--chocolateys-limits-count-against-quaders-outgoing-address): Chocolatey's limits count against
+  Quader's outgoing address, and its preset has no pace.
 
 ### H-337 · The registration of a remote is what the upstream says, not what the package declares
 

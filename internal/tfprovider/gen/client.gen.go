@@ -3464,6 +3464,13 @@ type RemoteSettings struct {
 		// `proxy.max_metadata_bytes` and the format's own bound applies, so a number above the system value has no
 		// effect; `null` is the system value.
 		MaxMetadataBytes *int64 `json:"maxMetadataBytes,omitempty"`
+
+		// MaxUpstreamRequestsPerMinute The most requests the remote starts at its upstream in any minute, together with the other remotes of the same upstream
+		// host that have a value, whoever causes them (R-REPO-3270). A third of them may start at once, the others are spread over
+		// the minute. What is stored is served at once; anything else waits for its turn, and a request that would wait longer than
+		// `proxy.queue_timeout_seconds` answers `503 upstream_paced`. `null` is no limit; an omitted member is the value of the
+		// format's preset on the upstream's host, and no limit without one.
+		MaxUpstreamRequestsPerMinute *int `json:"maxUpstreamRequestsPerMinute,omitempty"`
 	} `json:"limits,omitempty"`
 
 	// Mirror The settings of the mirror mode (`remote.mirror`, R-REPO-050). Every member is returned, with its default where a
@@ -4168,6 +4175,10 @@ type UpstreamPreset struct {
 
 	// Id Stable within the format (`docker-hub`, `ghcr`).
 	Id string `json:"id"`
+
+	// MaxUpstreamRequestsPerMinute The `remote.limits.maxUpstreamRequestsPerMinute` a repository on this preset's host starts with, stored with a create or a
+	// replace that omits it (R-REPO-3270); absent for a preset without one.
+	MaxUpstreamRequestsPerMinute *int `json:"maxUpstreamRequestsPerMinute,omitempty"`
 
 	// Settings The members of the format's settings member a repository of this upstream needs, stored with a create whose `url` is
 	// this preset's and that omits them (R-REPO-062, Q-REPO-379): Go's module mirror carries `checksumDatabase`, the Debian and

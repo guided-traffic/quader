@@ -320,7 +320,14 @@ type UpstreamPreset struct {
 	// Terms are the terms the provider attaches to the use of the registry, nil for none (R-REPO-062, formats/conda.md Q-CONDA-13):
 	// a remote whose URL is on the preset's host is switched on, created or moved there only with the person's confirmation of them.
 	Terms *PresetTerms
+	// UpstreamRequestsPerMinute is the pace a remote on this preset's host starts with (limits.maxUpstreamRequestsPerMinute,
+	// R-REPO-3270), 0 for none: a create or a replace whose URL is on the host and that omits the member stores it, and the well-known
+	// repository holds it as part of the product's address. The presets of one host name the same one, since they share its turns.
+	UpstreamRequestsPerMinute int
 }
+
+// MaxUpstreamRequestsPerMinute is the largest pace of a remote (R-REPO-3270); the smallest is 1.
+const MaxUpstreamRequestsPerMinute = 60000
 
 // PresetTerms are a provider's terms of a registry (R-REPO-062): where they are, what the note beside the preset says of them, and the
 // version a confirmation names (termsAccepted).
@@ -384,6 +391,17 @@ func (f Facts) PresetFor(url string) (UpstreamPreset, bool) {
 		}
 	}
 	return UpstreamPreset{}, false
+}
+
+// PresetPace is the pace of the format's presets on the host of url (UpstreamPreset.UpstreamRequestsPerMinute), 0 for a host without one.
+func (f Facts) PresetPace(url string) int {
+	host := hostOf(url)
+	for _, p := range f.UpstreamPresets {
+		if host != "" && hostOf(p.URL) == host {
+			return p.UpstreamRequestsPerMinute
+		}
+	}
+	return 0
 }
 
 // The values of OwnershipDefault (R-AUTHZ-018 packageOwnership).
@@ -980,6 +998,11 @@ func checkPresets(f Facts) error {
 		}
 		if err := checkTerms(f, p); err != nil {
 			return err
+		}
+		if n := p.UpstreamRequestsPerMinute; n < 0 || n > MaxUpstreamRequestsPerMinute {
+			return fmt.Errorf("%q: the upstream preset %q names a pace of %d requests a minute", f.ID, p.ID, n)
+		} else if n != f.PresetPace(p.URL) {
+			return fmt.Errorf("%q: the upstream presets of the host of %q differ in their pace", f.ID, p.ID)
 		}
 		ids[p.ID], urls[p.URL] = true, true
 		if p.Default {

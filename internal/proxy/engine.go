@@ -112,6 +112,8 @@ type Options struct {
 	Flights kv.FlightLock
 	// Negatives is the Valkey side of the negative cache; nil keeps the L1 alone.
 	Negatives kv.NegativeStore
+	// Pace hands out the turns of the paced upstream hosts (R-REPO-3270); nil keeps them in this process, divided by Replicas.
+	Pace *kv.Pace
 	// Lookups counts a negative entry the reader refused; *kv.Valkey. Optional.
 	Lookups LookupCounter
 	Changes Notifier
@@ -197,6 +199,8 @@ type Engine struct {
 	// wait for a background fetch (takeover.go); time.AfterFunc unless a test sets another.
 	settling settling
 	after    func(d time.Duration, f func()) (stop func() bool)
+	// pause waits for a turn of an upstream's pace; a test's moves its clock instead.
+	pause func(ctx context.Context, d time.Duration) error
 	// readOnly is the engine of a [View]: it asks no store, the object store included.
 	readOnly bool
 
@@ -264,6 +268,9 @@ func newEngine(o Options, readOnly bool) (*Engine, error) {
 	if o.Flights == nil {
 		o.Flights = kv.NewFlightLock(nil, kv.FlightLockOptions{})
 	}
+	if o.Pace == nil {
+		o.Pace = kv.NewPace(nil, o.Replicas)
+	}
 	if o.SafetyTTL <= 0 {
 		o.SafetyTTL = 5 * time.Minute
 	}
@@ -288,6 +295,7 @@ func newEngine(o Options, readOnly bool) (*Engine, error) {
 	}
 	e.slots.now = o.Now
 	e.after = func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }
+	e.pause = pause
 	e.slots.share = o.BackgroundShare
 	e.readOnly = readOnly
 	e.uses = newUses(o.Runner)

@@ -165,6 +165,7 @@ describe('The sentence of a download failure', () => {
       'The repository is offline',
     );
     expect(says({ class: 'storage', code: 'spool_busy' })).toContain('waits for room');
+    expect(says({ class: 'bound', code: 'upstream_paced' })).toContain('how many requests a minute it sends its upstream');
     expect(says({ class: 'upstream_rate_limited', code: 'preempted' })).toContain(
       "A client's fetch took",
     );
@@ -772,7 +773,7 @@ describe('The sentence of a download failure', () => {
     const translations = Object.fromEntries(
       [...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]),
     );
-    expect(Object.keys(translations)).toHaveLength(77 + BOUND_KEYS.length);
+    expect(Object.keys(translations)).toHaveLength(78 + BOUND_KEYS.length);
     const english = BOUND_KEYS.map((k) => boundWords(k));
     loadTranslations(translations);
     try {

@@ -808,7 +808,8 @@ belongs to the installation).
   empty (unlimited) by default. Local and virtual repositories have none (422 `not_applicable`).
 - A request that needs the upstream must fit its subject's budget **and** the ceiling of its class at the remote that fetches
   (through a virtual repository: the remote member). The ceiling is checked at step 9a of R-REPO-025 with the subject's upstream
-  figures, charged by the same exchange, and answered as they are (R-LIM-022). A ceiling slows nothing.
+  figures, charged by the same exchange, and answered as they are (R-LIM-022). A ceiling slows nothing. How many requests a remote
+  starts in a minute is its own setting and no ceiling: the pace, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-3270.
 - System work is in neither class and is not charged to a ceiling, the image scanning's reads through `upstream/scanner-trivy`
   included ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-070). The one exception is a probe's background download
   (R-LIM-037, *the owner's answer of 2026-12-04 to* [Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)):
@@ -1124,6 +1125,7 @@ R-REPO-025 gains a step between 9 and 10:
   | Exit after 9a | Sent | Upstream request |
   |---|---|---|
   | slot queue timed out (`proxy.queue_timeout_seconds`) | no | given back |
+  | no turn of the remote's pace ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-3270) | no | given back |
   | circuit open, or its state unreadable | no | given back |
   | connect or transport failure | attempted | counted |
   | any answer of the upstream | yes | counted |

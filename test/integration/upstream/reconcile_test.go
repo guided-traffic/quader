@@ -161,6 +161,35 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 			t.Fatal("the removal of the account is not recorded")
 		}
 	})
+	t.Run("R-REPO-3270 a release that names a pace for a preset writes it with the address, and one without it takes it away", func(t *testing.T) {
+		f := f.at(t)
+		const pace = "{remote,limits,maxUpstreamRequestsPerMinute}"
+		if got := f.config("galaxy", pace); got != "<none>" {
+			t.Fatalf("galaxy starts with a pace of %s, want none", got)
+		}
+		fetches := f.config("galaxy", "{remote,limits,maxConcurrentFetches}")
+		paced := catalogWith(t, func(_ catalog.ID, ps []catalog.UpstreamPreset) []catalog.UpstreamPreset {
+			for i := range ps {
+				if ps[i].ID == "galaxy" {
+					ps[i].UpstreamRequestsPerMinute = 25
+				}
+			}
+			return ps
+		})
+		if err := reconcile(t, f.e, paced); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.config("galaxy", pace); got != "25" || f.config("galaxy", "{remote,limits,maxConcurrentFetches}") != fetches {
+			t.Errorf("after the release galaxy holds a pace of %s and %s fetches at once, want 25 and %s", got,
+				f.config("galaxy", "{remote,limits,maxConcurrentFetches}"), fetches)
+		}
+		if err := reconcile(t, f.e, nil); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.config("galaxy", pace); got != "<none>" {
+			t.Errorf("a release without the pace leaves %s", got)
+		}
+	})
 	t.Run("R-REPO-067 step 3 the override flag goes once the product's address caught up with the administrator's", func(t *testing.T) {
 		f := f.at(t)
 		cat := catalogWith(t, func(_ catalog.ID, ps []catalog.UpstreamPreset) []catalog.UpstreamPreset {

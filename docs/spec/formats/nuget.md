@@ -3680,6 +3680,9 @@ stays the default:
 | `chocolatey` | Chocolatey community | `https://community.chocolatey.org/api/v2/` | `packages.chocolatey.org`, no credential | Chocolatey's terms, the note `chocolatey`, version `2026-06-03` |
 
 - **The hosts** are where the packages are: both feeds redirect a download there [V-live]. Neither needs a credential.
+- **The pace.** Neither preset carries one (`UpstreamRequestsPerMinute`,
+  [R-REPO-3270](../repositories-and-proxy.md#r-repo-3270--the-pace-of-a-remotes-upstream-requests)); an administrator can enter it on the
+  registry's page (H-4199).
 - **The PowerShell Gallery's Terms of Use** (last updated January 2024, read on 2026-12-18 [V-live]) restrict neither a proxy nor an
   organisation; they reserve throttling and revoking access for use that overburdens the gallery's API. No terms on the preset.
 - **Chocolatey's terms** (<https://chocolatey.org/terms>, last updated 3 June 2026, read on 2026-12-18 [V-live]), section 8: from
@@ -8965,17 +8968,19 @@ of a digest off for that remote.
 
 ### H-4199 · Chocolatey's limits count against Quader's outgoing address
 
-Stage: a remote of Chocolatey's community repository (R-NUGET-046). Subject: the installation's egress address. Chocolatey's
-documentation states about 20 package requests a minute per address, a 429 for an hour beyond it, and a block without end above about
-100 installs an hour on average [V-live 2026-12-18]. Every machine behind Quader shares one address; collapsed fills and the cache keep
-the requests to one per ID and metadata period and one per version, but a first install of many packages at once can exceed the
-minute's limit, and the 429 then answers every ID for an hour. Live from NV2-6 on; the preset's terms say it before the remote is
-switched on. An upstream's 429 reaches a client as `upstream_rate_limited` (503,
-[repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-033); the upstream budget of
-[usage-and-limits.md](../usage-and-limits.md) R-LIM-022 can hold the remote's requests an hour below the limit when an administrator
-sets it, which bounds the hour and not the minute; the preset sets none, as no remote has one by default
-([Q-LIM-16](../usage-and-limits.md#q-lim-16--a-ceiling-is-a-remote-repositorys-for-the-two-upstream-figures-and-none-is-set-by-default),
-the owner's), and nothing of NuGet's own spreads the requests.
+Stage: a remote of Chocolatey's community repository (R-NUGET-046). Subject: the installation's egress address, which every machine behind
+Quader shares. Chocolatey's documentation states about 20 package requests a minute per address, and about 100 installs an hour on average
+[V-live 2026-12-18]. **The preset has no pace**, so no remote of the community repository stays within the minute by itself; the preset's
+terms say that the limits count before it is switched on. Live from NV2-6 on.
+
+| What | Held by |
+|---|---|
+| The minute | nothing until an administrator gives the remote a pace, `limits.maxUpstreamRequestsPerMinute` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-3270), which its paced remotes then share; a remote without one stays outside ([H-5094](../../security/remote-repositories.md#h-5094--a-pace-holds-the-minute-of-the-remotes-that-have-one)) |
+| The average per hour | the remote's ceilings where an administrator sets them ([usage-and-limits.md](../usage-and-limits.md) R-LIM-015); none is set by default ([Q-LIM-16](../usage-and-limits.md#q-lim-16--a-ceiling-is-a-remote-repositorys-for-the-two-upstream-figures-and-none-is-set-by-default)) |
+| Which requests the community repository counts | not measured, so a pace counts all of them |
+
+The upstream's own refusal reaches a client as `503 upstream_rate_limited`
+([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-029).
 
 ### H-4200 · The community repository's moderation is not shown through Quader
 

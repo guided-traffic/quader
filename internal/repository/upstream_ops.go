@@ -75,15 +75,18 @@ type UpstreamAddress struct {
 	URL          string
 	ExtraHosts   []ExtraHost
 	UpstreamKeys []ArchiveKey // nil for a format without archive keys
-	Overridden   bool
-	Product      UpstreamProductAddress
+	// RequestsPerMinute is the pace of the upstream (R-REPO-3270), 0 for none.
+	RequestsPerMinute int
+	Overridden        bool
+	Product           UpstreamProductAddress
 }
 
 // UpstreamProductAddress is the address the catalog of the running binary declares; for a retired repository, the stored one.
 type UpstreamProductAddress struct {
-	URL          string
-	ExtraHosts   []ExtraHost
-	UpstreamKeys []ArchiveKey
+	URL               string
+	ExtraHosts        []ExtraHost
+	UpstreamKeys      []ArchiveKey
+	RequestsPerMinute int
 }
 
 // ArchiveKey is one key of deb.upstreamKeys as the item lists it: what a person recognises it by, its user ID and its creation time, and
@@ -387,7 +390,11 @@ func (s *Service) upstreamItem(row q.Repository, facts map[int64]q.UpstreamRepos
 	deb := row.Format == debFormat
 	it.Address = UpstreamAddress{
 		URL: rs.URL, ExtraHosts: nonNilHosts(rs.ExtraHosts), UpstreamKeys: archiveKeys(deb, stored.Settings), Overridden: f.AddressOverridden,
-		Product: UpstreamProductAddress{URL: product.URL, ExtraHosts: extraHosts(product.ExtraHosts), UpstreamKeys: archiveKeys(deb, product.Settings)},
+		RequestsPerMinute: stored.RequestsPerMinute,
+		Product: UpstreamProductAddress{
+			URL: product.URL, ExtraHosts: extraHosts(product.ExtraHosts), UpstreamKeys: archiveKeys(deb, product.Settings),
+			RequestsPerMinute: product.RequestsPerMinute,
+		},
 	}
 	it.Account = UpstreamAccount{AuthMode: rs.AuthMode, Password: rs.Password, Source: AccountSourceAPI}
 	if rs.AuthMode != AuthNone || rs.Password != nil {
@@ -791,8 +798,11 @@ type UpstreamAddressInput struct {
 	URL          *string
 	ExtraHosts   *[]ExtraHost
 	UpstreamKeys *string
-	AccountSet   bool
-	Account      *UpstreamAccountInput
+	// RequestsPerMinute is the pace (R-REPO-3270) when RequestsPerMinuteSet; nil is none (null in the body).
+	RequestsPerMinuteSet bool
+	RequestsPerMinute    *int
+	AccountSet           bool
+	Account              *UpstreamAccountInput
 }
 
 // UpstreamAccountInput is the body of setUpstreamRepositoryAccount: the members of R-REPO-033, the password as the document's secret
@@ -815,7 +825,10 @@ func (s *Service) SetUpstreamAddress(ctx context.Context, c Caller, key string, 
 			if err != nil {
 				return err
 			}
-			decl = wellknown.Declaration{Key: key, Format: catalog.ID(cur.Format), URL: cur.Address.URL, ExtraHosts: presetHosts(cur.Address.ExtraHosts)}
+			decl = wellknown.Declaration{
+				Key: key, Format: catalog.ID(cur.Format), URL: cur.Address.URL, ExtraHosts: presetHosts(cur.Address.ExtraHosts),
+				RequestsPerMinute: cur.Address.RequestsPerMinute,
+			}
 		}
 		want := decl.Address()
 		if in.URL != nil {
@@ -823,6 +836,12 @@ func (s *Service) SetUpstreamAddress(ctx context.Context, c Caller, key string, 
 		}
 		if in.ExtraHosts != nil {
 			want.ExtraHosts = presetHosts(*in.ExtraHosts)
+		}
+		if in.RequestsPerMinuteSet {
+			if n := in.RequestsPerMinute; n != nil && (*n < 1 || *n > catalog.MaxUpstreamRequestsPerMinute) {
+				return addressInvalid(errs.Between("/maxUpstreamRequestsPerMinute", 1, catalog.MaxUpstreamRequestsPerMinute, errs.UnitNumber))
+			}
+			want.RequestsPerMinute = intOr(in.RequestsPerMinute, 0)
 		}
 		if in.UpstreamKeys != nil {
 			if string(decl.Format) != debFormat {

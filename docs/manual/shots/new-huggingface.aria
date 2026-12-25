@@ -27,6 +27,9 @@
   - text: Largest file in bytes
   - textbox "Largest file in bytes": "161061273600"
   - paragraph: A larger file of the upstream is refused before it is fetched.
+  - text: Requests to the upstream per minute, at most
+  - textbox "Requests to the upstream per minute, at most"
+  - paragraph: "Requests beyond it wait for their turn, and what is stored is served at once. Remotes of the same upstream host share it. Empty: no limit."
   - text: Remove cached content no client used
   - combobox "Remove cached content no client used":
     - 'option "Never: keep all cached content" [selected]'

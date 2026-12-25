@@ -86,7 +86,7 @@ func blockRows() map[string]string {
 				"maxStaleSeconds": 3600, "unusedRetentionHours": 720},
 			"integrity": {"checksumPolicy": "require", "blockUnexpectedContentTypes": false, "allowedContentTypes": ["application/json"]},
 			"availability": {"mode": "offline", "failureThreshold": 3, "circuitOpenSeconds": 60},
-			"limits": {"maxArtifactBytes": 1073741824, "maxMetadataBytes": 10485760, "maxConcurrentFetches": 16},
+			"limits": {"maxArtifactBytes": 1073741824, "maxMetadataBytes": 10485760, "maxConcurrentFetches": 16, "maxUpstreamRequestsPerMinute": 600},
 			"mode": "mirror", "mirror": {"paused": true, "intervalSeconds": 7200, "fullPassIntervalSeconds": 86400, "discovery": "feed",
 				"concurrency": 2, "maxVersionsPerPackage": 5, "includePrereleases": false, "maxBytes": 1073741824, "include": ["@acme/*"]},
 			"delivery": {"mode": "onlyAllowed", "examineOnRequest": false, "examinedRetentionDays": 7},

@@ -645,7 +645,10 @@ func presetsOf(in []catalog.UpstreamPreset) []gen.UpstreamPreset {
 		for _, h := range p.ExtraHosts {
 			hosts = append(hosts, gen.UpstreamPresetHost{Pattern: h.Pattern, SendCredentials: h.SendCredentials})
 		}
-		preset := gen.UpstreamPreset{Id: p.ID, DisplayName: p.DisplayName, Url: p.URL, ExtraHosts: hosts, Default: p.Default, Terms: genTerms(p.Terms)}
+		preset := gen.UpstreamPreset{
+			Id: p.ID, DisplayName: p.DisplayName, Url: p.URL, ExtraHosts: hosts, Default: p.Default, Terms: genTerms(p.Terms),
+			MaxUpstreamRequestsPerMinute: genPace(p.UpstreamRequestsPerMinute),
+		}
 		var settings map[string]any
 		// Register validated the settings against the format's schema, so they are an object (catalog.checkPresetSettings).
 		if len(p.Settings) > 0 && json.Unmarshal(p.Settings, &settings) == nil && len(settings) > 0 {

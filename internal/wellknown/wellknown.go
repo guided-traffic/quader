@@ -158,6 +158,8 @@ type Declaration struct {
 	URL        string
 	ExtraHosts []catalog.PresetHost
 	Settings   json.RawMessage
+	// RequestsPerMinute is the product's pace of the address (remote.limits.maxUpstreamRequestsPerMinute, R-REPO-3270), 0 for none.
+	RequestsPerMinute int
 	// Allow are the package names a system repository delivers, each the product's delivery rule `package <name> allow` in mode
 	// onlyAllowed (scanner-trivy delivers only its image, R-REPO-070, remote-curation.md R-CUR-002); nil for a preset, whose delivery
 	// mode and rules are an administrator's and the holders' of manage (R-REPO-069), and for a local system repository.
@@ -206,6 +208,7 @@ func Declared(cat *catalog.Registry) []Declaration {
 			out = append(out, Declaration{
 				Key: p.ID, Format: e.ID, Class: catalog.Remote, Kind: KindPreset, DisplayName: p.DisplayName, Default: p.Default,
 				URL: p.URL, ExtraHosts: slices.Clone(p.ExtraHosts), Settings: cloneRaw(p.Settings), Level: PresetLevel,
+				RequestsPerMinute: p.UpstreamRequestsPerMinute,
 			})
 		}
 	}
@@ -269,7 +272,7 @@ func (d Declaration) Fixed() Fixed {
 
 // Address returns the product's address of the repository (R-REPO-069).
 func (d Declaration) Address() Address {
-	return Address{URL: d.URL, ExtraHosts: slices.Clone(d.ExtraHosts), Settings: cloneRaw(d.Settings)}
+	return Address{URL: d.URL, ExtraHosts: slices.Clone(d.ExtraHosts), Settings: cloneRaw(d.Settings), RequestsPerMinute: d.RequestsPerMinute}
 }
 
 // Lookup returns the declaration of a key among decls.

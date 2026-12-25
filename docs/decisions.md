@@ -6640,8 +6640,8 @@ needs a script, and the topologies decide what the local profile and CI must exe
   periodically (`valkey.sentinel.refresh_interval`), which catches a missed failover message.
 - **Least privilege.** TLS and an ACL user for the data nodes and for the Sentinels. Credentials
   are read on every connection attempt, so a rotated Secret takes effect without a restart. With
-  `SET … IFEQ` and `DELIFEQ`, both present from 9.0, Quader needs no script for its locks; since 2026-11-20 it runs one script, the
-  take of a request's rate windows ([Q-LIM-57](spec/usage-and-limits.md#q-lim-57--the-request-windows-are-decided-and-counted-in-one-step-by-a-script-in-the-round-trip-of-stage-7)), so its ACL user holds `EVALSHA` and `EVAL`.
+  `SET … IFEQ` and `DELIFEQ`, both present from 9.0, Quader needs no script for its locks; it runs two scripts, the turn of an
+  upstream host ([Q-REPO-8410](spec/repositories-and-proxy.md#q-repo-8410--a-remotes-upstream-requests-are-held-to-a-pace-per-minute-before-they-are-sent)) and, since 2026-11-20, the take of a request's rate windows ([Q-LIM-57](spec/usage-and-limits.md#q-lim-57--the-request-windows-are-decided-and-counted-in-one-step-by-a-script-in-the-round-trip-of-stage-7)), so its ACL user holds `EVALSHA` and `EVAL`.
 - **Topologies** ([Q-HA-14](spec/ha-and-helm.md#q-ha-14--valkey-topologies-quader-supports), option (b)). Sentinel was the only production topology at MVP;
   a standalone instance exists for development; the primary-endpoint mode for managed services is built since 2026-12-06 and
   is a production topology beside Sentinel by the owner's [Q-HA-540](spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel)
@@ -22448,10 +22448,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-390 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+394 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 390 questions</summary>
+<summary>Q-REPO: 394 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22844,6 +22844,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-2271](spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read) | A remote member's delivery rules answer before its cache is read | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-REPO-5220](spec/repositories-and-proxy.md#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs) | A change of claims is recorded whatever its size, in as many events as it needs | Decided by the development agent on 2026-12-25 | (a) in each: several events, each with an entry applied alone, the owners complete and by pattern. | — |
 | [Q-REPO-5380](spec/repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name) | A copy of a fetched version claims no name | Decided by the owner | (A). | [ADR-918](#adr-918--the-format-contract-gains-the-mark-of-an-upstreams-version-and-the-count-of-own-versions) |
+| [Q-REPO-8410](spec/repositories-and-proxy.md#q-repo-8410--a-remotes-upstream-requests-are-held-to-a-pace-per-minute-before-they-are-sent) | A remote's upstream requests are held to a pace per minute, before they are sent | Decided by the development agent on 2026-12-25 | (a). | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
+| [Q-REPO-8411](spec/repositories-and-proxy.md#q-repo-8411--the-pace-counts-the-exchanges-with-the-upstreams-host-and-its-remotes-share-it) | The pace counts the exchanges with the upstream's host, and its remotes share it | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-REPO-8412](spec/repositories-and-proxy.md#q-repo-8412--a-third-of-a-pace-may-start-at-once-and-the-rest-is-spread-over-the-minute) | A third of a pace may start at once, and the rest is spread over the minute | Decided by the development agent on 2026-12-25 | (b). | — |
+| [Q-REPO-8413](spec/repositories-and-proxy.md#q-repo-8413--no-remote-has-a-pace-by-default-and-a-preset-may-carry-its-upstreams) | No remote has a pace by default, and a preset may carry its upstream's | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-REPO-8610](spec/repositories-and-proxy.md#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish) | The first version that is no upstream's is a name's first publish | Decided by the development agent on 2026-12-25 | — | [ADR-918](#adr-918--the-format-contract-gains-the-mark-of-an-upstreams-version-and-the-count-of-own-versions) |
 
 </details>

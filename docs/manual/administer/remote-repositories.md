@@ -33,10 +33,10 @@ The group **Upstream** of the creation form, and the open section of the setting
 | Part | What it does |
 |---|---|
 | Well-known registries | One button per public registry of the format; the first is the default. OCI offers **Docker Hub**, **Quay**, **GitHub (ghcr.io)** and **GitLab** |
-| Registries of this installation | Registries an administrator keeps ([Upstream registries](upstream-registries.md#registries-of-this-installation)); in the creation form only |
+| Registries of this installation | Kept by an administrator ([Upstream registries](upstream-registries.md#registries-of-this-installation)); in the creation form only |
 | **Upstream URL** | `http` or `https`, without user information or a query; plain `http` is saved with a warning |
-| **Authentication** | **None**, **Username and password** or **Bearer token**; the line under the password names every host that receives it |
-| **Upstream details** | **Further hosts**, each with **Receives the credential** (then one host or `*.example.com`, never `*.com`); **Metadata cache period in seconds**, **Negative cache period in seconds** and **Largest file in bytes**; **Start the download when a version is asked for** ([Downloads into a remote's cache](remote-downloads.md#downloads-a-client-only-asked-about)); **Outbound proxy** ([Outbound proxies](outbound-proxies.md)); on the settings page **Offline** |
+| **Authentication** | **None**, **Username and password** or **Bearer token**; the line under the password names the hosts receiving it |
+| **Upstream details** | **Further hosts**, each with **Receives the credential** (then one host or `*.example.com`, never `*.com`); **Metadata cache period in seconds**, **Negative cache period in seconds** and **Largest file in bytes**; [**Requests to the upstream per minute, at most**](download-limits.md#an-upstreams-limit-per-minute); [**Start the download when a version is asked for**](remote-downloads.md#downloads-a-client-only-asked-about); [**Outbound proxy**](outbound-proxies.md); on the settings page **Offline** |
 | **Offline** | The upstream is not contacted; stored content is served, anything else answers `404 not_cached_offline` |
 
 A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). Cache

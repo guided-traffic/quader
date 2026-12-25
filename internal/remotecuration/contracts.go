@@ -261,8 +261,8 @@ type Retry struct {
 const CodeDownloadTimeout = "download_timeout"
 
 // Recourse is whether another attempt can end otherwise than f (R-CUR-034, Q-CUR-312): RetryMayPass where the upstream failed or no
-// answer came (upstream_error, network, circuit_open, storage but quota_exceeded, internal, and a rate limit that is not the
-// upstream's limit of the queue: a pre-empted attempt), RetryProgress for a download_timeout of an attempt that stored something
+// answer came (upstream_error, network, circuit_open, storage but quota_exceeded, internal, a rate limit that is not the
+// upstream's limit of the queue: a pre-empted attempt, and a turn of the remote's pace that did not come), RetryProgress for a download_timeout of an attempt that stored something
 // (progress), and RetryRepeats for every other failure. The caller decides from it with the row's attempts and the queue's limit.
 func (f Failure) Recourse(progress bool) RetryReason {
 	switch f.Class {
@@ -274,6 +274,9 @@ func (f Failure) Recourse(progress bool) RetryReason {
 		}
 		return RetryMayPass
 	case ClassBound:
+		if f.Code == errs.CodeUpstreamPaced { // the turns come back by themselves
+			return RetryMayPass
+		}
 		if f.Code == CodeDownloadTimeout && progress {
 			return RetryProgress
 		}

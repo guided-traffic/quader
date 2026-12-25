@@ -65,7 +65,8 @@ The client reads the user name from `valkey.username_file` and the password from
 (`valkey.sentinel.username_file`, `password_file`).
 
 What Quader asks Valkey to allow for its own user is in [R-ARCH-031](../spec/architecture.md#r-arch-031--valkey-client-sentinel-discovery-tls-acl-and-degradation):
-a key prefix, the command set the client uses, and no administration. The command set holds `EVALSHA` and `EVAL` for one script, the
+a key prefix, the command set the client uses, and no administration. The command set holds `EVALSHA` and `EVAL` for two scripts, the
+turn of an upstream host ([R-REPO-3270](../spec/repositories-and-proxy.md#r-repo-3270--the-pace-of-a-remotes-upstream-requests)) and the
 take of a request's rate windows ([usage-and-limits.md](../spec/usage-and-limits.md#q-lim-57--the-request-windows-are-decided-and-counted-in-one-step-by-a-script-in-the-round-trip-of-stage-7)):
 a script runs under the ACL of the user that sends it, so it reaches no command and no key beyond the user's; what the two commands
 add is CPU time in Valkey, which `busy-reply-threshold` bounds for a script that would loop, and a writer under the user's credential

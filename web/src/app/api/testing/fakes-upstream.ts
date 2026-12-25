@@ -86,8 +86,9 @@ export function presetRepository(format: string, p: UpstreamPreset, over: Partia
       url: p.url,
       extraHosts,
       upstreamKeys: keys,
+      maxUpstreamRequestsPerMinute: null,
       overridden: false,
-      product: { url: p.url, extraHosts, upstreamKeys: keys },
+      product: { url: p.url, extraHosts, upstreamKeys: keys, maxUpstreamRequestsPerMinute: null },
     },
     account: over.account ?? noAccount(),
     accountRaisesLimit: raisesLimit(p.id, over.account ?? noAccount()),
@@ -120,7 +121,7 @@ export function termsRequired(r: Pick<UpstreamRepository, 'key' | 'displayName' 
 
 /** `scanner-trivy`, the system repository of the image scanning's database (R-REPO-070). */
 export function scannerTrivy(over: Partial<UpstreamRepository> = {}): UpstreamRepository {
-  const product = { url: 'https://mirror.gcr.io/', extraHosts: [], upstreamKeys: null };
+  const product = { url: 'https://mirror.gcr.io/', extraHosts: [], upstreamKeys: null, maxUpstreamRequestsPerMinute: null };
   return {
     key: 'scanner-trivy',
     name: 'upstream/scanner-trivy',
@@ -154,7 +155,7 @@ export const CLAMAV_ENDPOINT = 'https://quader.example.com/api/clamav/upstream/c
  * definition updates** off, as a fresh installation has it.
  */
 export function clamavRepository(over: Partial<UpstreamRepository> = {}): UpstreamRepository {
-  const product = { url: '', extraHosts: [], upstreamKeys: null };
+  const product = { url: '', extraHosts: [], upstreamKeys: null, maxUpstreamRequestsPerMinute: null };
   return {
     key: 'clamav',
     name: 'upstream/clamav',
@@ -364,7 +365,8 @@ export class FakeUpstreamApi extends UpstreamApi {
         'rid-422',
       );
     }
-    const overridden = url !== r.address.product.url || JSON.stringify(extraHosts) !== JSON.stringify(r.address.product.extraHosts);
+    const pace = address.maxUpstreamRequestsPerMinute === undefined ? r.address.product.maxUpstreamRequestsPerMinute : address.maxUpstreamRequestsPerMinute;
+    const overridden = url !== r.address.product.url || pace !== r.address.product.maxUpstreamRequestsPerMinute || JSON.stringify(extraHosts) !== JSON.stringify(r.address.product.extraHosts);
     const account =
       address.account === null
         ? noAccount()
@@ -373,7 +375,7 @@ export class FakeUpstreamApi extends UpstreamApi {
           : r.account;
     return this.store({
       ...r,
-      address: { ...r.address, url, extraHosts, overridden },
+      address: { ...r.address, url, extraHosts, maxUpstreamRequestsPerMinute: pace, overridden },
       account,
       configVersion: r.configVersion + 1,
     });
@@ -386,7 +388,7 @@ export class FakeUpstreamApi extends UpstreamApi {
     const p = r.address.product;
     return this.store({
       ...r,
-      address: { url: p.url, extraHosts: p.extraHosts, upstreamKeys: p.upstreamKeys, overridden: false, product: p },
+      address: { ...p, overridden: false, product: p },
       account: removeAccount ? noAccount() : r.account,
       configVersion: r.configVersion + 1,
     });

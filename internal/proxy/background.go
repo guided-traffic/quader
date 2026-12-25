@@ -38,6 +38,7 @@ const (
 	// WaitServerBusy: the read of the fetched content found no room in the replica's memory (architecture.md Q-ARCH-1566): nothing was
 	// stored.
 	WaitServerBusy = errs.CodeServerBusy
+	// WaitPace is in pace.go.
 )
 
 // spoolBusyWait is how long a background request that the spool, or the replica's memory, refused waits (R-REPO-052).
@@ -48,10 +49,10 @@ const spoolBusyWait = 5 * time.Second
 const circuitWaitMax = 5 * time.Second
 
 // BackgroundWait is the error of a background request that was not sent, or whose body the spool refused, and that can be
-// repeated after a wait: the circuit is open (the request reads it and never probes), the spool refused admission, or the replica's
-// memory had no room.
+// repeated after a wait: the circuit is open (the request reads it and never probes), the remote's pace has no turn to spare, the
+// spool refused admission, or the replica's memory had no room.
 type BackgroundWait struct {
-	// Reason is [WaitCircuitOpen], [WaitSpoolBusy] or [WaitServerBusy].
+	// Reason is [WaitCircuitOpen], [WaitSpoolBusy], [WaitServerBusy] or [WaitPace].
 	Reason string
 	// After is how long to wait before the request is repeated.
 	After time.Duration

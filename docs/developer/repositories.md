@@ -186,7 +186,8 @@ The `remote` section of a remote repository (R-REPO-024) is validated in the sam
 - **Validate.** `validate` calls `validateRemote` for the class remote. It reads the section into `remoteInput` (every member a pointer,
   so an omitted member takes its default), applies the defaults of the format's catalog entry (the URL of `DefaultPreset()`, the
   `ExtraHosts` of `PresetFor(url)` for a preset's URL and none for any other, `DefaultMetadataTTLSeconds`, `DefaultNotFoundTTLSeconds`,
-  `DefaultMaxArtifactBytes` for an omitted `limits.maxArtifactBytes`, whose explicit `null` keeps the system value (`presentInt64`, Q-HF-11);
+  `DefaultMaxArtifactBytes` for an omitted `limits.maxArtifactBytes`, whose explicit `null` keeps the system value (`present[int64]`, Q-HF-11),
+  `Facts.PresetPace` of the URL's host for an omitted `limits.maxUpstreamRequestsPerMinute`, whose explicit `null` is none (R-REPO-3270);
   `checkMirrorBound` refuses an unbounded mirror of every preset's URL, R-REPO-062), checks every range and
   enumeration, and **replaces `d.Remote` with the canonical section**: every member present, the URL normalized, the secret fields
   reduced to `{"set": true}` or their reference. The plaintext of a request goes into `Settings.pending` and never into a JSON form

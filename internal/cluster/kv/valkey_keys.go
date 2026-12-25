@@ -300,6 +300,10 @@ var flightFillChannel = registerChannelFamily("fill", 1)
 // notFoundTtlSeconds (24 h) plus the 5 s clock allowance of the readers.
 var negFamily = registerKeyFamily("neg", 1, MaxNegativeTTL)
 
+// paceFamily holds, per host and port of an upstream, when the next turn of its paced remotes is free (R-REPO-3270, mechanism in
+// valkey_pace.go). The part is the SHA-256 of the host.
+var paceFamily = registerKeyFamily("pace", 1, maxPaceTTL)
+
 // <<< M2 proxy
 
 // >>> M5b bastion

@@ -4,7 +4,7 @@ import { failureMayPass } from '../../shared/none-on-refusal';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { Unavailable } from '../../shared/ui/unavailable';
 import { classHelp, isSystemOnly } from '../repositories/repository-class';
-import { Component, DestroyRef, ElementRef, LOCALE_ID, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, LOCALE_ID, WritableSignal, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -74,7 +74,7 @@ import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
 import { docHref } from '../../core/help-topics';
 import { AgentForms, AgentMark, lacks, openWhen } from '../../shared/agent-fill';
-import { FillField, agentFill, guarded, oneOf, text } from '../../shared/agent-fill-map';
+import { FillField, agentFill, guarded, oneOf, text, whole } from '../../shared/agent-fill-map';
 
 /** A line of `freshclam.conf` as a client's command (R-CLAMAV-006). */
 function conf(text: string): WrittenCommand {
@@ -89,6 +89,30 @@ function script(text: string): WrittenCommand {
 /** The answer carries the problem of a stored account whose hosts the write would move (R-REPO-069). */
 function needsAccount(e: ApiError): boolean {
   return e.code === 'secret_value_required' || [...e.refusedFields.values()].some((f) => f.reason === 'value_needed');
+}
+
+/** The pace of a stored address as the field shows it; empty for none (R-REPO-3270). */
+function paceText(r: UpstreamRepository): string {
+  return String(r.address.maxUpstreamRequestsPerMinute ?? '');
+}
+
+/** The pace as the request names it: null for an emptied field, a text that is no number as typed. */
+function paceOf(typed: string): number | string | null {
+  const t = typed.trim();
+  return t === '' ? null : /^\d+$/.test(t) ? Number(t) : t;
+}
+
+/** The assistant's fill of the pace: a number, or null for none. */
+function paceField(pace: WritableSignal<string>): FillField {
+  const number = whole(pace, 1, 60_000, { read: () => paceOf(pace()) });
+  return {
+    read: number.read,
+    write: (v) => {
+      if (v !== null) return number.write(v);
+      pace.set('');
+      return null;
+    },
+  };
 }
 
 /**
@@ -305,7 +329,10 @@ export class UpstreamRegistry {
   /** An armored block that replaces the archive keys of an APT archive; empty keeps them. */
   protected readonly keys = signal('');
   protected readonly keysOpen = signal(false);
-  protected readonly addressDirty = computed(() => {
+  /** The most requests a minute to the upstream (R-REPO-3270) as typed; empty is no limit. */
+  protected readonly pace = signal('');
+  /** The address a connection test would use differs from the stored one. */
+  private readonly connectionDirty = computed(() => {
     const r = this.item();
     if (!r) return false;
     return (
@@ -313,6 +340,10 @@ export class UpstreamRegistry {
       JSON.stringify(this.hosts()) !== JSON.stringify(r.address.extraHosts.map(row)) ||
       this.keys().trim() !== ''
     );
+  });
+  protected readonly addressDirty = computed(() => {
+    const r = this.item();
+    return r !== null && (this.connectionDirty() || this.pace().trim() !== paceText(r));
   });
   protected readonly productUrl = computed(() => this.item()?.address.product.url ?? '');
   protected readonly archiveKeys = computed(() => this.item()?.address.upstreamKeys ?? null);
@@ -395,6 +426,7 @@ export class UpstreamRegistry {
     {
       url: text(this.url),
       extraHosts: this.hostsField(),
+      maxUpstreamRequestsPerMinute: paceField(this.pace),
       upstreamKeys: guarded(text(this.keys, { open: () => this.keysOpen.set(true) }), () =>
         this.archiveKeys() ? null : 'This registry has no archive keys to replace.',
       ),
@@ -404,6 +436,7 @@ export class UpstreamRegistry {
       values: () => ({
         url: this.url().trim(),
         extraHosts: this.hosts().filter((h) => h.pattern.trim() !== ''),
+        maxUpstreamRequestsPerMinute: paceOf(this.pace()),
         ...(this.keys().trim() !== '' ? { upstreamKeys: this.keys() } : {}),
       }),
       missing: (member) =>
@@ -482,6 +515,7 @@ export class UpstreamRegistry {
     this.clientsLevel.set(r.clients?.enabled ? r.visibility : 'public');
     this.url.set(r.address.url);
     this.hosts.set(r.address.extraHosts.map(row));
+    this.pace.set(paceText(r));
     this.keys.set('');
     this.authMode.set(r.account.authMode);
     this.username.set(r.account.username ?? '');
@@ -496,11 +530,13 @@ export class UpstreamRegistry {
     const fresh = await this.api.get(this.key());
     const keepUrl = this.url();
     const keepHosts = this.hosts();
+    const keepPace = this.pace();
     const dirty = this.addressDirty();
     this.take(fresh);
     if (dirty) {
       this.url.set(keepUrl);
       this.hosts.set(keepHosts);
+      this.pace.set(keepPace);
     }
   }
 
@@ -680,6 +716,7 @@ export class UpstreamRegistry {
     if (!r) return;
     this.url.set(r.address.url);
     this.hosts.set(r.address.extraHosts.map(row));
+    this.pace.set(paceText(r));
     this.keys.set('');
     this.addressError.set(null);
     this.addressHeld.set(null);
@@ -698,6 +735,8 @@ export class UpstreamRegistry {
       extraHosts: this.hosts()
         .filter((h) => h.pattern.trim() !== '')
         .map((h) => ({ pattern: h.pattern.trim(), sendCredentials: h.sendCredentials })),
+      // A text that is no number goes as it is: the server names the problem at the field.
+      maxUpstreamRequestsPerMinute: paceOf(this.pace()) as number | null,
     };
     if (this.keys().trim() !== '') body.upstreamKeys = this.keys();
     const before = credentialHostsOf(r.address.url, r.address.extraHosts.map(row));
@@ -852,7 +891,7 @@ export class UpstreamRegistry {
     try {
       // A declared account is the saved repository's: its files take part on the server only (R-REPO-077).
       let result;
-      if (this.configured() || (!this.addressDirty() && !this.accountDirty())) {
+      if (this.configured() || (!this.connectionDirty() && !this.accountDirty())) {
         result = await this.api.testSaved(r.key, progress, abort.signal);
       } else {
         const mode = this.authMode();

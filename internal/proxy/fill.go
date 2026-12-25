@@ -104,7 +104,7 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 	case res.own != nil:
 		return FillOutcome{}, res.own
 	case res.err != nil:
-		return FillOutcome{}, refetching(damage, res.err)
+		return FillOutcome{}, refetching(damage, pacedFlight(rq, res.err))
 	case res.negative:
 		return FillOutcome{}, errs.UpstreamMissing()
 	case res.linked:

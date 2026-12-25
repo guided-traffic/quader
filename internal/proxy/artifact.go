@@ -400,6 +400,7 @@ func (e *Engine) head(ctx context.Context, rq Request, w http.ResponseWriter) er
 	if err != nil {
 		return withStatus(err, CacheStatus{})
 	}
+	f.admitted = fetch
 	hold, wait, err := e.slots.acquire(ctx, rem.id, rem.Settings.Limits.MaxConcurrentFetches, e.o.Config.QueueTimeout())
 	e.m.queueWait.WithLabelValues(rem.Repo.Name.String()).Observe(wait.Seconds())
 	if err != nil {
@@ -426,7 +427,7 @@ func (e *Engine) head(ctx context.Context, rq Request, w http.ResponseWriter) er
 	resp, rcancel, _, err := f.send(ctx, req)
 	if err != nil {
 		res := f.transportFailure(ctx, err, false)
-		return withStatus(res.err, CacheStatus{Forwarded: "uri-miss"})
+		return withStatus(res.err, failedStatus(res.err, 0))
 	}
 	defer rcancel()
 	defer func() { _ = resp.Body.Close() }()

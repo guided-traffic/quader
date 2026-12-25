@@ -35,7 +35,7 @@ func IsRuleRefusal(err error) bool {
 }
 
 // IsMemberFailure reports whether a member's answer is a failure the walk names, "this member could not be asked": its upstream could
-// not be used (502 and 504, every code of R-REPO-029), is assumed offline or rate limits Quader, every fetch slot stayed busy, its
+// not be used (502 and 504, every code of R-REPO-029), is assumed offline or rate limits Quader, every fetch slot stayed busy, its pace has no turn, its
 // stored object is lost (content_unavailable or blob_unreadable, Q-REPO-205), or a dependency answers 503 unavailable. The walk goes on, and the first
 // such failure is the answer when no member serves the item (R-REPO-019 step 7). Any other 503 ends the walk: a gate's pending answer
 // (the member holds the item and decides, R-MAL-018, signatures.md R-SIG-065) and a 503 of the replica's own database, which is no
@@ -50,7 +50,7 @@ func IsMemberFailure(err error) bool {
 		return true
 	}
 	switch e.Code {
-	case CodeUpstreamAssumedOffline, CodeUpstreamRateLimited, CodeFetchQueueTimeout, CodeContentUnavailable, CodeBlobUnreadable, CodeUnavailable:
+	case CodeUpstreamAssumedOffline, CodeUpstreamRateLimited, CodeFetchQueueTimeout, CodeUpstreamPaced, CodeContentUnavailable, CodeBlobUnreadable, CodeUnavailable:
 		return true
 	}
 	return false

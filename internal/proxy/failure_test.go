@@ -202,6 +202,8 @@ func TestR_CUR_011_TheFailureOfAnExchangeInPreciseWords(t *testing.T) {
 			{"offline", errs.E(errs.NotFound, errs.CodeNotCachedOffline, "x"), want{remotecuration.ClassCircuitOpen, remotecuration.StepRequest, errs.CodeNotCachedOffline, 0}},
 			{"circuit", circuitWait(5 * time.Second), want{remotecuration.ClassCircuitOpen, remotecuration.StepRequest, "circuit_open", 0}},
 			{"spool", &BackgroundWait{Reason: WaitSpoolBusy, After: time.Second}, want{remotecuration.ClassStorage, remotecuration.StepStore, "spool_busy", 0}},
+			{"no turn of the pace", &BackgroundWait{Reason: WaitPace, After: time.Second}, want{remotecuration.ClassBound, remotecuration.StepRequest, errs.CodeUpstreamPaced, 0}},
+			{"refused by the pace", errs.E(errs.Unavailable, errs.CodeUpstreamPaced, "x"), want{remotecuration.ClassBound, remotecuration.StepRequest, errs.CodeUpstreamPaced, 0}},
 			{"no room in the memory", &BackgroundWait{Reason: WaitServerBusy, After: time.Second}, want{remotecuration.ClassInternal, remotecuration.StepParse, errs.CodeServerBusy, 0}},
 			{"rate limit deferred", &mirror.DeferredError{Until: time.Now().Add(time.Hour), Cause: &testRateLimit{d: 120 * time.Second}}, want{remotecuration.ClassUpstreamRateLimited, remotecuration.StepStatus, errs.CodeUpstreamRateLimited, 0}},
 			{"internal", errors.New("boom"), want{remotecuration.ClassInternal, remotecuration.StepPlan, errs.CodeInternal, 0}},

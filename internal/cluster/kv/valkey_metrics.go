@@ -15,6 +15,8 @@ const (
 	MechanismChangeMessage = "change_message"
 	MechanismSignal        = "signal"
 	MechanismProbe         = "probe"
+	// MechanismUpstreamPace is the turns of the paced remotes of an upstream host (R-REPO-3270).
+	MechanismUpstreamPace = "upstream_pace"
 	// MechanismBastionState is the state a Bastion shares through Valkey: block list, timeouts, answers and
 	// the sweep lease (R-BAS-034).
 	MechanismBastionState = "bastion_state"
@@ -23,6 +25,7 @@ const (
 var mechanisms = map[string]bool{
 	MechanismFlightLock: true, MechanismNegativeCache: true, MechanismRateLimit: true,
 	MechanismChangeMessage: true, MechanismSignal: true, MechanismProbe: true, MechanismBastionState: true,
+	MechanismUpstreamPace: true,
 }
 
 // valkeyMetrics are the quader_valkey_* families of R-HA-057 and R-ARCH-031.

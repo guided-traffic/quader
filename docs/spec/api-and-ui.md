@@ -6425,8 +6425,9 @@ Priority: **MVP** · Covers: UI-031
   format without presets needs the URL), the authentication (none, username and password, bearer token) with a write-only password
   (Q-UI-123), **Test connection** (`POST /api/v1/projects/{projectKey}/upstream-tests`) with its stages inline (Q-UI-124, R-UI-288),
   and in **Upstream details** the further hosts (`remote.extraHosts`), the metadata and negative cache periods with the format's
-  defaults as values (`defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds`) and, on the settings page, the offline switch
-  (INV-11). A member is written only where it differs from its default (Q-UI-80); the rest of the `remote` section (limits,
+  defaults as values (`defaultMetadataTtlSeconds`, `defaultNotFoundTtlSeconds`), the largest file and the requests a minute (R-UI-082)
+  and, on the settings page, the offline switch
+  (INV-11). A member is written only where it differs from its default (Q-UI-80); the rest of the `remote` section (the other limits,
   integrity, `sourceNetwork`, the other cache members) is set through the API.
 - Virtual: the group **Members** of the form with the member picker and the deployment target (R-UI-081), and the section
   **Members** of the settings page (R-UI-022).
@@ -8799,7 +8800,14 @@ Priority: **MVP** · Covers: UI-031, RMT-004
   **Start the download when a version is asked for** (`remote.downloadOnProbe`, checked by default, R-REPO-065,
   [Q-UI-766](#q-ui-766--the-switch-of-the-background-download-is-a-checkbox-of-the-upstream-details)) with the hint "A client that asks
   for one version without downloading it, such as for an image's manifest, starts its download in the background, charged to that
-  client's limits.", and, on the settings page only, **Offline**.
+  client's limits.", **Largest file in bytes** (Q-UI-1950), **Requests to the upstream per minute, at most**
+  (`remote.limits.maxUpstreamRequestsPerMinute`, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-3270), and, on the
+  settings page only, **Offline**.
+- The field of the pace is as wide as a count and holds the pace of the preset on the URL's host as its value, empty where there is none.
+  Its hint: "Requests beyond it wait for their turn, and what is stored is served at once. Remotes of the same upstream host share it.
+  Empty: no limit." An emptied field is written as `null`. A person who meets the refusal `upstream_paced` reads: "This repository has sent
+  its upstream as many requests as its settings allow in a minute, so nothing was fetched. What is stored is served; try again in a
+  minute."
 - A create writes what Q-UI-122 says, and `extraHosts` only when the list differs from the hosts the server stores for that URL
   without it (R-REPO-062). The settings page writes the section as Q-UI-122 says, with `extraHosts` always present.
 
@@ -11685,7 +11693,8 @@ Priority: **MVP** · Covers: quader-only
      the full client setup
      ([Q-UI-909](#q-ui-909--the-admin-page-shows-the-one-line-of-freshclam-from-the-items-address-and-links-the-full-guide)).
   2. **Address**, open ([Q-UI-831](#q-ui-831--the-address-the-archive-keys-and-the-account-are-on-the-registrys-own-page)):
-     **Upstream URL** (a URL field), **Further hosts** (the editor of R-UI-082) and, for a Debian or Ubuntu archive, **Archive keys**
+     **Upstream URL** (a URL field), **Further hosts** (the editor of R-UI-082), **Requests to the upstream per minute, at most** (the
+     field of R-UI-082, empty for none) and, for a Debian or Ubuntu archive, **Archive keys**
      (the fingerprints of the keys and a text area for an armored block, behind the fold **Replace the keys**). While the address is
      Quader's, a muted line says "This is Quader's address."; while it is overridden, a `warn` badge **Differs from Quader's** and the
      line "Quader's address is https://registry-1.docker.io/." with **Reset to Quader's address**. **Save address** sends

@@ -445,6 +445,9 @@ Every upstream request of a fetch, a `HEAD`, a probe or a pass-through query tak
   R-ARCH-016); the workers divide the background share of a repository by the jobs each runs of it
   ([Q-HA-585](../spec/ha-and-helm.md#q-ha-585--the-workers-divide-a-remotes-background-share-by-the-jobs-they-run-of-it)), so h workers
   fetch at most B + h − 1 of it at a time, but for the 2 s until a worker that joins is counted.
+- **The pace.** The slots bound how many requests run at once. A remote with `limits.maxUpstreamRequestsPerMinute` also bounds how many
+  start in a minute, shared with the paced remotes of its upstream host ([R-REPO-3270](../spec/repositories-and-proxy.md#r-repo-3270--the-pace-of-a-remotes-upstream-requests)):
+  a request beyond it is served from what is stored, waits within the same `proxy.queue_timeout_seconds`, or answers `503 upstream_paced`.
 
 What one party can take: one caller who may populate can take a repository's whole share with requests for distinct uncached paths, since
 nothing counts per caller. That share is at most a quarter of the replica's slots, whoever set the budget, so a slow upstream behind one remote
@@ -551,6 +554,7 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-4645](../spec/formats/hex.md#h-4645--a-package-served-stale-during-an-outage-is-not-checked-against-a-key-the-upstream-revoked-since): a Hex package served stale while the upstream is down is not checked against a key the upstream revoked since; a change of the settings' keys ends it.
 - [H-3920](#h-3920--a-version-the-upstream-deleted-shows-no-mark-until-something-else-fetches-its-document): a version the upstream deleted shows no mark until something else fetches its document.
 - [H-5013](#h-5013--a-refused-file-is-fetched-again-after-five-minutes-by-each-replica-for-itself): a file Quader refuses is fetched again after five minutes, by each replica for itself, and a repaired one is seen up to five minutes late.
+- [H-5094](#h-5094--a-pace-holds-the-minute-of-the-remotes-that-have-one): a pace holds the minute of the remotes that have one, not the hour.
 
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host
 
@@ -733,3 +737,23 @@ for every remote, whenever Quader refuses what the upstream serves.
 What bounds it: requests at the same time share one fetch, and a refused fetch counts against its caller's upstream requests and uncached
 bytes ([usage-and-limits.md](usage-and-limits.md)). What makes it real: a CI fleet that asks for one large refused file, against an upstream
 that rate-limits or bills per transfer.
+
+### H-5094 · A pace holds the minute of the remotes that have one
+
+Component: the pace of a remote's upstream requests ([pace.go](../../internal/proxy/pace.go),
+[valkey_pace.go](../../internal/cluster/kv/valkey_pace.go), R-REPO-3270).
+
+Subject: the installation's standing with an upstream that limits the requests of one address. Live for every remote; most have no pace,
+because none is set by default.
+
+| Case | What holds |
+|---|---|
+| A remote without a pace, also one of the same upstream host beside a paced one | Nothing: it takes no part in the host's turns |
+| What an upstream allows per hour or per day | The remote's ceilings, where an administrator sets them ([usage-and-limits.md](usage-and-limits.md)); a pace bounds the minute only |
+| Remotes of one host with different paces | Each its own value; together the largest |
+| Valkey cannot be reached | Each replica its part of the value; a worker that runs a mirror's pass keeps turns of its own |
+| Valkey lost its data | The turns start anew |
+| Replicas whose clocks differ | A turn moves by as much as they do |
+
+What makes it real: an upstream that turns the whole installation away for a while. Who sets the pace: whoever writes the remote's settings;
+for a registry of the project `upstream`, a holder of `repositories:write-config`. Give every remote of such a host a pace.

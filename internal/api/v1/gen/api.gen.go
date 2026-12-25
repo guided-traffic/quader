@@ -27200,6 +27200,13 @@ type RemoteSettings struct {
 		// `proxy.max_metadata_bytes` and the format's own bound applies, so a number above the system value has no
 		// effect; `null` is the system value.
 		MaxMetadataBytes *int64 `json:"maxMetadataBytes,omitempty"`
+
+		// MaxUpstreamRequestsPerMinute The most requests the remote starts at its upstream in any minute, together with the other remotes of the same upstream
+		// host that have a value, whoever causes them (R-REPO-3270). A third of them may start at once, the others are spread over
+		// the minute. What is stored is served at once; anything else waits for its turn, and a request that would wait longer than
+		// `proxy.queue_timeout_seconds` answers `503 upstream_paced`. `null` is no limit; an omitted member is the value of the
+		// format's preset on the upstream's host, and no limit without one.
+		MaxUpstreamRequestsPerMinute *int `json:"maxUpstreamRequestsPerMinute,omitempty"`
 	} `json:"limits,omitempty"`
 
 	// Mirror The settings of the mirror mode (`remote.mirror`, R-REPO-050). Every member is returned, with its default where a
@@ -32435,6 +32442,10 @@ type UpstreamPreset struct {
 	// Id Stable within the format (`docker-hub`, `ghcr`).
 	Id string `json:"id"`
 
+	// MaxUpstreamRequestsPerMinute The `remote.limits.maxUpstreamRequestsPerMinute` a repository on this preset's host starts with, stored with a create or a
+	// replace that omits it (R-REPO-3270); absent for a preset without one.
+	MaxUpstreamRequestsPerMinute *int `json:"maxUpstreamRequestsPerMinute,omitempty"`
+
 	// Settings The members of the format's settings member a repository of this upstream needs, stored with a create whose `url` is
 	// this preset's and that omits them (R-REPO-062, Q-REPO-379): Go's module mirror carries `checksumDatabase`, the Debian and
 	// Ubuntu presets `upstreamKeys`. The creation form shows them as the values in their fields. Absent for a preset that
@@ -32477,6 +32488,9 @@ type UpstreamPresetTermsNote string
 // UpstreamProductAddress The address the catalog of the running binary declares for the repository (R-REPO-062).
 type UpstreamProductAddress struct {
 	ExtraHosts []RemoteExtraHost `json:"extraHosts"`
+
+	// MaxUpstreamRequestsPerMinute The product's `remote.limits.maxUpstreamRequestsPerMinute` for the address (R-REPO-3270); `null` for no limit.
+	MaxUpstreamRequestsPerMinute *int `json:"maxUpstreamRequestsPerMinute"`
 
 	// UpstreamKeys The archive keys of an APT archive; `null` for another format.
 	UpstreamKeys *[]UpstreamArchiveKey `json:"upstreamKeys"`
@@ -32710,6 +32724,9 @@ type UpstreamRepositoryAddress struct {
 	Account    *UpstreamRepositoryAccount `json:"account,omitempty"`
 	ExtraHosts *[]RemoteExtraHost         `json:"extraHosts,omitempty"`
 
+	// MaxUpstreamRequestsPerMinute The most requests a minute to the upstream, as `remote.limits.maxUpstreamRequestsPerMinute` (R-REPO-3270); `null` is no limit.
+	MaxUpstreamRequestsPerMinute *int `json:"maxUpstreamRequestsPerMinute,omitempty"`
+
 	// UpstreamKeys The armored OpenPGP public keys of an APT archive, as `deb.upstreamKeys` (R-DEB-020); `not_applicable` for another format.
 	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
 
@@ -32721,6 +32738,9 @@ type UpstreamRepositoryAddress struct {
 // from the product's, and the product's (R-REPO-069, R-REPO-073).
 type UpstreamRepositoryAddressInfo struct {
 	ExtraHosts []RemoteExtraHost `json:"extraHosts"`
+
+	// MaxUpstreamRequestsPerMinute The stored `remote.limits.maxUpstreamRequestsPerMinute` (R-REPO-3270); `null` for no limit.
+	MaxUpstreamRequestsPerMinute *int `json:"maxUpstreamRequestsPerMinute"`
 
 	// Overridden An administrator set an address that differs from the product's; a release keeps it (Q-REPO-377).
 	Overridden bool `json:"overridden"`

@@ -17,13 +17,15 @@ import (
 // declarations of the running binary's catalog. What it decides is here and needs no database ([Plan]); the writes are a [Store]'s,
 // which the repository service implements over the migration session's transaction with the actor system:catalog.
 
-// Address is the product's part of a repository's address (R-REPO-069): remote.url, remote.extraHosts and the members of the format's
-// settings member that a preset carries (deb.upstreamKeys).
+// Address is the product's part of a repository's address (R-REPO-069): remote.url, remote.extraHosts, the pace of its upstream
+// (remote.limits.maxUpstreamRequestsPerMinute) and the members of the format's settings member that a preset carries (deb.upstreamKeys).
 type Address struct {
 	URL        string
 	ExtraHosts []catalog.PresetHost
 	// Settings holds the members of the format's settings member; only the members a declaration carries are compared.
 	Settings json.RawMessage
+	// RequestsPerMinute is the pace, 0 for none; a stored document without the member has none.
+	RequestsPerMinute int
 }
 
 // Fixed are the members the product fixes on a system repository beyond its address (R-REPO-070).
@@ -238,10 +240,10 @@ func planHeld(d Declaration, s Stored) []Step {
 	return out
 }
 
-// AddressEqual reports whether a stored address is the declared one: the url, the extra hosts in their order, and every member of
+// AddressEqual reports whether a stored address is the declared one: the url, the extra hosts in their order, the pace, and every member of
 // the format's settings member that the declaration carries, compared by value.
 func AddressEqual(declared, stored Address) bool {
-	if declared.URL != stored.URL || !hostsEqual(declared.ExtraHosts, stored.ExtraHosts) {
+	if declared.URL != stored.URL || declared.RequestsPerMinute != stored.RequestsPerMinute || !hostsEqual(declared.ExtraHosts, stored.ExtraHosts) {
 		return false
 	}
 	want := members(declared.Settings)

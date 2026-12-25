@@ -106,7 +106,7 @@ func (u *upstreamStore) Stored(ctx context.Context) ([]wellknown.Stored, error) 
 
 // storedAddress is the address part of a stored remote repository (R-REPO-069).
 func storedAddress(rs *RemoteSettings, d Document) wellknown.Address {
-	a := wellknown.Address{URL: rs.URL, ExtraHosts: presetHosts(rs.ExtraHosts)}
+	a := wellknown.Address{URL: rs.URL, ExtraHosts: presetHosts(rs.ExtraHosts), RequestsPerMinute: intOr(rs.Limits.MaxUpstreamRequestsPerMinute, 0)}
 	if m, ok := formatMemberOf(d.Format); ok {
 		a.Settings = m.read(&d.Settings)
 	}
@@ -336,7 +336,7 @@ func (s *Service) notify(tx meta.Tx, r Repository) error {
 	return s.notif.Notify(tx, cluster.AreaRepoConfig, 1, changePayload{ID: r.ID, Key: r.Name.String(), Op: "updated", Version: r.Version})
 }
 
-// setAddress writes an address into a document: remote.url and remote.extraHosts, and the members of the format's settings member
+// setAddress writes an address into a document: remote.url, remote.extraHosts and the pace (null for none), and the members of the format's settings member
 // the address carries. create writes the whole remote section afresh.
 func setAddress(d *Document, a wellknown.Address, create bool) error {
 	hosts := make([]ExtraHost, 0, len(a.ExtraHosts))
@@ -346,7 +346,15 @@ func setAddress(d *Document, a wellknown.Address, create bool) error {
 	if create {
 		d.Remote = nil
 	}
-	if err := setRemote(d, map[string]any{"url": a.URL, "extraHosts": hosts}); err != nil {
+	limits := objectMembers(objectMembers(d.Remote)["limits"])
+	if limits == nil {
+		limits = map[string]json.RawMessage{}
+	}
+	limits["maxUpstreamRequestsPerMinute"] = json.RawMessage("null")
+	if a.RequestsPerMinute > 0 {
+		limits["maxUpstreamRequestsPerMinute"] = json.RawMessage(strconv.Itoa(a.RequestsPerMinute))
+	}
+	if err := setRemote(d, map[string]any{"url": a.URL, "extraHosts": hosts, "limits": limits}); err != nil {
 		return err
 	}
 	return setFormatMembers(d, a.Settings)

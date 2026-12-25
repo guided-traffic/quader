@@ -587,6 +587,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 		Runner: r.db, Items: r.items, Blobs: r.blobs, Flights: flights, Negatives: kv.NewNegativeStore(r.vk),
 		Lookups: r.vk, Changes: r.changes, Clients: clients, Caches: r.caches, Replicas: o.replicas,
 		Audit: r.rec, Config: pcfg, SafetyTTL: time.Minute, Metrics: r.reg, Log: quiet, Downloads: o.downloads, HopMark: o.hop,
+		Pace: kv.NewPace(r.vk, nil),
 	}
 	if o.items != nil {
 		po.Items = o.items(r.items)

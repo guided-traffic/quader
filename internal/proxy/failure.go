@@ -311,8 +311,8 @@ func byCode(f *remotecuration.Failure, ee *errs.Error, exchanged bool, last Answ
 	}
 }
 
-// describeWait is the failure of an attempt that waited instead of failing: the circuit, the spool or the replica's memory, the
-// upstream's rate limit, a client's pre-emption. ok is false for any other error.
+// describeWait is the failure of an attempt that waited instead of failing: the circuit, the remote's pace, the spool or the replica's
+// memory, the upstream's rate limit, a client's pre-emption. ok is false for any other error.
 func describeWait(f remotecuration.Failure, err error) (remotecuration.Failure, bool) {
 	var wait *BackgroundWait
 	if errors.As(err, &wait) {
@@ -322,6 +322,8 @@ func describeWait(f remotecuration.Failure, err error) (remotecuration.Failure, 
 			f.Class, f.Step, f.Code = remotecuration.ClassStorage, remotecuration.StepStore, "spool_busy"
 		case WaitServerBusy:
 			f.Class, f.Step, f.Code = remotecuration.ClassInternal, remotecuration.StepParse, errs.CodeServerBusy
+		case WaitPace:
+			f.Class, f.Code = remotecuration.ClassBound, errs.CodeUpstreamPaced
 		}
 		f = sided(f)
 		f.Detail = describeDetail(f, "")
@@ -503,6 +505,7 @@ func codeRows() map[string]codeRow {
 		errs.CodeTooLarge:                {class: remotecuration.ClassBound, step: remotecuration.StepBody},
 		errs.CodeNPMTooLarge:             {class: remotecuration.ClassBound, step: remotecuration.StepBody},
 		errs.CodeCatalogueAnswerTooLarge: {class: remotecuration.ClassBound, step: remotecuration.StepBody},
+		errs.CodeUpstreamPaced:           {class: remotecuration.ClassBound, step: remotecuration.StepRequest},
 
 		errs.CodeObjectStoreUnavail: {class: remotecuration.ClassStorage, step: remotecuration.StepStore, fixed: true},
 		errs.CodeDatabaseTimeout:    {class: remotecuration.ClassStorage, step: remotecuration.StepStore, fixed: true},

@@ -89,13 +89,14 @@ level asks for a recent sign-in. Where the installation restricts **Internal**, 
 
 **Details**, or a card's name, opens the registry's page:
 
-- **Address**: the upstream URL, further hosts and a Debian archive's keys by user ID and date. Your own address is
+- **Address**: the upstream URL, further hosts, [requests per minute](download-limits.md#an-upstreams-limit-per-minute) and a Debian archive's keys
+  by user ID and date. Your own address is
   marked **Differs from Quader's**, with **Reset to Quader's address**; a release keeps it.
 - **Account**: authentication, username and a password or token never shown again. Every project's pulls count against that account. **Test connection** tests saved or typed settings
   ([stages](remote-repositories.md#test-connection)).
 - An account goes only to the hosts it was entered for. Saving an address on other hosts asks you to enter the account again or remove
   it; a release that moves the registry removes it, and the row says so.
-- The page names the virtual repositories listing it.
+- It names the virtual repositories listing it.
 
 The registry's settings page keeps only **Offline** and the administrator's notes editable; the rest reads "Managed in Admin area ›
 Upstream registries." [Download limits](download-limits.md) apply as to every repository.

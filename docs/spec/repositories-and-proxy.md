@@ -2320,7 +2320,7 @@ connection, record their audit events with the actor `system:catalog`, and notif
 management API above). For each declaration of `wellknown.Declared(catalog)`, and for each row of `upstream_repository`:
 
 1. **Missing**: the repository is created as R-REPO-066 says, with its row (`kind`), and `repository.created` is recorded.
-2. **Present, not retired, and a member the product holds differs from the declaration** (R-REPO-069: the `url`, `extraHosts` and
+2. **Present, not retired, and a member the product holds differs from the declaration** (R-REPO-069: the `url`, `extraHosts`, pace and
    preset settings while `address_overridden` is false, and the members a system repository's declaration fixes: its include patterns,
    levels, scanning and cache period; the other members the product holds are kept by the refusals of R-REPO-069,
    [Q-REPO-390](#q-repo-390--the-reconcile-compares-the-address-and-a-system-repositorys-fixed-members-the-refusals-keep-the-rest)):
@@ -2452,7 +2452,7 @@ on and off, sets its level, may set its address and an account (owner), and may 
 | the picture (`avatarUrl`) | nobody | a well-known repository has none of its own: 409 `managed_by_product` ([api-and-ui.md](api-and-ui.md) R-API-055) |
 | `disabled` | an administrator | the state operation (R-REPO-068) |
 | `visibility` (both parts, one level) | an administrator | `setUpstreamRepositoryVisibility`, `setAllUpstreamRepositoriesVisibility` (R-REPO-073) |
-| `remote.url`, `remote.extraHosts`, and for an APT archive `deb.upstreamKeys` | the product; an administrator may override them | `setUpstreamRepositoryAddress`, `resetUpstreamRepositoryAddress` |
+| `remote.url`, `remote.extraHosts`, `remote.limits.maxUpstreamRequestsPerMinute` (R-REPO-3270), and for an APT archive `deb.upstreamKeys` | the product; an administrator may override them | `setUpstreamRepositoryAddress`, `resetUpstreamRepositoryAddress` |
 | `remote.authMode`, `remote.username`, `remote.password` | an administrator, unless the installation's configuration declares the account (R-REPO-077): then `quader migrate`, which keeps them empty | `setUpstreamRepositoryAccount`, `removeUpstreamRepositoryAccount`; `repositories.upstream_accounts` ([Q-REPO-483](#q-repo-483--an-account-of-a-well-known-repository-comes-from-a-secret-through-a-declaration-that-quader-migrate-applies-and-the-replicas-read-at-use)) |
 | `bastions` ([bastion.md](bastion.md) R-BAS-134), on every kind: a Bastion's ClamAV installations update through it only while `upstream/clamav` is distributed there | an administrator | a merge patch of the document (R-REPO-011, `If-Match`) |
 | `adminNotes`, the delivery mode and rules (`remote.delivery`, the rules of [remote-curation.md](remote-curation.md) R-CUR-006; a repository of the kind `system` keeps the product's), `vulnerabilities`, `malware` ([malware-scanning.md](malware-scanning.md) R-MAL-020), `signatures` ([signatures.md](signatures.md) R-SIG-040, R-SIG-061, Q-SIG-128, Q-SIG-138: the whole member, the fetch switch and the gate), offline (`remote.availability.mode`), `remote.cacheFillAction` | an administrator | a merge patch of the document (R-REPO-011, `If-Match`); a system repository's `vulnerabilities`, `malware` and `signatures` are the product's (R-REPO-070, R-REPO-075) |
@@ -2471,8 +2471,8 @@ on and off, sets its level, may set its address and an account (owner), and may 
   ([usage-and-limits.md](usage-and-limits.md) R-LIM-015, Q-LIM-62).
 - **Who.** Every write above needs `repositories:write-config` ([authorization.md](authorization.md) R-AUTHZ-041); the project has no
   Owner. A weakening `vulnerabilities` write follows [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002.
-- **The address.** `setUpstreamRepositoryAddress` takes `url`, `extraHosts` and, for an APT archive, `upstreamKeys` (the armored
-  block of `deb.upstreamKeys`), each optional (an omitted one is the product's), validated as a remote's (R-REPO-008, R-REPO-024, the
+- **The address.** `setUpstreamRepositoryAddress` takes `url`, `extraHosts`, `maxUpstreamRequestsPerMinute` (`null` for none) and, for an
+  APT archive, `upstreamKeys` (the armored block of `deb.upstreamKeys`), each optional (an omitted one is the product's), validated as a remote's (R-REPO-008, R-REPO-024, the
   egress rules of R-REPO-038), and an optional `account`. `address_overridden` is true when the result differs from the product's
   address and false when it equals it. `resetUpstreamRepositoryAddress` writes the product's address. **A stored account stays only
   while the hosts that receive it stay** (R-REPO-033, Q-REPO-127): a change of the `url`'s origin, a new `extraHosts` entry with
@@ -2756,7 +2756,7 @@ in the OpenAPI document under the tag `upstream`, listed in [api-and-ui.md](api-
 | `switchOnAllUpstreamRepositories` | `POST /api/v1/upstream-repositories/switch-on-all` | — | 200 `{"items": [the repositories it switched on], "bulkId"}`; a repository whose preset carries terms stays off (R-REPO-062) | — |
 | `setUpstreamRepositoryVisibility` | `PUT /api/v1/upstream-repositories/{key}/visibility` | `{"level": "private" \| "internal" \| "public"}` | 200 the item, with `warnings` (`public_populates_remote`, R-AUTHZ-008) | 404; 409 `managed_by_product`; the refusals of R-AUTHZ-038 in its order |
 | `setAllUpstreamRepositoriesVisibility` | `POST /api/v1/upstream-repositories/set-visibility` | `{"level": …}` | 200 `{"items": [...], "bulkId"}`: of the preset repositories that are not retired, the ones whose level it changed (Q-API-361) | the refusals of R-AUTHZ-038 |
-| `setUpstreamRepositoryAddress` | `PUT /api/v1/upstream-repositories/{key}/address` | `{"url", "extraHosts", "upstreamKeys", "account"}`, `If-Match`; `?termsAccepted=<version>` | 200 the item | 404; 409 `managed_by_config` (a declared account: a body with `account`, or an address that moves its hosts, R-REPO-077); 412; 422 (R-REPO-008, `secret_value_required`, `not_applicable` for `upstreamKeys` of another format, `upstream_terms_required` for a switched-on repository moved onto a host with terms, R-REPO-062); 428 |
+| `setUpstreamRepositoryAddress` | `PUT /api/v1/upstream-repositories/{key}/address` | `{"url", "extraHosts", "upstreamKeys", "maxUpstreamRequestsPerMinute", "account"}`, `If-Match`; `?termsAccepted=<version>` | 200 the item | 404; 409 `managed_by_config` (a declared account: a body with `account`, or an address that moves its hosts, R-REPO-077); 412; 422 (R-REPO-008, `secret_value_required`, `not_applicable` for `upstreamKeys` of another format, `upstream_terms_required` for a switched-on repository moved onto a host with terms, R-REPO-062); 428 |
 | `resetUpstreamRepositoryAddress` | `DELETE /api/v1/upstream-repositories/{key}/address` | `If-Match`; `?termsAccepted=<version>` | 200 the item | 404; 409 `managed_by_config` (a declared account: `removeAccount=true`, or a reset that moves its hosts); 412; 422 `secret_value_required` (the product's hosts differ from the override's while an account is stored: the reset carries `?removeAccount=true`), `upstream_terms_required` (R-REPO-062); 428 |
 | `setUpstreamRepositoryAccount` | `PUT /api/v1/upstream-repositories/{key}/account` | `{"authMode", "username", "password"}`, `If-Match`; the password a value | 200 the item | 404; 409 `managed_by_config` (a declared account); 412; 422 (`secret`, R-REPO-033; `secret_value_required` at `/password/secretRef`, Q-REPO-487); 428 |
 | `removeUpstreamRepositoryAccount` | `DELETE /api/v1/upstream-repositories/{key}/account` | `If-Match` | 200 the item | 404; 409 `managed_by_config` (a declared account); 412; 428 |
@@ -2791,11 +2791,13 @@ in the OpenAPI document under the tag `upstream`, listed in [api-and-ui.md](api-
     "url": "https://registry-1.docker.io/",
     "extraHosts": [{ "pattern": "auth.docker.io", "sendCredentials": true }],
     "upstreamKeys": null,
+    "maxUpstreamRequestsPerMinute": null,
     "overridden": false,
     "product": {
       "url": "https://registry-1.docker.io/",
       "extraHosts": [{ "pattern": "auth.docker.io", "sendCredentials": true }],
-      "upstreamKeys": null
+      "upstreamKeys": null,
+      "maxUpstreamRequestsPerMinute": null
     }
   },
   "account": {
@@ -2935,6 +2937,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
 | `limits.maxArtifactBytes` | Per-artifact limit, `null` = system default | the format's default where it declares one (`defaultMaxArtifactBytes`, [Q-HF-11](formats/huggingface.md#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field)), else `null`; an explicit `null` is kept | ≥ 1 | — | R-REPO-040 |
 | `limits.maxMetadataBytes` | Per-document limit below the system's; `null` = no limit of its own | `null` | ≥ 1; a value above `proxy.max_metadata_bytes` is stored and does not apply | — | R-REPO-040 |
 | `limits.maxConcurrentFetches` | Upstream fetches of this repository in flight across all replicas, shared out per replica (Q-REPO-8) | `64` | 1–4096 | — | R-REPO-040 |
+| `limits.maxUpstreamRequestsPerMinute` | The pace: upstream requests started in any 60 s, together with the other paced remotes of the upstream's host; `null` = none | the pace of the preset on the `url`'s host (none carries one today), else `null`; an explicit `null` is kept | 1–60000 | — | R-REPO-3270 |
 | `mode` | `pullThrough` or `mirror` | `pullThrough` | | API-082 | R-REPO-050 |
 | `mirror.paused` | No pass starts; a running one stops before its next package | `false` | | API-082 | R-REPO-050, R-REPO-053 |
 | `mirror.intervalSeconds` | From the start of one pass to the start of the next | `3600` | 300–604800 | API-082 | R-REPO-053 |
@@ -3172,6 +3175,10 @@ Priority: **MVP** · Covers: RMT-004
 - **Extra hosts.** A create, or a replace, whose `url` equals a preset's (normalized) and that omits `extraHosts` stores that
   preset's hosts; any other URL stores none ([Q-REPO-322](#q-repo-322--a-presets-hosts-come-with-its-url)). A merge patch that
   omits `extraHosts` leaves them as stored.
+- **A preset's pace.** A preset may carry the pace its upstream asks for (`UpstreamPreset.UpstreamRequestsPerMinute`, served as
+  `maxUpstreamRequestsPerMinute`, `null` for none), which a remote on the preset's host takes unless the request names another or `null`
+  (R-REPO-3270). Registration refuses one outside 1 to 60,000 and two presets of one host whose paces differ, since the host shares one.
+  No preset carries one today.
 - **Mirror bound.** Every preset's URL is a well-known upstream for R-REPO-052 ([Q-REPO-323](#q-repo-323--every-preset-is-a-well-known-upstream-for-the-mirror-bound)).
 - **A preset's terms.** A preset whose provider attaches terms to its use carries them (`UpstreamPreset.Terms`: the URL of the provider's
   terms and the kind of note that says what they ask, worded and translated by the UI); `GET /api/v1/formats` serves them with the preset.
@@ -3533,7 +3540,8 @@ execute these steps in order:
    `upstream_limit_reached`. No negative entry is written and the circuit is not touched. Background requests skip this step; in
    mode `audit` it records and admits (R-LIM-026).
 10. The collapsing protocol (R-REPO-026). Only the request that fetches, once it holds the flight
-    or goes on without the cross-replica lock, takes the fetch slots of R-REPO-040; then the fetch,
+    or goes on without the cross-replica lock, takes the fetch slots of R-REPO-040, and each exchange its turn of R's pace right
+    before it is sent (R-REPO-3270); then the fetch,
     classification of the outcome (R-REPO-029), verification (R-REPO-041, R-REPO-042), storage and
     response. The repository's share of the slots is returned when the upstream exchange ends, before
     verification and storage; the replica's slot when the fetch ends (R-REPO-040, Q-REPO-235). The transfer of an artifact's body
@@ -4984,6 +4992,7 @@ Priority: **MVP** · Covers: quader-only
   cross-replica waiters take none, so a replica's share is never spent on waiting for another replica's transfer. A
   fetch that finds no free slot waits up to `proxy.queue_timeout_seconds`, then answers 503 with `Retry-After: 5` and
   releases its flight with `failed`. This bounds the burst a large invalidation can send to the upstream.
+- The slots bound how many requests run at once. How many start in a minute is the remote's pace, R-REPO-3270.
 - Spool admission and its failure answer are those of [R-STOR-004](storage.md).
 - The background fetches of the workers (mirror passes, downloads ahead of a client, reads of an index) take a lower-priority share of the
   same budget, which client fetches pre-empt and which the workers divide among themselves (R-REPO-055); the shares of client-serving
@@ -5031,6 +5040,79 @@ Acceptance criteria:
   where it is `integrity`, `upstream_invalid` or `upstream_unexpected`, and record as many failed downloads
   (`TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest`); a changed setting, another announced digest, an invalidation of the
   misses and 5 minutes each end it (`TestR_REPO_040_WhatEndsARememberedRefusal`).
+
+### R-REPO-3270 · The pace of a remote's upstream requests
+Priority: **P1** · Covers: quader-only
+
+Status: **Built** (SRF-UPSTREAMPACE-1, 2026-12-25): the turns in [valkey_pace.go](../../internal/cluster/kv/valkey_pace.go), who waits and
+who is refused in [pace.go](../../internal/proxy/pace.go). No preset carries a pace yet
+([H-4199](formats/nuget.md#h-4199--chocolateys-limits-count-against-quaders-outgoing-address)).
+
+Some registries allow one address only so many requests a minute and turn it away beyond that. A remote of such a registry can be given a
+**pace**, `limits.maxUpstreamRequestsPerMinute` (1 to 60,000; `null`, the default, is none). **The paced remotes of one upstream host start at
+most that many upstream requests in any 60 seconds, whoever causes them, and nobody is refused who can be served from what is stored or can
+wait a few seconds** ([Q-REPO-8410](#q-repo-8410--a-remotes-upstream-requests-are-held-to-a-pace-per-minute-before-they-are-sent)).
+
+- **What counts** is an exchange with the host and port of the remote's `url`: what R-LIM-006 calls an upstream request, its redirects, its
+  handshake and its one immediate retry included ([Q-REPO-8411](#q-repo-8411--the-pace-counts-the-exchanges-with-the-upstreams-host-and-its-remotes-share-it)).
+
+  | Counted | Not counted |
+  |---|---|
+  | a client's fetch and refresh, a forwarded `HEAD`, a search passed through, a format's own request | a request to another host: an extra host, a token service, a mirror host |
+  | the mirror, a download ahead, a renewal, a shadowing check's probe | the upstream test: one request, an administrator's act |
+  | the tab **Upstream**, beside its own budgets (R-CUR-008) | what is served from the cache |
+
+- **Shared by host.** The turns are one state per host and port for the installation; every paced remote of the host takes from it with its
+  own value. A remote without a pace takes no part.
+- **How it admits** ([Q-REPO-8412](#q-repo-8412--a-third-of-a-pace-may-start-at-once-and-the-rest-is-spread-over-the-minute)). Of a value N, a
+  third (rounded up) may start at once after a pause; the others follow evenly, one every 60 ÷ (N − that third) seconds. At 12: four at once,
+  then one every 7.5 s. The values 1 and 2 admit one a minute.
+- **Where the state is.** One key per host in Valkey ([architecture.md](architecture.md) R-ARCH-030), moved by one script, so that two
+  replicas never take the same turn. Without Valkey each replica keeps the turns in its memory, at the value divided by the live replicas
+  that fill client misses (the count of R-REPO-040), at least one a minute.
+
+```mermaid
+flowchart TD
+  q[request to the upstream's host] --> t{turn free?}
+  t -->|yes| s[sent]
+  t -->|no, a client, stored copy within maxStaleSeconds| o[stored copy at once, detail=stale-pace]
+  t -->|no, a client without one| w{free within what is left of proxy.queue_timeout_seconds?}
+  w -->|yes| s
+  w -->|no| x[503 upstream_paced, Retry-After]
+  t -->|no, a background request| d[nothing sent, repeated when a turn is free]
+```
+
+- **A refused request** answers `503 upstream_paced` with the seconds until its turn as `Retry-After`: "web/choco sends its upstream at most
+  12 requests a minute, and this one would have waited longer than 10 s for its turn. Nothing was fetched. What is stored is served; try again
+  in 14 s." *(example)*. It reserves no turn, moves no circuit, writes no negative entry, records no failed download, counts as no refused
+  request, and its upstream request of step 9a is given back ([usage-and-limits.md](usage-and-limits.md) R-LIM-022). A search passed through
+  answers from what the remote holds, as when its upstream fails.
+- **A further exchange of a fetch that has begun** (the `GET` after a revalidation, the whole file after a refused range) waits up to 60 s, so
+  that a fetch ends even at the smallest values. A circuit that opened during a wait ends the request as an open circuit does (step 7).
+- **A background request** takes a turn only while a client's would still start at once after it. Without one it repeats later as at an open
+  circuit, without a failure of its item (R-REPO-054). At the values 1 to 3, where turns come one by one, it takes one that stood free
+  for a whole interval.
+- **It is no download limit**: no class of callers, no ceiling, no budget key is charged, and the instance's mode `audit` changes nothing of
+  it ([usage-and-limits.md](usage-and-limits.md) R-LIM-015).
+- **Who sets it**
+  ([Q-REPO-8413](#q-repo-8413--no-remote-has-a-pace-by-default-and-a-preset-may-carry-its-upstreams)): whoever writes the remote's settings,
+  in its **Upstream details**; for a well-known repository it is part of the address (R-REPO-069), set and reset on the registry's page.
+
+What a pace does not hold: [H-5094](../security/remote-repositories.md#h-5094--a-pace-holds-the-minute-of-the-remotes-that-have-one).
+
+Acceptance criteria:
+
+- Unit (`internal/cluster/kv`, a clock of the test): for values from 1 to 600 and random arrivals no 60 s hold more than the value; a third
+  starts at once; a background request leaves a client's turn (`TestR_REPO_3270_NoMinuteHoldsMoreThanTheValue`,
+  `…_AThirdStartsAtOnceAndTheRestIsSpread`, `…_ABackgroundRequestLeavesAClientsTurn`).
+- Unit (`internal/proxy`, a stub upstream and a clock of the test): clients, background requests and the tab **Upstream** together stay within
+  the value; a client that asks one after the other is never refused at 12 or more; a request to another host is not paced; a refusal
+  gives the caller's upstream request back (`TestR_REPO_3270_…` of [pace_test.go](../../internal/proxy/pace_test.go)).
+- Integration (`proxy`): two remotes of one stub share its turns; a document past its period is answered stored at once with
+  `detail=stale-pace` and no request; a file not stored answers `503 upstream_paced` with `Retry-After`; a background request sends nothing
+  (`TestR_REPO_3270_ThePacedRemotesOfAHostShareItsTurns`). `valkey`: two replicas take the turns of one host
+  (`TestR_REPO_3270_TwoReplicasTakeTheTurnsOfOneHost`). `upstream`: the reconcile writes and removes a preset's pace, keeps an
+  administrator's, and the reset brings the product's back.
 
 ### R-REPO-041 · Integrity verification against upstream digests
 Priority: **MVP** · Covers: RMT-022
@@ -6243,6 +6325,8 @@ Priority: **MVP** · Covers: quader-only
   nothing and waits for it to close; it never probes. Open means open: after the open period the circuit is half-open, the
   pass goes on without claiming the probe and without resetting anything (Q-REPO-150). A client request keeps R-REPO-029's
   classification: for a client, a `503` with `SlowDown` is still `upstream_error`.
+- **The remote's pace** (R-REPO-3270) comes before the upstream's refusal: a request of the pass that finds no turn to spare sends
+  nothing and is repeated when one is free. It is no rate-limit answer and no failure of the item, and the window stays as it is.
 - Every rate-limit answer is counted and its wait added (R-REPO-057); the state keeps the number of waits, their total
   seconds, the time and status of the last one and `rate_limited_until` (R-REPO-056); `mirror.rate_limited` is written at
   most once per pass and hour.
@@ -6706,6 +6790,7 @@ Priority: **MVP** · Covers: quader-only
 | Expired, revalidated | `quader; fwd=stale; fwd-status=304` (or `fwd-status=200; stored`) |
 | Stale served after a failed or slow refresh | `quader; fwd=stale; fwd-status=<status, if any>; detail=served-stale` |
 | Stale served without asking (offline, circuit open, no cache-fill right, a remembered refusal) | `quader; hit; detail=served-stale` |
+| Stale served because the remote's pace had no turn for the refresh (R-REPO-3270) | `quader; hit; detail=stale-pace` |
 | Negative entry (a `404`: the log only) | `quader; hit; detail=negative` |
 | A refusal the replica remembers (R-REPO-040) | `quader; hit; detail=refused` |
 | Stored document the upstream deleted, revalidated now | `quader; fwd=stale; fwd-status=404; detail=upstream-gone` |
@@ -6735,6 +6820,8 @@ L covers the name) is not counted (Q-REPO-115).
 | `quader_flight_lock_bypass_total` | counter | `reason`: `valkey_unavailable` ([architecture.md](architecture.md) R-ARCH-033, which defines the metric), `wait_timeout` and `draining` (R-REPO-026). Until 2026-10-28 this row was `quader_remote_lock_fallbacks_total`, for the exhausted lock pool. |
 | `quader_remote_source_network_unavailable_total` | counter | `repo` (R-REPO-024: the replica has no address in `sourceNetwork`) |
 | `quader_remote_fetch_queue_wait_seconds` | histogram | `repo` |
+| `quader_remote_paced_requests_total` | counter | `repo`, `outcome` (`admitted`, `waited`, `stale`, `refused`, `deferred`; R-REPO-3270) |
+| `quader_remote_pace_wait_seconds` | histogram | `repo`; the waits of the outcome `waited` |
 | `quader_remote_integrity_failures_total` | counter | `repo`, `reason` (`mismatch`, `missing`, `digest_changed`) |
 | `quader_remote_egress_denied_total` | counter | `repo` |
 | `quader_virtual_resolutions_total` | counter | `repo`, `source` (`local`, `cache`, `upstream`, `none`) |
@@ -6754,6 +6841,8 @@ L covers the name) is not counted (Q-REPO-115).
   every further one under the same slot (the retry of R-REPO-029, the item after the discovery document resolved under
   a background slot) reports `0`, and so does every hop after the first of a request that follows redirects (one request is one chain). A request that takes no slot (`Exchange`, the upstream test of R-REPO-024) has `null`.
   With `duration_ms` it tells a request that queued for the upstream's budget from one whose upstream was slow.
+- Beside it stands `pace_wait_ms`: how long the request waited for its turn of the remote's pace (R-REPO-3270), `0` when a turn was free,
+  `null` for a remote without a pace.
 - Audit events (INV-16): `repository.created`, `repository.updated`, `repository.disabled` (an
   update that sets `disabled`, beside its `repository.updated`), `repository.narrowed` (an update that narrows, beside its
   `repository.updated`, journaled, R-REPO-061), `repository.deleted`,
@@ -16282,6 +16371,89 @@ R-STOR-023, Q-STOR-762, Q-STOR-810, Q-STOR-861; [architecture.md](architecture.m
 ([ADR-918](../decisions.md#adr-918--the-format-contract-gains-the-mark-of-an-upstreams-version-and-the-count-of-own-versions));
 [authorization.md](authorization.md) R-AUTHZ-018; [vulnerability-scanning.md](vulnerability-scanning.md) H-313;
 [security/terraform.md](../security/terraform.md) H-3048.
+
+### Q-REPO-8410 · A remote's upstream requests are held to a pace per minute, before they are sent
+
+Status: **Decided by the development agent on 2026-12-25** (SRF-UPSTREAMPACE-1) — selected from the options below; it stands until the owner
+objects. **Built:** [pace.go](../../internal/proxy/pace.go), [valkey_pace.go](../../internal/cluster/kv/valkey_pace.go).
+
+Context: some registries limit the requests of one address per minute and refuse the address for a while beyond it. Everything Quader had
+(the hourly ceilings, the bound on concurrent fetches, the circuit) either counts something else or starts after the refusal.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A pace per minute as a setting of the remote, taken before an exchange is sent (chosen)** | Prevents the refusal. Counts what the remote sends, the system's work included. One number, in the unit such a limit is written in | A new mechanism: a script in Valkey, a wait in the engine, one field |
+| (b) An hourly ceiling (R-LIM-015) | No new mechanism | Bounds the hour, not the minute; per class of callers and without the system's work; refuses where a wait would do |
+| (c) The upstream's `Retry-After` and the circuit, as before | Built | Starts when the upstream has refused |
+| (d) A third figure of the ceilings, requests per minute | Reuses step 9a and its screen | Per class; refuses instead of waiting; off in `audit` |
+| (e) Ask a v2 feed for one entry instead of all its pages | Fewer requests | Changes the model of R-NUGET-045, and lowers a count without holding a limit |
+| (f) Follow quota headers the upstream sends before it refuses | No number to keep | An upstream that announces nothing gets no protection |
+
+**Choice:** (a). **Rationale:** the engine is the only place that knows every request of a remote, before it is sent. The order stored copy,
+short wait, refusal with the seconds is what makes it bearable for clients. A refusal is `503` and not `429`: the caller
+spent no quota of its own. The format contract keeps version 35: a preset's pace is an addition to the catalog (R-ARCH-025).
+
+**Applied in the spec:** R-REPO-3270, R-REPO-025, R-REPO-040, R-REPO-047, R-REPO-054; [architecture.md](architecture.md) R-ARCH-030, R-ARCH-031;
+[usage-and-limits.md](usage-and-limits.md) R-LIM-015, R-LIM-022; [remote-curation.md](remote-curation.md) R-CUR-008, R-CUR-011.
+
+### Q-REPO-8411 · The pace counts the exchanges with the upstream's host, and its remotes share it
+
+Status: **Decided by the development agent on 2026-12-25** (SRF-UPSTREAMPACE-1) — selected from the options below; it stands until the owner
+objects. **Built:** `Engine.turn` and `hostPort` of [pace.go](../../internal/proxy/pace.go).
+
+Context: an upstream's limit counts the installation's address, not the repository that asks.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Exchanges with the host of the `url`, shared by the paced remotes of that host (chosen)** | Two remotes of one registry cannot each spend the whole of it. The unit is that of R-LIM-006 | Two remotes that leave by different addresses (a source network, an outbound proxy) share a pace they would not need to |
+| (b) Exchanges of the single remote | Simplest to say | The well-known repository and a project's own remote of the same registry add up |
+| (c) Every HTTP request, counted in the remote's client | Exact where an exchange is two requests | The engine decides what waits, what is served stored and what is given back; a count below it cannot |
+| (d) Files only | Metadata as fast as before | A guess at what the upstream counts |
+
+**Choice:** (a). The engine takes the turn in one place that every request passes, after the slot, so a waiting request holds one: a pace
+and a full queue together cost one wait, not two. **Applied in the spec:** R-REPO-3270.
+
+### Q-REPO-8412 · A third of a pace may start at once, and the rest is spread over the minute
+
+Status: **Decided by the development agent on 2026-12-25** (SRF-UPSTREAMPACE-1) — selected from the options below; it stands until the owner
+objects. **Built:** `bucketOf` of [valkey_pace.go](../../internal/cluster/kv/valkey_pace.go).
+
+Context: the window of the limiters (R-ARCH-034) is an estimate. That is right for Quader's own limits and not for keeping another party's.
+A list of the last minute's requests is exact, but lets all of them go at once and then nothing for a minute. A bucket holds the number in
+every minute and lets a client that works one request after the other go on. Computed for one such client at a pace of 15, the time until the
+last of its requests is sent:
+
+| Option | At once | Then one every | 5 requests | 10 | 40 |
+|---|---|---|---|---|---|
+| (a) Spaced evenly | 1 | 4.0 s | 16 s | 36 s | 2.6 min |
+| **(b) A third at once (chosen)** | 5 | 6.0 s | 0 s | 30 s | 3.5 min |
+| (c) Half at once | 8 | 8.6 s | 0 s | 17 s | 4.6 min |
+
+**Choice:** (b). A small install starts without a wait, one wait stays inside the queue's 10 s, and two thirds of the value stay as the steady
+rate. The split is a constant, no setting. **Applied in the spec:** R-REPO-3270.
+
+### Q-REPO-8413 · No remote has a pace by default, and a preset may carry its upstream's
+
+Status: **Decided by the development agent on 2026-12-25** (SRF-UPSTREAMPACE-1) — selected from the options below; it stands until the owner
+objects. **Built:** `MaxUpstreamRequestsPerMinute` of [remote.go](../../internal/repository/remote.go), `Facts.PresetPace` of
+[catalog.go](../../internal/formats/catalog/catalog.go), the field of
+[upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts) and of
+[upstream-registry.ts](../../web/src/app/features/upstream/upstream-registry.ts).
+
+Context: only a few registries publish a limit per minute, and a number that fits one is wrong for the next.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) None by default; a field in the details; a preset may carry the number its upstream publishes, as the value in that field (chosen)** | The plain path stays free of it; a default is a value in the field; a release that changes a preset's number reaches the well-known repository through the reconcile | A preset's number can fall behind its upstream; it is one line, and editable |
+| (b) A field alone, no preset ever carries one | Nothing the upstream can make wrong | A limit the upstream publishes stays a sentence somebody has to find |
+| (c) A default for every remote | Protection without a setting | A number nobody measured, applied everywhere |
+
+**Choice:** (a). No preset carries one today. An omitted member takes the preset's, an explicit `null` is none, as `maxArtifactBytes` tells the
+two apart (Q-HF-11). It does not touch
+[Q-LIM-16](usage-and-limits.md#q-lim-16--a-ceiling-is-a-remote-repositorys-for-the-two-upstream-figures-and-none-is-set-by-default): the
+ceilings stay empty on every remote, and a pace spends nobody's quota.
+
+**Applied in the spec:** R-REPO-024, R-REPO-062, R-REPO-067, R-REPO-069, R-REPO-073, R-REPO-3270; [api-and-ui.md](api-and-ui.md) R-UI-082, R-UI-188.
 
 ## What this does not cover
 

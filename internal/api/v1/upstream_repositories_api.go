@@ -100,9 +100,10 @@ func (s *Server) toUpstream(r *http.Request, it repository.UpstreamItem) gen.Ups
 		StoredFiles: it.StoredFiles, StoredBytes: it.StoredBytes,
 		Address: gen.UpstreamRepositoryAddressInfo{
 			Url: it.Address.URL, ExtraHosts: genHosts(it.Address.ExtraHosts), UpstreamKeys: genKeys(it.Address.UpstreamKeys),
-			Overridden: it.Address.Overridden,
+			Overridden: it.Address.Overridden, MaxUpstreamRequestsPerMinute: genPace(it.Address.RequestsPerMinute),
 			Product: gen.UpstreamProductAddress{
 				Url: it.Address.Product.URL, ExtraHosts: genHosts(it.Address.Product.ExtraHosts), UpstreamKeys: genKeys(it.Address.Product.UpstreamKeys),
+				MaxUpstreamRequestsPerMinute: genPace(it.Address.Product.RequestsPerMinute),
 			},
 		},
 		Account: genAccount(it.Account), AccountRaisesLimit: it.AccountRaisesLimit, Bastions: s.genBastions(it.Bastions),
@@ -153,6 +154,14 @@ func genAccount(a repository.UpstreamAccount) gen.UpstreamRepositoryAccountInfo 
 		out.LastFailure = &gen.UpstreamRepositoryAccountFailure{At: f.At, Code: f.Code}
 	}
 	return out
+}
+
+// genPace is a pace as the API shows it (R-REPO-3270): null for none.
+func genPace(n int) *int {
+	if n == 0 {
+		return nil
+	}
+	return &n
 }
 
 func genHosts(in []repository.ExtraHost) []gen.RemoteExtraHost {
@@ -451,11 +460,12 @@ func (s *Server) upstreamBulk(w http.ResponseWriter, r *http.Request, body []byt
 	}
 }
 
-// upstreamAddressBody is the body of setUpstreamRepositoryAddress; account is kept raw, so that an absent member and null differ.
+// upstreamAddressBody is the body of setUpstreamRepositoryAddress; account and the pace are kept raw, so that an absent member and null differ.
 type upstreamAddressBody struct {
 	URL          *string                 `json:"url"`
 	ExtraHosts   *[]repository.ExtraHost `json:"extraHosts"`
 	UpstreamKeys *string                 `json:"upstreamKeys"`
+	Pace         json.RawMessage         `json:"maxUpstreamRequestsPerMinute"`
 	Account      json.RawMessage         `json:"account"`
 }
 
@@ -471,6 +481,10 @@ func (s *Server) SetUpstreamRepositoryAddress(w http.ResponseWriter, r *http.Req
 		err = DecodeJSON(w, r, &in, s.bodyLimit())
 	}
 	input := repository.UpstreamAddressInput{URL: in.URL, ExtraHosts: in.ExtraHosts, UpstreamKeys: in.UpstreamKeys}
+	if err == nil && in.Pace != nil {
+		input.RequestsPerMinuteSet = true
+		err = StrictUnmarshal(in.Pace, &input.RequestsPerMinute)
+	}
 	if err == nil && in.Account != nil {
 		input.AccountSet = true
 		if string(in.Account) != "null" {

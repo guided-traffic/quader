@@ -57,6 +57,12 @@ const NUGET: FormatDescriptor = {
 /** A format with no well-known upstream. */
 const PRIVATE_ONLY: FormatDescriptor = { ...NUGET, name: 'nuget', upstreamPresets: [] };
 
+/** A format whose preset carries a pace (R-REPO-3270). */
+const PACED: FormatDescriptor = {
+  ...NPM,
+  upstreamPresets: NPM.upstreamPresets.map((p) => ({ ...p, maxUpstreamRequestsPerMinute: 30 })),
+};
+
 /** The stage of the connection test with its name. */
 const stage = (root: Element, name: string): Element => root.querySelector(`[data-testid="connection-test"] [data-stage="${name}"]`)!;
 
@@ -93,7 +99,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         cache: {},
         availability: {},
         downloadOnProbe: true,
-        limits: { maxArtifactBytes: null },
+        limits: { maxArtifactBytes: null, maxUpstreamRequestsPerMinute: null },
         outboundProxy: { mode: 'default', name: null },
         clientCertificate: null,
         headers: [],
@@ -157,6 +163,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         offline: true,
         downloadOnProbe: true,
         maxArtifactBytes: null,
+        requestsPerMinute: null,
         privateAddresses: null,
         proxyMode: 'default',
         proxyName: '',
@@ -176,11 +183,29 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(upstreamOf(hub({ maxArtifactBytes: 161_061_273_600 }), hf, 'sparse')).toEqual({});
       expect(upstreamOf(hub({ maxArtifactBytes: 2_000_000_000 }), hf, 'sparse')).toEqual({ limits: { maxArtifactBytes: 2_000_000_000 } });
       // The edit form names the member, an emptied field as the format default, so the merge patch carries only a change.
-      expect(upstreamOf(hub({ maxArtifactBytes: null }), hf, 'structural')['limits']).toEqual({ maxArtifactBytes: 161_061_273_600 });
+      expect(upstreamOf(hub({ maxArtifactBytes: null }), hf, 'structural')['limits']).toEqual({ maxArtifactBytes: 161_061_273_600, maxUpstreamRequestsPerMinute: null });
       // The test of the connection sends no limit: it fetches nothing.
       expect(upstreamTestBody(hub({ maxArtifactBytes: 2_000_000_000 }), HUGGINGFACE_FORMAT)['remote']).not.toHaveProperty('limits');
       const stored = { key: 'hf', class: 'remote', format: 'huggingface', remote: { url: 'https://huggingface.co/', limits: { maxArtifactBytes: 7 } } };
       expect(formOf(stored as unknown as Repository).upstream.maxArtifactBytes).toBe(7);
+    });
+
+    it('R-REPO-3270 the pace is written where it differs from the preset of the URL\'s host; an emptied field is no limit, always named on the edit form', () => {
+      expect(upstreamOf(up({}), defaults, 'sparse')).toEqual({});
+      expect(upstreamOf(up({ requestsPerMinute: 60 }), defaults, 'sparse')).toEqual({ limits: { maxUpstreamRequestsPerMinute: 60 } });
+      expect(upstreamOf(up({ requestsPerMinute: 'many' }), defaults, 'sparse')).toEqual({ limits: { maxUpstreamRequestsPerMinute: 'many' } });
+      const paced = upstreamDefaultsOf(PACED);
+      expect(upstreamOf(up({}), paced, 'sparse')).toEqual({});
+      expect(upstreamOf(up({ requestsPerMinute: 30 }), paced, 'sparse')).toEqual({});
+      expect(upstreamOf(up({ requestsPerMinute: '' }), paced, 'sparse')).toEqual({ limits: { maxUpstreamRequestsPerMinute: null } });
+      // Another host has no preset, so no pace follows it there.
+      expect(upstreamOf(up({ url: 'https://npm.internal.example/' }), paced, 'sparse')).toEqual({ url: 'https://npm.internal.example/' });
+      expect(upstreamOf(up({ requestsPerMinute: '' }), paced, 'structural')['limits']).toHaveProperty('maxUpstreamRequestsPerMinute', null);
+      // A stored null is no limit, not the preset's value.
+      const stored = (limits: unknown): Repository =>
+        ({ key: 'n', class: 'remote', format: 'npm', remote: { url: 'https://registry.npmjs.org/', limits } }) as unknown as Repository;
+      expect(formOf(stored({ maxUpstreamRequestsPerMinute: null })).upstream.requestsPerMinute).toBe('');
+      expect(formOf(stored({ maxUpstreamRequestsPerMinute: 45 })).upstream.requestsPerMinute).toBe(45);
     });
 
     it('R-REPO-024 the test body carries the format and the URL the repository would use', () => {
@@ -226,6 +251,8 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(upstreamTarget('/remote/cache/metadataTtlSeconds')).toBe('f-remote-cache-metadataTtlSeconds');
       expect(upstreamTarget('/remote/availability/mode')).toBe('f-remote-availability-mode');
       expect(upstreamTarget('/remote/extraHosts/0/pattern')).toBe('f-remote-extraHosts');
+      expect(upstreamTarget('/remote/limits/maxUpstreamRequestsPerMinute')).toBe('f-remote-limits-maxUpstreamRequestsPerMinute');
+      expect(upstreamPointerLabel('/remote/limits/maxUpstreamRequestsPerMinute')).toBe('Requests to the upstream per minute, at most');
       expect(upstreamTarget('/remote/limits/maxConcurrentFetches')).toBe('f-remote-upstream');
       expect(upstreamTarget('/remote/mode')).toBeNull();
       expect(upstreamTarget('/remote/mirror/concurrency')).toBeNull();
@@ -959,6 +986,38 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(limit.value).toBe('');
       expect(text(r.root.querySelector('.upstream-details')!)).toContain("Empty: the installation's limit.");
       expect(created(r, NPM)).toEqual({});
+    });
+
+    it('R-REPO-3270 the pace stands in Upstream details, empty without a preset\'s, and is saved as typed', async () => {
+      const r = await section(NPM);
+      const pace = r.root.querySelector<HTMLInputElement>('.upstream-details #f-remote-limits-maxUpstreamRequestsPerMinute')!;
+      expect(pace.value).toBe('');
+      expect(pace.classList).toContain('field-w-number');
+      expect(text(r.root.querySelector('#d-remote-pace')!)).toContain('Empty: no limit.');
+      expect(created(r, NPM)).toEqual({});
+      r.root.querySelector<HTMLButtonElement>('.upstream-details .inline-toggle')!.click();
+      await settle(r.fixture);
+      type(pace, '20');
+      await settle(r.fixture);
+      expect(created(r, NPM)).toEqual({ limits: { maxUpstreamRequestsPerMinute: 20 } });
+      await expectAccessible(r.root);
+    });
+
+    it('R-REPO-3270 a preset\'s pace is the value in the field while the URL is on its host', async () => {
+      const r = await section(PACED);
+      const pace = control(r.root, 'f-remote-limits-maxUpstreamRequestsPerMinute');
+      expect(pace.value).toBe('30');
+      expect(created(r, PACED)).toEqual({});
+      type(control(r.root, 'f-remote-url'), 'https://npm.internal.example/');
+      await settle(r.fixture);
+      expect(pace.value).toBe('');
+      type(control(r.root, 'f-remote-url'), 'https://registry.npmjs.org/');
+      await settle(r.fixture);
+      expect(pace.value).toBe('30');
+      type(pace, '');
+      await settle(r.fixture);
+      expect(pace.value).toBe('');
+      expect(created(r, PACED)).toEqual({ limits: { maxUpstreamRequestsPerMinute: null } });
     });
 
     it('R-UI-085 each field takes the width of its kind of input', async () => {

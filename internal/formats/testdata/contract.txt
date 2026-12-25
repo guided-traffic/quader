@@ -1416,6 +1416,7 @@ catalog.Facts: field Wiki bool
 catalog.Facts: method BoundPrefixes() []string
 catalog.Facts: method DefaultPreset() (UpstreamPreset, bool)
 catalog.Facts: method PresetFor(string) (UpstreamPreset, bool)
+catalog.Facts: method PresetPace(string) int
 catalog.Facts: method ProbePathFor(string) string
 catalog.Facts: method RefusesKey(string) (string, bool)
 catalog.Facts: method ServedAtFiles() bool
@@ -1494,6 +1495,7 @@ catalog.UpstreamPreset: field ProbePath string
 catalog.UpstreamPreset: field Settings json.RawMessage
 catalog.UpstreamPreset: field Terms *PresetTerms
 catalog.UpstreamPreset: field URL string
+catalog.UpstreamPreset: field UpstreamRequestsPerMinute int
 catalog.VersionCanon: method Canonical(string) (string, bool)
 catalog.VersionOrder: method Compare(string, string) int
 catalog.VersionOrder: method SortKey(string) []byte
@@ -1517,6 +1519,7 @@ catalog.KindOther: value RequestKind = "other"
 catalog.KindSearch: value RequestKind = "search"
 catalog.KindWrite: value RequestKind = "write"
 catalog.Local: value Class = "local"
+catalog.MaxUpstreamRequestsPerMinute: value = 60000
 catalog.MetadataChangedArea: value = "metadata_changed"
 catalog.NamespaceNamespace: value NamespaceKind = "namespace"
 catalog.NamespacePath: value NamespaceKind = "path"

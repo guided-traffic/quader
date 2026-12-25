@@ -289,6 +289,9 @@ func TestR_REPO_062_RegisterRefusesPresetsThatBreakTheRules(t *testing.T) {
 		"two presets of one host, one with terms": remoteWith("probe-termshost", a,
 			withTerms(b, PresetTerms{URL: "https://t.example/", Note: TermsNoteAnaconda, Version: "2025-07-15"}),
 			preset("gamma", "https://b.example.com/other/", false)),
+		"a pace below none":                      remoteWith("probe-paceneg", a, withPace(b, -1)),
+		"a pace above a remote's":                remoteWith("probe-pacemax", a, withPace(b, MaxUpstreamRequestsPerMinute+1)),
+		"two presets of one host, one of a pace": remoteWith("probe-pacehost", a, withPace(b, 20), preset("gamma", "https://b.example.com/other/", false)),
 	}
 	for name, e := range bad {
 		t.Run("R-REPO-062 Register panics on "+name, func(t *testing.T) {
@@ -393,6 +396,12 @@ func TestR_REPO_062_APresetsIDIsARepositoryKeyOfTheProjectUpstream(t *testing.T)
 			t.Fatalf("settings = %s", got.UpstreamPresets[0].Settings)
 		}
 	})
+}
+
+// withPace is p with the pace of its upstream (R-REPO-3270).
+func withPace(p UpstreamPreset, perMinute int) UpstreamPreset {
+	p.UpstreamRequestsPerMinute = perMinute
+	return p
 }
 
 // withTerms is p with its provider's terms.

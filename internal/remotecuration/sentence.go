@@ -75,6 +75,9 @@ func (f Failure) classSentence(where string) string {
 	case ClassCircuitOpen:
 		return "Quader holds the upstream as unavailable for now (its circuit is open or the repository is offline); the next attempt waits for it."
 	case ClassBound:
+		if f.Code == errs.CodeUpstreamPaced {
+			return "Quader holds this download until the remote's requests a minute (limits.maxUpstreamRequestsPerMinute) leave a turn for it."
+		}
 		if b := f.Bound; b != nil {
 			if k, ok := errs.BoundKeyOf(b.Key); ok {
 				return "Quader does not take this: " + thousands(b.Value) + " " + k.Words() + ", more than the " + thousands(b.Limit) + " it reads." + raises(k)

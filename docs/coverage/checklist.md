@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,105 spec
-requirements: 1,257 cover catalog features, 848 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,106 spec
+requirements: 1,257 cover catalog features, 849 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>848 requirements</summary>
+<summary>849 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3613,6 +3613,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-REPO-026 | Collapsing concurrent misses (single-flight and Valkey flight lock) | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-038 | Egress address rules for remote repositories | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-040 | Size and concurrency limits | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
+| R-REPO-3270 | The pace of a remote's upstream requests | P1 | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-078 | What a remote of large files needs of the engine | P2 | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-043 | Metadata URL rewriting | MVP | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |
 | R-REPO-079 | A version the upstream no longer offers says so | P2 | [repositories-and-proxy.md](../spec/repositories-and-proxy.md) |

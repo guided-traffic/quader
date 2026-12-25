@@ -85,6 +85,9 @@ type fetcher struct {
 	// waitReported: a request of the fetch has reported the wait already; the challenged request's retry, a revalidation
 	// request and the GET after it report 0 (Q-REPO-236).
 	waitReported bool
+	// paceWait is how long the fetch waited for the turns of its exchanges under the remote's pace (pace.go), and turnWait the wait of the
+	// exchange being sent, reported by its first request as pace_wait_ms.
+	paceWait, turnWait time.Duration
 	// plain is the GET plainRequest built, kept for the request that follows a revalidation.
 	plain *http.Request
 	// access is what the format's request of a source on another host needs beside itself (upstream.SourceAccess, formats/terraform.md
@@ -485,6 +488,12 @@ func (f *fetcher) send(ctx context.Context, req *http.Request) (resp *http.Respo
 		// The global offline switch took hold before this request left: it is not sent (Q-REPO-606).
 		return nil, nil, new(atomic.Bool), errOfflineCut
 	}
+	if err := f.takeTurn(ctx, req.URL); err != nil {
+		return nil, nil, new(atomic.Bool), err
+	}
+	if f.epoch().Err() != nil {
+		return nil, nil, new(atomic.Bool), errOfflineCut // the switch took hold while the request waited for its turn
+	}
 	f.exchanges++
 	switch {
 	case f.rq.background():
@@ -541,6 +550,10 @@ func (f *fetcher) sendOnce(ctx context.Context, req *http.Request) (resp *http.R
 		call := f.call(attempt)
 		if w, ok := f.slotWait(attempt); ok {
 			call.SlotWait = outbound.NewSlotWait(w)
+		}
+		if rem.Settings.Limits.MaxUpstreamRequestsPerMinute != nil {
+			call.PaceWait = outbound.NewSlotWait(f.turnWait)
+			f.turnWait = 0
 		}
 		rctx = outbound.WithCall(rctx, call)
 		if f.namesByRedirect() {
@@ -603,6 +616,9 @@ func (f *fetcher) slotWait(attempt int) (time.Duration, bool) {
 // answer, the circuit, the metrics and the security events.
 func (f *fetcher) transportFailure(ctx context.Context, err error, idle bool) flightResult {
 	e, rq := f.e, f.rq
+	if res, ok := f.notSent(ctx, err); ok {
+		return res
+	}
 	if he, ok := asHandshakeError(err); ok && he.rate != nil && rq.background() {
 		return flightResult{own: he.rate} // the token service rate limits a mirror's request: R-REPO-054 applies
 	}

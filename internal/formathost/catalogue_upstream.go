@@ -338,14 +338,26 @@ func catalogueError(repo repository.Repository, err error) error {
 }
 
 // catalogueWait is the catalogue's answer where the engine told its request to wait: an open circuit is the upstream's, a full spool and a
-// full memory are this replica's own (architecture.md Q-ARCH-1566).
+// full memory are this replica's own (architecture.md Q-ARCH-1566), and a pace without a turn is a spent budget (R-REPO-3270).
 func catalogueWait(repo repository.Repository, reason string, after time.Duration) error {
 	retry := errs.WithRetryAfter(max(after, time.Second))
+	if reason == proxy.WaitPace {
+		return errs.E(errs.RateLimited, errs.CodeCatalogueBudgetExhausted, paceSentence(repo), retry)
+	}
 	if reason != proxy.WaitCircuitOpen {
 		return errs.E(errs.Unavailable, errs.CodeServerBusy, "This replica has no room to read an answer of the upstream right now; try again.", retry)
 	}
 	return errs.E(errs.Unavailable, errs.CodeUpstreamAssumedOffline,
 		"The upstream of "+repo.Name.String()+" is assumed to be offline after repeated failures; the catalogue sends nothing until the circuit closes.", retry)
+}
+
+// paceSentence is the catalogue's refusal where the remote's pace has no turn to spare (R-REPO-3270).
+func paceSentence(repo repository.Repository) string {
+	limit := ""
+	if s, ok := repo.Remote(); ok && s.Limits.MaxUpstreamRequestsPerMinute != nil {
+		limit = fmt.Sprintf(" (%d)", *s.Limits.MaxUpstreamRequestsPerMinute)
+	}
+	return "The requests of " + repo.Name.String() + " to its upstream in the last minute leave no turn for the catalogue: they reached limits.maxUpstreamRequestsPerMinute" + limit + "."
 }
 
 func tooLargeForCatalogue(bound int64) error {

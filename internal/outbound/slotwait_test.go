@@ -85,6 +85,14 @@ func TestR_OPS_011_TheSlotWaitIsARemoteRecordsField(t *testing.T) {
 			t.Fatalf("slot_wait_ms of the hops = %#v, want 12.5 then 0", got)
 		}
 	})
+	t.Run("R-REPO-3270 the wait for a turn of the pace is a field beside it, null for a remote without a pace", func(t *testing.T) {
+		if rec := slotWaitRecord(t, PurposeRemote, Call{SlotWait: NewSlotWait(0), PaceWait: NewSlotWait(12500 * time.Microsecond)}); rec["pace_wait_ms"] != 12.5 {
+			t.Errorf("pace_wait_ms = %#v, want 12.5", rec["pace_wait_ms"])
+		}
+		if v, ok := slotWaitRecord(t, PurposeRemote, Call{})["pace_wait_ms"]; !ok || v != nil {
+			t.Errorf("pace_wait_ms = %#v, %v, want null", v, ok)
+		}
+	})
 	t.Run("another purpose has no slot_wait_ms", func(t *testing.T) {
 		wait := 3 * time.Millisecond
 		rec := slotWaitRecord(t, PurposeWebhook, Call{SlotWait: NewSlotWait(wait)})

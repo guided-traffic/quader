@@ -16,7 +16,8 @@ Nothing outside `internal/cluster/kv` reads or writes a Valkey key (Q-ARCH-16: n
 | [`valkey_ops.go`](../../internal/cluster/kv/valkey_ops.go) | The commands Quader needs (`get`, `set`, `setGet` (`SET … GET`), `setNX`, `setIfEq`, `delIfEq`, `incr`, `publish`, `ping`), unexported, behind breaker and command timeout; `takeLock`, the `SET NX` of a lock or lease whose taker may leave (Q-REPO-618) |
 | [`valkey_keys.go`](../../internal/cluster/kv/valkey_keys.go) | Key and channel family registry (`registerKeyFamily`, `registerChannelFamily`), `Key`/`Channel` types, `formKey`/`formKeyTTL`/`channel`, keyspace |
 | [`valkey_limits.go`](../../internal/cluster/kv/valkey_limits.go) | The counters of the download limits ([usage-and-limits.md](usage-and-limits.md)): `LimitBatch` (window adds and reads, block markers, leases in a sorted set), `LimitCounters.Run` (one `MULTI`/`EXEC` per batch, `INCRBY`, `EXPIRE NX`, `GET`, `SET NX EX`, `SET XX KEEPTTL`, `DELIFEQ`, `ZADD`, `ZREM`, `ZREMRANGEBYSCORE`, `ZCARD`), `MemoryLimits` (the same semantics in the replica's memory: the fallback and the unit tests), the key family `lim` (48 h) |
-| [`valkey_take.go`](../../internal/cluster/kv/valkey_take.go) | The take: the one script Quader runs (`EVALSHA`, `EVAL` on `NOSCRIPT`), which decides and counts the windows of a request in one step and counts nothing when it refuses (Q-LIM-57, Q-LIM-61); `WindowTake`, `WindowState`; the same step on `MemoryLimits` for the fallback, and `MemoryLimits.Return` |
+| [`valkey_take.go`](../../internal/cluster/kv/valkey_take.go) | The take: a script (`EVALSHA`, `EVAL` on `NOSCRIPT`), which decides and counts the windows of a request in one step and counts nothing when it refuses (Q-LIM-57, Q-LIM-61); `WindowTake`, `WindowState`; the same step on `MemoryLimits` for the fallback, and `MemoryLimits.Return` |
+| [`valkey_pace.go`](../../internal/cluster/kv/valkey_pace.go) | `Pace.Take`: the turns of an upstream host, the second script, and the same step in memory, see [The pace of an upstream host](#the-pace-of-an-upstream-host) |
 | [`valkey_ratelimit.go`](../../internal/cluster/kv/valkey_ratelimit.go), [`limiter.go`](../../internal/cluster/kv/limiter.go) | The rate-limit counters (key family `rl`) and the limiter with its per-replica fallback, see [Rate-limit counters](#rate-limit-counters) |
 | [`valkey_flight.go`](../../internal/cluster/kv/valkey_flight.go) | `FlightKey`, `FlightLock` (`Acquire`, `AcquireBackground`, `HeldInBackground`, `Wait`), `FlightHold` (extension, `Release`, `Lost`), the shared flight subscriptions, see [FlightLock](#flightlock) |
 | [`valkey_negative.go`](../../internal/cluster/kv/valkey_negative.go) | `NegativeStore` (`Lookup`, `Record`): the entries of the negative cache in Valkey, see [Negative store](#negative-store) |
@@ -216,6 +217,23 @@ e, found, err := store.Lookup(ctx, repoID, f)  // found == false: none, or a mal
 - **Metrics.** `quader_valkey_cache_lookups_total{cache="negative",result}` with `hit` (a well-formed entry was returned), `miss`, `rejected` (malformed) and `unavailable`; `quader_valkey_degraded_total{mechanism="negative_cache"}` for every call that met an unavailable Valkey. An entry that the proxy refuses after the lookup is counted by the proxy as a further `rejected` through `Valkey.CountCacheLookup`.
 - **Errors** as for the flight lock: they wrap `ErrUnavailable`, and the caller answers from its L1.
 
+## The pace of an upstream host
+
+[`valkey_pace.go`](../../internal/cluster/kv/valkey_pace.go) keeps the turns of the paced remotes (R-REPO-3270).
+
+```go
+p := kv.NewPace(vk, fillCount)       // vk == nil or not usable: the replica's memory, the value divided by fillCount()
+t, err := p.Take(ctx, kv.PaceAsk{Host: "registry.example.com:443", PerMinute: 12, Now: now, MaxWait: 10 * time.Second})
+// t.Taken: start after t.Wait. Not taken: nothing changed, a turn is free after t.Wait. err: the caller's context alone.
+```
+
+- **Key and value.** `<prefix><ks>:pace:v1:<sha256 of host:port>` (family `pace`), the Unix time in microseconds at which the next evenly
+  spaced turn is free. It expires a minute after that time.
+- **The step** (`paceTake`, the script says the same): wait = max(0, free − ahead − now); a wait above `MaxWait` changes nothing, else free
+  becomes max(free, now) + interval. `bucketOf` makes interval and ahead of a value; `Spare` (a background request) has one turn fewer ahead.
+- **The clock** is the replica's, as the limiters' is: the ACL grants no `TIME`.
+- **Metrics.** `quader_valkey_degraded_total{mechanism="upstream_pace"}` counts a take the replica's memory answered.
+
 ## The Bastion's keys
 
 The Bastion (the binary `quader-bastion`, [bastion.md](bastion.md)) has an optional Valkey of its own (R-BAS-034). Its configuration
@@ -308,7 +326,7 @@ After `circuit_breaker.failure_threshold` consecutive failures the breaker refus
 
 ## Metrics
 
-`quader_valkey_available`, `_circuit_open`, `_sentinels_reachable`, `_pubsub_subscribed`, `_primary_changes_total`, `_errors_total{kind}`, `_command_duration_seconds{command}`, `_degraded_total{mechanism}` (`CountDegraded`; `flight_lock`, `negative_cache`, `rate_limit`, `change_message`, `signal`, `probe` and, for the Bastion, `bastion_state`), `_cache_lookups_total{cache,result}` (`CountCacheLookup`). Also `quader_flight_lock_lost_total`, registered on the `Registerer` of `FlightLockOptions` and not in the client's own registry.
+`quader_valkey_available`, `_circuit_open`, `_sentinels_reachable`, `_pubsub_subscribed`, `_primary_changes_total`, `_errors_total{kind}`, `_command_duration_seconds{command}`, `_degraded_total{mechanism}` (`CountDegraded`; `flight_lock`, `negative_cache`, `rate_limit`, `upstream_pace`, `change_message`, `signal`, `probe` and, for the Bastion, `bastion_state`), `_cache_lookups_total{cache,result}` (`CountCacheLookup`). Also `quader_flight_lock_lost_total`, registered on the `Registerer` of `FlightLockOptions` and not in the client's own registry.
 
 ## Tests
 

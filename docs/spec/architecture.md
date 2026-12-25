@@ -6287,6 +6287,7 @@ The keys are shown with the default prefix `quader:`.
 | Collapsing of remote fetches | Valkey, behind the in-process single-flight | `quader:<ks>:lock:fetch:v1:<f>`; channel `quader:<ks>:fill:v1:<f>` | `cluster.flight_lock_ttl` (30 s), extended while the fetch runs | Single-flight per replica only: at most one upstream fetch per replica and flight | A second replica may fetch too; content addressing and the entry upsert rules make the duplicate harmless | R-ARCH-033, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026 |
 | Negative cache of remote repositories | Valkey, behind a bounded per-replica L1 (`proxy.negative_l1_entries`, 100,000 entries per replica by default) | `quader:<ks>:neg:v1:<repo id>:<f>` → `{"s": 404 or 410, "c": <time the upstream request was sent, Unix ms, replica clock>}`; written by the flight's holder before it releases the flight; a malformed value is ignored and removed with a compare-and-delete (Q-ARCH-197) | the repository's `notFoundTtlSeconds` | L1 only: more upstream requests for missing paths | More upstream requests. An entry that an older primary brings back is ignored when a newer invalidation covers it | R-REPO-028, R-REPO-045 |
 | Rate-limit counters with cluster scope | Valkey | `quader:<ks>:rl:v1:<limiter>:<b>:<window>` | 2 × the window | Per-replica buckets at the configured values divided by the live replicas of the role | Counters restart: at most one extra window of budget | R-ARCH-034 |
+| The pace of an upstream host: when its next turn is free ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-3270) | Valkey | `quader:<ks>:pace:v1:<h>` → Unix time in microseconds, replica clock; `<h>` is the lowercase hex SHA-256 of `host:port` | Until the turn is free and one minute more, at most 13 min | Each replica keeps the turns in its memory, at the value divided by the live replicas that fill client misses, at least one a minute | The turns start anew | R-REPO-3270 |
 | Throttle exemption markers of recently validated credentials | Valkey | `quader:<ks>:tokseen:v1:<t>` | `auth.rate_limit.recent_token_window` (10 min) | Only the replica's own cache exempts | Colleagues behind a throttled address may get `429` until they are revalidated | R-AUTH-038 |
 | Change messages, the fast path of change areas | Valkey Pub/Sub; correctness lies in the PostgreSQL change log | channel `quader:<ks>:inv:v1` | none (Pub/Sub) | Changes apply at the next change-log poll | Lost messages: as unavailable | R-ARCH-018 |
 | Signals: job wake-ups, remote metadata refreshes, outbox wake-up | Valkey Pub/Sub only | channel `quader:<ks>:sig:v1:<area>` | none | Dropped; consumers poll | Lost; consumers poll | R-ARCH-018 |
@@ -6437,9 +6438,10 @@ inside the process.
   `CLIENT SETNAME` and `CLIENT SETINFO`. `DISCARD`, `SUNSUBSCRIBE` and `PUNSUBSCRIBE` are sent by
   the client library when it resets a Pub/Sub connection; Quader issues no sharded or pattern
   subscription. `INCRBY` and the four sorted-set commands are the download limits' (byte charges and the
-  leases of parallel transfers, [usage-and-limits.md](usage-and-limits.md) R-LIM-017, Q-LIM-10). `EVALSHA` and `EVAL` run one
-  script, the take of a request (R-ARCH-034, [usage-and-limits.md](usage-and-limits.md) Q-LIM-57), which calls only `GET`,
-  `INCRBY` and `EXPIRE` on the keys it is given; a script runs under the ACL of the user that sends it, so the two commands grant no
+  leases of parallel transfers, [usage-and-limits.md](usage-and-limits.md) R-LIM-017, Q-LIM-10). `EVALSHA` and `EVAL` run two
+  scripts: the take of a request (R-ARCH-034, [usage-and-limits.md](usage-and-limits.md) Q-LIM-57), which calls only `GET`,
+  `INCRBY` and `EXPIRE` on the keys it is given, and the turn of an upstream host
+  ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-3270), which calls `GET` and `SET` on its one key; a script runs under the ACL of the user that sends it, so the two commands grant no
   command and no key beyond the list. A replica's first connection writes its probe key and the installation mark
   `quader:installation:v1` ([bastion.md](bastion.md) R-BAS-136) and runs the take with no key (`EVAL`,
   then `EVALSHA`), so a user without them, or whose key pattern misses the prefix, is refused before the first readiness

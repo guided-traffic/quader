@@ -20170,6 +20170,11 @@ export interface components {
                 [key: string]: unknown;
             };
             terms?: components["schemas"]["UpstreamPresetTerms"];
+            /**
+             * @description The `remote.limits.maxUpstreamRequestsPerMinute` a repository on this preset's host starts with, stored with a create or a
+             *     replace that omits it (R-REPO-3270); absent for a preset without one.
+             */
+            maxUpstreamRequestsPerMinute?: number | null;
         };
         /**
          * @description The terms the upstream's provider attaches to its use through a proxy (R-REPO-062, Q-REPO-651); absent for a preset without.
@@ -20296,6 +20301,8 @@ export interface components {
             extraHosts: components["schemas"]["RemoteExtraHost"][];
             /** @description The archive keys of an APT archive; `null` for another format. */
             upstreamKeys: components["schemas"]["UpstreamArchiveKey"][] | null;
+            /** @description The product's `remote.limits.maxUpstreamRequestsPerMinute` for the address (R-REPO-3270); `null` for no limit. */
+            maxUpstreamRequestsPerMinute: number | null;
         };
         /**
          * @description The stored address (`remote.url`, `remote.extraHosts`, for an APT archive the keys of `deb.upstreamKeys`), whether it differs
@@ -20306,6 +20313,8 @@ export interface components {
             extraHosts: components["schemas"]["RemoteExtraHost"][];
             /** @description The stored archive keys of an APT archive; `null` for another format. */
             upstreamKeys: components["schemas"]["UpstreamArchiveKey"][] | null;
+            /** @description The stored `remote.limits.maxUpstreamRequestsPerMinute` (R-REPO-3270); `null` for no limit. */
+            maxUpstreamRequestsPerMinute: number | null;
             /** @description An administrator set an address that differs from the product's; a release keeps it (Q-REPO-377). */
             overridden: boolean;
             product: components["schemas"]["UpstreamProductAddress"];
@@ -20509,6 +20518,8 @@ export interface components {
             extraHosts?: components["schemas"]["RemoteExtraHost"][];
             /** @description The armored OpenPGP public keys of an APT archive, as `deb.upstreamKeys` (R-DEB-020); `not_applicable` for another format. */
             upstreamKeys?: string;
+            /** @description The most requests a minute to the upstream, as `remote.limits.maxUpstreamRequestsPerMinute` (R-REPO-3270); `null` is no limit. */
+            maxUpstreamRequestsPerMinute?: number | null;
             account?: components["schemas"]["UpstreamRepositoryAccount"] | null;
         };
         /**
@@ -23249,6 +23260,14 @@ export interface components {
                 maxMetadataBytes?: number | null;
                 /** @default 64 */
                 maxConcurrentFetches: number;
+                /**
+                 * @description The most requests the remote starts at its upstream in any minute, together with the other remotes of the same upstream
+                 *     host that have a value, whoever causes them (R-REPO-3270). A third of them may start at once, the others are spread over
+                 *     the minute. What is stored is served at once; anything else waits for its turn, and a request that would wait longer than
+                 *     `proxy.queue_timeout_seconds` answers `503 upstream_paced`. `null` is no limit; an omitted member is the value of the
+                 *     format's preset on the upstream's host, and no limit without one.
+                 */
+                maxUpstreamRequestsPerMinute?: number | null;
             };
             /**
              * @description `pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the

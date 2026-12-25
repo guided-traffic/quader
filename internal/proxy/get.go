@@ -131,7 +131,19 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 	if role == "" {
 		role = roleMirror
 	}
-	rctx = outbound.WithCall(rctx, outbound.Call{Repo: rem.Repo.Name.String(), FlightRole: role, JobID: g.JobID, SlotWait: outbound.NewSlotWait(slotWait)})
+	// A turn of the remote's pace, when the request goes to the upstream's own host: there is one, or the pass repeats the request later.
+	if _, err := e.turn(ctx, rem, cl, g.URL, turnAsk{background: true}); err != nil {
+		var u *unsentError
+		if errors.As(err, &u) {
+			err = u.err
+		}
+		return nil, err
+	}
+	call := outbound.Call{Repo: rem.Repo.Name.String(), FlightRole: role, JobID: g.JobID, SlotWait: outbound.NewSlotWait(slotWait)}
+	if rem.Settings.Limits.MaxUpstreamRequestsPerMinute != nil {
+		call.PaceWait = outbound.NewSlotWait(0)
+	}
+	rctx = outbound.WithCall(rctx, call)
 	method := http.MethodGet
 	if g.Method == http.MethodHead {
 		method = http.MethodHead

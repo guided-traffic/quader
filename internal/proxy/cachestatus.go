@@ -29,7 +29,7 @@ type CacheStatus struct {
 	// TTL is the remaining freshness of a fresh hit; a negative value says the item has
 	// none (an artifact never expires) and leaves the parameter out.
 	TTL time.Duration
-	// Detail is "served-stale", "negative", "stale-budget", "upstream-gone", "shared", "refused", or "".
+	// Detail is "served-stale", "negative", "stale-budget", "stale-pace", "upstream-gone", "shared", "refused", or "".
 	Detail string
 }
 
@@ -39,6 +39,8 @@ const (
 	detailNegative    = "negative"
 	// detailStaleBudget is an expired document served because the caller's upstream budget is used up (R-LIM-022).
 	detailStaleBudget = "stale-budget"
+	// detailStalePace is an expired document served because the remote's pace had no turn for its refresh (R-REPO-3270).
+	detailStalePace = "stale-pace"
 	// detailUpstreamGone is a stored document served because the upstream deleted it: the cache keeps what it holds (R-REPO-029,
 	// Q-REPO-494).
 	detailUpstreamGone = "upstream-gone"
@@ -57,6 +59,7 @@ const (
 //	quader; fwd=stale; fwd-status=503; detail=served-stale
 //	quader; hit; detail=negative
 //	quader; hit; detail=refused
+//	quader; hit; detail=stale-pace
 //	quader; hit; detail=upstream-gone
 //	quader; fwd=stale; fwd-status=404; detail=upstream-gone
 //	quader; hit; ttl=300; collapsed

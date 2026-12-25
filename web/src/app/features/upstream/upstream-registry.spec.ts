@@ -128,8 +128,9 @@ describe("A well-known repository's page (R-UI-188)", () => {
             url: 'https://quay-mirror.example.com/',
             extraHosts: [],
             upstreamKeys: null,
+            maxUpstreamRequestsPerMinute: null,
             overridden: true,
-            product: { url: 'https://quay.io/', extraHosts: [], upstreamKeys: null },
+            product: { url: 'https://quay.io/', extraHosts: [], upstreamKeys: null, maxUpstreamRequestsPerMinute: null },
           },
           configVersion: 4,
         }),
@@ -168,10 +169,54 @@ describe("A well-known repository's page (R-UI-188)", () => {
       body: {
         url: 'https://mirror.example.com/',
         extraHosts: [{ pattern: 'auth.docker.io', sendCredentials: true }],
+        maxUpstreamRequestsPerMinute: null,
         account: { authMode: 'basic', username: 'ci-pull', password: { value: 's3cret' } },
       },
     });
     expect(text(root)).toContain("Differs from Quader's");
+  });
+
+  it('R-REPO-3270 the section Address holds the pace: empty for none, saved as a number, emptied as null, and back with the reset', async () => {
+    const { fixture, root, api } = await render('quay');
+    const pace = (): HTMLInputElement => root.querySelector<HTMLInputElement>('input[name="wkPace"]')!;
+    expect(pace().value).toBe('');
+    expect(text(root)).toContain('Remotes of the same upstream host share it. Empty: no limit.');
+    type(pace(), '120');
+    await settle(fixture);
+    button(root, 'Save address').click();
+    await settle(fixture);
+    expect(api.calls.at(-1)).toMatchObject({ op: 'address', key: 'quay', body: { url: 'https://quay.io/', maxUpstreamRequestsPerMinute: 120 } });
+    expect(text(root)).toContain("Differs from Quader's");
+    type(pace(), '');
+    await settle(fixture);
+    button(root, 'Save address').click();
+    await settle(fixture);
+    expect(api.calls.at(-1)).toMatchObject({ op: 'address', body: { maxUpstreamRequestsPerMinute: null } });
+    expect(text(root)).toContain("This is Quader's address.");
+    type(pace(), '5');
+    await settle(fixture);
+    button(root, 'Save address').click();
+    await settle(fixture);
+    button(root, "Reset to Quader's address").click();
+    await settle(fixture);
+    expect(pace().value).toBe('');
+    await expectAccessible(root);
+  });
+
+  it('R-REPO-3270 R-UI-044 a pace the server refuses is named at its field', async () => {
+    const { fixture, root, api } = await render('quay');
+    const pace = root.querySelector<HTMLInputElement>('input[name="wkPace"]')!;
+    type(pace, 'many');
+    await settle(fixture);
+    api.failure = new ApiError(
+      422,
+      { code: 'validation_failed', detail: 'Invalid.', errors: [{ pointer: '/maxUpstreamRequestsPerMinute', code: 'invalid_value', detail: 'Give a whole number from 1 to 60000.' }] },
+      'rid-422',
+    );
+    button(root, 'Save address').click();
+    await settle(fixture);
+    expect(pace.getAttribute('aria-invalid')).toBe('true');
+    expect(pace.value).toBe('many');
   });
 
   it('R-UI-188 scanner-trivy says its use and its fixed level in words, with no switch and no level to choose', async () => {

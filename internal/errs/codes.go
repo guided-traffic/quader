@@ -772,7 +772,9 @@ const (
 	CodeTooManyRedirects           = "too_many_redirects"
 	CodeInsecureRedirect           = "insecure_redirect"
 	CodeFetchQueueTimeout          = "fetch_queue_timeout"
-	CodeNotCachedOnlyIfCached      = "not_cached_only_if_cached"
+	// CodeUpstreamPaced: the remote's limits.maxUpstreamRequestsPerMinute has no turn for the request within the queue timeout (R-REPO-3270).
+	CodeUpstreamPaced         = "upstream_paced"
+	CodeNotCachedOnlyIfCached = "not_cached_only_if_cached"
 	// CodeUpstreamLoop: a request that carries the installation's own loop mark would go upstream again (R-REPO-025): it left this
 	// installation for a remote's upstream and came back to a remote; or it names more installations than hopmark.MaxHops.
 	CodeUpstreamLoop = "upstream_loop"
@@ -1861,6 +1863,7 @@ var registry = []CodeInfo{
 	{CodeTooManyRedirects, UpstreamFailed, "Too many redirects", "The upstream redirected more often than proxy.max_redirects allows."},
 	{CodeInsecureRedirect, UpstreamFailed, "Insecure redirect", "The upstream sent a request from https to http, by a redirect or by a URL in its metadata, which Quader refuses."},
 	{CodeFetchQueueTimeout, Unavailable, "Fetch queue timeout", "All upstream fetch slots (proxy.max_concurrent_fetches, limits.maxConcurrentFetches) stayed busy for proxy.queue_timeout_seconds. Retry-After is 5 s."},
+	{CodeUpstreamPaced, Unavailable, "Upstream pace", "The remote repository sends its upstream at most limits.maxUpstreamRequestsPerMinute requests a minute, together with the remotes of the same upstream host, and the request would have waited longer than proxy.queue_timeout_seconds for its turn. Nothing was fetched and the upstream was not asked; what is stored is served. Retry-After says when its turn comes. The repository's administrator sets the number."},
 	{CodeNotCachedOnlyIfCached, UpstreamTimeout, "Not cached", "The request carried Cache-Control: only-if-cached and the path is not in the cache (RFC 9111 section 5.2.1.7)."},
 	// <<< M2 proxy
 	// >>> M2 untrusted

@@ -107,12 +107,13 @@ type FillResult struct {
 var ErrPreempted = errors.New("mirror: the background fetch was pre-empted by a client fetch")
 
 // WaitError says that a background request was not sent and can be repeated after a wait that is neither a failure nor a
-// rate limit: the circuit of the repository is open (R-REPO-054, Q-REPO-139: the pass reads it and never probes), or the
-// spool refused admission or the replica's memory had no room (R-REPO-052: retried after 5 s).
+// rate limit: the circuit of the repository is open (R-REPO-054, Q-REPO-139: the pass reads it and never probes), the
+// pace of the remote has no turn to spare (R-REPO-3270), or the spool refused admission or the replica's memory had no room
+// (R-REPO-052: retried after 5 s).
 type WaitError struct {
 	// After is how long the engine waits before it repeats the request.
 	After time.Duration
-	// Reason is circuit_open, spool_busy or server_busy.
+	// Reason is circuit_open, spool_busy, server_busy or upstream_pace.
 	Reason string
 }
 
@@ -123,6 +124,7 @@ const (
 	WaitCircuitOpen = "circuit_open"
 	WaitSpoolBusy   = "spool_busy"
 	WaitServerBusy  = "server_busy"
+	WaitPace        = "upstream_pace"
 )
 
 // RefusedError says that a background fill cannot store the artifact, and will not until something outside the pass

@@ -171,6 +171,9 @@ func failedStatus(err error, status int) CacheStatus {
 	if _, held := heldRefusalOf(err); held {
 		return refusedStatus()
 	}
+	if isPaced(err) {
+		return CacheStatus{} // nothing was forwarded
+	}
 	return CacheStatus{Forwarded: "uri-miss", FwdStatus: status}
 }
 

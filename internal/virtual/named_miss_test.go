@@ -85,7 +85,7 @@ func TestR_AUTHZ_009_OnlyANamedMissLetsTheWalkGoOn(t *testing.T) {
 		})
 	}
 	t.Run("the named failures let the walk go on", func(t *testing.T) {
-		for _, code := range []string{errs.CodeUpstreamAssumedOffline, errs.CodeUpstreamRateLimited, errs.CodeFetchQueueTimeout, errs.CodeUnavailable} {
+		for _, code := range []string{errs.CodeUpstreamAssumedOffline, errs.CodeUpstreamRateLimited, errs.CodeFetchQueueTimeout, errs.CodeUpstreamPaced, errs.CodeUnavailable} {
 			w := newWorld(t, func(o *worldOpts) { o.members = []repository.Repository{local, remote, remote2} })
 			w.arts.FetchErr["npm-remote"] = errs.E(errs.Unavailable, code, "could not be asked")
 			vt.Put(w.arts.UpstreamItems, "npm-remote2", tgz, "second")

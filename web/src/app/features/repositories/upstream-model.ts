@@ -63,6 +63,11 @@ export interface UpstreamForm {
    */
   readonly maxArtifactBytes: number | string | null;
   /**
+   * `remote.limits.maxUpstreamRequestsPerMinute` (R-REPO-3270): null follows the preset on the URL's host, whose pace stands in the
+   * field; '' is no limit. A text that is no number stays text for the server to reject.
+   */
+  readonly requestsPerMinute: number | string | null;
+  /**
    * `remote.privateAddresses` (formats/generic.md R-GENERIC-033): whether a remote of a format without package names may connect to
    * the private ranges, `false` by default; null for every other format, which has no such member.
    */
@@ -185,6 +190,7 @@ export const EMPTY_UPSTREAM: UpstreamForm = {
   offline: false,
   downloadOnProbe: true,
   maxArtifactBytes: null,
+  requestsPerMinute: null,
   privateAddresses: null,
   proxyMode: 'default',
   proxyName: '',
@@ -267,6 +273,19 @@ export function presetOf<P extends PresetAddress>(presets: readonly P[], url: st
  */
 export function presetSettingsOf(defaults: UpstreamDefaults, url: string | null): JsonObject | null {
   return (presetOf(defaults.presets, url)?.settings as JsonObject | undefined) ?? null;
+}
+
+/** The pace the server stores for url when a request names none: that of the format's preset on its host, else none (R-REPO-3270). */
+export function presetPace(presets: readonly UpstreamPreset[], url: string | null): number | null {
+  const host = (u: string): string | null => {
+    try {
+      return new URL(u).hostname;
+    } catch {
+      return null; // not a URL yet
+    }
+  };
+  const of = url === null ? null : host(url.trim());
+  return of === null ? null : (presets.find((p) => host(p.url) === of)?.maxUpstreamRequestsPerMinute ?? null);
 }
 
 function hostsOf(preset: PresetAddress | null): readonly UpstreamHost[] {
@@ -412,8 +431,14 @@ export function upstreamOf(
   // The artifact limit (R-REPO-040, Q-UI-1950): a create writes it only where it differs from the default, which the server stores
   // itself; the settings page always, a field that follows the default as the default, so that the patch names every change.
   const limit = form.maxArtifactBytes === '' ? null : form.maxArtifactBytes;
-  if (write === 'structural') out['limits'] = { maxArtifactBytes: limit ?? defaults.maxArtifactBytes };
-  else if (limit !== null && limit !== defaults.maxArtifactBytes) out['limits'] = { maxArtifactBytes: limit };
+  const limits: JsonObject = {};
+  if (write === 'structural') limits['maxArtifactBytes'] = limit ?? defaults.maxArtifactBytes;
+  else if (limit !== null && limit !== defaults.maxArtifactBytes) limits['maxArtifactBytes'] = limit;
+  // The pace (R-REPO-3270) in the same way: the server stores the preset's for the host, and an emptied field is no limit.
+  const presets = presetPace(defaults.presets, effectiveUrl(form, defaults));
+  const pace = form.requestsPerMinute === '' ? null : (form.requestsPerMinute ?? presets);
+  if (write === 'structural' || pace !== presets) limits['maxUpstreamRequestsPerMinute'] = pace;
+  if (Object.keys(limits).length > 0) out['limits'] = limits;
   // Off by default for a format that has the member (R-GENERIC-033): a create writes it only when on, the settings page always.
   if (form.privateAddresses !== null && (form.privateAddresses || write === 'structural')) out['privateAddresses'] = form.privateAddresses;
   // The installation default (R-REPO-037): a create writes the proxy only when it is another, the settings page always, with the name

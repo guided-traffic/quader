@@ -1539,7 +1539,7 @@ Rules for every metric family, including families that format pages and other sp
   | `area` | Change and signal areas registered in `internal/cluster/areas.go` ([architecture.md](architecture.md) R-ARCH-018) |
   | `db_pool` | `request`, `control`, `lease`; `backup` on backup pods ([architecture.md](architecture.md) R-ARCH-019) |
   | `command` | Valkey commands of the allowed command list ([architecture.md](architecture.md) R-ARCH-031) |
-  | `mechanism` | Valkey uses of [architecture.md](architecture.md) R-ARCH-030 (`flight_lock`, `negative_cache`, `rate_limit`, `change_message`, `signal`, `probe`, and `bastion_state` for the Bastion's block list, timeouts, answers and sweep lease, R-BAS-034) |
+  | `mechanism` | Valkey uses of [architecture.md](architecture.md) R-ARCH-030 (`flight_lock`, `negative_cache`, `rate_limit`, `upstream_pace`, `change_message`, `signal`, `probe`, and `bastion_state` for the Bastion's block list, timeouts, answers and sweep lease, R-BAS-034) |
   | `limiter` | Registered rate limiters ([architecture.md](architecture.md) R-ARCH-034); `limits` for the counters of [usage-and-limits.md](usage-and-limits.md) |
 | `figure` | The figures of [usage-and-limits.md](usage-and-limits.md) R-LIM-004 by their API names, and `ceiling`; fixed in code |
   | `key_id` | Key IDs of the stored-secret key ring and key IDs that sealed values still reference ([architecture.md](architecture.md) R-ARCH-021); bounded by configuration |
@@ -2151,8 +2151,8 @@ completes or fails. The same conventions as R-OPS-010 apply.
 | `collapsed_waiters` | Number of concurrent misses on this replica that this fetch served (INV-11). Waiters on other replicas wait through the Valkey flight lock ([architecture.md](architecture.md) R-ARCH-033) and are not counted here; they send no upstream request, answer with the `collapsed` parameter of `Cache-Status` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-047) and count in `quader_remote_collapsed_requests_total` on their own replica |
 
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-047 adds the fields `flight_role`,
-`cache_status` and `slot_wait_ms` (the wait for the fetch slot before the request was sent, Q-REPO-236) to records with
-`purpose: remote`. `flight_role` is `leader`, `follower` or
+`cache_status`, `slot_wait_ms` (the wait for the fetch slot before the request was sent, Q-REPO-236) and `pace_wait_ms` (the wait for a
+turn of the remote's pace, R-REPO-3270) to records with `purpose: remote`. `flight_role` is `leader`, `follower` or
 `waiter` for pull-through fetches, `probe` for the upstream request of a shadowing check
 (R-REPO-048), which stores nothing, and `mirror` for a background request of a mirror's pass (R-REPO-057), whose
 `on_behalf_of` is `system` and whose record names the pass's job in the field `job_id`, which no other record has (Q-REPO-154). The role says how the request that sends the upstream request

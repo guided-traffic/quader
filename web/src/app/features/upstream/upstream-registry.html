@@ -329,6 +329,21 @@
               <quader-agent-mark [on]="addressMarks.has('extraHosts')" />
             </div>
 
+            <!-- The pace of the upstream (R-REPO-3270), part of the address: the reset brings the product's back. -->
+            <quader-text-field
+              width="number"
+              i18n-label="@@upstream.pace"
+              label="Requests to the upstream per minute, at most"
+              i18n-hint="@@upstream.pace.hint"
+              hint="Requests beyond it wait for their turn, and what is stored is served at once. Remotes of the same upstream host share it. Empty: no limit."
+              name="wkPace"
+              [refusal]="addressError()" pointer="/maxUpstreamRequestsPerMinute"
+              [readonly]="!canWrite()"
+              [value]="pace()"
+              (valueChange)="pace.set($event)"
+            />
+            <quader-agent-mark [on]="addressMarks.has('maxUpstreamRequestsPerMinute')" />
+
             @if (archiveKeys(); as keyList) {
               <div class="field" role="group" aria-labelledby="wk-keys-label">
                 <span id="wk-keys-label" class="field-label" i18n="@@wellknown.keys.heading">Archive keys</span>

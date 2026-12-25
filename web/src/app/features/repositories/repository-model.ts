@@ -164,6 +164,8 @@ function upstreamFormOf(repo: Repository): UpstreamForm {
     offline: r.availability?.mode === 'offline',
     downloadOnProbe: r.downloadOnProbe ?? true,
     maxArtifactBytes: r.limits?.maxArtifactBytes ?? null,
+    // A document without the member (a form not saved yet) follows the preset; a stored null is no limit (R-REPO-3270).
+    requestsPerMinute: r.limits?.maxUpstreamRequestsPerMinute === undefined ? null : (r.limits.maxUpstreamRequestsPerMinute ?? ''),
     privateAddresses: r.privateAddresses ?? null,
     proxyMode: (r.outboundProxy?.mode as UpstreamForm['proxyMode'] | undefined) ?? 'default',
     proxyName: r.outboundProxy?.name ?? '',

@@ -103,6 +103,21 @@ func TestR_REPO_067_ThePlanOfTheReconcile(t *testing.T) {
 			t.Fatalf("steps = %v", stepsOf(steps))
 		}
 	})
+	t.Run("R-REPO-3270 step 2 the pace of a preset is part of its address: it is written while the product's address stands, and an administrator's stays", func(t *testing.T) {
+		paced := slices.Clone(decls)
+		for i := range paced {
+			if paced[i].Key == "quay" {
+				paced[i].RequestsPerMinute = 20
+			}
+		}
+		if steps := plan(t, paced, all); len(steps) != 1 || steps[0].Key != "quay" || !steps[0].Write.Address || steps[0].Write.RemoveAccount {
+			t.Fatalf("a release that brings a pace: %+v, want quay's address written and its account kept", steps)
+		}
+		own := with("quay", func(s *wellknown.Stored) { s.Address.RequestsPerMinute, s.Overridden = 5, true })
+		if steps := plan(t, paced, own); len(steps) != 0 {
+			t.Fatalf("an administrator's pace is written over: %v", stepsOf(steps))
+		}
+	})
 	t.Run("R-REPO-067 step 2 the archive keys a preset carries are part of its address", func(t *testing.T) {
 		stored := with("debian", func(s *wellknown.Stored) { s.Address.Settings = json.RawMessage(`{"upstreamKeys":"old"}`) })
 		if steps := plan(t, decls, stored); len(steps) != 1 || !steps[0].Write.Address {

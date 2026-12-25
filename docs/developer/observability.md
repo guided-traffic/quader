@@ -313,7 +313,7 @@ All outbound HTTP goes through [internal/outbound](../../internal/outbound). Its
 `log: upstream` record (R-OPS-011: `purpose`, `repo`, `subscription`, `url` by `Scrubber.RequestURL` (each hop of a redirect is a record of its own, and a redirect's target keeps no value of its query; the client span's `url.full` is the same text), `status`, `error`,
 `request_bytes`, `response_bytes`, `duration_ms` including the body, `attempt`, `on_behalf_of`, `collapsed_waiters`;
 pass `on_behalf_of`, `attempt`, `repo`, `collapsed_waiters` and, for `purpose=remote`, `flight_role`, `cache_status` and
-`SlotWait` (a `*outbound.SlotWait` made with `outbound.NewSlotWait(d)`, logged as `slot_wait_ms` with the precision of `duration_ms`; nil logs `null`: the request took no slot)
+`SlotWait` (a `*outbound.SlotWait` made with `outbound.NewSlotWait(d)`, logged as `slot_wait_ms` with the precision of `duration_ms`; nil logs `null`: the request took no slot), `PaceWait` the same way as `pace_wait_ms` (nil: the remote has no pace, R-REPO-3270)
 (and `job_id`, the id of a mirror's pass, for a background request, R-REPO-057)
 with `outbound.WithCall` (`CollapsedWaiters` and `CacheStatus` are functions read when the request completes, because
 waiters join while the body streams), extra fields with `outbound.WithLogAttrs`) and the families

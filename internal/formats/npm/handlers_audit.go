@@ -466,7 +466,7 @@ func providerFailed(key string, err error) error {
 	if !ok {
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamUnreachable, "The advisory provider of "+key+" cannot be reached.", errs.WithCause(err))
 	}
-	if e.Kind == errs.UpstreamFailed {
+	if e.Kind == errs.UpstreamFailed || e.Code == errs.CodeUpstreamPaced { // the pace is the remote's own: 503 with the time to wait
 		return e
 	}
 	return errs.E(errs.UpstreamFailed, e.Code, e.Detail, errs.WithCause(err))
