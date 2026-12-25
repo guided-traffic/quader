@@ -5,23 +5,6 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
-## 2026-12-25 · A version copied out of a remote claims no name
-
-At the default setting, a version that is copied out of a remote into a local repository claims its whole name there, and a
-virtual repository over both no longer asks the remote for the name's other versions. This touches his decision of
-[2026-12-11](#2026-12-11--five-answers-the-model-check-llamacpps-token-the-release-tag-a-windows-job-a-modules-bytes) on H-3048,
-that the automatic claim, on by default, is the protection there. So he was asked, with four options. At 20:05 he answered:
-"A". The other three are not built.
-
-Option A, as it was put to him: now, a version that a remote fetched and that is copied under its own name claims nothing, in
-every format. Directly after it, as a package of its own, the first upload under a name that a local repository holds only as
-fetched copies counts as a first publish, with the shadowing check and the claim. With that, his decision of 2026-12-11 holds at
-the default again.
-
-The first half is SRF-COPYCLAIM-1, the second SRF-COPYFIRSTPUBLISH-1 ([the
-plan](plans/security-fixes-plan.md#the-order-of-the-follow-ups)). From the first one's landing to the second's, H-3048 is open
-for names that a local repository holds only as fetched copies; he was told so with the question.
-
 ## 2026-12-25 · The 88 packages of the gaps plan belong to the current fix run
 
 At 17:19 the owner wrote "Alles bis W42 freigegeben" ([below](#2026-12-25--everything-until-the-start-of-w-42-is-released)).

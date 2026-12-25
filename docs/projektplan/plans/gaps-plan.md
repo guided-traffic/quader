@@ -1,14 +1,16 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State (2026-12-25): planned on 2026-12-21; three of the 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
+**State (2026-12-26): planned on 2026-12-21; three of the 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
 freigegeben"), GAP-49 with chain 30 and GAP-23 with chain 31, so 86 packages of about 167 builder-days [I] are left. The owner
 released them into the current fix run on 2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen
-fix lauf mit ein.", [step 4](#continue-in-a-separate-session)); 85 are to build. A planner took the count again the same day
-(step 5) and placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of
-`05ce724f4` are triaged and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages
-of 173.5 builder-days [I] (80 code packages of 163.5 days, 9 documentation packages of 10 days), **one question for the owner**
-(the parked items, [question 1](#questions-for-the-owner)). Once every package has landed about 935 headings remain [I]: the 829
-accepted limits that stay, the 90 dormant gaps, the 9 parked OWNER rows and 8 headings of other verdicts narrowed to their rest.
+fix lauf mit ein.", [step 4](#continue-in-a-separate-session)); 85 are to build. GAP-50 and GAP-39 are in work, and GAP-14,
+GAP-21a, GAP-21b, GAP-21c, GAP-4a, GAP-73a, GAP-18a and GAP-18b are decided and wait for a builder. A planner took the count
+again on 2026-12-25 (step 5) and placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open
+`H-…` headings of `05ce724f4` are triaged and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5
+PLANNED. 89 packages of 173.5 builder-days [I] (80 code packages of 163.5 days, 9 documentation packages of 10 days), **one
+question for the owner** (the parked items, [question 1](#questions-for-the-owner)). Once every package has landed about 935
+headings remain [I]: the 829 accepted limits that stay, the 90 dormant gaps, the 9 parked OWNER rows and 8 headings of other
+verdicts narrowed to their rest.
 
 The owner, 2026-12-21: "Starte die Planung für die H-Lücken", and the same hour: "Das Ergebnis der H-Lücken muss unbedingt in einer
 seperaten Datei dokumentiert werden, damit es in einer seperaten Session weiter bearbeitet weren kann." This file and the folder
@@ -67,21 +69,22 @@ proposes 24 of them PLANNED, 19 ACCEPT, 7 DORMANT and 1 CLOSE (H-4987), and 30 a
 since each is something real that Quader refuses: H-4973 (a gem), H-4986 (an RPM repository) and H-4871 (a model that stays
 unscannable); then H-4981, H-5010 and H-4815. Chain 29 removes H-4917 and H-5059 and adds H-5081, H-5082, H-5083 and H-5085;
 chain 30 removes H-4283, H-4304, H-4775 and H-5055, narrows H-3304 and adds H-5086 and H-5089; chain 31 removes H-4066, H-4067,
-H-4069, H-4937 and H-5020 and adds H-5091.
+H-4069, H-4937 and H-5020 and adds H-5091; chain 32 removes H-5086, narrows H-4199, rewrites H-3048 and adds H-5094 and H-5096,
+which leaves 1,524 open headings.
 
 **The packages:** other work has finished none of them. GAP-47 is taken over by SRF-RANGEWAIT-1. Nine are narrower than their
-sections say (GAP-2, GAP-3, GAP-10, GAP-33, GAP-35, GAP-37, GAP-41, GAP-55 and GAP-77), 78 are unchanged. 87 are to build: 38
-of size S, 38 M and 11 L. The large ones (GAP-1, GAP-4, GAP-17, GAP-21, GAP-22, GAP-51, GAP-60, GAP-67, GAP-71, GAP-72 and
-GAP-73) are cut into 23 parts, so there are 99 builds. Decided packages of the run take single gaps over: SRF-LOGINNAMES-1
-H-2720 from GAP-10, the bundles FAILWORDS and BOUNDWORDS H-4538 from GAP-41, SRF-RPMBUILDSTREAM-1 and SRF-VIRTSHARED-1 H-4017
-and H-4137 from GAP-55. SRF-FORMATCACHE-1 comes before GAP-53, GAP-54, GAP-60, GAP-20 and GAP-45.
+sections say (GAP-2, GAP-3, GAP-10, GAP-33, GAP-35, GAP-37, GAP-41, GAP-55 and GAP-77), 78 are unchanged. 87 are to build: 38 of
+size S, 38 M and 11 L. The large ones (GAP-1, GAP-4, GAP-17, GAP-21, GAP-22, GAP-51, GAP-60, GAP-67, GAP-71, GAP-72 and GAP-73)
+are cut into 23 parts, so there are 99 builds. The decisions of 2026-12-26 make two packages of GAP-18 and a third part of
+GAP-21. Decided packages of the run take single gaps over: SRF-LOGINNAMES-1 H-2720 from GAP-10, the bundles FAILWORDS and
+BOUNDWORDS H-4538 from GAP-41, SRF-RPMBUILDSTREAM-1 and SRF-VIRTSHARED-1 H-4017 and H-4137 from GAP-55. SRF-FORMATCACHE-1 comes
+before GAP-53, GAP-54, GAP-60, GAP-20 and GAP-45.
 
 **The time** [I]; no package of this plan had been built when it was read, so the first few show whether it holds. GAP-49,
-planned with 1.5 builder-days, took one builder about an hour, without its part on H-4199 (SRF-UPSTREAMPACE-1 of
-[security-fixes-plan.md](security-fixes-plan.md#the-queue)). The run without this plan: 87 items, 107 builder hours, 47 hours by
-the clock. With it: 186 items, 276 hours, 95 hours by the clock, or 135 if everything takes half as long again. So these
-packages add about 2.0 to 3.4 days, and the whole run ends after about 4.0 to 5.6 days if it goes on through the nights. What
-limits it is the number of builders, not the landing.
+planned with 1.5 builder-days, took one builder about an hour, without its part on H-4199, which SRF-UPSTREAMPACE-1 took. The
+run without this plan: 87 items, 107 builder hours, 47 hours by the clock. With it: 186 items, 276 hours, 95 hours by the clock,
+or 135 if everything takes half as long again. So these packages add about 2.0 to 3.4 days, and the whole run ends after about
+4.0 to 5.6 days if it goes on through the nights. What limits it is the number of builders, not the landing.
 
 **The lanes.** Packages that change the same files follow one another; the fourteen lanes run beside each other. The order in a
 lane, with this plan's packages alone:
@@ -90,10 +93,10 @@ lane, with this plan's packages alone:
 |---|---|
 | CI and tests | GAP-38, GAP-65, GAP-64, GAP-80 |
 | Malware, models, images, advisories | GAP-26, GAP-27, GAP-29, GAP-16, GAP-30, GAP-46, GAP-28, GAP-43, GAP-77, GAP-72a, GAP-68 |
-| Single formats (only the packages of one format follow each other) | GAP-17a, GAP-14, GAP-18, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-35, GAP-13, GAP-75, GAP-72b, GAP-71b, GAP-79 |
+| Single formats (only the packages of one format follow each other) | GAP-17a, GAP-14, GAP-18a, GAP-18b, GAP-17b, GAP-19, GAP-58, GAP-62, GAP-44, GAP-35, GAP-13, GAP-75, GAP-72b, GAP-71b, GAP-79 |
 | The shared readers of archives | GAP-22a, GAP-24, GAP-22b, GAP-25 |
 | Sign-in, endpoints, limits | GAP-50, GAP-10, GAP-33, GAP-9, GAP-39, GAP-45 |
-| Alpine | GAP-51a, GAP-15, GAP-21a, GAP-20, GAP-52, GAP-55, GAP-78 |
+| Alpine | GAP-51a, GAP-15, GAP-21a, GAP-21c, GAP-20, GAP-52, GAP-55, GAP-78 |
 | RubyGems, npm, Maven, pub | GAP-3, GAP-59, GAP-61, GAP-73a, GAP-73b |
 | Screens (only the packages of one screen follow each other) | GAP-32, GAP-40, GAP-67a, GAP-69, GAP-70, GAP-66, GAP-71a, GAP-67b |
 | Bastion | GAP-7, GAP-34, GAP-5, GAP-4a, GAP-4b, GAP-8, GAP-57, GAP-42, GAP-63 |
@@ -106,11 +109,11 @@ lane, with this plan's packages alone:
 **Free to start, no two of them share a file:** GAP-7 (a migration, and the Bastion's interface), GAP-37, GAP-10, GAP-36,
 GAP-41, GAP-35, GAP-74, GAP-12 and GAP-67a. The packages that let something real through come before them. GAP-22a and GAP-51a
 are free too since chain 31, which holds the bundles CONDAWIN and APK they waited for. The others start as soon as what they
-wait for stands in an assembled chain: GAP-51b after CONDA, GAP-51c after SRF-RPMREPODATA-1, and GAP-50 after its decision
-(REPO, which it waited for, landed with chain 30).
+wait for stands in an assembled chain: GAP-51b after CONDA, and GAP-51c after SRF-RPMREPODATA-1. GAP-50 is in work.
 
-**A deciding agent settles first:** GAP-50, GAP-14, GAP-21, GAP-18, GAP-4a, GAP-39, GAP-53 (GAP-54 follows its answer) and
-GAP-73a.
+**Decided by the deciding agent on 2026-12-26:** GAP-50 and GAP-39, in work, and GAP-14, GAP-21a, GAP-21b, GAP-21c, GAP-4a,
+GAP-73a, GAP-18a and GAP-18b, which wait for a builder. What each builds, and what the plan had otherwise, stands in its
+section. **Left to decide:** GAP-53, once SRF-FORMATCACHE-1 has landed (GAP-54 follows its answer).
 
 **For the owner, one at a time.** Only the first holds anything back, one measurement of GAP-64.
 
@@ -181,7 +184,7 @@ Decided by the owner's rules, without a question to him; each can be revised by 
 | Trusted publishing beyond npm (G6's question on H-4459 and H-4448) | A client's own OIDC exchange is built over `internal/ci` as npm's R-NPM-022 is: Mix's in HEX-6, ovsx's in VSX-11; every other format's pipeline uses the generic exchange R-CI-007. H-4459 becomes PLANNED (HEX-6); H-4448 stays with VSX-11. The development agent puts this into the briefs of HEX-6 and VSX-11. | The triager's own recommendation (b). Its premise was narrower than the code: R-CI-007 already gives every pipeline a short-lived token (`internal/ci/exchange.go` [V]), so no long-lived token is forced on any format, and what is open is only a client's own endpoint. A decision at one format holds for every format ([rules.md](../rules.md#5--decisions-and-the-owners-answers)). |
 | H-67 (G3, dormant) and H-1178 (G2, live): one verdict | Both CLOSE in [GAP-39](#gap-39--client-certificates): one CRL file beside each client CA bundle, read and reloaded with it, a listed serial refused in the handshake. | The same handshake and the same missing check (`internal/httpserver/tls.go` [V]); live once an operator sets a client CA, which every group counts as live. |
 | What a restore's replay does with a setting tightened after the snapshot (H-569) and an upstream key removed after it (H-4033) | A tightened setting disables the repository for an administrator's review; a removed upstream key is re-applied, for every format, by Debian's pattern ([GAP-1](#gap-1--restore-narrowings)). | Disabling for review is what the replay already does where a re-application could widen (`internal/repository/narrowed.go:26-49` [V]); a key list is exact and only narrows, so Debian already re-applies it (`internal/repository/journal_replay.go:955-964` [V]). |
-| Where the Bastion's mandatory signing key (H-1318) and the dev store's identities (G3-P5) go | H-1318 joins [GAP-4](#gap-4--bastion-keys); the dev store's identities are a package of their own ([GAP-38](#gap-38--dev-store-identities)). | H-1318 is the same key in the same values file as H-460 (`deploy/helm/quader-bastion/values.yaml:183-187` [V]); the dev store touches other files, so it can run beside it. |
+| Where the Bastion's mandatory signing key (H-1318) and the dev store's identities (G3-P5) go | H-1318 joined [GAP-4](#gap-4--bastion-keys), and stays open by the decision of 2026-12-26; the dev store's identities are a package of their own ([GAP-38](#gap-38--dev-store-identities)). | H-1318 is the same key in the same values file as H-460 (`deploy/helm/quader-bastion/values.yaml:183-187` [V]); the dev store touches other files, so it can run beside it. |
 | Is H-385 closed by feeding the automatic block? | No: narrowed ([GAP-8](#gap-8--bastion-feed-block)); H-1380 and H-2484 go into its rest ([GAP-82](#gap-82--duplicates-merged)). | A person's removal is journaled but yields no feed entry (`internal/bastionmain/feed.go:94` [V]); an upstream removal and a member removal stay with the revalidation period, as G1's row says. |
 | H-93: the default of the local administrator's sign-in | The binary's default of `auth.break_glass.enabled` becomes `false`, and `true` without `password_file` refuses the start; Q-AUTH-33 is revised in the same change ([GAP-9](#gap-9--sessions-and-local-sign-in)). | Q-AUTH-33 is a decision of the development agent (`docs/spec/identity-and-authentication.md`), not the owner's; the chart already renders `false` without its Secret (`deploy/helm/quader/values.yaml:812` [V]); R-AUTH-014 as written and "simple by default" agree. |
 | Do the other searches get the ladder (H-2613) and an edit-distance rung (H-2614)? | Yes, CLOSE in [GAP-67](#gap-67--search-ladder); H-2616 (eight similar words) stays accepted. | The owner's bar of 2026-12-06 ("die best mögliche Suche") holds for every search (G4's rows); the edit-distance rung is measured once at 1,000,000 files before it lands, as a measurement and not a test. |
@@ -209,7 +212,7 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-1](#gap-1--restore-narrowings) | RESTORE-NARROWINGS | H-569, H-2460, H-885, H-1002; with H-4033 | 3 | — | — |
 | [GAP-2](#gap-2--restore-withhold) | RESTORE-WITHHOLD | H-630; narrows H-50 | 2 | — | — |
 | [GAP-3](#gap-3--restore-replays-pushes) | RESTORE-REPLAYS-PUSHES | H-51 (H-644 and H-3204 ended with chain 79) | 3, fewer without them | — | — |
-| [GAP-4](#gap-4--bastion-keys) | BASTION-KEYS | H-460, H-451, H-428, H-1318, H-2316; narrows H-2280 | 3 | — | GAP-32, GAP-42, GAP-43 |
+| [GAP-4](#gap-4--bastion-keys) | BASTION-KEYS | H-460, H-451, H-2316; narrows H-2280, H-428 | 3 | — | GAP-32, GAP-42, GAP-43 |
 | [GAP-5](#gap-5--bastion-reports) | BASTION-REPORTS | H-2576; narrows H-2282 | 2 | — | — |
 | [GAP-6](#gap-6--storage-reads) | STORAGE-READS | H-3742; narrows H-1252, H-558 | 1 | — | — |
 | [GAP-7](#gap-7--bastion-edge-trust) | BASTION-EDGE-TRUST | H-2480, H-445, H-436, H-2481 | 2 | — | GAP-8, GAP-34 |
@@ -226,7 +229,7 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-18](#gap-18--gates-hold-stored) | GATES-HOLD-STORED | H-3761, H-4303 | 2 | — | — |
 | [GAP-19](#gap-19--nuget-and-pub-answers) | NUGET-AND-PUB-ANSWERS | H-3575, H-4321, H-345 | 2.5 | — | — |
 | [GAP-20](#gap-20--shadowing-asks-upstream) | SHADOWING-ASKS-UPSTREAM | H-4036, H-4110, H-4123 | 2.5 | — | — |
-| [GAP-21](#gap-21--advisory-coverage) | ADVISORY-COVERAGE | H-4162, H-4003 | 3 | — | — |
+| [GAP-21](#gap-21--advisory-coverage) | ADVISORY-COVERAGE | H-4162, H-4159, H-4163; narrows H-4003 | 3 | — | — |
 | [GAP-22](#gap-22--archive-walk) | ARCHIVE-WALK | H-4051, H-4053, H-4354 | 3 | — | GAP-25, GAP-41 |
 | [GAP-24](#gap-24--malware-walk-depth) | MALWARE-WALK-DEPTH | H-2541, H-4057 | 1.75 | — | — |
 | [GAP-25](#gap-25--malware-walk-inner) | MALWARE-WALK-INNER | H-2540 | 2.75 | GAP-24 | GAP-22, GAP-41 |
@@ -243,7 +246,7 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-36](#gap-36--cran-signatures) | CRAN-SIGNATURES | H-4506, H-4560 | 1 | CRAN-8 and CRAN-9 landed (`served.go` and the virtual's equal rule) | — |
 | [GAP-37](#gap-37--small-bounds) | SMALL-BOUNDS | H-2465, H-592, H-641 | 2 | — | — |
 | [GAP-38](#gap-38--dev-store-identities) | DEV-STORE-IDENTITIES | H-566, H-768 | 1 | — | — |
-| [GAP-39](#gap-39--client-certificates) | CLIENT-CERTIFICATES | H-1177, H-1178, H-1180, H-67 | 2 | — | GAP-33, GAP-50 |
+| [GAP-39](#gap-39--client-certificates) | CLIENT-CERTIFICATES | H-1178; narrows H-67, H-1177, H-1180 | 2 | — | GAP-33, GAP-50 |
 | [GAP-40](#gap-40--badges-per-endpoint) | BADGES-PER-ENDPOINT | H-2495, H-2501, H-2500 | 1.5 | — | — |
 | [GAP-41](#gap-41--shared-reader-bounds) | SHARED-READER-BOUNDS | H-2468, H-4538 | 1 | DL-WHY's last package landed (it owns the failure classes) | GAP-22, GAP-25 |
 | **B** | **Correctness and availability** | | | | |
@@ -253,7 +256,7 @@ its own set. All times are estimates [I] until the package has run them.
 | [GAP-45](#gap-45--replica-self-protection) | REPLICA-SELF-PROTECTION | H-2543, H-323 | 1 | — | — |
 | [GAP-46](#gap-46--shared-limits) | SHARED-LIMITS | H-2260, H-2263 | 1 | — | — |
 | [GAP-47](#gap-47--followers-stream) | FOLLOWERS-STREAM | H-2927 | 3 | — | — |
-| [GAP-50](#gap-50--rate-stage) | RATE-STAGE | H-650, H-4393 | 1 | — | GAP-33, GAP-39 |
+| [GAP-50](#gap-50--rate-stage) | RATE-STAGE | H-650; narrows H-4393 | 1 | — | GAP-33, GAP-39 |
 | [GAP-51](#gap-51--skip-unreadable-entry) | SKIP-UNREADABLE-ENTRY | H-4029, H-4055, H-4014 | 3 | — | — |
 | [GAP-52](#gap-52--one-clock-stamps) | ONE-CLOCK-STAMPS | H-4119, H-4218 | 2.5 | — | — |
 | [GAP-53](#gap-53--kept-filtered-rendering) | KEPT-FILTERED-RENDERING | H-4044, H-4113, H-4130 | 3 | — | — |
@@ -344,9 +347,12 @@ A restore keeps a manifest pushed again and npm's tag and deprecation changes.
 
 Every Bastion signs and authenticates what it keeps, by default.
 
-- **Closes:** [H-460](../../spec/bastion.md#h-460--without-a-signing-key-the-entries-on-the-volume-are-not-authenticated), [H-451](../../spec/bastion.md#h-451--a-ranged-read-of-a-cached-artifact-is-not-verified), [H-428](../../spec/bastion.md#h-428--the-ops-listener-of-a-bastion-serves-its-metrics-without-authentication), [H-1318](../../security/stored-content-visibility.md#h-1318--the-bastions-cache-shows-sizes-counts-and-times-and-stays-plain-without-a-key), [H-2316](../../security/bastion.md#h-2316--without-a-signing-key-the-catalogues-state-record-is-not-authenticated).
-- **Narrows** (the heading stays with its rest): [H-2280](../../security/bastion.md#h-2280--whoever-answers-as-the-main-installation-sets-a-bastions-limits-and-switches).
-- **Change:** `bastion.signing_key_file` is required for every cache backend. The Bastion chart generates the signing key and the cache key in a Secret when none is named (Helm `lookup` keeps an existing one; an explicit value opts out of the cache key, and a lost key only empties a cache), so entries, the catalogue's state record and every ranged read are authenticated by default. The Xet read of a kept file (`serveXorbEntry`) then reads authenticated segments; where an operator opted out of the cache key, the first ranged serve per validation does the whole verifying read. The Bastion role takes the main installation's `metrics.auth` choice. H-2280 loses its volume part. The builder measures once what the cache key's AES costs on cached bytes; if it matters, H-451 falls back to the verifying whole read alone (G1's note) and says so.
+- **Closes:** GAP-4a: [H-460](../../spec/bastion.md#h-460--without-a-signing-key-the-entries-on-the-volume-are-not-authenticated), [H-2316](../../security/bastion.md#h-2316--without-a-signing-key-the-catalogues-state-record-is-not-authenticated). GAP-4b: [H-451](../../spec/bastion.md#h-451--a-ranged-read-of-a-cached-artifact-is-not-verified).
+- **Narrows** (the heading stays with its rest), GAP-4a: [H-2280](../../security/bastion.md#h-2280--whoever-answers-as-the-main-installation-sets-a-bastions-limits-and-switches), [H-428](../../spec/bastion.md#h-428--the-ops-listener-of-a-bastion-serves-its-metrics-without-authentication). **Left open:** [H-1318](../../security/stored-content-visibility.md#h-1318--the-bastions-cache-shows-sizes-counts-and-times-and-stays-plain-without-a-key), by the owner's choice of 2026-11-22 that the cache key is off by default (decision 13 (a), R-BAS-061, ADR-245).
+- **Decided by the deciding agent on 2026-12-26:** GAP-4a, size M, no migration, no screen. All five gaps hold; the plan's way to close them does not. A chart that generates a Secret contradicts R-BAS-045, ADR-079 and Q-HA-8 (b), and a cache key by default contradicts the owner's choice.
+- **Change, GAP-4a:** The signing key is a required Secret for every cache backend; a rendering without it fails and prints the one command that creates it, as the main chart does for its encryption key. The cache library's mode without a signer goes (Q-BAS-98). The cache key stays off, and the install notes say whether the cache is plain or encrypted. The Bastion role gets `metrics.auth`, none or static, none by default. `deploy/ui-dev/bastion.sh` and `hack/bastion-measure/run.sh`, which start a Bastion without a key, change with it.
+- **Change, GAP-4b:** The first ranged read of a kept object per validation does the whole verifying read where no cache key is set, which is the default; with one, `serveXorbEntry` reads authenticated segments.
+- **Order:** GAP-4a after SRF-LOGUPSTREAM-1 and the bundle BASTION, before GAP-4b and GAP-42.
 - **Files:** `internal/config/bastion_role.go`, `deploy/helm/quader-bastion/` (values, the Secret template, NOTES, the chart's README), `internal/bastion/engine/xet.go`, `internal/bastion/cache/store.go`; spec `bastion.md`; security `bastion.md`, `stored-content-visibility.md`; the manual's Bastion sizing page. The chart change is rendered against the owner's Bastion values before the landing (rules.md §6).
 - **Tests:** config unit (ms); the chart's render test (seconds, no cluster); engine unit: a replaced kept object refused at a xorb range (ms, KiB).
 - **What CI gains:** `make test` about +1 s (the render test); no integration, no e2e.
@@ -470,7 +476,10 @@ An Ansible remote's documentation rows leave with their archive, and its answers
 A generic remote re-checks files that change in place, and fetches their signatures.
 
 - **Closes:** [H-3231](../../spec/formats/generic.md#h-3231--a-file-that-changes-without-a-redirect-is-served-as-first-fetched), [H-3233](../../spec/formats/generic.md#h-3233--a-generic-remotes-file-shows-no-signature-until-a-client-fetched-the-file-beside-it).
-- **Change:** A detail setting of path patterns (`generic.revalidatePaths`, behind the advanced settings) re-checks a stored file after `cache.metadataTtlSeconds` by a conditional request (ETag, `Last-Modified`) and replaces it when it changed. A remote with the signature gate fetches the siblings (five kinds, `internal/formats/generic/signatures.go:20`) through R-SIG-026's background fetch.
+- **Decided by the deciding agent on 2026-12-26:** size L, two parts of size M each, no migration; the format contract's version goes up by one, and one switch joins the advanced settings (rendered). Both gaps hold.
+- **Change, part A (H-3231):** A stored file of a generic remote is asked for again once per metadata period, and only when it is read. Where the upstream states another file, the stored one goes with its checksum and signature files, an audit event is written, and the same request fetches the new one. One detail switch, `generic.followChanges`, on by default; no patterns.
+- **Change, part B (H-3233), which can be handed on as GAP-14b:** Under a signature gate the fetch of the signature files is queued before the gate judges. Without a gate nothing is fetched by itself.
+- **Order:** one after another with anything in `internal/formats/generic/` (GAP-73b) or `internal/signatures/gate/`. Of two packages that raise the contract's version the second takes the next number and writes `contract.txt` again.
 - **Files:** `internal/formats/generic/remote.go`, `settings.schema.json`, `signatures.go`, the remote's advanced settings under `web/`; spec `formats/generic.md`; security `remote-repositories.md`.
 - **Tests:** unit, about 0.2 s; integration `genericremote` against the stub (about 1 s, bytes); renders of the advanced settings, both schemes, wide and narrow.
 - **What CI gains:** `make test` +0.2 s; integration +1 s.
@@ -518,8 +527,11 @@ What a Terraform remote fetches is bound by a collision-safe hash and its allowe
 Stored bytes are held to the policy set now (Go's `require`, a Hugging Face legacy name).
 
 - **Closes:** [H-3761](../../spec/formats/go.md#h-3761--under-require-a-version-stored-before-the-change-stays-readable-until-a-caller-who-may-fill-fetches-it), [H-4303](../../spec/formats/huggingface.md#h-4303--a-datasets-legacy-one-segment-name-is-a-package-of-its-own).
-- **Change:** Go: switching to `require` or setting a checksum database queues the lookup of every stored version that is `Not checked`, and the gate refuses such a version under `require` until it is verified (today a failed lookup or an offline caller leaves it served, `internal/formats/go/verify.go:130-145`). Hugging Face: a remote answers the Hub's redirect of a legacy one-segment name instead of storing the target under it.
-- **First step:** prove with an integration case against the stub that the engine stores a redirect's answer under the asked name (G5's open point on H-4303).
+- **Decided by the deciding agent on 2026-12-26:** two packages. Both gaps hold.
+- **Change, GAP-18a (H-4303), size M, no migration, no screen, wider than planned:** It concerns every renamed or moved model and dataset, not only the old names of one part. The remote answers a former name with a redirect to the same route under the current name, and stores under the former one only which name it has now. A rule or a claim on the former name is matched before the upstream is asked: it can refuse and admits nothing. The request that follows is decided on the current name.
+- **Change, GAP-18b (H-3761), size S, no migration, no screen:** Under `require` a stored version that is not verified is held by the gate: a lookup that fails is a 502, and a caller who may not fill gets a 403 with one sentence. The check runs at the next request that may fetch. `verify-if-available` stays as it is. The plan's queue over every stored version is not built.
+- **Order:** GAP-18a not beside a package that changes `internal/proxy/metadata.go` or the format's remote, handlers, virtual and catalogue files, nor beside GAP-71b.
+- **First step, GAP-18a:** a few anonymous requests to the public hub settle how it answers a former name, and are written down as verified facts.
 - **Files:** `internal/formats/go/verify.go`, `internal/formats/go/remote_fill.go`, `internal/formats/huggingface/remote.go`; spec `formats/go.md`, `formats/huggingface.md`.
 - **Tests:** unit, about 0.2 s; integration of the Go remote with a stub database (about 1 s), `huggingfaceremote` (about 0.5 s).
 - **What CI gains:** `make test` +0.2 s; integration +1.5 s.
@@ -556,9 +568,13 @@ The shadowing check asks the upstream where a remote stored nothing yet.
 
 A distribution's package without advisory data reads as not checked.
 
-- **Closes:** [H-4162](../../spec/formats/alpine.md#h-4162--a-directory-named-like-a-branch-alpine-has-no-records-of-reads-as-checked), [H-4003](../../spec/formats/rpm.md#h-4003--only-remotes-of-rocky-linux-and-almalinux-are-matched-against-advisories).
-- **Change:** An apk package whose branch has no record in the synced `Alpine:*` data reads `no_release`, not checked. RPM matches the OSV ecosystems that exist for the presets' distributions (today only Rocky Linux and AlmaLinux are matched).
-- **First step:** read OSV's ecosystem list once (openSUSE, Red Hat); and settle H-4163 and H-4159 (G6's open point): whether the download that causes a remote's fill waits for that file's vulnerability evaluation. If it does not, both turn CLOSE S and become a package of their own (one day) right after this one.
+- **Closes:** GAP-21a: [H-4162](../../spec/formats/alpine.md#h-4162--a-directory-named-like-a-branch-alpine-has-no-records-of-reads-as-checked). GAP-21c: [H-4159](../../spec/formats/rpm.md#h-4159--a-version-a-remotes-rows-do-not-list-is-not-checked-before-its-fetch), [H-4163](../../spec/formats/alpine.md#h-4163--a-remotes-package-whose-index-row-names-no-origin-is-keyed-by-its-name-before-its-fetch). **Narrows,** GAP-21b: [H-4003](../../spec/formats/rpm.md#h-4003--only-remotes-of-rocky-linux-and-almalinux-are-matched-against-advisories).
+- **Decided by the deciding agent on 2026-12-26:** three packages, no migration in any. All four gaps hold.
+- **Change, GAP-21a, size S:** A branch of Alpine counts as a release only where the imported data have an entry of it; everything else reads `no_release`, not checked. One sentence of the screen.
+- **Change, GAP-21b, size M:** openSUSE joins the distributions whose RPM packages are compared, by the name of the binary package in its release. The screen's reason for the others is corrected. A package of a compared remote whose release names no major version reads as not checked too.
+- **Change, GAP-21c, size S:** The first download does not wait for the evaluation of its file, and it goes on not waiting. A version that no row of an RPM remote names is asked for under the version in its file name. An Alpine package whose row names no origin has that one fill held, and is answered from the stored file with the reason.
+- **Order:** GAP-21a not beside GAP-20. GAP-21c not beside SRF-RANGEWAIT-1 or SRF-FIRSTREFUSAL-1. GAP-21b after both, after SRF-RPMREPODATA-1 and the bundle RPMLOCK, and not beside SRF-MATCHCANON-1, GAP-29 or GAP-8.
+- **First step, GAP-21b:** one record of each kind, the licence and the size of the archive are read at the public source. If the licence does not carry it, openSUSE is left out and the page says why, or it becomes a question to the owner.
 - **Files:** `internal/formats/apk/vuln.go`, `internal/formats/rpm/vuln.go` and `advisorykey`, `internal/config/vulnerabilities.go`, the vulnerability store's ecosystem query; spec `vulnerability-scanning.md`, `formats/alpine.md`, `formats/rpm.md`.
 - **Tests:** unit: the key over a branch with and without records (0.2 s); integration `apklocal` and `rpmremote`: one scan case each from the test source, one record each (about 1 s each).
 - **What CI gains:** `make test` +0.2 s; integration +2 s.
@@ -764,8 +780,10 @@ The development stack's object store separates its roles.
 
 Client certificates are narrowed by subject and checked against a revocation list.
 
-- **Closes:** [H-1177](../../security/clamav-definitions.md#h-1177--every-certificate-the-endpoints-cas-issued-is-admitted), [H-1178](../../security/clamav-definitions.md#h-1178--a-revoked-certificate-is-admitted-until-it-expires), [H-1180](../../security/clamav-definitions.md#h-1180--a-refused-handshake-leaves-only-a-line-of-the-process-log), [H-67](../../security/transport-encryption.md#h-67--no-revocation-check-for-client-certificates).
-- **Change:** An endpoint's `auth.client_certificates` takes subject or SAN patterns checked in `VerifyConnection`. A CRL file beside every client CA bundle (an endpoint's `tls.client_crl_file`, the server's `server.tls.client_crl_file` and the chart's value beside `tls.clientCA`), reloaded with it, closes H-1178 and H-67 by one reader. Refused client-certificate handshakes are counted per endpoint and reason. H-1177's clause on extended key usage goes: Go's handshake checks `ExtKeyUsageClientAuth` already.
+- **Closes:** [H-1178](../../security/clamav-definitions.md#h-1178--a-revoked-certificate-is-admitted-until-it-expires). **Narrows** (each heading stays with its rest): [H-67](../../security/transport-encryption.md#h-67--no-revocation-check-for-client-certificates), [H-1177](../../security/clamav-definitions.md#h-1177--every-certificate-the-endpoints-cas-issued-is-admitted), [H-1180](../../security/clamav-definitions.md#h-1180--a-refused-handshake-leaves-only-a-line-of-the-process-log).
+- **Decided by the deciding agent on 2026-12-26:** size M, no migration, no screen, no change of the API; in work, `H-5100` reserved. The four gaps hold but for one clause of H-1177: a certificate not made for client authentication is refused already.
+- **Change:** Beside every `client_ca_file` stand two optional keys. `client_dns_names` holds host patterns that the certificate's DNS names are matched with; `client_crl_file` names a revocation list, reloaded with the bundle and asked on a resumed session too. While a list has never been loaded, every client certificate is refused and the replica is not ready; one that was loaded stays in use when its file breaks or its time has passed, with a gauge and an alert. A refused client certificate is counted by listener and reason.
+- **Order:** after GAP-50, with the generated files written again on the merged tree; not beside GAP-33 or SRF-TFLOGINCLOSED-1.
 - **Files:** `internal/httpserver/tls.go`, `internal/config/endpoints.go` and the server's TLS section, the chart's values and schema; spec `endpoints.md`; security `clamav-definitions.md`, `transport-encryption.md`, `endpoints-and-exposure.md`.
 - **Tests:** unit, under 2 s: certificates and a CRL generated in the test; one chart unit test of the new values (seconds).
 - **What CI gains:** `make test` +2 s.
@@ -879,9 +897,10 @@ A client waiting on another's fetch streams the leader's spool.
 
 The token service charges the authenticated principal, and a model of 1,500 layers passes.
 
-- **Closes:** [H-650](../../security/oci-registry.md#h-650--token-requests-count-in-the-bucket-of-the-client-address-whatever-the-principals-rate-limit-class), [H-4393](../../spec/formats/ollama.md#h-4393--a-model-of-thousands-of-layers-can-run-into-the-endpoints-rate-class).
-- **Change:** The token service charges the authenticated principal's bucket. A blob request a manifest admitted costs a fraction of a request, or the default burst rises, so a model of 1,500 layers passes.
-- **First step:** read where the rate stage counts `/v2/_token` and what a blob request costs (G5's open points).
+- **Closes:** [H-650](../../security/oci-registry.md#h-650--token-requests-count-in-the-bucket-of-the-client-address-whatever-the-principals-rate-limit-class). **Narrows:** [H-4393](../../spec/formats/ollama.md#h-4393--a-model-of-thousands-of-layers-can-run-into-the-endpoints-rate-class).
+- **Decided by the deciding agent on 2026-12-26:** size M, no migration, no screen; in work for chain 33, `H-5099` reserved. Both gaps hold. It revises Q-LIM-48, Q-LIM-56 and Q-LIM-292, all three decisions of the development agent.
+- **Change:** The token service takes from the bucket of the caller it authenticated, and can refuse there. `package_write` no longer counts the upload steps of a registry's blob or the token request, since the manifest is the publish. The default class of a further endpoint gets the request figures of the profile Standard.
+- **Order:** not beside GAP-46, the bundle EXPLAIN or anything in `token.go`, `ratelimit.go` and `endpoint_ratelimit.go`; GAP-33 and GAP-39 land after it.
 - **Files:** `internal/api/registry/token.go`, the rate-limit stage and its defaults (`internal/config/endpoints.go`, `schema.json`); security `api-edge.md`, `endpoints-and-exposure.md`, `oci-registry.md`.
 - **Tests:** unit (0.2 s); integration of the rate stage (ms).
 - **What CI gains:** `make test` +0.2 s.
@@ -1170,7 +1189,10 @@ What a page shows of an image's layer and a chart's images.
 Maven's archetype catalog and Flutter's storage.
 
 - **Closes:** [H-3415](../../spec/formats/maven.md#h-3415--no-maven-index-and-no-archetype-catalog), [H-4325](../../spec/formats/pub.md#h-4325--flutters-sdk-downloads-are-not-served-by-the-format).
-- **Change:** `archetype-catalog.xml` is computed from the `maven-archetype` versions (a hand-deployed one is accepted today, `internal/formats/maven/routes.go:127`). A generic remote preset of Flutter's storage with its setup line.
+- **Decided by the deciding agent on 2026-12-26:** GAP-73a, the catalogue, size L, one migration (a column and a partial index, nothing filled), no screen, no change of the format contract. H-3415 holds. Two premises of the plan did not: a catalogue somebody uploads is refused today, and the packaging alone does not tell every archetype.
+- **Change, GAP-73a:** `archetype-catalog.xml` is a computed document in every class. A local repository lists the archetypes it holds that the caller may read; a remote serves its upstream's catalogue, cut to what it would serve that caller, or what it holds; a virtual repository merges its members' parts in their order. An archetype is marked when its JAR is stored. An upload stays refused, with a sentence that says why and what to do instead. The catalogue alone gets a larger bound and is read as a stream.
+- **Change, GAP-73b:** a generic remote preset of Flutter's storage with its setup line.
+- **Order:** GAP-73a after the bundle REALFILES and SRF-REREAD-1; not in one chain with another migration unless the lander numbers them again.
 - **First step:** write the spec lines first (R-MVN, R-PUB).
 - **Files:** `internal/formats/maven/`, the generic presets, `internal/formats/pub/setup.go`; spec `formats/maven.md` (R-MVN), `formats/pub.md` (R-PUB), `formats/generic.md`.
 - **Tests:** unit; integration `maven`, `genericremote` (about 0.5 s each).
