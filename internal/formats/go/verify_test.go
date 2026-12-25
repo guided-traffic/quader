@@ -3,7 +3,11 @@ package gomod
 import (
 	"bytes"
 	"context"
+	"crypto/mldsa"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -38,6 +42,7 @@ type fakeLog struct {
 	srv     http.Handler
 	lines   map[string]string // module@version → the two go.sum lines
 	tamper  atomic.Bool
+	note    func(tree []byte) []byte // rewrites a lookup's tree note, nil to serve it as signed
 	lookups atomic.Int32
 	tiles   atomic.Int32
 }
@@ -94,6 +99,9 @@ func (l *fakeLog) query(_ context.Context, _ *formats.Request, q formats.Query) 
 			panic("no signature to break")
 		}
 		b[j] ^= 1
+	}
+	if i := bytes.Index(b, []byte("\n\n")); l.note != nil && i >= 0 && strings.HasPrefix(rest, "/lookup/") {
+		b = append(bytes.Clone(b[:i+2]), l.note(b[i+2:])...)
 	}
 	return &formats.QueryResult{ContentType: rec.Header().Get("Content-Type"), Body: b}, nil
 }
@@ -305,6 +313,116 @@ func TestR_GO_012_ALookupProvesTheRecordAgainstTheLog(t *testing.T) {
 	}
 	if err := checkRecorded(t.Context(), rc, coord{module: lib, version: "v9.0.0", kind: kindZip}, "h1:x"); codeOf(err) != errs.CodeUpstreamError {
 		t.Errorf("a version the remote did not look up: %v, want upstream_error", err)
+	}
+}
+
+// mldsaKey makes an ML-DSA-44 signer of a database's name and its verifier, encoded as x/mod's note reads them: x/mod exports no
+// generator for the algorithm. The key's hash is the first four bytes of SHA-256 over the name, a newline, the algorithm's byte 6 and the
+// public key.
+func mldsaKey(t *testing.T, name string) (note.Signer, note.Verifier) {
+	t.Helper()
+	k, err := mldsa.GenerateKey(mldsa.MLDSA44())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub := append([]byte{6}, k.PublicKey().Bytes()...)
+	sum := sha256.Sum256(append([]byte(name+"\n"), pub...))
+	id := fmt.Sprintf("%s+%08x+", name, sum[:4])
+	s, err := note.NewSigner("PRIVATE+KEY+" + id + base64.StdEncoding.EncodeToString(append([]byte{6}, k.Bytes()...)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := note.NewVerifier(id + base64.StdEncoding.EncodeToString(pub))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, v
+}
+
+// asKey is a signer whose signatures claim another key's hash.
+type asKey struct {
+	note.Signer
+	hash uint32
+}
+
+func (s asKey) KeyHash() uint32 { return s.hash }
+
+// TestR_GO_012_ALookupNeedsTheSignatureOfEveryKeyOfAKnownName: a database with two keys, an Ed25519 and an ML-DSA-44 one, over the
+// in-memory log (R-GO-012): a lookup whose note both keys signed is verified; one that lacks the ML-DSA line beside a valid Ed25519 line,
+// or carries that key's line made by another key, is refused as an integrity mismatch and leaves no tree head. Every key the format ships
+// parses and carries the database's name.
+func TestR_GO_012_ALookupNeedsTheSignatureOfEveryKeyOfAKnownName(t *testing.T) {
+	const lib = "git.example.com/acme/lib"
+	l := newFakeLog(t)
+	zipHash, modHash := "h1:"+strings.Repeat("A", 43)+"=", "h1:"+strings.Repeat("B", 43)+"="
+	l.hold(lib, "v1.0.0", zipHash, modHash)
+	signer, verifier := mldsaKey(t, l.name)
+	other, _ := mldsaKey(t, l.name)
+	ed, err := note.NewVerifier(l.vkey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cosigned := func(s note.Signer) func([]byte) []byte {
+		return func(tree []byte) []byte {
+			n, err := note.Open(tree, note.VerifierList(ed))
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, err := note.Sign(n, s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return b
+		}
+	}
+	for _, c := range []struct {
+		name string
+		note func([]byte) []byte
+		code string // "" verifies
+	}{
+		{name: "both signatures", note: cosigned(signer)},
+		{name: "no line of the ML-DSA key", code: errs.CodeUpstreamIntegrityMismatch},
+		{name: "a line of the ML-DSA key that another key made", note: cosigned(asKey{other, signer.KeyHash()}), code: errs.CodeUpstreamIntegrityMismatch},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			l.note = c.note
+			h, tw := sumHost(t, l, repository.ChecksumVerifyIfAvailable, "")
+			p, _ := ZipPath(lib, "v1.0.0")
+			rq, err := h.NewRequest(t.Context(), http.MethodGet, p, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec, err := lookup(t.Context(), rq, tw, database{Key: l.vkey, Further: []note.Verifier{verifier}, Name: l.name}, lib, "v1.0.0")
+			if codeOf(err) != c.code {
+				t.Fatalf("the lookup: %v, want the code %q", err, c.code)
+			}
+			if want := (rows.SumRecord{State: rows.SumVerified, ZipHash: zipHash, ModHash: modHash, Database: l.name}); c.code == "" && rec != want {
+				t.Errorf("the record is %+v, want %+v", rec, want)
+			}
+			if c.code != "" && rec != (rows.SumRecord{}) {
+				t.Errorf("a refused lookup gave the record %+v", rec)
+			}
+			if head, _ := tw.SumHead(t.Context(), l.vkey); (len(head) > 0) != (c.code == "") {
+				t.Errorf("the tree head kept is %q", head)
+			}
+		})
+	}
+
+	keys := knownKeys("sum.golang.org")
+	if len(keys) != 2 {
+		t.Fatalf("%d keys of sum.golang.org, want the ML-DSA-44 and the Ed25519 one", len(keys))
+	}
+	for _, k := range keys {
+		if v, err := note.NewVerifier(k); err != nil || v.Name() != "sum.golang.org" {
+			t.Errorf("the key %.40s…: %v", k, err)
+		}
+	}
+	db, _, err := databaseOf(settings{Database: "sum.golang.org"})
+	if err != nil || db.Key != keys[1] || len(db.Further) != 1 || db.Further[0].KeyHash() != 0xc987407f {
+		t.Errorf("sum.golang.org is read as %.60s… with %d further keys: %v", db.Key, len(db.Further), err)
+	}
+	if db, _, err := databaseOf(settings{Database: keys[1]}); err != nil || len(db.Further) != 0 {
+		t.Errorf("a database named by its key is checked with %d further keys: %v", len(db.Further), err)
 	}
 }
 

@@ -24,7 +24,7 @@ func TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes(t *testing.T) {
 		{in: ""},
 		{in: "sum.golang.org", name: "sum.golang.org", base: "https://sum.golang.org/", ok: true},
 		{in: "sum.golang.org https://sum.example.com/mirror", name: "sum.golang.org", base: "https://sum.example.com/mirror/", ok: true},
-		{in: knownKey("sum.golang.org") + " http://127.0.0.1:8080", name: "sum.golang.org", base: "http://127.0.0.1:8080/", ok: true},
+		{in: knownKeys("sum.golang.org")[1] + " http://127.0.0.1:8080", name: "sum.golang.org", base: "http://127.0.0.1:8080/", ok: true},
 		{in: "sum.example.com", invalid: true},
 		{in: "sum.golang.org ftp://sum.example.com/", invalid: true},
 		{in: "sum.golang.org https://sum.example.com/ extra", invalid: true},

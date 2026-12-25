@@ -20353,16 +20353,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GO
 
-45 questions on [spec/formats/go.md](spec/formats/go.md).
+46 questions on [spec/formats/go.md](spec/formats/go.md).
 
 <details>
-<summary>Q-GO: 45 questions</summary>
+<summary>Q-GO: 46 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
 | [Q-GO-1](spec/formats/go.md#q-go-1--a-format-of-its-own-at-apigo-its-package-clause-gomod) | A format of its own at `/api/go/`, its package clause `gomod` | Decided by the development agent on 2026-12-13 | (a) ID `go`, directories `internal/formats/go` and `internal/formatdata/go`, package clause `gomod`; a shared package's file for the format carries the word `gomod` (`wire_gomod_remote.go`, `<n>_gomod.sql`), which the leg's list matches | — |
 | [Q-GO-2](spec/formats/go.md#q-go-2--a-module-path-is-the-identity-as-written-the-storage-path-is-its-case-encoded-form) | A module path is the identity as written; the storage path is its case-encoded form | Decided by the development agent on 2026-12-13 | (a) The path as written names the package; URLs and storage carry `module.EscapePath`'s form; a local refuses a path that differs from a held one only by case, a remote stores both | — |
-| [Q-GO-3](spec/formats/go.md#q-go-3--modules-are-read-with-golangorgxmod-its-zip-rules-over-quaders-bounded-reader) | Modules are read with golang.org/x/mod, its zip rules over Quader's bounded reader | Decided by the development agent on 2026-12-13 | (a) `module`, `semver`, `modfile`, `sumdb`, `sumdb/note`, `sumdb/tlog` and `sumdb/dirhash` imported directly at v0.43.0, one version in `go.mod`; the zip rules and omissions written over `internal/formats/untrusted`'s zip reader and tested against `zip.CheckZip` and `zip.CreateFromDir` | — |
+| [Q-GO-3](spec/formats/go.md#q-go-3--modules-are-read-with-golangorgxmod-its-zip-rules-over-quaders-bounded-reader) | Modules are read with golang.org/x/mod, its zip rules over Quader's bounded reader | Decided by the development agent on 2026-12-13 | (a) `module`, `semver`, `modfile`, `sumdb`, `sumdb/note`, `sumdb/tlog` and `sumdb/dirhash` imported directly, one version in `go.mod`; the zip rules and omissions written over `internal/formats/untrusted`'s zip reader and tested against `zip.CheckZip` and `zip.CreateFromDir` | — |
 | [Q-GO-4](spec/formats/go.md#q-go-4--a-version-is-published-by-put-of-its-module-zip-mod-and-info-are-derived) | A version is published by `PUT` of its module zip; `.mod` and `.info` are derived | Decided by the development agent on 2026-12-13 | (a) `PUT <repo>/<emodule>/@v/<version>.zip` of a module zip, which `git archive --prefix` writes; the files the go command leaves out of a module zip (another module's folder, vendored packages) left out, the zip then written anew; `.mod` from the zip, `.info` from the publish | — |
 | [Q-GO-5](spec/formats/go.md#q-go-5--a-version-once-the-same-files-again-answer-200-a-tombstone-keeps-the-hashes) | A version once; the same files again answer `200`; a tombstone keeps the hashes | Decided by the development agent on 2026-12-13 | (a) A second publish with the same `h1:` hashes `200`, other files `409` for every caller; after a delete the same files may return | — |
 | [Q-GO-6](spec/formats/go.md#q-go-6--pseudo-versions-are-taken-and-served-never-listed-latest-follows-the-go-commands-choice) | Pseudo-versions are taken and served, never listed; `@latest` follows the go command's choice | Decided by the development agent on 2026-12-13 | (a) A local takes pseudo-versions; `@v/list` lists releases and pre-releases; `@latest` is the highest release, else pre-release, else pseudo-version | — |
@@ -20405,6 +20405,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GO-350](spec/formats/go.md#q-go-350--a-module-zip-holds-at-most-200000-entries) | A module zip holds at most 200,000 entries | Decided by the development agent on 2026-12-25 | (b) 200,000 | — |
 | [Q-GO-780](spec/formats/go.md#q-go-780--a-remote-checks-a-zip-as-the-go-command-checks-one-it-downloads) | A remote checks a zip as the go command checks one it downloads | Decided by the development agent on 2026-12-25 | (b) A remote checks as `zip.CheckZip` does and hashes every entry as `dirhash.HashZip` does; a publish keeps the rules of `zip.Create` | — |
 | [Q-GO-781](spec/formats/go.md#q-go-781--the-names-of-a-module-zips-entries-may-take-32-mib) | The names of a module zip's entries may take 32 MiB | Decided by the development agent on 2026-12-25 | (b) 32 MiB for Go alone | — |
+| [Q-GO-860](spec/formats/go.md#q-go-860--a-lookup-in-sumgolangorg-needs-the-signature-of-both-its-keys) | A lookup in sum.golang.org needs the signature of both its keys | Decided by the development agent on 2026-12-25 | (a) The client keeps the oldest key; the note of every `/lookup/` answer is opened with each further key before the client sees it | — |
 
 </details>
 

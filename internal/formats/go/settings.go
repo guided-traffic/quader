@@ -19,14 +19,19 @@ import (
 //go:embed settings.schema.json
 var settingsSchema []byte
 
-// knownKey is the verifier key the go command carries for a checksum database a remote names without one (modfetch/key.go of Go
-// 1.27.5), "" for a name it does not know. sum.golang.org signs with ML-DSA-44 and Ed25519; x/mod's note reads the Ed25519 key alone
-// (H-3387).
-func knownKey(name string) string {
+// knownKeys are the verifier keys the go command carries for a checksum database a remote names without one (modfetch/key.go of Go
+// 1.27.5), the newest first and the oldest last, nil for a name it does not know. A record of the database is taken only when its note
+// carries a valid signature of every one of them, as the go command takes it (R-GO-012, Q-GO-860).
+func knownKeys(name string) []string {
 	if name == "sum.golang.org" {
-		return "sum.golang.org+033de0ae+Ac4zctda0e5eza+HJyk9SxEdh+s3Ux18htTTAD8OuAn8"
+		return []string{
+			// ML-DSA-44.
+			"sum.golang.org+c987407f+BjyK38Wvx91l/CPqPVRHgDgf+rabx7zGT36P7NdCmNXM6+rCZk6v9WdNxHntHWHwZAB5lDBTv3uxgOl8mpeDbKX/VXY991yo62slcnoNhfjIR6gT5oxK2KxOwZMDeLPhvh+G0Ny8ehSKrRvZYZ2XNZUvEUmN/jU++vV+/Ts035az2yRTt4s0Io1LKK+tvfQ22T6734wPEDrV1ZcPwQv9kADPjQn/FxUowpn3OMdmQP0IG0rfhZEXCoG84/xd0ayEOl8nldLxfLsPxXbN2QbRKRiDj4A44F+BuaoxAd8WHtt51U7ilFG5QMn23Vgmx2DBnG47TWo2RRCdpWax88SQEmMYJHP1t7n7ktqBNWstR3G90hYoVYuX9cxOcjy+p2aUHTtCAvQ+MKGJX3q5eOnHipOfI7sLCI8IC3QeTwVld5nXqXe/6OH+txkT1OASnZuHQHI81J8HresXzyszoINLcRDPFRUpan9Q1hZFpn0luDhA1x2jmby5Y7Gl7wHM/xACBy3GRI2XRwJQhnaEOLJS6cuAp4SYyjyK835rlHMqfJOx6qm/Qy2TBhaDiyS9r+JH3nKb+xVVn6rGL+38XN7uNVPnjQMKcwv3d5uNuRtuozRUTeEQ1DvVJn18iT6tq8pae6CIQCbu2aIinDD5WaKylu7hy4DZDzZEhZwzzliTsNL2tIdApwTwF/k2D6/Q1KvV/xdxBkMn+Q8vTbX9ls30vdDrqnGDpdlxVY3dNJBNsVzA5PrpSlaSnNBlxS8ZXM1xJA+HYzqHXxY6rVxL3Sd4A83htY3vAPF00JdFqvI7NUMmAyoIE0Bpa0rWlcoW/6+AO30z0B3GGnAMiz/j99ZdfD6bOktFDs+ARSqI22hFe7kUR7lpjYe7dGV/0LlOBODY6d+8zQ/4c1PujCsngXPteB2iyxWiBzcpFIXl+MRSPUC4QWLMuiyz6+6h5ldC0Ojkfoi+Xrrdnywjmfc3IxWVxIioOl6EepIJ8Eu/y4YL2Bw4VlFiJCMeMOboBEQbkf2VI90K+u8CC6KHwg4QPIa3HSChFtvQJemiT9RyiR6bXJLNtY15HhSLsxLCxwgvtcUP5U7i5xiM+f4SrXykb7fCbCKOu9BidtYHsiDKfu6xKnopDSpCP4qv+eo38lfyJx1hqXhwH3Wlp+GAX2tTkFlhcIkhRSwrMN86OFuRMsMhPLVGuVNJM8knVMmIDKrneM5J05H4gCzzFGKg9ybW+3sZGLHw4bCphv4qI+QxE3OqQ7jhtmor4mZi2RVerllNHbGkqeBXUuEYry+ibkhyGT6+VnF11+EIiFq0KJK7JuDQOC/916vHbLQrSAQOG5eci5sb+tUodS3ISLnKCYMVzPbjRYfU2f1N0XrWZGsxb4UXeAm7YVBQMvXiJQY7krMXFURBc+6KuN4/VBNjgjZIj+XhG78EjKni4wLiAn1SGV0AQQyhSrjjkSRu8C3tLmxRKmsqyepm/GAQdAGO6+M43eER2JwDgGQLXGUdF3WZ/ziBkIaTGE2mp84yXdeFjqArBQ8TPtdwwCHyvpx7MuFd2IZRx1K/oFX9JwWOkcE1N7V3tXpKZKwcar715OdvGYKDQlcqz7uZRgjU+LRv4FqEjTmRccsYX52nkhYNXHOYyAdODq1SkFErCYwIpf+HxaJRWDG/ovO8nUnYB6umC/vnJ4KUoFRxFtflXquGP6EwsEQAamWlWXsgvd3vsEkpT7UB+N4TGfL9Z7yLydgU2LaKunwRAtA=",
+			// Ed25519.
+			"sum.golang.org+033de0ae+Ac4zctda0e5eza+HJyk9SxEdh+s3Ux18htTTAD8OuAn8",
+		}
 	}
-	return ""
+	return nil
 }
 
 // settings are the members of the go section of a repository document.
@@ -59,8 +64,10 @@ func (s settings) private(module string) bool {
 
 // database is a checksum database a remote checks its fills against and relays (R-GO-012, R-GO-014).
 type database struct {
-	// Key is the verifier key, `<name>+<hash>+<key>`; it also keys the database's tree head and tiles.
+	// Key is the verifier key, `<name>+<hash>+<key>`, the oldest of a known name's; it also keys the database's tree head and tiles.
 	Key string
+	// Further verify the signatures a known name's note carries besides Key's; none for a database named by its key.
+	Further []note.Verifier
 	// Name is the key's name, the `<name>` of the relay's `sumdb/<name>/…`.
 	Name string
 	// Base is the URL the database's paths are joined to: the one the setting names after the key, else https://<name>/.
@@ -81,15 +88,20 @@ func databaseOf(s settings) (database, bool, error) {
 	if len(f) > 2 {
 		return database{}, false, invalid("too many fields")
 	}
-	key := f[0]
-	if k := knownKey(key); k != "" {
-		key = k
+	keys := knownKeys(f[0])
+	if keys == nil {
+		keys = f[:1]
 	}
-	v, err := note.NewVerifier(key)
-	if err != nil {
-		return database{}, false, invalid("no verifier key (" + err.Error() + ")")
+	verifiers := make([]note.Verifier, len(keys))
+	for i, k := range keys {
+		v, err := note.NewVerifier(k)
+		if err != nil {
+			return database{}, false, invalid("no verifier key (" + err.Error() + ")")
+		}
+		verifiers[i] = v
 	}
-	name := v.Name()
+	oldest := len(keys) - 1
+	name := verifiers[oldest].Name()
 	base := "https://" + name + "/"
 	if len(f) == 2 {
 		base = f[1]
@@ -101,7 +113,7 @@ func databaseOf(s settings) (database, bool, error) {
 	if !strings.HasSuffix(u.Path, "/") {
 		u.Path += "/"
 	}
-	return database{Key: key, Name: name, Base: u}, true, nil
+	return database{Key: keys[oldest], Further: verifiers[:oldest], Name: name, Base: u}, true, nil
 }
 
 // quoteSetting quotes a setting's value for a sentence, cut at 128 bytes.

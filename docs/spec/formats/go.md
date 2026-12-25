@@ -44,7 +44,7 @@ rules the go command applies.
 | `<version>` | A canonical version: `v1.4.0`, `v2.0.0-rc.1`, `v0.0.0-20261213101500-0123456789ab`, `v3.1.0+incompatible` |
 
 Tags: [V] read in this repository's code at `a9524f166`; [V-doc] read on 2026-12-13 in Go 1.27.5's source of the go command
-(`src/cmd/go/internal/…`) or in golang.org/x/mod v0.43.0; [V-live] one request to the upstream named, on 2026-12-13; [V-e2e] seen
+(`src/cmd/go/internal/…`) or in golang.org/x/mod v0.44.0; [V-live] one request to the upstream named, on 2026-12-13; [V-e2e] seen
 in runs of the set `go` with the go command 1.27.5 on 2026-12-13; [I] inferred, proven by the test the requirement names.
 
 ## Client behaviour this page relies on
@@ -62,8 +62,8 @@ in runs of the set `go` with the go command 1.27.5 on 2026-12-13; [I] inferred, 
 | A module version is checked against the database only when `go.sum` does not list it and `GONOSUMDB` does not match its path; `GONOSUMDB` and `GONOPROXY` both default to `GOPRIVATE`, and a path `GONOPROXY` matches is fetched from its version control, never from `GOPROXY` | [V-doc] `modfetch/fetch.go`, `cfg/cfg.go` | R-GO-018, Q-GO-17 |
 | A zip's `h1:` hash is SHA-256 over the sorted lines `<sha256 hex>  <file name>` of its files (`dirhash.Hash1`); a `.mod`'s the same over the one file `go.mod` | [V-doc] x/mod `sumdb/dirhash` | R-GO-005, R-GO-012 |
 | A module zip: every name below `<module>@<version>/`, each a valid file path, no two equal under case folding, `go.mod` only at the root, at most 500 MiB compressed and 500 MiB uncompressed, `go.mod` and `LICENSE` at most 16 MiB, no link | [V-doc] x/mod `zip` | R-GO-005 |
-| `golang.org/x/mod/zip` imports `os/exec` (for `CreateFromVCS`); `module`, `semver`, `modfile`, `sumdb`, `sumdb/note`, `sumdb/tlog` and `sumdb/dirhash` do not | [V-doc] x/mod v0.43.0 | Q-GO-3 |
-| Go 1.27.5 knows two keys of `sum.golang.org`, ML-DSA-44 and Ed25519, and needs both signatures; x/mod v0.43.0's `note` reads Ed25519 alone and passes over a signature by a key it does not know | [V-doc] `modfetch/key.go`, x/mod `sumdb/note` | R-GO-012, H-3387 |
+| `golang.org/x/mod/zip` imports `os/exec` (for `CreateFromVCS`); `module`, `semver`, `modfile`, `sumdb`, `sumdb/note`, `sumdb/tlog` and `sumdb/dirhash` do not | [V-doc] x/mod v0.44.0 | Q-GO-3 |
+| Go 1.27.5 knows two keys of `sum.golang.org`, ML-DSA-44 and Ed25519, and needs both signatures; x/mod v0.44.0's `note` reads both algorithms, opens a note that one known key signed and passes over a signature by a key it does not know | [V-doc] `modfetch/key.go`, x/mod `sumdb/note` | R-GO-012, Q-GO-860 |
 | proxy.golang.org: `@v/list` and `@latest` `max-age=60`; a zip `max-age=10800`, served from its own host; an unknown module `404` in `text/plain`; `404` to `sumdb/sum.golang.org/supported`, `latest` and `lookup/…` | [V-live] | R-GO-011, R-GO-014 |
 | sum.golang.org: `lookup/…` `max-age=10800`, `latest` `max-age=300`, every note with two signature lines | [V-live] | R-GO-014 |
 | OSV's ecosystem `Go`: `Go/all.zip` of 13,356,624 bytes | [V-live] | R-GO-020 |
@@ -522,7 +522,8 @@ Status: **Built** (GO-5): the settings ([settings.go](../../../internal/formats/
 `gomod_sumdb_records` and `gomod_sumdb_heads` (migration 00258) and the tiles' cache `gomod_sumdb_tiles`
 ([formatdata/go/sumdb.go](../../../internal/formatdata/go/sumdb.go)), the stub's test database
 ([test/gostub/sumdb.go](../../../test/gostub/sumdb.go)); unit `TestR_GO_012_TheChecksumDatabasesPolicies`,
-`TestR_GO_012_ALookupProvesTheRecordAgainstTheLog`, `TestR_GO_012_ARefetchOfAnEvictedZipTakesOnlyItsBytes`,
+`TestR_GO_012_ALookupProvesTheRecordAgainstTheLog`, `TestR_GO_012_ALookupNeedsTheSignatureOfEveryKeyOfAKnownName`,
+`TestR_GO_012_ARefetchOfAnEvictedZipTakesOnlyItsBytes`,
 `TestR_GO_012_TheSettingNamesTheDatabaseAsGOSUMDBDoes`, `TestR_GO_012_ARecordStandsOnlyForThePlanItWasTakenUnder`,
 `TestR_GO_012_AStoredFileTheDatabaseContradictsWritesTheSecurityEvent` (LO-89),
 `TestR_GO_012_AQueryOfABackgroundDownloadTakesTheDownloadsPopulateCheck` (`queryChecks` of
@@ -551,7 +552,7 @@ flowchart LR
   I -- "yes" --> S["stored"]
 ```
 
-- **The database of a remote** is its setting `checksumDatabase` in the form of `GOSUMDB`: `sum.golang.org` (Go's database, whose key
+- **The database of a remote** is its setting `checksumDatabase` in the form of `GOSUMDB`: `sum.golang.org` (Go's database, whose two keys
   Quader carries [V-doc] `modfetch/key.go`), `sum.golang.org https://<mirror>/` (the same database read elsewhere), `<name>+<key> <url>`
   (another database) or empty (none). A remote made from the preset `golang` holds `sum.golang.org`; one made from any other URL holds
   none until it is set (Q-GO-13). The database's host is reached through the remote's client and must be its upstream's host or in its
@@ -563,6 +564,10 @@ flowchart LR
   under the remote's egress rules, keep the newest verified tree head per database in one row of the format's store (compare and swap),
   and keep tiles in a cache of 16 MiB per replica. The lines found are recorded with the version; a `404` or `410` of the database records
   its absence. A background download's lookup is the system's, as the download's own fetches are.
+- **Every key of a known name** must have signed the note of the lookup's answer
+  ([Q-GO-860](#q-go-860--a-lookup-in-sumgolangorg-needs-the-signature-of-both-its-keys)): for `sum.golang.org` the ML-DSA-44 and the
+  Ed25519 key. A missing or wrong signature answers `502 upstream_integrity_mismatch`, and neither a record nor a tree head is kept. A
+  database named by its key is checked with that key alone, as the go command does.
 - **A record stands for the plan it was taken under**
   ([Q-GO-45](#q-go-45--a-record-stands-for-the-plan-it-was-taken-under-and-a-stored-version-is-looked-up-again)): one the remote's
   database gave, `verified`, or `notInDatabase` for the remote's `cache.notFoundTtlSeconds` (`600`). A `notChecked` record under a plan
@@ -593,7 +598,7 @@ Acceptance criteria:
   `Verified`, refuses the one it contradicts (its record kept, its security event written) and the one it lacks.
 - Unit (`go`): the gate's decision over every policy, record and answer of the database, a record that no longer stands and a stored
   file among them; a lookup over a fake log of x/mod's test server (one lookup per version, the second version's tiles from the cache, a
-  broken signature recording nothing); a record of the remote's settings that stands, does not, and an absence past its period; the
+  broken signature recording nothing); a lookup in a database of two keys whose note lacks one's signature, or carries a wrong one; a record of the remote's settings that stands, does not, and an absence past its period; the
   refetch of an evicted zip; the setting read as `GOSUMDB`. Unit (`formathost`): a query made for a background download takes the
   download's populate check. Unit (`proxy`): a streamed fill keeps its last 64 KiB until the hook accepted it.
 
@@ -1058,13 +1063,13 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
 
-Context: `golang.org/x/mod` is in [go.mod](../../../go.mod) as an indirect requirement at v0.42.0 [V]; v0.43.0 is its newest release
-[V-doc]. Its package `zip` imports `os/exec`, which only the image analyser's runner may import (R-VULN-036, `CheckProcesses` of
+Context: `golang.org/x/mod` was in [go.mod](../../../go.mod) as an indirect requirement only [V]; it stands there at v0.44.0 today. Its
+package `zip` imports `os/exec`, which only the image analyser's runner may import (R-VULN-036, `CheckProcesses` of
 [processes.go](../../../internal/archtest/processes.go) [V]).
 
 | Option | For | Against |
 |---|---|---|
-| (a) `module`, `semver`, `modfile`, `sumdb`, `sumdb/note`, `sumdb/tlog` and `sumdb/dirhash` imported directly at v0.43.0, one version in `go.mod`; the zip rules and omissions written over `internal/formats/untrusted`'s zip reader and tested against `zip.CheckZip` and `zip.CreateFromDir` (chosen) | The go command's own rules for paths, versions, `go.mod`, hashes and the log; no process in the product; the bounds of every other untrusted archive | A few hundred lines of zip rules to keep equal to x/mod's, held by the tests |
+| (a) `module`, `semver`, `modfile`, `sumdb`, `sumdb/note`, `sumdb/tlog` and `sumdb/dirhash` imported directly, one version in `go.mod`; the zip rules and omissions written over `internal/formats/untrusted`'s zip reader and tested against `zip.CheckZip` and `zip.CreateFromDir` (chosen) | The go command's own rules for paths, versions, `go.mod`, hashes and the log; no process in the product; the bounds of every other untrusted archive | A few hundred lines of zip rules to keep equal to x/mod's, held by the tests |
 | (b) `zip` imported too | No rules of our own | `os/exec` in a format's imports, against R-VULN-036's check |
 | (c) Our own parsers throughout | No dependency | Paths, versions, `go.mod` and the log's proofs rewritten, each a place to differ from Go |
 
@@ -1826,6 +1831,28 @@ resource-manager is read in 5.2 s, under the hash the go command computes of it.
 
 **Applied in the spec:** R-GO-005, [R-ARCH-028](../architecture.md#r-arch-028--resource-limits-for-untrusted-package-content).
 
+### Q-GO-860 · A lookup in sum.golang.org needs the signature of both its keys
+
+Status: **Decided by the development agent on 2026-12-25** (package SRI-GOSUMDB-1) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `knownKeys` and `databaseOf` of [settings.go](../../../internal/formats/go/settings.go), `checkFurther` of
+[sumdb.go](../../../internal/formats/go/sumdb.go); unit `TestR_GO_012_ALookupNeedsTheSignatureOfEveryKeyOfAKnownName`.
+
+Context: sum.golang.org signs every note with ML-DSA-44 and Ed25519 [V-live], and the go command 1.27.5 takes a record only with both
+signatures. Quader checked the Ed25519 one alone, because x/mod could not read the other before v0.44.0. x/mod's client takes one key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The client keeps the oldest key; the note of every `/lookup/` answer is opened with each further key before the client sees it (chosen) | As strict as the go command. Every tree head comes out of such an answer, so none is kept that a key did not sign. One tree head per database, and no stored row changes its key | The list of keys follows Go's by hand |
+| (b) One client per key, as the go command runs it | The go command's own shape | A second tree head and a second proof per lookup of the same tree, for the same guarantee |
+| (c) The Ed25519 key alone, stated as a gap | Nothing to build | Whoever can forge an Ed25519 signature has forged hashes recorded as `Verified` |
+
+**Choice:** (a). There is no fallback to Ed25519 alone: a build whose cryptographic module lacks ML-DSA would read no key of the setting and
+answer `502`; Quader has no such build. The relay (R-GO-014) passes the notes on as they come, and the client verifies them.
+
+**Applied in the spec:** R-GO-012.
+
 ## What this does not cover
 
 ### H-3380 · A module the checksum database lacks is stored unverified
@@ -1867,12 +1894,6 @@ or the database down during a build, a remote without `checksumDatabase` (H-3386
 Component: the remote's settings (R-GO-012, Q-GO-13). Subject: a remote of a public mirror other than the preset. Live since GO-5. Its
 modules are stored as `Not checked`. What makes it real: a remote of goproxy.io or of another Quader without `checksumDatabase`;
 setting it closes the gap per remote, and the next fetch of each stored version looks it up (Q-GO-45).
-
-### H-3387 · Quader checks the database's Ed25519 signature alone
-
-Component: the remote's check (R-GO-012). Subject: the notes of sum.golang.org, signed with ML-DSA-44 and Ed25519 [V-live]. Live since
-GO-5. x/mod v0.43.0 reads only Ed25519 and passes over the other [V-doc]; the go command 1.27.5 needs both. What makes it real: a
-forged note that only a broken Ed25519 key could sign; a release of x/mod that reads ML-DSA-44 closes it with its key added.
 
 ### H-3388 · A tree head of the database kept per installation, not per remote
 

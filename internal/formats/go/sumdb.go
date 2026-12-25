@@ -3,11 +3,14 @@ package gomod
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
 
 	"golang.org/x/mod/sumdb"
+	"golang.org/x/mod/sumdb/note"
+	"golang.org/x/mod/sumdb/tlog"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -19,10 +22,13 @@ import (
 // read the database by the remote's pass-through queries (RemoteFetcher.Query: the remote's egress rules, its circuit, its metrics and
 // the per-replica cache of queries), keep the newest verified tree head of each database in one row of the data port (compare and swap,
 // H-3388) and its tiles in the replica's cache. The client checks the signed note and proves the record and every newer tree head
-// in the log before it answers; a lookup that cannot is a failure, never a version stored unproven.
+// in the log before it answers; a lookup that cannot is a failure, never a version stored unproven. It checks the note with one key, a
+// known name's oldest; the name's further keys are checked on the lookup's answer before the client sees it, and every tree head comes
+// out of such an answer (Q-GO-860).
 //
 //	lookup(module, version) ─▶ Client.Lookup(module, version), (module, version/go.mod)
-//	  ReadRemote("/lookup/<emodule>@<ever>", "/tile/…")  ─▶ Query sumdb/<name>/…, kept an hour per replica
+//	  ReadRemote("/lookup/<emodule>@<ever>", "/tile/…")  ─▶ Query sumdb/<name>/…, kept an hour per replica; a lookup's note
+//	                                                       opened with each further key
 //	  ReadConfig("key")                                 ─▶ the verifier key of go.checksumDatabase
 //	  ReadConfig("<name>/latest"), WriteConfig          ─▶ SumHead, SwapSumHead
 //	  ReadCache, WriteCache of "<name>/tile/…"          ─▶ SumTiles (16 MiB per replica)
@@ -91,13 +97,16 @@ type sumOps struct {
 	absent bool
 	// last is the last failure of a read of the database or of the store, the cause of a lookup that failed.
 	last error
+	// unsigned is why the note of the lookup's answer does not verify against a further key of the database's name.
+	unsigned error
 	// security is the report of a misbehaving database: a note whose tree forks from the one recorded.
 	security string
 }
 
 var _ sumdb.ClientOps = (*sumOps)(nil)
 
-// ReadRemote reads a path of the database through the remote (`/lookup/…`, `/tile/…`).
+// ReadRemote reads a path of the database through the remote (`/lookup/…`, `/tile/…`); a lookup's answer passes only when its note
+// carries a valid signature of every further key.
 func (o *sumOps) ReadRemote(p string) ([]byte, error) {
 	res, err := o.rq.Host.Remote().Query(o.ctx, o.rq, formats.Query{Path: formats.Path{Path: sumdbPrefix + o.db.Name + p}, TTL: sumTTL, Package: o.module})
 	if err != nil {
@@ -109,7 +118,34 @@ func (o *sumOps) ReadRemote(p string) ([]byte, error) {
 		o.mu.Unlock()
 		return nil, err
 	}
+	if strings.HasPrefix(p, "/lookup/") {
+		if err := o.checkFurther(res.Body); err != nil {
+			return nil, err
+		}
+	}
 	return res.Body, nil
+}
+
+// checkFurther opens the tree note of a lookup's answer with each further key alone: note.Open takes a note one known key signed, so a
+// list of them would pass with one signature. An answer that is no record is the client's own error and keeps its answer.
+func (o *sumOps) checkFurther(answer []byte) error {
+	if len(o.db.Further) == 0 {
+		return nil
+	}
+	_, _, tree, err := tlog.ParseRecord(answer)
+	if err != nil {
+		return err
+	}
+	for _, v := range o.db.Further {
+		if _, err := note.Open(tree, note.VerifierList(v)); err != nil {
+			err = fmt.Errorf("the tree note's signature of the key %s+%08x: %w", v.Name(), v.KeyHash(), err)
+			o.mu.Lock()
+			o.unsigned = err
+			o.mu.Unlock()
+			return err
+		}
+	}
+	return nil
 }
 
 // ReadConfig reads the verifier key and the database's newest verified tree head.
@@ -193,14 +229,20 @@ func (o *sumOps) fail(err error) {
 // not verify as an integrity failure, a read the remote could not make as its own error.
 func (o *sumOps) failure(module, v string, err error) error {
 	o.mu.Lock()
-	absent, last, security := o.absent, o.last, o.security
+	absent, last, unsigned, security := o.absent, o.last, o.unsigned, o.security
 	o.mu.Unlock()
+	unproven := func(cause error) error {
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The checksum database "+o.db.Name+"'s answer for "+module+" "+v+
+			" does not verify against its key or its log; nothing is stored.", errs.WithCause(cause))
+	}
 	switch {
 	case absent:
 		return errSumAbsent
 	case security != "" || errors.Is(err, sumdb.ErrSecurity):
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The checksum database "+o.db.Name+" contradicts the log it signed before; "+
 			module+" "+v+" is not stored.")
+	case unsigned != nil:
+		return unproven(unsigned)
 	case errors.Is(last, formats.ErrOffline):
 		return formats.ErrOffline
 	case last != nil:
@@ -209,8 +251,7 @@ func (o *sumOps) failure(module, v string, err error) error {
 		}
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The checksum database "+o.db.Name+" cannot be read for "+module+" "+v+".", errs.WithCause(err))
 	case strings.Contains(err.Error(), "verifying") || strings.Contains(err.Error(), "reading tree note") || strings.Contains(err.Error(), "authenticate"):
-		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The checksum database "+o.db.Name+"'s answer for "+module+" "+v+
-			" does not verify against its key or its log; nothing is stored.", errs.WithCause(err))
+		return unproven(err)
 	}
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The checksum database "+o.db.Name+"'s answer for "+module+" "+v+" is not readable.", errs.WithCause(err))
 }
