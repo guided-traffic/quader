@@ -38,6 +38,20 @@ func NewXZStreamsReader(r io.Reader, max, maxDict int64) (io.Reader, error) {
 	return newXZBlocks(r, max, maxDict, true)
 }
 
+// xzHeadBytes is what [NewXZHeadReader] reads of a stream.
+const xzHeadBytes = 256
+
+// NewXZHeadReader is [NewXZStreamsReader] of the first 256 decompressed bytes, for a caller that tells content by them: it decodes them in
+// a dictionary of 4 KiB, whatever a block declares, and refuses what that reader refuses, a dictionary past maxDict among it. No match is
+// lost: until the caller has those bytes, the decoder reads ahead no further than the 4 KiB.
+func NewXZHeadReader(r io.Reader, max, maxDict int64) (io.Reader, error) {
+	x, err := openXZ(r, max, &xzBlocks{maxDict: maxDict, streams: true, head: true})
+	if err != nil {
+		return nil, err
+	}
+	return io.LimitReader(x, xzHeadBytes), nil
+}
+
 // newXZVerified is [NewXZStreamsReader] that also verifies what `xz -d` and Python's lzma verify (the xz file format, 2 and 3): the CRC32
 // of the stream header, of every block header and of the index, the check of every block (CRC32, CRC64 or SHA-256; a check type the
 // format reserves is passed over, as liblzma does), the sizes a block header states, the zero padding, every record of the index against
@@ -100,6 +114,7 @@ type xzBlocks struct {
 	check   int
 	maxDict int64
 	streams bool
+	head    bool      // the first bytes alone are read, in the smallest dictionary
 	block   io.Reader // the LZMA2 decoder of the current block, nil between blocks
 	counted *countingReader
 	decoded int64 // the bytes all blocks decoded to so far
@@ -244,7 +259,8 @@ func (x *xzBlocks) nextBlock() error {
 }
 
 // dictionary is the dictionary the decoder of the block with the header hdr gets: what the header declares, cut to the uncompressed size
-// it states, and TooLarge where the declared one is past maxDict or the stream's dictionaries together are past their budget.
+// it states, and TooLarge where the declared one is past maxDict or the stream's dictionaries together are past their budget; of a reader
+// of the first bytes the smallest one, once the declared one has passed.
 func (x *xzBlocks) dictionary(hdr []byte) (int, error) {
 	dict, size, err := blockDict(hdr)
 	if err != nil {
@@ -260,6 +276,9 @@ func (x *xzBlocks) dictionary(hdr []byte) (int, error) {
 	x.dicts += dict
 	if x.dicts > max(x.maxDict, MaxWindow)+dictPerByte*x.decoded {
 		return 0, windowTooLarge(fmt.Sprintf("the blocks of an xz stream declare dictionaries of %d bytes together for %d bytes of content", x.dicts, x.decoded))
+	}
+	if x.head {
+		return lzma.MinDictCap, nil
 	}
 	return int(dict), nil
 }

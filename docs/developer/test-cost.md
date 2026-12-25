@@ -6502,3 +6502,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `backup` | `TestR_HA_054_AReplayBringsAPatternBackAsItWasWritten` | 0.5 s | two entries of a few hundred bytes | 0.5 s in the area's shard |
 
 No end-to-end case and no client. With 25 formats nothing grows: the writer and the replay are the same for every format.
+
+## 292. What the count of the largest model checks adds (SRF-MODELHEAVYCOUNT-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/modelcheck` | `TestR_MAL_047_NoDictionaryIsOpenedWithoutAPlace` | 0.05 s | four files under 1 KB made in the test | nothing |
+| Unit, `internal/malware/modelcheck` | `TestR_MAL_044_AContainerIsToldByItsFirstBytes` | 0.03 s | streams of 16 KB made in the test | nothing |
+| Unit, `internal/formats/untrusted` | `TestR_MAL_047_TheXZHeadReaderReadsTheFirstBytesInTheSmallestDictionary` | 0.02 s | ten streams of at most 10 KB | nothing |
+
+With 25 formats all of it stays the same: none of these tests knows a format's client.

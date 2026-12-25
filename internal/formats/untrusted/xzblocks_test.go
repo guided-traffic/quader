@@ -3,6 +3,7 @@ package untrusted
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -102,5 +103,45 @@ func TestR_MAL_007_TheXZStreamsReaderReadsEveryStream(t *testing.T) {
 	big[bytes.Index(big[12:], []byte{0x21, 0x01})+12+2] = 40
 	if _, err := read(NewXZStreamsReader, big); !IsTooLarge(err) || !errors.Is(err, ErrWindow) {
 		t.Fatalf("a 4 GiB dictionary: %v", err)
+	}
+}
+
+// malware-scanning.md R-MAL-047: the head reader returns the first bytes the streams reader returns, in the smallest dictionary, and
+// refuses what that reader refuses: a dictionary past the bound, and more dictionaries together than the stream's budget. Unit;
+// milliseconds; streams of at most 5 KiB.
+func TestR_MAL_047_TheXZHeadReaderReadsTheFirstBytesInTheSmallestDictionary(t *testing.T) {
+	text := []byte(strings.Repeat("the first stream ", 600))
+	ones := strings.Split(strings.Repeat("x", 200), "")
+	for name, c := range map[string]struct {
+		stream []byte
+		window bool
+	}{
+		"one block":                             {xzBlocksOf(t, text, 0), false},
+		"many blocks":                           {xzBlocksOf(t, text, 100), false},
+		"two streams":                           {append(xzBlocksOf(t, text[:10], 0), xzBlocksOf(t, text, 0)...), false},
+		"xz -9":                                 {fromHex(t, xz9), false},
+		"xz -9 with threads":                    {fromHex(t, xz9Threads), false},
+		"a stream of three bytes":               {xzOfBlocks(28, true, "x", "yz"), false},
+		"a stream cut off":                      {xzBlocksOf(t, text, 0)[:30], false},
+		"other content":                         {text, false},
+		"a dictionary past the bound":           {xzOfBlocks(29, false, "x"), true},
+		"more dictionaries than the stream may": {xzOfBlocks(28, false, ones...), true},
+	} {
+		read := func(open func(io.Reader, int64, int64) (io.Reader, error)) ([]byte, error) {
+			r, err := open(bytes.NewReader(c.stream), 1<<20, 64<<20)
+			if err != nil {
+				return nil, err
+			}
+			return io.ReadAll(io.LimitReader(r, xzHeadBytes))
+		}
+		want, werr := read(NewXZStreamsReader)
+		got, err := read(NewXZHeadReader)
+		if !bytes.Equal(got, want) || fmt.Sprint(err) != fmt.Sprint(werr) || errors.Is(err, ErrWindow) != c.window {
+			t.Errorf("%s: %q, %v, want %q, %v", name, got, err, want, werr)
+		}
+	}
+	x := &xzBlocks{maxDict: 64 << 20, head: true}
+	if n, err := x.dictionary(xzOfBlocks(28, false, "x")[12:]); n != 4<<10 || err != nil {
+		t.Errorf("a dictionary of %d bytes, %v", n, err)
 	}
 }

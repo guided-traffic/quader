@@ -21265,10 +21265,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-148 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+149 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 148 questions</summary>
+<summary>Q-MAL: 149 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21420,6 +21420,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-178](spec/malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps) | What shows a stored file through malware's scope withholds what an examination keeps | Decided by the development agent on 2026-12-24 in building package SRL-FINDS-1 | (a) `malwareScope` drops what an examination withholds | [ADR-600](#adr-600--what-a-requests-examination-withholds-is-one-leaf-value-read-once-per-call-by-each-surface) |
 | [Q-MAL-179](spec/malware-scanning.md#q-mal-179--who-released-a-file-and-why-is-told-to-an-internal-caller-only) | Who released a file and why is told to an internal caller only | Decided by the development agent on 2026-12-24 (SR-225) | (a), for a file's release and for an artifact's release of the signature gate alike: | — |
 | [Q-MAL-1840](spec/malware-scanning.md#q-mal-1840--a-files-own-strings-crowd-no-import-out-of-the-walks-memo) | A file's own strings crowd no import out of the walk's memo | Decided by the development agent on 2026-12-25 in building package SRF-MODEL-2 | (a) A file's strings, tuples and dicts take at most seven eighths of the memo's bounds; the rest is for imports, dtypes, joblib's wrapper and the strings its arrays are described by, and a string an import was made of moves there | — |
+| [Q-MAL-5150](spec/malware-scanning.md#q-mal-5150--what-an-lzma-or-xz-file-holds-is-told-in-the-smallest-dictionary) | What an lzma or xz file holds is told in the smallest dictionary | Decided by the development agent on 2026-12-25 in building package SRF-MODELHEAVYCOUNT-1 | (a) The two bytes are decoded in a dictionary of 4 KiB; the read that follows the place opens the declared one | — |
 
 </details>
 
