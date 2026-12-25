@@ -432,7 +432,7 @@ func (s *Server) ListRepositoryMirrorFailures(w http.ResponseWriter, r *http.Req
 	}
 	var lq ListQuery
 	if err == nil {
-		lq, err = ParseList(r, ListSpec{}, s.o.API.Config)
+		lq, err = ParseList(r, ListSpec{}, s.o.API.Paging)
 	}
 	var after *MirrorFailure
 	if err == nil && lq.After != nil {

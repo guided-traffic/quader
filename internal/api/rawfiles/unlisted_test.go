@@ -9,8 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
@@ -80,7 +82,7 @@ func ask(t *testing.T, d *levelDecider, st files.Items, method, target, accept s
 	}
 	req = req.WithContext(limits.WithCharge(req.Context(), charge))
 	rec := httptest.NewRecorder()
-	New(Options{Service: svc, Decider: d}).ServeHTTP(rec, req)
+	New(Options{Service: svc, Decider: d, Paging: edgetest.Paging(config.API{})}).ServeHTTP(rec, req)
 	return answer{status: rec.Code, header: rec.Header(), body: rec.Body.String()}, charge.Refused()
 }
 

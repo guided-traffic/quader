@@ -213,7 +213,7 @@ func (a *App) auditRecorder() audit.Recorder {
 // every endpoint of this replica.
 func (a *App) apiServices() v1.Services {
 	svc := v1.Services{
-		Config: a.cfg.API, Maintenance: a.cfg.Maintenance, KeyRing: part[keysArea](a.parts).ring, Audit: a.auditRecorder(),
+		Config: a.cfg.API, Maintenance: a.cfg.Maintenance, Paging: part[keysArea](a.parts).paging, KeyRing: part[keysArea](a.parts).ring, Audit: a.auditRecorder(),
 		TaskArgs: map[string]func() any{
 			"gc":      func() any { return &blob.GCJobArgs{} },
 			"gc-full": func() any { return &blob.GCJobArgs{} },

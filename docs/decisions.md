@@ -10752,8 +10752,8 @@ clients.
   `cursor`, the envelope `items` and `nextCursor`, and a `Link` header. There are no per-page
   variants ([Q-API-6](spec/api-and-ui.md#q-api-6--pagination-parameter-names), option (a)). Cursors are self-contained (INV-18): each page is one keyset
   query in its own transaction, with no server-side cursor or stored result, so consecutive pages
-  may reach different replicas. A cursor has one format and no version
-  (Q-ARCH-341).
+  may reach different replicas. A cursor has one format and no version (Q-ARCH-341) and is sealed with a key of
+  the installation ([Q-API-2110](spec/api-and-ui.md#q-api-2110--the-cursor-of-every-list-is-sealed-with-the-installations-key)).
 - **Updates.** PATCH bodies are JSON Merge Patch (RFC 7396); JSON Patch is not offered. Mutable
   resources carry a revision as strong ETag. `If-Match` is required on every PUT and PATCH of a
   resource that carries a revision ETag, and a request without it answers `428`. `If-Match: *` is
@@ -17276,10 +17276,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-280 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+281 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 280 questions</summary>
+<summary>Q-API: 281 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17563,6 +17563,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-1400](spec/api-and-ui.md#q-api-1400--a-write-that-adds-trust-a-route-or-a-key-asks-for-a-recent-sign-in-a-write-that-takes-one-away-does-not) | A write that adds trust, a route or a key asks for a recent sign-in, a write that takes one away does not | Decided by the development agent | (a) Mark what adds trust, a route or a key: anchors created or changed, a block lifted, a proxy created or changed, the next signing key | — |
 | [Q-API-1401](spec/api-and-ui.md#q-api-1401--settings-that-open-the-installation-a-groups-deletion-and-the-trash-can-ask-for-a-recent-sign-in-as-whole-operations) | Settings that open the installation, a group's deletion and the trash can ask for a recent sign-in as whole operations | Decided by the development agent | (a) Mark the eight operations whole | — |
 | [Q-API-1402](spec/api-and-ui.md#q-api-1402--a-decision-about-one-artifact-asks-for-no-recent-sign-in) | A decision about one artifact asks for no recent sign-in | Decided by the development agent | (a) No question for a release or a triage status | — |
+| [Q-API-2110](spec/api-and-ui.md#q-api-2110--the-cursor-of-every-list-is-sealed-with-the-installations-key) | The cursor of every list is sealed with the installation's key | Decided by the development agent on 2026-12-25 | (a). | [ADR-084](#adr-084--uniform-api-conventions-problem-details-cursors-merge-patch-etags-idempotency-keys) |
 
 </details>
 

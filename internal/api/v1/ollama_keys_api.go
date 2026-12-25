@@ -108,7 +108,7 @@ func (s *Server) ListOllamaKeys(w http.ResponseWriter, r *http.Request, _ gen.Li
 	}
 	ctx := r.Context()
 	p := httpcaller.PrincipalFrom(ctx)
-	lq, err := ParseList(r, ListSpec{Filters: []string{"state"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"state"}}, s.o.API.Paging)
 	if err == nil {
 		err = oneOf("state", lq.First("state"), "active", "expired", "revoked", "all")
 	}

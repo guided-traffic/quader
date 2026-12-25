@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/proxy/offline"
 	"github.com/guided-traffic/quader/internal/secrets"
@@ -21,6 +23,10 @@ func (a *App) wireKeys(context.Context) (keysArea, error) {
 	if err != nil {
 		return keysArea{}, err
 	}
+	paging, err := listPaging(cfg.API, ring)
+	if err != nil {
+		return keysArea{}, err
+	}
 	opts := []outbound.Option{
 		outbound.WithTracer(a.tele.tracer), outbound.WithMetrics(outbound.NewMetrics(a.tele.metrics)),
 		outbound.WithUpstreamLog(a.log), outbound.WithVersion(a.versionString()),
@@ -31,7 +37,20 @@ func (a *App) wireKeys(context.Context) (keysArea, error) {
 	}
 	out := outbound.New(cfg.Proxy.Outbound, opts...)
 	a.health.AddReadiness("outbound", func(context.Context) error { return out.Err() }, true)
-	return keysArea{ring: ring, out: out}, nil
+	return keysArea{ring: ring, paging: paging, out: out}, nil
+}
+
+// listPaging is the paging of every list of this replica, its cursors sealed with keys of the ring (R-API-010).
+func listPaging(cfg config.API, ring *secrets.KeyRing) (edge.Paging, error) {
+	seal, err := ring.Derive(edge.CursorSealInfo, edge.CursorKeySize)
+	if err != nil {
+		return edge.Paging{}, err
+	}
+	nonce, err := ring.Derive(edge.CursorNonceInfo, edge.CursorKeySize)
+	if err != nil {
+		return edge.Paging{}, err
+	}
+	return edge.NewPaging(cfg, seal, nonce)
 }
 
 // wireInfra bundles the results of the infrastructure steps into the one value

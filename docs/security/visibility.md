@@ -78,6 +78,9 @@ Who acted on something every reader sees is told by the same boundary, for the s
 | An owner of a package name | who added it; the effective read and the permission explanation keep it, for `manage` and `policies:read` | [Q-AUTHZ-1142](../spec/authorization.md#q-authz-1142--who-added-an-owner-is-named-to-an-internal-caller) |
 | A file's malware check | the scanner's replica | [Q-MAL-131](../spec/malware-scanning.md#q-mal-131--the-replica-is-named-to-an-internal-caller-only) |
 
+A list's cursor names nothing of a row the caller is not shown, and a client cannot write one
+([api-edge.md](api-edge.md#the-cursors-of-the-lists)).
+
 No role changes it: an external auditor or manager reads null for its own act too, and the audit log keeps the name.
 
 While nothing is `public`, a caller without a credential is answered `401` for every project key, stored or not, before the project

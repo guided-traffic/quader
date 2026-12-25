@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -362,7 +363,7 @@ func TestR_API_029_DownloadURLs(t *testing.T) {
 func TestR_API_029_FilterParsing(t *testing.T) {
 	spec := ListSpec{Filters: []string{"format", "project", "repository", "q", "namePrefix", "keyword", "createdFrom", "createdTo"}, Sorts: []string{"name", "createdAt", "-updatedAt"}}
 	parse := func(query string) (ListQuery, error) {
-		return ParseList(httptest.NewRequest("GET", "/api/v1/packages?"+query, nil), spec, apiCfg())
+		return ParseList(httptest.NewRequest("GET", "/api/v1/packages?"+query, nil), spec, edgetest.Paging(apiCfg()))
 	}
 	lq, err := parse("format=npm&format=nuget&repository=it/aa,it/bb,bare&q=x&createdFrom=2026-10-01T00:00:00Z&sort=-updatedAt")
 	if err != nil {

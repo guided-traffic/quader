@@ -6,14 +6,13 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
-	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
 // Cursor pagination, filtering and sorting of every list endpoint (R-API-010,
 // R-API-011). A list handler does three things:
 //
-//	q, err := ParseList(r, spec, s.o.API)            // limit, cursor, filters, sort; 400 on anything unknown
+//	q, err := ParseList(r, spec, s.o.API.Paging)     // limit, cursor, filters, sort; 400 on anything unknown
 //	rows, err := store.List(ctx, q.Filter, q.After, q.FetchLimit())   // one keyset query
 //	WritePage(w, r, NewPage(q, rows, func(row T) []string { return sortKey(row) }))
 //
@@ -28,8 +27,8 @@ type ListQuery = edge.ListQuery
 
 // ParseList reads limit, cursor, the declared filters, sort and includeTotal
 // ([edge.ParseList]).
-func ParseList(r *http.Request, spec ListSpec, cfg config.API) (ListQuery, error) {
-	return edge.ParseList(r, spec, cfg)
+func ParseList(r *http.Request, spec ListSpec, p edge.Paging) (ListQuery, error) {
+	return edge.ParseList(r, spec, p)
 }
 
 func invalidCursor() error { return edge.InvalidCursor() }

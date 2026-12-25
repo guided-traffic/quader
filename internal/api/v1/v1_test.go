@@ -16,6 +16,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -145,6 +146,7 @@ func newSetup(t *testing.T, opts func(*Options), authn func(*http.Request) (http
 	if opts != nil {
 		opts(&o)
 	}
+	o.API.Paging = edgetest.Paging(o.API.Config)
 	router := httpserver.NewClientRouter()
 	New(o).Register(router)
 	res, err := httpserver.NewResolver(nil, "https://quader.example.com", nil)

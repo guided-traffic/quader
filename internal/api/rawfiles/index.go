@@ -25,7 +25,7 @@ import (
 // `limit` and `cursor` query parameters of the management API. A virtual repository whose format's protocol is /files/ lists its
 // members' folders merged, each entry naming its member (resolvedFrom).
 func (h *Handler) index(w http.ResponseWriter, r *http.Request, caller files.Caller, key qname.Repo, p repository.Cleaned) {
-	lq, err := edge.ParseList(r, edge.ListSpec{}, h.api)
+	lq, err := edge.ParseList(r, edge.ListSpec{}, h.paging)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

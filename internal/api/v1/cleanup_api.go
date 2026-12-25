@@ -355,7 +355,7 @@ func (s *Server) cleanupListRules(w http.ResponseWriter, r *http.Request, repoID
 	svc, _, err := s.cleanupSvc()
 	var lq ListQuery
 	if err == nil {
-		lq, err = ParseList(r, ListSpec{}, s.o.API.Config)
+		lq, err = ParseList(r, ListSpec{}, s.o.API.Paging)
 	}
 	var after cleanup.ListCursor
 	if err == nil && lq.After != nil {
@@ -504,7 +504,7 @@ func (s *Server) cleanupListRuns(w http.ResponseWriter, r *http.Request, ruleID 
 	svc, _, err := s.cleanupSvc()
 	var lq ListQuery
 	if err == nil {
-		lq, err = ParseList(r, ListSpec{}, s.o.API.Config)
+		lq, err = ParseList(r, ListSpec{}, s.o.API.Paging)
 	}
 	var after cleanup.RunCursor
 	if err == nil && lq.After != nil {
@@ -550,7 +550,7 @@ func (s *Server) cleanupListMarks(w http.ResponseWriter, r *http.Request, ruleID
 	svc, rd, err := s.cleanupSvc()
 	var lq ListQuery
 	if err == nil {
-		lq, err = ParseList(r, ListSpec{}, s.o.API.Config)
+		lq, err = ParseList(r, ListSpec{}, s.o.API.Paging)
 	}
 	var after cleanup.MarkCursor
 	if err == nil && lq.After != nil {
@@ -589,7 +589,7 @@ func (s *Server) cleanupListExceptions(w http.ResponseWriter, r *http.Request, r
 	svc, rd, err := s.cleanupSvc()
 	var lq ListQuery
 	if err == nil {
-		lq, err = ParseList(r, ListSpec{}, s.o.API.Config)
+		lq, err = ParseList(r, ListSpec{}, s.o.API.Paging)
 	}
 	var after cleanup.MarkCursor
 	if err == nil && lq.After != nil {
@@ -940,7 +940,7 @@ func (s *Server) ListCleanupRunItems(w http.ResponseWriter, r *http.Request, run
 	run, err := s.cleanupRun(ctx, runID.String(), false)
 	var lq ListQuery
 	if err == nil {
-		lq, err = ParseList(r, ListSpec{Filters: []string{"status"}}, s.o.API.Config)
+		lq, err = ParseList(r, ListSpec{Filters: []string{"status"}}, s.o.API.Paging)
 	}
 	var after int64
 	if err == nil && lq.After != nil {

@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/api/rawfiles"
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/audit"
@@ -145,7 +146,7 @@ func TestE1_5_EveryProducerIsAuditedAndLogged(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			rawfiles.New(rawfiles.Options{Service: svc, Decider: engine, API: idapi.APIConfig()}).Register(r)
+			rawfiles.New(rawfiles.Options{Service: svc, Decider: engine, Paging: edgetest.Paging(idapi.APIConfig())}).Register(r)
 		}
 	}
 	// The repository exists before the replica builds its grant index.

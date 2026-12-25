@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -126,7 +127,7 @@ func (a *widgetAPI) read(ctx context.Context, name string) (w Widget, found bool
 func (a *widgetAPI) list(w http.ResponseWriter, r *http.Request) {
 	lq, err := v1.ParseList(r, v1.ListSpec{
 		Filters: []string{"color", "namePrefix"}, Sorts: []string{"name", "-name", "createdAt", "-createdAt"},
-	}, a.cfg)
+	}, edgetest.Paging(a.cfg))
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

@@ -197,7 +197,7 @@ func (s *Server) ListProjectPermissionPolicies(w http.ResponseWriter, r *http.Re
 	if err == nil {
 		lq, err = ParseList(r, ListSpec{
 			Filters: []string{"principal", "expandGroups", "repository"}, Sorts: []string{"name", "-name"},
-		}, s.o.API.Config)
+		}, s.o.API.Paging)
 	}
 	var filter authz.ListFilter
 	if err == nil {

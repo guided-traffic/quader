@@ -1,9 +1,11 @@
 package v1
 
 import (
+	"net/http/httptest"
 	"slices"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/authz"
 )
 
@@ -20,7 +22,11 @@ func TestR_AUTHZ_021_PoliciesAreInTheOrderOfTheNamesTheyShow(t *testing.T) {
 	}
 	want := []string{"web/admins", "readers", "web/readers", "web-shop/readers", "app/writers", "zeta"}
 	for _, desc := range []bool{false, true} {
-		lq := ListQuery{Limit: 2, Desc: desc}
+		lq, err := ParseList(httptest.NewRequest("GET", "/x?limit=2", nil), ListSpec{}, edgetest.Paging(apiCfg()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lq.Desc = desc
 		var got []string
 		for len(got) <= len(want) {
 			page := pagePolicies(lq, []authz.Policy{

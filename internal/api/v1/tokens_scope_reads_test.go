@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
@@ -92,6 +93,7 @@ func lowerCaseServer(t *testing.T, repos lowerCaseSource) *Server {
 	}
 	o := Options{Authz: AuthzServices{Engine: e}}
 	withTokenService(t, &o, nil)
+	o.API.Paging = edgetest.Paging(o.API.Config)
 	return New(o)
 }
 

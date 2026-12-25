@@ -89,9 +89,10 @@ format. Subject: the names, paths, sizes, digests and times of files, which the 
 - **Nothing depends on an unreadable file.** No total is answered; a file the caller may not list is skipped before the page is cut,
   and adding one leaves the answer byte for byte the same (tested). `more` of the suggestions is true only when a listable file was
   left out.
-- **The cursor names no hidden row.** A page that ends at its bound of 10,000 rows read, on a row the caller may not list, carries
-  that row's id sealed by the key ring's cursor key (HMAC, as a folder's listing, R-STOR-017), never its name; a forged or foreign
-  seal answers `400 invalid_cursor`. A cursor after a listed row holds that row's folded name, which the caller has seen.
+- **The cursor names no hidden row.** A page may end on a row the caller may not list, at its bound of 10,000 rows read. The whole
+  cursor is sealed as every list's ([api-edge.md](api-edge.md#the-cursors-of-the-lists)) and opens only for the same filters and sort,
+  so a hidden row's position cannot be carried into another search. It is not bound to the caller: passed on, it gives another caller
+  only the place to continue its own list.
 - **The vocabulary is not answered.** The similar rung picks its words from the words of every name (`search_words`, readable or
   not) and answers only the caller's rows that hold them; no word is in the answer, and which 8 words are followed depends on names
   outside the caller's reach ([H-2616](../spec/api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not)).

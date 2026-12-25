@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/config"
@@ -25,6 +26,8 @@ import (
 type Services struct {
 	// Config is the api section: page sizes, body limits, retention.
 	Config config.API
+	// Paging holds the page sizes and the cursor keys of every list; the zero value answers a list with 503.
+	Paging edge.Paging
 	// Store is the main pool (*postgres.DB).
 	Store Store
 	// Queue enqueues the jobs of task runs (*jobs.Queue).

@@ -126,6 +126,21 @@ until the statement timeout. So the text is bounded where it is read ([Q-API-640
 | A VS Code repository's searches | [query.go](../../internal/formats/vsx/query/query.go), [restsearch.go](../../internal/formats/vsx/restsearch.go) | 511 characters a value |
 | Every pattern of a text | `textfold.Pattern` ([textfold.go](../../internal/textfold/textfold.go)) | A text above 1,024 code points becomes the pattern that matches nothing, so a search that forgot its bound costs the database nothing |
 
+## The cursors of the lists
+
+A list continues after the last row it read, which may be one the caller is not shown. Its cursor is therefore sealed where every list
+writes it ([cursor.go](../../internal/api/edge/cursor.go), [Q-API-2110](../spec/api-and-ui.md#q-api-2110--the-cursor-of-every-list-is-sealed-with-the-installations-key)):
+
+| Property | Mechanism |
+|---|---|
+| A cursor tells nothing of the row it stands on | AES-256-GCM under a key the ring derives for this purpose; the body filled up to a multiple of 64 bytes |
+| A client writes none | Only a text the installation sealed opens; everything else is `400 invalid_cursor` before a query runs |
+| A cursor of one list opens in no other, nor with other filters or another sort | The route, the filters and the sort are part of the sealed body |
+| It grants nothing | It is not bound to the caller: passed on, it is the place to continue the other caller's own list, filtered by that caller's rights |
+
+A list that was given no keys answers `503` instead of a cursor that no replica opens. The usage lists and the upstream catalogue write
+cursors of their own, unsealed: the first name a row the caller was shown, the second the upstream's position.
+
 ## Stored outcomes of idempotent requests
 
 `api_idempotency_keys` holds, for `api.idempotency_retention`, the status, a small set of headers and the JSON body of each

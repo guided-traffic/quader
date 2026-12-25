@@ -1,14 +1,13 @@
 package v1
 
 import (
-	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -276,7 +275,7 @@ func TestETag(t *testing.T) {
 func TestPaging(t *testing.T) {
 	spec := ListSpec{Filters: []string{"format", "q"}, Sorts: []string{"name", "-name", "createdAt", "-createdAt"}}
 	parse := func(rawQuery string) (ListQuery, error) {
-		return ParseList(httptest.NewRequest("GET", "/api/v1/things?"+rawQuery, nil), spec, apiCfg())
+		return ParseList(httptest.NewRequest("GET", "/api/v1/things?"+rawQuery, nil), spec, edgetest.Paging(apiCfg()))
 	}
 	t.Run("R-API-010 limit defaults to 50 and is clamped to the maximum", func(t *testing.T) {
 		q, err := parse("")
@@ -303,7 +302,7 @@ func TestPaging(t *testing.T) {
 		}
 		// A direction the list does not take is refused as a field is, and a list without a sort knows no such parameter.
 		one := func(spec ListSpec) (int, string) {
-			_, err := ParseList(httptest.NewRequest("GET", "/x?sort=-name", nil), spec, apiCfg())
+			_, err := ParseList(httptest.NewRequest("GET", "/x?sort=-name", nil), spec, edgetest.Paging(apiCfg()))
 			st, code, _ := problemOf(t, err)
 			return st, code
 		}
@@ -357,19 +356,6 @@ func TestPaging(t *testing.T) {
 				t.Errorf("cursor %q accepted", bad)
 			}
 		}
-		// Q-ARCH-341: a cursor has one format and no version; the versioned shape and a body with another member are refused.
-		body, err := base64.RawURLEncoding.DecodeString(*p.NextCursor)
-		if err != nil {
-			t.Fatal(err)
-		}
-		versioned := base64.RawURLEncoding.EncodeToString([]byte("v1." + base64.RawURLEncoding.EncodeToString(body)))
-		extra := base64.RawURLEncoding.EncodeToString(append(bytes.TrimSuffix(body, []byte("}")), []byte(`,"v":1}`)...))
-		for name, bad := range map[string]string{"versioned": versioned, "extra member": extra} {
-			_, err := parse("cursor=" + bad)
-			if st, code, _ := problemOf(t, err); st != 400 || code != "invalid_cursor" {
-				t.Errorf("%s cursor: %v", name, err)
-			}
-		}
 	})
 	t.Run("R-API-010 the fingerprint ignores filter order and unused filters", func(t *testing.T) {
 		a, _ := parse("format=npm&format=nuget&limit=1")
@@ -379,7 +365,7 @@ func TestPaging(t *testing.T) {
 			t.Fatal("OR values in another order must give the same fingerprint")
 		}
 		wider := ListSpec{Filters: []string{"format", "q", "newFilter"}, Sorts: spec.Sorts}
-		c, _ := ParseList(httptest.NewRequest("GET", "/x?format=npm&format=nuget", nil), wider, apiCfg())
+		c, _ := ParseList(httptest.NewRequest("GET", "/x?format=npm&format=nuget", nil), wider, edgetest.Paging(apiCfg()))
 		if a.EncodeCursor([]string{"k"}) != c.EncodeCursor([]string{"k"}) {
 			t.Fatal("a release that adds an optional filter must not change the fingerprint of a request that does not use it")
 		}

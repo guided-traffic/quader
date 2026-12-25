@@ -366,7 +366,7 @@ The cursor is the path of the page's last entry; a page that ended at `scanLimit
 `hiddenPosition` (a NUL) and the item id of the last row read instead, sealed by `sealPosition` ([cursor.go](../../internal/items/cursor.go):
 the id, the ring key's ID and an HMAC over repository, folder and id under `items.CursorKeyInfo`); `cursorPath` opens it and turns it
 back into a path with `ItemPathByID`, refusing a forged or foreign seal, an id outside the repository or below another folder as
-`400 invalid_cursor` (Q-STOR-62). `items.Stats` counts a download after its body was copied (200, or 206 from byte 0; not HEAD, 304 or
+`400 invalid_cursor` (Q-STOR-62). The edge seals the whole cursor around it, as every list's (Q-API-2110). `items.Stats` counts a download after its body was copied (200, or 206 from byte 0; not HEAD, 304 or
 `?stats=false`) and flushes with one upsert in item id order every `storage.stats.flush_interval`; `repository.Activity` writes
 `last_activity_at` once a minute and at shutdown (R-REPO-012). Both are flushed by `filesComponent.Flush` (R-ARCH-024 step 6).
 

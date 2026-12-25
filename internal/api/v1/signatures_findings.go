@@ -34,7 +34,7 @@ func (s *Server) ListSignatureFindings(w http.ResponseWriter, r *http.Request, _
 	sv, err := s.signatureServices()
 	var lq ListQuery
 	if err == nil {
-		lq, err = ParseList(r, signatureFindingsSpec(), s.o.API.Config)
+		lq, err = ParseList(r, signatureFindingsSpec(), s.o.API.Paging)
 	}
 	var fq signatures.FindingsQuery
 	if err == nil {
@@ -95,7 +95,7 @@ func (s *Server) signatureFindingsPage(ctx context.Context, sv SignatureServices
 		return Page[gen.SignatureFinding]{}, err
 	}
 	// The cursor is the last entry the store read, whether or not the caller sees one of its files: a page of hidden entries must
-	// not end the list.
+	// not end the list. The edge seals it, so it tells nothing of that entry (Q-API-2110).
 	var next *string
 	if len(finds) > lq.Limit {
 		finds = finds[:lq.Limit]

@@ -373,7 +373,7 @@ func (s *Server) ListVulnerabilityFindings(w http.ResponseWriter, r *http.Reques
 		httpserver.Problem(w, r, err)
 		return
 	}
-	lq, err := ParseList(r, findingListSpec(), s.o.API.Config)
+	lq, err := ParseList(r, findingListSpec(), s.o.API.Paging)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -938,7 +938,7 @@ func (s *Server) ExportVulnerabilityFindings(w http.ResponseWriter, r *http.Requ
 			return
 		}
 	}
-	lq, err := ParseList(r, findingListSpec(), s.o.API.Config)
+	lq, err := ParseList(r, findingListSpec(), s.o.API.Paging)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

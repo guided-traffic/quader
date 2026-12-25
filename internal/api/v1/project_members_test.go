@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -287,7 +288,7 @@ func TestR_VULN_020_TheProjectFilterOfTheFindings(t *testing.T) {
 	sn := &report.Snapshot{Repos: repos, Topo: view.NewTopology(repos)}
 	list := func(query string) ([]string, bool, error) {
 		r := httptest.NewRequest("GET", "/api/v1/vulnerabilities/findings?"+query, nil)
-		lq, err := ParseList(r, findingListSpec(), apiConfigForTest())
+		lq, err := ParseList(r, findingListSpec(), edgetest.Paging(apiConfigForTest()))
 		if err != nil {
 			t.Fatal(err)
 		}

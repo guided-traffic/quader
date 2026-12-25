@@ -5977,3 +5977,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `signatures` | one request and one assertion more in `TestR_SIG_070_ReleasesPreviewImpactAndTheAPI` | milliseconds | none | none measurable |
 
 No end-to-end case and no client. With 25 formats nothing grows.
+
+## 254. What the seal of the list cursors adds (BUNDLE-CURSOR-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/edge` | `TestR_API_010_ACursorIsSealed`, `TestR_API_010_AListWithoutCursorKeysIsNotServed` | under 0.01 s | cursors of about 200 bytes | nothing |
+
+The walks of the lists run through the seal unchanged, in the unit and the integration tier. With 25 formats nothing grows.

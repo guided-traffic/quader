@@ -36,7 +36,7 @@ func (s *Server) listTrashOperations(r *http.Request) (Page[gen.TrashOperation],
 	if err != nil {
 		return Page[gen.TrashOperation]{}, err
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"operationId", "repository", "path", "purgeFailed"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"operationId", "repository", "path", "purgeFailed"}}, s.o.API.Paging)
 	if err != nil {
 		return Page[gen.TrashOperation]{}, err
 	}
@@ -87,7 +87,7 @@ func (s *Server) listTrashOperations(r *http.Request) (Page[gen.TrashOperation],
 	if err := s.labelFiles(r.Context(), labels); err != nil {
 		return Page[gen.TrashOperation]{}, err
 	}
-	if n := page.Next; n != nil {
+	if n := page.Next; n != nil { // the last deletion read, shown or not; the edge seals it (Q-API-2110)
 		cur := lq.EncodeCursor([]string{strconv.FormatInt(n.TrashedAt.UnixMicro(), 10), n.ID})
 		out.NextCursor = &cur
 	}
@@ -165,7 +165,7 @@ func (s *Server) listTrashItems(r *http.Request) (Page[gen.TrashEntry], error) {
 	if err != nil {
 		return Page[gen.TrashEntry]{}, err
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"operationId", "repository", "path"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"operationId", "repository", "path"}}, s.o.API.Paging)
 	if err != nil {
 		return Page[gen.TrashEntry]{}, err
 	}
@@ -209,7 +209,7 @@ func (s *Server) listTrashItems(r *http.Request) (Page[gen.TrashEntry], error) {
 	if err := s.labelFiles(r.Context(), labels); err != nil {
 		return Page[gen.TrashEntry]{}, err
 	}
-	if page.Next != 0 {
+	if page.Next != 0 { // the last entry read, shown or not; the edge seals it (Q-API-2110)
 		cur := lq.EncodeCursor([]string{strconv.FormatInt(page.Next, 10)})
 		out.NextCursor = &cur
 	}

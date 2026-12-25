@@ -24,7 +24,7 @@ func (s *Server) ListProjectServiceAccounts(w http.ResponseWriter, r *http.Reque
 	if !s.identityReady(w, r) {
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"q"}, Sorts: []string{"name"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"q"}, Sorts: []string{"name"}}, s.o.API.Paging)
 	var after string
 	if err == nil {
 		after, err = afterName(lq)

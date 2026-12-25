@@ -172,7 +172,7 @@ func (a *App) registerFiles(r *httpserver.Router) {
 	fa := part[filesArea](a.parts)
 	// The replica's side of the signed links decides a handover per blob to a Bastion's forward of a file (storage.md R-STOR-095).
 	o := rawfiles.Options{
-		Service: fa.service, Decider: fa.decider, Download: a.cfg.Storage.Download, API: a.cfg.API, Links: part[downloadLinksArea](a.parts).links,
+		Service: fa.service, Decider: fa.decider, Download: a.cfg.Storage.Download, Paging: part[keysArea](a.parts).paging, Links: part[downloadLinksArea](a.parts).links,
 		ContentTypes: a.contentTypes(), // the table of content types (R-OPS-034)
 	}
 	if links := part[identityArea](a.parts).links; links != nil {

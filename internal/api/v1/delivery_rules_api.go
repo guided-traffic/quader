@@ -118,7 +118,7 @@ func deliveryRulesSpec() ListSpec { return ListSpec{Filters: []string{"kind", "e
 func (s *Server) ListDeliveryRules(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, _ gen.ListDeliveryRulesParams) {
 	key := qname.Repo{Project: projectKey, Key: repoKeyText}
 	ctx := r.Context()
-	lq, err := ParseList(r, deliveryRulesSpec(), s.o.API.Config)
+	lq, err := ParseList(r, deliveryRulesSpec(), s.o.API.Paging)
 	if err == nil && s.o.DeliveryRules.Store == nil {
 		err = unavailable("The delivery rules")
 	}

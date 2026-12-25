@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/agent"
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 )
 
 // The usage read's period and its order without PostgreSQL (R-AGENT-009): milliseconds, a handful of rows. The sums in PostgreSQL are
@@ -29,7 +30,7 @@ func TestR_AGENT_009_TheUsagePeriodIsNamedOrFromTo(t *testing.T) {
 		"from=yesterday&to=2026-12-01":    {},
 		"from=2026-12-01&to=2026-12-01Z0": {},
 	} {
-		q, err := ParseList(httptest.NewRequest("GET", "/api/v1/agent/usage?"+query, nil), agentUsageList, apiCfg())
+		q, err := ParseList(httptest.NewRequest("GET", "/api/v1/agent/usage?"+query, nil), agentUsageList, edgetest.Paging(apiCfg()))
 		if err != nil {
 			t.Fatalf("%q: %v", query, err)
 		}
@@ -62,7 +63,7 @@ func TestR_AGENT_009_TheUsagePagesWalkEveryCallerOnceInEverySort(t *testing.T) {
 			if cursor != "" {
 				query += "&cursor=" + cursor
 			}
-			q, err := ParseList(httptest.NewRequest("GET", "/api/v1/agent/usage?"+query, nil), agentUsageList, apiCfg())
+			q, err := ParseList(httptest.NewRequest("GET", "/api/v1/agent/usage?"+query, nil), agentUsageList, edgetest.Paging(apiCfg()))
 			if err != nil {
 				t.Fatal(err)
 			}

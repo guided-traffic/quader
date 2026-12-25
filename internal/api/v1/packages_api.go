@@ -21,7 +21,6 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bidi"
-	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -380,7 +379,7 @@ func (s *Server) ListPackages(w http.ResponseWriter, r *http.Request, _ gen.List
 		Sorts: []string{
 			"name", "-name", "createdAt", "-createdAt", "updatedAt", "-updatedAt", "relevance", "-relevance", "grade", "-grade",
 		},
-	}, s.o.API.Config)
+	}, s.o.API.Paging)
 	var f view.Filter
 	if err == nil {
 		f, err = packageFilter(lq)
@@ -528,7 +527,7 @@ func (s *Server) ListPackageVersions(w http.ResponseWriter, r *http.Request, id 
 		httpserver.Problem(w, r, packageNotFound())
 		return
 	}
-	lq, f, grouped, err := versionListQuery(r, s.o.API.Config)
+	lq, f, grouped, err := versionListQuery(r, s.o.API.Paging)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -587,11 +586,11 @@ func (s *Server) ListPackageVersions(w http.ResponseWriter, r *http.Request, id 
 
 // versionListQuery reads the parameters of the version list (R-API-029): the filters, the sort and group=content, the list by content
 // (Q-API-432), which takes the order of the versions newest first and no pre-release filter.
-func versionListQuery(r *http.Request, cfg config.API) (ListQuery, view.VersionFilter, bool, error) {
+func versionListQuery(r *http.Request, p edge.Paging) (ListQuery, view.VersionFilter, bool, error) {
 	var f view.VersionFilter
 	lq, err := ParseList(r, ListSpec{
 		Filters: []string{"prerelease", "repository", "include", "group"}, Sorts: []string{"-version", "version", "-publishedAt", "publishedAt"},
-	}, cfg)
+	}, p)
 	if err != nil {
 		return lq, f, false, err
 	}

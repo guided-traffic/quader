@@ -141,7 +141,7 @@ func (s *Server) ListJobs(w http.ResponseWriter, r *http.Request, _ gen.ListJobs
 	}
 	lq, err := ParseList(r, ListSpec{
 		Filters: []string{"kind", "state"}, Sorts: []string{"-enqueuedAt", "enqueuedAt"},
-	}, s.o.API.Config)
+	}, s.o.API.Paging)
 	if err == nil {
 		err = validJobStates(lq.Filter["state"])
 	}

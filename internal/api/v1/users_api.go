@@ -63,7 +63,7 @@ func (s *Server) ListUsers(w http.ResponseWriter, r *http.Request, _ gen.ListUse
 	}
 	lq, err := ParseList(r, ListSpec{
 		Filters: []string{"q", "status", "origin", "group", "admin", "external"}, Sorts: []string{"name", "-name"},
-	}, s.o.API.Config)
+	}, s.o.API.Paging)
 	if err == nil {
 		err = firstErr(oneOf("status", lq.First("status"), "active", "disabled", "locked"),
 			oneOf("origin", lq.First("origin"), "jit", "admin", "scim", "system"), boolText("admin", lq.First("admin")), boolText("external", lq.First("external")))

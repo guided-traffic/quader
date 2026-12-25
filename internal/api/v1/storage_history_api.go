@@ -126,7 +126,7 @@ func (s *Server) ListStorageProblems(w http.ResponseWriter, r *http.Request, p g
 		httpserver.Problem(w, r, unavailable("The problems of the stored content"))
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"period", "connection", "kind", "state"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"period", "connection", "kind", "state"}}, s.o.API.Paging)
 	var period history.Period
 	if err == nil {
 		period, err = parsePeriod(periodName(p.Period))
@@ -210,7 +210,7 @@ func (s *Server) ListStorageFindings(w http.ResponseWriter, r *http.Request, p g
 		httpserver.Problem(w, r, unavailable("The findings of the stored content"))
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"period", "connection", "state"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"period", "connection", "state"}}, s.o.API.Paging)
 	var period history.Period
 	if err == nil {
 		period, err = parsePeriod(periodName(p.Period))

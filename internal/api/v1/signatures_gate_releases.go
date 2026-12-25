@@ -62,7 +62,7 @@ func (s *Server) ListAllSignatureReleases(w http.ResponseWriter, r *http.Request
 	}
 	var lq ListQuery
 	if err == nil {
-		lq, err = ParseList(r, signatureReleasesSpec(), s.o.API.Config)
+		lq, err = ParseList(r, signatureReleasesSpec(), s.o.API.Paging)
 	}
 	var rq signatures.ReleasesQuery
 	var by sgate.Change
@@ -175,6 +175,7 @@ func (s *Server) releasesPage(ctx context.Context, r *http.Request, sv Signature
 	if err != nil {
 		return Page[gen.SignatureRelease]{}, err
 	}
+	// The cursor is the last release the store read, shown or not; the edge seals it (Q-API-2110).
 	var next *string
 	if len(rows) > lq.Limit {
 		rows = rows[:lq.Limit]

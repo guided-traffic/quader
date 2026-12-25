@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/packages/readme"
 	"github.com/guided-traffic/quader/internal/vuln/osv"
 	"github.com/guided-traffic/quader/internal/vuln/report"
@@ -106,7 +107,7 @@ func TestR_VULN_020_FilterParsing(t *testing.T) {
 	spec := findingListSpec()
 	for _, bad := range []string{"severity=urgent", "status=x", "kind=y", "blocked=maybe", "blockReason=z", "detectedFrom=now", "unknown=1"} {
 		r := httptest.NewRequest("GET", "/x?"+bad, nil)
-		lq, err := ParseList(r, spec, apiCfg())
+		lq, err := ParseList(r, spec, edgetest.Paging(apiCfg()))
 		if err == nil {
 			_, err = findingFilter(lq, &report.Snapshot{}, report.Caller{}, true)
 		}
@@ -120,7 +121,7 @@ func TestR_VULN_020_FilterParsing(t *testing.T) {
 // score answer 400 while the source is off (Q-VULN-373); a finding carries its score and percentile, and the export two columns for them.
 func TestR_VULN_030_TheFilterAndTheSortByTheScore(t *testing.T) {
 	parse := func(query string, on bool) (store.Filter, ListQuery, error) {
-		lq, err := ParseList(httptest.NewRequest("GET", "/x?"+query, nil), findingListSpec(), apiCfg())
+		lq, err := ParseList(httptest.NewRequest("GET", "/x?"+query, nil), findingListSpec(), edgetest.Paging(apiCfg()))
 		if err != nil {
 			return store.Filter{}, lq, err
 		}

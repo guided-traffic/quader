@@ -54,9 +54,9 @@ type Options struct {
 	Credentials authz.Reauthenticator
 	// Download is storage.download: the copy buffer of a body.
 	Download config.StorageDownload
-	// API supplies the paging of a directory index; its page sizes are replaced by
+	// Paging holds the cursor keys of a directory index; its page sizes are replaced by
 	// the 1,000 and 10,000 of R-STOR-017.
-	API config.API
+	Paging edge.Paging
 	// Links is the replica's side of the signed links of the object store, which decides a handover per blob to a Bastion
 	// (storage.md R-STOR-095); nil hands nothing over. A file of /files/ never gets a client's link (R-STOR-070).
 	Links *downloadlinks.Links
@@ -104,7 +104,7 @@ type Handler struct {
 	decider authz.Decider
 	creds   authz.Reauthenticator
 	buf     int
-	api     config.API
+	paging  edge.Paging
 	dlinks  *downloadlinks.Links
 	uses    LinkUses
 	deploys FormatDeploys
@@ -114,9 +114,7 @@ type Handler struct {
 
 // New creates the handler.
 func New(o Options) *Handler {
-	api := o.API
-	api.PageSizeDefault, api.PageSizeMax = 1000, 10_000
-	return &Handler{svc: o.Service, decider: o.Decider, creds: o.Credentials, buf: max(int(o.Download.BufferSize), 4096), api: api, dlinks: o.Links, uses: o.LinkUses, deploys: o.Deploys, reads: o.Reads, types: o.ContentTypes}
+	return &Handler{svc: o.Service, decider: o.Decider, creds: o.Credentials, buf: max(int(o.Download.BufferSize), 4096), paging: o.Paging.WithSizes(1000, 10_000), dlinks: o.Links, uses: o.LinkUses, deploys: o.Deploys, reads: o.Reads, types: o.ContentTypes}
 }
 
 // Register mounts the routes of the files family on the router: the four methods

@@ -166,7 +166,7 @@ func (s *Server) ListCacheEntries(w http.ResponseWriter, r *http.Request, projec
 	svc, err := s.cacheServices()
 	var lq ListQuery
 	if err == nil {
-		lq, err = ParseList(r, cacheEntriesSpec(), s.o.API.Config)
+		lq, err = ParseList(r, cacheEntriesSpec(), s.o.API.Paging)
 	}
 	var f invalidation.EntryFilter
 	if err == nil {

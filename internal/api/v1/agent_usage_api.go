@@ -45,7 +45,7 @@ func agentPeriodDays(period string) int {
 
 // ListAgentUsage implements GET /api/v1/agent/usage.
 func (s *Server) ListAgentUsage(w http.ResponseWriter, r *http.Request, _ gen.ListAgentUsageParams) {
-	q, err := ParseList(r, agentUsageList, s.o.API.Config)
+	q, err := ParseList(r, agentUsageList, s.o.API.Paging)
 	var from, to string
 	if err == nil {
 		from, to, err = agentPeriod(q, time.Now())

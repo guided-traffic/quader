@@ -180,9 +180,7 @@ func (s *Server) ListAuditEvents(w http.ResponseWriter, r *http.Request, _ gen.L
 		httpserver.Problem(w, r, err)
 		return
 	}
-	cfg := s.o.API.Config
-	cfg.PageSizeDefault, cfg.PageSizeMax = audit.DefaultLimit, audit.MaxLimit
-	lq, err := ParseList(r, ListSpec{Filters: append([]string{"from", "to"}, auditFilters()...)}, cfg)
+	lq, err := ParseList(r, ListSpec{Filters: append([]string{"from", "to"}, auditFilters()...)}, s.o.API.Paging.WithSizes(audit.DefaultLimit, audit.MaxLimit))
 	var params map[string]string
 	if err == nil {
 		params, err = onceEach(r.URL.Query(), append([]string{"from", "to"}, auditFilters()...)...)

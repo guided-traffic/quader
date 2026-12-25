@@ -3,6 +3,7 @@ package app
 import (
 	"net/http"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/login"
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/audit"
@@ -42,11 +43,12 @@ import (
 // area and is handed by value to the steps that need it; none is read by a step
 // that did not list it as an input.
 
-// keysArea is the key ring and the outbound factory (R-ARCH-021). Both are pure
+// keysArea is the key ring, what is derived from it for the lists of every endpoint, and the outbound factory (R-ARCH-021). All are pure
 // configuration: the shell profile has them too.
 type keysArea struct {
-	ring *secrets.KeyRing
-	out  *outbound.Factory
+	ring   *secrets.KeyRing
+	paging edge.Paging
+	out    *outbound.Factory
 }
 
 // postgresArea is the connected database and the system facts read from it once

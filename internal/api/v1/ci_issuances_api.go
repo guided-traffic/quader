@@ -92,7 +92,7 @@ func (s *Server) RevokeCiIssuances(w http.ResponseWriter, r *http.Request) {
 // issuanceQuery parses the list query: the filters, active as a boolean, from and to as RFC 3339 instants, and
 // the cursor as the sort key of the last record of the previous page.
 func (s *Server) issuanceQuery(r *http.Request, spec ListSpec) (ListQuery, ci.IssuanceFilter, error) {
-	lq, err := ParseList(r, spec, s.o.API.Config)
+	lq, err := ParseList(r, spec, s.o.API.Paging)
 	if err != nil {
 		return lq, ci.IssuanceFilter{}, err
 	}

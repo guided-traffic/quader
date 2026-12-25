@@ -81,9 +81,7 @@ func (s *Server) ListAuditRows(w http.ResponseWriter, r *http.Request, _ gen.Lis
 		httpserver.Problem(w, r, err)
 		return
 	}
-	cfg := s.o.API.Config
-	cfg.PageSizeDefault, cfg.PageSizeMax = audit.DefaultLimit, audit.MaxLimit
-	lq, err := ParseList(r, ListSpec{Filters: append([]string{"from", "to"}, auditFilters()...)}, cfg)
+	lq, err := ParseList(r, ListSpec{Filters: append([]string{"from", "to"}, auditFilters()...)}, s.o.API.Paging.WithSizes(audit.DefaultLimit, audit.MaxLimit))
 	var params map[string]string
 	if err == nil {
 		params, err = onceEach(r.URL.Query(), append([]string{"from", "to"}, auditFilters()...)...)
@@ -175,9 +173,7 @@ func (s *Server) ListAuditRowEvents(w http.ResponseWriter, r *http.Request, id s
 		httpserver.Problem(w, r, err)
 		return
 	}
-	cfg := s.o.API.Config
-	cfg.PageSizeDefault, cfg.PageSizeMax = audit.DefaultLimit, audit.MaxLimit
-	lq, err := ParseList(r, ListSpec{}, cfg)
+	lq, err := ParseList(r, ListSpec{}, s.o.API.Paging.WithSizes(audit.DefaultLimit, audit.MaxLimit))
 	var after *audit.Cursor
 	if err == nil && lq.After != nil {
 		if len(lq.After) != 3 || !strings.EqualFold(lq.After[2], id) {

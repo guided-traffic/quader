@@ -59,7 +59,7 @@ func (s *Server) ListDamagedBlobs(w http.ResponseWriter, r *http.Request, p gen.
 		httpserver.Problem(w, r, unavailable("The list of damaged blobs"))
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"scope", "connection", "status"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"scope", "connection", "status"}}, s.o.API.Paging)
 	dq := scrub.DamagedQuery{Scope: scrub.ScopeBlobs, Limit: lq.FetchLimit()}
 	if err == nil && lq.After != nil {
 		var after []byte

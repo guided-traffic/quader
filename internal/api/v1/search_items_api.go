@@ -414,7 +414,7 @@ func (s *Server) searchItems(r *http.Request) (Page[gen.FileHit], error) {
 	if err != nil {
 		return Page[gen.FileHit]{}, err
 	}
-	lq, err := ParseList(r, searchItemsSpec(), s.o.API.Config)
+	lq, err := ParseList(r, searchItemsSpec(), s.o.API.Paging)
 	if err != nil {
 		return Page[gen.FileHit]{}, err
 	}

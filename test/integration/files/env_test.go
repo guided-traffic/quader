@@ -33,6 +33,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/quota"
@@ -834,7 +835,7 @@ func (r *replica) serve(o replicaOpts) {
 		Document: doc, Identity: v1.Identity{Replica: r.name, Role: "web"}, Ready: func() bool { return true },
 		Access: v1.NewAccess(r.engine),
 		API: v1.Services{
-			Config: apiConfig(), Store: r.db, Queue: r.queue, Audit: r.rec,
+			Config: apiConfig(), Paging: edgetest.Paging(apiConfig()), Store: r.db, Queue: r.queue, Audit: r.rec,
 		},
 		Repositories: v1.RepositoryServices{Service: r.repos, Authz: r.engine, Reader: r.reader, PublicContent: func(context.Context) bool { idx := r.engine.Index(); return idx != nil && idx.PublicContent() }},
 		Files:        r.files,
@@ -851,7 +852,7 @@ func (r *replica) serve(o replicaOpts) {
 		Quota: quota.New(quota.Options{DB: r.db, Audit: r.rec}), StorageSettings: r.items,
 	})
 	api.Register(router)
-	ro := rawfiles.Options{Service: r.files, Decider: r.engine, Download: r.e.s3.cfg.Download, API: apiConfig()}
+	ro := rawfiles.Options{Service: r.files, Decider: r.engine, Download: r.e.s3.cfg.Download, Paging: edgetest.Paging(apiConfig())}
 	if r.links != nil {
 		ro.LinkUses = r.links
 	}

@@ -3312,7 +3312,8 @@ flowchart LR
 - Without the trash can, every deletion, including policy deletions, is permanent.
 - Visibility: a principal sees trashed items of an original path where it holds `deploy` or
   `manage` (evaluated as if the item were live); a deletion is seen where it holds them on the path the deletion named
-  ([Q-STOR-768](#q-stor-768--the-trash-cans-permissions-are-decided-per-path-and-a-refused-path-refuses-the-request)).
+  ([Q-STOR-768](#q-stor-768--the-trash-cans-permissions-are-decided-per-path-and-a-refused-path-refuses-the-request)). The cursor of
+  a page that ends on a hidden one tells nothing of it (R-API-010).
 
 Acceptance criteria:
 
@@ -9329,7 +9330,8 @@ see, and the cost of a page must not depend on its size.
 `<id>.<key id>.<HMAC-SHA-256 over the repository, the listed folder and the id, 16 bytes>`, the key derived from the ring under
 `quader listing cursor v1` ([cursor.go](../../internal/items/cursor.go)). A cursor with another id, moved to another folder or
 repository, or sealed by a key that left the ring is `400 invalid_cursor`, so a forged cursor tells nothing about where a hidden
-item sorts.
+item sorts. Since 2026-12-25 every list's cursor is encrypted as a whole as well
+([Q-API-2110](api-and-ui.md#q-api-2110--the-cursor-of-every-list-is-sealed-with-the-installations-key)).
 
 **Applied in the spec:** none; R-STOR-017 and Q-STOR-20 read unchanged apart from the pointer to this decision.
 

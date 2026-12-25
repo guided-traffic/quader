@@ -240,9 +240,7 @@ func (s *Server) ListChildren(w http.ResponseWriter, r *http.Request, projectKey
 		httpserver.Problem(w, r, err)
 		return
 	}
-	cfg := s.o.API.Config
-	cfg.PageSizeDefault, cfg.PageSizeMax = 1000, 10_000
-	lq, err := ParseList(r, childrenListSpec(), cfg)
+	lq, err := ParseList(r, childrenListSpec(), s.o.API.Paging.WithSizes(1000, 10_000))
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

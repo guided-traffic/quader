@@ -35,6 +35,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -658,7 +659,7 @@ func (r *Replica) serve(o Options, rec audit.Recorder) {
 		Options: func(_ *authz.Engine, o *v1.Options) {
 			o.AuditStore = r.Store
 			o.Authz = v1.AuthzServices{Policies: r.Service, Engine: r.Engine, Projects: r.Projects, Visibility: r.Visibility}
-			o.API = v1.Services{Config: cfg, Store: r.DB, Audit: rec}
+			o.API = v1.Services{Config: cfg, Paging: edgetest.Paging(cfg), Store: r.DB, Audit: rec}
 			o.Repositories = v1.RepositoryServices{Service: r.Repos, Authz: r.Engine, Reader: repositories{r.E}}
 		},
 	})

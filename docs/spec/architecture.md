@@ -6927,6 +6927,8 @@ the assistant's model endpoint (`agent_settings.api_key`, [agent.md](agent.md) R
   every secret as changed.
 - Revocation journal: the entries in object storage are signed with HMAC-SHA-256 under a key derived in the same way, with info
   `quader revocation journal v1`. The active key signs, every key of the ring verifies ([Q-HA-588](ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)).
+- List cursors: sealed with AES-256-GCM under keys derived in the same way, with info `quader list cursor v1` and, for the nonce,
+  `quader list cursor nonce v1` ([Q-API-2110](api-and-ui.md#q-api-2110--the-cursor-of-every-list-is-sealed-with-the-installations-key)).
 - Rotation. Every replica must be able to decrypt with a key before any replica seals with it.
   Rotation therefore takes two roll-outs before the re-encryption; the chart side is in
   [ha-and-helm.md](ha-and-helm.md) R-HA-027.
@@ -13025,8 +13027,8 @@ for the role members). R-HA-020 and R-HA-022 are unchanged.
 
 **Built:** `api/openapi.yaml` (the three role enums list `api`, `packages`, `worker`, `web`, `all`; `roleName` removed; `npm.audit.local`
 removed, `npm.audit.mode` is `local | forward | disabled`), `internal/api/v1/roles.go` (`roleClass` and `describeRole` removed),
-`internal/api/edge/list.go` (`cursorVersion` and `decodableCursorVersions` removed; the cursor is the base64url of `{"k","f"}`, and a body
-of another shape is refused with `invalid_cursor`), `internal/formats/npm` (`settings.go`, `settings.schema.json`,
+`internal/api/edge/list.go` (`cursorVersion` and `decodableCursorVersions` removed; one body `{"k","f"}`, sealed since
+[Q-API-2110](api-and-ui.md#q-api-2110--the-cursor-of-every-list-is-sealed-with-the-installations-key)), `internal/formats/npm` (`settings.go`, `settings.schema.json`,
 `handlers_audit_local.go`), the status screen of the UI (`web/src/app/features/system`). The audit setting lives in the repository
 document, so no migration and no database column changed.
 

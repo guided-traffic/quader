@@ -166,7 +166,7 @@ func (s *Server) GetVulnerabilitySummary(w http.ResponseWriter, r *http.Request,
 		httpserver.Problem(w, r, err)
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"project", "repository", "format"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"project", "repository", "format"}}, s.o.API.Paging)
 	if err == nil && (r.URL.Query().Has("limit") || r.URL.Query().Has("cursor")) {
 		err = unreadParam("limit", errs.ReasonUnknownMember, "is not known to this endpoint")
 	}
@@ -248,7 +248,7 @@ func (s *Server) GetVulnerabilityTrend(w http.ResponseWriter, r *http.Request, _
 		httpserver.Problem(w, r, err)
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"from", "to", "project", "repository", "format", "kind"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"from", "to", "project", "repository", "format", "kind"}}, s.o.API.Paging)
 	if err == nil && (r.URL.Query().Has("limit") || r.URL.Query().Has("cursor")) {
 		err = unreadParam("limit", errs.ReasonUnknownMember, "is not known to this endpoint")
 	}
@@ -371,7 +371,7 @@ func (s *Server) ListClaimedNameMatches(w http.ResponseWriter, r *http.Request, 
 		httpserver.Problem(w, r, err)
 		return
 	}
-	lq, err := ParseList(r, ListSpec{}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{}, s.o.API.Paging)
 	var after *store.ClaimedAfter
 	if err == nil && lq.After != nil {
 		if len(lq.After) != 3 {

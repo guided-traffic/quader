@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/authz"
@@ -266,6 +267,7 @@ func queueServer(t *testing.T, m *memQueue) *Server {
 	}
 	o.API.Config, o.API.Store = apiConfigForTest(), memTxStore{}
 	o.API.Config.MaxRequestBodyBytes = 1 << 16
+	o.API.Paging = edgetest.Paging(o.API.Config)
 	s := New(o)
 	s.remoteOf = func(_ context.Context, key qname.Repo) (downloadTarget, error) {
 		return queueRemotes[slices.IndexFunc(queueRemotes, func(t downloadTarget) bool { return t.Key == key })], nil

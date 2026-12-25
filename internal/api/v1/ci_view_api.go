@@ -30,7 +30,7 @@ func (s *Server) ciViewService() (ci.View, error) {
 
 // ciViewQuery parses the filters, the limit and the cursor of both lists; keys is the number of values a cursor holds.
 func (s *Server) ciViewQuery(r *http.Request, keys int) (ListQuery, ci.ViewFilter, error) {
-	lq, err := ParseList(r, ciViewListSpec, s.o.API.Config)
+	lq, err := ParseList(r, ciViewListSpec, s.o.API.Paging)
 	if err != nil {
 		return lq, ci.ViewFilter{}, err
 	}

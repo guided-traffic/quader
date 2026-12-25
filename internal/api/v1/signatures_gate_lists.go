@@ -44,7 +44,7 @@ func (s *Server) ListSignatureRefusals(w http.ResponseWriter, r *http.Request, _
 	}
 	var lq ListQuery
 	if err == nil {
-		lq, err = ParseList(r, signatureRefusalsSpec(), s.o.API.Config)
+		lq, err = ParseList(r, signatureRefusalsSpec(), s.o.API.Paging)
 	}
 	var rq signatures.RefusalsQuery
 	if err == nil {
@@ -101,6 +101,7 @@ func (s *Server) refusalsPage(ctx context.Context, sv SignatureServices, lq List
 		return Page[gen.SignatureRefusal]{}, err
 	}
 	// The cursor is the last entry the store read, whether or not the caller sees it: a page of hidden entries must not end the list.
+	// The edge seals it, so it tells nothing of that entry (Q-API-2110).
 	var next *string
 	if len(rows) > lq.Limit {
 		rows = rows[:lq.Limit]

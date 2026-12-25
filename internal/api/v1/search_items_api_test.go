@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
@@ -119,7 +120,7 @@ func TestR_API_028_AGlobCompiles(t *testing.T) {
 func TestR_API_028_TheFileSearchNeedsASelectiveFilter(t *testing.T) {
 	cfg := config.API{PageSizeDefault: 50, PageSizeMax: 500}
 	parse := func(query string) (fileSearch, error) {
-		lq, err := ParseList(httptest.NewRequest("GET", "/api/v1/search/items?"+query, nil), searchItemsSpec(), cfg)
+		lq, err := ParseList(httptest.NewRequest("GET", "/api/v1/search/items?"+query, nil), searchItemsSpec(), edgetest.Paging(cfg))
 		if err != nil {
 			return fileSearch{}, err
 		}

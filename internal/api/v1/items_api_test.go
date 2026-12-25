@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/items"
 )
@@ -12,7 +13,7 @@ import (
 func TestR_STOR_017_MaxDepthIsBoundedAndNeverWraps(t *testing.T) {
 	parse := func(query string) (int, int, error) {
 		t.Helper()
-		lq, err := ParseList(httptest.NewRequest("GET", "/children?"+query, nil), childrenListSpec(), apiCfg())
+		lq, err := ParseList(httptest.NewRequest("GET", "/children?"+query, nil), childrenListSpec(), edgetest.Paging(apiCfg()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,7 +40,7 @@ func TestR_STOR_017_MaxDepthIsBoundedAndNeverWraps(t *testing.T) {
 func TestR_STOR_017_FilesFalseListsTheFoldersAlone(t *testing.T) {
 	parse := func(query string) (files.ChildrenQuery, error) {
 		t.Helper()
-		lq, err := ParseList(httptest.NewRequest("GET", "/children?"+query, nil), childrenListSpec(), apiCfg())
+		lq, err := ParseList(httptest.NewRequest("GET", "/children?"+query, nil), childrenListSpec(), edgetest.Paging(apiCfg()))
 		if err != nil {
 			t.Fatal(err)
 		}

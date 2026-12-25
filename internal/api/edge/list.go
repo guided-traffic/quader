@@ -13,7 +13,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -24,9 +23,11 @@ import (
 // internal/api/v1.
 //
 // The cursor is self-contained: it holds the sort-key values of the last item
-// and a fingerprint of the filters and the sort order, nothing else, so the
-// next page may come from any replica and no result set or cursor state lives
-// in a process (R-API-051, INV-18).
+// and a fingerprint of the list, its filters and the sort order, nothing else,
+// so the next page may come from any replica and no result set or cursor state
+// lives in a process (R-API-051, INV-18). It is sealed (cursor.go): a list
+// gives EncodeCursor the last row it read, whether or not the caller is shown
+// that row.
 
 // ListSpec declares what one list endpoint accepts (R-API-011).
 type ListSpec struct {
@@ -65,6 +66,7 @@ type ListQuery struct {
 	IncludeTotal bool
 
 	fingerprint string
+	seal        *cursorSeal
 }
 
 // FetchLimit is the number of rows the store query must fetch: one more than
@@ -104,9 +106,12 @@ func CheckFilter(name string, values ...string) error {
 // An unknown parameter and a value of another type answer 400
 // malformed_request ([UnreadParam]), a sort the list does not take and a limit below 1
 // 422 validation_failed ([RefusedParam]), a filter's value as [CheckFilter] says, and
-// a cursor that does not decode or was issued for other filters or another sort 400
-// invalid_cursor. A limit above api.page_size_max is clamped to it (Q-API-16).
-func ParseList(r *http.Request, spec ListSpec, cfg config.API) (ListQuery, error) {
+// a cursor that does not open or was issued by another list, for other filters or another
+// sort 400 invalid_cursor. A limit above api.page_size_max is clamped to it (Q-API-16).
+func ParseList(r *http.Request, spec ListSpec, p Paging) (ListQuery, error) {
+	if p.seal == nil {
+		return ListQuery{}, errs.E(errs.Unavailable, errs.CodeUnavailable, "The lists are not available on this replica.")
+	}
 	vals, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil {
 		return ListQuery{}, errs.E(errs.Invalid, errs.CodeInvalid, "The query string is malformed.", errs.WithCause(err))
@@ -125,7 +130,7 @@ func ParseList(r *http.Request, spec ListSpec, cfg config.API) (ListQuery, error
 			return ListQuery{}, UnreadParam(k, errs.ReasonUnknownMember, "is not known to this endpoint")
 		}
 	}
-	q := ListQuery{Limit: cfg.PageSizeDefault, Filter: map[string][]string{}}
+	q := ListQuery{Limit: p.def, Filter: map[string][]string{}, seal: p.seal}
 	if v := vals.Get("limit"); v != "" || vals.Has("limit") {
 		n, err := strconv.Atoi(v)
 		if err != nil {
@@ -134,7 +139,7 @@ func ParseList(r *http.Request, spec ListSpec, cfg config.API) (ListQuery, error
 		if n < 1 {
 			return ListQuery{}, RefusedParam(errs.AtLeast("limit", 1, errs.UnitNumber))
 		}
-		q.Limit = min(n, cfg.PageSizeMax)
+		q.Limit = min(n, p.max)
 	}
 	if err := q.parseSort(vals.Get("sort"), spec); err != nil {
 		return ListQuery{}, err
@@ -156,9 +161,9 @@ func ParseList(r *http.Request, spec ListSpec, cfg config.API) (ListQuery, error
 			return ListQuery{}, UnreadParam("includeTotal", errs.ReasonType, "must be true or false")
 		}
 	}
-	q.fingerprint = fingerprint(q)
+	q.fingerprint = fingerprint(r, q)
 	if c := vals.Get("cursor"); vals.Has("cursor") {
-		after, err := decodeCursor(c, q.fingerprint)
+		after, err := q.decodeCursor(c)
 		if err != nil {
 			return ListQuery{}, err
 		}
@@ -206,17 +211,20 @@ func (q *ListQuery) parseSort(raw string, spec ListSpec) error {
 	return RefusedParam(errs.NotOneOf("sort", spec.Sorts...))
 }
 
-// fingerprint is a SHA-256 over a canonical form of the filters the request
-// uses and the sort order, so a release that adds an optional filter does not
-// change the fingerprint of a request that does not use it (R-API-010). The
-// values of one filter are sorted: OR within a field has no order.
-func fingerprint(q ListQuery) string {
+// fingerprint is a SHA-256 over a canonical form of the list, the filters the
+// request uses and the sort order, so a release that adds an optional filter
+// does not change the fingerprint of a request that does not use it
+// (R-API-010). The list is the path of the matched route pattern without its
+// method: the HEAD of /files/ has a route of its own and reads the GET's cursor.
+// The values of one filter are sorted: OR within a field has no order.
+func fingerprint(r *http.Request, q ListQuery) string {
 	names := make([]string, 0, len(q.Filter))
 	for k := range q.Filter {
 		names = append(names, k)
 	}
 	sort.Strings(names)
 	var b strings.Builder
+	b.WriteString("list " + strconv.Quote(r.Pattern[strings.IndexByte(r.Pattern, ' ')+1:]) + "\n")
 	for _, k := range names {
 		vs := append([]string(nil), q.Filter[k]...)
 		sort.Strings(vs)
@@ -236,17 +244,17 @@ func fingerprint(q ListQuery) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:16])
 }
 
-// cursorBody is the JSON inside a cursor.
+// cursorBody is the JSON inside a cursor's seal.
 type cursorBody struct {
 	Key         []string `json:"k"`
 	Fingerprint string   `json:"f"`
 }
 
-// EncodeCursor builds the opaque cursor of the last item of a page: the base64url encoding of its sort-key values and
-// the fingerprint. The cursor has one format and no version field (R-API-010, Q-ARCH-341).
+// EncodeCursor builds the opaque cursor of the last item of a page: its sort-key values and the fingerprint, sealed. The
+// cursor has one format and no version field (R-API-010, Q-ARCH-341).
 func (q ListQuery) EncodeCursor(key []string) string {
 	b, _ := json.Marshal(cursorBody{Key: key, Fingerprint: q.fingerprint})
-	return base64.RawURLEncoding.EncodeToString(b)
+	return q.seal.seal(b)
 }
 
 // InvalidCursor is the 400 of a cursor that does not belong to the request.
@@ -255,17 +263,17 @@ func InvalidCursor() error {
 		"The cursor is not valid for this request. Start the traversal again without a cursor.")
 }
 
-// decodeCursor reads a cursor of the one format; anything of another shape (not base64url, not the two members, a
-// member more, no key, another fingerprint) is the 400 invalid_cursor.
-func decodeCursor(c, wantFingerprint string) ([]string, error) {
-	raw, err := base64.RawURLEncoding.DecodeString(c)
-	if err != nil {
+// decodeCursor reads a cursor this installation sealed for this list; every other text (a cursor that does not open, whose
+// key left the ring, or of another list, filter or sort) is the 400 invalid_cursor.
+func (q ListQuery) decodeCursor(c string) ([]string, error) {
+	raw, ok := q.seal.open(c)
+	if !ok {
 		return nil, InvalidCursor()
 	}
 	var body cursorBody
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&body); err != nil || dec.More() || body.Fingerprint != wantFingerprint || len(body.Key) == 0 {
+	if err := dec.Decode(&body); err != nil || dec.More() || body.Fingerprint != q.fingerprint || len(body.Key) == 0 {
 		return nil, InvalidCursor()
 	}
 	return body.Key, nil

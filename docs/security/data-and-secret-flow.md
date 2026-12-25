@@ -257,6 +257,9 @@ A key ring holds the keys with which the database's sealed columns are encrypted
   same way, info `quader revocation journal v1`, with the key's ID beside the signature
   ([authenticator.go](../../internal/journal/authenticator.go), [Q-HA-588](../spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). What it protects
   is on [backup-and-restore.md](backup-and-restore.md#the-revocation-journal).
+- **List cursors.** The cursor of every list is sealed with AES-256-GCM under a key derived in the same way, info
+  `quader list cursor v1`, its nonce under `quader list cursor nonce v1` ([cursor.go](../../internal/api/edge/cursor.go));
+  what that protects is on [api-edge.md](api-edge.md#the-cursors-of-the-lists).
 - **Canary.** `SealCanary` and `CheckCanary` seal and open a known text in the `secret_key_canary` row of a key. Every role checks
   them at start, before it serves ([wire_api.go](../../internal/app/wire_api.go), `wireKeyRing`, `verifyKeyRingCanaries`): a replica
   refuses to start when sealed rows reference a key ID its ring lacks (`RequireKeys`, which names the missing IDs; the session-bound

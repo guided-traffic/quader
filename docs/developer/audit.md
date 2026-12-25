@@ -173,7 +173,7 @@ How the pieces fit:
 
 - The page limits are the audit ones (`audit.DefaultLimit`, `audit.MaxLimit`), passed to `ParseList` through a copy of the API
   configuration; `Store.Query` does its own `limit + 1` read, so the handler builds `Page` itself and encodes the cursor with
-  `ListQuery.EncodeCursor([occurredAt, id])`. A cursor issued for other filters is `400 invalid_cursor`.
+  `ListQuery.EncodeCursor([occurredAt, id])`. The cursor is sealed (Q-API-2110); one issued for other filters is `400 invalid_cursor`.
 - A list, one event and one row's events read the store first, then `recordRead` claims the read's window (`audit.ClaimRead`) and, when
   it opened one, writes `audit.read` in the same transaction, before the answer: once per principal and query in `audit.ReadWindow`
   across the replicas (R-OPS-017, Q-OPS-474). An error there answers 500 and nothing is sent.

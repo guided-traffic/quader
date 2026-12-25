@@ -33,7 +33,7 @@ func (s *Server) resolveTasks() ([]jobs.TaskInfo, error) {
 // ListTasks implements GET /api/v1/system/tasks (R-OPS-019).
 func (s *Server) ListTasks(w http.ResponseWriter, r *http.Request, _ gen.ListTasksParams) {
 	ctx := r.Context()
-	lq, err := ParseList(r, ListSpec{}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{}, s.o.API.Paging)
 	if err == nil && lq.After != nil && len(lq.After) != 1 {
 		err = invalidCursor()
 	}

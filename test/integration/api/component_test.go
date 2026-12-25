@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/auth/scope"
@@ -88,7 +89,7 @@ func (e *env) serveComponent(db *postgres.DB, repos v1.RepositoryServices, mutat
 	o := v1.Options{
 		Document: doc, Identity: v1.Identity{Replica: "component", Role: "web"}, Ready: func() bool { return true },
 		Access: testAccess{}, Replicas: replicaLister{}, Facts: noFacts{},
-		API: v1.Services{Config: cfg, Store: db}, Repositories: repos,
+		API: v1.Services{Config: cfg, Paging: edgetest.Paging(cfg), Store: db}, Repositories: repos,
 	}
 	for _, m := range mutate {
 		m(&o)

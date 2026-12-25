@@ -61,7 +61,7 @@ func (s *Server) ListBackupRuns(w http.ResponseWriter, r *http.Request, params g
 	}
 	lq, err := ParseList(r, ListSpec{
 		Filters: []string{"operation", "state", "trigger", "startedFrom", "startedTo"}, Total: true,
-	}, s.o.API.Config)
+	}, s.o.API.Paging)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -216,7 +216,7 @@ func (s *Server) ListBackupVerifications(w http.ResponseWriter, r *http.Request,
 		httpserver.Problem(w, r, errs.E(errs.Unavailable, errs.CodeUnavailable, "The backup verifications are not available on this replica."))
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"state", "trigger"}, Total: true}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"state", "trigger"}, Total: true}, s.o.API.Paging)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

@@ -1,4 +1,4 @@
-package edge
+package edge_test
 
 import (
 	"net/http/httptest"
@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -14,7 +16,7 @@ import (
 // not as bytes, and every filter is UTF-8 without a NUL; a filter that is no search text may be longer. The refusal names the parameter
 // and comes before the cursor is read. Unit tier, at most 1,000 bytes a request, microseconds.
 func TestR_API_011_AListHoldsItsFiltersToTheirBounds(t *testing.T) {
-	spec := ListSpec{Filters: []string{"q", "keyword", "path", "repository"}}
+	spec := edge.ListSpec{Filters: []string{"q", "keyword", "path", "repository"}}
 	for _, c := range []struct {
 		name, param, value string
 		status             int // 0: taken
@@ -32,8 +34,8 @@ func TestR_API_011_AListHoldsItsFiltersToTheirBounds(t *testing.T) {
 		{"a name that is no UTF-8", "repository", "web/\xc3", 400},
 	} {
 		// The cursor belongs to no request, so a value that is taken fails on it: the filters are refused first.
-		_, err := ParseList(httptest.NewRequest("GET", "/x?cursor=e30&"+url.Values{c.param: {"x", c.value}}.Encode(), nil), spec,
-			config.API{PageSizeDefault: 50, PageSizeMax: 500})
+		_, err := edge.ParseList(httptest.NewRequest("GET", "/x?cursor=e30&"+url.Values{c.param: {"x", c.value}}.Encode(), nil), spec,
+			edgetest.Paging(config.API{PageSizeDefault: 50, PageSizeMax: 500}))
 		e, ok := errs.As(err)
 		if !ok {
 			t.Fatalf("%s: %v", c.name, err)

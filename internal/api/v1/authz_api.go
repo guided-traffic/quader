@@ -108,7 +108,7 @@ func (s *Server) ListPermissionPolicies(w http.ResponseWriter, r *http.Request, 
 	}
 	lq, err := ParseList(r, ListSpec{
 		Filters: []string{"principal", "expandGroups", "repository", "project"}, Sorts: []string{"name", "-name"},
-	}, s.o.API.Config)
+	}, s.o.API.Paging)
 	var filter authz.ListFilter
 	if err == nil {
 		filter, err = policyFilter(lq)
@@ -496,7 +496,7 @@ func (s *Server) ListRoleBindings(w http.ResponseWriter, r *http.Request, _ gen.
 		httpserver.Problem(w, r, err)
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"role", "principal"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"role", "principal"}}, s.o.API.Paging)
 	if err == nil && lq.After != nil && len(lq.After) != 2 {
 		err = invalidCursor()
 	}

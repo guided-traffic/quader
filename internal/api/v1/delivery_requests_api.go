@@ -72,7 +72,7 @@ func deliveryRequestsSpec() ListSpec { return ListSpec{Filters: []string{"state"
 // ListDeliveryRequests implements GET …/delivery-requests (R-CUR-015 "The list", "Who sees them").
 func (s *Server) ListDeliveryRequests(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey string, _ gen.ListDeliveryRequestsParams) {
 	key := qname.Repo{Project: projectKey, Key: repoKey}
-	lq, err := ParseList(r, deliveryRequestsSpec(), s.o.API.Config)
+	lq, err := ParseList(r, deliveryRequestsSpec(), s.o.API.Paging)
 	var ctx context.Context
 	var acc *edge.Access
 	var repo repository.Repository

@@ -140,9 +140,10 @@ func (s *Server) RemovePackageOwner(w http.ResponseWriter, r *http.Request, proj
 // ListOwnedPackages implements GET /api/v1/package-owners: the names an identity
 // owns in key order. The cursor holds the key of the last row the service read
 // for the page; a page of a caller that sees only readable repositories may be
-// shorter than the limit and still have a next page.
+// shorter than the limit and still have a next page. The edge seals the cursor, so
+// it does not name a row the caller is not shown (Q-API-2110).
 func (s *Server) ListOwnedPackages(w http.ResponseWriter, r *http.Request, params gen.ListOwnedPackagesParams) {
-	lq, err := ParseList(r, ListSpec{Filters: []string{"owner", "repository"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"owner", "repository"}}, s.o.API.Paging)
 	var after authz.OwnedCursor
 	if err == nil && lq.After != nil {
 		if len(lq.After) != 3 {

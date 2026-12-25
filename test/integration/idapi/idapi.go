@@ -22,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/internal/audit"
@@ -183,7 +184,7 @@ func Handler(t testing.TB, c Components) http.Handler {
 	opts := v1.Options{
 		Document: doc, Identity: v1.Identity{Replica: c.Name, Role: "web"}, Ready: func() bool { return true },
 		Access: v1.NewAccess(engine),
-		API:    v1.Services{Config: APIConfig(), Store: c.DB, Audit: c.Recorder},
+		API:    v1.Services{Config: APIConfig(), Paging: edgetest.Paging(APIConfig()), Store: c.DB, Audit: c.Recorder},
 		Auth: v1.AuthServices{
 			Manager: c.Manager, Tokens: c.Tokens, Settings: c.Settings, Sessions: c.Sessions, Login: c.Login, TokenRevocations: c.TokenRevocations, Config: c.Auth,
 			SCIM: c.SCIM,

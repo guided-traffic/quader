@@ -29,6 +29,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -580,7 +581,7 @@ func (e *env) newSite(o siteOpts) *site {
 	api := v1.New(v1.Options{
 		Document: doc, Identity: v1.Identity{Replica: name, Role: "web"}, Ready: func() bool { return true },
 		Access:  v1.NewAccess(s.engine),
-		API:     v1.Services{Config: idapi.APIConfig(), Store: s.db, Audit: s.rec},
+		API:     v1.Services{Config: idapi.APIConfig(), Paging: edgetest.Paging(idapi.APIConfig()), Store: s.db, Audit: s.rec},
 		Auth:    v1.AuthServices{Manager: s.manager, Tokens: s.tokens, Settings: s.setts, Config: idapi.AuthConfig(tokenCfg)},
 		Bastion: bs,
 	})

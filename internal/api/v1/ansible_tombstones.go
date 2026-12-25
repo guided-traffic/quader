@@ -27,7 +27,7 @@ func (s *Server) ListAnsibleTombstones(w http.ResponseWriter, r *http.Request, p
 	if !ok {
 		return
 	}
-	lq, err := ParseList(r, ListSpec{}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{}, s.o.API.Paging)
 	if err == nil && lq.After != nil && len(lq.After) != 1 {
 		err = invalidCursor()
 	}

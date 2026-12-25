@@ -1090,7 +1090,7 @@ func (s *Server) ListRemoteDownloads(w http.ResponseWriter, r *http.Request, pro
 	var p map[string]string
 	if err == nil {
 		filters := []string{"state", "class", "origin", "bulk", "name"}
-		lq, err = ParseList(r, ListSpec{Filters: filters}, s.o.API.Config)
+		lq, err = ParseList(r, ListSpec{Filters: filters}, s.o.API.Paging)
 		if err == nil {
 			p, err = onceEach(r.URL.Query(), filters...)
 		}
@@ -1434,7 +1434,7 @@ func (s *Server) ListRemoteDownloadBulks(w http.ResponseWriter, r *http.Request,
 	ctx, svc, acc, t, err := s.downloadListing(r.Context(), key)
 	var lq ListQuery
 	if err == nil {
-		lq, err = ParseList(r, ListSpec{}, s.o.API.Config)
+		lq, err = ParseList(r, ListSpec{}, s.o.API.Paging)
 	}
 	f := queue.BulkFilter{RepoID: t.ID, Limit: lq.Limit + 1}
 	if err == nil && lq.After != nil {

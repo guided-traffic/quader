@@ -189,7 +189,7 @@ func (s *Server) SearchDocumentation(w http.ResponseWriter, r *http.Request, p g
 		httpserver.Problem(w, r, refusedParam(errs.Between("q", docSearchMinText, docSearchMaxText, errs.UnitCharacters).Saying("must hold 2 to 100 characters after trimming")))
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"q", "project"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"q", "project"}}, s.o.API.Paging)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return

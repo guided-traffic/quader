@@ -34,7 +34,7 @@ func (s *Server) ListGroups(w http.ResponseWriter, r *http.Request, _ gen.ListGr
 	if !s.identityReady(w, r) {
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"q", "origin"}, Sorts: []string{"name", "-name"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"q", "origin"}, Sorts: []string{"name", "-name"}}, s.o.API.Paging)
 	if err == nil {
 		err = oneOf("origin", lq.First("origin"), "admin", "oidc", "scim")
 	}
@@ -194,7 +194,7 @@ func (s *Server) ListGroupMembers(w http.ResponseWriter, r *http.Request, name s
 	if !s.identityReady(w, r) {
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"source"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"source"}}, s.o.API.Paging)
 	var afterKind, afterKey string
 	if err == nil {
 		switch len(lq.After) {
@@ -297,7 +297,7 @@ func (s *Server) ListServiceAccounts(w http.ResponseWriter, r *http.Request, _ g
 	if !s.identityReady(w, r) {
 		return
 	}
-	lq, err := ParseList(r, ListSpec{Filters: []string{"q", "project"}, Sorts: []string{"name", "-name"}}, s.o.API.Config)
+	lq, err := ParseList(r, ListSpec{Filters: []string{"q", "project"}, Sorts: []string{"name", "-name"}}, s.o.API.Paging)
 	var after string
 	if err == nil {
 		after, err = afterName(lq)

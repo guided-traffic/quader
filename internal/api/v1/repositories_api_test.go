@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -156,7 +157,7 @@ func TestRepositoryListFilters(t *testing.T) {
 	t.Run("R-REPO-012 an unknown class, state or view is 400", func(t *testing.T) {
 		for _, q := range []string{"class=cobol", "state=active", "view=wide"} {
 			r := httptest.NewRequest("GET", "/api/v1/repositories?"+q, nil)
-			lq, err := ParseList(r, repositoryListSpec(true), apiConfigForTest())
+			lq, err := ParseList(r, repositoryListSpec(true), edgetest.Paging(apiConfigForTest()))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -167,7 +168,7 @@ func TestRepositoryListFilters(t *testing.T) {
 	})
 	t.Run("R-API-063 name takes up to 50 qualified names, repeated or comma-separated", func(t *testing.T) {
 		names := func(q string) ([]qname.Repo, error) {
-			lq, err := ParseList(httptest.NewRequest("GET", "/api/v1/repositories?"+q, nil), repositoryListSpec(true), apiConfigForTest())
+			lq, err := ParseList(httptest.NewRequest("GET", "/api/v1/repositories?"+q, nil), repositoryListSpec(true), edgetest.Paging(apiConfigForTest()))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -191,13 +192,13 @@ func TestRepositoryListFilters(t *testing.T) {
 	})
 	t.Run("R-API-063 the list of one project does not take name", func(t *testing.T) {
 		r := httptest.NewRequest("GET", "/api/v1/projects/web/repositories?name=web/npm", nil)
-		if _, err := ParseList(r, repositoryListSpec(false), apiConfigForTest()); err == nil {
+		if _, err := ParseList(r, repositoryListSpec(false), edgetest.Paging(apiConfigForTest())); err == nil {
 			t.Error("name was accepted")
 		}
 	})
 	t.Run("R-API-010 a sort parameter is not known to the list", func(t *testing.T) {
 		r := httptest.NewRequest("GET", "/api/v1/repositories?sort=-key", nil)
-		if _, err := ParseList(r, repositoryListSpec(true), apiConfigForTest()); err == nil {
+		if _, err := ParseList(r, repositoryListSpec(true), edgetest.Paging(apiConfigForTest())); err == nil {
 			t.Error("sort was accepted")
 		}
 	})

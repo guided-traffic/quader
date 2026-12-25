@@ -610,24 +610,25 @@ the exceptions.
   ([RFC 8288](https://www.rfc-editor.org/rfc/rfc8288)) when more items exist:
 
 ```json
-{"items": [], "nextCursor": "eyJrIjpbIm5wbS1hbGwiXSwiZiI6InEzWnMxYjB4VHEwR20yZjlYazFwUncifQ"}
+{"items": [], "nextCursor": "BzIwMjYtMTCRewVPPPe55f9T5DF0X3IMG2hBWdlBWvUo7WPXhJPuCXi6tSJ_DJes3VBKTtXf6m5O8riear1noS0BuqBlahEzA-CvWzBbFbSIurgG2yw2UgrVyEr562pdKqC80g"}
 ```
 
-- The cursor is opaque: a base64url encoding of the sort-key values of the last item and a
-  fingerprint of the filters and sort order. It has one format and no version field, and the server
-  decodes no other shape (Q-ARCH-341). A cursor that does not decode, is of another shape, or was
-  issued for other filters or another sort, answers 400 `invalid_cursor`. A cursor grants nothing: every
-  page is filtered by the caller's permissions again.
+- The cursor is opaque: the sort-key values of the last item read and a fingerprint of the list, its filters and
+  its sort, encrypted and authenticated with a key every replica derives from the key ring, as one base64url
+  text ([Q-API-2110](#q-api-2110--the-cursor-of-every-list-is-sealed-with-the-installations-key)). The last item
+  read may be one the caller is not shown; the cursor tells nothing of it. A cursor opens only in the list, with
+  the filters and the sort it was issued for; every other text is 400 `invalid_cursor`. It has one format and no
+  version field (Q-ARCH-341). A cursor grants nothing: every page is filtered by the caller's permissions again.
 - The cursor is self-contained (INV-18). Each page is one keyset query in its own transaction, and
   the cursor holds everything the next query needs, so the next page may come from any `web`
   replica. There is no server-side cursor (`WITH HOLD` cursors are forbidden by R-ARCH-019 in
-  [architecture.md](architecture.md)), no stored result set and no per-replica key. The filter
-  fingerprint is a SHA-256 over a canonical form of the filters the request actually uses, so a
+  [architecture.md](architecture.md)), no stored result set and no per-replica key. The
+  fingerprint is a SHA-256 over a canonical form of the list's route and the filters the request actually uses, so a
   release that adds an optional filter does not change the fingerprint of requests that do not use
   it.
-- A cursor is as old as its traversal: a traversal that spans a release change may meet a replica that
-  refuses its cursor with 400 `invalid_cursor`, and the client restarts the traversal. The cursor
-  format carries no version to bridge releases (Q-ARCH-341).
+- A cursor is as old as its traversal: a traversal that spans a release change, or the removal of the key that
+  sealed its cursor from the ring, gets 400 `invalid_cursor`, and the client starts again. A rotation that keeps
+  the old key in the ring breaks no traversal.
 - Every sort order ends with the item's unique identifier as tie-breaker, so a traversal returns
   no duplicates and skips nothing among items that do not change during it; items created or
   deleted meanwhile may or may not appear. The cursor compares exactly the terms the order names, in
@@ -665,8 +666,6 @@ Acceptance criteria:
 - In the e2e profile `scatter` ([architecture.md](architecture.md) R-ARCH-032: three `web`
   replicas, round robin per request), paging the 120 groups with `limit=1` yields 120 distinct
   names, each page from another replica than the one before (`X-Quader-Replica`).
-- A test drives one traversal with `limit=1` through a release N-1 and a release N replica in
-  turn, where the test build of N adds a cursor version; it ends without `invalid_cursor`.
 
 ### R-API-011 · Filtering and sorting
 Priority: **MVP** · Covers: API-001
@@ -49090,3 +49089,38 @@ answer another token of its person had received.
 
 **Choice:** (a). What stays of (b) is [H-5052](../security/api-edge.md#h-5052--a-replay-does-not-ask-again-what-the-operation-asked-inside-its-change).
 **Applied in the spec:** R-API-014, R-AUTHZ-019.
+
+### Q-API-2110 · The cursor of every list is sealed with the installation's key
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-CURSOR-1, SR-095, SR-229, SR-230, SR-280, SR-322) — selected
+from the options below; it stands until the owner objects. **Built:** [cursor.go](../../internal/api/edge/cursor.go), `ParseList` and
+`EncodeCursor` of [list.go](../../internal/api/edge/list.go), `listPaging` of [wire_keys.go](../../internal/app/wire_keys.go). Tests:
+`TestR_API_010_ACursorIsSealed`, `TestR_API_010_AListWithoutCursorKeysIsNotServed`.
+
+Context: a list that drops the entries a caller may not see continues after the last row it read, seen or not, or a page of hidden rows
+would end it. The cursor was readable base64, so it named that row: the digest and the time of a refusal, a release or a malware find, the
+id of a deletion, a package name of `GET /api/v1/package-owners`. A client could also write a cursor of its own, whose values reached
+the database unchecked.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Every cursor is encrypted and authenticated where all are written, in `internal/api/edge`** | No list has to know whether its last row was hidden, so the next one is covered too; no client can write one | The keys are handed to every list |
+| (b) Seal only in the lists that hide rows | Smaller | Six places today; a new list must remember it, and no test can tell |
+| (c) Continue after the last row shown | No cryptography | A long run of hidden rows is read again for every page ([Q-STOR-62](storage.md#q-stor-62--a-listing-that-ends-on-a-hidden-row-its-cursor-and-its-cost)) |
+| (d) Document it | No code | The digests and names stay readable |
+
+**Choice:** (a).
+
+| Part | Rule | Why |
+|---|---|---|
+| Cipher | AES-256-GCM, as every other seal of Quader; the keys come from the ring under `quader list cursor v1` and `quader list cursor nonce v1` | No second cipher; no secret more to rotate |
+| Nonce | The first 12 bytes of an HMAC-SHA-256 of the body | One position gives one cursor, so a list read twice is equal byte for byte; a nonce repeats only with the same body |
+| Fingerprint | Inside the sealed body: the path of the route, the filters, the sort | As additional data, one nonce could meet two inputs. With the route, a position of one list never reaches the query of another |
+| Length | The body is filled up to a multiple of 64 bytes | The length of a hidden name is not told to the byte |
+| In clear | The key's ID | It picks the key of a ring under rotation |
+
+The cursor is not bound to the caller: passed on, it gives another caller the place to continue its own list. `HEAD` reads the cursor of
+`GET`: `/files/` has a route for each. Two cursors are not sealed here: the usage lists' names a row the caller was shown, and the
+upstream catalogue's is the upstream's position.
+
+**Applied in the spec:** R-API-010; [storage.md](storage.md) Q-STOR-62; [architecture.md](architecture.md) R-ARCH-021, Q-ARCH-341.
