@@ -246,7 +246,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>151 codes</summary>
+<summary>152 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -345,6 +345,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `ollama_referenced` | **Ollama blob or model referenced.** The blob or the model is named by a manifest of the same model that stays; delete the tag or the list that names it first. |
 | `package_exists` | **Package exists.** A package of this name was created again since its versions went to the trash; delete it first to restore them. |
 | `path_conflict` | **Path conflict.** A path names a file or a folder, never both: the deploy would put a file below an existing file, or a file or folder where the other kind exists. |
+| `policy_limit_reached` | **Policy limit reached.** A project holds at most 500 permission policies, with at most 5,000 package and path patterns in all of them together. Delete a policy, or merge patterns, first. |
 | `pom_coordinates` | **POM coordinates differ from the path.** The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates. |
 | `predecessor_running` | **Replaced installation still runs.** An installation that a restore replaced still writes its sign of life on this installation's object store, and once deletions resume the orphan sweep would delete what it uploads. Stop it, then resume deletions once its last sign is 10 minutes old. |
 | `priority_taken` | **Priority taken.** Another mapping of the same tier has this priority; priorities are unique per tier. |

@@ -5912,5 +5912,6 @@ Measured on the development machine (`darwin/arm64`) [V].
 |---|---|---|---|---|
 | Unit, `internal/formats/nuget` | four rows in `TestR_NUGET_005_PackagesThatBreakTheRulesAre400`, `TestR_NUGET_005_TheFrameworksToolsWriteAreAccepted`, `TestR_NUGET_005_ACopyOfARemotesVersionIsHeldToTheFrameworkRuleOfAPush` | under 0.01 s | packages of bytes | nothing |
 | Integration, `nuget` | a step of `TestR_STOR_019_ANuGetVersionIsCopiedAndMovedAsAPushDecides`: a push, a refused copy | milliseconds | a package of a few hundred bytes | nothing |
+| Integration, `authz` | `TestR_AUTHZ_021_AProjectHoldsABoundedNumberOfPoliciesAndPatterns` | 0.4 s | 499 policies and 4,998 patterns of a few bytes, written by two statements: the count is the point | 0.4 s in the job `integration` |
 
 No e2e leg. With 25 formats nothing grows: every case is one format's or the core's.

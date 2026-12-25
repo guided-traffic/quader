@@ -248,6 +248,13 @@ VALUES (sqlc.arg(policy_id)::text::uuid, sqlc.arg(project_id)::text::uuid, sqlc.
 INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
 VALUES (sqlc.arg(policy_id)::text::uuid, sqlc.arg(dimension)::text, sqlc.arg(mode)::text, sqlc.arg(pattern)::text);
 
+-- name: AuthzCountProjectPolicies :one
+-- The policies of a project and the package and path patterns they hold together (R-AUTHZ-021), as the transaction sees them.
+SELECT count(*)::bigint AS policies,
+       COALESCE(sum((SELECT count(*) FROM authz_policy_pattern pt WHERE pt.policy_id = p.id)), 0)::bigint AS patterns
+  FROM authz_policy p
+ WHERE p.project_id = sqlc.arg(project_id)::text::uuid;
+
 -- name: AuthzInsertEntry :exec
 INSERT INTO authz_policy_entry (policy_id, principal_id, actions)
 VALUES (sqlc.arg(policy_id)::text::uuid, sqlc.arg(principal_id)::text::uuid, sqlc.arg(actions)::text[]);

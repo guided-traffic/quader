@@ -24,6 +24,14 @@ const (
 	maxPatternCount = 256
 )
 
+// The bounds on the policies of one project (R-AUTHZ-021, Q-AUTHZ-1220). Every replica holds each policy's patterns compiled in the
+// index that decides every request, so the sum of the patterns bounds the memory one project takes and the number of policies the
+// grants a decision walks. Global policies are not counted.
+const (
+	maxProjectPolicies = 500
+	maxProjectPatterns = 5000
+)
+
 // fold normalizes a package name or a package-name pattern with the rule of its
 // format (R-AUTHZ-005): names and patterns are folded by the same function, so
 // "Acme.*" and "ACME.Core" meet in the form the format compares. A nil rule (a

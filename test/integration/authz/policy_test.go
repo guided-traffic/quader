@@ -180,6 +180,62 @@ func TestR_AUTHZ_021_PolicyLifecycle(t *testing.T) {
 	})
 }
 
+// TestR_AUTHZ_021_AProjectHoldsABoundedNumberOfPoliciesAndPatterns: a project that holds 499 policies and 4,998 patterns takes one more
+// policy with two patterns; the 501st policy, a policy and an update that would pass 5,000 patterns are refused with
+// policy_limit_reached and change nothing, an update that adds no pattern passes, and a global policy is neither counted nor refused. The
+// project is filled by three statements with rows of a few bytes; about 0.2 s.
+func TestR_AUTHZ_021_AProjectHoldsABoundedNumberOfPoliciesAndPatterns(t *testing.T) {
+	e := newEnv(t)
+	a := e.newReplica("a", replicaOpts{})
+	owner := sub(e.user("web-owner"))
+	e.repo("npm-internal", "local", "npm", "")
+	ctx := t.Context()
+	e.exec(`INSERT INTO authz_policy (id, name, project_id) SELECT gen_random_uuid(), 'it/fill-' || g, p.id FROM project p, generate_series(1, 499) g WHERE p.key = 'it'`)
+	e.exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
+		SELECT p.id, 'path', 'include', 'f' || g FROM authz_policy p, generate_series(1, 4998) g WHERE p.name = 'it/fill-1'`)
+	key := "it"
+	policy := func(name string, patterns ...string) authz.PolicyInput {
+		return authz.PolicyInput{Name: "it/" + name, Project: &key, Resources: authz.Resources{
+			Repositories: []string{"npm-internal"}, Paths: authz.PatternLists{Include: patterns},
+		}}
+	}
+	refused := func(what string, err error) {
+		t.Helper()
+		problem(t, err, 409, errs.CodePolicyLimitReached)
+		if n := e.number("SELECT count(*) FROM authz_policy WHERE name = 'it/over'"); n != 0 {
+			t.Errorf("%s: a refused create left a policy", what)
+		}
+	}
+
+	last, _, err := a.svc.Create(ctx, owner, policy("last", "a/**", "b/**"))
+	if err != nil {
+		t.Fatalf("the 500th policy with the 5,000th pattern: %v", err)
+	}
+	_, _, err = a.svc.Create(ctx, owner, policy("over"))
+	refused("the 501st policy", err)
+	_, _, err = a.svc.Create(ctx, owner, policy("last"))
+	problem(t, err, 409, errs.CodeAlreadyExists)
+
+	if _, err := a.svc.Delete(ctx, owner, "it/fill-2", errs.AnyRevision); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = a.svc.Create(ctx, owner, policy("over", "c/**"))
+	refused("the 5,001st pattern", err)
+	_, _, err = a.svc.Update(ctx, owner, "it/last", last.Version, policy("last", "a/**", "b/**", "c/**"))
+	refused("an update to 5,001 patterns", err)
+	if got, err := a.svc.Get(ctx, "it/last"); err != nil || got.Version != last.Version || len(got.Resources.Paths.Include) != 2 {
+		t.Errorf("a refused update changed the policy: %+v %v", got, err)
+	}
+	if _, _, err := a.svc.Update(ctx, owner, "it/last", last.Version, policy("last", "a/**", "c/**")); err != nil {
+		t.Errorf("an update that adds no pattern: %v", err)
+	}
+	if _, _, err := a.svc.Create(ctx, owner, authz.PolicyInput{Name: "global", Resources: authz.Resources{
+		Repositories: []string{"it/npm-internal"}, Paths: authz.PatternLists{Include: []string{"d/**"}},
+	}}); err != nil {
+		t.Errorf("a global policy beside a full project: %v", err)
+	}
+}
+
 // failingRecorder refuses every transactional event, like an audit table that
 // rejects inserts (R-AUTHZ-029).
 type failingRecorder struct{ recorder }

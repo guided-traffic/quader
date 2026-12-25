@@ -3596,6 +3596,8 @@ export interface paths {
          *     answers `422` with the code of the first problem and every problem in `errors`. An Owner of the project,
          *     or a holder of `policies:write`, creates it.
          *     An entry for the SCIM connector answers `409 managed_by_config` (R-AUTH-039).
+         *     A project holds at most 500 policies with 5,000 package and path patterns in all: a write that would pass a bound
+         *     answers `409 policy_limit_reached` and stores nothing (R-AUTHZ-021).
          *     A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
          *     mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
          *     caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
@@ -3692,6 +3694,8 @@ export interface paths {
          *     changes or removes that names itself or one of its groups `403 delegate_own_entry`; an action it grants or takes
          *     away that it does not hold in the policy, or `manage`, `403 delegate_action_not_held`. Its event carries
          *     `"as": "delegated-manager"`.
+         *     A project holds at most 500 policies with 5,000 package and path patterns in all: a write that would pass a bound
+         *     answers `409 policy_limit_reached` and stores nothing (R-AUTHZ-021).
          *     A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
          *     mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
          *     caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the
@@ -3712,6 +3716,8 @@ export interface paths {
          * @description A JSON merge patch (RFC 7396, R-API-013) applied to the current policy; the result is validated and written
          *     exactly like a replacement. `name` is immutable. A delegated manager of the policy (R-AUTHZ-025) patches its
          *     entries under the rules of the replacement.
+         *     A project holds at most 500 policies with 5,000 package and path patterns in all: a write that would pass a bound
+         *     answers `409 policy_limit_reached` and stores nothing (R-AUTHZ-021).
          *     A write that would give a CI mapping that the policy, or a group of it, reaches deploy, overwrite or delete that the
          *     mapping's save rules refuse answers `409 mappings_widened` (R-CI-013): the problem names the mappings in `mappings` to a
          *     caller with `ci:read` and a project's own mappings to its Owner; anyone else learns only that a CI mapping of the

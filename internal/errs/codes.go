@@ -224,6 +224,10 @@ const CodeRoleBindingManagedByConfiguration = "role_binding_managed_by_configura
 // repository, which the caller itself does not read.
 const CodeExternalCannotIssue = "external_cannot_issue"
 
+// CodePolicyLimitReached: the write would take a project past the bound on its permission policies or on their patterns together
+// (authz.maxProjectPolicies, maxProjectPatterns; authorization.md R-AUTHZ-021).
+const CodePolicyLimitReached = "policy_limit_reached"
+
 // <<< M1 authz
 //
 // >>> M5a projects
@@ -1599,6 +1603,7 @@ var registry = []CodeInfo{
 	{CodeActionNotAllowed, Invalid, "Action not allowed for this principal", "The principal kind cannot hold the action, for example manage for a CI identity mapping."},
 	{CodeInvalidPattern, Unprocessable, "Invalid pattern or selector", "A package-name pattern, path pattern or repository selector has invalid syntax or exceeds the limits of R-AUTHZ-005."},
 	{CodeRoleBindingManagedByConfiguration, Conflict, "Role binding managed by the Helm configuration", "The binding is declared in config.authz.role_bindings of the Helm configuration and is applied by quader migrate; remove it there."},
+	{CodePolicyLimitReached, Conflict, "Policy limit reached", "A project holds at most 500 permission policies, with at most 5,000 package and path patterns in all of them together. Delete a policy, or merge patterns, first."},
 	{CodeExternalCannotIssue, Forbidden, "External users issue no credentials", "An external user issues no technical token, no new secret of one and no CI mapping: what it issued could read every internal repository, which the user does not read. An Owner or an administrator who is not external issues it."},
 	// <<< M1 authz
 	//

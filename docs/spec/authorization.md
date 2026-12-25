@@ -888,8 +888,8 @@ Each dimension has an `include` and an `exclude` list. Matching rules:
 - Repository-level coordinates (search, NuGet service index, repository listing) match every grant
   whose selectors cover the repository, regardless of its patterns. Results that list items are
   then filtered per item (R-AUTHZ-016), a package on the path of its package document.
-- Limits: each pattern 1 to 1024 characters, at most 256 patterns per list. Invalid syntax is
-  rejected with 422 `invalid_pattern`.
+- Limits: each pattern 1 to 1024 characters, at most 256 patterns per list, at most 5,000 patterns in all policies of one project
+  (R-AUTHZ-021). Invalid syntax is rejected with 422 `invalid_pattern`.
 
 Normalized package names come from the format plug-in (R-REPO-003). For the MVP formats:
 
@@ -2527,6 +2527,10 @@ Representation:
   for a project policy also `outside_project` and `auto_join` (R-AUTHZ-026). Warnings do not block saving:
   `path_patterns_on_package_format` (any path pattern, include or exclude, over a repository of a format with package
   names, R-AUTHZ-005), `selector_matches_nothing` and `package_patterns_hide_index` (R-AUTHZ-045).
+- A project holds at most 500 policies, with at most 5,000 package and path patterns in all of them together. A create past either
+  bound, and an update that adds patterns past the second, answers 409 `policy_limit_reached`, names the bound and stores nothing. Global
+  policies are neither counted nor bounded
+  ([Q-AUTHZ-1220](#q-authz-1220--a-project-holds-at-most-500-policies-and-5000-patterns)). Built.
 - The declarative bootstrap file (configuration as code, P1,
   [operations-and-observability.md](operations-and-observability.md)) uses the same
   representation.
@@ -2540,7 +2544,7 @@ Representation:
 | `PATCH /api/v1/permission-policies/{name}` | Change members by JSON merge patch (R-API-013); an array such as `entries` is replaced as a whole (Q-AUTHZ-26) | as for `PUT` | as for `PUT` |
 | `DELETE /api/v1/permission-policies/{name}` | Delete (`If-Match` optional) | 204; 404; 412 | as for create |
 | `GET /api/v1/projects/{projectKey}/policies` | List the project's policies. Filters: `principal=<ref>` with `expandGroups`, `repository=<repoKey>`; cursor paging. To a caller without `policies:read` an unknown value selects nothing and the principal's groups are not expanded (Q-AUTHZ-197) | 200; 403 `expandGroups=true` without `policies:read`; 404; 422 unknown filter value, with `policies:read` | `policies:read` or an Owner of the project (R-AUTHZ-026); a delegated manager of one of its policies is answered the policies it manages (R-AUTHZ-025) |
-| `POST /api/v1/projects/{projectKey}/policies` | Create a policy of the project | 201 with `Location`; 400; 404; 409 name exists in the project; 422 | `policies:write` or an Owner of the project |
+| `POST /api/v1/projects/{projectKey}/policies` | Create a policy of the project | 201 with `Location`; 400; 404; 409 name exists in the project, or a bound of the project is reached; 422 | `policies:write` or an Owner of the project |
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/projects/{projectKey}/policies/{name}` | Read, replace, merge patch and delete a policy of the project, as for a global policy | as for a global policy | as for the project's list (read) and create (writes); a delegated manager of the policy reads, replaces and patches it, never deletes it (R-AUTHZ-025) |
 | `POST /api/v1/authz/validate-policy` | Validate without storing; returns errors, warnings, the repositories the selectors currently cover and `virtualOnly`, whether every selector names only virtual repositories (Q-AUTHZ-452), also while the policy has errors; a policy of a project names it in `project` | 200 | `policies:read`; an Owner of the named project for a policy of it; a delegated manager of the named policy, whose draft is validated with the description, the resource type and the resources as they are stored (R-AUTHZ-025) |
 
@@ -9489,6 +9493,27 @@ Context: `GET …/owners` needs `read`, which on a public repository an anonymou
 
 **Choice:** (a). The answer to adding an owner, the effective read and the permission explanation keep the name: their callers added the
 owner, manage the name or hold `policies:read`. **Applied in the spec:** R-AUTHZ-019.
+
+### Q-AUTHZ-1220 · A project holds at most 500 policies and 5,000 patterns
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-POLICYCOUNT-1, SR-233) — selected from the options below; it
+stands until the owner objects. **Built:** `maxProjectPolicies` and `maxProjectPatterns` of
+[pattern.go](../../internal/authz/pattern.go), `checkProjectBounds` of [store.go](../../internal/authz/store.go). Test:
+`TestR_AUTHZ_021_AProjectHoldsABoundedNumberOfPoliciesAndPatterns` (integration, area `authz`).
+
+Context: every replica holds every policy in the index that decides each request, its patterns compiled once per name rule of the
+repositories it covers. A project's Owner writes policies, and nothing counted them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two constants: the policies of a project and their patterns together (chosen) | The pattern sum is what bounds the memory, to about 5 MiB of text per project and name rule; it follows the 1,000 exposure rules of an endpoint | Two chosen numbers and a new code |
+| (b) The number of policies alone, as a setting | One count | A setting nobody asked for, and full policies still add up to hundreds of MiB |
+| (c) Write it down as a gap | An Owner is a trusted role | This table feeds the decision of every request on every replica |
+
+**Choice:** (a), with 500 policies, so that a policy per repository and role fits; the count only bounds the grants a decision walks. The
+write is counted in its own transaction, after it, so a name that exists is still `already_exists`; the refusal rolls it back. An update
+that adds no pattern is never refused, so a policy can always be narrowed and its entries changed. No lock: writes at the same moment may
+pass a bound by their number, which does no harm. The numbers were chosen, not measured. **Applied in the spec:** R-AUTHZ-005, R-AUTHZ-021.
 
 ## What this does not cover
 

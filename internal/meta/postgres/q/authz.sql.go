@@ -535,6 +535,26 @@ func (q *Queries) AuthzClearPolicyChildren(ctx context.Context, policyID string)
 	return err
 }
 
+const authzCountProjectPolicies = `-- name: AuthzCountProjectPolicies :one
+SELECT count(*)::bigint AS policies,
+       COALESCE(sum((SELECT count(*) FROM authz_policy_pattern pt WHERE pt.policy_id = p.id)), 0)::bigint AS patterns
+  FROM authz_policy p
+ WHERE p.project_id = $1::text::uuid
+`
+
+type AuthzCountProjectPoliciesRow struct {
+	Policies int64
+	Patterns int64
+}
+
+// The policies of a project and the package and path patterns they hold together (R-AUTHZ-021), as the transaction sees them.
+func (q *Queries) AuthzCountProjectPolicies(ctx context.Context, projectID string) (AuthzCountProjectPoliciesRow, error) {
+	row := q.db.QueryRow(ctx, authzCountProjectPolicies, projectID)
+	var i AuthzCountProjectPoliciesRow
+	err := row.Scan(&i.Policies, &i.Patterns)
+	return i, err
+}
+
 const authzDeclaredBindingElsewhere = `-- name: AuthzDeclaredBindingElsewhere :many
 SELECT b.principal_id::text AS principal_id, p.name AS principal_name
   FROM authz_role_binding b

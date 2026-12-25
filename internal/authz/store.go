@@ -171,6 +171,9 @@ func (s *Service) CreateIn(ctx context.Context, tx meta.Tx, actor Subject, in Po
 	if err := writeChildren(ctx, qs, id, rp); err != nil {
 		return Policy{}, err
 	}
+	if err := checkProjectBounds(ctx, qs, rp, in.Project); err != nil {
+		return Policy{}, err
+	}
 	if err := managed.MarkTx(ctx, qs, managed.Policy(id)); err != nil {
 		return Policy{}, err
 	}
@@ -276,6 +279,11 @@ func (s *Service) Update(ctx context.Context, actor Subject, name string, expect
 		if err := writeChildren(ctx, qs, id, rp); err != nil {
 			return err
 		}
+		if patternsOf(rp.in) > patternsOf(current.PolicyInput) {
+			if err := checkProjectBounds(ctx, qs, rp, current.Project); err != nil {
+				return err
+			}
+		}
 		if err := managed.MarkTx(ctx, qs, managed.Policy(id)); err != nil {
 			return err
 		}
@@ -302,6 +310,35 @@ func (s *Service) Update(ctx context.Context, actor Subject, name string, expect
 	}
 	out.Warnings = nonNilStrings(rp.warnings)
 	return out, epoch, nil
+}
+
+// patternsOf counts the package and path patterns a policy names.
+func patternsOf(in PolicyInput) int {
+	r := in.Resources
+	return len(r.Packages.Include) + len(r.Packages.Exclude) + len(r.Paths.Include) + len(r.Paths.Exclude)
+}
+
+// checkProjectBounds refuses a write that takes a project past the bounds on its policies or on their patterns (R-AUTHZ-021,
+// Q-AUTHZ-1220). It counts after the write, in its transaction, which the refusal rolls back; an update that adds no pattern asks nothing.
+// It takes no lock: writes at the same moment may pass a bound by their number, which does no harm. A global policy has no bound.
+func checkProjectBounds(ctx context.Context, qs *q.Queries, rp *resolvedPolicy, project *string) error {
+	if rp.project == "" {
+		return nil
+	}
+	n, err := qs.AuthzCountProjectPolicies(ctx, rp.project)
+	if err != nil {
+		return err
+	}
+	switch {
+	case n.Policies > maxProjectPolicies:
+		return errs.E(errs.Conflict, errs.CodePolicyLimitReached, fmt.Sprintf(
+			"The project %q holds %d permission policies, the most a project may hold. Delete a policy first, or add to one that exists.", *project, maxProjectPolicies))
+	case n.Patterns > maxProjectPatterns:
+		return errs.E(errs.Conflict, errs.CodePolicyLimitReached, fmt.Sprintf(
+			"With this policy, the permission policies of the project %q would hold %d package and path patterns together; a project may hold %d. Merge patterns or delete a policy first.",
+			*project, n.Patterns, maxProjectPatterns))
+	}
+	return nil
 }
 
 // checkCI asks the CI guard about the policy just written (R-CI-013); a delete only removes grants and asks nothing.

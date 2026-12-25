@@ -1,6 +1,6 @@
 # Projects
 
-Give a team a project of its own: its members and their roles, its repositories, policies, service accounts and CI mappings.
+Give a team a project of its own: its members, roles, repositories, policies, service accounts and CI mappings.
 
 ![The Members of a project: each account with its source and role, Filter members and Add member above the list](../shots/project-members.light.webp)
 
@@ -13,7 +13,7 @@ Give a team a project of its own: its members and their roles, its repositories,
 | **Icon** | A picture, set like [your avatar](../get-started/sign-in-and-find-your-way.md#your-avatar); else the first letter |
 | Repositories | Every repository belongs to exactly one project; its key is unique within the project only |
 | **Visibility** | **Private**, **Internal** or **Public**, set by an administrator ([Visibility levels](permissions.md#visibility-levels)) |
-| **Size** | The files of the repositories you can read (administrators: of all), each counted in full even where the store keeps the content once |
+| **Size** | The files of the repositories you can read (administrators: of all), each counted in full, deduplicated or not |
 | **Storage quota** | Optional, set by an administrator ([Storage quotas](storage-quotas.md)) |
 | **Owners** | Whom to ask for access; named to members and signed-in users who are not external |
 | **Contents** | The number of members (for members), service accounts and policies (for Owners); each count only for whoever may open its list |
@@ -27,8 +27,8 @@ The project is part of every address of a repository:
 | Management API | `https://quader.example.com/api/v1/projects/web/repositories/npm-internal` |
 
 Outside its project a repository is named `<projectKey>/<repoKey>`, such as `web/npm-internal`: in a global policy, a token scope, an
-exposure rule and the configuration. Inside it the key alone names it. No repository is shared between projects; a public registry
-is proxied by a remote repository in each project that needs it.
+exposure rule and the configuration. Inside it the key alone names it. No repository is shared between projects: each
+proxies a public registry through a remote repository of its own.
 
 ## Members and roles
 
@@ -51,11 +51,11 @@ On a virtual repository a role gives `read` and `manage`; a publish through it i
   the administrator scope; through any other token it acts as a Maintainer.
 - A service account, a CI mapping, `anonymous`, `authenticated` and a group every user joins are never members
   (`principal_not_allowed`).
-- A project may have no Owner: whoever may change the members removes or demotes the last Owner too, an Owner itself included. An
+- A project may have no Owner: whoever may change the members removes or demotes the last Owner too. An
   administrator names a new one; without an administrator, [the local administrator](sign-in-and-identity.md#the-local-administrator)
   does.
 
-To add a member, an Owner selects **Add member**, types part of a name, chooses the person or group from the matches and its role.
+To add a member, an Owner selects **Add member**, types part of a name and chooses the match and its role.
 A person who never signed in cannot be found yet. A role changes in the member's row; **Remove** ends a membership. Each change, like
 creating a project, needs a recent sign-in.
 
@@ -63,7 +63,7 @@ creating a project, needs a recent sign-in.
 
 **Who:** Owners of the project, without any system role
 
-| Area | In this project and nowhere else |
+| Area | Only in this project |
 |---|---|
 | Members | Add, change and remove users and groups |
 | Repositories | Create, change and delete repositories of every class; test a remote's upstream; move one to another project it owns |
@@ -72,7 +72,7 @@ creating a project, needs a recent sign-in.
 | CI mappings | Manage the project's mappings, write none while external, test them, read their issuances ([CI pipelines](../use/ci-pipelines.md)) |
 | **Settings** | Change the display name, description and icon; **Visibility** is shown read-only |
 
-An Owner creates no project, binds no system role and sees no global policy. The system roles act in every project as elsewhere:
+An Owner creates no project, binds no system role and sees no global policy. The system roles act in every project:
 `admin` and `repository-admin` change every project's repositories; `security-admin` and `auditor` read every project.
 
 ### Remote repositories of an Owner
@@ -96,12 +96,13 @@ In the repository's settings, **Advanced › Move to another project**: choose t
   every client. Content, owners, findings, mirror state and the repository's service accounts go along.
 - The source project's roles and policies stop reaching it. A global policy that names it follows; a pattern such as `web/*` does not.
 - While something of the source project names it (a virtual repository, a policy, a CI mapping's inline grant), the move answers
-  `409 repository_in_use` with the list in `references`. Remove them first; nothing is rewritten for you.
+  `409 repository_in_use` with the list in `references`. Remove them first; nothing is rewritten.
 
 ## Policies and service accounts of a project
 
 A project's policy covers its own repositories only and names them by bare key, key pattern or class
 ([Resources](permissions.md#resources)). It may name users, groups, CI mappings, service accounts of no project and the project's own.
+A project holds at most 500 policies with 5,000 patterns in all (`409 policy_limit_reached`): delete one or merge patterns.
 
 | Service account | Reference | Granted by |
 |---|---|---|
@@ -115,8 +116,8 @@ their tokens a scope that names their repositories. A repository's accounts are 
 
 **Who:** administrators (`projects:write`)
 
-**New project** on **Projects** asks for the key, display name, description, visibility and **First Owners**. Without an Owner,
-an administrator adds one as a member.
+**New project** on **Projects** asks for the key, display name, description, visibility and **First Owners**. An administrator
+may add an Owner later.
 
 **Settings › Visibility** changes the level. Lowering it lowers the repositories above the new level after a confirmation; raising
 lowers nothing. **Public** is disabled while the installation admits no request without a credential.
