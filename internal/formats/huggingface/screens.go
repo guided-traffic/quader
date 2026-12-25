@@ -363,13 +363,27 @@ func storedListing(ctx context.Context, st Store, versionID int64, id, commit st
 		return l, nil
 	}
 	path := ListingPath(id, commit)
-	docs, err := st.Documents(ctx, versionID, path, func(p, variant string) bool {
-		_, ok := cursorOf(variant)
-		return p == path && ok
-	})
+	docs, err := st.Documents(ctx, versionID, path, pageOf(path))
 	if err != nil {
 		return nil, unreadable(err)
 	}
+	l, err := mergeStored(ctx, docs, commit)
+	if l != nil {
+		cacheListing(st, key, l)
+	}
+	return l, err
+}
+
+// pageOf keeps the stored pages of the listing at path.
+func pageOf(path string) func(p, variant string) bool {
+	return func(p, variant string) bool {
+		_, ok := cursorOf(variant)
+		return p == path && ok
+	}
+}
+
+// mergeStored merges the stored pages of a commit's listing; nil when a page is missing or does not parse.
+func mergeStored(ctx context.Context, docs []rows.Document, commit string) (*Listing, error) {
 	pages := make(map[string][]byte, len(docs))
 	for _, d := range docs {
 		pages[d.Variant] = d.Body
@@ -382,18 +396,17 @@ func storedListing(ctx context.Context, st Store, versionID int64, id, commit st
 		if !ok {
 			return nil, nil
 		}
-		if cursor, err = b.add(m, page); isBroken(err) {
-			return nil, nil // a stored page that does not parse is a listing the screens do not show
-		}
-		if err != nil {
+		next, err := b.add(m, page)
+		switch {
+		case isBroken(err):
+			return nil, nil
+		case err != nil:
 			return nil, err
+		case next == "":
+			return b.l, nil
 		}
-		if cursor == "" {
-			break
-		}
+		cursor = next
 	}
-	cacheListing(st, key, b.l)
-	return b.l, nil
 }
 
 // unreadable keeps an error of the bounds out of the page: a model whose stored documents exceed what the screens read shows nothing

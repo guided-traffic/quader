@@ -6416,3 +6416,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formats/apk/apkfile` | `TestR_APK_003_NoFactComesFromTheDataMember` (Q-APK-4663) | 0.01 s | one package of under 1 KB | none measurable |
 
 No integration case and no client. With 25 formats nothing grows: the files are apk's own.
+
+## 286. What four corrections around Hugging Face add (BUNDLE-HF-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | `TestR_HF_007_AFillWhoseListingLeftTheCacheIsStillVerified` | under 0.01 s | two stored pages of one entry | nothing |
+| Integration, `huggingfaceremote` | `TestR_HF_007_ADownloadOutlivesTheReplicasCaches` | 3.5 s | two files of a few hundred bytes, their upstream answers delayed by 0.3 s | 3.5 s in the area's shard |
+
+No end-to-end case and no client. With 25 formats nothing grows.

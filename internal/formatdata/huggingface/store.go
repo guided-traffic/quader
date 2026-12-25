@@ -143,18 +143,29 @@ func (s *Store) Documents(ctx context.Context, versionID int64, prefix string, w
 	return s.documents(ctx, prefix, found, want)
 }
 
-// RepoDocuments implements the port: the stored metadata documents of the repository repoID, read through tx, as Documents reads them.
+// RepoDocuments implements the port: the stored metadata documents of the repository repoID, listed through tx, or in a transaction of
+// its own without one, and read as Documents reads them.
 func (s *Store) RepoDocuments(ctx context.Context, tx meta.Tx, repoID int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error) {
 	if s.blobs == nil {
 		return nil, nil
 	}
-	qs, err := txQueries(tx)
-	if err != nil {
-		return nil, err
+	var got []q.HuggingFaceRepoDocumentsRow
+	list := func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		got, err = qs.HuggingFaceRepoDocuments(ctx, q.HuggingFaceRepoDocumentsParams{
+			RepoID: repoID, Lower: prefix, Upper: prefix + string(utf8.MaxRune), MaxRows: rows.MaxDocuments + 1,
+		})
+		return err
 	}
-	got, err := qs.HuggingFaceRepoDocuments(ctx, q.HuggingFaceRepoDocumentsParams{
-		RepoID: repoID, Lower: prefix, Upper: prefix + string(utf8.MaxRune), MaxRows: rows.MaxDocuments + 1,
-	})
+	var err error
+	if tx != nil {
+		err = list(tx)
+	} else {
+		err = s.db.InTx(ctx, list)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("huggingface: stored documents of %q: %w", prefix, err)
 	}

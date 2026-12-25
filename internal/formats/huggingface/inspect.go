@@ -34,21 +34,16 @@ func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 func (remoteAdapter) InspectsStagedFill(formats.Path) bool { return true }
 
 // InspectFill holds the spooled file to the entry of the commit's listing. The listing was read by BeforeArtifact of the same fetch,
-// which runs in the same process before the fill on both roads (a client's request and a background download); it is taken from the
-// replica's cache of listings. A listing the cache no longer holds refuses the fill as retryable: the next request reads it again.
+// which runs in the same process before the fill on both roads (a client's request and a background download); fillListing takes it from
+// the replica's cache of listings, or from the remote's stored pages when the cache dropped it while the file arrived.
 func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	s, ok := parseStored(p.Path)
 	if !ok || s.kind != kindFile {
 		return nil, nil //nolint:nilnil // not a file of a commit: nothing to inspect
 	}
-	repo := ""
-	if rc.Repo != nil {
-		repo = rc.Repo.ID
-	}
-	l, ok := cachedListing(rc.Data, listingKey(repo, s.id, s.commit))
-	if !ok {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
-			"The listing of the commit "+s.commit+" is no longer at hand to verify "+quote(s.file)+"; ask again.")
+	l, err := fillListing(ctx, rc, s)
+	if err != nil {
+		return nil, err
 	}
 	e, ok := l.Find(s.file)
 	if !ok || !e.IsFile() {
@@ -68,6 +63,33 @@ func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, 
 		return nil, mismatch(s, "has the git blob digest "+sum+", the listing names "+e.OID)
 	}
 	return &formats.Inspection{Package: s.id, Version: s.commit}, nil
+}
+
+// fillListing is the listing a fetched file is held to. A transfer may outlast the listing in the replica's cache (its safety period, its
+// budget, a flush), so a listing the cache dropped is read again from the pages the remote stores, without a request to the upstream
+// (Q-HF-2440). A listing whose pages are not stored any more either refuses the fill as retryable: the next request fetches them.
+func fillListing(ctx context.Context, rc formats.RemoteContext, s stored) (*Listing, error) {
+	if st, ok := rc.Data.(Store); ok && rc.Repo != nil {
+		key := listingKey(rc.Repo.ID, s.id, s.commit)
+		if l, ok := cachedListing(st, key); ok {
+			return l, nil
+		}
+		path := ListingPath(s.id, s.commit)
+		docs, err := st.RepoDocuments(ctx, nil, rc.Repo.NumericID(), path, pageOf(path))
+		if err != nil {
+			return nil, err
+		}
+		l, err := mergeStored(ctx, docs, s.commit)
+		if err != nil {
+			return nil, err
+		}
+		if l != nil {
+			cacheListing(st, key, l)
+			return l, nil
+		}
+	}
+	return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
+		"The listing of the commit "+s.commit+" is no longer at hand to verify "+quote(s.file)+"; ask again.")
 }
 
 // mismatch refuses a file that is not the one its commit's listing names.

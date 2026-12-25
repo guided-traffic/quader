@@ -7,8 +7,10 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/test/hfstub"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // TestR_HF_007_AFileWithOneWrongByteIsNeverStored: the stub serves an LFS file (verified by its SHA-256) and a file in git (by its git
@@ -43,6 +45,43 @@ func TestR_HF_007_AFileWithOneWrongByteIsNeverStored(t *testing.T) {
 				t.Errorf("%d files stored after the right body, want 1", n)
 			}
 		})
+	}
+}
+
+// TestR_HF_007_ADownloadOutlivesTheReplicasCaches: an LFS file and a file in git whose commit's listing leaves the replica's cache while
+// their bytes are on the way are verified and stored: the listing is read again from the remote's stored pages, without a request to the
+// upstream (Q-HF-2440). Integration, shard c, about a second; two files of a few hundred bytes.
+func TestR_HF_007_ADownloadOutlivesTheReplicasCaches(t *testing.T) {
+	e := newEnv(t, nil)
+	r := e.start()
+	repo := e.fresh()
+	c := e.commit(hfstub.ModelTiny, "main")
+	for i, tc := range []struct{ file, class string }{{"model.safetensors", hfstub.ClassCDN}, {"config.json", hfstub.ClassResolvers}} {
+		path := hfstub.ModelTiny + "/resolve/" + c.SHA + "/" + tc.file
+		if a := e.do(r, http.MethodHead, repo, path); a.Status != http.StatusOK {
+			t.Fatalf("HEAD %s: %d %s", tc.file, a.Status, a.Body)
+		}
+		if err := e.stub.SetThrottle(stubkit.Throttle{Class: tc.class, DelayMS: 300}); err != nil {
+			t.Fatal(err)
+		}
+		listed := e.stub.Counts().OfKind(hfstub.KindTree, "")
+		got := make(chan streamed, 1)
+		go func() { got <- e.stream(r, repo, path) }()
+		for deadline := time.Now().Add(10 * time.Second); e.stub.ThrottleState().Seen == 0; time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s: the upstream was never asked for the file", tc.file)
+			}
+		}
+		r.App.Caches().FlushAll("admin")
+		if a := <-got; a.status != http.StatusOK || a.err != nil || string(a.body) != string(file(c, tc.file).Body) {
+			t.Errorf("%s: %d, %d bytes, %v: %.200s", tc.file, a.status, len(a.body), a.err, a.body)
+		}
+		if n := e.stored(repo, hfstub.ModelTiny, c.SHA); n != int64(i+1) {
+			t.Errorf("%s: %d files stored, want %d", tc.file, n, i+1)
+		}
+		if n := e.stub.Counts().OfKind(hfstub.KindTree, ""); n != listed {
+			t.Errorf("%s: the upstream was asked %d times for the listing", tc.file, n-listed)
+		}
 	}
 }
 

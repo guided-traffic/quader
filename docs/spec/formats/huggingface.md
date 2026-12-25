@@ -452,9 +452,11 @@ Priority: **P2** · Covers: PKG-HF-007
 Status: **Built** (HF-12): [inspect.go](../../../internal/formats/huggingface/inspect.go); unit `TestR_HF_007_AFileThatIsNotTheListingsIsNotStored`
 (the gate's SHA-256 and the git blob check, of a model's files and a dataset's, R-HF-042), the kit's check 28 (a planned LFS file held to
 its SHA-256).
-The fill inspection reads the listing from the replica's cache (Q-HF-18); a listing the cache no longer holds refuses the fill as
-retryable (502 `upstream_failed`). Integration `TestR_HF_007_AFileWithOneWrongByteIsNeverStored` (HF-3); `require` is not applicable
-(HF-3, unit `TestR_HF_007_NoChecksumPolicyButTheDefaultApplies`).
+The fill inspection reads the listing from the replica's cache (Q-HF-18), and from the remote's stored pages when the cache dropped it
+while the file arrived ([Q-HF-2440](#q-hf-2440--a-listing-the-cache-dropped-during-a-transfer-is-read-again-from-the-stored-pages)); unit
+`TestR_HF_007_AFillWhoseListingLeftTheCacheIsStillVerified`, integration `TestR_HF_007_ADownloadOutlivesTheReplicasCaches`. Integration
+`TestR_HF_007_AFileWithOneWrongByteIsNeverStored` (HF-3); `require` is not applicable (HF-3, unit
+`TestR_HF_007_NoChecksumPolicyButTheDefaultApplies`).
 
 - An LFS file is verified against the SHA-256 of its listing entry, as a strong announced digest (R-REPO-041): a mismatch stores nothing,
   cuts the leader's client before the withheld tail and answers its followers 502 `upstream_integrity_mismatch`. A file the Hub keeps in
@@ -4436,6 +4438,26 @@ text written like GLUE's), so the second bound, 10,000 nodes, refused it as well
 
 **Choice:** (a). The count of what may begin a node (`yamlscan`) refuses a text of too many nodes before the tree is built. The card's own
 bound, 1 MiB, stays. **Applied in the spec:** R-HF-019, R-HF-047.
+
+### Q-HF-2440 · A listing the cache dropped during a transfer is read again from the stored pages
+
+Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-HF-1, row SRF-HFLISTING-1) — selected from the options below;
+it stands until the owner objects. Code: `fillListing` of [inspect.go](../../../internal/formats/huggingface/inspect.go), `mergeStored` of
+[screens.go](../../../internal/formats/huggingface/screens.go). Tests: `TestR_HF_007_AFillWhoseListingLeftTheCacheIsStillVerified`,
+`TestR_HF_007_ADownloadOutlivesTheReplicasCaches`.
+
+Context: a file is held to its commit's listing after its last byte arrived, and the listing was taken from the replica's cache alone. The
+cache keeps a listing for an hour at most, less under its budget, and an administrator's flush empties it. A download that ended after
+that was refused with a 502 and transferred again.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fill inspection reads the listing again from the pages the remote stores (chosen) | No request to the upstream, no state of a transfer; holds whatever emptied the cache | One read of the stored pages at the end of such a transfer |
+| (b) The gate keeps the listing for as long as the fill runs | No second read | The gate also runs for a `HEAD` and for a request that only waits, and the format learns of no transfer's end: a hook of the contract for one format |
+| (c) A longer safety period | One number | The budget and a flush still drop it, and no period is as long as every transfer |
+
+**Choice:** (a). The merged listing goes into the cache again. A remote that no longer stores the pages (a cleanup of unused documents that
+ran meanwhile) still refuses the fill as retryable, 502 `upstream_failed`. **Applied in the spec:** R-HF-007.
 
 ### H-5017 · A small shard can make a replica write a file of the largest size
 

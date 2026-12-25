@@ -312,6 +312,44 @@ func TestR_HF_007_AFileThatIsNotTheListingsIsNotStored(t *testing.T) {
 	}
 }
 
+// TestR_HF_007_AFillWhoseListingLeftTheCacheIsStillVerified: a listing the replica's cache dropped while its file arrived is read again
+// from the pages the remote stores: the listing's file is accepted, other bytes are refused as a mismatch, and the cache holds the
+// listing again. A listing one of whose pages is not stored refuses as retryable (R-HF-007, Q-HF-2440). Unit tier, microseconds; two
+// pages of one entry each.
+func TestR_HF_007_AFillWhoseListingLeftTheCacheIsStillVerified(t *testing.T) {
+	h := remoteHost(upstream(), formattest.HostOptions{})
+	body := []byte("{}\n")
+	page := func(variant, next string, e Entry) rows.Document {
+		b, err := json.Marshal(listingPage{Next: next, Entries: []Entry{e}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows.Document{Path: ListingPath(testModel, keptCommit), Variant: variant, Body: b}
+	}
+	first := page("", "p2", Entry{Type: entryFile, OID: strings.Repeat("a", 40), Size: 1, Path: "a.txt"})
+	second := page(pageVariant("p2"), "", Entry{Type: entryFile, OID: gitOIDOf(body), Size: int64(len(body)), Path: "config.json"})
+	inspect := func(st *memStore, data []byte) error {
+		rc := formats.RemoteContext{Repo: h.Repo(), Data: st}
+		_, err := remoteAdapter{}.InspectFill(t.Context(), rc, formats.Path{Path: FilePath(testModel, keptCommit, "config.json")}, formattest.Spool(data))
+		return err
+	}
+	refused := func(err error, code string) bool {
+		e, ok := errs.As(err)
+		return ok && e.Kind == errs.UpstreamFailed && e.Code == code
+	}
+	st := &memStore{docs: []rows.Document{first, second}}
+	if err := inspect(st, []byte("[]\n")); !refused(err, errs.CodeUpstreamIntegrityMismatch) {
+		t.Errorf("other bytes: %v, want %s", err, errs.CodeUpstreamIntegrityMismatch)
+	}
+	st.docs = nil // the listing is in the cache again
+	if err := inspect(st, body); err != nil {
+		t.Errorf("the listing's file: %v", err)
+	}
+	if err := inspect(&memStore{docs: []rows.Document{first}}, body); !refused(err, errs.CodeUpstreamFailed) {
+		t.Errorf("a listing without its second page: %v, want %s", err, errs.CodeUpstreamFailed)
+	}
+}
+
 // TestR_HF_010_AnUnknownModelIsNoUnknownRevision: a model the upstream does not have answers 404 RepoNotFound also when it is asked by a
 // revision, as huggingface_hub asks every model (revision/main, resolve/main); a revision a known model lacks answers 404
 // RevisionNotFound (R-HF-010). Unit tier, milliseconds, no data.
