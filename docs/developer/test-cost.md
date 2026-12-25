@@ -6275,3 +6275,14 @@ not run before the nightly [N].
 | Performance run, nightly | a warm-up round of 300 publishes (V-4), two more rounds of 2,000 downloads per replica (V-5a) | about 14 s and 40 s [A] | tarballs of the run's own size | under a minute on the nightly's job, nothing on a push |
 
 The upgrade's journey and the loads' token file add no run time. With 25 formats nothing grows.
+
+## 275. What the two rules of the release workflow add (SRF-CHARTJOBPOST-1 and SRF-SCOUTRETRY-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestNoCheckoutReplacesTheActionsAJobStillNeeds` reads the parsed workflows | 0.02 s | none | none measurable |
+| Chart, `test/chart` | `TestR_HA_047_TheChartRepositoryIsPublishedFromItsOwnFolder` reads `build.yml` | under 0.01 s | none | none measurable |
+
+With 25 formats nothing grows.

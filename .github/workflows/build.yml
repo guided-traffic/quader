@@ -727,24 +727,28 @@ jobs:
           .github/scripts/chart-digests.sh deploy/helm/repo "$VERSION" "$IMAGE_DIGEST" "$DOCS_DIGEST" "$BASTION_DIGEST"
           "$SEARCH_DIGEST" "$POSTGRES_DIGEST"
 
-      - name: Configure Git
-        run: |
-          git config user.name "$GITHUB_ACTOR"
-          git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
-
       - name: Save Chart Package
         run: |
           mkdir -p /tmp/helm-charts
           cp -R deploy/helm/repo/* /tmp/helm-charts/
 
+      # Into a folder of its own, never over the workspace: the runner reads install-buildx there again when the job ends. The tip is
+      # enough for one commit on top of it, and the folder shares no history with the first checkout.
       - name: Checkout gh-pages branch
         uses: actions/checkout@v7
         with:
           ref: gh-pages
-          fetch-depth: 0
+          path: gh-pages
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Configure Git
+        working-directory: gh-pages
+        run: |
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
+
       - name: Publish to GitHub Pages
+        working-directory: gh-pages
         run: |
           # Copy the new charts into the root directory
           cp /tmp/helm-charts/*.tgz .
@@ -768,18 +772,17 @@ jobs:
           git commit -m "Release Helm chart for $GITHUB_REF_NAME"
           git push --force origin gh-pages
 
-      # The working directory is the gh-pages checkout, which holds every chart ever published: a *.tgz
-      # glob here would attach the whole chart history to each release. Only this release's package
-      # belongs on it. index.yaml is the full repository index and stays as a restorable snapshot.
+      # The folder gh-pages holds every chart ever published: a *.tgz glob here would attach the whole chart history to
+      # each release. Only this release's packages belong on it. index.yaml is the full repository index and stays as a restorable snapshot.
       - name: Update Release Assets
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            quader-${{ steps.version.outputs.version }}.tgz
-            quader-bastion-${{ steps.version.outputs.version }}.tgz
-            quader-docs-${{ steps.version.outputs.version }}.tgz
-            quader-docs-search-${{ steps.version.outputs.version }}.tgz
-            index.yaml
+            gh-pages/quader-${{ steps.version.outputs.version }}.tgz
+            gh-pages/quader-bastion-${{ steps.version.outputs.version }}.tgz
+            gh-pages/quader-docs-${{ steps.version.outputs.version }}.tgz
+            gh-pages/quader-docs-search-${{ steps.version.outputs.version }}.tgz
+            gh-pages/index.yaml
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

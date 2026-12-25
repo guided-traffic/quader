@@ -25,12 +25,13 @@ type buildWorkflow struct {
 		Permissions map[string]string `yaml:"permissions"`
 		Outputs     map[string]string `yaml:"outputs"`
 		Steps       []struct {
-			Name string            `yaml:"name"`
-			ID   string            `yaml:"id"`
-			If   string            `yaml:"if"`
-			Run  string            `yaml:"run"`
-			With map[string]string `yaml:"with"`
-			Env  map[string]string `yaml:"env"`
+			Name             string            `yaml:"name"`
+			ID               string            `yaml:"id"`
+			If               string            `yaml:"if"`
+			Run              string            `yaml:"run"`
+			WorkingDirectory string            `yaml:"working-directory"`
+			With             map[string]string `yaml:"with"`
+			Env              map[string]string `yaml:"env"`
 		} `yaml:"steps"`
 	} `yaml:"jobs"`
 }
@@ -158,6 +159,37 @@ func TestR_HA_047_TheIndexKeepsTheTimeOfEachRelease(t *testing.T) {
 	}
 	if len(got) != 2 || got["0.1.0"] != released || got["0.2.0"] == "" || got["0.2.0"] == released {
 		t.Errorf("the index dates the releases %v, want 0.1.0 at %s and 0.2.0 at its own time", got, released)
+	}
+}
+
+// TestR_HA_047_TheChartRepositoryIsPublishedFromItsOwnFolder: the branch gh-pages is checked out beside the repository's files, not over
+// them, and what follows works in that folder: git's identity, the publishing step and the files attached to the release.
+func TestR_HA_047_TheChartRepositoryIsPublishedFromItsOwnFolder(t *testing.T) {
+	t.Parallel()
+	folder, after := "", map[string]bool{}
+	for _, s := range loadBuildWorkflow(t).Jobs["release-helm-gh"].Steps {
+		switch {
+		case s.With["ref"] == "gh-pages":
+			folder = s.With["path"]
+			if folder == "" {
+				t.Fatalf("the step %q checks gh-pages out over the repository's files: give it a path", s.Name)
+			}
+		case strings.Contains(s.Run, "git "):
+			after["git"] = after["git"] || strings.Contains(s.Run, "git push")
+			if folder == "" || s.WorkingDirectory != folder {
+				t.Errorf("the step %q runs git in %q, want the checkout of gh-pages (%q) before it", s.Name, s.WorkingDirectory, folder)
+			}
+		case s.With["files"] != "":
+			after["assets"] = true
+			for _, f := range strings.Fields(strings.ReplaceAll(s.With["files"], "${{ steps.version.outputs.version }}", "0")) {
+				if !strings.HasPrefix(f, folder+"/") {
+					t.Errorf("the step %q attaches %s, which is not in %s", s.Name, f, folder)
+				}
+			}
+		}
+	}
+	if !after["git"] || !after["assets"] {
+		t.Errorf("the chart job's push and release assets were not both found: %v", after)
 	}
 }
 
