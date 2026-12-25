@@ -76,6 +76,7 @@ describe('Signing keys panel', () => {
     expect(drafts()).toEqual(['{"choice":"import"}']);
     const again = await render();
     expect(again.r.root.querySelector<HTMLTextAreaElement>('#signing-import-key')!.value).toBe('');
+    expect(text(again.r.root.querySelector('form.import quader-not-kept')!)).toContain('was not kept while you signed in again');
     expect(drafts()).toEqual([]);
 
     again.fake.failure = new ApiError(401, { code: 'reauthentication_required' }, 'r');

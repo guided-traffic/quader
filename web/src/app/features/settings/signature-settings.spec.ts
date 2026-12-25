@@ -347,10 +347,21 @@ describe('An anchor whose write needs a recent sign-in (R-API-007, R-UI-042)', (
     expect(drafts().join()).toContain('Team key');
     expect(drafts().join()).not.toContain('PRIVATE KEY');
 
-    await renderScreen(ProjectSignatureAnchors, { inputs: { project: 'web' }, setup: owner });
+    const restored = await renderScreen(ProjectSignatureAnchors, { inputs: { project: 'web' }, setup: owner });
     const again = [...overlay().querySelectorAll('quader-anchor-dialog')].at(-1)!;
     expect(again.querySelector<HTMLInputElement>('input[name="title"]')!.value).toBe('Team key');
     expect(again.querySelector<HTMLTextAreaElement>('textarea[name="certificates"]')!.value).toBe('');
+    expect([...again.querySelectorAll('quader-not-kept')].map((n) => n.getAttribute('data-field'))).toEqual(['certificates']);
+
+    // Neither in a title, nor in the key the title suggests.
+    set(again, 'input[name="title"]', '-----BEGIN EC PRIVATE KEY-----MHcC');
+    set(again, 'textarea[name="certificates"]', '-----BEGIN CERTIFICATE-----');
+    await settle(restored.fixture);
+    (restored.get(SignaturesApi) as FakeSignaturesApi).failure = reauth();
+    button(again, 'Add trust anchor').click();
+    await settle(restored.fixture);
+    expect(drafts().join()).toContain('BEGIN CERTIFICATE');
+    expect(drafts().join()).not.toMatch(/mhcc/i);
   });
 });
 

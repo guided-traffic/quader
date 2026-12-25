@@ -4,6 +4,27 @@ import { BrowserStorage } from '../core/storage';
 
 const PREFIX = 'quader.draft:';
 
+/** The first or the last line of a private key in PEM or armor, whole or half pasted, encrypted or not. */
+const PRIVATE_KEY = /-----(BEGIN|END) [A-Z0-9 ]*PRIVATE KEY/;
+
+/** The names of the entries that hold a private key and that a draft leaves empty: the form says at these fields to fill them in again. */
+export function privateKeyFields<T extends object>(entries: T): (keyof T & string)[] {
+  return (Object.keys(entries) as (keyof T & string)[]).filter((k) => {
+    const v = entries[k];
+    return typeof v === 'string' && PRIVATE_KEY.test(v);
+  });
+}
+
+/** A draft as JSON; a text that holds a private key, pasted by mistake into a field of public material, is left empty (R-UI-043). */
+function draftJson(draft: unknown, indent?: number): string {
+  return JSON.stringify(draft, (_, v: unknown) => (typeof v === 'string' && PRIVATE_KEY.test(v) ? '' : v), indent);
+}
+
+/** An address without the user and the password in it, as a draft keeps it (R-UI-043): the form has fields of their own for them. */
+export function addressText(value: string): string {
+  return value.replace(/^(\s*[a-z]+:\/\/)?[^/]*@/i, '$1');
+}
+
 /**
  * Drafts of non-secret forms (R-UI-042). Two jobs:
  *
@@ -15,7 +36,7 @@ const PREFIX = 'quader.draft:';
  * - **Session end.** An open editor registers a getter with `track`; the "Your session has ended"
  *   dialog offers "Copy draft as JSON" from `snapshot`.
  *
- * Forms that hold a secret (a token value, a password) never use either: R-UI-043.
+ * Forms that hold a secret (a token value, a password) leave it out of both, and no text with a private key enters either: R-UI-043.
  */
 @Injectable({ providedIn: 'root' })
 export class DraftStore {
@@ -30,7 +51,7 @@ export class DraftStore {
 
   /** Stores the draft of the current route, or of one section of it; false when browser storage is blocked. */
   keep(draft: unknown, section = ''): boolean {
-    return this.storage.set('session', this.key(section), JSON.stringify(draft));
+    return this.storage.set('session', this.key(section), draftJson(draft));
   }
 
   /** Whether the section of the current route has a draft, for a page that opens the section before its form takes it. */
@@ -69,6 +90,6 @@ export class DraftStore {
   snapshot(): string | null {
     const drafts = [...this.getters].map((g) => g()).filter((d) => d !== null && d !== undefined);
     if (drafts.length === 0) return null;
-    return JSON.stringify(drafts.length === 1 ? drafts[0] : drafts, null, 2);
+    return draftJson(drafts.length === 1 ? drafts[0] : drafts, 2);
   }
 }

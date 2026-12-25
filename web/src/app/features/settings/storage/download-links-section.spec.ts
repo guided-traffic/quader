@@ -324,7 +324,7 @@ describe('The section Download links after a recent sign-in (R-API-007, R-UI-042
     browserStorage.clear('session');
     const drafts = (): string[][] => browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:'));
     const first = await render(ADMIN, mixed);
-    type(field(first.root, 'links-address-default'), 'https://objects.example.com');
+    type(field(first.root, 'links-address-default'), 'https://ops:hunter2@objects.example.com');
     await settle(first.fixture);
     first.get(SessionStore).markReauthRequired();
     await settle(first.fixture);

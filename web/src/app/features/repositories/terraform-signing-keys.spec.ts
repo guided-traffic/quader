@@ -153,7 +153,12 @@ describe('Terraform signing keys panel', () => {
     expect(browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:')).map(([, v]) => v)).toEqual(['{"choice":"import"}']);
 
     const again = await render([TERRAFORM_PRIMARY], undefined, true);
-    expect(again.r.root.querySelector<HTMLTextAreaElement>('#terraform-import-key')!.value).toBe('');
+    const field = again.r.root.querySelector<HTMLTextAreaElement>('#terraform-import-key')!;
+    expect(field.value).toBe('');
+    expect(text(again.r.root.querySelector('form.import quader-not-kept')!)).toContain('was not kept while you signed in again');
+    type(field, 'SECRET KEY MATERIAL');
+    await settle(again.r.fixture);
+    expect(again.r.root.querySelector('quader-not-kept')).toBeNull();
     expect(browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:'))).toEqual([]);
   });
 

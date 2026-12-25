@@ -215,7 +215,7 @@ describe("The assistant's setting after a recent sign-in (R-API-007, R-UI-042)",
     const open = () =>
       renderScreen(AgentSettingsPage, { capabilities: ['settings:read', 'settings:write'], setup: (get) => (fake(get).settings = stored) });
     const first = await open();
-    input(first.root, 'input[name="endpointUrl"]', 'https://other.example/v1');
+    input(first.root, 'input[name="endpointUrl"]', 'https://ops:hunter2@other.example/v1');
     input(first.root, 'input[name="turnsPerDay"]', '50');
     input(first.root, 'input[name="apiKey"]', 'secret-key');
     await settle(first.fixture);

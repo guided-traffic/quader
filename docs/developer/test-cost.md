@@ -5942,7 +5942,7 @@ typed. Measured on the development machine (`darwin/arm64`) [V].
 |---|---|---|---|---|
 | Unit, `internal/api/v1` | the marks' table and the classification, two requests in process per widening operation | 0.2 s for the four tests, most of it before this change | none | none measurable |
 | Unit, `internal/repository` | `TestR_AUTHZ_033_AnUpdateThatWidensIsToldFromOneThatDoesNot`, seventeen cases | under 0.01 s | none | none measurable |
-| Unit, `web` | thirteen cases: the specs of the forms, the unsaved-changes guard | 0.03 to 0.12 s each, about 0.9 s together | form values | about 1 s of test time over the workers of the job `web` |
+| Unit, `web` | sixteen cases: the specs of the forms, the unsaved-changes guard, what a draft leaves out | 0.01 to 0.3 s each, about 1.2 s together | form values | about 1 s of test time over the workers of the job `web` |
 | Integration, `repository` | `TestR_AUTHZ_033_AWriteThatWidensAsksForARecentSignInBeforeItStores` | 2.2 s | repository documents, no artifact | 2.2 s in the job `integration` |
 | Integration, `identity` | `TestR_AUTH_044_DeletingAMarkedGroupSaysSo` | 0.4 s | one user, two groups | 0.4 s in the job `integration` |
 

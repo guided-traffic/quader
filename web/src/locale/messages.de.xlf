@@ -38845,7 +38845,7 @@
       <notes>
         <note category="location">src/app/features/projects/project-signature-anchors.ts:46,48</note>
         <note category="location">src/app/features/settings/signature-settings.html:39,41</note>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:179</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:200</note>
       </notes>
       <segment>
         <source>Add trust anchor</source>
@@ -52611,9 +52611,18 @@
         <target>Quader datiert einen Schlüssel, den es erzeugt, eine Stunde vor seiner Erzeugung, damit ein Client, dessen Uhr bis zu einer Stunde nachgeht, seine Signaturen noch annimmt.</target>
       </segment>
     </unit>
+    <unit id="signing-keys.again.lost">
+      <notes>
+        <note category="location">src/app/features/repositories/public-keys.ts:33</note>
+      </notes>
+      <segment>
+        <source>The key was not kept while you signed in again: enter it again, with its passphrase if it has one.</source>
+        <target>Der Schlüssel wurde während der erneuten Anmeldung nicht behalten: Geben Sie ihn noch einmal ein, mit seiner Passphrase, falls er eine hat.</target>
+      </segment>
+    </unit>
     <unit id="signing-keys.again.import">
       <notes>
-        <note category="location">src/app/features/repositories/public-keys.ts:34</note>
+        <note category="location">src/app/features/repositories/public-keys.ts:39</note>
       </notes>
       <segment>
         <source>You are signed in again. Paste the key again: the browser never keeps it.</source>
@@ -52622,7 +52631,7 @@
     </unit>
     <unit id="signing-keys.again.generate">
       <notes>
-        <note category="location">src/app/features/repositories/public-keys.ts:35</note>
+        <note category="location">src/app/features/repositories/public-keys.ts:40</note>
       </notes>
       <segment>
         <source>You are signed in again. Generate the next key again.</source>
@@ -56920,7 +56929,7 @@
     </unit>
     <unit id="signing-key.state.primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:34</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:35</note>
       </notes>
       <segment>
         <source>Primary</source>
@@ -56929,7 +56938,7 @@
     </unit>
     <unit id="signing-key.state.next">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:36</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:37</note>
       </notes>
       <segment>
         <source>Next</source>
@@ -56938,7 +56947,7 @@
     </unit>
     <unit id="signing-key.state.withheld">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:38</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:39</note>
       </notes>
       <segment>
         <source>Withheld</source>
@@ -56947,7 +56956,7 @@
     </unit>
     <unit id="signing-key.state.retired">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:40</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:41</note>
       </notes>
       <segment>
         <source>Retired</source>
@@ -56956,7 +56965,7 @@
     </unit>
     <unit id="signing-keys.promote.span.co-sign.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:70</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:71</note>
       </notes>
       <segment>
         <source>Both keys have signed for less than a day.</source>
@@ -56965,7 +56974,7 @@
     </unit>
     <unit id="signing-keys.promote.span.co-sign.one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:71</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:72</note>
       </notes>
       <segment>
         <source>Both keys have signed for 1 day.</source>
@@ -56974,7 +56983,7 @@
     </unit>
     <unit id="signing-keys.promote.span.co-sign">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:72</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:73</note>
       </notes>
       <segment>
         <source>Both keys have signed for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -56983,7 +56992,7 @@
     </unit>
     <unit id="signing-keys.promote.span.announce.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:74</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:75</note>
       </notes>
       <segment>
         <source>The key file has announced the next key for less than a day.</source>
@@ -56992,7 +57001,7 @@
     </unit>
     <unit id="signing-keys.promote.span.announce.one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:75</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:76</note>
       </notes>
       <segment>
         <source>The key file has announced the next key for 1 day.</source>
@@ -57001,7 +57010,7 @@
     </unit>
     <unit id="signing-keys.promote.span.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:76</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:77</note>
       </notes>
       <segment>
         <source>The key file has announced the next key for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -57010,7 +57019,7 @@
     </unit>
     <unit id="signing-key.state.primary.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:82</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:83</note>
       </notes>
       <segment>
         <source>Signs every index and is served to clients.</source>
@@ -57019,7 +57028,7 @@
     </unit>
     <unit id="signing-keys.state.next.co-sign">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:85</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:86</note>
       </notes>
       <segment>
         <source>Co-signs every index and is served to clients, until it is promoted or removed.</source>
@@ -57028,7 +57037,7 @@
     </unit>
     <unit id="signing-keys.state.next.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:86</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:87</note>
       </notes>
       <segment>
         <source>Is served to clients beside the primary key and signs nothing, until it is promoted or removed.</source>
@@ -57037,7 +57046,7 @@
     </unit>
     <unit id="signing-key.state.withheld.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:88</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:89</note>
       </notes>
       <segment>
         <source>A restore withheld this key. It neither signs nor is served; its private key is kept until you confirm the retirement or reinstate it.</source>
@@ -57046,7 +57055,7 @@
     </unit>
     <unit id="signing-key.state.retired.text">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:90</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:91</note>
       </notes>
       <segment>
         <source>Neither signs nor is served; its private key is erased. The certificate stays as the record of what signed.</source>
@@ -57055,7 +57064,7 @@
     </unit>
     <unit id="signing-key.err.in-use">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:103</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:104</note>
       </notes>
       <segment>
         <source>This key is already known to Quader, in this or another repository, in some state. A retired or withheld key cannot come back by import.</source>
@@ -57064,7 +57073,7 @@
     </unit>
     <unit id="signing-key.err.unsupported.rsa">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:106</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:107</note>
       </notes>
       <segment>
         <source>Quader cannot use this key. It needs an RSA private key of 2048 to 8192 bits in PEM, as PKCS#1 or PKCS#8; an encrypted PKCS#8 key needs PBKDF2 of at most 1,000,000 iterations and AES-CBC, and its passphrase.</source>
@@ -57073,7 +57082,7 @@
     </unit>
     <unit id="signing-key.err.unsupported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:107</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:108</note>
       </notes>
       <segment>
         <source>Quader cannot use this key. It needs an EdDSALegacy (Ed25519) or RSA primary key of at least 3072 bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.</source>
@@ -57082,7 +57091,7 @@
     </unit>
     <unit id="signing-keys.err.state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:109</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:110</note>
       </notes>
       <segment>
         <source>The key is not in a state that allows this, or there is no next key to promote. The list shows the keys as they are now.</source>
@@ -57091,7 +57100,7 @@
     </unit>
     <unit id="signing-keys.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:131,133</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:132,134</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -57100,7 +57109,7 @@
     </unit>
     <unit id="signing-keys.intro">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:139,141</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:140,142</note>
       </notes>
       <segment>
         <source> Every index of this repository is signed. Clients trust the key through the key file the setup snippet installs. To change the key without breaking clients, create a next key, let the clients replace their key file while both keys sign, then promote the next key. </source>
@@ -57109,7 +57118,7 @@
     </unit>
     <unit id="signing-keys.intro.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:145,148</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:146,149</note>
       </notes>
       <segment>
         <source> Every index of this repository is signed by its primary key alone. To change the key, create a next key: the key file then announces it beside the primary key. Clients that keep the key in a file fetch the file again before you promote the next key; a client that holds only the old key fails to update after the promotion. </source>
@@ -57118,7 +57127,7 @@
     </unit>
     <unit id="signing-keys.no-primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:154,156</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:155,157</note>
       </notes>
       <segment>
         <source> This repository has no primary key, so its builds publish nothing and the last published indexes stay served. Reinstate a withheld key, or create a next key and promote it. </source>
@@ -57127,7 +57136,7 @@
     </unit>
     <unit id="signing-keys.withheld-note">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:163,165</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:164,166</note>
       </notes>
       <segment>
         <source> A restore withheld a key because the journal records its retirement. Confirm the retirement to erase the private key, or reinstate the key if the entry is wrong. </source>
@@ -57136,7 +57145,7 @@
     </unit>
     <unit id="signing-keys.overlap">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:171</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:172</note>
       </notes>
       <segment>
         <source>Both keys sign since</source>
@@ -57145,7 +57154,7 @@
     </unit>
     <unit id="signing-keys.overlap-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:171,173</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:172,174</note>
       </notes>
       <segment>
         <source>Quader cannot know which clients replaced their key file. A client that holds only the old key fails to update after the promotion.</source>
@@ -57154,7 +57163,7 @@
     </unit>
     <unit id="signing-keys.announced">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:173</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:174</note>
       </notes>
       <segment>
         <source>The next key is announced since</source>
@@ -57163,7 +57172,7 @@
     </unit>
     <unit id="signing-keys.announced-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:173,176</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:174,177</note>
       </notes>
       <segment>
         <source>Quader cannot know which clients fetched the key file again. A client that holds only the old key fails to update after the promotion.</source>
@@ -57172,7 +57181,7 @@
     </unit>
     <unit id="signing-keys.refetch">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:178,179</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:179,180</note>
       </notes>
       <segment>
         <source>Each client fetches the key file again with this command; zypper also imports it.</source>
@@ -57181,7 +57190,7 @@
     </unit>
     <unit id="signing-keys.promote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:223,224</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:224,225</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -57190,7 +57199,7 @@
     </unit>
     <unit id="signing-keys.remove">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:224,225</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:225,226</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -57199,7 +57208,7 @@
     </unit>
     <unit id="signing-keys.reinstate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:226,227</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:227,228</note>
       </notes>
       <segment>
         <source>Reinstate</source>
@@ -57208,7 +57217,7 @@
     </unit>
     <unit id="signing-keys.confirm-retirement">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:227,229</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:228,230</note>
       </notes>
       <segment>
         <source>Confirm retirement</source>
@@ -57217,7 +57226,7 @@
     </unit>
     <unit id="signing-keys.next.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:257,259</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:258,260</note>
       </notes>
       <segment>
         <source>Next key</source>
@@ -57226,7 +57235,7 @@
     </unit>
     <unit id="signing-keys.next.exists">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:260,262</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:261,263</note>
       </notes>
       <segment>
         <source> A next key exists. Promote it or remove it before you create another. </source>
@@ -57235,7 +57244,7 @@
     </unit>
     <unit id="signing-keys.next.intro">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:265,267</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:266,268</note>
       </notes>
       <segment>
         <source> Creating a next key starts the overlap: from the next build both keys sign every index. </source>
@@ -57244,7 +57253,7 @@
     </unit>
     <unit id="signing-keys.next.intro.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:269,271</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:270,272</note>
       </notes>
       <segment>
         <source> Creating a next key announces it: from the next build the key file serves it beside the primary key. It signs once you promote it. </source>
@@ -57253,7 +57262,7 @@
     </unit>
     <unit id="signing-keys.generate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:275,276</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:276,277</note>
       </notes>
       <segment>
         <source> Generate a next key </source>
@@ -57262,7 +57271,7 @@
     </unit>
     <unit id="signing-keys.import">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:278,279</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:279,280</note>
       </notes>
       <segment>
         <source> Import a key </source>
@@ -57271,7 +57280,7 @@
     </unit>
     <unit id="signing-keys.import.hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:297,298</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:298,299</note>
       </notes>
       <segment>
         <source> For an archive whose clients already trust a key. It is sent once over this connection and sealed on the server; it is never shown again. </source>
@@ -57280,7 +57289,7 @@
     </unit>
     <unit id="signing-keys.import.pass">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:302,304</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:306,308</note>
       </notes>
       <segment>
         <source>Passphrase</source>
@@ -57289,7 +57298,7 @@
     </unit>
     <unit id="signing-keys.import.pass-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:313,315</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:317,319</note>
       </notes>
       <segment>
         <source> Only if the key is protected. It is used once and never stored. </source>
@@ -57298,7 +57307,7 @@
     </unit>
     <unit id="signing-keys.import.submit">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:317,318</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:321,322</note>
       </notes>
       <segment>
         <source> Import as next key </source>
@@ -57307,7 +57316,7 @@
     </unit>
     <unit id="signing-keys.loading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:325,327</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:329,331</note>
       </notes>
       <segment>
         <source>Loading the keys.</source>
@@ -57316,7 +57325,7 @@
     </unit>
     <unit id="signing-keys.key-file">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:418</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:422</note>
       </notes>
       <segment>
         <source>Key file</source>
@@ -57325,7 +57334,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:418</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:422</note>
       </notes>
       <segment>
         <source>Copy the key file&apos;s address</source>
@@ -57334,7 +57343,7 @@
     </unit>
     <unit id="signing-keys.key-file.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:422</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:426</note>
       </notes>
       <segment>
         <source>Public key file</source>
@@ -57343,7 +57352,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:422</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:426</note>
       </notes>
       <segment>
         <source>Copy the public key file&apos;s address</source>
@@ -57352,7 +57361,7 @@
     </unit>
     <unit id="signing-keys.key-file.primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:429</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:433</note>
       </notes>
       <segment>
         <source>Key file of the primary key</source>
@@ -57361,7 +57370,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file.primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:429</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:433</note>
       </notes>
       <segment>
         <source>Copy the address of the primary key&apos;s file</source>
@@ -57370,7 +57379,7 @@
     </unit>
     <unit id="signing-keys.key-file.next">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:430</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:434</note>
       </notes>
       <segment>
         <source>Key file of the next key</source>
@@ -57379,7 +57388,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file.next">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:430</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:434</note>
       </notes>
       <segment>
         <source>Copy the address of the next key&apos;s file</source>
@@ -57388,7 +57397,7 @@
     </unit>
     <unit id="signing-keys.import.key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:433</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:437</note>
       </notes>
       <segment>
         <source>Armored secret key</source>
@@ -57397,7 +57406,7 @@
     </unit>
     <unit id="signing-keys.import.key.pem">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:434</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:438</note>
       </notes>
       <segment>
         <source>PEM private key</source>
@@ -57406,7 +57415,7 @@
     </unit>
     <unit id="signing-keys.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:452</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:459</note>
       </notes>
       <segment>
         <source>Public key</source>
@@ -57415,7 +57424,7 @@
     </unit>
     <unit id="signing-keys.certificate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:452</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:459</note>
       </notes>
       <segment>
         <source>Public certificate</source>
@@ -57424,7 +57433,7 @@
     </unit>
     <unit id="signing-keys.copy-public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:456</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:463</note>
       </notes>
       <segment>
         <source>Copy public key</source>
@@ -57433,7 +57442,7 @@
     </unit>
     <unit id="signing-keys.copy-certificate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:457</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:464</note>
       </notes>
       <segment>
         <source>Copy public certificate</source>
@@ -57442,7 +57451,7 @@
     </unit>
     <unit id="signing-keys.origin.imported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:463</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:470</note>
       </notes>
       <segment>
         <source>Imported</source>
@@ -57451,7 +57460,7 @@
     </unit>
     <unit id="signing-keys.origin.generated">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:464</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:471</note>
       </notes>
       <segment>
         <source>Generated</source>
@@ -57460,7 +57469,7 @@
     </unit>
     <unit id="signing-keys.caption">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:465</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:472</note>
       </notes>
       <segment>
         <source>Signing keys of this repository</source>
@@ -57469,7 +57478,7 @@
     </unit>
     <unit id="signing-keys.col.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:467</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:474</note>
       </notes>
       <segment>
         <source>Key created</source>
@@ -57478,7 +57487,7 @@
     </unit>
     <unit id="signing-keys.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:468</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:475</note>
       </notes>
       <segment>
         <source>State</source>
@@ -57487,7 +57496,7 @@
     </unit>
     <unit id="signing-keys.col.type">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:469</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:476</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -57496,7 +57505,7 @@
     </unit>
     <unit id="signing-keys.col.origin">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:470</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:477</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -57505,7 +57514,7 @@
     </unit>
     <unit id="signing-keys.col.since">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:471</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:478</note>
       </notes>
       <segment>
         <source>In this state since</source>
@@ -57514,7 +57523,7 @@
     </unit>
     <unit id="signing-keys.col.actions">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:473</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:480</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -57523,7 +57532,7 @@
     </unit>
     <unit id="signing-keys.actions-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:526</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:533</note>
       </notes>
       <segment>
         <source>Actions for the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
@@ -57532,7 +57541,7 @@
     </unit>
     <unit id="hash.mix-fingerprint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:537</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:544</note>
       </notes>
       <segment>
         <source>Fingerprint in Mix</source>
@@ -57541,7 +57550,7 @@
     </unit>
     <unit id="signing-keys.fingerprints-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:544</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:551</note>
       </notes>
       <segment>
         <source>Fingerprint of the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
@@ -57550,7 +57559,7 @@
     </unit>
     <unit id="signing-keys.done.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:602</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:609</note>
       </notes>
       <segment>
         <source>The next key was created. Both keys sign from the next build.</source>
@@ -57559,7 +57568,7 @@
     </unit>
     <unit id="signing-keys.done.created.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:603</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:610</note>
       </notes>
       <segment>
         <source>The next key was created. The key file announces it from the next build.</source>
@@ -57568,7 +57577,7 @@
     </unit>
     <unit id="signing-keys.done.imported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:626</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:637</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. Both keys sign from the next build.</source>
@@ -57577,7 +57586,7 @@
     </unit>
     <unit id="signing-keys.done.imported.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:627</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:638</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. The key file announces it from the next build.</source>
@@ -57586,7 +57595,7 @@
     </unit>
     <unit id="signing-keys.promote.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:639</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:650</note>
       </notes>
       <segment>
         <source>Promote the next key</source>
@@ -57595,7 +57604,7 @@
     </unit>
     <unit id="signing-keys.promote.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:641</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:652</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.</source>
@@ -57604,7 +57613,7 @@
     </unit>
     <unit id="signing-keys.promote.line2">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:643</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:654</note>
       </notes>
       <segment>
         <source>A client that never replaced its key file fails to update from then on.</source>
@@ -57613,7 +57622,7 @@
     </unit>
     <unit id="signing-keys.promote.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:645</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:656</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -57622,7 +57631,7 @@
     </unit>
     <unit id="signing-keys.done.promoted">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:650</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:661</note>
       </notes>
       <segment>
         <source>The key was promoted.</source>
@@ -57631,7 +57640,7 @@
     </unit>
     <unit id="signing-keys.confirm.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:660</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:671</note>
       </notes>
       <segment>
         <source>Confirm the retirement of the key</source>
@@ -57640,7 +57649,7 @@
     </unit>
     <unit id="signing-keys.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:661</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:672</note>
       </notes>
       <segment>
         <source>Remove the next key</source>
@@ -57649,7 +57658,7 @@
     </unit>
     <unit id="signing-keys.confirm.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:664</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:675</note>
       </notes>
       <segment>
         <source>The key created <ph id="0" equiv="date" disp="keyDate(k)"/> is retired and its private key is erased. This cannot be undone.</source>
@@ -57658,7 +57667,7 @@
     </unit>
     <unit id="signing-keys.remove.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:665</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:676</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, stops signing and leaves the key file clients fetch. Its private key is erased and the key cannot be imported again.</source>
@@ -57667,7 +57676,7 @@
     </unit>
     <unit id="signing-keys.confirm.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:668</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:679</note>
       </notes>
       <segment>
         <source>Retire the key</source>
@@ -57676,7 +57685,7 @@
     </unit>
     <unit id="signing-keys.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:669</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:680</note>
       </notes>
       <segment>
         <source>Remove the key</source>
@@ -57685,7 +57694,7 @@
     </unit>
     <unit id="signing-keys.done.retired">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:674</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:685</note>
       </notes>
       <segment>
         <source>The key was retired.</source>
@@ -57694,7 +57703,7 @@
     </unit>
     <unit id="signing-keys.done.reinstated">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:682</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:693</note>
       </notes>
       <segment>
         <source>The key was reinstated.</source>
@@ -59612,7 +59621,7 @@
     </unit>
     <unit id="terraform.key.state.primary">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:29</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:30</note>
       </notes>
       <segment>
         <source>Primary</source>
@@ -59621,7 +59630,7 @@
     </unit>
     <unit id="terraform.key.state.next">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:31</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:32</note>
       </notes>
       <segment>
         <source>Next</source>
@@ -59630,7 +59639,7 @@
     </unit>
     <unit id="terraform.key.state.retired">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:33</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:34</note>
       </notes>
       <segment>
         <source>Retired</source>
@@ -59639,7 +59648,7 @@
     </unit>
     <unit id="terraform.key.err.in-use">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:41</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:42</note>
       </notes>
       <segment>
         <source>This key is already known to Quader, in this or another Terraform repository. A retired key cannot come back by import.</source>
@@ -59648,7 +59657,7 @@
     </unit>
     <unit id="terraform.key.err.unsupported">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:43</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:44</note>
       </notes>
       <segment>
         <source>Quader cannot use this key. It needs an ECDSA key (P-256, P-384 or P-521) or an RSA key of at least 3072 bits that can sign, is not revoked, has no expiry, was not created in the future and has no signing subkeys.</source>
@@ -59657,7 +59666,7 @@
     </unit>
     <unit id="terraform.key.err.state">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:45</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:46</note>
       </notes>
       <segment>
         <source>The keys are not in a state that allows this. Reload the list and try again.</source>
@@ -59666,7 +59675,7 @@
     </unit>
     <unit id="terraform.key.err.no-next">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:47</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:48</note>
       </notes>
       <segment>
         <source>There is no next key.</source>
@@ -59675,7 +59684,7 @@
     </unit>
     <unit id="terraform.key.err.resign-incomplete">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:49</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:50</note>
       </notes>
       <segment>
         <source>The next key has not signed every provider version yet. Sign them with it, then promote it.</source>
@@ -59684,7 +59693,7 @@
     </unit>
     <unit id="terraform.keys.fingerprints-of">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:67</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:68</note>
       </notes>
       <segment>
         <source>Fingerprints of the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
@@ -59693,7 +59702,7 @@
     </unit>
     <unit id="terraform.keys.rotation.unsigned.one">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:73</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:74</note>
       </notes>
       <segment>
         <source>The next key has not signed 1 provider version yet.</source>
@@ -59702,7 +59711,7 @@
     </unit>
     <unit id="terraform.keys.rotation.unsigned.other">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:74</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:75</note>
       </notes>
       <segment>
         <source>The next key has not signed <ph id="0" equiv="count" disp="n"/> provider versions yet.</source>
@@ -59711,7 +59720,7 @@
     </unit>
     <unit id="terraform.keys.heading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:93,94</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:94,95</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -59720,7 +59729,7 @@
     </unit>
     <unit id="terraform.keys.intro">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:95,98</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:96,99</note>
       </notes>
       <segment>
         <source> Quader signs the checksums of every provider version with this key. Terraform and OpenTofu fetch it from the repository and name its key ID when they installed a provider whose signature they verified. </source>
@@ -59729,7 +59738,7 @@
     </unit>
     <unit id="terraform.keys.rotation.heading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:125,126</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:126,127</note>
       </notes>
       <segment>
         <source>Key rotation</source>
@@ -59738,7 +59747,7 @@
     </unit>
     <unit id="terraform.keys.rotation.hint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:127,128</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:128,129</note>
       </notes>
       <segment>
         <source>Replace the signing key without interrupting installs.</source>
@@ -59747,7 +59756,7 @@
     </unit>
     <unit id="terraform.keys.rotation.since">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:134</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:135</note>
       </notes>
       <segment>
         <source>Both keys sign every new provider version since</source>
@@ -59756,7 +59765,7 @@
     </unit>
     <unit id="terraform.keys.rotation.signed">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:138,141</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:139,142</note>
       </notes>
       <segment>
         <source>The next key has signed every provider version: it can be promoted.</source>
@@ -59765,7 +59774,7 @@
     </unit>
     <unit id="terraform.keys.rotation.resign">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:144,145</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:145,146</note>
       </notes>
       <segment>
         <source> Sign every version with the next key </source>
@@ -59774,7 +59783,7 @@
     </unit>
     <unit id="terraform.keys.rotation.promote">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:148,150</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:149,151</note>
       </notes>
       <segment>
         <source> Promote the next key </source>
@@ -59783,7 +59792,7 @@
     </unit>
     <unit id="terraform.keys.rotation.remove">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:151,153</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:152,154</note>
       </notes>
       <segment>
         <source> Remove the next key </source>
@@ -59792,7 +59801,7 @@
     </unit>
     <unit id="terraform.keys.rotation.intro">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:156,158</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:157,159</note>
       </notes>
       <segment>
         <source> A next key signs every new provider version beside the primary key, and a job signs the stored ones with it. Once it has signed every version, promote it: the download answers name it from then on, and the old key is retired. Terraform and OpenTofu trust the key the answer names, so installs go on working and lock files keep their checksums. </source>
@@ -59801,7 +59810,7 @@
     </unit>
     <unit id="terraform.keys.rotation.generate">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:162,164</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:163,165</note>
       </notes>
       <segment>
         <source> Generate a next key </source>
@@ -59810,7 +59819,7 @@
     </unit>
     <unit id="terraform.keys.rotation.import">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:165,167</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:166,168</note>
       </notes>
       <segment>
         <source> Import a key </source>
@@ -59819,7 +59828,7 @@
     </unit>
     <unit id="terraform.keys.import.key">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:172,173</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:173,174</note>
       </notes>
       <segment>
         <source>Armored secret key</source>
@@ -59828,7 +59837,7 @@
     </unit>
     <unit id="terraform.keys.import.hint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:184,185</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:185,186</note>
       </notes>
       <segment>
         <source> An ECDSA key (P-256, P-384 or P-521) or an RSA key of at least 3072 bits. It is sent once over this connection and sealed on the server; it is never shown again. </source>
@@ -59837,7 +59846,7 @@
     </unit>
     <unit id="terraform.keys.import.pass">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:189,191</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:193,195</note>
       </notes>
       <segment>
         <source>Passphrase</source>
@@ -59846,7 +59855,7 @@
     </unit>
     <unit id="terraform.keys.import.pass-hint">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:200,201</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:204,205</note>
       </notes>
       <segment>
         <source> Only if the key is protected. It is used once and never stored. </source>
@@ -59855,7 +59864,7 @@
     </unit>
     <unit id="terraform.keys.import.submit">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:204,205</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:208,209</note>
       </notes>
       <segment>
         <source> Import as next key </source>
@@ -59864,7 +59873,7 @@
     </unit>
     <unit id="terraform.keys.loading">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:220,222</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:224,226</note>
       </notes>
       <segment>
         <source>Loading the signing keys.</source>
@@ -59873,7 +59882,7 @@
     </unit>
     <unit id="terraform.keys.caption">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:297</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:304</note>
       </notes>
       <segment>
         <source>Signing keys of this repository</source>
@@ -59882,7 +59891,7 @@
     </unit>
     <unit id="terraform.keys.copy-public-key">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:298</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:305</note>
       </notes>
       <segment>
         <source>Copy public key</source>
@@ -59891,7 +59900,7 @@
     </unit>
     <unit id="terraform.keys.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:299</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:306</note>
       </notes>
       <segment>
         <source>Public key</source>
@@ -59900,7 +59909,7 @@
     </unit>
     <unit id="terraform.keys.rotation.note">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:300</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:307</note>
       </notes>
       <segment>
         <source>In progress</source>
@@ -59909,7 +59918,7 @@
     </unit>
     <unit id="terraform.keys.col.created">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:302</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:309</note>
       </notes>
       <segment>
         <source>Key created</source>
@@ -59918,7 +59927,7 @@
     </unit>
     <unit id="terraform.keys.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:303</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:310</note>
       </notes>
       <segment>
         <source>State</source>
@@ -59927,7 +59936,7 @@
     </unit>
     <unit id="terraform.keys.col.type">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:304</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:311</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -59936,7 +59945,7 @@
     </unit>
     <unit id="terraform.keys.done.created">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:413</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:423</note>
       </notes>
       <segment>
         <source>The next key was created. It signs every new provider version, and a job signs the stored ones.</source>
@@ -59945,7 +59954,7 @@
     </unit>
     <unit id="terraform.keys.done.imported">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:424</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:435</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. It signs every new provider version, and a job signs the stored ones.</source>
@@ -59954,7 +59963,7 @@
     </unit>
     <unit id="terraform.keys.done.resign">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:436</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:447</note>
       </notes>
       <segment>
         <source>The job that signs every provider version with the next key was started.</source>
@@ -59963,7 +59972,7 @@
     </unit>
     <unit id="terraform.keys.promote.title">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:443</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:454</note>
       </notes>
       <segment>
         <source>Promote the next key</source>
@@ -59972,7 +59981,7 @@
     </unit>
     <unit id="terraform.keys.promote.line1">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:445</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:456</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, becomes the primary key: every download answer names it from then on. The old primary key is retired and its private key is erased.</source>
@@ -59981,7 +59990,7 @@
     </unit>
     <unit id="terraform.keys.promote.line2">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:446</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:457</note>
       </notes>
       <segment>
         <source>Terraform and OpenTofu trust the key the answer names, so installs go on working and lock files keep their checksums.</source>
@@ -59990,7 +59999,7 @@
     </unit>
     <unit id="terraform.keys.promote.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:448</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:459</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -59999,7 +60008,7 @@
     </unit>
     <unit id="terraform.keys.done.promoted">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:454</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:465</note>
       </notes>
       <segment>
         <source>The next key is the primary key now.</source>
@@ -60008,7 +60017,7 @@
     </unit>
     <unit id="terraform.keys.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:462</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:473</note>
       </notes>
       <segment>
         <source>Remove the next key</source>
@@ -60017,7 +60026,7 @@
     </unit>
     <unit id="terraform.keys.remove.line1">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:464</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:475</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, stops signing and leaves the key file clients fetch. Its private key and its signatures are erased, and the key cannot be imported again.</source>
@@ -60026,7 +60035,7 @@
     </unit>
     <unit id="terraform.keys.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:466</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:477</note>
       </notes>
       <segment>
         <source>Remove the key</source>
@@ -60035,7 +60044,7 @@
     </unit>
     <unit id="terraform.keys.done.removed">
       <notes>
-        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:472</note>
+        <note category="location">src/app/features/repositories/terraform-signing-keys.ts:483</note>
       </notes>
       <segment>
         <source>The next key was removed.</source>
@@ -74497,7 +74506,7 @@
     </unit>
     <unit id="signing.key.lead">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:69,71</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:74,76</note>
       </notes>
       <segment>
         <source> Quader makes the key and keeps it sealed; it never leaves Quader. You get a certificate request for your CA. </source>
@@ -74506,7 +74515,7 @@
     </unit>
     <unit id="signing.key.replace-lead">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:72,74</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:77,79</note>
       </notes>
       <segment>
         <source>The current identity signs until the new one is current.</source>
@@ -74515,7 +74524,7 @@
     </unit>
     <unit id="signing.key.cn">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:77</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:82</note>
       </notes>
       <segment>
         <source>Common name</source>
@@ -74524,7 +74533,7 @@
     </unit>
     <unit id="signing.key.o">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:82</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:87</note>
       </notes>
       <segment>
         <source>Organization</source>
@@ -74533,7 +74542,7 @@
     </unit>
     <unit id="signing.key.c">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:90,91</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:95,96</note>
       </notes>
       <segment>
         <source>Country</source>
@@ -74542,7 +74551,7 @@
     </unit>
     <unit id="signing.key.c-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:94,96</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:99,101</note>
       </notes>
       <segment>
         <source>Two letters, such as DE.</source>
@@ -74551,7 +74560,7 @@
     </unit>
     <unit id="signing.key.uri">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:103,104</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:108,109</note>
       </notes>
       <segment>
         <source>URI</source>
@@ -74560,7 +74569,7 @@
     </unit>
     <unit id="signing.key.uri-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:107,109</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:112,114</note>
       </notes>
       <segment>
         <source>The identity a verifier names, such as cosign&apos;s --certificate-identity.</source>
@@ -74569,9 +74578,9 @@
     </unit>
     <unit id="signing.key.more">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:110,111</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:303,304</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:422,423</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:115,116</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:312,313</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:438,439</note>
         <note category="location">src/app/features/settings/signing-identity.html:199,200</note>
       </notes>
       <segment>
@@ -74581,7 +74590,7 @@
     </unit>
     <unit id="signing.key.ou">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:113</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:118</note>
       </notes>
       <segment>
         <source>Organizational unit</source>
@@ -74590,7 +74599,7 @@
     </unit>
     <unit id="signing.key.l">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:117</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:122</note>
       </notes>
       <segment>
         <source>Locality</source>
@@ -74599,7 +74608,7 @@
     </unit>
     <unit id="signing.key.st">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:121</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:126</note>
       </notes>
       <segment>
         <source>State or province</source>
@@ -74608,7 +74617,7 @@
     </unit>
     <unit id="signing.key.email">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:125</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:130</note>
       </notes>
       <segment>
         <source>E-mail address</source>
@@ -74617,7 +74626,7 @@
     </unit>
     <unit id="signing.key.type">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:132,134</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:137,139</note>
       </notes>
       <segment>
         <source>Key type</source>
@@ -74626,7 +74635,7 @@
     </unit>
     <unit id="signing.key.type-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:138,140</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:143,145</note>
       </notes>
       <segment>
         <source>npm&apos;s client takes an ECDSA P-256 key alone: with another type, packages of local npm repositories carry no registry signature.</source>
@@ -74635,9 +74644,9 @@
     </unit>
     <unit id="signing.dialog.cancel">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:144,145</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:319,320</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:438,439</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:149,150</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:331,332</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:454,455</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -74646,7 +74655,7 @@
     </unit>
     <unit id="signing.key.submit">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:145,147</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:150,152</note>
       </notes>
       <segment>
         <source>Create signing key</source>
@@ -74655,7 +74664,7 @@
     </unit>
     <unit id="signing.key.heading-replace">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:173</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:178</note>
       </notes>
       <segment>
         <source>Replace signing identity</source>
@@ -74664,7 +74673,7 @@
     </unit>
     <unit id="signing.key.heading">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:174</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:179</note>
         <note category="location">src/app/features/settings/signing-identity.html:194,198</note>
       </notes>
       <segment>
@@ -74674,7 +74683,7 @@
     </unit>
     <unit id="signing.cert.heading">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:292,293</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:298,299</note>
         <note category="location">src/app/features/settings/signing-identity.html:188,189</note>
       </notes>
       <segment>
@@ -74684,7 +74693,7 @@
     </unit>
     <unit id="signing.cert.lead">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:296,298</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:302,304</note>
       </notes>
       <segment>
         <source> The certificate your CA issued for the request, with its chain: the certificate first, then its intermediates, the root last. </source>
@@ -74693,8 +74702,8 @@
     </unit>
     <unit id="signing.cert.chain">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:301</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:420</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:307</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:436</note>
       </notes>
       <segment>
         <source>Certificate and chain (PEM)</source>
@@ -74703,8 +74712,8 @@
     </unit>
     <unit id="signing.cert.ca">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:308,310</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:427,429</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:317,319</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:443,445</note>
       </notes>
       <segment>
         <source>Root certificate (PEM)</source>
@@ -74713,8 +74722,8 @@
     </unit>
     <unit id="signing.cert.ca-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:313,315</note>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:432,434</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:322,324</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:448,450</note>
       </notes>
       <segment>
         <source>Only if the chain does not end in the root.</source>
@@ -74723,7 +74732,7 @@
     </unit>
     <unit id="signing.cert.submit">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:320,322</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:332,334</note>
       </notes>
       <segment>
         <source>Upload certificate</source>
@@ -74732,7 +74741,7 @@
     </unit>
     <unit id="signing.import.heading">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:379,380</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:395,396</note>
         <note category="location">src/app/features/settings/signing-identity.html:203,205</note>
       </notes>
       <segment>
@@ -74742,7 +74751,7 @@
     </unit>
     <unit id="signing.import.lead">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:383,386</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:399,402</note>
       </notes>
       <segment>
         <source> For a CA that hands out the key and the certificate together, or a key moved from another installation. The key is sent once and sealed on the server; it is never shown again. </source>
@@ -74751,7 +74760,7 @@
     </unit>
     <unit id="signing.import.key">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:390,392</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:406,408</note>
       </notes>
       <segment>
         <source>Private key (PEM)</source>
@@ -74760,7 +74769,7 @@
     </unit>
     <unit id="signing.import.key-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:403,405</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:419,421</note>
       </notes>
       <segment>
         <source> PKCS#8 or SEC 1, encrypted or not. PKCS#12 is not taken: convert it with <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">openssl pkcs12 -in &lt;file&gt; -nodes</pc>.</pc></source>
@@ -74769,7 +74778,7 @@
     </unit>
     <unit id="signing.import.passphrase">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:413,415</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:429,431</note>
       </notes>
       <segment>
         <source>Passphrase</source>
@@ -74778,7 +74787,7 @@
     </unit>
     <unit id="signing.import.passphrase-hint">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:418,420</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:434,436</note>
       </notes>
       <segment>
         <source>Only if the key is encrypted. It is used once and never stored.</source>
@@ -74787,7 +74796,7 @@
     </unit>
     <unit id="signing.import.submit">
       <notes>
-        <note category="location">src/app/features/settings/signing-dialogs.ts:439,442</note>
+        <note category="location">src/app/features/settings/signing-dialogs.ts:455,458</note>
       </notes>
       <segment>
         <source>Import</source>
@@ -77025,8 +77034,8 @@
     <unit id="links.switch">
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:62,63</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:288</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:522</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:289</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:525</note>
       </notes>
       <segment>
         <source>Deliver large downloads by signed links of the object store</source>
@@ -77099,7 +77108,7 @@
     <unit id="links.min-size">
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:94,95</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:524</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:527</note>
       </notes>
       <segment>
         <source>Minimum size in MiB</source>
@@ -77118,7 +77127,7 @@
     <unit id="links.life">
       <notes>
         <note category="location">src/app/features/settings/storage/download-links-section.html:116,117</note>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:526</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:529</note>
       </notes>
       <segment>
         <source>Link valid for, in seconds</source>
@@ -77271,7 +77280,7 @@
     </unit>
     <unit id="links.reason.encrypted">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:48</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:49</note>
       </notes>
       <segment>
         <source>The connection <ph id="0" equiv="name" disp="name"/> is encrypted. Quader delivers its content to clients itself.</source>
@@ -77280,7 +77289,7 @@
     </unit>
     <unit id="links.reason.not-https">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:50</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:51</note>
       </notes>
       <segment>
         <source>The address of <ph id="0" equiv="name" disp="name"/> does not use https. Links need https.</source>
@@ -77289,7 +77298,7 @@
     </unit>
     <unit id="links.reason.quader-host">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:54</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:55</note>
       </notes>
       <segment>
         <source>The address of <ph id="0" equiv="name" disp="name"/> lies under <ph id="1" equiv="host" disp="host"/>, an address of Quader. Image clients would send their credentials to it, and the object store refuses such a link.</source>
@@ -77298,7 +77307,7 @@
     </unit>
     <unit id="links.reason.link-check">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:59</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:60</note>
       </notes>
       <segment>
         <source>The object store of <ph id="0" equiv="name" disp="name"/> did not answer a test link as expected: <ph id="1" equiv="detail" disp="detail"/>. Quader delivers its content itself.</source>
@@ -77307,7 +77316,7 @@
     </unit>
     <unit id="links.reason.quader-host-bastion">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:72</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:73</note>
       </notes>
       <segment>
         <source>The address of <ph id="0" equiv="name" disp="name"/> lies under <ph id="1" equiv="host" disp="host"/>, an address of Quader. A Bastion refuses a link there.</source>
@@ -77316,7 +77325,7 @@
     </unit>
     <unit id="links.min-size.invalid">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:250</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:251</note>
       </notes>
       <segment>
         <source>Enter a size from 0 to 1,048,576 MiB.</source>
@@ -77325,7 +77334,7 @@
     </unit>
     <unit id="links.life.invalid">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:257</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:258</note>
       </notes>
       <segment>
         <source>Enter a number of seconds from 10 to 3,600.</source>
@@ -77334,7 +77343,7 @@
     </unit>
     <unit id="links.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:290</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:291</note>
       </notes>
       <segment>
         <source>A client fetches the file from the object store by a short-lived link; Quader still decides who may download. No speed limit slows the download; its size counts against the caller&apos;s budgets.</source>
@@ -77343,7 +77352,7 @@
     </unit>
     <unit id="links.address.invalid">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:291</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:292</note>
       </notes>
       <segment>
         <source>Enter an https address without a path, such as https://objects.example.com.</source>
@@ -77352,7 +77361,7 @@
     </unit>
     <unit id="links.saved">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:476</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:479</note>
       </notes>
       <segment>
         <source>Download link settings saved.</source>
@@ -77361,7 +77370,7 @@
     </unit>
     <unit id="conflict.links.address">
       <notes>
-        <note category="location">src/app/features/settings/storage/download-links-section.ts:529</note>
+        <note category="location">src/app/features/settings/storage/download-links-section.ts:532</note>
       </notes>
       <segment>
         <source>Public address of <ph id="0" equiv="connection" disp="c.name"/></source>
@@ -101327,6 +101336,15 @@
         <target>Bitten Sie einen Eigentümer des Projekts oder einen Administrator um Zugriff. Die Seite zeigt es von selbst, sobald Sie es lesen dürfen.</target>
       </segment>
     </unit>
+    <unit id="not-kept.private-key">
+      <notes>
+        <note category="location">src/app/shared/not-kept.ts:25</note>
+      </notes>
+      <segment>
+        <source>This field held a private key, which was not kept while you signed in again: fill it in again without it.</source>
+        <target>Dieses Feld enthielt einen privaten Schlüssel und wurde während der erneuten Anmeldung nicht behalten: Füllen Sie es ohne den Schlüssel noch einmal aus.</target>
+      </segment>
+    </unit>
     <unit id="notice.close">
       <notes>
         <note category="location">src/app/shared/notices.ts:45</note>
@@ -102309,7 +102327,7 @@
     </unit>
     <unit id="sig.form.kind">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:85</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:83</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -102318,7 +102336,7 @@
     </unit>
     <unit id="sig.form.title">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:87</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:85</note>
       </notes>
       <segment>
         <source>Title</source>
@@ -102327,7 +102345,7 @@
     </unit>
     <unit id="sig.form.title-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:88,89</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:86,87</note>
       </notes>
       <segment>
         <source>The name shown at the signatures this anchor knows.</source>
@@ -102336,7 +102354,7 @@
     </unit>
     <unit id="sig.form.key">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:90</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:91</note>
       </notes>
       <segment>
         <source>Key</source>
@@ -102345,7 +102363,7 @@
     </unit>
     <unit id="sig.form.key-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:91,92</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:92,93</note>
       </notes>
       <segment>
         <source>Lower-case letters, digits and hyphens; unique among the anchors.</source>
@@ -102354,7 +102372,7 @@
     </unit>
     <unit id="sig.form.certificates">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:96</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:97</note>
       </notes>
       <segment>
         <source>Certificates (PEM)</source>
@@ -102363,7 +102381,7 @@
     </unit>
     <unit id="sig.form.certificates-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:97,98</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:98,99</note>
       </notes>
       <segment>
         <source>1 to 16 CA certificates, or the signer&apos;s own certificate to pin it.</source>
@@ -102372,7 +102390,7 @@
     </unit>
     <unit id="sig.form.more">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:98,99</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:102,103</note>
       </notes>
       <segment>
         <source>More options</source>
@@ -102381,7 +102399,7 @@
     </unit>
     <unit id="sig.form.use">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:99</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:103</note>
       </notes>
       <segment>
         <source>Use</source>
@@ -102390,7 +102408,7 @@
     </unit>
     <unit id="sig.form.subject-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:100,101</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:104,105</note>
       </notes>
       <segment>
         <source>Only signers whose certificate subject has these values (all optional):</source>
@@ -102399,7 +102417,7 @@
     </unit>
     <unit id="sig.form.sans">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:107</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:111</note>
       </notes>
       <segment>
         <source>Alternative names (patterns, one per line)</source>
@@ -102408,7 +102426,7 @@
     </unit>
     <unit id="sig.form.openpgp">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:113</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:120</note>
       </notes>
       <segment>
         <source>Public keys (armored)</source>
@@ -102417,7 +102435,7 @@
     </unit>
     <unit id="sig.form.openpgp-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:114,115</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:121,122</note>
       </notes>
       <segment>
         <source>1 to 32 public keys, as gpg --armor --export writes them.</source>
@@ -102426,7 +102444,7 @@
     </unit>
     <unit id="sig.form.pem">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:118</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:128</note>
       </notes>
       <segment>
         <source>Public key (PEM)</source>
@@ -102435,7 +102453,7 @@
     </unit>
     <unit id="sig.form.keyid">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:120</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:133</note>
       </notes>
       <segment>
         <source>Key ID (optional)</source>
@@ -102444,7 +102462,7 @@
     </unit>
     <unit id="sig.form.keyid-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:121,122</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:134,135</note>
       </notes>
       <segment>
         <source>npm&apos;s key ID, SHA256: and the key&apos;s digest in base64.</source>
@@ -102453,7 +102471,7 @@
     </unit>
     <unit id="sig.form.expires">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:122</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:135</note>
       </notes>
       <segment>
         <source>Expires (optional)</source>
@@ -102462,7 +102480,7 @@
     </unit>
     <unit id="sig.form.issuer">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:127</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:140</note>
       </notes>
       <segment>
         <source>OIDC issuer</source>
@@ -102471,7 +102489,7 @@
     </unit>
     <unit id="sig.form.issuer-hint">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:128,129</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:141,142</note>
       </notes>
       <segment>
         <source>The issuer of the CI&apos;s identity tokens, such as your GitLab&apos;s address.</source>
@@ -102480,7 +102498,7 @@
     </unit>
     <unit id="sig.form.identity">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:129</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:142</note>
       </notes>
       <segment>
         <source>Identity</source>
@@ -102489,7 +102507,7 @@
     </unit>
     <unit id="sig.form.pattern">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:132,133</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:145,146</note>
       </notes>
       <segment>
         <source>The identity is a pattern (a regular expression of the whole identity)</source>
@@ -102498,7 +102516,7 @@
     </unit>
     <unit id="sig.form.root">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:134</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:147</note>
       </notes>
       <segment>
         <source>Trust root</source>
@@ -102507,7 +102525,7 @@
     </unit>
     <unit id="sig.form.trusted-root">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:136</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:149</note>
       </notes>
       <segment>
         <source>Trusted root (trusted_root.json)</source>
@@ -102516,7 +102534,7 @@
     </unit>
     <unit id="sig.form.note">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:143</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:159</note>
       </notes>
       <segment>
         <source>Note (optional)</source>
@@ -102525,7 +102543,7 @@
     </unit>
     <unit id="sig.form.cancel">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:147,148</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:166,167</note>
         <note category="location">src/app/shared/signatures/block-dialog.ts:150,151</note>
       </notes>
       <segment>
@@ -102535,7 +102553,7 @@
     </unit>
     <unit id="sig.form.submit">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:148,150</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:167,169</note>
       </notes>
       <segment>
         <source>Add trust anchor</source>
@@ -102544,7 +102562,7 @@
     </unit>
     <unit id="sig.form.heading-project">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:178</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:199</note>
       </notes>
       <segment>
         <source>Add a trust anchor to this project</source>
@@ -102553,7 +102571,7 @@
     </unit>
     <unit id="sig.form.use-code">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:182</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:203</note>
       </notes>
       <segment>
         <source>Code signing</source>
@@ -102562,7 +102580,7 @@
     </unit>
     <unit id="sig.form.use-timestamping">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:183</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:204</note>
       </notes>
       <segment>
         <source>Timestamping</source>
@@ -102571,7 +102589,7 @@
     </unit>
     <unit id="sig.form.root-public">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:186</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:207</note>
       </notes>
       <segment>
         <source>The public Sigstore</source>
@@ -102580,7 +102598,7 @@
     </unit>
     <unit id="sig.form.root-own">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:187</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:208</note>
       </notes>
       <segment>
         <source>Our own Sigstore</source>
@@ -102589,7 +102607,7 @@
     </unit>
     <unit id="sig.form.trusted-root-json">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:427</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:448</note>
       </notes>
       <segment>
         <source>This is not a JSON document. Paste the whole trusted_root.json of your Sigstore.</source>
@@ -102598,7 +102616,7 @@
     </unit>
     <unit id="sig.form.created">
       <notes>
-        <note category="location">src/app/shared/signatures/anchor-dialog.ts:481</note>
+        <note category="location">src/app/shared/signatures/anchor-dialog.ts:505</note>
       </notes>
       <segment>
         <source>Trust anchor added. Signatures it knows are judged again in the background.</source>

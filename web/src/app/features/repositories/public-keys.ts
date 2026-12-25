@@ -28,6 +28,11 @@ export interface NextKeyDraft {
 /** The section of the page under which that draft waits; the page opens the panel's section while it holds one. */
 export const NEXT_KEY_DRAFT = 'signing-keys';
 
+/** What stands under the empty key after that sign-in. */
+export function keyNotKept(): string {
+  return $localize`:@@signing-keys.again.lost:The key was not kept while you signed in again: enter it again, with its passphrase if it has one.`;
+}
+
 /** What a panel says once it opened again after that sign-in. */
 export function nextKeyAgain(choice: NextKeyDraft['choice']): string {
   return choice === 'import'

@@ -2,9 +2,10 @@ import { Component, WritableSignal, computed, inject, signal } from '@angular/co
 import { ApiError } from '../../api/problem';
 import { SigningApi, SigningCertificateUpload, SigningIdentity, SigningKeyRequest } from '../../api/signing-api';
 import { SelectField, TextField } from '../../shared/access/fields';
-import { DraftStore } from '../../shared/drafts';
+import { DraftStore, privateKeyFields } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
 import { SettlesOnEdit } from '../../shared/field-edit';
+import { NotKept } from '../../shared/not-kept';
 import { asApiError } from '../../shared/paged-resource';
 import { SIGNING_REQUEST_KEY_TYPES, signingFieldError, signingKeyTypeText } from '../../shared/signatures/signing-words';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
@@ -31,11 +32,15 @@ export interface SigningKeyDraft {
 /** The key types a key request makes (Q-SIG-425). */
 export type SigningRequestKeyType = NonNullable<SigningKeyRequest['keyType']>;
 
-/** The certificate and the chain, public material, kept as a draft of the route the same way. */
+/**
+ * The certificate and the chain, public material, kept as a draft of the route the same way; a field a private key was pasted into by
+ * mistake is empty and named in `lost` (R-UI-043).
+ */
 export interface SigningCertificateDraft {
   readonly kind: 'signing-certificate';
   readonly chain: string;
   readonly ca: string;
+  readonly lost: readonly ('chain' | 'ca')[];
 }
 
 export type SigningDraft = SigningKeyDraft | SigningCertificateDraft;
@@ -283,11 +288,12 @@ export interface SigningCertificateDialogData {
  * **Upload certificate** (R-SIG-047): what the CA issued for the pending key, with its chain (PEM, the certificate first,
  * then its intermediates, the root last); the root alone behind **More options** for a CA that sends it apart. A refusal of R-SIG-045
  * stands under the field with the check it names in plain words (`signingFieldError`); a certificate for another key is the notice at
- * the top (`422 signing_key_mismatch`).
+ * the top (`422 signing_key_mismatch`). The two fields come back after a recent sign-in, except one that held a private key: it is empty and
+ * says so.
  */
 @Component({
   selector: 'quader-signing-certificate-dialog',
-  imports: [AgentMark, Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, TextField],
+  imports: [AgentMark, Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, NotKept, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="uploadSigningCertificate" i18n="@@signing.cert.heading">Upload certificate</h2>
     <form data-agent-form="uploadSigningCertificate" (submit)="submit($event)" novalidate>
@@ -299,6 +305,9 @@ export interface SigningCertificateDialogData {
           <quader-error-notice [error]="e" />
         }
         <quader-text-field width="full" type="textarea" i18n-label="@@signing.cert.chain" label="Certificate and chain (PEM)" name="chain" [(value)]="chain" [required]="true" [refusal]="error()" pointer="/chain" />
+        @if (lost.includes('chain') && chain() === '') {
+          <quader-not-kept data-field="chain" />
+        }
         <quader-agent-mark [on]="marks.has('chain')" />
         <quader-disclosure [inline]="true" i18n-heading="@@signing.key.more" heading="More options" [(expanded)]="moreOpen">
           <quader-text-field
@@ -312,6 +321,9 @@ export interface SigningCertificateDialogData {
             i18n-hint="@@signing.cert.ca-hint"
             hint="Only if the chain does not end in the root."
           />
+          @if (lost.includes('ca') && ca() === '') {
+            <quader-not-kept data-field="ca" />
+          }
           <quader-agent-mark [on]="marks.has('ca')" />
         </quader-disclosure>
       </div>
@@ -336,7 +348,10 @@ export class SigningCertificateDialog {
 
   protected readonly chain = signal(this.data?.draft?.chain ?? '');
   protected readonly ca = signal(this.data?.draft?.ca ?? '');
-  protected readonly moreOpen = signal(false);
+  /** The fields the draft left empty, until they are filled again. */
+  protected readonly lost = this.data?.draft?.lost ?? [];
+  /** The root is in view when the draft brought it back or left it out. */
+  protected readonly moreOpen = signal(this.ca() !== '' || this.lost.includes('ca'));
   /** The certificates are public: the assistant fills them where the user gave them (R-AGENT-011); the user uploads. */
   protected readonly marks = agentFill('uploadSigningCertificate', { chain: text(this.chain), ca: text(this.ca, { open: () => this.moreOpen.set(true) }) });
   protected readonly busy = signal(false);
@@ -358,7 +373,8 @@ export class SigningCertificateDialog {
       const error = asApiError(e);
       this.error.set(error);
       if (error.code === 'reauthentication_required') {
-        this.drafts.keep({ kind: 'signing-certificate', chain: this.chain(), ca: this.ca() } satisfies SigningCertificateDraft);
+        const entries = { chain: this.chain(), ca: this.ca() };
+        this.drafts.keep({ kind: 'signing-certificate', ...entries, lost: privateKeyFields(entries) } satisfies SigningCertificateDraft);
       }
     } finally {
       this.busy.set(false);

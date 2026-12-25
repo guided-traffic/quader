@@ -1,7 +1,7 @@
 import { ApiError } from '../../api/problem';
 import { SigningApi } from '../../api/signing-api';
 import { FakeSigningApi, daysFromNow, pendingIdentity, signingIdentity, signingOverview } from '../../api/testing/fakes-signing';
-import { button, buttonByText, expectAccessible, renderScreen, settle, text, unavailableReason } from '../../testing/screen';
+import { browserStorage, button, buttonByText, expectAccessible, renderScreen, settle, text, type, unavailableReason } from '../../testing/screen';
 import { SigningIdentitySection } from './signing-identity';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
@@ -71,6 +71,41 @@ describe('Signing identity (R-SIG-056)', () => {
     await settle(fixture);
     expect(api.calls).toEqual([{ op: 'discardPending' }]);
     expect(root.querySelector('[data-testid="signing-none"]')).not.toBeNull();
+  });
+
+  it('R-UI-042 R-UI-043 an upload that needs a recent sign-in keeps the certificates, never a private key pasted by mistake, and says which field to fill again', async () => {
+    browserStorage.clear('session');
+    const kept = (): string => browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:')).map(([, v]) => v).join('\n');
+    const pending = (fake: FakeSigningApi): void => void (fake.current = signingOverview({ pending: pendingIdentity() }));
+    const dialog = (): HTMLElement => [...overlay().querySelectorAll<HTMLElement>('quader-signing-certificate-dialog')].at(-1)!;
+    const area = (name: string): HTMLTextAreaElement => dialog().querySelector<HTMLTextAreaElement>(`textarea[name="${name}"]`)!;
+    const CERT = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----';
+    const SECRET = '-----BEGIN EC PRIVATE KEY-----\nMHcC';
+    /** Uploads the two texts, has the server ask for a sign-in, and returns the notes of the dialog that opens again after it. */
+    const upload = async (chain: string, ca: string): Promise<string[]> => {
+      const { fixture, root, api } = await render(WRITER, pending);
+      buttonByText(root, 'Upload certificate').click();
+      await settle(fixture);
+      buttonByText(dialog(), 'More options').click();
+      await settle(fixture);
+      type(area('chain'), chain);
+      type(area('ca'), ca);
+      await settle(fixture);
+      api.failure = new ApiError(401, { code: 'reauthentication_required' }, 'r');
+      button(dialog(), 'Upload certificate').click();
+      await settle(fixture);
+      expect(kept()).toContain('signing-certificate');
+      expect(kept()).not.toMatch(/PRIVATE KEY|MHcC/);
+      await render(WRITER, pending);
+      expect(kept()).toBe('');
+      expect(text(dialog().querySelector('quader-not-kept')!)).toContain('held a private key');
+      return [...dialog().querySelectorAll('quader-not-kept')].map((n) => n.getAttribute('data-field')!);
+    };
+
+    expect(await upload(`${CERT}\n${SECRET}`, CERT)).toEqual(['chain']);
+    expect([area('chain').value, area('ca').value]).toEqual(['', CERT]);
+    expect(await upload(CERT, SECRET)).toEqual(['ca']);
+    expect([area('chain').value, area('ca').value]).toEqual([CERT, '']);
   });
 
   it('R-SIG-056 uploaded: the facts with the validity amber 12 days ahead, Replace and Remove; Previous identities with Retire and the spec\'s question', async () => {

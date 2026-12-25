@@ -2406,7 +2406,9 @@ Conventions these screens follow:
   after the sign-in returns to the route, `DraftStore.take` fills the form again. A page with several forms names each by a section (`sectionDraft` of [section-draft.ts](../../web/src/app/shared/section-draft.ts), which
   also brings the restored section into view), and
   `unsavedChangesGuard` does not ask on the way to that sign-in while the route holds a draft. Editors register their unsaved state with `DraftStore.track`, which is what "Copy draft as JSON"
-  in the "Your session has ended" dialog copies. A secret in a form (a password, a private key, a pasted token) is left out of both.
+  in the "Your session has ended" dialog copies. A secret in a form (a password, a private key, a pasted token) is left out of both: the store empties every text that holds a
+  private key, `privateKeyFields` names these fields for the form, and `<quader-not-kept>` ([not-kept.ts](../../web/src/app/shared/not-kept.ts)) says under the empty field to fill it in
+  again; an address goes through `addressText`, which drops a user and a password in it.
 - **Secrets.** A created or rotated token value lives in a signal of the owning component and is passed to `<quader-token-secret>` as an input; it is shown in a password input with a
   reveal toggle and a copy button, and dropped when the panel is dismissed or the component is destroyed. "Revoke by value" clears its field whatever the answer was.
 - **Lost token value.** A retried create that answers 409 `token_already_issued` carries the `tokenId`; `TokenManager` revokes it and creates again with a new key (R-UI-042).

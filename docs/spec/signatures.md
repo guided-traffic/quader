@@ -7001,7 +7001,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (a) As the other admin screens do (R-UI-042): the app's dialog asks for the sign-in on `401 reauthentication_required`; the key request's fields and the certificate with its chain, public material, wait as a draft of the route and their dialog opens again with them after the sign-in; the import keeps nothing and clears the key and the passphrase after any answer (chosen) | The Bastion's token dialog, the Debian key import | Nothing public is typed twice; nothing secret is stored in the browser (R-UI-043) | The import is pasted again after a sign-in |
 | (b) Keep nothing | | Simplest | A chain of three certificates pasted again |
 
-**Choice:** (a). **Applied in the spec:** R-SIG-056.
+**Choice:** (a). A private key pasted by mistake into a field of certificates is not kept either: that field comes back empty and says so
+(R-UI-043). **Applied in the spec:** R-SIG-056.
 
 ### Q-SIG-175 · The section's states are rendered from answers changed in the browser
 

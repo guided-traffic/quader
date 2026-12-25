@@ -6,6 +6,7 @@ import { live, slowingWhile } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { Confirm } from '../../shared/confirm-dialog';
 import { DraftStore } from '../../shared/drafts';
+import { NotKept } from '../../shared/not-kept';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { TimePipe } from '../../shared/time-pipe';
@@ -15,7 +16,7 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { HashDetails, HashFact, fingerprintFact, keyIdFact } from '../../shared/ui/hash-details';
 import { Loading } from '../../shared/ui/loading';
-import { NEXT_KEY_DRAFT, NextKeyDraft, PublicKeyBlock, PublicKeys, keyCreatedHelp, nextKeyAgain } from './public-keys';
+import { NEXT_KEY_DRAFT, NextKeyDraft, PublicKeyBlock, PublicKeys, keyCreatedHelp, keyNotKept, nextKeyAgain } from './public-keys';
 
 const ORDER: Readonly<Record<TerraformSigningKeyState, number>> = { primary: 0, next: 1, retired: 2 };
 
@@ -87,7 +88,7 @@ function unsignedText(n: number): string {
  */
 @Component({
   selector: 'quader-terraform-signing-keys',
-  imports: [Busy, DataTable, Disclosure, ErrorNotice, HashDetails, Loading, PublicKeys, TimePipe],
+  imports: [Busy, DataTable, Disclosure, ErrorNotice, HashDetails, Loading, NotKept, PublicKeys, TimePipe],
   template: `
     <section class="keys" aria-labelledby="terraform-keys-heading" data-testid="terraform-keys">
       <h2 id="terraform-keys-heading" i18n="@@terraform.keys.heading">Signing keys</h2>
@@ -184,6 +185,9 @@ function unsignedText(n: number): string {
                         An ECDSA key (P-256, P-384 or P-521) or an RSA key of at least 3072&nbsp;bits. It is sent once over this connection
                         and sealed on the server; it is never shown again.
                       </p>
+                      @if (keyLost() && secret() === '') {
+                        <quader-not-kept [text]="keyLostText" />
+                      }
                     </div>
                     <div class="field">
                       <label class="field-label" for="terraform-import-pass" i18n="@@terraform.keys.import.pass">Passphrase</label>
@@ -285,6 +289,9 @@ export class TerraformSigningKeys {
   protected readonly importing = signal(false);
   protected readonly secret = signal('');
   protected readonly passphrase = signal('');
+  /** The form is open again after the sign-in its import asked for, without the key: no draft holds one (R-UI-043). */
+  protected readonly keyLost = signal(false);
+  protected readonly keyLostText = keyNotKept();
 
   protected readonly next = computed(() => (this.keys() ?? []).find((k) => k.state === 'next') ?? null);
   protected readonly unsigned = computed(() => this.next()?.unsignedVersions ?? 0);
@@ -399,7 +406,10 @@ export class TerraformSigningKeys {
     const draft = this.drafts.take<NextKeyDraft>(NEXT_KEY_DRAFT);
     if (!draft || this.next()) return;
     this.rotationOpen.set(true);
-    if (draft.choice === 'import') this.importing.set(true);
+    if (draft.choice === 'import') {
+      this.importing.set(true);
+      this.keyLost.set(true);
+    }
     this.notifier.status(nextKeyAgain(draft.choice));
     afterNextRender(() => (this.host.querySelector('form.import') ?? this.host.querySelector('.buttons'))?.scrollIntoView?.({ block: 'center' }), {
       injector: this.injector,
@@ -416,6 +426,7 @@ export class TerraformSigningKeys {
 
   protected async doImport(): Promise<void> {
     const privateKey = this.secret();
+    this.keyLost.set(false);
     const passphrase = this.passphrase();
     const body: TerraformSigningKeyCreate = passphrase === '' ? { privateKey } : { privateKey, passphrase };
     const ok = await this.act(

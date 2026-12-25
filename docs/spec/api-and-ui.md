@@ -8105,6 +8105,8 @@ Priority: **MVP** · Covers: quader-only
 - Token values (created or pasted) live only in component-local signals. They never enter shared
   services, the URL, `localStorage`, `sessionStorage`, IndexedDB, the browser history, console output
   or error reports, and are cleared when their dialog closes or the route changes.
+- A form's draft in session storage (R-UI-042) never holds a password, a passphrase or a private key, also one pasted into a field of
+  public material: that field comes back empty and says that it is to be filled in again.
 - Secret inputs are `type="password"` with a reveal toggle, `autocomplete="off"` and
   `spellcheck="false"`; copying uses the Clipboard API on an explicit click only.
 - Write-only fields (upstream passwords, webhook secrets) show whether a value is set and a "Replace"
@@ -45426,7 +45428,9 @@ without a new sign-in, while the switch beside the anchors asked for one (SR-094
 | (c) Leave them and say so on the security pages | No change for an administrator | An open session keeps its reach over what every project trusts |
 
 **Choice:** (a). Promoting a key asks for nothing: it makes the key sign that a recent sign-in brought in. The form's entries wait across
-the sign-in as R-UI-042 says; a password, a private key and a passphrase are never kept, and the form says which must be typed again. The
+the sign-in as R-UI-042 says; a password, a private key and a passphrase are never kept, and the form says which must be typed again. That
+holds for a private key pasted by mistake into a field of certificates too: no draft of any form takes a text that holds one, and an
+address is kept without a user and a password in it. The
 question whether unsaved entries may be lost is not asked on the way to a sign-in that keeps them.
 **Applied in the spec:** R-API-007, [signatures.md](signatures.md) R-SIG-021, [repositories-and-proxy.md](repositories-and-proxy.md)
 R-REPO-037 and R-REPO-080, [formats/terraform.md](formats/terraform.md) R-TF-021.

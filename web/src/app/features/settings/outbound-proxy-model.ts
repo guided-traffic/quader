@@ -1,4 +1,5 @@
 import type { OutboundProxy, OutboundProxyInput, OutboundProxyPatch, OutboundProxyScope } from '../../api/outbound-proxies-api';
+import { addressText } from '../../shared/drafts';
 
 /*
  * The editor of a named outbound proxy (repositories-and-proxy.md R-REPO-037) as a draft: the name, the address, the user, the password
@@ -41,7 +42,7 @@ export interface KeptProxyDraft extends Pick<ProxyDraft, 'name' | 'url' | 'usern
 export function keptOf(d: ProxyDraft): KeptProxyDraft {
   return {
     name: d.name,
-    url: d.url.replace(/^(\s*[a-z]+:\/\/)?[^/]*@/i, '$1'),
+    url: addressText(d.url),
     username: d.username,
     clearPassword: d.clearPassword,
     defaults: d.defaults,

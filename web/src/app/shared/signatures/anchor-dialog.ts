@@ -12,7 +12,8 @@ import { anchorKindWords } from '../../views/signatures/signature-words';
 import { Busy } from '../ui/busy';
 import { AgentMark } from '../agent-fill';
 import { FillField, agentFill, text } from '../agent-fill-map';
-import { DraftStore } from '../drafts';
+import { DraftStore, privateKeyFields } from '../drafts';
+import { NotKept } from '../not-kept';
 
 /** The form's entries, kept as a draft of the page when the write needs a recent sign-in (R-API-007, R-UI-042): public material alone. */
 export interface AnchorDraft {
@@ -37,6 +38,8 @@ export interface AnchorDraft {
   readonly trustRoot: string;
   readonly trustedRoot: string;
   readonly note: string;
+  /** The fields that held a private key and are empty in the draft (R-UI-043). */
+  readonly lost: readonly string[];
 }
 
 /** The section of the page under which the draft waits: the signing identity keeps its own on the same page. */
@@ -46,11 +49,6 @@ export const ANCHOR_DRAFT = 'anchor';
 export interface AnchorDialogData {
   readonly project: string | null;
   readonly draft?: AnchorDraft;
-}
-
-/** A text without a private key: one pasted by mistake is never stored in the browser (R-UI-043), and the server refuses it anyway. */
-function publicText(value: string): string {
-  return /-----BEGIN [A-Z ]*PRIVATE KEY/.test(value) ? '' : value;
 }
 
 /** The key an anchor's title suggests: lower-case words joined by hyphens, as the key's grammar wants (R-SIG-015). */
@@ -74,7 +72,7 @@ export function keyOf(title: string): string {
  */
 @Component({
   selector: 'quader-anchor-dialog',
-  imports: [AgentMark, Busy, Checkbox, DialogClose, DialogTitle, Disclosure, ErrorNotice, SelectField, TextField],
+  imports: [AgentMark, Busy, Checkbox, DialogClose, DialogTitle, Disclosure, ErrorNotice, NotKept, SelectField, TextField],
   template: `
     <h2 quaderDialogTitle data-agent-form="createSignatureAnchor createProjectSignatureAnchor">{{ heading }}</h2>
     <form data-agent-form="createSignatureAnchor createProjectSignatureAnchor" (submit)="submit($event)" novalidate>
@@ -86,6 +84,9 @@ export function keyOf(title: string): string {
         <quader-agent-mark [on]="marks.has('kind')" />
         <quader-text-field width="name" i18n-label="@@sig.form.title" label="Title" name="title" [value]="title()" (valueChange)="setTitle($event)" [required]="true" [refusal]="error()" pointer="/title"
           i18n-hint="@@sig.form.title-hint" hint="The name shown at the signatures this anchor knows." />
+        @if (lost.includes('title') && title() === '') {
+          <quader-not-kept data-field="title" />
+        }
         <quader-agent-mark [on]="marks.has('title')" />
         <quader-text-field width="name" i18n-label="@@sig.form.key" label="Key" name="key" [value]="key()" (valueChange)="setKey($event)" [required]="true" [refusal]="error()" pointer="/key"
           i18n-hint="@@sig.form.key-hint" hint="Lower-case letters, digits and hyphens; unique among the anchors." />
@@ -95,6 +96,9 @@ export function keyOf(title: string): string {
           @case ('ca') {
             <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.certificates" label="Certificates (PEM)" name="certificates" [(value)]="certificates" [required]="true"
               [refusal]="error()" pointer="/ca/certificates" i18n-hint="@@sig.form.certificates-hint" hint="1 to 16&nbsp;CA certificates, or the signer's own certificate to pin it." />
+            @if (lost.includes('certificates') && certificates() === '') {
+              <quader-not-kept data-field="certificates" />
+            }
             <quader-disclosure [inline]="true" i18n-heading="@@sig.form.more" heading="More options" [(expanded)]="moreOpen">
               <quader-select-field i18n-label="@@sig.form.use" label="Use" name="use" [options]="useOptions" [(value)]="use" />
               <p class="hint" i18n="@@sig.form.subject-hint">Only signers whose certificate subject has these values (all optional):</p>
@@ -106,17 +110,26 @@ export function keyOf(title: string): string {
               </div>
               <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.sans" label="Alternative names (patterns, one per line)" name="sans" [(value)]="sans"
                 [refusal]="error()" pointer="/ca/subjectAltNames" />
+              @if (lost.includes('sans') && sans() === '') {
+                <quader-not-kept data-field="sans" />
+              }
             </quader-disclosure>
             <quader-agent-mark [on]="marks.has('ca')" />
           }
           @case ('openpgp') {
             <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.openpgp" label="Public keys (armored)" name="keys" [(value)]="openpgpKeys" [required]="true"
               [refusal]="error()" pointer="/openpgp/keys" i18n-hint="@@sig.form.openpgp-hint" hint="1 to 32&nbsp;public keys, as gpg --armor --export writes them." />
+            @if (lost.includes('openpgpKeys') && openpgpKeys() === '') {
+              <quader-not-kept data-field="openpgpKeys" />
+            }
             <quader-agent-mark [on]="marks.has('openpgp')" />
           }
           @case ('public-key') {
             <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.pem" label="Public key (PEM)" name="pem" [(value)]="pem" [required]="true"
               [refusal]="error()" pointer="/publicKey/keys/0/pem" />
+            @if (lost.includes('pem') && pem() === '') {
+              <quader-not-kept data-field="pem" />
+            }
             <quader-text-field width="full" i18n-label="@@sig.form.keyid" label="Key ID (optional)" name="keyid" [(value)]="keyid" [refusal]="error()" pointer="/publicKey/keys/0/keyid"
               i18n-hint="@@sig.form.keyid-hint" hint="npm's key ID, SHA256: and the key's digest in base64." />
             <quader-text-field width="bytes" type="date" i18n-label="@@sig.form.expires" label="Expires (optional)" name="expires" [(value)]="expires"
@@ -136,11 +149,17 @@ export function keyOf(title: string): string {
               <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.trusted-root" label="Trusted root (trusted_root.json)" name="trustedRoot" [value]="trustedRoot()"
                 (valueChange)="trustedRoot.set($event); trustedRootError.set(null)"
                 [required]="true" [error]="trustedRootError()" [refusal]="error()" pointer="/sigstore/trustedRoot" />
+              @if (lost.includes('trustedRoot') && trustedRoot() === '') {
+                <quader-not-kept data-field="trustedRoot" />
+              }
             }
             <quader-agent-mark [on]="marks.has('sigstore')" />
           }
         }
         <quader-text-field width="full" type="textarea" i18n-label="@@sig.form.note" label="Note (optional)" name="note" [(value)]="note" [refusal]="error()" pointer="/note" />
+        @if (lost.includes('note') && note() === '') {
+          <quader-not-kept data-field="note" />
+        }
         <quader-agent-mark [on]="marks.has('note')" />
       </div>
       <div class="dialog-actions">
@@ -173,6 +192,8 @@ export class AnchorDialog {
   private readonly data = inject<AnchorDialogData | null>(DIALOG_DATA, { optional: true });
   private readonly drafts = inject(DraftStore);
   private readonly draft = this.data?.draft;
+  /** The fields the draft left empty, until they are filled again. */
+  protected readonly lost = this.draft?.lost ?? [];
 
   protected readonly heading = this.data?.project
     ? $localize`:@@sig.form.heading-project:Add a trust anchor to this project`
@@ -214,7 +235,7 @@ export class AnchorDialog {
   protected readonly trustedRootError = signal<string | null>(null);
   /** **More options** of a CA certificate, opened where the assistant (R-AGENT-014) or a draft set one of its fields. */
   protected readonly moreOpen = signal(
-    this.use() !== 'codeSigning' || [this.subjectO(), this.subjectOU(), this.subjectCN(), this.subjectC(), this.sans()].some((v) => v !== ''),
+    this.use() !== 'codeSigning' || this.lost.includes('sans') || [this.subjectO(), this.subjectOU(), this.subjectCN(), this.subjectC(), this.sans()].some((v) => v !== ''),
   );
   /**
    * The assistant's fill (R-AGENT-011, R-AGENT-014): the kind first, since the fields follow it; the title before the key, which
@@ -443,29 +464,32 @@ export class AnchorDialog {
 
   /** The entries as the draft holds them. */
   private entries(): AnchorDraft {
-    return {
+    const entries = {
       kind: this.kind(),
-      title: publicText(this.title()),
+      title: this.title(),
       key: this.key(),
       keyEdited: this.keyEdited(),
-      certificates: publicText(this.certificates()),
+      certificates: this.certificates(),
       use: this.use(),
       subjectO: this.subjectO(),
       subjectOU: this.subjectOU(),
       subjectCN: this.subjectCN(),
       subjectC: this.subjectC(),
-      sans: publicText(this.sans()),
-      openpgpKeys: publicText(this.openpgpKeys()),
-      pem: publicText(this.pem()),
+      sans: this.sans(),
+      openpgpKeys: this.openpgpKeys(),
+      pem: this.pem(),
       keyid: this.keyid(),
       expires: this.expires(),
       issuer: this.issuer(),
       identity: this.identity(),
       identityPattern: this.identityPattern(),
       trustRoot: this.trustRoot(),
-      trustedRoot: publicText(this.trustedRoot()),
-      note: publicText(this.note()),
+      trustedRoot: this.trustedRoot(),
+      note: this.note(),
     };
+    const lost = privateKeyFields(entries);
+    // The key suggested by a title that held a private key repeats its first characters.
+    return { ...entries, key: lost.includes('title') && !this.keyEdited() ? '' : entries.key, lost };
   }
 
   protected async submit(event: Event): Promise<void> {

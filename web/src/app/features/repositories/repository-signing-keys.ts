@@ -10,6 +10,7 @@ import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { Confirm } from '../../shared/confirm-dialog';
 import { DraftStore } from '../../shared/drafts';
+import { NotKept } from '../../shared/not-kept';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
@@ -17,7 +18,7 @@ import { HashDetails, HashFact, fingerprintFact, keyIdFact } from '../../shared/
 import { formatTime } from '../../shared/time-format';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
-import { NEXT_KEY_DRAFT, NextKeyDraft, PublicKeyBlock, PublicKeys, keyCreatedHelp, nextKeyAgain } from './public-keys';
+import { NEXT_KEY_DRAFT, NextKeyDraft, PublicKeyBlock, PublicKeys, keyCreatedHelp, keyNotKept, nextKeyAgain } from './public-keys';
 import { CodeWindow } from '../../shared/code/code-window';
 
 /** When a key was created: its name wherever the panel names one key, its fingerprint a detail behind its button (R-UI-283, Q-UI-1967). */
@@ -125,7 +126,7 @@ export function keyErrorText(error: ApiError, kind: KeyKind = 'openpgp'): string
  */
 @Component({
   selector: 'quader-repository-signing-keys',
-  imports: [Busy, Loading, CdkMenu, CdkMenuItem, CdkMenuTrigger, CopyButton, TimePipe, DataTable, ErrorNotice, HashDetails, PublicKeys, CodeWindow],
+  imports: [Busy, Loading, CdkMenu, CdkMenuItem, CdkMenuTrigger, CopyButton, TimePipe, DataTable, ErrorNotice, HashDetails, NotKept, PublicKeys, CodeWindow],
   template: `
     <section class="keys" aria-labelledby="signing-keys-heading">
       <h2 id="signing-keys-heading" class="visually-hidden" i18n="@@signing-keys.heading">Signing keys</h2>
@@ -297,6 +298,9 @@ export function keyErrorText(error: ApiError, kind: KeyKind = 'openpgp'): string
                     For an archive whose clients already trust a key. It is sent once over this connection and sealed on the server;
                     it is never shown again.
                   </p>
+                  @if (keyLost() && secret() === '') {
+                    <quader-not-kept [text]="keyLostText" />
+                  }
                 </div>
                 <div class="field">
                   <label class="field-label" for="signing-import-pass" i18n="@@signing-keys.import.pass">Passphrase</label>
@@ -442,6 +446,9 @@ export class RepositorySigningKeys {
   protected readonly importing = signal(false);
   protected readonly secret = signal('');
   protected readonly passphrase = signal('');
+  /** The form is open again after the sign-in its import asked for, without the key: no draft holds one (R-UI-043). */
+  protected readonly keyLost = signal(false);
+  protected readonly keyLostText = keyNotKept();
 
   protected readonly primary = computed(() => (this.keys() ?? []).some((k) => k.state === 'primary'));
   protected readonly next = computed(() => (this.keys() ?? []).find((k) => k.state === 'next') ?? null);
@@ -609,7 +616,10 @@ export class RepositorySigningKeys {
   private restoreChoice(): void {
     const draft = this.drafts.take<NextKeyDraft>(NEXT_KEY_DRAFT);
     if (!draft || this.next()) return;
-    if (draft.choice === 'import') this.importing.set(true);
+    if (draft.choice === 'import') {
+      this.importing.set(true);
+      this.keyLost.set(true);
+    }
     this.notifier.status(nextKeyAgain(draft.choice));
     afterNextRender(() => (this.host.querySelector('form.import') ?? this.host.querySelector('.buttons'))?.scrollIntoView?.({ block: 'center' }), {
       injector: this.injector,
@@ -618,6 +628,7 @@ export class RepositorySigningKeys {
 
   protected async doImport(): Promise<void> {
     const privateKey = this.secret();
+    this.keyLost.set(false);
     const passphrase = this.passphrase();
     const body = passphrase === '' ? { privateKey } : { privateKey, passphrase };
     const ok = await this.act(

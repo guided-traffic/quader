@@ -17,6 +17,7 @@ import { Notifier } from '../../../core/notifier';
 import { SessionStore } from '../../../core/session-store';
 import { AddressField } from '../../../shared/address-field';
 import { ConflictField, ConflictResolver } from '../../../shared/conflict-dialog';
+import { addressText } from '../../../shared/drafts';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { fieldErrorAt } from '../../../shared/field-errors';
 import { linkCheckClause } from '../../../shared/link-check';
@@ -298,7 +299,9 @@ export class DownloadLinksSection {
       const s = this.settings();
       if (!s || !this.dirty()) return null;
       const stored = fieldsOf(s);
-      const changed = changedMembers(stored, { enabled: this.enabled(), minSize: this.minSize(), linkLife: this.linkLife(), addresses: this.addresses() });
+      // An address typed with a user and a password in it, which the save refuses, is not stored with them (R-UI-043).
+      const addresses = Object.fromEntries(Object.entries(this.addresses()).map(([name, address]) => [name, addressText(address)]));
+      const changed = changedMembers(stored, { enabled: this.enabled(), minSize: this.minSize(), linkLife: this.linkLife(), addresses });
       return changed?.addresses ? { ...changed, addresses: { ...changedMembers(stored.addresses, changed.addresses) } as LinkFields['addresses'] } : changed;
     });
     // A read beside the page's own that failed reads again by itself (R-UI-216).
