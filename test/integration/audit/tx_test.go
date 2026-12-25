@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -131,7 +132,8 @@ func TestR_OPS_015_TransactionalEvents(t *testing.T) {
 	})
 
 	t.Run("R-OPS-015 a journal-flagged type writes the outbox row in the same transaction, with the event's id and time", func(t *testing.T) {
-		entry := `{"token":"01933b1e","state":"revoked","by":"ann"}`
+		// The entry is stored as its producer wrote it, a string the scrubber would replace included (Q-OPS-5530).
+		entry := `{"token":"01933b1e","state":"revoked","by":"ann","names":["qdr_pat_0123456789abcdef"]}`
 		err := db.InTx(ctx, func(tx meta.Tx) error {
 			change(t, tx, "journaled")
 			return w.RecordTx(ctx, tx, audit.Event{
@@ -153,7 +155,7 @@ func TestR_OPS_015_TransactionalEvents(t *testing.T) {
 		var a, b map[string]any
 		_ = json.Unmarshal(got, &a)
 		_ = json.Unmarshal([]byte(entry), &b)
-		if !same || ev != "probe.access.revoked" || a["token"] != b["token"] || a["state"] != "revoked" {
+		if !same || ev != "probe.access.revoked" || b == nil || !reflect.DeepEqual(a, b) {
 			t.Errorf("outbox row: at equal %v, event %q, entry %s", same, ev, got)
 		}
 		if n := count(t, e, "revocation_outbox", "true"); n != 1 {

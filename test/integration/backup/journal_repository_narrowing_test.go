@@ -681,6 +681,32 @@ func TestR_REPO_061_AnAutoClaimIsCreatedAgain(t *testing.T) {
 	secondPass(t, rst, store, w.tw.copied, 4)
 }
 
+// TestR_HA_054_AReplayBringsAPatternBackAsItWasWritten: a claim and an exclude pattern with a string the scrubber would replace are in
+// the restored database as they were written, because their journal entries are stored as written (Q-OPS-5530). Two entries, a few
+// hundred bytes.
+func TestR_HA_054_AReplayBringsAPatternBackAsItWasWritten(t *testing.T) {
+	const claimed, excluded = "qdr_pat_0123456789abcdef", "qdr_sat_0123456789abcdef"
+	w := newNarrowWorld(t)
+	w.create("local", "npm-local", "npm", `"local":{"autoClaim":false}`)
+	w.snapshot()
+	w.claims("npm-local", repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: claimed}}})
+	w.patch("npm-local", "excludePatterns", []string{excluded})
+	store := w.ship(2)
+	w.src.close()
+
+	rst := w.tw.open(w.tw.restored)
+	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
+	if sum.Counts[journal.Applied] != 2 || len(sum.Results) != 2 {
+		t.Errorf("results = %+v, want both entries applied", sum.Results)
+	}
+	if got := rst.claimList("npm-local"); got != claimed+":members:manual" {
+		t.Errorf("claims = %s", got)
+	}
+	if got := rst.member("npm-local", "excludePatterns"); got != `["`+excluded+`"]` {
+		t.Errorf("excludePatterns = %s", got)
+	}
+}
+
 // TestR_REPO_061_AnOverlappingManualClaimDisablesItsRepository: a manual claim created after t is created in the restored
 // database; when it overlaps a claim of another repository that is in effect together with it, its repository is disabled
 // (Q-REPO-250).

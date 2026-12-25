@@ -18,7 +18,7 @@ learns once a connection is encrypted, object family by object family. What it c
 | A blob, `keyed/<..>/<..>/<HMAC>` | that an object exists, its stored size (which gives the exact plaintext size), its time of writing, its entity tag (an MD5 of ciphertext or the multipart form), the storage key's identifier in its metadata, the times it is read (from the provider's own logs) | the name is an HMAC under a key the provider lacks, the content is AES-256-GCM; sizes, times and access are what a store must know to store |
 | A blob without keyed names, `sha256/<digest>` | the same, and which known file it is: anyone who has a public artifact computes its digest and finds it | the detail `keyed_names: false` (R-STOR-086) |
 | An upload session's staging object and tails, `_uploads/…` | sizes and times of an upload in progress | encrypted under the session's data key (R-STOR-081) |
-| The revocation journal, `_journal/revocations/…` | revoked token identifiers, principal identifiers, times | plain on purpose (R-STOR-088, Q-STOR-315) |
+| The revocation journal, `_journal/revocations/…` | the journaled changes: identifiers of tokens and principals, the names, paths, patterns and addresses they concern, times | plain on purpose (R-STOR-088, Q-STOR-315) |
 | The marker `_connection` and the probes `_probe/…` | the installation's identifier and the connection's; random bytes | plain on purpose (R-STOR-088) |
 
 A copy row in Quader's database names the object; the provider does not see the database.
@@ -76,9 +76,9 @@ where an operator set `keyed_names: false`; the default is `true`.
 
 Component: the key families other than the blobs ([storage.md](../spec/storage.md) R-STOR-088, Q-STOR-315). Subject: the revocation journal's
 entries. The journal lies plain on every connection: a provider reads which tokens were revoked and which principals they belonged to, by
-identifier, and when; its entries are signed, not encrypted, and a holder of a runtime credential can still overwrite or delete one
+identifier, which files, packages, groups, claims and policies a journaled change concerned, by name, and when; its entries are signed, not encrypted, and a holder of a runtime credential can still overwrite or delete one
 ([H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential)). The marker names the
-installation and the connection; the probes are random. Live on every encrypted connection; the journal holds identifiers, no content. The
+installation and the connection; the probes are random. Live on every encrypted connection; the journal holds identifiers, names and paths, no content. The
 destruction of a retired connection's keys is journaled ([storage.md](../spec/storage.md) R-STOR-099, built with package 7): its entry tells
 every provider of a connection that does not drain which connection's keys were destroyed and when, by identifiers only.
 

@@ -162,7 +162,8 @@ are small enough for one `CopyObject`).
 
 A restore undoes every access removal made after its point in time. The journal records them a second time outside PostgreSQL, in the
 transaction of the change (`revocation_outbox`, [audit.sql](../../internal/meta/postgres/queries/audit.sql)), and a replay re-applies the
-removals.
+removals. Its objects are signed text, not encrypted: whoever reads the bucket reads the names, paths, patterns and addresses of the journaled
+changes as they were written ([H-5096](audit.md#h-5096--a-journal-entry-holds-what-its-producer-wrote)).
 
 Anyone who holds the runtime S3 credential can write an object below `_journal/`, but only a holder of the key ring can sign one
 ([authenticator.go](../../internal/journal/authenticator.go), [Q-HA-588](../spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). The replay checks the signature before it decodes anything:
@@ -407,7 +408,7 @@ bound what such an entry does: none grants a permission; each can deny something
 result is `suspended` (for a repository: the repository, the parts, the part that suspended it and the whole entry).
 An `applied` repository or claims result prints no detail beyond the names of the parts in the result itself, so the administrator
 reads what an applied entry changed from the audit trail of the source and from the repository, not from the output. A line prints
-the event name and the subject quoted, because both come from the object. Every recovery is a change that widens, which is never journaled, so a later restore does not undo it.
+the event name and the subject quoted, because both come from the object; the subject, the detail and the note pass the scrubber (R-OPS-013), in the output and in the stored report. Every recovery is a change that widens, which is never journaled, so a later restore does not undo it.
 
 | Handler | The most a wrong entry does | Recovery |
 |---|---|---|

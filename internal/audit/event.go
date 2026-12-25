@@ -102,8 +102,9 @@ type Event struct {
 	At time.Time
 	// Details is a JSON object of the type's data schema; nil is {}.
 	Details json.RawMessage
-	// Journal is the producer's journal entry (R-HA-054): IDs and states, never
-	// a secret. The recorder writes a revocation_outbox row in the same
+	// Journal is the producer's journal entry (R-HA-054): IDs, names and states,
+	// never a secret. It is stored as written (Q-OPS-5530): the scrubber does not
+	// see it, and it lies in the bucket as text. The recorder writes a revocation_outbox row in the same
 	// transaction when the type is flagged and the entry is present. Nil means
 	// no entry; a type with EntryRequired fails the transaction without one.
 	Journal json.RawMessage

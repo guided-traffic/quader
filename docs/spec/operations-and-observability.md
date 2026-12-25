@@ -2301,9 +2301,11 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
    connection test, Q-REPO-489). The functions of `internal/observability` build every such address
    (`ScrubURL`, `ScrubHandedURL`, `ScrubRequestURL`, `ScrubURLPath`), and a log field `url` takes its value from one of
    them (the check `CheckURLLogFields` of [internal/archtest](../../internal/archtest/urlfield.go)).
-8. **Audit details.** The audit writer runs the same scrubber over every string value of an event's details and journal entry before it stores them
-   (`object` of [row.go](../../internal/audit/row.go)); a value the scrubber does not recognise stays
-   ([H-121](../security/audit.md#h-121--a-secret-the-scrubber-does-not-recognise-is-stored-in-event-details)).
+8. **Audit details.** The audit writer runs the same scrubber over every string value of an event's details before it stores them
+   (`scrubbed` of [row.go](../../internal/audit/row.go)); a value the scrubber does not recognise stays
+   ([H-121](../security/audit.md#h-121--a-secret-the-scrubber-does-not-recognise-is-stored-in-event-details)). The event's journal entry
+   ([ha-and-helm.md](ha-and-helm.md) R-HA-054) is not scrubbed: it is stored as its producer wrote it, and its producer leaves secrets out.
+   What a replay prints and reports passes the scrubber ([Q-OPS-5530](#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it)).
 9. **Stored failure texts.** A record that keeps the error text of another system's answer or of a transport passes the scrubber where
    the row is written, whichever producer made the text: a job's error (the worker), the signature database's failure, an image
    scan's failure detail, a blob copy's last error, a backup run's error and report. Of a JSON record (`ScrubJSON`, the audit details of
@@ -2401,8 +2403,9 @@ Audit events are stored in PostgreSQL and copied to the log stream (INV-16).
   content writes. They MUST be inserted in the same database transaction as the change. When the
   insert fails, the change rolls back. No change exists without its audit record.
 - **Text the database refuses** (U+0000, bytes that are no UTF-8, half a surrogate pair) becomes U+FFFD in an event's details, so that no
-  request keeps itself out of the trail. A journal entry with such text fails its change
-  ([architecture.md](architecture.md#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written) Q-ARCH-1596).
+  request keeps itself out of the trail. A journal entry is stored as its producer wrote it or, with such text, fails its change; it is
+  never changed ([Q-OPS-5530](#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it),
+  [architecture.md](architecture.md#q-arch-1596--what-quader-reads-out-of-a-package-is-cleaned-where-it-is-written) Q-ARCH-1596).
 - **Asynchronous events** record access: logins, denials, rejected tokens, failed CI exchanges.
   They go through a bounded in-process buffer (`audit.async_buffer`), written in batches every
   second or every 500 events. When the buffer is full, the event is still written to the log
@@ -2468,7 +2471,7 @@ Audit events are stored in PostgreSQL and copied to the log stream (INV-16).
   - When that insert fails, the change rolls back, exactly as for a failed audit insert. A
     committed change therefore always has its journal row, and a rolled-back change never has one.
   - For an update event, the entry carries the object's access-bearing state before and after the
-    change; the owning page defines which fields that state holds. Secrets are redacted as in
+    change; the owning page defines which fields that state holds. Its producer leaves secrets out as in
     `details.changes`: a secret field carries its value in neither state, only `set`, `changed` or
     `cleared`, and the entry holds no token hashes.
   - Asynchronous events never write a journal row, because R-OPS-014 allows the flag only on
@@ -8996,6 +8999,43 @@ an installation that must not send anything, `never`, and it is a word and no bo
 administrator. The result is the installation's, not a replica's, so the replicas do not disagree and a restart does not ask again.
 
 **Applied in the spec:** R-OPS-1080, R-UI-038, R-API-037; [security/egress.md](../security/egress.md#the-check-for-newer-versions).
+
+### Q-OPS-5530 · A journal entry is stored as its producer wrote it
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-JOURNALSCRUBNAME-1) — selected from the options below; it stands
+until the owner objects. Built: `journalEntry` of [recorder.go](../../internal/audit/recorder.go), `scrubbed` of
+[row.go](../../internal/audit/row.go), `emit` of [replayer.go](../../internal/journal/replay/replayer.go). Tests:
+`TestR_HA_054_AJournalEntryIsStoredAsItsProducerWroteIt`, `TestR_OPS_013_WhatAReplayReportsIsScrubbed`, and on the stack
+`TestR_HA_054_AReplayBringsAPatternBackAsItWasWritten`.
+
+Context: a restore replays the entries of the revocation journal (R-HA-054). Q-ARCH-1596 refuses an entry the database cannot store rather
+than change it, while rule 8 of R-OPS-013 let the scrubber change one. Only one of the two can hold.
+
+```mermaid
+flowchart LR
+  P[producer] -- details --> S[scrubber] --> A["audit_event, log copy, export"]
+  P -- "journal entry, as written" --> O[revocation_outbox] --> B["bucket, _journal/"] --> R[replay]
+  R -- "as written" --> D[restored database]
+  R -- "lines and report" --> S2[scrubber] --> J["output of the restore"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| **(a) An entry is stored as its producer wrote it, or its change is refused; the scrubber reads the details and what a replay reports (chosen)** | A restore brings every change back as it was made, for the handlers of today and every later one, with nothing to declare; one rule with Q-ARCH-1596 | A credential that a producer puts into an entry by mistake is not softened there ([H-5096](../security/audit.md#h-5096--a-journal-entry-holds-what-its-producer-wrote)) |
+| (b) The scrubber leaves the members a replay reads, by a list per event type | Display names and free texts stay scrubbed | A replay reads nearly every string of an entry; a member nobody declared would be changed without a word |
+| (c) Refuse a name that looks like a credential where it is created | No such string is stored anywhere | Can refuse real content, and needs a check at every publish, path, claim, group and policy |
+| (d) Seal an entry with a key of the key ring | The bucket holds no such string in the clear | A second form of the object a restore depends on, which nobody can read without Quader ([Q-HA-588](ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)); the database and its backups hold the string all the same |
+| (e) Keep the scrubber, and let the replay report an entry it changed | Small | The change still does not come back as it was made, and the report cannot name what it was about |
+
+**Choice:** (a). **Rationale:** the journal is state for a machine, like a row: the shipper and the replay are its only readers. The scrubber
+is for text that people and other systems read, and there it stays: the details, their log copy and export, the lines and the report of a
+replay. A credential somebody typed as a name stands in the journal as it stands in the table of the thing itself; the answer to it is to
+revoke it. The scrubber is applied to a replay's result in one place, so no handler has to. On 2026-12-25 it changed none of 1.17 million
+real package and file names of five public indexes (RubyGems, conda-forge, Fedora, Debian, PyPI), so an output reads as before. What the
+owner can still choose is (d): the entries in the bucket are readable text, as they were since they are signed.
+
+**Applied in the spec:** R-OPS-013 (rule 8), R-OPS-015; [ha-and-helm.md](ha-and-helm.md) R-HA-054;
+[security/audit.md](../security/audit.md#the-revocation-journal-row).
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 

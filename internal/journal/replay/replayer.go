@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 // AdminBindingCheck reports whether any admin role binding exists. The replay prints a warning when none is left
@@ -91,6 +92,7 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 	}
 	sum := &journal.Summary{Counts: map[journal.Outcome]int{}}
 	for _, u := range unreadable {
+		u.Key, u.Reason = observability.Scrub(u.Key), observability.Scrub(u.Reason)
 		sum.Unreadable = append(sum.Unreadable, u)
 		sum.Counts[journal.Skipped]++
 		line(opts, u.Line())
@@ -100,9 +102,9 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 	}
 	var held groups
 	for _, o := range entries {
-		if o.Warning != "" {
-			sum.Warnings = append(sum.Warnings, o.ID+": "+o.Warning)
-			line(opts, "warning: "+strconv.Quote(o.Event)+" "+o.ID+": "+o.Warning)
+		if w := observability.Scrub(o.Warning); w != "" {
+			sum.Warnings = append(sum.Warnings, o.ID+": "+w)
+			line(opts, "warning: "+strconv.Quote(o.Event)+" "+o.ID+": "+w)
 		}
 		o, ready := held.add(o)
 		if !ready {
@@ -146,10 +148,12 @@ func (r *Replayer) entries(ctx context.Context, from time.Time, opts journal.Rep
 	return entries, bad, err
 }
 
-// emit records the result of an entry and prints its lines.
+// emit records the result of an entry and prints its lines. An entry holds what its producer wrote, and a handler names its subject by
+// it or by the restored database: what leaves here, for the output and for the stored report, passes the scrubber (Q-OPS-5530).
 func emit(opts journal.ReplayOptions, sum *journal.Summary, res journal.Result) {
-	sum.Add(res)
 	for _, r := range res.Flat() {
+		r = scrubbed(r)
+		sum.Add(r)
 		line(opts, r.Line())
 		if r.Note != "" {
 			sum.Warnings = append(sum.Warnings, r.ID+": "+r.Note)
@@ -159,6 +163,18 @@ func emit(opts journal.ReplayOptions, sum *journal.Summary, res journal.Result) 
 			line(opts, "  "+string(r.Detail))
 		}
 	}
+}
+
+// scrubbed returns r with its subject, its note and every string of its detail past the scrubber (R-OPS-013). A detail that is no JSON
+// document is left out: it could not be scrubbed, and the report could not hold it.
+func scrubbed(r journal.Result) journal.Result {
+	r.Subject, r.Note = observability.Scrub(r.Subject), observability.Scrub(r.Note)
+	detail, err := observability.ScrubJSON(r.Detail)
+	if err != nil {
+		detail = json.RawMessage(`{"detail":"left out: not a JSON document"}`)
+	}
+	r.Detail = detail
+	return r
 }
 
 // newest returns the time of the newest audit event of the restored database.

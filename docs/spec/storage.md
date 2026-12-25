@@ -6403,8 +6403,8 @@ package 6 ([_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl), on 2026-
   as today.
 - **The revocation journal, the probe objects and the marker stay plain** on an encrypted connection
   ([Q-STOR-315](#q-stor-315--the-journal-the-probes-and-the-marker-stay-plain-on-an-encrypted-connection)): the journal is read by a restore
-  that replaces the database, which holds the storage keys, so a key from that database is the wrong key for it, and it carries identifiers,
-  no content; the probes are random bytes that live for a check; the marker must be read before any key is loaded. What a provider learns from
+  that replaces the database, which holds the storage keys, so a key from that database is the wrong key for it, and it carries identifiers, names
+  and paths, no content; the probes are random bytes that live for a check; the marker must be read before any key is loaded. What a provider learns from
   them is on the visibility page
   ([H-1316](../security/stored-content-visibility.md#h-1316--the-journal-the-marker-and-the-probes-are-plain-on-an-encrypted-connection)).
 - **The API** of the connections (R-STOR-061) shows `keyedNames` and, per connection, its storage keys by identifier, generation, state

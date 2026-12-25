@@ -175,6 +175,7 @@ kubectl -n quader exec deploy/quader-worker -- \
 Both restores replay the **revocation journal** (`_journal/revocations/` in the buckets): revoked tokens, disabled accounts, removed
 memberships, bindings, narrowed policies and removed files stay removed. The replay never grants access or deletes.
 The last upgrade applies the Helm values again: restore with them in force.
+Each line names its subject; a part of a name that looks like a credential reads `[REDACTED]` there, never in what is restored.
 
 | Line | Means | Do |
 |---|---|---|

@@ -4155,7 +4155,9 @@ Every entry is signed with a key of the key ring, and only an entry whose signat
 (R-OPS-014) declares `journal: revocation`. When the audit writer inserts such an event, it inserts
 a `revocation_outbox` row in the same transaction. A committed change therefore always has its
 journal row, and a rolled-back change never has one. The owning pages flag their events and define
-what an entry carries. An event type added later is covered by setting its flag, without a change
+what an entry carries. An entry is stored, shipped and replayed string for string as its producer wrote it
+([Q-OPS-5530](operations-and-observability.md#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it)); one the
+database cannot store fails its change. An event type added later is covered by setting its flag, without a change
 to this mechanism. At least these events are flagged:
 
 | Audit event | Owner | Replay |
@@ -4270,7 +4272,7 @@ restore does not revive it and it is not journaled.
   ([formats/nuget.md](formats/nuget.md) R-NUGET-033, Q-NUGET-112). An update is
   applied only when it grants nothing beyond the
   object's current state, and its before-state only chooses between skipping and
-  suspending. An entry of an unknown event type is reported and skipped. An entry that holds a value the database refuses (SQLSTATE class 22, 23 or 54: a NUL byte, a text beyond a limit, a constraint) is rolled back and reported `skipped` with its subject, and the replay goes on; a lost connection or a serialization failure still ends it. The subject of a printed line comes from the entry and is printed quoted.
+  suspending. An entry of an unknown event type is reported and skipped. An entry that holds a value the database refuses (SQLSTATE class 22, 23 or 54: a NUL byte, a text beyond a limit, a constraint) is rolled back and reported `skipped` with its subject, and the replay goes on; a lost connection or a serialization failure still ends it. The subject of a printed line comes from the entry or the restored database: it is printed quoted, and it, the detail and the note of a result pass the scrubber ([operations-and-observability.md](operations-and-observability.md) R-OPS-013), in the output and in the stored report.
 - Within the replay margin (below), an update that is already reflected in the restored database
   can undo a broadening made shortly before *t*. Replay then fails closed, too.
 - **Follow-up work.** A handler whose narrowing needs work that runs later (the re-evaluation of a

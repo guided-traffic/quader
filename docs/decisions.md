@@ -22133,10 +22133,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OPS
 
-160 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
+161 questions on [spec/operations-and-observability.md](spec/operations-and-observability.md).
 
 <details>
-<summary>Q-OPS: 160 questions</summary>
+<summary>Q-OPS: 161 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22300,6 +22300,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OPS-600](spec/operations-and-observability.md#q-ops-600--the-host-of-an-origin-is-a-dns-name-or-an-ip-address) | The host of an origin is a DNS name or an IP address | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-OPS-1230](spec/operations-and-observability.md#q-ops-1230--a-failed-stage-shows-a-handed-back-address-without-the-values-of-its-query) | A failed stage shows a handed-back address without the values of its query | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-OPS-2260](spec/operations-and-observability.md#q-ops-2260--quader-reads-the-newest-released-version-from-its-public-chart-repository-once-a-day) | Quader reads the newest released version from its public chart repository once a day | Decided by the owner on 2026-12-25 | (a). | — |
+| [Q-OPS-5530](spec/operations-and-observability.md#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it) | A journal entry is stored as its producer wrote it | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 

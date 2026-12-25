@@ -111,7 +111,7 @@ func toRow(t EventType, ev Event, id string, at time.Time, replica string) (row,
 	default:
 		return r, fmt.Errorf("%w: %s has outcome %q", ErrInvalidEvent, t.Name, o)
 	}
-	d, err := object(ev.Details)
+	d, err := scrubbed(ev.Details)
 	if err != nil {
 		return r, fmt.Errorf("%w: %s details: %w", ErrInvalidEvent, t.Name, err)
 	}
@@ -122,7 +122,8 @@ func toRow(t EventType, ev Event, id string, at time.Time, replica string) (row,
 	return r, nil
 }
 
-// object returns raw as a JSON object, {} for none, and reports anything else.
+// object returns raw as a JSON object, {} for none, and reports anything else: the check the details of an event and its journal entry
+// share. It changes no string.
 func object(raw json.RawMessage) (json.RawMessage, error) {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
@@ -134,8 +135,16 @@ func object(raw json.RawMessage) (json.RawMessage, error) {
 	if raw[0] != '{' || !json.Valid(raw) {
 		return nil, errors.New("not a JSON object")
 	}
-	// A secret a producer put into an event's details or journal entry never reaches audit_event, its export or revocation_outbox
-	// (R-OPS-013).
+	return raw, nil
+}
+
+// scrubbed is object for the details of an event, which people and other systems read: a secret a producer put into them never reaches
+// audit_event, its log copy or an export (R-OPS-013 rule 8). A journal entry is not scrubbed ([Event].Journal).
+func scrubbed(raw json.RawMessage) (json.RawMessage, error) {
+	raw, err := object(raw)
+	if err != nil {
+		return nil, err
+	}
 	out, err := observability.ScrubJSON(raw)
 	if err != nil {
 		return nil, err

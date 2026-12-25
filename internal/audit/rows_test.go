@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/observability"
 )
 
 func TestR_OPS_014_RegistryRules(t *testing.T) {
@@ -242,30 +243,71 @@ func unregister(name string) {
 	reg.mu.Unlock()
 }
 
-// TestR_OPS_013_DetailsAndJournalEntriesAreScrubbed: a Quader token, an Authorization value, the user information and a signed
-// query value in an event's details or journal entry are replaced before the row is built, at any depth; numbers keep their text,
-// and details without a trigger are stored byte for byte.
-func TestR_OPS_013_DetailsAndJournalEntriesAreScrubbed(t *testing.T) {
-	raw := json.RawMessage(`{"n":12345678901234567890,"a":{"b":["Bearer abcdefghijklmn","x"]},"t":"qdr_pat_0123456789abcdef","u":"https://u:pw@host/p?token=s3cret&q=npm","h":"<a&b>"}`)
-	got, err := object(raw)
-	if err != nil {
-		t.Fatal(err)
+// TestR_OPS_013_DetailsAreScrubbed: a Quader token, an Authorization value, the user information and a signed query value in an event's
+// details are replaced before the row is built, at any depth; numbers keep their text, and details without a trigger are stored byte for
+// byte.
+func TestR_OPS_013_DetailsAreScrubbed(t *testing.T) {
+	stored := func(doc string) string {
+		t.Helper()
+		r, err := toRow(EventType{Name: "rtest.x"}, Event{Actor: Actor{Kind: "user"}, Details: json.RawMessage(doc)}, "id", time.Now(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(r.Details)
 	}
+	got := stored(`{"n":12345678901234567890,"a":{"b":["Bearer abcdefghijklmn","x"]},"t":"qdr_pat_0123456789abcdef","u":"https://u:pw@host/p?token=s3cret&q=npm","h":"<a&b>"}`)
 	for _, secret := range []string{"abcdefghijklmn", "0123456789abcdef", "u:pw", "s3cret"} {
-		if strings.Contains(string(got), secret) {
+		if strings.Contains(got, secret) {
 			t.Errorf("the details keep %q: %s", secret, got)
 		}
 	}
 	for _, kept := range []string{`12345678901234567890`, `q=npm`, `<a&b>`, `"x"`} {
-		if !strings.Contains(string(got), kept) {
+		if !strings.Contains(got, kept) {
 			t.Errorf("the details lost %q: %s", kept, got)
 		}
 	}
-	plain := json.RawMessage(`{"tokenId":"7f0c", "credential":"pat"}`)
-	if got, err := object(plain); err != nil || string(got) != string(plain) {
-		t.Errorf("details without a trigger = %s (%v), want them as written", got, err)
+	if plain := `{"tokenId":"7f0c", "credential":"pat"}`; stored(plain) != plain {
+		t.Errorf("details without a trigger = %s, want them as written", stored(plain))
 	}
-	if got, err := journalEntry(EventType{Name: "rtest.x", Journal: JournalRevocation}, Event{Journal: json.RawMessage(`{"k":"Basic dXNlcjpwYXNzd29yZA=="}`)}); err != nil || strings.Contains(string(got), "dXNlcjpwYXNzd29yZA") {
-		t.Errorf("journal entry = %s (%v), want the Basic value scrubbed", got, err)
+}
+
+// TestR_HA_054_AJournalEntryIsStoredAsItsProducerWroteIt: the writer returns every string of an entry as it came, one for each rule of
+// the scrubber among them (R-OPS-013 rule 3), in a member, in an object and in a list, while the details of the same document are
+// scrubbed; an entry above the bound fails its change. Unit, bytes and one document of 1 MiB, a few milliseconds.
+func TestR_HA_054_AJournalEntryIsStoredAsItsProducerWroteIt(t *testing.T) {
+	typ := EventType{Name: "rtest.x", Category: CategorySystem, Journal: JournalRevocation}
+	for rule, s := range map[string]string{
+		"token":           "qdr_pat_" + "0123456789abcdef",
+		"hub token":       "hf_" + "qdrpat0123456789abcdef",
+		"bearer":          "Bearer abcdefghijklmn",
+		"basic":           "Basic dXNlcjpwYXNzd29yZA==",
+		"provider token":  "glpat" + "-0123456789abcdefghij",
+		"user info":       "https://u:pw@host.example/p",
+		"address":         "https://host.example/p?key=value",
+		"query parameter": "/p?token=value",
+		"download grant":  "/p?qdr_sig=value",
+		"login poll":      "/auth/cli/0123456789abcdef",
+		"login callback":  "/auth/oidc/idp/callback?code=value",
+		"logout hint":     "/logout?id_token_hint=value",
+		"handover":        "Quader-Bastion-Handover: 0123456789abcdef",
+	} {
+		if observability.Scrub(s) == s {
+			t.Errorf("%s: the scrubber leaves %q, so the case shows nothing", rule, s)
+		}
+		doc, err := json.Marshal(map[string]any{"name": s, "after": map[string]any{"names": []string{"plain", s}}, "n": json.Number("12345678901234567890")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ev := Event{Actor: Actor{Kind: "user"}, Details: doc, Journal: doc}
+		if e, err := journalEntry(typ, ev); err != nil || string(e) != string(doc) {
+			t.Errorf("%s: the entry is stored as %s (%v), want %s", rule, e, err, doc)
+		}
+		if r, err := toRow(typ, ev, "id", time.Now(), ""); err != nil || strings.Count(string(r.Details), observability.RedactedValue) != 2 {
+			t.Errorf("%s: the details are stored as %s (%v), want both strings scrubbed", rule, r.Details, err)
+		}
+	}
+	big := json.RawMessage(`{"p":"` + strings.Repeat("a", MaxDocument) + `"}`)
+	if e, err := journalEntry(typ, Event{Journal: big}); !errors.Is(err, ErrInvalidEvent) || e != nil {
+		t.Errorf("an entry above the bound: %d bytes, %v, want ErrInvalidEvent", len(e), err)
 	}
 }

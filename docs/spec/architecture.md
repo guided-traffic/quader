@@ -20881,7 +20881,8 @@ statement: the upload answered `500`, and a remote never stored the file. A path
 | The path and the user agent of a Bastion's download event, before it is sent | `clipText` of [serve.go](../../internal/bastion/engine/serve.go), a function of its own because a Bastion links no package of the main installation (R-BAS-001) |
 
 The journal entry of an audit event is refused, not cleaned (`journalEntry` of [recorder.go](../../internal/audit/recorder.go)): a restore
-replays it, and its sums are over its bytes. **Applied in the spec:** R-ARCH-009, R-ARCH-028, H-4805;
+replays it, and its sums are over its bytes; nor does the scrubber change it
+([Q-OPS-5530](operations-and-observability.md#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it)). **Applied in the spec:** R-ARCH-009, R-ARCH-028, H-4805;
 [operations-and-observability.md](operations-and-observability.md) R-OPS-015; [formats/helm.md](formats/helm.md) R-HELM-005.
 
 ### Q-ARCH-1597 · An archive holds no entry a client would write through one of its links

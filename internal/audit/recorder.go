@@ -292,9 +292,9 @@ func insertBatch(ctx context.Context, qs *q.Queries, batch []row) error {
 
 // journalEntry applies the journal rules of R-OPS-014 and R-OPS-015: it returns
 // the entry to write, nil for none, and an error for a missing required entry
-// or an entry on an unflagged type. An entry the database cannot store is
-// refused, not cleaned: a replay reads it, and a changed name in it would
-// revoke something else (Q-ARCH-1596).
+// or an entry on an unflagged type. The entry is stored as its producer wrote
+// it or its change is refused, never cleaned and never scrubbed: a replay acts
+// on the names in it (Q-ARCH-1596, Q-OPS-5530).
 func journalEntry(t EventType, ev Event) (json.RawMessage, error) {
 	if len(ev.Journal) == 0 {
 		if t.Journal == JournalRevocation && t.Entry == EntryRequired {

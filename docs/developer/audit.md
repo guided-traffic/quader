@@ -21,7 +21,7 @@ its event types here.
 | [recorder.go](../../internal/audit/recorder.go) | `Writer`, `New`, `RecordTx` and `RecordAllTx` (the transactional path, in batches), the journal rule, the PostgreSQL sink |
 | [async.go](../../internal/audit/async.go) | `Record` (the asynchronous path), the bounded buffer, the batch loop, the backoff, `Flush` |
 | [dedup.go](../../internal/audit/dedup.go) | deduplication of `authz.denied` and `token.rejected`, the switches for anonymous denials and downloads |
-| [row.go](../../internal/audit/row.go) | `Event` to table row: validation, truncation, UUID and address handling, the error sentinels; every string of the details and of a journal entry passes the scrubber (`observability.ScrubJSON`); details are cleaned of what the database refuses, while a journal entry that holds such text is refused by `journalEntry` of recorder.go (Q-ARCH-1596) |
+| [row.go](../../internal/audit/row.go) | `Event` to table row: validation, truncation, UUID and address handling, the error sentinels; every string of the details passes the scrubber (`scrubbed`, `observability.ScrubJSON`) and is cleaned of what the database refuses; a journal entry gets the checks of `object` alone, and `journalEntry` of recorder.go refuses one with such text (Q-ARCH-1596, Q-OPS-5530) |
 | [logcopy.go](../../internal/audit/logcopy.go) | the `log: audit` record |
 | [store.go](../../internal/audit/store.go) | `Store`: `Query`, `Get`, `Maintain`, `PartitionsReady`, `Prepare`, `SyncRetention`, `CheckExportRange` |
 | [rows.go](../../internal/audit/rows.go) | `Store.Rows` and `Store.GroupItems`: the rows of the screen, one act of several items (a download, a push or a publish, a delete, the data keys, the allowed writes) as one row (R-OPS-055, R-OPS-056); `GroupedEvents`, `ActOf`, `DownloadGap`, `DownloadPreview`, `DownloadReadLimit` |
@@ -102,11 +102,13 @@ RecordTx(ctx, tx, ev)                       Record(ctx, ev)
 ## Journal row
 
 An event type with `Journal: audit.JournalRevocation` and `Entry` required (the default) must come with `Event.Journal`, a JSON object
-of IDs and states, never a secret or a hash. `RecordTx` then inserts the `revocation_outbox` row with the event's `id`, its
+of IDs, names and states, never a secret or a hash. `RecordTx` then inserts the `revocation_outbox` row with the event's `id`, its
 `occurred_at` as `at` and the registry name as `event`, in the same transaction (`InsertRevocationOutbox` takes a JSON array, so
 `RecordAllTx` writes the rows of a batch with one statement). An optional-entry type writes a row only when the
-producer passes an entry. The shape of the entry belongs to the owning page; the writer checks only that it is an object. Shipping the
-rows is the journal writer of a later milestone: it reads `revocation_outbox` in `id` order and needs nothing the row does not carry.
+producer passes an entry. The shape of the entry belongs to the owning page; the writer checks that it is an object of at most
+`audit.MaxDocument` bytes that the database can store, and never changes a string of it: the scrubber does not see it
+([Q-OPS-5530](../spec/operations-and-observability.md#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it)). The shipper
+([internal/journal/ship](../../internal/journal/ship)) reads `revocation_outbox` in `id` order.
 
 ## Deduplication
 
@@ -333,7 +335,8 @@ the primary key's 303 MB. The measurement is not a test.
 3. At the change, call `rec.RecordTx(ctx, tx, audit.Event{...})` inside the transaction function and return its error. Fill the actor
    from the principal, the source from the request, `Subject`, `Repository` and `Path` where they apply, `Details` per the schema
    (`changes` for an update, a secret only as `set`/`changed`/`cleared`), and `Journal` for a flagged type (before and after state
-   without secrets for an update). Details and entry hold at most `audit.MaxDocument` bytes each and a list `audit.MaxArrayItems`
+   without secrets for an update). The entry is stored as you pass it and lies in the bucket as text: put nothing into it that must not be
+   read there, and no text of another system. Details and entry hold at most `audit.MaxDocument` bytes each and a list `audit.MaxArrayItems`
    items, and an event past the first fails the change: where the data bounds a list higher, or names of any length stand in it, cut the
    change into several events (`cutClaims` of [claims_record.go](../../internal/repository/claims_record.go)).
 4. For an access event call `rec.Record(ctx, ev)`; it cannot fail. Pass `details.required_action` for `authz.denied`.

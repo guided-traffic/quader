@@ -121,10 +121,18 @@ warning in the migrate Job and in every replica.
 For an event type flagged `journal: revocation` the writer inserts a `revocation_outbox` row in the same transaction: the event's
 `id`, its `occurred_at` as `at`, its registry name and the producer's entry. A flagged type with a required entry fails the
 transaction when the producer passes none, so a producer bug cannot silently drop a revocation; an entry on an unflagged type is an
-error, so one cannot be silently ignored either. The writer checks that the entry is a JSON object and scrubs its string values as it does
-the details. It never cleans an entry: one the database cannot store (U+0000, bytes that are no UTF-8) fails the change, because a restore
-replays the entry and a changed name in it would act on something else. Producers keep secrets and token
-hashes out of it ([H-121](#h-121--a-secret-the-scrubber-does-not-recognise-is-stored-in-event-details)).
+error, so one cannot be silently ignored either. The writer checks that the entry is a JSON object of at most 1 MiB and stores it as its
+producer wrote it, string for string, because a restore acts on the names in it
+([Q-OPS-5530](../spec/operations-and-observability.md#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it)). One the database cannot
+store (U+0000, bytes that are no UTF-8) fails the change. Producers keep secrets and token hashes out of it; nothing behind them does
+([H-5096](#h-5096--a-journal-entry-holds-what-its-producer-wrote)).
+
+| Text of a change | Scrubbed | Read by |
+|---|---|---|
+| The event's details, their log copy and export | yes | people, other systems |
+| The journal entry in `revocation_outbox` and in the bucket | no | the shipper, the replay |
+| The lines and the stored report of a replay | yes (`emit` of [replayer.go](../../internal/journal/replay/replayer.go)) | whoever runs the restore |
+
 The shipper reads the outbox and writes its rows to the journal in object storage: the job `revocation-journal-ship`, which a
 `worker` enqueues every `backup.revocation_journal.ship_interval` while the outbox holds a row and runs under a singleton lease with the
 runtime credential of the blob bucket; it signs each row with a key derived from the key ring ([internal/journal/ship](../../internal/journal/ship), [wire_journal.go](../../internal/app/wire_journal.go)).
@@ -199,15 +207,27 @@ login, or, in single-role mode, the runtime credential.
 
 ### H-121 · A secret the scrubber does not recognise is stored in event details
 
-Stage: `RecordTx` and `Record` ([row.go](../../internal/audit/row.go), `object`, used for details and journal entries). Every string value of
-the details and of a journal entry runs, decoded, through `observability.Scrub` ([redact.go](../../internal/observability/redact.go),
+Stage: `RecordTx` and `Record` ([row.go](../../internal/audit/row.go), `scrubbed`, used for the details). Every string value of
+the details runs, decoded, through `observability.Scrub` ([redact.go](../../internal/observability/redact.go),
 [redact_json.go](../../internal/observability/redact_json.go), R-OPS-013) before the row is built, so a Quader token, an `Authorization` value,
-user information and a signed query value never reach `audit_event`, its export or `revocation_outbox`.
+user information and a signed query value never reach the details of `audit_event` or their export. A journal entry is not scrubbed (H-5096).
 
 Live today for what the scrubber does not recognise: a bare password, a hash or a third-party token without a scheme that a producer puts
 into `details`, and the first parameter of a form body quoted in a text, which has no `?`, `&` or `;` before its name (a log line has the
 same limit). Keys are not judged by name (a dozen detail keys such as `tokenId` or `credential` carry no secret). What makes it real: a
 producer change that adds a field carrying such a value.
+
+### H-5096 · A journal entry holds what its producer wrote
+
+Stage: `RecordTx` ([recorder.go](../../internal/audit/recorder.go), `journalEntry`), the shipper and the journal's objects in the bucket. Subject:
+a credential in the text of a journaled change. The scrubber does not read an entry (Q-OPS-5530), so a credential that somebody types as a
+name, a path, a pattern, a reason or an address stands in `revocation_outbox` until the row is shipped and in the journal's object from then
+on, in readable text ([H-1316](stored-content-visibility.md#h-1316--the-journal-the-marker-and-the-probes-are-plain-on-an-encrypted-connection)),
+as it stands in the table of the thing itself and in every backup of the database.
+
+Live in every installation. What makes it real: somebody types a credential into such a field, or a producer is changed to journal one; the
+types of today's entries have no member for a credential. Who then reads it: whoever reads the bucket. What helps: revoke the credential. Quader
+deletes no object of the journal; the bucket's lifecycle rule does.
 
 ### H-122 · A crashed replica loses the buffered asynchronous events and its open summaries
 

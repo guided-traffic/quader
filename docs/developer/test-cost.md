@@ -6489,3 +6489,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 Measured once, no test [V]: the cache config of a build of 100 steps has 37,367 bytes; reading a config of 4 MiB allocates 21 MiB in BuildKit's
 shape and 64 MiB at worst, which the memory guard is charged for. No end-to-end case. With 25 formats nothing grows: the rule is OCI's.
+
+## 291. What a journal entry stored as written adds (SRF-JOURNALSCRUBNAME-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/audit` | `TestR_HA_054_AJournalEntryIsStoredAsItsProducerWroteIt` | under 0.01 s, 0.01 s with the race detector and coverage | thirteen documents of about 150 bytes, one of 1 MiB for the bound | nothing measurable |
+| Unit, `internal/journal/replay` | `TestR_OPS_013_WhatAReplayReportsIsScrubbed` | under 0.01 s | four objects of bytes in memory | nothing measurable |
+| Integration, `audit` | one more member in the entry of a case of `TestR_OPS_015_TransactionalEvents` | nothing | bytes | nothing |
+| Integration, `backup` | `TestR_HA_054_AReplayBringsAPatternBackAsItWasWritten` | 0.5 s | two entries of a few hundred bytes | 0.5 s in the area's shard |
+
+No end-to-end case and no client. With 25 formats nothing grows: the writer and the replay are the same for every format.
