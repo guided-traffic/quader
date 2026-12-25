@@ -3,6 +3,7 @@ package untrusted_test
 import (
 	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/binary"
 	"encoding/hex"
@@ -321,50 +322,64 @@ func TestR_ARCH_028_APassReadsWithinItsOwnBounds(t *testing.T) {
 	}
 }
 
-// TestR_ARCH_028_APassHoldsTheRatioOfTheWholeStream: an entry whose compressed bytes the decoder consumed before it began reads as a bomb
-// by itself and is taken by a pass with bounds of its own, whose ratio is the stream's (Q-ARCH-1401); a stream that is a bomb stays
-// refused. Milliseconds; a Zstandard tar of about 70 KiB that holds 400 KiB.
-func TestR_ARCH_028_APassHoldsTheRatioOfTheWholeStream(t *testing.T) {
+// TestR_ARCH_028_WhatIsStreamedHoldsTheRatioOfTheArchive: an entry that compresses by more than 100:1 passes Stream behind other content
+// and is refused by ReadEntry, which keeps it; a file of zeros in front, and several small ones that cross the archive's ratio only
+// together, are refused (Q-ARCH-1401, Q-ARCH-4300). Milliseconds; tars of at most 70 KiB that hold 600 KiB.
+func TestR_ARCH_028_WhatIsStreamedHoldsTheRatioOfTheArchive(t *testing.T) {
 	noise := make([]byte, 64<<10)
 	_, _ = rand.NewChaCha8([32]byte{}).Read(noise)
-	build := func(first []byte) []byte {
-		var b bytes.Buffer
-		zw, err := zstd.NewWriter(&b, zstd.WithEncoderConcurrency(1))
-		if err != nil {
-			t.Fatal(err)
+	table := strings.Repeat("0, ", 120_000)
+	small := strings.Repeat("0, ", 40_000) // below the 128 KiB an entry has free
+	codecs := map[string]struct {
+		opts  []untrusted.TarOption
+		write func(w io.Writer) (io.WriteCloser, error)
+	}{
+		"gzip": {nil, func(w io.Writer) (io.WriteCloser, error) { return gzip.NewWriter(w), nil }},
+		"Zstandard": {[]untrusted.TarOption{untrusted.ZstdCompressed()}, func(w io.Writer) (io.WriteCloser, error) {
+			return zstd.NewWriter(w, zstd.WithEncoderConcurrency(1))
+		}},
+	}
+	stream := func(tr *untrusted.TarReader, _ untrusted.Entry) error { _, err := tr.Stream(io.Discard); return err }
+	keep := func(tr *untrusted.TarReader, e untrusted.Entry) error { _, err := tr.ReadEntry(e.Size); return err }
+	for codec, c := range codecs {
+		for name, row := range map[string]struct {
+			files []string
+			take  func(*untrusted.TarReader, untrusted.Entry) error
+			want  string // "" when the archive is read
+		}{
+			"streamed behind other content":    {[]string{string(noise), table}, stream, ""},
+			"streamed in front":                {[]string{table}, stream, `the archive compresses by more than 100:1 at entry "f0"`},
+			"small ones that cross together":   {[]string{small, small, small, small, small}, stream, "the archive compresses by more than 100:1 at entry "},
+			"read into memory, as an entry is": {[]string{string(noise), table}, keep, `entry "f1" compresses by more than 100:1`},
+		} {
+			t.Run(codec+": "+name, func(t *testing.T) {
+				var b bytes.Buffer
+				zw, err := c.write(&b)
+				if err != nil {
+					t.Fatal(err)
+				}
+				tw := tar.NewWriter(zw)
+				for i, content := range row.files {
+					file(t, tw, fmt.Sprintf("f%d", i), content)
+				}
+				if err := errors.Join(tw.Close(), zw.Close()); err != nil {
+					t.Fatal(err)
+				}
+				tr := untrusted.NewTarGz(t.Context(), &b, untrusted.Limits{}, c.opts...)
+				for err == nil {
+					var e untrusted.Entry
+					if e, err = tr.Next(); err == nil {
+						err = row.take(tr, e)
+					}
+				}
+				switch {
+				case row.want == "" && !errors.Is(err, io.EOF):
+					t.Fatalf("refused: %v", err)
+				case row.want != "" && (!untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), row.want)):
+					t.Fatalf("%v, want %q", err, row.want)
+				}
+			})
 		}
-		tw := tar.NewWriter(zw)
-		file(t, tw, "noise", string(first))
-		file(t, tw, "table", strings.Repeat("0, ", 120_000))
-		if err := errors.Join(tw.Close(), zw.Close()); err != nil {
-			t.Fatal(err)
-		}
-		return b.Bytes()
-	}
-	stream := func(data []byte, opts ...untrusted.TarOption) error {
-		tr := untrusted.NewTarGz(t.Context(), bytes.NewReader(data), untrusted.Limits{}, append(opts, untrusted.ZstdCompressed())...)
-		for {
-			e, err := tr.Next()
-			if errors.Is(err, io.EOF) {
-				return nil
-			}
-			if err == nil && !e.Dir {
-				_, err = tr.Stream(io.Discard)
-			}
-			if err != nil {
-				return err
-			}
-		}
-	}
-	pass := untrusted.PassBounds(10, 1<<30)
-	if err := stream(build(noise)); !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), `entry "table" compresses by more than`) {
-		t.Fatalf("the entry by itself: %v", err)
-	}
-	if err := stream(build(noise), pass); err != nil {
-		t.Fatalf("a pass over the same archive: %v", err)
-	}
-	if err := stream(build(nil), pass); !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), `the archive compresses by more than 100:1 at entry "table"`) {
-		t.Fatalf("a pass over a bomb: %v", err)
 	}
 }
 

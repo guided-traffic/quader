@@ -17664,10 +17664,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-494 questions on [spec/architecture.md](spec/architecture.md).
+495 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 494 questions</summary>
+<summary>Q-ARCH: 495 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18165,6 +18165,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1710](spec/architecture.md#q-arch-1710--a-user-agent-is-cleaned-by-the-writer-of-its-row) | A User-Agent is cleaned by the writer of its row | Decided by the development agent on 2026-12-24 | (a) Each writer stores `storedtext.Cut`: valid UTF-8, cut by characters | — |
 | [Q-ARCH-1960](spec/architecture.md#q-arch-1960--the-item-store-holds-every-path-it-writes-to-the-rules-of-a-requests-own-path) | The item store holds every path it writes to the rules of a request's own path | Decided by the development agent on 2026-12-24 | (a) The item store checks each path it writes | — |
 | [Q-ARCH-2670](spec/architecture.md#q-arch-2670--one-writer-keeps-terminal-controls-out-of-what-the-administration-and-backup-commands-print) | One writer keeps terminal controls out of what the administration and backup commands print | Decided by the development agent on 2026-12-25 (package SRL-TERMINAL-1, finding SR-160) | (a), and (b) as well where a foreign name is printed, because a newline in it would forge a line ([Q-BAK-900](spec/backup-and-restore.md#q-bak-900--a-foreign-name-is-quoted-where-it-is-printed-and-a-manifest-names-only-the-files-a-backup-writes)). | — |
+| [Q-ARCH-4300](spec/architecture.md#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format) | What a tar reader streams is held to the ratio of the archive, in every format | Decided by the development agent on 2026-12-25 (package SRF-RATIO-2) | (a) The reader's rule: `Stream` holds the archive's ratio for every format, `PassBounds` sets bounds only | — |
 
 </details>
 
@@ -21449,10 +21450,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-130 questions on [spec/formats/npm.md](spec/formats/npm.md).
+131 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 130 questions</summary>
+<summary>Q-NPM: 131 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21586,6 +21587,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-1830](spec/formats/npm.md#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company) | Who published a local version is shown only to people of the company | Decided by the development agent on 2026-12-25 | (a) Leave the members out for everyone else | — |
 | [Q-NPM-1831](spec/formats/npm.md#q-npm-1831--a-version-copied-from-a-remote-is-treated-as-any-version-of-the-local-repository) | A version copied from a remote is treated as any version of the local repository | Decided by the development agent on 2026-12-25 | (a) Leave it out as for every local version | — |
 | [Q-NPM-1832](spec/formats/npm.md#q-npm-1832--the-merged-document-notes-which-of-its-publishers-are-the-installations) | The merged document notes which of its publishers are the installation's | Decided by the development agent on 2026-12-25 | (a) The merge writes a private member that names the versions a local member supplied and whether `maintainers` is a local one's; every answer takes it out, and the names with it where the caller is not told them | — |
+| [Q-NPM-3460](spec/formats/npm.md#q-npm-3460--the-allowance-beside-the-ratio-of-a-tarball-is-64-mib) | The allowance beside the ratio of a tarball is 64 MiB | Decided by the development agent on 2026-12-25 | (a) 64 MiB | — |
 
 </details>
 

@@ -499,7 +499,7 @@ Processing:
      within the limits of [architecture.md](../architecture.md) R-ARCH-028: 1 MiB (413 when the
      header declares more, before a byte is read), a JSON nesting depth of 64, and a compression
      ratio of 100:1 (413). The whole archive may inflate to at most 100 times the compressed
-     bytes the inflater has consumed plus 8 MiB (413; Q-NPM-54). The README is read up to 64 KiB,
+     bytes the inflater has consumed plus 64 MiB (413; Q-NPM-54, Q-NPM-3460). The README is read up to 64 KiB,
      the rest is skipped;
    - manifest consistency (`npm.publish.manifest_consistency`, Q-NPM-6): `dependencies`,
      `optionalDependencies`, `peerDependencies`, `peerDependenciesMeta`, `bundleDependencies`,
@@ -4824,7 +4824,7 @@ Context: the validation pass bounded the inflated bytes by `max_unpacked_size` (
 
 **Choice:** (a). The check is in the inflating reader of `internal/formats/npm/tarball`: output bytes against 100 times the compressed bytes the inflater has consumed, plus 8 MiB. The streaming memory test lifts the cap explicitly, because it feeds 64 MiB of zeros.
 
-**Rationale:** the inflater has consumed at least n/1,032 compressed bytes for n output bytes, so the check is sound for every byte it reports. The development agent would revisit the choice when a legitimate package is refused: the answer is a measured default, or a key, not a removal.
+**Rationale:** the inflater has consumed at least n/1,032 compressed bytes for n output bytes, so the check is sound for every byte it reports. The development agent would revisit the choice when a legitimate package is refused: the answer is a measured default, or a key, not a removal. Revisited on 2026-12-25: the slack is 64 MiB ([Q-NPM-3460](#q-npm-3460--the-allowance-beside-the-ratio-of-a-tarball-is-64-mib)).
 
 **Applied in the spec:** R-NPM-007 step 3 (the resource bounds).
 
@@ -6582,7 +6582,7 @@ used packages and are no random draw.
 | Rule | Refused | Versions |
 |---|---|---|
 | `package.json` is no JSON | 35 | 12 of `seq`, 10 of `optimist`, 4 of `sinon`, 4 of `uglify-js`, `jasmine-node` 1.0.1, `dot` 0.1.0, `formidable` 0.9.9, `restler` 0.2.0, `wrench` 0.1.0 |
-| Expands by more than 100:1 | 28 | 16 of `jsdom`, 7 of `fast-csv`, 4 of `mongodb`, `forever` 0.9.0 |
+| Expands by more than 100:1 | 28, since Q-NPM-3460 4 | 4 of `mongodb`; until then 16 of `jsdom`, 7 of `fast-csv` and `forever` 0.9.0 as well |
 | A first component `.` | 7 | `log4js` 0.2.0, 0.2.2 to 0.2.6, 0.3.0 |
 | A symbolic link with an absolute target | 4 | `microtime` 0.1.0, 0.1.1, 0.1.3, 0.1.3-1 |
 | A backslash or a control character in a name | 3 | `zombie` 2.0.0-alpha1, `racer` 0.0.12, `xmldom` 0.1.0 |
@@ -6707,6 +6707,34 @@ publishers of local versions beside those of an upstream, which stay (R-NPM-027)
 
 **Choice:** (a). A merged document without a note that can be read names no publisher to an outside caller.
 **Applied in the spec:** R-NPM-030, R-NPM-048.
+
+### Q-NPM-3460 · The allowance beside the ratio of a tarball is 64 MiB
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-RATIO-2) — selected from the options below; it stands until the
+owner objects.
+
+**Built:** `totalRatioSlack` of [tarball.go](../../../internal/formats/npm/tarball/tarball.go); test `TestResourceLimits` (S-4).
+
+Context: Q-NPM-54 allows a tarball 100 times its compressed bytes and 8 MiB. 28 of 26,197 real tarballs were refused by it
+([Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came)), so they could be neither published nor copied out of a
+remote.
+
+| Version | As sent | Unpacked | Allowance it needs beside 100:1 |
+|---|---|---|---|
+| `fast-csv` 0.2.3 | 285 KB | 59 MB | 30.5 MiB |
+| `jsdom` 0.1.22 | 1.8 MB | 77 MB | 23.4 MiB |
+| `jsdom` 0.2.8 | 870 KB | 34 MB | 9.8 MiB |
+| `forever` 0.9.0 | 134 KB | 20 MB | 8.2 MiB |
+
+| Option | For | Against |
+|---|---|---|
+| (a) 64 MiB (chosen) | 24 of the 28 are read, the largest with twice the room it needs; a publish may unpack 2 GiB anyway, of which this is 3 % | — |
+| (b) 32 MiB | 24 of the 28 | 5 % above the largest: a number fitted to one package refuses the next |
+| (c) 8 MiB, the ratio against the whole length of the tarball | No new number | 17 of the 28 |
+| (d) A higher ratio or a configuration key | Reads `mongodb` too | Q-NPM-54 declined both |
+
+**Choice:** (a). The four versions of `mongodb` stay refused ([H-5085](../architecture.md#h-5085--a-package-that-compresses-by-more-than-1001-as-a-whole-is-refused)):
+1.9 MB that unpack to 1.5 GB are what the bound is for. **Applied in the spec:** R-NPM-007 step 3, Q-NPM-54, Q-NPM-142, H-5019.
 
 ## What this does not cover
 
@@ -6841,7 +6869,7 @@ of its host; a git dependency has no such way.
 Component: the fill of an npm remote (R-NPM-025) and the job `npm-remote-describe` (R-NPM-050). Subject: whoever installs through the remote.
 Live, by choice ([Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came)): a tarball is held to its announced digest alone.
 
-- **A real old version whose tarball the reader refuses** (84 of 26,197 sampled) is served, and described from its entry in the upstream's
+- **A real old version whose tarball the reader refuses** (60 of 26,197 sampled, Q-NPM-142) is served, and described from its entry in the upstream's
   document, without a README. Its page does not say that Quader did not read the tarball, or for which rule.
 - **A crafted tarball**, from whoever may publish to the upstream or from the upstream itself, is served as well, also one with an entry a
   client would write through a link of the archive, or with a file held twice differently. What makes it real: a client that keeps a

@@ -153,7 +153,7 @@ func readCollection(ctx context.Context, in scheme.Input) (*collection, error) {
 	}
 	defer r.Close()
 	tr := untrusted.NewTarGz(ctx, r, untrusted.Limits{StreamBytes: in.Limits.MaxContentSize, UncompressedBytes: maxManifest + maxFiles},
-		untrusted.ContainedSymlinks(), untrusted.SourceSize(content.Size()), untrusted.PassBounds(0, 0))
+		untrusted.ContainedSymlinks(), untrusted.SourceSize(content.Size()))
 	c := &collection{sums: map[string]string{}, links: map[string]string{}}
 	for {
 		e, err := tr.Next()

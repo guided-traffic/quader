@@ -32,7 +32,7 @@ import (
 //	codeload.github.com:  pax_global_header, terraform-aws-network-1.0.0/, terraform-aws-network-1.0.0/main.tf, …
 //	the stored item:      main.tf, …
 //
-// The rewrite streams, and the bounds of the format (entries, expanded bytes, ratio) apply to the upstream's archive as they apply to an
+// The rewrite streams, and the bounds of the format (entries, expanded bytes, the archive's ratio) apply to the upstream's archive as they apply to an
 // uploaded one. A symbolic link becomes what it names (module_links.go, Q-TF-121), which may stand before or after it in the stream: the
 // upstream's compressed bytes are kept while they pass, up to 64 MiB, and only when the archive holds a link they are read a second time
 // for the contents of the copies. An archive without a link needs neither the kept bytes nor the bound.

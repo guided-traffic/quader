@@ -7807,7 +7807,8 @@ Priority: **MVP** · Covers: quader-only
   file-system paths, and nothing is unpacked to disk. Defaults, which a format can only tighten:
   - 10,000 entries;
   - 64 MiB of uncompressed bytes read;
-  - a compression ratio of 100:1 per entry, over the whole stream so far for a pass of `PassBounds`;
+  - a compression ratio of 100:1, beyond 128 KiB: of an entry for what is read into memory and for every entry of a zip, of the archive as
+    read so far for what a tar reader streams and does not keep ([Q-ARCH-4300](#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format));
   - 1 MiB per manifest entry;
   - 16 MiB for the entry names of a tar together, what the reader keeps of its links' names included, and as much for the targets of
     its links ([formats/conan.md](formats/conan.md) Q-CONAN-80); for a zip 16 MiB for the names and as much for the extra fields and the
@@ -7867,13 +7868,10 @@ Priority: **MVP** · Covers: quader-only
   that only counts entries and sums their sizes without keeping content, for example to record
   npm's `dist.unpackedSize`. That pass uses the format's own finite limits, declared on its spec
   page ([formats/npm.md](formats/npm.md) R-NPM-007, [formats/nuget.md](formats/nuget.md)
-  R-NUGET-005), and runs within the same deadline. A pass that digests each entry as it streams sets them on the tar reader with
-  `PassBounds` (its entries and inflated bytes; its ratio holds over the whole stream so far, since xz and Zstandard decode ahead of the
-  entry that is read, Q-ARCH-1401; what it reads into memory stays bounded as above, [formats/conan.md](formats/conan.md) Q-CONAN-39;
+  R-NUGET-005), and runs within the same deadline. A pass that digests each entry as it streams sets its entries and inflated bytes on
+  the tar reader with `PassBounds` (what it reads into memory stays bounded as above, [formats/conan.md](formats/conan.md) Q-CONAN-39;
   conda sets the entries alone, for a walk that keeps three files of `info/`, [formats/conda.md](formats/conda.md) Q-CONDA-86, and so does
-  PyPI, which keeps the one metadata file, [formats/pypi.md](formats/pypi.md) Q-PYPI-380;
-  Ansible and pub set the ratio's form alone, [formats/ansible.md](formats/ansible.md) Q-ANS-176, [formats/pub.md](formats/pub.md)
-  Q-PUB-64), and on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46, Q-PYPI-380,
+  PyPI, which keeps the one metadata file, [formats/pypi.md](formats/pypi.md) Q-PYPI-380), and on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46, Q-PYPI-380,
   [formats/go.md](formats/go.md) Q-GO-24, Q-GO-350 and Q-GO-781).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
   place of a manifest, ZIP central-directory and local-header names that disagree) are rejected by
@@ -18297,8 +18295,9 @@ page's address on open-vsx.org, `extension/<namespace>/<name>`, with a slash whe
 ### Q-ARCH-1401 · A pass that digests every entry holds the ratio over the whole stream
 
 Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-3 — selected from the options below; it stands
-until the owner objects. Built: `PassBounds` and `Stream` of [tar.go](../../internal/formats/untrusted/tar.go); test
-`TestR_ARCH_028_APassHoldsTheRatioOfTheWholeStream`.
+until the owner objects. Built: `Stream` of [tar.go](../../internal/formats/untrusted/tar.go); test
+`TestR_ARCH_028_WhatIsStreamedHoldsTheRatioOfTheArchive`. Since 2026-12-25 the form is the reader's own and asks for no `PassBounds`
+([Q-ARCH-4300](#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format)).
 
 Context: the ratio of an entry is measured on the compressed bytes the decoder consumed while the entry was read. Gzip is consumed as it
 is read. xz and Zstandard decode a block of many entries at once, so most entries consume nothing of their own. ConanCenter's package of
@@ -18311,9 +18310,9 @@ is read. xz and Zstandard decode a block of many entries at once, so most entrie
 | (b) The ratio of an entry with a larger read-ahead allowance for xz and Zstandard | One rule | The allowance has to cover a whole block of the codec, megabytes: no bound for most archives |
 | (c) No ratio for a pass | The inflated bound and the deadline are left | A small upload inflates to 2 GiB |
 
-**Choice:** (a). A reader without `PassBounds`, which holds what it reads, keeps the ratio of an entry. The form also serves a gzip archive
-of which single files compress far better than the whole: Ansible's ([formats/ansible.md](formats/ansible.md) Q-ANS-176) and pub's
-([formats/pub.md](formats/pub.md) Q-PUB-64), both of 2026-12-24.
+**Choice:** (a). What is read into memory keeps the ratio of an entry. The form also serves a gzip archive of which single files compress
+far better than the whole: Ansible's ([formats/ansible.md](formats/ansible.md) Q-ANS-176) and pub's ([formats/pub.md](formats/pub.md)
+Q-PUB-64), both of 2026-12-24.
 **Applied in the spec:**
 R-ARCH-028; [formats/conan.md](formats/conan.md) R-CONAN-012.
 
@@ -21376,6 +21375,36 @@ texts. A terminal takes some characters in them for commands, with which a text 
 what the source said. **Applied in the spec:** R-ARCH-001. Built: `safeWriter` in
 [cmd/quader/safewriter.go](../../cmd/quader/safewriter.go), put in front by `run`. Test: `TestR_ARCH_001_ACommandWritesNoTerminalControl`.
 
+### Q-ARCH-4300 · What a tar reader streams is held to the ratio of the archive, in every format
+
+Status: **Decided by the development agent** on 2026-12-25 (package SRF-RATIO-2) — selected from the options below; it stands until the
+owner objects. Built: `Stream` and `Read` of [tar.go](../../internal/formats/untrusted/tar.go); tests
+`TestR_ARCH_028_WhatIsStreamedHoldsTheRatioOfTheArchive`, `TestR_ARCH_028_AModulesRatioIsTheArchives`,
+`TestR_MAL_033_AContainerPastTheBoundsIsReadWithoutMembers`.
+
+Context: [Q-ARCH-1401](#q-arch-1401--a-pass-that-digests-every-entry-holds-the-ratio-over-the-whole-stream) made the archive's ratio an
+option. Ansible, pub, Terraform and the ClamAV databases were built without it; the first two refused real packages until someone measured
+them. An entry's ratio also gives every entry an allowance of its own, so alone it says little about an archive as a whole.
+
+| What the reader does with the bytes | Ratio of 100:1, beyond 128 KiB |
+|---|---|
+| Streams them and keeps none (`Stream`) | the archive's: inflated so far against compressed bytes consumed so far |
+| Reads them into memory (`Read`, `ReadEntry`); the zeros after the archive's end | the entry's |
+| An entry of a zip, which is compressed by itself | the entry's, from the declared sizes |
+
+| Option | For | Against |
+|---|---|---|
+| (a) The reader's rule: `Stream` holds the archive's ratio for every format, `PassBounds` sets bounds only (chosen) | The form follows from whether the bytes are kept; no format can forget it; refuses none of the real archives below | Many alike small files compress well together: Terraform's nearest module is at 27:1, where an entry's ratio left more room |
+| (b) The option at each pass that streams | The shared reader stays | Terraform's three passes have to be kept alike by hand, and the next format starts without it |
+| (c) Terraform and ClamAV as they were | Nothing to build | A rule at one format holds for every format; what the archive unpacks to as a whole stays held only by the bound in bytes |
+
+**Choice:** (a). Measured on 2026-12-24 with this rule in the reader: 892 module archives of the Terraform registry (18 of them only up to
+a link an upload refuses) and the three ClamAV databases, none refused for a ratio before or after; the highest while an archive is read is
+27.2:1 (`terraform-aws-modules/security-group` 6.0.0). Gems do not change: a `.gem` is a plain tar. What stays refused is [H-5085](#h-5085--a-package-that-compresses-by-more-than-1001-as-a-whole-is-refused).
+**Applied in the spec:** R-ARCH-028; [formats/terraform.md](formats/terraform.md) R-TF-004;
+[malware-scanning.md](malware-scanning.md) R-MAL-033; [formats/ansible.md](formats/ansible.md) Q-ANS-176;
+[formats/pub.md](formats/pub.md) Q-PUB-64.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation
@@ -21416,6 +21445,18 @@ records Go's `archive/tar` knows; whether another unpacker acts on one Go passes
 examined. None is known to change a name.
 
 What makes it real: such a record exists, and a publisher who may deploy the package, or an upstream, writes it.
+
+### H-5085 · A package that compresses by more than 100:1 as a whole is refused
+
+Component: the archive readers of R-ARCH-028 and npm's ([Q-NPM-3460](formats/npm.md#q-npm-3460--the-allowance-beside-the-ratio-of-a-tarball-is-64-mib)).
+Subject: a publisher whose package is mostly zeros or repeated text. The bound cannot be raised. The files count in the order of the
+archive: one large file of zeros is refused at the start of a small archive and read behind enough other content.
+
+| Reader | State | What is refused |
+|---|---|---|
+| npm, beyond 64 MiB | live | `mongodb` 0.9.1 to 0.9.4, of 26,197 tarballs: 1.9 MB that unpack to 1.5 GB. A remote serves them |
+| A tar of the other formats, beyond 128 KiB | dormant | no real package known. The nearest are `flutter_pdfview` 1.0.0+11 of pub.dev at 67.6:1 and a Terraform module at 27.2:1 |
+| A Terraform module packed as zip | dormant | one file that alone compresses by more than 100:1; packed as tar.gz the module is read |
 
 ### H-2 · The upload spool is not encrypted by Quader
 

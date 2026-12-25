@@ -53,7 +53,7 @@ type Limits struct {
 	// MaxRatio is the compression ratio an entry read into memory may show.
 	MaxRatio int
 	// MaxTotalRatio is the ratio of all inflated bytes to the compressed bytes the
-	// inflater consumed that the whole archive may show, beyond TotalRatioSlack: a
+	// inflater consumed that the whole archive may show, beyond totalRatioSlack: a
 	// publish that costs the server gigabytes of inflation pays for them in upload
 	// (S-4).
 	MaxTotalRatio int
@@ -80,8 +80,9 @@ const (
 	// reads ahead, so a small entry may have been paid for before its header.
 	ratioSlack = 128 << 10
 	// totalRatioSlack is added to the allowance of the overall ratio check, so that a
-	// small archive of repetitive files is never judged by its ratio.
-	totalRatioSlack = 8 << 20
+	// small archive of repetitive files is never judged by its ratio. The most a
+	// version of the public registry needs is 30.5 MiB (Q-NPM-3460).
+	totalRatioSlack = 64 << 20
 	// maxGzipHeaderBytes bounds the optional name, comment and extra fields.
 	maxGzipHeaderBytes = 64 << 10
 	// entryOverhead is what the decompressed-bytes cap allows per entry beyond

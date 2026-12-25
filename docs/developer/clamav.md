@@ -87,7 +87,7 @@ The task `malware-sync-db` ([task.go](../../internal/malware/database/task.go), 
    `main.cvd`); every other one is fetched into the spool and checked: the header names the listed version (else the updater replaced it,
    and the run ends without a failure), and it passes `clamd`'s check (`Task.verified`, `signature_invalid` otherwise): a `.cvd`'s
    archive has the header's MD5 and the header's signature verifies against `Options.Key`, then its members are read
-   (`cvd.ReadMembers`, 1,000 entries and 2 GiB); a `.cld`'s archive (plain or gzip) is read first and its index checked against
+   (`cvd.ReadMembers`, 1,000 entries, 2 GiB and 100:1 over the archive); a `.cld`'s archive (plain or gzip) is read first and its index checked against
    `Options.IndexKey` (`checkIndex`). Both keys are ClamAV's unless a test sets its own. A detached signature is at most 64 KiB and starts with `#clamsign-1.0`. Only when every new file passed are they committed,
    each with its `rows.Container` or `rows.Signature`.
 3. **The record.** `PGRow.Record` makes the set the version in use, marks the format's rows of both sets (`MarkSets`), requests the rescans of

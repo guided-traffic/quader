@@ -116,7 +116,7 @@ flowchart LR
 ```
 
 A new rule or bound of `untrusted`'s tar reader refuses at a remote without a change here. One in `pubspec.Parse` marks. `archive.Read`
-holds the compression ratio over the whole archive (`PassBounds(0, 0)`, Q-PUB-64), for a publish and a fill alike.
+holds the compression ratio over the whole archive (`Stream` of the shared reader, Q-PUB-64), for a publish and a fill alike.
 
 What a person meets before the first fill:
 

@@ -258,7 +258,7 @@ func boundCrossed(of, detail string, cause error) error {
 func checkRoleArchive(ctx context.Context, body io.Reader, lim untrusted.Limits, of string) error {
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
-	tr := untrusted.NewTarGz(ctx, body, lim, untrusted.ContainedSymlinks(), untrusted.GlobalHeaders(), untrusted.PassBounds(0, 0))
+	tr := untrusted.NewTarGz(ctx, body, lim, untrusted.ContainedSymlinks(), untrusted.GlobalHeaders())
 	refused := func(err error) error {
 		if e, ok := errs.As(err); ok && e.Kind == errs.TooLarge {
 			return boundCrossed(of, e.Detail, err)

@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	// ratioSlack is added to the allowance of the ratio check: the inflater reads
-	// ahead, so a small entry may have been paid for before its header.
+	// ratioSlack is added to the allowance of every ratio check, an entry's and the
+	// archive's: the inflater reads ahead, so a small entry may have been paid for
+	// before its header.
 	ratioSlack = 128 << 10
 	// maxGzipHeaderBytes bounds the optional name, comment and extra fields.
 	maxGzipHeaderBytes = 64 << 10
@@ -62,14 +63,11 @@ type TarOption func(*TarReader)
 
 // PassBounds gives a pass that keeps nothing its format's own finite bounds of entries and of the bytes the archive inflates to, which
 // may lie past the defaults: R-ARCH-028's streaming pass, whose bounds its format's page declares. A Conan archive's members are digested
-// as they stream, and a package of Boost holds more than the defaults' 10,000 (formats/conan.md Q-CONAN-39). Limits.Ratio holds for such
-// a pass over the whole stream so far instead of an entry: xz and Zstandard decode ahead in blocks, so an entry's own compressed bytes
-// are often consumed before it begins, and Boost's headers read as 100:1 and more (Q-ARCH-1401). What the reader holds stays
-// bound as before: what Read and ReadEntry hand out by Limits.UncompressedBytes, the names it keeps by their own bound. A bound that is
-// not positive leaves the Limits' own.
+// as they stream, and a package of Boost holds more than the defaults' 10,000 (formats/conan.md Q-CONAN-39). What the reader holds stays
+// bound as before: what Read and ReadEntry hand out by Limits.UncompressedBytes, the names it keeps by their own bound. The ratio is not
+// this option's: it follows from [TarReader.Stream] or [TarReader.Read]. A bound that is not positive leaves the Limits' own.
 func PassBounds(entries int, inflated int64) TarOption {
 	return func(t *TarReader) {
-		t.pass = true
 		if entries > 0 {
 			t.l.Entries = entries
 		}
@@ -166,7 +164,6 @@ type TarReader struct {
 	noExt    bool // NoExtensionHeaders
 	lineEnd  bool // LineBreakAtEnd
 	plain    bool
-	pass     bool // PassBounds: the ratio of Stream is the stream's
 	codec    *tarCodec
 	stop     func(name string) bool
 	entries  int
@@ -394,7 +391,7 @@ func (t *TarReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// overRead is the bound the bytes read so far cross: Limits.UncompressedBytes in all, or Limits.Ratio for the current entry.
+// overRead is the bound the bytes read into memory so far cross: Limits.UncompressedBytes in all, or Limits.Ratio for the current entry.
 func (t *TarReader) overRead() error {
 	switch {
 	case t.read > t.l.UncompressedBytes:
@@ -407,9 +404,9 @@ func (t *TarReader) overRead() error {
 
 // Stream copies the content of the current entry to dst and keeps none of it: a digest of a member, a count. The bytes count
 // against the inflated cap of Limits.StreamBytes, which is the bound of a pass that keeps nothing, and not against
-// Limits.UncompressedBytes, which bounds what is read into memory; the compression ratio of the entry is checked as Read does, that of
-// the whole stream with [PassBounds].
-// It returns the bytes copied.
+// Limits.UncompressedBytes, which bounds what is read into memory. Limits.Ratio holds over the archive as read so far, not for the
+// entry as in Read (Q-ARCH-1401, Q-ARCH-4300): one stream is compressed, so what an entry by itself compresses to only says where the
+// decoder stood, and xz and Zstandard decode ahead in blocks. It returns the bytes copied.
 func (t *TarReader) Stream(dst io.Writer) (int64, error) {
 	if t.cur == nil || t.cur.Dir || t.cur.Link {
 		return 0, Refused("the current entry has no content")
@@ -422,12 +419,8 @@ func (t *TarReader) Stream(dst io.Writer) (int64, error) {
 			t.copies.write(buf[:n])
 			total += int64(n)
 			t.curRead += int64(n)
-			if t.pass {
-				if t.inf.n > int64(t.l.Ratio)*t.cr.n+ratioSlack {
-					return total, TooLarge(fmt.Sprintf("the archive compresses by more than %d:1 at entry %q", t.l.Ratio, shorten(t.cur.Name)))
-				}
-			} else if t.curRead > int64(t.l.Ratio)*(t.cr.n-t.curStart)+ratioSlack {
-				return total, TooLarge(fmt.Sprintf("entry %q compresses by more than %d:1", shorten(t.cur.Name), t.l.Ratio))
+			if t.inf.n > int64(t.l.Ratio)*t.cr.n+ratioSlack {
+				return total, TooLarge(fmt.Sprintf("the archive compresses by more than %d:1 at entry %q", t.l.Ratio, shorten(t.cur.Name)))
 			}
 			if _, werr := dst.Write(buf[:n]); werr != nil {
 				return total, werr

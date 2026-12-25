@@ -56,8 +56,8 @@ gzip-compressed tar archive; `Content-Type` is not read. The archive is read onc
 and hard links, devices, sparse files, a tar entry with two extension headers of a kind (Q-ARCH-1600), encrypted zip entries, compression methods other than store and deflate, a central directory two
 readers read differently and a name used twice; the format refuses absolute names, `..` segments, drive letters, backslashes, NUL and
 control characters, and empty or `.` segments, as go-getter would unpack the names. The bounds are the format's `untrusted.Limits`:
-10,000 entries, a compression ratio of 100 per entry, 1 GiB expanded for the whole archive, and the read ends after 30 seconds
-(R-ARCH-028). A link is refused because the clients create none when they unpack an archive: the file would arrive empty, in a version
+10,000 entries, a compression ratio of 100 (for each file of a zip, for a tar.gz as a whole), 1 GiB expanded for the whole archive, and
+the read ends after 30 seconds (R-ARCH-028). A link is refused because the clients create none when they unpack an archive: the file would arrive empty, in a version
 that cannot be replaced. The answer says how to pack the module instead
 ([Q-TF-122](../spec/formats/terraform.md#q-tf-122--an-archive-stored-as-served-may-hold-contained-links-an-upload-holds-none)).
 At least one `*.tf`, `*.tf.json`, `*.tofu` or `*.tofu.json` lies at the root. A refusal is `422` `terraform_invalid_archive`

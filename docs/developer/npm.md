@@ -749,7 +749,7 @@ against `MaxPathBytes`); content is kept only of `package.json` (1 MiB) and the 
 still inflated, so the inflation cap is what bounds the cost of a bomb. After the last entry the rest of the inflated stream must be zero padding, the gzip
 trailer is verified, and the rest of the file must be zero padding too (`untrusted.OnlyZeros`, Q-ARCH-1601).
 
-Two more rules sit beside the per-entry limits. The inflating reader caps the whole archive at `MaxTotalRatio` (100) times the compressed bytes the inflater has consumed plus 8 MiB, so a publish that costs gigabytes of inflation
+Two more rules sit beside the per-entry limits. The inflating reader caps the whole archive at `MaxTotalRatio` (100) times the compressed bytes the inflater has consumed plus 64 MiB (Q-NPM-3460), so a publish that costs gigabytes of inflation
 pays for them in upload (Q-NPM-54). The walker keeps the link entries, and `linkChains` runs after the last entry: a link target that passes through another link before its last component is refused, because the lexical check
 resolves `sub/l2/../..` as if `l2` were a folder (Q-NPM-55).
 

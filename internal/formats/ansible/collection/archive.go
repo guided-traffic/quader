@@ -172,7 +172,7 @@ func ReadArchive(ctx context.Context, r io.Reader, lim untrusted.Limits, opts ..
 	}
 	ctx, cancel := lim.Context(ctx)
 	defer cancel()
-	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved), untrusted.PassBounds(0, 0))
+	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
 	var (
 		manifest, files []byte
 		runtime         runtimeFile

@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
+	"math/rand/v2"
 	"strings"
 	"testing"
 
@@ -19,7 +20,9 @@ import (
 // compression ratio still bind it.
 func TestR_ARCH_028_StreamKeepsNothingAndStaysBounded(t *testing.T) {
 	ctx := context.Background()
-	body := strings.Repeat("0123456789abcdef", 1<<12) // 64 KiB of a pattern that does not compress by 100:1
+	noise := make([]byte, 64<<10)
+	_, _ = rand.NewChaCha8([32]byte{}).Read(noise)
+	body := string(noise)
 	data := tarGz(t, func(tw *tar.Writer) {
 		for _, n := range []string{"a", "b", "c"} {
 			file(t, tw, n, body)

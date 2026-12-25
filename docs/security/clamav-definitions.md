@@ -61,7 +61,7 @@ more, so it no longer stands in the network position of the pod that holds the i
   keys, the tests', is the end-to-end legs' image built with the tag `e2etestkeys`, which is never pushed or released, and a CI test keeps
   the tag out of every release build (`TestR_MAL_033_TheReleaseBuildsTrustOnlyClamAVsKeys`).
 - **The parsing.** Only the 512 bytes of a header are parsed before the signature verified; a container's tar is read for its member list
-  after that, under bounds (1,000 entries, 2 GiB decompressed), inside the worker. The detached signature is stored as bytes and parsed by
+  after that, under bounds (1,000 entries, 2 GiB decompressed, 100:1 over the archive), inside the worker. The detached signature is stored as bytes and parsed by
   nobody in Quader.
 - **An installation's own repository** (the source `repository`, R-MAL-012): Quader refuses a `.cud` and checks each container as `clamd`
   does at load before it stores it: a `.cvd` as from the updater, a `.cld` (whose header carries no signature) by its index, whose

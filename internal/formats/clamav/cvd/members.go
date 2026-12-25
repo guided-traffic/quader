@@ -28,7 +28,8 @@ type Member struct {
 	Lines int
 }
 
-// Bounds are the bounds of a read of the members (R-MAL-033): the entries of the archive and the bytes it decompresses to.
+// Bounds are the bounds of a read of the members (R-MAL-033): the entries of the archive and the bytes it decompresses to. The shared
+// reader adds the compression ratio of the archive as a whole (Q-ARCH-4300).
 type Bounds struct {
 	Entries int
 	Bytes   int64

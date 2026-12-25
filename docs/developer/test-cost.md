@@ -3210,7 +3210,7 @@ beside other sessions' runs at a load average of 40 to 70) [V] unless marked [I]
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit and kit, `internal/formats/conan` | `TestR_CONAN_001_Conformance`, the fuzz seed of its routes and eleven tests of the paths, the login, the errors, each refusal, the checks, two uploads at once, a complete revision and a pending file | the kit 0.06 s, the package 0.25 to 0.36 s [V] | recipes and binaries under 1 KB built in the test | the job `unit tests`: nothing measurable [I] |
-| Unit, `untrusted` and the kit | `TestR_ARCH_028_APassHoldsTheRatioOfTheWholeStream`; `TestR_BAS_086_KitCheck21AcceptsAFormatWhoseReadsAreNotBuilt` | 0.01 and 0.06 s [V] | tars of zeros built in the test | nothing measurable [I] |
+| Unit, `untrusted` and the kit | `TestR_ARCH_028_APassHoldsTheRatioOfTheWholeStream` (since 2026-12-25 `…_WhatIsStreamedHoldsTheRatioOfTheArchive`); `TestR_BAS_086_KitCheck21AcceptsAFormatWhoseReadsAreNotBuilt` | 0.01 and 0.06 s [V] | tars of zeros built in the test | nothing measurable [I] |
 | Integration, area `conanlocal` | `TestR_CONAN_002_To_R_CONAN_016_ARepositoryOfConanRecipes`: one stack, one replica, the requests as `conan` sends them | 7.9 s, of which the cases 3.2 s and the stack the rest; the package 9.3 s at a load of 70 [V]; about 5 s on a free runner [I] | recipes and binaries under 1 KB | the shard holding `conanlocal`: about 5 s [I] |
 | Render | `new-conan-local` (the creation form), in English and German; the docs shot `new-conan` is taken locally | 6 pictures a language [I] | none of its own | a push that changes Conan's own code and the nightly: about 2 s a language [I] |
 
@@ -6215,3 +6215,15 @@ Measured on the development machine (`darwin/arm64`) under load [V].
 
 No end-to-end case. With 25 formats nothing grows: the rule is apk's own. No index of real size is built: the boundary is the same at some
 kilobytes. The margin of real directories was counted once and stands in the decision.
+
+## 271. What the ratio of an archive, a provider's licences and a large extension manifest add (BUNDLE-RATIO-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `untrusted` | `TestR_ARCH_028_WhatIsStreamedHoldsTheRatioOfTheArchive` (four rows for gzip and Zstandard), in place of a test of the option | 0.01 s | tars of at most 70 KiB | nothing |
+| Unit, `terraform`, `clamav/cvd` | `TestR_ARCH_028_AModulesRatioIsTheArchives`; one more case in `TestR_MAL_033_AContainerPastTheBoundsIsReadWithoutMembers` | 0.04 s, 0.01 s | archives under 70 KiB | nothing |
+| Unit, `npm/tarball` | `TestResourceLimits`: 80 and 48 MiB of zeros in place of 64, 16 and 4, packed at gzip's fastest level, which packs zeros as small | 4.3 s under the race detector, 7.6 s before; the memory test beside it 1.6 s, 4.5 s before | tarballs of 50 to 80 KiB | 6 s less in the job that runs `make test` |
+
+No integration case and no client. With 25 formats nothing grows.

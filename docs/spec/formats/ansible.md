@@ -5107,7 +5107,7 @@ Status: **Decided by the development agent on 2026-12-23** — it stands until t
 ### Q-ANS-176 · The compression ratio of a collection or role archive is the archive's, not a member's
 
 Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the owner objects.
-**Built:** `untrusted.PassBounds(0, 0)` in `ReadArchive` ([archive.go](../../../internal/formats/ansible/collection/archive.go)),
+**Built:** `Stream` of the shared reader, for every format since [Q-ARCH-4300](../architecture.md#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format), in `ReadArchive` ([archive.go](../../../internal/formats/ansible/collection/archive.go)),
 `checkRoleArchive` ([remote_fill.go](../../../internal/formats/ansible/remote_fill.go)) and `readCollection` of the signature check
 ([ansible.go](../../../internal/signatures/scheme/openpgp/ansible.go)). R-ANS-010, R-ANS-020, R-ANS-031, R-SIG-031.
 

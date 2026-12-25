@@ -101,9 +101,9 @@ func TestR_CLAMAV_003_TheMembersComeFromTheContainersIndex(t *testing.T) {
 	}
 }
 
-// TestR_MAL_033_AContainerPastTheBoundsIsReadWithoutMembers: a container whose archive holds more entries than the bound, or
-// decompresses to more bytes, gives no member list and no error, so the task stores it all the same (R-CLAMAV-003, R-MAL-033).
-// Milliseconds, a container of 12 members of a few bytes.
+// TestR_MAL_033_AContainerPastTheBoundsIsReadWithoutMembers: a container whose archive holds more entries than the bound,
+// decompresses to more bytes, or compresses as a whole by more than 100:1 through members each within the ratio's allowance, gives no
+// member list and no error, so the task stores it all the same (R-CLAMAV-003, R-MAL-033, Q-ARCH-4300). Milliseconds, containers of a few KiB.
 func TestR_MAL_033_AContainerPastTheBoundsIsReadWithoutMembers(t *testing.T) {
 	var ms []cvdtest.Member
 	for i := range 12 {
@@ -115,6 +115,13 @@ func TestR_MAL_033_AContainerPastTheBoundsIsReadWithoutMembers(t *testing.T) {
 		if err != nil || a.Read || a.Members != nil || a.Index != nil {
 			t.Errorf("%s: %+v, err %v", name, a, err)
 		}
+	}
+	for i := range ms {
+		ms[i].Body = make([]byte, 100<<10)
+	}
+	c = cvdtest.Container("daily", 3, cvdtest.Options{}, ms...)
+	if a, err := cvd.ReadMembers(context.Background(), bytes.NewReader(c[cvd.HeaderSize:]), cvd.DefaultBounds()); err != nil || a.Read || a.Members != nil {
+		t.Errorf("small members of zeros: %+v, err %v", a, err)
 	}
 }
 

@@ -397,22 +397,19 @@ func TestResourceLimits(t *testing.T) {
 	})
 
 	t.Run("S-4 an archive that expands by more than the overall ratio is refused whatever its size", func(t *testing.T) {
-		zeros := func(n int) []byte {
-			return build(t, ent{name: "package/package.json", body: pkgJSON}, ent{name: "package/blob.bin", body: string(make([]byte, n))})
-		}
-		// 64 MiB of zeros is about 64 KiB compressed: a ratio of 1000:1. Validate only reads the archive, so both of its cases
-		// read the one built here: compressing 64 MiB takes seconds under the race detector.
-		big := zeros(64 << 20)
+		// 80 MiB of zeros is about 80 KiB compressed: a ratio of 1000:1. Validate only reads the archive, so three of the cases
+		// read the one built here.
+		big := streamingTarball(t, 80<<20)
 		wantTooLarge(t, big, Limits{})
-		// A small archive is never judged by its ratio.
-		if _, err := validate(t, zeros(4<<20), Limits{}); err != nil {
-			t.Fatalf("4 MiB of zeros: %v", err)
+		// Below 64 MiB no archive is judged by its ratio (Q-NPM-3460).
+		if _, err := validate(t, streamingTarball(t, 48<<20), Limits{}); err != nil {
+			t.Fatalf("48 MiB of zeros: %v", err)
 		}
 		// The cap is the caller's to tighten or lift.
 		if _, err := validate(t, big, Limits{MaxTotalRatio: 1 << 20}); err != nil {
 			t.Fatalf("with the cap lifted: %v", err)
 		}
-		wantTooLarge(t, zeros(16<<20), Limits{MaxTotalRatio: 10})
+		wantTooLarge(t, big, Limits{MaxTotalRatio: 10})
 	})
 
 	t.Run("R-ARCH-028 padding after the archive is read, not trusted, and bounded", func(t *testing.T) {
@@ -460,11 +457,15 @@ func TestResourceLimits(t *testing.T) {
 	})
 }
 
-// streamingTarball builds a valid tarball whose content is n bytes of zeros.
+// streamingTarball builds a valid tarball whose content is n bytes of zeros. The fastest level packs zeros as small as any other and takes
+// a fraction of the time under the race detector.
 func streamingTarball(t testing.TB, n int64) []byte {
 	t.Helper()
 	var buf bytes.Buffer
-	zw := gzip.NewWriter(&buf)
+	zw, err := gzip.NewWriterLevel(&buf, gzip.BestSpeed)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tw := tar.NewWriter(zw)
 	write := func(name string, size int64, fill []byte) {
 		if err := tw.WriteHeader(&tar.Header{Name: name, Typeflag: tar.TypeReg, Mode: 0o644, Size: size}); err != nil {

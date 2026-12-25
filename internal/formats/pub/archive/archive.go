@@ -106,8 +106,7 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits) (Archive, error)
 	defer cancel()
 	h := sha256.New()
 	counted := &counter{r: io.TeeReader(&bounded{r: r, left: MaxArchiveBytes}, h)}
-	// PassBounds without a bound of its own: the ratio of what streams through is the archive's, not a file's (Q-PUB-64).
-	tr := untrusted.NewTarGz(ctx, counted, l, untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved), untrusted.PassBounds(0, 0))
+	tr := untrusted.NewTarGz(ctx, counted, l, untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
 	a, doc, err := walk(ctx, tr)
 	switch {
 	case err != nil:

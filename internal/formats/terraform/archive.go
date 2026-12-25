@@ -172,7 +172,7 @@ func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits, doc *moduled
 				return nil, err
 			}
 		default:
-			// Every byte passes the bounded reader: the ratio of the entry and the bound of the pass are checked, nothing is kept.
+			// Every byte passes the bounded reader: the ratio of the archive and the bound of the pass are checked, nothing is kept.
 			if _, err := t.Stream(io.Discard); err != nil {
 				return nil, err
 			}

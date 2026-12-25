@@ -2127,8 +2127,9 @@ sentence names the path and carries the reader's detail. **Applied in the spec:*
 ### Q-PUB-64 · The compression ratio of a package archive is the archive's, not a file's
 
 Status: **Decided by the development agent** on 2026-12-24 (package SRF-PUBRATIO-1) — selected from the options below; it stands until the
-owner objects. Built: `untrusted.PassBounds(0, 0)` in `Read` of [archive.go](../../../internal/formats/pub/archive/archive.go); test
-`TestR_PUB_004_TheRatioIsTheArchives`.
+owner objects. Built: `Stream` of the shared reader, for every format since
+[Q-ARCH-4300](../architecture.md#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format), in `Read` of
+[archive.go](../../../internal/formats/pub/archive/archive.go); test `TestR_PUB_004_TheRatioIsTheArchives`.
 
 Context: one file that compressed by more than 100:1 refused its archive, at a publish and, since Q-PUB-62, at a remote. Three packages of
 pub.dev hold such a PDF or WAV file in their example or test folder, while their archives compress by 1.4:1 to 5.9:1:
