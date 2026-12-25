@@ -870,10 +870,21 @@ unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): ve
 [packets.go](../../../internal/openpgp/packets.go), and openSUSE's key in its preset (Q-RPM-89); unit
 `TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4`, `TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature`. Built
 (2026-12-18, package SUSE-KEYS): SUSE's keys and openSUSE's Backports keys in the leaf (Q-RPM-97); unit
-`TestR_RPM_017_TheKeysOfThePresets`.
+`TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-25, package SRF-RPMKEYSAVE-1): the keys' checks on save,
+[validate_rpm.go](../../../internal/repository/validate_rpm.go) (Q-RPM-1870); unit
+`TestR_RPM_017_ARemotesUpstreamKeysAreCheckedOnSave`.
 
-- **`rpm.upstreamKeys`** of a remote holds the OpenPGP keys that sign its upstream's `repomd.xml` (armoured, at most 64 KiB, a details
-  setting). With keys set, a fetched `repomd.xml` is stored only with a `repomd.xml.asc` that one of them verifies; a missing or failing
+- **`rpm.upstreamKeys`** of a remote holds the OpenPGP keys that sign its upstream's `repomd.xml` (armoured, 1 to 32 keys, at most 64 KiB,
+  a details setting), checked on save as `deb.upstreamKeys` is ([debian.md](debian.md) R-DEB-020,
+  [Q-RPM-1870](#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are)): 422 `invalid_value` at `/rpm/upstreamKeys`, the
+  detail naming the key by its user ID, then its fingerprint.
+
+  | The text holds | Reason |
+  |---|---|
+  | no armored public key, text outside the blocks, secret key material, more than 32 keys, or a revoked, expired or non-signing key | `public_key` |
+  | a signing key too weak to trust (RSA or DSA below 2048 bits, [Q-DEB-380](debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) | `weak_key` |
+
+- With keys set, a fetched `repomd.xml` is stored only with a `repomd.xml.asc` that one of them verifies; a missing or failing
   signature keeps the previously stored pair (served; the refusal and the key it names are recorded with the root, H-4018) or, with none
   stored, answers `502` `rpm_upstream_signature_invalid` (Q-RPM-20, Q-RPM-56). A change of the keys checks the stored pair again before it
   is served.
@@ -890,9 +901,8 @@ unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): ve
   (Q-RPM-89): RSA over a binary or text document, a hash version 4 accepts, the hash's first two octets equal to the packet's before the
   RSA check, made by a version 4 key or subkey whose key ID it names and that could sign, unexpired and unrevoked, at the signature's
   time. A version 3 key is not read, and Quader never makes a version 3 signature.
-- A signing key too weak to trust (RSA or DSA below 2048 bits) verifies nothing: the `502` names it by its user ID and says that it
-  is too weak ([debian.md Q-DEB-380](debian.md#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa),
-  [Q-DEB-1320](debian.md#q-deb-1320--a-signature-of-a-configured-key-too-weak-to-trust-says-so-by-the-keys-name)).
+- A signing key too weak to trust verifies nothing, whenever it was saved: the `502` names it by its user ID and says that it is too weak
+  ([Q-DEB-1320](debian.md#q-deb-1320--a-signature-of-a-configured-key-too-weak-to-trust-says-so-by-the-keys-name)).
 - `signing-key.asc` of a remote serves `rpm.upstreamKeys`, so a client's setup takes the distribution's keys from the same place as a
   local's (R-RPM-025).
 - A key the upstream adds later (a new release's key) is added to the setting by an administrator; the refusal names the fingerprint the
@@ -3836,6 +3846,27 @@ A change of the folder depth keeps `rpm_depth_conflict`: it is one more thing th
 - **Packages an earlier release stored** count with the size of their frames until they are published again; pre-alpha, no data path.
 
 **Applied in the spec:** R-RPM-002, R-RPM-009, R-RPM-012, R-RPM-013, R-RPM-021, Q-RPM-209, Q-RPM-2900.
+
+### Q-RPM-1870 · A remote's upstream keys are checked on save, as Debian's are
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-RPMKEYSAVE-1) — selected from the options below; it stands until the
+owner objects. **Built:** `validateRPM` and `archiveCertificates` of [validate_rpm.go](../../../internal/repository/validate_rpm.go), which
+Debian's member uses too; unit `TestR_RPM_017_ARemotesUpstreamKeysAreCheckedOnSave`.
+
+Context: any text was saved as `rpm.upstreamKeys`. A text that is no key answered every read of the remote with `500`, a key that is
+expired or too weak to trust with `502`, and only the connection test said so before.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The checks of `deb.upstreamKeys`, at the same point and by the same function (chosen) | One rule for the keys of an archive; the mistake is said at the field, before a client meets it | A key file that holds an expired key beside its current one is refused until the expired one is taken out |
+| (b) The same, an expired or revoked key passed over while another one is valid | Such a file is taken as published | Another rule than Debian's; a key in the settings that verifies nothing, without a word |
+| (c) Only the connection test says it | Nothing to build | The test is optional |
+
+**Choice:** (a). The detail names the key by its user ID, with the fingerprint behind it, since two keys of one distribution often share
+the user ID. The keys of the presets and of the shipped anchors pass (`TestR_RPM_017_TheKeysOfThePresets`), as do 15 of 20 key files of
+distributions and vendors read on 2026-12-25 [V-live], none refused as weak: three hold only an expired key, which verifies nothing; one
+an expired key beside the current one (AlmaLinux 8's, whose current key the preset brings, Q-RPM-61); one has text before the block, which
+no read took. **Applied in the spec:** R-RPM-017.
 
 ## What this does not cover
 

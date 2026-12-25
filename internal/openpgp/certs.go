@@ -55,7 +55,7 @@ func parseCertificates(armored []byte, now time.Time, lim Limits, strict bool) (
 		if err != nil {
 			return nil, err
 		}
-		ents, err := readEntities(body, lim.MaxCertificates-count)
+		ents, err := readEntities(body, count, lim.MaxCertificates)
 		if err != nil {
 			return nil, err
 		}
@@ -79,7 +79,7 @@ func parseCertificates(armored []byte, now time.Time, lim Limits, strict bool) (
 // again (ParseStoredCertificates). A certificate one of whose signing keys is too weak is refused whole, with that reason and not with
 // "cannot sign".
 func checkCertificateAs(e *pgp.Entity, now time.Time, strict bool) error {
-	name := fingerprint(e.PrimaryKey)
+	name := newCertificate(e).label()
 	if e.PrivateKey != nil {
 		return invalid("certificate %s holds secret key material", name)
 	}
@@ -171,6 +171,15 @@ func (c Certificate) name() string {
 	}
 	id := []rune(c.UserID)
 	return strconv.Quote(string(id[:min(len(id), maxNameRunes)]))
+}
+
+// label names the certificate in the refusal of a set of keys: its user ID, and the fingerprint as the detail that tells two keys of one
+// user ID apart.
+func (c Certificate) label() string {
+	if c.UserID == "" {
+		return c.Fingerprint
+	}
+	return c.name() + " (" + c.Fingerprint + ")"
 }
 
 // markedSigningKeys are the keys a certificate marks for data signatures, whatever their strength.

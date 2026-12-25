@@ -28404,7 +28404,9 @@ type RpmSettings struct {
 	Paths *[]string `json:"paths,omitempty"`
 
 	// UpstreamKeys Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one
-	// armored block; with them the remote stores only metadata one of them verifies.
+	// armored block of 1 to 32 keys; with them the remote stores only metadata one of them verifies. They are checked as
+	// `deb.upstreamKeys` is: a text that is no public key and a key that is revoked or expired answer 422 `invalid_value` with the
+	// reason `public_key`, a key too weak to trust with `weak_key`.
 	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
 }
 

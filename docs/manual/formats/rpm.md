@@ -4,7 +4,7 @@ Install and upload RPM packages with dnf, yum and zypper, and cache the reposito
 
 | Class | What it serves | How a client reaches it |
 |---|---|---|
-| Local | the packages you upload, in folders such as `el10/x86_64`, each folder an index of its own | a `.repo` file per folder |
+| Local | the packages you upload, in folders such as `el10/x86_64`, each with its own index | a `.repo` file per folder |
 | Remote | an upstream's tree such as Rocky Linux, fetched when a client first asks; each folder's `repomd.xml` is checked against the upstream's keys | a `.repo` file per folder of the upstream, such as `$releasever/BaseOS/$basearch/os` |
 | Virtual | its members' packages merged per folder and signed with its own key; a remote member's folders only as **Paths of remote members** name them | a `.repo` file per folder; an upload goes to its deployment target |
 
@@ -76,7 +76,7 @@ Of a tree's other files a remote serves key files, `.treeinfo` and `.discinfo`. 
 
 A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched a folder's
 metadata: **Test the connection** offers the key.
-RSA and DSA keys need at least 2048 bits.
+Saving refuses expired, revoked and weak keys (RSA, DSA below 2048 bits).
 
 The tab **Upstream** lists the folders a lookup reads (a preset's, such as Rocky's BaseOS, AppStream, CRB and extras, else the address),
 with **Read the index** beside each unread one. A typed lookup reads them in turn until one lists the package, charged to you.

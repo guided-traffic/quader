@@ -1258,7 +1258,7 @@ func repositoryFields() []field {
 					name:        "upstream_keys",
 					json:        "upstreamKeys",
 					kind:        kindString,
-					description: "Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one armored block; with them the remote stores only metadata one of them verifies.",
+					description: "Remote repositories (R-RPM-017). The OpenPGP keys that sign the upstream's `repomd.xml`, one armored block of 1 to 32 keys; with them the remote stores only metadata one of them verifies. They are checked as `deb.upstreamKeys` is: a text that is no public key and a key that is revoked or expired answer 422 `invalid_value` with the reason `public_key`, a key too weak to trust with `weak_key`.",
 					maxLength:   65536,
 				},
 			},

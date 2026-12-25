@@ -71,7 +71,7 @@ func ParseSecret(armored, passphrase []byte, now time.Time, lim Limits) (*Key, e
 	if err := checkProtections(body); err != nil {
 		return nil, err
 	}
-	ents, err := readEntities(body, 1)
+	ents, err := readEntities(body, 0, 1)
 	if err != nil {
 		return nil, err
 	}
@@ -105,8 +105,8 @@ func (k Key) SecretArmored() ([]byte, error) {
 }
 
 // readEntities reads the keys of a binary key packet stream. A key the module cannot read is an error, not a skipped entry, so
-// a certificate is never dropped silently. More than max entities is an error.
-func readEntities(body []byte, max int) ([]*pgp.Entity, error) {
+// a certificate is never dropped silently. More than max entities, have of them read before from the same text, is an error.
+func readEntities(body []byte, have, max int) ([]*pgp.Entity, error) {
 	r := packet.NewReader(bytes.NewReader(body))
 	var out []*pgp.Entity
 	for {
@@ -117,7 +117,7 @@ func readEntities(body []byte, max int) ([]*pgp.Entity, error) {
 		if err != nil {
 			return nil, invalid("key: %v", err)
 		}
-		if len(out) == max {
+		if have+len(out) == max {
 			return nil, tooMany("keys", max+1, max)
 		}
 		out = append(out, e)

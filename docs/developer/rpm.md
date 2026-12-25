@@ -189,6 +189,13 @@ of `rpm_remote_absent_roots` added.
 `members/<key>/<href>` and the client asks `<root>/members/<key>/<href>`; the handler serves `<root>/<href>` of that member after the
 plan of R-REPO-019 admitted it, from a local member's items, a remote member's cache or, for a caller who may fill, its upstream.
 
+## A remote's keys on save
+
+`validateRPM` of [validate_rpm.go](../../internal/repository/validate_rpm.go) checks `rpm.upstreamKeys` when the document is written and when
+an unsaved connection test is asked, with `archiveCertificates`, which `deb.upstreamKeys` passes too
+([Q-RPM-1870](../spec/formats/rpm.md#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are)). A remote reads the saved text with
+`ParseStoredCertificates`, so a key that expires later does not break the others.
+
 ## A remote without keys
 
 A remote of no preset, or of a preset whose keys were removed, holds no `rpm.upstreamKeys`. Its connection test asks `repomd.xml.asc`

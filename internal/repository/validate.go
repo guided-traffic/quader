@@ -172,6 +172,7 @@ func validateSections(v *validation, info catalog.Entry, d *Document) {
 	stripAPKReadOnly(info, d)
 	validateFormatSettings(v, info, d)
 	validateDeb(v, info, d)
+	validateRPM(v, info, d)
 	validateAPK(v, info, d)
 	validateHex(v, info, d)
 	validateAnsible(v, info, d)

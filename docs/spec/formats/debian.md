@@ -1004,7 +1004,8 @@ Priority: **P2** · Covers: PKG-DEB-021
   archive keyring holds 9 certificates in 75,839 bytes, verified), checked on save: a block that does not parse, holds secret key
   material, or holds a revoked, expired or non-signing key answers 422 `invalid_value` with the reason `public_key`, a signing key too
   weak to trust (RSA or DSA below 2048 bits,
-  [Q-DEB-380](#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) with the reason `weak_key`. The repository document lists them read-only in `deb.upstreamKeyList`, each with its fingerprint, its user ID and its
+  [Q-DEB-380](#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa)) with the reason `weak_key`; the detail
+  names the key by its user ID, then its fingerprint. The repository document lists them read-only in `deb.upstreamKeyList`, each with its fingerprint, its user ID and its
   creation time ([api-and-ui.md](../api-and-ui.md) Q-UI-2064). `deb.upstreamKeys: null` removes them; the remote's settings offer it as
   **Remove the keys**, asked first with every key named ([api-and-ui.md](../api-and-ui.md) Q-UI-2097).
 - **With keys**, a release document is stored only when at least one of its signatures verifies with a key of the set that is
