@@ -380,7 +380,7 @@ func writesOf(in SaveInput, grants Spec) writeFacts {
 func (w writeFacts) any() bool { return w.policy || w.inline }
 
 // pinnedBy reports whether a condition pins the issuer: an equals or in leaf on a pin claim (R-CI-005), or, where the
-// token names only an identity (R-CI-032, D4), an equals leaf on each of the identity's claims.
+// token names only an identity (R-CI-032, D4), an equals leaf on each of the identity's claims; never a leaf that ignores case.
 func pinnedBy(f IssuerFacts, n Node) bool {
 	if n.Pins(f.PinClaims) {
 		return true
@@ -403,7 +403,7 @@ func checkWriteRules(f IssuerFacts, in SaveInput, grants Spec) error {
 	pinned := pinnedBy(f, in.Match)
 	w := writesOf(in, grants)
 	if f.PublicIssuer && !pinned {
-		return refuse(reason.PinRequired, "/match", "the CI issuer is public: the condition needs an equals or in leaf on one of "+strings.Join(f.PinClaims, ", ")+" at the top level of its all")
+		return refuse(reason.PinRequired, "/match", "the CI issuer is public: the condition needs an equals or in leaf without ignoreCase on one of "+strings.Join(f.PinClaims, ", ")+" at the top level of its all")
 	}
 	if w.any() {
 		if err := checkProtection(f, in); err != nil {
@@ -411,7 +411,7 @@ func checkWriteRules(f IssuerFacts, in SaveInput, grants Spec) error {
 		}
 	}
 	if !f.PublicIssuer && !pinned && (w.policy || w.unbound) {
-		return refuse(reason.UnpinnedWrite, "/match", "the mapping writes through a policy, a group or an inline grant without ownership bind_project: its condition needs an equals or in leaf on one of "+strings.Join(f.PinClaims, ", ")+" at the top level of its all")
+		return refuse(reason.UnpinnedWrite, "/match", "the mapping writes through a policy, a group or an inline grant without ownership bind_project: its condition needs an equals or in leaf without ignoreCase on one of "+strings.Join(f.PinClaims, ", ")+" at the top level of its all")
 	}
 	return nil
 }
@@ -434,7 +434,7 @@ func checkProtection(f IssuerFacts, in SaveInput) error {
 			}
 		}
 		if len(missing) > 0 {
-			return refuse(reason.UnconfirmedWriteUnpinned, "/match", "the CI system confirms no branch protection: a write mapping needs an equals leaf at the top level of its all on each of "+strings.Join(missing, ", "))
+			return refuse(reason.UnconfirmedWriteUnpinned, "/match", "the CI system confirms no branch protection: a write mapping needs an equals leaf without ignoreCase at the top level of its all on each of "+strings.Join(missing, ", "))
 		}
 	}
 	return nil

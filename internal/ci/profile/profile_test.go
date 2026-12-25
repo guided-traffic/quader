@@ -156,6 +156,7 @@ func TestR_CI_032_AWriteWhereTheCISystemAssertsNoProtection(t *testing.T) {
 		wsOnly     = `{"all":[{"claim":"workspaceUuid","equals":"{w}"}]}`
 		repoBranch = `{"all":[{"claim":"repositoryUuid","equals":"{r}"},{"claim":"branchName","equals":"main"}]}`
 		repoIn     = `{"all":[{"claim":"repositoryUuid","equals":"{r}"},{"claim":"branchName","in":["main","dev"]}]}`
+		branchFold = `{"all":[{"claim":"repositoryUuid","equals":"{r}"},{"claim":"branchName","equals":"main","ignoreCase":true}]}`
 		nsOnly     = `{"all":[{"path":["kubernetes.io","namespace"],"equals":"ci"}]}`
 		nsAndSA    = `{"all":[{"path":["kubernetes.io","namespace"],"equals":"ci"},{"path":["kubernetes.io","serviceaccount","uid"],"equals":"14ee3fa4"}]}`
 	)
@@ -169,6 +170,7 @@ func TestR_CI_032_AWriteWhereTheCISystemAssertsNoProtection(t *testing.T) {
 	}{
 		{"Bitbucket: a write pinned on the workspace only", facts(bb, true), wsOnly, write, reason.UnconfirmedWriteUnpinned, ""},
 		{"Bitbucket: a write on a list of branches", facts(bb, true), repoIn, write, reason.UnconfirmedWriteUnpinned, ""},
+		{"Bitbucket: a write on a branch whose case is ignored", facts(bb, true), branchFold, write, reason.UnconfirmedWriteUnpinned, ""},
 		{"Bitbucket: a write pinned on repository and branch", facts(bb, true), repoBranch, write, "", claims.UnconfirmedBranch},
 		{"Bitbucket: a read on the workspace", facts(bb, true), wsOnly, read, "", claims.Confirmed},
 		{"Kubernetes: a write pinned on the namespace only", facts(k8s, false), nsOnly, write, reason.UnconfirmedWriteUnpinned, ""},

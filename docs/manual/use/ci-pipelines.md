@@ -48,8 +48,8 @@ only from your organization's own CI.
 - A Maintainer's mapping grants only what the Maintainer holds itself (`outside_own_rights`); **Created by** names its author.
 
 **Conditions** combine `all`, `any` and `not` over leaves with `equals`, `in`, `glob`, `regex` or `present`. A leaf names a claim
-(`"claim"`) or a path into a nested claim (`"path"`). IDs and booleans compare as strings. Prefer ID claims to names and to `sub`:
-an ID never changes, a name can be taken by another repository.
+(`"claim"`) or a path into a nested claim (`"path"`). IDs and booleans compare as strings. Prefer ID claims to names and `sub`:
+an ID never changes, a name can be taken over. A leaf with **Ignore case** never pins.
 
 | Saving refuses | When |
 |---|---|
@@ -61,7 +61,7 @@ an ID never changes, a name can be taken by another repository.
 
 ## What a mapping pins
 
-The claims a pin and a write rule read, which the condition builder suggests:
+The claims pin and write rules read; the condition builder suggests them:
 
 | CI system | Repository | Group, organization | Branch | Protected |
 |---|---|---|---|---|

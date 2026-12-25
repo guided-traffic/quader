@@ -1613,7 +1613,7 @@ var registry = []CodeInfo{
 	//
 	// >>> M4 ci
 	{CodeCINotImplemented, NotImplemented, "CI operation not implemented", "The operation is part of the CI federation and is not built in this release yet."},
-	{CodePinRequired, Invalid, "Pin required", "A mapping of a public CI issuer needs an equals or in leaf on an immutable ID claim (project_id, namespace_id) at the top level of its all."},
+	{CodePinRequired, Invalid, "Pin required", "A mapping of a public CI issuer needs an equals or in leaf without ignoreCase on an immutable ID claim (project_id, namespace_id) at the top level of its all."},
 	{CodePinClaimNotImmutable, Invalid, "Pin claim not immutable", "pin_claims may name only the immutable ID claims of the issuer kind; a path or name claim changes on rename and transfer."},
 	{CodeBrowseProviderInvalid, Invalid, "Pipeline picker of another CI system", "browse_provider names a connection of ci.providers of the issuer's own CI system: a GitLab issuer a gitlab connection, a GitHub issuer a github one, a Bitbucket issuer a bitbucket one, a Forgejo recipe a forgejo one; a CI system without a picker names none."},
 	{CodePublicIssuerRequired, Invalid, "Public issuer required", "An issuer whose URL is public by construction (gitlab.com) is a public issuer."},

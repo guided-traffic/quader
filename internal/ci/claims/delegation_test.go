@@ -81,6 +81,7 @@ func TestR_CI_023_WhatLeavesTheDelegationIsRefusedAtItsMember(t *testing.T) {
 	}{
 		{"a pin on another project (5000)", `{"claim": "project_id", "equals": "5000"}`, grantOn("web/npm-team-a", claims.Deploy), &ttl, []string{"/match"}},
 		{"an in leaf that adds another project", `{"claim": "project_id", "in": ["4242", "5000"]}`, grantOn("web/npm-team-a", claims.Read), &ttl, []string{"/match"}},
+		{"a pin that ignores case is compared with more than the delegation's IDs", `{"claim": "project_id", "in": ["4242"], "ignoreCase": true}`, grantOn("web/npm-team-a", claims.Read), &ttl, []string{"/match"}},
 		{"a pin under any does not confine", `{"any": [{"claim": "project_id", "equals": "4242"}, {"claim": "ref", "equals": "main"}]}`, grantOn("web/npm-team-a", claims.Read), &ttl, []string{"/match"}},
 		{"a tenant the delegation does not name", `{"claim": "namespace_id", "equals": "4711"}`, grantOn("web/npm-team-a", claims.Read), &ttl, []string{"/match"}},
 		{"a grant on web/npm-internal", pinned, grantOn("web/npm-internal", claims.Deploy), &ttl, []string{"/grants/inline/0/repositories/0"}},

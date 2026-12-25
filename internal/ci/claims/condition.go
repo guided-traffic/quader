@@ -665,11 +665,12 @@ func (v *validator) regex(expr string, fold bool, ptr string) error {
 
 // Pins reports whether the top level of the condition has a leaf with `equals` or `in` on one of the
 // claims: the root leaf itself, or a child leaf of a root `all` (R-CI-005, R-CI-010). A leaf under
-// `any`, `not` or a nested `all` does not count. The pin rule and the unpinned-write rule use it.
+// `any`, `not` or a nested `all` does not count, nor does one that ignores case (exact). The pin rule and the
+// unpinned-write rule use it.
 func (n Node) Pins(claims []string) bool {
 	for _, leaf := range n.topLeaves() {
 		name, top := leaf.topClaim()
-		if !top || (leaf.Equals == nil && leaf.In == nil) {
+		if !top || !leaf.exact() {
 			continue
 		}
 		for _, c := range claims {
@@ -679,6 +680,12 @@ func (n Node) Pins(claims []string) bool {
 		}
 	}
 	return false
+}
+
+// exact reports whether a leaf compares with whole values and nothing else: `equals` or `in` without `ignoreCase`. Only
+// such a leaf pins: a folded one also admits what differs by case, another branch for one (Q-CI-850).
+func (n Node) exact() bool {
+	return (n.Equals != nil || n.In != nil) && !n.IgnoreCase
 }
 
 // topLeaves are the leaves at the top level: the root leaf, or the leaf children of a root `all`.
@@ -710,11 +717,11 @@ func (n Node) reads(ref ClaimRef) bool {
 }
 
 // PinsEquals reports whether the top level of the condition has a leaf with `equals` on exactly the referenced
-// value (R-CI-032): the root leaf, or a child leaf of a root `all`. `in` does not count: the rule pins one
-// repository, one branch, one identity.
+// value (R-CI-032): the root leaf, or a child leaf of a root `all`. `in` does not count, nor does a leaf that ignores
+// case (exact): the rule pins one repository, one branch, one identity.
 func (n Node) PinsEquals(ref ClaimRef) bool {
 	for _, leaf := range n.topLeaves() {
-		if leaf.Equals != nil && leaf.reads(ref) {
+		if leaf.Equals != nil && leaf.exact() && leaf.reads(ref) {
 			return true
 		}
 	}
@@ -722,9 +729,9 @@ func (n Node) PinsEquals(ref ClaimRef) bool {
 }
 
 // PinnedValues returns the literals a top-level leaf pins the referenced value to, with `equals` or `in`, sorted: the
-// root leaf, or a child leaf of a root `all`, the leaves the pin rules read (topLeaves). The CI view groups the
-// mappings into pipelines by them (R-CI-036), so a pipeline is what the pin rules call one. nil when no top-level leaf
-// pins the value; where several do, the first in document order.
+// root leaf, or a child leaf of a root `all` (topLeaves). The CI view groups the mappings into pipelines by them
+// (R-CI-036): they name a pipeline and decide nothing, so a leaf that ignores case counts here, though it is no pin of
+// the save rules (Pins). nil when no top-level leaf names the value; where several do, the first in document order.
 func (n Node) PinnedValues(ref ClaimRef) []string {
 	for _, leaf := range n.topLeaves() {
 		if !leaf.reads(ref) {

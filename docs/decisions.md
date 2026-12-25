@@ -19260,10 +19260,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-126 questions on [spec/ci-federation.md](spec/ci-federation.md).
+127 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 126 questions</summary>
+<summary>Q-CI: 127 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19393,6 +19393,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-250](spec/ci-federation.md#q-ci-250--the-record-of-a-used-id-token-outlives-the-largest-clock-skew) | The record of a used ID token outlives the largest clock skew | Decided by the development agent on 2026-12-24 | (a) The clean-up waits for the largest skew an issuer can have, and the recreation is documented | — |
 | [Q-CI-260](spec/ci-federation.md#q-ci-260--a-ci-issuers-lifetime-is-compared-in-seconds) | A CI issuer's lifetime is compared in seconds | Decided by the development agent on 2026-12-24 (SR-325) | (a) Compare whole seconds, as a mapping and a delegation do | — |
 | [Q-CI-770](spec/ci-federation.md#q-ci-770--an-rsa-key-of-an-issuer-or-a-provider-has-at-most-8192-bits) | An RSA key of an issuer or a provider has at most 8192 bits | Decided by the development agent on 2026-12-25 | (a), without a setting. | — |
+| [Q-CI-850](spec/ci-federation.md#q-ci-850--a-leaf-that-ignores-case-pins-nothing) | A leaf that ignores case pins nothing | Decided by the development agent on 2026-12-24 | (a). | — |
 
 </details>
 

@@ -50,6 +50,7 @@ import {
   conditionFromNode,
   depthOf,
   emptyMappingForm,
+  foldedPins,
   formFromMapping,
   inputFromForm,
   leafCount,
@@ -374,6 +375,12 @@ export class MappingEditor implements HasUnsavedChanges {
   /** The note of R-CI-032 a writing mapping carries on an issuer whose CI system confirms no protection, and the pins it still lacks. */
   protected readonly unconfirmed = computed(() => (writes(this.form()) ? this.facts().unconfirmed : null));
   protected readonly missingPins = computed(() => missingWritePins(this.form(), this.facts()).map(pathLabel).join(', '));
+  /** The claims a rule pins that the condition reads with "Ignore case" on, named as a sentence lists them; empty when there is none. */
+  protected readonly inexactPins = computed(() => {
+    const f = this.facts();
+    const pins = [...f.pinClaims.map((c) => [c]), ...f.writePins, ...this.pins().map((p) => [p.claim])];
+    return [...new Set(foldedPins(this.form().match, pins).map(pathLabel))].join(', ');
+  });
   protected readonly pinList = computed(() => this.facts().pinClaims.join(', '));
   protected readonly protectionName = computed(() => pathLabel(this.facts().protection ?? []));
   protected readonly sharedOwnership = computed(() => this.form().inline.some((r) => r.ownership === 'none' && r.actions.some((a) => a !== 'read' && a !== 'annotate')));

@@ -12,7 +12,9 @@ verified job receives.
 
 A token is checked the same way for every CI system; what differs is which claims Quader reads as what, the profile of the issuer's kind
 or recipe ([R-CI-031](../spec/ci-federation.md#r-ci-031--provider-profiles-and-the-normalised-job-identity),
-[internal/ci/profile](../../internal/ci/profile/table.go)). The profile decides what a write has to pin:
+[internal/ci/profile](../../internal/ci/profile/table.go)). The profile decides what a write has to pin. A pin is compared exactly: a
+condition with `ignoreCase` counts as none, so a branch that differs from the pinned one by case only gets nothing
+([Q-CI-850](../spec/ci-federation.md#q-ci-850--a-leaf-that-ignores-case-pins-nothing)):
 
 | CI system | The token vouches for | A write pins |
 |---|---|---|
@@ -149,7 +151,7 @@ hand an anonymous caller more than its author meant:
   only, also through its policies and groups and after the save (`every_job_read_only`, a widening policy write answers
   `409 mappings_widened`), and an issuer switch to public is refused while it exists (`409 mappings_unpinned`), so no job of a public
   issuer is ever "every job" ([R-CI-039](../spec/ci-federation.md#r-ci-039--every-job-of-an-issuer-reads), H-2574); on a public issuer (gitlab.com) a condition
-  without an `equals` or `in` leaf on an immutable ID claim (`pin_required`) matches any project of the world that can reach the
+  without an exact `equals` or `in` leaf on an immutable ID claim (`pin_required`) matches any project of the world that can reach the
   audience ([R-CI-005](../spec/ci-federation.md));
 - a grant of `deploy`, `overwrite` or `delete` needs `ref_protected` at the top of the condition (`unprotected_write`), since on an
   unprotected ref anyone who can push a branch gets the grant, and on a private issuer a write through a policy, a group or an

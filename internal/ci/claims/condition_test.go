@@ -471,6 +471,9 @@ func TestR_CI_010_TopLevelFacts(t *testing.T) {
 		{`{"all":[{"claim":"project_id","glob":"4242"},{"claim":"ref_protected","equals":false}]}`, false, false, false, ""},
 		{`{"all":[{"path":["project_id"],"equals":"1"},{"not":{"claim":"pipeline_source","equals":"trigger"}}]}`, true, false, true, ""},
 		{`{"any":[{"claim":"project_id","equals":"1"}]}`, false, false, false, ""},
+		// A pin is compared exactly; the protection claim's true has no second value to fold to (Q-CI-850).
+		{`{"claim":"project_id","equals":"4242","ignoreCase":true}`, false, false, false, ""},
+		{`{"claim":"ref_protected","equals":true,"ignoreCase":true}`, false, true, false, ""},
 	}
 	for _, c := range cases {
 		t.Run("R-CI-010 top-level facts of "+c.cond, func(t *testing.T) {

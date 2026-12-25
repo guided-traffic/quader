@@ -45,7 +45,7 @@ func CheckDelegated(roles Roles, b Bounds, match Node, grants Spec, maxTTL *int6
 		add("/grants/groups", "a delegated mapping grants inline only: it names no group")
 	}
 	if !pinsWithin(match, roles.RepositoryID, b.RepositoryIDs) && !pinsWithin(match, roles.TenantID, b.TenantIDs) {
-		add("/match", "the condition pins none of the delegation's IDs: its top level needs an equals or in leaf on "+
+		add("/match", "the condition pins none of the delegation's IDs: its top level needs an equals or in leaf without ignoreCase on "+
 			pinClaims(roles, b)+" whose values are all the delegation's")
 	}
 	for i, g := range grants.Inline {
@@ -68,13 +68,14 @@ func CheckDelegated(roles Roles, b Bounds, match Node, grants Spec, maxTTL *int6
 	return out
 }
 
-// pinsWithin reports whether a top-level leaf pins the referenced value with equals or in to values that are all in ids.
+// pinsWithin reports whether a top-level leaf pins the referenced value exactly, with equals or in, to values that are all
+// in ids.
 func pinsWithin(n Node, ref ClaimRef, ids []string) bool {
 	if ref.IsZero() || len(ids) == 0 {
 		return false
 	}
 	for _, leaf := range n.topLeaves() {
-		if !leaf.reads(ref) || (leaf.Equals == nil && leaf.In == nil) {
+		if !leaf.exact() || !leaf.reads(ref) {
 			continue
 		}
 		vals := leafValues(leaf)

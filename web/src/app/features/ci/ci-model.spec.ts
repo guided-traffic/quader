@@ -8,6 +8,7 @@ import {
   depthOf,
   editAt,
   emptyMappingForm,
+  foldedPins,
   formFromMapping,
   inputFromForm,
   leafCount,
@@ -23,6 +24,7 @@ import {
   summarizeCondition,
   summarizeGrants,
   unprotectedWrite,
+  withPin,
   withProtectedRef,
 } from './ci-model';
 
@@ -107,6 +109,23 @@ describe('The rules the editor mirrors (R-CI-011, R-CI-010, R-CI-032)', () => {
     expect(pinsProject(nodeFromCondition({ all: [{ claim: 'project_id', equals: '4242' }] }), gitlab.pinClaims)).toBe(true);
     expect(pinsProject(nodeFromCondition({ all: [{ claim: 'project_path', equals: 'a/b' }] }), gitlab.pinClaims)).toBe(false);
     expect(pinsProject(nodeFromCondition({ any: [{ claim: 'project_id', equals: '4242' }] }), gitlab.pinClaims)).toBe(false);
+  });
+
+  it('R-CI-010 a leaf that ignores case is no pin: the pin rules skip it, and a one-click ID goes into an exact leaf beside it', () => {
+    const folded = nodeFromCondition({ all: [{ claim: 'project_id', equals: '4242', ignoreCase: true }] });
+    expect(pinsProject(folded, gitlab.pinClaims)).toBe(false);
+    expect(foldedPins(folded, [['project_id'], ['namespace_id']])).toEqual([['project_id']]);
+    expect(conditionFromNode(withPin(folded, 'project_id', '4243'))).toEqual({
+      all: [
+        { claim: 'project_id', in: ['4243'] },
+        { claim: 'project_id', equals: '4242', ignoreCase: true },
+      ],
+    });
+    const bitbucket = factsOf(sampleProfiles(), { kind: 'bitbucket', publicIssuer: true });
+    const branch = nodeFromCondition({ all: [{ claim: 'repositoryUuid', equals: '{r}' }, { claim: 'branchName', equals: 'main', ignoreCase: true }] });
+    expect(missingWritePins({ ...formFromMapping(sampleMapping()), match: branch }, bitbucket)).toEqual([['branchName']]);
+    // A glob pins nothing with or without the modifier: the note is for a leaf that would be a pin.
+    expect(foldedPins(nodeFromCondition({ all: [{ claim: 'project_id', glob: '42*', ignoreCase: true }] }), [['project_id']])).toEqual([]);
   });
 
   it('R-CI-032 a write on Bitbucket pins repository and branch with equals; on Kubernetes the namespace and the service account', () => {

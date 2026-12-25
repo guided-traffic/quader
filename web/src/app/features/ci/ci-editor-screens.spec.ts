@@ -402,6 +402,7 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     type(json, JSON.stringify({ all: [{ claim: 'project_id', equals: '4242', ignoreCase: true }] }));
     await settle(fixture);
     expect(text(root)).toContain('Reads as: project_id = 4242 (ignoring case)');
+    expect(text(root)).toContain('"Ignore case" is set on project_id: a pin is compared exactly, so this condition does not count as a pin.');
     buttonByText(root, 'Builder').click();
     await settle(fixture);
     expect((root.querySelector('quader-ci-condition-node input[list="ci-claims"]') as HTMLInputElement).value).toBe('project_id');

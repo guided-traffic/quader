@@ -260,7 +260,7 @@ anchors), and the per-mapping bundle (Q-CI-17 as amended).
 | [oidc/jws.go](../../internal/auth/oidc/jws.go) | the login's names over the leaf; the login's behavior and tests are unchanged |
 | [subject/subject.go](../../internal/ci/subject/subject.go) | `Parse`, `CheckIssuer`, `Unverified.Verify` and its steps |
 | [claims/claims.go](../../internal/ci/claims/claims.go) | `Error`, normalization (`Normalized`, `First`), `Snapshot`, the three reasons the reason leaf does not name yet |
-| [claims/condition.go](../../internal/ci/claims/condition.go), [evaluate.go](../../internal/ci/claims/evaluate.go) | the tree, `ParseCondition` (also `Node.UnmarshalJSON`), `Validate`, `Pins`, `RequiresProtectedRef`, `TestsPipelineSource`, `GuardedClaims`; `Evaluate` and the trace |
+| [claims/condition.go](../../internal/ci/claims/condition.go), [evaluate.go](../../internal/ci/claims/evaluate.go) | the tree, `ParseCondition` (also `Node.UnmarshalJSON`), `Validate`, `Pins` (only a leaf without `ignoreCase`, `exact`, Q-CI-850), `RequiresProtectedRef`, `TestsPipelineSource`, `GuardedClaims`; `Evaluate` and the trace |
 | [claims/glob.go](../../internal/ci/claims/glob.go), [regex.go](../../internal/ci/claims/regex.go) | the glob of R-CI-010 (greedy, at most the product of the lengths); RE2 anchored as `^(?:…)$` |
 | [claims/template.go](../../internal/ci/claims/template.go) | the grammar, the filters, the contexts, `Anchored` |
 | [claims/grants.go](../../internal/ci/claims/grants.go) | `Spec.Render`, `InlineGrant.ResolvedOwnership`, `Frozen`, `FrozenMapping`, `DecodeFrozen` |
@@ -765,7 +765,7 @@ Q-UI-1689 to Q-UI-1691. No migration and no write of its own: an edit is the map
 | What | Where |
 |---|---|
 | the grants of a principal: its policies, its groups' policies and its inline grants per repository, from the installed index; one pass over the index's grants for a page of holders, each distinct inline selector matched once | `GrantsOf`, `RepositoriesAt` of [grants_of.go](../../internal/authz/grants_of.go) |
-| what a condition pins: the top-level `equals` or `in` on a claim, through `topLeaves` as the pin rules read it | `PinnedValues` of [condition.go](../../internal/ci/claims/condition.go) |
+| what a condition pins: the top-level `equals` or `in` on a claim, through `topLeaves`; unlike the pin rules it takes a leaf with `ignoreCase` too | `PinnedValues` of [condition.go](../../internal/ci/claims/condition.go) |
 | the grouping into pipelines, the filters, the keyset pages, the turn to repositories; the note of R-CI-032 from the actions the index resolves | `buildPipelines`, `pinOf`, `pipelinePage`, `repositoryRows` of [view.go](../../internal/ci/view.go) |
 | the statements of a page: `CiIssuerList`, `CiMappingListAll` (with `readMappings`: suspension, policy bindings, groups), `CiViewLastExchanges` (one probe of `ci_issuances_repository` per pinned repository ID) | [ci_mappings.sql](../../internal/meta/postgres/queries/ci_mappings.sql), [ci_issuances.sql](../../internal/meta/postgres/queries/ci_issuances.sql) |
 | `GET /api/v1/ci/view/pipelines`, `GET /api/v1/ci/view/repositories` (`ci:read`); the cursor is the sort key (`PipelineSortKey`, `RepositorySortKey`); `CIServices.View`, wired where the decision point is | [ci_view_api.go](../../internal/api/v1/ci_view_api.go), `ciAPI` of [wire_ci.go](../../internal/app/wire_ci.go) |
@@ -927,7 +927,7 @@ project or groups).
 
 | Test | Tier | Time, data |
 |---|---|---|
-| `TestR_CI_023_*` of [claims/delegation_test.go](../../internal/ci/claims/delegation_test.go) | unit | milliseconds; the pin, the selectors, the actions, policies and groups, the lifetime, `BoundsWiden`, the bundle |
+| `TestR_CI_023_*` of [claims/delegation_test.go](../../internal/ci/claims/delegation_test.go) | unit | milliseconds; the pin (one that ignores case is none), the selectors, the actions, policies and groups, the lifetime, `BoundsWiden`, the bundle |
 | `TestR_CI_023_TheTierParameter` of [ci_delegations_api_test.go](../../internal/api/v1/ci_delegations_api_test.go); the `ciDelegation` cases of `TestR_API_008_ParseRequirementForms` | unit | milliseconds |
 | `TestR_AUTHZ_025_AMappingOfTheManagersCIDelegationIsItsOwn` of [delegate_test.go](../../internal/authz/delegate_test.go) | unit | milliseconds |
 | `TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation` of [delegations_test.go](../../test/integration/ci/delegations_test.go) | integration, one web replica | about 6 s on an idle host; three npm repositories, two packages of a few hundred bytes, one exchange: both acceptance criteria, the admission, the delegate's read of its delegation with the issuer's profile, the 403s, the policy entry, the narrowing, the delete and a deleted delegate |

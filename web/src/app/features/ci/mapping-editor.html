@@ -171,6 +171,12 @@
         @if (tooMany()) {
           <p class="hint bad" role="note"><span class="material-icons" aria-hidden="true">error</span> <ng-container i18n="@@ci.editor.too-many">A condition may have 64&nbsp;conditions at most.</ng-container></p>
         }
+        @if (inexactPins(); as claims) {
+          <p class="hint warn" role="note" data-testid="ci-inexact-pins">
+            <span class="material-icons" aria-hidden="true">warning</span>
+            <span i18n="@@ci.editor.inexact-pins">"Ignore case" is set on {{ claims }}: a pin is compared exactly, so this condition does not count as a pin.</span>
+          </p>
+        }
         @if (unpinned()) {
           <p class="hint warn" role="note">
             <span class="material-icons" aria-hidden="true">warning</span>

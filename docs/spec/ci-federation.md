@@ -678,7 +678,7 @@ Priority: **MVP** · Covers: CIOIDC-001, CIOIDC-002, CIOIDC-033
 - Public issuers: anyone with an account on GitLab.com can obtain an ID token with any `aud`, so
   the audience check proves nothing about who the caller is. For a CI issuer with
   `public_issuer: true`, the default, every mapping MUST be pinned: its condition MUST contain,
-  at the top level of an `all` combinator, a leaf with `equals` or `in` on one of the issuer's
+  at the top level of an `all` combinator, a leaf with `equals` or `in` and without `ignore_case` on one of the issuer's
   `pin_claims` (R-CI-010), which the issuer's profile names (R-CI-031). Path claims alone are not enough: GitLab paths change on rename and
   transfer, and a freed path can be taken by anyone who may create a group or project there.
   GitLab's own guidance is to prefer `project_id` and `namespace_id` over path claims.
@@ -1262,7 +1262,8 @@ exactly one operator:
 
 Optional modifier `ignore_case: true` (`ignoreCase` on the wire; Unicode simple case folding) for
 `equals`, `in`, `glob` and `regex`; on `present` it is refused with 422 (Q-CI-28). Comparison is
-case-sensitive by default.
+case-sensitive by default. A pin is compared exactly: a leaf with the modifier is allowed and counts for none of the pin rules of
+R-CI-005, R-CI-023, R-CI-032 and R-CI-040 and for `unpinned_write` below ([Q-CI-850](#q-ci-850--a-leaf-that-ignores-case-pins-nothing)).
 
 Value normalization, applied to claim values and literals alike:
 
@@ -1327,7 +1328,7 @@ Save-time rules (422 with a `reason` on violation):
   a listed group, or sets `options.allow_unprotected_refs` ([Q-CI-89](#q-ci-89--the-every-job-mapping-is-written-by-one-put-and-its-refusals-reuse-the-mapping-rules)).
   The pin and write rules below do not apply to it: it pins nothing by design and never writes.
 - `pin_required`: the CI issuer is public and the top-level `all` (or the root leaf) has no
-  `equals` or `in` leaf on a `pin_claims` claim (R-CI-005).
+  `equals` or `in` leaf without `ignore_case` on a `pin_claims` claim (R-CI-005).
 - `unprotected_write`: see R-CI-011.
 - `unpinned_write`: on a CI issuer with `public_issuer: false`, a mapping without such a pin leaf
   whose grants include `deploy`, `overwrite` or `delete` is refused, unless every one of those
@@ -2603,8 +2604,8 @@ covers:
   or one of whose groups is the delegate, through a session or a token with `admin: true`; without the parameter, or on another
   delegation, it is refused like any caller without `ci:read` or `ci:write`. An external delegate writes none
   (`403 external_cannot_issue`, R-CI-019). A delegated mapping:
-  - MUST pin, at the top level, one of the delegation's IDs on the profile's repository or tenant claim: an `equals` or `in` leaf whose
-    values are all the delegation's;
+  - MUST pin, at the top level, one of the delegation's IDs on the profile's repository or tenant claim: an `equals` or `in` leaf without
+    `ignore_case` whose values are all the delegation's;
   - may contain inline grants only, within the delegation's repositories and actions: a repository selector is literal, and one of the
     delegation's selectors certainly covers it (the same text, `@any`, or a format-free pattern that matches a key); a template in a
     repository selector is refused, one in a package or path pattern is not (Q-CI-95);
@@ -3168,7 +3169,8 @@ R-CI-011's `unprotected_write` cannot apply, and `allow_unprotected_refs` lifts 
 | a repository and a branch | the repository claim (its immutable ID) and the ref claim (the exact branch), plus the environment claim where the profile names one | "The CI system does not confirm that this branch is protected: everyone who can push to it can publish." |
 | no repository or branch (Azure DevOps via Entra, Kubernetes service accounts) | the profile's identity claim: the service principal, or `kubernetes.io.namespace` and `kubernetes.io.serviceaccount.uid` as path leaves | "The CI system names no repository or branch: every pipeline that may use this identity can publish." |
 
-- A write mapping without the pins answers 422 `unconfirmed_write_unpinned`.
+- A write mapping without the pins answers 422 `unconfirmed_write_unpinned`. A leaf with `ignore_case` is none of them: branch names
+  that differ by case only are different branches in Git (Q-CI-850).
 - The mapping resource carries the derived `unconfirmedProtection: true` and the note's case; the mapping list (R-UI-035) and the CI
   view (R-CI-036) show the note at the mapping. The gaps are H-2572 and H-2573 of
   [security/ci-federation.md](../security/ci-federation.md#what-this-does-not-cover).
@@ -7166,6 +7168,26 @@ repository keys, of signatures and of apk indexes stop at 8192 bits.
 `invalid_key_material`, so the key status no longer lists it as usable. A stored key set is judged again when it is read.
 
 **Applied in the spec:** R-CI-003.
+
+### Q-CI-850 · A leaf that ignores case pins nothing
+
+Status: **Decided by the development agent on 2026-12-24** (SRI-CIPIN-1, SR-295) — selected from the options below; it stands until
+the owner objects. **Built:** `Node.exact` of [condition.go](../../internal/ci/claims/condition.go), asked by `Pins`, `PinsEquals` and
+`pinsWithin`; the editor's `pinsProject`, `missingWritePins`, `withPin` and `foldedPins` of
+[ci-model.ts](../../web/src/app/features/ci/ci-model.ts). Tests: a row each in `TestR_CI_010_TopLevelFacts`,
+`TestR_CI_010_APublicIssuerNeedsAPin`, `TestR_CI_023_WhatLeavesTheDelegationIsRefusedAtItsMember` and
+`TestR_CI_032_AWriteWhereTheCISystemAssertsNoProtection`, a case of `ci-model.spec.ts`.
+
+Context: the pin rules read a top-level `equals` or `in` leaf and not its `ignore_case`, while the exchange folds case. A write mapping
+pinned on the branch `main` with the modifier passed R-CI-032, which asks for the exact branch, and also matched a branch `MAIN`.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The leaf is allowed and is no pin (chosen)** | The rules mean at the save what the exchange does, at the one place they are asked; no new code; the modifier stays free on every other leaf and where no pin is needed | The refusal stands at `/match`, not at the leaf, so its detail and the editor name the modifier |
+| (b) Refuse the modifier at the leaf (`condition_invalid`) | The most precise pointer | The check of the grammar does not know the issuer's claims; it would refuse a harmless read on a private issuer |
+
+**Choice:** (a). `ref_protected equals true` with the modifier still counts (R-CI-011): `true` has no second value to fold to. The CI view
+still names a pipeline by such a leaf (R-CI-036); nothing is decided there. **Applied in the spec:** R-CI-005, R-CI-010, R-CI-023, R-CI-032.
 
 ## What this does not cover
 

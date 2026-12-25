@@ -102,6 +102,7 @@ func TestR_CI_010_APublicIssuerNeedsAPin(t *testing.T) {
 	refused(t, publicIssuer(), input(t, `{"claim": "namespace_path", "glob": "acme/**"}`, g), reason.PinRequired, "/match")
 	refused(t, publicIssuer(), input(t, `{"all":[{"any":[{"claim":"project_id","equals":"1"}]},{"claim":"ref","present":true}]}`, g), reason.PinRequired, "/match")
 	refused(t, publicIssuer(), input(t, `{"all":[{"claim":"project_path","equals":"acme/app"}]}`, g), reason.PinRequired, "/match")
+	refused(t, publicIssuer(), input(t, `{"claim":"project_id","equals":"4242","ignoreCase":true}`, g), reason.PinRequired, "/match")
 	if _, _, err := check(t, publicIssuer(), input(t, `{"claim":"project_id","equals":"4242"}`, g)); err != nil {
 		t.Fatalf("a root pin leaf: %v", err)
 	}

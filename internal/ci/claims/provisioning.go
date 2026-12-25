@@ -145,7 +145,7 @@ func checkProvisioning(f IssuerFacts, in SaveInput) error {
 		return err
 	}
 	if !pinnedBy(f, in.Match) {
-		return refuse(reason.PinRequired, "/match", "a provisioning pipeline is pinned on its repository: the condition needs an equals or in leaf on one of "+strings.Join(f.PinClaims, ", ")+" at the top level of its all (the picker writes it)")
+		return refuse(reason.PinRequired, "/match", "a provisioning pipeline is pinned on its repository: the condition needs an equals or in leaf without ignoreCase on one of "+strings.Join(f.PinClaims, ", ")+" at the top level of its all (the picker writes it)")
 	}
 	if in.Options.AllowUnprotectedRefs {
 		return refuse(reason.UnprotectedWrite, "/options/allowUnprotectedRefs", "a provisioning pipeline runs from a protected branch only: unprotected refs cannot be allowed")

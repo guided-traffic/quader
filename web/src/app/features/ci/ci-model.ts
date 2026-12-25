@@ -389,11 +389,12 @@ export function requiresProtectedRef(root: CondNode, protection: ClaimPath | nul
   return !!protection && topLeaves(root).some((n) => readsPath(n, protection) && n.operator === 'equals' && n.value.trim() === 'true');
 }
 
-/** True when the top-level `all` pins an ID claim with `equals` or `in` (R-CI-010 pins, R-CI-011 `unpinned_write`). */
+/** True when a leaf compares with whole values and nothing else, as a pin does: `equals` or `in` without "Ignore case" (Q-CI-850). */
+const exact = (n: LeafNode): boolean => (n.operator === 'equals' || n.operator === 'in') && !n.ignoreCase;
+
+/** True when the top-level `all` pins an ID claim with an exact `equals` or `in` (R-CI-010 pins, R-CI-011 `unpinned_write`). */
 export function pinsProject(root: CondNode, pinClaims: readonly string[]): boolean {
-  return topLeaves(root).some(
-    (n) => !n.path && pinClaims.includes(n.claim.trim()) && (n.operator === 'equals' || n.operator === 'in') && n.value.trim() !== '',
-  );
+  return topLeaves(root).some((n) => !n.path && pinClaims.includes(n.claim.trim()) && exact(n) && n.value.trim() !== '');
 }
 
 /** Whether a write without protected refs would be refused: it is unless the option allows it, where the system confirms protection. */
@@ -402,13 +403,19 @@ export function unprotectedWrite(f: MappingForm, facts: ProfileFacts): boolean {
 }
 
 /**
- * The claims a write still has to pin with `equals` where the CI system confirms no protection (R-CI-032): the repository, the
+ * The claims a write still has to pin with an exact `equals` where the CI system confirms no protection (R-CI-032): the repository, the
  * branch and the environment, or the identity; empty when the mapping does not write or pins them all.
  */
 export function missingWritePins(f: MappingForm, facts: ProfileFacts): readonly ClaimPath[] {
   if (!facts.unconfirmed || !writes(f)) return [];
   const leaves = topLeaves(f.match);
-  return facts.writePins.filter((p) => !leaves.some((n) => readsPath(n, p) && n.operator === 'equals' && n.value.trim() !== ''));
+  return facts.writePins.filter((p) => !leaves.some((n) => readsPath(n, p) && n.operator === 'equals' && exact(n) && n.value.trim() !== ''));
+}
+
+/** The claims of `pins` a top-level `equals` or `in` leaf reads with "Ignore case" on: the leaf looks like a pin and is none (Q-CI-850). */
+export function foldedPins(root: CondNode, pins: readonly ClaimPath[]): readonly ClaimPath[] {
+  const folded = topLeaves(root).filter((n) => n.ignoreCase && (n.operator === 'equals' || n.operator === 'in'));
+  return pins.filter((p) => folded.some((n) => readsPath(n, p)));
 }
 
 /** The tree with `<protection claim> = true` added to its top-level `all` (the tree is wrapped when it is not one). */
@@ -418,13 +425,13 @@ export function withProtectedRef(root: CondNode, protection: ClaimPath): CondNod
 }
 
 /**
- * The condition with `id` among the values of its top-level pin on `claim` (R-CI-023): the `in` or `equals` leaf at the top of the
- * root `all` that reads the claim takes the ID beside its values; without one, an `in` leaf on the claim is put first. A delegated
- * mapping's pin is such a leaf whose values are all its delegation's IDs.
+ * The condition with `id` among the values of its top-level pin on `claim` (R-CI-023): the exact `in` or `equals` leaf at the top of
+ * the root `all` that reads the claim takes the ID beside its values; without one, an `in` leaf on the claim is put first, and a leaf
+ * that ignores case stays as the user set it. A delegated mapping's pin is such a leaf whose values are all its delegation's IDs.
  */
 export function withPin(root: CondNode, claim: string, id: string): CondNode {
   const top = root.kind === 'all' ? root.children : [root];
-  const pin = top.find((n): n is LeafNode => n.kind === 'leaf' && n.path === null && n.claim.trim() === claim && (n.operator === 'in' || n.operator === 'equals'));
+  const pin = top.find((n): n is LeafNode => n.kind === 'leaf' && n.path === null && n.claim.trim() === claim && exact(n));
   if (pin) {
     const values = pin.operator === 'in' ? splitValues(pin.value) : pin.value.trim() === '' ? [] : [pin.value.trim()];
     if (values.includes(id)) return root;
