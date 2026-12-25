@@ -5886,3 +5886,20 @@ status of a role holder, and three rules of reading a signature. Measured on the
 | Integration, `identity` | one case of `TestR_AUTHZ_011_IdentitiesWriteDoesNotReachTheRoles`: 14 groups, 14 requests | 0.3 to 0.8 s | three principals | under 1 s in the job `integration` |
 
 No end-to-end case and no client. With 25 formats nothing grows.
+
+## 248. What five checks of names, addresses, keys and pins add (BUNDLE-OWNER-1, 2026-12-25)
+
+What an Owner may learn of accounts, certificates and proxies elsewhere, where a stored credential goes, what a repeated `Idempotency-Key`
+stands for, and that a CI pin is compared exactly. Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1`, `internal/authz` | `TestR_AUTHZ_026_WhoWritesAProjectsPolicyDecidesWhatTheAnswerTells`, `TestR_AUTHZ_019_WhoAddedAnOwnerIsNamedToInternalCallers`, `TestR_API_014_ARepeatedRequestHasTheSameQueryPreconditionAndBody`, one case beside | under 0.01 s each | requests in memory | none measurable |
+| Unit, `internal/hostpattern`, `internal/repository`, `internal/outboundproxies`, `internal/agent` | `TestR_REPO_024_ACredentialsPatternStaysBelowOneDomain`, four cases beside, `TestR_AGENT_001_TheKeyIsSealedAndKeptOnlyForItsAddress` in place of the one for the host | under 0.01 s each | sixteen host patterns | none measurable |
+| Unit, `internal/ci/claims`, `internal/ci/profile` | five rows in four existing tables | under 0.01 s each | conditions of about 100 bytes | none measurable |
+| Unit, web | one case of `ci-model.spec.ts`, two of the settings, one assertion of the mapping editor | under 0.02 s each | none | none measurable |
+| Integration, `authz` | four cases on the stack of three existing tests | 0.05 to 0.48 s, 0.76 s together | three inserted accounts, 25 requests | 0.8 s in the job `integration` |
+| Integration, `projects`, `repository` | one case each on the stack of an existing test | 0.13 s, 0.07 s | a client certificate, a proxy and an account as rows; 15 requests | 0.2 s in the job `integration` |
+| Integration, `agent`, `api` | a second stub on another port in one existing case, one expectation changed in another | 0.04 s; none | requests of a few hundred bytes | none measurable |
+
+No end-to-end case and no client. With 25 formats nothing grows.
