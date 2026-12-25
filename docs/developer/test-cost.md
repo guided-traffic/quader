@@ -6060,3 +6060,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `bastion` | two existing tests compare an npm document without who published it | none | none | nothing |
 
 No end-to-end case and no client. With 25 formats nothing grows.
+
+## 260. What three corrections of the search guard add (SRF-ANSROLELOOKUP-1, SRF-CONANVIRTSTEM-1 and SRF-CARGOTOTAL-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/ansible` | `TestR_ANS_020_ALookupOfAProtectedNameStaysHere` (fifteen cases), `TestR_ANS_022_AMemberARolesNameIsKeptFromIsNotAskedForIt` | 0.01 s | lookups in memory | nothing |
+| Unit, `internal/formathost`, `internal/remotecuration/rules` | `TestR_CUR_002_ThePlanOfARemoteIsItselfUnlessAGlobalClaimCoversTheName`, `TestR_CUR_002_WhetherARuleCanAllowBelowAFolder` | under 0.01 s | names of a few bytes | nothing |
+| Kit, check 23 of Ansible | one more request of `Queries` | milliseconds | the fixture's | nothing |
+
+No integration case and no client.

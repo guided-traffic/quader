@@ -1,10 +1,11 @@
 // Package searchguard is the search guard as a format that forwards a free text meets it (remote-curation.md R-CUR-002, R-REPO-023):
 // [formats.Resolver] KeepsAway decides one name, so a text is read word by word, and one word kept away from a member keeps the whole
-// text from its upstream.
+// text from its upstream. A request for one exact name asks KeepsName.
 package searchguard
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -35,4 +36,21 @@ func KeepsAway(ctx context.Context, rq *formats.Request, member formats.RepoRef,
 		}
 	}
 	return false, nil
+}
+
+// KeepsName reports whether the configuration in effect for the request keeps the package of exactly this name away from the member: a
+// claim, a pin rule or a pattern. KeepsAway also holds the stem of a protected prefix (boost of boost-*), as a typed word may be one, so an
+// exact name is kept only where its resolution leaves the member out as well. info is the PathInfo of the request's path; the name is the
+// plan's alone, so the caller's right to a member is decided as for the request.
+func KeepsName(ctx context.Context, rq *formats.Request, member formats.RepoRef, info formats.PathInfo, name string) (bool, error) {
+	away, err := rq.Host.Resolver().KeepsAway(ctx, rq, member, name)
+	if err != nil || !away {
+		return false, err
+	}
+	info.Package, info.RoutingName = "", name
+	plan, err := rq.Host.Resolver().Plan(ctx, rq, rq.Path, info)
+	if err != nil {
+		return false, err
+	}
+	return !plan.Admitted || !slices.ContainsFunc(plan.Members, func(m formats.PlannedMember) bool { return m.Member.Name == member.Name }), nil
 }

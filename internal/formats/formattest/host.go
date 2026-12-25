@@ -897,6 +897,15 @@ func (Resolver) ReadScope(_ context.Context, rq *formats.Request, _ []qname.Repo
 	return kitScope{h: h}, nil
 }
 
+// Plan implements formats.Resolver for a remote repository addressed directly, as the production host does: the repository itself. The kit
+// has no claim that would leave it out.
+func (r Resolver) Plan(ctx context.Context, rq *formats.Request, p formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
+	if rq.Repo.Class != formats.Remote {
+		return r.unsupportedResolver.Plan(ctx, rq, p, info)
+	}
+	return &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{{Member: rq.RepoRef(), Tier: formats.TierRemote}}}, nil
+}
+
 // KeepsAway implements formats.Resolver for a repository that is not virtual with its delivery rules, as the production host's asks them
 // (R-CUR-002): a term that is no name of the format keeps nothing away.
 func (r Resolver) KeepsAway(ctx context.Context, rq *formats.Request, member formats.RepoRef, term string) (bool, error) {

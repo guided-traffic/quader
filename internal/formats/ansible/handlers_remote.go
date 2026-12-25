@@ -484,7 +484,8 @@ func (f *Format) remoteArtifact(ctx context.Context, rq *formats.Request, w http
 	return nil
 }
 
-// remoteRoleFind answers the lookup of a role by owner and name (R-ANS-020): only these two parameters pass to the upstream.
+// remoteRoleFind answers the lookup of a role by owner and name (R-ANS-020): only these two parameters pass to the upstream, and neither
+// for a name the remote keeps from it (roleLookupKept), which finds no role.
 func (f *Format) remoteRoleFind(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	q := rq.URL.Query()
 	owner, name := q.Get("owner__username"), q.Get("name")
@@ -498,13 +499,20 @@ func (f *Format) remoteRoleFind(ctx context.Context, rq *formats.Request, w http
 	if err := requireV1(ctx, rq); err != nil {
 		return err
 	}
-	doc, err := storedDocument(ctx, rq, RoleLookupDocument, lookupVariant(owner, name))
+	away, err := roleLookupKept(ctx, rq, owner, name)
 	if err != nil {
 		return err
 	}
-	raw, err := doc.Bytes(ctx)
-	if err != nil {
-		return err
+	raw, status := []byte(noRoles), ""
+	if !away {
+		doc, err := storedDocument(ctx, rq, RoleLookupDocument, lookupVariant(owner, name))
+		if err != nil {
+			return err
+		}
+		if raw, err = doc.Bytes(ctx); err != nil {
+			return err
+		}
+		status = doc.Status.Header
 	}
 	// Each role is decided as a search hit is (Q-ANS-36), so the answer depends on the caller and the rules: its tag is its rendering's.
 	keep, err := f.roleSearchKeep(ctx, rq)
@@ -515,7 +523,7 @@ func (f *Format) remoteRoleFind(ctx context.Context, rq *formats.Request, w http
 	if err != nil {
 		return err
 	}
-	return remoteReply(rq, w, etag(rq, "role-lookup", hexSum(sha256.Sum256(body)), owner, name), doc.Status.Header, func() ([]byte, error) {
+	return remoteReply(rq, w, etag(rq, "role-lookup", hexSum(sha256.Sum256(body)), owner, name), status, func() ([]byte, error) {
 		return body, nil
 	})
 }

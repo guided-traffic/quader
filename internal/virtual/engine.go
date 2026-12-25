@@ -265,6 +265,11 @@ func (r *Resolver) KeepsAway(ctx context.Context, v *repository.Repository, memb
 	return r.o.Router.KeepsAway(ctx, v, member, term)
 }
 
+// RemoteRefused reports whether a global claim keeps a name from a remote repository addressed directly (R-REPO-023).
+func (r *Resolver) RemoteRefused(ctx context.Context, remote repository.Repository, name string) (bool, error) {
+	return r.o.Router.RemoteRefused(ctx, remote, name, nil)
+}
+
 // DeployTarget is the repository a write to the virtual repository goes to (R-REPO-021,
 // R-AUTHZ-009 rule 5): 405 no_deploy_target when there is none, and 404 when the target is
 // disabled or being deleted, like any request to it.

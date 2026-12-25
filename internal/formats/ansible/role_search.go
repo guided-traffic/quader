@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
 )
 
 // `ansible-galaxy role search` through a remote repository (R-ANS-056): the client's query passes through to the upstream's
@@ -104,14 +105,41 @@ func (remoteAdapter) UpstreamQuery(ctx context.Context, rc formats.RemoteContext
 	return req, nil
 }
 
-// roleSearchKept reports whether the search guard keeps a role search from the remote's upstream (R-CUR-002): a word of what the client
-// typed is a name the configuration keeps away from the remote.
-func roleSearchKept(ctx context.Context, rq *formats.Request, params url.Values) (bool, error) {
+// roleSearchKept reports whether the search guard keeps a role search from the member's upstream (R-CUR-002): a word of what the client
+// typed is a name the configuration in effect for the request keeps away from the member.
+func roleSearchKept(ctx context.Context, rq *formats.Request, member formats.RepoRef, params url.Values) (bool, error) {
 	var typed []string
 	for _, k := range roleSearchWords() {
 		typed = append(typed, params.Get(k))
 	}
-	return searchguard.KeepsAway(ctx, rq, rq.RepoRef(), searchguard.Words(strings.Join(typed, " "), nameRune, "._"))
+	return searchguard.KeepsAway(ctx, rq, member, searchguard.Words(strings.Join(typed, " "), nameRune, "._"))
+}
+
+// roleName is the name a role's lookup tells the upstream, as a rule or a claim could name it: <owner>.<name> in lower case, with "_" for a
+// "-", which no collection's name holds.
+func roleName(owner, name string) string {
+	return strings.ReplaceAll(strings.ToLower(owner+"."+name), "-", "_")
+}
+
+// roleLookupKept reports whether a role lookup is kept from the remote's upstream (R-CUR-002): its name is one a rule blocks or a claim
+// protects, or, in mode onlyAllowed, no rule allows the name or any role. The rules name a role by the upstream's number (Q-ANS-36), which
+// only the lookup tells: once one of them can allow a role, a name no rule blocks is sent (H-5070).
+func roleLookupKept(ctx context.Context, rq *formats.Request, owner, name string) (bool, error) {
+	folded, set := roleName(owner, name), formats.Delivery(rq)
+	if set != nil {
+		if set.Package(folded).Reason == rc.ReasonBlocked || set.Package(strings.ToLower(owner+"."+name)).Reason == rc.ReasonBlocked {
+			return true, nil
+		}
+		if !set.Package(folded).Delivered && !set.MayAllowBelow(RolePrefix) {
+			return true, nil
+		}
+	}
+	return roleNameKept(ctx, rq, rq.RepoRef(), folded)
+}
+
+// roleNameKept reports whether a claim or a pin rule in effect for the request keeps a role's name (roleName) away from the member.
+func roleNameKept(ctx context.Context, rq *formats.Request, member formats.RepoRef, folded string) (bool, error) {
+	return searchguard.KeepsName(ctx, rq, member, (&Format{}).Classify(formats.Path{Path: RoleLookupDocument}), folded)
 }
 
 // remoteRoleSearch answers `ansible-galaxy role search` (R-ANS-056): the upstream's answer with the roles the caller may see, and none for
@@ -128,7 +156,7 @@ func (f *Format) remoteRoleSearch(ctx context.Context, rq *formats.Request, w ht
 	if err := requireV1(ctx, rq); err != nil {
 		return err
 	}
-	away, err := roleSearchKept(ctx, rq, params)
+	away, err := roleSearchKept(ctx, rq, rq.RepoRef(), params)
 	if err != nil {
 		return err
 	}

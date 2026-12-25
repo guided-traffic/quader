@@ -17125,10 +17125,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-143 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+144 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 143 questions</summary>
+<summary>Q-ANS: 144 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17275,6 +17275,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-220](spec/formats/ansible.md#q-ans-220--what-the-database-refuses-in-ansible-text-is-replaced-before-the-text-is-measured) | What the database refuses in Ansible text is replaced before the text is measured | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-ANS-250](spec/formats/ansible.md#q-ans-250--a-name-pattern-is-folded-as-the-name-it-is-compared-with) | A name pattern is folded as the name it is compared with | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-ANS-251](spec/formats/ansible.md#q-ans-251--the-multipart-body-of-a-publish-ends-at-twice-the-archive-limit-and-1-mib) | The multipart body of a publish ends at twice the archive limit and 1 MiB | Decided by the development agent on 2026-12-24 | (a). | — |
+| [Q-ANS-1360](spec/formats/ansible.md#q-ans-1360--a-role-lookup-of-a-protected-name-is-not-sent) | A role lookup of a protected name is not sent | Decided by the development agent on 2026-12-25 | (b), the exact name decides. | — |
 
 </details>
 

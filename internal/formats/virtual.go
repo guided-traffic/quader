@@ -235,7 +235,9 @@ type Resolver interface {
 	// Plan is R-REPO-019 steps 1 to 5 for the request's caller, for a format that fans a request
 	// out to the members itself (the forwarded search of R-NUGET-018): the members that take part
 	// for the name of info, in resolution order, each with its tier, position and whether the
-	// caller may fill it. It makes no request to a member.
+	// caller may fill it. It makes no request to a member. For a remote repository addressed
+	// directly the plan is the repository itself, and none where a global claim covers the name
+	// (R-REPO-023); whether the caller may fill it is the request's own check.
 	Plan(ctx context.Context, rq *Request, p Path, info PathInfo) (*VirtualPlan, error)
 	// KeepsAway reports whether a claim, a pin rule or an include/exclude pattern in effect for
 	// the request keeps a search term away from a member: the name term (a normalized package

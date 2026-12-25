@@ -1,6 +1,7 @@
 package formathost
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"net/url"
@@ -32,6 +33,7 @@ type VirtualEngine interface {
 	Stored(ctx context.Context, p *virtual.Plan, t virtual.Tiers) (virtual.Hit, bool, error)
 	Metadata(ctx context.Context, c virtual.Caller, p *virtual.Plan, m virtual.Merger) (*virtual.Merged, error)
 	DeployTarget(v repository.Repository) (repository.Repository, error)
+	RemoteRefused(ctx context.Context, remote repository.Repository, name string) (bool, error)
 	ShadowCheck(ctx context.Context, c virtual.Caller, local repository.Repository, name, docPath string) (virtual.ShadowOutcome, error)
 	KeepsAway(ctx context.Context, v *repository.Repository, member repository.Repository, term string) (bool, error)
 	Resolved(repo qname.Repo, source string)
@@ -178,6 +180,9 @@ func (r *resolver) Metadata(ctx context.Context, rq *formats.Request, p formats.
 
 // Plan implements [formats.Resolver]: the engine's plan, without the engine's types.
 func (r *resolver) Plan(ctx context.Context, rq *formats.Request, p formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
+	if rq.Repo.Class == repository.Remote {
+		return r.planRemote(ctx, rq, cmp.Or(info.Package, info.RoutingName))
+	}
 	plan, err := r.e.Plan(ctx, callerOf(rq), *rq.Repo, r.descriptorOf(rq, p, info, ""))
 	if err != nil {
 		return nil, err
@@ -190,6 +195,19 @@ func (r *resolver) Plan(ctx context.Context, rq *formats.Request, p formats.Path
 		}
 		out.Members = append(out.Members, formats.PlannedMember{Member: memberRef(m), Tier: tier, Position: m.Position, MayFill: m.MayFill})
 	}
+	return out, nil
+}
+
+// planRemote is the plan of a remote repository: itself, and no repository for a name a global claim covers. A request made for a member asks
+// no claim: only the resolution of its virtual repository knows its pin rules (R-REPO-023).
+func (r *resolver) planRemote(ctx context.Context, rq *formats.Request, name string) (*formats.VirtualPlan, error) {
+	out := &formats.VirtualPlan{Admitted: true}
+	if name != "" && rq.Addressed() == rq.Repo.Name {
+		if refused, err := r.e.RemoteRefused(ctx, *rq.Repo, name); err != nil || refused {
+			return out, err
+		}
+	}
+	out.Members = []formats.PlannedMember{{Member: rq.RepoRef(), Tier: formats.TierRemote}}
 	return out, nil
 }
 

@@ -347,3 +347,28 @@ func TestR_CUR_024_WhatASubjectInherits(t *testing.T) {
 		}
 	}
 }
+
+// TestR_CUR_002_WhetherARuleCanAllowBelowAFolder holds the question of a format whose upstream knows a package by another name than the rules
+// (MayAllowBelow): a package, a version or a pattern that can name role/16 says yes, a block and a name elsewhere no.
+func TestR_CUR_002_WhetherARuleCanAllowBelowAFolder(t *testing.T) {
+	for _, c := range []struct {
+		rule Rule
+		want bool
+	}{
+		{pkg("role/16", rc.Allow), true},
+		{ver("role/16", "1.0.0", rc.Allow), true},
+		{sec("role/*", rc.Allow), true},
+		{sec("**", rc.Allow), true},
+		{pkg("role/16", rc.Block), false},
+		{sec("role/*", rc.Block), false},
+		{pkg("acme.tools", rc.Allow), false},
+		{sec("acme.*", rc.Allow), false},
+	} {
+		if got := compile(t, rc.OnlyAllowed, Canon{}, c.rule).MayAllowBelow("role/"); got != c.want {
+			t.Errorf("%+v: %v, want %v", c.rule, got, c.want)
+		}
+	}
+	if (*Set)(nil).MayAllowBelow("role/") {
+		t.Error("a nil set holds no rule")
+	}
+}

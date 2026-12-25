@@ -3834,7 +3834,8 @@ background download. A format lists at most `ProbeFilesListed`, one file more, s
 `LeavesOut` holds for what it met reading them (a member failure while the request goes on), each `Held` when the merge still lists the
 versions that member holds; the engine serves such a merge as partial, and answers the first failure only when every member was left
 out and none is `Held` (R-REPO-020, Q-REPO-500, contract version 20, [ADR-325](../decisions.md#adr-325--a-merge-leaves-out-a-remote-member-it-cannot-read-instead-of-failing)).
-`Resolver.Plan` returns a `VirtualPlan` of `PlannedMember`s (member, tier, position, whether the caller may fill it);
+`Resolver.Plan` returns a `VirtualPlan` of `PlannedMember`s (member, tier, position, whether the caller may fill it), for a remote
+addressed directly itself, or no member where a global claim covers the name (formats/ansible.md Q-ANS-1360);
 `Resolver.KeepsAway` answers whether a claim, pin rule or exclude pattern keeps a search term away from a member;
 `Resolver.Resolved` counts a resolution a format walked itself by its `ResolutionSource` (`ResolvedLocal`, `ResolvedCache`,
 `ResolvedUpstream`, `ResolvedNone`; [ADR-321](../decisions.md#adr-321--a-format-that-walks-a-virtual-repositorys-members-itself-counts-the-resolution));

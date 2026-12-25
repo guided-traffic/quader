@@ -118,6 +118,8 @@ type fakeEngine struct {
 		member repository.Repository
 		term   string
 	}
+	// refused answers RemoteRefused per "<remote key>/<name>".
+	refused map[string]bool
 	// resolved records the resolutions counted, "<repo>/<source>".
 	resolved []string
 }
@@ -129,6 +131,10 @@ func (e *fakeEngine) Resolved(repo qname.Repo, source string) {
 func (e *fakeEngine) KeepsAway(_ context.Context, via *repository.Repository, member repository.Repository, term string) (bool, error) {
 	e.gotAway.via, e.gotAway.member, e.gotAway.term = via, member, term
 	return e.away[member.Name.String()+"/"+term], nil
+}
+
+func (e *fakeEngine) RemoteRefused(_ context.Context, remote repository.Repository, name string) (bool, error) {
+	return e.refused[remote.Name.String()+"/"+name], nil
 }
 
 func (e *fakeEngine) Plan(_ context.Context, c virtual.Caller, v repository.Repository, d virtual.Descriptor) (*virtual.Plan, error) {
@@ -556,6 +562,42 @@ func TestR_AUTHZ_009_BridgePlansADocumentFilteredByNameAnywhereInEachMember(t *t
 	}
 	if d := b.eng.plan; !d.NameFiltered || d.Path != p.Path {
 		t.Fatalf("descriptor = %+v, want NameFiltered at the request's path", d)
+	}
+}
+
+// TestR_CUR_002_ThePlanOfARemoteIsItselfUnlessAGlobalClaimCoversTheName: a remote addressed directly is planned as itself, and as no
+// repository for a name a global claim covers, whichever of the two names of a path carries it; a member's request asks no claim, which the
+// pin rules of its virtual repository may overrule (R-REPO-023). Microseconds, a fake engine.
+func TestR_CUR_002_ThePlanOfARemoteIsItselfUnlessAGlobalClaimCoversTheName(t *testing.T) {
+	b := newBridge(t)
+	b.eng.refused = map[string]bool{"it/member-remote/acme.secret": true}
+	remote := vt.RemoteRepo(2, "member-remote")
+	remote.Format = "virtfmt"
+	direct := *b.rq
+	direct.Repo = &remote
+	virt := vt.VirtualRepo(8, "all", 60, nil, remote)
+	addressed := *b.rq
+	addressed.Repo = &virt
+	member, err := addressed.Member(&remote)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name string
+		rq   *formats.Request
+		info formats.PathInfo
+		want int
+	}{
+		{"no name", &direct, formats.PathInfo{}, 1},
+		{"a free name", &direct, formats.PathInfo{RoutingName: "acme.tools"}, 1},
+		{"a claimed routing name", &direct, formats.PathInfo{RoutingName: "acme.secret"}, 0},
+		{"a claimed package", &direct, formats.PathInfo{Package: "acme.secret"}, 0},
+		{"a claimed name of a member", member, formats.PathInfo{RoutingName: "acme.secret"}, 1},
+	} {
+		plan, err := b.r.Plan(t.Context(), c.rq, formats.Path{Path: "x"}, c.info)
+		if err != nil || !plan.Admitted || len(plan.Members) != c.want || c.want == 1 && plan.Members[0].Member.Name != remote.Name {
+			t.Errorf("%s: %+v, %v; want %d repositories", c.name, plan, err, c.want)
+		}
 	}
 }
 

@@ -228,3 +228,76 @@ func TestR_ANS_056_ASearchForAProtectedNameStaysHere(t *testing.T) {
 		}
 	}
 }
+
+// claimed is the resolver of a repository in which the names below acme. are claimed: KeepsAway holds them, and as the production host's the
+// stem of a claimed prefix too (geerlingguy.pip of geerlingguy.pip_*), and a plan of a claimed name has no remote member.
+type claimed struct{ noShadow }
+
+func (claimed) KeepsAway(_ context.Context, _ *formats.Request, _ formats.RepoRef, term string) (bool, error) {
+	return strings.HasPrefix(term, "acme.") || term == "geerlingguy.pip", nil
+}
+
+func (claimed) Plan(_ context.Context, rq *formats.Request, _ formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
+	plan := &formats.VirtualPlan{Admitted: true}
+	if !strings.HasPrefix(info.RoutingName, "acme.") {
+		plan.Members = []formats.PlannedMember{{Member: rq.RepoRef(), Tier: formats.TierRemote}}
+	}
+	return plan, nil
+}
+
+// TestR_ANS_020_ALookupOfAProtectedNameStaysHere: a lookup of a role whose owner and name are a name a rule blocks, no rule can deliver or a
+// claim protects finds no role and tells the upstream nothing; every other lookup is sent, that of a role in mode onlyAllowed as soon as a
+// rule allows a role, which the rules name by its number alone. Unit, a document of 200 bytes, milliseconds.
+func TestR_ANS_020_ALookupOfAProtectedNameStaysHere(t *testing.T) {
+	block := func(pattern string) *formattest.DeliveryRules {
+		return &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindSection, Pattern: pattern, Effect: rc.Block}}}
+	}
+	only := func(list ...rules.Rule) *formattest.DeliveryRules {
+		return &formattest.DeliveryRules{Mode: rc.OnlyAllowed, Rules: list}
+	}
+	allowRole := rules.Rule{Kind: rc.KindPackage, Name: RolePackage("16"), Effect: rc.Allow}
+	for _, c := range []struct {
+		name        string
+		delivery    *formattest.DeliveryRules
+		resolver    formats.Resolver
+		owner, role string
+		asks        bool
+	}{
+		{"a blocked name", block("acme.*"), nil, "acme", "secret", false},
+		{"a blocked name in capitals", block("acme.*"), nil, "Acme", "Secret", false},
+		{"a blocked owner's role no collection could be named like", block("acme.*"), nil, "acme", "my-secret", false},
+		{"a blocked name with a hyphen read as _", block("acme.my_secret"), nil, "acme", "my-secret", false},
+		{"a name beside a blocked prefix", block("acme.tools_*"), nil, "acme", "tools", true},
+		{"a name no rule names", block("acme.*"), nil, "geerlingguy", "pip", true},
+		{"no rule allows a role", only(rules.Rule{Kind: rc.KindSection, Pattern: "community.*", Effect: rc.Allow}), nil, "geerlingguy", "pip", false},
+		{"a rule allows a role", only(allowRole), nil, "geerlingguy", "pip", true},
+		{"a rule allows a role, another blocks the name", only(allowRole, rules.Rule{Kind: rc.KindSection, Pattern: "acme.*", Effect: rc.Block}), nil, "acme", "secret", false},
+		{"a pattern allows roles", only(rules.Rule{Kind: rc.KindSection, Pattern: "role/*", Effect: rc.Allow}), nil, "geerlingguy", "pip", true},
+		{"a claimed name", nil, claimed{}, "acme", "secret", false},
+		{"a claimed name with a hyphen", nil, claimed{}, "acme", "my-secret", false},
+		{"a claimed name where a rule allows a role", only(allowRole), claimed{}, "acme", "secret", false},
+		{"a name beside a claimed prefix", nil, claimed{}, "geerlingguy", "pip", true},
+		{"a role no claim could name", nil, claimed{}, "0x1", "9", true},
+	} {
+		up := &formattest.MemRemote{Docs: map[string][]byte{
+			RootDocument:       []byte(`{"available_versions":{"v3":"v3/","v1":"v1/"}}`),
+			RoleLookupDocument: []byte(`{"count":1,"next":null,"previous":null,"results":[{"id":16,"url":"/api/v1/roles/16/","name":"x","username":"y"}]}`),
+		}}
+		o := hostOptions()
+		o.Class, o.Remote, o.Delivery = formats.Remote, up, c.delivery
+		if c.resolver != nil {
+			o.Resolver = c.resolver
+		}
+		res, err := formattest.NewHost(New(), o).Serve(t.Context(), http.MethodGet, "v1/roles/", nil, false,
+			func(r *http.Request) { r.URL.RawQuery = "owner__username=" + c.owner + "&name=" + c.role })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if asked := slices.Contains(up.Asked(), "metadata "+RoleLookupDocument); asked != c.asks {
+			t.Errorf("%s: asked the upstream %v, want %v", c.name, asked, c.asks)
+		}
+		if found := strings.Contains(res.Body.String(), `"id":16`); res.Code != http.StatusOK || found != c.asks || !c.asks && !strings.Contains(res.Body.String(), `"count":0`) {
+			t.Errorf("%s: %d %s", c.name, res.Code, res.Body)
+		}
+	}
+}

@@ -883,6 +883,9 @@ serves the three role operations of the client, in the `v1` shape:
   ([Q-ANS-165](#q-ans-165--a-role-answer-names-no-github-repository)): a client downloads a role from this repository or not at all. A role
   document's other fields pass unchanged (`github_branch`, `summary_fields`, …). A document above 500,000 JSON values is refused before it
   is built; Galaxy's largest page, 1,000 roles, holds 40,391 (R-ANS-031).
+- **A protected name is not looked up** ([Q-ANS-1360](#q-ans-1360--a-role-lookup-of-a-protected-name-is-not-sent)). A lookup whose `<owner>.<name>` a rule blocks or a claim or a pin rule keeps from the remote is
+  answered with no role and not sent; so is every lookup in mode `onlyAllowed` while no rule can allow a role. The name is read in lower
+  case with `_` for `-`, as a rule or a claim could name it.
 - **Archive.** The first request for a role archive path fetches the upstream URL that the versions document recorded for exactly that
   path (the URL map of R-REPO-043, same rule: the path is built from the document's own role id and version name, a document cannot
   map another role's path), through the engine, with the redirect from `github.com` to `codeload.github.com` followed under the host
@@ -978,7 +981,8 @@ A virtual repository serves local and remote Ansible repositories behind one ser
 - **Roles.** `v1/roles/` lookups and `v1/roles/<id>/versions/` are answered by the first remote member whose answer is not empty
   ([Q-ANS-19](#q-ans-19--role-ids-in-a-virtual-repository-name-their-member)); the role `id` of the served document is rewritten to `<member tag>-<upstream id>`, the tag 8 hex digits of a
   hash of the member's row ID, so the id names no member key and survives a rename (the part after the last `-` is digits), and the versions and archive routes decode it to the member and its id; an id that names a member not in the
-  repository, or a member without `v1`, is 404. Local members take no part.
+  repository, or a member without `v1`, is 404. Local members take no part. A member that a claim or a pin rule keeps the name from is not
+  asked for it, by a lookup or by a search (Q-ANS-1360).
 - A virtual repository lists `v1` in its discovery document when any remote member's upstream has it.
 
 Acceptance criteria:
@@ -5230,6 +5234,40 @@ line breaks of a base64 part counted toward nothing, so one request could be rea
 | (c) One form reader for every format, with a budget for everything beside the file | One loop instead of several | A change of four formats that closes nothing more |
 
 **Choice:** (a). The archive keeps its own limit and its own answer; the bound of the form only ends what is no archive.
+
+### Q-ANS-1360 · A role lookup of a protected name is not sent
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-ANSROLELOOKUP-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: `role install` and `role info` look a role up by its owner and name. The lookup is a stored document and no query, so the search
+guard of [Q-CUR-1350](../remote-curation.md#q-cur-1350--a-query-names-no-package-the-remote-keeps-from-its-upstream-and-a-search-text-is-read-word-by-word)
+did not see it, and a remote sent the name also where a block or a claim protects it. The rules name a role by the upstream's number
+(Q-ANS-36), which only this lookup tells.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Ask `KeepsAway` for the name, as for a word of a search | One call | It holds the stems of a pattern and, in mode `onlyAllowed`, every name no rule allows: a role allowed as `role/16` could not be installed |
+| **(b) Judge the name exactly: a block, a claim or a pin rule of that name keeps it here (chosen)** | What the rules deliver installs as before | In mode `onlyAllowed` with a rule that can allow a role, other lookups are sent ([H-5070](../../security/ansible-remote.md#h-5070--a-remote-that-allows-some-roles-still-tells-its-upstream-the-names-of-others)) |
+| (c) Send no lookup in mode `onlyAllowed` | No name leaves | No role can be installed in that mode |
+
+**Choice:** (b), the exact name decides.
+
+| `<owner>.<name>` | The lookup |
+|---|---|
+| a rule blocks it, or a claim or a pin rule keeps it from the remote | not sent, no role found |
+| no rule allows it, and none can allow a role (mode `onlyAllowed`) | not sent, no role found |
+| no rule allows it, and a rule can allow a role (`role/16`, `role/*`, `**`) | sent; each role of the answer is kept as its number is delivered |
+| anything else | sent |
+
+Through a virtual repository the member is passed over and the next one is asked; the role search passes a member over the same way, so the
+virtual repository's own claims and pin rules count for both.
+
+**Applied in the spec:** R-ANS-020, R-ANS-022; [remote-curation.md](../remote-curation.md) R-CUR-002, R-CUR-003. Code: `roleLookupKept` of
+[role_search.go](../../../internal/formats/ansible/role_search.go), `virtualRolesFind` and `virtualRoleSearch` of
+[virtual_roles.go](../../../internal/formats/ansible/virtual_roles.go), `KeepsName` of
+[searchguard.go](../../../internal/formats/searchguard/searchguard.go). Tested by `TestR_ANS_020_ALookupOfAProtectedNameStaysHere`,
+`TestR_ANS_022_AMemberARolesNameIsKeptFromIsNotAskedForIt` and kit check 23 (unit).
 
 ## What this does not cover
 

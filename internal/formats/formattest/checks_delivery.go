@@ -73,6 +73,9 @@ type DeliveryFixture struct {
 	// (R-CUR-002). A format whose adapter builds queries names them, or in NoQueries the reason no query of it names a package.
 	Queries   []string
 	NoQueries string
+	// Named are the canonical paths of the stored documents that belong to no package and whose upstream request carries a package's name
+	// all the same, in the document's variant (Ansible's role lookup): a fetch of one counts as a query of Queries.
+	Named []string
 	// NoRange is the reason the format ranks no version (a model's tag, Q-OLL-17): a range of a package's allow holds none, and the
 	// range case of check 23 does not apply.
 	NoRange string
@@ -321,7 +324,10 @@ func (r *run) deliveryQueries(fx *DeliveryFixture, refusing ...*DeliveryRules) {
 	}
 	queries := func(d *DeliveryRules, p string) []string {
 		_, asked, _ := r.deliveryRequest(fx, d, p)
-		return slices.DeleteFunc(asked, func(a string) bool { return !strings.HasPrefix(a, "query ") })
+		return slices.DeleteFunc(asked, func(a string) bool {
+			doc, stored := strings.CutPrefix(a, "metadata ")
+			return !strings.HasPrefix(a, "query ") && (!stored || !slices.Contains(fx.Named, doc))
+		})
 	}
 	for _, p := range fx.Queries {
 		if len(queries(nil, p)) == 0 {

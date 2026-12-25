@@ -208,7 +208,8 @@ Priority: **P1** · Covers: quader-only
 - **The search guard holds for every query of a client** ([Q-CUR-1350](#q-cur-1350--a-query-names-no-package-the-remote-keeps-from-its-upstream-and-a-search-text-is-read-word-by-word)): a query about one
   package (a version range, a branch, a page of tags) is not sent where the rules do not deliver the package or, on a remote addressed
   directly, a global claim covers it; a free text is read word by word, and one word kept away keeps the whole text here. Both are
-  answered from what the remote holds; Go refuses with the reason. Background work and the catalogue ask for themselves.
+  answered from what the remote holds; Go refuses with the reason. A stored document whose upstream request names a package in its query,
+  Ansible's role lookup, is held to the same guard (Q-ANS-1360). Background work and the catalogue ask for themselves.
 - **The mirror's scope** is `remote.mirror.include` (R-CUR-017), no longer the include patterns.
 
 Acceptance criteria:
@@ -256,7 +257,7 @@ asked at three places, always with the decision of R-CUR-001 on the repository's
   no-store`, and a package whose every version is refused answers the refusal at its document and its file; in mode `onlyAllowed` with
   one version allowed the documents list that version alone and its file is served, while the other version's file and every document of
   a package without a rule answer the refusal; and no request the rules refuse asks the upstream anything (a document, a file, an
-  exchange or a query). A request that carries the package's name in a query (the fixture's `Queries`) sends none where the rules
+  exchange or a query). A request that carries the package's name in a query (the fixture's `Queries`; `Named` lists the stored documents asked for so) sends none where the rules
   deliver nothing of the package, whatever it answers; a format that builds queries names those requests or the reason there are none.
 
 Acceptance criteria:

@@ -143,6 +143,17 @@ What stays: a pattern or a rule by owner (`geerlingguy.*`) cannot be written, an
 answer of its first member with a role left, whose own rules and the caller's read of it decide each role; the virtual repository's own
 patterns do not see a role.
 
+### H-5070 · A remote that allows some roles still tells its upstream the names of others
+
+Stage: a role lookup on a remote in mode `onlyAllowed` (`roleLookupKept` in
+[role_search.go](../../internal/formats/ansible/role_search.go);
+[Q-ANS-1360](../spec/formats/ansible.md#q-ans-1360--a-role-lookup-of-a-protected-name-is-not-sent)).
+
+Live on such a remote once a rule can allow a role (`role/16`, `role/*`). A rule names a role by the upstream's number, and only the lookup tells
+which number a name has, so the owner and name of a role no rule allows are sent; the answer then shows none of it. A name that a rule blocks
+or a claim protects is not sent. What makes it real: an internal role name that no block and no claim covers. A role blocked by its number
+alone (`role/16`) is looked up by its name too; that number came from the upstream, which knows the role.
+
 ### H-857 · A republished version whose archive was evicted is trusted at its new digest
 
 Stage: `RecordAnnounced` ([remote_store.go](../../internal/formatdata/ansible/remote_store.go)); the recorded digest of a version stays only while its

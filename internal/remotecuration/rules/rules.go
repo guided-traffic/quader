@@ -593,3 +593,23 @@ func (s *Set) KeepsAway(term string) bool {
 	}
 	return !covered
 }
+
+// MayAllowBelow reports whether a rule of the set that allows can name a package whose name starts with prefix, which ends in "/": a package
+// or a version rule of such a name, or a section whose pattern can match one, read generously: one that holds a "/" or a "**". A format whose
+// upstream is asked for a package by another name than the rules' (Ansible's role, formats/ansible.md R-ANS-020) asks it in mode onlyAllowed.
+func (s *Set) MayAllowBelow(prefix string) bool {
+	if s == nil {
+		return false
+	}
+	for _, sec := range s.sections {
+		if sec.effect == rc.Allow && (strings.Contains(sec.pattern, "/") || strings.Contains(sec.pattern, "**")) {
+			return true
+		}
+	}
+	for name, p := range s.pkgs {
+		if (p.effect == rc.Allow || p.allows) && strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+	return false
+}

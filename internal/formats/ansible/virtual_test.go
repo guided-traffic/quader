@@ -108,6 +108,19 @@ type fakeResolver struct {
 	// checked are the paths Check was asked about; refuse answers Check by path.
 	checked []string
 	refuse  map[string]error
+	// kept is the "<member key> <prefix>" a claim or a pin rule keeps from the member: every name with the prefix.
+	kept []string
+}
+
+func (r *fakeResolver) keeps(member, name string) bool {
+	return slices.ContainsFunc(r.kept, func(k string) bool {
+		m, prefix, _ := strings.Cut(k, " ")
+		return m == member && strings.HasPrefix(name, prefix)
+	})
+}
+
+func (r *fakeResolver) KeepsAway(_ context.Context, _ *formats.Request, m formats.RepoRef, term string) (bool, error) {
+	return r.keeps(m.Name.Key, term), nil
 }
 
 type allScope struct{ formats.NoCompiledRows }
@@ -119,12 +132,15 @@ func (r *fakeResolver) ReadScope(context.Context, *formats.Request, []qname.Repo
 	return allScope{}, nil
 }
 
-func (r *fakeResolver) Plan(context.Context, *formats.Request, formats.Path, formats.PathInfo) (*formats.VirtualPlan, error) {
+func (r *fakeResolver) Plan(_ context.Context, _ *formats.Request, _ formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
 	plan := &formats.VirtualPlan{Admitted: !r.notAdmit}
 	if r.notAdmit {
 		return plan, nil
 	}
 	for _, m := range r.members {
+		if info.RoutingName != "" && r.keeps(m.key, info.RoutingName) {
+			continue
+		}
 		tier := formats.TierLocal
 		if m.class == formats.Remote {
 			tier = formats.TierRemote
@@ -1012,6 +1028,41 @@ func TestR_ANS_022_ARoleLookupIsAnsweredByTheFirstRemoteMemberWhoseAnswerIsNotEm
 	}
 	if strings.Join(*asked, ",") != "find:rem-a,find:rem-b" {
 		t.Errorf("members asked: %v (a local member takes no part)", *asked)
+	}
+}
+
+// TestR_ANS_022_AMemberARolesNameIsKeptFromIsNotAskedForIt: a remote member a claim or a pin rule of the virtual repository keeps the name
+// from is asked neither the lookup nor a search with the name, the next one answers, and where every member is left out no role is found.
+// Unit, no payload.
+func TestR_ANS_022_AMemberARolesNameIsKeptFromIsNotAskedForIt(t *testing.T) {
+	for _, q := range []struct{ route, path, protected, free string }{
+		{routeRolesFind, "v1/roles/", "owner__username=Acme&name=my-secret", "owner__username=geerlingguy&name=pip"},
+		{routeRoleSearch, "v1/search/roles/", "autocomplete=acme.my_secret", "autocomplete=pip"},
+	} {
+		w := newWorld(t, remote("rem-a", 2, 0), remote("rem-b", 3, 1))
+		var asked []string
+		withHandler(t, formats.Remote, q.route, func(_ context.Context, rq *formats.Request, rw http.ResponseWriter) error {
+			asked = append(asked, rq.Repo.Name.Key)
+			_, _ = rw.Write([]byte(`{"count":1,"results":[{"id":16,"url":"/api/v1/roles/16/"}]}`))
+			return nil
+		})
+		for _, c := range []struct {
+			kept  []string
+			query string
+			asks  string
+			found bool
+		}{
+			{nil, q.protected, "rem-a", true},
+			{[]string{"rem-a acme."}, q.protected, "rem-b", true},
+			{[]string{"rem-a acme.", "rem-b acme."}, q.protected, "", false},
+			{[]string{"rem-a acme.", "rem-b acme."}, q.free, "rem-a", true},
+		} {
+			asked, w.res.kept = nil, c.kept
+			r := w.get(q.path, query(c.query))
+			if found := strings.Contains(r.Body.String(), `"count":1`); r.Code != http.StatusOK || found != c.found || strings.Join(asked, ",") != c.asks {
+				t.Errorf("%s?%s, kept %q: %d %s, asked %v, want %q", q.path, c.query, c.kept, r.Code, r.Body, asked, c.asks)
+			}
+		}
 	}
 }
 

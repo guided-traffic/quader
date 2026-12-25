@@ -111,7 +111,8 @@ func deliveryFixture() *formattest.DeliveryFixture {
 		},
 		Package: "acme.tools", Refused: "2.0.0", Kept: "1.0.0",
 		Documents: []string{"v3/collections/acme/tools/", "v3/collections/acme/tools/versions/"},
-		Queries:   []string{"v1/search/roles/?autocomplete=acme.tools"},
+		Queries:   []string{"v1/search/roles/?autocomplete=acme.tools", "v1/roles/?owner__username=acme&name=tools"},
+		Named:     []string{RoleLookupDocument},
 		Artifact:  "v3/artifacts/collections/acme-tools-2.0.0.tar.gz", KeptArtifact: "v3/artifacts/collections/acme-tools-1.0.0.tar.gz",
 		// The digests the version documents announced, which a cached archive's gate reads (R-ANS-018): recorded when the remote
 		// stored the version documents, before it fetched the archives.

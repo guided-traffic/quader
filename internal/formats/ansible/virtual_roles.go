@@ -2,6 +2,7 @@ package ansible
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -110,7 +111,8 @@ func errNoSuchRole() error {
 }
 
 // virtualRolesFind answers the lookup of a role by the first remote member whose answer is not empty (Q-ANS-19) and gives the roles of
-// the answer the id of that member.
+// the answer the id of that member. A member a claim or a pin rule of the virtual repository keeps the role's name away from (roleNameKept)
+// is not asked and has none.
 func (f *Format) virtualRolesFind(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	members, err := f.remoteMembers(ctx, rq, RoleLookupDocument)
 	if err != nil {
@@ -124,7 +126,16 @@ func (f *Format) virtualRolesFind(ctx context.Context, rq *formats.Request, w ht
 		empty   *capture
 		failure error
 	)
+	q := rq.URL.Query()
 	for _, m := range members {
+		away, err := roleNameKept(ctx, rq, m.planned.Member, roleName(q.Get("owner__username"), q.Get("name")))
+		if err != nil {
+			return err
+		}
+		if away {
+			empty = cmp.Or(empty, noRolesCapture())
+			continue
+		}
 		c := &capture{}
 		if err := handle(ctx, m.rq, c); err != nil {
 			if failure == nil && errs.KindOf(err) != errs.NotFound && errs.KindOf(err) != errs.Forbidden {
@@ -159,9 +170,11 @@ func (f *Format) virtualRolesFind(ctx context.Context, rq *formats.Request, w ht
 
 // virtualRoleSearch answers `ansible-galaxy role search` through the first remote member that answers it (R-ANS-056), with the roles
 // of the answer given the id of that member, as a lookup's are. A member whose upstream has no v1 API is passed over; the member's own
-// patterns, rules and the caller's read of it decide the hits, as for a search of the member itself.
+// patterns, rules and the caller's read of it decide the hits, as for a search of the member itself. A member the virtual repository keeps
+// a word of the search away from (roleSearchKept) is not asked; where no other answers, the search finds no role.
 func (f *Format) virtualRoleSearch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	if _, err := roleSearchParams(rq.URL.Query()); err != nil {
+	params, err := roleSearchParams(rq.URL.Query())
+	if err != nil {
 		return err
 	}
 	members, err := f.remoteMembers(ctx, rq, roleSearchPath)
@@ -172,8 +185,19 @@ func (f *Format) virtualRoleSearch(ctx context.Context, rq *formats.Request, w h
 	if err != nil {
 		return err
 	}
-	var failure error
+	var (
+		empty   *capture
+		failure error
+	)
 	for _, m := range members {
+		away, err := roleSearchKept(ctx, rq, m.planned.Member, params)
+		if err != nil {
+			return err
+		}
+		if away {
+			empty = noRolesCapture()
+			continue
+		}
 		c := &capture{}
 		if err := handle(ctx, m.rq, c); err != nil {
 			if failure == nil && errs.KindOf(err) != errs.NotFound && errs.KindOf(err) != errs.Forbidden {
@@ -189,10 +213,20 @@ func (f *Format) virtualRoleSearch(ctx context.Context, rq *formats.Request, w h
 		c.buf.Write(body)
 		return writeCaptured(w, c)
 	}
-	if failure != nil {
+	switch {
+	case failure != nil:
 		return failure
+	case empty != nil:
+		return writeCaptured(w, empty)
 	}
 	return errs.E(errs.NotFound, errs.CodeNotFound, "No remote member of this repository searches roles.")
+}
+
+// noRolesCapture is a member's answer that holds no role.
+func noRolesCapture() *capture {
+	c := &capture{}
+	c.buf.WriteString(noRoles)
+	return c
 }
 
 // rewriteRoleFind gives the roles of a lookup answer the id of the member and returns the number of roles.
