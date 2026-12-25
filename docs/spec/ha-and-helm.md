@@ -4883,7 +4883,7 @@ worker:
       memory: 512Mi
       ephemeral-storage: 1Gi
     limits:
-      memory: 1Gi
+      memory: 1536Mi
   autoscaling:
     enabled: false
     minReplicas: 2
@@ -4919,8 +4919,9 @@ worker:
   # Slots: the most jobs of each long queue one replica runs at a time (config jobs.workers.<queue>; R-ARCH-016). An instance
   # administrator chooses from 1 to this number at run time, in the admin area under System; the number here is the choice they start from.
   # Memory: the chart refuses a maximum the limit cannot hold: 64 MiB + the sum of slots × the MiB below, of the queues a Deployment
-  # claims, + 20 MiB for each model check of the queue malware, twice the malware scanners' replicas × config.malware.scanner.slots, must
-  # fit config.runtime.memory_limit_ratio × resources.limits.memory (the defaults need 844 of 870 MiB; Q-HA-584, Q-HA-3800).
+  # claims, + the model checks of the queue malware, twice the malware scanners' replicas × config.malware.scanner.slots, two of them at
+  # 160 MiB and the others at 30, must fit config.runtime.memory_limit_ratio × resources.limits.memory (the defaults need 1184 of 1305 MiB;
+  # Q-HA-584, Q-HA-8270).
   # Measured on 2026-12-21, the live heap of one slot at its peak:
   slots:
     downloads: 4                        # 46 MiB each: the index step of a remote (Fedora's primary.xml, 77,664 packages); a file is spooled and holds 1 MiB
@@ -7109,8 +7110,8 @@ The malware scanner (R-HA-068) is sized in each profile from the measurement of
 
 The calls of the scan controller follow the replicas the autoscaler runs, each with `config.malware.scanner.slots` (2), so no profile
 sets a number of calls ([malware-scanning.md](malware-scanning.md) R-MAL-038, [Q-HA-501](#q-ha-501--the-profiles-set-no-number-of-calls-the-replicas-do)).
-What the worker's model checks hold grows with those replicas, so the worker's memory limit is 1280Mi in `medium` and 1536Mi in `large`
-([Q-HA-3800](#q-ha-3800--the-memory-check-of-a-worker-counts-the-model-checks-by-the-malware-scanners-fleet)).
+What the worker's model checks hold grows with those replicas, so the worker's memory limit is 1792Mi in `medium` and 2Gi in `large`,
+1536Mi in `small` as by default ([Q-HA-8270](#q-ha-8270--the-two-largest-model-checks-count-in-a-workers-memory)).
 
 - **After the cut into roles** (phase 6a, Q-HA-75) the `web` columns are those of the `packages` Deployment, and every
   profile adds `api` with 2 replicas (HPA 2–4 in medium and large), 500m / 512Mi requests, a 1280Mi memory limit (Q-HA-508) and a 5Gi
@@ -15219,8 +15220,11 @@ slot of `contents` (an xz dictionary of the 64 MiB the reader admits; 21 MiB for
 | (b) The worker warns at its start | Works without the chart | A warning in the log of a pod that is killed an hour later; nobody reads it in time |
 | (c) The worker lowers its slots by itself | Never above the limit | The number on the screen is not the number in the chart, for a reason nobody sees |
 
-**Choice:** (a), `quader.validateWorkerMemory`. The defaults need 684 of 870 MiB, and 844 with the model checks of the queue `malware`, which
-[Q-HA-3800](#q-ha-3800--the-memory-check-of-a-worker-counts-the-model-checks-by-the-malware-scanners-fleet) added on 2026-12-25. What the check does not count: the detection of the image
+**Choice:** (a), `quader.validateWorkerMemory`. The slots of the defaults need 684 MiB, which a limit of 1Gi held (870 MiB). With the model
+checks of the queue `malware`, counted since 2026-12-25
+([Q-HA-3800](#q-ha-3800--the-memory-check-of-a-worker-counts-the-model-checks-by-the-malware-scanners-fleet),
+[Q-HA-8270](#q-ha-8270--the-two-largest-model-checks-count-in-a-workers-memory)), the defaults need 1,184 of the
+1,305 MiB that the limit of 1536Mi holds. What the check does not count: the detection of the image
 scanning, a process of its own in the same pod (`config.vulnerabilities.images.memory_limit`), and an index larger than Fedora's, which the
 parsers admit up to 256 MiB compressed.
 
@@ -15736,7 +15740,9 @@ are no longer written, since nothing read them.
 ### Q-HA-3800 · The memory check of a worker counts the model checks by the malware scanner's fleet
 
 Status: **Decided by the development agent on 2026-12-25** in building package SRF-MALMEM-1 — selected from the options below; it stands
-until the owner objects. Extends [Q-HA-584](#q-ha-584--the-chart-refuses-more-slots-than-a-workers-memory-holds). Built: `quader.modelChecks`
+until the owner objects. Extends [Q-HA-584](#q-ha-584--the-chart-refuses-more-slots-than-a-workers-memory-holds). Extended the same day by
+[Q-HA-8270](#q-ha-8270--the-two-largest-model-checks-count-in-a-workers-memory), which chose its option (b): the figures that
+hold are there. Built: `quader.modelChecks`
 and `quader.workerMemory` of [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl).
 
 Context: the worker that holds the queue `malware` checks model files for every malware scanner: one beside each call and as many again that
@@ -15804,3 +15810,45 @@ The development agent would revisit this when two probes in a row are seen lost 
 
 **Applied in the spec:** R-HA-034, R-HA-008, the values blocks of this page and of [bastion.md](bastion.md). Tests: `TestChart`
 (R-HA-034), `TestR_BAS_043_PodDisruptionBudgetAndSpreading`.
+
+### Q-HA-8270 · The two largest model checks count in a worker's memory
+
+Status: **Decided by the development agent on 2026-12-25** in building package SRF-MODELHEAVYCOUNT-1 — selected from the options below; it
+stands until the owner objects. Extends
+[Q-HA-3800](#q-ha-3800--the-memory-check-of-a-worker-counts-the-model-checks-by-the-malware-scanners-fleet) by its option (b). Built:
+`quader.workerMemory` of [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl).
+
+Context: two model checks of a worker at a time may hold much memory
+([Q-MAL-168](malware-scanning.md#q-mal-168--the-checks-that-hold-much-memory-take-turns)), and the chart counted them as the others. The
+owner wants the check to take the worst case (2026-12-21, [Q-HA-584](#q-ha-584--the-chart-refuses-more-slots-than-a-workers-memory-holds)),
+and a slot of `contents` is counted that way. Measured once on 2026-12-25 ([test-cost.md](../developer/test-cost.md), section 292), each
+peak rounded up to ten:
+
+| Model check | Measured peak | Counted |
+|---|---|---|
+| one of the two that hold a place | 157.3 MiB | 160 MiB: a walk at its bound of 96 MiB and a dictionary at its bound of 64 MiB |
+| every other | 28.7 MiB | 30 MiB (20 before: measured without a container around the pickle) |
+
+| Malware scanners × 2 slots | Checks at once | Counted | A worker with the default slots needs | The smallest limit | Set |
+|---|---|---|---|---|---|
+| 2 (default, `small`) | 8 | 6 × 30 + 2 × 160 = 500 MiB | 1,184 MiB | 1393Mi | 1536Mi |
+| 4 (`medium`) | 16 | 740 MiB | 1,424 MiB | 1676Mi | 1792Mi |
+| 6 (`large`) | 24 | 980 MiB | 1,664 MiB | 1958Mi | 2Gi |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Leave them out, as Q-HA-3800 did | No default changes | The check accepts a limit that does not hold what R-MAL-047 lets the checks hold |
+| **(b) Count the two at what they may hold, and set the limits that hold them (chosen)** | The worst case, the same two whatever the fleet; `slotsMemoryCheck` stays for who does not want it | The worker's default limit rises by 512Mi; a lower limit an installation set itself is refused until it is raised |
+| (c) A check with a place takes the places of eight others | No number rises | With one malware scanner a joblib file of the highest compression could never be checked |
+| (d) One place instead of two | 130 MiB less | One file holds up every check that needs a place |
+| (e) Count a place at 132 MiB, the figure of Q-MAL-168's measurement | A lower limit | Measured on one shape of file, not at the bounds |
+
+**Choice:** (b). A limit reserves nothing, so the requests stay. The limits are the smallest multiples of 256Mi that hold the sum. The count
+holds because of three bounds in the model check: no dictionary is opened without a place
+([Q-MAL-5150](malware-scanning.md#q-mal-5150--what-an-lzma-or-xz-file-holds-is-told-in-the-smallest-dictionary)); the memo of a pickle
+counts, at what its values were measured to hold, while the pickle of an array inside it is walked; and what follows an LZ4 frame is
+another frame or `malformed`, as `joblib.load` reads it. `TestR_MAL_047_TheChartCountsTheHeavyChecks` fails when the number of the places or
+their bounds change and the template's figures do not.
+
+**Applied in the spec:** R-HA-031, R-HA-050, [malware-scanning.md](malware-scanning.md) R-MAL-047. Tested by `TestR_ARCH_016_WorkerSlots`,
+and by `TestR_HA_050_SizingProfiles` for the profiles.

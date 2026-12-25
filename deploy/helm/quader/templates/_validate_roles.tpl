@@ -159,7 +159,9 @@ than 64 requests cannot serve a handful of clients at once.
 The memory of the long queues (Q-HA-584): what a worker holds when every slot of the long queues it claims is at its measured peak,
 against the Go limit, config.runtime.memory_limit_ratio × limits.memory. A slot count a pool sets in extraEnv is the one counted. The MiB
 per slot are measured (values.yaml, worker.slots; docs/developer/test-cost.md); 64 MiB is what a replica holds idle (Q-ARCH-1073). The
-queue malware has no slots of its own: one worker checks model files for the whole fleet of malware scanners (Q-HA-3800).
+queue malware has no slots of its own: one worker checks model files for the whole fleet of malware scanners (Q-HA-3800), two of them at a
+time at what a check may hold at most, the others at what one holds without a place among those (Q-HA-8270); a test of
+internal/malware/modelcheck holds the figures of the two to its bounds.
 Argument: dict "root" "unit" (an entry of quader.units) "ratio". Returns YAML: need and have in MiB, least (the smallest limit that fits,
 in MiB), parts (the slots in words), checks (the model checks at once) and short, true where the limit is below the need; {} for a worker
 without a memory limit or without such a queue.
@@ -189,8 +191,9 @@ without a memory limit or without such a queue.
 {{- $checks = include "quader.modelChecks" .root | int -}}
 {{- end -}}
 {{- if gt $checks 0 -}}
-{{- $need = add $need (mul $checks 20) -}}
-{{- $parts = append $parts (printf "malware %d × 20" $checks) -}}
+{{- $heavy := min 2 $checks -}}
+{{- $need = add $need (mul (sub $checks $heavy) 30) (mul $heavy 160) -}}
+{{- $parts = append $parts (printf "malware %d × 30 + %d × 160" (sub $checks $heavy) $heavy) -}}
 {{- end -}}
 {{- if and $limit $parts -}}
 {{- $have := divf (mulf .ratio (include "quader.quantityBytes" $limit | float64)) 1048576 | int64 -}}

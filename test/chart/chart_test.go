@@ -1247,7 +1247,7 @@ func TestChart(t *testing.T) {
 		web := at(find(docs, "Deployment", "quader-packages"), "spec", "template", "spec", "containers", "0", "resources")
 		worker := at(find(docs, "Deployment", "quader-worker"), "spec", "template", "spec", "containers", "0", "resources")
 		if str(web, "requests", "cpu") != "1" || str(web, "limits", "memory") != "2Gi" ||
-			str(worker, "requests", "cpu") != "500m" || str(worker, "limits", "memory") != "1Gi" {
+			str(worker, "requests", "cpu") != "500m" || str(worker, "limits", "memory") != "1536Mi" {
 			t.Errorf("default resources: web %v, worker %v", web, worker)
 		}
 	})

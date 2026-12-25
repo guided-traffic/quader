@@ -6512,5 +6512,20 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/malware/modelcheck` | `TestR_MAL_047_NoDictionaryIsOpenedWithoutAPlace` | 0.05 s | four files under 1 KB made in the test | nothing |
 | Unit, `internal/malware/modelcheck` | `TestR_MAL_044_AContainerIsToldByItsFirstBytes` | 0.03 s | streams of 16 KB made in the test | nothing |
 | Unit, `internal/formats/untrusted` | `TestR_MAL_047_TheXZHeadReaderReadsTheFirstBytesInTheSmallestDictionary` | 0.02 s | ten streams of at most 10 KB | nothing |
+| Unit, `internal/malware/modelcheck` | `TestR_MAL_047_TheChartCountsTheHeavyChecks` | under 0.01 s | the chart's template | nothing |
+| Unit, `internal/malware/modelcheck` | one case more in `TestR_MAL_047_ChecksThatHoldMuchTakeTurns` | 0.2 s | a pickle of 0.7 MB made in the test: the number of its values is the point | under 2 s in the race run |
+| Unit, `internal/malware/modelcheck` | `TestR_MAL_044_LZ4FramesAreReadToTheEnd` | 0.01 s | five files under 1 KB | nothing |
+| Chart | three renders more in `TestR_ARCH_016_WorkerSlots`; one assertion more in `TestR_HA_050_SizingProfiles` | 0.2 s | rendered manifests | the chart's job: under 1 s |
+
+Measured once on 2026-12-25, not a test [V]: the live heap of one model check at its peak, sampled between two reads of its stream. The chart's
+figures are these, rounded up ([Q-HA-8270](../spec/ha-and-helm.md#q-ha-8270--the-two-largest-model-checks-count-in-a-workers-memory)).
+
+| Model check | Peak |
+|---|---|
+| with a place: a walk at its bounds in an xz or lzma file whose dictionary is at its bound | 157.3 MiB |
+| with a place: the same walk alone; a safetensors header of 16 MiB | 93.2 MiB; 48 MiB |
+| without a place: a pickle alone, or in zlib, gzip or a ZF file | 19.2 to 20.2 MiB |
+| without a place: a pickle in bzip2 | 23.2 MiB |
+| without a place: a pickle in LZ4 with blocks of 4 MiB, alone and as a tar's entry | 28.2 MiB, 28.7 MiB |
 
 With 25 formats all of it stays the same: none of these tests knows a format's client.

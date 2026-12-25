@@ -39,7 +39,7 @@ worker:
     maxReplicas: 6
   resources:
     limits:
-      memory: 1536Mi                    # the default slots beside the model checks of 6 malware scanners (Q-HA-3800)
+      memory: 2Gi                       # the default slots beside the model checks of 6 malware scanners (Q-HA-8270)
 spool:
   type: ephemeral                       # one ReadWriteOnce claim per pod from the default StorageClass (R-HA-061); set spool.ephemeral.storageClassName for another
   ephemeral:

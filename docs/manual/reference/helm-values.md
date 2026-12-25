@@ -148,7 +148,7 @@ The package protocols and the raw file transfer, tokens only; no login secret mo
 | `worker.resources.requests.cpu` | `500m` |
 | `worker.resources.requests.memory` | `512Mi` |
 | `worker.resources.requests.ephemeral-storage` | `1Gi` |
-| `worker.resources.limits.memory` | `1Gi`; includes the remote engine a worker builds for mirror passes (16 MiB of metadata bytes, 10,000 negative entries and no query cache) and the image scanning's analyses on their way into the database: a call holds the gzip of its analysis, at most 64 MiB and up to three times that for the moment it is stored, times the calls in flight (config.vulnerabilities.images.concurrency, 2); the analysers run in the scanner pods |
+| `worker.resources.limits.memory` | `1536Mi`; includes the remote engine a worker builds for mirror passes (16 MiB of metadata bytes, 10,000 negative entries and no query cache) and the image scanning's analyses on their way into the database: a call holds the gzip of its analysis, at most 64 MiB and up to three times that for the moment it is stored, times the calls in flight (config.vulnerabilities.images.concurrency, 2); the analysers run in the scanner pods |
 | `worker.autoscaling.enabled` | `false` |
 | `worker.autoscaling.minReplicas` | `2` |
 | `worker.autoscaling.maxReplicas` | `4` |
@@ -176,7 +176,7 @@ The package protocols and the raw file transfer, tokens only; no login secret mo
 | `worker.podAnnotations` | `{}` |
 | `worker.podLabels` | `{}` |
 | `worker.extraEnv` | `[]` |
-| `worker.slots` | Slots: the most jobs of each long queue one replica runs at a time (config jobs.workers.\<queue\>). An instance administrator chooses from 1 to this number at run time, in the admin area under System; the number here is the choice they start from. Memory: the chart refuses a maximum the limit cannot hold: 64 MiB + the sum of slots × the MiB below, of the queues a Deployment claims, + 20 MiB for each model check of the queue malware, twice the malware scanners' replicas × config.malware.scanner.slots, must fit config.runtime.memory\_limit\_ratio × resources.limits.memory (the defaults need 844 of 870 MiB). Measured on 2026-12-21, the live heap of one slot at its peak: |
+| `worker.slots` | Slots: the most jobs of each long queue one replica runs at a time (config jobs.workers.\<queue\>). An instance administrator chooses from 1 to this number at run time, in the admin area under System; the number here is the choice they start from. Memory: the chart refuses a maximum the limit cannot hold: 64 MiB + the sum of slots × the MiB below, of the queues a Deployment claims, + the model checks of the queue malware, twice the malware scanners' replicas × config.malware.scanner.slots, two of them at 160 MiB and the others at 30, must fit config.runtime.memory\_limit\_ratio × resources.limits.memory (the defaults need 1184 of 1305 MiB). Measured on 2026-12-21, the live heap of one slot at its peak: |
 | `worker.slots.downloads` | `4`; 46 MiB each: the index step of a remote (Fedora's primary.xml, 77,664 packages); a file is spooled and holds 1 MiB |
 | `worker.slots.mirror` | `2`; 32 MiB each: a pass over 2,000 packages with 8 fetches at a time |
 | `worker.slots.index` | `2`; 46 MiB each: the parse of the same index; Debian's largest (68,829 packages) needs 22 MiB |

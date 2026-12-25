@@ -54,6 +54,9 @@ config:
       vuln-sync-eol: {enabled: false, schedule: "29 */6 * * *"}
       vuln-sync-epss: {enabled: false, schedule: "37 */6 * * *"}
 worker:
+  resources:
+    limits:
+      memory: 1536Mi            # the malware scanning's model checks beside the default slots (Q-HA-8270); values-dev.yaml's 1Gi holds the slots alone
   pools:
     # A worker of the pool is released 14 s after SIGTERM with this grace period (grace - 5 s of margin - 11 s, internal/app/shutdown.go),
     # not the 44 s of values-dev.yaml: since Q-VULN-90 and Q-VULN-91 the full sync of the 100,000 filler records takes under a minute, and
