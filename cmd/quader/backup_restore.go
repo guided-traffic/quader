@@ -157,7 +157,7 @@ func newRestorer(env *backupEnv) (backup.Restorer, error) {
 		TargetEndpoint: tgt.Endpoint(), TargetBucket: tgt.Bucket(), Trusted: env.trusted,
 		Connections: conns, Keys: ring,
 		Items: app.RestoreItems(cfg, env.log), Journal: restoreJournal(cfg, out, env.log), Adopt: app.RestoreAdopt(cfg, ring, env.log),
-		Config: cfg.Backup, Log: env.log, Out: env.stdout, Pod: env.instance,
+		Config: cfg.Backup, Log: env.log, Out: env.plain(), Pod: env.instance,
 	}), nil
 }
 

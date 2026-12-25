@@ -252,6 +252,9 @@ type RestoreReport struct {
 	// JournalLeftOut are the objects below the journal's prefix that check 8 found and the replay leaves out: unreadable, or without a
 	// signature of this installation (R-BAK-020, Q-HA-589). Only --check fills it; a restore reports them with its replay.
 	JournalLeftOut []journal.Unreadable `json:"journalLeftOut,omitempty"`
+	// JournalStores are the stores the manifest names for the journal, as it names them: set for a backup that is not verified, when the
+	// restore reads the journal. An empty endpoint is the configured one (R-BAK-035, Q-BAK-1971).
+	JournalStores []format.ConnectionRef `json:"journalStores,omitempty"`
 	// Phases holds the duration of each restore phase in seconds, for the drill (R-BAK-029 scenario 9).
 	Phases map[string]float64 `json:"phasesSeconds,omitempty"`
 	// Checked is true for --check, which changed nothing.

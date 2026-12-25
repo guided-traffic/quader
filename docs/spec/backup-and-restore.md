@@ -166,7 +166,7 @@ Objects Quader writes below `backup.target.prefix`:
   "adoptedAt": null}`. The first run on an empty prefix writes it. Every `create` and `delete` run
   reads it at start and again before it writes a manifest or deletes anything. If its
   `installationId` or `incarnation` differs from the source's (`system_state`, R-BAK-022), the run
-  exits `4` without writing.
+  exits `4` without writing. Every reader takes at most 64 KiB of it, and a larger object is no marker.
 - **Adoption after a restore.** `quader backup create --adopt-target` (chart value
   `backup.adoptTarget`, [ha-and-helm.md](ha-and-helm.md) R-HA-060, cross-page) rewrites the marker
   for this incarnation only if the marker names the installation ID and incarnation that this
@@ -1575,6 +1575,8 @@ What `quader backup restore` does:
    old target, set `backup.adoptTarget: true` for its CronJob (R-BAK-002); review the access
    changes made after `snapshotAt` (H-37, R-BAK-024).
 
+- **`--json`.** Standard output is the report as one JSON document; the warnings, the replay's lines and the next steps go to standard
+  error ([Q-BAK-1970](#q-bak-1970--with---json-standard-output-is-the-document-and-nothing-else)).
 - **No serving during a restore.** While `system_state` holds `restore_in_progress`, a `web` or
   `worker` replica that starts against the database waits at its schema check, stays not ready
   and claims no jobs ([architecture.md](architecture.md) R-ARCH-024 step 3;
@@ -2386,6 +2388,10 @@ does the same.
 - The flag is for a backup that was made without a key, or whose public key is lost. It changes nothing for one that verifies.
 - The restore prints a warning before it writes anything: which of the reasons it is, and that whoever can write to the target decided
   what is loaded.
+- The same warning names, before the restore asks any of them, each store the manifest makes it read the revocation journal from:
+  connection, bucket, prefix and endpoint, or "the configured endpoint" where the manifest names none. The report holds them as
+  `journalStores`. A restore that skips the journal names none
+  ([Q-BAK-1971](#q-bak-1971--an-unauthenticated-restore-names-the-stores-it-reads-the-journal-from)).
 - `system.restored` and the report record `signature` (`verified`, `unsigned`, `unknown_key`, `invalid`, `not_checked`), `signatureKeyId`
   and `acceptedUnauthenticated: true`.
 
@@ -2393,6 +2399,8 @@ Acceptance criteria:
 
 - Without the flag an unsigned backup is refused; with it the restore finishes, prints the warning, and `system.restored` says
   `acceptedUnauthenticated` (`TestR_BAK_035_TheRestoreRecordsWhatItTookUnauthenticated`).
+- The accepted restore's output and report name the journal's stores, also when check 8 then fails; a verified backup prints no such line
+  (`TestR_BAK_035_AnUnauthenticatedRestoreNamesTheStoresItReadsTheJournalFrom`).
 - `restore.acceptUnauthenticated` with another ID than `restore.backupId`, and a restore with neither a trusted key nor the acceptance,
   fail at rendering (`TestR_BAK_035_ChartRestore`).
 
@@ -4374,13 +4382,49 @@ otherwise; `--json` does not use it. **Applied in the spec:** R-BAK-003. Built: 
 `Manifest.Validate`. Tests: `TestR_BAK_019_AForeignNameForgesNoLineOfTheOutput`,
 `TestR_IMP_006_TheReportShowsAForeignVersionOnItsOwnLine`, `TestR_BAK_003_AManifestNamesOnlyTheFilesABackupWrites`.
 
+### Q-BAK-1970 · With `--json`, standard output is the document and nothing else
+
+Status: **Decided by the development agent** on 2026-12-25 (package SRF-BAK-2) — selected from the options below; it stands until the owner
+objects.
+
+Context: `quader backup restore --json` wrote its warnings, the replay's lines and the next steps to standard output, before the report. No
+JSON reader took the result, and the other commands with `--json` print the document alone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The document on standard output, the text on standard error (chosen) | `restore --json` can be piped; a person still sees every warning, and the Job's log holds both | The text stands among the log records on standard error |
+| (b) The text only as fields of the report | One place | A warning would come after the restore instead of before it, and none at all when the restore fails |
+| (c) No text with `--json` | Nothing to sort | Hides that revocations are not in effect |
+
+**Choice:** (a). **Applied in the spec:** R-BAK-021. Built: `backupEnv.plain` of [backup.go](../../cmd/quader/backup.go). Test: the
+command's own run in `TestR_BAK_020_CommandExitCodes`.
+
+### Q-BAK-1971 · An unauthenticated restore names the stores it reads the journal from
+
+Status: **Decided by the development agent** on 2026-12-25 (package SRF-BAK-2, finding SR-158) — selected from the options below; it stands
+until the owner objects.
+
+Context: the restore reads the revocation journal where the manifest says the source kept it, with its blob-store credential or the one of
+`--journal-credentials-file`. In a backup no trusted key signed, whoever wrote the manifest chose that endpoint and gets a signed request,
+with the access key's ID and not its secret. Entries are authenticated by the key ring, so such a store can hide a revocation and invent
+none.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Name each store in the warning before it is asked, and in the report (chosen) | The operator sees a foreign host; a real recovery goes on | It is seen, not prevented |
+| (b) Refuse an endpoint the configuration does not name | No request to a foreign host | Stops a real recovery: the same credential reaches the endpoint of another region, and the source's connection may be gone |
+
+**Choice:** (a). `--accept-unauthenticated` already hands the forger the users and tokens. The names are the manifest's, so the warning
+quotes them (Q-BAK-900). **Applied in the spec:** R-BAK-035.
+
 ## What this does not cover
 
 ### H-46 · Backup integrity is not authenticated
 
 Component: the target and `quader backup restore`. Subject: every principal the restored database knows. Without a signature, whoever can
 write to the target can replace a manifest, table files and blob lists with a consistent forgery, and a restore of it loads, for example, an
-extra `admin` role binding or a token hash whose token the forger knows.
+extra `admin` role binding or a token hash whose token the forger knows. The forger also names the store the restore asks for the
+revocation journal with its journal credential (Q-BAK-1971).
 
 | Installation | State |
 |---|---|

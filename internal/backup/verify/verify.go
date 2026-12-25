@@ -446,7 +446,7 @@ func (v *Verifier) marker(ctx context.Context) (format.Marker, bool, error) {
 		return format.Marker{}, false, fmt.Errorf("reading the target marker: %w", err)
 	}
 	defer rc.Close()
-	raw, err := io.ReadAll(io.LimitReader(rc, 1<<20))
+	raw, err := io.ReadAll(io.LimitReader(rc, format.MaxMarker+1))
 	if err != nil {
 		return format.Marker{}, false, fmt.Errorf("reading the target marker: %w", err)
 	}

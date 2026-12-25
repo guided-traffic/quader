@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"sort"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -270,7 +271,7 @@ func (r *Restorer) run(ctx context.Context, opts backup.RestoreOptions) (*backup
 			BackupID: opts.ID, SnapshotAt: m.SnapshotAt, AlreadyRestored: true, Signature: auth.State, SignatureKeyID: auth.KeyID,
 		}, nil
 	}
-	r.warnUnauthenticated(st)
+	r.warnUnauthenticated(st, opts)
 	if err := r.runChecks(ctx, st, opts); err != nil {
 		return nil, err
 	}
@@ -279,12 +280,15 @@ func (r *Restorer) run(ctx context.Context, opts backup.RestoreOptions) (*backup
 		BackupID: opts.ID, SnapshotAt: m.SnapshotAt, Signature: auth.State, SignatureKeyID: auth.KeyID, Journal: "replayed", Phases: map[string]float64{},
 		ExistingBlobs: opts.ExistingBlobsMode(), Connections: r.reportConnections(st),
 	}
+	if !auth.Verified() && readsJournal(m, opts) {
+		rep.JournalStores = m.Source.Connections
+	}
 	if opts.Check {
 		rep.Checked = true
 		rep.Journal, rep.JournalLeftOut = "", st.leftOut
 		return rep, nil
 	}
-	if opts.SkipRevocationJournal || !m.Source.RevocationJournal {
+	if !readsJournal(m, opts) {
 		rep.Journal = "skipped"
 	}
 	r.d.Log.Info("restore checks passed", "backup", opts.ID, "anchored", st.anchored, "snapshot_at", m.SnapshotAt, "schema_step", m.Schema.Step)
@@ -588,8 +592,9 @@ different bytes (R-NUGET-033, H-50).
 `, why, st.m.SnapshotAt.UTC().Format(time.RFC3339))
 }
 
-// warnUnauthenticated prints what a restore with --accept-unauthenticated takes on (R-BAK-035).
-func (r *Restorer) warnUnauthenticated(st *state) {
+// warnUnauthenticated prints what a restore with --accept-unauthenticated takes on, and before a request goes there the stores its
+// manifest makes it read the journal from (R-BAK-035, Q-BAK-1971).
+func (r *Restorer) warnUnauthenticated(st *state, opts backup.RestoreOptions) {
 	if st.auth.Verified() {
 		return
 	}
@@ -598,6 +603,10 @@ func (r *Restorer) warnUnauthenticated(st *state) {
 Whoever can write to the backup target decides what this restore loads: users, tokens, permissions, signature anchors and
 artifacts. Compare them with what you know of the old installation before clients are switched over (H-46).
 `, st.id, st.auth.Reason())
+	if readsJournal(st.m, opts) {
+		_, _ = fmt.Fprintf(r.d.Out, "The revocation journal is read from the stores this backup names, with this installation's blob-store or journal credential:\n  %s\n",
+			strings.Join(sourceJournals(st.m.Source.Connections), "\n  "))
+	}
 }
 
 // stepVerify is the second half of step 8: every live blob row has a copied object, the key ring opens the canaries and the

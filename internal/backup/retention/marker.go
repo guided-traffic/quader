@@ -30,7 +30,7 @@ func CheckMarker(ctx context.Context, store target.Store, l format.Layout, facts
 		return fmt.Errorf("reading the target marker: %w", err)
 	}
 	defer rc.Close()
-	raw, err := io.ReadAll(io.LimitReader(rc, 1<<20))
+	raw, err := io.ReadAll(io.LimitReader(rc, format.MaxMarker+1))
 	if err != nil {
 		return fmt.Errorf("reading the target marker: %w", err)
 	}

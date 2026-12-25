@@ -6008,5 +6008,8 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/formats/rpm/repodata` | `TestR_RPM_005_AnEntryIsNeverHeldUncompressed` (formats/rpm.md Q-RPM-1750) | 0.05 s, 3 s with the race detector and coverage | a header in memory, 32 paths that share 64 KiB, 100,000 dependencies of one letter | 3 s in the job that runs `make test` |
+| Unit, `internal/backup/create` | `TestR_BAK_002_AMarkerIsReadUpToItsBound` | 0.01 s | 1 MiB of spaces in memory, 64 KiB of it read | none measurable |
+| Unit, `internal/backup/restore` | `TestR_BAK_035_AnUnauthenticatedRestoreNamesTheStoresItReadsTheJournalFrom` (backup-and-restore.md Q-BAK-1971) | 0.01 s | a backup in memory | none measurable |
+| Integration, `backup` | the restore in `TestR_BAK_020_CommandExitCodes` runs with `--json` (Q-BAK-1970) | as before | as before | nothing |
 
-No integration and no end-to-end case. With 25 formats nothing grows.
+No new integration case and no end-to-end case. With 25 formats nothing grows.

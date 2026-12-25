@@ -74,7 +74,7 @@ internal/api/v1/system_deletions_api.go  GET /system/maintenance/deletions and P
 |---|---|
 | [format/id.go](../../internal/backup/format/id.go) | `ID`, `NewID`, `ParseID`: `<yyyymmdd>T<hhmmss>Z-<4 hex>` (R-BAK-002) |
 | [format/layout.go](../../internal/backup/format/layout.go) | `Digest`, `Layout`: every key below the target prefix, `ParsePool`, `ParseBackupKey` |
-| [format/marker.go](../../internal/backup/format/marker.go) | the target marker, `Check` (exit 4), the adoption compare-and-swap |
+| [format/marker.go](../../internal/backup/format/marker.go) | the target marker and its bound `MaxMarker`, `Check` (exit 4), the adoption compare-and-swap |
 | [format/manifest.go](../../internal/backup/format/manifest.go) | `Manifest` and its types, `Encode`, the unexported `decodeManifest` (refuses a higher format: exit 6), `Validate` (also the name of every file: the one a backup writes, Q-BAK-900) |
 | [format/signing.go](../../internal/backup/format/signing.go) | `SigningKey` (generate, parse, load, `SignManifest`; renders nothing), `PublicKey`, `TrustedKeys`, `OpenManifest` with the reader's `Requirement`, `Authenticity`, `AuthenticityError` (exit 6, `backup_not_authenticated`); R-BAK-033, R-BAK-034 |
 | [format/manifest.schema.json](../../internal/backup/format/manifest.schema.json) | the JSON Schema a test validates every manifest against |
@@ -198,7 +198,7 @@ test fails otherwise (R-BAK-004).
 | File | Responsibility |
 |---|---|
 | [restore/restore.go](../../internal/backup/restore/restore.go) | `Restorer`: the lock, the checks, the nine steps, the stall watchdog, the exit mapping, the summary |
-| [restore/checks.go](../../internal/backup/restore/checks.go) | checks 1 to 8 of R-BAK-020, each an exit 6 that names its number; check 1 opens the manifest with `RequireVerified`, or with `AcceptUnauthenticated` for `--accept-unauthenticated` (R-BAK-035) |
+| [restore/checks.go](../../internal/backup/restore/checks.go) | checks 1 to 8 of R-BAK-020, each an exit 6 that names its number; check 1 opens the manifest with `RequireVerified`, or with `AcceptUnauthenticated` for `--accept-unauthenticated` (R-BAK-035); `sourceJournals`: the stores the journal is read from, for the warning and the error of check 8 |
 | [restore/blobs.go](../../internal/backup/restore/blobs.go) | step 3: workers, server-side copy with the fall-back to streaming; `blobList`, which every step opens the list with and whose `Drain` compares the SHA-256 (Q-BAK-148) |
 | [restore/source.go](../../internal/backup/restore/source.go) | the table files as the load's source; the canary rows of check 3 |
 | [restore/ports.go](../../internal/backup/restore/ports.go) | `Session` (implemented by `postgres.RestoreSession`), `BlobStore` (`s3target.BlobSink`), `Journal`, `AdoptEnv`/`AdoptReport` |

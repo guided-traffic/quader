@@ -309,23 +309,36 @@ func (r *Restorer) checkReachable(ctx context.Context) error {
 	return nil
 }
 
-// sourceJournals names where the journal of each source connection lies.
-func sourceJournals(conns []format.ConnectionRef) string {
+// sourceJournals names where the journal of each source connection lies: the store, the bucket and the prefix are the manifest's.
+func sourceJournals(conns []format.ConnectionRef) []string {
 	if len(conns) == 0 {
-		return "the manifest names no source connection"
+		return []string{"the manifest names no source connection"}
 	}
 	out := make([]string, 0, len(conns))
 	for _, c := range conns {
-		out = append(out, fmt.Sprintf("%s: %s/%s", c.ID, c.Bucket, strings.TrimPrefix(c.Prefix+"/_journal/revocations/", "/")))
+		at := "the configured endpoint"
+		if c.Endpoint != "" {
+			at = termtext.Quote(c.Endpoint)
+		}
+		where := termtext.Quote(c.Bucket) + "/"
+		if c.Prefix != "" {
+			where += termtext.Quote(c.Prefix) + "/"
+		}
+		out = append(out, fmt.Sprintf("%s: %s_journal/revocations/ at %s", termtext.Quote(c.ID), where, at))
 	}
-	return strings.Join(out, ", ")
+	return out
+}
+
+// readsJournal reports whether a restore reads the source's revocation journal: check 8 and step 8.
+func readsJournal(m *format.Manifest, opts backup.RestoreOptions) bool {
+	return m.Source.RevocationJournal && !opts.SkipRevocationJournal
 }
 
 // checkJournal is check 8, unless the restore skips the journal: the source's revocation journal can be listed on at least one of its
 // connections, and the key ring authenticates every entry of the replay window that names a key (ha-and-helm.md Q-HA-589). It runs
 // before anything is changed, so a missing key costs a second start and not a restored installation without its revocations.
 func (r *Restorer) checkJournal(ctx context.Context, st *state, opts backup.RestoreOptions) error {
-	if !st.m.Source.RevocationJournal || opts.SkipRevocationJournal {
+	if !readsJournal(st.m, opts) {
 		return nil
 	}
 	if r.d.Journal == nil {
@@ -346,7 +359,7 @@ func (r *Restorer) checkJournal(ctx context.Context, st *state, opts backup.Rest
 	case err != nil:
 		return checkFailure(8, "revocation journal", backup.CodeJournalUnavailable, fmt.Errorf(
 			"the revocation journal of the source (%s) cannot be listed on any of its connections: %w; give --journal-credentials-file, or --skip-revocation-journal if no source connection is left",
-			sourceJournals(st.m.Source.Connections), err))
+			strings.Join(sourceJournals(st.m.Source.Connections), ", "), err))
 	}
 	st.journal = j
 	return nil

@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -438,9 +439,19 @@ func TestR_BAK_020_CommandExitCodes(t *testing.T) {
 	t.Run("R-BAK-021 the whole command restores and a second pod after the first finished exits 0 saying so", func(t *testing.T) {
 		src := src.at(t)
 		dst := src.destination()
-		p := dst.startQuader(t, "restore-one", "restore", id, "--skip-revocation-journal")
+		p := dst.startQuader(t, "restore-one", "restore", id, "--skip-revocation-journal", "--json")
 		if code := p.wait(t, 3*time.Minute); code != 0 {
 			t.Fatalf("exit %d\n%s%s", code, p.stdout.String(), p.stderr.String())
+		}
+		// R-BAK-021: with --json standard output is the report and nothing else; the warning and the next steps are on standard error.
+		var rep backup.RestoreReport
+		if err := json.Unmarshal(p.stdout.Bytes(), &rep); err != nil || rep.BackupID != src.id || rep.Journal != "skipped" {
+			t.Errorf("stdout is no report: %v\n%s", err, p.stdout.String())
+		}
+		for _, want := range []string{"WARNING: the revocation journal was not replayed", "next steps:"} {
+			if !strings.Contains(p.stderr.String(), want) {
+				t.Errorf("stderr lacks %q:\n%s", want, p.stderr.String())
+			}
 		}
 		if n := dst.stack.Number("SELECT count(*) FROM items"); n != 4 {
 			t.Errorf("%d items", n)

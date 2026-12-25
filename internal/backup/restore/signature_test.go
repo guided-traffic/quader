@@ -3,6 +3,8 @@ package restore
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -101,5 +103,55 @@ func TestR_BAK_035_TheRestoreRecordsWhatItTookUnauthenticated(t *testing.T) {
 	rep, err := e.restorer().Restore(context.Background(), backup.RestoreOptions{ID: e.id, Check: true, AcceptUnauthenticated: true})
 	if err != nil || rep.Signature != format.SignatureVerified || strings.Contains(e.out.String(), "WARNING") {
 		t.Errorf("report %+v, %v, output %q", rep, err, e.out.String())
+	}
+}
+
+// SR-158: the manifest of an unsigned backup is the forger's, and so are the stores its journal is read from. The warning names each
+// before a request goes there, on a line of its own, and so does the report; a backup whose signature holds prints none.
+func TestR_BAK_035_AnUnauthenticatedRestoreNamesTheStoresItReadsTheJournalFrom(t *testing.T) {
+	stores := []format.ConnectionRef{
+		{ID: "default", Endpoint: "https://s3.example.net", Bucket: "blobs", Prefix: "quader"},
+		{ID: "second", Bucket: "a\nb"},
+	}
+	want := `The revocation journal is read from the stores this backup names, with this installation's blob-store or journal credential:
+  default: blobs/quader/_journal/revocations/ at https://s3.example.net
+  second: "a\nb"/_journal/revocations/ at the configured endpoint
+`
+	unsigned := func(t *testing.T) *env {
+		e := newEnv(t)
+		e.m.Source.Connections = stores
+		e.replaceManifest()
+		e.mem.Remove(e.layout.ManifestSignature(e.id))
+		return e
+	}
+	accept := backup.RestoreOptions{Check: true, AcceptUnauthenticated: true}
+
+	e := unsigned(t)
+	accept.ID = e.id
+	rep, err := e.restorer().Restore(context.Background(), accept)
+	if err != nil || !strings.Contains(e.out.String(), want) || !slices.Equal(rep.JournalStores, stores) {
+		t.Errorf("%v, report %+v, output %q", err, rep, e.out.String())
+	}
+
+	e = unsigned(t)
+	e.jrn.reach = errors.New("refused")
+	_, err = e.restorer().Restore(context.Background(), accept)
+	wantExit(t, err, backup.ExitPrecondition, "check 8", "at https://s3.example.net")
+	if !strings.Contains(e.out.String(), want) {
+		t.Errorf("a restore that stops at the journal printed %q", e.out.String())
+	}
+
+	e = unsigned(t)
+	skip := accept
+	skip.SkipRevocationJournal = true
+	if rep, err = e.restorer().Restore(context.Background(), skip); err != nil || rep.JournalStores != nil || strings.Contains(e.out.String(), "s3.example.net") {
+		t.Errorf("without the journal: %v, report %+v, output %q", err, rep, e.out.String())
+	}
+
+	e = newEnv(t)
+	e.m.Source.Connections = stores
+	e.putManifest()
+	if rep, err = e.restorer().Restore(context.Background(), accept); err != nil || rep.JournalStores != nil || e.out.Len() != 0 {
+		t.Errorf("a verified backup: %v, report %+v, output %q", err, rep, e.out.String())
 	}
 }

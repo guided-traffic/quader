@@ -69,7 +69,8 @@ A backup made without a key, or one whose public key is lost, is restored only w
 > Whoever can write to the target then decides what is loaded. Compare the backup's ID and time with the runs of the old installation or
 > its log stream `audit` first, and look through the administrators and tokens afterwards.
 
-The audit event `system.restored` records it.
+The Job's log names the stores the revocation journal is read from, as the backup names them: one you do not know means a forged backup.
+The audit event `system.restored` records the acceptance.
 
 ## Encrypt the database files
 

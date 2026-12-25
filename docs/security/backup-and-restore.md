@@ -461,8 +461,9 @@ flowchart LR
 | Changes a manifest, a table file or a blob list | Refused, exit `6` for the manifest, exit `1` for a file that differs from it; a table file is read no further than the sizes the manifest names (Q-BAK-190) | A consistent change is taken |
 | Moves a signed manifest to another backup's ID | Refused: the signed manifest names its own | Does not apply |
 | Takes the signature away | Refused as unsigned; retention keeps the backup and its blobs | Does not apply |
+| Puts a huge object in the marker's place | No command reads more than 64 KiB of it, and the command stops | The same |
 | Makes many newer backups, so that retention deletes the genuine ones | They fill no place, and the pool sweep stops | Retention deletes the genuine ones |
-| Names a store of their own as the source's journal in a manifest | Never read: no field is used before the signature held | The restore sends its journal request there |
+| Names a store of their own as the source's journal in a manifest | Never read: no field is used before the signature held | The restore names the store in its warning and sends its journal request there, signed with its journal credential ([Q-BAK-1971](../spec/backup-and-restore.md#q-bak-1971--an-unauthenticated-restore-names-the-stores-it-reads-the-journal-from)) |
 | Changes a pool object | Found where the restore streams, not where the store copies ([H-558](../spec/backup-and-restore.md#h-558--a-server-side-copy-into-the-blob-store-is-checked-by-size-not-by-content)) | The same |
 | Deletes a backup, or offers an older one | Not seen by the signature ([H-4765](#h-4765--a-signature-does-not-say-that-a-backup-is-the-newest-one)) | The same |
 

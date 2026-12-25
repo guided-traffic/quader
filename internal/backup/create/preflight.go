@@ -175,7 +175,7 @@ func (r *runState) readMarker(ctx context.Context) (format.Marker, bool, error) 
 		return format.Marker{}, false, classify(fmt.Errorf("read the target marker: %w", err))
 	}
 	defer rc.Close()
-	b, err := io.ReadAll(rc)
+	b, err := io.ReadAll(io.LimitReader(rc, format.MaxMarker+1))
 	if err != nil {
 		return format.Marker{}, false, classify(fmt.Errorf("read the target marker: %w", err))
 	}

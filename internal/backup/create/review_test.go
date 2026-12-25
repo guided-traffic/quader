@@ -146,6 +146,41 @@ func TestR_BAK_002_AMarkerThatDoesNotDecodeIsExit4(t *testing.T) {
 	}
 }
 
+// longMarker answers the marker's key with this installation's marker and a mebibyte of spaces, and counts what is read of it.
+type longMarker struct {
+	target.Store
+	key  string
+	read int
+}
+
+func (l *longMarker) Get(ctx context.Context, key string) (io.ReadCloser, target.Object, error) {
+	if key != l.key {
+		return l.Store.Get(ctx, key)
+	}
+	b, err := format.NewMarker("inst-1", "inc-1", time.Now()).Encode()
+	return io.NopCloser(io.TeeReader(bytes.NewReader(append(b, bytes.Repeat([]byte(" "), 1<<20)...)), l)), target.Object{}, err
+}
+
+func (l *longMarker) Write(p []byte) (int, error) { l.read += len(p); return len(p), nil }
+
+// SR-166: whoever writes to the target decides how long the marker is. A run reads it no further than a marker can be and takes a
+// longer object for a target this lane did not write.
+func TestR_BAK_002_AMarkerIsReadUpToItsBound(t *testing.T) {
+	e := newEnv(t)
+	e.build()
+	l := &longMarker{Store: e.mem, key: "quader/quader-backup-target.json"}
+	e.deps.Target = l
+	p, err := New(e.deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = p.Create(context.Background(), backup.CreateOptions{})
+	exitOf(t, err, backup.ExitForeignTarget, backup.CodeForeignTarget)
+	if l.read > 128<<10 || e.hasManifest() {
+		t.Fatalf("read %d bytes of the marker, manifest written: %t", l.read, e.hasManifest())
+	}
+}
+
 // M2: the wait of the rate limiter is progress, so a run that is throttled for longer than the lease keeps its lease.
 func TestR_BAK_013_TheLimiterTicksWhileItSleeps(t *testing.T) {
 	ticks := 0

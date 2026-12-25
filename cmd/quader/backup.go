@@ -136,6 +136,15 @@ func (e *backupEnv) context() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 }
 
+// plain is where a command writes text for a person while it works: standard output, and standard error with --json, where standard
+// output is the one JSON document (Q-BAK-1970).
+func (e *backupEnv) plain() io.Writer {
+	if e.json {
+		return e.stderr
+	}
+	return e.stdout
+}
+
 // printJSON writes v as one JSON document on standard output.
 func (e *backupEnv) printJSON(v any) error {
 	enc := json.NewEncoder(e.stdout)

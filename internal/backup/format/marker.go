@@ -7,8 +7,12 @@ import (
 	"time"
 )
 
-// MarkerFormat is the format number of the target marker.
-const MarkerFormat = 1
+const (
+	// MarkerFormat is the format number of the target marker.
+	MarkerFormat = 1
+	// MaxMarker bounds the target marker, which is about 200 bytes: a reader takes one byte more, and [DecodeMarker] refuses it.
+	MaxMarker = 64 << 10
+)
 
 // ErrForeignTarget is the verdict of [Marker.Check]: the marker names another installation or incarnation. A create or
 // delete run that meets it exits 4 (R-BAK-002, R-BAK-013).
@@ -40,6 +44,9 @@ func (m Marker) Encode() ([]byte, error) {
 
 // DecodeMarker parses a marker. A higher format than this binary knows is an error that names the format.
 func DecodeMarker(b []byte) (Marker, error) {
+	if len(b) > MaxMarker {
+		return Marker{}, fmt.Errorf("target marker: it is larger than %d bytes", MaxMarker)
+	}
 	var m Marker
 	if err := json.Unmarshal(b, &m); err != nil {
 		return Marker{}, fmt.Errorf("target marker: %w", err)
