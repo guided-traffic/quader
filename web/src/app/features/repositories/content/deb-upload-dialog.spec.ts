@@ -7,6 +7,7 @@ import { ApiError } from '../../../api/problem';
 import { provideFakeApis } from '../../../api/testing/fakes';
 import { FakeDebApi } from '../../../api/testing/fakes-deb';
 import { FakeIndexStateApi } from '../../../api/testing/fakes-index-state';
+import { describeProblem } from '../../../core/http/problem-messages';
 import { DIALOG_DATA, DialogRef } from '../../../shared/ui/dialog';
 import { expectAccessible, settle, text } from '../../../testing/screen';
 import { DebUploadData, DebUploadDialog, latestSuite } from './deb-upload-dialog';
@@ -123,6 +124,20 @@ describe('Upload package of a Debian repository (R-DEB-006)', () => {
     expect(text(d.root)).toContain('hello_2.10-3_amd64.deb');
     expect(d.field('distribution').value).toBe('stable');
     expect(buttonOf(d.root, 'Upload').disabled).toBe(false);
+  });
+
+  it('R-DEB-009 an upload into a full index says which index is full, whose the limit is and what helps', async () => {
+    const full = { code: 'deb_index_full', status: 409, detail: 'x', suite: 'stable', component: 'main', architecture: 'amd64' };
+    const d = await open((api) => (api.published = new ApiError(409, { ...full, bound: 'paragraphs', limit: 500_000 }, 'r-1')));
+    await d.choose('hello_2.10-3_amd64.deb');
+    await d.upload();
+    const said = text(d.root.querySelector('quader-error-notice [role="alert"]')!);
+    expect(said).toContain('The index of the suite stable, component main, architecture amd64 is full: it holds at most 500,000 packages.');
+    expect(said).toContain("The limit is Quader's own; no setting raises it.");
+    expect(said).toContain('Remove packages from the suite for good');
+    const bytes = describeProblem(new ApiError(409, { ...full, bound: 'bytes', limit: 2 ** 30 }, 'r-1'));
+    expect(bytes.text).toContain('it holds at most 1.0\u00a0GiB of package data.');
+    expect(describeProblem(new ApiError(409, { code: 'deb_index_full', status: 409 }, 'r-1')).known).toBe(false);
   });
 
   it('R-DEB-006 the suite a new dialog holds is the one published last, stable without one', () => {

@@ -70,6 +70,7 @@ export const NEVER_ONE = new Map([
   ['repo.content.oci.all-versions', "an image's tags beyond a full page, so at least 2"],
   ['repo.content.all-versions', 'the versions beyond a full page, so at least 2'],
   ['repo.content.hf.all-versions', "a model's commits beyond a full page, so at least 2"],
+  ['problem.deb_index_full', 'the most packages one index holds, a constant (500,000, readerBounds in internal/formatdata/deb/bounds.go)'],
   ['deb.files.cut', 'the files of a package beyond the first ones kept, so more than one'],
   ['pkg.history.show-all', 'shown when steps are hidden beside the shown ones'],
   ['sig.block.releases-all', 'shown when the releases are more than the rows shown'],

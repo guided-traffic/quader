@@ -567,7 +567,8 @@ Built (2026-12-25, package SRF-DEBROOTSUM-1): the bound of a suite's architectur
   A write that would take an index past one (an upload, a copy, a change of coordinates) answers 409 `deb_index_full` and stores nothing.
   Its extensions are `suite`, `component`, `architecture`, `bound` (`paragraphs` or `bytes`) and `limit`; the sentence says that the limit
   is Quader's own and what helps. A file in the trash can counts until it is removed for good, so a restore from the trash is never
-  refused. `deb_index_sums` keeps the numbers; no upload counts the suite's files.
+  refused. `deb_index_sums` keeps the numbers; no upload counts the suite's files. **Upload package** says the refusal in the reader's
+  language with the index's name; a copy's report says it, and names the index under **Technical details**.
 - A suite stays while a file is listed in it; a suite without files keeps its last generation with empty indexes until a
   reindex drops it (R-DEB-014).
 

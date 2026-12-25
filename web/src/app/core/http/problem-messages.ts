@@ -24,6 +24,7 @@ import { describeSignatureProblem } from './problem-messages-signatures';
 import { describeDownloadsProblem } from './problem-messages-downloads';
 // <<< T-24 downloads
 import { describeAnsibleProblem } from './problem-messages-ansible';
+import { describeDebProblem } from './problem-messages-deb';
 import { describeVsxProblem } from './problem-messages-vsx';
 // <<< M4b vulnerabilities
 
@@ -152,7 +153,7 @@ export function describeProblem(error: ApiError): ProblemText {
     // <<< M2 ownership
     default:
       // >>> M1 ui-b
-      return accessProblem(error) ?? ciProblem(error) ?? bastionProblem(error) ?? vulnerabilityProblem(error) ?? limitsProblem(error) ?? malwareProblem(error) ?? signatureProblem(error) ?? downloadsProblem(error) ?? ansibleProblem(error) ?? vsxProblem(error) ?? fallback(error);
+      return accessProblem(error) ?? ciProblem(error) ?? bastionProblem(error) ?? vulnerabilityProblem(error) ?? limitsProblem(error) ?? malwareProblem(error) ?? signatureProblem(error) ?? downloadsProblem(error) ?? ansibleProblem(error) ?? debProblem(error) ?? vsxProblem(error) ?? fallback(error);
       // <<< M1 ui-b
   }
 }
@@ -215,6 +216,11 @@ function downloadsProblem(error: ApiError): ProblemText | null {
 
 function ansibleProblem(error: ApiError): ProblemText | null {
   const text = describeAnsibleProblem(error.code);
+  return text === null ? null : { text, known: true };
+}
+
+function debProblem(error: ApiError): ProblemText | null {
+  const text = describeDebProblem(error);
   return text === null ? null : { text, known: true };
 }
 
