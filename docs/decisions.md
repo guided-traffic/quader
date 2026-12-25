@@ -20907,10 +20907,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HF
 
-119 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
+121 questions on [spec/formats/huggingface.md](spec/formats/huggingface.md).
 
 <details>
-<summary>Q-HF: 119 questions</summary>
+<summary>Q-HF: 121 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21033,6 +21033,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HF-187](spec/formats/huggingface.md#q-hf-187--a-batch-gets-the-addresses-of-100000-parts-and-is-written-object-by-object) | A batch gets the addresses of 100,000 parts and is written object by object | Decided by the development agent on 2026-12-23 | (a), a constant: `storage.uploads.part_size` is the setting that raises what a batch may carry. | — |
 | [Q-HF-188](spec/formats/huggingface.md#q-hf-188--an-infos-xet-members-are-left-out-of-its-text-at-each-read) | An info's Xet members are left out of its text at each read | Decided by the development agent on 2026-12-24 | (a) At the read, one pass that copies the upstream's text without the members | — |
 | [Q-HF-189](spec/formats/huggingface.md#q-hf-189--an-upstreams-document-is-counted-before-it-is-decoded-an-info-up-to-1000000-values) | An upstream's document is counted before it is decoded, an info up to 1,000,000 values | Decided by the development agent on 2026-12-24 | (a), fixed numbers without a setting. | — |
+| [Q-HF-730](spec/formats/huggingface.md#q-hf-730--a-reconstruction-names-at-most-16384-xorbs) | A reconstruction names at most 16,384 xorbs | Decided by the development agent on 2026-12-25 | (a), about 1.07 TB of a file and 13 MB of answer. | — |
+| [Q-HF-731](spec/formats/huggingface.md#q-hf-731--the-folder-deletions-of-a-commit-walk-at-most-100000000-files) | The folder deletions of a commit walk at most 100,000,000 files | Decided by the development agent on 2026-12-25 | (a) A budget of walked files, 100,000,000 a commit | — |
 
 </details>
 

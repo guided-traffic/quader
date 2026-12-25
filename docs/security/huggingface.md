@@ -130,9 +130,10 @@ caller's own uploads. A caller with `deploy` in one place cannot test by hash wh
   ([Q-HF-187](../spec/formats/huggingface.md#q-hf-187--a-batch-gets-the-addresses-of-100000-parts-and-is-written-object-by-object)).
 - **Xet:** each xorb is read by the xorb reader before it is kept; the shard's files are reassembled from the session's own xorbs alone,
   and each file's SHA-256 is compared with the shard's metadata extension, which a file must carry (Q-HF-107), and then with the commit's
-  `oid`. A shard reads its xorbs at most twice each and eight more (H-3637), so a few bytes of shard cannot make the reassembly read
-  gigabytes. The hashes a client names for xorbs and chunks are not checked; a wrong one spoils
-  only the caller's own file, which its SHA-256 refuses (Q-HF-66).
+  `oid`. A shard reads its xorbs from their sessions at most twice each and eight more (H-3637). What its files decode to is bounded per
+  file by the session's size, and by the staged bytes when a file starts, not by the bytes uploaded
+  ([H-5017](../spec/formats/huggingface.md#h-5017--a-small-shard-can-make-a-replica-write-a-file-of-the-largest-size)). The hashes a
+  client names for xorbs and chunks are not checked; a wrong one spoils only the caller's own file, which its SHA-256 refuses (Q-HF-66).
 - **The commit** takes an LFS file only from the caller's own assembled upload for that model or from a file a live commit of the model
   stores and the caller may read (Q-HF-75, Q-HF-65; built by FC-12 and FC-13): to anyone else the hash answers as unknown, so knowing a hash yields
   nothing and a commit is no test of what the model holds.
@@ -144,7 +145,11 @@ caller's own uploads. A caller with `deploy` in one place cannot test by hash wh
 - **Untrusted input** is bounded before it is read: R-HF-038's table; a commit's body counted against the upload limit as it arrives,
   each regular file staged once ([Q-HF-127](../spec/formats/huggingface.md#q-hf-127--a-commits-body-is-read-as-it-arrives-and-each-regular-file-is-spooled-once)); a chunk's declared lengths before it is decompressed, its LZ4
   frame stopped at the first byte past them, a shard's counts never trusted beyond its bytes ([xet](../../internal/formats/huggingface/xet),
-  R-HF-032); the staged bytes and open sessions per principal (R-STOR-117); fuzz targets over the NDJSON, xorb and shard readers
+  R-HF-032); the files a commit's folder deletions walk
+  ([Q-HF-731](../spec/formats/huggingface.md#q-hf-731--the-folder-deletions-of-a-commit-walk-at-most-100000000-files)); the xorbs one
+  reconstruction names, whatever size an upstream's listing declares
+  ([Q-HF-730](../spec/formats/huggingface.md#q-hf-730--a-reconstruction-names-at-most-16384-xorbs)); the staged bytes and open sessions
+  per principal (R-STOR-117); fuzz targets over the NDJSON, xorb and shard readers
   (R-ARCH-028).
 - **An upstream's document** (an info, the refs, a page of a listing, a search answer) is counted before it is decoded, at the fill and at
   every read of the stored copy, and what a reader keeps counts against the replica's memory: a small document cannot cost a replica many
@@ -195,6 +200,7 @@ each after a conditional request that verifies that xorb's grant (Q-HF-118). A `
 - [H-3524](../spec/formats/huggingface.md#h-3524--parallel-lfs-parts-are-taken-one-at-a-time): parallel LFS parts are taken one at a time.
 - [H-3636](../spec/formats/huggingface.md#h-3636--a-later-shard-of-a-xet-upload-cannot-read-a-xorb-an-earlier-shard-read): a later shard cannot read a xorb an earlier one read.
 - [H-3637](../spec/formats/huggingface.md#h-3637--a-shard-whose-files-return-to-many-xorbs-in-turn-is-refused): a shard whose files return to many xorbs in turn is refused.
+- [H-5017](../spec/formats/huggingface.md#h-5017--a-small-shard-can-make-a-replica-write-a-file-of-the-largest-size): a small shard can make a replica write a file of the largest size.
 - [H-3646](#h-3646--a-xet-upload-token-works-for-whoever-holds-it-until-it-expires): a Xet upload's token works for whoever holds it for up to 900 s.
 - [H-4300](../spec/formats/huggingface.md#h-4300--load_dataset-sends-the-readers-token-to-datasets-server-and-quaders-host): the setup's
   `HF_TOKEN` reaches `datasets-server.` and Quader's host when `load_dataset` reads `main`; the guide's troubleshooting says so.

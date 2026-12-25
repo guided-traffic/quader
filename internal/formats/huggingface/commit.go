@@ -37,6 +37,9 @@ const (
 	maxRegularFile = 10_000_000
 	maxSummary     = 1 << 10
 	maxDescription = 64 << 10
+	// maxFolderWalk bounds the files the deletedFolder lines of a commit walk, each the whole listing (Q-HF-731): 1,000 folders of a model
+	// of 100,000 files, and any number a commit may name on one of 1,000.
+	maxFolderWalk = 100_000_000
 	// commitAttempts bounds how often a commit without parentCommit is built again on a branch that moved meanwhile.
 	commitAttempts = 3
 )
@@ -152,7 +155,7 @@ func (cr *commitReader) Header() (commitHeader, error) {
 		return commitHeader{}, err
 	}
 	if l.Key != keyHeader {
-		return commitHeader{}, refuseCommit("the first line is %q, not the header", l.Key)
+		return commitHeader{}, refuseCommit("the first line is %s, not the header", quote(l.Key))
 	}
 	cr.head = true
 	var v struct {
@@ -179,7 +182,7 @@ func (cr *commitReader) Header() (commitHeader, error) {
 	if v.ParentCommit != nil {
 		p := strings.ToLower(*v.ParentCommit)
 		if len(p) < 5 || len(p) > CommitLength || strings.Trim(p, "0123456789abcdef") != "" {
-			return commitHeader{}, refuseCommit("parentCommit %q is not 5 to 40 hexadecimal characters", *v.ParentCommit)
+			return commitHeader{}, refuseCommit("parentCommit %s is not 5 to 40 hexadecimal characters", quote(*v.ParentCommit))
 		}
 		h.Parent = p
 	}
@@ -229,7 +232,7 @@ func (cr *commitReader) Next() (commitOp, bool, error) {
 		}
 		return commitOp{kind: opDeleteFolder, path: p}, true, nil
 	}
-	return commitOp{}, false, refuseCommit("the line %d has the unknown key %q", cr.line, l.Key)
+	return commitOp{}, false, refuseCommit("the line %d has the unknown key %s", cr.line, quote(l.Key))
 }
 
 // file reads a regular file's line: its content in base64, decoded at most 10,000,000 bytes.
@@ -239,18 +242,18 @@ func (cr *commitReader) file(path string, content *string, encoding string) (com
 	}
 	switch {
 	case content == nil:
-		return commitOp{}, false, refuseCommit("the file %q has no content", path)
+		return commitOp{}, false, refuseCommit("the file %s has no content", quote(path))
 	case encoding != "base64":
-		return commitOp{}, false, refuseCommit("the file %q is not encoded in base64", path)
+		return commitOp{}, false, refuseCommit("the file %s is not encoded in base64", quote(path))
 	case base64.StdEncoding.DecodedLen(len(*content)) > cr.maxFile+2:
-		return commitOp{}, false, refuseCommit("the file %q is larger than %d bytes: send it by LFS", path, cr.maxFile)
+		return commitOp{}, false, refuseCommit("the file %s is larger than %d bytes: send it by LFS", quote(path), cr.maxFile)
 	}
 	b, err := base64.StdEncoding.DecodeString(*content)
 	if err != nil {
-		return commitOp{}, false, refuseCommit("the content of the file %q is no base64", path)
+		return commitOp{}, false, refuseCommit("the content of the file %s is no base64", quote(path))
 	}
 	if len(b) > cr.maxFile {
-		return commitOp{}, false, refuseCommit("the file %q is larger than %d bytes: send it by LFS", path, cr.maxFile)
+		return commitOp{}, false, refuseCommit("the file %s is larger than %d bytes: send it by LFS", quote(path), cr.maxFile)
 	}
 	return commitOp{kind: opFile, path: path, content: b}, true, nil
 }
@@ -262,15 +265,15 @@ func (cr *commitReader) lfsFile(path, algo, oid string, size *int64) (commitOp, 
 	}
 	switch {
 	case algo != "sha256":
-		return commitOp{}, false, refuseCommit("the LFS file %q names the algorithm %q, not sha256", path, algo)
+		return commitOp{}, false, refuseCommit("the LFS file %s names the algorithm %s, not sha256", quote(path), quote(algo))
 	case !hexOf(oid, 64):
-		return commitOp{}, false, refuseCommit("the LFS file %q names an oid that is no SHA-256", path)
+		return commitOp{}, false, refuseCommit("the LFS file %s names an oid that is no SHA-256", quote(path))
 	case size != nil && (*size < 0 || *size > MaxSize):
-		return commitOp{}, false, refuseCommit("the LFS file %q names a size out of bounds", path)
+		return commitOp{}, false, refuseCommit("the LFS file %s names a size out of bounds", quote(path))
 	}
 	op := commitOp{kind: opLFSFile, path: path, size: -1}
 	if _, err := hex.Decode(op.oid[:], []byte(oid)); err != nil {
-		return commitOp{}, false, refuseCommit("the LFS file %q names an oid that is no SHA-256", path)
+		return commitOp{}, false, refuseCommit("the LFS file %s names an oid that is no SHA-256", quote(path))
 	}
 	if size != nil {
 		op.size = *size
@@ -281,11 +284,11 @@ func (cr *commitReader) lfsFile(path, algo, oid string, size *int64) (commitOp, 
 // checkCommitPath holds a path of a commit to R-HF-002 and to the client's rule that no segment is .git (R-HF-025).
 func checkCommitPath(p string) error {
 	if !ValidFilePath(p) {
-		return refuseCommit("the path %q is no path of a file", p)
+		return refuseCommit("the path %s is no path of a file", quote(p))
 	}
 	for seg := range strings.SplitSeq(p, "/") {
 		if seg == gitSuffix {
-			return refuseCommit("the path %q has a segment .git", p)
+			return refuseCommit("the path %s has a segment .git", quote(p))
 		}
 	}
 	return nil
@@ -312,6 +315,8 @@ type pendingCommit struct {
 	id, branch string
 	header     commitHeader
 	ops        []pendingOp
+	// maxWalk is maxFolderWalk; a unit test lowers it to reach the bound with little data.
+	maxWalk int
 }
 
 type pendingOp struct {
@@ -365,7 +370,7 @@ func readPendingCommit(ctx context.Context, rq *formats.Request, st Store, id, r
 		return nil, err
 	}
 	cr := newCommitReader(body)
-	pc := &pendingCommit{id: id, branch: rev}
+	pc := &pendingCommit{id: id, branch: rev, maxWalk: maxFolderWalk}
 	if pc.header, err = cr.Header(); err != nil {
 		return nil, err
 	}
@@ -394,7 +399,7 @@ func readPendingCommit(ctx context.Context, rq *formats.Request, st Store, id, r
 				stored[op.oid] = e
 			}
 			if op.size >= 0 && op.size != e.file.Size {
-				return nil, refuseCommit("the LFS file %q names the size %d, the stored file has %d bytes", op.path, op.size, e.file.Size)
+				return nil, refuseCommit("the LFS file %s names the size %d, the stored file has %d bytes", quote(op.path), op.size, e.file.Size)
 			}
 			e.file.Path, e.file.GitSHA1 = op.path, nil
 			p.entry = e
@@ -425,7 +430,7 @@ func spoolRegular(ctx context.Context, rq *formats.Request, op commitOp) (listed
 // (R-HF-028, ADR-537), which the commit links and so ends; else to a file of a live commit of the model with that SHA-256, which the
 // caller may read (Q-HF-75, Q-HF-65). Anything else answers 400 naming the path.
 func storedLFS(ctx context.Context, rq *formats.Request, st Store, id string, op commitOp) (listed, error) {
-	missing := refuseCommit("the LFS file %q names content neither uploaded for this model nor stored in it", op.path)
+	missing := refuseCommit("the LFS file %s names content neither uploaded for this model nor stored in it", quote(op.path))
 	s, found, err := rq.Host.Uploads().Find(ctx, rq, id, op.oid)
 	if err != nil {
 		return listed{}, err
@@ -499,6 +504,8 @@ const mediaOctet = "application/octet-stream"
 
 // applyOps is the head's listing with the commit's operations applied in order: a later line for a path wins, a deleted path must be
 // listed, a deleted folder must hold a path (404 EntryNotFound with the head's commit), and the result holds at most R-HF-016's entries.
+// A deleted folder walks the listing: the walks of one commit are bounded together (pc.maxWalk, Q-HF-731), and a request that has ended
+// ends them.
 func applyOps(ctx context.Context, st Store, pc *pendingCommit, head rows.LocalCommit) (map[string]listed, error) {
 	files, err := st.LocalFiles(ctx, head.VersionID, MaxListingEntries+1)
 	if err != nil {
@@ -508,7 +515,11 @@ func applyOps(ctx context.Context, st Store, pc *pendingCommit, head rows.LocalC
 	for _, f := range files {
 		listing[f.Path] = listed{file: f, from: FilePath(pc.id, head.Commit, f.Path)}
 	}
+	walked := 0
 	for _, op := range pc.ops {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		switch op.kind {
 		case opFile, opLFSFile:
 			listing[op.path] = op.entry
@@ -519,6 +530,9 @@ func applyOps(ctx context.Context, st Store, pc *pendingCommit, head rows.LocalC
 			delete(listing, op.path)
 		case opDeleteFolder:
 			n := len(listing)
+			if walked += n; walked > pc.maxWalk {
+				return nil, refuseCommit("its folder deletions walk more than %d files; delete fewer folders per commit", pc.maxWalk)
+			}
 			deletePrefix(listing, op.path+"/")
 			if len(listing) == n {
 				return nil, entryNotFound(head.Commit, op.path)

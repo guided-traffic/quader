@@ -440,6 +440,83 @@ func TestR_HF_034_ARemoteThatPassesFilesThroughServesThemOverHTTPOnly(t *testing
 	}
 }
 
+// countedLinks counts the links a Host signs.
+type countedLinks struct{ signed int }
+
+func (g *countedLinks) URL(_ *formats.Request, rawURL string) (string, error) {
+	g.signed++
+	return rawURL, nil
+}
+
+// TestR_HF_034_AReconstructionNamesABoundedNumberOfXorbs: of a file whose upstream declares one byte more than 16,384 xorbs hold, or
+// 2^53 - 1 bytes, on a remote without an artifact limit, the whole answers 413 before a link is signed or a download starts, and a range of it
+// 200 with its one term; a range of exactly 16,384 xorbs is within the bound. The answer is charged to the work memory of the request
+// and given back; a refusal of the charge and a file that a remote passes through sign nothing (R-HF-034, R-HF-038, Q-HF-730). Unit tier,
+// milliseconds; a listing of one entry, no file.
+func TestR_HF_034_AReconstructionNamesABoundedNumberOfXorbs(t *testing.T) {
+	const most = 16_384 * 65_536_000
+	for _, size := range []int64{most + 1, MaxSize} {
+		m := upstream()
+		b, err := json.Marshal(listingPage{Entries: []Entry{{
+			Type: entryFile, OID: gitOID(nil), Size: size, Path: "big.bin", LFS: &LFS{OID: exampleSHA256, Size: size, PointerSize: 130},
+		}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.Docs[ListingPath(testModel, keptCommit)] = b
+		for _, stores := range []bool{true, false} {
+			signed := &countedLinks{}
+			h := remoteHost(m, formattest.HostOptions{Grants: signed, Document: map[string]any{
+				"limits": map[string]any{"maxArtifactBytes": nil}, "cache": map[string]any{"storeArtifacts": stores},
+			}})
+			probes := len(m.ProbesSeen())
+			ask := func(rng string, l *formattest.WorkLedger) *formattest.Response {
+				t.Helper()
+				resp, err := h.Serve(l.In(context.Background()), http.MethodGet, xetCase(keptCommit, "v1/reconstructions/"+exampleSHA256), nil, false, func(r *http.Request) {
+					if rng != "" {
+						r.Header.Set("Range", rng)
+					}
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return resp
+			}
+			if resp := ask("", &formattest.WorkLedger{}); resp.Code != http.StatusRequestEntityTooLarge || !strings.Contains(resp.Body.String(), "16384") {
+				t.Errorf("%d bytes, the whole: %d with a body of %d bytes, want %d naming the bound", size, resp.Code, resp.Body.Len(), http.StatusRequestEntityTooLarge)
+			}
+			if signed.signed != 0 || len(m.ProbesSeen()) != probes {
+				t.Errorf("%d bytes, a refused answer signed %d links and started %d downloads", size, signed.signed, len(m.ProbesSeen())-probes)
+			}
+			signed.signed = 0
+			if !stores {
+				if resp := ask("bytes=0-1048575", &formattest.WorkLedger{}); resp.Code != http.StatusUnprocessableEntity || signed.signed != 0 {
+					t.Errorf("a file passed through: %d after %d links signed", resp.Code, signed.signed)
+				}
+				continue
+			}
+			if resp := ask("bytes=0-1048575", &formattest.WorkLedger{Refuse: true}); resp.Code != http.StatusServiceUnavailable || signed.signed != 0 {
+				t.Errorf("no room for the answer: %d after %d links signed", resp.Code, signed.signed)
+			}
+			var ans reconstruction
+			l := &formattest.WorkLedger{}
+			resp := ask("bytes=0-1048575", l)
+			if resp.Code != http.StatusOK || json.Unmarshal(resp.Body.Bytes(), &ans) != nil || len(ans.Terms) != 1 || signed.signed != 1 {
+				t.Errorf("a range of one xorb: %d with %d terms, %d links signed", resp.Code, len(ans.Terms), signed.signed)
+			}
+			if l.Charged < int64(resp.Body.Len()) || l.Held != 0 {
+				t.Errorf("an answer of %d bytes was charged with %d, %d held after it", resp.Body.Len(), l.Charged, l.Held)
+			}
+		}
+	}
+	if n, err := reconstructedXorbs(65_535_999, most-1); err != nil || n != maxReconXorbs {
+		t.Errorf("a range that touches 16,384 xorbs: %d, %v", n, err)
+	}
+	if _, err := reconstructedXorbs(65_535_999, most); errs.KindOf(err) != errs.TooLarge {
+		t.Errorf("a range that touches one xorb more: %v", err)
+	}
+}
+
 // storedRemote is the kit's remote engine whose cache is what the Host stores: a filled file is cached.
 type storedRemote struct {
 	*formattest.MemRemote

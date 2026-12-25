@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -187,5 +188,18 @@ func upstreamBroken(detail string, opts ...errs.Option) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent a document Quader refuses: "+detail+".", opts...)
 }
 
-// quote writes a name or a path of a message in double quotes.
-func quote(s string) string { return strconv.Quote(s) }
+// maxQuoted bounds what a message repeats of a name, in bytes: a branch's or a tag's name whole, not a line of 16 MiB in the body and in
+// X-Error-Message, whose size a proxy bounds.
+const maxQuoted = 255
+
+// quote writes a name or a path of a message in double quotes, cut after maxQuoted bytes with three dots behind the quotes.
+func quote(s string) string {
+	if len(s) <= maxQuoted {
+		return strconv.Quote(s)
+	}
+	n := maxQuoted
+	for n > maxQuoted-utf8.UTFMax && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return strconv.Quote(s[:n]) + "..."
+}

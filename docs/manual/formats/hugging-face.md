@@ -138,7 +138,7 @@ A model's card is the `README.md` of a commit. Quader fetches it with the files 
 | A commit's page | the tab **Model card**, and on the facts line the card's licence, **Base model** and **Task** |
 | The tab **Upstream** of the repository, for a model Quader does not hold | the card the Hub serves for the model's default branch, read when you open it and not kept |
 
-Quader shows the card's text, not its header of facts (the YAML between the two `---` lines). A picture from another site is a link; one stored in the model is left out. A commit without a card shows none.
+Quader shows the card's text, not its YAML header. A picture from another site is a link; one stored in the model is left out. A commit without a card shows none.
 
 The card's text is the repository's wiki: only a reader of the wiki sees it ([Visibility](../administer/repositories.md#visibility)). The
 facts line shows to every reader, and `README.md` downloads with the model's files.
@@ -151,8 +151,9 @@ facts line shows to every reader, and `README.md` downloads with the model's fil
   A Bastion keeps a file read by Xet only up to its largest object (`bastion.cache.max_object_bytes`, 2 GiB by default) and reads a
   larger one from the main installation for every reader.
 - A file uploaded by Xet counts up to twice its size toward its uploader's staged bytes (the server setting
-  `storage.uploads.max_staged_bytes`, 256 GiB by default) until its commit: upload a larger file with `HF_HUB_DISABLE_XET=1`, by LFS.
-- One LFS request covers about 1.5 TiB by default: commit fewer files, or raise the server setting `storage.uploads.part_size`.
+  `storage.uploads.max_staged_bytes`, 256 GiB by default) until its commit: upload a larger file with `HF_HUB_DISABLE_XET=1`.
+- One LFS request covers about 1.5 TiB by default: commit fewer files or raise `storage.uploads.part_size`.
+- One commit deletes at most 1,000 folders of a model with 100,000 files.
 - A model's organisation and name have up to 96 characters each.
 - A local model or dataset holds at most 10,000 branches and tags, also after a restore; a tag's message at most 4 KiB.
 - Spaces are not served.

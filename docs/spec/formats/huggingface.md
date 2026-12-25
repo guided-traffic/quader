@@ -533,7 +533,8 @@ holds for a dataset's twins, and `GatedRepo`'s message names a dataset as a data
 `TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins`).
 
 Every error on a route of the format carries the body `{"error": "<message>"}` and the headers `X-Error-Message: <message>` and, where a
-row names one, `X-Error-Code` ([Q-HF-10](#q-hf-10--errors-in-the-hubs-shape-an-upstream-refusal-the-format-reads-is-its-own-answer)):
+row names one, `X-Error-Code` ([Q-HF-10](#q-hf-10--errors-in-the-hubs-shape-an-upstream-refusal-the-format-reads-is-its-own-answer)). A
+message repeats at most 255 bytes of a name, the longest a branch may have (unit `TestR_HF_010_AMessageCutsTheNameItRepeats`):
 
 | Case | Status | `X-Error-Code` |
 |---|---|---|
@@ -1109,7 +1110,8 @@ Priority: **P2** · Covers: PKG-HF-005
 
 Status: **Built** (FC-12, FC-13 the `lfsFile` from an upload): [commit.go](../../../internal/formats/huggingface/commit.go);
 unit `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`, `TestR_HF_025_CommitWritesOnTheBranchHead`, `TestR_HF_025_AMovedHeadAnswers412`,
-`TestR_HF_028_ObjectsTravelIntoUploadSessions`, `TestR_HF_025_ACommitSpoolsEachFileOnce`, `FuzzR_HF_038_CommitReader`, the kit's check 9;
+`TestR_HF_028_ObjectsTravelIntoUploadSessions`, `TestR_HF_025_ACommitSpoolsEachFileOnce`,
+`TestR_HF_025_TheFoldersACommitDeletesWalkABoundedNumberOfFiles`, `FuzzR_HF_038_CommitReader`, the kit's check 9;
 integration
 `TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes`, its LFS file seeded through the item store, and
 `TestR_HF_028_ObjectsAreUploadedByLFSAndCommitted`. An `lfsFile` takes first the caller's own upload of its SHA-256 for the model, assembled
@@ -1131,7 +1133,9 @@ branch moves meanwhile is built again on the new head ([Q-HF-95](#q-hf-95--a-com
 | `deletedFolder` | `path`, a trailing `/` allowed | every path below it leaves; 404 when none does |
 
 - **The listing** is the parent's (the head of `{rev}`), less the deletions, plus the files; for one path a later line wins. A path
-  follows R-HF-002's rule of a name a write stores and has no segment `.git`.
+  follows R-HF-002's rule of a name a write stores and has no segment `.git`. Each `deletedFolder` walks the listing as it stands; the
+  walks of one commit are bounded together ([Q-HF-731](#q-hf-731--the-folder-deletions-of-a-commit-walk-at-most-100000000-files)), and
+  the operations end with the request.
 - **Summary and description** hold no control character other than tab, line feed and carriage return (R-HF-038).
 - **`parentCommit`** (Q-HF-76): 5 to 40 hexadecimal characters, as the client allows [V-code], compared without case as a prefix of the
   head of `{rev}`; another head answers 412 naming it. Without it the commit goes on the head its transaction finds, so two commits on one
@@ -1433,7 +1437,8 @@ Status: **Built** (FC-15): `shard` and `reassemble` of [xet_write.go](../../../i
   fills [V-code]; a mismatch answers 400 and aborts the file. A file without the extension refuses the shard with 400 before anything is
   held: its session is opened by the SHA-256 ([Q-HF-107](#q-hf-107--a-shards-file-carries-its-sha-256)).
 - **Held for the commit** in `assembled`, as an LFS upload (R-HF-028). A shard can name one chunk many times, so a file is bounded and
-  counted by its own size (R-STOR-117, `max_staged_bytes`), beside the xorbs it came from.
+  counted by its own size (R-STOR-117, `max_staged_bytes`), beside the xorbs it came from; what a shard decodes to is not bounded
+  against the bytes sent ([H-5017](#h-5017--a-small-shard-can-make-a-replica-write-a-file-of-the-largest-size)).
 - Nothing hashes a chunk or a xorb: no BLAKE3, no chunker
   ([Q-HF-66](#q-hf-66--a-shards-files-are-reassembled-at-the-shards-upload-and-checked-by-sha-256-without-blake3)). A wrong xorb hash in
   a shard spoils only the caller's own file, which its SHA-256 catches.
@@ -1514,7 +1519,8 @@ Priority: **P2** · Covers: PKG-HF-015
 Status: **Built** (FC-17): `xetReconstruction`, `xetNoV2`, `xetXorb` and `reconstruct` of
 [xet_read.go](../../../internal/formats/huggingface/xet_read.go), the 403 of an expired grant in
 [auth/grant.go](../../../internal/auth/grant.go); unit `TestR_HF_034_TheReconstructionIsArithmetic`,
-`TestR_HF_034_AXorbsBytesDecodeToTheFile`, `TestR_HF_034_AStoredFileIsReadByXet`, `TestR_HF_034_AnExpiredXorbLinkAnswers403`; integration
+`TestR_HF_034_AXorbsBytesDecodeToTheFile`, `TestR_HF_034_AStoredFileIsReadByXet`, `TestR_HF_034_AnExpiredXorbLinkAnswers403`,
+`TestR_HF_034_AReconstructionNamesABoundedNumberOfXorbs`; integration
 `TestR_HF_034_ALocalFileIsReadByXet`, `TestR_HF_034_ARemotesFileIsReadByXet`; e2e (FC-20)
 `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`: `hf download` of a 2 MiB file of a local repository by Xet.
 At a Bastion **built** (FC-45, [bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570): the synthesis is the leaf [xet/synth.go](../../../internal/formats/huggingface/xet/synth.go),
@@ -1534,7 +1540,7 @@ Below `<repo URL>/api/xet/read/{id}/{commit}`, the read token's `casUrl`
 
 | Request | Answer |
 |---|---|
-| `GET v1/reconstructions/{sha256}`, optionally `Range: bytes=a-b` of the file | the v1 answer below for a file of the commit with this SHA-256 the caller may read; else 404; a range beyond the end and several ranges 416 |
+| `GET v1/reconstructions/{sha256}`, optionally `Range: bytes=a-b` of the file | the v1 answer below for a file of the commit with this SHA-256 the caller may read; else 404; a range beyond the end and several ranges 416, more than 16,384 xorbs 413 |
 | `GET v2/reconstructions/{id}` | 501: hf_xet asks v1 [V-code] |
 | `GET v1/reconstructions?file_id=…`, `v2/file-chunk-hashes/…` | 404: only git_hf asks them [V-code] |
 | `GET xorbs/{sha256}/{n}` with one `Range`, or none for the whole xorb | the bytes of the synthesized xorb n, without a credential, by its grant; a xorb past the file's last 404 |
@@ -1553,6 +1559,9 @@ Below `<repo URL>/api/xet/read/{id}/{commit}`, the read token's `casUrl`
 - **The v1 answer** for bytes a to b: `offset_into_first_range` is a − 65,536 · ⌊a / 65,536⌋; one term per xorb the range touches
   (`hash`, `unpacked_length`, `range` `{start, end}` of chunk indexes within the xorb, `end` exclusive); `fetch_info[hash]` one entry with
   that `range`, the xorb's `url` and `url_range` `{start, end}`, the bytes of those chunks in the xorb, `end` inclusive [V-code].
+- **Its bound** is its own, whatever size a listing declares and whatever the remote's limit says: 16,384 xorbs, about 1.07 TB of the
+  file, in every class ([Q-HF-730](#q-hf-730--a-reconstruction-names-at-most-16384-xorbs)). The bound, the item and the refusal of a remote
+  that passes files through are asked before a term is built or a link signed, and the answer is charged to the request's work memory.
 - **The link** carries a grant naming the Quader token the read token narrows (ADR-486), alive 3,600 s. An expired grant answers 403, on
   which hf_xet asks for the reconstruction again [V-code], and counts no failed credential; every other refusal is R-EP-021's. The body
   is read by one range from the stored file after the checks of its download (`Items.Check`: the malware gate, the vulnerability block,
@@ -1744,6 +1753,8 @@ Every upload is untrusted input (R-ARCH-028):
 | a new branch's or tag's name, a commit's file path | R-HF-002's rule of a name a write stores | 400 |
 | branches and tags of a model | 10,000 ([Q-HF-185](#q-hf-185--a-new-name-past-10000-branches-and-tags-is-refused-and-so-is-a-restore)) | 422 |
 | commit: the listing it makes | R-HF-016's 100,000 entries | 400 |
+| commit: the files its `deletedFolder` lines walk, each line the whole listing (Q-HF-731) | 100,000,000 | 400 |
+| a reconstruction's answer (R-HF-034, Q-HF-730) | 16,384 xorbs | 413 |
 | LFS batch | 1,000 objects, 1 MiB of body | 400 |
 | LFS batch: the parts of all its objects | 100,000 (Q-HF-187) | 413 in the entry of each object past them |
 | an LFS object, a reassembled file | the session's bound (R-STOR-117) | 413 |
@@ -4203,6 +4214,42 @@ charged (Q-ARCH-1566), the page while it arrives included; a merged listing is c
 counts it then. The one read that charges nothing is the commit of a first file (R-HF-014): it holds the package's lock and must not wait.
 **Applied in the spec:** R-HF-004, R-HF-005, R-HF-016.
 
+### Q-HF-730 · A reconstruction names at most 16,384 xorbs
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-HFBOUNDS-1, SR-101 of the security review) — selected from the
+options below; it stands until the owner objects. Code: `reconstructedXorbs` and `xetReconstruction` of
+[xet_read.go](../../../internal/formats/huggingface/xet_read.go). Test: `TestR_HF_034_AReconstructionNamesABoundedNumberOfXorbs`.
+
+Context: the answer has one term and one signed link per xorb of the size a listing declares, up to 2^53 - 1 bytes. The remote's artifact
+limit alone bounded it, and that limit may be null or raised far.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The answer has a bound of its own, 16,384 xorbs, 413 beyond (chosen) | It holds for every class and whatever the settings say; no file of the Hub comes near 1 TB, and hf_xet asks by range | One more constant |
+| (b) A null limit reads as the system's | The setting means the same at the `HEAD` and at the download | The answer is unbounded again once the limit is raised, which is wanted behaviour |
+
+**Choice:** (a), about 1.07 TB of a file and 13 MB of answer. A range within the bound is served for a file of any size. The refusal is not
+416, which a client may read as the end of the file, and not `upstream_item_too_large`, since the bound is Quader's. What refuses the
+answer (the bound, a remote that passes files through) is asked first, and 2 KiB per xorb are charged to the replica's memory guard before
+the first term. **Applied in the spec:** R-HF-034, R-HF-038.
+
+### Q-HF-731 · The folder deletions of a commit walk at most 100,000,000 files
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-HFBOUNDS-1, SR-104 of the security review) — selected from the
+options below; it stands until the owner objects. Code: `applyOps` and `maxFolderWalk` of
+[commit.go](../../../internal/formats/huggingface/commit.go). Test: `TestR_HF_025_TheFoldersACommitDeletesWalkABoundedNumberOfFiles`.
+
+Context: a `deletedFolder` line compares every path of the listing with its prefix. 100,000 lines on a listing of 100,000 files are some
+billion comparisons for a body of a few MiB.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A budget of walked files, 100,000,000 a commit (chosen) | 1,000 folders of a model of 100,000 files, and as many as a commit may name on a model of 1,000: it refuses only what costs the work | A script that deletes thousands of folders of a very large model splits its commit |
+| (b) At most 1,000 `deletedFolder` lines | Simpler to say | The same worst case, and it refuses the small models too |
+| (c) A tree of folders with counts, no bound | Exact | About 50 lines in place of a map, for a commit no client writes: the Hub's client writes one line per folder its caller names |
+
+**Choice:** (a). The operations also end when the request does. **Applied in the spec:** R-HF-025, R-HF-038.
+
 ### Q-HF-151 · A search page asks each kind for half of it
 
 Status: **Decided by the development agent on 2026-12-19** (package HFDS-4) — selected from the options below; it stands until the
@@ -4340,6 +4387,15 @@ Stage: R-HF-031. The reassembly keeps four xorbs spooled; a file whose segments 
 writes a file's new chunks into one xorb after another and refers back to earlier ones for repeated content, which the four cover. Live
 since FC-15. What makes it real: a file whose repeated blocks first appeared in five or more different xorbs, interleaved; the uploader
 sets `HF_HUB_DISABLE_XET=1`.
+
+### H-5017 · A small shard can make a replica write a file of the largest size
+
+Stage: R-HF-031. A shard may name one chunk of a xorb any number of times, so its files can decode to far more than was uploaded: each to
+`storage.uploads.max_size`, decoded, hashed and staged before its SHA-256 is compared. `max_staged_bytes` is asked when a file starts, so
+shards sent at once each pass it. No bound relates the decoded bytes to the uploaded ones: a file of one repeated chunk is sent in exactly
+this form [V-code], and Quader cannot tell it apart before it has hashed the file. Subject: a holder of `deploy` on a model of a local
+repository. Live since FC-15; nothing is disclosed and nothing wrong is stored. What makes it real: holders of `deploy` who are not
+trusted, or a leaked Xet write token. Outside Quader, a rate limit on the write routes and a storage quota bound it.
 
 ### H-3844 · A file above 50 GB cannot be downloaded with `huggingface_hub` through a remote that passes files through
 

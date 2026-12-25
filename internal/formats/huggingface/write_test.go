@@ -431,6 +431,71 @@ func TestR_HF_025_ACommitSpoolsEachFileOnce(t *testing.T) {
 	}
 }
 
+// TestR_HF_025_TheFoldersACommitDeletesWalkABoundedNumberOfFiles: each deletedFolder walks the whole listing, so on a model of ten files
+// in ten folders and a bound of 50 files five deletions pass, each folder filled again before the next, and the sixth is refused with the
+// bound in its message; a request that has ended ends the operations (R-HF-025, R-HF-038, Q-HF-731). Unit tier, milliseconds; no data
+// but the rows.
+func TestR_HF_025_TheFoldersACommitDeletesWalkABoundedNumberOfFiles(t *testing.T) {
+	h := localHost(t)
+	lines := []string{headerLine(""), `{"key":"deletedFile","value":{"path":"config.json"}}`, `{"key":"deletedFile","value":{"path":"README.md"}}`,
+		`{"key":"deletedFile","value":{"path":"model.gguf"}}`}
+	for i := range 10 {
+		lines = append(lines, fileLine(fmt.Sprintf("d%d/f", i), "x"))
+	}
+	if resp := send(t, h, http.MethodPost, "api/models/"+testModel+"/commit/main", ndjson(lines...)); resp.Code != http.StatusOK {
+		t.Fatalf("the seed: %d %s", resp.Code, resp.Body.String())
+	}
+	st := h.FormatData(ID).(*memStore)
+	head, err := localBranch(t.Context(), st, h.Ref().ID, testModel, defaultRevision, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pc := &pendingCommit{id: testModel, branch: defaultRevision, maxWalk: 50}
+	turn := func() {
+		pc.ops = append(pc.ops, pendingOp{commitOp: commitOp{kind: opDeleteFolder, path: "d0"}}, pendingOp{commitOp: commitOp{kind: opFile, path: "d0/f"}})
+	}
+	for range 5 {
+		turn()
+	}
+	if listing, err := applyOps(t.Context(), st, pc, head); err != nil || len(listing) != 10 {
+		t.Fatalf("five folders of ten files: %d files, %v", len(listing), err)
+	}
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := applyOps(ended, st, pc, head); !errors.Is(err, context.Canceled) {
+		t.Errorf("an ended request: %v, want its context's error", err)
+	}
+	turn()
+	if _, err := applyOps(t.Context(), st, pc, head); errs.KindOf(err) != errs.Invalid || !strings.Contains(err.Error(), "more than 50 files") {
+		t.Errorf("the sixth folder: %v, want 400 naming the bound", err)
+	}
+}
+
+// TestR_HF_010_AMessageCutsTheNameItRepeats: a refused path and an unknown key of 100,000 bytes come back cut, in the body and in
+// X-Error-Message, a cut inside a character before it; a name of 255 bytes, the longest of a branch, comes back whole (R-HF-010, R-HF-025).
+// Unit tier, milliseconds; two lines of 100 KB.
+func TestR_HF_010_AMessageCutsTheNameItRepeats(t *testing.T) {
+	h := localHost(t)
+	long := strings.Repeat("n", 100_000)
+	for name, line := range map[string]string{
+		"a path": fileLine("../"+long, "a"),
+		"a key":  `{"key":"` + long + `","value":{"path":"a"}}`,
+	} {
+		resp := send(t, h, http.MethodPost, "api/models/"+testModel+"/commit/main", ndjson(headerLine(""), line))
+		msg := resp.Header().Get(headerErrorMessage)
+		if resp.Code != http.StatusBadRequest || len(msg) > 512 || resp.Body.Len() > 512 || !strings.Contains(msg, `nnn"...`) {
+			t.Errorf("%s: %d, a message of %d bytes in a body of %d", name, resp.Code, len(msg), resp.Body.Len())
+		}
+	}
+	whole := strings.Repeat("n", maxQuoted)
+	if got := quote(whole); got != `"`+whole+`"` {
+		t.Errorf("a name of %d bytes is written as %d", len(whole), len(got))
+	}
+	if got, want := quote(whole[1:]+"éé"), `"`+whole[1:]+`"...`; got != want {
+		t.Errorf("a cut inside a character: %q", got[len(got)-10:])
+	}
+}
+
 // itoa is strconv.Itoa for the lines of a test.
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 

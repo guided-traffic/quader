@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/huggingface/xet"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // Xet reads above the threshold (R-HF-033, R-HF-034, Q-HF-67, Q-HF-97 to Q-HF-101). The HEAD of a file larger than
@@ -42,6 +43,13 @@ const DefaultXetReadThreshold int64 = 50_000_000_000
 // The geometry of a synthesized xorb (Q-HF-67) is the leaf's (xet.SynthChunkBytes, xet.SynthXorbChunks), which a Bastion shares
 // (bastion.md Q-BAS-570); xetXorbDomain begins the input of a xorb's hash.
 const xetXorbDomain = "quader xet xorb v1"
+
+// The bound of a reconstruction's answer (R-HF-034, Q-HF-730): the xorbs it names, about 1.07 TB of a file and 13 MB of answer, whatever
+// size a listing declares; and the work memory each is charged with, its term and its link as values and as text.
+const (
+	maxReconXorbs  = 16_384
+	reconXorbBytes = 2 << 10
+)
 
 // The life of a xorb link's grant (R-HF-034) and the wait a link of a remote's file that is not stored yet names.
 const (
@@ -258,7 +266,8 @@ type fetchInfo struct {
 
 // xetReconstruction is GET {casUrl}/v1/reconstructions/{sha256} (R-HF-034): the v1 answer for the whole file or for the one range of
 // its Range header, each xorb's url a link of the xorb route with a download grant of the Quader token the Xet token narrows. A range
-// that starts at the file's first byte counts one download of the stored file (Q-HF-101).
+// that starts at the file's first byte counts one download of the stored file (Q-HF-101). What refuses the answer is asked before any of
+// it is built (Q-HF-730).
 func (f Format) xetReconstruction(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	x, err := xetFileOf(ctx, rq)
 	if err != nil {
@@ -269,6 +278,22 @@ func (f Format) xetReconstruction(ctx context.Context, rq *formats.Request, w ht
 	if err != nil {
 		return err
 	}
+	xorbs, err := reconstructedXorbs(first, last)
+	if err != nil {
+		return err
+	}
+	it, stored, err := storedXetItem(ctx, rq, x)
+	if err != nil {
+		return err
+	}
+	if !stored && passesThrough(rq) {
+		return errXetPassThrough()
+	}
+	release, err := workmem.Charge(ctx, xorbs*reconXorbBytes)
+	if err != nil {
+		return err
+	}
+	defer release()
 	ans := reconstruct(size, x.entry.LFS.OID, first, last)
 	base := casURL(rq, x.id, x.commit) + "/"
 	for _, infos := range ans.FetchInfo {
@@ -279,13 +304,6 @@ func (f Format) xetReconstruction(ctx context.Context, rq *formats.Request, w ht
 			}
 			infos[i].URL = link
 		}
-	}
-	it, stored, err := storedXetItem(ctx, rq, x)
-	if err != nil {
-		return err
-	}
-	if !stored && passesThrough(rq) {
-		return errXetPassThrough()
 	}
 	if !stored && !isLocal(rq) {
 		// The xorbs read the stored file: its download starts with the reconstruction, not with the first xorb (Q-HF-99), whatever
@@ -309,6 +327,19 @@ func (f Format) xetReconstruction(ctx context.Context, rq *formats.Request, w ht
 		rq.Host.Items().RecordDownload(ctx, rq, it)
 	}
 	return nil
+}
+
+// reconstructedXorbs is the number of xorbs that bytes first to last of a file touch; more than maxReconXorbs are 413 (Q-HF-730): not
+// 416, which a client may read as the end of the file, and not the upstream's failure, since the bound is Quader's.
+func reconstructedXorbs(first, last int64) (int64, error) {
+	const xorbBytes = xet.SynthXorbChunks * xet.SynthChunkBytes
+	n := last/xorbBytes - first/xorbBytes + 1
+	if n > maxReconXorbs {
+		return 0, errs.E(errs.TooLarge, errs.CodeTooLarge, fmt.Sprintf(
+			"The reconstruction names %d blocks of the file, and Quader answers at most %d at once: ask for a range of at most %d bytes of the file.",
+			n, maxReconXorbs, int64(maxReconXorbs-1)*xorbBytes))
+	}
+	return n, nil
 }
 
 // reconstruct is the v1 answer for bytes first to last of a file of size bytes whose SHA-256 is sum (R-HF-034), the links named by
