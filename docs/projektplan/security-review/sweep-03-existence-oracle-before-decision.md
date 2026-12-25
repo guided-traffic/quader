@@ -161,6 +161,9 @@ dispatcher's 6 Identity/AnswersAnonymous routes), of which about 170 were read a
 
 - **Severity / CWE:** Low / CWE-203
 - **Status:** Confirmed (static trace; the missing setter shown by grep over all non-test code)
+- **Fixed:** 2026-12-25, by the same change as SR-072 (package SRL-OWNERORACLE-1; R-AUTHZ-021, Q-AUTHZ-197, Q-AUTHZ-1141).
+  Without `policies:read` the filter of a project's policy list selects nothing for an unknown name and does not look through
+  groups, and `expandGroups=true` is `403`. Cases of the integration area `authz` hold it.
 - **Module:** Sweep: A filter, an id or a reference is resolved before the access decision, so the answer tells a
   hidden thing from a missing one
 - **Location:** `internal/api/v1/project_policies_api.go:143-183` (`ListProjectPermissionPolicies`,

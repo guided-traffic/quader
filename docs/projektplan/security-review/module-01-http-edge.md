@@ -223,6 +223,12 @@ upload and processing; headers and content types of raw file serving; the login 
 - **Status:** Suspicion (read: the key row is per principal ID, the comparison is method, pattern, escaped path
   and body hash, and the declared permission step runs for the presenting credential before the replay; not
   verified: whether any operation decides part of its access inside `Run`, or reads a query parameter)
+- **Fixed:** 2026-12-25, by the change "a request repeated under the same Idempotency-Key with other parameters is refused
+  instead of answered with the first request's outcome" (package SRI-IDEMPOTENCY-1; R-API-014, Q-API-1240). The method, the
+  route, the query, `If-Match` and the body count, and adding a package's owner is decided for the caller's own token before the
+  key is looked at. A unit test and cases of the integration areas `authz` and `api` hold it. A narrower token of the same
+  person can still read a stored answer of an operation that decides more inside its change: the gap H-5052 of
+  [api-edge.md](../../security/api-edge.md).
 - **Module:** HTTP edge
 - **Location:** `internal/api/v1/idempotency.go:147` (`Do`), `internal/api/v1/idempotency.go:179` (`idemRequest`),
   `internal/api/v1/authorize.go:289` (`authorize`)

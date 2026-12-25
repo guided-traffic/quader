@@ -276,6 +276,11 @@ own key.
 - **Severity / CWE:** Low / CWE-863
 - **Status:** Confirmed for the path (API to stored membership to the external status); the full extent of what an
   external administrator loses in the authorization module was not traced
+- **Fixed:** 2026-12-25, by the change "only who may bind roles makes a holder of a system role external or internal through a
+  group" (package SRL-GROUPGUARD-1; R-AUTHZ-011, R-AUTH-044, Q-AUTHZ-1180). Adding or removing a member of such a group, turning
+  its switch and deleting it answer `403` without `roles:write` when a user concerned holds a system role. A case of the
+  integration area `identity` holds it. The groups an identity provider fills at a sign-in or through SCIM ask nobody: the gap
+  H-5030 of [permissions.md](../../security/permissions.md).
 - **Module:** Authentication
 - **Location:** `internal/auth/principal/groups.go:582` (`changeMembers`, guard at `:591`), `:259` (`UpdateGroup`,
   guard at `:293`, `MembersExternal` at `:398`); `internal/auth/principal/manager.go:1083` (`PatchUserGroups`);

@@ -257,6 +257,11 @@ the `secretKeep` place (secrets_store.go:173-188) and the exact pointers of the 
 - **Status:** Confirmed (validation and the match read: `hostpattern.Check` admits a lone `*` and `*.<tld>`,
   `outbound.HostIn` matches with `path.Match`, whose `*` also spans dots; no rule ties `sendCredentials` to a
   pattern's width for a typed, sealed secret. Not run.)
+- **Fixed:** 2026-12-25, by the change "an upstream's credential, a proxy's password and the assistant's key no longer reach a
+  receiver they were not given for" (package SRL-CREDHOST-1; R-REPO-024, R-REPO-033, Q-REPO-1401). A further host that receives
+  the credential is one host or a pattern below one domain; `*` or `*.com` is `422` at the entry, in a repository and in a
+  registry preset. Unit tests hold it. A pattern below a public suffix of two labels still passes, which
+  [remote-repositories.md](../../security/remote-repositories.md) says.
 - **Module:** Outbound requests, proxy, mirror, virtual
 - **Location:** `internal/repository/validate_remote.go:210-230` (`remoteResolver.url`),
   `internal/hostpattern/hostpattern.go` (`Check`), `internal/outbound/hop.go:52-60` (`HostIn`,
@@ -291,6 +296,9 @@ the `secretKeep` place (secrets_store.go:173-188) and the exact pointers of the 
 - **Severity / CWE:** Low / CWE-522
 - **Status:** Confirmed (read `Store.Update` -> `patched` -> `resolve` -> `checkPassword`; the choice is written
   down in Q-REPO-572 as "a port or scheme change keeps it". Not run.)
+- **Fixed:** 2026-12-25, by the same change as SR-126 (package SRL-CREDHOST-1; R-REPO-037, Q-REPO-572 amended). A stored
+  password is kept only while the proxy's scheme, host and port stay; otherwise the save and the connection test ask for it
+  again. Unit tests hold it.
 - **Module:** Outbound requests, proxy, mirror, virtual
 - **Location:** `internal/outboundproxies/proxies.go:209-213` (`checkPassword`),
   `internal/outboundproxies/store.go:178-266` (`Store.Update`, `patched`)
@@ -321,6 +329,10 @@ the `secretKeep` place (secrets_store.go:173-188) and the exact pointers of the 
 - **Severity / CWE:** Low / CWE-327
 - **Status:** Confirmed in code (the key check and the algorithm list read). Not verified: which key types the
   vendored `golang.org/x/crypto/ssh` still parses (DSA), and whether a later check narrows the key.
+- **Fixed:** 2026-12-25, by the change "module sources over SSH no longer accept or make RSA signatures with SHA-1, and an RSA
+  sign-in key shorter than 2048 bits is refused" (package SRL-SSH-1; R-TF-017, Q-TF-790). A host that offers SHA-1 only answers
+  `502` with a sentence that says so. The length of the host's own pinned key is not judged: its server owns it. Unit tests hold
+  it.
 - **Module:** Outbound requests, proxy, mirror, virtual
 - **Location:** `internal/outbound/ssh.go:233-254` (`hostKeyAlgorithms`), `internal/outbound/ssh.go:78-84`
   (`sshTransport.RoundTrip`), `internal/repository/remote_sources.go:147-160` (`checkSSHKey`)
@@ -350,6 +362,11 @@ the `secretKeep` place (secrets_store.go:173-188) and the exact pointers of the 
   `sensitiveHeader` does not name `Location`, `exchangeOf` replaces only the test's own secrets; the request URL
   is shown "without the values of its query". Not verified: that a stage which ends on a refused redirect hands
   this exchange to the API answer unchanged; no run.)
+- **Fixed:** 2026-12-25, by the change "a failed connection test no longer shows the signed values of an address the server
+  redirected to" (package SRL-CONNTEST-1; R-OPS-013, R-UI-288, Q-OPS-1230). The flaw was there: the builder's test failed for
+  this reason before the fix. The head, the body and the error's sentence keep the host, the path and the names of the query,
+  and every value reads `[REDACTED]`; a redirect's own body is not shown. A unit test holds it. What an endpoint echoes in
+  another form stays the "live, unlikely" point of [egress.md](../../security/egress.md).
 - **Module:** Outbound requests, proxy, mirror, virtual
 - **Location:** `internal/outbound/probe.go:203-213` (`probe.answered`), `internal/outbound/probe.go:244-276`
   (`sensitiveHeader`, `headFacts`), `internal/outbound/conntest.go:327-343` (`exchangeOf`)
@@ -418,6 +435,10 @@ the `secretKeep` place (secrets_store.go:173-188) and the exact pointers of the 
   `Routing.ExposureSet` -> `routeOf` -> `Resolver.serves` -> `vremotes.Probe` -> `Engine.Probe` ->
   `probeDocument`; the rule side: `memberUndelivered`, `Routing.KeepsAway`. Not run. Not verified: which formats
   answer through `Names.ServesName` instead of a probe, and what that path sends.)
+- **Fixed:** 2026-12-25, by the change "publishing a new package no longer tells a remote's upstream a name that the remote's
+  rules block" (package SRL-PUBLISHPROBE-1; R-CUR-002, R-REPO-048, Q-REPO-1440). A remote member whose rules do not deliver the
+  name counts as not serving it, and its upstream is not asked, at a first publish and at a change of the configuration. A unit
+  test holds it. A block that is lifted later asks nothing, as H-10 says.
 - **Module:** Outbound requests, proxy, mirror, virtual
 - **Location:** `internal/formathost/virtual_remotes.go:243-265` (`vremotes.Probe`), `:87-117` (`request`),
   `:122-140` (`memberUndelivered`); `internal/virtual/shadow.go:207-260` (`Resolver.serves`), `:86-200`

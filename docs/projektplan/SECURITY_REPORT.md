@@ -116,24 +116,26 @@ in its text what is left and the package that takes it. Fixed from 2026-12-23 to
 57 Medium (SR-005, SR-006, SR-007, SR-008, SR-009, SR-010, SR-011, SR-012, SR-013, SR-014, SR-016, SR-017, SR-018, SR-019,
 SR-020, SR-021, SR-022, SR-023, SR-024, SR-025, SR-026, SR-027, SR-028, SR-029, SR-030, SR-031, SR-032, SR-033, SR-034, SR-035,
 SR-036, SR-037, SR-038, SR-039, SR-040, SR-041, SR-042, SR-043, SR-044, SR-045, SR-046, SR-047, SR-048, SR-049, SR-050, SR-051,
-SR-052, SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 196 Low and Info (SR-063, SR-064,
-SR-065, SR-066, SR-067, SR-068, SR-069, SR-071, SR-073, SR-074, SR-076, SR-078, SR-079, SR-080, SR-081, SR-083, SR-084, SR-085,
-SR-086, SR-087, SR-088, SR-089, SR-090, SR-091, SR-092, SR-093, SR-096, SR-098, SR-100, SR-101, SR-103, SR-104, SR-105, SR-106,
-SR-107, SR-108, SR-109, SR-111, SR-113, SR-115, SR-116, SR-117, SR-118, SR-119, SR-120, SR-122, SR-123, SR-124, SR-125, SR-130,
-SR-132, SR-133, SR-135, SR-136, SR-137, SR-138, SR-139, SR-141, SR-142, SR-143, SR-144, SR-147, SR-150, SR-151, SR-152, SR-153,
-SR-154, SR-155, SR-156, SR-157, SR-159, SR-161, SR-162, SR-163, SR-164, SR-165, SR-167, SR-168, SR-169, SR-170, SR-171, SR-172,
-SR-173, SR-174, SR-175, SR-176, SR-177, SR-179, SR-180, SR-181, SR-182, SR-183, SR-184, SR-185, SR-186, SR-187, SR-188, SR-189,
-SR-190, SR-191, SR-194, SR-196, SR-197, SR-198, SR-199, SR-200, SR-201, SR-202, SR-203, SR-204, SR-205, SR-206, SR-210, SR-211,
-SR-212, SR-213, SR-215, SR-216, SR-217, SR-218, SR-219, SR-220, SR-221, SR-222, SR-223, SR-224, SR-225, SR-227, SR-228, SR-231,
-SR-234, SR-237, SR-238, SR-242, SR-245, SR-246, SR-247, SR-248, SR-249, SR-250, SR-254, SR-257, SR-258, SR-260, SR-261, SR-262,
+SR-052, SR-053, SR-054, SR-055, SR-056, SR-057, SR-058, SR-059, SR-060, SR-061 and SR-062) and 219 Low and Info (SR-063, SR-064,
+SR-065, SR-066, SR-067, SR-068, SR-069, SR-070, SR-071, SR-072, SR-073, SR-074, SR-076, SR-077, SR-078, SR-079, SR-080, SR-081,
+SR-083, SR-084, SR-085, SR-086, SR-087, SR-088, SR-089, SR-090, SR-091, SR-092, SR-093, SR-096, SR-098, SR-100, SR-101, SR-103,
+SR-104, SR-105, SR-106, SR-107, SR-108, SR-109, SR-111, SR-113, SR-115, SR-116, SR-117, SR-118, SR-119, SR-120, SR-122, SR-123,
+SR-124, SR-125, SR-126, SR-127, SR-128, SR-129, SR-130, SR-131, SR-132, SR-133, SR-135, SR-136, SR-137, SR-138, SR-139, SR-141,
+SR-142, SR-143, SR-144, SR-147, SR-149, SR-150, SR-151, SR-152, SR-153, SR-154, SR-155, SR-156, SR-157, SR-159, SR-161, SR-162,
+SR-163, SR-164, SR-165, SR-167, SR-168, SR-169, SR-170, SR-171, SR-172, SR-173, SR-174, SR-175, SR-176, SR-177, SR-179, SR-180,
+SR-181, SR-182, SR-183, SR-184, SR-185, SR-186, SR-187, SR-188, SR-189, SR-190, SR-191, SR-194, SR-196, SR-197, SR-198, SR-199,
+SR-200, SR-201, SR-202, SR-203, SR-204, SR-205, SR-206, SR-210, SR-211, SR-212, SR-213, SR-214, SR-215, SR-216, SR-217, SR-218,
+SR-219, SR-220, SR-221, SR-222, SR-223, SR-224, SR-225, SR-227, SR-228, SR-231, SR-232, SR-233, SR-234, SR-237, SR-238, SR-239,
+SR-240, SR-242, SR-243, SR-245, SR-246, SR-247, SR-248, SR-249, SR-250, SR-254, SR-257, SR-258, SR-259, SR-260, SR-261, SR-262,
 SR-263, SR-264, SR-265, SR-266, SR-267, SR-268, SR-269, SR-270, SR-271, SR-272, SR-273, SR-277, SR-278, SR-279, SR-281, SR-282,
-SR-286, SR-287, SR-288, SR-289, SR-290, SR-291, SR-292, SR-293, SR-294, SR-296, SR-298, SR-299, SR-300, SR-301, SR-302, SR-304,
-SR-305, SR-306, SR-307, SR-308, SR-310, SR-311, SR-312, SR-317, SR-318, SR-319, SR-320, SR-321, SR-323, SR-324, SR-325, SR-326,
-SR-328 and SR-329). Partly fixed: SR-015 (its reader is bounded, the metadata renderer is not), SR-146 (the TLS certificates of
-the chart are ECDSA only, the signing certificate is not), SR-166, SR-195 (a request's values are checked, a README's code is
-not) and SR-309 (the checksum files ask the rules, the explanation and the cache tier do not). Written down as a gap and not
-counted as fixed, their rows unchanged: SR-082 (H-5060), SR-097 (H-5017), SR-178 (H-5035) and SR-256 (H-18). SR-099 does not
-hold, and [oci-uploads.md](../security/oci-uploads.md) says why. The plan of the fixes is
+SR-283, SR-284, SR-285, SR-286, SR-287, SR-288, SR-289, SR-290, SR-291, SR-292, SR-293, SR-294, SR-295, SR-296, SR-297, SR-298,
+SR-299, SR-300, SR-301, SR-302, SR-304, SR-305, SR-306, SR-307, SR-308, SR-310, SR-311, SR-312, SR-313, SR-316, SR-317, SR-318,
+SR-319, SR-320, SR-321, SR-323, SR-324, SR-325, SR-326, SR-328 and SR-329). Partly fixed: SR-015 (its reader is bounded, the
+metadata renderer is not), SR-146 (the TLS certificates of the chart are ECDSA only, the signing certificate is not), SR-166,
+SR-195 (a request's values are checked, a README's code is not), SR-253 (deleting the group asks for `roles:write`, not for a
+recent sign-in) and SR-309 (the checksum files ask the rules, the explanation and the cache tier do not). Written down as a gap
+and not counted as fixed, their rows unchanged: SR-075 (H-394), SR-082 (H-5060), SR-097 (H-5017), SR-178 (H-5035) and SR-256
+(H-18). SR-099 does not hold, and [oci-uploads.md](../security/oci-uploads.md) says why. The plan of the fixes is
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md).
 
 ## Second readings
@@ -223,14 +225,14 @@ group files name each.
 | [SR-067](security-review/module-02-authentication.md#sr-067) | Low | Fixed | `email_verified` is read from the fixed claim while the address comes from the configurable e-mail claim | 2 | `internal/auth/oidc/claims.go` |
 | [SR-068](security-review/module-02-authentication.md#sr-068) | Low | Fixed | An approved command-line login still mints its token after the approver's sessions ended and tokens were revoked | 2 | `internal/auth/clilogin/service.go` |
 | [SR-069](security-review/module-02-authentication.md#sr-069) | Low | Fixed | RSA (RS256) is accepted for the local administrator's security key | 2 | `internal/auth/oidc/securitykey.go` |
-| [SR-070](security-review/module-02-authentication.md#sr-070) | Low | Confirmed | A group that marks its members external takes a role holder without roles:write | 2 | `internal/auth/principal/groups.go` |
+| [SR-070](security-review/module-02-authentication.md#sr-070) | Low | Fixed | A group that marks its members external takes a role holder without roles:write | 2 | `internal/auth/principal/groups.go` |
 | [SR-071](security-review/module-03-authorization-core.md#sr-071) | Low | Fixed | An anonymous caller tells an existing project key from a missing one by GET /projects/{key} | 3 | `internal/api/v1/projects_api.go` |
-| [SR-072](security-review/module-03-authorization-core.md#sr-072) | Low | Confirmed | An Owner's policy write and validation tell another project's service account from a missing principal | 3 | `internal/authz/validate.go` |
+| [SR-072](security-review/module-03-authorization-core.md#sr-072) | Low | Fixed | An Owner's policy write and validation tell another project's service account from a missing principal | 3 | `internal/authz/validate.go` |
 | [SR-073](security-review/module-03-authorization-core.md#sr-073) | Low | Fixed | The explanation of a caller's own access is decided without the exposure of the endpoint it arrives on | 3 | `internal/authz/explain_service.go` |
 | [SR-074](security-review/module-03-authorization-core.md#sr-074) | Low | Fixed | A wiki read addressed to a virtual repository is admitted by the artifacts gate alone | 3 | `internal/authz/decide.go` |
 | [SR-075](security-review/module-03-authorization-core.md#sr-075) | Low | Confirmed | A holder of identities:write alone reaches the role Owner of a project through a member group | 3 | `internal/auth/principal/guards.go` |
 | [SR-076](security-review/module-03-authorization-core.md#sr-076) | Low | Fixed | A stored default level public is given to new projects and repositories while public is unavailable | 3 | `internal/project/visibility.go` |
-| [SR-077](security-review/module-03-authorization-core.md#sr-077) | Low | Confirmed | An Owner's remote write tells the names of client certificates and outbound proxies, and a certificate's hosts | 3 | `internal/repository/outbound_proxy.go` |
+| [SR-077](security-review/module-03-authorization-core.md#sr-077) | Low | Fixed | An Owner's remote write tells the names of client certificates and outbound proxies, and a certificate's hosts | 3 | `internal/repository/outbound_proxy.go` |
 | [SR-078](security-review/module-03-authorization-core.md#sr-078) | Low | Fixed | An Ansible name pattern with an upper-case letter is not folded and matches no name | 3 | `internal/formats/ansible/names.go` |
 | [SR-079](security-review/module-03-authorization-core.md#sr-079) | Low | Fixed | An anonymous caller reads the Owner references and the creator of every public project | 3 | `internal/api/v1/projects_api.go` |
 | [SR-080](security-review/module-04-management-api-a-to-m.md#sr-080) | Low | Fixed | The cleanup run report (CSV) is written without formula protection | 4 | `internal/api/v1/cleanup_api.go` |
@@ -279,12 +281,12 @@ group files name each.
 | [SR-123](security-review/module-08-os-and-infrastructure-formats.md#sr-123) | Low | Fixed | A conda remote without a shard index scans its whole classic index for every file it has not stored | 8 | `internal/formats/conda/remote.go` |
 | [SR-124](security-review/module-08-os-and-infrastructure-formats.md#sr-124) | Low | Fixed | Text of an Ansible upstream or upload reaches PostgreSQL with NUL characters and an unbounded content name | 8 | `internal/formats/ansible/roles.go` |
 | [SR-125](security-review/module-08-os-and-infrastructure-formats.md#sr-125) | Low | Fixed | Text of an apk package, a conda about file and an RPM's SOURCERPM reaches PostgreSQL unchecked | 8 | `internal/formats/apk/apkfile/pkginfo.go` |
-| [SR-126](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-126) | Low | Confirmed | A `sendCredentials` host pattern may be a bare wildcard, so the credential follows any host an upstream names | 9 | `internal/repository/validate_remote.go` |
-| [SR-127](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-127) | Low | Confirmed | Outbound proxy keeps its stored password across a change of scheme or port | 9 | `internal/outboundproxies/proxies.go` |
-| [SR-128](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-128) | Low | Confirmed | SSH module sources accept a sign-in key of any type and size and a SHA-1 host-key signature | 9 | `internal/outbound/ssh.go` |
-| [SR-129](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-129) | Low | Suspicion | A failed connection-test stage shows a redirect's `Location` with the values of its query | 9 | `internal/outbound/probe.go` |
+| [SR-126](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-126) | Low | Fixed | A `sendCredentials` host pattern may be a bare wildcard, so the credential follows any host an upstream names | 9 | `internal/repository/validate_remote.go` |
+| [SR-127](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-127) | Low | Fixed | Outbound proxy keeps its stored password across a change of scheme or port | 9 | `internal/outboundproxies/proxies.go` |
+| [SR-128](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-128) | Low | Fixed | SSH module sources accept a sign-in key of any type and size and a SHA-1 host-key signature | 9 | `internal/outbound/ssh.go` |
+| [SR-129](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-129) | Low | Fixed | A failed connection-test stage shows a redirect's `Location` with the values of its query | 9 | `internal/outbound/probe.go` |
 | [SR-130](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-130) | Low | Fixed | The automatic claim of a first publish is skipped at 1000 claims and the publish goes on | 9 | `internal/repository/routing.go` |
-| [SR-131](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-131) | Low | Confirmed | The shadowing check asks a remote member's upstream for a name the member's delivery rules block | 9 | `internal/formathost/virtual_remotes.go` |
+| [SR-131](security-review/module-09-outbound-proxy-mirror-virtual.md#sr-131) | Low | Fixed | The shadowing check asks a remote member's upstream for a name the member's delivery rules block | 9 | `internal/formathost/virtual_remotes.go` |
 | [SR-132](security-review/module-10-stored-content-and-file-serving.md#sr-132) | Low | Fixed | Property keys accept look-alikes of the reserved namespaces | 10 | `internal/properties/properties.go` |
 | [SR-133](security-review/module-10-stored-content-and-file-serving.md#sr-133) | Low | Fixed | A download link asks the store for the item's recorded media type, which H-1279 counts as octet-stream | 10 | `internal/downloadlinks/links.go` |
 | [SR-134](security-review/module-10-stored-content-and-file-serving.md#sr-134) | Low | Confirmed | A cleanup preview's bytesFreed tells whether content exists in another repository | 10 | `internal/meta/postgres/queries/cleanup.sql` |
@@ -302,7 +304,7 @@ group files name each.
 | [SR-146](security-review/module-11-cryptography-and-signing.md#sr-146) | Low | Partly fixed | The chart offers RSA from 2048 bits for Quader's own TLS and signing certificates | 11 | `deploy/helm/quader/values.yaml` |
 | [SR-147](security-review/module-11-cryptography-and-signing.md#sr-147) | Low | Fixed | A DSA key of any size passes as an upstream archive key | 11 | `internal/openpgp/certs.go` |
 | [SR-148](security-review/module-11-cryptography-and-signing.md#sr-148) | Low | Confirmed | The refresh of the public trust root starts at the embedded TUF root each time and keeps no trusted metadata | 11 | `internal/signatures/shipped/refresh.go` |
-| [SR-149](security-review/module-12-bastion.md#sr-149) | Low | Confirmed | A limits-only caller clears a Bastion registration's description with a null | 12 | `internal/api/v1/bastion_registrations_api.go` |
+| [SR-149](security-review/module-12-bastion.md#sr-149) | Low | Fixed | A limits-only caller clears a Bastion registration's description with a null | 12 | `internal/api/v1/bastion_registrations_api.go` |
 | [SR-150](security-review/module-12-bastion.md#sr-150) | Low | Fixed | A download grant's fill and a Xet source file are also stored under the plain path's cache key | 12 | `internal/bastion/engine/entries.go` |
 | [SR-151](security-review/module-12-bastion.md#sr-151) | Low | Fixed | The /files/ folder listing varies by Accept without Vary, so the Bastion serves one form to all callers | 12 | `internal/api/rawfiles/index.go` |
 | [SR-152](security-review/module-12-bastion.md#sr-152) | Low | Fixed | The Bastion's badge state cache keys on request strings of any length, also for unknown addresses | 12 | `internal/bastion/gui/badges.go` |
@@ -367,7 +369,7 @@ group files name each.
 | [SR-211](security-review/sweep-03-existence-oracle-before-decision.md#sr-211) | Low | Fixed | A copy or move tells any signed-in caller the existence, class and format of a hidden target repository | sweep 3 | `internal/files/copy.go` |
 | [SR-212](security-review/sweep-03-existence-oracle-before-decision.md#sr-212) | Low | Fixed | A trash-can request by repository tells any signed-in caller whether the repository exists | sweep 3 | `internal/files/trash.go` |
 | [SR-213](security-review/sweep-03-existence-oracle-before-decision.md#sr-213) | Low | Fixed | The owner filter of the token list tells a service account of another project from a missing one | sweep 3 | `internal/api/v1/tokens_api.go` |
-| [SR-214](security-review/sweep-03-existence-oracle-before-decision.md#sr-214) | Low | Confirmed | The policy list of a project never sets the Owner's hiding, so its principal filter is an oracle | sweep 3 | `internal/api/v1/project_policies_api.go` |
+| [SR-214](security-review/sweep-03-existence-oracle-before-decision.md#sr-214) | Low | Fixed | The policy list of a project never sets the Owner's hiding, so its principal filter is an oracle | sweep 3 | `internal/api/v1/project_policies_api.go` |
 | [SR-215](security-review/sweep-03-existence-oracle-before-decision.md#sr-215) | Low | Fixed | Routes that pass the coarse check for an anonymous caller tell which keys name a repository | sweep 3 | `internal/api/dispatch/dispatcher.go` |
 | [SR-216](security-review/sweep-04-decoded-size-not-bounded-by-input.md#sr-216) | Low | Fixed | The image layer check decodes a zstd layer with the window its frame declares | sweep 4 | `internal/vuln/imagescan/layout.go` |
 | [SR-217](security-review/sweep-04-decoded-size-not-bounded-by-input.md#sr-217) | Low | Fixed | The decoded form of an npm audit body is outside H-301's figure: names are counted after the decode | sweep 4 | `internal/formats/npm/handlers_audit.go` |
@@ -385,18 +387,18 @@ group files name each.
 | [SR-229](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-229) | Low | Confirmed | The cursors of the malware finds and of the signature findings carry the position of a hidden entry | sweep 6 | `internal/api/v1/malware_api.go` |
 | [SR-230](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-230) | Low | Confirmed | The cursors of the trash lists carry the id and time of a deletion the caller is not shown | sweep 6 | `internal/files/trash.go` |
 | [SR-231](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-231) | Low | Fixed | The status badge's refusal cache on the main installation counts entries, and its key holds a version of any length | sweep 7 | `internal/api/v1/status_badges_api.go` |
-| [SR-232](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-232) | Low | Confirmed | A VS Code extension remote does not hold a page of versions to the page size it asked for | sweep 7 | `internal/formats/vsx/documents.go` |
-| [SR-233](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-233) | Low | Confirmed | A project Owner creates permission policies without a bound on their number, and every replica compiles each | sweep 7 | `internal/api/v1/project_policies_api.go` |
+| [SR-232](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-232) | Low | Fixed | A VS Code extension remote does not hold a page of versions to the page size it asked for | sweep 7 | `internal/formats/vsx/documents.go` |
+| [SR-233](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-233) | Low | Fixed | A project Owner creates permission policies without a bound on their number, and every replica compiles each | sweep 7 | `internal/api/v1/project_policies_api.go` |
 | [SR-234](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-234) | Low | Fixed | Cleanup rules of one repository are not counted, and their runs fill the installation's one run queue | sweep 7 | `internal/cleanup/service.go` |
 | [SR-235](security-review/sweep-08-copy-hook-not-like-publish.md#sr-235) | Low | Confirmed | A Debian package file the upload's reader refuses is copied out of a remote and listed by a local repository | sweep 8 | `internal/formats/deb/remote_fill.go` |
 | [SR-236](security-review/sweep-08-copy-hook-not-like-publish.md#sr-236) | Low | Confirmed | pub, Composer and Helm provenance files copied out of a remote become local without the archive checks of a publish | sweep 8 | `internal/formats/pub/fill.go` |
 | [SR-237](security-review/sweep-08-copy-hook-not-like-publish.md#sr-237) | Low | Fixed | A copy or move carries a file larger than the target's storage.maxUploadSize into it | sweep 8 | `internal/files/copy.go` |
 | [SR-238](security-review/sweep-09-two-readers-disagree.md#sr-238) | Low | Fixed | A .vsix is held to its namespace by a case-insensitive, last-wins reading of package.json | sweep 9 | `internal/formats/vsx/vsix/vsix.go` |
-| [SR-239](security-review/sweep-09-two-readers-disagree.md#sr-239) | Low | Confirmed | A Cargo remote serves an upstream's index lines as they came and decides each by a case-insensitive reading | sweep 9 | `internal/formats/cargo/index/line.go` |
-| [SR-240](security-review/sweep-09-two-readers-disagree.md#sr-240) | Low | Confirmed | An npm remote checks a version entry's name and version on a case-insensitive reading and serves the entry's own | sweep 9 | `internal/formats/npm/remote/check.go` |
+| [SR-239](security-review/sweep-09-two-readers-disagree.md#sr-239) | Low | Fixed | A Cargo remote serves an upstream's index lines as they came and decides each by a case-insensitive reading | sweep 9 | `internal/formats/cargo/index/line.go` |
+| [SR-240](security-review/sweep-09-two-readers-disagree.md#sr-240) | Low | Fixed | An npm remote checks a version entry's name and version on a case-insensitive reading and serves the entry's own | sweep 9 | `internal/formats/npm/remote/check.go` |
 | [SR-241](security-review/sweep-09-two-readers-disagree.md#sr-241) | Low | Suspicion | A Composer remote passes an upstream entry's transport-options and its kin beside the dist Quader wrote | sweep 9 | `internal/formats/composer/rewrite.go` |
 | [SR-242](security-review/sweep-10-unescaped-value-in-generated-output.md#sr-242) | Low | Fixed | The client setup holds `scope` to no grammar and writes it unquoted into .npmrc, .yarnrc.yml and APT sources | sweep 10 | `internal/api/v1/packages_api.go` |
-| [SR-243](security-review/sweep-10-unescaped-value-in-generated-output.md#sr-243) | Low | Confirmed | NuGet v2 entries join a dependency group's targetFramework, unchecked, into the `Dependencies` property | sweep 10 | `internal/formats/nuget/odata/write.go` |
+| [SR-243](security-review/sweep-10-unescaped-value-in-generated-output.md#sr-243) | Low | Fixed | NuGet v2 entries join a dependency group's targetFramework, unchecked, into the `Dependencies` property | sweep 10 | `internal/formats/nuget/odata/write.go` |
 | [SR-244](security-review/sweep-10-unescaped-value-in-generated-output.md#sr-244) | Low | Confirmed | backup verify, the offline storage tool and the import's progress print foreign names to the terminal | sweep 10 | `cmd/quader/backup_verify.go` |
 | [SR-245](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-245) | Low | Fixed | A Helm chart's annotations reach jsonb unsanitized, and one upstream entry fails the fill of a remote's index | sweep 11 | `internal/formats/helm/chart/chart.go` |
 | [SR-246](security-review/sweep-11-unvalidated-value-into-postgres.md#sr-246) | Low | Fixed | A PyPI remote stores the upstream's yank reason without a bound or a character rule | sweep 11 | `internal/formats/pypi/index/parse.go` |
@@ -406,13 +408,13 @@ group files name each.
 | [SR-250](security-review/sweep-12-caller-number-unchecked.md#sr-250) | Low | Fixed | The Ollama manifest sums declared sizes without saturating, unlike the OCI manifest | sweep 12 | `internal/formats/ollama/manifest.go` |
 | [SR-251](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-251) | Low | Confirmed | A repository write moves a remote's upstream, weakens its gates or adds a Bastion without a recent sign-in | sweep 13 | `api/openapi.yaml` |
 | [SR-252](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-252) | Low | Confirmed | The malware switch, link addresses, the assistant's endpoint and a Bastion's projects need no recent sign-in | sweep 13 | `api/openapi.yaml` |
-| [SR-253](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-253) | Low | Confirmed | Deleting a group that marks its members external makes them internal without a recent sign-in or roles:write | sweep 13 | `api/openapi.yaml` |
+| [SR-253](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-253) | Low | Partly fixed | Deleting a group that marks its members external makes them internal without a recent sign-in or roles:write | sweep 13 | `api/openapi.yaml` |
 | [SR-254](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-254) | Low | Fixed | A holder of identities:write links a login identity to a project Owner and signs in as it | sweep 13 | `internal/auth/principal/manager.go` |
 | [SR-255](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-255) | Low | Confirmed | Releases past the malware and signature gates and four more signing-key acts need no recent sign-in | sweep 13 | `api/openapi.yaml` |
 | [SR-256](security-review/sweep-13-missing-recent-auth-on-sensitive-write.md#sr-256) | Low | Suspicion | The re-authentication start is a session-cookie GET that no origin guard protects | sweep 13 | `internal/api/login/login.go` |
 | [SR-257](security-review/sweep-14-kept-credential-survives-target-change.md#sr-257) | Low | Fixed | The address operation of a well-known repository keeps the account with `{"set": true}` while the address moves | sweep 14 | `internal/api/v1/upstream_repositories_api.go` |
 | [SR-258](security-review/sweep-14-kept-credential-survives-target-change.md#sr-258) | Low | Fixed | A mounted secret (`secretRef`) is bound to its domain, not to https or a port | sweep 14 | `internal/repository/secret_ref.go` |
-| [SR-259](security-review/module-01-http-edge.md#sr-259) | Info | Suspicion | A stored idempotent outcome is replayed to any credential of the same principal, and the query is not compared | 1 | `internal/api/v1/idempotency.go` |
+| [SR-259](security-review/module-01-http-edge.md#sr-259) | Info | Fixed | A stored idempotent outcome is replayed to any credential of the same principal, and the query is not compared | 1 | `internal/api/v1/idempotency.go` |
 | [SR-260](security-review/module-01-http-edge.md#sr-260) | Info | Fixed | The compression backstop for secrets looks at each write alone once gzip has started | 1 | `internal/httpserver/compress.go` |
 | [SR-261](security-review/module-02-authentication.md#sr-261) | Info | Fixed | The ID token's payload is decoded without the duplicate-member check its header gets | 2 | `internal/auth/oidc/idtoken.go` |
 | [SR-262](security-review/module-02-authentication.md#sr-262) | Info | Fixed | Without `server.base_url` the URL of Ollama's signed token request is built from the request's Host header | 2 | `internal/auth/stage.go` |
@@ -436,9 +438,9 @@ group files name each.
 | [SR-280](security-review/module-10-stored-content-and-file-serving.md#sr-280) | Info | Confirmed | A file search's hidden position is sealed for no query, no repository and no caller | 10 | `internal/items/search.go` |
 | [SR-281](security-review/module-10-stored-content-and-file-serving.md#sr-281) | Info | Fixed | A folder above more than 200 files of withheld versions is shown to a reader | 10 | `internal/files/examined.go` |
 | [SR-282](security-review/module-11-cryptography-and-signing.md#sr-282) | Info | Fixed | No signature Quader makes or checks is post-quantum, though the toolchain ships ML-DSA | 11 | `docs/spec/formats/go.md` |
-| [SR-283](security-review/module-11-cryptography-and-signing.md#sr-283) | Info | Confirmed | Critical notations of an OpenPGP signature are not judged | 11 | `internal/openpgp/verify.go` |
-| [SR-284](security-review/module-11-cryptography-and-signing.md#sr-284) | Info | Confirmed | The CMS content-type attribute is required but its value is never compared | 11 | `internal/signatures/scheme/nugetcms/nugetcms.go` |
-| [SR-285](security-review/module-11-cryptography-and-signing.md#sr-285) | Info | Suspicion | A cleartext message read from a content blob is not held to begin with its header | 11 | `internal/signatures/scheme/openpgp/content.go` |
+| [SR-283](security-review/module-11-cryptography-and-signing.md#sr-283) | Info | Fixed | Critical notations of an OpenPGP signature are not judged | 11 | `internal/openpgp/verify.go` |
+| [SR-284](security-review/module-11-cryptography-and-signing.md#sr-284) | Info | Fixed | The CMS content-type attribute is required but its value is never compared | 11 | `internal/signatures/scheme/nugetcms/nugetcms.go` |
+| [SR-285](security-review/module-11-cryptography-and-signing.md#sr-285) | Info | Fixed | A cleartext message read from a content blob is not held to begin with its header | 11 | `internal/signatures/scheme/openpgp/content.go` |
 | [SR-286](security-review/module-11-cryptography-and-signing.md#sr-286) | Info | Fixed | An RSA key of a JWK Set has no upper bound on its modulus | 11 | `internal/auth/jws/jwk.go` |
 | [SR-287](security-review/module-12-bastion.md#sr-287) | Info | Fixed | The Bastion's xorb number parser accepts a sign and has no lower bound | 12 | `internal/bastion/engine/xet.go` |
 | [SR-288](security-review/module-12-bastion.md#sr-288) | Info | Fixed | A feed cursor with a non-UUID ID becomes a database error instead of invalid_cursor | 12 | `internal/bastion/iface/cursor.go` |
@@ -448,9 +450,9 @@ group files name each.
 | [SR-292](security-review/module-14-scanners-processes-format-host.md#sr-292) | Info | Fixed | The check of the definition index's signature accepts non-zero padding before the separator | 14 | `internal/malware/database/verify.go` |
 | [SR-293](security-review/module-14-scanners-processes-format-host.md#sr-293) | Info | Fixed | A range with several limit events is evaluated as below every limit, where the OSV schema asks for below any | 14 | `internal/vuln/match/affects.go` |
 | [SR-294](security-review/module-15-ci-federation-assistant-docs-search.md#sr-294) | Info | Fixed | The form-value redaction loops without end when a secret's pointer cannot be removed | 15 | `internal/agent/tools/tools.go` |
-| [SR-295](security-review/module-15-ci-federation-assistant-docs-search.md#sr-295) | Info | Suspicion | A pin leaf with ignoreCase counts as a pin and as inside a delegation's IDs | 15 | `internal/ci/claims/condition.go` |
+| [SR-295](security-review/module-15-ci-federation-assistant-docs-search.md#sr-295) | Info | Fixed | A pin leaf with ignoreCase counts as a pin and as inside a delegation's IDs | 15 | `internal/ci/claims/condition.go` |
 | [SR-296](security-review/module-15-ci-federation-assistant-docs-search.md#sr-296) | Info | Fixed | The single-use record of a subject token ends with a raised clock skew or the issuer's recreation | 15 | `internal/meta/postgres/queries/ci_issuances.sql` |
-| [SR-297](security-review/module-15-ci-federation-assistant-docs-search.md#sr-297) | Info | Confirmed | A stored assistant key follows the endpoint to another port of the same host | 15 | `internal/agent/settings.go` |
+| [SR-297](security-review/module-15-ci-federation-assistant-docs-search.md#sr-297) | Info | Fixed | A stored assistant key follows the endpoint to another port of the same host | 15 | `internal/agent/settings.go` |
 | [SR-298](security-review/module-16-sql-coordination-deployment-secrets.md#sr-298) | Info | Fixed | A raw project key is the operand of a LIKE in the limit subjects' suggestion | 16 | `internal/meta/postgres/queries/limits.sql` |
 | [SR-299](security-review/module-16-sql-coordination-deployment-secrets.md#sr-299) | Info | Fixed | The local UI development database has a fixed password in the repository | 16 | `deploy/ui-dev/compose.yaml` |
 | [SR-300](security-review/module-16-sql-coordination-deployment-secrets.md#sr-300) | Info | Fixed | The readable-rows key of the package view joins name and version with U+001F, and no rule keeps it out of either | 16 | `internal/packages/view/service.go` |
@@ -466,10 +468,10 @@ group files name each.
 | [SR-310](security-review/sweep-02-fine-decision-skipped-or-wrong-coordinate.md#sr-310) | Info | Fixed | PyPI, Helm, RubyGems and pub spool and parse a /files/ deploy before the decision on the package its path names | sweep 2 | `internal/formats/pypi/upload.go` |
 | [SR-311](security-review/sweep-02-fine-decision-skipped-or-wrong-coordinate.md#sr-311) | Info | Fixed | A Helm provenance file joins a held version on an ownership answer taken before the commit transaction | sweep 2 | `internal/formats/helm/upload_prov.go` |
 | [SR-312](security-review/sweep-05-superlinear-work-no-context.md#sr-312) | Info | Fixed | A pub remote's listing is scanned once for every version the remote holds, at every read of the listing | sweep 5 | `internal/formats/pub/held.go` |
-| [SR-313](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-313) | Info | Confirmed | The owners of a package name who added each owner to every reader | sweep 6 | `internal/api/v1/ownership_api.go` |
+| [SR-313](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-313) | Info | Fixed | The owners of a package name who added each owner to every reader | sweep 6 | `internal/api/v1/ownership_api.go` |
 | [SR-314](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-314) | Info | Confirmed | A project's anchor list shows each installation anchor's signature count of the whole installation | sweep 6 | `internal/api/v1/signatures_api.go` |
 | [SR-315](security-review/sweep-06-answer-wider-than-callers-scope.md#sr-315) | Info | Confirmed | The signatures answer names the anchors a repository's gate accepts to every reader | sweep 6 | `internal/api/v1/signatures_gate_members.go` |
-| [SR-316](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-316) | Info | Confirmed | Service accounts of a project and links of a repository are created without a bound on their number | sweep 7 | `internal/auth/principal/serviceaccounts.go` |
+| [SR-316](security-review/sweep-07-per-item-bound-without-sum-bound.md#sr-316) | Info | Fixed | Service accounts of a project and links of a repository are created without a bound on their number | sweep 7 | `internal/auth/principal/serviceaccounts.go` |
 | [SR-317](security-review/sweep-09-two-readers-disagree.md#sr-317) | Info | Fixed | A pub remote decides a version on the entry's version and serves the upstream's pubspec, which names its own | sweep 9 | `internal/formats/pub/rewrite.go` |
 | [SR-318](security-review/sweep-10-unescaped-value-in-generated-output.md#sr-318) | Info | Fixed | The UI's "same request with curl" puts the project of the page's address into a single-quoted word unescaped | sweep 10 | `web/src/app/features/repositories/repository-model.ts` |
 | [SR-319](security-review/sweep-10-unescaped-value-in-generated-output.md#sr-319) | Info | Fixed | Setup templates and the CI snippet write the configured base URL into shell text without a quoting function | sweep 10 | `internal/config/server.go` |

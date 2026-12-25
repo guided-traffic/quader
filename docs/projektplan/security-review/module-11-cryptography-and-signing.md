@@ -277,6 +277,10 @@ the recorded decisions Q-SIG-53, Q-SIG-425, Q-SIG-426 and the earlier id SEC-026
   `internal/signatures`, `internal/formats/untrusted`; the module judges them only in its own high-level path,
   go-crypto v1.5.2 `openpgp/read.go:600`, which Quader does not call. An unknown critical subpacket type is still
   refused by the module's parser, `packet/signature.go:730`.)
+- **Fixed:** 2026-12-25, by the change "a signature reads as valid only when Quader read all of it" (package SRI-SIGREAD-1;
+  R-SIG-003, R-DEB-020, Q-SIG-1250). A signature with a notation its signer marked critical is not read: an artifact reads "not
+  supported", and a release document signed only that way is refused, by a remote without keys too. A notation on a key's own
+  binding signatures is not judged. Unit tests hold it.
 - **Module:** Cryptography, repo-wide, and the signing packages
 - **Location:** `internal/openpgp/verify.go:326-340` (`verifyData`), `internal/openpgp/packets.go:164-172`
   (`VerifyDigest`), `internal/signatures/scheme/openpgp/openpgp.go:115` (`verifyKnown`)
@@ -298,6 +302,10 @@ the recorded decisions Q-SIG-53, Q-SIG-425, Q-SIG-426 and the earlier id SEC-026
 - **Severity / CWE:** Info / CWE-347
 - **Status:** Confirmed (grep of the package: `oidContentType()` is used for presence only; `contentType` of the
   parsed SignedData is read only by `timestamp.go:95`. Not run.)
+- **Fixed:** 2026-12-25, by the same change as SR-283 (package SRI-SIGREAD-1; R-SIG-006, Q-SIG-1252). The content of a NuGet
+  signature is declared as id-data and the primary signer's attribute names it; a timestamp's attribute names a timestamp when
+  it is there. A countersignature's attribute is not judged, and a timestamp without one stays accepted. A unit test holds it,
+  and the committed real signatures keep their verdicts.
 - **Module:** Cryptography, repo-wide, and the signing packages
 - **Location:** `internal/signatures/scheme/nugetcms/nugetcms.go:192` (`readAttributes`),
   `internal/signatures/scheme/nugetcms/cms.go:243`
@@ -321,6 +329,9 @@ the recorded decisions Q-SIG-53, Q-SIG-425, Q-SIG-426 and the earlier id SEC-026
 - **Status:** Suspicion (read `cleartext` and go-crypto v1.5.2 `clearsign.Decode`, which searches for the header
   after any leading text. Not verified: whether a row reaches the second branch with bytes other than the ones
   `split` already held to the prefix; Debian's and Helm's rows name the object's own blob as the content.)
+- **Fixed:** 2026-12-25, by the same change as SR-283 (package SRI-SIGREAD-1; R-SIG-006, R-OCI-060, Q-SIG-1251). The signed text
+  of an inline signature is the message the object itself is; with text before or after it the signature is malformed. The
+  second, looser reading is gone. A unit test holds it.
 - **Module:** Cryptography, repo-wide, and the signing packages
 - **Location:** `internal/signatures/scheme/openpgp/content.go:91-99` (`cleartext`)
 - **Description:** when the signed text is read from the content blob instead of the parsed object,

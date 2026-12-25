@@ -106,6 +106,9 @@ crafted values is unverified.
 - **Status:** Confirmed for the path from an uploaded `.nuspec` to the bytes of the v2 entry. Not verified: how each
   v2 client (NuGet's v2 reader, PowerShellGet, PSResourceGet, Chocolatey) splits the property (from memory: at `|`,
   then at `:`); whether a copy from a remote into a local repository reads the package again was not traced.
+- **Fixed:** 2026-12-25, by the change "a NuGet package whose dependency group names a framework with a separator in it is
+  refused at the push" (package SRL-NUGETDEPS-1; R-NUGET-005, R-NUGET-041, Q-NUGET-930). A copy into a local repository is held
+  to the same rule. Unit tests and a case of the integration area `nuget` hold it.
 - **Module:** Sweep: A caller's, a publisher's or an upstream's value is written into a served URL, document,
   command or report without the escaping of that output's language
 - **Location:** `internal/formats/nuget/odata/write.go:125-145` (`Dependencies`), `:112` (`EntryOf`);

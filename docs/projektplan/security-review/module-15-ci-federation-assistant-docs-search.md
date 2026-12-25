@@ -341,6 +341,10 @@ paths in `serve`, where the embedding model's files come from and their integrit
 - **Severity / CWE:** Info / CWE-178
 - **Status:** Suspicion (the three functions read; not shown: an issuer whose ID claim tells two tenants apart by
   case alone. The built-in profiles pin numeric IDs, hex UUIDs or lower-case names)
+- **Fixed:** 2026-12-25, by the change "a CI mapping's required pin with "Ignore case" on is refused, because a pin is compared
+  exactly" (package SRI-CIPIN-1; R-CI-005, R-CI-010, R-CI-023, R-CI-032, Q-CI-850). Such a condition counts as no pin for a
+  repository, a group, a branch, an environment, an identity or a delegation's ID, and the mapping editor says so beside it.
+  Unit tests hold it.
 - **Module:** CI federation, the assistant, documentation search
 - **Location:** `internal/ci/claims/condition.go:669-682` (`Node.Pins`), `:715` (`PinsEquals`);
   `internal/ci/claims/delegation.go:72-86` (`pinsWithin`)
@@ -394,6 +398,9 @@ paths in `serve`, where the embedding model's files come from and their integrit
 
 - **Severity / CWE:** Info / CWE-346
 - **Status:** Confirmed (both comparisons read; the chosen rule is "the same host", Q-AGENT-28)
+- **Fixed:** 2026-12-25, by the same change as SR-126 (a rider of the package SRL-CREDHOST-1; R-AGENT-001, Q-AGENT-28 amended).
+  A stored key stays only at the same scheme, host and port, for a save and for a test. A unit test and a case of the
+  integration area `agent` hold it.
 - **Module:** CI federation, the assistant, documentation search
 - **Location:** `internal/agent/settings.go:368-373` (`applyKey`), `:620-626` (`StoredKey`)
 - **Description:** A write or a connection test keeps the stored key when the new endpoint's `Hostname()` equals the

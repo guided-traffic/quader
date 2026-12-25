@@ -108,6 +108,9 @@ member, several create operations, the remaining limiter and Bastion maps) are n
 - **Severity / CWE:** Low / CWE-770
 - **Status:** Confirmed for the code path (`readPage`, `preparePage`, `MirrorPage` read). Not verified: the
   figures (estimated, not measured) and whether a statement timeout ends the fill first.
+- **Fixed:** 2026-12-25, by the change "a VS Code extension remote refuses a page of versions that holds more entries than it
+  asked for, before it reads them into memory" (package SRL-VSXPAGE-1; R-VSX-012, R-VSX-013, Q-VSX-780). Entry 101 refuses the
+  page before it is decoded, and the stored copy stays. Unit tests hold it. The lists inside one entry are not counted.
 - **Module:** Sweep: Each item is bounded but their number or sum is not: multipart parts, batch members, rows per
   scope, cache entries counted not weighed
 - **Location:** `internal/formats/vsx/documents.go:111-125` (`readPage`: no check of `len(pg.Extensions)`),
@@ -147,6 +150,10 @@ member, several create operations, the remaining limiter and Bastion maps) are n
   grepped) and for the index build (`addPolicy` read). Suspicion for the size of the effect: the memory of a
   large index, the time of a rebuild and the walk of a principal's grants in a decision were not measured or
   traced, and the general write budget in front of the POST was not read.
+- **Fixed:** 2026-12-25, by the change "one project can no longer slow down every permission check with thousands of permission
+  policies" (package SRL-POLICYCOUNT-1; R-AUTHZ-005, R-AUTHZ-021, Q-AUTHZ-1220). A project holds at most 500 policies with 5,000
+  patterns in all of them; a write past that is `409 policy_limit_reached` and stores nothing. A case of the integration area
+  `authz` holds it. The number of a project's repositories is still not bounded; the follow-up SRF-REPOCOUNT-1 takes it.
 - **Module:** Sweep: Each item is bounded but their number or sum is not: multipart parts, batch members, rows per
   scope, cache entries counted not weighed
 - **Location:** `internal/api/v1/project_policies_api.go:192` (`CreateProjectPermissionPolicy`),
@@ -229,6 +236,10 @@ member, several create operations, the remaining limiter and Bastion maps) are n
 - **Severity / CWE:** Info / CWE-770
 - **Status:** Confirmed for the missing count (both create paths read). No in-memory multiplier was found for
   either: the rows cost PostgreSQL only, and lists of both are paged or cut.
+- **Fixed:** 2026-12-25, by the change "a project holds at most 1,000 service accounts, those of its repositories included"
+  (package SRI-ACCOUNTS-1; R-AUTH-020, R-AUTH-046, Q-AUTH-2030). One more is `409 service_account_limit_reached`, and nothing is
+  written. A case of the integration area `identity` holds it. The links of a repository get no bound, by the package's
+  decision: the gap H-5025 of [file-links.md](../../security/file-links.md).
 - **Module:** Sweep: Each item is bounded but their number or sum is not: multipart parts, batch members, rows per
   scope, cache entries counted not weighed
 - **Location:** `internal/auth/principal/serviceaccounts.go:163` (`createAccountTx`), `:171`

@@ -343,6 +343,9 @@ bodies) stand under "Not covered" in the result file.
 - **Severity / CWE:** Info / CWE-359
 - **Status:** Confirmed in code; the answer's shape is the specification's (R-AUTHZ-019 lists `addedBy` under
   "`read` on the coordinate"), so this is a decision to look at again, not a defect of the build.
+- **Fixed:** 2026-12-25, by the change "who added an owner to a package name is no longer told to visitors, external users and
+  requests through a Bastion" (package SRI-OWNERS-1; R-AUTHZ-019, Q-AUTHZ-1142). The owners themselves stay readable. A unit
+  test holds it.
 - **Module:** Sweep: An answer, error or cursor carries fields that reach beyond what the operation's permission covers
 - **Location:** `internal/api/v1/ownership_api.go:51-58` (`packageOwnerOf`: `AddedBy`), `:61-83`
   (`GetPackageOwners`); `internal/authz/ownership.go:788-815` (`Ownership.Owners`: a `read` decision, no narrowing);

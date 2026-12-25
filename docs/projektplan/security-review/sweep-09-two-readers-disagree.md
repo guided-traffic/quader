@@ -307,6 +307,9 @@ client behaviour each finding assumes was not run.
 - **Status:** Confirmed for the server path (read: `ParseLine`, `readLine`, `handleRemoteIndex`, `appendHeld`,
   `memberPart`, `firstPerVersion`, the download's gate by path). Not run: that Cargo reads `vers` exactly, skips a
   line it cannot parse and keeps the last line of a version (the reviewer's knowledge of its index reader).
+- **Fixed:** 2026-12-25, by the change "a Cargo or npm remote decides a version on the same reading of the upstream's document
+  that the client has" (package SRL-JSONMEMBERS-1; R-CARGO-016, Q-CARGO-740). The members of an index line are read by their
+  exact names, each once; a line that names one twice is left out. A unit test holds it.
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/cargo/index/line.go:119-131` (`ParseLine`: `untrusted.UnmarshalJSON` into
@@ -340,6 +343,9 @@ client behaviour each finding assumes was not run.
 - **Status:** Confirmed for the server path (read: `Check`, `readVersions`, `Parse`, `Entry`, `Full`,
   `Abbreviated`, `merge.Do` to line 140, `BeforeArtifactWith`). Not verified: what an npm client does with an
   entry whose `name` or `version` is not the one it asked for.
+- **Fixed:** 2026-12-25, by the same change as SR-239 (package SRL-JSONMEMBERS-1; R-NPM-024, Q-NPM-850). The members of a
+  package document are read by their exact names, a document that names one of them twice is refused while the stored one stays,
+  and each list beside its versions holds at most 100,000 entries. Unit tests hold it.
 - **Module:** Sweep: Quader decides on one reading of a document and a client (or a second parser in Quader) takes
   another
 - **Location:** `internal/formats/npm/remote/check.go:52-58` (`versionEntry`), `:201-214` (`readVersions`: the

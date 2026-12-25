@@ -196,6 +196,9 @@ secrets on the bastion's disk.
 - **Severity / CWE:** Low / CWE-863
 - **Status:** Confirmed (handler, patch parser and `Registrations.Update` read; the operation's declared
   permission in `openapi.yaml` read: `authenticated: true`, so the handler is the only check)
+- **Fixed:** 2026-12-25, by the change "an administrator who may only set a Bastion's limits can no longer clear its
+  description" (package SRL-BASTIONREG-1; R-BAS-093, Q-BAS-1480). The permission is decided on what the change writes, so a null
+  that clears the description asks for `endpoints:write`. A unit test holds every member of the change to it.
 - **Module:** Bastion
 - **Location:** `internal/api/v1/bastion_registrations_api.go:411` (`bastionPatchAllowed`, `limitsOnly`),
   `internal/api/v1/auth_patch.go:20` (`patchString`), `internal/bastionmain/registrations.go:527`

@@ -235,6 +235,12 @@ from the other module; take over the `quotaProject` -> `svc.Get` trace of the qu
 - **Severity / CWE:** Low / CWE-203
 - **Status:** Confirmed (static trace of the three write handlers, the validation handler and `projectRule`;
   `AsProjectOwner` has no caller outside tests; the owner-change path was traced to `refuseForeignAccount`)
+- **Fixed:** 2026-12-25, by the change "a refusal or a policy list no longer tells a project's Owner which accounts, client
+  certificates and outbound proxies exist elsewhere in the installation" (package SRL-OWNERORACLE-1; R-AUTHZ-019, R-AUTHZ-026,
+  Q-AUTHZ-197, Q-AUTHZ-1140). A service account of another project or repository gets an Owner, a delegated manager and a
+  package's owner the same answer as a name that does not exist, in a policy, its validation, a package's owners and a
+  reservation; a holder of the operation's capability keeps the precise reason. A unit test and cases of the integration areas
+  `authz` and `repository` hold it.
 - **Module:** Authorization core
 - **Location:** `internal/authz/validate.go:119` (`AsProjectOwner`), `internal/authz/validate.go:567-596`
   (`projectRule`), `internal/api/v1/authz_api.go:63-69` (`policyWriteOpts`),
@@ -365,6 +371,11 @@ from the other module; take over the `quotaProject` -> `svc.Get` trace of the qu
 
 - **Severity / CWE:** Low / CWE-269
 - **Status:** Confirmed (static trace from the declaration to the grant index; no run)
+- **Documented:** 2026-12-25, in the gap H-394 of [authorization.md](../../spec/authorization.md), with the change of SR-072
+  (package SRL-OWNERORACLE-1). No code was changed, so the finding is not counted as fixed. Filling groups is what
+  `identities:write` is for, and every guard found would take the role's daily work away and leave the way through an identity
+  link open. H-394, R-AUTHZ-011 and the security pages say now that a holder of `identities:write` fills a group that is Owner
+  of a project.
 - **Module:** Authorization core
 - **Location:** `internal/auth/principal/guards.go:24-33` (`guardRoleHolder`),
   `internal/auth/principal/groups.go:516` (`PatchMembers`), `:582-593` (`changeMembers`),
@@ -464,6 +475,9 @@ from the other module; take over the `quotaProject` -> `svc.Get` trace of the qu
 - **Status:** Confirmed for the create and the update of a repository (static trace from the service to the
   problem's `errors[]`; no run). The unsaved upstream test is said by the code's comment to ask the same check;
   that path was not traced.
+- **Fixed:** 2026-12-25, by the same change as SR-072 (package SRL-OWNERORACLE-1; R-REPO-034, R-REPO-037, Q-REPO-1400). A client
+  certificate or an outbound proxy an Owner may not set is refused before its name is looked up. A case of the integration area
+  `projects` holds it.
 - **Module:** Authorization core
 - **Location:** `internal/repository/outbound_proxy.go:15-23` (`checkReferences`), `:30-56`
   (`checkClientCertificate`, the two answers at `:43-45` and `:51-54`), `:62-79` (`checkOutboundProxy`),

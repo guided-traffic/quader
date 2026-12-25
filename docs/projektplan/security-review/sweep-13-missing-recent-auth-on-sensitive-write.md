@@ -155,6 +155,10 @@ writes, the limits, cleanup, delivery-rule and remote-download writes and the sc
 
 - **Severity / CWE:** Low / CWE-863 (with CWE-306)
 - **Status:** Confirmed (declaration, handler, domain function and the status rule read; nothing was run)
+- **Partly fixed:** 2026-12-25, the `roles:write` half, by the change "only who may bind roles makes a holder of a system role
+  external or internal through a group" (package SRL-GROUPGUARD-1; Q-AUTHZ-1180): deleting a group that marks its members
+  external is `403` without `roles:write` when a user in it holds a system role. Open: the delete asks for no recent sign-in;
+  the plan's package SRL-RECENTSET-1 takes it.
 - **Module:** Sweep: A write that mints a credential, changes what is trusted or redirects where secrets go
   carries no recent-authentication mark although its siblings do
 - **Location:** `api/openapi.yaml:4371` (`deleteGroup`, no mark); `internal/api/v1/groups_api.go:165`;
