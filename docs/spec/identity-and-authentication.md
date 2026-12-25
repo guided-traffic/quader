@@ -2080,7 +2080,9 @@ and by `identities:write`, and its tokens are issued and revoked by them; a toke
 R-AUTH-027 ([Q-AUTHZ-177](authorization.md#q-authz-177--what-a-project-administrator-may-do-with-service-accounts-and-their-tokens),
 [R-AUTHZ-026](authorization.md)). It is no group member (422 `project_account_not_groupable`), holds no system role
 (422 `role_not_allowed`), and is granted only through policies of its project (422 `outside_project`
-elsewhere). A project with a service account is not empty. Disabling and deleting follow the rules above for every
+elsewhere). A project holds at most 1,000 service accounts, its own and its repositories' together: a create past that answers
+409 `service_account_limit_reached` and writes nothing
+([Q-AUTH-2030](#q-auth-2030--a-project-holds-at-most-1000-service-accounts)). A project with a service account is not empty. Disabling and deleting follow the rules above for every
 service account.
 
 **Owners (P1).** Owners are users who may create, rotate and revoke the account's tokens without
@@ -2158,6 +2160,8 @@ therefore has service accounts of its own.
 - **Name**: `^[a-z0-9][a-z0-9-]{1,62}$`, unique among the accounts of the repository; referenced as
   `sa:<projectKey>/<repoKey>/<name>`, which is its stored principal name (neither key nor name contains `/`, so `UNIQUE (kind, name)`
   holds).
+- **How many**: they count among the at most 1,000 service accounts of the project (R-AUTH-020): a create past that answers 409
+  `service_account_limit_reached` ([Q-AUTH-2030](#q-auth-2030--a-project-holds-at-most-1000-service-accounts)).
 - **Rights**: a set of the repository actions of [authorization.md](authorization.md) R-AUTHZ-006 (`read`, `annotate`, `deploy`,
   `overwrite`, `delete`, `manage`) on its own repository, stored at the account ([authorization.md](authorization.md) R-AUTHZ-039);
   at least one; `read` by default. It is no policy principal, no group member, no project member and holds no role (422
@@ -8655,6 +8659,25 @@ repository of the level internal, and a permission policy could name the account
 routes issue further tokens of the account and the SCIM routes admit every one. A request that names a scope is `422 invalid_scope`.
 Triggers on both tables of policy entries cover every writer. Stored tokens are not rewritten. **Applied in the spec:** R-AUTH-039,
 Q-AUTH-660, [authorization.md](authorization.md) R-AUTHZ-021 and R-AUTHZ-022.
+
+### Q-AUTH-2030 · A project holds at most 1,000 service accounts
+
+Status: **Decided by the development agent** on 2026-12-25 (package SRI-ACCOUNTS-1) — selected from the options below; it stands until the
+owner objects. Built: `checkProjectAccounts` of [serviceaccounts.go](../../internal/auth/principal/serviceaccounts.go).
+
+Context: an Owner creates service accounts of the project and of its repositories, with a token too, and nothing counted them. The rights
+of a repository's account are part of the authorization index, which every replica holds for every project (SR-316).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A constant: 1,000 accounts of the project and of its repositories together (chosen) | Bounds what one project's accounts add to the shared index, and with the limit per account its technical tokens; no setting | A chosen number, not a measured one |
+| (b) A configuration key | An unusual installation raises it | A setting nobody asked for |
+| (c) Document it | No code | An Owner's script reaches every other project's decisions |
+
+**Choice:** (a). CI jobs use mappings, not accounts, so 1,000 is far above what a project needs. The account is counted in the
+transaction of its create, on both paths; creates at the same moment may pass the bound by their number, which does no harm. Not counted
+are the accounts of the instance and of the SCIM connector. A repository that moves brings its accounts along, whatever the project holds.
+**Applied in the spec:** R-AUTH-020, R-AUTH-046.
 
 ## What this does not cover
 

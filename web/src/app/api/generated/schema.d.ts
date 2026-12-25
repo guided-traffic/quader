@@ -1894,7 +1894,8 @@ export interface paths {
          *     session or UI access, is no group member and no role holder, and only the project's own policies grant to it.
          *     Its name is unique within the project: the same name may exist in another project and as an instance-wide
          *     account (`409 already_exists` when the project has it). An Owner of the project, or a holder of
-         *     `identities:write`, creates it. Optional `Idempotency-Key`.
+         *     `identities:write`, creates it. A project holds at most 1,000 service accounts, those of its repositories included
+         *     (`409 service_account_limit_reached`). Optional `Idempotency-Key`.
          */
         post: operations["createProjectServiceAccount"];
         delete?: never;
@@ -2388,7 +2389,8 @@ export interface paths {
          * @description A service account of the repository (R-AUTH-046) that holds a set of actions on it, given at the account (R-AUTHZ-039,
          *     Q-AUTHZ-296): `read` when `actions` is absent. It has no login, session or UI access; it is no policy principal, group
          *     member, project member or role holder. It moves with the repository and is deleted with it. An Owner of the project, or a
-         *     holder of `identities:write`, creates it (Q-AUTH-417). Optional `Idempotency-Key`.
+         *     holder of `identities:write`, creates it (Q-AUTH-417). It counts among the at most 1,000 service accounts of the project
+         *     (`409 service_account_limit_reached`). Optional `Idempotency-Key`.
          */
         post: operations["createRepositoryServiceAccount"];
         delete?: never;

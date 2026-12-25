@@ -138,3 +138,14 @@ of the link carries, so the Bastion learns it only when it asks again: at most a
 
 What makes it real: a publisher removed for cause whose links must stop at once; whoever ends them revokes the links, which reaches the
 Bastion with the feed (H-2502 for a Bastion cut off).
+
+### H-5025 · The links of a repository are not counted, and its list shows the newest 1,000
+
+Component: the links' rows and their list (`Create` and `List` of [filelinks.go](../../internal/filelinks/filelinks.go), R-STOR-112,
+R-API-088). Subject: whoever looks through a repository's links to revoke some. Live for every repository with more than 1,000 links. A person who may deploy creates links without a limit. Ended links are kept, and the list is cut at the newest 1,000, ended ones
+included, so a live link can stand behind newer ones and not be listed. The list of one file shows it, unless that file alone has more.
+
+What limits it: only a person in a session creates a link, never a token or a CI job; each creation is an audit event; a link ends with
+its file and opens nothing while its creator may not deploy. A bound on live links would refuse a real use, a link per customer or ticket
+over years. What makes it real: a publisher who creates links by the thousand before leaving; taking the right to deploy away stops them
+all at once.

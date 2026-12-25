@@ -246,7 +246,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>152 codes</summary>
+<summary>153 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -373,6 +373,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `rubygems_version_exists` | **Gem version exists.** The file of this name, version and platform is published with other bytes, is in the trash, or was deleted within 90 days with other bytes; or the version equals a published one in RubyGems' order (1.0 and 1.0.0). A published file never changes, since every Gemfile.lock that uses it holds its checksum: publish a new version. |
 | `rule_disabled` | **Rule disabled.** The cleanup rule is disabled: it can be previewed, edited and deleted, but a run that changes content needs it enabled. |
 | `security_key_not_declared` | **No security key declared.** No security key is declared for the local administrator, so there is no challenge to answer; sign in with the password alone. |
+| `service_account_limit_reached` | **Service account limit reached.** The project holds 1,000 service accounts, those of its repositories included, the most a project holds; delete one first. |
 | `session_exhausted` | **Upload session exhausted.** The upload session sealed as many segments under its data key as one key may; it is aborted. Start the upload again. |
 | `shadowing_unconfirmed` | **Shadowing not confirmed.** The change would let a virtual repository answer for names from other members than today: a configuration change puts local packages in place of what a remote member serves or another repository's claim decided; switching on a registry lets it answer beside the local packages; removing or narrowing a claim, or deleting the repository that holds it, lets the other members answer for the names it kept. shadowed lists them and unchecked the names whose remote members could not be asked. Nothing was stored. Send the same change again with confirmShadowing set to the answer's confirmation, which covers exactly these names, to make it; each name is then audited. |
 | `signature_limit_reached` | **Signature limit reached.** The version holds 16 signatures, the most it takes; remove one first. |

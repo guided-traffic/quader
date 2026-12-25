@@ -324,6 +324,18 @@ func (q *Queries) IdentityCountMembershipsOfMember(ctx context.Context, memberID
 	return count, err
 }
 
+const identityCountProjectServiceAccounts = `-- name: IdentityCountProjectServiceAccounts :one
+SELECT count(*)::int FROM service_account WHERE project_id = $1::text::uuid
+`
+
+// The service accounts of a project, those of its repositories among them: what principal.maxProjectAccounts bounds.
+func (q *Queries) IdentityCountProjectServiceAccounts(ctx context.Context, projectID string) (int32, error) {
+	row := q.db.QueryRow(ctx, identityCountProjectServiceAccounts, projectID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const identityCountSessions = `-- name: IdentityCountSessions :one
 SELECT count(*) FROM ui_session WHERE principal_id = $1::text::uuid AND ended_at IS NULL
 `

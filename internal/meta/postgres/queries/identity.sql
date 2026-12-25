@@ -1091,6 +1091,10 @@ RETURNING coalesce(p.locale, '')::text AS locale, coalesce(p.scheme, '')::text A
 -- waits for this transaction, so the new account is counted or the project is gone.
 SELECT id::text AS id, key FROM project WHERE key = sqlc.arg(key)::text FOR SHARE;
 
+-- name: IdentityCountProjectServiceAccounts :one
+-- The service accounts of a project, those of its repositories among them: what principal.maxProjectAccounts bounds.
+SELECT count(*)::int FROM service_account WHERE project_id = sqlc.arg(project_id)::text::uuid;
+
 -- name: IdentityIsProjectServiceAccount :many
 -- One row when the principal is a service account of a project; the key of that
 -- project. A group membership of such an account is refused (Q-AUTHZ-175).

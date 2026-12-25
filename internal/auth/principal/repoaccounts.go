@@ -120,6 +120,9 @@ func (m *Manager) createRepositoryAccount(ctx context.Context, tx meta.Tx, c Cal
 	if len(inserted) == 0 {
 		return ServiceAccount{}, errs.E(errs.Conflict, errs.CodeAlreadyExists, "The repository has a service account with this name.")
 	}
+	if err := checkProjectAccounts(ctx, qs, rows[0].ProjectID); err != nil {
+		return ServiceAccount{}, err
+	}
 	if err := qs.IdentityInsertRepositoryServiceAccount(ctx, q.IdentityInsertRepositoryServiceAccountParams{
 		ID: id, Description: in.Description, ProjectID: rows[0].ProjectID, RepositoryID: rows[0].ID,
 	}); err != nil {

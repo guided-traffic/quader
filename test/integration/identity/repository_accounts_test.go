@@ -66,6 +66,8 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 	repoA := e.repository("web", "npm-a")
 	e.repository("web", "npm-b")
 	e.repository("shop", "npm-c")
+	e.project("full")
+	e.repository("full", "npm-f")
 	a := e.newReplica("a", replicaOpts{})
 	fx := e.newFixture(a)
 	wanda, devon := a.user("wanda"), a.user("devon")
@@ -269,5 +271,28 @@ func TestR_AUTH_046_RepositoryAccountsAndTheirTokens(t *testing.T) {
 			t.Fatalf("%d principals of the repository are left", n)
 		}
 		want(t, s.call(get, release, fx.adminToken, nil), 404, "")
+	})
+
+	// 998 accounts of a few bytes, written by two statements: the count is the point.
+	t.Run("R-AUTH-046 a project holds at most 1,000 accounts, those of its repositories among them", func(t *testing.T) {
+		s, e := s.at(t), e.at(t)
+		e.exec(`INSERT INTO principal (id, kind, name) SELECT gen_random_uuid(), 'service_account', 'full/fill-' || g FROM generate_series(1, 998) g`)
+		e.exec(`INSERT INTO service_account (principal_id, project_id)
+		        SELECT p.id, f.id FROM principal p, project f WHERE p.kind = 'service_account' AND p.name LIKE 'full/fill-%' AND f.key = 'full'`)
+		const ofProject, ofRepository = "/api/v1/projects/full/service-accounts", "/api/v1/projects/full/repositories/npm-f/service-accounts"
+		create := func(path, name string) reply { return s.call(post, path, fx.adminToken, map[string]any{"name": name}) }
+
+		want(t, create(ofRepository, "last-but-one"), 201, "")
+		want(t, create(ofProject, "last"), 201, "")
+		for _, path := range []string{ofProject, ofRepository} {
+			want(t, create(path, "one-more"), 409, "service_account_limit_reached")
+		}
+		if n := e.scalar(`SELECT count(*) FROM principal WHERE name LIKE 'full/%'`); n != 1000 {
+			t.Errorf("%d accounts after the refusals, want 1000", n)
+		}
+		want(t, create(ofProject, "last"), 409, "already_exists")
+		want(t, create("/api/v1/service-accounts", "one-more"), 201, "")
+		want(t, s.call(del, ofProject+"/fill-1", fx.adminToken, nil), 204, "")
+		want(t, create(ofRepository, "one-more"), 201, "")
 	})
 }

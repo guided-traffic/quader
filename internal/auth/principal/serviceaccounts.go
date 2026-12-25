@@ -2,6 +2,7 @@ package principal
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -184,6 +185,24 @@ func (m *Manager) checkNewServiceAccount(project string, in NewServiceAccount) e
 	return nil
 }
 
+// maxProjectAccounts is how many service accounts a project holds, its own and its repositories' together (Q-AUTH-2030): what a
+// repository's account may do is part of the authorization index every replica holds for every project.
+const maxProjectAccounts = 1000
+
+// checkProjectAccounts is the 409 of a project that holds maxProjectAccounts accounts already. Creates that run at the same moment do
+// not see each other and may pass the bound by their number, which does no harm.
+func checkProjectAccounts(ctx context.Context, qs *q.Queries, projectID string) error {
+	n, err := qs.IdentityCountProjectServiceAccounts(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	if n >= maxProjectAccounts {
+		return errs.E(errs.Conflict, errs.CodeServiceAccountLimitReached, fmt.Sprintf(
+			"The project holds %d service accounts, its repositories' included; %d is the most. Delete one first.", n, maxProjectAccounts))
+	}
+	return nil
+}
+
 // createServiceAccount writes the account in tx and returns the record as tx sees it. project is the key
 // of the account's project, empty for an instance-wide account: the principal row is named
 // <project>/<name> then (Q-AUTHZ-209), and the project is locked FOR SHARE so that a concurrent delete
@@ -212,7 +231,7 @@ func (m *Manager) createServiceAccount(ctx context.Context, tx meta.Tx, c Caller
 	}
 	if projectID == "" {
 		err = qs.IdentityInsertServiceAccount(ctx, q.IdentityInsertServiceAccountParams{ID: id, Description: in.Description})
-	} else {
+	} else if err = checkProjectAccounts(ctx, qs, projectID); err == nil {
 		err = qs.IdentityInsertProjectServiceAccount(ctx, q.IdentityInsertProjectServiceAccountParams{ID: id, Description: in.Description, ProjectID: projectID})
 	}
 	if err != nil {

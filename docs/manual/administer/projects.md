@@ -109,6 +109,8 @@ A project holds at most 500 policies with 5,000 patterns in all (`409 policy_lim
 | Of the project | `sa:web/partner` | The project's policies only |
 | Of one repository | `sa:web/npm-internal/release` | The rights chosen on that repository, nothing else; it moves and is deleted with the repository |
 
+Both together are at most 1,000 (`409 service_account_limit_reached`).
+
 Neither joins a group, becomes a member or holds a system role. Like every signed-in caller they read what is **Internal**: give
 their tokens a scope that names their repositories. A repository's accounts are on its settings, section **Service accounts**.
 

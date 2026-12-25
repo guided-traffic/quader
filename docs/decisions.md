@@ -18154,10 +18154,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-166 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+167 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 166 questions</summary>
+<summary>Q-AUTH: 167 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18327,6 +18327,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-900](spec/identity-and-authentication.md#q-auth-900--the-domain-of-a-pending-links-address-ignores-the-case-of-ascii-letters-only) | The domain of a pending link's address ignores the case of ASCII letters only | Decided by the development agent on 2026-12-24 | (a) Lower A to Z, compare every other character as written | — |
 | [Q-AUTH-1290](spec/identity-and-authentication.md#q-auth-1290--a-closed-endpoint-keeps-its-sign-in-open) | A closed endpoint keeps its sign-in open | Decided by the development agent on 2026-12-25 | (a), with the fixed list of R-AUTH-037. | — |
 | [Q-AUTH-1360](spec/identity-and-authentication.md#q-auth-1360--a-token-of-the-scim-connector-carries-the-empty-scope-and-no-policy-names-the-connector) | A token of the SCIM connector carries the empty scope, and no policy names the connector | Decided by the development agent on 2026-12-25 | (a) The connector's tokens carry the empty scope, and policies refuse the account | — |
+| [Q-AUTH-2030](spec/identity-and-authentication.md#q-auth-2030--a-project-holds-at-most-1000-service-accounts) | A project holds at most 1,000 service accounts | Decided by the development agent on 2026-12-25 (package SRI-ACCOUNTS-1) | (a) A constant: 1,000 accounts of the project and of its repositories together | — |
 
 </details>
 

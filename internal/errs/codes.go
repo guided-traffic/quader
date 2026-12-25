@@ -132,6 +132,8 @@ const (
 	CodeTechnicalTokenActive = "technical_token_active" //nolint:gosec // G101: an error code, not a credential
 	// CodeTechnicalTokenLimitReached: the account holds auth.tokens.max_technical_tokens_per_account technical tokens.
 	CodeTechnicalTokenLimitReached = "technical_token_limit_reached" //nolint:gosec // G101: an error code, not a credential
+	// CodeServiceAccountLimitReached: the project holds the most service accounts a project holds, its repositories' included.
+	CodeServiceAccountLimitReached = "service_account_limit_reached"
 	CodeDerivationExceedsParent    = "derivation_exceeds_parent"
 	CodeDescriptionRequired        = "description_required"
 	CodeNotAToken                  = "not_a_token"
@@ -1560,6 +1562,7 @@ var registry = []CodeInfo{
 	{CodeTokenLimitReached, Conflict, "Token limit reached", "The principal holds the maximum number of active tokens; revoke one first."},
 	{CodeTechnicalTokenActive, Conflict, "Technical token active", "The technical token has a live secret; rotate it instead of issuing a new one."},
 	{CodeTechnicalTokenLimitReached, Conflict, "Technical token limit reached", "The service account holds the maximum number of technical tokens, ended ones included; delete one first."},
+	{CodeServiceAccountLimitReached, Conflict, "Service account limit reached", "The project holds 1,000 service accounts, those of its repositories included, the most a project holds; delete one first."},
 	{CodeDerivationExceedsParent, Forbidden, "Derivation exceeds the presenting token", "A token created with a token must not outlive or outrank it."},
 	{CodeDescriptionRequired, Invalid, "Description required", "A token needs a description of 1 to 1024 characters."},
 	{CodeNotAToken, NotFound, "Not a token", "The request is not authenticated by a token."},

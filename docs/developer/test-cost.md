@@ -5916,5 +5916,6 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/vsx` | `TestR_VSX_012_APageHoldsAtMostTheEntriesItWasAskedFor`, `TestR_VSX_012_APageIsReadByItsMembersNames`, `TestR_VSX_012_APageOfCountlessEntriesIsRefusedBeforeItIsBuilt` | 0.01 s | a page of about 60 KB, documents of bytes and one page of 1 MB: its count is what is refused | nothing |
 | Unit, `internal/formats/cargo` | two rows in `TestR_CARGO_016_AnUnreadableLineCostsOnlyItsVersion` | under 0.01 s | lines of a few hundred bytes | nothing |
 | Unit, `internal/formats/npm` | seven rows in `TestR_NPM_024_CheckRefusesWhatThePageListsAsInvalid`, `TestR_NPM_024_OtherSpellingsOfAMemberAreUnknownMembers`, `TestR_NPM_024_TheListsBesideTheVersionsAreCounted` with a lowered bound | under 0.01 s | documents of a few hundred bytes | nothing |
+| Integration, `identity` | a subtest of `TestR_AUTH_046_RepositoryAccountsAndTheirTokens` | 0.2 s | 998 accounts of a few bytes, written by two statements: the count is the point | 0.2 s in the job `integration` |
 
 No e2e leg. With 25 formats nothing grows: every case is one format's or the core's.

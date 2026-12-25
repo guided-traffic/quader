@@ -515,7 +515,9 @@ Component: `createProjectServiceAccountTechnicalToken`, `createRepositoryService
 project or of one of its repositories. Subject: the token limits and the lifetime of the tokens of one project. Live for every
 project that has an Owner. A secret issued by a project Owner is bounded by the installation's `auth.tokens.sat` maximum lifetime,
 by `max_active_per_principal.sat` technical tokens with a live secret and by `max_technical_tokens_per_account` technical tokens per
-account, as every service account's is; there is no limit per project, no approval and no notice to an administrator of Quader
+account, as every service account's is. A project holds at most 1,000 service accounts, its repositories' included
+([Q-AUTH-2030](../spec/identity-and-authentication.md#q-auth-2030--a-project-holds-at-most-1000-service-accounts)), so its technical tokens
+are bounded by 1,000 times the limit per account; there is no smaller limit per project, no approval and no notice to an administrator of Quader
 beyond the `technicaltoken.created` and `token.created` events (which carry `project`). A project Owner can therefore keep an
 account's credentials alive for the full maximum by issuing a new secret when the old one ends, and can create a repository's
 account and its tokens without an administrator, as long as it is an Owner. What makes it real: a project whose Owner is not trusted
