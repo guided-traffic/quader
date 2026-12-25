@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"encoding/base64"
+	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
@@ -40,6 +41,45 @@ func admittedBound(burst, rate int, d time.Duration) int {
 func newToken(t testing.TB, adm *api, sa string) *api {
 	t.Helper()
 	return adm.withToken(newSAToken(t, adm, sa, 3600, map[string]any{"inherit": true}).Token)
+}
+
+// waitEdgeReachesAll waits until six requests in a row through the edge, which takes them round robin (useScatter), were answered by
+// three api replicas.
+func waitEdgeReachesAll(t *testing.T, probe *api) {
+	t.Helper()
+	waitFor(t, "the edge to reach all three api replicas", 2*time.Minute, time.Second, func() bool {
+		seen := map[string]bool{}
+		for range 6 {
+			r, err := probe.send(http.MethodGet, "/api/v1/auth/whoami", nil)
+			if err != nil || r.Status != http.StatusOK {
+				return false
+			}
+			seen[r.Replica()] = true
+		}
+		return len(seen) == 3
+	})
+}
+
+// edgeShort says that a replica was out of the edge for at least a part of a burst, "" when none was: round robin gives each of three
+// replicas a third of the answers, admitted and refused alike, and a replica that gave less than half of its third was not asked for
+// the rest.
+func edgeShort(rs []reply) string {
+	answers := map[string]int{}
+	full := 0
+	for _, r := range rs {
+		if name := r.Replica(); name != "" {
+			answers[name]++
+		}
+	}
+	for _, n := range answers {
+		if n >= len(rs)/6 {
+			full++
+		}
+	}
+	if full >= 3 {
+		return ""
+	}
+	return fmt.Sprintf("(the edge had not all three replicas during the burst: answers per replica, 200 and 429, %v)", answers)
 }
 
 func whoamiMk(int) (string, string, any, []string) {
@@ -117,16 +157,28 @@ func TestE1_08RateLimits(t *testing.T) {
 	}
 
 	t.Run("R-ARCH-034 R-API-016 E1.8 limits count cluster-wide: 1000 requests with one token over three replicas are admitted at most burst plus decay times, not three bursts", func(t *testing.T) {
-		tok := newToken(t, adm, "e2e-rl")
-		n, dur, rs := oneToken(t, "edge, round robin", tok, 96)
-		if n > admittedBound(readBurst, readRate, dur) {
-			t.Errorf("%d admitted in %s, want at most %d (one cluster-wide budget); three replicas counting alone would admit up to %d", n, dur, admittedBound(readBurst, readRate, dur), 3*readBurst)
+		// The bound is judged on every burst. That all three replicas admitted is judged on one the edge spread over all three: a
+		// readiness probe that times out once takes a replica out of the edge for seconds, so the burst starts once the edge reaches
+		// all three, and one a replica was out of the edge for is repeated once with a new token.
+		burst := func() (admitting int, short string) {
+			t.Helper()
+			waitEdgeReachesAll(t, newToken(t, adm, "e2e-rl"))
+			n, dur, rs := oneToken(t, "edge, round robin", newToken(t, adm, "e2e-rl"), 96)
+			if n > admittedBound(readBurst, readRate, dur) {
+				t.Errorf("%d admitted in %s, want at most %d (one cluster-wide budget); three replicas counting alone would admit up to %d", n, dur, admittedBound(readBurst, readRate, dur), 3*readBurst)
+			}
+			if n < readBurst/2 {
+				t.Errorf("only %d admitted: the limiter is tighter than its burst %d", n, readBurst)
+			}
+			return len(replicaSet(rs, 200)), edgeShort(rs)
 		}
-		if n < readBurst/2 {
-			t.Errorf("only %d admitted: the limiter is tighter than its burst %d", n, readBurst)
+		admitting, short := burst()
+		if admitting != 3 && short != "" {
+			t.Logf("the burst is repeated once with a new token: %s", short)
+			admitting, short = burst()
 		}
-		if got := len(replicaSet(rs, 200)); got != 3 {
-			t.Errorf("the admitted requests reached %d replicas, want all 3", got)
+		if admitting != 3 {
+			t.Errorf("the admitted requests reached %d replicas, want all 3 %s", admitting, short)
 		}
 		one := newToken(t, adm, "e2e-rl")
 		addrs, stop := apiForwards(t)
