@@ -22809,10 +22809,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-115 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+116 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 115 questions</summary>
+<summary>Q-RPM: 116 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22929,6 +22929,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-680](spec/formats/rpm.md#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is) | Of the other files of a tree a remote serves only what Quader has read as what it is | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-RPM-1750](spec/formats/rpm.md#q-rpm-1750--a-packages-entries-are-written-straight-into-their-frames) | A package's entries are written straight into their frames | Decided by the development agent on 2026-12-25 | (a) Each entry through a streaming encoder with a window of 2 MiB, each dependency made as it is written | — |
 | [Q-RPM-1870](spec/formats/rpm.md#q-rpm-1870--a-remotes-upstream-keys-are-checked-on-save-as-debians-are) | A remote's upstream keys are checked on save, as Debian's are | Decided by the development agent on 2026-12-25 | (b) One check for both formats that takes the file as it is published: one valid key is enough, expired, revoked and not yet valid ones and the text around the blocks are passed over; only a change of the keys is checked | — |
+| [Q-RPM-1871](spec/formats/rpm.md#q-rpm-1871--of-a-published-key-file-a-client-gets-the-armoured-blocks-not-the-text-around-them) | Of a published key file a client gets the armoured blocks, not the text around them | Decided by the development agent on 2026-12-25 | (b), on a remote and through a virtual repository. | — |
 | [Q-RPM-2900](spec/formats/rpm.md#q-rpm-2900--an-entry-is-held-to-its-readers-bounds-while-it-is-written) | An entry is held to its readers' bounds while it is written | Decided by the development agent on 2026-12-25 | (a) in each. | — |
 | [Q-RPM-4250](spec/formats/rpm.md#q-rpm-4250--a-local-root-lists-no-more-than-quaders-readers-take-of-one-root) | A local root lists no more than Quader's readers take of one root | Decided by the development agent on 2026-12-25 | (a) in each. | — |
 

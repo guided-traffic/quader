@@ -710,7 +710,8 @@ Built (2026-12-17, package RPM-6): the adapter of [remote.go](../../../internal/
 [remote_handlers.go](../../../internal/formats/rpm/remote_handlers.go); unit `TestR_RPM_015_ARemotePassesTheTreeThrough` and the kit's
 remote checks (`TestR_RPM_001_Conformance`), integration `TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor`.
 Built (2026-12-25, package SRL-RPMFILES-1): the other files of a tree, [remote_files.go](../../../internal/formats/rpm/remote_files.go);
-unit `TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles`, `TestR_RPM_015_TheTypeOfATreesFileIsQuaders`.
+unit `TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles`, `TestR_RPM_015_TheTypeOfATreesFileIsQuaders`,
+`TestR_RPM_015_APublishedKeyFileReachesTheClientWithoutTheTextAroundIt`.
 
 ```mermaid
 flowchart LR
@@ -783,7 +784,7 @@ as named; unit `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed`.
   | File | Served when | Media type |
   |---|---|---|
   | `.treeinfo`, `.discinfo` | UTF-8 without NUL, at most 256 KiB | `text/plain; charset=utf-8` |
-  | any other name | one or more armored OpenPGP public key blocks and nothing beside them, no secret key material, at most 256 KiB; the key's validity is the client's to judge | `application/pgp-keys` |
+  | any other name | one or more armored OpenPGP public key blocks, no secret key material, at most 256 KiB, and no program (`#!`); the key's validity is the client's to judge. Text a distribution writes around the blocks is not passed on ([Q-RPM-1871](#q-rpm-1871--of-a-published-key-file-a-client-gets-the-armoured-blocks-not-the-text-around-them)) | `application/pgp-keys` |
   | everything else | never: `404` `rpm_not_found`, nothing stored; a generic remote of the same tree serves it | – |
 - **One snapshot** (Q-RPM-55). `repomd.xml` and its `.asc` are fetched and stored together, as the root's row in `rpm_remote_roots`, and
   served from it; a metadata file a stored `repomd.xml` names is held to the `checksum` it names, a hashed one also to its name's
@@ -3662,7 +3663,7 @@ installer's image, the reason given for it, does not come through: a document en
 
 | Option | For | Against |
 |---|---|---|
-| **(a) Key files known by their content, `.treeinfo` and `.discinfo` by their name; the rest is `404` (chosen)** | One rule whatever the gate's setting, at the one place a remote's route and a virtual's read of a remote member both pass; no key file a client asks for is refused for its name | A key file in the binary form or with text beside the block is refused |
+| **(a) Key files known by their content, `.treeinfo` and `.discinfo` by their name; the rest is `404` (chosen)** | One rule whatever the gate's setting, at the one place a remote's route and a virtual's read of a remote member both pass; no key file a client asks for is refused for its name | A key file in the binary form is refused; the text beside a block is not passed on (Q-RPM-1871) |
 | (b) The same, the key files by a list of names | Decided before the upstream is asked | Vendors name them freely (`gpg`, `GPG-KEY-elasticsearch`); any small file under such a name passes |
 | (c) Refuse the other files only where the gate is strict | Nothing changes elsewhere | They stay unscanned everywhere else; a mark in the contract for one format |
 | (d) Store them as scanned items | Everything stays reachable | These files change under their name; an item never does |
@@ -3879,6 +3880,27 @@ refused the whole file.
 Of 20 key files of distributions and vendors read on 2026-12-25 [V-live] 17 are taken, AlmaLinux 8's (an expired key beside the current
 one) and Red Hat's (text before the block) among them. The other three hold only an expired key. **Applied in the spec:** R-RPM-017,
 R-DEB-020.
+
+### Q-RPM-1871 · Of a published key file a client gets the armoured blocks, not the text around them
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-RPMKEYFILE-1) — selected from the options below; it stands until the
+owner objects. **Built:** `checkTreeFile` and `treeFileBytes` of [remote_files.go](../../../internal/formats/rpm/remote_files.go),
+`ArmoredBlocks` of [armor.go](../../../internal/openpgp/armor.go). Tests: those of R-RPM-015.
+
+Context: a distribution may publish its key file with a listing of the key before the block, as Red Hat does. A remote answered such a file
+with `404` ([Q-RPM-680](#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is)), while
+`rpm.upstreamKeys` takes it (Q-RPM-1870).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The upstream's bytes, the text included | A checksum pinned for the upstream's file still fits | Up to 256 KiB nobody has read reach a client without a scan, an install script that carries a key among them |
+| (b) The armoured blocks alone, each byte for byte as the upstream wrote it (chosen) | The client gets every key; only what Quader has read is passed on | The file differs from the upstream's by the text around the blocks |
+| (c) The keys armoured again as one block | One form | No file is the upstream's any more, also where nothing stands around its blocks |
+
+**Choice:** (b), on a remote and through a virtual repository. A file without such text is served as the upstream's bytes: 19 of the 20
+published files of Q-RPM-1870; Red Hat's loses its three lines. The `ETag` is of the bytes served. A file that begins with `#!` is a
+program and stays `404`. A Debian remote needs nothing of this: a key file beside its archive is content, scanned and served byte for byte
+(R-DEB-003). **Applied in the spec:** R-RPM-015, Q-RPM-680.
 
 ## What this does not cover
 

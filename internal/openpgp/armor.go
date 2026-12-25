@@ -95,6 +95,23 @@ func splitPasted(data []byte) ([][]byte, error) {
 	return blocks, nil
 }
 
+// ArmoredBlocks is the armored blocks of a key file, each byte for byte as it stands there, without the text around them; a file without
+// such text is returned as it is.
+func ArmoredBlocks(text []byte) ([]byte, error) {
+	if _, err := splitArmor(text); err == nil {
+		return text, nil
+	}
+	blocks, err := splitPasted(text)
+	if err != nil {
+		return nil, err
+	}
+	var out []byte
+	for _, b := range blocks {
+		out = append(append(out, b...), '\n')
+	}
+	return out, nil
+}
+
 // armorDecode decodes one armor block of the wanted type to its binary packets, at most max bytes of them.
 func armorDecode(block []byte, wantType string, max int) ([]byte, error) {
 	b, err := armor.Decode(bytes.NewReader(block))

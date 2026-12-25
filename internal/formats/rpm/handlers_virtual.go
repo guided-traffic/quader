@@ -260,16 +260,22 @@ func (f *Format) serveVirtualFile(ctx context.Context, rq *formats.Request, w ht
 	if err != nil {
 		return err
 	}
+	body := m.Bytes
+	if rp, ok := parsePath(rq.Path.Path); ok && rp.kind == kindOther {
+		if body, err = treeFileBytes(rp.file, body); err != nil {
+			return err
+		}
+	}
 	h := w.Header()
 	h.Set("Content-Type", media)
 	h.Set("Cache-Control", cacheRevalidate)
 	if m.CacheStatus != "" {
 		h.Set("Cache-Status", m.CacheStatus)
 	}
-	h.Set("Content-Length", strconv.Itoa(len(m.Bytes)))
+	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(http.StatusOK)
 	if rq.Method != http.MethodHead {
-		_, _ = w.Write(m.Bytes)
+		_, _ = w.Write(body)
 	}
 	return nil
 }

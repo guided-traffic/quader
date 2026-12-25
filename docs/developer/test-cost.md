@@ -6151,6 +6151,7 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/apk/adb`, `internal/repository`, `internal/signatures/anchors` | the reason of a weak RSA key: assertions in four existing tests, one row more | under 0.01 s | one RSA key of 1024 bits made by the test | nothing |
 | Unit, `internal/openpgp` | the key file of an upstream as published: `TestR_DEB_020_AnUpstreamsKeyFileIsTakenAsItIsPublished`, `TestR_DEB_020_AKeyFileOfAnUpstreamIsRefusedForWhatItLacks` | 0.05 s | about ten keys of 1 KB made by the test | nothing |
 | Unit, `internal/repository` | `TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished`, both formats | 0.01 s | three keys of 1 KB made by the test | nothing |
+| Unit, `internal/formats/rpm`, `internal/formats/deb` | a published key file through a remote (SRF-RPMKEYFILE-1): `TestR_RPM_015_APublishedKeyFileReachesTheClientWithoutTheTextAroundIt`, `TestR_DEB_021_AKeyFileBesideAFlatArchiveIsServedAsItCame`, four rows more in an existing test | under 0.01 s | bytes to a kilobyte | nothing |
 | Unit and integration, existing tests | text around the block and an expired key in the readers of the stored keys (Debian, RPM, signatures); one key more in `debremote`; three sentences of the web | under 0.01 s | one key made by the test | nothing |
 
 No end-to-end case and no client. With 25 formats nothing grows.

@@ -13,7 +13,7 @@ import (
 // document passes no malware gate, so a file nobody read never becomes one.
 //
 //	.treeinfo, .discinfo ─▶ a text of UTF-8 without NUL  ─▶ text/plain
-//	any other name       ─▶ an armored public key block  ─▶ application/pgp-keys
+//	any other name       ─▶ armored public key blocks    ─▶ those blocks alone, application/pgp-keys
 //	anything else, or more than 256 KiB ─▶ 404 rpm_not_found, nothing stored
 //
 // The adapter's two hooks enforce it (AcceptResponse, PrepareFill), which the remote's own route and a virtual repository's read of a
@@ -39,8 +39,8 @@ func noTreeFile() error {
 		"Fetch other files of the tree through a generic remote.")
 }
 
-// checkTreeFile refuses the fetched bytes of an other file that are neither a public key block nor, by its name, a text. A key is read
-// for its structure alone: whether it is valid and strong enough is the client's to judge.
+// checkTreeFile refuses the fetched bytes of an other file that are neither a key file nor, by its name, a text. A key file is read as
+// rpm.upstreamKeys is (openpgp.ParseStoredArchiveKeys: text may stand around its blocks) and for its structure alone: whether it is valid and strong enough is the client's to judge.
 func checkTreeFile(file string, body io.ReaderAt, size int64) error {
 	if size > maxTreeFileBytes {
 		return noTreeFile()
@@ -55,10 +55,24 @@ func checkTreeFile(file string, body io.ReaderAt, size int64) error {
 		}
 		return nil
 	}
-	if _, err := openpgp.ParseStoredCertificates(b, openpgp.DefaultLimits()); err != nil {
-		return noTreeFile()
+	if _, err := openpgp.ParseStoredArchiveKeys(b, openpgp.DefaultLimits()); err != nil || bytes.HasPrefix(b, []byte("#!")) {
+		return noTreeFile() // a program that carries a key is no key file
 	}
 	return nil
+}
+
+// treeFileBytes is what a client gets of a stored other file: a text as the upstream sent it, and of a key file the armored blocks,
+// each byte for byte, without the text a distribution writes around them. Nobody has read that text, and no malware gate asks about a
+// document (Q-RPM-680). A key file without such text is the upstream's bytes.
+func treeFileBytes(file string, stored []byte) ([]byte, error) {
+	if isTreeText(file) {
+		return stored, nil
+	}
+	blocks, err := openpgp.ArmoredBlocks(stored)
+	if err != nil {
+		return nil, noTreeFile()
+	}
+	return blocks, nil
 }
 
 // treeFileBody ends the read of an answer that announced no length once it is above the bound.

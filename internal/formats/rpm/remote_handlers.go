@@ -2,6 +2,7 @@ package rpm
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
 	"strconv"
@@ -95,14 +96,17 @@ func serveRemoteDocument(ctx context.Context, rq *formats.Request, w http.Respon
 	if err != nil {
 		return err
 	}
-	media := doc.MediaType
+	media, sum := doc.MediaType, doc.Digest
 	switch {
 	case rp.kind == kindOther:
-		media = treeFileMedia(rp.file)
+		if body, err = treeFileBytes(rp.file, body); err != nil {
+			return err
+		}
+		media, sum = treeFileMedia(rp.file), sha256.Sum256(body)
 	case media == "" || isMetadataFile(rp):
 		media = "application/octet-stream"
 	}
-	return writeDoc(rq, w, doc.Digest, doc.FetchedAt, doc.Status.Header, body, media)
+	return writeDoc(rq, w, sum, doc.FetchedAt, doc.Status.Header, body, media)
 }
 
 // serveUpstreamKeys answers signing-key.asc of a remote: the certificates of rpm.upstreamKeys as one armoured block, so that a client's

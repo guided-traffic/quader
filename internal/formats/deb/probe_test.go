@@ -104,3 +104,21 @@ func TestR_REPO_065_WhatAProbeOfAnAPTArchiveIsThroughAVirtualRepository(t *testi
 		}
 	}
 }
+
+// TestR_DEB_021_AKeyFileBesideAFlatArchiveIsServedAsItCame: a key file a vendor publishes beside its archive is content of a Debian
+// remote, scanned like a package file and read by no key reader: a client gets the upstream's bytes, the text before the armored block
+// included. Unit, milliseconds, bytes.
+func TestR_DEB_021_AKeyFileBesideAFlatArchiveIsServedAsItCame(t *testing.T) {
+	file := []byte("pub   vendor\n\n-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nAAAA\n-----END PGP PUBLIC KEY BLOCK-----\n")
+	for _, p := range []string{"gpg", "keys/archive.asc"} {
+		m := &formattest.MemRemote{Artifacts: map[string][]byte{p: file}}
+		h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Remote, Data: twinPort{twinStore: newTwin()}, Resolver: noShadow{}, Remote: m})
+		resp, err := h.Serve(context.Background(), http.MethodGet, p, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.Code != http.StatusOK || resp.Body.String() != string(file) {
+			t.Errorf("GET %s: %d %q", p, resp.Code, resp.Body.String())
+		}
+	}
+}

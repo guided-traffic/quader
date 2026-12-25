@@ -3,8 +3,11 @@ package rpm
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -47,6 +50,7 @@ func TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles(t *testin
 		t.Fatal(err)
 	}
 	ini := []byte("[general]\nfamily = Rocky Linux\nversion = 10.0\n")
+	listing := []byte("pub   4096R/FD431D51 2009-10-22\nuid                  Vendor (release key 2) <security@example.com>\n\n")
 	script := []byte("#!/bin/sh\necho hello\n")
 	large := bytes.Repeat([]byte("a"), maxTreeFileBytes+1)
 	for _, c := range []struct {
@@ -61,6 +65,10 @@ func TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles(t *testin
 		{path: remoteRoot + "/.treeinfo", body: ini, served: true},
 		{path: remoteRoot + "/.discinfo", body: []byte("1795029236.592805\nRocky Linux 10.0\nx86_64\nALL\n"), length: -1, served: true},
 		{path: ".vendor-key", body: key, served: true},
+		{path: "RPM-GPG-KEY-vendor-release", body: append(append([]byte{}, listing...), key...), served: true},
+		{path: "RPM-GPG-KEY-w", body: append(append([]byte{}, listing...), secret...)},
+		{path: "RPM-GPG-KEY-v", body: append([]byte("-----BEGIN RSA PRIVATE KEY-----\n"), key...)},
+		{path: "RPM-GPG-KEY-u", body: listing},
 		{path: remoteRoot + "/images/boot.iso", body: []byte("\x00\x00CD001\x01\x00")},
 		{path: "tools/run.sh", body: script},
 		{path: "RPM-GPG-KEY-x", body: script},
@@ -139,6 +147,35 @@ func TestR_RPM_015_TheTypeOfATreesFileIsQuaders(t *testing.T) {
 			if got := r.Header().Get("Content-Type"); r.Code != http.StatusOK || got != want {
 				t.Errorf("GET %s on a %s: %d %q; want 200 %q", p, what, r.Code, got, want)
 			}
+		}
+	}
+}
+
+// TestR_RPM_015_APublishedKeyFileReachesTheClientWithoutTheTextAroundIt: a key file with a listing before, between or after its armored
+// blocks is served on the remote and through a virtual repository as those blocks, each byte for byte as the upstream wrote it, under
+// the ETag of what is served; one without such text is the upstream's bytes (Q-RPM-680). Unit, milliseconds, a kilobyte.
+func TestR_RPM_015_APublishedKeyFileReachesTheClientWithoutTheTextAroundIt(t *testing.T) {
+	a := strings.Replace(strings.TrimSpace(upstreamKey().public), "BLOCK-----\n", "BLOCK-----\nVersion: Vendor 1.0\n", 1) + "\n"
+	b := strings.TrimSpace(otherKey().public) + "\n"
+	const listing = "pub   4096R/FD431D51 2009-10-22\nuid                  Vendor <security@example.com>\n\n"
+	for name, c := range map[string]struct{ file, want string }{
+		"text before the block": {listing + a, a},
+		"text around two":       {listing + a + "\n" + listing + b + "Compare the fingerprint.\n", a + b},
+		"no text":               {a + "\n\n" + b + "\n", a + "\n\n" + b + "\n"},
+	} {
+		files := map[string][]byte{"RPM-GPG-KEY-vendor": []byte(c.file)}
+		ro := hostOptions()
+		ro.Class, ro.RemoteURL, ro.Remote = formats.Remote, remoteUpstream, &formattest.MemRemote{Docs: files}
+		vo := hostOptions()
+		vo.Class, vo.RepoKey, vo.Resolver = formats.Virtual, "all", fileResolver{body: files["RPM-GPG-KEY-vendor"]}
+		remote := serve(t, formattest.NewHost(New(), ro), "RPM-GPG-KEY-vendor")
+		for what, r := range map[string]*formattest.Response{"remote": remote, "virtual": serve(t, formattest.NewHost(New(), vo), "RPM-GPG-KEY-vendor")} {
+			if got := r.Body.String(); r.Code != http.StatusOK || got != c.want || r.Header().Get("Content-Length") != strconv.Itoa(len(c.want)) {
+				t.Errorf("%s on a %s: %d\n%s\nwant\n%s", name, what, r.Code, got, c.want)
+			}
+		}
+		if sum := sha256.Sum256([]byte(c.want)); remote.Header().Get("ETag") != `"`+hex.EncodeToString(sum[:])+`"` {
+			t.Errorf("%s: the ETag %s is not of the served bytes", name, remote.Header().Get("ETag"))
 		}
 	}
 }
