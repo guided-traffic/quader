@@ -92,7 +92,8 @@ func counter(t *testing.T, c prometheus.Metric) float64 {
 	return m.GetCounter().GetValue()
 }
 
-// waitWorld is a large-file world with one background fetch of "file" that received `first` bytes within a second and holds.
+// waitWorld is a large-file world with one background fetch of "file" that received `first` bytes within a second and
+// waits for more.
 type waitWorld struct {
 	*largeWorld
 	clk    *fakeClock
@@ -136,8 +137,19 @@ func newWaitWorld(t *testing.T, first int, length bool) *waitWorld {
 	w.e.fmu.Lock()
 	w.fl = w.e.flights[flightKeyOf(w.artifact("file"))]
 	w.e.fmu.Unlock()
-	waitFor(t, func() bool { n, _ := w.fl.transfer.Load().received(); return n == int64(first) })
+	waitFor(t, func() bool { return w.fl.transfer.Load().waitsBehind(int64(first)) })
 	return w
+}
+
+// waitsBehind says that n bytes arrived and that the next read waits for the upstream. The silence counts from that read, not from the
+// bytes: a clock moved between the two would set it back.
+func (t *transfer) waitsBehind(n int64) bool {
+	if t == nil {
+		return false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.read == n && !t.asked.IsZero()
 }
 
 // asks starts a client's request of the file and returns once it has joined the background fetch as its n-th follower.
