@@ -244,37 +244,65 @@ func (s *Server) cleanupRunRep(ctx context.Context, run cleanup.Run) cleanupRunR
 	return out
 }
 
-func (s *Server) cleanupRuleRep(ctx context.Context, r cleanup.Rule, readOnly bool) (cleanupRuleRep, error) {
-	svc, rd, err := s.cleanupSvc()
-	if err != nil {
-		return cleanupRuleRep{}, err
+// cleanupStoredRule is a rule as it is stored, without what is read beside it. listed is the form of an instance-wide rule in a
+// repository's list (R-STOR-037): what the rule does to that repository, so the selectors, which name other repositories, and the
+// administrators who wrote it are left out, for every caller.
+func cleanupStoredRule(r cleanup.Rule, listed bool) cleanupRuleRep {
+	if listed {
+		r.Spec.Repositories, r.CreatedBy, r.UpdatedBy = nil, "", ""
 	}
 	out := cleanupRuleRep{
 		ID: r.ID, Key: r.Key, Scope: r.Scope(), Description: r.Description, Enabled: r.Enabled, Lifetime: r.Lifetime, RunAt: r.RunAt,
 		Action: r.Action, Execute: r.Execute, Spec: r.Spec, NextRunAt: r.NextRunAt, Revision: r.Revision, CreatedAt: r.CreatedAt,
-		UpdatedAt: r.UpdatedAt, ReadOnly: readOnly, Warnings: []cleanupWarningRep{},
+		UpdatedAt: r.UpdatedAt, ReadOnly: listed, Warnings: []cleanupWarningRep{},
 	}
 	if r.Schedule != "" {
-		sch := r.Schedule
-		out.Schedule = &sch
+		out.Schedule = &r.Schedule
 	}
 	if r.CreatedBy != "" {
-		by := r.CreatedBy
-		out.CreatedBy = &by
+		out.CreatedBy = &r.CreatedBy
 	}
 	if r.UpdatedBy != "" {
-		by := r.UpdatedBy
-		out.UpdatedBy = &by
+		out.UpdatedBy = &r.UpdatedBy
 	}
+	return out
+}
+
+func cleanupWarningReps(ws []cleanup.Warning) []cleanupWarningRep {
+	out := make([]cleanupWarningRep, 0, len(ws))
+	for _, w := range ws {
+		out = append(out, cleanupWarningRep{Code: w.Code, Detail: w.Detail})
+	}
+	return out
+}
+
+// cleanupListedRule is an instance-wide rule in the list of the repository repoID: its marks and its warnings are that repository's, and
+// its last run, whose counts are the installation's, is not told.
+func (s *Server) cleanupListedRule(ctx context.Context, r cleanup.Rule, repoID int64) (cleanupRuleRep, error) {
+	svc, rd, err := s.cleanupSvc()
+	if err != nil {
+		return cleanupRuleRep{}, err
+	}
+	out := cleanupStoredRule(r, true)
+	repo, _ := rd.ByID(ctx, repoID)
+	out.Warnings = cleanupWarningReps(cleanup.WarningsAt(repo))
+	out.Marks, err = svc.MarkCount(ctx, r.ID, repoID)
+	return out, err
+}
+
+func (s *Server) cleanupRuleRep(ctx context.Context, r cleanup.Rule) (cleanupRuleRep, error) {
+	svc, rd, err := s.cleanupSvc()
+	if err != nil {
+		return cleanupRuleRep{}, err
+	}
+	out := cleanupStoredRule(r, false)
 	var repo repository.Repository
 	if r.RepoID != 0 {
 		out.Repository = cleanupRepoName(ctx, rd, r.RepoID)
 		repo, _ = rd.ByID(ctx, r.RepoID)
 	}
-	for _, w := range cleanup.Warnings(r, repo) {
-		out.Warnings = append(out.Warnings, cleanupWarningRep{Code: w.Code, Detail: w.Detail})
-	}
-	if out.Marks, err = svc.MarkCount(ctx, r.ID); err != nil {
+	out.Warnings = cleanupWarningReps(cleanup.Warnings(r, repo))
+	if out.Marks, err = svc.MarkCount(ctx, r.ID, 0); err != nil {
 		return cleanupRuleRep{}, err
 	}
 	runs, err := svc.Runs(ctx, r.ID, cleanup.RunCursor{}, 1)
@@ -288,8 +316,8 @@ func (s *Server) cleanupRuleRep(ctx context.Context, r cleanup.Rule, readOnly bo
 	return out, nil
 }
 
-func (s *Server) cleanupWriteRule(w http.ResponseWriter, r *http.Request, status int, rule cleanup.Rule, readOnly bool) {
-	rep, err := s.cleanupRuleRep(r.Context(), rule, readOnly)
+func (s *Server) cleanupWriteRule(w http.ResponseWriter, r *http.Request, status int, rule cleanup.Rule) {
+	rep, err := s.cleanupRuleRep(r.Context(), rule)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -354,7 +382,12 @@ func (s *Server) cleanupListRules(w http.ResponseWriter, r *http.Request, repoID
 	})
 	out := Page[cleanupRuleRep]{Items: make([]cleanupRuleRep, 0, len(page.Items)), NextCursor: page.NextCursor}
 	for _, rule := range page.Items {
-		rep, err := s.cleanupRuleRep(ctx, rule, repoID != 0 && rule.RepoID == 0)
+		var rep cleanupRuleRep
+		if repoID != 0 && rule.RepoID == 0 {
+			rep, err = s.cleanupListedRule(ctx, rule, repoID)
+		} else {
+			rep, err = s.cleanupRuleRep(ctx, rule)
+		}
 		if err != nil {
 			httpserver.Problem(w, r, err)
 			return
@@ -382,7 +415,7 @@ func (s *Server) cleanupCreateRule(w http.ResponseWriter, r *http.Request, t cle
 			if err != nil {
 				return Outcome{}, err
 			}
-			rep, err := s.cleanupRuleRep(ctx, rule, false)
+			rep, err := s.cleanupRuleRep(ctx, rule)
 			if err != nil {
 				return Outcome{}, err
 			}
@@ -415,7 +448,7 @@ func (s *Server) cleanupReplaceRule(w http.ResponseWriter, r *http.Request, t cl
 		httpserver.Problem(w, r, err)
 		return
 	}
-	s.cleanupWriteRule(w, r, http.StatusOK, rule, false)
+	s.cleanupWriteRule(w, r, http.StatusOK, rule)
 }
 
 func (s *Server) cleanupDeleteRule(w http.ResponseWriter, r *http.Request, cur cleanup.Rule) {
@@ -623,7 +656,7 @@ func (s *Server) GetRepositoryCleanupRule(w http.ResponseWriter, r *http.Request
 		httpserver.Problem(w, r, err)
 		return
 	}
-	s.cleanupWriteRule(w, r, http.StatusOK, rule, false)
+	s.cleanupWriteRule(w, r, http.StatusOK, rule)
 }
 
 // ReplaceRepositoryCleanupRule implements PUT …/cleanup-rules/{ruleKey}.
@@ -737,7 +770,7 @@ func (s *Server) GetCleanupRule(w http.ResponseWriter, r *http.Request, ruleKey 
 		httpserver.Problem(w, r, err)
 		return
 	}
-	s.cleanupWriteRule(w, r, http.StatusOK, rule, false)
+	s.cleanupWriteRule(w, r, http.StatusOK, rule)
 }
 
 // ReplaceCleanupRule implements PUT /api/v1/cleanup-rules/{ruleKey}.
@@ -930,6 +963,15 @@ func (s *Server) ListCleanupRunItems(w http.ResponseWriter, r *http.Request, run
 	WritePage(w, r, MapPage(page, cleanupItemRep))
 }
 
+// csvSafeRow is a row with every cell defused (csvSafe): a package's name, a path and a message come from whoever deployed.
+func csvSafeRow(row []string) []string {
+	out := make([]string, len(row))
+	for i, v := range row {
+		out[i] = csvSafe(v)
+	}
+	return out
+}
+
 // GetCleanupRunReport implements GET /api/v1/cleanup-runs/{runId}/report: the run's items as CSV, streamed.
 func (s *Server) GetCleanupRunReport(w http.ResponseWriter, r *http.Request, runID gen.CleanupRunId) {
 	ctx := r.Context()
@@ -943,7 +985,7 @@ func (s *Server) GetCleanupRunReport(w http.ResponseWriter, r *http.Request, run
 	w.Header().Set("Content-Disposition", `attachment; filename="cleanup-run-`+run.ID+`.csv"`)
 	cw := csv.NewWriter(w)
 	cw.UseCRLF = true
-	if err := svc.Report(ctx, run.ID, cw.Write); err != nil {
+	if err := svc.Report(ctx, run.ID, func(row []string) error { return cw.Write(csvSafeRow(row)) }); err != nil {
 		httpserver.Logger(ctx).Warn("the cleanup run's report was cut short", "run", run.ID, "error", err)
 	}
 	cw.Flush()

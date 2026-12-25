@@ -319,6 +319,8 @@ describe('The tab Cleanup and the admin area\'s page (R-STOR-037)', () => {
     expect(rows[0]).toContain('stale-versions');
     expect(rows[0]).toContain('3 versions scheduled for deletion');
     expect(rows[1]).toContain('Instance-wide');
+    // Its last run is the installation's: the cell says who sees it, not that there was none.
+    expect(rows[1]).toContain('Administrators only');
     expect(text(root)).toContain('New cleanup rule');
   });
 

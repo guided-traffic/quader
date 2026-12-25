@@ -190,7 +190,7 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 			t.Fatalf("the kept items: %v", kept)
 		}
 		report := e.do("GET", "/api/v1/cleanup-runs/"+run["id"].(string)+"/report", e.tokMaint, nil)
-		if report.Status != 200 || strings.Count(string(report.Body), "\r\n") != 6 || !strings.Contains(string(report.Body), "it/npm-ci,@acme/w,1.0.0") ||
+		if report.Status != 200 || strings.Count(string(report.Body), "\r\n") != 6 || !strings.Contains(string(report.Body), "it/npm-ci,'@acme/w,1.0.0") ||
 			!strings.Contains(string(report.Body), ",kept,") || !strings.Contains(string(report.Body), ",latest; dist-tag latest\r\n") {
 			t.Fatalf("report %d:\n%s", report.Status, report.Body)
 		}
@@ -494,18 +494,39 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 		body := map[string]any{
 			"key": "everywhere", "lifetime": "permanent", "schedule": "30 2 * * *",
 			"spec": map[string]any{
-				"conditions": map[string]any{"olderThanDays": 3650}, "formats": []string{"npm"},
-				"repositories": map[string]any{"include": []string{"it/npm-*"}},
+				"conditions": map[string]any{"olderThanDays": 3650}, "formats": []string{"npm", "generic"},
+				"repositories": map[string]any{"include": []string{"it/npm-*", "it/files"}},
 			},
 		}
 		if a := e.do("POST", "/api/v1/cleanup-rules", e.tokMaint, body); a.Status != 403 {
 			t.Fatalf("%d %s", a.Status, a.Body)
 		}
 		e.must(e.do("POST", "/api/v1/cleanup-rules", e.tokA, body), 201)
-		list := e.must(e.do("GET", rules, e.tokMaint, nil), 200)["items"].([]any)
-		last := list[len(list)-1].(map[string]any)
-		if last["key"] != "everywhere" || last["readOnly"] != true {
-			t.Fatalf("the repository's list: %v", last)
+		// The rule marks one version here and one file in another repository. The list of this one says what the rule does to it, to the
+		// administrator as to its manager: one mark, and neither the other repository nor the run (R-STOR-037).
+		e.publish("@acme/wide", "1.0.0", 4000)
+		e.publish("@acme/wide", "1.1.0", 1)
+		if a := e.st.Do(e.r, "PUT", "/files/it/files/ancient/app.txt", e.tokMaint, []byte("x")); a.Status != 201 {
+			t.Fatalf("upload: %d %s", a.Status, a.Body)
+		}
+		e.st.Exec(`UPDATE items SET created_at = now() - interval '4000 days' WHERE path = 'ancient/app.txt'`)
+		run := e.must(e.do("POST", "/api/v1/cleanup-rules/everywhere/runs", e.tokA, map[string]any{}), 202)["id"].(string)
+		var state string
+		testenv.WaitFor(t, "the instance-wide run", 30*time.Second, func() bool {
+			state, _ = e.must(e.do("GET", "/api/v1/cleanup-runs/"+run, e.tokA, nil), 200)["status"].(string)
+			return state != "queued" && state != "running"
+		})
+		if whole := e.must(e.do("GET", "/api/v1/cleanup-rules/everywhere", e.tokA, nil), 200); state != "completed" || num(whole["marks"]) != 2 || whole["lastRun"] == nil {
+			t.Fatalf("the run ended %s, the rule is %v", state, whole)
+		}
+		for name, tok := range map[string]string{"the repository's manager": e.tokMaint, "an administrator": e.tokA} {
+			list := e.must(e.do("GET", rules, tok, nil), 200)["items"].([]any)
+			last := list[len(list)-1].(map[string]any)
+			spec, _ := last["spec"].(map[string]any)
+			if last["key"] != "everywhere" || last["readOnly"] != true || num(last["marks"]) != 1 || last["lastRun"] != nil || last["createdBy"] != nil ||
+				spec["repositories"] != nil || strings.Contains(fmt.Sprint(last), "it/files") {
+				t.Fatalf("%s reads in the repository's list: %v", name, last)
+			}
 		}
 		body["key"] = "disable-all"
 		if a := e.do("POST", "/api/v1/cleanup-rules", e.tokA, body); a.Status != 422 || a.Code(t) != "reserved_name" {

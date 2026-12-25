@@ -23151,10 +23151,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-391 questions on [spec/storage.md](spec/storage.md).
+393 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 391 questions</summary>
+<summary>Q-STOR: 393 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23549,6 +23549,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-872](spec/storage.md#q-stor-872--a-property-key-shows-every-character-it-holds-and-a-reserved-namespace-is-reserved-in-every-letter-case) | A property key shows every character it holds, and a reserved namespace is reserved in every letter case | Decided by the development agent on 2026-12-24 | (a) A key holds no character of the Unicode categories Cf, Zl and Zp, and a namespace is compared under simple case folding | — |
 | [Q-STOR-873](spec/storage.md#q-stor-873--a-repositorys-own-list-of-property-sets-does-not-name-the-sets-other-repositories) | A repository's own list of property sets does not name the sets' other repositories | Decided by the development agent on 2026-12-24 | (a) A representation of its own with name, description and definitions | — |
 | [Q-STOR-874](spec/storage.md#q-stor-874--who-downloaded-a-file-last-is-told-to-who-manages-the-file) | Who downloaded a file last is told to who manages the file | Decided by the development agent on 2026-12-24 | (a) The name goes to a holder of `manage` on the file or of `identities:read`; the count and the time to every reader | — |
+| [Q-STOR-1220](spec/storage.md#q-stor-1220--a-cell-of-a-cleanup-runs-report-is-never-a-formula) | A cell of a cleanup run's report is never a formula | Decided by the development agent on 2026-12-25 | (a) The report's handler passes every cell through the guard the exports of the audit log, the vulnerabilities and the usage use | — |
+| [Q-STOR-1221](spec/storage.md#q-stor-1221--a-repositorys-list-says-of-an-instance-wide-rule-what-it-does-to-that-repository) | A repository's list says of an instance-wide rule what it does to that repository | Decided by the development agent on 2026-12-25 | (a) One reduced form for every caller: no `spec.repositories`, `createdBy`, `updatedBy` and `lastRun`; `marks` and `warnings` of the listed repository | — |
 
 </details>
 

@@ -5,7 +5,8 @@ Delete old versions by rules, once or on a schedule, at once or after a schedule
 ![A repository's tab Cleanup: its rules, the versions they scheduled for deletion with Keep, and their runs](../shots/cleanup-tab.light.webp)
 
 **Who:** holders of `manage` see a repository's rules; `manage` and `delete` write and run them. Instance-wide rules are the role `admin`'s.
-**Where:** a repository's tab **Cleanup**; instance-wide rules under **Admin area › Settings › Cleanup rules**.
+**Where:** a repository's tab **Cleanup**; instance-wide rules under **Admin area › Settings › Cleanup rules**. The tab also lists the
+instance-wide rules that reach the repository, with what they scheduled in it; their runs are for administrators.
 
 ## Write a rule
 
@@ -52,7 +53,8 @@ instance-wide rules have ten places of their own: a further **Run now** or **Pre
 comes some minutes later. The projects take turns: another project's cleanup starts at the next free slot, and a project with several
 waiting runs gets its turn again after it. An operator changes the numbers with `cleanup.max_concurrent_runs` and `cleanup.queue_size`.
 
-Every run is listed with its counts and a **Report (CSV)** of what it selected, scheduled, deleted or kept. A version the rule matched
+Every run is listed with its counts and a **Report (CSV)** of what it selected, scheduled, deleted or kept. A cell a spreadsheet would
+read as a formula starts with an apostrophe there, such as `'@acme/ui`. A version the rule matched
 but one of the protections above keeps is counted as kept; **Details** of a run lists them behind **N versions kept**, each with why:
 
 | Shown | Why it stays |

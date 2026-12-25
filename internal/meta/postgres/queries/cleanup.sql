@@ -412,7 +412,9 @@ SELECT m.id::text AS id, m.repo_id, COALESCE(m.version_id, -m.entry_id, 0)::bigi
  LIMIT sqlc.arg(max_rows)::int;
 
 -- name: CleanupMarkCount :one
-SELECT count(*)::bigint AS n FROM cleanup_marks WHERE rule_id = sqlc.arg(rule_id)::text::uuid;
+-- A rule's marks, of one repository or of all with 0.
+SELECT count(*)::bigint AS n FROM cleanup_marks
+ WHERE rule_id = sqlc.arg(rule_id)::text::uuid AND (sqlc.arg(repo_id)::bigint = 0 OR repo_id = sqlc.arg(repo_id));
 
 -- name: CleanupMarksCountAll :one
 -- Every mark of the installation, for the gauge quader_cleanup_versions_marked.

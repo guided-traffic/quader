@@ -566,11 +566,18 @@ func (q *Queries) CleanupItemsFreed(ctx context.Context, ids []int64) ([]Cleanup
 }
 
 const cleanupMarkCount = `-- name: CleanupMarkCount :one
-SELECT count(*)::bigint AS n FROM cleanup_marks WHERE rule_id = $1::text::uuid
+SELECT count(*)::bigint AS n FROM cleanup_marks
+ WHERE rule_id = $1::text::uuid AND ($2::bigint = 0 OR repo_id = $2)
 `
 
-func (q *Queries) CleanupMarkCount(ctx context.Context, ruleID string) (int64, error) {
-	row := q.db.QueryRow(ctx, cleanupMarkCount, ruleID)
+type CleanupMarkCountParams struct {
+	RuleID string
+	RepoID int64
+}
+
+// A rule's marks, of one repository or of all with 0.
+func (q *Queries) CleanupMarkCount(ctx context.Context, arg CleanupMarkCountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, cleanupMarkCount, arg.RuleID, arg.RepoID)
 	var n int64
 	err := row.Scan(&n)
 	return n, err

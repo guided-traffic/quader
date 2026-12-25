@@ -68,6 +68,9 @@ import { pathWords } from '../../shared/blob-name';
             @if (r.lastRun; as run) {
               <span [class]="badge(run).cls">{{ badge(run).text }}</span>
               <span class="secondary block">{{ outcome(run, r) }}</span>
+            } @else if (r.readOnly) {
+              <!-- An instance-wide rule's runs are the installation's (R-STOR-037): a dash would say it never ran. -->
+              <span class="secondary" i18n="@@cleanup.last-run.administrators">Administrators only</span>
             } @else {
               <quader-no-value />
             }

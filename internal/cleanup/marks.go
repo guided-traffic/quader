@@ -43,11 +43,11 @@ func (s *Service) Marks(ctx context.Context, ruleID string, repoID int64, after 
 	return out, err
 }
 
-// MarkCount is the number of a rule's marks.
-func (s *Service) MarkCount(ctx context.Context, ruleID string) (int64, error) {
+// MarkCount is the number of a rule's marks; repoID narrows an instance-wide rule's to one repository (0: all).
+func (s *Service) MarkCount(ctx context.Context, ruleID string, repoID int64) (int64, error) {
 	var n int64
 	err := s.inTx(ctx, func(_ meta.Tx, qs *q.Queries) (err error) {
-		n, err = qs.CleanupMarkCount(ctx, ruleID)
+		n, err = qs.CleanupMarkCount(ctx, q.CleanupMarkCountParams{RuleID: ruleID, RepoID: repoID})
 		return err
 	})
 	return n, err

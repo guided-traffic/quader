@@ -15341,8 +15341,8 @@ description are **Advanced settings**, every help is behind its info sign.
 
 - **The tab Cleanup** of a local or remote repository (`…/repositories/{key}/cleanup`), shown to a holder of `manage`
   ([Q-UI-1704](#q-ui-1704--the-cleanup-rules-are-a-tab-of-the-repository-and-pages-below-it-not-a-section-of-its-settings)): its rules and the
-  instance-wide rules that reach it (read only), each with what it does in one sentence, when it runs, its last run and how many versions it
-  holds scheduled; **New cleanup rule**; the versions its rules scheduled for deletion with **Keep**; the newest runs with their CSV report.
+  instance-wide rules that reach it (read only), each with what it does in one sentence, when it runs, its last run (**Administrators only**
+  for an instance-wide rule) and how many versions of this repository it holds scheduled; **New cleanup rule**; the versions its rules scheduled for deletion with **Keep**; the newest runs with their CSV report.
   A remote repository says once that a version the upstream no longer has cannot come back (the warning `remote_cache`); a remote in mode
   mirror adds that the mirror's next pass fetches again what it covers, also what a rule removed, with **Change what the mirror covers** to
   its settings at `#mirror` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-050). The tab, the editor and a rule's page say

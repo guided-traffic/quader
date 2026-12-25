@@ -66,13 +66,18 @@ func remoteCacheWarning() Warning {
 		"fetched again from the upstream on its next request, but a version the upstream itself no longer has is gone for good."}
 }
 
+// WarningsAt are the warnings of a rule at one repository it reaches.
+func WarningsAt(repo repository.Repository) []Warning {
+	if repo.Class == repository.Remote {
+		return []Warning{remoteCacheWarning()}
+	}
+	return nil
+}
+
 // Warnings are the warnings of a rule in its scope.
 func Warnings(r Rule, repo repository.Repository) []Warning {
 	if r.RepoID != 0 {
-		if repo.Class == repository.Remote {
-			return []Warning{remoteCacheWarning()}
-		}
-		return nil
+		return WarningsAt(repo)
 	}
 	if r.Spec.Repositories == nil {
 		return nil

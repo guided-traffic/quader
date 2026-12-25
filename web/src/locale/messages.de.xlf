@@ -20029,7 +20029,7 @@
     <unit id="cleanup.col.package">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-model.ts:144</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:357</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:360</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -20048,7 +20048,7 @@
     <unit id="cleanup.col.version">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-model.ts:155</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:358</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:361</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -21309,7 +21309,7 @@
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-editor.ts:218</note>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.ts:291</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:422</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:425</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -21849,7 +21849,7 @@
     <unit id="cleanup.run.report">
       <notes>
         <note category="location">src/app/features/cleanup/cleanup-rule-page.html:161,163</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:177,179</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:180,182</note>
       </notes>
       <segment>
         <source>Report (CSV)</source>
@@ -22049,9 +22049,18 @@
         <target>Die Version wird behalten: Die Regel merkt sie nicht mehr zur Löschung vor.</target>
       </segment>
     </unit>
+    <unit id="cleanup.last-run.administrators">
+      <notes>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:73,75</note>
+      </notes>
+      <segment>
+        <source>Administrators only</source>
+        <target>Nur für Administratoren</target>
+      </segment>
+    </unit>
     <unit id="cleanup.rules.empty">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:92</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:95</note>
       </notes>
       <segment>
         <source>No cleanup rule yet.</source>
@@ -22060,7 +22069,7 @@
     </unit>
     <unit id="cleanup.rules.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:94</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:97</note>
       </notes>
       <segment>
         <source>Cleanup rules</source>
@@ -22069,9 +22078,9 @@
     </unit>
     <unit id="cleanup.col.rule">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:97</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:214</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:314</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:100</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:217</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:317</note>
       </notes>
       <segment>
         <source>Rule</source>
@@ -22080,7 +22089,7 @@
     </unit>
     <unit id="cleanup.col.what">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:98</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:101</note>
       </notes>
       <segment>
         <source>What it does</source>
@@ -22089,7 +22098,7 @@
     </unit>
     <unit id="cleanup.col.when">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:99</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:102</note>
       </notes>
       <segment>
         <source>When</source>
@@ -22098,7 +22107,7 @@
     </unit>
     <unit id="cleanup.col.last-run">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:100</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:103</note>
       </notes>
       <segment>
         <source>Last run</source>
@@ -22107,7 +22116,7 @@
     </unit>
     <unit id="cleanup.col.scheduled">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:103</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:106</note>
       </notes>
       <segment>
         <source>Scheduled</source>
@@ -22116,7 +22125,7 @@
     </unit>
     <unit id="cleanup.col.scheduled-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:106</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:109</note>
       </notes>
       <segment>
         <source>The versions the rule holds scheduled for deletion.</source>
@@ -22125,7 +22134,7 @@
     </unit>
     <unit id="cleanup.run.deletion-pause">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:161,164</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:164,167</note>
       </notes>
       <segment>
         <source>See the deletion pause</source>
@@ -22134,7 +22143,7 @@
     </unit>
     <unit id="cleanup.run.stop">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:168,169</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:171,172</note>
       </notes>
       <segment>
         <source>Stop</source>
@@ -22143,7 +22152,7 @@
     </unit>
     <unit id="cleanup.run.details">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:174,175</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:177,178</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -22152,7 +22161,7 @@
     </unit>
     <unit id="cleanup.runs.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:210</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:213</note>
       </notes>
       <segment>
         <source>Runs, newest first</source>
@@ -22161,7 +22170,7 @@
     </unit>
     <unit id="cleanup.runs.empty">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:211</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:214</note>
       </notes>
       <segment>
         <source>No run yet.</source>
@@ -22170,7 +22179,7 @@
     </unit>
     <unit id="cleanup.col.started">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:213</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:216</note>
       </notes>
       <segment>
         <source>Started</source>
@@ -22179,7 +22188,7 @@
     </unit>
     <unit id="cleanup.col.kind">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:215</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:218</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -22188,7 +22197,7 @@
     </unit>
     <unit id="cleanup.col.status">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:216</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:219</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -22197,7 +22206,7 @@
     </unit>
     <unit id="cleanup.col.outcome">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:217</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:220</note>
       </notes>
       <segment>
         <source>Outcome</source>
@@ -22206,9 +22215,9 @@
     </unit>
     <unit id="cleanup.col.actions">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:218</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:321</note>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:360</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:221</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:324</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:363</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -22217,7 +22226,7 @@
     </unit>
     <unit id="cleanup.marks.on-button">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:265,268</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:268,271</note>
       </notes>
       <segment>
         <source>On the button</source>
@@ -22226,7 +22235,7 @@
     </unit>
     <unit id="cleanup.keep">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:271,272</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:274,275</note>
         <note category="location">src/app/features/packages/cleanup-mark-acts.ts:40,41</note>
       </notes>
       <segment>
@@ -22236,7 +22245,7 @@
     </unit>
     <unit id="cleanup.marks.caption-files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:291</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:294</note>
       </notes>
       <segment>
         <source>Files scheduled for deletion</source>
@@ -22245,7 +22254,7 @@
     </unit>
     <unit id="cleanup.marks.caption-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:293</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:296</note>
       </notes>
       <segment>
         <source>Tags scheduled for deletion</source>
@@ -22254,7 +22263,7 @@
     </unit>
     <unit id="cleanup.marks.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:294</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:297</note>
       </notes>
       <segment>
         <source>Versions scheduled for deletion</source>
@@ -22263,7 +22272,7 @@
     </unit>
     <unit id="cleanup.marks.empty-files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:298</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:301</note>
       </notes>
       <segment>
         <source>No file is scheduled for deletion.</source>
@@ -22272,7 +22281,7 @@
     </unit>
     <unit id="cleanup.marks.empty-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:300</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:303</note>
       </notes>
       <segment>
         <source>No tag is scheduled for deletion.</source>
@@ -22281,7 +22290,7 @@
     </unit>
     <unit id="cleanup.marks.empty">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:301</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:304</note>
       </notes>
       <segment>
         <source>No version is scheduled for deletion.</source>
@@ -22290,7 +22299,7 @@
     </unit>
     <unit id="cleanup.col.executes-help-files">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:306</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:309</note>
       </notes>
       <segment>
         <source>When the file is deleted: at a time the rule sets, or when someone deletes the rule&apos;s scheduled files. A file downloaded since stays.</source>
@@ -22299,7 +22308,7 @@
     </unit>
     <unit id="cleanup.col.executes-help-tags">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:308</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:311</note>
       </notes>
       <segment>
         <source>When the tag is deleted: at a time the rule sets, or when someone deletes the rule&apos;s scheduled tags. A tag downloaded since stays.</source>
@@ -22308,7 +22317,7 @@
     </unit>
     <unit id="cleanup.col.executes-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:309</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:312</note>
       </notes>
       <segment>
         <source>When the version is deleted: at a time the rule sets, or when someone deletes the rule&apos;s scheduled versions. A version downloaded since stays.</source>
@@ -22317,7 +22326,7 @@
     </unit>
     <unit id="cleanup.col.marked">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:315</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:318</note>
       </notes>
       <segment>
         <source>Scheduled on</source>
@@ -22326,7 +22335,7 @@
     </unit>
     <unit id="cleanup.col.executes">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:318</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:321</note>
       </notes>
       <segment>
         <source>Deletion on</source>
@@ -22335,7 +22344,7 @@
     </unit>
     <unit id="cleanup.exception.remove">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:339,340</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:342,343</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -22344,7 +22353,7 @@
     </unit>
     <unit id="cleanup.exceptions.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:354</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:357</note>
       </notes>
       <segment>
         <source>Kept versions</source>
@@ -22353,7 +22362,7 @@
     </unit>
     <unit id="cleanup.exceptions.empty">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:355</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:358</note>
       </notes>
       <segment>
         <source>No version is kept against this rule.</source>
@@ -22362,7 +22371,7 @@
     </unit>
     <unit id="cleanup.col.kept">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:359</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:362</note>
       </notes>
       <segment>
         <source>Kept on</source>
@@ -22371,7 +22380,7 @@
     </unit>
     <unit id="cleanup.kept.unmarked">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:390,392</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:393,395</note>
       </notes>
       <segment>
         <source>Its scheduled deletion was removed.</source>
@@ -22380,7 +22389,7 @@
     </unit>
     <unit id="cleanup.kept.caption">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:420</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:423</note>
       </notes>
       <segment>
         <source>What the rule matched but kept, and why</source>
@@ -22389,7 +22398,7 @@
     </unit>
     <unit id="cleanup.col.why">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-tables.ts:425</note>
+        <note category="location">src/app/features/cleanup/cleanup-tables.ts:428</note>
       </notes>
       <segment>
         <source>Why it was kept</source>

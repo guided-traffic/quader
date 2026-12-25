@@ -7344,7 +7344,10 @@ Priority: **P1** · Covers: RET-001, RET-013, RET-019
   holds both everywhere), or is instance-wide, written by the system role `admin`, with `spec.formats` (at least one) and
   `spec.repositories` (selectors of an instance context, [authorization.md](authorization.md) R-AUTHZ-004, matched by name when a run
   starts, [Q-STOR-551](#q-stor-551--an-instance-wide-rules-selectors-are-matched-by-name-when-a-run-starts)). The same conditions,
-  engine and runs serve both. A repository lists its own rules and, read only (`readOnly: true`), the instance-wide rules that reach it.
+  engine and runs serve both. A repository lists its own rules and, read only (`readOnly: true`), the instance-wide rules that reach it,
+  each as what it does to this repository: `marks` and `warnings` are this repository's, `spec.repositories` is left out and `createdBy`,
+  `updatedBy` and `lastRun` are `null`, for every caller
+  ([Q-STOR-1221](#q-stor-1221--a-repositorys-list-says-of-an-instance-wide-rule-what-it-does-to-that-repository)).
 - **Which repositories have rules** (`cleanup.Eligible`, the one place that decides it): local and remote repositories. A virtual
   repository holds no content of its own and a system repository of the project `upstream` is cleaned by the product: both answer
   `422 not_applicable`, and no instance-wide rule reaches them. A remote repository is eligible by the owner's answer to O2 of
@@ -7717,7 +7720,8 @@ Priority: **P1** · Covers: RET-020, RET-021
   ```
 - The report `GET /api/v1/cleanup-runs/{runId}/report` is the run's items as CSV (RFC 4180, UTF-8, a header and one row per item),
   read from those rows while they are kept ([Q-STOR-549](#q-stor-549--the-report-is-read-from-the-runs-items)); its last column
-  `reasons` holds a kept row's reasons as `kind detail` joined by `; ` (`latest; dist-tag latest`).
+  `reasons` holds a kept row's reasons as `kind detail` joined by `; ` (`latest; dist-tag latest`). A cell a spreadsheet would read as a
+  formula starts with an apostrophe ([Q-STOR-1220](#q-stor-1220--a-cell-of-a-cleanup-runs-report-is-never-a-formula)).
 - Metrics: `quader_cleanup_runs_total{outcome}`, `quader_cleanup_versions_removed_total`, `quader_cleanup_bytes_freed_total`,
   `quader_cleanup_versions_marked` (gauge, set by the dispatch).
 
@@ -16002,6 +16006,36 @@ Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — 
 **Choice:** (a). The rate class `write` and the two decode slots of a replica bound the uploads.
 
 **Applied in the spec:** [api-and-ui.md](api-and-ui.md) R-API-055.
+
+### Q-STOR-1220 · A cell of a cleanup run's report is never a formula
+
+Status: **Decided by the development agent on 2026-12-25** (SR-080) — selected from the options below; it stands until the owner objects.
+
+Context: a package's name, a path and a message come from whoever deployed, and the report opened in a spreadsheet ran them as formulas.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The report's handler passes every cell through the guard the exports of the audit log, the vulnerabilities and the usage use (chosen) | A cell that starts with `=`, `+`, `-`, `@`, a tab, CR or LF gets a leading apostrophe | One rule for every export | Every npm scope reads `'@acme/ui`, as in the other exports |
+| (b) One guarded CSV writer for all four, and a check that nothing else writes CSV | — | It cannot be forgotten again | Four exports rebuilt for one missing call |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-042. Code: `csvSafeRow` in [cleanup_api.go](../../internal/api/v1/cleanup_api.go).
+
+### Q-STOR-1221 · A repository's list says of an instance-wide rule what it does to that repository
+
+Status: **Decided by the development agent on 2026-12-25** (SR-088) — selected from the options below; it stands until the owner objects.
+
+Context: the list showed the whole rule to a repository's manager: selectors that name other repositories, the installation's counts, the
+last run with both, and the administrators who wrote it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One reduced form for every caller: no `spec.repositories`, `createdBy`, `updatedBy` and `lastRun`; `marks` and `warnings` of the listed repository (chosen) | The tab's number is the one its reader wants; the role `admin` reads the whole rule in the admin area | No decision per caller | The tab does not say when the rule ran last, only when it runs next |
+| (b) Reduced for a manager, whole for an administrator | — | Nothing changes for an administrator | One column with two meanings |
+| (c) As (a), with the last run counted from its items in this repository | — | The richest answer | The items are pruned (R-STOR-042), so the counts turn wrong |
+
+**Choice:** (a). The tab says **Administrators only** where the last run would stand: a dash would say that the rule never ran.
+**Applied in the spec:** R-STOR-037; [api-and-ui.md](api-and-ui.md) R-UI-282. Code: `cleanupListedRule`, `cleanupStoredRule` in
+[cleanup_api.go](../../internal/api/v1/cleanup_api.go).
 
 ## What this does not cover
 

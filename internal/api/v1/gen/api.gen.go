@@ -18851,19 +18851,21 @@ type CleanupRule struct {
 	Action    CleanupRuleAction `json:"action"`
 	CreatedAt time.Time         `json:"createdAt"`
 
-	// CreatedBy The id of the principal who created the rule; null once that principal is gone.
+	// CreatedBy The id of the principal who created the rule; null once that principal is gone, and with `readOnly`.
 	CreatedBy   *string `json:"createdBy"`
 	Description string  `json:"description"`
 	Enabled     bool    `json:"enabled"`
 
 	// Execute How the marks of a rule that schedules its deletions are executed.
-	Execute  CleanupExecute      `json:"execute"`
-	Id       openapi_types.UUID  `json:"id"`
-	Key      string              `json:"key"`
+	Execute CleanupExecute     `json:"execute"`
+	Id      openapi_types.UUID `json:"id"`
+	Key     string             `json:"key"`
+
+	// LastRun The rule's last run; null before its first, and with `readOnly`.
 	LastRun  *CleanupRun         `json:"lastRun"`
 	Lifetime CleanupRuleLifetime `json:"lifetime"`
 
-	// Marks The versions the rule holds marked for a scheduled deletion.
+	// Marks The versions the rule holds marked for a scheduled deletion, with `readOnly` those of the listed repository.
 	Marks     int        `json:"marks"`
 	NextRunAt *time.Time `json:"nextRunAt"`
 
@@ -18879,7 +18881,7 @@ type CleanupRule struct {
 	Spec       CleanupSpec      `json:"spec"`
 	UpdatedAt  time.Time        `json:"updatedAt"`
 
-	// UpdatedBy The id of the principal who changed the rule last.
+	// UpdatedBy The id of the principal who changed the rule last; null with `readOnly`.
 	UpdatedBy *string          `json:"updatedBy"`
 	Warnings  []CleanupWarning `json:"warnings"`
 }

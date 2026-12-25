@@ -575,6 +575,11 @@ A cleanup rule deletes, so writing one takes more than reading ([storage.md](../
 | Keep a marked version | `delete` on the version (its package and lead file), so a person who may delete it may also keep it |
 | Anything of an instance-wide rule, every run, disable all | the system role `admin` (the declaration `role: admin`) |
 
+An instance-wide rule stands in the list of every repository it reaches, as what it does there: without its selectors, its last run and its
+authors, and with this repository's marks, so its reader learns of no other repository (`cleanupListedRule`,
+[Q-STOR-1221](../spec/storage.md#q-stor-1221--a-repositorys-list-says-of-an-instance-wide-rule-what-it-does-to-that-repository)). A cell of
+a run's report a spreadsheet would read as a formula starts with an apostrophe (`csvSafeRow`).
+
 A repository hidden from the caller answers `404` for its rules as for its content (`hiddenOr`). The run removes as the system subject
 `system:cleanup` through the item store, so every removal is audited with that actor and the format's own events, and the rule's
 `cleanup.*` events name the person who wrote, triggered, stopped or kept. Whoever may run one project's rules cannot hold up another

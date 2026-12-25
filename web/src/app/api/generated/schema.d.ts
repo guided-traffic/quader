@@ -13386,7 +13386,9 @@ export interface paths {
         /**
          * List the cleanup rules of a repository
          * @description The repository's own cleanup rules by key, then the instance-wide rules that reach it, which carry `readOnly: true` here
-         *     (storage.md R-STOR-037). Each rule carries its marks' count, its last run and its warnings. Cursor pagination (R-API-010). Needs
+         *     (storage.md R-STOR-037). Each rule carries its marks' count, its last run and its warnings. An instance-wide rule says what it does
+         *     to this repository: `marks` and `warnings` are this repository's, `spec.repositories` is left out, and `createdBy`, `updatedBy` and
+         *     `lastRun` are `null`; the role `admin` reads the whole rule at `/api/v1/cleanup-rules/{ruleKey}`. Cursor pagination (R-API-010). Needs
          *     `manage` on the repository or the system role `admin`; a repository hidden from the caller answers `404`.
          */
         get: operations["listRepositoryCleanupRules"];
@@ -13935,7 +13937,8 @@ export interface paths {
         /**
          * Download a cleanup run's report
          * @description The run's items as CSV (RFC 4180, UTF-8, a header and one row per item, R-STOR-042) while they are kept; a run whose items are gone,
-         *     or that selected nothing, answers the header alone. Permission as for the run.
+         *     or that selected nothing, answers the header alone. A cell a spreadsheet would read as a formula starts with an apostrophe.
+         *     Permission as for the run.
          */
         get: operations["getCleanupRunReport"];
         put?: never;
@@ -31400,12 +31403,13 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            /** @description The id of the principal who created the rule; null once that principal is gone. */
+            /** @description The id of the principal who created the rule; null once that principal is gone, and with `readOnly`. */
             createdBy: string | null;
-            /** @description The id of the principal who changed the rule last. */
+            /** @description The id of the principal who changed the rule last; null with `readOnly`. */
             updatedBy: string | null;
-            /** @description The versions the rule holds marked for a scheduled deletion. */
+            /** @description The versions the rule holds marked for a scheduled deletion, with `readOnly` those of the listed repository. */
             marks: number;
+            /** @description The rule's last run; null before its first, and with `readOnly`. */
             lastRun: components["schemas"]["CleanupRun"] | null;
             /** @description True for an instance-wide rule listed at a repository, which only an administrator changes. */
             readOnly: boolean;
