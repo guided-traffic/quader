@@ -5772,3 +5772,18 @@ Go's reader takes up to 200,000 entries (formats/go.md R-GO-005, Q-GO-350). Meas
 
 The read of 31 real modules and of 62 archives of five other formats, and the memory of a read, were measurements, run once (Q-GO-350);
 nothing of them is kept. No e2e leg. With 25 formats nothing grows: the case is Go's alone.
+
+## 241. What the bounds of a project's Owner and of a repository's cleanup list add (BUNDLE-LIMITS-1, 2026-12-25)
+
+What an Owner may name in a download limit rule and read of the usage, and what a repository's manager reads of an instance-wide cleanup
+rule: two integration tests grow by cases on the stack they start, one is new. Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `api/v1` | seven tests `TestR_LIM_011_A*`, `TestR_LIM_031_*`, `TestR_LIM_033_*`, `TestR_LIM_034_A*`, `TestR_LIM_035_*`, and `TestR_STOR_037_*`, `TestR_STOR_042_ACellOfTheReportIsNoFormula` | under 0.01 s each beside the shared parse of the API's document | none; fakes and a usage store without rows | none measurable |
+| Integration, `limits` | `TestR_LIM_032_AnOwnersRuleNamesOnlyCallersItsProjectKnows` | 2.6 s | a dozen inserted rows, no download | 2.6 s in the job `integration` |
+| Integration, `limits` | three cases in `TestR_LIM_035_AnOwnersExplanationTellsNoRoleOfAnotherUser`, one in `TestR_LIM_029_R_LIM_014_WhoSeesWhichUsageAndTheSumOfASubject` | 0.29 s, 0.03 s | seven inserted rows, no further download | 0.3 s in the job `integration` |
+| Integration, `cleanup` | the instance-wide case of `TestR_STOR_040_DeleteRulesTimesAndTheGate` runs the rule in two repositories | 0.87 s, the case whole | two npm versions of a few hundred bytes, a file of one byte | under 0.9 s in the job `integration` |
+| Component, `web` | one assertion in an existing test of the tab **Cleanup** | none measurable | none | none measurable |
+
+A new format adds nothing here: none of these goes through a format's client.
