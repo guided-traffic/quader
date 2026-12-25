@@ -91,10 +91,11 @@ func effectiveOwnershipRep(o authz.EffectiveOwnership) gen.EffectiveOwnership {
 	return out
 }
 
+// ownersRep is the owners as the effective read and the permission explanation show them, whose callers hold policies:read or manage.
 func ownersRep(owners []authz.Owner) []gen.PackageOwner {
 	out := make([]gen.PackageOwner, 0, len(owners))
 	for _, o := range owners {
-		out = append(out, packageOwnerOf(o))
+		out = append(out, packageOwnerOf(o, true))
 	}
 	return out
 }

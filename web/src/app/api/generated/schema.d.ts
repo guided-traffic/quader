@@ -8631,7 +8631,8 @@ export interface paths {
          *     owners (R-AUTHZ-019). Needs `read` on the package: a caller who may not read it gets `404`, like
          *     for a missing name, and so does a repository without ownership (remote, virtual, a format
          *     without package names) and a string that is no name of the format. An unclaimed name answers
-         *     `200` with `state: unclaimed` and no owners. The state is read from PostgreSQL on every call.
+         *     `200` with `state: unclaimed` and no owners. The state is read from PostgreSQL on every call. Who added an owner
+         *     (`addedBy`) is null to an anonymous or external caller and through a Bastion.
          */
         get: operations["getPackageOwners"];
         put?: never;
@@ -23718,7 +23719,10 @@ export interface components {
             reason: "first-publish" | "added" | "pre-assigned" | "reserved";
             /** Format: date-time */
             addedAt: string;
-            /** @description Who added the owner; null for a claim by publish. */
+            /**
+             * @description Who added the owner; null for a claim by publish. `getPackageOwners` answers it to an internal caller at the main
+             *     installation's own door, and null to everyone else (Q-AUTHZ-1142).
+             */
             addedBy: string | null;
         };
         PackageOwnerInput: {

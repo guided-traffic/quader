@@ -73,6 +73,7 @@ Who acted on something every reader sees is told by the same boundary, for the s
 |---|---|---|
 | A repository's signing key | who created, promoted and retired it | [Q-API-652](../spec/api-and-ui.md#q-api-652--a-signing-key-names-who-created-promoted-and-retired-it-to-an-internal-caller) |
 | A released file, a release of the malware scan or of a signature gate | who released it; the written reason | [Q-MAL-179](../spec/malware-scanning.md#q-mal-179--who-released-a-file-and-why-is-told-to-an-internal-caller-only) |
+| An owner of a package name | who added it; the effective read and the permission explanation keep it, for `manage` and `policies:read` | [Q-AUTHZ-1142](../spec/authorization.md#q-authz-1142--who-added-an-owner-is-named-to-an-internal-caller) |
 | A file's malware check | the scanner's replica | [Q-MAL-131](../spec/malware-scanning.md#q-mal-131--the-replica-is-named-to-an-internal-caller-only) |
 
 No role changes it: an external auditor or manager reads null for its own act too, and the audit log keeps the name.

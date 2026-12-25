@@ -24868,7 +24868,8 @@ type PackageNamespaceKind string
 type PackageOwner struct {
 	AddedAt time.Time `json:"addedAt"`
 
-	// AddedBy Who added the owner; null for a claim by publish.
+	// AddedBy Who added the owner; null for a claim by publish. `getPackageOwners` answers it to an internal caller at the main
+	// installation's own door, and null to everyone else (Q-AUTHZ-1142).
 	AddedBy *string `json:"addedBy"`
 
 	// Display The name when the owner was recorded, or the project path of a CI project owner.

@@ -48,13 +48,11 @@ func ownersHref(base string, repo qname.Repo, name string) string {
 	return base + "/api/v1/projects/" + url.PathEscape(repo.Project) + "/repositories/" + url.PathEscape(repo.Key) + "/packages/" + url.PathEscape(name) + "/owners"
 }
 
-func packageOwnerOf(o authz.Owner) gen.PackageOwner {
-	out := gen.PackageOwner{Owner: o.Owner, Display: o.Display, Reason: gen.PackageOwnerReason(o.Reason), AddedAt: o.AddedAt}
-	if o.AddedBy != "" {
-		by := o.AddedBy
-		out.AddedBy = &by
+// packageOwnerOf is an owner as an answer shows it; who added it is named where names is set.
+func packageOwnerOf(o authz.Owner, names bool) gen.PackageOwner {
+	return gen.PackageOwner{
+		Owner: o.Owner, Display: o.Display, Reason: gen.PackageOwnerReason(o.Reason), AddedAt: o.AddedAt, AddedBy: nameFor(names, o.AddedBy),
 	}
-	return out
 }
 
 // GetPackageOwners implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners.
@@ -73,8 +71,9 @@ func (s *Server) GetPackageOwners(w http.ResponseWriter, r *http.Request, projec
 		Repository: po.Repository, Domain: po.Domain, Format: po.Format, Package: po.Package,
 		State: gen.PackageOwnersState(po.State), Owners: make([]gen.PackageOwner, 0, len(po.Owners)), Checked: po.Checked,
 	}
+	names := internalCaller(ctx)
 	for _, o := range po.Owners {
-		out.Owners = append(out.Owners, packageOwnerOf(o))
+		out.Owners = append(out.Owners, packageOwnerOf(o, names))
 	}
 	if po.Reservation != "" {
 		out.Reservation = &gen.PackageReservation{Pattern: po.Reservation, Repository: po.Repository}
@@ -110,7 +109,7 @@ func (s *Server) AddPackageOwner(w http.ResponseWriter, r *http.Request, project
 			return Outcome{}, err
 		}
 		return Outcome{
-			Status: http.StatusCreated, Body: packageOwnerOf(o),
+			Status: http.StatusCreated, Body: packageOwnerOf(o, true),
 			Header: map[string]string{"Location": ownersHref(base, repoKey, svc.PackageName(acc.Index(), repoKey, packageName))},
 		}, nil
 	}})

@@ -2369,6 +2369,9 @@ an encoded `/` in that segment.
   `pre-assigned` or `reserved` (R-AUTHZ-018 rule 2). `checked` is whether the repository's
   `packageOwnership` is `enforce`, so that the owners decide the name's next version; a package's page names
   owners only where it is (R-API-048, #113 A4).
+- Every reader sees `owner`, `display`, `reason` and `addedAt`. `addedBy` the read answers to an internal caller (R-AUTHZ-030) at the main
+  installation's own door and as `null` to everyone else
+  ([Q-AUTHZ-1142](#q-authz-1142--who-added-an-owner-is-named-to-an-internal-caller)).
 - **An owner without the right to publish changes nothing.** An owner entry outlives the rights it came with (a member removed from the
   project, a policy entry removed, the repository moved), so the owner path also asks of the principal what a publish of the name asks,
   `deploy` on the coordinate, decided on the index of the change; a token's scope is asked as "An owner's narrowed token" below says.
@@ -9469,6 +9472,23 @@ Context: a holder of `identities:write` can add itself to a group that is Owner 
 | (c) Count a project's Owners as role holders | One guard | Nobody but an administrator could disable a leaver who owns a project |
 
 **Choice:** (a). **Applied in the spec:** R-AUTHZ-011, H-394.
+
+### Q-AUTHZ-1142 · Who added an owner is named to an internal caller
+
+Status: **Decided by the development agent on 2026-12-24** (package SRI-OWNERS-1, SR-313) — selected from the options below; it stands
+until the owner objects. **Built:** `packageOwnerOf` of [ownership_api.go](../../internal/api/v1/ownership_api.go). Tests:
+`TestR_AUTHZ_019_WhoAddedAnOwnerIsNamedToInternalCallers`.
+
+Context: `GET …/owners` needs `read`, which on a public repository an anonymous caller has. It named the person who added each owner.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `addedBy` to an internal caller at the main installation's own door, `null` to everyone else** | The rule of [Q-AUTHZ-470](#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members) and of the signing keys | An internal plain reader reads the name |
+| (b) To who may change the owners or holds `policies:read` | The narrowest reading | A second rule for the same kind of data, and more decisions per read |
+| (c) No `addedBy` at all | Least data | A manager without access to the audit trail no longer sees who added an owner |
+
+**Choice:** (a). The answer to adding an owner, the effective read and the permission explanation keep the name: their callers added the
+owner, manage the name or hold `policies:read`. **Applied in the spec:** R-AUTHZ-019.
 
 ## What this does not cover
 
