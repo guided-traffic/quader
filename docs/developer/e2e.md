@@ -169,6 +169,8 @@ test/e2e/                   the Go tests, build tag `e2e`, package e2e
                             Dockerfile, build.sh, check-pins.mjs
   poolerlog/                without the build tag: the reading of a PgBouncer log after a switchover (Q-HA-370), unit-tested
                             without a cluster (go test ./test/e2e/poolerlog/); TestHAPooler_Switchover uses it
+  journeylog/               without the build tag: what the upgrade's browser journey prints, and which failure is the runner's network,
+                            unit-tested without a cluster (go test ./test/e2e/journeylog/); the browser loop uses it
 web/e2e/                    the Playwright journeys of R-UI-047 (TypeScript, in the web workspace's lockfile)
   playwright.config.ts      Chromium, one worker, no retries, the edge URL and the IdP mapping from the environment
   global-setup.ts           verifies the TLS chains against the dev CA, removes alice and bob (JIT users of an earlier run)
@@ -4370,7 +4372,9 @@ go test ./test/e2e/priorrelease/           # the rules of the start and of the s
 
 The sets build the client images and start two npm and two NuGet client pods and both counting test upstreams, as the other sets do. `upgrade-release` needs the cluster to reach `docker.io` and
 `guided-traffic.github.io`. Artifacts in `.out/e2e/`: `upgrade-<label>.log` (the helm output of every step), `upgrade-loops-<name>.json` (every iteration of every loop with the tail of a failed one),
-`npm-load-<name>.json`, `profile-default.log` (the return to the dev release); the traces of a failed browser iteration are in `.out/playwright/upgrade/<test>/<n>/` (`rolling` or `bundles`; a passed iteration's directory is removed, and each test removes only its own, F-64). A journey iteration prints `SERVER-ERROR <status> <method> <url> <replica>` for every answer of 500 or above and `ASSET-SKEW <url> <replica>` for a `404` of a hashed asset; the test copies those lines in front of a failed iteration's log, so the cause stays in the job log when the trace is not at hand.
+`npm-load-<name>.json`, `profile-default.log` (the return to the dev release); the traces of a failed browser iteration are in `.out/playwright/upgrade/<test>/<n>/` (`rolling` or `bundles`; a passed iteration's directory is removed, and each test removes only its own, F-64). A journey iteration prints `SERVER-ERROR <status> <method> <url> <replica>` for every answer of 500 or above, `ASSET-SKEW <url> <replica>` for a `404` of a hashed asset, `REQUEST-FAILED <network error> <method> <url>` for a request without a whole answer and `PAGE-LOAD <url>` for each document; the test copies the lines of failures in front of a failed iteration's log, so the cause stays in the job log when the trace is not at hand.
+
+One failed journey iteration at most is set aside, with a line in the log: one whose last page met `net::ERR_NETWORK_CHANGED` and nothing else in the iteration went wrong ([journeylog](../../test/e2e/journeylog/journeylog.go)). Chromium drops its requests with that error when an interface of the runner changes, which says nothing about the upgrade. A second one, or any other failure, fails the test.
 
 ### What the CI legs provide
 

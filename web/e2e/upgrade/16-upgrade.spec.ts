@@ -12,6 +12,17 @@ test('R-HA-020 R-UI-047 the UI signs in, lists the repositories and the replicas
   // job log tells that failure from any other. It names every answer of 500 or above the same way
   // (SERVER-ERROR, with the replica when Quader answered and none when the edge did): such an iteration fails whatever else
   // it met, and the line keeps the cause in the job log when the trace is not at hand (F-64).
+  // PAGE-LOAD and REQUEST-FAILED name each document the page asks for and each request that ended without a whole answer, with the
+  // browser's network error: the loop tells a network of the runner that changed under the browser from a failure of the upgrade by
+  // them (test/e2e/journeylog).
+  page.on('request', (r) => {
+    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) {
+      console.log(`PAGE-LOAD ${r.url()}`);
+    }
+  });
+  page.on('requestfailed', (r) => {
+    console.log(`REQUEST-FAILED ${r.failure()?.errorText ?? 'unknown'} ${r.method()} ${r.url()}`);
+  });
   page.on('response', (r) => {
     if (r.status() >= 500) {
       console.log(`SERVER-ERROR ${r.status()} ${r.request().method()} ${r.url()} ${r.headers()['x-quader-replica'] ?? ''}`);

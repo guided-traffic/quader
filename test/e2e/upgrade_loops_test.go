@@ -18,12 +18,15 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/e2e/journeylog"
 )
 
 const (
@@ -46,6 +49,8 @@ type upCmd struct {
 	// or above, the failure the shared asset store prevents (Q-HA-120). It names the cause in the record; the iteration fails
 	// like any other.
 	Skew bool `json:"skew,omitempty"`
+	// NetworkChanged marks a failed browser iteration that met nothing but a change of the host's network (journeylog.NetworkChanged).
+	NetworkChanged bool `json:"networkChanged,omitempty"`
 }
 
 // upWindow is a time span the upgrade took, in which every loop must have run.
@@ -289,13 +294,17 @@ func startBrowserLoop(t *testing.T, name string) *upBrowserLoop {
 					c.Code = ee.ExitCode()
 				}
 				c.Log = tailLines(string(raw), 40)
-				// the journey names every answer of 500 or above on its standard output (SERVER-ERROR), which keeps the cause
-				// of a failure in the job log when its trace is not at hand
-				if errs := grepLines(string(raw), "SERVER-ERROR"); errs != "" {
-					c.Log = errs + "\n" + c.Log
-				} else if c.Skew = strings.Contains(string(raw), "ASSET-SKEW "); c.Skew {
-					c.Log = grepLines(string(raw), "ASSET-SKEW") + "\n" + c.Log
+				// the journey names on its standard output what its page met (journeylog), which keeps the cause of a failure in the job
+				// log when its trace is not at hand
+				causes := journeylog.Causes(string(raw))
+				if len(causes) > 0 {
+					c.Log = strings.Join(causes[:min(len(causes), 20)], "\n") + "\n" + c.Log
 				}
+				has := func(word string) bool {
+					return slices.ContainsFunc(causes, func(l string) bool { return strings.HasPrefix(l, word) })
+				}
+				c.Skew = has(journeylog.AssetSkew) && !has(journeylog.ServerError)
+				c.NetworkChanged = c.Code == 1 && journeylog.NetworkChanged(string(raw))
 			} else {
 				_ = os.RemoveAll(out)
 			}
@@ -390,15 +399,17 @@ func (l *upLoops) stop(t *testing.T) upResult {
 // requireClean is the pass condition of both tests: no iteration of any loop failed after the client's own retries, and
 // every loop ran an iteration during every window of the upgrade, so the upgrade met each of them. The publish loop runs one
 // short command every 10 s and is not required to overlap a window; its overlap is reported. A journey iteration that met a
-// 404 for a hashed asset of the other release fails the test like any other failure (F-58, Q-HA-125); its record names it.
+// 404 for a hashed asset of the other release fails the test like any other failure (F-58, Q-HA-125); its record names it. One journey
+// iteration at most whose only failure is a change of the host's network is set aside: it neither fails the test nor counts as one that
+// met a window.
 func (r upResult) requireClean(t *testing.T, windows ...upWindow) {
 	t.Helper()
 	type tally struct{ n, failed int }
 	byKind := map[string]*tally{}
 	loops := map[string]string{}
 	var slowest time.Duration
-	skewed := 0
-	for _, c := range r.Cmds {
+	skewed, aside := 0, -1
+	for i, c := range r.Cmds {
 		k := byKind[c.Kind]
 		if k == nil {
 			k = &tally{}
@@ -407,6 +418,12 @@ func (r upResult) requireClean(t *testing.T, windows ...upWindow) {
 		k.n++
 		loops[c.Loop] = c.Kind
 		slowest = max(slowest, c.End.Sub(c.Start))
+		if c.Code != 0 && c.NetworkChanged && aside < 0 {
+			aside = i
+			t.Logf("%s iteration %d of the %s loop is set aside: the network of this host changed under the browser, and nothing else failed (started %s):\n%s",
+				c.Kind, c.N, c.Loop, c.Start.Format("15:04:05.000"), c.Log)
+			continue
+		}
 		if c.Code != 0 {
 			k.failed++
 			if c.Skew {
@@ -429,8 +446,8 @@ func (r upResult) requireClean(t *testing.T, windows ...upWindow) {
 	t.Logf("loops %s: iterations %s, slowest %s, failed journey iterations that met a 404 for a hashed asset %d", r.Name, strings.Join(names, ", "), slowest.Round(100*time.Millisecond), skewed)
 	for _, w := range windows {
 		overlap := map[string]int{}
-		for _, c := range r.Cmds {
-			if c.Start.Before(w.To) && c.End.After(w.From) {
+		for i, c := range r.Cmds {
+			if i != aside && c.Start.Before(w.To) && c.End.After(w.From) {
 				overlap[c.Loop]++
 			}
 		}
@@ -498,15 +515,4 @@ func (r upResult) publishedAreReadable(t *testing.T, fx *upgradeFx) {
 	t.Helper()
 	r.npm.installPublished(t, fx.npm)
 	r.npm.committedTarballsReadable(t, fx.npm)
-}
-
-// grepLines keeps the lines of s that contain the word.
-func grepLines(s, word string) string {
-	var out []string
-	for _, l := range strings.Split(s, "\n") {
-		if strings.Contains(l, word) {
-			out = append(out, strings.TrimSpace(l))
-		}
-	}
-	return strings.Join(out, "\n")
 }
