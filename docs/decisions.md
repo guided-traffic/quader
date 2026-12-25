@@ -1600,7 +1600,8 @@ its signature database in memory and answers many scans.
   (R-MAL-007, R-MAL-008).
 - The scanner loads the database in use from a route of the scan listener that admits its certificate name, before it is ready.
 
-**Consequences.** The image scanning's role and links are reused; a fourth image is pinned; about 5 GiB of memory limits by default. A
+**Consequences.** The image scanning's role and links are reused; a fourth image is pinned; about 5 GiB of memory limits by default (6 GiB since
+[Q-ARCH-7330](spec/architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib)). A
 taken-over `clamd` reaches the artifacts its pod scans at the same time (H-1105).
 
 **Alternatives considered.** `clamd` beside the image analysis; `clamscan` per call; `libclamav` through cgo; each format's route with a
@@ -17664,10 +17665,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-496 questions on [spec/architecture.md](spec/architecture.md).
+497 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 496 questions</summary>
+<summary>Q-ARCH: 497 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18167,6 +18168,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-2670](spec/architecture.md#q-arch-2670--one-writer-keeps-terminal-controls-out-of-what-the-administration-and-backup-commands-print) | One writer keeps terminal controls out of what the administration and backup commands print | Decided by the development agent on 2026-12-25 (package SRL-TERMINAL-1, finding SR-160) | (a), and (b) as well where a foreign name is printed, because a newline in it would forge a line ([Q-BAK-900](spec/backup-and-restore.md#q-bak-900--a-foreign-name-is-quoted-where-it-is-printed-and-a-manifest-names-only-the-files-a-backup-writes)). | — |
 | [Q-ARCH-4300](spec/architecture.md#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format) | What a tar reader streams is held to the ratio of the archive, in every format | Decided by the development agent on 2026-12-25 (package SRF-RATIO-2) | (a) The reader's rule: `Stream` holds the archive's ratio for every format, `PassBounds` sets bounds only | — |
 | [Q-ARCH-5540](spec/architecture.md#q-arch-5540--the-images-web-stage-builds-the-bundle-as-the-job-that-gates-the-release) | The image's web stage builds the bundle as the job that gates the release | Decided by the development agent on 2026-12-25 | (e). | — |
+| [Q-ARCH-7330](spec/architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib) | A conda package and the malware walk are read with a window of up to 128 MiB | Decided by the development agent on 2026-12-25 | (a) Conda's package reader and the malware walk together, at 128 MiB; (a) Conda's package reader and the malware walk together, at 128 MiB | [ADR-221](#adr-221--the-malware-scanner-is-a-kind-of-the-role-scanner-with-clamd-beside-it-and-reads-one-blob-by-its-digest) |
 
 </details>
 

@@ -628,7 +628,7 @@ leaves their text to them.
   no TLS pair, no CA and no configuration file of Quader. None of the shared `extraVolumes`, `extraEnv`, `sidecars` and the like reach the
   pod; `malwareScannerClamav.extraEnv` is its own.
 - **Resources** ([Q-HA-361](#q-ha-361--the-malware-scanners-default-size)): the quader container requests 250m CPU and 256 MiB with a memory
-  limit of 512 MiB; `clamd` requests 500m CPU and 1280 MiB with a memory limit of 2 GiB (measured: 1.0 GiB resident with ClamAV's whole
+  limit of 1 GiB ([Q-ARCH-7330](architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib)); `clamd` requests 500m CPU and 1280 MiB with a memory limit of 2 GiB (measured: 1.0 GiB resident with ClamAV's whole
   database, no second copy during a reload, since `ConcurrentDatabaseReload` is off). No CPU limit. The sizing profiles of R-HA-050 size
   the pods and their count.
 - **Replicas and placement**: 2 replicas (at least 2 with `highAvailability.enforce`), a PodDisruptionBudget with `maxUnavailable: 1`, the
@@ -5102,7 +5102,7 @@ malwareScannerClamav:
       memory: 256Mi
       ephemeral-storage: 256Mi
     limits:
-      memory: 512Mi                     # measured: 31 MiB at rest; the unpacking's decoders hold at most about 200 MiB per slot (R-MAL-007)
+      memory: 1Gi                       # measured: 31 MiB at rest; the unpacking's decoders hold at most about 400 MiB per slot (R-MAL-007)
   clamd:
     resources:
       requests:
@@ -13082,7 +13082,7 @@ measured on 2026-11-21 (below) and the request of `clamd` lowered to them.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) 2 replicas of 2 slots; `clamd` 1.5 GiB requested, 2 GiB limit, no concurrent reload; 8 GiB of temporary space (chosen) | About 5 GiB of memory limits | Survives a drain and a node; four calls at a time, one kept for a waiting download | Memory that a small installation pays even when it stores little |
+| (a) 2 replicas of 2 slots; `clamd` 1.5 GiB requested, 2 GiB limit, no concurrent reload; 8 GiB of temporary space (chosen) | About 5 GiB of memory limits (6 GiB since [Q-ARCH-7330](architecture.md#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib)) | Survives a drain and a node; four calls at a time, one kept for a waiting download | Memory that a small installation pays even when it stores little |
 | (b) 1 replica | Half | Cheaper | A drain stops every scan, and under the switch every new download |
 | (c) Concurrent reload on | Scans go on during a reload | No pause | Twice the memory at each reload |
 

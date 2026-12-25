@@ -201,7 +201,7 @@ has renewed one: `docker compose restart postgres valkey s3`.
 | `migrate` | Quader | | One-shot, at each start: the schema |
 | `quader` | Quader | 512 MiB | `serve --role all`: the UI, the API, every package protocol, the jobs |
 | `vuln-scanner-grype`, `vuln-scanner-grype-database` | Quader | 2 GiB, 1.5 GiB | The image scanning with Grype, which Quader's image carries: the scanner and the loader of Grype's database |
-| `malware-scanner-clamav`, `-clamd` | Quader, ClamAV | 512 MiB, 1.5 GiB | Profile `malware-scan`: the scanner and clamd beside it |
+| `malware-scanner-clamav`, `-clamd` | Quader, ClamAV | 1 GiB, 1.5 GiB | Profile `malware-scan`: the scanner and clamd beside it |
 | `malware-updater-freshclam`, `-freshclam` | Quader, ClamAV | 256 MiB, 512 MiB | Profile `malware-scan`: freshclam and the updater that hands its signatures to Quader |
 
 The images are pinned with tag and digest, the same pins as in [tools/versions.env](../../tools/versions.env). The containers run as

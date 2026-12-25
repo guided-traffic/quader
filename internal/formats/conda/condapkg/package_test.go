@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"context"
 	"fmt"
+	"math/rand/v2"
 	"strings"
 	"testing"
 	"time"
@@ -130,17 +131,21 @@ func TestR_CONDA_004_AConda(t *testing.T) {
 }
 
 // R-CONDA-004 (Q-CONDA-86): info/ is held to the bounds of a pass that keeps nothing, whatever a package ships in it: a test suite of
-// 65 MiB, and one of more entries than the tar reader's default of 10,000, are read. The zeros are written in chunks and never held.
-// About 0.1 s; files of about 8 and 30 kB.
+// 65 MiB, one of more entries than the tar reader's default of 10,000, and one that ends with a file it holds 65 MiB before (Q-ARCH-7330)
+// are read. The zeros are written in chunks and never held. About 0.3 s; files of about 8, 30 and 13 kB.
 func TestR_CONDA_004_ALargeInfoIsRead(t *testing.T) {
 	const stem = "acme-hello-1.0.0-py_0"
 	many := infoOf(indexHello)
 	for i := len(many); i <= untrusted.DefaultLimits().Entries; i++ {
 		many = append(many, entry{name: fmt.Sprintf("info/test/%d", i)})
 	}
+	noise := make([]byte, 4<<10)
+	rand.NewChaCha8([32]byte{}).Read(noise)
 	for name, info := range map[string][]entry{
 		"65 MiB":         append(infoOf(indexHello), entry{name: "info/test/zeros", zeros: 65 << 20}),
 		"10,001 entries": many,
+		"a match 65 MiB back": append(infoOf(indexHello), entry{name: "info/test/a", body: string(noise)},
+			entry{name: "info/test/zeros", zeros: 65 << 20}, entry{name: "info/test/b", body: string(noise)}),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if p, err := read(t, condaOf(t, stem, info), helloConda, "noarch"); err != nil || p.Index.Name != "acme-hello" || p.RunExports == nil {

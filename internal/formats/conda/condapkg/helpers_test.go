@@ -56,7 +56,7 @@ func infoOf(index string) []entry {
 func tarZst(t testing.TB, entries []entry) []byte {
 	t.Helper()
 	var buf bytes.Buffer
-	zw, err := zstd.NewWriter(&buf)
+	zw, err := zstd.NewWriter(&buf, zstd.WithEncoderConcurrency(1), zstd.WithWindowSize(128<<20)) // the window of zstd -22
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -268,12 +268,12 @@ services:
     <<: *quader
     profiles: [malware-scan]
     command: ["serve", "--role", "scanner"]
-    mem_limit: 512m
+    mem_limit: 1g                           # the unpacking holds at most about 400 MiB for each of the two slots
     stop_grace_period: 60s
     environment:
       QUADER_PROCESS_SCANNER_KIND: clamav
       QUADER_POD_NAME: malware-scanner-clamav
-      QUADER_RUNTIME_MEMORY_LIMIT_BYTES: "536870912"
+      QUADER_RUNTIME_MEMORY_LIMIT_BYTES: "1073741824"
       QUADER_RUNTIME_TERMINATION_GRACE_PERIOD: 60s
     tmpfs:
       - /tmp:uid=65532,gid=65532,mode=0700

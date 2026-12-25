@@ -7825,7 +7825,8 @@ Priority: **MVP** · Covers: quader-only
   small blocks would allocate far more dictionary than they hold content
   ([Q-ARCH-1561](#q-arch-1561--the-dictionaries-of-an-xz-streams-blocks-are-bounded-together)). A package's Zstandard tar and the malware
   scanner's walk are read by need: with the window the content needs, refused only where that is above the bound
-  ([Q-ARCH-1598](#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs)). An image's layer is not among them,
+  ([Q-ARCH-1598](#q-arch-1598--a-packages-zstandard-tar-is-held-to-the-window-its-content-needs)), which is 128 MiB for a conda package
+  and for the walk (`untrusted.MaxNeededWindow`, [Q-ARCH-7330](#q-arch-7330--a-conda-package-and-the-malware-walk-are-read-with-a-window-of-up-to-128-mib)). An image's layer is not among them,
   since the analyser decodes it again with the window it declares. A decoder is opened in
   `untrusted` alone; the architecture test lists the exceptions with their reasons.
 - `internal/formats/untrusted` holds the helpers that enforce these bounds, and formats read
@@ -15443,7 +15444,7 @@ The details, decided by the development agent:
   credential of gcr.io and pulls through its own proxy, while an anonymous read of the same manifest answered `200`.
 - **Two containers, as in the pod**, not one with both processes: `clamd`'s container is to start it again after the loader's `SHUTDOWN`
   (Q-MAL-89, `--restart unless-stopped`; a refused reload was not provoked on the profile), and the scanner stays the first process of its container (Q-ARCH-530). Both run as 65532 with a
-  read-only root, no capability and no new privileges, with the chart's memory limits (512 MiB and 2 GiB); `clamd` has no network at
+  read-only root, no capability and no new privileges, with the chart's memory limits (1 GiB and 2 GiB); `clamd` has no network at
   all. The three volumes are made new at every start (the pod's emptyDirs), handed to 65532 first (the chart's `fsGroup`) and mounted
   `nocopy`, so that Docker does not copy the ClamAV image's own `/var/lib/clamav` (UID 1000, mode 0700) over them.
 - **The signatures** come the product's way: the updater, the role `scanner` of the kind `freshclam`, lists its directory to the worker,
@@ -20946,7 +20947,8 @@ R-HEX-005; [formats/helm.md](formats/helm.md) R-HELM-005; [formats/conan.md](for
 ### Q-ARCH-1598 · A package's Zstandard tar is held to the window its content needs
 
 Status: **Decided by the development agent on 2026-12-24** (package SRF-CONDAZSTD-1) — selected from the options below; it stands until the
-owner objects. Built: [zstdframes.go](../../internal/formats/untrusted/zstdframes.go), `NewZstdReaderByNeed` of
+owner objects. Its bound of 64 MiB is 128 MiB for conda's package reader and the malware walk since Q-ARCH-7330. Built:
+[zstdframes.go](../../internal/formats/untrusted/zstdframes.go), `NewZstdReaderByNeed` of
 [zstd.go](../../internal/formats/untrusted/zstd.go), `ZstdCompressed` and `ZstdCharged` of
 [tar_codec.go](../../internal/formats/untrusted/tar_codec.go). Tests: `TestR_ARCH_028_AFrameReadByNeedGetsTheWindowItsContentNeeds`,
 `TestR_ARCH_028_AStreamReadByNeedIsRefusedForWhatItNeeds`, `FuzzR_ARCH_028_ZstdByNeed` (unit, milliseconds).
@@ -20995,7 +20997,7 @@ module holds the window it was given and checks every match against it.
 - `ZstdCharged` tells its caller what the decoder is about to allocate: twice the window below 2 MiB, else the window and 1 MiB, and the
   bytes of the look. Conda's reader charges it ([Q-CONDA-81](formats/conda.md#q-conda-81--the-decoder-of-a-condas-info-member-is-charged-to-the-replicas-memory));
   CRAN's, Conan's and the readers by the declared window charge nothing, as before.
-- The remaining refusal says "the content needs a window of more than 67108864 bytes to decompress". It has no bound key of its own yet, so
+- The remaining refusal says "the content needs a window of more than" the bound's bytes "to decompress". It has no bound key of its own yet, so
   a remote's fill refused for it reads as the upstream's failure ([H-4538](remote-curation.md#h-4538--a-bound-of-the-shared-readers-carries-no-mark)).
 
 Measured on 2026-12-24 [V] over 175 `.conda` files of 2019 to 2022, 171 of Anaconda's main channel and 4 of conda-forge, 222 MiB in all:
@@ -21022,6 +21024,53 @@ guard of 1 GiB:
 
 **Applied in the spec:** R-ARCH-028, [formats/conda.md](formats/conda.md) R-CONDA-004, [malware-scanning.md](malware-scanning.md) R-MAL-007,
 [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-036.
+
+### Q-ARCH-7330 · A conda package and the malware walk are read with a window of up to 128 MiB
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-CONDAWINDOW-1) — selected from the options below; it stands until
+the owner objects. It amends the bound of Q-ARCH-1598 for two of its readers. Built: `untrusted.MaxNeededWindow`, taken by `walkInfo` of
+[package.go](../../internal/formats/conda/condapkg/package.go) and by [unpack.go](../../internal/malware/unpack/unpack.go); the memory limit
+of the chart's `malwareScannerClamav`. Tests: `TestR_CONDA_004_ALargeInfoIsRead`,
+`TestR_MAL_008_ContentThatNeedsMoreThanMaxWindowIsUnreadable`, `TestR_HA_068_*`.
+
+Context: seven files of conda 4.11.0 and 4.12.0 of Anaconda's `main` and 540 of conda-forge's pytorch-tests repeat content of `info/` from
+more than 64 MiB before it, so a Conda repository refused them. Conda's tools compress at levels up to 22, whose window is 128 MiB, and the
+`zstd` tool decodes no larger one without a flag. The `info/` of every such file read unpacks to at most 91 MB, less than that window.
+
+*Which readers get it*
+
+| Option | For | Against |
+|---|---|---|
+| (a) Conda's package reader and the malware walk together, at 128 MiB (chosen) | What a repository stores, its scanner reads | The scanner's pod needs more memory |
+| (b) Conda's package reader alone | No pod grows | The scanner answers `unscannable` for what was just stored, which a strict gate refuses |
+| (c) Every reader of the shared decoders | One number | Memory for formats whose real files need none of it |
+
+*What the scanner's pod holds*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The limit of its `quader` container is 1 GiB instead of 512 MiB, for the default two slots (chosen) | Every stream within the bound is read, whatever lies around it | 512 MiB more of limit for each replica; the request stays 256 MiB |
+| (b) 512 MiB, and the three levels of a walk share 192 MiB | No pod grows | Whether a stream is read depends on the streams around it: two of 128 MiB inside one another are `unscannable` |
+| (c) 512 MiB, unchanged | Nothing to do | The container is killed by content that fills the windows [V] |
+
+**Choice:** (a) and (a). An xz dictionary stays at 64 MiB, the largest `xz` writes by a level. Peak of the container's memory, walks side by
+side over three streams inside one another that each fill their window, on 2026-12-25 [V]:
+
+| Window | Slots | Limit | Peak |
+|---|---|---|---|
+| 64 MiB | 2 | 512 MiB | 460 MiB |
+| 128 MiB | 1 or 2 | 512 MiB | killed |
+| 128 MiB | 2 | 768 MiB | killed |
+| 128 MiB | 2 | 1 GiB | 868 to 920 MiB |
+| 128 MiB | 1 | 640 MiB | 529 MiB |
+| 128 MiB | 3 | 1.5 GiB | 1,305 MiB |
+
+A read of a conda package is charged what it needs, as before: 129 MiB at most, where it was 65. That is what a frame costs that states no
+size and is longer than the look, 11 of the 175 old packages of Q-ARCH-1598. An `api` replica of the default size with full caches has about
+220 MiB free for such charges [derived].
+
+**Applied in the spec:** R-ARCH-028, [formats/conda.md](formats/conda.md) R-CONDA-004, [malware-scanning.md](malware-scanning.md) R-MAL-007,
+R-MAL-027, [ha-and-helm.md](ha-and-helm.md) R-HA-068.
 
 ### Q-ARCH-1599 · A PAX global header is passed over only as git archive writes it
 

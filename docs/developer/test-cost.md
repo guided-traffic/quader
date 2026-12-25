@@ -6390,3 +6390,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `cargolocal` | one dependency more in a publish that was there, naming the repository on the endpoint `customers` | none measurable; the area takes 6.3 s | 100 bytes | nothing |
 
 No request, no render screen, no client and no end-to-end case more. With 25 formats nothing grows: the rule is Cargo's own.
+
+## 284. What a conda package's window, its place in an index and its sizes add (BUNDLE-CONDAWIN-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda/condapkg` | A case of `TestR_CONDA_004_ALargeInfoIsRead`: a file held again 65 MiB later | 0.05 s, 0.6 s with the race detector | 13 kB; the zeros are written in chunks | none measurable |
+
+With 25 formats nothing grows.

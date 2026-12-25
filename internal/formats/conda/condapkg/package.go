@@ -212,10 +212,10 @@ func checkMetadata(z *untrusted.ZipReader, e untrusted.ZipEntry) error {
 // walkInfo walks a .conda's info member to its end: every entry lies below info/, the info files Quader reads are regular files read
 // whole, and the tar reader's rules hold for every entry (a name used twice, a second spelling of an info file Quader reads, a link that
 // leaves the archive, a hard link). It keeps nothing else, so its bounds are those of a pass: l's StreamBytes and [MaxInfoEntries]
-// (Q-CONDA-86). What the decoder allocates is charged to work before it does.
+// (Q-CONDA-86). The decoder's window is the malware walk's (Q-ARCH-7330); what it allocates is charged to work before it does.
 func walkInfo(ctx context.Context, r io.Reader, l untrusted.Limits, work *workmem.Meter) (infoFiles, error) {
 	lim := l.Tighten(untrusted.Limits{ManifestEntryBytes: MaxInfoFileBytes})
-	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ZstdCharged(work.Add), untrusted.PassBounds(infoEntries, 0),
+	tr := untrusted.NewTarGz(ctx, r, lim, untrusted.ZstdCharged(untrusted.MaxNeededWindow, work.Add), untrusted.PassBounds(infoEntries, 0),
 		untrusted.ContainedSymlinks(), untrusted.ReservedNames(reserved))
 	var fs infoFiles
 	for {

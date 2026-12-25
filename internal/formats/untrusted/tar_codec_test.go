@@ -181,7 +181,7 @@ func TestR_ARCH_028_ZstdBzip2AndXzCompressedTars(t *testing.T) {
 			}
 			return n, nil
 		})
-		tr := untrusted.NewTarGz(context.Background(), src, untrusted.Limits{UncompressedBytes: 1 << 20}, untrusted.ZstdCharged(func(n int64) error {
+		tr := untrusted.NewTarGz(context.Background(), src, untrusted.Limits{UncompressedBytes: 1 << 20}, untrusted.ZstdCharged(0, func(n int64) error {
 			charged += n
 			return nil
 		}))
@@ -201,7 +201,7 @@ func TestR_ARCH_028_ZstdBzip2AndXzCompressedTars(t *testing.T) {
 	})
 	t.Run("a charge that is refused ends the read with its error before the decoder allocates", func(t *testing.T) {
 		full := errors.New("no room")
-		tr := untrusted.NewTarGz(context.Background(), bytes.NewReader(small), untrusted.DefaultLimits(), untrusted.ZstdCharged(func(int64) error { return full }))
+		tr := untrusted.NewTarGz(context.Background(), bytes.NewReader(small), untrusted.DefaultLimits(), untrusted.ZstdCharged(0, func(int64) error { return full }))
 		for range 2 {
 			if _, err := tr.Next(); !errors.Is(err, full) {
 				t.Fatal(err)

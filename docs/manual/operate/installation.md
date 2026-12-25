@@ -29,7 +29,7 @@ The default pods, with no CPU limit:
 | `packages` | 3 | 1, 1 GiB | 2 GiB |
 | `worker` | 2 | 0.5, 512 MiB | 1 GiB |
 | `vuln-scanner-grype`, the image scanning | 2 | 0.6, 2 GiB | 3,584 MiB |
-| `malware-scanner-clamav`, the malware scanning | 2 | 0.75, 1,536 MiB | 2,560 MiB |
+| `malware-scanner-clamav`, the malware scanning | 2 | 0.75, 1,536 MiB | 3 GiB |
 | `malware-updater-freshclam`, ClamAV's signatures | 1 | 0.1, 192 MiB | 768 MiB |
 
 The scanner pods run while their scanning is on (the defaults); each figure sums two containers. Their disk and network:
