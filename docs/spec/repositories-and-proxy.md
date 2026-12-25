@@ -13390,8 +13390,8 @@ Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected f
 objects. Built: `scopeOf` of [proxies.go](../../internal/outbound/proxies.go).
 
 Context: R-REPO-037 names `system` "every other service that uses the system outbound proxy". The factory's clients are named by a
-purpose (`remote`, `webhook`, `oidc_discovery`, `jwks`, `objectstore`, `signature_trust_root`, `ci_provider`, `vuln_source`, the
-Bastion's two), and a purpose is declared where the client is built.
+purpose (`remote`, `webhook`, `oidc_discovery`, `jwks`, `objectstore`, `signature_trust_root`, `ci_provider`, `vuln_source`, `release_check`,
+the Bastion's two), and a purpose is declared where the client is built.
 
 | Option | For | Against |
 |---|---|---|

@@ -909,6 +909,42 @@ off (R-OPS-003) is in no count; a lost one is in none either, and a `draining` o
 included. A 1,000-byte file in an npm repository and in a generic one, and two live versions in the npm repository, raise
 `artifacts.count` by three and `artifacts.bytes` by 2,000, `storage.bytes` by 1,000 (`TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize`).
 
+### R-OPS-1080 · The newest released version
+Priority: **P1** · Covers: OPS-008
+
+The dashboard of the admin area shows the running version with the day it was built and the newest released one with the day it was
+released (the owner, 2026-12-25; [Q-OPS-2260](#q-ops-2260--quader-reads-the-newest-released-version-from-its-public-chart-repository-once-a-day)).
+Quader installs nothing.
+
+| Part | Rule |
+|---|---|
+| Source | The index of the public Helm chart repository, `system.release_index_url`, default `https://guided-traffic.github.io/quader/index.yaml`; or a mirror's |
+| When | The task `release-check`, once a day (R-OPS-019), on one worker; also when an administrator turns the check on, and at the first start of another version than the one that checked last. **Run now** on the task checks at once |
+| Request | One `GET` without a body or a query, `User-Agent: quader`: no version, no installation ID. Purpose `release_check`: the address policy, the outbound proxy of `system`, 30 s in all, a redirect on the index's host only |
+| Reading | At most 8 MiB, and a YAML tree of at most 256 MiB by its count of nodes, judged before it is built. Of the chart `quader` two fields: `version`, only a plain `x.y.z` (a pre-release is never offered), and `created`. No address of the index is followed; the link to the release notes is made from the version |
+| Result | `system_state`, so every replica answers the same: when the last attempt was, by which version, why it failed, the newest version found. A failed attempt keeps the version found before, writes one `WARN` and is not tried again before the next day |
+| Switch | `system.release_check` (`daily`, `never`) wins and is read-only elsewhere (`409 managed_by_config`); empty, the administrator's switch under **Settings › General**; **on until changed**. Off, nothing is fetched. `system.release_check_changed` records a change |
+
+`GET /api/v1/system/release-check` (`settings:read`) answers the stored state and asks nobody; `PUT` with `{"enabled": false}`
+(`settings:write`) turns the switch. `state` is one of:
+
+| `state` | The card says |
+|---|---|
+| `newest` | This is the newest version. |
+| `update_available` | A newer version is available. |
+| `ahead` | This version is newer than the newest one the chart repository listed: a release minutes old, or an old mirror |
+| `development` | This build is no release, so it cannot be compared |
+| `failed` | The newest version could not be checked, and why: `reason`, a connection's of R-UI-288 or `http_status`, `too_large`, `unreadable` |
+| `off`, `pending` | The check is turned off, with the way to its switch; not checked yet |
+
+The global offline mode is the remote repositories' and does not stop the check; an installation without a way out says `never`, or
+reads "could not be checked" once a day. Quader has no metric and no alert for it: a version behind is no fault of the installation.
+
+**Acceptance criteria:** the request a stub of the chart repository receives carries no header but `User-Agent: quader` and
+`Accept-Encoding`; what a worker found, the other replicas answer; a `502` gives `failed` with `http_status` and keeps the version found
+before; turned off, the task's run asks nobody (`TestR_OPS_1080_TheReleaseCheckAcrossReplicas`). Pre-releases, malformed entries, another
+chart's entries and an index over a bound are unit tests of [releasecheck](../../internal/releasecheck).
+
 ### R-OPS-005 · External base URL and forwarded hosts
 Priority: **MVP** · Covers: OPS-051, OPS-052, ADMAPI-071
 
@@ -2708,6 +2744,7 @@ asynchronous. "Hook" marks events that webhooks may select (R-OPS-037).
 | `system.worker_slots_changed` | T | — | R-ARCH-016 | `from`, `to`: the chosen numbers by queue, without the queues at their maximum |
 | `system.banner_changed` | T | — | R-OPS-025 | `changes` |
 | `system.time_format_changed` | T | — | R-UI-251 | `from`, `to` |
+| `system.release_check_changed` | T | — | R-OPS-1080 | `from`, `to` |
 | `system.log_levels_changed` | T | — | R-OPS-012 | `levels`, `expires_at` |
 | `system.task_triggered` | T | — | Manual task run, garbage collection, storage-summary refresh (a reindex records its job instead, R-REPO-016) | `task`, `job_id`, `parameters` |
 | `system.support_bundle_created`, `system.support_bundle_downloaded`, `system.support_bundle_deleted` | T | — | R-OPS-027 | `bundle_id`, `include` |
@@ -3276,6 +3313,7 @@ shared key is offered again on the next scheduler tick, so it is postponed, neve
 | `audit-retention` | R-OPS-015 and R-OPS-017: calls `audit_maintain_partitions()`, which creates partitions ahead and drops expired ones | `30 3 * * *` |
 | `webhook-retention` | R-OPS-044 and the outbox of R-OPS-035; specified, not built | `*/15 * * * *` (proposed) |
 | `support-bundle-expiry` | R-OPS-027: deletes the support bundles whose `expires_at` passed; their parts' blobs follow after the grace period of garbage collection; queue `maintenance`, exclusive, not mutating (a bundle is no content, and read-only mode allows bundles, R-OPS-024) | `0 4 * * *` |
+| `release-check` | R-OPS-1080: reads the public chart repository's index and stores the newest released version; queue `maintenance`, exclusive, not mutating; off while `system.release_check` is `never` | `38 4 * * *` |
 | `replica-registry-prune` | R-OPS-003 | `*/10 * * * *` |
 | `oci-sweep` | [formats/oci.md](formats/oci.md) R-OCI-018, R-OCI-019: in local repositories, removes the manifests no tag reached for the untagged-manifest retention and then the blob items of an image name that no manifest of the name references after `oci.unreferenced_blob_grace`; `{"dryRun": true}` counts and changes nothing; queue `maintenance`, exclusive | `0 * * * *` (formats/oci.md) |
 | `ollama-sweep` | [formats/ollama.md](formats/ollama.md) R-OLL-020: in local repositories, removes the configs, the layers and the lists' children of a model name that no manifest of the name names, one in the trash can included, after `oci.unreferenced_blob_grace`; `{"dryRun": true}` counts and changes nothing; queue `maintenance`, exclusive, mutating | `45 * * * *` (formats/ollama.md) |
@@ -3403,6 +3441,7 @@ maintenance:
     ollama-sweep: {enabled: true, schedule: "45 * * * *"}              # default; owned by formats/ollama.md R-OLL-020
     sidecar-sweep: {enabled: true, schedule: "*/10 * * * *"}           # default; owned by storage.md R-STOR-010
     support-bundle-expiry: {enabled: true, schedule: "0 4 * * *"}      # default; owned by R-OPS-027
+    release-check: {enabled: true, schedule: "38 4 * * *"}             # default; owned by R-OPS-1080
     # webhook-retention is specified, not built: until a replica registers it, a key here
     # stops startup as any name of no task does (Q-OPS-418)
 ```
@@ -8934,6 +8973,28 @@ Everything else passes the scrubber, after the test's own secrets are replaced, 
 scrubber would take a challenge's scheme and first parameter for a bearer token, and a challenge holds no credential.
 
 **Applied in the spec:** R-OPS-013 (rule 7), R-UI-288; [security/egress.md](../security/egress.md#the-connection-tests).
+
+### Q-OPS-2260 · Quader reads the newest released version from its public chart repository once a day
+
+Status: **Decided by the owner on 2026-12-25** (package FEAT-VERSION-1): (a), on by default, with a switch. Built:
+[releasecheck](../../internal/releasecheck), [releasecheck.go](../../internal/sysstate/releasecheck.go) of `sysstate`,
+[wire_release_check.go](../../internal/app/wire_release_check.go).
+
+Context: an administrator saw which version runs, and not whether a newer one is out.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The server reads the public chart repository's index once a day (chosen)** | One small request a day for the installation, through the egress rules; the answer is there when the page opens; the index is the list the operator's `helm upgrade` reads | An installation sends a request to a public host unless it is turned off: the host sees its address and the time |
+| (b) The administrator's browser asks | The server sends nothing | The page's content policy would have to admit a foreign host; the host sees a person's address; no answer behind a proxy the browser does not have |
+| (c) The code host's API of releases | Names the notes too | A limit per address that an organisation shares; a second host beside the one the charts come from |
+| (d) No look-up, a link to the releases | Nothing is sent | The administrator compares by hand, which is what happens today |
+
+**Choice:** (a). **Rationale:** who installs from the chart repository already reaches this host. The request names the product alone, so
+the host learns that some Quader is there and neither which version nor which installation. The switch has a value in the configuration for
+an installation that must not send anything, `never`, and it is a word and no boolean because an unset key has to leave the switch to the
+administrator. The result is the installation's, not a replica's, so the replicas do not disagree and a restart does not ask again.
+
+**Applied in the spec:** R-OPS-1080, R-UI-038, R-API-037; [security/egress.md](../security/egress.md#the-check-for-newer-versions).
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 

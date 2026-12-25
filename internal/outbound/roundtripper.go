@@ -243,6 +243,8 @@ func componentOf(purpose string) string {
 		return "storage"
 	case PurposeAgentModel, PurposeDocsSearch:
 		return "agent"
+	case PurposeReleaseCheck:
+		return "release-check"
 	}
 	return "proxy"
 }

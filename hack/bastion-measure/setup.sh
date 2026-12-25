@@ -91,6 +91,8 @@ vulnerabilities:
 signatures:
   trust_root:
     refresh: false
+system:
+  release_check: never
 maintenance:
   tasks:
     vuln-sync-grype-db: {enabled: false, schedule: "53 */6 * * *"}

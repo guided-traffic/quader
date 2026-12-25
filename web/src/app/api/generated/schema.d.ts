@@ -259,6 +259,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/release-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The running and the newest released version
+         * @description The version of the replica that answers and the newest released version of Quader, as the last daily look at the public Helm
+         *     chart repository found it (R-OPS-1080). `state` says how the two stand, or why nothing is known: `off` (the check is turned
+         *     off), `pending` (not looked up yet), `failed` (the last look-up failed for `reason`; the newest version is the one an earlier
+         *     look-up found, or `null`). This read asks nobody: it returns what is stored, from PostgreSQL (R-API-052). To look now, run the
+         *     task `release-check` (`POST /api/v1/system/tasks/release-check/run`).
+         */
+        get: operations["getReleaseCheck"];
+        /**
+         * Turn the check for newer versions on or off
+         * @description Turns the daily look at the public chart repository on or off (R-OPS-1080). Off, Quader fetches nothing for it. Turned on, a
+         *     check is queued at once. While the configuration declares the switch (`system.release_check`), the answer is
+         *     `409 managed_by_config` and nothing changes (R-API-037). Writes `system.release_check_changed`, and only when the switch
+         *     changed. Refused in read-only maintenance mode like every other write.
+         */
+        put: operations["putReleaseCheck"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/info": {
         parameters: {
             query?: never;
@@ -14260,6 +14291,62 @@ export interface components {
          * @enum {string}
          */
         Theme: "cold" | "warm";
+        ReleaseCheck: {
+            /** @description Whether the daily check runs. */
+            enabled: boolean;
+            /**
+             * @description Set while the configuration declares the switch (`system.release_check`, the Helm value `config.system.release_check`): it is
+             *     then read-only, and a `PUT` answers `409 managed_by_config` (R-API-037).
+             */
+            declared: boolean;
+            /**
+             * @description `newest`: this version is the newest released one. `update_available`: a newer one is released. `ahead`: this version is
+             *     newer than every version the chart repository listed at the last check. `development`: this build is no release.
+             * @enum {string}
+             */
+            state: "newest" | "update_available" | "ahead" | "development" | "pending" | "failed" | "off";
+            running: {
+                /** @description The version of the replica that answers, `v` and the number, or `dev`. */
+                version: string;
+                /**
+                 * Format: date-time
+                 * @description The time of the release's commit; `null` for a build that carries none.
+                 */
+                builtAt: string | null;
+                revision: string;
+            };
+            /** @description The newest released version the last successful check found; `null` while none did or the check is off. */
+            newest: components["schemas"]["NewestRelease"] | null;
+            /**
+             * Format: date-time
+             * @description When the last check ended, successful or not; `null` before the first one and while the check is off.
+             */
+            checkedAt: string | null;
+            /**
+             * @description Why the last check failed, `null` when it did not: a reason of a failed connection as in a connection test (R-UI-288:
+             *     `egress_denied`, `proxy_unknown`, `name_not_found`, `resolver_timeout`, `resolver_failed`, `connection_refused`,
+             *     `unreachable`, `timeout`, `certificate_…`, `tls_failed`, `source_network_unavailable`, `request_failed`), `http_status`
+             *     (the repository answered `httpStatus`), `too_large` (the index is larger than Quader reads) or `unreadable` (the answer lists
+             *     no released version).
+             */
+            reason: string | null;
+            /** @description The status of the answer while `reason` is `http_status`. */
+            httpStatus: number | null;
+        };
+        NewestRelease: {
+            /** @description The release tag, `v` and the number. */
+            version: string;
+            /**
+             * Format: date-time
+             * @description When the release was published; `null` when the index names no time.
+             */
+            releasedAt: string | null;
+            /** @description The address of its release notes, made by Quader from the version; no address is taken from the index. */
+            notesUrl: string;
+        };
+        ReleaseCheckInput: {
+            enabled: boolean;
+        };
         ThemeSetting: {
             theme: components["schemas"]["Theme"];
             /**
@@ -32456,6 +32543,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ThemeSetting"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getReleaseCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The two versions and the check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "enabled": true,
+                     *       "declared": false,
+                     *       "state": "update_available",
+                     *       "running": {
+                     *         "version": "v0.399.10",
+                     *         "builtAt": "2026-12-24T18:02:11Z",
+                     *         "revision": "4f1c2a9e0d7b4f1c2a9e0d7b4f1c2a9e0d7b4f1c"
+                     *       },
+                     *       "newest": {
+                     *         "version": "v0.400.0",
+                     *         "releasedAt": "2026-12-25T07:42:26.265402Z",
+                     *         "notesUrl": "https://github.com/guided-traffic/quader/releases/tag/v0.400.0"
+                     *       },
+                     *       "checkedAt": "2026-12-25T08:38:02.114Z",
+                     *       "reason": null,
+                     *       "httpStatus": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ReleaseCheck"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    putReleaseCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "enabled": false
+                 *     }
+                 */
+                "application/json": components["schemas"]["ReleaseCheckInput"];
+            };
+        };
+        responses: {
+            /** @description The two versions and the check after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseCheck"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -1924,6 +1924,12 @@
    ]
   },
   {
+   "id": "putReleaseCheck",
+   "sources": [
+    "web/src/app/features/settings/general-settings.html"
+   ]
+  },
+  {
    "id": "putRepositoryClaims",
    "sources": [
     "web/src/app/features/repositories/repository-names.ts"

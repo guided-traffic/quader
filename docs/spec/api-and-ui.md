@@ -4043,6 +4043,7 @@ settings screens (R-UI-031 to R-UI-034) call:
 | Banner | `GET`, `PUT /api/v1/system/banner` | [operations-and-observability.md](operations-and-observability.md) |
 | Maintenance (read-only) mode | `GET`, `PUT /api/v1/system/maintenance` | [operations-and-observability.md](operations-and-observability.md) |
 | The installation's theme (Cold, Warm), declared by YAML `ui.default_theme` or set here and by Terraform's `quader_default_theme` | `GET`, `PUT /api/v1/system/theme` | R-UI-294 |
+| The daily check for newer versions, declared by YAML `system.release_check` or set here | `GET`, `PUT /api/v1/system/release-check` | [operations-and-observability.md](operations-and-observability.md) R-OPS-1080 |
 | The assistant: its model endpoint, its docs search, its limits per user | `GET`, `PATCH /api/v1/settings/agent`; the test `POST /api/v1/settings/agent/test` | [agent.md](agent.md) R-AGENT-001, R-AGENT-009, R-AGENT-020 |
 
 Rule for all settings documents: a value set in YAML or its environment override (INV-15) is shown
@@ -7456,8 +7457,10 @@ INV-12 makes roles, drains and Valkey MVP and INV-19 the backup job (Q-UI-7).
 
 - **Admin dashboard** (Q-OPS-175, owner 2026-11-06): the first screen of the admin area at
   `/admin/dashboard`, where `/admin` and the Admin button of the top bar lead a holder of
-  `settings:read`. One page of cards: the instance bar (overall state, version, base URL, ready
-  replicas, a link to the status screen); the overall state is the worst statement of the status screen's header that is an
+  `settings:read`. One page of cards: the instance bar (overall state, base URL, ready
+  replicas, a link to the status screen), under it the card **Version** (the running version with its build date, the newest released one
+  with its date and its release notes, one sentence on how they stand, when it was checked, and which versions run while the replicas
+  differ, [R-OPS-1080](operations-and-observability.md#r-ops-1080--the-newest-released-version)); the overall state is the worst statement of the status screen's header that is an
   error or a warning, in its words, else "All roles ready", and while replicas drain or start an informing "Replicas are being
   replaced" beside it (Q-UI-600 to Q-UI-602); one card per role with its ready and live replicas, the nodes where its ready
   replicas name them (no row where none does, Q-UI-604),

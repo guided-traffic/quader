@@ -260,6 +260,7 @@ quader/
 │   ├── project/              # projects: create with the first Owners, the members, the move of a repository
 │   ├── qname/                # the name of a repository (project and key) and of a project's objects, the one parser of the protocol and
 │   │                         # raw-file paths (ParseAddress), the selector grammar (ParseSelector); standard library only, a leaf
+│   ├── releasecheck/         # the task release-check: the newest released version from the public chart repository (R-OPS-1080)
 │   ├── repository/           # repository model: service, snapshot reader, validation, patterns, deletion job
 │   ├── files/                # the generic layer: decides on the request's index, resolves, admits; over items/
 │   ├── items/                # the item store: spool, the one commit, stat, open, listing, subtree delete, statistics; no authz

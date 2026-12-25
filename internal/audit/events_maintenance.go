@@ -21,6 +21,8 @@ package audit
 //   - system.time_format_changed: the installation's default form of a time was changed (R-UI-251); the data are the form before
 //     and after.
 //   - system.theme_changed: the installation's theme was changed (R-UI-294); the data are the theme before and after.
+//   - system.release_check_changed: the look-up of the newest released version was switched on or off (R-OPS-1080); the data are the
+//     switch before and after.
 
 // Names of the maintenance events, for the producers.
 const (
@@ -28,6 +30,7 @@ const (
 	EventBannerChanged           = "system.banner_changed"
 	EventTimeFormatChanged       = "system.time_format_changed"
 	EventThemeChanged            = "system.theme_changed"
+	EventReleaseCheckChanged     = "system.release_check_changed"
 	EventDeletionsPaused         = "system.deletions_paused"
 	EventDeletionsResumed        = "system.deletions_resumed"
 	EventStorageVersionsRestored = "system.storage.versions_restored"
@@ -52,6 +55,11 @@ func init() {
 	Register(EventType{
 		Name: EventThemeChanged, Category: CategorySystem, Mode: Transactional,
 		Schema: `{"type":"object","properties":{"from":{"enum":["cold","warm"]},"to":{"enum":["cold","warm"]}},` +
+			`"required":["from","to"],"additionalProperties":false}`,
+	})
+	Register(EventType{
+		Name: EventReleaseCheckChanged, Category: CategorySystem, Mode: Transactional,
+		Schema: `{"type":"object","properties":{"from":{"type":"boolean"},"to":{"type":"boolean"}},` +
 			`"required":["from","to"],"additionalProperties":false}`,
 	})
 	Register(EventType{

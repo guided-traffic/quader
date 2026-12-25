@@ -129,7 +129,7 @@ type stackState struct {
 const closedAddr = "127.0.0.1:1"
 
 // stackTasks is the maintenance.tasks of every stack: the scheduled syncs of the advisory sources and of the image scanners'
-// databases are off. On a stack each could only fail (its source names closedAddr, its database's repository does not exist),
+// databases are off, and the look-up of the newest released version. On a stack each could only fail (its source names closedAddr, its database's repository does not exist),
 // and a worker's first scheduler tick queued all of them: a failed job, an ERROR line of the sync and an egress-denied WARN per
 // source and ecosystem, 21 lines in every worker's log, ahead of a test's own errors in what a failed test prints, and
 // the vuln queue's one slot taken while a test's image scan or sync waited (Q-ARCH-1277). A run through the task API
@@ -138,7 +138,7 @@ const closedAddr = "127.0.0.1:1"
 const stackTasks = `{"vuln-sync-osv":{"enabled":false,"schedule":"*/15 * * * *"},"vuln-sync-osv-full":{"enabled":false,"schedule":"17 3 * * 0"},` +
 	`"vuln-sync-kev":{"enabled":false,"schedule":"41 */6 * * *"},"vuln-sync-eol":{"enabled":false,"schedule":"29 */6 * * *"},` +
 	`"vuln-sync-epss":{"enabled":false,"schedule":"37 */6 * * *"},"vuln-sync-trivy-db":{"enabled":false,"schedule":"23 */6 * * *"},` +
-	`"vuln-sync-grype-db":{"enabled":false,"schedule":"53 */6 * * *"}}`
+	`"vuln-sync-grype-db":{"enabled":false,"schedule":"53 */6 * * *"},"release-check":{"enabled":false,"schedule":"38 4 * * *"}}`
 
 // tasksKey is the environment variable of maintenance.tasks.
 const tasksKey = "QUADER_MAINTENANCE_TASKS="
@@ -385,6 +385,8 @@ func (s *Stack) environ(host, port, name, userFile, passFile string) []string {
 		"QUADER_VULNERABILITIES_SOURCES_OSV_BASE_URL=https://" + closedAddr + "/",
 		"QUADER_VULNERABILITIES_SOURCES_KEV_URL=https://" + closedAddr + "/known_exploited_vulnerabilities.json",
 		"QUADER_VULNERABILITIES_SOURCES_EOL_URL=https://" + closedAddr + "/api/v1/products/full",
+		// The look-up of the newest released version reads the public chart repository by default; its test points it at a stub.
+		"QUADER_SYSTEM_RELEASE_INDEX_URL=https://" + closedAddr + "/index.yaml",
 		// The task signature-trust-root fetches the public Sigstore root at a new database's first scheduler tick; a stored newer root
 		// raises the anchor epoch, and the trust job then judges a test's signatures again under it. The replicas hold the release's
 		// snapshot instead; no integration test exercises the refresh (TestR_SIG_017_TheTrustRootTask in internal/signatures/job does).

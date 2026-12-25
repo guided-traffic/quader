@@ -2,7 +2,7 @@
 
 Read the installation's state at a glance: its roles and their load, its dependencies, and how much content and how many principals exist.
 
-![The admin dashboard: the instance bar with its state, version and replicas, and the card of a role with its load](../shots/admin-dashboard.light.webp)
+![The admin dashboard: the instance bar with its state and replicas, the running version beside the newest one, and the card of a role with its load](../shots/admin-dashboard.light.webp)
 
 The dashboard reads itself again every 15 seconds; **Pause automatic refresh** stops that. Projects and repositories are not in the admin
 area: they are under **Your work**, for administrators too.
@@ -14,7 +14,8 @@ area: they are under **Your work**, for administrators too.
 
 | Part | What it says |
 |---|---|
-| Instance bar | The worst state first, in the words of [System status](../operate/monitor.md#system-status) (**No ready replica of the role …**, **Degraded**, **All roles ready**), storage connections unreachable or detached, **Deletions paused** (a link to **Settings › Storage**), **Replicas are being replaced** during an update; then the version, the **Base URL** and the ready replicas |
+| Instance bar | The worst state first, in the words of [System status](../operate/monitor.md#system-status) (**No ready replica of the role …**, **Degraded**, **All roles ready**), storage connections unreachable or detached, **Deletions paused** (a link to **Settings › Storage**), **Replicas are being replaced** during an update; then the **Base URL** and the ready replicas |
+| **Version** | The running version and the day it was built, the newest released one with its day and its **Release notes**, and how the two stand ([Check for newer versions](#the-check-for-newer-versions)). While an update rolls out it says which versions the replicas run |
 | **Components** | A card per role a replica runs (`api`, `packages`, `worker`; `all` on a development installation) with the figures below |
 | **Dependencies** | PostgreSQL, Valkey and **Storage**, each with its readiness check over the live replicas; **Storage** with the six tiles of [Storage](../operate/storage.md#the-summary) |
 | **Content and access** | **Artifacts** first: how many, their **Size (gross)** and what the store keeps of them, **Stored (deduplicated)**; then repositories by class, packages and versions, endpoints, Bastions, projects, users, groups, service accounts and active tokens; **View repositories**, **View projects**, **View users** and **View tokens** lead on |
@@ -41,3 +42,22 @@ area: they are under **Your work**, for administrators too.
   version), and a file of a generic repository.
 - Counts are reused for 30 seconds; the line under the cards says when they were taken.
 - The figures are the current state. For trends and alerts use the metrics ([Monitor](../operate/monitor.md#metrics)).
+
+## The check for newer versions
+
+Once a day Quader reads the list of versions in its public Helm chart repository and shows the newest one in the
+card **Version**. It installs nothing. The request says nothing about your installation, not even its version. It goes through the
+outbound proxy of the scope **Everything else**, if you have one ([Outbound proxies](outbound-proxies.md)).
+
+| Where | How | Then |
+|---|---|---|
+| The chart's values | `config.system.release_check: never` *(example)* | Wins; read-only in the admin area and the API; `daily` keeps it on |
+| **Admin area › Settings › General › Check for newer versions** | **Look for a newer version of Quader once a day**, **Save changes** | Off: nothing is fetched. On: a check runs at once |
+
+| The card says | What to do |
+|---|---|
+| A newer version is available | Read its release notes, then [upgrade](../operate/upgrades.md) |
+| The newest version could not be checked | The sentence names the reason. Without a way to the internet, turn the check off, or point `config.system.release_index_url` at a mirror of the index |
+| This version is newer than the newest one listed | The list is older than your release: minutes after a release, or a mirror that is behind |
+
+To check now, run the task `release-check` under **System status** ([Background work](background-work.md)).

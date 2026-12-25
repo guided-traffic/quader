@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,104 spec
-requirements: 1,256 cover catalog features, 848 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,075 specified, 1,133 open. 2,105 spec
+requirements: 1,257 cover catalog features, 848 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -977,7 +977,7 @@ Catalog page: [operations-and-monitoring.md](../features/operations-and-monitori
 | OPS-005 | Version information | MVP | specified | [R-OPS-002](../spec/operations-and-observability.md) |
 | OPS-006 | Application headers for anonymous callers | P1 | specified | [R-OPS-002](../spec/operations-and-observability.md) |
 | OPS-007 | System information report | P2 | specified | [R-OPS-004](../spec/operations-and-observability.md) |
-| OPS-008 | Service status overview | P1 | specified | [R-API-038](../spec/api-and-ui.md), [R-UI-038](../spec/api-and-ui.md), [R-OPS-003](../spec/operations-and-observability.md), [R-OPS-048](../spec/operations-and-observability.md) |
+| OPS-008 | Service status overview | P1 | specified | [R-API-038](../spec/api-and-ui.md), [R-UI-038](../spec/api-and-ui.md), [R-OPS-003](../spec/operations-and-observability.md), [R-OPS-048](../spec/operations-and-observability.md), [R-OPS-1080](../spec/operations-and-observability.md) |
 | OPS-009 | Cluster lock diagnostics | P2 | specified | [R-OPS-026](../spec/operations-and-observability.md) |
 | OPS-010 | Outbound connection test | P2 | open | – |
 | OPS-011 | Metrics endpoint | MVP | specified | [R-OPS-006](../spec/operations-and-observability.md) |

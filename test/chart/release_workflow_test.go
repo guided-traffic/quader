@@ -4,6 +4,7 @@ package chart_test
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -102,6 +103,61 @@ func TestR_HA_047_TheTokensHoldWhatTheJobsUse(t *testing.T) {
 	}
 	if !regexp.MustCompile(`(?m)^\s*\[registry\."\$\{\{ steps\.sbom_net\.outputs\.host \}\}"\]\n\s*http = true`).Match(raw) {
 		t.Error("build.yml does not mark the address of the generator registry as plain HTTP for the builder")
+	}
+}
+
+// TestR_HA_047_TheIndexKeepsTheTimeOfEachRelease runs the publishing step on a chart repository that holds an earlier release, with a
+// git that does nothing: the index names the new release beside the earlier one, whose time of release stays (R-OPS-1080 shows it).
+func TestR_HA_047_TheIndexKeepsTheTimeOfEachRelease(t *testing.T) {
+	t.Parallel()
+	var script string
+	for _, s := range loadBuildWorkflow(t).Jobs["release-helm-gh"].Steps {
+		if s.Name == "Publish to GitHub Pages" {
+			script = s.Run
+		}
+	}
+	pages, fresh, bin, chart := t.TempDir(), t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "quader")
+	if !strings.Contains(script, "/tmp/helm-charts/") {
+		t.Fatal("the publishing step does not read the packages from /tmp/helm-charts")
+	}
+	script = strings.ReplaceAll(script, "/tmp/helm-charts/", fresh+"/")
+	write := func(path, content string, mode os.FileMode) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(bin, "git"), "#!/bin/sh\nexit 0\n", 0o755)
+	if err := os.Mkdir(chart, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(filepath.Join(chart, "Chart.yaml"), "apiVersion: v2\nname: quader\nversion: 0.0.0\n", 0o644)
+	for version, dir := range map[string]string{"0.1.0": pages, "0.2.0": fresh} {
+		if _, stderr, err := helm(t, "package", chart, "--version", version, "--destination", dir); err != nil {
+			t.Fatalf("%v: %s", err, stderr)
+		}
+	}
+	const released = "2026-11-02T04:05:06Z"
+	write(filepath.Join(pages, "index.yaml"), "apiVersion: v1\nentries:\n  quader:\n  - apiVersion: v2\n    name: quader\n    version: 0.1.0\n    created: \""+released+
+		"\"\n    urls: [https://guided-traffic.github.io/quader/quader-0.1.0.tgz]\n", 0o644)
+	cmd := exec.CommandContext(t.Context(), "bash", "-euo", "pipefail", "-c", script)
+	cmd.Dir, cmd.Env = pages, append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "GITHUB_REF_NAME=v0.2.0")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	raw, err := os.ReadFile(filepath.Join(pages, "index.yaml"))
+	var index struct {
+		Entries map[string][]struct{ Version, Created string }
+	}
+	if err != nil || yaml.Unmarshal(raw, &index) != nil {
+		t.Fatalf("the index does not read: %v\n%s", err, raw)
+	}
+	got := map[string]string{}
+	for _, e := range index.Entries["quader"] {
+		got[e.Version] = e.Created
+	}
+	if len(got) != 2 || got["0.1.0"] != released || got["0.2.0"] == "" || got["0.2.0"] == released {
+		t.Errorf("the index dates the releases %v, want 0.1.0 at %s and 0.2.0 at its own time", got, released)
 	}
 }
 

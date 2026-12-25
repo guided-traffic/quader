@@ -209,6 +209,11 @@ signatures:
     # the profile's root is the snapshot the release embeds (internal/signatures/shipped/data). The section on Settings > Signatures
     # shows it as the snapshot of the release; the walk answers a refreshed root, with and without a failure, in the browser (Q-UI-1047).
     refresh: false
+system:
+  # Nor does it ask the public chart repository for the newest released version (R-OPS-1080): nothing listens at this address, so the
+  # card on the dashboard shows a failed check; the renders answer it in the browser (web/e2e/renders/release-check.ts). The switch
+  # stays the administrator's, so Settings > General shows it as it is.
+  release_index_url: "https://127.0.0.1:1/index.yaml"
 maintenance:
   tasks:
     # The image scanning's database: Grype's archive of about 218 MB from grype.anchore.io into upstream/scanner-grype the first

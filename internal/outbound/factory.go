@@ -42,6 +42,9 @@ const (
 	PurposeAgentModel = "agent_model"
 	// PurposeDocsSearch is the assistant's MCP client of the manual's search (agent.md R-AGENT-020).
 	PurposeDocsSearch = "docs_search"
+	// PurposeReleaseCheck is the daily look at the public chart repository's index for the newest released version of Quader
+	// (operations-and-observability.md R-OPS-1080). Its caller sets the User-Agent, which names no version.
+	PurposeReleaseCheck = "release_check"
 )
 
 // Errors of the redirect policy; the proxy engine maps them to 502
@@ -330,7 +333,7 @@ func (f *Factory) defaults(purpose string) clientSettings {
 		idleConn: 90 * time.Second, maxIdlePerHost: 16, maxRedirects: 5, egress: true,
 	}
 	switch purpose {
-	case PurposeOIDCDiscovery, PurposeJWKS, PurposeWebhook, PurposeCIProvider, PurposeDocsSearch:
+	case PurposeOIDCDiscovery, PurposeJWKS, PurposeWebhook, PurposeCIProvider, PurposeDocsSearch, PurposeReleaseCheck:
 		s.overall = 30 * time.Second
 	case PurposeAgentModel:
 		// A turn streams for up to its own bound (R-AGENT-003), which its context carries; the first byte of a long prompt may come

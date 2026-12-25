@@ -27,7 +27,7 @@
   <quader-error-notice [error]="f" (retry)="reload()" />
 }
 
-<!-- The instance: overall state, version, address and replicas, with the way to the status screen. -->
+<!-- The instance: overall state, address and replicas, with the way to the status screen; then its version beside the newest one. -->
 <!-- Each part says its first load in its place; the dashboard's reads every 15 s keep what they show (R-UI-213, R-UI-217). -->
 @if (!info.hasValue() && info.isLoading() && !failure()) {
   <quader-loading i18n="@@dashboard.instance.loading">Loading the state of the instance.</quader-loading>
@@ -111,10 +111,6 @@
       }
     }
     <span
-      ><span class="label" i18n="@@dashboard.version">Version</span>
-      <strong translate="no">{{ i.version.version }}</strong></span
-    >
-    <span
       ><span class="label" i18n="@@dashboard.base-url">Base URL</span>
       <strong translate="no">{{ i.baseUrl }}</strong></span
     >
@@ -128,6 +124,7 @@
       >System status</a
     >
   </section>
+  <quader-version-card [info]="i" [check]="valueOf(release)" [loading]="release.isLoading()" />
 }
 
 <h2 i18n="@@dashboard.components">Components</h2>

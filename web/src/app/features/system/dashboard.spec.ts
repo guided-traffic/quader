@@ -10,6 +10,7 @@ import {
   sampleInfo,
   sampleOverview as sampleSystemOverview,
   samplePause,
+  sampleReleaseCheck,
   sampleReplica,
   sampleRuntime,
 } from '../../api/testing/fakes';
@@ -61,6 +62,17 @@ function installation(s: FakeSystemApi, first: Replica[] = []) {
 }
 
 describe('Admin dashboard (R-UI-038)', () => {
+  it('R-OPS-1080 shows the stored check for newer versions, and a read of it that fails leaves the page and the running version', async () => {
+    const shown = await render((s) => {
+      s.releaseResult = sampleReleaseCheck({ state: 'update_available', newest: { version: 'v0.1.2', releasedAt: null, notesUrl: 'https://example.net/v0.1.2' } });
+    });
+    expect(text(shown.root)).toContain('A newer version is available.');
+    TestBed.resetTestingModule();
+    const failed = await render((s) => (s.releaseResult = new ApiError(500, null, null)));
+    expect(failed.root.querySelector('[data-testid="version-running"]')?.textContent).toBe(sampleInfo().version.version);
+    expect(failed.root.querySelector('quader-error-notice')).toBeNull();
+  });
+
   it('R-UI-038 shows the instance, each role with its load, the dependencies with their checks, and the counts', async () => {
     const { root } = await render((s) =>
       installation(s, [

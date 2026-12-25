@@ -6096,13 +6096,18 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 No integration case and no client. With 25 formats nothing grows.
 
-## 263. What the versions in the image references add (FEAT-VERSION-1, 2026-12-25)
+## 263. What the versions in the image references and the check for newer versions add (FEAT-VERSION-1, 2026-12-25)
 
 Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Chart, `test/chart` | `TestR_HA_047_EveryImageNamesItsVersion`, `TestR_HA_047_TheChartsNameTheReleasesImagesByTagAndDigest` | under 7 s for all of `TestR_HA_047` | four charts rendered | under 7 s in the job that runs `make chart-test` |
+| Chart, `test/chart` | `TestR_HA_047_EveryImageNamesItsVersion`, `TestR_HA_047_TheChartsNameTheReleasesImagesByTagAndDigest`, `TestR_HA_047_TheIndexKeepsTheTimeOfEachRelease` | 6.8 s for all of `TestR_HA_047`, 0.5 s of it for the index | four charts rendered, one packaged twice | under 7 s in the job that runs `make chart-test` |
 | Unit, `internal/tools/ciworkflows` | `TestR_HA_047_AReleasesTagResolvesToTheDigestBesideIt` with a stub in place of `docker buildx imagetools` | 0.2 s | answers of bytes | none measurable |
+| Unit, `internal/releasecheck`, `internal/sysstate`, `internal/config`, `internal/api/v1` | ten tests `TestR_OPS_1080_…` | 0.2 s together | indexes of a few hundred bytes, one of 3 MiB built in memory: its count of nodes is what is refused | none measurable |
+| Unit, web | four cases of the card, two of the general settings | under 0.1 s each | none | none measurable |
+| Browser, `make ui-states` | the card's states at two widths | 0.6 to 0.8 s a language | none | under 2 s in the job that runs `make ui-states` |
+| Integration, `api` | `TestR_OPS_1080_TheReleaseCheckAcrossReplicas`: a stub for the index, a web and a worker replica | a few seconds; 15 s with the start of the stack, which the package has anyway | an index of a few hundred bytes | a few seconds in the job `integration` |
 
-No end-to-end case and no client. With 25 formats nothing grows.
+No end-to-end case and no client. No test asks the public chart repository: the test stack and the local profiles point the check at a
+closed loopback port or turn it off. With 25 formats nothing grows.

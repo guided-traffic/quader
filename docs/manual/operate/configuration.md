@@ -89,12 +89,12 @@ local administrator, sessions and clients.
 ![Admin area, Settings, Authentication: the runtime settings and the read-only status that comes from the Helm configuration](../shots/auth-settings.light.webp)
 
 **Admin area › Settings › General** holds the default and the restricted visibility levels ([Permissions](../administer/permissions.md)),
-the time format and the theme. An endpoint's listener, hosts and credentials are configuration, its exposure rules data
-([Endpoints and exposure](endpoints.md)).
+the time format, the theme and [the check for newer versions](../administer/dashboard.md#the-check-for-newer-versions). An endpoint's
+listener, hosts and credentials are configuration, its exposure rules data ([Endpoints](endpoints.md)).
 
 ## The installation's theme
 
-The theme is the UI's colours, **Cold** or **Warm**; the forms are the same in both. A person picks their own under **Settings ›
+The theme is the UI's colours, **Cold** or **Warm**. A person picks their own under **Settings ›
 Preferences**. The installation's theme is for everyone who picked none, for the sign-in page and for the pages of every Bastion. Unset,
 it is Warm. Three places set it:
 

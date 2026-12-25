@@ -452,33 +452,43 @@ func (t *ConnectionTest) reasonOf(err error, bound time.Duration) (string, strin
 		return se.Reason, t.redact(se.Detail)
 	}
 	detail := t.scrubbed(sentence(err, t.handed))
+	reason := FailureReason(err)
+	if reason == ReasonTimeout {
+		detail = "no answer within " + bound.String()
+	}
+	return reason, detail
+}
+
+// FailureReason is the reason of a request that got no answer, read from its error: one of the reasons a failed connection stage has
+// (api-and-ui.md R-UI-288), which the UI has a sentence for. An error none of them fits is ReasonRequestFailed.
+func FailureReason(err error) string {
 	var dns *net.DNSError
 	switch {
 	case errors.Is(err, ErrEgressDenied):
-		return ReasonEgressDenied, detail
+		return ReasonEgressDenied
 	case errors.Is(err, ErrUnknownProxy):
-		return ReasonProxyUnknown, detail
+		return ReasonProxyUnknown
 	case errors.Is(err, ErrSourceNetworkUnavailable):
-		return ReasonSourceNetwork, detail
+		return ReasonSourceNetwork
 	case timeOut(err):
-		return ReasonTimeout, "no answer within " + bound.String()
+		return ReasonTimeout
 	case errors.As(err, &dns):
 		switch {
 		case dns.IsNotFound:
-			return ReasonNameNotFound, detail
+			return ReasonNameNotFound
 		case dns.IsTimeout:
-			return ReasonResolverTimeout, detail
+			return ReasonResolverTimeout
 		}
-		return ReasonResolverFailed, detail
+		return ReasonResolverFailed
 	case errors.Is(err, syscall.ECONNREFUSED):
-		return ReasonConnectionRefused, detail
+		return ReasonConnectionRefused
 	case errors.Is(err, syscall.EHOSTUNREACH), errors.Is(err, syscall.ENETUNREACH):
-		return ReasonUnreachable, detail
+		return ReasonUnreachable
 	}
 	if r := certificateReason(err); r != "" {
-		return r, detail
+		return r
 	}
-	return ReasonRequestFailed, detail
+	return ReasonRequestFailed
 }
 
 // certificateReason is the reason of a handshake that failed, or "".

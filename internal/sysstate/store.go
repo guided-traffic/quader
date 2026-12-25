@@ -19,7 +19,8 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The system_state keys of this package (R-OPS-024, R-OPS-025, R-UI-251; the theme's, R-UI-294, is KeyTheme).
+// The system_state keys of this package (R-OPS-024, R-OPS-025, R-UI-251; the theme's, R-UI-294, is KeyTheme, the
+// release check's, R-OPS-1080, are KeyReleaseCheck and KeyReleaseCheckResult).
 const (
 	KeyBanner      = "banner"
 	KeyMaintenance = "maintenance_mode"
@@ -143,6 +144,10 @@ type Options struct {
 	// DeclaredTheme is ui.default_theme, the installation's theme the configuration declares (R-UI-294): it wins over the stored
 	// one, which an administrator then cannot change. Empty declares nothing.
 	DeclaredTheme string
+	// DeclaredReleaseCheck is system.release_check, daily or never, which wins over the stored switch; empty declares nothing
+	// (R-OPS-1080). WakeReleaseCheck enqueues a check in the transaction that switches it on.
+	DeclaredReleaseCheck string
+	WakeReleaseCheck     func(ctx context.Context, tx meta.Tx) error
 	// Now overrides the clock, for tests.
 	Now func() time.Time
 }

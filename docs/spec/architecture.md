@@ -423,6 +423,7 @@ flowchart LR
 | uploads | `internal/uploads` | The multi-request upload sessions: claims, parts, tails, the finalize states and the staged commit over `internal/blob`; it decides nothing about who may do what | [storage.md](storage.md) R-STOR-011 |
 | webui | `internal/webui`, `internal/webui/shared` | Embedded Angular build; the shared asset store of the UI's hashed files on the blob store, which the handler takes as an interface (Q-ARCH-332) | [api-and-ui.md](api-and-ui.md) (R-UI-001), R-ARCH-004, [ha-and-helm.md](ha-and-helm.md) (R-HA-020, Q-HA-120) |
 | avatar | `internal/avatar` | The pictures of users, projects and repositories: the processing of an uploaded image (format by content, bounds before decoding, the cut, two new PNGs) and the store over the blob store and `avatars` | [api-and-ui.md](api-and-ui.md) R-API-055, [storage.md](storage.md) Q-STOR-166 |
+| releasecheck | `internal/releasecheck` | The look-up of the newest released version: the bounded reading of the chart repository's index, the request that names nothing of the installation, the task `release-check` | R-OPS-1080 in [operations-and-observability.md](operations-and-observability.md) |
 | support | `internal/support` | The support bundles: the store of `support_bundle` and its parts, the redaction by what a value is, the writers of a replica's part and of the cluster part, the replica's collector, the collection job, the expiry and the tar download | [operations-and-observability.md](operations-and-observability.md) R-OPS-027 |
 | formats | `internal/formats`, `internal/formats/<id>` | Package protocols behind the plug-in contract | R-ARCH-008 to R-ARCH-010; [formats/npm.md](formats/npm.md), [formats/nuget.md](formats/nuget.md) |
 | repository | `internal/repository` | Repository model and snapshot, request classification, caller-independent routing of virtual repositories (members, claims, pin rules) | [repositories-and-proxy.md](repositories-and-proxy.md) |
@@ -437,7 +438,7 @@ flowchart LR
 | jobs | `internal/jobs` | Queue, workers, scheduler | R-ARCH-016 |
 | audit | `internal/audit` | Audit events | [operations-and-observability.md](operations-and-observability.md) |
 | backup | `internal/backup` | `quader backup` create, restore, list, verify and delete; the table registry (`tables`), the on-target format (`format`), the port of the target (`target`), the restore fix-ups (`fixup`) | [backup-and-restore.md](backup-and-restore.md) |
-| sysstate | `internal/sysstate` | The banner and the read-only maintenance mode in `system_state` (R-OPS-024, R-OPS-025) | R-OPS-024 in [operations-and-observability.md](operations-and-observability.md) |
+| sysstate | `internal/sysstate` | The banner and the read-only maintenance mode in `system_state` (R-OPS-024, R-OPS-025), the switch and the result of the check for newer versions (R-OPS-1080) | R-OPS-024 in [operations-and-observability.md](operations-and-observability.md) |
 | journal | `internal/journal` | The revocation journal: object, ports, replay handlers and the update rule | R-HA-054 in [ha-and-helm.md](ha-and-helm.md) |
 | limits | `internal/limits` (domain), `internal/limits/store`, `internal/limits/usage`, `internal/limits/httplimit` (edge) | The download limits: figures, rules, resolution, counters, decisions, pacing, the charge buffer; the store of the settings; the usage store; the stage's caller, writer and log fields | [usage-and-limits.md](usage-and-limits.md), [Q-ARCH-513](#q-arch-513--the-download-limits-are-an-area-of-every-role-and-a-domain-package-with-an-edge-part) |
 | downloadlinks | `internal/downloadlinks` (domain) | The delivery by signed links of the object store: the store and the replica's snapshot of the switch, the host rule, each connection's state and link check, the signing of one link; the format host asks it at the serve point | [storage.md](storage.md) R-STOR-014, R-STOR-070 to R-STOR-074 |
@@ -856,6 +857,7 @@ quader/
 │   ├── fills/                   # the downloads from upstreams: tracker, speed window, publisher, store (R-OPS-049 to R-OPS-052)
 │   ├── mirror/                  # the mirror mode of remote repositories: dispatch, passes, throttling, status (R-REPO-050 to R-REPO-059)
 │   │   └── discover/            # the discovery contract a format's remote adapter implements, the catalogue's browsing calls among it (leaf layer, ADR-152, Q-CUR-109)
+│   ├── releasecheck/            # the task release-check: the newest released version of Quader (operations-and-observability.md R-OPS-1080)
 │   ├── remotecache/             # the task remote-cache-cleanup: a remote's cached files no client used for its period (storage.md R-STOR-045)
 │   ├── remotecuration/          # the curation of a remote repository: the vocabulary and the ports, the rules, the catalogue's engine, the queue, the requests, the retention (remote-curation.md)
 │   ├── formatdata/              # store ports of the formats, implemented over the generated queries (Q-ARCH-193)
@@ -5369,7 +5371,7 @@ kind belongs to one queue, and
 | Queue | Kinds (table below) | Slots per replica (default, proposed) |
 |---|---|---|
 | `default` | API operations and work a request starts: retention runs, `vuln-evaluate`, `vuln-rescan` | 4 |
-| `maintenance` | the scheduled housekeeping: `gc`, `gc-full`, sweeps, cleanups, prunes, `data_migration_*`, `secrets-reencrypt`, `vuln-findings-retention`, `vuln-dismissal-expiry` | 1 |
+| `maintenance` | the scheduled housekeeping: `gc`, `gc-full`, sweeps, cleanups, prunes, `data_migration_*`, `secrets-reencrypt`, `vuln-findings-retention`, `vuln-dismissal-expiry`; `release-check` | 1 |
 | `index` | `nuget-symbol-index` and later index builds | 2 |
 | `delivery` | webhook deliveries (P1) | 8 |
 | `mirror` | `mirror-pass` (phase 6b); `mirror-dispatch` runs on `dispatch` (Q-ARCH-321, Q-ARCH-1106) | 2 |

@@ -509,7 +509,10 @@ export interface DocPages {
     | 'what-always-stays'
     | 'write-a-rule';
   'administer/storage-quotas': 'free-space' | 'limits' | 'what-happens-at-the-quota';
-  'administer/dashboard': 'how-to-read-the-figures' | 'what-it-shows';
+  'administer/dashboard':
+    | 'how-to-read-the-figures'
+    | 'the-check-for-newer-versions'
+    | 'what-it-shows';
   'administer/background-work':
     | 'choose-how-many-run-at-once'
     | 'see-what-the-workers-do'

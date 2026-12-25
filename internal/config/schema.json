@@ -6537,6 +6537,18 @@
           "description": "Expose the version to unauthenticated callers.",
           "type": "boolean",
           "x-quader-env": "QUADER_SYSTEM_PUBLIC_VERSION"
+        },
+        "release_check": {
+          "default": "",
+          "description": "The look-up of the newest released version of Quader (R-OPS-1080): daily or never. Quader reads the index of the public Helm chart repository once a day and shows the newest version on the dashboard of the admin area; the request names neither this installation nor its version. Empty (the default) declares nothing: the administrator's setting applies (Settings, General), daily until changed. A value declared here wins over it and is read-only in the UI and the API. never: nothing is fetched.",
+          "type": "string",
+          "x-quader-env": "QUADER_SYSTEM_RELEASE_CHECK"
+        },
+        "release_index_url": {
+          "default": "https://guided-traffic.github.io/quader/index.yaml",
+          "description": "The chart repository index the look-up reads: the public one, or a mirror's. An absolute https or http URL without user information, query or fragment.",
+          "type": "string",
+          "x-quader-env": "QUADER_SYSTEM_RELEASE_INDEX_URL"
         }
       },
       "type": "object"

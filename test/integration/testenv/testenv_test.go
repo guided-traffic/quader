@@ -210,7 +210,7 @@ func TestATestsTaskListIsMergedOverTheStacks(t *testing.T) {
 	}
 	want := map[string]bool{
 		"vuln-sync-osv": false, "vuln-sync-osv-full": false, "vuln-sync-kev": true, "vuln-sync-eol": false,
-		"vuln-sync-epss": false, "vuln-sync-trivy-db": false, "vuln-sync-grype-db": false, "quota-watch": false,
+		"vuln-sync-epss": false, "vuln-sync-trivy-db": false, "vuln-sync-grype-db": false, "release-check": false, "quota-watch": false,
 	}
 	if len(got) != len(want) {
 		t.Errorf("got the tasks %v, want %v", got, want)

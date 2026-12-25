@@ -53,6 +53,7 @@ import (
 	"github.com/guided-traffic/quader/internal/packages/readme"
 	"github.com/guided-traffic/quader/internal/packages/remotedescribe"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
+	"github.com/guided-traffic/quader/internal/releasecheck"
 	"github.com/guided-traffic/quader/internal/remotecache"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
@@ -225,8 +226,10 @@ type App struct {
 	badges late[statusBadgeRuntime]
 	// supportJob is the runtime of the support bundles' collection job and expiry task (wire_support.go).
 	supportJob late[support.Collection]
-	host       late[formats.Host]
-	ociSweep   late[*ocidata.Sweeper]
+	// releaseCheck is the look-up of the newest released version (wire_release_check.go).
+	releaseCheck late[releasecheck.Checker]
+	host         late[formats.Host]
+	ociSweep     late[*ocidata.Sweeper]
 	// mavenSweep is the sweeper of the task maven-sweep (wire_formats.go).
 	mavenSweep late[*mavendata.Sweeper]
 	// ollamaSweep is the sweeper of the task ollama-sweep (wire_formats.go).

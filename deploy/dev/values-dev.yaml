@@ -107,6 +107,9 @@ config:
         mode: "off"
     images:
       enabled: false
+  # Nor does a test cluster ask the public chart repository for the newest released version (R-OPS-1080).
+  system:
+    release_check: never
   # Nor does a test cluster fetch the image scanning's database on a schedule: Grype's, an archive of 218 MB from grype.anchore.io into
   # upstream/scanner-grype at minute 53 of every sixth hour (R-VULN-057), or Trivy's, about 142 MB from mirror.gcr.io at minute 23
   # (R-VULN-044), which a leg that runs across that minute would pull. No test needs either (the scanner's case uploads its fixture,

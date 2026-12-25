@@ -288,7 +288,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `system`
 
 <details>
-<summary>50 events</summary>
+<summary>51 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -321,6 +321,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `system.job.cancelled` | with the change | `jobId`, `kind` |
 | `system.log_levels_changed` | with the change | `expires_at`, `levels` |
 | `system.maintenance_mode_changed` | with the change | `from`, `message`, `to` |
+| `system.release_check_changed` | with the change | `from`, `to` |
 | `system.restore.journal_replayed` | with the change | `alreadyInEffect`, `applied`, `refused`, `skipped`, `subjectUnknown`, `suspended`, `unreadable` |
 | `system.restored` | with the change | `backupId`, `journal`, `snapshotAt`, `source` |
 | `system.storage.blob_damaged` | after the request | `sha256`, `status` |

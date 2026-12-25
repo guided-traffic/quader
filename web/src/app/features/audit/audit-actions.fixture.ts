@@ -267,6 +267,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'system.job.cancelled',
   'system.log_levels_changed',
   'system.maintenance_mode_changed',
+  'system.release_check_changed',
   'system.restore.journal_replayed',
   'system.restored',
   'system.storage.blob_damaged',

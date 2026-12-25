@@ -1,0 +1,102 @@
+// The card Version (R-OPS-1080): a card of the dashboard over the page's width, the running and the newest version side by side and
+// under each other where the card is narrow. Tokens only.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.card {
+  padding: var(--quader-space-1);
+  border-radius: var(--quader-radius-l);
+  background: var(--quader-card-bg);
+}
+
+.card-head {
+  margin-block: var(--quader-space-1);
+  padding: var(--quader-space-1) var(--quader-space-2) var(--quader-space-2);
+
+  h3 {
+    margin: 0;
+    color: var(--quader-heading);
+    font-size: var(--quader-text-size);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--quader-space-3);
+  padding: var(--quader-space-3) var(--quader-space-2);
+  border-radius: var(--quader-radius-m);
+  background: var(--quader-surface);
+}
+
+.versions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--quader-space-3) var(--quader-space-4);
+  margin: 0;
+
+  dt {
+    color: var(--quader-text-muted);
+  }
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--quader-space-3);
+    margin: 0;
+  }
+}
+
+@container (max-width: 34rem) {
+  .versions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--quader-space-2);
+}
+
+.muted {
+  color: var(--quader-text-muted);
+}
+
+// The state's sentence on the line of its icon, and when it was checked after it or under it.
+.verdict {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0 var(--quader-space-2);
+
+  p {
+    margin: 0;
+  }
+
+  .material-icons {
+    color: var(--quader-text-muted);
+    font-size: 1.125rem;
+    margin-block: calc((var(--quader-line) - 1em) / 2);
+  }
+
+  .ok {
+    color: var(--quader-status-ok);
+  }
+
+  .warn {
+    color: var(--quader-status-warn);
+  }
+
+  .checked {
+    grid-column: 2;
+  }
+}
+
+.mixed {
+  margin: 0;
+}

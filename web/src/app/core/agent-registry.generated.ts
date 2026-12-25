@@ -314,6 +314,7 @@ export const AGENT_FORMS = [
   'putOciSettings',
   'putProjectCiProvisioning',
   'putProxyOffline',
+  'putReleaseCheck',
   'putRepositoryClaims',
   'putStorageSettings',
   'putSystemBanner',

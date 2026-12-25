@@ -60,6 +60,7 @@ func TestR_AGENT_020_TheDocsSearchCAIsTrustedByTheConfiguredAddressAlone(t *test
 		for _, p := range []string{
 			outbound.PurposeRemote, outbound.PurposeWebhook, outbound.PurposeOIDCDiscovery, outbound.PurposeJWKS, outbound.PurposeObjectStore,
 			outbound.PurposeSignatureTrustRoot, outbound.PurposeCIProvider, outbound.PurposeAgentModel, outbound.PurposeDocsSearch,
+			outbound.PurposeReleaseCheck,
 		} {
 			if err := agentGet(out.Client(p), pod.URL); !unknownAuthority(err) {
 				t.Errorf("purpose %s: err = %v, want an unknown authority", p, err)

@@ -1380,7 +1380,9 @@ The web stage copies only `web/`, the placeholders and, by name, each file outsi
 leaves `web/` and that the stage does not copy.
 
 **The chart repository** is `https://guided-traffic.github.io/quader/`, served from the `gh-pages`
-branch: every release adds the packages of the four charts and the merged `index.yaml`. The release's assets are the
+branch: every release adds the packages of the four charts and the merged `index.yaml`. The merge reads this release's packages alone,
+so an earlier entry's `created` stays its release's time (`TestR_HA_047_TheIndexKeepsTheTimeOfEachRelease`): Quader shows the newest
+entry's as the day of its release (R-OPS-1080). The release's assets are the
 four packages of that release and the index. The Bastion's, the documentation's and the docs search's charts have no version of their own: their `version`
 is the number of the release (R-ARCH-025, R-BAS-045, R-ARCH-039, R-AGENT-019), so one release publishes the four at the same
 number, and each is installed with the image of its `appVersion`, the release tag: `image.tag` is empty in every chart, which means

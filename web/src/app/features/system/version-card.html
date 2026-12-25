@@ -1,0 +1,87 @@
+<section class="card" aria-labelledby="dash-version">
+  <div class="card-head">
+    <h3 id="dash-version" i18n="@@dashboard.version">Version</h3>
+  </div>
+  <div class="body">
+    <dl class="versions">
+      <div>
+        <dt i18n="@@dashboard.release.running">Running</dt>
+        <dd>
+          <span class="line">
+            <strong translate="no" data-testid="version-running">{{ running().version }}</strong>
+            @if (running().revision !== 'unknown' && running().revision !== '') {
+              <quader-hash-details [hashes]="[revision(running().revision)]" [label]="revisionOf(running().version)" />
+            }
+          </span>
+          @if (running().builtAt; as built) {
+            <span class="muted" i18n="@@system.install.built">built <time [attr.datetime]="built">{{ built | time: 'date' }}</time></span>
+          }
+        </dd>
+      </div>
+      @if (check()?.newest; as n) {
+        <div>
+          <dt i18n="@@dashboard.release.newest">Newest</dt>
+          <dd>
+            <strong translate="no" data-testid="version-newest">{{ n.version }}</strong>
+            @if (n.releasedAt; as released) {
+              <span class="muted" i18n="@@dashboard.release.released">released <time [attr.datetime]="released">{{ released | time: 'date' }}</time></span>
+            }
+            <a class="external-link" [href]="n.notesUrl" [attr.rel]="externalRel" target="_blank"
+              ><ng-container i18n="@@dashboard.release.notes">Release notes</ng-container
+              ><span class="material-icons" aria-hidden="true">open_in_new</span
+              ><span class="visually-hidden" i18n="@@pkg.meta.external">(opens another site)</span></a
+            >
+          </dd>
+        </div>
+      }
+    </dl>
+    @if (check(); as c) {
+      <div class="verdict" data-testid="version-verdict">
+        @switch (c.state) {
+          @case ('newest') {
+            <span class="material-icons ok" aria-hidden="true">check_circle</span>
+            <p i18n="@@dashboard.release.state.newest">This is the newest version.</p>
+          }
+          @case ('update_available') {
+            <span class="material-icons" aria-hidden="true">info</span>
+            <p i18n="@@dashboard.release.state.update">A newer version is available.</p>
+          }
+          @case ('ahead') {
+            <span class="material-icons" aria-hidden="true">info</span>
+            <p i18n="@@dashboard.release.state.ahead">This version is newer than the newest one the chart repository listed.</p>
+          }
+          @case ('development') {
+            <span class="material-icons" aria-hidden="true">info</span>
+            <p i18n="@@dashboard.release.state.development">This build is no release, so it cannot be compared with the newest one.</p>
+          }
+          @case ('failed') {
+            <span class="material-icons warn" aria-hidden="true">warning</span>
+            <p><ng-container i18n="@@dashboard.release.state.failed">The newest version could not be checked:</ng-container>&ngsp;{{ reason(c) }}</p>
+          }
+          @case ('off') {
+            <span class="material-icons" aria-hidden="true">info</span>
+            <p>
+              <ng-container i18n="@@dashboard.release.state.off">The check for newer versions is turned off.</ng-container>&ngsp;<a
+                routerLink="/admin/settings/general"
+                i18n="@@dashboard.release.settings"
+                >General settings</a
+              >
+            </p>
+          }
+          @case ('pending') {
+            <span class="material-icons" aria-hidden="true">info</span>
+            <p i18n="@@dashboard.release.state.pending">Quader has not checked for a newer version yet.</p>
+          }
+        }
+        @if (c.checkedAt; as at) {
+          <p class="muted checked" i18n="@@dashboard.release.checked">Last checked: <time [attr.datetime]="at">{{ at | time }}</time></p>
+        }
+      </div>
+    } @else if (loading()) {
+      <quader-loading i18n="@@dashboard.release.loading">Loading the newest version.</quader-loading>
+    }
+    @if (mixed(); as m) {
+      <p class="mixed" data-testid="version-mixed">{{ m }}</p>
+    }
+  </div>
+</section>

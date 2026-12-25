@@ -328,6 +328,7 @@ import {
 } from './upstream';
 import { readmeExpected, readmeTab, upstreamReadmeGalaxyWalk, upstreamReadmeNpmWalk, upstreamReadmeNuGetWalk } from './upstream-docs';
 import { requestWaitingWalk } from './request-waiting';
+import { answerReleaseCheck } from './release-check';
 import { examinedFindingsWalk, examinedVersionMissing, examinedVersionWalk, refusalCodesWalk } from './examination-codes';
 
 /**
@@ -2074,7 +2075,7 @@ async function* storagePage(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * The dashboard (R-UI-266): as it opens, then the card Storage with the plan's two connections, one unreachable on a replica; then the
+ * The dashboard (R-UI-266): as it opens, a newer version out (R-OPS-1080, release-check.ts), then the card Storage with the plan's two connections, one unreachable on a replica; then the
  * row Last backup with the newest verification's findings beside it (R-UI-165).
  */
 async function* dashboardStorage(page: Page): AsyncGenerator<string> {
@@ -8478,7 +8479,7 @@ export const screens: readonly Screen[] = [
   // and of a local Ansible repository for a plain reader: the import tasks alone (R-UI-087).
   { id: 'repository-consumer-mirror-manage', path: `${P}/repositories/npmjs/settings`, kinds: ['plain'], walk: managePanels(`${mainProject}/npmjs`), de: true },
   { id: 'repository-consumer-ansible-reader', path: `${O}/repositories/collections/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/collections`, false), de: true },
-  { id: 'admin-dashboard', path: '/ui/admin/dashboard', kinds: admins, walk: dashboardStorage, de: true },
+  { id: 'admin-dashboard', path: '/ui/admin/dashboard', kinds: admins, walk: dashboardStorage, answers: (page) => answerReleaseCheck(page), de: true },
   // The top bar's Downloads (R-UI-210 to R-UI-212), answered in the browser (upstream-downloads.ts): the button with nothing running,
   // with 3 and with 140 in the main and in the admin area; the panel with five running and 100 finished, the filter set, everything
   // hidden, a refresh that failed and both sections empty; a plain user and a project's Owner get no button.

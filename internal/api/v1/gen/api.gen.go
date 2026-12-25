@@ -7156,6 +7156,39 @@ func (e PropertyDefinitionValueType) Valid() bool {
 	}
 }
 
+// Defines values for ReleaseCheckState.
+const (
+	ReleaseCheckStateAhead           ReleaseCheckState = "ahead"
+	ReleaseCheckStateDevelopment     ReleaseCheckState = "development"
+	ReleaseCheckStateFailed          ReleaseCheckState = "failed"
+	ReleaseCheckStateNewest          ReleaseCheckState = "newest"
+	ReleaseCheckStateOff             ReleaseCheckState = "off"
+	ReleaseCheckStatePending         ReleaseCheckState = "pending"
+	ReleaseCheckStateUpdateAvailable ReleaseCheckState = "update_available"
+)
+
+// Valid indicates whether the value is a known member of the ReleaseCheckState enum.
+func (e ReleaseCheckState) Valid() bool {
+	switch e {
+	case ReleaseCheckStateAhead:
+		return true
+	case ReleaseCheckStateDevelopment:
+		return true
+	case ReleaseCheckStateFailed:
+		return true
+	case ReleaseCheckStateNewest:
+		return true
+	case ReleaseCheckStateOff:
+		return true
+	case ReleaseCheckStatePending:
+		return true
+	case ReleaseCheckStateUpdateAvailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RemoteDownloadDelivery.
 const (
 	DownloadDeliveryBlocked      RemoteDownloadDelivery = "blocked"
@@ -24003,6 +24036,18 @@ type NewUser struct {
 	Username string `json:"username"`
 }
 
+// NewestRelease defines model for NewestRelease.
+type NewestRelease struct {
+	// NotesUrl The address of its release notes, made by Quader from the version; no address is taken from the index.
+	NotesUrl string `json:"notesUrl"`
+
+	// ReleasedAt When the release was published; `null` when the index names no time.
+	ReleasedAt *time.Time `json:"releasedAt"`
+
+	// Version The release tag, `v` and the number.
+	Version string `json:"version"`
+}
+
 // NpmSettings The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document
 // of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember`
 // fails on any difference between the two. A setting that does not apply to the class of the repository
@@ -26279,6 +26324,53 @@ type RegistryPresetChoice struct {
 type RegistryPresets struct {
 	// Presets The installation's registry presets in the administrator's order, at most 10 per format (R-REPO-076).
 	Presets []RegistryPreset `json:"presets"`
+}
+
+// ReleaseCheck defines model for ReleaseCheck.
+type ReleaseCheck struct {
+	// CheckedAt When the last check ended, successful or not; `null` before the first one and while the check is off.
+	CheckedAt *time.Time `json:"checkedAt"`
+
+	// Declared Set while the configuration declares the switch (`system.release_check`, the Helm value `config.system.release_check`): it is
+	// then read-only, and a `PUT` answers `409 managed_by_config` (R-API-037).
+	Declared bool `json:"declared"`
+
+	// Enabled Whether the daily check runs.
+	Enabled bool `json:"enabled"`
+
+	// HttpStatus The status of the answer while `reason` is `http_status`.
+	HttpStatus *int `json:"httpStatus"`
+
+	// Newest The newest released version the last successful check found; `null` while none did or the check is off.
+	Newest *NewestRelease `json:"newest"`
+
+	// Reason Why the last check failed, `null` when it did not: a reason of a failed connection as in a connection test (R-UI-288:
+	// `egress_denied`, `proxy_unknown`, `name_not_found`, `resolver_timeout`, `resolver_failed`, `connection_refused`,
+	// `unreachable`, `timeout`, `certificate_…`, `tls_failed`, `source_network_unavailable`, `request_failed`), `http_status`
+	// (the repository answered `httpStatus`), `too_large` (the index is larger than Quader reads) or `unreadable` (the answer lists
+	// no released version).
+	Reason  *string `json:"reason"`
+	Running struct {
+		// BuiltAt The time of the release's commit; `null` for a build that carries none.
+		BuiltAt  *time.Time `json:"builtAt"`
+		Revision string     `json:"revision"`
+
+		// Version The version of the replica that answers, `v` and the number, or `dev`.
+		Version string `json:"version"`
+	} `json:"running"`
+
+	// State `newest`: this version is the newest released one. `update_available`: a newer one is released. `ahead`: this version is
+	// newer than every version the chart repository listed at the last check. `development`: this build is no release.
+	State ReleaseCheckState `json:"state"`
+}
+
+// ReleaseCheckState `newest`: this version is the newest released one. `update_available`: a newer one is released. `ahead`: this version is
+// newer than every version the chart repository listed at the last check. `development`: this build is no release.
+type ReleaseCheckState string
+
+// ReleaseCheckInput defines model for ReleaseCheckInput.
+type ReleaseCheckInput struct {
+	Enabled bool `json:"enabled"`
 }
 
 // RemoteDownload A row of a remote repository's download queue (R-CUR-011, R-CUR-012).
@@ -39113,6 +39205,9 @@ type UpdateOutboundProxyApplicationMergePatchPlusJSONRequestBody = OutboundProxy
 // PutProxyOfflineJSONRequestBody defines body for PutProxyOffline for application/json ContentType.
 type PutProxyOfflineJSONRequestBody = ProxyOfflineSwitchInput
 
+// PutReleaseCheckJSONRequestBody defines body for PutReleaseCheck for application/json ContentType.
+type PutReleaseCheckJSONRequestBody = ReleaseCheckInput
+
 // CreateSupportBundleJSONRequestBody defines body for CreateSupportBundle for application/json ContentType.
 type CreateSupportBundleJSONRequestBody = SupportBundleRequest
 
@@ -41956,6 +42051,12 @@ type ServerInterface interface {
 	// PutProxyOffline Switch the global offline mode on or off
 	// (PUT /api/v1/system/proxy-offline)
 	PutProxyOffline(w http.ResponseWriter, r *http.Request, params PutProxyOfflineParams)
+	// GetReleaseCheck The running and the newest released version
+	// (GET /api/v1/system/release-check)
+	GetReleaseCheck(w http.ResponseWriter, r *http.Request)
+	// PutReleaseCheck Turn the check for newer versions on or off
+	// (PUT /api/v1/system/release-check)
+	PutReleaseCheck(w http.ResponseWriter, r *http.Request)
 	// ListReplicas The replica registry
 	// (GET /api/v1/system/replicas)
 	ListReplicas(w http.ResponseWriter, r *http.Request)
@@ -68773,6 +68874,34 @@ func (siw *ServerInterfaceWrapper) PutProxyOffline(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetReleaseCheck operation middleware
+func (siw *ServerInterfaceWrapper) GetReleaseCheck(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReleaseCheck(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutReleaseCheck operation middleware
+func (siw *ServerInterfaceWrapper) PutReleaseCheck(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutReleaseCheck(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListReplicas operation middleware
 func (siw *ServerInterfaceWrapper) ListReplicas(w http.ResponseWriter, r *http.Request) {
 
@@ -73087,6 +73216,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/time-format", wrapper.PutSystemTimeFormat)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/theme", wrapper.GetSystemTheme)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/theme", wrapper.PutSystemTheme)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/release-check", wrapper.GetReleaseCheck)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/release-check", wrapper.PutReleaseCheck)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/info", wrapper.GetSystemInfo)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/replicas", wrapper.ListReplicas)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/workers", wrapper.GetWorkerLoad)

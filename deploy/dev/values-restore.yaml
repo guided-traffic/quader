@@ -81,6 +81,9 @@ config:
         mode: "off"
     images:
       enabled: false
+  # The public chart repository is not asked for the newest released version, as in values-dev.yaml.
+  system:
+    release_check: never
   # The image scanning's database is not fetched on a schedule either, as in values-dev.yaml (R-VULN-044, R-VULN-057).
   maintenance:
     tasks:

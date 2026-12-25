@@ -751,9 +751,10 @@ jobs:
 
           # Merge with the existing index.yaml, if there is one
           if [ -f index.yaml ]; then
-            # Create a temporary directory for the merge
+            # Create a temporary directory for the merge, with this release's packages alone: helm dates every package it reads with
+            # now, and the merge keeps the entries it does not read as they are, the time of each earlier release with them.
             mkdir -p temp-repo
-            cp ./*.tgz temp-repo/
+            cp /tmp/helm-charts/*.tgz temp-repo/
             # Merge with the existing index
             helm repo index temp-repo/ --url https://guided-traffic.github.io/quader/ --merge index.yaml
             cp temp-repo/index.yaml .

@@ -47,6 +47,10 @@ h2 {
   }
 }
 
+quader-version-card {
+  margin-block-start: var(--quader-space-4);
+}
+
 // The cards share the row; with fewer cards than columns they grow into it (auto-fit), so one component's card is no third of
 // an empty row (UI-A-44), up to 30 rem: a card as wide as the page set a label 1,100 px from its value (Q-UI-572).
 .cards {

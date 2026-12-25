@@ -4,6 +4,7 @@ import { ApiError } from '../../api/problem';
 import {
   Banner as BannerModel,
   MaintenanceMode,
+  ReleaseCheck,
   SystemApi,
   SystemInfo,
   ThemeSetting,
@@ -60,7 +61,8 @@ export const MODE_FIELDS: readonly string[] = ['/message', '/retryAfterSeconds']
  * default project visibility, its restricted visibility levels and what is public now (R-UI-053, R-UI-140,
  * `/api/v1/settings/visibility`), the system banner
  * (R-OPS-025), the default form of a time (R-UI-251, `/api/v1/system/time-format`), the installation's theme (R-UI-294,
- * `/api/v1/system/theme`, read-only where the configuration declares it) and the read-only maintenance mode (R-OPS-024). The banner and the mode are two documents with a save each, so a
+ * `/api/v1/system/theme`, read-only where the configuration declares it), the daily check for newer versions (R-OPS-1080,
+ * `/api/v1/system/release-check`, read-only as the theme is) and the read-only maintenance mode (R-OPS-024). The banner and the mode are two documents with a save each, so a
  * change of one never carries an unsaved edit of the other. Switching the mode on asks first, because it refuses every write of every
  * user until it is switched off. After a save the notice shows on this screen at once; on every other screen it appears with the
  * next read of the banner store, within a minute (R-UI-033).
@@ -143,6 +145,18 @@ export class GeneralSettings {
     return t ? THEME_NAMES[t] : '';
   });
   protected readonly themeDeclaredReason = $localize`:@@general.theme.declared:Set in the Helm configuration (config.ui.default_theme).`;
+
+  /** The daily check for newer versions (R-OPS-1080): the stored switch, whether the configuration declares it, and the box. */
+  protected readonly storedReleaseCheck = signal<boolean | null>(null);
+  protected readonly releaseCheckDeclared = signal(false);
+  protected readonly chosenReleaseCheck = signal(true);
+  protected readonly releaseCheckError = signal<ApiError | null>(null);
+  protected readonly savingReleaseCheck = signal(false);
+  protected readonly releaseCheckDirty = computed(() => this.storedReleaseCheck() !== null && this.chosenReleaseCheck() !== this.storedReleaseCheck());
+  protected readonly releaseCheckSummary = computed(() =>
+    this.storedReleaseCheck() ? $localize`:@@general.release.summary-on:Once a day` : $localize`:@@general.release.summary-off:Off`,
+  );
+  protected readonly releaseCheckDeclaredReason = $localize`:@@general.release.declared:Set in the Helm configuration (config.system.release_check).`;
 
   protected readonly info = signal<SystemInfo | null>(null);
   protected readonly stored = signal<BannerModel | null>(null);
@@ -304,6 +318,11 @@ export class GeneralSettings {
     { theme: oneOf(this.chosenTheme, THEMES) },
     { closed: () => (this.themeDeclared() ? this.themeDeclaredReason : this.settingsWrite()) },
   );
+  protected readonly releaseCheckMarks = agentFill(
+    'putReleaseCheck',
+    { enabled: flag(this.chosenReleaseCheck) },
+    { closed: () => (this.releaseCheckDeclared() ? this.releaseCheckDeclaredReason : this.settingsWrite()) },
+  );
   protected readonly bannerMarks = agentFill(
     'putSystemBanner',
     {
@@ -333,12 +352,13 @@ export class GeneralSettings {
   /** Reads the page; its notice's Retry reads it again, the visibility with it, and the failure stays until the answer (R-UI-216). */
   protected async load(): Promise<void> {
     try {
-      const [info, banner, mode, times, theme] = await Promise.all([
+      const [info, banner, mode, times, theme, release] = await Promise.all([
         this.api.info(),
         this.api.banner(),
         this.api.maintenance(),
         this.api.timeFormat(),
         this.api.theme(),
+        this.api.releaseCheck(),
       ]);
       this.loadError.set(null);
       this.info.set(info);
@@ -346,6 +366,7 @@ export class GeneralSettings {
       this.adoptMode(mode);
       this.adoptTimeFormat(times.timeFormat);
       this.adoptTheme(theme);
+      this.adoptReleaseCheck(release);
     } catch (e) {
       this.loadError.set(asApiError(e));
     }
@@ -503,6 +524,33 @@ export class GeneralSettings {
       this.themeError.set(asApiError(e));
     } finally {
       this.savingTheme.set(false);
+    }
+  }
+
+  private adoptReleaseCheck(check: ReleaseCheck): void {
+    this.storedReleaseCheck.set(check.enabled);
+    this.chosenReleaseCheck.set(check.enabled);
+    this.releaseCheckDeclared.set(check.declared);
+  }
+
+  protected async saveReleaseCheck(event: Event): Promise<void> {
+    event.preventDefault();
+    if (!this.releaseCheckDirty() || this.savingReleaseCheck() || this.releaseCheckDeclared()) return;
+    this.savingReleaseCheck.set(true);
+    this.releaseCheckError.set(null);
+    try {
+      const saved = await this.api.setReleaseCheck({ enabled: this.chosenReleaseCheck() });
+      this.adoptReleaseCheck(saved);
+      this.releaseCheckMarks.clear();
+      this.notifier.status(
+        saved.enabled
+          ? $localize`:@@general.release.saved-on:The check for newer versions is on.`
+          : $localize`:@@general.release.saved-off:The check for newer versions is off.`,
+      );
+    } catch (e) {
+      this.releaseCheckError.set(asApiError(e));
+    } finally {
+      this.savingReleaseCheck.set(false);
     }
   }
 

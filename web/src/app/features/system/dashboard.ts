@@ -20,10 +20,11 @@ import { StorageSummary } from '../settings/storage/storage-summary';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { Loading } from '../../shared/ui/loading';
+import { VersionCard } from './version-card';
 
 /**
  * The admin dashboard (Q-OPS-175): the first screen of the admin area, an overview of the installation in cards.
- * The instance bar, the components (each role's replicas and their load from the heartbeat measurements), the
+ * The instance bar, the version beside the newest released one (R-OPS-1080), the components (each role's replicas and their load from the heartbeat measurements), the
  * dependencies (PostgreSQL, Valkey, the object store with the content it holds, each with its readiness check), and
  * the counts of content and access with the way to their screens, and the state of the backup (R-UI-165). The card Storage keeps the
  * object store's readiness check and shows the summary of Settings › Storage in its compact form, from the same overview (R-UI-266,
@@ -43,7 +44,7 @@ export function storageAlarm(c: StorageOverview['connections'] | undefined): 'no
 
 @Component({
   selector: 'quader-dashboard',
-  imports: [Loading, PageHeader, TimePipe, DecimalPipe, NgTemplateOutlet, RouterLink, ErrorNotice, FigureText, StorageSummary, TimeAgo],
+  imports: [Loading, PageHeader, TimePipe, DecimalPipe, NgTemplateOutlet, RouterLink, ErrorNotice, FigureText, StorageSummary, TimeAgo, VersionCard],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
@@ -84,6 +85,11 @@ export class Dashboard {
   protected readonly info = resource({ loader: () => this.system.info() });
   protected readonly replicas = resource({ loader: () => this.system.replicas() });
   protected readonly overview = resource({ loader: () => this.system.overview() });
+  /** The running and the newest released version (R-OPS-1080), for a holder of `settings:read`; refused or failing, the card shows the running one. */
+  protected readonly release = resource({
+    params: () => (this.session.has('settings:read') ? true : undefined),
+    loader: () => this.system.releaseCheck(),
+  });
   protected readonly encryption = resource({ loader: () => this.encryptionApi.status() });
   /**
    * The storage overview of now, its problems of the last 24 hours (R-STOR-107, R-UI-266, B.13), for a holder of `settings:read`;
@@ -185,6 +191,7 @@ export class Dashboard {
     this.backup.reload();
     this.storage.reload();
     this.deletions.reload();
+    this.release.reload();
   }
 
   protected togglePause(): void {

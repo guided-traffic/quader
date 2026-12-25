@@ -41,6 +41,8 @@ import {
   TimeFormatSetting,
   ThemeSetting,
   ThemeSettingInput,
+  ReleaseCheck,
+  ReleaseCheckInput,
   SystemApi,
   SystemInfo,
   SystemOverview,
@@ -458,6 +460,21 @@ export function sampleScanners(over: Partial<ScannerList> = {}): ScannerList {
   };
 }
 
+/** The check of the release sampleInfo runs: the newest one. */
+export function sampleReleaseCheck(over: Partial<ReleaseCheck> = {}): ReleaseCheck {
+  return {
+    enabled: true,
+    declared: false,
+    state: 'newest',
+    running: { version: 'v0.1.1', builtAt: '2026-10-20T09:12:00Z', revision: 'abc' },
+    newest: { version: 'v0.1.1', releasedAt: '2026-10-20T09:41:00Z', notesUrl: 'https://github.com/guided-traffic/quader/releases/tag/v0.1.1' },
+    checkedAt: '2026-11-02T04:38:04Z',
+    reason: null,
+    httpStatus: null,
+    ...over,
+  };
+}
+
 export function sampleInfo(over: Partial<SystemInfo> = {}): SystemInfo {
   return {
     installationId: null,
@@ -642,6 +659,22 @@ export class FakeSystemApi extends SystemApi {
     }
     this.themeResult = { theme: input.theme, declared: false };
     return structuredClone(this.themeResult);
+  }
+
+  /** The stored check for newer versions (R-OPS-1080), whose switch the setter turns as the API does. */
+  releaseResult: ReleaseCheck | ApiError = sampleReleaseCheck();
+  releaseWrites: ReleaseCheckInput[] = [];
+
+  override async releaseCheck(): Promise<ReleaseCheck> {
+    if (this.releaseResult instanceof ApiError) throw this.releaseResult;
+    return structuredClone(this.releaseResult);
+  }
+
+  override async setReleaseCheck(input: ReleaseCheckInput): Promise<ReleaseCheck> {
+    this.releaseWrites.push(structuredClone(input));
+    if (this.writeError) throw this.writeError;
+    this.releaseResult = sampleReleaseCheck(input.enabled ? {} : { enabled: false, state: 'off', newest: null, checkedAt: null });
+    return structuredClone(this.releaseResult);
   }
 
   override async maintenance(): Promise<MaintenanceMode> {

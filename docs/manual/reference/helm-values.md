@@ -591,6 +591,17 @@ signing:
     announce_period: 10m            # how long a new identity is listed before it signs; 0s: current at once
 ```
 
+An example of `config.system`:
+
+```yaml
+system:                               # operations-and-observability.md R-OPS-1080
+  # The daily look at the public chart repository for a newer version of Quader, shown on the dashboard: daily or never. Unset, an
+  # administrator's switch under Settings, General, applies, which is on until changed. The request names neither this installation
+  # nor its version; never sends none.
+  release_check: never                                                      # example
+  release_index_url: https://guided-traffic.github.io/quader/index.yaml     # default; or a mirror's index
+```
+
 </details>
 
 <details>

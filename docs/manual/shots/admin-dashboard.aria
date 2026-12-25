@@ -3,14 +3,31 @@
 - button "Refresh <time>"
 - region "Instance":
   - heading "Instance" [level=<n>]
-  - text: Degraded Version
-  - strong: dev
-  - text: Base URL
+  - text: Degraded Base URL
   - strong: https://localhost:<port>
   - text: Replicas
   - strong: <n> of <n> ready
   - link "System status":
     - /url: /ui/admin/system
+- region "Version":
+  - heading "Version" [level=<n>]
+  - term: Running
+  - definition:
+    - strong: v<n>
+    - button "Revision of Quader v<n>"
+    - text: built
+    - time: <time>
+  - term: Newest
+  - definition:
+    - strong: v<n>
+    - text: released
+    - time: <time>
+    - link "Release notes (opens another site)":
+      - /url: https://github.com/guided-traffic/quader/releases/tag/v<n>
+  - paragraph: A newer version is available.
+  - paragraph:
+    - text: "Last checked:"
+    - time: <time>
 - heading "Components" [level=<n>]
 - region "all":
   - heading "all" [level=<n>]

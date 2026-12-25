@@ -6760,9 +6760,18 @@
         <target>Standard-Theme geändert</target>
       </segment>
     </unit>
-    <unit id="audit.action.system.deletions_paused">
+    <unit id="audit.action.system.release_check_changed">
       <notes>
         <note category="location">src/app/features/audit/audit-labels.ts:541</note>
+      </notes>
+      <segment>
+        <source>Check for newer versions turned on or off</source>
+        <target>Prüfung auf neuere Versionen ein- oder ausgeschaltet</target>
+      </segment>
+    </unit>
+    <unit id="audit.action.system.deletions_paused">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:543</note>
       </notes>
       <segment>
         <source>Deletions paused</source>
@@ -6771,7 +6780,7 @@
     </unit>
     <unit id="audit.action.system.deletions_resumed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:543</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
       </notes>
       <segment>
         <source>Deletions resumed</source>
@@ -6780,7 +6789,7 @@
     </unit>
     <unit id="audit.action.system.job.cancelled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
       </notes>
       <segment>
         <source>Job cancelled</source>
@@ -6789,7 +6798,7 @@
     </unit>
     <unit id="audit.action.system.log_levels_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
       </notes>
       <segment>
         <source>Temporary log levels changed</source>
@@ -6798,7 +6807,7 @@
     </unit>
     <unit id="audit.action.system.worker_slots_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
       </notes>
       <segment>
         <source>Work at once on each worker changed</source>
@@ -6807,7 +6816,7 @@
     </unit>
     <unit id="audit.action.system.maintenance_mode_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
       </notes>
       <segment>
         <source>Maintenance mode changed</source>
@@ -6816,7 +6825,7 @@
     </unit>
     <unit id="audit.action.system.restore.journal_replayed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
       </notes>
       <segment>
         <source>Revocation journal replayed after a restore</source>
@@ -6825,7 +6834,7 @@
     </unit>
     <unit id="audit.action.system.restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:555</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
       </notes>
       <segment>
         <source>Installation restored</source>
@@ -6834,7 +6843,7 @@
     </unit>
     <unit id="audit.action.system.storage.blob_damaged">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:557</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:559</note>
       </notes>
       <segment>
         <source>Stored content found damaged</source>
@@ -6843,7 +6852,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:559</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:561</note>
       </notes>
       <segment>
         <source>Object-store connection seen for the first time</source>
@@ -6852,7 +6861,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_drained">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:561</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:563</note>
       </notes>
       <segment>
         <source>Object-store connection drained</source>
@@ -6861,7 +6870,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_forgotten">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:563</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:565</note>
       </notes>
       <segment>
         <source>Object-store connection forgotten</source>
@@ -6870,7 +6879,7 @@
     </unit>
     <unit id="audit.action.system.storage.key_generation_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:565</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:567</note>
       </notes>
       <segment>
         <source>New generation of a storage key drawn</source>
@@ -6879,7 +6888,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_destroyed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:567</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:569</note>
       </notes>
       <segment>
         <source>Storage keys of a retired connection destroyed</source>
@@ -6888,7 +6897,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_exported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:569</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
       </notes>
       <segment>
         <source>Storage keys exported</source>
@@ -6897,7 +6906,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:571</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
       </notes>
       <segment>
         <source>Storage keys imported</source>
@@ -6906,7 +6915,7 @@
     </unit>
     <unit id="audit.action.system.storage.versions_restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:573</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
       </notes>
       <segment>
         <source>Deleted storage objects restored</source>
@@ -6915,7 +6924,7 @@
     </unit>
     <unit id="audit.action.system.support_bundle_created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:575</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
       </notes>
       <segment>
         <source>Support bundle created</source>
@@ -6924,7 +6933,7 @@
     </unit>
     <unit id="audit.action.system.support_bundle_downloaded">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
       </notes>
       <segment>
         <source>Support bundle downloaded</source>
@@ -6933,7 +6942,7 @@
     </unit>
     <unit id="audit.action.system.support_bundle_deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
       </notes>
       <segment>
         <source>Support bundle deleted</source>
@@ -6942,7 +6951,7 @@
     </unit>
     <unit id="audit.action.system.task_triggered">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
       </notes>
       <segment>
         <source>Maintenance task started</source>
@@ -6951,7 +6960,7 @@
     </unit>
     <unit id="audit.action.token.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
       </notes>
       <segment>
         <source>Token created</source>
@@ -6960,7 +6969,7 @@
     </unit>
     <unit id="audit.action.token.expiring">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
       </notes>
       <segment>
         <source>Token about to expire</source>
@@ -6969,7 +6978,7 @@
     </unit>
     <unit id="audit.action.token.rejected">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
       </notes>
       <segment>
         <source>Token rejected</source>
@@ -6978,7 +6987,7 @@
     </unit>
     <unit id="audit.action.token.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
       </notes>
       <segment>
         <source>Token revoked</source>
@@ -6987,7 +6996,7 @@
     </unit>
     <unit id="audit.action.token.rotated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
       </notes>
       <segment>
         <source>Token rotated</source>
@@ -6996,7 +7005,7 @@
     </unit>
     <unit id="audit.action.user.avatar.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:595</note>
       </notes>
       <segment>
         <source>Avatar removed</source>
@@ -7005,7 +7014,7 @@
     </unit>
     <unit id="audit.action.user.avatar.set">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:595</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:597</note>
       </notes>
       <segment>
         <source>Avatar set</source>
@@ -7014,7 +7023,7 @@
     </unit>
     <unit id="audit.action.user.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:597</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:599</note>
       </notes>
       <segment>
         <source>User created</source>
@@ -7023,7 +7032,7 @@
     </unit>
     <unit id="audit.action.user.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:599</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:601</note>
       </notes>
       <segment>
         <source>User deleted</source>
@@ -7032,7 +7041,7 @@
     </unit>
     <unit id="audit.action.user.external_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:601</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:603</note>
       </notes>
       <segment>
         <source>User&apos;s external flag changed</source>
@@ -7041,7 +7050,7 @@
     </unit>
     <unit id="audit.action.user.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:603</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:605</note>
       </notes>
       <segment>
         <source>User disabled</source>
@@ -7050,7 +7059,7 @@
     </unit>
     <unit id="audit.action.user.dormancy_warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:605</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:607</note>
       </notes>
       <segment>
         <source>User close to dormancy</source>
@@ -7059,7 +7068,7 @@
     </unit>
     <unit id="audit.action.user.enabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:607</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:609</note>
       </notes>
       <segment>
         <source>User enabled</source>
@@ -7068,7 +7077,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_missing">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:609</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:611</note>
       </notes>
       <segment>
         <source>Group claim missing at sign-in</source>
@@ -7077,7 +7086,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_returned">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:611</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:613</note>
       </notes>
       <segment>
         <source>Group claim back at sign-in</source>
@@ -7086,7 +7095,7 @@
     </unit>
     <unit id="audit.action.user.groups.result_skipped">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:613</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:615</note>
       </notes>
       <segment>
         <source>Invalid group name skipped at sign-in</source>
@@ -7095,7 +7104,7 @@
     </unit>
     <unit id="audit.action.user.groups.synced">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:615</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:617</note>
       </notes>
       <segment>
         <source>Group memberships synchronised</source>
@@ -7104,7 +7113,7 @@
     </unit>
     <unit id="audit.action.user.rename_conflict">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:617</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:619</note>
       </notes>
       <segment>
         <source>User rename conflict</source>
@@ -7113,7 +7122,7 @@
     </unit>
     <unit id="audit.action.user.renamed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:619</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:621</note>
       </notes>
       <segment>
         <source>User renamed</source>
@@ -7122,7 +7131,7 @@
     </unit>
     <unit id="audit.action.user.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:621</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:623</note>
       </notes>
       <segment>
         <source>User changed</source>
@@ -7131,7 +7140,7 @@
     </unit>
     <unit id="audit.action.vulnerability.advisory.kind_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:623</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:625</note>
       </notes>
       <segment>
         <source>Advisory kind changed</source>
@@ -7140,7 +7149,7 @@
     </unit>
     <unit id="audit.action.vulnerability.claimed_name_match">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:625</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:627</note>
       </notes>
       <segment>
         <source>Advisory matches a claimed package name</source>
@@ -7149,7 +7158,7 @@
     </unit>
     <unit id="audit.action.vulnerability.download_blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:627</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:629</note>
       </notes>
       <segment>
         <source>Download blocked by a finding</source>
@@ -7158,7 +7167,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.reopened">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:629</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:631</note>
       </notes>
       <segment>
         <source>Finding reopened</source>
@@ -7167,7 +7176,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.status_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:631</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:633</note>
       </notes>
       <segment>
         <source>Finding status changed</source>
@@ -7176,7 +7185,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:633</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:635</note>
       </notes>
       <segment>
         <source>Advisory sync failed</source>
@@ -7185,7 +7194,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:635</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:637</note>
       </notes>
       <segment>
         <source>Advisory data imported</source>
@@ -7194,7 +7203,7 @@
     </unit>
     <unit id="audit.category.auth">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:667</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:669</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -7203,7 +7212,7 @@
     </unit>
     <unit id="audit.category.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:669</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:671</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -7212,7 +7221,7 @@
     </unit>
     <unit id="audit.category.identity">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:671</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:673</note>
       </notes>
       <segment>
         <source>Identities</source>
@@ -7221,7 +7230,7 @@
     </unit>
     <unit id="audit.category.authz">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:673</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:675</note>
       </notes>
       <segment>
         <source>Authorization</source>
@@ -7230,7 +7239,7 @@
     </unit>
     <unit id="audit.category.repository">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:675</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:677</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -7239,7 +7248,7 @@
     </unit>
     <unit id="audit.category.content">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:677</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:679</note>
       </notes>
       <segment>
         <source>Content</source>
@@ -7248,7 +7257,7 @@
     </unit>
     <unit id="audit.category.system">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:679</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:681</note>
       </notes>
       <segment>
         <source>System</source>
@@ -7257,7 +7266,7 @@
     </unit>
     <unit id="audit.category.config">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:681</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:683</note>
       </notes>
       <segment>
         <source>Configuration</source>
@@ -7266,7 +7275,7 @@
     </unit>
     <unit id="audit.category.webhook">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:683</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:685</note>
       </notes>
       <segment>
         <source>Webhooks</source>
@@ -7275,7 +7284,7 @@
     </unit>
     <unit id="audit.outcome.success">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:692</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:694</note>
       </notes>
       <segment>
         <source>Success</source>
@@ -7284,7 +7293,7 @@
     </unit>
     <unit id="audit.outcome.failure">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:694</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:696</note>
       </notes>
       <segment>
         <source>Failure</source>
@@ -7293,7 +7302,7 @@
     </unit>
     <unit id="audit.outcome.denied">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:696</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:698</note>
       </notes>
       <segment>
         <source>Denied</source>
@@ -7302,7 +7311,7 @@
     </unit>
     <unit id="audit.outcome.warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:698</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:700</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -53406,7 +53415,7 @@
     <unit id="repo.class.system">
       <notes>
         <note category="location">src/app/features/repositories/repository-class.ts:100</note>
-        <note category="location">src/app/features/system/dashboard.ts:124</note>
+        <note category="location">src/app/features/system/dashboard.ts:130</note>
       </notes>
       <segment>
         <source>System</source>
@@ -63475,6 +63484,7 @@
       <notes>
         <note category="location">src/app/features/repositories/upstream/name-guide.ts:344,346</note>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.html:41,43</note>
+        <note category="location">src/app/features/system/version-card.html:32,34</note>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:387,389</note>
         <note category="location">src/app/views/packages/ansible-doc-entry.html:402,404</note>
         <note category="location">src/app/views/packages/package-readme.ts:221</note>
@@ -71272,8 +71282,9 @@
         <note category="location">src/app/features/settings/general-settings.html:68,69</note>
         <note category="location">src/app/features/settings/general-settings.html:124,125</note>
         <note category="location">src/app/features/settings/general-settings.html:165,166</note>
-        <note category="location">src/app/features/settings/general-settings.html:236,237</note>
-        <note category="location">src/app/features/settings/general-settings.html:313,314</note>
+        <note category="location">src/app/features/settings/general-settings.html:197,198</note>
+        <note category="location">src/app/features/settings/general-settings.html:268,269</note>
+        <note category="location">src/app/features/settings/general-settings.html:345,346</note>
       </notes>
       <segment>
         <source>Save changes</source>
@@ -71415,9 +71426,45 @@
         <target> (Theme)</target>
       </segment>
     </unit>
+    <unit id="general.release">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.html:176</note>
+      </notes>
+      <segment>
+        <source>Check for newer versions</source>
+        <target>Prüfung auf neuere Versionen</target>
+      </segment>
+    </unit>
+    <unit id="general.release.enabled">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.html:187,188</note>
+      </notes>
+      <segment>
+        <source>Look for a newer version of Quader once a day</source>
+        <target>Einmal am Tag nach einer neueren Version von Quader suchen</target>
+      </segment>
+    </unit>
+    <unit id="general.release.note">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.html:191,194</note>
+      </notes>
+      <segment>
+        <source> Quader reads the list of versions in its public chart repository and shows the newest one on the dashboard. The request says nothing about this installation, not even its version. Nothing is installed. </source>
+        <target> Quader liest die Liste der Versionen in seinem öffentlichen Chart-Repository und zeigt die neueste auf dem Dashboard. Die Anfrage verrät nichts über diese Installation, auch nicht ihre Version. Installiert wird nichts. </target>
+      </segment>
+    </unit>
+    <unit id="general.release.save-for">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.html:198,200</note>
+      </notes>
+      <segment>
+        <source> (check for newer versions)</source>
+        <target> (Prüfung auf neuere Versionen)</target>
+      </segment>
+    </unit>
     <unit id="general.banner">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:178</note>
+        <note category="location">src/app/features/settings/general-settings.html:210</note>
       </notes>
       <segment>
         <source>Banner</source>
@@ -71426,7 +71473,7 @@
     </unit>
     <unit id="general.banner.intro">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:179,181</note>
+        <note category="location">src/app/features/settings/general-settings.html:211,213</note>
       </notes>
       <segment>
         <source>Shown at the top of every screen for every user, including the sign-in page, within a minute after you save.</source>
@@ -71435,7 +71482,7 @@
     </unit>
     <unit id="general.banner.legend">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:186,187</note>
+        <note category="location">src/app/features/settings/general-settings.html:218,219</note>
       </notes>
       <segment>
         <source>Banner settings</source>
@@ -71444,7 +71491,7 @@
     </unit>
     <unit id="general.banner.enabled">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:188,189</note>
+        <note category="location">src/app/features/settings/general-settings.html:220,221</note>
       </notes>
       <segment>
         <source>Show the banner</source>
@@ -71453,7 +71500,7 @@
     </unit>
     <unit id="general.banner.severity">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:192,194</note>
+        <note category="location">src/app/features/settings/general-settings.html:224,226</note>
       </notes>
       <segment>
         <source>Severity</source>
@@ -71462,7 +71509,7 @@
     </unit>
     <unit id="general.banner.title">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:202,204</note>
+        <note category="location">src/app/features/settings/general-settings.html:234,236</note>
       </notes>
       <segment>
         <source>Title (optional)</source>
@@ -71471,7 +71518,7 @@
     </unit>
     <unit id="general.banner.message">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:210,212</note>
+        <note category="location">src/app/features/settings/general-settings.html:242,244</note>
       </notes>
       <segment>
         <source>Banner message</source>
@@ -71480,7 +71527,7 @@
     </unit>
     <unit id="general.banner.preview">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:221,223</note>
+        <note category="location">src/app/features/settings/general-settings.html:253,255</note>
       </notes>
       <segment>
         <source>Preview of the message</source>
@@ -71489,7 +71536,7 @@
     </unit>
     <unit id="general.banner.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:237,239</note>
+        <note category="location">src/app/features/settings/general-settings.html:269,271</note>
       </notes>
       <segment>
         <source> (banner)</source>
@@ -71498,7 +71545,7 @@
     </unit>
     <unit id="general.mode">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:248,249</note>
+        <note category="location">src/app/features/settings/general-settings.html:280,281</note>
       </notes>
       <segment>
         <source>Maintenance mode</source>
@@ -71507,7 +71554,7 @@
     </unit>
     <unit id="general.mode.intro">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:253,256</note>
+        <note category="location">src/app/features/settings/general-settings.html:285,288</note>
       </notes>
       <segment>
         <source> In read-only mode every write is refused with 503 and the message below, for example during a storage migration or an incident. Downloads, sign-in, creating and revoking tokens, and this switch keep working. </source>
@@ -71516,7 +71563,7 @@
     </unit>
     <unit id="general.mode.state-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:260,261</note>
+        <note category="location">src/app/features/settings/general-settings.html:292,293</note>
       </notes>
       <segment>
         <source>Read-only mode is on.</source>
@@ -71525,7 +71572,7 @@
     </unit>
     <unit id="general.mode.since">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:263</note>
+        <note category="location">src/app/features/settings/general-settings.html:295</note>
       </notes>
       <segment>
         <source>Since</source>
@@ -71534,7 +71581,7 @@
     </unit>
     <unit id="general.mode.by">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:266</note>
+        <note category="location">src/app/features/settings/general-settings.html:298</note>
       </notes>
       <segment>
         <source>by</source>
@@ -71543,7 +71590,7 @@
     </unit>
     <unit id="general.mode.state-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:271,273</note>
+        <note category="location">src/app/features/settings/general-settings.html:303,305</note>
       </notes>
       <segment>
         <source>Normal mode: writes are accepted.</source>
@@ -71552,7 +71599,7 @@
     </unit>
     <unit id="general.mode.legend">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:280,281</note>
+        <note category="location">src/app/features/settings/general-settings.html:312,313</note>
       </notes>
       <segment>
         <source>Maintenance mode settings</source>
@@ -71561,7 +71608,7 @@
     </unit>
     <unit id="general.mode.enabled">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:282,283</note>
+        <note category="location">src/app/features/settings/general-settings.html:314,315</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode</source>
@@ -71570,7 +71617,7 @@
     </unit>
     <unit id="general.mode.message">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:288,289</note>
+        <note category="location">src/app/features/settings/general-settings.html:320,321</note>
       </notes>
       <segment>
         <source>Maintenance message</source>
@@ -71579,7 +71626,7 @@
     </unit>
     <unit id="general.mode.cache-fill">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:296,297</note>
+        <note category="location">src/app/features/settings/general-settings.html:328,329</note>
       </notes>
       <segment>
         <source>Remote repositories keep filling their cache</source>
@@ -71588,7 +71635,7 @@
     </unit>
     <unit id="general.mode.retry-after">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:301,302</note>
+        <note category="location">src/app/features/settings/general-settings.html:333,334</note>
       </notes>
       <segment>
         <source>Retry after (seconds)</source>
@@ -71597,7 +71644,7 @@
     </unit>
     <unit id="general.mode.save-for">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.html:314,316</note>
+        <note category="location">src/app/features/settings/general-settings.html:346,348</note>
       </notes>
       <segment>
         <source> (maintenance mode)</source>
@@ -71606,16 +71653,43 @@
     </unit>
     <unit id="general.theme.declared">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:145</note>
+        <note category="location">src/app/features/settings/general-settings.ts:147</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.ui.default_theme).</source>
         <target>In der Helm-Konfiguration gesetzt (config.ui.default_theme).</target>
       </segment>
     </unit>
+    <unit id="general.release.summary-on">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.ts:157</note>
+      </notes>
+      <segment>
+        <source>Once a day</source>
+        <target>Einmal am Tag</target>
+      </segment>
+    </unit>
+    <unit id="general.release.summary-off">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.ts:157</note>
+      </notes>
+      <segment>
+        <source>Off</source>
+        <target>Aus</target>
+      </segment>
+    </unit>
+    <unit id="general.release.declared">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.ts:159</note>
+      </notes>
+      <segment>
+        <source>Set in the Helm configuration (config.system.release_check).</source>
+        <target>In der Helm-Konfiguration festgelegt (config.system.release_check).</target>
+      </segment>
+    </unit>
     <unit id="general.visibility.default-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:196</note>
+        <note category="location">src/app/features/settings/general-settings.ts:210</note>
       </notes>
       <segment>
         <source>A restricted level cannot be the default.</source>
@@ -71624,7 +71698,7 @@
     </unit>
     <unit id="general.visibility.restrict-default">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:202</note>
+        <note category="location">src/app/features/settings/general-settings.ts:216</note>
       </notes>
       <segment>
         <source>This is the default project visibility, which cannot be restricted.</source>
@@ -71633,7 +71707,7 @@
     </unit>
     <unit id="general.visibility.summary-internal">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:209</note>
+        <note category="location">src/app/features/settings/general-settings.ts:223</note>
       </notes>
       <segment>
         <source>New projects are internal.</source>
@@ -71642,7 +71716,7 @@
     </unit>
     <unit id="general.visibility.summary-public">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:212</note>
+        <note category="location">src/app/features/settings/general-settings.ts:226</note>
       </notes>
       <segment>
         <source>New projects are public.</source>
@@ -71651,7 +71725,7 @@
     </unit>
     <unit id="general.visibility.summary-private">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:215</note>
+        <note category="location">src/app/features/settings/general-settings.ts:229</note>
       </notes>
       <segment>
         <source>New projects are private.</source>
@@ -71660,7 +71734,7 @@
     </unit>
     <unit id="general.visibility.summary-restricted">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:220</note>
+        <note category="location">src/app/features/settings/general-settings.ts:234</note>
       </notes>
       <segment>
         <source>Restricted to administrators: <ph id="0" equiv="levels" disp="names"/>.</source>
@@ -71669,7 +71743,7 @@
     </unit>
     <unit id="general.mode.summary-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:227</note>
+        <note category="location">src/app/features/settings/general-settings.ts:241</note>
       </notes>
       <segment>
         <source>Read-only mode is on: every write is refused.</source>
@@ -71678,7 +71752,7 @@
     </unit>
     <unit id="general.mode.summary-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:228</note>
+        <note category="location">src/app/features/settings/general-settings.ts:242</note>
       </notes>
       <segment>
         <source>Refuse every write during a migration or an incident.</source>
@@ -71687,7 +71761,7 @@
     </unit>
     <unit id="general.banner.severity.info">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:232</note>
+        <note category="location">src/app/features/settings/general-settings.ts:246</note>
       </notes>
       <segment>
         <source>Notice</source>
@@ -71696,7 +71770,7 @@
     </unit>
     <unit id="general.banner.severity.warning">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:233</note>
+        <note category="location">src/app/features/settings/general-settings.ts:247</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -71705,7 +71779,7 @@
     </unit>
     <unit id="general.banner.severity.critical">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:234</note>
+        <note category="location">src/app/features/settings/general-settings.ts:248</note>
       </notes>
       <segment>
         <source>Critical</source>
@@ -71714,7 +71788,7 @@
     </unit>
     <unit id="general.base-url.config">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:268</note>
+        <note category="location">src/app/features/settings/general-settings.ts:282</note>
       </notes>
       <segment>
         <source>Set in the Helm configuration (config.server.base_url).</source>
@@ -71723,7 +71797,7 @@
     </unit>
     <unit id="general.base-url.request">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:269</note>
+        <note category="location">src/app/features/settings/general-settings.ts:283</note>
       </notes>
       <segment>
         <source>Derived from the request, because config.server.base_url is not set. This is for development only.</source>
@@ -71732,7 +71806,7 @@
     </unit>
     <unit id="general.banner.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:272</note>
+        <note category="location">src/app/features/settings/general-settings.ts:286</note>
       </notes>
       <segment>
         <source>Plain text. A link is written [text](https://example.com). Other links stay text. At most <ph id="0" equiv="max" disp="MESSAGE_MAX"/> characters.</source>
@@ -71741,7 +71815,7 @@
     </unit>
     <unit id="general.mode.message-hint">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:273</note>
+        <note category="location">src/app/features/settings/general-settings.ts:287</note>
       </notes>
       <segment>
         <source>Shown to every user and sent with every refused write. At most <ph id="0" equiv="max" disp="MAINTENANCE_MESSAGE_MAX"/> characters.</source>
@@ -71750,7 +71824,7 @@
     </unit>
     <unit id="general.visibility.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:384</note>
+        <note category="location">src/app/features/settings/general-settings.ts:405</note>
       </notes>
       <segment>
         <source>Visibility settings saved.</source>
@@ -71759,7 +71833,7 @@
     </unit>
     <unit id="general.time-format.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:473</note>
+        <note category="location">src/app/features/settings/general-settings.ts:494</note>
       </notes>
       <segment>
         <source>Time format saved.</source>
@@ -71768,16 +71842,34 @@
     </unit>
     <unit id="general.theme.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:501</note>
+        <note category="location">src/app/features/settings/general-settings.ts:522</note>
       </notes>
       <segment>
         <source>Theme saved.</source>
         <target>Theme gespeichert.</target>
       </segment>
     </unit>
+    <unit id="general.release.saved-on">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.ts:547</note>
+      </notes>
+      <segment>
+        <source>The check for newer versions is on.</source>
+        <target>Die Prüfung auf neuere Versionen ist eingeschaltet.</target>
+      </segment>
+    </unit>
+    <unit id="general.release.saved-off">
+      <notes>
+        <note category="location">src/app/features/settings/general-settings.ts:548</note>
+      </notes>
+      <segment>
+        <source>The check for newer versions is off.</source>
+        <target>Die Prüfung auf neuere Versionen ist ausgeschaltet.</target>
+      </segment>
+    </unit>
     <unit id="general.banner.saved">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:546</note>
+        <note category="location">src/app/features/settings/general-settings.ts:594</note>
       </notes>
       <segment>
         <source>Banner saved.</source>
@@ -71786,7 +71878,7 @@
     </unit>
     <unit id="general.mode.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:576</note>
+        <note category="location">src/app/features/settings/general-settings.ts:624</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is on.</source>
@@ -71795,7 +71887,7 @@
     </unit>
     <unit id="general.mode.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:577</note>
+        <note category="location">src/app/features/settings/general-settings.ts:625</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode is off.</source>
@@ -71804,7 +71896,7 @@
     </unit>
     <unit id="general.mode.confirm-title">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:589</note>
+        <note category="location">src/app/features/settings/general-settings.ts:637</note>
       </notes>
       <segment>
         <source>Switch to read-only maintenance mode?</source>
@@ -71813,7 +71905,7 @@
     </unit>
     <unit id="general.mode.confirm-1">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:591</note>
+        <note category="location">src/app/features/settings/general-settings.ts:639</note>
       </notes>
       <segment>
         <source>Every user&apos;s writes are refused with 503 until you switch the mode off again: publishing, pushing, deleting and every change of the configuration.</source>
@@ -71822,7 +71914,7 @@
     </unit>
     <unit id="general.mode.confirm-2">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:592</note>
+        <note category="location">src/app/features/settings/general-settings.ts:640</note>
       </notes>
       <segment>
         <source>Downloads, sign-in, creating and revoking tokens, and this switch keep working.</source>
@@ -71831,7 +71923,7 @@
     </unit>
     <unit id="general.mode.confirm">
       <notes>
-        <note category="location">src/app/features/settings/general-settings.ts:594</note>
+        <note category="location">src/app/features/settings/general-settings.ts:642</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -84960,18 +85052,9 @@
         <target>Replikate werden ersetzt</target>
       </segment>
     </unit>
-    <unit id="dashboard.version">
-      <notes>
-        <note category="location">src/app/features/system/dashboard.html:114,115</note>
-      </notes>
-      <segment>
-        <source>Version</source>
-        <target>Version</target>
-      </segment>
-    </unit>
     <unit id="dashboard.base-url">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:118,119</note>
+        <note category="location">src/app/features/system/dashboard.html:114,115</note>
       </notes>
       <segment>
         <source>Base URL</source>
@@ -84980,7 +85063,7 @@
     </unit>
     <unit id="dashboard.replicas">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:122,123</note>
+        <note category="location">src/app/features/system/dashboard.html:118,119</note>
       </notes>
       <segment>
         <source>Replicas</source>
@@ -84989,7 +85072,7 @@
     </unit>
     <unit id="dashboard.replicas.value">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:124,125</note>
+        <note category="location">src/app/features/system/dashboard.html:120,121</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ i.replicas.ready }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ i.replicas.live }}"/> ready</source>
@@ -84998,7 +85081,7 @@
     </unit>
     <unit id="dashboard.status-link">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:128,133</note>
+        <note category="location">src/app/features/system/dashboard.html:124,127</note>
       </notes>
       <segment>
         <source>System status</source>
@@ -85007,7 +85090,7 @@
     </unit>
     <unit id="dashboard.components">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:133,134</note>
+        <note category="location">src/app/features/system/dashboard.html:130,131</note>
       </notes>
       <segment>
         <source>Components</source>
@@ -85016,7 +85099,7 @@
     </unit>
     <unit id="dashboard.components.loading">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:135,138</note>
+        <note category="location">src/app/features/system/dashboard.html:132,135</note>
       </notes>
       <segment>
         <source>Loading the components.</source>
@@ -85025,7 +85108,7 @@
     </unit>
     <unit id="dashboard.role.ready">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:142,143</note>
+        <note category="location">src/app/features/system/dashboard.html:139,140</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ l.ready }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ l.live }}"/> ready</source>
@@ -85034,7 +85117,7 @@
     </unit>
     <unit id="dashboard.role.none">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:148,150</note>
+        <note category="location">src/app/features/system/dashboard.html:145,147</note>
       </notes>
       <segment>
         <source>No replica of this role is running.</source>
@@ -85043,7 +85126,7 @@
     </unit>
     <unit id="dashboard.role.nodes">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:155,156</note>
+        <note category="location">src/app/features/system/dashboard.html:152,153</note>
       </notes>
       <segment>
         <source>Nodes</source>
@@ -85052,7 +85135,7 @@
     </unit>
     <unit id="dashboard.role.requests">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:160,161</note>
+        <note category="location">src/app/features/system/dashboard.html:157,158</note>
       </notes>
       <segment>
         <source>Requests</source>
@@ -85061,8 +85144,8 @@
     </unit>
     <unit id="dashboard.per-second">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:162,163</note>
-        <note category="location">src/app/features/system/dashboard.html:178,179</note>
+        <note category="location">src/app/features/system/dashboard.html:159,160</note>
+        <note category="location">src/app/features/system/dashboard.html:175,176</note>
       </notes>
       <segment>
         <source> <ph id="0" equiv="INTERPOLATION" disp="{{ l.requestsPerSecond | number: &apos;1.0-1&apos; }}"/> per second </source>
@@ -85071,7 +85154,7 @@
     </unit>
     <unit id="dashboard.role.latency">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:166,168</note>
+        <note category="location">src/app/features/system/dashboard.html:163,165</note>
       </notes>
       <segment>
         <source>Latency p95</source>
@@ -85080,7 +85163,7 @@
     </unit>
     <unit id="dashboard.none">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:169,170</note>
+        <note category="location">src/app/features/system/dashboard.html:166,167</note>
       </notes>
       <segment>
         <source>none in the last period</source>
@@ -85089,7 +85172,7 @@
     </unit>
     <unit id="dashboard.role.errors">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:176,177</note>
+        <note category="location">src/app/features/system/dashboard.html:173,174</note>
       </notes>
       <segment>
         <source>Server errors</source>
@@ -85098,7 +85181,7 @@
     </unit>
     <unit id="dashboard.role.in-flight">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:182,183</note>
+        <note category="location">src/app/features/system/dashboard.html:179,180</note>
       </notes>
       <segment>
         <source>In flight</source>
@@ -85107,7 +85190,7 @@
     </unit>
     <unit id="dashboard.cpu">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:189,190</note>
+        <note category="location">src/app/features/system/dashboard.html:186,187</note>
       </notes>
       <segment>
         <source>CPU</source>
@@ -85116,7 +85199,7 @@
     </unit>
     <unit id="dashboard.cpu.of">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:192</note>
+        <note category="location">src/app/features/system/dashboard.html:189</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> of 1 core} other {<ph id="1" equiv="INTERPOLATION"/> of <ph id="2" equiv="INTERPOLATION_1"/> cores}}</source>
@@ -85125,7 +85208,7 @@
     </unit>
     <unit id="dashboard.cpu.used">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:196</note>
+        <note category="location">src/app/features/system/dashboard.html:193</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 core} other {<ph id="0" equiv="INTERPOLATION"/> cores}}</source>
@@ -85134,7 +85217,7 @@
     </unit>
     <unit id="dashboard.memory">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:205,207</note>
+        <note category="location">src/app/features/system/dashboard.html:202,204</note>
       </notes>
       <segment>
         <source>Memory</source>
@@ -85143,7 +85226,7 @@
     </unit>
     <unit id="dashboard.memory.of">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:209,210</note>
+        <note category="location">src/app/features/system/dashboard.html:206,207</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ size(l.memoryBytes) }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ size(l.memoryLimitBytes) }}"/></source>
@@ -85152,7 +85235,7 @@
     </unit>
     <unit id="dashboard.role.reporting-one">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:223,225</note>
+        <note category="location">src/app/features/system/dashboard.html:220,222</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 of 1 replica reported measurements.} other {1 of <ph id="0" equiv="INTERPOLATION"/> replicas reported measurements.}}</source>
@@ -85161,7 +85244,7 @@
     </unit>
     <unit id="dashboard.role.reporting">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:225,228</note>
+        <note category="location">src/app/features/system/dashboard.html:222,225</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> of 1 replica reported measurements.} other {<ph id="1" equiv="INTERPOLATION"/> of <ph id="2" equiv="INTERPOLATION_1"/> replicas reported measurements.}}</source>
@@ -85170,7 +85253,7 @@
     </unit>
     <unit id="dashboard.dependencies">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:233,234</note>
+        <note category="location">src/app/features/system/dashboard.html:230,231</note>
       </notes>
       <segment>
         <source>Dependencies</source>
@@ -85179,7 +85262,7 @@
     </unit>
     <unit id="dashboard.dependencies.loading">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:235,238</note>
+        <note category="location">src/app/features/system/dashboard.html:232,235</note>
       </notes>
       <segment>
         <source>Loading the dependencies.</source>
@@ -85188,7 +85271,7 @@
     </unit>
     <unit id="dashboard.database">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:241,242</note>
+        <note category="location">src/app/features/system/dashboard.html:238,239</note>
       </notes>
       <segment>
         <source>PostgreSQL</source>
@@ -85197,7 +85280,7 @@
     </unit>
     <unit id="dashboard.server-version">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:247,248</note>
+        <note category="location">src/app/features/system/dashboard.html:244,245</note>
       </notes>
       <segment>
         <source>Server version</source>
@@ -85206,7 +85289,7 @@
     </unit>
     <unit id="dashboard.schema">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:251,252</note>
+        <note category="location">src/app/features/system/dashboard.html:248,249</note>
       </notes>
       <segment>
         <source>Schema version</source>
@@ -85215,7 +85298,7 @@
     </unit>
     <unit id="dashboard.pooler">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:255,256</note>
+        <note category="location">src/app/features/system/dashboard.html:252,253</note>
       </notes>
       <segment>
         <source>Pooler</source>
@@ -85224,7 +85307,7 @@
     </unit>
     <unit id="dashboard.pool">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:259,261</note>
+        <note category="location">src/app/features/system/dashboard.html:256,258</note>
       </notes>
       <segment>
         <source>Connections of the answering replica</source>
@@ -85233,7 +85316,7 @@
     </unit>
     <unit id="dashboard.pool.of">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:261,262</note>
+        <note category="location">src/app/features/system/dashboard.html:258,259</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ pool().inUse }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ pool().max }}"/></source>
@@ -85242,7 +85325,7 @@
     </unit>
     <unit id="dashboard.database.unknown">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:270,273</note>
+        <note category="location">src/app/features/system/dashboard.html:267,270</note>
       </notes>
       <segment>
         <source> The answering replica has not read the database facts yet. </source>
@@ -85251,7 +85334,7 @@
     </unit>
     <unit id="dashboard.valkey">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:277,278</note>
+        <note category="location">src/app/features/system/dashboard.html:274,275</note>
       </notes>
       <segment>
         <source>Valkey</source>
@@ -85260,7 +85343,7 @@
     </unit>
     <unit id="dashboard.valkey.mode">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:282,283</note>
+        <note category="location">src/app/features/system/dashboard.html:279,280</note>
       </notes>
       <segment>
         <source>Mode</source>
@@ -85269,7 +85352,7 @@
     </unit>
     <unit id="dashboard.valkey.sentinels">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:287,288</note>
+        <note category="location">src/app/features/system/dashboard.html:284,285</note>
       </notes>
       <segment>
         <source>Sentinels</source>
@@ -85278,7 +85361,7 @@
     </unit>
     <unit id="dashboard.valkey.tls">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:293</note>
+        <note category="location">src/app/features/system/dashboard.html:290</note>
       </notes>
       <segment>
         <source>TLS</source>
@@ -85287,7 +85370,7 @@
     </unit>
     <unit id="dashboard.valkey.degraded">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:296,297</note>
+        <note category="location">src/app/features/system/dashboard.html:293,294</note>
       </notes>
       <segment>
         <source>Replicas with a degraded view</source>
@@ -85296,7 +85379,7 @@
     </unit>
     <unit id="dashboard.storage">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:305,306</note>
+        <note category="location">src/app/features/system/dashboard.html:302,303</note>
       </notes>
       <segment>
         <source>Storage</source>
@@ -85305,7 +85388,7 @@
     </unit>
     <unit id="dashboard.storage.loading">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:311,313</note>
+        <note category="location">src/app/features/system/dashboard.html:308,310</note>
       </notes>
       <segment>
         <source>Loading the storage.</source>
@@ -85314,7 +85397,7 @@
     </unit>
     <unit id="dashboard.storage.view">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:315,318</note>
+        <note category="location">src/app/features/system/dashboard.html:312,315</note>
       </notes>
       <segment>
         <source>Storage</source>
@@ -85323,7 +85406,7 @@
     </unit>
     <unit id="dashboard.content-access">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:322,323</note>
+        <note category="location">src/app/features/system/dashboard.html:319,320</note>
       </notes>
       <segment>
         <source>Content and access</source>
@@ -85332,7 +85415,7 @@
     </unit>
     <unit id="dashboard.content-access.loading">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:324,326</note>
+        <note category="location">src/app/features/system/dashboard.html:321,323</note>
       </notes>
       <segment>
         <source>Loading the content and the access.</source>
@@ -85341,7 +85424,7 @@
     </unit>
     <unit id="dashboard.artifacts">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:335,336</note>
+        <note category="location">src/app/features/system/dashboard.html:332,333</note>
       </notes>
       <segment>
         <source>Artifacts</source>
@@ -85350,7 +85433,7 @@
     </unit>
     <unit id="dashboard.artifacts.gross">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:340,341</note>
+        <note category="location">src/app/features/system/dashboard.html:337,338</note>
       </notes>
       <segment>
         <source>Size (gross)</source>
@@ -85359,7 +85442,7 @@
     </unit>
     <unit id="dashboard.artifacts.stored">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:344,345</note>
+        <note category="location">src/app/features/system/dashboard.html:341,342</note>
       </notes>
       <segment>
         <source>Stored (deduplicated)</source>
@@ -85368,7 +85451,7 @@
     </unit>
     <unit id="dashboard.repositories">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:354,355</note>
+        <note category="location">src/app/features/system/dashboard.html:351,352</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -85377,7 +85460,7 @@
     </unit>
     <unit id="dashboard.repositories.view">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:371,375</note>
+        <note category="location">src/app/features/system/dashboard.html:368,372</note>
       </notes>
       <segment>
         <source>View repositories</source>
@@ -85386,7 +85469,7 @@
     </unit>
     <unit id="dashboard.packages">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:378,379</note>
+        <note category="location">src/app/features/system/dashboard.html:375,376</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -85395,7 +85478,7 @@
     </unit>
     <unit id="dashboard.versions">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:383,384</note>
+        <note category="location">src/app/features/system/dashboard.html:380,381</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -85404,7 +85487,7 @@
     </unit>
     <unit id="dashboard.endpoints">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:387,388</note>
+        <note category="location">src/app/features/system/dashboard.html:384,385</note>
       </notes>
       <segment>
         <source>Endpoints</source>
@@ -85413,7 +85496,7 @@
     </unit>
     <unit id="dashboard.bastions">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:391,392</note>
+        <note category="location">src/app/features/system/dashboard.html:388,389</note>
       </notes>
       <segment>
         <source>Bastions</source>
@@ -85422,7 +85505,7 @@
     </unit>
     <unit id="dashboard.projects">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:395,396</note>
+        <note category="location">src/app/features/system/dashboard.html:392,393</note>
       </notes>
       <segment>
         <source>Projects</source>
@@ -85431,7 +85514,7 @@
     </unit>
     <unit id="dashboard.projects.view">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:401,404</note>
+        <note category="location">src/app/features/system/dashboard.html:398,401</note>
       </notes>
       <segment>
         <source>View projects</source>
@@ -85440,7 +85523,7 @@
     </unit>
     <unit id="dashboard.identity">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:408,410</note>
+        <note category="location">src/app/features/system/dashboard.html:405,407</note>
       </notes>
       <segment>
         <source>Identity</source>
@@ -85449,7 +85532,7 @@
     </unit>
     <unit id="dashboard.users">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:412,413</note>
+        <note category="location">src/app/features/system/dashboard.html:409,410</note>
       </notes>
       <segment>
         <source>Users</source>
@@ -85458,7 +85541,7 @@
     </unit>
     <unit id="dashboard.groups">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:416,417</note>
+        <note category="location">src/app/features/system/dashboard.html:413,414</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -85467,7 +85550,7 @@
     </unit>
     <unit id="dashboard.service-accounts">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:420,421</note>
+        <note category="location">src/app/features/system/dashboard.html:417,418</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -85476,7 +85559,7 @@
     </unit>
     <unit id="dashboard.tokens">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:424,425</note>
+        <note category="location">src/app/features/system/dashboard.html:421,422</note>
       </notes>
       <segment>
         <source>Active tokens</source>
@@ -85485,7 +85568,7 @@
     </unit>
     <unit id="dashboard.users.view">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:430,432</note>
+        <note category="location">src/app/features/system/dashboard.html:427,429</note>
       </notes>
       <segment>
         <source>View users</source>
@@ -85494,7 +85577,7 @@
     </unit>
     <unit id="dashboard.tokens.view">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:433,436</note>
+        <note category="location">src/app/features/system/dashboard.html:430,433</note>
       </notes>
       <segment>
         <source>View tokens</source>
@@ -85503,7 +85586,7 @@
     </unit>
     <unit id="dashboard.operations">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:440,442</note>
+        <note category="location">src/app/features/system/dashboard.html:437,439</note>
       </notes>
       <segment>
         <source>Operations</source>
@@ -85512,7 +85595,7 @@
     </unit>
     <unit id="dashboard.jobs.running">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:444,445</note>
+        <note category="location">src/app/features/system/dashboard.html:441,442</note>
       </notes>
       <segment>
         <source>Jobs running</source>
@@ -85521,7 +85604,7 @@
     </unit>
     <unit id="dashboard.jobs.queued">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:448,449</note>
+        <note category="location">src/app/features/system/dashboard.html:445,446</note>
       </notes>
       <segment>
         <source>Jobs queued</source>
@@ -85530,7 +85613,7 @@
     </unit>
     <unit id="dashboard.jobs.failed">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:452,453</note>
+        <note category="location">src/app/features/system/dashboard.html:449,450</note>
       </notes>
       <segment>
         <source>Jobs failed in 24 hours</source>
@@ -85539,7 +85622,7 @@
     </unit>
     <unit id="dashboard.backup">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:459,460</note>
+        <note category="location">src/app/features/system/dashboard.html:456,457</note>
       </notes>
       <segment>
         <source>Last backup</source>
@@ -85548,7 +85631,7 @@
     </unit>
     <unit id="dashboard.backup.none">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:464,465</note>
+        <note category="location">src/app/features/system/dashboard.html:461,462</note>
       </notes>
       <segment>
         <source>No backup yet</source>
@@ -85557,7 +85640,7 @@
     </unit>
     <unit id="dashboard.backup.overdue">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:471,472</note>
+        <note category="location">src/app/features/system/dashboard.html:468,469</note>
       </notes>
       <segment>
         <source>Overdue</source>
@@ -85566,7 +85649,7 @@
     </unit>
     <unit id="dashboard.backup.unverified">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:484,485</note>
+        <note category="location">src/app/features/system/dashboard.html:481,482</note>
       </notes>
       <segment>
         <source>Not verified</source>
@@ -85575,7 +85658,7 @@
     </unit>
     <unit id="dashboard.backup.behind">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:490,491</note>
+        <note category="location">src/app/features/system/dashboard.html:487,488</note>
       </notes>
       <segment>
         <source>Target behind</source>
@@ -85584,7 +85667,7 @@
     </unit>
     <unit id="dashboard.key">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:500,501</note>
+        <note category="location">src/app/features/system/dashboard.html:497,498</note>
       </notes>
       <segment>
         <source>Active key</source>
@@ -85593,7 +85676,7 @@
     </unit>
     <unit id="dashboard.jobs.view">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:510,512</note>
+        <note category="location">src/app/features/system/dashboard.html:507,509</note>
       </notes>
       <segment>
         <source>View jobs</source>
@@ -85602,7 +85685,7 @@
     </unit>
     <unit id="dashboard.backups.view">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:513,516</note>
+        <note category="location">src/app/features/system/dashboard.html:510,513</note>
       </notes>
       <segment>
         <source>View backups</source>
@@ -85611,7 +85694,7 @@
     </unit>
     <unit id="dashboard.counted">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:518</note>
+        <note category="location">src/app/features/system/dashboard.html:515</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Counted <ph id="0" equiv="INTERPOLATION"/>; the counts are reused for 1 second.} other {Counted <ph id="1" equiv="INTERPOLATION"/>; the counts are reused for <ph id="2" equiv="INTERPOLATION_1"/> seconds.}}</source>
@@ -85620,7 +85703,7 @@
     </unit>
     <unit id="dashboard.check.ok">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:528,530</note>
+        <note category="location">src/app/features/system/dashboard.html:525,527</note>
       </notes>
       <segment>
         <source>Connected</source>
@@ -85629,7 +85712,7 @@
     </unit>
     <unit id="dashboard.check.bad-one">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:540,541</note>
+        <note category="location">src/app/features/system/dashboard.html:537,538</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 of 1 replica fails} other {1 of <ph id="0" equiv="INTERPOLATION"/> replicas fails}}</source>
@@ -85638,7 +85721,7 @@
     </unit>
     <unit id="dashboard.check.bad">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:542,543</note>
+        <note category="location">src/app/features/system/dashboard.html:539,540</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> of 1 replica fail} other {<ph id="1" equiv="INTERPOLATION"/> of <ph id="2" equiv="INTERPOLATION_1"/> replicas fail}}</source>
@@ -85647,7 +85730,7 @@
     </unit>
     <unit id="dashboard.check.none">
       <notes>
-        <note category="location">src/app/features/system/dashboard.html:547,551</note>
+        <note category="location">src/app/features/system/dashboard.html:544,548</note>
       </notes>
       <segment>
         <source>No report</source>
@@ -85656,7 +85739,7 @@
     </unit>
     <unit id="dashboard.artifacts.count-one">
       <notes>
-        <note category="location">src/app/features/system/dashboard.ts:63</note>
+        <note category="location">src/app/features/system/dashboard.ts:64</note>
       </notes>
       <segment>
         <source>1 artifact in all repositories</source>
@@ -85665,7 +85748,7 @@
     </unit>
     <unit id="dashboard.artifacts.count">
       <notes>
-        <note category="location">src/app/features/system/dashboard.ts:63</note>
+        <note category="location">src/app/features/system/dashboard.ts:64</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="text"/> artifacts in all repositories</source>
@@ -85674,7 +85757,7 @@
     </unit>
     <unit id="dashboard.repositories.count-one">
       <notes>
-        <note category="location">src/app/features/system/dashboard.ts:68</note>
+        <note category="location">src/app/features/system/dashboard.ts:69</note>
       </notes>
       <segment>
         <source>1 repository in this installation</source>
@@ -85683,7 +85766,7 @@
     </unit>
     <unit id="dashboard.repositories.count">
       <notes>
-        <note category="location">src/app/features/system/dashboard.ts:68</note>
+        <note category="location">src/app/features/system/dashboard.ts:69</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="text"/> repositories in this installation</source>
@@ -85692,7 +85775,7 @@
     </unit>
     <unit id="dashboard.packages.count-one">
       <notes>
-        <note category="location">src/app/features/system/dashboard.ts:73</note>
+        <note category="location">src/app/features/system/dashboard.ts:74</note>
       </notes>
       <segment>
         <source>1 package in all repositories</source>
@@ -85701,7 +85784,7 @@
     </unit>
     <unit id="dashboard.packages.count">
       <notes>
-        <note category="location">src/app/features/system/dashboard.ts:73</note>
+        <note category="location">src/app/features/system/dashboard.ts:74</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="text"/> packages in all repositories</source>
@@ -85710,7 +85793,7 @@
     </unit>
     <unit id="dashboard.check.slowest">
       <notes>
-        <note category="location">src/app/features/system/dashboard.ts:79</note>
+        <note category="location">src/app/features/system/dashboard.ts:80</note>
       </notes>
       <segment>
         <source>Slowest check: <ph id="0" equiv="time" disp="text"/></source>
@@ -85719,7 +85802,7 @@
     </unit>
     <unit id="dashboard.class.local">
       <notes>
-        <note category="location">src/app/features/system/dashboard.ts:121</note>
+        <note category="location">src/app/features/system/dashboard.ts:127</note>
       </notes>
       <segment>
         <source>Local</source>
@@ -85728,7 +85811,7 @@
     </unit>
     <unit id="dashboard.class.remote">
       <notes>
-        <note category="location">src/app/features/system/dashboard.ts:122</note>
+        <note category="location">src/app/features/system/dashboard.ts:128</note>
       </notes>
       <segment>
         <source>Remote</source>
@@ -85737,7 +85820,7 @@
     </unit>
     <unit id="dashboard.class.virtual">
       <notes>
-        <note category="location">src/app/features/system/dashboard.ts:123</note>
+        <note category="location">src/app/features/system/dashboard.ts:129</note>
       </notes>
       <segment>
         <source>Virtual</source>
@@ -86263,6 +86346,7 @@
     <unit id="system.install.built">
       <notes>
         <note category="location">src/app/features/system/system-status.html:83</note>
+        <note category="location">src/app/features/system/version-card.html:17,18</note>
       </notes>
       <segment>
         <source>built <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;built&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ built | time: &apos;date&apos; }}"/></pc></source>
@@ -86924,6 +87008,7 @@
     <unit id="system.install.revision-of">
       <notes>
         <note category="location">src/app/features/system/system-status.ts:87</note>
+        <note category="location">src/app/features/system/version-card.ts:72</note>
       </notes>
       <segment>
         <source>Revision of Quader <ph id="0" equiv="version" disp="version"/></source>
@@ -87317,6 +87402,195 @@
       <segment>
         <source>Task <ph id="0" equiv="name" disp="task.name"/> queued. A worker replica runs it.</source>
         <target>Aufgabe <ph id="0" equiv="name" disp="task.name"/> eingereiht. Ein Worker-Replikat führt sie aus.</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.version">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:3,5</note>
+      </notes>
+      <segment>
+        <source>Version</source>
+        <target>Version</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.running">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:8,10</note>
+      </notes>
+      <segment>
+        <source>Running</source>
+        <target>Läuft</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.newest">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:23,25</note>
+      </notes>
+      <segment>
+        <source>Newest</source>
+        <target>Neueste</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.released">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:27,28</note>
+      </notes>
+      <segment>
+        <source>released <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;released&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ released | time: &apos;date&apos; }}"/></pc></source>
+        <target>veröffentlicht am <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;released&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ released | time: &apos;date&apos; }}"/></pc></target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.notes">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:30,31</note>
+      </notes>
+      <segment>
+        <source>Release notes</source>
+        <target>Versionshinweise</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.state.newest">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:43,45</note>
+      </notes>
+      <segment>
+        <source>This is the newest version.</source>
+        <target>Das ist die neueste Version.</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.state.update">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:47,50</note>
+      </notes>
+      <segment>
+        <source>A newer version is available.</source>
+        <target>Eine neuere Version ist verfügbar.</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.state.ahead">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:51,53</note>
+      </notes>
+      <segment>
+        <source>This version is newer than the newest one the chart repository listed.</source>
+        <target>Diese Version ist neuer als die neueste, die das Chart-Repository aufgeführt hat.</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.state.development">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:55,58</note>
+      </notes>
+      <segment>
+        <source>This build is no release, so it cannot be compared with the newest one.</source>
+        <target>Dieser Build ist keine veröffentlichte Version und lässt sich nicht mit der neuesten vergleichen.</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.state.failed">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:59,60</note>
+      </notes>
+      <segment>
+        <source>The newest version could not be checked:</source>
+        <target>Die neueste Version ließ sich nicht prüfen:</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.state.off">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:64,65</note>
+      </notes>
+      <segment>
+        <source>The check for newer versions is turned off.</source>
+        <target>Die Prüfung auf neuere Versionen ist ausgeschaltet.</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.settings">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:67,70</note>
+      </notes>
+      <segment>
+        <source>General settings</source>
+        <target>Allgemeine Einstellungen</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.state.pending">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:73,76</note>
+      </notes>
+      <segment>
+        <source>Quader has not checked for a newer version yet.</source>
+        <target>Quader hat noch nicht nach einer neueren Version gesehen.</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.checked">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:77,79</note>
+      </notes>
+      <segment>
+        <source>Last checked: <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;at&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ at | time }}"/></pc></source>
+        <target>Zuletzt geprüft: <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;at&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ at | time }}"/></pc></target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.loading">
+      <notes>
+        <note category="location">src/app/features/system/version-card.html:81,83</note>
+      </notes>
+      <segment>
+        <source>Loading the newest version.</source>
+        <target>Die neueste Version wird geladen.</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.reason.status">
+      <notes>
+        <note category="location">src/app/features/system/version-card.ts:14</note>
+      </notes>
+      <segment>
+        <source>The chart repository answered with the error <ph id="0" equiv="status" disp="String(check.httpStatus ?? &apos;&apos;)"/>.</source>
+        <target>Das Chart-Repository hat mit dem Fehler <ph id="0" equiv="status" disp="String(check.httpStatus ?? &apos;&apos;)"/> geantwortet.</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.reason.too-large">
+      <notes>
+        <note category="location">src/app/features/system/version-card.ts:16</note>
+      </notes>
+      <segment>
+        <source>The chart repository&apos;s index is larger than Quader reads.</source>
+        <target>Der Index des Chart-Repositorys ist größer, als Quader liest.</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.reason.unreadable">
+      <notes>
+        <note category="location">src/app/features/system/version-card.ts:18</note>
+      </notes>
+      <segment>
+        <source>The answer lists no released version of Quader.</source>
+        <target>Die Antwort führt keine veröffentlichte Version von Quader auf.</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.mixed.one">
+      <notes>
+        <note category="location">src/app/features/system/version-card.ts:29</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="version" disp="v"/> on 1 replica</source>
+        <target><ph id="0" equiv="version" disp="v"/> auf 1 Replikat</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.mixed.more">
+      <notes>
+        <note category="location">src/app/features/system/version-card.ts:29</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="version" disp="v"/> on <ph id="1" equiv="count" disp="n"/> replicas</source>
+        <target><ph id="0" equiv="version" disp="v"/> auf <ph id="1" equiv="count" disp="n"/> Replikaten</target>
+      </segment>
+    </unit>
+    <unit id="dashboard.release.mixed">
+      <notes>
+        <note category="location">src/app/features/system/version-card.ts:31</note>
+      </notes>
+      <segment>
+        <source>The replicas run different versions: <ph id="0" equiv="versions" disp="parts.join(&apos;, &apos;)"/>.</source>
+        <target>Auf den Replikaten laufen verschiedene Versionen: <ph id="0" equiv="versions" disp="parts.join(&apos;, &apos;)"/>.</target>
       </segment>
     </unit>
     <unit id="system.workers.downloads">

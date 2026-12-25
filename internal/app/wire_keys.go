@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/proxy/offline"
+	"github.com/guided-traffic/quader/internal/releasecheck"
 	"github.com/guided-traffic/quader/internal/secrets"
 	"github.com/guided-traffic/quader/internal/sysstate"
 )
@@ -70,6 +71,7 @@ func (a *App) wireInfra(ctx context.Context, keys keysArea, pg postgresArea, au 
 	in.sys = sysstate.New(sysstate.Options{
 		DB: in.db, Notifier: in.changes, Recorder: in.rec, Cache: in.caches, Fresh: in.changes, Bound: a.cfg.Auth.RevocationBound,
 		LogOverrideMax: a.cfg.Log.OverrideMaxDuration, DeclaredTheme: a.cfg.UI.DefaultTheme,
+		DeclaredReleaseCheck: a.cfg.System.ReleaseCheck, WakeReleaseCheck: releasecheck.Wake,
 	})
 	// The global offline switch is read before any area that contacts an upstream is built: a replica that cannot read it does not
 	// start (R-REPO-031).
@@ -95,6 +97,7 @@ func (a *App) wireInfra(ctx context.Context, keys keysArea, pg postgresArea, au 
 		})); err != nil {
 			return infra{}, err
 		}
+		a.wireReleaseCheck(ctx, in)
 	}
 	// The exported accessors of the replica (Blobs, Queue, Caches, Changes, Signals)
 	// and the scheduler's read-only check read these; wireInfra is their only writer.

@@ -76,6 +76,26 @@ func TestR_UI_294_TheInstallationsTheme(t *testing.T) {
 	}
 }
 
+func TestR_OPS_1080_TheSwitchTheConfigurationDeclares(t *testing.T) {
+	undeclared := &Store{}
+	if on, declared := undeclared.releaseSwitch(true); !on || declared {
+		t.Errorf("undeclared, stored on: %v %v", on, declared)
+	}
+	if on, declared := undeclared.releaseSwitch(false); on || declared {
+		t.Errorf("undeclared, stored off: %v %v", on, declared)
+	}
+	for value, want := range map[string]bool{"daily": true, "never": false} {
+		s := &Store{o: Options{DeclaredReleaseCheck: value}}
+		if on, declared := s.releaseSwitch(!want); on != want || !declared {
+			t.Errorf("%s: %v %v", value, on, declared)
+		}
+		_, err := s.SetReleaseCheck(t.Context(), Caller{}, !want)
+		if e, ok := errs.As(err); !ok || e.Kind != errs.Conflict || e.Code != errs.CodeManagedByConfig {
+			t.Errorf("%s: a declared switch was written: %v", value, err)
+		}
+	}
+}
+
 func TestR_OPS_025_BannerValidation(t *testing.T) {
 	long := func(n int) string { return strings.Repeat("é", n) } // counted in characters, not bytes
 	for name, tc := range map[string]struct {

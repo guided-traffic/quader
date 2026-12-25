@@ -122,6 +122,7 @@ What a container client, a token and the storage see of an OCI repository ([name
 | Configuration keys | `oci.token_lifetime`, `oci.unreferenced_blob_grace`, `oci.untagged_manifest_retention` ([configuration](../manual/reference/configuration.md)) | yes |
 | Repository document member (local) | `oci.untaggedManifestRetentionDays` (1 to 3650; empty: the installation's retention, R-OCI-018) | yes |
 | `system_state` key | `worker_slots` (`{"downloads": 2}`, how many jobs of a long queue each worker runs at once; a queue it does not name runs its maximum) | yes (`internal/sysstate/worker_slots.go`) |
+| `system_state` keys | `release_check` (`{"enabled": false}`, the administrator's switch; absent: on), `release_check_result` (`{"checkedAt", "by", "reason", "status", "version", "releasedAt"}`, the last outcome of the task `release-check`, R-OPS-1080); the outbound purpose is `release_check`, the log's `component` `release-check` | yes (`internal/sysstate/releasecheck.go`) |
 | `system_state` key | `oci_untagged_manifest_retention` (`{"days": n}`, the administrator's retention of untagged manifests; absent: 90) | yes |
 | Columns | `oci_manifests.unreachable_since` (the sweep's mark of a manifest no tag reaches, migration 00206) | yes |
 

@@ -1,6 +1,6 @@
 import { ApiError } from '../../api/problem';
 import { SystemApi } from '../../api/system-api';
-import { FakeSystemApi } from '../../api/testing/fakes';
+import { FakeSystemApi, sampleReleaseCheck } from '../../api/testing/fakes';
 import { BannerStore } from '../../core/banner-store';
 import { button, buttonByText, expectAccessible, renderScreen, settle, text, typeInto, unavailableReason } from '../../testing/screen';
 import { GeneralSettings } from './general-settings';
@@ -101,6 +101,25 @@ describe('General settings (R-UI-033)', () => {
     expect(choices[0]!.getAttribute('aria-pressed')).toBe('true');
     expect([...root.querySelectorAll('button[type="submit"]')].map(text).join('|')).not.toMatch(/\(theme\)/);
     expect(api.themeWrites).toEqual([]);
+  });
+
+  it('R-OPS-1080 an administrator turns the check for newer versions off, and the request names the switch alone', async () => {
+    const { fixture, root, api } = await render();
+    const saveCheck = button(root, /^\s*Save changes\s+\(check for newer versions\)\s*$/);
+    expect(checkbox(root, 'Look for a newer version').checked).toBe(true);
+    expect(saveCheck.disabled).toBe(true);
+    await toggle(fixture, checkbox(root, 'Look for a newer version'));
+    saveCheck.click();
+    await settle(fixture);
+    expect(api.releaseWrites).toEqual([{ enabled: false }]);
+    expect(checkbox(root, 'Look for a newer version').checked).toBe(false);
+    expect(saveCheck.disabled).toBe(true);
+  });
+
+  it('R-OPS-1080 a check the Helm configuration declares is read-only, names its key and has no save button', async () => {
+    const { root } = await render({ setup: (a) => (a.releaseResult = sampleReleaseCheck({ declared: true })) });
+    expect(unavailableReason(checkbox(root, 'Look for a newer version'))).toBe('Set in the Helm configuration (config.system.release_check).');
+    expect([...root.querySelectorAll('button[type="submit"]')].map(text).join('|')).not.toMatch(/\(check for newer versions\)/);
   });
 
   it('R-UI-033 names a base URL that was derived from the request as development only', async () => {

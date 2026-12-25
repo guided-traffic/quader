@@ -669,6 +669,12 @@ config:
   #   identity:
   #     reload_interval: 1m             # how often a worker reads the identity's files again, 1s to 1h
   #     announce_period: 10m            # how long a new identity is listed before it signs; 0s: current at once
+  # system:                               # operations-and-observability.md R-OPS-1080
+  #   # The daily look at the public chart repository for a newer version of Quader, shown on the dashboard: daily or never. Unset, an
+  #   # administrator's switch under Settings, General, applies, which is on until changed. The request names neither this installation
+  #   # nor its version; never sends none.
+  #   release_check: never                                                      # example
+  #   release_index_url: https://guided-traffic.github.io/quader/index.yaml     # default; or a mirror's index
   ui:                                   # api-and-ui.md R-UI-225
     # The installation's language, en or de: what a visitor reads whose browser names no language Quader has. A signed-in reader's
     # saved language and the languages of the browser come first. It also holds for every Bastion's pages. Empty is English.

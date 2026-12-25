@@ -171,6 +171,38 @@
     </quader-disclosure>
   }
 
+  @if (storedReleaseCheck() !== null) {
+    <!-- The daily look at the public chart repository (R-OPS-1080); the dashboard's card Version shows what it finds. -->
+    <quader-disclosure i18n-heading="@@general.release" heading="Check for newer versions" [hint]="releaseCheckSummary()">
+      <form data-agent-form="putReleaseCheck" (submit)="saveReleaseCheck($event)" novalidate>
+        @if (releaseCheckError(); as e) {
+          <quader-error-notice [error]="e" />
+        }
+        <quader-checkbox
+          [checked]="chosenReleaseCheck()"
+          (checkedChange)="chosenReleaseCheck.set($event)"
+          [disabled]="!canWrite()"
+          [unavailable]="releaseCheckDeclared() ? releaseCheckDeclaredReason : ''"
+        >
+          <ng-container i18n="@@general.release.enabled">Look for a newer version of Quader once a day</ng-container>
+        </quader-checkbox>
+        <quader-agent-mark [on]="releaseCheckMarks.has('enabled')" />
+        <p class="muted" i18n="@@general.release.note">
+          Quader reads the list of versions in its public chart repository and shows the newest one on the dashboard. The request says
+          nothing about this installation, not even its version. Nothing is installed.
+        </p>
+        @if (canWrite() && !releaseCheckDeclared()) {
+          <div class="row-actions">
+            <button class="btn btn-confirm" type="submit" [disabled]="savingReleaseCheck() || !releaseCheckDirty()" [quaderBusy]="savingReleaseCheck()">
+              <ng-container i18n="@@general.save-changes">Save changes</ng-container>
+              <span class="visually-hidden" i18n="@@general.release.save-for"> (check for newer versions)</span>
+            </button>
+          </div>
+        }
+      </form>
+    </quader-disclosure>
+  }
+
   @if (stored(); as s) {
     <quader-disclosure
       i18n-heading="@@general.banner"

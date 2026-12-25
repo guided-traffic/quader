@@ -1085,13 +1085,15 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `system`
 
 <details>
-<summary>3 keys</summary>
+<summary>5 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
 | `system.heartbeat_interval` `QUADER_SYSTEM_HEARTBEAT_INTERVAL` | duration, at least 1s; default `10s` |  |
 | `system.heartbeat_stale_after` `QUADER_SYSTEM_HEARTBEAT_STALE_AFTER` | duration, at least 1s; default `30s` |  |
 | `system.public_version` `QUADER_SYSTEM_PUBLIC_VERSION` | boolean; default `false` | Expose the version to unauthenticated callers. |
+| `system.release_check` `QUADER_SYSTEM_RELEASE_CHECK` | string; default `""` | The look-up of the newest released version of Quader: daily or never. Quader reads the index of the public Helm chart repository once a day and shows the newest version on the dashboard of the admin area; the request names neither this installation nor its version. Empty (the default) declares nothing: the administrator's setting applies (Settings, General), daily until changed. A value declared here wins over it and is read-only in the UI and the API. never: nothing is fetched. |
+| `system.release_index_url` `QUADER_SYSTEM_RELEASE_INDEX_URL` | string; default `https://guided-traffic.github.io/quader/index.yaml` | The chart repository index the look-up reads: the public one, or a mirror's. An absolute https or http URL without user information, query or fragment. |
 
 </details>
 

@@ -14,6 +14,9 @@ export type MaintenanceMode = Schema<'MaintenanceMode'>;
 export type MaintenanceInput = Schema<'MaintenanceInput'>;
 /** The installation's default form of a time (R-UI-251). */
 export type TimeFormatSetting = Schema<'TimeFormatSetting'>;
+/** The running and the newest released version of Quader and the daily check (R-OPS-1080). */
+export type ReleaseCheck = Schema<'ReleaseCheck'>;
+export type ReleaseCheckInput = Schema<'ReleaseCheckInput'>;
 /** The installation's theme (R-UI-294) and whether the configuration declares it. */
 export type ThemeSetting = Schema<'ThemeSetting'>;
 export type ThemeSettingInput = Schema<'ThemeSettingInput'>;
@@ -57,6 +60,10 @@ export abstract class SystemApi {
   abstract theme(): Promise<ThemeSetting>;
   /** `PUT /api/v1/system/theme`; the answer is the theme after the change, 409 `managed_by_config` while the configuration declares it. */
   abstract setTheme(input: ThemeSettingInput): Promise<ThemeSetting>;
+  /** `GET /api/v1/system/release-check` (R-OPS-1080): what the last daily check stored; the read asks nobody outside. */
+  abstract releaseCheck(): Promise<ReleaseCheck>;
+  /** `PUT /api/v1/system/release-check`: the daily check on or off, 409 `managed_by_config` while the configuration declares it. */
+  abstract setReleaseCheck(input: ReleaseCheckInput): Promise<ReleaseCheck>;
 }
 
 @Injectable()
@@ -117,6 +124,14 @@ export class HttpSystemApi extends SystemApi {
 
   async setTheme(input: ThemeSettingInput): Promise<ThemeSetting> {
     return (await this.client.putJson<ThemeSetting>('/api/v1/system/theme', input)).body;
+  }
+
+  async releaseCheck(): Promise<ReleaseCheck> {
+    return (await this.client.get('/api/v1/system/release-check')).body;
+  }
+
+  async setReleaseCheck(input: ReleaseCheckInput): Promise<ReleaseCheck> {
+    return (await this.client.putJson<ReleaseCheck>('/api/v1/system/release-check', input)).body;
   }
 }
 

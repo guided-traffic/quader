@@ -67,6 +67,7 @@ func (a *App) jobRegistry() (*jobs.Registry, error) {
 	a.registerBastionCatalogueJobs(r)
 	a.registerStatusBadgeJobs(r)
 	a.registerSupportJobs(r)
+	a.registerReleaseCheck(r)
 	if err := jobs.ValidateSchedules(a.cfg.Maintenance); err != nil {
 		return nil, err
 	}

@@ -21,6 +21,7 @@ whose policy denies nothing:
 | `webhook` | on | declared for the webhooks; no client of this purpose is built |
 | `ci_provider` | on | the provider connections of `ci.providers`, which an administrator declares in the values: the token exchange, revocation and user endpoint of a connected account (R-AUTH-047) and the picker's reads of R-CI-038 ([browse](../../internal/ci/browse/browse.go)), at the connection's `api_url` only; https only, direct unless `use_outbound_proxy`, the connection's `ca_bundle_ref` beside the roots ([account/clients.go](../../internal/ci/account/clients.go)) |
 | `agent_model`, `docs_search` | on | the assistant's model endpoint and the manual's search, at the addresses an administrator enters in **Settings › Assistant** or the configuration's `agent.docs_search_url`: `https`, or `http` to a loopback address, which the default deny list then refuses unless `allow_cidrs` lets it through; the endpoint's key only to its origin, no redirect followed; `agent.docs_search_url` verified against `agent.docs_search_ca_file` alone when that is set ([agent.md](agent.md#the-trust-of-the-docs-searchs-address), [wire_agent.go](../../internal/app/wire_agent.go)) |
+| `release_check` | on | the chart repository index of `system.release_index_url`, once a day ([below](#the-check-for-newer-versions)) |
 | `remote` | on | addresses that a repository's upstream, its redirects and its upstream metadata name, and the advisory provider of an npm audit forward (`Engine.Exchange`, [exchange.go](../../internal/proxy/exchange.go)); the clients are built in [proxy/upstream](../../internal/proxy/upstream/clients.go) |
 | `remote` (the import command) | on | `quader admin import` builds its two clients, to the source registry and to the target repository, with the purpose `remote` and the policy of the process's `proxy.outbound`; the source's address and every file address it names are checked in the dialer ([import.md](import.md)) |
 | `vuln_source` | on | the advisory sources of the vulnerability scanning, at the base URL of `vulnerabilities.sources`, and Grype's database, the listing at `vulnerabilities.images.database.url` (`https://grype.anchore.io/databases/v6/latest.json` by default) and the archive it names beside it, from the worker while the image scanning runs Grype ([vuln/sync/grypedb.go](../../internal/vuln/sync/grypedb.go), R-VULN-057; [vuln/sync/service.go](../../internal/vuln/sync/service.go), `Purpose`; [wire_vuln_sync.go](../../internal/app/wire_vuln_sync.go)) |
@@ -228,6 +229,20 @@ lies in `scanner-grype`, a generic local repository that connects nowhere: the t
 - **Who opens the door.** Only a holder of `repositories:write-config` switches one on; **Switch all on** opens every registry of the
   catalog at once, at `internal`, never `public`. Which teams then cause traffic is their virtual repositories' choice, and the volume is
   bounded by the remote's ceilings, not by the switch ([usage-and-limits.md](../spec/usage-and-limits.md) R-LIM-015).
+
+## The check for newer versions
+
+On by default (the owner, 2026-12-25, [Q-OPS-2260](../spec/operations-and-observability.md#q-ops-2260--quader-reads-the-newest-released-version-from-its-public-chart-repository-once-a-day)):
+a worker reads the public chart repository's index once a day, and the dashboard shows the newest released version
+([check.go](../../internal/releasecheck/check.go), R-OPS-1080).
+
+| | |
+|---|---|
+| Destination | `https://guided-traffic.github.io/quader/index.yaml`, or the mirror `system.release_index_url` names; an operator's address, not an administrator's |
+| What is sent | One `GET` with `User-Agent: quader`: no version, no installation ID, no name. The host sees the address the request comes from and when. With tracing on and a propagator configured, the trace headers of every outbound request too |
+| What comes back | Foreign text: at most 8 MiB, its YAML nodes counted before a tree is built, two fields of one chart's entries read by strict forms. No address in it is followed or shown, and nothing is installed |
+| What a forged index can do | Show a wrong newest version. The release notes' link is made by Quader and leads to its own releases |
+| Turn it off | `config.system.release_check: never`, or **Settings › General › Check for newer versions** (`settings:write`, audited as `system.release_check_changed`) |
 
 ## Requests of the upstream catalogue
 
