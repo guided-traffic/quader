@@ -17,7 +17,8 @@ import (
 // its own, signed by a referrer and by cosign's .sig tag. The version route copies it from oci-local into oci-release as app:1.0
 // (R-OCI-059, R-STOR-119): a pull through the target answers the same digest, the target lists the referrer and the .sig tag, the copy
 // makes no request of the object store, and a dry run of a caller without deploy on the target lists forbidden for every item and changes
-// nothing. In process, one replica, eleven items of a few hundred bytes, about 2 s past the stack.
+// nothing. A platform whose build cache's config the source has not read yet still waits in the target, and its job is queued there
+// (R-OCI-053). In process, one replica, eleven items of a few hundred bytes, about 2 s past the stack.
 func TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures(t *testing.T) {
 	f := newOCIFixture(t)
 	f.r.createRepository("oci-release", map[string]any{"format": "oci"})
@@ -85,6 +86,10 @@ func TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures(t *testing.T) {
 		t.Fatalf("the dry run stored %d items", n)
 	}
 
+	// As a remote records a manifest before its config; a push never leaves one unread.
+	f.e.exec(`UPDATE oci_manifests SET image = true, cache_config_unread = decode($1, 'hex') WHERE digest = decode($2, 'hex')`,
+		strings.TrimPrefix(cfg, "sha256:"), strings.TrimPrefix(kids[0], "sha256:"))
+
 	gets, puts := f.r.obj.gets.Load(), f.r.obj.puts.Load()
 	res = f.r.postJSON("writer", copyRoute, map[string]any{"target": "it/oci-release"})
 	if got := copyAnswer(t, res); got.Files != 11 || len(got.Messages) != 0 {
@@ -131,6 +136,11 @@ func TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures(t *testing.T) {
 	}
 	if n := f.count("SELECT count(*) FROM oci_manifests m JOIN repositories r ON r.id = m.repo_id WHERE r.key = 'oci-release'"); n != 5 {
 		t.Errorf("the target records %d manifest rows, want the index, two platforms and two signatures", n)
+	}
+	if n := f.count(`SELECT count(*) FROM oci_manifests m JOIN repositories r ON r.id = m.repo_id
+		JOIN job j ON j.kind = 'oci-describe' AND j.state = 'queued' AND (j.args->>'repoId')::bigint = m.repo_id AND j.args->>'manifest' = encode(m.digest, 'hex')
+		WHERE r.key = 'oci-release' AND m.image AND m.cache_config_unread = decode($1, 'hex')`, strings.TrimPrefix(cfg, "sha256:")); n != 1 {
+		t.Errorf("%d copied manifests wait for their config with a queued job in the target, want the one that waited in the source", n)
 	}
 }
 

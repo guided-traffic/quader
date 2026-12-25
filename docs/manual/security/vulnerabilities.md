@@ -105,17 +105,17 @@ before pinning an old one.
 
 One card per repository you may read that holds it: grade and rule, severity bar, the operating system or the data's
 synchronisation, each declared runtime's end of life (endoflife.date). **Findings in** opens the report for the version. Below: the
-block, its reason, the open findings, worst first, 25 at a time.
+block, its reason, the open findings, worst first.
 
 A repository can refuse what it cannot check; client and page say why:
 
 | Reason | What happens next |
 |---|---|
 | Advisory data not yet available | Served once the ecosystem is imported |
-| Image not scanned yet | Pullable when the scan ends, usually within a minute |
+| Image not scanned yet | Pullable when the scan ends, usually within a minute; a remote's build cache once stored |
 | The scan did not finish | Tried again |
 | Image exceeds the scan's limits | An administrator raises them |
-| Image unreadable: an encrypted or EROFS layer, or layers its configuration does not name | Refused; build it again with tar layers |
+| Image unreadable: an encrypted or EROFS layer, or layers its configuration does not name | Build it again with tar layers |
 | No vulnerability database for images | An administrator imports one |
 
 ## Without signing in

@@ -224,7 +224,9 @@ the commit (`oci_manifests.image`, [R-VULN-033](../spec/vulnerability-scanning.m
 |---|---|
 | config of an image type, or a layer a runtime unpacks (`application/vnd.oci.image.*`, `application/vnd.docker.*`, `application/vnd.erofs.layer.*`, Docker Engine's legacy types; [Q-OCI-367](../spec/formats/oci.md#q-oci-367--every-layer-type-a-runtime-unpacks-makes-an-image-erofs-and-encrypted-layers-included)) | yes, whatever `subject` or `artifactType` it carries, a model's included |
 | a model's config, no layer of a root filesystem's type (`application/vnd.oci.image.layer.*`, `application/vnd.docker.image.rootfs.*`, `application/vnd.erofs.layer.*`) | no: a model ([R-VULN-059](../spec/vulnerability-scanning.md#r-vuln-059--a-model-and-an-artifact-of-the-empty-config-are-no-image)); with such a layer yes |
-| the empty config (an ORAS artifact), or BuildKit's cache config | no: neither config is an image's ([H-5086](#h-5086--a-manifest-under-the-empty-or-the-cache-config-is-not-scanned-whatever-its-layers-hold)) |
+| the empty config, the blob `{}` (an ORAS artifact), or BuildKit's cache config whose bytes name no root filesystem | no: such a config is no image's ([Q-OCI-5740](../spec/formats/oci.md#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type)) |
+| other bytes under either of these two types, over a layer a runtime unpacks | yes: a holder of `deploy` or a remote's upstream writes the type, so it exempts nothing |
+| a cache config a remote has not stored yet | held as an image until the job `oci-describe` read it once |
 | every layer a signature, attestation or SBOM type ([R-SIG-063](../spec/signatures.md#r-sig-063--what-the-gate-judges-the-format-names-it)) | no: no runtime unpacks such a layer |
 | config and layers of other types (a Helm chart, a Flux artifact) | no: no runtime runs it |
 | an index | no: each platform image is scanned and blocked on its own |
@@ -233,7 +235,7 @@ A `subject`, a signature's `artifactType` or a `.sig` tag that names a runnable 
 2026-11-30 they did, and a pusher could pass such an image unscanned through `onMissingData: block` (the security read before the beta).
 A model's `artifactType` did the same until 2026-12-23
 ([Q-OCI-364](../spec/formats/oci.md#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)), and so
-did an EROFS layer under a config Quader does not know. A manifest stored before keeps its recorded flag until it is deleted and stored again.
+did an EROFS layer under a config Quader does not know; the empty and the cache config exempted by their type until 2026-12-25. A manifest stored before keeps its recorded flag until it is deleted and stored again.
 
 ## What this does not cover
 
@@ -521,18 +523,7 @@ Subject: images pulled by the nodes below. Of this list only the comparison in t
 | A node that converts a tar layer into a file system of its own | the same stream, compared with the diff ID, by a second tar reader | Live on such nodes | An archive the two readers take differently; where they differ was not surveyed |
 | A runtime whose operator configured other layer processors or layer types | whatever these make of the layer | Dormant: no default names one | The operator's configuration |
 | A runtime that compares no diff ID | what it unpacks itself, held to nothing | Dormant: every runtime run on 2026-12-25 compares the diff IDs; an image whose configuration names none ends the scan with `manifest_invalid`, so it never reads as clean | An older version or another runtime |
-
-### H-5086 · A manifest under the empty or the cache config is not scanned, whatever its layers hold
-
-Component: the rule for what is scanned (`IsImage` of [signatures_gate.go](../../internal/formats/oci/signatures_gate.go)). Subject: whoever pulls
-a manifest under the empty config or BuildKit's cache config. Live. It gets no scan and passes `onMissingData: block`
-([R-VULN-059](../spec/vulnerability-scanning.md#r-vuln-059--a-model-and-an-artifact-of-the-empty-config-are-no-image)), because real artifacts
-and build caches use these configs and would fail a scan. In a run on 2026-12-25 every runtime refused such a manifest on a host that did not
-already hold its layers. Under conditions that depend on the runtime and on what a host already holds, a runtime may start one.
-
-What makes it real: a holder of `deploy` on the repository, or a remote's upstream, that serves such a manifest to be run. What would close it:
-reading the config's bytes before the exemption. A remote's config may be stored after its manifest, so what is an image could change later, and
-with it the scan, the grade and the block ([Q-OCI-2590](../spec/formats/oci.md#q-oci-2590--what-is-scanned-reads-as-an-image-and-the-two-exempt-configs-stay-exempt)).
+| A runtime that unpacks a manifest under the empty or the cache config although that config names no root filesystem | the layers, by their media types alone | Dormant: every runtime run on 2026-12-25 refuses it (run with the empty config, derived for a cache's) | An older version or another runtime |
 
 ### H-4853 · What the analyser does not find in the files it read
 

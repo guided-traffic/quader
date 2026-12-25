@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"net/http"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
@@ -53,6 +54,23 @@ func (f *Format) probeTag(ctx context.Context, rq *formats.Request, name, tag st
 	rq.Host.Remote().Probed(ctx, rq, formats.Probe{
 		Name: name, Version: tag, Files: probePaths(b.items), Document: formats.Path{Path: TagPath(name, tag)}, Digest: digest,
 	})
+}
+
+// probeHeldCache is probeTag for a build cache the missing-data rule refuses. A refused read is no probe, but this one ends only once the
+// config is stored, and no client fetches the config of a manifest it did not get (R-OCI-053, Q-OCI-5740). Any other refusal, and any
+// other manifest, starts nothing.
+func (f *Format) probeHeldCache(ctx context.Context, rq *formats.Request, name, tag string, doc *formats.RemoteDocument, refusal error) {
+	if e, ok := errs.As(refusal); !ok || e.Code != errs.CodeVulnerabilityDataMissing {
+		return
+	}
+	body, err := doc.Bytes(ctx)
+	if err != nil {
+		return
+	}
+	if fm, err := f.readFetched(name, body); err != nil || !manifest.BuildCache(fm.m) {
+		return
+	}
+	f.probeTag(ctx, rq, name, tag, doc.Digest, body)
 }
 
 // probeFile tells the host of a HEAD of a manifest by digest or of a blob: the probe names that one file, whose content a manifest's

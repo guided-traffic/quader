@@ -65,9 +65,10 @@ type modelLayer struct {
 // licence), a ModelPack (ai/smollm2:360m's config, the GGUF under its path) and an ORAS file (the empty config) pushed in process are
 // stored as every artifact; the two models are of the kind model with their packaging, the ORAS file another artifact, and none is an
 // image (oci_manifests.image false): the image scanning's discovery makes no row for any, and each version grades N/A with the word
-// Not an image, as every artifact that is no image (R-VULN-059). An image pushed under a ModelPack's artifactType is the image it holds
-// (Q-OCI-364): of the kind image in the version and in both lists, and the one manifest the discovery queues. The push reads a model's config: its facts stand for whoever may read the
-// config blob (R-OCI-048), and a layer keeps the path it names (R-OCI-049). One replica and one of the role api; four pushes of a few
+// Not an image, as every artifact that is no image (R-VULN-059), and so does the recorded build cache of BuildKit, whose config the push
+// reads. An image pushed under a ModelPack's artifactType is the image it holds (Q-OCI-364): of the kind image in the version and in both
+// lists, and queued by the discovery; so is one pushed under the empty config's type or BuildKit's cache config's (Q-OCI-5740). The push reads a model's config: its facts stand for whoever may read the
+// config blob (R-OCI-048), and a layer keeps the path it names (R-OCI-049). One replica and one of the role api; seven pushes of a few
 // hundred bytes; about 3 s.
 func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 	p := newProto(t, protoOptions{replicas: 1, setup: func(p *proto) {
@@ -93,11 +94,26 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 		[]byte(`{"architecture":"amd64","os":"linux"}`), modelLayer{mediaType: "application/vnd.oci.image.layer.v1.tar+gzip", body: []byte("busybox")})
 	want(t, p.pushImage(p.as("admin"), repoLocal, "acme/app", "1.0", disguised), http.StatusCreated, "")
 
-	if n := p.st.Number(`SELECT count(*) FROM oci_manifests WHERE image AND name <> 'acme/app'`); n != 0 {
-		t.Errorf("%d of the models and artifacts are images", n)
+	// The two configs that leave a manifest out by their bytes: BuildKit's own cache, and an image's configuration under either type.
+	cached := image{config: cacheFile(t, "recorded/cache-config.json"), layers: [][]byte{[]byte("one"), []byte("two")}}
+	cached.manifest = modelImage(t, "", "application/vnd.buildkit.cacheconfig.v0", cached.config,
+		modelLayer{mediaType: "application/vnd.oci.image.layer.v1.tar+gzip", body: cached.layers[0]},
+		modelLayer{mediaType: "application/vnd.oci.image.layer.v1.tar+gzip", body: cached.layers[1]}).manifest
+	want(t, p.pushImage(p.as("admin"), repoLocal, "builds/cache", "buildcache", cached), http.StatusCreated, "")
+	for name, configType := range map[string]string{"acme/empty": "application/vnd.oci.empty.v1+json", "acme/cache": "application/vnd.buildkit.cacheconfig.v0"} {
+		img := modelImage(t, "", configType, []byte(`{"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":[]}}`),
+			modelLayer{mediaType: "application/vnd.oci.image.layer.v1.tar+gzip", body: []byte("busybox")})
+		want(t, p.pushImage(p.as("admin"), repoLocal, name, "1.0", img), http.StatusCreated, "")
 	}
-	if n := p.st.Number(`SELECT count(*) FROM oci_manifests WHERE image AND name = 'acme/app'`); n != 1 {
-		t.Error("the image under a model's artifactType is recorded as no image")
+
+	if n := p.st.Number(`SELECT count(*) FROM oci_manifests WHERE image AND name NOT LIKE 'acme/%'`); n != 0 {
+		t.Errorf("%d of the models, artifacts and build caches are images", n)
+	}
+	if n := p.st.Number(`SELECT count(*) FROM oci_manifests WHERE image AND name LIKE 'acme/%'`); n != 3 {
+		t.Errorf("%d of the three images under another type are recorded as images", n)
+	}
+	if n := p.st.Number(`SELECT count(*) FROM oci_manifests WHERE cache_config_unread IS NOT NULL`); n != 0 {
+		t.Errorf("%d pushed manifests wait for a config the push could read", n)
 	}
 
 	apiRep := p.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
@@ -123,6 +139,9 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 		{"ai/smollm2", "360m", "model", "modelpack"},
 		{"files/model", "1.0", "other", ""},
 		{"acme/app", "1.0", "image", ""},
+		{"acme/empty", "1.0", "image", ""},
+		{"acme/cache", "1.0", "image", ""},
+		{"builds/cache", "buildcache", "build-cache", ""},
 	} {
 		md := version("admin", tc.name, tc.tag)
 		if md["kind"] != tc.kind || (tc.packaging == "" && md["modelPackaging"] != nil) || (tc.packaging != "" && md["modelPackaging"] != tc.packaging) {
@@ -170,7 +189,7 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 		t.Errorf("the ModelPack's layers: %v", own)
 	}
 
-	// The image scanning's discovery selects by oci_manifests.image: it queues the image under a model's artifactType and none of the others.
+	// The image scanning's discovery selects by oci_manifests.image: it queues the three images under another type and none of the others.
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	db, err := postgres.Open(ctx, p.st.DatabaseConfig(), "ocimodels", "worker", testenv.Quiet())
@@ -181,16 +200,24 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 	if _, err := store.NewImages(db, store.SourceGrype).Discover(ctx, 0, 100); err != nil {
 		t.Fatal(err)
 	}
-	if n := p.st.Number(`SELECT count(*) FROM vuln_image_scan WHERE name <> 'acme/app'`); n != 0 {
-		t.Errorf("the discovery queued %d scans of models and artifacts", n)
+	if n := p.st.Number(`SELECT count(*) FROM vuln_image_scan WHERE name NOT LIKE 'acme/%'`); n != 0 {
+		t.Errorf("the discovery queued %d scans of models, artifacts and build caches", n)
 	}
-	if n := p.st.Number(`SELECT count(*) FROM vuln_image_scan WHERE name = 'acme/app'`); n != 1 {
-		t.Errorf("the discovery queued %d scans of the image under a model's artifactType, want 1", n)
+	if n := p.st.Number(`SELECT count(*) FROM vuln_image_scan WHERE name LIKE 'acme/%'`); n != 3 {
+		t.Errorf("the discovery queued %d scans of the three images under another type", n)
 	}
 	for _, v := range []struct {
 		name, tag string
 		image     bool
-	}{{"ai/smollm2", "latest", false}, {"ai/smollm2", "360m", false}, {"files/model", "1.0", false}, {"acme/app", "1.0", true}} {
+	}{
+		{"ai/smollm2", "latest", false},
+		{"ai/smollm2", "360m", false},
+		{"files/model", "1.0", false},
+		{"builds/cache", "buildcache", false},
+		{"acme/app", "1.0", true},
+		{"acme/empty", "1.0", true},
+		{"acme/cache", "1.0", true},
+	} {
 		r := get("admin", "/api/v1/packages/"+view.ID("oci", v.name)+"/versions/"+v.tag+"/vulnerabilities")
 		repos, _ := r["repositories"].([]any)
 		if len(repos) != 1 {

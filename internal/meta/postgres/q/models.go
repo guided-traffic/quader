@@ -1976,25 +1976,26 @@ type NugetVersion struct {
 }
 
 type OciManifest struct {
-	RepoID           int64
-	Name             string
-	Digest           []byte
-	MediaType        string
-	ArtifactType     pgtype.Text
-	Subject          []byte
-	Size             int64
-	ContentSize      int64
-	Annotations      json.RawMessage
-	AnnotationsCut   bool
-	CreatedAt        pgtype.Timestamptz
-	Attachment       bool
-	ConfigDigest     []byte
-	Blobs            json.RawMessage
-	ConfigFacts      json.RawMessage
-	Image            bool
-	UnreachableSince pgtype.Timestamptz
-	ChartLayer       []byte
-	ChartFiles       json.RawMessage
+	RepoID            int64
+	Name              string
+	Digest            []byte
+	MediaType         string
+	ArtifactType      pgtype.Text
+	Subject           []byte
+	Size              int64
+	ContentSize       int64
+	Annotations       json.RawMessage
+	AnnotationsCut    bool
+	CreatedAt         pgtype.Timestamptz
+	Attachment        bool
+	ConfigDigest      []byte
+	Blobs             json.RawMessage
+	ConfigFacts       json.RawMessage
+	Image             bool
+	UnreachableSince  pgtype.Timestamptz
+	ChartLayer        []byte
+	ChartFiles        json.RawMessage
+	CacheConfigUnread []byte
 }
 
 type OciReference struct {

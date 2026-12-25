@@ -423,7 +423,7 @@ func TestR_VULN_036_TheLayersAreTheOnesTheImageConfigurationNames(t *testing.T) 
 	}{
 		{
 			"no diff IDs", imageUnder(configOf(), two...), CodeManifestInvalid, 1,
-			[]string{"names no diff IDs for its 2 layers (rootfs.diff_ids)", "writes one diff ID per layer", "application/vnd.oci.empty.v1+json"},
+			[]string{"names no diff IDs for its 2 layers (rootfs.diff_ids)", "writes one diff ID per layer", "the empty config ({} under application/vnd.oci.empty.v1+json)"},
 		},
 		{
 			"an artifact under an image's config type", imageUnder([]byte(`{}`), one...), CodeManifestInvalid, 1,

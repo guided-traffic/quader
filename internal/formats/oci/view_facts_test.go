@@ -118,7 +118,7 @@ func TestR_OCI_041_KindOfArtifact(t *testing.T) {
 		{"application/spdx+json", mediaTypeEmpty, "application/spdx+json", "sbom"},
 		{"", unknownConfig, "application/vnd.example.content", "other"},
 	} {
-		row := manifestInput(1, "acme/app", parsed(t, modelManifest(t, tc.artifactType, descOf(tc.configType, config), descOf(tc.layerType, layer)), ctImage), nil)
+		row := manifestInput(1, "acme/app", parsed(t, modelManifest(t, tc.artifactType, descOf(tc.configType, config), descOf(tc.layerType, layer)), ctImage), nil, manifest.CacheConfigUnread)
 		if got := artifactKind(row.MediaType, row.ArtifactType, tc.configType, row.Image); got != tc.want {
 			t.Errorf("a %s layer under the config %s and the artifactType %q: %s, want %s", tc.layerType, tc.configType, tc.artifactType, got, tc.want)
 		}

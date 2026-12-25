@@ -125,7 +125,7 @@ func TestR_SIG_063_ARunnableImageNeverPassesAsAnAttachment(t *testing.T) {
 				t.Errorf("an image with a %s layer %s is recognised as an attachment", layerType, name)
 			}
 			// Under the empty config the gate judges it and the scanning leaves it, whatever its layers (R-VULN-059).
-			if wantImage := name != "under a Sigstore bundle's type"; IsImage(m) != wantImage {
+			if wantImage := name != "under a Sigstore bundle's type"; IsImage(m, manifest.CacheConfigUnread) != wantImage {
 				t.Errorf("an image with a %s layer %s: an image to scan %v, want %v", layerType, name, !wantImage, wantImage)
 			}
 		}
@@ -170,7 +170,7 @@ func TestR_SIG_063_ARunnableImageNeverPassesAsAnAttachment(t *testing.T) {
 		if !IsAttachment(m) {
 			t.Errorf("%s is not recognised as an attachment", name)
 		}
-		if IsImage(m) {
+		if IsImage(m, manifest.CacheConfigUnread) {
 			t.Errorf("%s is an image to scan", name)
 		}
 	}
@@ -194,6 +194,8 @@ func TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns(t *testing.T) {
 		"an image under a foreign config":   signatureManifest("", descOf("application/vnd.example.config+json", seedConfig), nil, nil, layer),
 		"an image of Docker's legacy types": signatureManifest("", descOf("application/octet-stream", seedConfig), nil, nil, descOf("application/octet-stream", seedLayer)),
 	}
+	images["an EROFS layer under the empty type over other bytes"] = signatureManifest("", descOf(mediaTypeEmpty, seedLayer), nil, nil,
+		descOf("application/vnd.erofs.layer.v1", seedLayer))
 	for _, layerType := range []string{
 		"application/vnd.erofs.layer.v1", "application/vnd.erofs.layer.v1+zstd", "Application/Vnd.EROFS.Layer.v1",
 		"application/vnd.oci.image.layer.v1.tar+encrypted", "application/vnd.oci.image.layer.v1.tar+gzip+encrypted",
@@ -203,7 +205,7 @@ func TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns(t *testing.T) {
 			nil, nil, descOf(layerType, seedLayer))
 	}
 	for name, body := range images {
-		if !IsImage(parsed(t, body, ctImage)) {
+		if !IsImage(parsed(t, body, ctImage), manifest.CacheConfigUnread) {
 			t.Errorf("%s is not an image to scan", name)
 		}
 	}
@@ -215,11 +217,11 @@ func TestR_VULN_033_TheScanningSelectsWhatARuntimeRuns(t *testing.T) {
 		"an EROFS layer under the empty config": signatureManifest("", emptyConfig, nil, nil, descOf("application/vnd.erofs.layer.v1", seedLayer)),
 	}
 	for name, body := range others {
-		if IsImage(parsed(t, body, ctImage)) {
+		if IsImage(parsed(t, body, ctImage), manifest.CacheConfigUnread) {
 			t.Errorf("%s is an image to scan", name)
 		}
 	}
-	if IsImage(parsed(t, indexOf(seedDigest+" linux/amd64"), ctIndex)) {
+	if IsImage(parsed(t, indexOf(seedDigest+" linux/amd64"), ctIndex), manifest.CacheConfigUnread) {
 		t.Error("an index is an image to scan")
 	}
 }

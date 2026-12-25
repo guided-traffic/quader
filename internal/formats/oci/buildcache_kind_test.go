@@ -3,6 +3,9 @@ package oci
 import (
 	"context"
 	"net/http"
+	"os"
+	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -12,15 +15,81 @@ import (
 )
 
 // TestR_OCI_053_ABuildCacheIsNoImage: BuildKit's cache in its image-manifest form names an image layer, which made it an image to scan,
-// so the image scanning read a build's intermediate layers and a finding could block a `--cache-from`. Its config
-// `application/vnd.buildkit.cacheconfig.v0` makes it no image (Q-OCI-311). Unit, milliseconds, the fixture of manifest/testdata/buildcache.
+// so the image scanning read a build's intermediate layers and a finding could block a `--cache-from`. Its config's bytes make it no image
+// (Q-OCI-311, Q-OCI-5740): while they are not read, the row is an image's and names the config it waits for; under any other config it is an
+// image for good. Unit, milliseconds, the fixtures of manifest/testdata/buildcache, one of them recorded.
 func TestR_OCI_053_ABuildCacheIsNoImage(t *testing.T) {
-	m := parsed(t, cacheFixture(t, "manifest.json"), ctImage)
-	if IsImage(m) {
-		t.Error("a build cache in the image-manifest form is an image to scan")
+	for _, dir := range []string{"", "recorded"} {
+		m := parsed(t, cacheFixture(t, filepath.Join(dir, "manifest.json")), ctImage)
+		config := cacheFixture(t, filepath.Join(dir, "cache-config.json"))
+		if sha(config) != m.Config.Digest {
+			t.Fatalf("%q: the manifest names the config %s, the file is %s", dir, m.Config.Digest, sha(config))
+		}
+		sum := blobOf(config)
+		for _, tc := range []struct {
+			name   string
+			cache  manifest.CacheConfig
+			image  bool
+			unread *[32]byte
+			kind   string
+		}{
+			{"read", manifest.ReadCacheConfig(config), false, nil, kindBuildCache},
+			{"not read yet", manifest.CacheConfigUnread, true, &sum, "image"},
+			{"another blob", manifest.CacheConfigOther, true, nil, "image"},
+		} {
+			in := manifestInput(1, "app", m, nil, tc.cache)
+			if in.Image != tc.image || !reflect.DeepEqual(in.CacheConfigUnread, tc.unread) {
+				t.Errorf("%q, %s: an image %v, waits for %x; want %v, %x", dir, tc.name, in.Image, in.CacheConfigUnread, tc.image, tc.unread)
+			}
+			if kind := artifactKind(m.MediaType, in.ArtifactType, m.Config.MediaType, in.Image); kind != tc.kind {
+				t.Errorf("%q, %s: kind %q, want %q", dir, tc.name, kind, tc.kind)
+			}
+		}
 	}
-	if in := manifestInput(1, "app", m, nil); in.Image {
-		t.Error("the row of a build cache is recorded as an image")
+	// Without a layer a runtime unpacks nothing waits: the manifest is no image whatever its config holds.
+	bare := manifestInput(1, "app", parsed(t, signatureManifest("", descOf(manifest.MediaTypeBuildCacheConfig, seedConfig), nil, nil,
+		descOf("application/vnd.example.note", seedLayer)), ctImage), nil, manifest.CacheConfigUnread)
+	if bare.Image || bare.CacheConfigUnread != nil {
+		t.Errorf("a cache config over a layer no runtime reads: an image %v, waits for %x", bare.Image, bare.CacheConfigUnread)
+	}
+}
+
+// TestR_VULN_059_AConfigLeavesAManifestOutByItsBytes: the media type of the empty config or of BuildKit's cache config leaves nothing out of
+// the scanning by itself (Q-OCI-5740): over an image's configuration, a manifest under either type is an image and reads as one. The empty
+// config is the blob {}, as an ORAS artifact names it. Unit, milliseconds, a recorded manifest and manifests of a few hundred bytes.
+func TestR_VULN_059_AConfigLeavesAManifestOutByItsBytes(t *testing.T) {
+	oras, err := os.ReadFile(filepath.Join("manifest", "testdata", "oras", "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sha([]byte(emptyConfigJSON)) != emptyConfigDigest {
+		t.Fatalf("the digest of the empty config is %s", sha([]byte(emptyConfigJSON)))
+	}
+	configuration := []byte(`{"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":["` + sha(seedLayer) + `"]}}`)
+	other := manifest.ReadCacheConfig(configuration)
+	layer := descOf("application/vnd.oci.image.layer.v1.tar", seedLayer)
+	for _, tc := range []struct {
+		name  string
+		body  []byte
+		cache manifest.CacheConfig
+		image bool
+	}{
+		{"an ORAS artifact", oras, manifest.CacheConfigUnread, false},
+		{"the empty type over an image's configuration", signatureManifest("", descOf(mediaTypeEmpty, configuration), nil, nil, layer), manifest.CacheConfigUnread, true},
+		{"the empty type in another case over the empty config", signatureManifest("", descOf("Application/Vnd.OCI.Empty.v1+json", seedConfig), nil, nil, layer), manifest.CacheConfigUnread, false},
+		{"the empty type over other bytes and no layer of a runtime's", signatureManifest("", descOf(mediaTypeEmpty, configuration), nil, nil,
+			descOf("application/vnd.example.note", seedLayer)), manifest.CacheConfigUnread, false},
+		{"the cache type over an image's configuration", signatureManifest("", descOf(manifest.MediaTypeBuildCacheConfig, configuration), nil, nil, layer), other, true},
+		{"another type, whatever was read of a cache", signatureManifest("", descOf("application/vnd.example.config+json", configuration), nil, nil, layer), manifest.CacheConfigCache, true},
+	} {
+		m := parsed(t, tc.body, ctImage)
+		in := manifestInput(1, "app", m, nil, tc.cache)
+		if in.Image != tc.image || in.CacheConfigUnread != nil {
+			t.Errorf("%s: an image %v, waits for %x; want %v and no wait", tc.name, in.Image, in.CacheConfigUnread, tc.image)
+		}
+		if kind := artifactKind(m.MediaType, in.ArtifactType, m.Config.MediaType, in.Image); (kind == "image") != tc.image {
+			t.Errorf("%s: kind %q", tc.name, kind)
+		}
 	}
 }
 
@@ -30,10 +99,11 @@ func TestR_OCI_053_ABuildCacheIsNoImage(t *testing.T) {
 func TestR_OCI_053_BothFormsOfABuildCacheAreKindBuildCache(t *testing.T) {
 	for _, fx := range []struct{ file, contentType string }{{"manifest.json", ctImage}, {"index.json", ctIndex}, {"list.json", manifest.MediaTypeDockerList}} {
 		m := parsed(t, cacheFixture(t, fx.file), fx.contentType)
-		if !manifest.BuildCache(m) || IsImage(m) {
-			t.Errorf("%s: a build cache %v, an image %v", fx.file, manifest.BuildCache(m), IsImage(m))
+		cache := manifest.ReadCacheConfig(cacheFixture(t, "cache-config.json"))
+		if !manifest.BuildCache(m) || IsImage(m, cache) {
+			t.Errorf("%s: a build cache %v, an image %v", fx.file, manifest.BuildCache(m), IsImage(m, cache))
 		}
-		in := manifestInput(1, "app", m, nil)
+		in := manifestInput(1, "app", m, nil, cache)
 		if in.ArtifactType != manifest.MediaTypeBuildCacheConfig {
 			t.Errorf("%s: the row's artifact type is %q", fx.file, in.ArtifactType)
 		}

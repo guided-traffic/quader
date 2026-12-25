@@ -21861,10 +21861,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-196 questions on [spec/formats/oci.md](spec/formats/oci.md).
+197 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 196 questions</summary>
+<summary>Q-OCI: 197 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22064,6 +22064,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-920](spec/formats/oci.md#q-oci-920--the-pull-check-on-a-mounts-source-is-made-for-every-route-that-takes-a-mount) | The pull check on a mount's source is made for every route that takes a mount | Decided by the development agent on 2026-12-25 | (a) The enforcement point holds one parser of `from` per route; a route without one takes no mount | — |
 | [Q-OCI-921](spec/formats/oci.md#q-oci-921--a-cursor-of-a-quay-namespace-that-quader-did-not-write-starts-at-the-first-page) | A cursor of a Quay namespace that Quader did not write starts at the first page | Decided by the development agent on 2026-12-25 | (a) A cursor that does not read, or skips a negative number of rows, is the first page | — |
 | [Q-OCI-2590](spec/formats/oci.md#q-oci-2590--what-is-scanned-reads-as-an-image-and-the-two-exempt-configs-stay-exempt) | What is scanned reads as an image, and the two exempt configs stay exempt | Decided by the development agent on 2026-12-25 in building package SRF-OCIKIND-1 | (a) They stay exempt by their type, with a written gap | — |
+| [Q-OCI-5740](spec/formats/oci.md#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type) | A config takes a manifest out of the image scan by its bytes, not by its type | Decided by the development agent on 2026-12-25 in building package SRF-EXEMPTCONFIG-1 | (a) The bytes decide; a config not stored yet counts as an image until it is read | — |
 
 </details>
 

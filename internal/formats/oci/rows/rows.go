@@ -61,6 +61,9 @@ type Manifest struct {
 	CreatedAt time.Time
 	// ConfigDigest is the digest of an image's configuration (R-OCI-040); nil for an index and for a config of another kind.
 	ConfigDigest *[32]byte
+	// CacheConfigUnread is the digest of BuildKit's cache config whose bytes decide whether the manifest is an image and were not read yet;
+	// Image is true until then (Q-OCI-5740). nil for every other manifest.
+	CacheConfigUnread *[32]byte
 	// Blobs is the JSON of the [ImageBlobs] of an image manifest; nil for an index.
 	Blobs json.RawMessage
 	// ConfigFacts is the JSON of the [ConfigFacts] the reader read of the configuration; nil while it is not read.

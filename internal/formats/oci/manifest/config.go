@@ -53,7 +53,8 @@ const (
 const MediaTypeBuildCacheConfig = "application/vnd.buildkit.cacheconfig.v0"
 
 // BuildCache reports whether a parsed manifest is BuildKit's registry cache in either form (R-OCI-053, Q-OCI-311): an image manifest
-// whose config is the cache config (BuildKit's default since v0.21), or an index one of whose entries is (`image-manifest=false`).
+// whose config is the cache config (BuildKit's default since v0.21), or an index one of whose entries is (`image-manifest=false`). It reads
+// media types alone, the pusher's word: the image scanning asks the config's bytes (ReadCacheConfig).
 func BuildCache(m *Manifest) bool {
 	if m == nil {
 		return false

@@ -210,7 +210,7 @@ func repeat(c string) string {
 func TestR_OCI_047_R_VULN_059_AModelIsNoImage(t *testing.T) {
 	for _, fx := range append(modelFixtures(t), disguisedImages(t)...) {
 		m := parsed(t, fx.body, fx.contentType)
-		if got := IsImage(m); got != fx.image {
+		if got := IsImage(m, manifest.CacheConfigUnread); got != fx.image {
 			t.Errorf("%s: an image to scan %v, want %v", fx.name, got, fx.image)
 		}
 		config := ""
@@ -218,13 +218,13 @@ func TestR_OCI_047_R_VULN_059_AModelIsNoImage(t *testing.T) {
 			config = m.Config.MediaType
 		}
 		md := map[string]any{}
-		setKind(md, m.MediaType, m.EffectiveArtifactType(), config, IsImage(m))
+		setKind(md, m.MediaType, m.EffectiveArtifactType(), config, IsImage(m, manifest.CacheConfigUnread))
 		if md["kind"] != fx.kind || (fx.packaging == "" && md[memberModelPackaging] != nil) || (fx.packaging != "" && md[memberModelPackaging] != fx.packaging) {
 			t.Errorf("%s: metadata %v, want the kind %s and the packaging %q", fx.name, md, fx.kind, fx.packaging)
 		}
 		// A row keeps the manifest's own artifactType, else its config's media type: the kind of a list reads that, with the config's media
 		// type of the blobs where the statement has it.
-		if got := artifactKind(m.MediaType, m.EffectiveArtifactType(), "", IsImage(m)); fx.kind == kindModel && got != kindModel {
+		if got := artifactKind(m.MediaType, m.EffectiveArtifactType(), "", IsImage(m, manifest.CacheConfigUnread)); fx.kind == kindModel && got != kindModel {
 			t.Errorf("%s: without the config's media type the kind is %s", fx.name, got)
 		}
 	}
@@ -234,9 +234,9 @@ func TestR_OCI_047_R_VULN_059_AModelIsNoImage(t *testing.T) {
 	})
 	m := parsed(t, kitIndex, ctIndex)
 	md := map[string]any{}
-	setKind(md, m.MediaType, m.EffectiveArtifactType(), "", IsImage(m))
-	if IsImage(m) || md["kind"] != kindModel || md[memberModelPackaging] != manifest.PackagingKitOps {
-		t.Errorf("a KitOps index: image %v, metadata %v", IsImage(m), md)
+	setKind(md, m.MediaType, m.EffectiveArtifactType(), "", IsImage(m, manifest.CacheConfigUnread))
+	if IsImage(m, manifest.CacheConfigUnread) || md["kind"] != kindModel || md[memberModelPackaging] != manifest.PackagingKitOps {
+		t.Errorf("a KitOps index: image %v, metadata %v", IsImage(m, manifest.CacheConfigUnread), md)
 	}
 	// No other packaging has an index: one that names a model's manifest type lists images like any other.
 	if got := artifactKind(ctIndex, manifest.MediaTypeModelPackManifest, "", false); got != "other" {

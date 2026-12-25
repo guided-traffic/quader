@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -105,7 +106,7 @@ func newOCIFixture(t *testing.T) *ociFixture {
 	f.r = e.newReplica("a", replicaOpts{
 		hooks: formathost.NewHooks(deps), formats: seam,
 		routes: func(r *replica, router *httpserver.Router) {
-			store, err := ocidata.New(ocidata.Options{DB: r.db, Recorder: r.rec})
+			store, err := ocidata.New(ocidata.Options{DB: r.db, Recorder: r.rec, Jobs: jobs.DeclaredQueue{}})
 			if err != nil {
 				t.Fatal(err)
 			}

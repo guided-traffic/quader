@@ -5,6 +5,7 @@ package vulnimage
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -202,6 +203,92 @@ func TestR_VULN_050_R_MAL_035_ADownloadAheadAndAClientsFillAreScannedAtOnceWitho
 	if n := f.st.Number(files, hubKey); n < want {
 		t.Errorf("%d files of the two fills are stored, want at least %d", n, want)
 	}
+}
+
+// R-OCI-053, R-VULN-033, R-VULN-015: a manifest under BuildKit's cache config that a remote stores before the config is an image that
+// waits: a pull under onMissingData block is refused and the image scan lists it. Once the config is stored, the job oci-describe reads it
+// once: BuildKit's own cache becomes no image, its scan row goes with the next run and its pull passes; a config that names a root
+// filesystem ends the wait and changes nothing. These two are asked by their digests, which start no background download, so that the
+// config arrives when the test asks for it; a third is asked by its tag, as a build does. Integration, about 5 s, manifests of a few
+// hundred bytes.
+func TestR_OCI_053_ACacheOfARemoteIsHeldUntilItsConfigIsRead(t *testing.T) {
+	const cacheType, layerType = "application/vnd.buildkit.cacheconfig.v0", "application/vnd.oci.image.layer.v1.tar+gzip"
+	recorded, err := os.ReadFile(filepath.Join("..", "..", "..", "internal", "formats", "oci", "manifest", "testdata", "buildcache", "recorded", "cache-config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub := newHub(t, nil)
+	f := newFlowWith(t, hub.options(options{}))
+	hubV2 := "/v2/" + testenv.DefaultProject + "/" + hubKey + "/"
+	get := func(name, ref string) testenv.Answer {
+		return f.do("GET", hubV2+name+"/manifests/"+ref, nil, "Accept", manifestType)
+	}
+	cases := []struct {
+		name     string
+		config   []byte
+		image    bool
+		manifest string
+	}{
+		{name: "builds/cache", config: recorded},
+		{name: "builds/other", config: []byte(`{"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":[]}}`), image: true},
+	}
+	// Both are stored without their configs while missing data still allows a pull: a manifest nobody stored is refused before its fetch.
+	for i, c := range cases {
+		cases[i].manifest, _ = hub.stub.PutLayers(c.name, "buildcache", cacheType, c.config, ocistub.Layer{MediaType: layerType, Data: []byte("layer of " + c.name)})
+		if a := get(c.name, cases[i].manifest); a.Status != http.StatusOK {
+			t.Fatalf("store %s: %d %s", c.name, a.Status, a.Body)
+		}
+	}
+	path := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + hubKey
+	if a := f.do("PATCH", path, []byte(`{"vulnerabilities":{"onMissingData":"block"}}`), "If-Match", f.do("GET", path, nil).Header.Get("ETag"),
+		"Content-Type", "application/merge-patch+json"); a.Status != http.StatusOK {
+		t.Fatalf("block on missing data: %d %s", a.Status, a.Body)
+	}
+	for _, c := range cases {
+		digest := strings.TrimPrefix(c.manifest, "sha256:")
+		pull := func() testenv.Answer { return get(c.name, c.manifest) }
+		count := func(sql string) int64 {
+			return f.st.Number("SELECT count(*) FROM "+sql+" AND digest = decode($1, 'hex')", digest)
+		}
+
+		if a := pull(); a.Status != http.StatusForbidden {
+			t.Fatalf("%s before its config is stored: %d %s", c.name, a.Status, a.Body)
+		}
+		if n := count(`oci_manifests WHERE image AND cache_config_unread IS NOT NULL`); n != 1 {
+			t.Fatalf("%s is recorded as %d images that wait for their config, want 1", c.name, n)
+		}
+		f.runScan()
+		testenv.WaitFor(t, c.name+" listed for the image scan", 30*time.Second, func() bool { return count(`vuln_image_scan WHERE true`) == 1 })
+
+		if a := f.do("GET", hubV2+c.name+"/blobs/"+digestOf(c.config), nil); a.Status != http.StatusOK {
+			t.Fatalf("%s's config: %d %s", c.name, a.Status, a.Body)
+		}
+		testenv.WaitFor(t, c.name+"'s config read", 30*time.Second, func() bool { return count(`oci_manifests WHERE cache_config_unread IS NULL`) == 1 })
+		if got := count(`oci_manifests WHERE image`) == 1; got != c.image {
+			t.Fatalf("%s is an image after its config was read: %v, want %v", c.name, got, c.image)
+		}
+		if c.image {
+			if a := pull(); a.Status != http.StatusForbidden {
+				t.Errorf("%s after its config was read: %d, want it held until it is scanned", c.name, a.Status)
+			}
+			continue
+		}
+		// The other manifest keeps a run queued while its layers are missing, so a run is asked for until one began after the read.
+		testenv.WaitFor(t, c.name+"'s scan row gone", 30*time.Second, func() bool {
+			f.runScan()
+			return count(`vuln_image_scan WHERE true`) == 0
+		})
+		if a := pull(); a.Status != http.StatusOK {
+			t.Errorf("%s after its config was read: %d %s", c.name, a.Status, a.Body)
+		}
+	}
+
+	// A build asks the cache by its tag: the refused read starts the download of what the tag names, and a later build reads the cache.
+	hub.stub.PutLayers("builds/next", "buildcache", cacheType, recorded, ocistub.Layer{MediaType: layerType, Data: []byte("layer of builds/next")})
+	if a := get("builds/next", "buildcache"); a.Status != http.StatusForbidden {
+		t.Fatalf("the first read by tag: %d %s", a.Status, a.Body)
+	}
+	testenv.WaitFor(t, "the cache served by its tag", 30*time.Second, func() bool { return get("builds/next", "buildcache").Status == http.StatusOK })
 }
 
 // childrenOf finds the child of an index of the stub by its platform, and the attestation manifest of that child.

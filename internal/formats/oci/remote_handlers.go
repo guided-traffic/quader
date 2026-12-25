@@ -211,6 +211,7 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 		return err
 	}
 	if err := refuseBlockedImage(ctx, rq, name, doc.Digest); err != nil {
+		f.probeHeldCache(ctx, rq, name, ref, doc, err)
 		return err
 	}
 	// The tag is a stored document the item store does not serve: the signature gate of the repositories the request involves judges it

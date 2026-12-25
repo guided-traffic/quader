@@ -6474,3 +6474,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No end-to-end case and no client. A new format with a copier adds one line in its `…remote` area and the kit's repeated cases: with 25
 formats about 2.5 s over all shards.
+
+## 290. What the exemption by a config's bytes adds (SRF-EXEMPTCONFIG-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/oci/manifest` | `TestR_OCI_053_ACacheConfigIsKnownByItsBytes`, `TestR_OCI_053_ACacheConfigAboveTheBoundIsNotOpened` | under 0.01 s | documents of at most 1.2 KB; fixtures of 3 KB, one cache recorded from Buildx | nothing |
+| Unit, `internal/formats/oci` | `TestR_VULN_059_AConfigLeavesAManifestOutByItsBytes`, cases in two tests it had | under 0.01 s | a few hundred bytes each | nothing |
+| Integration, `oci` | three pushes more in `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage` | about 0.2 s [I] | about 2 KB | nothing measurable |
+| Integration, `vulnimage` | `TestR_OCI_053_ACacheOfARemoteIsHeldUntilItsConfigIsRead` | 4.5 s | three manifests, configs and layers of at most 1.2 KB | 4.5 s in the area's shard |
+| Integration, `files` | one row and one assertion more in `TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures` | nothing | none | nothing |
+
+Measured once, no test [V]: the cache config of a build of 100 steps has 37,367 bytes; reading a config of 4 MiB allocates 21 MiB in BuildKit's
+shape and 64 MiB at worst, which the memory guard is charged for. No end-to-end case. With 25 formats nothing grows: the rule is OCI's.

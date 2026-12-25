@@ -217,6 +217,8 @@ type pushed struct {
 	// chart is the JSON of a Helm chart's README and values read from its content layer before the commit (chartarchive.Docs,
 	// R-OCI-042, Q-OCI-348); nil for any other manifest and for a layer that could not be opened, which the job oci-describe reads.
 	chart []byte
+	// cache is what the reader read of a build cache's config before the commit (Q-OCI-5740).
+	cache manifest.CacheConfig
 }
 
 // tagCommit is the payload of the tag item, the lead of a push by tag; manifestCommit the payload of the manifest item, the companion
@@ -336,7 +338,7 @@ func (f *Format) handleManifestPut(ctx context.Context, addr *formats.Request, w
 	}
 	p := &pushed{
 		name: name, tag: tag, m: m, shadowSkipped: skipped, shadow: shadow, again: again && !byDigest,
-		config: readStoredConfig(ctx, rq, name, m), chart: readStoredChart(ctx, rq, name, m),
+		config: readStoredConfig(ctx, rq, name, m), chart: readStoredChart(ctx, rq, name, m), cache: readStoredCacheConfig(ctx, rq, name, m),
 	}
 	if byDigest {
 		var done formats.Committed

@@ -329,7 +329,7 @@ func diffIDCount(named, layers int) error {
 		counted(named, "diff ID"), counted(layers, "layer"), why)
 	if named == 0 {
 		detail = fmt.Sprintf("the image configuration names no diff IDs for its %s%sBuild an image again with a tool that writes one diff ID per "+
-			"layer; an artifact that is no image is not scanned when it is pushed with the empty config type application/vnd.oci.empty.v1+json.",
+			"layer; an artifact that is no image is not scanned when it is pushed with the empty config ({} under application/vnd.oci.empty.v1+json).",
 			counted(layers, "layer"), why)
 	}
 	return &ScanError{Code: CodeManifestInvalid, Detail: detail, Terminal: true}

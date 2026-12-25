@@ -2231,3 +2231,11 @@ An index row holds 2,704 bytes, and what does not compress counts in full.
   ([pathkeys_test.go](../../test/integration/conventions/pathkeys_test.go)): every btree index with a text column named `path` or
   `…_path` takes a random path of the bound. The test asks for the longest value of each other text column of the key (`besidePath`), and
   for the reason of a path column with a shorter bound of its own (`shorterPath`). About 630 bytes are left beside a path.
+
+## The config a build cache waits for (00367)
+
+[00367_oci_cache_config_unread](../../internal/meta/postgres/migrations/00367_oci_cache_config_unread.sql) adds
+`oci_manifests.cache_config_unread` ([Q-OCI-5740](../spec/formats/oci.md#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type)):
+the digest of BuildKit's cache config that a remote's manifest names and the repository did not hold at the commit; NULL for every other row. A
+check allows it on an image's row only (`image`), and the partial index of the same name holds the rows that wait. `OCICacheConfigWaiting` asks
+it at a blob's commit; `OCIPutCacheConfigRead` clears it and sets `image`; a copy carries it. Expand phase only, nothing is filled.

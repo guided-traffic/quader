@@ -74,8 +74,8 @@ pusher's own request. A row whose package could not be opened shows neither text
 
 The config of the CNCF layout (R-OCI-054) is read by the same strict reader as part of `metadata.configs`, so it is decided and held as an
 image's configuration is; its bounds are its own ([wasm.go](../../internal/formats/oci/manifest/wasm.go)): a string at most 1 KiB, cut and
-marked, at most 256 exports and 256 imports, the rest counted. The module's layer is never read. A build cache's config is not read at all
-(R-OCI-053).
+marked, at most 256 exports and 256 imports, the rest counted. The module's layer is never read. Of a build cache's config, at most
+4 MiB, only the names of its top level are read, to tell whether it is an image's (R-OCI-053); nothing of it is kept or shown.
 
 ## Tests
 

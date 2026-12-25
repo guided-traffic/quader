@@ -33,6 +33,9 @@ const (
 // emptyConfigJSON is the empty JSON object of the OCI image specification, the config of an artifact without one.
 const emptyConfigJSON = "{}"
 
+// emptyConfigDigest is the digest of emptyConfigJSON: the one blob a config of mediaTypeEmpty is (Q-OCI-5740).
+const emptyConfigDigest = "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+
 // attestationCommit is the payload of the manifest of an attestation's referrer: the parsed manifest and its image name.
 type attestationCommit struct {
 	name string
@@ -128,5 +131,5 @@ func (f *Format) commitAttestationReferrer(ctx context.Context, tx formats.Tx, c
 	if err := checkReferences(ctx, st, tx, c.Repo.ID, p.name, p.m); err != nil {
 		return err
 	}
-	return st.PutManifest(ctx, tx, manifestInput(c.Repo.ID, p.name, p.m, nil))
+	return st.PutManifest(ctx, tx, manifestInput(c.Repo.ID, p.name, p.m, nil, manifest.CacheConfigUnread))
 }

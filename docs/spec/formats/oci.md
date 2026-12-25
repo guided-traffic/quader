@@ -2036,8 +2036,8 @@ Priority: **P1** · Covers: quader-only
   another artifact (`metadata.kind`: `image`, `helm-chart`, `signature`, `sbom`, `attestation`, `other`). What is scanned as an image
   (`oci_manifests.image`) is an image, whatever type it or its config names; everything else is read from the media type and
   the artifact type (the manifest's own, else its config's;
-  [Q-OCI-2590](#q-oci-2590--what-is-scanned-reads-as-an-image-and-the-two-exempt-configs-stay-exempt)). A Helm chart's facts, README and
-  values are R-OCI-042.
+  [Q-OCI-2590](#q-oci-2590--what-is-scanned-reads-as-an-image-and-the-two-exempt-configs-stay-exempt)). A remote's build cache reads as an
+  image until its config is stored (R-OCI-053). A Helm chart's facts, README and values are R-OCI-042.
 
 Acceptance criteria:
 
@@ -2133,7 +2133,7 @@ Docker Hub's `ai/smollm2:latest` is a Docker model (a GGUF layer of 270,590,624 
 ### R-OCI-047 · What a model is, and that it is no image
 Priority: **P1** · Covers: quader-only
 
-Status: **Built** (OM-1; an image that calls itself a model, SRF-OCI-1; EROFS layers, SRF-EROFS-1): `PackagingOf` of [manifest/model.go](../../../internal/formats/oci/manifest/model.go),
+Status: **Built** (OM-1; an image that calls itself a model, SRF-OCI-1; EROFS layers, SRF-EROFS-1; the empty config by its digest, SRF-EXEMPTCONFIG-1): `PackagingOf` of [manifest/model.go](../../../internal/formats/oci/manifest/model.go),
 `IsImage` of [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go), `setKind` of
 [view_facts.go](../../../internal/formats/oci/view_facts.go); unit `TestR_OCI_047_R_VULN_059_AModelIsNoImage`, integration
 `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`.
@@ -2156,9 +2156,11 @@ Status: **Built** (OM-1; an image that calls itself a model, SRF-OCI-1; EROFS la
   `application/vnd.oci.image.layer.v1.tar` and is therefore an image whose scan fails; with the packaging's own layer types it is a model.
 - **A model is no image.** `oci_manifests.image` is false (`IsImage`) for every packaging of the table, so no image
   scanner pulls it ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-059), though Docker's `application/vnd.docker.ai.*`
-  layers begin like Docker's image layers. The same holds for a manifest whose config is the empty descriptor, whatever its layers: an
+  layers begin like Docker's image layers. The same holds for a manifest whose config is the empty descriptor, whatever its layers: the
+  blob `{}` (`sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a`) under `application/vnd.oci.empty.v1+json`. An
   ORAS artifact, whose file layer is `application/vnd.oci.image.layer.v1.tar`, is no image either; its kind stays what its `artifactType`
-  says (`other` unless known). A row stored before keeps the `image` it was given; a push of the manifest again does not change it.
+  says (`other` unless known). Other bytes under that type exempt nothing: its layers decide
+  ([Q-OCI-5740](#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type)). A row stored before keeps the `image` it was given; a push of the manifest again does not change it.
 - **An image stays an image.** A modelcar (KServe), a RamaLama `car` or `raw` image and any image whose layers hold a model carry an image
   config: they are images and scanned as images ([vulnerability-scanning.md](../vulnerability-scanning.md#h-3143--a-modelcar-larger-than-the-image-bound-fails-its-vulnerability-scan)
   H-3143).
@@ -2179,7 +2181,8 @@ Acceptance criteria:
   kind `image`.
 - Integration (area `oci`, `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`, about 3 s, a GGUF of 112 bytes): a Docker model, a
   ModelPack and an ORAS file pushed in process are `model` or `other`, `oci_manifests.image` is false and no `vuln_image_scan` row is made;
-  an image pushed under a ModelPack's `artifactType` is of the kind `image` in the version and the package list and has its scan row.
+  an image pushed under a ModelPack's `artifactType`, and an image's configuration under the empty or the cache config's type, are of the
+  kind `image` in the version and the package list and have their scan rows.
 
 ### R-OCI-048 · A model's facts
 Priority: **P2** · Covers: quader-only
@@ -2372,7 +2375,8 @@ Status: **Built** for the index form (OC-1): `IsManifestType` and `References` o
 ([probe.go](../../../internal/formats/oci/probe.go)) shares; an index's own content size is its blob entries' (`ContentSize`), its children's
 added in the store. **Built** for the kind and its commands (OC-3): `BuildCache` and `RowArtifactType` of
 [manifest/config.go](../../../internal/formats/oci/manifest/config.go), which the row records as the index form's artifact type; `IsImage` of
-[signatures_gate.go](../../../internal/formats/oci/signatures_gate.go); `artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go);
+[signatures_gate.go](../../../internal/formats/oci/signatures_gate.go) with `ReadCacheConfig` of
+[manifest/cacheconfig.go](../../../internal/formats/oci/manifest/cacheconfig.go) (SRF-EXEMPTCONFIG-1); `artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go);
 [view_latest.go](../../../internal/formats/oci/view_latest.go) over the data port's `NamedLatest` (`OCINamedLatest` of
 [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql)); `cacheTemplates` of [setup.go](../../../internal/formats/oci/setup.go)
 and the guide's part "Build caches" ([guide/build-caches.md](../../../internal/formats/oci/guide/build-caches.md)); `clientsOfKind` and
@@ -2385,20 +2389,32 @@ and the guide's part "Build caches" ([guide/build-caches.md](../../../internal/f
 - **A build cache** is an image manifest whose config, or an index one of whose blob entries, has the media type
   `application/vnd.buildkit.cacheconfig.v0` ([Q-OCI-311](#q-oci-311--a-build-cache-is-a-kind-of-its-own-no-image-and-never-the-latest)). Its kind
   (R-OCI-041) is `build-cache`, the word "Build cache". It is no image (`IsImage` false): not scanned (R-VULN-033), so no finding blocks a
-  `--cache-from`. Its tag is never the image's latest while another tag is (the format's `ViewLatestNamer`, R-API-029).
+  `--cache-from`. For the image form the config's **bytes** say so, not its type
+  ([Q-OCI-5740](#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type)): one JSON object of at most 4 MiB
+  that names no root filesystem (no member `rootfs`). Any other config of that type exempts nothing, and the layers decide as under a config
+  Quader does not know; one above 4 MiB is not opened, and its scan ends `manifest_invalid`. Its tag is never the image's latest while another tag is (the format's `ViewLatestNamer`, R-API-029).
+- **A cache read through a remote waits for its config**, since the manifest is stored first. Until the config is stored it is an image
+  (`oci_manifests.cache_config_unread`): not scanned yet, so refused under `onMissingData: block`. The job `oci-describe` then reads the
+  config once. The refused read by tag starts the download ahead (`probeHeldCache`), so a later build reads the cache; with
+  `remote.downloadOnProbe` off nothing brings the config, and the cache stays refused under that rule.
 - **Its commands** are Buildx's, two forms of the Docker CLI's install for the kind `build-cache` (the select **Form**: "Read the cache", "Read
   and write the cache"): `docker buildx build --cache-from type=registry,ref=<image prefix>/<name>:<tag> .`, and the same with
   `--cache-to type=registry,ref=<image prefix>/<name>:<tag>,mode=max`; no `docker pull`. The version page offers the Docker CLI alone; the list
-  marks a cache **Build cache**. The guide gains a part "Build caches". No facts are read of the cache config: it is BuildKit's record of a build
-  graph, not a person's.
+  marks a cache **Build cache**. The guide gains a part "Build caches". Nothing of the cache config is kept or shown: it is BuildKit's record of a
+  build graph, not a person's.
 
 Acceptance criteria:
 
-- Unit (`internal/formats/oci/manifest` and `internal/formats/oci`, milliseconds, fixtures of both forms written once from BuildKit's sources, `manifest/testdata/buildcache`):
+- Unit (`internal/formats/oci/manifest` and `internal/formats/oci`, milliseconds, fixtures of both forms written once from BuildKit's sources and one recorded from Buildx, `manifest/testdata/buildcache`):
   `References` lists a cache index's entries as blobs without a platform; `checkReferences` refuses one unstored blob entry with
   `MANIFEST_BLOB_UNKNOWN`; both forms are kind `build-cache` and no image (`TestR_OCI_053_ABuildCacheIsNoImage`,
   `TestR_OCI_053_BothFormsOfABuildCacheAreKindBuildCache`); `ViewLatest` passes over a cache tag (`TestR_OCI_053_ABuildCacheIsNeverTheLatest`);
-  Buildx's two forms (`TestR_OCI_053_BuildxReadsAndWritesTheCache`).
+  Buildx's two forms (`TestR_OCI_053_BuildxReadsAndWritesTheCache`); the config's bytes and the bound (`TestR_OCI_053_ACacheConfigIsKnownByItsBytes`,
+  `TestR_OCI_053_ACacheConfigAboveTheBoundIsNotOpened`).
+- Integration (area `vulnimage`, about 5 s, `TestR_OCI_053_ACacheOfARemoteIsHeldUntilItsConfigIsRead`): a remote's cache is refused under
+  `onMissingData: block` until its config is stored, then passes and loses its scan row; asked by its tag alone, it passes without another
+  request for the config; a config that names a root filesystem stays an image. A
+  copy of a manifest that waits queues the job in the target (area `files`, in `TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures`).
 - Integration (area `oci`, about 2 s, payloads of a few hundred bytes): both forms are pushed and pulled back by tag; a cache index's
   blobs are held by its reference rows, which the untagged sweep reads, so a `DELETE` of one is refused while the index exists. A remote's
   fill reads them as blobs through the mirror plan and the probe, shown at the unit tier against a fake upstream
@@ -5399,7 +5415,8 @@ Status: **Decided by the development agent** on 2026-11-25, revised on 2026-11-2
 from the options below; it stands until the owner objects. **Revised on 2026-12-10**
 ([Q-ARCH-341](../architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
 until the first stable release the job reads no manifest an earlier release stored without its blobs; every manifest is written with
-them.
+them. Since 2026-12-25 the job also reads the config of a remote's build cache, which decides whether it is an image
+([Q-OCI-5740](#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type)).
 
 Context: the version page is to show an image's configuration, layers and history (R-OCI-040, working paper W-30, G7), and the owner's
 rule is that what is there is shown. The config is a blob; a push uploads it before the manifest, a remote's client fetches the manifest
@@ -5897,7 +5914,9 @@ is the one fact that says what a target is. **Applied in the spec:** R-OCI-053.
 
 ### Q-OCI-311 · A build cache is a kind of its own, no image and never the latest
 
-Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. Revised on
+2026-12-25 by [Q-OCI-5740](#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type): the config's bytes
+make it no image, not its type.
 
 Context: a cache's image manifest has image layers, so `IsImage` holds it an image [V, `signatures_gate.go`]: it is scanned, its findings can block its pull, and its
 tag `buildcache` can be the latest of an image whose tags are no versions.
@@ -6820,7 +6839,7 @@ that one field to a runnable image: it got no scan, read **Not an image**, and p
 | An image under a model's `artifactType` | an image's | any | an image |
 | A model's config over an image's layers | a model's | at least one root filesystem's | an image |
 | A model of Model Runner, ModelPack or KitOps | a model's | the packaging's own | a model |
-| An ORAS artifact, with or without a model's `artifactType` | the empty descriptor | any | no image |
+| An ORAS artifact, with or without a model's `artifactType` | the empty descriptor, the blob `{}` (Q-OCI-5740) | any | no image |
 
 | Option | For | Against |
 |---|---|---|
@@ -6892,23 +6911,82 @@ A manifest stored before keeps the flag of its row until it is deleted and store
 
 Status: **Decided by the development agent on 2026-12-25** in building package SRF-OCIKIND-1 — selected from the options below; it stands
 until the owner objects. Extends [Q-OCI-364](#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)
-from a model's types to every type. Built: `artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go).
+from a model's types to every type. Built: `artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go). The choice for the
+exempt configs is replaced the same day by [Q-OCI-5740](#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type),
+which builds option (b); that the kind follows what is scanned stands.
 
 Context: an image under a chart's or an SBOM's `artifactType` was scanned and labelled a chart or an SBOM, and image layers under a config
 Quader does not know read "other". And what a runtime makes of the two configs the scan leaves out was assumed, not run.
 
-What is scanned follows what a manifest holds; the empty config and BuildKit's cache config take it out by the config's type
+What is scanned follows what a manifest holds; the empty config and BuildKit's cache config took it out by the config's type
 ([R-VULN-059](../vulnerability-scanning.md#r-vuln-059--a-model-and-an-artifact-of-the-empty-config-are-no-image)). Run on 2026-12-25: every runtime
-refused both on a host that did not already hold the layers. What a host makes of them otherwise is the gap.
+refused both on a host that did not already hold the layers. What a host makes of them otherwise was the gap.
 
 | Option for the exempt configs | For | Against |
 |---|---|---|
-| (a) They stay exempt by their type, with a written gap (chosen) | Every real ORAS artifact and build cache passes untouched | [H-5086](../../security/image-scanning.md#h-5086--a-manifest-under-the-empty-or-the-cache-config-is-not-scanned-whatever-its-layers-hold) |
+| (a) They stay exempt by their type, with a written gap (chosen) | Every real ORAS artifact and build cache passes untouched | The gap H-5086, closed since by Q-OCI-5740 |
 | (b) Exempt only after reading the config's bytes | Closes the gap | A remote's config may not be stored when its manifest is recorded, so the flag would change later, and with it the scan, the grade and the block |
 | (c) Scan both | One rule | Every ORAS file and build cache fails its scan, the reason for Q-VULN-366 and Q-OCI-311 |
 
 **Choice:** (a). **Applied in the spec:** R-OCI-041, R-OCI-056 (Docker's uncompressed foreign layer);
 [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-059, Q-VULN-400.
+
+### Q-OCI-5740 · A config takes a manifest out of the image scan by its bytes, not by its type
+
+Status: **Decided by the development agent on 2026-12-25** in building package SRF-EXEMPTCONFIG-1 — selected from the options below; it
+stands until the owner objects. Revises Q-OCI-2590 and Q-OCI-311, narrows
+[Q-VULN-366](../vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan). Closes the gap H-5086.
+
+Context: the empty config and BuildKit's cache config took a manifest out of the image scan by their media type alone. A holder of `deploy`,
+or a remote's upstream, could write either type over an image's configuration: no scan, **Not an image**, and past `onMissingData: block`. Only
+the image scan and its gate are meant: the malware scan exempts nothing and checks every stored blob (R-MAL-017).
+
+**The rule: a config takes a manifest out of the image scan only when its bytes name no root filesystem.**
+
+```mermaid
+flowchart TD
+  M["image manifest"] --> T{"config's type"}
+  T -->|empty| D{"digest of {}?"}
+  D -->|yes| N["no image"]
+  D -->|no| L{"a layer a runtime unpacks?"}
+  T -->|"BuildKit's cache"| L2{"a layer a runtime unpacks?"}
+  L2 -->|no| N
+  L2 -->|yes| S{"config stored?"}
+  S -->|yes| R{"names a root filesystem?"}
+  R -->|no| N
+  R -->|yes| I["image"]
+  S -->|"not yet"| W["image, waits:<br/>oci-describe reads it once"] --> R
+  L -->|yes| I
+  L -->|no| N
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) The bytes decide; a config not stored yet counts as an image until it is read (chosen) | Every real artifact, referrer and pushed cache is recorded as before | One read of at most 4 MiB per cache; a remote's cache is held until its config is stored, as an image's first pull is |
+| (b) No exemption by config | One rule | Every ORAS file and build cache fails its scan, the reason for Q-VULN-366 and Q-OCI-311 |
+| (c) Exempt by type, bounded by a size or a list of layer types | Nothing to read | An image passes both: ORAS's file layer and a cache's layers are image layer types |
+| (d) (a), and the remote's fill fetches the config itself | Nothing waits | One upstream request more on the client's path, against Q-OCI-271; a mirror and a failed blob store still need the wait |
+
+| Question | Choice | Why |
+|---|---|---|
+| The empty config | By the digest of `{}` in the manifest; no read, no wait | It was exempt because it is nothing, and that is one blob. The writers read (oras-go v2.6.3, BuildKit v0.32.2, Docker's test tools) write exactly it |
+| What names no root filesystem | One JSON object without a top-level `rootfs`, read as strictly as a manifest | It says what a runtime needs, whatever the member's value. Recognising BuildKit's own members instead would break on its next field |
+| The bound | 4 MiB, a manifest's | A recorded cache of 100 steps has 37 KB, so about 11,000 steps. Above it the config is not opened and the manifest is an image |
+| A config not stored yet | An image with a mark, decided once by the job | Fail closed. The flag only ever goes from image to no image, and the digest names bytes that cannot change: nothing served is refused later |
+| A refused first read | It starts the download ahead, by tag, for a manifest that names itself a cache | A refused read is no probe otherwise, and no client fetches the config of a manifest it did not get: the cache would stay refused for good |
+| Where the mark lives | A column of its own, `oci_manifests.cache_config_unread` | `config_facts` is read for the version page; no gate rests on a display column |
+| Rows stored before | Not recomputed | Pre-alpha, as Q-OCI-364 and Q-OCI-367 |
+
+**Choice:** (a). **Rationale:** the exemption rested on a label its pusher writes; the config's bytes are what a runtime reads. A push reads the
+stored config before it commits; the job of Q-OCI-271 covers a remote, a mirror and a copy. A build whose cache import is refused goes on
+without the cache (run with Buildx v0.38.1).
+
+**Applied in the spec:** R-OCI-041, R-OCI-047, R-OCI-053; [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-033, R-VULN-059.
+Code: `IsImage` of [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go),
+[manifest/cacheconfig.go](../../../internal/formats/oci/manifest/cacheconfig.go), `probeHeldCache` of
+[probe.go](../../../internal/formats/oci/probe.go), `describeCacheConfig` of
+[describe.go](../../../internal/formatdata/oci/describe.go), migration
+[00367](../../../internal/meta/postgres/migrations/00367_oci_cache_config_unread.sql).
 
 ## What this does not cover
 

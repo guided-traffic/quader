@@ -5708,7 +5708,8 @@ names one file or the version); a format with the class remote declares at least
 whole content, what a download ahead of it plans; a probe of one file (*file* below) downloads that file and what it names, never the
 version's other files ([ADR-552](../decisions.md#adr-552--a-probe-declares-whether-it-names-one-file-or-its-version)); kit check 28
 holds each format to its declaration. The handler of a probe tells the host of it once it answered the request with success
-(`formats.RemoteFetcher.Probed`), whether the answer came from the cache or from the upstream; the content of the version is what
+(`formats.RemoteFetcher.Probed`), whether the answer came from the cache or from the upstream; one refused read is a probe too, that of a
+build cache the missing-data rule holds until its config is stored ([formats/oci.md](formats/oci.md#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type) Q-OCI-5740); the content of the version is what
 the format's `RemoteAdapter.ProbeContent` names.
 
 **Through a virtual repository** ([Q-REPO-367](#q-repo-367--a-probe-through-a-virtual-repository-starts-the-download-at-the-member-that-serves-it)):

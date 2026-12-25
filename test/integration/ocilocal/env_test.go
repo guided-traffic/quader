@@ -192,7 +192,7 @@ func (e *env) rowOf(repo string, im image, body, mediaType string, subject *[32]
 		RepoID: e.repoID(repo), Name: im.name, Digest: im.digest, MediaType: mediaType, ArtifactType: artifactType, Subject: subject, Size: size,
 	}}
 	if m, err := ocimanifest.Parse([]byte(body), mediaType, untrusted.Limits{DocumentBytes: oci.MaxDocumentBytes}); err == nil {
-		in.Attachment, in.Image = oci.IsAttachment(m), oci.IsImage(m)
+		in.Attachment, in.Image = oci.IsAttachment(m), oci.IsImage(m, ocimanifest.CacheConfigUnread)
 	}
 	for _, r := range refs {
 		in.References = append(in.References, rows.Reference{Target: r.target, Kind: r.kind})

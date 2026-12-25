@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/oci/manifest"
@@ -66,17 +67,21 @@ func (s *Store) PutManifest(ctx context.Context, tx meta.Tx, in rows.ManifestInp
 	if in.ChartLayer != nil {
 		chartLayer = in.ChartLayer[:]
 	}
+	var cacheConfig []byte
+	if in.CacheConfigUnread != nil {
+		cacheConfig = in.CacheConfigUnread[:]
+	}
 	if err := qs.OCIPutManifest(ctx, q.OCIPutManifestParams{
 		RepoID: in.RepoID, Name: in.Name, Digest: in.Digest[:], MediaType: in.MediaType, ArtifactType: in.ArtifactType,
 		Subject: subject, Size: in.Size, ContentSize: in.ContentSize, Annotations: annotations, AnnotationsCut: in.AnnotationsCut,
-		Attachment: in.Attachment, Image: in.Image, ConfigDigest: configDigest, Blobs: nilIfEmpty(in.Blobs), ConfigFacts: nilIfEmpty(in.ConfigFacts),
+		Attachment: in.Attachment, Image: in.Image, CacheConfigUnread: cacheConfig, ConfigDigest: configDigest, Blobs: nilIfEmpty(in.Blobs), ConfigFacts: nilIfEmpty(in.ConfigFacts),
 		ChartLayer: chartLayer, ChartFiles: nilIfEmpty(in.ChartFiles),
 	}); err != nil {
 		return err
 	}
 	// A manifest whose configuration, or whose chart's content layer, the repository holds already and that was stored without reading it
 	// (a remote's manifest a mirror stores after its blobs, a manifest whose config another of the name names) queues its read here
-	// (R-OCI-040, Q-OCI-271, Q-OCI-348). The job reads what the row still lacks.
+	// (R-OCI-040, Q-OCI-271, Q-OCI-348, Q-OCI-5740). The job reads what the row still lacks.
 	if err := s.queueStoredReads(ctx, tx, qs, in); err != nil {
 		return err
 	}
@@ -118,8 +123,8 @@ func (s *Store) PutManifest(ctx context.Context, tx meta.Tx, in rows.ManifestInp
 	return nil
 }
 
-// queueStoredReads queues oci-describe of a manifest just recorded when a blob it waits for, its configuration or its chart's content
-// layer, is stored already.
+// queueStoredReads queues oci-describe of a manifest just recorded when a blob it waits for, its configuration, its chart's content layer
+// or its build cache's config, is stored already.
 func (s *Store) queueStoredReads(ctx context.Context, tx meta.Tx, qs *q.Queries, in rows.ManifestInput) error {
 	if s.o.Jobs == nil {
 		return nil
@@ -130,6 +135,9 @@ func (s *Store) queueStoredReads(ctx context.Context, tx meta.Tx, qs *q.Queries,
 	}
 	if in.ChartLayer != nil && len(in.ChartFiles) == 0 {
 		paths = append(paths, blobPath(in.Name, *in.ChartLayer))
+	}
+	if in.CacheConfigUnread != nil {
+		paths = append(paths, blobPath(in.Name, *in.CacheConfigUnread))
 	}
 	if len(paths) == 0 {
 		return nil
@@ -168,8 +176,8 @@ func (s *Store) CopyManifests(ctx context.Context, tx meta.Tx, in rows.ManifestC
 	return s.queueUnreadCopies(ctx, tx, qs, in.ToRepoID, in.ToName, digests)
 }
 
-// queueUnreadCopies queues oci-describe in the target of every copied manifest whose configuration or chart's README and values the source
-// had not read: the job reads them from the target's own items (Q-OCI-348). One whose blob the target does not hold is done at once.
+// queueUnreadCopies queues oci-describe in the target of every copied manifest whose configuration, chart's README and values or build
+// cache's config the source had not read: the job reads them from the target's own items (Q-OCI-348). One whose blob the target does not hold is done at once.
 func (s *Store) queueUnreadCopies(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID int64, name string, digests [][]byte) error {
 	if s.o.Jobs == nil {
 		return nil
@@ -426,8 +434,8 @@ func nilIfEmpty(raw json.RawMessage) json.RawMessage {
 }
 
 // QueueBlobReads queues, in the transaction that commits a blob, the job oci-describe of every manifest of the name that names the blob
-// as a configuration not read yet (R-OCI-040, Q-OCI-271) or as a chart's content layer whose README and values are not read yet
-// (R-OCI-042, Q-OCI-348). A data port without a queue queues nothing.
+// as a configuration not read yet (R-OCI-040, Q-OCI-271), as a chart's content layer whose README and values are not read yet
+// (R-OCI-042, Q-OCI-348) or as a build cache's config not read yet (Q-OCI-5740). A data port without a queue queues nothing.
 func (s *Store) QueueBlobReads(ctx context.Context, tx meta.Tx, repoID int64, name string, blob [32]byte) error {
 	if s.o.Jobs == nil {
 		return nil
@@ -444,7 +452,11 @@ func (s *Store) QueueBlobReads(ctx context.Context, tx meta.Tx, repoID int64, na
 	if err != nil {
 		return err
 	}
-	for _, d := range append(waiting, charts...) {
+	caches, err := qs.OCICacheConfigWaiting(ctx, q.OCICacheConfigWaitingParams{RepoID: repoID, Name: name, CacheConfig: blob[:]})
+	if err != nil {
+		return err
+	}
+	for _, d := range slices.Concat(waiting, charts, caches) {
 		if m, ok := digestOf(d); ok {
 			if _, err := s.queueDescribe(ctx, tx, repoID, name, m, 0); err != nil {
 				return err

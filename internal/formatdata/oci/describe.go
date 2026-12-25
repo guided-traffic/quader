@@ -20,7 +20,8 @@ import (
 
 // The description of a stored manifest (formats/oci.md R-OCI-040, R-OCI-042, Q-OCI-271, Q-OCI-348): the job oci-describe reads a
 // configuration that is not read yet and whose blob the repository holds, and a Helm chart's content layer whose README and values are
-// not read yet and which the repository holds, and records what the readers read with the manifest's row. It reads only what the
+// not read yet and which the repository holds, and records what the readers read with the manifest's row. Of a build cache's config that is
+// not read yet it records only whether it is a cache's, which decides whether the manifest is an image to scan (Q-OCI-5740). It reads only what the
 // repository holds, never an upstream: a remote's manifest is stored before its blobs, and a mirror's download and a download ahead store
 // them without a client's fetch.
 //
@@ -110,7 +111,7 @@ func readsConfig(t q.OCIDescribeTargetRow) bool {
 }
 
 // Describe describes one stored manifest of an image name (R-OCI-040, R-OCI-042): its configuration and a chart's README and values, read
-// from the repository's own items, each while its row lacks it. A blob store that fails is an error, and the job tries again; content
+// from the repository's own items, each while its row lacks it, and the build cache's config the row waits for. A blob store that fails is an error, and the job tries again; content
 // the reader refuses is recorded as such and not read again.
 func (s *Store) Describe(ctx context.Context, repoID int64, name string, digest [32]byte) error {
 	if s.o.Blobs == nil {
@@ -138,7 +139,38 @@ func (s *Store) Describe(ctx context.Context, repoID int64, name string, digest 
 			return describeErr(err)
 		}
 	}
+	if readsCacheConfig(t) {
+		if err := s.describeCacheConfig(ctx, repoID, name, t); err != nil {
+			return describeErr(err)
+		}
+	}
 	return nil
+}
+
+// readsCacheConfig says whether the job reads a build cache's config: one the manifest waits for and the repository holds.
+func readsCacheConfig(t q.OCIDescribeTargetRow) bool {
+	return len(t.CacheConfigUnread) == 32 && t.CacheConfigSize >= 0
+}
+
+// describeCacheConfig reads the stored config of a build cache and ends the wait of every manifest of the name that waits for it: they are
+// no image to scan when it is a cache's, and stay images when it is anything else (Q-OCI-5740).
+func (s *Store) describeCacheConfig(ctx context.Context, repoID int64, name string, t q.OCIDescribeTargetRow) error {
+	config, _ := digestOf(t.CacheConfigUnread)
+	cache, err := manifest.ReadStoredCacheConfig(t.CacheConfigSize, func() (io.ReadCloser, error) {
+		return s.o.Blobs.Open(ctx, config, t.CacheConfigSize)
+	})
+	if err != nil {
+		return err
+	}
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		return qs.OCIPutCacheConfigRead(ctx, q.OCIPutCacheConfigReadParams{
+			IsCache: cache == manifest.CacheConfigCache, RepoID: repoID, Name: name, CacheConfig: config[:],
+		})
+	})
 }
 
 // readsChart says whether the job reads the README and values of a chart's content layer: a chart's, not read yet and held by the

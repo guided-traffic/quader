@@ -237,7 +237,7 @@ func putManifest(ctx context.Context, tx formats.Tx, st Store, pw formats.Packag
 	if err := checkReferences(ctx, st, tx, repoID, p.name, p.m); err != nil {
 		return err
 	}
-	in := manifestInput(repoID, p.name, p.m, p.config)
+	in := manifestInput(repoID, p.name, p.m, p.config, p.cache)
 	in.ChartFiles = p.chart
 	if err := st.PutManifest(ctx, tx, in); err != nil {
 		return err
@@ -297,13 +297,19 @@ func portOf(data any) (Store, error) {
 // config and the layers in the manifest's order, the digest of an image's configuration, and what the reader read of it when the
 // caller read it (facts nil: not read yet), and a Helm chart's content layer, whose README and values the caller sets when it read them
 // (R-OCI-042, Q-OCI-348). The artifact type is the row's (manifest.RowArtifactType): a build cache's index is known
-// by it as its image manifest is (R-OCI-053).
-func manifestInput(repoID int64, name string, m *manifest.Manifest, facts []byte) rows.ManifestInput {
+// by it as its image manifest is (R-OCI-053). cache is what the caller read of a build cache's config; a manifest whose bytes decide it and
+// were not read is an image that names the config it waits for (Q-OCI-5740).
+func manifestInput(repoID int64, name string, m *manifest.Manifest, facts []byte, cache manifest.CacheConfig) rows.ManifestInput {
 	annotations, cut := m.RowAnnotations(manifest.MaxAnnotationBytes)
 	in := rows.ManifestInput{Manifest: rows.Manifest{
 		RepoID: repoID, Name: name, Digest: m.Sum, MediaType: m.MediaType, ArtifactType: manifest.RowArtifactType(m),
-		Size: m.Size, ContentSize: m.ContentSize(), Annotations: annotations, AnnotationsCut: cut, Attachment: IsAttachment(m), Image: IsImage(m),
+		Size: m.Size, ContentSize: m.ContentSize(), Annotations: annotations, AnnotationsCut: cut, Attachment: IsAttachment(m), Image: IsImage(m, cache),
 	}}
+	if cache == manifest.CacheConfigUnread && waitsForCacheConfig(m) {
+		if d, ok := manifest.ParseDigest(m.Config.Digest); ok {
+			in.CacheConfigUnread = &d
+		}
+	}
 	if m.Type == manifest.TypeImage && m.Config != nil {
 		in.Blobs = manifest.ImageBlobs(m)
 		if d, ok := manifest.ConfigDigest(m); ok {

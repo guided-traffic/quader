@@ -921,8 +921,8 @@ a manifest pushed while a run goes is discovered by the next run, which the push
 (a push, a client's fill, a mirror pass, a row of the download queue) wakes the job through the item store's commit alone (R-VULN-050).
 **What is scanned** (`VulnImageDiscover`, Q-VULN-269): a manifest whose `oci_manifests.image` the format set at the commit
 ([signatures_gate.go](../../internal/formats/oci/signatures_gate.go) `IsImage`): an image manifest that is no attachment (`IsAttachment`:
-every layer a signature, attestation or SBOM type), no build cache (`manifest.BuildCache`, R-OCI-053) and whose config or a layer a runtime
-reads as an image's; the empty config, and a model's config without a root filesystem's layer, are none (R-VULN-059, Q-OCI-364).
+every layer a signature, attestation or SBOM type), no build cache (`manifest.BuildCache` with a config read as a cache's, R-OCI-053) and whose config or a layer a runtime
+reads as an image's; the empty config `{}`, and a model's config without a root filesystem's layer, are none (R-VULN-059, Q-OCI-364, Q-OCI-5740).
 The layer types a runtime unpacks stand in `runtimeLayerType` and `rootfsLayerType`, read from containerd's and Docker Engine's sources (Q-OCI-367).
 That is wider than what the scan reads (`readableLayerType` of [layout.go](../../internal/vuln/imagescan/layout.go), Q-VULN-400), on purpose: what
 could run is an image, and one the scan cannot read is held.

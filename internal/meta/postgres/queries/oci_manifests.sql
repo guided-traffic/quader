@@ -7,14 +7,15 @@
 -- the facts of an image's configuration (R-OCI-040) that a row lacks are written again, when the configuration was not read. A
 -- configuration that another manifest of the name names was read already when that one's was: its facts are a function of the config's
 -- bytes, so they are taken over. A Helm chart's README and values (chart_files, Q-OCI-348) are kept and taken over the same way, by the
--- digest of its content layer.
+-- digest of its content layer. A row that waits for a build cache's config (cache_config_unread, Q-OCI-5740) takes what a later push read
+-- of it.
 INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
-                           attachment, image, config_digest, blobs, config_facts, chart_layer, chart_files)
+                           attachment, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
 VALUES (
   sqlc.arg(repo_id)::bigint, sqlc.arg(name)::text, sqlc.arg(digest)::bytea, sqlc.arg(media_type)::text,
   NULLIF(sqlc.arg(artifact_type)::text, ''), sqlc.narg(subject)::bytea, sqlc.arg(size)::bigint, sqlc.arg(content_size)::bigint,
   sqlc.narg(annotations)::jsonb, sqlc.arg(annotations_cut)::boolean, sqlc.arg(attachment)::boolean, sqlc.arg(image)::boolean,
-  sqlc.narg(config_digest)::bytea, sqlc.narg(blobs)::jsonb,
+  sqlc.narg(cache_config_unread)::bytea, sqlc.narg(config_digest)::bytea, sqlc.narg(blobs)::jsonb,
   COALESCE(sqlc.narg(config_facts)::jsonb,
            (SELECT s.config_facts FROM oci_manifests s
              WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND s.name = sqlc.arg(name)::text
@@ -29,9 +30,12 @@ VALUES (
 )
 ON CONFLICT (repo_id, name, digest) DO UPDATE
    SET config_facts = COALESCE(oci_manifests.config_facts, EXCLUDED.config_facts),
-       chart_files = COALESCE(oci_manifests.chart_files, EXCLUDED.chart_files)
+       chart_files = COALESCE(oci_manifests.chart_files, EXCLUDED.chart_files),
+       image = CASE WHEN oci_manifests.cache_config_unread IS NULL THEN oci_manifests.image ELSE EXCLUDED.image END,
+       cache_config_unread = CASE WHEN oci_manifests.cache_config_unread IS NULL THEN NULL ELSE EXCLUDED.cache_config_unread END
  WHERE (oci_manifests.config_facts IS NULL AND EXCLUDED.config_facts IS NOT NULL)
-    OR (oci_manifests.chart_files IS NULL AND EXCLUDED.chart_files IS NOT NULL);
+    OR (oci_manifests.chart_files IS NULL AND EXCLUDED.chart_files IS NOT NULL)
+    OR (oci_manifests.cache_config_unread IS NOT NULL AND EXCLUDED.cache_config_unread IS NULL);
 
 -- name: OCIConfigWaiting :many
 -- The manifests of the name that name the blob as a configuration not read yet (an image's, R-OCI-040, or a Helm chart's, R-OCI-042):
@@ -51,10 +55,19 @@ SELECT digest FROM oci_manifests
  ORDER BY digest
  LIMIT 64;
 
+-- name: OCICacheConfigWaiting :many
+-- The manifests of the name that are images only until the blob, which each names as a build cache's config, was read (Q-OCI-5740): the
+-- third question of every commit of a blob, answered from the partial index of such manifests.
+SELECT digest FROM oci_manifests
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND cache_config_unread = sqlc.arg(cache_config)::bytea
+ ORDER BY digest
+ LIMIT 64;
+
 -- name: OCIDescribeTarget :many
 -- What the job oci-describe reads of a manifest (R-OCI-040, Q-OCI-271): its configuration's digest and media type and whether it is
 -- read, and the stored size of the configuration's item under the name (-1 for one the repository does not hold); for a Helm chart
--- (R-OCI-042, Q-OCI-348) the same of its content layer.
+-- (R-OCI-042, Q-OCI-348) the same of its content layer, and for a manifest that waits for a build cache's config (Q-OCI-5740) that
+-- config's digest and stored size.
 SELECT m.config_digest, (m.config_facts IS NULL)::boolean AS facts_unread,
        COALESCE(m.blobs -> 'config' ->> 'mediaType', '')::text AS config_media_type,
        COALESCE((SELECT i.size FROM items i
@@ -64,15 +77,20 @@ SELECT m.config_digest, (m.config_facts IS NULL)::boolean AS facts_unread,
        COALESCE((SELECT i.size FROM items i
                   WHERE m.chart_layer IS NOT NULL
                     AND i.repo_id = m.repo_id AND i.path = m.name || '/_blobs/sha256:' || encode(m.chart_layer, 'hex')
-                    AND i.kind = 'file' AND i.trashed_at IS NULL), -1)::bigint AS chart_size
+                    AND i.kind = 'file' AND i.trashed_at IS NULL), -1)::bigint AS chart_size,
+       m.cache_config_unread,
+       COALESCE((SELECT i.size FROM items i
+                  WHERE m.cache_config_unread IS NOT NULL
+                    AND i.repo_id = m.repo_id AND i.path = m.name || '/_blobs/sha256:' || encode(m.cache_config_unread, 'hex')
+                    AND i.kind = 'file' AND i.trashed_at IS NULL), -1)::bigint AS cache_config_size
   FROM oci_manifests m
  WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.name = sqlc.arg(name)::text AND m.digest = sqlc.arg(digest)::bytea;
 
 -- name: OCIUndescribedManifests :many
 -- The manifests after the cursor (by the id of the manifest's item) that the job oci-describe has to describe, at most row_limit of them
 -- (the task describe, R-OCI-040, Q-OCI-271), in local and remote repositories alike: a manifest whose configuration is stored and not
--- read, or a Helm chart whose content layer is stored and whose README and values are not read (Q-OCI-349), answered from the partial
--- indexes of such manifests; a blob the repository does not hold is no candidate, since nothing could read it without a request to an
+-- read, a Helm chart whose content layer is stored and whose README and values are not read (Q-OCI-349), or a manifest that waits for a
+-- build cache's config that is stored (Q-OCI-5740), answered from the partial indexes of such manifests; a blob the repository does not hold is no candidate, since nothing could read it without a request to an
 -- upstream.
 SELECT i.id, m.repo_id, m.name::text AS name, m.digest
   FROM oci_manifests m
@@ -86,6 +104,10 @@ SELECT i.id, m.repo_id, m.name::text AS name, m.digest
      OR (m.chart_layer IS NOT NULL AND m.chart_files IS NULL
          AND EXISTS (SELECT 1 FROM items c
                       WHERE c.repo_id = m.repo_id AND c.path = m.name || '/_blobs/sha256:' || encode(m.chart_layer, 'hex')
+                        AND c.kind = 'file' AND c.trashed_at IS NULL))
+     OR (m.cache_config_unread IS NOT NULL
+         AND EXISTS (SELECT 1 FROM items c
+                      WHERE c.repo_id = m.repo_id AND c.path = m.name || '/_blobs/sha256:' || encode(m.cache_config_unread, 'hex')
                         AND c.kind = 'file' AND c.trashed_at IS NULL)))
  ORDER BY i.id
  LIMIT sqlc.arg(row_limit)::int;
@@ -96,6 +118,13 @@ UPDATE oci_manifests
    SET config_facts = sqlc.arg(config_facts)::jsonb
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND config_digest = sqlc.arg(config_digest)::bytea
    AND config_facts IS NULL;
+
+-- name: OCIPutCacheConfigRead :exec
+-- Records that a build cache's config was read, in every manifest of the name that waits for it (Q-OCI-5740): one that is a cache's makes
+-- them no image to scan, any other leaves them images.
+UPDATE oci_manifests
+   SET image = NOT sqlc.arg(is_cache)::boolean, cache_config_unread = NULL
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND cache_config_unread = sqlc.arg(cache_config)::bytea;
 
 -- name: OCIPutChartFiles :exec
 -- Records what the reader read of a Helm chart's content layer in every chart of the name that names it and has none yet (R-OCI-042,
@@ -430,19 +459,21 @@ SELECT t.ord::bigint AS ord,
 -- the source read, which are the target's bytes too; a manifest the target records already keeps its row, and the untagged mark is the
 -- target's sweep's to set. A chart's README and values go with its row (Q-OCI-348).
 INSERT INTO oci_manifests (repo_id, name, digest, media_type, artifact_type, subject, size, content_size, annotations, annotations_cut,
-                           attachment, image, config_digest, blobs, config_facts, chart_layer, chart_files)
+                           attachment, image, cache_config_unread, config_digest, blobs, config_facts, chart_layer, chart_files)
 SELECT sqlc.arg(to_repo_id)::bigint, sqlc.arg(to_name)::text, m.digest, m.media_type, m.artifact_type, m.subject, m.size, m.content_size,
-       m.annotations, m.annotations_cut, m.attachment, m.image, m.config_digest, m.blobs, m.config_facts, m.chart_layer, m.chart_files
+       m.annotations, m.annotations_cut, m.attachment, m.image, m.cache_config_unread, m.config_digest, m.blobs, m.config_facts, m.chart_layer,
+       m.chart_files
   FROM oci_manifests m
  WHERE m.repo_id = sqlc.arg(from_repo_id)::bigint AND m.name = sqlc.arg(from_name)::text AND m.digest = ANY(sqlc.arg(digests)::bytea[])
 ON CONFLICT (repo_id, name, digest) DO NOTHING;
 
 -- name: OCIUnreadAmong :many
--- The manifests among the digests of the name whose configuration or chart's README and values are not read yet: those a copy took over
--- unread, for which it queues oci-describe in the target (Q-OCI-348).
+-- The manifests among the digests of the name whose configuration, chart's README and values or build cache's config are not read yet:
+-- those a copy took over unread, for which it queues oci-describe in the target (Q-OCI-348, Q-OCI-5740).
 SELECT digest FROM oci_manifests
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND digest = ANY(sqlc.arg(digests)::bytea[])
-   AND ((config_digest IS NOT NULL AND config_facts IS NULL) OR (chart_layer IS NOT NULL AND chart_files IS NULL))
+   AND ((config_digest IS NOT NULL AND config_facts IS NULL) OR (chart_layer IS NOT NULL AND chart_files IS NULL)
+        OR cache_config_unread IS NOT NULL)
  ORDER BY digest;
 
 -- name: OCICopyReferences :execrows

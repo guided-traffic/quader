@@ -639,7 +639,7 @@ type findCall struct {
 }
 
 // QueueBlobReads is the twin of the data port's queueing of oci-describe: it records the manifests that wait for the blob as their
-// configuration or as their chart's content layer, as the job's queue would hold them.
+// configuration, as their chart's content layer or as their build cache's config, as the job's queue would hold them.
 func (t *twin) QueueBlobReads(_ context.Context, _ formats.Tx, repo int64, name string, blob [32]byte) error {
 	t.note("QueueBlobReads")
 	t.mu.Lock()
@@ -649,7 +649,8 @@ func (t *twin) QueueBlobReads(_ context.Context, _ formats.Tx, repo int64, name 
 			continue
 		}
 		if (m.ConfigDigest != nil && *m.ConfigDigest == blob && m.ConfigFacts == nil) ||
-			(m.ChartLayer != nil && *m.ChartLayer == blob && m.ChartFiles == nil) {
+			(m.ChartLayer != nil && *m.ChartLayer == blob && m.ChartFiles == nil) ||
+			(m.CacheConfigUnread != nil && *m.CacheConfigUnread == blob) {
 			t.configReads = append(t.configReads, k)
 		}
 	}
