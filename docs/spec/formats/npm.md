@@ -1748,6 +1748,11 @@ description, the keywords, the licences, the dependencies, the runtimes, the aut
   the shrinkwrap and the README (R-NPM-051) come from one read of the cached tarball with the reader of a publish (R-NPM-007 step 3).
   A tarball that reader refuses (an upstream's archive may break a rule Quader applies to a publish) keeps the facts its entry announces
   (`dist.fileCount`, `dist.unpackedSize`, `hasInstallScript` or the entry's `scripts`, `_hasShrinkwrap`) and has no README.
+- **The mark.** The reader has the installation's publish limits (`npm.publish.*`). A tarball it refuses, and one whose `package.json` names
+  another package or version, is what a publish refuses: the job sets the item property `npm.unread` to the publish's code
+  (`npm_bad_publish`, `npm_too_large`, `npm_manifest_mismatch`) in the transaction of the row, and a copy of the version is refused with
+  `upload_would_be_refused` ([Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
+  Its download does not change.
 - **Once, whatever is readable.** A version without a row gets one in the run of the job that first reaches it: from its entry, else
   (the stored document does not list it any more, is lost or is no JSON) from the `package.json` of its tarball, else from its name and
   number alone; so no version is tried again for ever. Only a blob store that fails makes the job try again (5 attempts).
@@ -6764,5 +6769,6 @@ Live, by choice ([Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarba
   tarball's links, or takes another copy than a reviewer read.
 
 What it does not reach: the malware scan reads every entry's bytes whatever its name, a block of a vulnerable version goes by name and number,
-and no rule of Quader's rests on the content of a remote's tarball. Such a version is copied into a local repository like any other: a copy
-reads no byte of it.
+and no rule of Quader's rests on the content of a remote's tarball. Nor does it reach a local repository: the job marks the tarball with
+`npm.unread`, and a copy of its version is refused ([Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
+A copy asked before the job read the tarball waits for it (`not_described_yet`).

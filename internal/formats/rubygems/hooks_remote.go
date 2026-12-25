@@ -32,7 +32,7 @@ import (
 const propUnchecked = "gem.unchecked"
 
 // propUnread marks a remote's .gem that Quader did not read, with the code the reader refused it with (Q-GEMS-42).
-const propUnread = "gem.unread"
+const propUnread = "gem." + formats.PropertyUnread
 
 // filledGem travels from InspectFill to OnCommit as the inspection's payload.
 type filledGem struct {

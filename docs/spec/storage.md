@@ -2845,6 +2845,9 @@ Built (package SRF-COPY-1): the source's side of a copy and a move, in [files/co
 ([Q-STOR-865](#q-stor-865--a-copy-takes-only-what-the-caller-could-download-from-the-source-at-that-moment),
 [Q-STOR-866](#q-stor-866--a-copy-counts-what-the-caller-may-not-read-and-names-none-of-it)).
 
+Built (package SRL-COPYMARK-1): the refusal of a file its remote marked, `refuseUnread` of
+[formathost/copy.go](../../internal/formathost/copy.go) ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
+
 ```mermaid
 flowchart LR
   R["copy or move: source path, target"] --> U["units: a version with its closure;<br/>a file where the format has no versions;<br/>without what the source keeps from the caller"]
@@ -2923,6 +2926,11 @@ Content-Type: application/json
   decision, the delivery rules and the remote's engine with its limits, charged to the caller's budget key at the source. The upstream's
   404 copies the unit as it is; any other failure refuses the unit with the format's code. A dry run fetches as well; a job fetches before
   each batch ([Q-STOR-808](#q-stor-808--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-as-the-callers-read-before-the-transaction)).
+- **A file an upload would refuse is not copied out of a remote.** A remote serves a file as its upstream sent it, also one whose upload
+  Quader refuses: an archive its reader does not take, metadata of another package or version. Where the remote reads the file it marks
+  it with `<format's property prefix>unread` and the code of the upload's refusal (`npm.unread` = `npm_bad_publish`). A copy or a promotion
+  of a version with a marked file is refused with `upload_would_be_refused`, and the text names the file and the reason. Nothing is read
+  at the copy. A generic target takes the file as a plain file ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 - A format may also refuse an item with its own per-item codes, whatever `overwrite` says. NuGet
   refuses a version that the target holds with other bytes (`nuget_version_exists`) and a version
   that is tombstoned there (`nuget_version_deleted`); a version the target holds with identical
@@ -13992,6 +14000,8 @@ queues the target's index build). What a publish queues for the target is queued
 - Generic needs no hook: it keeps no rows of its own, and it takes a copy of any format's items as plain files (R-GENERIC-011).
 - A copy from a generic repository, or from a repository of another format, into a format's repository is refused (`422 not_a_package`,
   [Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
+- A file of a remote that an upload would refuse is refused by the platform before the copier runs, by the mark the remote's own read left
+  ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 - Where the source's rows lack what the target needs (a remote's cache of a format that keeps no rows per file), the copier may read the
   stored file through the host. The platform reads no byte.
 
@@ -16204,6 +16214,38 @@ statements insert with `ON CONFLICT DO NOTHING`: the second value of such a pair
 
 **Applied in the spec:** R-STOR-003. Code:
 [00357_text_keys_sha256.sql](../../internal/meta/postgres/migrations/00357_text_keys_sha256.sql).
+
+### Q-STOR-2210 · A remote marks a file an upload would refuse, and no copy takes it
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-COPYMARK-1, SR-114 of the security review) — selected from the
+options below; it stands until the owner objects.
+
+**Built:** `formats.PropertyUnread` and `untrusted.UnreadCode`; the marks of PyPI
+([remote_fill.go](../../internal/formats/pypi/remote_fill.go)), Maven ([remote_fill.go](../../internal/formats/maven/remote_fill.go)) and
+npm ([describe.go](../../internal/formatdata/npm/describe.go)), beside those of pub and RubyGems; `refuseUnread` of
+[formathost/copy.go](../../internal/formathost/copy.go); Conan's own check answers the same code. Tests: unit
+`TestR_STOR_019_AFileItsRemoteCouldNotReadIsNotCopied`, `TestR_PYPI_013_AFileAnUploadWouldRefuseIsMarked`,
+`TestR_MVN_014_APOMADeployWouldRefuseIsMarked`, `TestR_NPM_050_ATarballAPublishWouldRefuseIsMarked`; integration
+`TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied` (npm).
+
+Context: a remote keeps what its upstream serves, also a file whose upload Quader refuses. Copied into a local repository, such a file
+became a version there that no upload could have made, though [Q-STOR-741](#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish)
+decides a copy as a publish.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The remote marks the file where it reads it already; the platform refuses a marked file once for every format (chosen) | No byte is read at the copy, no migration, and a client cannot write the reserved key | A format whose remote reads nothing marks nothing ([H-5049](../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)) |
+| (b) The copy reads the file and runs the upload's check | Every format alike | Every byte of a promotion from the object store, which R-STOR-019 rules out |
+| (c) npm's copy also compares the upstream's entry with the tarball | An entry that differs is found | Registries normalise entries, so it would refuse genuine old packages |
+| (d) A documented gap | No code | A local repository lists what its upload refuses |
+
+**Choice:** (a). The value of the mark is the code of the upload's refusal, and the answer is `422 upload_would_be_refused` with "An upload
+of `<file>` would be refused: `<reason>`", the first sentence the list of codes says of it. Only a refusal of the content marks a file: a
+store that fails marks nothing and fails the fill or the job. A read that did not end within the reader's deadline marks the file, since
+its upload does not pass either. A whole version is refused for one marked file. A file cached before the marks existed carries none
+until it is fetched again.
+
+**Applied in the spec:** R-STOR-019, Q-STOR-741, R-ARCH-008, R-NPM-050, R-PYPI-012, R-PYPI-013, R-MVN-014, R-MVN-025, R-CONAN-015.
 
 ## What this does not cover
 

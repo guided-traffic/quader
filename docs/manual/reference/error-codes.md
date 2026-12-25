@@ -346,7 +346,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `package_exists` | **Package exists.** A package of this name was created again since its versions went to the trash; delete it first to restore them. |
 | `path_conflict` | **Path conflict.** A path names a file or a folder, never both: the deploy would put a file below an existing file, or a file or folder where the other kind exists. |
 | `policy_limit_reached` | **Policy limit reached.** A project holds at most 500 permission policies, with at most 5,000 package and path patterns in all of them together. Delete a policy, or merge patterns, first. |
-| `pom_coordinates` | **POM coordinates differ from the path.** The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates. |
+| `pom_coordinates` | **POM coordinates differ from the path.** The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to. The detail names both. Deploy the POM at its own coordinates. |
 | `predecessor_running` | **Replaced installation still runs.** An installation that a restore replaced still writes its sign of life on this installation's object store, and once deletions resume the orphan sweep would delete what it uploads. Stop it, then resume deletions once its last sign is 10 minutes old. |
 | `priority_taken` | **Priority taken.** Another mapping of the same tier has this priority; priorities are unique per tier. |
 | `profile_builtin` | **Built-in profile.** A built-in profile cannot be deleted. |
@@ -472,7 +472,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>85 codes</summary>
+<summary>86 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -557,6 +557,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `too_many_rules` | **Too many rules.** The repository holds the most delivery rules it may (proxy.delivery.max\_rules), or 100 section rules. Remove rules, or allow a section instead of many packages. |
 | `too_many_syncs` | **Too many syncs.** The repository keeps as many downloads in sync as it may (proxy.downloads.max\_syncs\_per\_repository). Remove a sync first, or keep a sub-section in sync instead of many packages. |
 | `ttl_exceeds_maximum` | **Lifetime exceeds the maximum.** The requested lifetime is above the maximum for the token type; Quader does not clamp it. |
+| `upload_would_be_refused` | **Upload would be refused.** A file of the version is one an upload into the target would refuse, so the copy refuses the version as well and stores nothing of it. The detail names the file and the reason the upload gives. A remote repository keeps serving the file as its upstream sent it. |
 | `upstream_terms_required` | **Upstream terms not confirmed.** The upstream's provider attaches terms to its use, and the write would let the remote use it: a switch-on, a create, or a change of the URL onto the provider's host. The member terms names their url, note and version, preset the preset they come from. Nothing was stored. Read the terms, and send the same write again with termsAccepted set to their version to confirm them; the confirmation is audited. |
 | `validation_failed` | **Validation failed.** The request was read and one or more of its values are refused: errors names each field, query parameter or header with the rule it breaks. |
 | `virtual_cycle` | **Virtual repository cycle.** The virtual repository at the pointer contains, directly or through its own virtual members, the virtual repository being saved; a virtual repository never contains itself. |

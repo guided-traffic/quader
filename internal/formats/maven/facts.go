@@ -121,17 +121,25 @@ func checkPOM(ctx context.Context, r io.Reader, f layout.File, lim untrusted.Lim
 	if err != nil {
 		return nil, refusal(err)
 	}
+	if err := checkCoordinates(p, f); err != nil {
+		return nil, err
+	}
+	return json.Marshal(factsOf(p, f.Build.Number))
+}
+
+// checkCoordinates holds the coordinates of a POM read to those of the path of the file f (checkPOM).
+func checkCoordinates(p *pom.Project, f layout.File) error {
 	c, err := p.Coordinates()
 	if err != nil {
-		return nil, refusal(err)
+		return refusal(err)
 	}
 	if c != f.Coordinates {
-		return nil, errs.E(errs.Conflict, errs.CodePOMCoordinates,
+		return errs.E(errs.Conflict, errs.CodePOMCoordinates,
 			"The POM names "+c.GroupID+":"+c.ArtifactID+":"+c.Version+"; its path is "+f.GroupID+":"+f.ArtifactID+":"+f.Version+".",
 			errs.WithExtension("pom", c.GroupID+":"+c.ArtifactID+":"+c.Version),
 			errs.WithExtension("path", f.GroupID+":"+f.ArtifactID+":"+f.Version))
 	}
-	return json.Marshal(factsOf(p, f.Build.Number))
+	return nil
 }
 
 // factsOf is what the version keeps of a POM read and checked. A dependency's coordinates are kept with the POM's own properties applied

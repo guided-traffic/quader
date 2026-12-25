@@ -300,6 +300,7 @@ export function copyRefusals(): Record<CopyCode, string> {
     invalid_name: $localize`:@@copy.refusal.invalid-name:The name is not one the target's format takes.`,
     invalid_version: $localize`:@@copy.refusal.invalid-version:The version is not one the target's format takes.`,
     not_described_yet: $localize`:@@copy.refusal.not-described-yet:Quader is still reading this version in the source; try again in a moment.`,
+    upload_would_be_refused: $localize`:@@copy.refusal.upload-would-be-refused:An upload of one of its files would be refused there too; the technical details say which file and why.`,
     ansible_invalid_version: $localize`:@@copy.refusal.ansible-invalid-version:A collection's version must be a semantic version.`,
     ansible_version_exists: $localize`:@@copy.refusal.ansible-version-exists:The target holds this version of the collection with other content.`,
     ansible_version_tombstoned: $localize`:@@copy.refusal.ansible-version-tombstoned:This version was deleted in the target; its number is not taken again until an administrator allows it.`,

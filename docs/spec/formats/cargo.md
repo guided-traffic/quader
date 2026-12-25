@@ -511,7 +511,8 @@ stateDiagram-v2
 - **A copy is a publish of the same line** (R-STOR-019): the target's copier writes the version's row with the source's line, its `cksum`
   and its yank, without reading a byte; a name the target holds in another spelling answers `cargo_name_taken`, a version it holds or
   held with another `cksum`, or holds in the trash, `cargo_version_exists`, the publish's own checks and codes (Q-CARGO-41). A move
-  leaves the source's tombstone.
+  leaves the source's tombstone. Out of a remote the line is the upstream's, and nothing compares it with the `.crate`
+  ([H-5049](../../security/file-transfer.md#h-5049--a-version-copied-out-of-an-npm-cargo-or-composer-remote-keeps-the-facts-its-upstream-stated)).
 
 Acceptance criteria:
 

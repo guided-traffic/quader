@@ -371,6 +371,12 @@ func meta(name, version string) string {
 // wheelOf builds a wheel of a few hundred bytes whose .dist-info names the project and the version as a build tool writes them; seed
 // makes its bytes its own.
 func wheelOf(name, version, seed string) []byte {
+	escaped := strings.NewReplacer("-", "_", ".", "_").Replace(name)
+	return wheelSaying(escaped, version, meta(name, version), seed)
+}
+
+// wheelSaying is wheelOf with the core metadata given, for the .dist-info of the project as a file name escapes it.
+func wheelSaying(escaped, version, metadata, seed string) []byte {
 	var b bytes.Buffer
 	zw := zip.NewWriter(&b)
 	add := func(n, body string) {
@@ -380,9 +386,8 @@ func wheelOf(name, version, seed string) []byte {
 		}
 		_, _ = io.WriteString(w, body)
 	}
-	escaped := strings.NewReplacer("-", "_", ".", "_").Replace(name)
 	add(escaped+"/__init__.py", "# "+seed+"\n")
-	add(escaped+"-"+version+".dist-info/METADATA", meta(name, version))
+	add(escaped+"-"+version+".dist-info/METADATA", metadata)
 	if err := zw.Close(); err != nil {
 		panic(err)
 	}

@@ -56,7 +56,7 @@ const (
 // reindexProgressUnit is the unit of the job's progress: the packages the job has read of the repository's.
 const reindexProgressUnit = jobs.UnitPackages
 
-// TarballReader reads a stored tarball for the reindex with the reader of a publish (R-NPM-007 step 3) and the replica's publish
+// TarballReader reads a stored tarball for the reindex and for the description of a remote's cached versions with the reader of a publish (R-NPM-007 step 3) and the replica's publish
 // limits; the format implements it (formats/npm.StoredTarballs). A refusal is an *errs.Error; an error of r or the context is not.
 type TarballReader func(ctx context.Context, r io.Reader) (*tarball.Result, error)
 

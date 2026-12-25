@@ -279,7 +279,7 @@ document and the bytes, and no archive rule of a publish is applied to it
 ([Q-NPM-142](../spec/formats/npm.md#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came),
 [H-5019](../spec/formats/npm.md#h-5019--an-npm-remote-passes-on-a-tarball-no-archive-rule-was-applied-to)). After the fill the job `npm-remote-describe` reads it once with the reader of a publish (the bounds of
 Q-NPM-17) and stores its facts and its README; they describe the version on the screens and in a copy into a local repository, decide
-nothing that is served, and a tarball the reader refuses is one without those facts
+nothing that is served, and a tarball the reader refuses is one without those facts, marked `npm.unread`, which no copy takes into a local repository (Q-STOR-2210)
 ([R-NPM-050](../spec/formats/npm.md#r-npm-050--a-version-a-remote-cached-is-described-as-a-published-one),
 [R-NPM-051](../spec/formats/npm.md#r-npm-051--the-readme-of-a-version-is-stored-from-its-tarball)). The README is
 rendered and sanitized as a published one's (R-UI-008). The task `describe` queues those jobs again for a version whose job

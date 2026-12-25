@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/maven/metadata"
@@ -24,8 +25,8 @@ func remoteHost(up *formattest.MemRemote) *formattest.Host {
 	return newHostOf(o)
 }
 
-// fill stores a fetched file as the engine does: the fill hook for a POM, then the fill commit.
-func fill(t *testing.T, h *formattest.Host, p string, data []byte) {
+// fill stores a fetched file as the engine does: the fill hook for a POM, then the fill commit. It returns the file's properties.
+func fill(t *testing.T, h *formattest.Host, p string, data []byte) map[string]string {
 	t.Helper()
 	ctx := context.Background()
 	ra := h.Format().Remote().(formats.FillInspector)
@@ -38,9 +39,11 @@ func fill(t *testing.T, h *formattest.Host, p string, data []byte) {
 			t.Fatalf("InspectFill %s: %v", p, err)
 		}
 	}
-	if _, err := h.Fill(ctx, formats.Path{Path: p}, "", data, ins); err != nil {
+	c, err := h.Fill(ctx, formats.Path{Path: p}, "", data, ins)
+	if err != nil {
 		t.Fatalf("fill %s: %v", p, err)
 	}
+	return h.ItemProperties(c.Item.ID)
 }
 
 // announced is what the remote's gate announces for a file.
@@ -136,6 +139,33 @@ func TestR_MVN_014_ARemoteRecordsWhatItFetchesAsALocalDoes(t *testing.T) {
 	}
 	if resp, err := h.Serve(ctx, http.MethodGet, other+".md5", nil, false); err != nil || resp.Code != http.StatusNotFound {
 		t.Errorf("an unstored file's .md5 the upstream does not have: %v %v, want 404", resp, err)
+	}
+}
+
+// TestR_MVN_014_APOMADeployWouldRefuseIsMarked: a fetched POM is stored whatever it says, and its property maven.unread holds the code a
+// deploy at its path answers: invalid_pom for one that does not read or whose version the POM alone does not resolve, pom_coordinates for
+// one of another artifact; a POM of its path has no such property. Milliseconds; POMs of a few hundred bytes.
+func TestR_MVN_014_APOMADeployWouldRefuseIsMarked(t *testing.T) {
+	p := kitFile(kitKept, "pom")
+	for _, c := range []struct {
+		name string
+		body []byte
+		want string
+	}{
+		{"its path's POM", pomOf(kitGroup, kitArtifact, kitKept), ""},
+		{"a POM that does not read", []byte("<project><groupId>somebody.else"), errs.CodeInvalidPOM},
+		{"a version the POM does not resolve", pomOf(kitGroup, kitArtifact, "${revision}"), errs.CodeInvalidPOM},
+		{"another artifact's POM", pomOf(kitGroup, "other", kitKept), errs.CodePOMCoordinates},
+	} {
+		h := remoteHost(kitRemote(kitKept))
+		props := fill(t, h, p, c.body)
+		vs := h.StoredVersions()
+		if len(vs) != 1 || vs[0].LeadPath != p {
+			t.Fatalf("%s: versions %+v, want the POM's", c.name, vs)
+		}
+		if props["maven.unread"] != c.want || props["maven.version"] != kitKept {
+			t.Errorf("%s: properties %v, want maven.unread %q", c.name, props, c.want)
+		}
 	}
 }
 

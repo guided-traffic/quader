@@ -587,7 +587,7 @@ remote, `conanremote`; CONAN-12: **Delete** of a recipe revision and of a binary
   - **Out of a remote** (Q-CONAN-57) the copy takes the revisions and binaries the remote holds. A file of them that no client fetched is
     fetched through the remote first. Where the upstream has it no longer, the version is refused (`409 conan_not_cached`) and nothing of it
     is copied; the folder of a revision the remote holds whole is copied alone. An archive past the bounds of the check is refused
-    (`422 copy_not_supported`). Files below `metadata/` stay behind (H-4395).
+    (`422 upload_would_be_refused`, Q-STOR-2210). Files below `metadata/` stay behind (H-4395).
 - **The screens.** The version's page offers **Copy to…**; its folder under **Files** offers **Copy to…**, **Move to…** and **Delete
   folder** for the version, a revision and a binary, and the question says what else goes with a file. The trash can names an entry by the
   version and the part that went, "hello 1.0.0" with "Recipe revision" or "Binary" ([trash-model.ts](../../../web/src/app/features/repositories/trash/trash-model.ts)),

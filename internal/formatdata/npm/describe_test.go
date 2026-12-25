@@ -103,7 +103,7 @@ func TestR_NPM_050_AVersionIsDescribedOnceWhateverIsReadable(t *testing.T) {
 		{"an entry that is no object: the tarball's package.json", json.RawMessage(`"x"`), res, "From the tarball", true, "README.md", ""},
 		{"neither: name and number", nil, nil, "", false, "", ""},
 	} {
-		row, err := describedRow("acme", "2.0.0", c.entry, "", c.res)
+		row, _, err := describedRow("acme", "2.0.0", c.entry, "", c.res, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -130,6 +130,36 @@ func TestR_NPM_050_AVersionIsDescribedOnceWhateverIsReadable(t *testing.T) {
 	}
 }
 
+// TestR_NPM_050_ATarballAPublishWouldRefuseIsMarked: the code of a cached tarball's mark is what a publish of it answers: the reader's
+// refusal, or npm_manifest_mismatch for a package.json that names another package or version; none for a tarball a publish takes, one the
+// store lost and a version with no tarball. The version has its row in every case. Unit, microseconds.
+func TestR_NPM_050_ATarballAPublishWouldRefuseIsMarked(t *testing.T) {
+	names := func(name, version string) *tarball.Result {
+		return &tarball.Result{Manifest: manifest.Manifest{"name": name, "version": version}}
+	}
+	entry := json.RawMessage(`{"name":"acme","version":"2.0.0","description":"From the document"}`)
+	for _, c := range []struct {
+		name    string
+		res     *tarball.Result
+		refused error
+		want    string
+	}{
+		{"a tarball of its version", names("acme", "2.0.0"), nil, ""},
+		{"a version in another spelling", names("acme", "v2.0.0"), nil, ""},
+		{"another version's tarball", names("acme", "2.0.1"), nil, errs.CodeNPMManifestMismatch},
+		{"another package's tarball", names("other", "2.0.0"), nil, errs.CodeNPMManifestMismatch},
+		{"a tarball the reader refuses", nil, manifest.BadPublish("no package.json"), errs.CodeNPMBadPublish},
+		{"a tarball past a bound", nil, errs.E(errs.TooLarge, errs.CodeNPMTooLarge, "too many entries"), errs.CodeNPMTooLarge},
+		{"a tarball the store lost", nil, errs.E(errs.NotFound, errs.CodeNotFound, "gone"), ""},
+		{"no tarball", nil, nil, ""},
+	} {
+		row, unread, err := describedRow("acme", "2.0.0", entry, "", c.res, c.refused)
+		if err != nil || unread != c.want || !strings.Contains(row.Manifest, "From the document") {
+			t.Errorf("%s: marked %q, %v, manifest %s; want %q and the entry's row", c.name, unread, err, row.Manifest, c.want)
+		}
+	}
+}
+
 // TestR_NPM_051_ACachedVersionStoresItsREADMEAsAPublishDoes: the row of a cached version whose tarball was read stores the README's text,
 // cut at the 64 KiB of a publish, with its file name, so that a copy into a local repository carries it (Q-NPM-131); an empty README and
 // a tarball that was not read store none. Unit, a 70 KiB string, microseconds.
@@ -149,7 +179,7 @@ func TestR_NPM_051_ACachedVersionStoresItsREADMEAsAPublishDoes(t *testing.T) {
 		if c.read {
 			res = &tarball.Result{Manifest: manifest.Manifest{"name": "acme", "version": "2.0.0"}, Readme: c.readme, ReadmeFilename: "README.md"}
 		}
-		row, err := describedRow("acme", "2.0.0", entry, "", res)
+		row, _, err := describedRow("acme", "2.0.0", entry, "", res, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}

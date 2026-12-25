@@ -51,6 +51,8 @@ func TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList(t *testing.T) {
 	for _, v := range itemsCopyCodes(t) {
 		add(v, "internal/items/copy.go")
 	}
+	// The host's refusal of a version whose remote marked a file, before any copier runs, and a copier's own check of a file (Q-STOR-2210).
+	add(errs.CodeUploadWouldBeRefused, "internal/formathost/copy.go")
 	// The ownership check a copied version runs through, as a publish does (R-AUTHZ-018): its two refusals of a version's package.
 	for _, v := range []string{errs.CodePackageOwnedByOtherOwner, errs.CodeNameReserved} {
 		add(v, "internal/authz (a copied version's ownership check)")

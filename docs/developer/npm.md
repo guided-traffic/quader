@@ -291,7 +291,7 @@ internal/meta/postgres/queries/npm_remote.sql
 **A cached version's row** (R-NPM-050, Q-NPM-91): the commit of a cached tarball (`commitFill` in [hooks.go](../../internal/formats/npm/hooks.go)) links it to its
 version and queues `npm-remote-describe` for the package; `OnFill` queues it too when it replaced the stored document and the repository holds a live version of the
 package (`QueueDescribe` with `ifHeld`). The handler (`DescribeCached` in [describe.go](../../internal/formatdata/npm/describe.go)) reads the stored document by
-streaming it and keeps the entries and times of the versions held, reads each tarball without a row once with `tarball.Validate`, and writes `NPMPutCachedVersion`
+streaming it and keeps the entries and times of the versions held, reads each tarball without a row once with the publish's reader and limits (`StoredTarballs`), marks one a publish would refuse (`npm.unread`, Q-STOR-2210), and writes `NPMPutCachedVersion`
 (the digests from the blob, the facts of the tarball and its README's text only when it was read, R-NPM-051). The composition root registers the kind in `registerFormatJobs` and builds the handler
 on a replica that claims jobs (`startRemoteDescribe` in [wire_remote_describe.go](../../internal/app/wire_remote_describe.go)); the data port reads blobs through
 `Options.Blobs` and queues through `Options.Jobs`. A version gets its row in the first run that reaches it whatever is readable

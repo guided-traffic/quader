@@ -331,6 +331,44 @@ func (q *Queries) InsertPackageVersion(ctx context.Context, arg InsertPackageVer
 	return items, nil
 }
 
+const itemsWithProperty = `-- name: ItemsWithProperty :many
+SELECT item_id, value
+  FROM item_properties
+ WHERE item_id = ANY($1::bigint[]) AND key = $2::text
+`
+
+type ItemsWithPropertyParams struct {
+	ItemIds []int64
+	Key     string
+}
+
+type ItemsWithPropertyRow struct {
+	ItemID int64
+	Value  string
+}
+
+// The value of one property of the items of a list that carry it: what a remote's own read of a file found, which a copy out of the
+// remote asks once per unit (storage.md R-STOR-019).
+func (q *Queries) ItemsWithProperty(ctx context.Context, arg ItemsWithPropertyParams) ([]ItemsWithPropertyRow, error) {
+	rows, err := q.db.Query(ctx, itemsWithProperty, arg.ItemIds, arg.Key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ItemsWithPropertyRow{}
+	for rows.Next() {
+		var i ItemsWithPropertyRow
+		if err := rows.Scan(&i.ItemID, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const linkItemToVersion = `-- name: LinkItemToVersion :many
 UPDATE items i SET version_id = v.id
   FROM package_versions v

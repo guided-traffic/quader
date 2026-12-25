@@ -2664,7 +2664,8 @@ type RemovalLocker interface {
 
 // ItemsCopier is the optional copy hook of a format with package names: it writes the target's rows of each copied unit from the
 // source's rows in the copy's transaction, deciding as its publish decides (storage.md R-STOR-019, Q-STOR-741, ADR-480). A format
-// with package names and the class local without it declares Descriptor.NoCopy.
+// with package names and the class local without it declares Descriptor.NoCopy. Before it runs the host refuses a unit out of a remote with
+// a file marked by the property <PropertyPrefix> + PropertyUnread (Q-STOR-2210).
 type ItemsCopier interface {
 	OnItemsCopied(ctx context.Context, tx Tx, e CopyEvent) error
 }

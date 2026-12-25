@@ -3,17 +3,21 @@ package maven
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/maven/pom"
 	"github.com/guided-traffic/quader/internal/formats/maven/rows"
 	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // A remote's file is recorded as a local's is (R-MVN-014): its row in maven_files, its build's row for a snapshot build, its version with
-// the POM as the lead. A fetched POM is read for the version's facts and never checked (R-MVN-007, Q-MVN-17): one that does not read is
-// stored and served as fetched, its version without facts. A fetched main JAR is read for its plugin prefix and its Java as a deployed
+// the POM as the lead. A fetched POM is read for the version's facts and never refused (R-MVN-007, Q-MVN-17): one that does not read is
+// stored and served as fetched, its version without facts; one a deploy would refuse carries the property maven.unread, for which a copy of
+// its version out of the remote is refused (storage.md Q-STOR-2210). A fetched main JAR is read for its plugin prefix and its Java as a deployed
 // one is (R-MVN-023). The main JAR streams to the client that leads the fetch while it arrives and the hook reads the spooled whole
 // before the engine's withheld tail (the last 64 KiB) goes out; a POM is held until the hook took it (Q-MVN-63).
 //
@@ -26,8 +30,14 @@ var (
 	_ formats.LeadFillInspector = remoteAdapter{}
 )
 
-// fillPOM is the payload of a POM's fill: the facts the version keeps (R-MVN-007).
-type fillPOM struct{ facts []byte }
+// propUnread marks a remote's POM that a deploy at its path would refuse, with the deploy's code (formats.PropertyUnread).
+const propUnread = "maven." + formats.PropertyUnread
+
+// fillPOM is the payload of a POM's fill: the facts the version keeps (R-MVN-007), and the code of a deploy's refusal, "" for none.
+type fillPOM struct {
+	facts  []byte
+	unread string
+}
 
 // fillJAR is the payload of a main JAR's fill: what it names of its plugin and its Java, nil for none.
 type fillJAR struct{ jar *jarFacts }
@@ -60,7 +70,9 @@ func fillAt(p string) (layout.Path, bool) {
 }
 
 // InspectFill reads a fetched POM for its facts, and a fetched main JAR for its plugin prefix and Java, within the format's bounds. It
-// refuses nothing: a POM the reader does not take yields the facts of its build alone, a JAR it does not take none.
+// refuses nothing: a POM the reader does not take yields the facts of its build alone, a JAR it does not take none. A POM a deploy would
+// refuse, unread or of other coordinates than its path's (checkCoordinates), or not read within the reader's deadline, carries the code. A
+// failure of the spool fails the fill.
 func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	lp, ok := fillAt(p.Path)
 	switch {
@@ -75,23 +87,36 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	}
 	file := lp.File
 	fx := facts{Build: file.Build.Number}
-	if r, err := sp.Open(); err == nil {
-		lim := a.f.limits()
-		rctx, cancel := lim.Context(ctx)
-		if project, err := pom.Read(readerCtx{rctx, r}, lim); err == nil {
-			fx = factsOf(project, file.Build.Number)
-		}
-		cancel()
-		_ = r.Close()
+	r, err := sp.Open()
+	if err != nil {
+		return nil, err
 	}
-	if ctx.Err() != nil {
+	defer func() { _ = r.Close() }()
+	lim := a.f.limits()
+	rctx, cancel := lim.Context(ctx)
+	defer cancel()
+	project, err := pom.Read(readerCtx{rctx, r}, lim)
+	if err == nil {
+		fx = factsOf(project, file.Build.Number)
+		err = checkCoordinates(project, file)
+	}
+	var unread string
+	switch {
+	case ctx.Err() != nil:
 		return nil, ctx.Err()
+	case errors.Is(err, context.DeadlineExceeded):
+		unread = errs.CodeInvalidPOM
+	case err != nil:
+		var ok bool
+		if unread, ok = untrusted.UnreadCode(refusal(err)); !ok {
+			return nil, err
+		}
 	}
 	b, err := json.Marshal(fx)
 	if err != nil {
 		return nil, err
 	}
-	return &formats.Inspection{Package: file.Package(), Version: file.Version, Properties: properties(file), Payload: &fillPOM{facts: b}}, nil
+	return &formats.Inspection{Package: file.Package(), Version: file.Version, Properties: properties(file), Payload: &fillPOM{facts: b, unread: unread}}, nil
 }
 
 // commitFill records a file a remote stored (R-MVN-014), so that the documents, the screens and the cleanup rules see a remote's versions
@@ -109,10 +134,14 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		return err
 	}
 	file, up := lp.File, &upload{file: lp}
+	props := properties(file)
 	if c.Inspection != nil {
 		switch fp := c.Inspection.Payload.(type) {
 		case *fillPOM:
 			up.facts = fp.facts
+			if fp.unread != "" {
+				props[propUnread] = fp.unread
+			}
 		case *fillJAR:
 			up.jar = fp.jar
 		}
@@ -141,7 +170,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if _, _, err := c.Packages.BumpRevision(ctx, pkg); err != nil {
 		return err
 	}
-	if err := c.Packages.SetProperties(ctx, c.Item, properties(file)); err != nil {
+	if err := c.Packages.SetProperties(ctx, c.Item, props); err != nil {
 		return err
 	}
 	ext := file.Extension

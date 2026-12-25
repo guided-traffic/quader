@@ -265,7 +265,7 @@ func TestR_CONAN_015_ACopyOutOfARemoteIsWhole(t *testing.T) {
 
 	src, dst, st = hosts(append(installed, fetched(recipe, "conan_sources.tgz"), fetched(binary, "conan_package.tgz"))...)
 	st.unchecked = binary.Stored("conan_package.tgz")
-	if _, err = copyTo(t, src, dst, st, ""); err == nil || !strings.Contains(err.Error(), errs.CodeCopyNotSupported) {
+	if _, err = copyTo(t, src, dst, st, ""); err == nil || !strings.Contains(err.Error(), errs.CodeUploadWouldBeRefused) {
 		t.Errorf("an archive nothing held to the manifest: %v", err)
 	}
 

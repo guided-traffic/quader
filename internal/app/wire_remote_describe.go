@@ -96,10 +96,12 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 	a.nugetDescribe.set(nugetdata.DescribeHandler(nugetBackground{a}, func(ctx context.Context, up discover.Upstream, repoID int64, id string) error {
 		return nugetformat.DescribeCached(ctx, up, nuget, repoID, id)
 	}))
-	a.npmDescribe.set(npmdata.DescribeHandler(npm))
-	// The reindex of a local npm repository reads the tarballs with the publish limits of this replica (R-NPM-035) and signals the
+	// Both jobs read a stored tarball with the publish limits of this replica (R-NPM-035, R-NPM-050): the reindex of a local npm repository
+	// writes what a publish would, the description marks what a publish would refuse. The reindex signals the
 	// packages it raised as the NuGet reindex does.
-	a.npmReindex.set(npmdata.ReindexHandler(npm, npmformat.StoredTarballs(a.cfg.NPM.Publish), npmdata.Raised(nugetRaised(in.signals))))
+	tarballs := npmformat.StoredTarballs(a.cfg.NPM.Publish)
+	a.npmDescribe.set(npmdata.DescribeHandler(npm, tarballs))
+	a.npmReindex.set(npmdata.ReindexHandler(npm, tarballs, npmdata.Raised(nugetRaised(in.signals))))
 	a.debDescribe.set(debdata.DescribeHandler(deb))
 	a.debContents.set(debdata.ContentsHandler(deb))
 	a.ociDescribe.set(ocidata.DescribeHandler(oci))

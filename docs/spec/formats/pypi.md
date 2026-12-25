@@ -542,7 +542,9 @@ the banner's word is the platform's (Q-UI-2148).
   [Q-PYPI-62](#q-pypi-62--a-copy-out-of-a-remote-fetches-the-core-metadata-of-a-wheel-the-remote-has-not-stored)). A page still past
   its period, the upstream not answering, refuses the release with `pypi_page_stale`: its yank is not known
   ([Q-PYPI-64](#q-pypi-64--a-copy-out-of-a-remote-refuses-a-release-whose-page-the-upstream-did-not-renew)). A wheel whose `.metadata`
-  did not come is copied without it (H-3770).
+  did not come is copied without it (H-3770). A release with a file an upload would refuse (`pypi.unread`) is refused with
+  `upload_would_be_refused`, the file and the reason
+  ([Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 
 ```mermaid
 flowchart LR
@@ -625,7 +627,8 @@ sequenceDiagram
   an sdist's core metadata from the spooled file (`FillInspector`, streamed to the client meanwhile) and the commit writes from it what an
   upload's first file writes: the version's attributes and its rows of the runtime and the dependencies (`PutVersionFacts`, R-PYPI-021,
   R-PYPI-023), the file's properties and Requires-Python (`OnCommit` of the fill, not `OnFill`, which runs for the page). A file whose
-  metadata the reader refuses is stored as it came, with the facts its file name tells. A file the remote holds that the upstream's page
+  metadata the reader refuses, or whose metadata names another project or version, is stored as it came, with the facts its file name
+  tells and the property `pypi.unread`, the code an upload of it answers; a copy of its release is refused (R-PYPI-012). A file the remote holds that the upstream's page
   no longer lists stays on the remote's page (Q-REPO-494).
 - **The mark of a version the index no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored simple page names the versions of its files, so a held version
   none of its files names is marked and one it names again loses the mark; the index's 404 or 410 for the page marks every held version
@@ -2220,7 +2223,8 @@ real: a removal for malware that the scanner's signatures do not know yet. Delet
 Component: the fill's read of a cached file's core metadata (R-PYPI-013, [remote_fill.go](../../../internal/formats/pypi/remote_fill.go)).
 Subject: a wheel or sdist whose metadata the reader refuses (an archive over the bounds of R-PYPI-005, metadata that names another
 project or version than the file name). Live since PY-4. Such a file is stored as the upstream sent it, bound by the page's SHA-256, with
-no facts: no summary, no Requires-Python, and its version is matched against advisories by its name and version alone. What makes it
+no facts: no summary, no Requires-Python, and its version is matched against advisories by its name and version alone. Its property
+`pypi.unread` says why, and no copy takes it into a local repository (Q-STOR-2210). What makes it
 real: an upstream file whose metadata disagrees with its name, which pypi.org refuses at upload and a private index may not.
 
 ### H-3893 · A direct reference in a distribution's metadata is fetched from where it points

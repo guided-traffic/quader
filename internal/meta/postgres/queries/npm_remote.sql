@@ -244,6 +244,16 @@ ON CONFLICT (version_id) DO UPDATE
        readme = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.readme ELSE npm_versions.readme END,
        readme_filename = CASE WHEN sqlc.arg(scanned)::boolean THEN EXCLUDED.readme_filename ELSE npm_versions.readme_filename END;
 
+-- name: NPMMarkUnread :exec
+-- The mark of a cached tarball an upload would refuse (R-NPM-050, storage.md Q-STOR-2210), beside the version's row: on the version's lead
+-- item while that is still the tarball the job read. Kept when the item has it.
+INSERT INTO item_properties (item_id, key, value)
+SELECT i.id, sqlc.arg(key)::text, sqlc.arg(code)::text
+  FROM package_versions pv
+  JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
+ WHERE pv.id = sqlc.arg(version_id)::bigint AND pv.trashed_at IS NULL AND i.blob_sha256 = sqlc.arg(sha256)::bytea
+ON CONFLICT DO NOTHING;
+
 -- name: NPMHoldsPackage :one
 -- Whether a remote repository holds a live version of a package: the refresh of a stored document describes the cached versions again
 -- only then (R-NPM-050).

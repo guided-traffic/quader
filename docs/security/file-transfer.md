@@ -308,6 +308,13 @@ Maven and PyPI refuse a file name the target holds or held with other bytes, `ov
 file a client may have cached. A Maven repository that takes releases alone, or snapshots alone, refuses a copied version of the other kind
 as it refuses its deploy ([Q-MVN-850](../spec/formats/maven.md#q-mvn-850--a-copy-asks-the-targets-version-policy-as-a-deploy-does)).
 
+**A file an upload would refuse stays in the remote.** A remote serves what its upstream sent, also an archive Quader's reader refuses or
+one that names another package or version. Its own read marks such a file with `<format>.unread`, a reserved property no client can write,
+and a copy or a promotion of a version with a marked file is refused with `upload_would_be_refused` before the format's hook runs
+([Q-STOR-2210](../spec/storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
+So a local repository lists no version whose file its upload refuses. The remotes that mark: npm, PyPI, Maven (the POM), pub and RubyGems;
+Conan refuses an archive past its check's bounds by its own mark. What the marks do not see is H-5049.
+
 The target judges what it receives as well, for every format, as it judges a publish (Q-STOR-765): its vulnerability policy evaluates each copied
 item and blocks it there whatever the source decided (Q-VULN-369), the malware scan gets the row of each blob linked anew and the target's
 gate decides its downloads (Q-MAL-158), and a copied OCI manifest is scanned as the target's image. A unit's signature attachments follow
@@ -455,6 +462,18 @@ Component: the deploy by checksum (R-STOR-008). Subject: the audit of who obtain
 `audit.record_downloads` is on. A link gives the caller the content of a file it may download, but records `artifact.deployed` on the
 target and no `artifact.downloaded` on the source, and the source's download count does not change. What makes it real: an auditor who
 reads only the downloads of a file to learn who has its content; the deploy's event carries the SHA-256, which finds the copy.
+
+### H-5049 · A version copied out of an npm, Cargo or Composer remote keeps the facts its upstream stated
+
+Component: the copy out of a remote (R-STOR-019). Subject: whoever reads the target. Live for these three formats:
+
+- **npm**: the version keeps the entry of the upstream's document as its manifest. A publish compares that manifest with the tarball's
+  `package.json` (`npm.publish.manifest_consistency`); a copy compares the name and the version alone.
+- **Cargo**: a remote reads no `.crate`. The version keeps the line of the upstream's index.
+- **Composer**: a remote opens no archive. The version keeps the upstream's entry.
+
+The file itself is the one the upstream announced, by its digest where it named one. What makes it real: an upstream, or whoever may publish
+to it, whose stated dependencies differ from those in the archive; the target then lists the stated ones.
 
 ### H-3508 · A deleted file stays stored until the trash can's retention passed
 

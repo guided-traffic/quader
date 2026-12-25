@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -92,7 +93,7 @@ func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, 
 	if !ok {
 		return errs.E(errs.Internal, errs.CodeInternal, "The writer of a copy's target is not the host's; the copy is refused.")
 	}
-	w := &copyWriter{writer: bound}
+	w := &copyWriter{writer: bound, unread: h.d.unreadKey(e.Source.Format), marks: bound.w.ItemsWithProperty}
 	var config []byte
 	if b, ok := e.Binding.(*files.CopyBinding); ok && b != nil {
 		w.b, config = b, b.Target.Config
@@ -121,13 +122,51 @@ func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, 
 	return w.copied(ctx, tx, c, ev)
 }
 
-// copied runs the target's copier and decides the ownership of a copy whose copier did not (R-AUTHZ-018, Q-STOR-861): a version's unit
+// unreadKey is the property a remote of the format marks a stored file with that its own read refused (formats.PropertyUnread), "" for a
+// format without a property namespace.
+func (d Deps) unreadKey(format string) string {
+	f, ok := d.lookup(format)
+	if !ok || f.Descriptor().PropertyPrefix == "" {
+		return ""
+	}
+	return f.Descriptor().PropertyPrefix + formats.PropertyUnread
+}
+
+// refuseUnread refuses a unit out of a remote repository that holds a file the remote's own read found an upload would refuse (R-STOR-019,
+// Q-STOR-2210): the first marked item of the unit, with the catalogue's sentence of the mark's code. No byte is read. A unit out of a
+// local repository is not asked: its files passed an upload or a copy.
+func (w *copyWriter) refuseUnread(ctx context.Context, e formats.CopyEvent) error {
+	if e.Source.Class != formats.Remote || w.unread == "" {
+		return nil
+	}
+	ids := make([]int64, 0, len(e.Items))
+	for _, it := range e.Items {
+		if it.Source.ID != 0 {
+			ids = append(ids, it.Source.ID)
+		}
+	}
+	marks, err := w.marks(ctx, w.unread, ids)
+	if err != nil {
+		return err
+	}
+	for _, it := range e.Items {
+		if code, ok := marks[it.Source.ID]; ok {
+			return untrusted.UploadWouldBeRefused(it.Source.Path, code)
+		}
+	}
+	return nil
+}
+
+// copied refuses a unit with a file its remote could not read (refuseUnread), runs the target's copier and decides the ownership of a copy whose copier did not (R-AUTHZ-018, Q-STOR-861): a version's unit
 // that brought or replaced a file in the target is a write of the target's package, also where the copier only linked the file to a
 // version the target holds. The question comes after the copier, under the package row's lock the copier took, and its refusal is the
 // unit's: the savepoint takes back what the copy linked. It is a further publish's question: a copier that stores a name's first version
 // claims it itself. A copy that changed nothing asks nothing, as a repeated publish.
 func (w *copyWriter) copied(ctx context.Context, tx formats.Tx, c formats.ItemsCopier, e formats.CopyEvent) error {
 	e.Packages = w
+	if err := w.refuseUnread(ctx, e); err != nil {
+		return err
+	}
 	if err := c.OnItemsCopied(ctx, tx, e); err != nil {
 		return err
 	}
@@ -165,6 +204,10 @@ type copyWriter struct {
 	b *files.CopyBinding
 	// claimed are the packages a Claim passed for, by normalized name (copied).
 	claimed map[string]bool
+	// unread is the property that marks a file of the source its remote could not read, and marks reads it of a list of items
+	// (refuseUnread).
+	unread string
+	marks  func(ctx context.Context, key string, items []int64) (map[int64]string, error)
 }
 
 // normalized is a package name as the target's format normalizes it, the name itself where the rule refuses it.

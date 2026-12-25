@@ -236,13 +236,13 @@ is the format's `InspectFill`, its paths `InspectsFill` and `StreamsFill` in `in
 | `go` | a `.mod`: against the checksum database | a `.zip`: its rules and `h1:` against the checksum database | without `checksumDatabase` ([H-3386](../spec/formats/go.md#h-3386--a-remote-of-another-upstream-checks-nothing-until-its-database-is-set)) |
 | `hex` | a tarball: inner checksum, name, version | – | – |
 | `huggingface` | – | every file: its size, a file in git its blob SHA-1 | – |
-| `maven` | a POM: read, nothing refused | a main JAR: read, nothing refused | – |
+| `maven` | a POM: read, nothing refused; one a deploy would refuse is marked `maven.unread` | a main JAR: read, nothing refused | – |
 | `npm` | – | – (no hook; the digest alone) | a tarball's archive ([H-5019](../spec/formats/npm.md#h-5019--an-npm-remote-passes-on-a-tarball-no-archive-rule-was-applied-to)) |
 | `nuget` | a `.nupkg`, a symbol file with checksums: identity | – | its bytes, no digest announced ([H-35](../spec/formats/nuget.md#h-35--cached-nuget-packages-are-not-checked-against-an-upstream-digest)) |
 | `oci` | a manifest by digest: it reads | – (blobs: the digest alone) | – |
 | `ollama` | a manifest by digest: it reads | a blob: a list's child reads | – |
 | `pub` | an archive: read to its end within every rule and bound, identity; a listed version: its pubspec states the same package and version, else it is left out (Q-PUB-310) | – | the pubspec of an archive whose pubspec alone Quader does not take, stored with a mark ([H-4327](../spec/formats/pub.md#h-4327--a-remotes-archive-quader-does-not-read-has-only-its-listings-row)) |
-| `pypi` | – | a wheel or an sdist: read, nothing refused | – |
+| `pypi` | – | a wheel or an sdist: read, nothing refused; one an upload would refuse is marked `pypi.unread` | – |
 | `rpm` | a metadata file whose name carries no digest: names no other server; a form of `primary` beside the other: the same text; an other file of the tree: a public key block, or the text `.treeinfo` or `.discinfo`, else `404` | a metadata file whose name carries its digest: the same two | a package until the parse ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)); a form of `primary` stored while no snapshot held it ([H-5002](../spec/formats/rpm.md#h-5002--a-form-of-primary-stored-while-no-snapshot-held-it-is-served-as-stored)); the content of the lists' SQLite form, which no supported client reads ([H-5022](../spec/formats/rpm.md#h-5022--a-remote-passes-the-sqlite-form-of-the-package-lists-on-without-reading-it)) |
 | `rubygems` | – | a `.gem`: its specification against its path, and its SHA-256 against a content address there | the rest of a `.gem` Quader does not read, stored with `gem.unread` and without a version ([H-5024](../spec/formats/rubygems.md#h-5024--a-gem-a-remote-stored-unread-has-no-version)) |
 | `terraform` | a provider zip, a module archive: checked as an upload | – | – |

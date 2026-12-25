@@ -213,6 +213,34 @@ func (q *Queries) NPMHoldsPackage(ctx context.Context, arg NPMHoldsPackageParams
 	return column_1, err
 }
 
+const nPMMarkUnread = `-- name: NPMMarkUnread :exec
+INSERT INTO item_properties (item_id, key, value)
+SELECT i.id, $1::text, $2::text
+  FROM package_versions pv
+  JOIN items i ON i.id = pv.lead_item_id AND i.trashed_at IS NULL
+ WHERE pv.id = $3::bigint AND pv.trashed_at IS NULL AND i.blob_sha256 = $4::bytea
+ON CONFLICT DO NOTHING
+`
+
+type NPMMarkUnreadParams struct {
+	Key       string
+	Code      string
+	VersionID int64
+	Sha256    []byte
+}
+
+// The mark of a cached tarball an upload would refuse (R-NPM-050, storage.md Q-STOR-2210), beside the version's row: on the version's lead
+// item while that is still the tarball the job read. Kept when the item has it.
+func (q *Queries) NPMMarkUnread(ctx context.Context, arg NPMMarkUnreadParams) error {
+	_, err := q.db.Exec(ctx, nPMMarkUnread,
+		arg.Key,
+		arg.Code,
+		arg.VersionID,
+		arg.Sha256,
+	)
+	return err
+}
+
 const nPMPutCachedVersion = `-- name: NPMPutCachedVersion :execrows
 INSERT INTO npm_versions (version_id, manifest, integrity, shasum, deprecated, file_count, unpacked_size,
                           has_install_script, has_shrinkwrap, readme, readme_filename, publish_tag, published_at)

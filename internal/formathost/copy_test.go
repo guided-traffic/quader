@@ -3,6 +3,7 @@ package formathost
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -141,6 +142,51 @@ func TestR_STOR_019_TheHostDecidesTheOwnershipACopierDidNot(t *testing.T) {
 				t.Errorf("the host asked for the write %+v, want a further publish", q.Write)
 			}
 		})
+	}
+}
+
+// TestR_STOR_019_AFileItsRemoteCouldNotReadIsNotCopied: a unit out of a remote repository with an item its remote marked is refused with
+// 422 upload_would_be_refused, the file and what the catalogue says of the upload's code, and the target's copier does not run; the
+// same items out of a local repository, whose marks nobody asks for, and an unmarked unit are copied; a mark whose code the catalogue
+// does not know names the code; a read of the marks that fails refuses the unit (Q-STOR-2210). Microseconds, rows in memory.
+func TestR_STOR_019_AFileItsRemoteCouldNotReadIsNotCopied(t *testing.T) {
+	ran := errs.E(errs.Conflict, errs.CodeConflict, "the copier ran")
+	unavailable := errs.E(errs.Unavailable, errs.CodeUnavailable, "down")
+	for _, c := range []struct {
+		name  string
+		class formats.Class
+		marks map[int64]string
+		err   error
+		want  string // the code of the refusal, the copier's where it ran
+		says  string
+	}{
+		{
+			name: "a marked file of a remote", class: formats.Remote, marks: map[int64]string{12: errs.CodeInvalidPOM}, want: errs.CodeUploadWouldBeRefused,
+			says: "An upload of b.pom would be refused: The POM is not one Quader reads: ",
+		},
+		{
+			name: "a code nobody knows", class: formats.Remote, marks: map[int64]string{12: "gone_code"}, want: errs.CodeUploadWouldBeRefused,
+			says: "An upload of b.pom would be refused: Quader's reader refuses it with gone_code.",
+		},
+		{name: "no marked file of a remote", class: formats.Remote, want: errs.CodeConflict},
+		{name: "a local source is not asked", class: formats.Local, marks: map[int64]string{12: errs.CodeInvalidPOM}, want: errs.CodeConflict},
+		{name: "the marks do not read", class: formats.Remote, err: unavailable, want: errs.CodeUnavailable},
+	} {
+		asked := 0
+		w := &copyWriter{writer: &writer{}, unread: "maven.unread", marks: func(_ context.Context, key string, items []int64) (map[int64]string, error) {
+			if asked++; key != "maven.unread" || !slices.Equal(items, []int64{11, 12}) {
+				t.Errorf("%s: asked for %s of %v", c.name, key, items)
+			}
+			return c.marks, c.err
+		}}
+		err := w.copied(t.Context(), nil, stubCopier{err: ran}, formats.CopyEvent{
+			Source: formats.RepoRef{ID: 1, Class: c.class}, Target: formats.RepoRef{ID: 2, Class: formats.Local},
+			Items: []formats.CopiedItem{{Source: formats.ItemRef{ID: 11, Path: "a.jar"}}, {Source: formats.ItemRef{ID: 12, Path: "b.pom"}}},
+		})
+		e, ok := errs.As(err)
+		if !ok || e.Code != c.want || !strings.HasPrefix(e.Detail, c.says) || (asked == 1) != (c.class == formats.Remote) {
+			t.Errorf("%s: %v after %d reads of the marks, want %s %q", c.name, err, asked, c.want, c.says)
+		}
 	}
 }
 

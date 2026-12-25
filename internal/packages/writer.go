@@ -307,6 +307,20 @@ func (w *Writer) LinkItem(ctx context.Context, item, version int64, lead bool) e
 	return w.touch(ctx, pkgs[0])
 }
 
+// ItemsWithProperty returns the value of the property key of each of the items that carries it, by item: a read of any namespace, which a
+// copy asks of its source's items (storage.md R-STOR-019).
+func (w *Writer) ItemsWithProperty(ctx context.Context, key string, items []int64) (map[int64]string, error) {
+	rs, err := w.qs.ItemsWithProperty(ctx, q.ItemsWithPropertyParams{ItemIds: items, Key: key})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]string, len(rs))
+	for _, r := range rs {
+		out[r.ItemID] = r.Value
+	}
+	return out, nil
+}
+
 // SetProperties replaces the properties of an item below the writer's namespace
 // prefix; a key outside it is refused. The package the item belongs to, if any,
 // changes with them.

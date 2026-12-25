@@ -35,7 +35,7 @@ import (
 // Quader did not read, with the code of the refusal (Q-PUB-44).
 const (
 	propUnchecked = "pub.unchecked"
-	propUnread    = "pub.unread"
+	propUnread    = "pub." + formats.PropertyUnread
 )
 
 // remoteStore is what a remote reads and writes through the data port beyond a local's (Store).

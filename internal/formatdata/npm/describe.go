@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/npm/manifest"
 	"github.com/guided-traffic/quader/internal/formats/npm/tarball"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -77,14 +78,15 @@ func RegisterJobs(r *jobs.Registry, describe jobs.Handler) {
 // declared kinds (jobs.DeclaredQueue, Q-ARCH-1513).
 var describeKind = jobs.DeclareKind(DescribeJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: describeAttempts, Timeout: describeTimeout})
 
-// DescribeHandler is the handler of npm-remote-describe over the data port.
-func DescribeHandler(s *Store) jobs.Handler {
+// DescribeHandler is the handler of npm-remote-describe over the data port; read is the reader of a publish with the publish limits of the
+// replica, so that what it refuses is what a publish on this installation refuses.
+func DescribeHandler(s *Store, read TarballReader) jobs.Handler {
 	return func(ctx context.Context, run *jobs.Run) error {
 		var a DescribeArgs
 		if err := json.Unmarshal(run.Args, &a); err != nil {
 			return jobs.Permanent(fmt.Errorf("npm-remote-describe: the arguments do not read: %w", err))
 		}
-		return s.DescribeCached(ctx, a.RepoID, a.Name)
+		return s.DescribeCached(ctx, read, a.RepoID, a.Name)
 	}
 }
 
@@ -136,9 +138,10 @@ var _ ownTxJobs = (*jobs.Queue)(nil)
 // DescribeCached writes the row of npm_versions of every live version a remote repository holds of the package (R-NPM-050). A version
 // without a row gets one in this run, whatever is readable (describedRow): the version's entry in the stored document, else the
 // package.json of its cached tarball, else its name and number; and the facts of its tarball when the reader of a publish accepted it. So
-// a version is tried once, not for ever. A version that has its row takes the entry's manifest, deprecation and time again while the
+// a version is tried once, not for ever. A tarball a publish would refuse is marked beside the row (npm.unread, Q-STOR-2210), which refuses
+// a copy of the version. A version that has its row takes the entry's manifest, deprecation and time again while the
 // document lists it. A blob store that fails is an error, and the job tries again.
-func (s *Store) DescribeCached(ctx context.Context, repoID int64, name string) error {
+func (s *Store) DescribeCached(ctx context.Context, read TarballReader, repoID int64, name string) error {
 	if s.o.Blobs == nil {
 		return jobs.Permanent(errors.New("npm-remote-describe: this replica reads no blob"))
 	}
@@ -175,12 +178,13 @@ func (s *Store) DescribeCached(ctx context.Context, repoID int64, name string) e
 			continue
 		}
 		var res *tarball.Result
+		var refused error
 		if !v.Described && len(v.Sha256) == 32 {
-			if res, err = s.scan(ctx, v.Sha256, v.Size); err != nil && !permanent(err) {
-				return err
+			if res, refused = s.scan(ctx, read, v.Sha256, v.Size); refused != nil && !permanent(refused) {
+				return refused
 			}
 		}
-		row, err := describedRow(name, v.Version, entry, times[v.Version], res)
+		row, unread, err := describedRow(name, v.Version, entry, times[v.Version], res, refused)
 		if err != nil {
 			return err
 		}
@@ -192,6 +196,11 @@ func (s *Store) DescribeCached(ctx context.Context, repoID int64, name string) e
 			}
 			if _, err = qs.NPMPutCachedVersion(ctx, row); err != nil {
 				return err
+			}
+			if unread != "" {
+				if err := qs.NPMMarkUnread(ctx, q.NPMMarkUnreadParams{Key: propUnread, Code: unread, VersionID: v.VersionID, Sha256: v.Sha256}); err != nil {
+					return err
+				}
 			}
 			// Who depends on what, from the manifest the row holds now (R-API-086), and the runtime it declares (R-VULN-038).
 			if err := dependents.Put(ctx, qs, row.VersionID, Dependencies([]byte(row.Manifest))); err != nil {
@@ -212,11 +221,25 @@ func permanent(err error) bool {
 	return ok && e.Kind != errs.Unavailable
 }
 
-// describedRow is the row of a cached version: the facts of its entry in the stored document (entry, nil when the document does not
+// propUnread marks the cached tarball of a remote repository that a publish would refuse (untrusted.PropertyUnread).
+const propUnread = "npm." + untrusted.PropertyUnread
+
+// describedRow is the row of a cached version and the code of its tarball's mark: the facts of its entry in the stored document (entry, nil when the document does not
 // list the version or none is stored), else of the tarball's package.json (res, nil when the tarball was not read or the reader refused
 // it), else the name and the number alone; and the tarball's facts when it was read. An entry that is no manifest within the bounds of
-// R-ARCH-028 counts as none.
-func describedRow(name, version string, entry json.RawMessage, published string, res *tarball.Result) (q.NPMPutCachedVersionParams, error) {
+// R-ARCH-028 counts as none. unread is what a publish of the tarball answers: the code of the reader's refusal (refused), or
+// npm_manifest_mismatch for a tarball whose package.json names another package or version, "" for one it takes or nobody read.
+func describedRow(name, version string, entry json.RawMessage, published string, res *tarball.Result, refused error) (row q.NPMPutCachedVersionParams, unread string, _ error) {
+	if res != nil {
+		refused = manifest.CheckIdentity(res.Manifest, name, version)
+	}
+	unread, _ = untrusted.UnreadCode(refused)
+	row, err := factsRow(name, version, entry, published, res)
+	return row, unread, err
+}
+
+// factsRow is describedRow without the mark.
+func factsRow(name, version string, entry json.RawMessage, published string, res *tarball.Result) (q.NPMPutCachedVersionParams, error) {
 	var row q.NPMPutCachedVersionParams
 	err := errNoEntry
 	if entry != nil {
@@ -431,7 +454,7 @@ func count(v any) int64 {
 // scan reads the cached tarball once with the reader of a publish (R-NPM-007 step 3) for the facts only the tarball holds. A tarball the
 // reader refuses (an upstream's archive may break a rule Quader applies to a publish) is a permanent error (permanent): the version keeps
 // the facts its entry announces; a blob store that fails is another error, and the job tries again.
-func (s *Store) scan(ctx context.Context, sha256 []byte, size int64) (*tarball.Result, error) {
+func (s *Store) scan(ctx context.Context, read TarballReader, sha256 []byte, size int64) (*tarball.Result, error) {
 	var sum [32]byte
 	copy(sum[:], sha256)
 	body, err := s.o.Blobs.Open(ctx, sum, size)
@@ -439,7 +462,7 @@ func (s *Store) scan(ctx context.Context, sha256 []byte, size int64) (*tarball.R
 		return nil, err
 	}
 	defer func() { _ = body.Close() }()
-	return tarball.Validate(ctx, body, tarball.Limits{})
+	return read(ctx, body)
 }
 
 // HasUndescribed reports whether an npm remote repository holds a live version without its row (the start of the task describe).

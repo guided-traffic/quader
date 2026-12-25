@@ -629,8 +629,9 @@ flowchart LR
   nothing and records no publish. The upstream's document is read at each request, so its versions are rows of no table.
 - A remote of a snapshot upstream serves its snapshot documents and builds as above; its `maven.versionPolicy` restricts what it asks
   (R-MVN-005).
-- A remote's POMs are read for the version's facts and never checked (R-MVN-007); one that does not read is stored without them and served
-  as fetched (Q-MVN-17).
+- A remote's POMs are read for the version's facts and never refused (R-MVN-007); one that does not read is stored without them and served
+  as fetched (Q-MVN-17). A POM a deploy at its path would refuse carries the property `maven.unread` with the deploy's code (`invalid_pom`,
+  `pom_coordinates`), and a copy of its version is refused (R-MVN-025); unit `TestR_MVN_014_APOMADeployWouldRefuseIsMarked`.
 - `integrity.checksumPolicy` keeps `verify-if-available` for a Maven remote: `require` answers 422 with the reason `not_for_kind`
   (Q-MVN-32), and so do `ignore` and `pass-through`, since the check above runs whatever the policy says (`checksumAlwaysVerified`).
 
@@ -953,7 +954,9 @@ builds and a signature, unit `TestR_MVN_025_ACopiedVersionIsStoredAsItsDeploy`, 
   same files again change nothing ([Q-MVN-47](#q-mvn-47--a-copy-into-a-version-the-target-holds-adds-the-files-it-lacks)); a copied
   build is the caller's ([Q-MVN-48](#q-mvn-48--a-copied-build-is-the-copys-callers)). A path the target holds or held with other bytes
   refuses the version with `maven_file_exists`, `overwrite` included (Q-MVN-6). No document is written: `maven-metadata.xml` and the
-  checksums follow the rows (R-MVN-011). A move leaves the source's tombstones (R-MVN-013).
+  checksums follow the rows (R-MVN-011). A move leaves the source's tombstones (R-MVN-013). Out of a remote, a version whose POM a deploy
+  would refuse (`maven.unread`, R-MVN-014) is refused with `upload_would_be_refused`
+  ([Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 
 ```mermaid
 flowchart LR

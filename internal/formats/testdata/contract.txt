@@ -1222,6 +1222,7 @@ formats.PathComputed: value = (repeated, place 2 of its group)
 formats.PathMetadata: value = (repeated, place 1 of its group)
 formats.PathVolatile: value = (repeated, place 3 of its group)
 formats.ProbeFilesListed: value = MaxProbeFiles + 1
+formats.PropertyUnread: value = untrusted.PropertyUnread
 formats.ProtectedDistTag: value = "dist-tag"
 formats.ProtectedRef: value = "ref"
 formats.ProtectedSuiteNewest: value = "suite-newest"

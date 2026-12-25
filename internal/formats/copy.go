@@ -1,6 +1,10 @@
 package formats
 
-import "context"
+import (
+	"context"
+
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
 
 // ItemsCopier is the optional hook of a format with package names that takes a copy into its repositories (storage.md R-STOR-019,
 // Q-STOR-741, ADR-480): OnItemsCopied runs in the copy's transaction, once per unit (a version with its closure), after the platform has
@@ -19,6 +23,12 @@ import "context"
 type ItemsCopier interface {
 	OnItemsCopied(ctx context.Context, tx Tx, e CopyEvent) error
 }
+
+// PropertyUnread ends the property, below the format's [Descriptor.PropertyPrefix], by which a remote repository marks a stored file that
+// its own read found an upload would refuse ("npm.unread", storage.md Q-STOR-2210): the reader refused it, or it names another package or
+// version than its path. The value is the code of the upload's refusal ([untrusted.UnreadCode]). The remote keeps serving the file; the
+// platform refuses to copy a version that holds it, once for every format, before the target's [ItemsCopier] runs.
+const PropertyUnread = untrusted.PropertyUnread
 
 // CopyEvent is one unit of a copy as the target's format meets it. Packages is bound to Target; Data is the format's data port, which
 // reads the source's rows as well, since one port serves every repository of the format.

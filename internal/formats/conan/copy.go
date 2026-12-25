@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conan/archive"
 	"github.com/guided-traffic/quader/internal/formats/conan/manifest"
 	"github.com/guided-traffic/quader/internal/formats/conan/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The copy and the move into another local Conan repository (R-CONAN-015, storage.md R-STOR-019). The unit is a version, and of it the
@@ -140,8 +141,7 @@ func (c *change) whole(source formats.RepoRef, r copied) error {
 	}
 	name := "the revision " + r.l.revision() + " of " + r.l.ref.String()
 	if r.source.Unchecked != "" {
-		return errs.E(errs.Unprocessable, errs.CodeCopyNotSupported,
-			"An upload of "+name+" would be refused: "+r.source.Unchecked+" is past the bounds of the archive check.")
+		return untrusted.UploadRefusedBecause(name, r.source.Unchecked+" is past the bounds of the archive check.")
 	}
 	data, found, err := c.st.StoredFile(c.ctx, c.tx, source.ID, r.l.stored(manifest.FileName), manifest.MaxBytes)
 	if err != nil {

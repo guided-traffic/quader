@@ -672,6 +672,9 @@ const (
 	// CodeNotDescribedYet: a version copied out of a remote whose description in the background has not written its row yet; the refusal
 	// queues that description, so the same copy passes in a moment (409, formats/npm.md Q-NPM-132, Q-NPM-133).
 	CodeNotDescribedYet = "not_described_yet"
+	// CodeUploadWouldBeRefused: a version copied out of another repository holds a file an upload into the target would refuse, by what a
+	// remote's own read of the file found or by a check of the copy; the detail names the file and the upload's reason (422).
+	CodeUploadWouldBeRefused = "upload_would_be_refused"
 )
 
 // The checksum files of a stored file (storage.md R-STOR-010).
@@ -1793,6 +1796,7 @@ var registry = []CodeInfo{
 	{CodeTargetPathFixed, Unprocessable, "Target path fixed", "A copy into a repository of the source's own format takes each version at its own path, which the format's layout names; leave target.path out or name the source's path. A version is renamed only where its format can rename it."},
 	{CodeRenameNotSupported, Unprocessable, "Rename not supported", "The format cannot copy a version under another name or version: its files name them. Leave package and version out to copy the version as it is."},
 	{CodeNotDescribedYet, Conflict, "Not described yet", "The version is copied out of a remote repository that has not yet read from the cached file what a copy stores of it (an npm package's manifest and README, a Debian package's control data); it reads it in the background. The refusal asked for that read, so the same copy passes in a moment: copy the version again."},
+	{CodeUploadWouldBeRefused, Unprocessable, "Upload would be refused", "A file of the version is one an upload into the target would refuse, so the copy refuses the version as well and stores nothing of it. The detail names the file and the reason the upload gives. A remote repository keeps serving the file as its upstream sent it."},
 	{CodeNoDeployTarget, MethodNotAllowed, "No deployment target", "The virtual repository has no deployment target, so it takes no deploys."},
 	{CodeInvalidPath, Invalid, "Invalid path", "The path has an empty, \".\" or \"..\" segment, a NUL, a backslash, a control character or a bidirectional control, is not valid UTF-8, or exceeds the length limits."},
 	{CodeNotAdmitted, Forbidden, "Path not admitted", "The path does not match the repository's include patterns, or matches an exclude pattern."},
@@ -2077,7 +2081,7 @@ var registry = []CodeInfo{
 	{CodeVSXInvalidPackage, Invalid, "Invalid extension package", "The body is not a .vsix Quader reads: no zip with extension/package.json and extension.vsixmanifest, a member that does not read, a package.json and a manifest that name another publisher, name or version, or more dependencies than an extension may name. The detail names what is wrong. Nothing was stored."},
 	{CodeVSXVersionExists, Conflict, "Extension version published", "The repository holds this version for this target platform with other bytes, or holds it in the trash: a published .vsix is never replaced. Publish a new version, or restore the one in the trash."},
 	{CodeMavenFileExists, Conflict, "Maven file exists", "The file is stored with other bytes, or was stored with other bytes and removed. A release file never changes, since every client keeps it for good once it read it, and neither does a snapshot build's file: deploy a new version or a new build."},
-	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to; the detail names both. Deploy the POM at its own coordinates."},
+	{CodePOMCoordinates, Conflict, "POM coordinates differ from the path", "The groupId, artifactId and version of the POM, its parent's applied, are not those of the path it is deployed to. The detail names both. Deploy the POM at its own coordinates."},
 	{CodeInvalidPOM, Invalid, "Invalid POM", "The POM is not one Quader reads: not the XML of a project, an element of its coordinates or its parent given twice, a coordinate missing, or a property reference the POM alone does not resolve. Nothing was stored."},
 	{CodeVersionPolicy, Invalid, "Version kind not taken", "The repository takes releases only or snapshots only, and the file is of the other kind. Deploy it to a repository that takes it."},
 	{CodeSnapshotChecksumWithoutFile, Conflict, "Snapshot checksum without its file", "A checksum file was sent by a snapshot's -SNAPSHOT name, and the newest build your earlier files of that name opened holds no file it can belong to. Quader stamps a file sent by that name as a build's and checks its checksum files against it: send the file first, then its checksum files."},

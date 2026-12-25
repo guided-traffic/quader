@@ -5,7 +5,9 @@ package npm
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -121,5 +123,38 @@ func TestR_STOR_119_ANpmVersionIsCopiedDecidedAsAPublish(t *testing.T) {
 	}
 	if n := r.versions(rClaims, internal.Name); n != 1 {
 		t.Errorf("%d versions after the manage holder's copy", n)
+	}
+}
+
+// TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied: a remote serves a tarball the reader of a publish refuses, here by the
+// installation's bound of one entry, the job npm-remote-describe marks it beside the version's row, and a copy into a local repository, a
+// dry run too, is refused with upload_would_be_refused and the publish's reason and stores nothing (Q-STOR-2210). One web and one worker
+// replica, one tarball of about 5 KB, about 2 s past the stack.
+func TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied(t *testing.T) {
+	r := newRemoteEnv(t, remoteOptions{})
+	rep := r.start(1)[0]
+	r.st.Start(t, testenv.ReplicaOptions{Name: "worker", Role: "worker", Env: []string{"QUADER_NPM_PUBLISH_MAX_TAR_ENTRIES=1"}})
+	if err := r.stub.Publish("acme-unread", "1.0.0", nil); err != nil {
+		t.Fatal(err)
+	}
+	doc := r.view(rep, rRemote, "acme-unread", r.tokA)
+	if doc.Status != http.StatusOK {
+		t.Fatalf("the package document: %d %.300s", doc.Status, doc.Body)
+	}
+	if tgz := r.install(rep, tarballsOf(t, doc)["1.0.0"], r.tokA); tgz.Status != http.StatusOK {
+		t.Fatalf("the remote serves the tarball: %d %.300s", tgz.Status, tgz.Body)
+	}
+	testenv.WaitFor(t, "the mark of the cached tarball", 30*time.Second, func() bool {
+		return r.st.Number(`SELECT count(*) FROM item_properties WHERE key = 'npm.unread' AND value = 'npm_too_large'`) == 1
+	})
+	for _, dry := range []bool{true, false} {
+		a, res := r.copyVersion(rep, r.tokA, rRemote, "acme-unread", "1.0.0", rLocal3, dry)
+		if codes := errorCodes(res); len(codes) != 1 || codes[0] != "upload_would_be_refused" || len(res.Versions) != 1 || res.Versions[0].Outcome != "refused" ||
+			!strings.HasPrefix(res.Messages[0].Text, "An upload of acme-unread/-/acme-unread-1.0.0.tgz would be refused: A limit of the publish is exceeded") {
+			t.Errorf("the copy (dry run %v): %d %s", dry, a.Status, a.Body)
+		}
+	}
+	if n := r.versions(rLocal3, "acme-unread"); n != 0 {
+		t.Errorf("%d versions stored by the refused copy", n)
 	}
 }

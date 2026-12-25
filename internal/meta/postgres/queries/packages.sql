@@ -192,6 +192,13 @@ SELECT sqlc.arg(item_id)::bigint, p.key, p.value
   FROM jsonb_each_text(sqlc.arg(props)::text::jsonb) AS p(key, value)
 ON CONFLICT DO NOTHING;
 
+-- name: ItemsWithProperty :many
+-- The value of one property of the items of a list that carry it: what a remote's own read of a file found, which a copy out of the
+-- remote asks once per unit (storage.md R-STOR-019).
+SELECT item_id, value
+  FROM item_properties
+ WHERE item_id = ANY(sqlc.arg(item_ids)::bigint[]) AND key = sqlc.arg(key)::text;
+
 -- name: ReadRestoredAt :many
 -- The time of the last restore as the restore wrote it (R-BAK-022); no row before
 -- the first restore. A format compares a stored document's validation time with it

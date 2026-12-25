@@ -213,7 +213,7 @@ flowchart TB
 | Restore with **Replace** over a re-uploaded revision? | The occupant goes to the trash by the same hook: whole, and with the binaries uploaded since |
 | What does a path take in a copy? | `VersionClosure` answers the revisions at and below `CopyVersion.Path`, without those `CopyVersion.Target` holds in other bytes (Q-CONAN-55, Q-ARCH-1403) |
 | Which time does a copy get? | The target's, a microsecond apart in the source's order (Q-CONAN-56) |
-| A copy out of a remote? | The revisions the remote holds complete. `CopyFetches` names the archives a revision has no file of, by their `.tgz` name; the remote fetches them as a client's request does, and `whole` refuses a revision that still lacks a file its manifest lists members of (`conan_not_cached`) or has an unchecked archive (`copy_not_supported`). `metadata/` files are documents, not items, and stay behind (Q-CONAN-57, H-4395) |
+| A copy out of a remote? | The revisions the remote holds complete. `CopyFetches` names the archives a revision has no file of, by their `.tgz` name; the remote fetches them as a client's request does, and `whole` refuses a revision that still lacks a file its manifest lists members of (`conan_not_cached`) or has an unchecked archive (`upload_would_be_refused`). `metadata/` files are documents, not items, and stay behind (Q-CONAN-57, H-4395) |
 | A move that names less than it would delete? | `mayMove` refuses it: a move never deletes a complete file it did not copy |
 
 ## The files

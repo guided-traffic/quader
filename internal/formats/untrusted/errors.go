@@ -2,6 +2,7 @@ package untrusted
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -57,4 +58,41 @@ func IsTooLarge(err error) bool {
 func IsRefused(err error) bool {
 	var e *errs.Error
 	return errors.As(err, &e) && e.Kind == errs.Unprocessable
+}
+
+// PropertyUnread ends the property by which a remote repository marks a stored file an upload would refuse, below the format's property
+// prefix; the contract names it as formats.PropertyUnread (storage.md Q-STOR-2210). It stands here so that a data port, which must not
+// import the contract, writes the same key.
+const PropertyUnread = "unread"
+
+// UnreadCode is the value of [PropertyUnread] for what an upload's reader or check returned: the code of a refusal of the file's content,
+// which a second read repeats. ok is false for nil and any other failure (a store that is unavailable, the end of the context, a
+// defect), which marks nothing.
+func UnreadCode(err error) (code string, ok bool) {
+	e, is := errs.As(err)
+	if !is {
+		return "", false
+	}
+	switch e.Kind {
+	case errs.Invalid, errs.Unprocessable, errs.TooLarge, errs.Conflict:
+		return e.Code, true
+	}
+	return "", false
+}
+
+// UploadWouldBeRefused is the refusal of a copy that would bring a file an upload into the target refuses: 422 upload_would_be_refused
+// with the file and the reason, the first sentence the catalogue of codes says of the upload's code.
+func UploadWouldBeRefused(file, code string) *errs.Error {
+	reason := "Quader's reader refuses it with " + code + "."
+	if c, ok := errs.Lookup(code); ok {
+		if reason, _, ok = strings.Cut(c.Detail, ". "); ok {
+			reason += "."
+		}
+	}
+	return UploadRefusedBecause(file, reason)
+}
+
+// UploadRefusedBecause is [UploadWouldBeRefused] for a check of the copy itself, whose reason is a sentence.
+func UploadRefusedBecause(file, reason string) *errs.Error {
+	return errs.E(errs.Unprocessable, errs.CodeUploadWouldBeRefused, "An upload of "+file+" would be refused: "+reason)
 }
