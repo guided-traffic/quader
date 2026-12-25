@@ -23,8 +23,9 @@ const withheldTail = 64 << 10
 // announced length and at most all but the last 64 KiB, never the whole file. Two checks, one case each: the fill's own check of the
 // .vsix's identity (InspectFill, upstream_package_mismatch), after which nothing is stored; and the malware gate of a digest already known
 // infected (R-MAL-013, Q-REPO-726), after which the stored .vsix is refused 403 malware_found to the next request. The gate is not
-// strict and nothing scans; the verdict is the row the job would write. Each .vsix about 96 KiB of incompressible bytes, the least that
-// streams past the withheld tail.
+// strict and nothing scans; the verdict is the row the job would write, and the replica runs no job: the job's sweep removes the verdict
+// of bytes no repository holds (R-MAL-004), which these are until the fill. Each .vsix about 96 KiB of incompressible bytes, the least
+// that streams past the withheld tail.
 func TestR_REPO_041_AStreamedFillACheckRefusesReachesItsClientCut(t *testing.T) {
 	spec := func(name string) vsxtest.Spec { return vsxtest.Spec{Namespace: "acme", Name: name, Version: "1.0.0"} }
 	mismatched, infected := spec("mismatched"), spec("infected")
@@ -40,6 +41,7 @@ func TestR_REPO_041_AStreamedFillACheckRefusesReachesItsClientCut(t *testing.T) 
 	sum := sha256.Sum256(bad)
 	e := newEnvWith(t, options{
 		stackEnv: []string{"QUADER_MALWARE_ENABLED=true"},
+		role:     "web",
 		seed: func(e *env) {
 			e.stub.Add("hub",
 				vsxstub.Version{Spec: mismatched, Key: &e.key, Published: published, Serve: other},
