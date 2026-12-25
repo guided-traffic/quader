@@ -6326,3 +6326,12 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 An index of 98 MiB through a replica and the database, and the indexes of 27 to 121 MiB of formats/helm.md Q-HELM-3810, were measured once
 and are no tests. No end-to-end case and no client. With 25 formats nothing grows.
+
+## 279. What the fixes of the model check, the scanner's lost call, an image's kind and the worker's memory check add (BUNDLE-MODEL-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/modelcheck` | `TestR_MAL_044_ManyStringsLeaveRoomForTheImports` | 0.05 s | a pickle of 70,000 strings of 5 bytes, 560 KB, made in the test (the number is the point); fixtures it had | under 1 s in the race run |
+| Unit, `internal/malware/modelcheck` | `TestR_MAL_044_AFailedReadOfTheStoreIsNoVerdict` | under 0.01 s | fixtures it had, 1.2 KB made in the test | nothing |
