@@ -158,7 +158,7 @@ func TestR_OPS_015_DetailsAreCleanedAndAJournalEntryIsRefused(t *testing.T) {
 			t.Errorf("details %s are stored as %s (%v), want %s", in, got, err, want)
 		}
 	}
-	if _, err := details(`{"p":"` + strings.Repeat("a\xff", maxDetails/2-8) + `"}`); !errors.Is(err, ErrInvalidEvent) {
+	if _, err := details(`{"p":"` + strings.Repeat("a\xff", MaxDocument/2-8) + `"}`); !errors.Is(err, ErrInvalidEvent) {
 		t.Errorf("details above the bound once cleaned: %v, want ErrInvalidEvent", err)
 	}
 	if e, err := journalEntry(typ, Event{Journal: json.RawMessage(`{"path":"a\u0000b"}`)}); !errors.Is(err, ErrInvalidEvent) || e != nil {

@@ -6364,3 +6364,16 @@ Measured on the development machine (`darwin/arm64`, 20 cores) [V].
 
 The stage `web` built in 124 s, as before (128 s); its base is Debian's slim variant, which is larger than Alpine's and which the npm clients'
 image pulls already. No end-to-end case. With 25 formats nothing grows.
+
+## 282. What the record of a large change of claims adds (SRF-CLAIMAUDIT-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_023_AChangeIsCutBetweenItsClaims`, `TestR_REPO_023_TheLargestClaimFitsAnEvent`, `TestR_REPO_023_TheListsOfAWriteAreCountedBeforeTheyAreParsed` (repositories-and-proxy.md Q-REPO-5220) | under 0.01 s each, at most 0.04 s with the race detector and coverage | ten claims of a few bytes under lowered bounds; one claim with 200 owners, 0.8 MB in memory | nothing measurable |
+| Unit, `internal/repository` | `TestR_REPO_023_AChangeOfEveryClaimIsRecordedWithinTheBoundsOfAnEvent` | 0.04 s, 0.7 s with the race detector and coverage | 12,000 patterns in memory, 2 MB: the size is what is tested | 0.7 s in the job that runs `make test` |
+| Integration, `repository` | one case of `TestClaimsAPI`: the full list of the longest patterns in one `PUT` | 0.9 s | a body of 1.06 MiB, 1,000 rows | 0.9 s in the area's shard |
+
+`TestClaimsAPI` now also writes its events with the product's audit writer, which costs nothing measurable. No end-to-end case and no
+client. With 25 formats nothing grows: a claim is the same for every format.

@@ -55,6 +55,9 @@ The chevron opens a row with its first ten files; **All … items** shows every 
 A refused download is always a row of its own. The exports and `GET /api/v1/audit/events` hold one event per file, version and check;
 the rows are `GET /api/v1/audit/rows`.
 
+One save that changes very many claimed names of a repository is recorded in several events of the same moment, a row each; **Details**
+gives each its place in `part` and `parts`.
+
 ## What is recorded and for how long
 
 ```yaml

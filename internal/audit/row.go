@@ -32,13 +32,14 @@ var (
 	ErrInvalidEvent = errors.New("audit: invalid event")
 )
 
-// Size bounds of attacker-influenced columns, in bytes. Details and the journal
-// entry are bounded by the schemas of their types (arrays hold at most 1,000
-// items, R-OPS-014); maxDetails is the backstop against a producer bug.
+// Size bounds of attacker-influenced columns, in bytes.
 const (
 	maxText    = 1024
 	maxLongTxt = 4096
-	maxDetails = 1 << 20
+	// MaxDocument is the most bytes the details of an event hold, and the most its journal entry holds: a larger one is refused with its
+	// transaction. The schema of the type bounds the lists ([MaxArrayItems]), not the length of what stands in them, so a producer whose
+	// lists hold names of the caller's records a change that passes either bound as several events (R-OPS-014).
+	MaxDocument = 1 << 20
 )
 
 // row is one audit_event row as the insert statement takes it: text only, the
@@ -115,8 +116,8 @@ func toRow(t EventType, ev Event, id string, at time.Time, replica string) (row,
 		return r, fmt.Errorf("%w: %s details: %w", ErrInvalidEvent, t.Name, err)
 	}
 	// Details are read by people: what jsonb refuses in them becomes U+FFFD, and the event is recorded (Q-ARCH-1596).
-	if r.Details = storedtext.JSON(d); len(r.Details) > maxDetails {
-		return r, fmt.Errorf("%w: %s details: %d bytes exceed the limit of %d once cleaned", ErrInvalidEvent, t.Name, len(r.Details), maxDetails)
+	if r.Details = storedtext.JSON(d); len(r.Details) > MaxDocument {
+		return r, fmt.Errorf("%w: %s details: %d bytes exceed the limit of %d once cleaned", ErrInvalidEvent, t.Name, len(r.Details), MaxDocument)
 	}
 	return r, nil
 }
@@ -127,8 +128,8 @@ func object(raw json.RawMessage) (json.RawMessage, error) {
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
 		return json.RawMessage("{}"), nil
 	}
-	if len(raw) > maxDetails {
-		return nil, fmt.Errorf("%d bytes exceed the limit of %d", len(raw), maxDetails)
+	if len(raw) > MaxDocument {
+		return nil, fmt.Errorf("%d bytes exceed the limit of %d", len(raw), MaxDocument)
 	}
 	if raw[0] != '{' || !json.Valid(raw) {
 		return nil, errors.New("not a JSON object")
@@ -139,8 +140,8 @@ func object(raw json.RawMessage) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(out) > maxDetails {
-		return nil, fmt.Errorf("%d bytes exceed the limit of %d once scrubbed", len(out), maxDetails)
+	if len(out) > MaxDocument {
+		return nil, fmt.Errorf("%d bytes exceed the limit of %d once scrubbed", len(out), MaxDocument)
 	}
 	return out, nil
 }

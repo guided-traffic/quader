@@ -333,7 +333,9 @@ the primary key's 303 MB. The measurement is not a test.
 3. At the change, call `rec.RecordTx(ctx, tx, audit.Event{...})` inside the transaction function and return its error. Fill the actor
    from the principal, the source from the request, `Subject`, `Repository` and `Path` where they apply, `Details` per the schema
    (`changes` for an update, a secret only as `set`/`changed`/`cleared`), and `Journal` for a flagged type (before and after state
-   without secrets for an update).
+   without secrets for an update). Details and entry hold at most `audit.MaxDocument` bytes each and a list `audit.MaxArrayItems`
+   items, and an event past the first fails the change: where the data bounds a list higher, or names of any length stand in it, cut the
+   change into several events (`cutClaims` of [claims_record.go](../../internal/repository/claims_record.go)).
 4. For an access event call `rec.Record(ctx, ev)`; it cannot fail. Pass `details.required_action` for `authz.denied`.
 5. Test: an integration test that triggers the action and finds exactly one event with `actor_type`, `outcome` and the schema's keys
    (R-OPS-016 acceptance), and for a flagged type one `revocation_outbox` row with the event's `id`. Use `audit.Nop{}` in unit tests that

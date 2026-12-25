@@ -8460,7 +8460,9 @@ export interface paths {
          *     literal followed by one trailing `*` or `**` (`422 invalid_pattern` otherwise); it is folded
          *     with the format's name rule, and a claim of a pattern an automatic claim already holds turns
          *     that claim into a manual one. A repository holds at most 1,000 manual claims, whatever number of
-         *     automatic ones it has; the answer lists the manual claims. `If-Match` with the `claims_version` of the last read is
+         *     automatic ones it has; the answer lists the manual claims. A longer list, or one that removes more automatic claims
+         *     than the repository holds, is `422 validation_failed` with `out_of_range` at `/claims` or `/removeAuto` before an entry
+         *     of it is read; a pattern listed twice is `duplicate` at its place. `If-Match` with the `claims_version` of the last read is
          *     required: `428` without it, `412` with `currentEtag` when stale (an automatic claim added by a
          *     publish also moves the tag, so read again, then write), `*` for a deliberate blind write.
          *     `manage` on the repository is enough for claims of scope `members`; a request that adds,
@@ -23757,7 +23759,10 @@ export interface components {
                 /** @description The claim's reservation; absent or `null` for a claim without one. */
                 reservation?: components["schemas"]["ClaimReservationInput"] | null;
             }[];
-            /** @description Patterns of automatic claims to remove. Automatic claims not listed here stay. */
+            /**
+             * @description Patterns of automatic claims to remove. Each names an automatic claim of the repository, once. Automatic claims not
+             *     listed here stay.
+             */
             removeAuto?: string[];
         };
         ClaimReservationInput: {

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -765,8 +766,8 @@ func (r *replayer) writeConfig() error {
 
 var errReplayLifecycle = errors.New("repository: the replay matched no active row although the row was locked")
 
-// claimsEntryBound is the most claims a valid entry lists: a write's manual claims, or the one claim of a first publish.
-const claimsEntryBound = MaxClaims
+// claimsEntryBound is the most items a list of a valid entry holds: that of an event, into which a change is cut (cutClaims).
+const claimsEntryBound = audit.MaxArrayItems
 
 // readClaims reads the entry of repository.claims_changed strictly.
 func readClaims(o journal.Object) (e claimsEntry, id int64, why string) {

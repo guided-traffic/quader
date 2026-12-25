@@ -6,12 +6,12 @@ import (
 	"fmt"
 )
 
-// maxArrayItems is the bound every array of a data schema declares (R-OPS-014):
-// templated webhooks rely on it (R-OPS-041).
-const maxArrayItems = 1000
+// MaxArrayItems is the bound every array of a data schema declares and its
+// producer keeps to (R-OPS-014): templated webhooks rely on it (R-OPS-041).
+const MaxArrayItems = 1000
 
 // checkSchema verifies that schema is a JSON object and that every array in it,
-// at any depth, declares maxItems of at most [maxArrayItems].
+// at any depth, declares maxItems of at most [MaxArrayItems].
 func checkSchema(schema string) error {
 	var doc any
 	if err := json.Unmarshal([]byte(schema), &doc); err != nil {
@@ -28,8 +28,8 @@ func walkSchema(n any, path string) error {
 	case map[string]any:
 		if isArray(v["type"]) {
 			m, ok := v["maxItems"].(float64)
-			if !ok || m < 0 || m > maxArrayItems {
-				return fmt.Errorf("the array at %s declares no maxItems of at most %d", path, maxArrayItems)
+			if !ok || m < 0 || m > MaxArrayItems {
+				return fmt.Errorf("the array at %s declares no maxItems of at most %d", path, MaxArrayItems)
 			}
 		}
 		for k, c := range v {

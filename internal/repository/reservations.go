@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"sort"
 	"strconv"
 	"time"
 
@@ -118,10 +117,10 @@ func reservationOf(reserved bool, owners []ClaimOwner) *Reservation {
 	return &Reservation{Owners: owners}
 }
 
-// ownerChange is one owner added to or removed from a reservation, for the event and the journal.
+// ownerChange is the owners a write adds to a reservation, or removes from it.
 type ownerChange struct {
 	pattern string
-	owner   ClaimOwner
+	owners  []ClaimOwner
 }
 
 // reservationDiff is what a write changes of the reservations: the claims that become reservations (with their owners), the
@@ -244,22 +243,12 @@ func diffReservations(want wantClaims, wanted, stored map[string][]ClaimOwner, r
 		switch {
 		case reserve && !had:
 			d.reserved = append(d.reserved, p)
-			for _, ow := range next {
-				d.ownersAdded = append(d.ownersAdded, ownerChange{p, ow})
-			}
+			d.ownersAdded = appendOwners(d.ownersAdded, p, next)
 		case !reserve && had:
 			d.unreserved = append(d.unreserved, p)
 		case reserve:
-			for _, ow := range next {
-				if !slices.ContainsFunc(cur, func(c ClaimOwner) bool { return c.identity() == ow.identity() }) {
-					d.ownersAdded = append(d.ownersAdded, ownerChange{p, ow})
-				}
-			}
-			for _, ow := range cur {
-				if !slices.ContainsFunc(next, func(c ClaimOwner) bool { return c.identity() == ow.identity() }) {
-					d.ownersRemoved = append(d.ownersRemoved, ownerChange{p, ow})
-				}
-			}
+			d.ownersAdded = appendOwners(d.ownersAdded, p, ownersWithout(next, cur))
+			d.ownersRemoved = appendOwners(d.ownersRemoved, p, ownersWithout(cur, next))
 		}
 	}
 	for _, p := range removed {
@@ -268,6 +257,25 @@ func diffReservations(want wantClaims, wanted, stored map[string][]ClaimOwner, r
 		}
 	}
 	return d
+}
+
+// appendOwners adds the change of a pattern's owners, when there is one.
+func appendOwners(to []ownerChange, pattern string, owners []ClaimOwner) []ownerChange {
+	if len(owners) == 0 {
+		return to
+	}
+	return append(to, ownerChange{pattern, owners})
+}
+
+// ownersWithout are the owners that are not among others.
+func ownersWithout(owners, others []ClaimOwner) []ClaimOwner {
+	var out []ClaimOwner
+	for _, o := range owners {
+		if !slices.ContainsFunc(others, func(c ClaimOwner) bool { return c.identity() == o.identity() }) {
+			out = append(out, o)
+		}
+	}
+	return out
 }
 
 // applyReservations writes the difference, after the claims themselves were written (a new claim's row exists).
@@ -286,16 +294,20 @@ func applyReservations(ctx context.Context, qs *q.Queries, repoID int64, actor s
 		}
 	}
 	for _, c := range d.ownersRemoved {
-		if err := qs.DeleteClaimOwner(ctx, c.owner.id); err != nil {
-			return err
+		for _, o := range c.owners {
+			if err := qs.DeleteClaimOwner(ctx, o.id); err != nil {
+				return err
+			}
 		}
 	}
 	for _, c := range d.ownersAdded {
-		if _, err := qs.InsertClaimOwner(ctx, q.InsertClaimOwnerParams{
-			ID: uuid.Must(uuid.NewV7()).String(), RepoID: repoID, Pattern: c.pattern, PrincipalID: c.owner.PrincipalID, CiIssuerID: c.owner.CIIssuerID,
-			CiRepositoryID: c.owner.CIRepositoryID, Display: c.owner.Display, AddedBy: actor,
-		}); err != nil {
-			return err
+		for _, o := range c.owners {
+			if _, err := qs.InsertClaimOwner(ctx, q.InsertClaimOwnerParams{
+				ID: uuid.Must(uuid.NewV7()).String(), RepoID: repoID, Pattern: c.pattern, PrincipalID: o.PrincipalID, CiIssuerID: o.CIIssuerID,
+				CiRepositoryID: o.CIRepositoryID, Display: o.Display, AddedBy: actor,
+			}); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -343,82 +355,6 @@ func namesOwnedWarnings(ctx context.Context, qs *q.Queries, row q.Repository, wa
 	return out, nil
 }
 
-// reservationEvent is the reservations' part of repository.claims_changed: the claims that became reservations and stopped
-// being one, and the owners added and removed, as references.
-// The owner lists hold at most eventOwnerBound entries (the bound of an event's list); the Omitted counts say how many more a
-// write changed, which only a write of hundreds of reservations at once reaches.
-type reservationEvent struct {
-	Reserved             []string           `json:"reserved"`
-	Unreserved           []string           `json:"unreserved"`
-	OwnersAdded          []reservationOwner `json:"ownersAdded"`
-	OwnersRemoved        []reservationOwner `json:"ownersRemoved"`
-	OwnersAddedOmitted   int                `json:"ownersAddedOmitted,omitempty"`
-	OwnersRemovedOmitted int                `json:"ownersRemovedOmitted,omitempty"`
-}
-
-// eventOwnerBound is the most owners one list of the event names.
-const eventOwnerBound = 1000
-
-type reservationOwner struct {
-	Pattern string `json:"pattern"`
-	Owner   string `json:"owner"`
-}
-
-func (d reservationDiff) event() *reservationEvent {
-	if !d.changes() && len(d.gone) == 0 {
-		return nil
-	}
-	ev := &reservationEvent{
-		Reserved: nonNil(d.reserved), Unreserved: append(nonNil(d.unreserved), d.gone...),
-		OwnersAdded: []reservationOwner{}, OwnersRemoved: []reservationOwner{},
-	}
-	sort.Strings(ev.Unreserved)
-	ev.OwnersAdded, ev.OwnersAddedOmitted = eventOwners(d.ownersAdded)
-	ev.OwnersRemoved, ev.OwnersRemovedOmitted = eventOwners(d.ownersRemoved)
-	return ev
-}
-
-// eventOwners is a list of owner changes as the event names them, at most eventOwnerBound, and the number left out.
-func eventOwners(cs []ownerChange) ([]reservationOwner, int) {
-	out := make([]reservationOwner, 0, min(len(cs), eventOwnerBound))
-	for _, c := range cs[:min(len(cs), eventOwnerBound)] {
-		out = append(out, reservationOwner{c.pattern, c.owner.Owner})
-	}
-	return out, len(cs) - len(out)
-}
-
-func nonNil(s []string) []string {
-	if s == nil {
-		return []string{}
-	}
-	return slices.Clone(s)
-}
-
-// journalOwner is an owner in the journal entry, by the identity the store keys it with (R-REPO-061): a restore applies it to
-// whatever principal or CI issuer the restored database holds under that identity.
-type journalOwner struct {
-	PrincipalID    string `json:"principalId,omitempty"`
-	CIIssuerID     string `json:"ciIssuerId,omitempty"`
-	CIRepositoryID string `json:"ciRepositoryId,omitempty"`
-	Display        string `json:"display,omitempty"`
-}
-
-// journalReservation is a reservation the entry brings back: a claim that became one, with the owners it was created with.
-type journalReservation struct {
-	Pattern string         `json:"pattern"`
-	Owners  []journalOwner `json:"owners"`
-}
-
-// journalOwnerRemoval is an owner removed from a reservation that stayed.
-type journalOwnerRemoval struct {
-	Pattern string `json:"pattern"`
-	journalOwner
-}
-
-func journalOwnerOf(o ClaimOwner) journalOwner {
-	return journalOwner{PrincipalID: o.PrincipalID, CIIssuerID: o.CIIssuerID, CIRepositoryID: o.CIRepositoryID, Display: o.Display}
-}
-
 // warnReservationsInert adds the warning reservations_inert to an update that switches package ownership off in a repository
 // that holds reservations: they stay, and decide nothing until it is switched on again (R-REPO-023).
 func warnReservationsInert(ctx context.Context, qs *q.Queries, v *validation, id int64, cur, nd *Document) error {
@@ -442,23 +378,4 @@ func documentOwnership(d *Document) string {
 		return ""
 	}
 	return *d.Local.PackageOwnership
-}
-
-// journal is the reservations' part of the journal entry (R-REPO-061, R-AUTHZ-031): what takes the right to start a name away.
-// A reservation created narrows who may publish under its pattern, and so does an owner removed; an owner added and a
-// reservation removed widen, and a replay never undoes them.
-func (d reservationDiff) journal() (reserved []journalReservation, removed []journalOwnerRemoval) {
-	for _, p := range d.reserved {
-		jr := journalReservation{Pattern: p, Owners: []journalOwner{}}
-		for _, c := range d.ownersAdded {
-			if c.pattern == p {
-				jr.Owners = append(jr.Owners, journalOwnerOf(c.owner))
-			}
-		}
-		reserved = append(reserved, jr)
-	}
-	for _, c := range d.ownersRemoved {
-		removed = append(removed, journalOwnerRemoval{Pattern: c.pattern, journalOwner: journalOwnerOf(c.owner)})
-	}
-	return reserved, removed
 }

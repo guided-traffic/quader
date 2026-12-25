@@ -56,9 +56,12 @@ const repositoryEventSchema = `{
 // the claims that were created or whose scope changed, removed the patterns that
 // went; claimsVersion is the revision the change produced; reservations, present
 // when the write changed one (R-AUTHZ-018 rule 1), the claims that became and
-// stopped being reservations and the owners added and removed. The event is
-// journaled (R-REPO-061, Q-REPO-250): its entry carries the created and widened
-// claims, the created reservations and the owners removed from reservations.
+// stopped being reservations and the owners added and removed, by pattern. A
+// change that one event would not hold is recorded as several of one
+// claimsVersion, each with its place in part and their number in parts
+// (Q-REPO-5220). The event is journaled (R-REPO-061, Q-REPO-250): its entry
+// carries the created and widened claims, the created reservations and the owners
+// removed from reservations.
 const claimsEventSchema = `{
   "type": "object",
   "properties": {
@@ -77,25 +80,28 @@ const claimsEventSchema = `{
     },
     "removed": {"type": "array", "maxItems": 1000, "items": {"type": "string"}},
     "claimsVersion": {"type": "integer"},
+    "part": {"type": "integer"},
+    "parts": {"type": "integer"},
     "reservations": {
       "type": "object",
       "properties": {
         "reserved": {"type": "array", "maxItems": 1000, "items": {"type": "string"}},
         "unreserved": {"type": "array", "maxItems": 1000, "items": {"type": "string"}},
-        "ownersAdded": {"type": "array", "maxItems": 1000, "items": {"$ref": "#/$defs/owner"}},
-        "ownersRemoved": {"type": "array", "maxItems": 1000, "items": {"$ref": "#/$defs/owner"}},
-        "ownersAddedOmitted": {"type": "integer"},
-        "ownersRemovedOmitted": {"type": "integer"}
+        "ownersAdded": {"type": "array", "maxItems": 1000, "items": {"$ref": "#/$defs/owners"}},
+        "ownersRemoved": {"type": "array", "maxItems": 1000, "items": {"$ref": "#/$defs/owners"}}
       },
       "required": ["reserved", "unreserved", "ownersAdded", "ownersRemoved"],
       "additionalProperties": false
     }
   },
   "$defs": {
-    "owner": {
+    "owners": {
       "type": "object",
-      "properties": {"pattern": {"type": "string"}, "owner": {"type": "string"}},
-      "required": ["pattern", "owner"],
+      "properties": {
+        "pattern": {"type": "string"},
+        "owners": {"type": "array", "maxItems": 100, "items": {"type": "string"}}
+      },
+      "required": ["pattern", "owners"],
       "additionalProperties": false
     }
   },

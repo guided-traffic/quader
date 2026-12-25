@@ -399,7 +399,7 @@ func TestR_REPO_023_AutomaticClaimsTakeNoPlaceOfAManualOne(t *testing.T) {
 			in.Claims = append(in.Claims, ClaimEntry{Pattern: "acme-" + strconv.Itoa(i) + "-*"})
 		}
 		v := &validation{}
-		validateClaimWrite(v, parseClaimInput(npmCatalog(), "npmlike", in, v), auto)
+		validateClaimWrite(v, parseClaimInput(npmCatalog(), "npmlike", in, len(auto), v), auto)
 		return v.err()
 	}
 	for _, n := range []int{1, MaxClaims} {

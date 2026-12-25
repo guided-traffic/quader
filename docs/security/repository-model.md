@@ -136,7 +136,8 @@ therefore which source a client's `npm install` trusts. It has four properties t
   be deleted without `detach`, and a detach leaves a pin rule that lost its last member as a rule that blocks its names
   (Q-REPO-107).
 
-Every claim and pin-rule change is audited in its transaction (`repository.claims_changed`, `repository.updated`) and reaches the other
+Every claim and pin-rule change is audited in its transaction (`repository.claims_changed`, `repository.updated`), a change of claims in
+full whatever its size, in several events where one would not hold it (Q-REPO-5220), and reaches the other
 replicas through the change areas `claims` and `repo_config`, within `cluster.epoch_poll_interval` with or without Valkey. The members
 and the deploy target the grant index uses for the virtual gate (R-AUTHZ-009) are the same rows ([permissions.md](permissions.md)).
 

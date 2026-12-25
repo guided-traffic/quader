@@ -163,13 +163,20 @@ type recorder struct {
 	mu     sync.Mutex
 	events []audit.Event
 	fail   bool
+	// store is the product's audit writer, for a replica that also writes its events (replicaOpts.audited).
+	store audit.Recorder
 }
 
-func (r *recorder) RecordTx(_ context.Context, tx meta.Tx, ev audit.Event) error {
+func (r *recorder) RecordTx(ctx context.Context, tx meta.Tx, ev audit.Event) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.fail {
 		return errors.New("audit store unavailable")
+	}
+	if r.store != nil {
+		if err := r.store.RecordTx(ctx, tx, ev); err != nil {
+			return err
+		}
 	}
 	tx.After(func() {
 		r.mu.Lock()
@@ -216,6 +223,8 @@ type replicaOpts struct {
 	deleteBatch int
 	poll        time.Duration
 	rec         *recorder
+	// audited also writes what the replica records into the audit log and the outbox of the revocation journal, as the product does.
+	audited bool
 	// exposure attaches the delete hook that records the exposure rules a deletion
 	// takes with it (Q-EP-25).
 	exposure bool
@@ -283,6 +292,11 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 		t.Fatalf("Open(%s): %v", name, err)
 	}
 	t.Cleanup(r.stop)
+	if o.audited {
+		if o.rec.store, err = audit.New(audit.Options{DB: r.db, Replica: name}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	r.runner = &countingRunner{Runner: r.db}
 	r.signals, err = cluster.NewSignals(cluster.SignalsOptions{Config: clu, Log: quiet, Metrics: r.reg})
 	if err != nil {

@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"slices"
@@ -13,7 +12,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/qname"
 
-	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
@@ -30,7 +28,8 @@ import (
 
 // Limits of R-REPO-023.
 const (
-	// MaxClaims is the number of manual claims of one repository.
+	// MaxClaims is the number of manual claims of one repository. The automatic ones never take the place of a manual one: a prefix
+	// claim is what protects the names a full repository claims no longer (Q-REPO-747).
 	MaxClaims = 1000
 	// MaxAutoClaims is the number of automatic claims of one repository, counted apart: the claims of first publishes never keep a
 	// person from claiming a prefix, and a first publish beyond them goes on without its claim (Q-REPO-106, Q-REPO-747).
@@ -371,22 +370,6 @@ type claimsPayload struct {
 	Op  string `json:"op"`
 }
 
-// claimChange is one entry of the added list of the event.
-type claimChange struct {
-	Pattern string `json:"pattern"`
-	Scope   string `json:"scope"`
-}
-
-// claimsEventDetails is the data of repository.claims_changed.
-type claimsEventDetails struct {
-	Source        string        `json:"source"`
-	Added         []claimChange `json:"added"`
-	Removed       []string      `json:"removed"`
-	ClaimsVersion int64         `json:"claimsVersion"`
-	// Reservations is what the write changed of the reservations (R-AUTHZ-018 rule 1); absent when it changed none.
-	Reservations *reservationEvent `json:"reservations,omitempty"`
-}
-
 // Claims implements GET .../claims: the manual claims of a repository from PostgreSQL,
 // the number of its automatic ones and their revision; includeAuto lists the automatic
 // ones too (Q-REPO-747). A repository that cannot hold claims (not local, or of a
@@ -453,10 +436,20 @@ type wantClaims struct {
 	index   map[string]int
 }
 
-// parseClaimInput checks what needs no state: the shape of every pattern and
-// scope, duplicates and the count.
-func parseClaimInput(cat *catalog.Registry, format string, in ClaimInput, v *validation) wantClaims {
+// parseClaimInput checks the two lists of a write: their counts first, before an entry of either is parsed (at most MaxClaims
+// claims, and no more removals than the repository holds automatic claims, which auto counts), then the shape of every pattern
+// and scope, and that a list names a pattern once.
+func parseClaimInput(cat *catalog.Registry, format string, in ClaimInput, auto int, v *validation) wantClaims {
 	w := wantClaims{scope: map[string]string{}, reserve: map[string][]string{}, index: map[string]int{}}
+	if len(in.Claims) > MaxClaims {
+		v.put(errs.AtMost("/claims", MaxClaims, errs.UnitEntries))
+	}
+	if len(in.RemoveAuto) > auto {
+		v.put(errs.AtMost("/removeAuto", int64(auto), errs.UnitEntries))
+	}
+	if len(v.fields) > 0 {
+		return w
+	}
 	for i, e := range in.Claims {
 		ptr := "/claims/" + strconv.Itoa(i)
 		pat, err := parseFolded(cat, format, e.Pattern)
@@ -475,7 +468,7 @@ func parseClaimInput(cat *catalog.Registry, format string, in ClaimInput, v *val
 		}
 		p := pat.String()
 		if _, dup := w.scope[p]; dup {
-			v.put(errs.Duplicate(ptr+"/pattern", "the pattern is listed twice"))
+			v.put(errs.Duplicate(ptr+"/pattern", listedTwice))
 			continue
 		}
 		w.scope[p] = scope
@@ -489,15 +482,32 @@ func parseClaimInput(cat *catalog.Registry, format string, in ClaimInput, v *val
 			w.reserve[p] = e.Reservation.Owners
 		}
 	}
-	for i, raw := range in.RemoveAuto {
+	w.removeAuto = parseRemoveAuto(cat, format, in.RemoveAuto, v)
+	return w
+}
+
+// listedTwice is the detail of a pattern a list of the write names twice.
+const listedTwice = "the pattern is listed twice"
+
+// parseRemoveAuto parses the automatic claims a write removes. A refused entry stays, empty, so that every other one keeps its place in
+// the body for the pointers of validateClaimWrite.
+func parseRemoveAuto(cat *catalog.Registry, format string, patterns []string, v *validation) []string {
+	out, seen := make([]string, len(patterns)), make(map[string]bool, len(patterns))
+	for i, raw := range patterns {
+		ptr := "/removeAuto/" + strconv.Itoa(i)
 		pat, err := parseFolded(cat, format, raw)
 		if err != nil {
-			v.add("/removeAuto/"+strconv.Itoa(i), errs.ReasonPattern, err.Error())
+			v.add(ptr, errs.ReasonPattern, err.Error())
 			continue
 		}
-		w.removeAuto = append(w.removeAuto, pat.String())
+		p := pat.String()
+		if seen[p] {
+			v.put(errs.Duplicate(ptr, listedTwice))
+			continue
+		}
+		seen[p], out[i] = true, p
 	}
-	return w
+	return out
 }
 
 // PutClaims implements PUT .../claims: it replaces the manual claims of the
@@ -566,12 +576,12 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 			"claims belong to local repositories of a format with package names that supports them")
 		return ClaimSet{}, v.err()
 	}
-	want := parseClaimInput(s.cat, row.Format, in, v)
 	existing, err := qs.ListRepositoryClaims(ctx, q.ListRepositoryClaimsParams{RepoID: row.ID, IncludeAuto: true})
 	if err != nil {
 		return ClaimSet{}, err
 	}
 	manual, auto := splitClaims(existing)
+	want := parseClaimInput(s.cat, row.Format, in, len(auto), v)
 	validateClaimWrite(v, want, auto)
 	stored, err := storedReservations(ctx, qs, row.ID, existing)
 	if err != nil {
@@ -694,21 +704,17 @@ func splitClaims(existing []q.ListRepositoryClaimsRow) (manual map[string]string
 	return manual, auto
 }
 
-// validateClaimWrite adds the violations of the removal of automatic claims and
-// of the claim limit to v. The automatic claims have a bound of their own and never
-// take the place of a manual one: a prefix claim is what protects the names a full
-// repository claims no longer (Q-REPO-747).
+// validateClaimWrite adds the violations of the removal of automatic claims to v:
+// each entry names an automatic claim that the write does not also list as a manual one.
 func validateClaimWrite(v *validation, want wantClaims, auto map[string]bool) {
 	for i, p := range want.removeAuto {
 		switch {
+		case p == "": // refused by parseRemoveAuto
 		case !auto[p]:
 			v.put(errs.InvalidValue("/removeAuto/"+strconv.Itoa(i), errs.ReasonUnknown, "the repository has no automatic claim with this pattern"))
 		case want.scope[p] != "":
 			v.put(errs.Duplicate("/removeAuto/"+strconv.Itoa(i), "the pattern is also listed under claims"))
 		}
-	}
-	if len(want.scope) > MaxClaims {
-		v.put(errs.AtMost("/claims", MaxClaims, errs.UnitEntries))
 	}
 }
 
@@ -856,63 +862,4 @@ func overlapping(want wantClaims, others []q.ListOtherClaimsRow) []bool {
 		}
 	}
 	return over
-}
-
-// claimsEntry is the journal entry of repository.claims_changed (R-REPO-061, Q-REPO-250): the repository, who changed its
-// claims, and the claims a restore must bring back. Added is empty for a change that only removed claims or narrowed them;
-// the entry is written all the same, because a flagged event cannot be recorded without one. Reserved are the reservations the
-// change created, with their owners, and OwnersRemoved the owners it took from reservations that stayed (R-AUTHZ-031).
-type claimsEntry struct {
-	RepositoryID  string                `json:"repositoryId"`
-	Key           string                `json:"key"`
-	Source        string                `json:"source"`
-	Added         []claimChange         `json:"added"`
-	Reserved      []journalReservation  `json:"reserved,omitempty"`
-	OwnersRemoved []journalOwnerRemoval `json:"ownersRemoved,omitempty"`
-}
-
-// claimsRecord is a change of claims as recordClaims writes it: added is every claim that is new or has another scope (the
-// details), journaled the created and widened ones (the entry), and the reservations' difference.
-type claimsRecord struct {
-	source           string
-	added, journaled []claimChange
-	removed          []string
-	version          int64
-	reservations     reservationDiff
-}
-
-// recordClaims writes the audit event, with its journal entry, and the change-log row of a change of claims, in the
-// transaction that made it.
-func recordClaims(ctx context.Context, tx meta.Tx, rec audit.Recorder, notif Notifier, c Caller, r Repository, ch claimsRecord) error {
-	source, added, journaled, removed := ch.source, ch.added, ch.journaled, ch.removed
-	if added == nil {
-		added = []claimChange{}
-	}
-	if journaled == nil {
-		journaled = []claimChange{}
-	}
-	if removed == nil {
-		removed = []string{}
-	}
-	raw, err := json.Marshal(claimsEventDetails{
-		Source: source, Added: added, Removed: removed, ClaimsVersion: ch.version, Reservations: ch.reservations.event(),
-	})
-	if err != nil {
-		return err
-	}
-	reserved, ownersRemoved := ch.reservations.journal()
-	entry, err := json.Marshal(claimsEntry{
-		RepositoryID: r.ID, Key: r.Name.String(), Source: source, Added: journaled, Reserved: reserved, OwnersRemoved: ownersRemoved,
-	})
-	if err != nil {
-		return err
-	}
-	if err := rec.RecordTx(ctx, tx, audit.Event{
-		Type: EventClaimsChanged, Actor: c.Actor, Outcome: audit.Success, Source: c.Source,
-		Subject: audit.Subject{Kind: "repository", ID: r.ID, Name: r.Name.String()}, Repository: r.Name.String(),
-		Project: r.Name.Project, Details: raw, Journal: entry,
-	}); err != nil {
-		return err
-	}
-	return notif.Notify(tx, cluster.AreaClaims, 1, claimsPayload{ID: r.ID, Key: r.Name.String(), Op: source})
 }

@@ -20,7 +20,10 @@ func readReservationsEntry(e claimsEntry) (why string) {
 	if len(e.Reserved) > claimsEntryBound {
 		return "more reservations than a repository holds"
 	}
-	for _, r := range e.Reserved {
+	if len(e.OwnersRemoved) > claimsEntryBound {
+		return "owners removed from more reservations than a repository holds"
+	}
+	for _, r := range slices.Concat(e.Reserved, e.OwnersRemoved) {
 		if _, err := ParseClaimPattern(r.Pattern); err != nil {
 			return "a reservation pattern does not parse: " + err.Error()
 		}
@@ -31,14 +34,6 @@ func readReservationsEntry(e claimsEntry) (why string) {
 			if !o.valid() {
 				return "an owner names neither a principal nor a CI repository"
 			}
-		}
-	}
-	if len(e.OwnersRemoved) > claimsEntryBound*MaxReservationOwners {
-		return "more owners removed than the reservations of a repository hold"
-	}
-	for _, o := range e.OwnersRemoved {
-		if _, err := ParseClaimPattern(o.Pattern); err != nil || !o.valid() {
-			return "an owner removed names no pattern, or neither a principal nor a CI repository"
 		}
 	}
 	return ""
@@ -76,14 +71,16 @@ func (c *claimReplay) reservations(e claimsEntry) (bool, error) {
 			}
 		}
 	}
-	for _, o := range e.OwnersRemoved {
-		n, err := r.qs.ReplayDeleteClaimOwner(r.ctx, q.ReplayDeleteClaimOwnerParams{
-			RepoID: r.id, Pattern: o.Pattern, PrincipalID: o.PrincipalID, CiIssuerID: o.CIIssuerID, CiRepositoryID: o.CIRepositoryID,
-		})
-		if err != nil {
-			return false, err
+	for _, res := range e.OwnersRemoved {
+		for _, o := range res.Owners {
+			n, err := r.qs.ReplayDeleteClaimOwner(r.ctx, q.ReplayDeleteClaimOwnerParams{
+				RepoID: r.id, Pattern: res.Pattern, PrincipalID: o.PrincipalID, CiIssuerID: o.CIIssuerID, CiRepositoryID: o.CIRepositoryID,
+			})
+			if err != nil {
+				return false, err
+			}
+			changed = changed || n > 0
 		}
-		changed = changed || n > 0
 	}
 	return changed, nil
 }

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -200,7 +201,7 @@ func (s *claimsServer) do(user, method, path, body string, hdr ...string) answer
 
 func TestClaimsAPI(t *testing.T) {
 	e := newEnv(t)
-	rep := e.newReplica("claims-http", replicaOpts{poll: 300 * time.Millisecond, catalog: pkgCatalog()})
+	rep := e.newReplica("claims-http", replicaOpts{poll: 300 * time.Millisecond, catalog: pkgCatalog(), audited: true})
 	rep.mustCreate("npm-local", "local", "pkgfmt", `"local":{"packageOwnership":"enforce"}`)
 	srv := e.serveClaims(rep)
 	const path = "/api/v1/projects/it/repositories/npm-local/claims"
@@ -430,6 +431,37 @@ func TestClaimsAPI(t *testing.T) {
 		}
 		if got := reserve("admin", "bot"); !strings.Contains(got, `"outside_project"`) {
 			t.Errorf("admin, who holds identities:read: %s, want outside_project", got)
+		}
+	})
+	t.Run("R-REPO-023 as many claims as a repository holds, of the longest patterns, are one write, recorded in parts", func(t *testing.T) {
+		srv, rep, e := srv.at(t), rep.at(t), e.at(t)
+		rep.mustCreate("npm-many", "local", "pkgfmt", "")
+		claims := make([]string, repository.MaxClaims)
+		for i := range claims {
+			n := fmt.Sprintf("n-%04d-", i)
+			claims[i] = `{"pattern":"` + n + strings.Repeat("x", repository.MaxClaimPatternLength-len(n)) + `"}`
+		}
+		const many = "/api/v1/projects/it/repositories/npm-many/claims"
+		a := srv.do("lead", "PUT", many, `{"claims":[`+strings.Join(claims, ",")+`]}`, "If-Match", "*")
+		if a.status != 200 {
+			t.Fatalf("PUT: %d %.300s", a.status, a.body)
+		}
+		if got := srv.do("lead", "GET", many, "").json(t)["claims"].([]any); len(got) != len(claims) {
+			t.Errorf("the read lists %d claims, want %d", len(got), len(claims))
+		}
+		const events = `FROM audit_event WHERE action = 'repository.claims_changed' AND repository = 'it/npm-many'`
+		for what, want := range map[string]int64{
+			`count(*) ` + events: 3,
+			`count(DISTINCT details->'claimsVersion') ` + events:                                                 1,
+			`count(DISTINCT details->'part') ` + events + ` AND (details->>'part')::int BETWEEN 1 AND 3`:         3,
+			`count(*) ` + events + ` AND (details->>'parts')::int = 3`:                                           3,
+			`sum(jsonb_array_length(details->'added')) ` + events:                                                int64(len(claims)),
+			`count(*) FROM revocation_outbox WHERE entry->>'key' = 'it/npm-many'`:                                3,
+			`sum(jsonb_array_length(entry->'added')) FROM revocation_outbox WHERE entry->>'key' = 'it/npm-many'`: int64(len(claims)),
+		} {
+			if n := e.scalar("SELECT " + what); n != want {
+				t.Errorf("SELECT %s: %d, want %d", what, n, want)
+			}
 		}
 	})
 	t.Run("R-REPO-023 the audit trail records the claim changes", func(t *testing.T) {

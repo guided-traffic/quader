@@ -199,7 +199,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `repository.bastion.removed` | with the change | `bastion`, `bastionId`, `cause` |
 | `repository.cache_deleted` | with the change | `bytes`, `files`, `job` |
 | `repository.cache_invalidated` | with the change | `count`, `path`, `scope` |
-| `repository.claims_changed` | with the change | `added`, `claimsVersion`, `removed`, `reservations`, `source` |
+| `repository.claims_changed` | with the change | `added`, `claimsVersion`, `part`, `parts`, `removed`, `reservations`, `source` |
 | `repository.created` | with the change | `account`, `accountRemoved`, `block`, `bulkId`, `changes`, `class`, `format`, `phase`, `project`, `reason`, `weakened` |
 | `repository.deleted` | with the change | `account`, `accountRemoved`, `block`, `bulkId`, `changes`, `class`, `format`, `phase`, `project`, `reason`, `weakened` |
 | `repository.disabled` | with the change | `class`, `format`, `project` |

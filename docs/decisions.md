@@ -22404,10 +22404,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-387 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+388 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 387 questions</summary>
+<summary>Q-REPO: 388 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22798,6 +22798,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-1440](spec/repositories-and-proxy.md#q-repo-1440--a-name-a-remotes-rules-do-not-deliver-is-not-served-and-its-upstream-is-not-asked) | A name a remote's rules do not deliver is not served, and its upstream is not asked | Decided by the development agent on 2026-12-25 | (a), for a first publish and for a configuration change. | — |
 | [Q-REPO-2270](spec/repositories-and-proxy.md#q-repo-2270--quader-makes-the-tls-connection-to-an-https-proxy-itself-and-the-proxys-role-decides-what-a-dial-may-reach) | Quader makes the TLS connection to an https proxy itself, and the proxy's role decides what a dial may reach | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-REPO-2271](spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read) | A remote member's delivery rules answer before its cache is read | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-REPO-5220](spec/repositories-and-proxy.md#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs) | A change of claims is recorded whatever its size, in as many events as it needs | Decided by the development agent on 2026-12-25 | (a) in each: several events, each with an entry applied alone, the owners complete and by pattern. | — |
 
 </details>
 

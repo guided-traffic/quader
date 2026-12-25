@@ -27821,7 +27821,8 @@ type RepositoryClaimsInput struct {
 		Scope       *RepositoryClaimsInputClaimsScope `json:"scope,omitempty"`
 	} `json:"claims"`
 
-	// RemoveAuto Patterns of automatic claims to remove. Automatic claims not listed here stay.
+	// RemoveAuto Patterns of automatic claims to remove. Each names an automatic claim of the repository, once. Automatic claims not
+	// listed here stay.
 	RemoveAuto *[]string `json:"removeAuto,omitempty"`
 }
 

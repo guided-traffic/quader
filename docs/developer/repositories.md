@@ -138,7 +138,7 @@ levels with the other access settings (`visibility.artifacts`, `visibility.wiki`
 failing audit insert rolls the update back. `update` hands it the rows of a virtual repository before and after (`curRel`,
 `rel`; nil for another class). The entry carries only the parts that narrowed, by repository ID for members, so the replay
 re-applies a removal to whatever the restored database holds and never the widening half of a mixed update. `Create` never
-records it. `recordClaims` ([claims.go](../../internal/repository/claims.go)) writes the `repository.claims_changed` entry
+records it. `recordClaims` ([claims_record.go](../../internal/repository/claims_record.go)) writes the `repository.claims_changed` entry
 (`claimsEntry`) on every claims change, the auto claim of a first publish ([routing.go](../../internal/repository/routing.go))
 included; `diffClaims` returns the created and widened claims separately (`journaled`) from the `added` list of the event's
 details, which keeps the narrowings to `members` too.

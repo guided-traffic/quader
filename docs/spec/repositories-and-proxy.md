@@ -925,7 +925,7 @@ R-REPO-004) and the entry is reported `suspended`.
 |---|---|---|
 | `repository.narrowed` | By an update (R-REPO-011) whose change narrows one of the parts below, beside its `repository.updated`, in the same transaction; an update that narrows nothing records none ([Q-REPO-245](#q-repo-245--a-narrowing-update-records-repositorynarrowed-beside-repositoryupdated-with-only-the-parts-that-narrowed)) | `repositoryId` (decimal text, as `repository.disabled` carries it), `key` (the qualified name, for display), and each part that narrowed, only when it did: `include`, `excludeAdded`, `autoClaim`, `membersRemoved`, `pinsAdded`, `pinMembersRemoved`, `vulnerabilities`, `malware`, `debUpstreamKeysRemoved`, `clientsOff`, `signatures` and `downloadLinks` |
 | `remote.examination.discarded` | By a discard of what a remote stores and its delivery rules do not deliver, and by the task that removes it after its days ([remote-curation.md](remote-curation.md) R-CUR-016) | `repositoryId`, `key`, `name`, `version` (absent for a package); replay evicts what the restored repository stores of the subject and still does not deliver, and nothing else |
-| `repository.claims_changed` | By every change of a repository's claims (R-REPO-023): a claims write of the API and the auto claim of a first publish; every event carries its entry ([Q-REPO-250](#q-repo-250--every-claims-change-carries-a-journal-entry-and-a-replayed-manual-claim-that-overlaps-another-repositorys-claim-disables-its-repository)) | `repositoryId`, `key`, `source` (`manual`, `auto`) and `added`: the claims created and those widened from `members` to `global`, each `{pattern, scope}`; a removal and a narrowing to `members` widen and are not part of it. The `added` list of the event's details keeps listing every claim whose scope changed, a narrowing included, as R-OPS-016 has it |
+| `repository.claims_changed` | By every change of a repository's claims (R-REPO-023): a claims write of the API and the auto claim of a first publish; every event carries its entry ([Q-REPO-250](#q-repo-250--every-claims-change-carries-a-journal-entry-and-a-replayed-manual-claim-that-overlaps-another-repositorys-claim-disables-its-repository)) | `repositoryId`, `key`, `source` (`manual`, `auto`) and `added`: the claims created and those widened from `members` to `global`, each `{pattern, scope}`; a removal and a narrowing to `members` widen and are not part of it. `reserved` and `ownersRemoved`, present when the change has any: the reservations created with their owners, and the owners taken from reservations that stayed, each `{pattern, owners: [{principalId, display}]}`, for a CI repository `{ciIssuerId, ciRepositoryId, display}` (R-AUTHZ-031). A change one event would not hold is several events of one `claimsVersion`, each with a complete entry, and a reservation stands in the entry that adds its claim ([Q-REPO-5220](#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs)). The `added` list of the event's details keeps listing every claim whose scope changed, a narrowing included, as R-OPS-016 has it |
 
 **What narrows.** The update compares the stored document and the rows of its virtual section with the new ones, in the
 transaction that writes them (the comparison that fills `changes`):
@@ -1006,7 +1006,7 @@ repository that ends above the limit of its manual or of its automatic claims is
 
 An entry without its `added` member is skipped as malformed. A created claim has no creator, `claims_version` rises,
 and the change area `claims` is told. The outcome is `suspended` when the repository was disabled, `applied` when a claim was
-created or widened, and `already in effect` otherwise.
+created or widened, and `already in effect` otherwise. The entries of one change are applied one by one, in any order: each only narrows.
 
 Acceptance criteria (project `web`: `npm-internal` local with `local.autoClaim: true`, `npmjs` remote of the public registry,
 `npm-all` virtual over both with `npm-internal` first; a Quader backup is taken at *t*, and each criterion restores it):
@@ -1841,7 +1841,7 @@ API:
 | Method and path | Body / response | Permission |
 |---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | 200 `{"claims": [{"pattern": "@acme/*", "source": "manual", "scope": "global", "createdAt": …, "reservation": {"owners": [{"owner": "group:team-web", "display": "team-web", "addedAt": …, "addedBy": "user:lead-web"}]}}], "auto": {"count": 214, "limit": 10000}}`: the manual claims, and how many automatic ones there are; `reservation` `null` for a claim without one; `ETag: "<claims_version>"`. `?include=auto` lists the automatic claims too, `ETag: "<claims_version>-auto"` ([Q-REPO-747](#q-repo-747--automatic-claims-have-a-bound-of-their-own-and-reaching-it-is-shown-where-claims-are-edited)). A caller who neither manages the repository nor reads its configuration gets `"reservation": {"owners": null}` and `ETag: "<claims_version>-reader"`, with `?include=auto` `"<claims_version>-reader-auto"` ([Q-API-629](#q-api-629--for-whom-a-prefix-is-reserved-is-configuration)) | `read` on the repository |
-| `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `{"claims": [{"pattern": "@acme/*", "scope": "global", "reservation": {"owners": ["group:team-web"]}}]}`; `scope` defaults to `members`, `reservation` to none; replaces the manual claims and their reservations; auto claims stay unless listed under `"removeAuto"`; `If-Match: "<claims_version>"` (or the tag of `?include=auto`) required → 200 with the manual claims, `auto` and the new `ETag`; 412 `precondition_failed` when stale; 428 `precondition_required` without it | `manage` on the repository for `members` claims; `repositories:write-config` when the request adds, keeps, narrows or removes a `global` claim; through a session, recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) |
+| `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `{"claims": [{"pattern": "@acme/*", "scope": "global", "reservation": {"owners": ["group:team-web"]}}]}`; `scope` defaults to `members`, `reservation` to none; replaces the manual claims and their reservations; auto claims stay unless listed under `"removeAuto"`, each pattern once; `If-Match: "<claims_version>"` (or the tag of `?include=auto`) required → 200 with the manual claims, `auto` and the new `ETag`; 412 `precondition_failed` when stale; 428 `precondition_required` without it | `manage` on the repository for `members` claims; `repositories:write-config` when the request adds, keeps, narrows or removes a `global` claim; through a session, recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) |
 | `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}` | `{"virtual": {"pinning": {"rules": [...]}}}` with `If-Match: "<config_version>"` (R-REPO-011) | as update |
 
 - The claims of a repository are one revisioned resource: `claims_version` increases with every
@@ -1853,6 +1853,10 @@ API:
   by pattern in byte order; a write that changes nothing keeps `claims_version`. A pattern outside the two
   forms is 422 `validation_failed` with the reason `pattern` at `/claims/<i>/pattern`; a repository that cannot
   hold claims (not local, or a format without them) answers 422 with the reason `not_for_kind` at `/claims`.
+- The two lists of a write are counted before an entry is parsed: more than 1,000 `claims`, or more `removeAuto` than the repository
+  holds automatic claims, is 422 `out_of_range` at the list; a pattern a list names twice is `duplicate` at its index. Every write
+  within the limits below is stored and recorded in full, whatever its size
+  ([Q-REPO-5220](#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs)).
 
 Configuration:
 
@@ -10691,7 +10695,7 @@ an auto claim carries exactly one claim, and a repository that ends above the li
 **Rationale:** the auto claim is the protection of every name published after the restore point; the disable is the one state in
 which an overlapping claim takes nothing and lets nothing through. The development agent would revisit this if the journal
 volume of first publishes became a cost.
-**Applied:** R-REPO-061, R-REPO-023; `internal/audit/events_repository.go`, `recordClaims` in `internal/repository/claims.go`.
+**Applied:** R-REPO-061, R-REPO-023; `internal/audit/events_repository.go`, `recordClaims` in `internal/repository/claims_record.go`.
 
 
 ### Q-REPO-251 · The refusal of an untrusted upstream certificate keeps the code `tls_untrusted`
@@ -15961,6 +15965,54 @@ index takes 27 ms with one full repository and about 0.3 s with ten
 ([virtual.md](../developer/virtual.md#patterns)). What stays open past the bound is
 [H-5045](../security/repository-model.md#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed). **Applied in the spec:** R-REPO-023,
 R-REPO-061, Q-REPO-106, H-10; [api-and-ui.md](api-and-ui.md) R-UI-087, Q-UI-1730.
+
+### Q-REPO-5220 · A change of claims is recorded whatever its size, in as many events as it needs
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-CLAIMAUDIT-1) — selected from the options below; it stands until
+the owner objects. Built: `recordClaims` and `cutClaims` of [claims_record.go](../../internal/repository/claims_record.go),
+`parseClaimInput` of [claims.go](../../internal/repository/claims.go), `readReservationsEntry` of
+[journal_replay_reservations.go](../../internal/repository/journal_replay_reservations.go), `MaxDocument` and `MaxArrayItems` of
+[internal/audit](../../internal/audit/row.go). Tests: `TestR_REPO_023_AChangeIsCutBetweenItsClaims`,
+`TestR_REPO_023_AChangeOfEveryClaimIsRecordedWithinTheBoundsOfAnEvent`, `TestR_REPO_023_TheLargestClaimFitsAnEvent`,
+`TestR_REPO_023_TheListsOfAWriteAreCountedBeforeTheyAreParsed` (unit); a case of `TestClaimsAPI` (integration `repository`).
+
+Context: a write of claims was one audit event with one journal entry. The audit writer bounds both by their bytes and a schema bounds
+each list at 1,000 items (R-OPS-014), and a write the limits of R-REPO-023 allow could pass either. By its bytes it ended in `500` and
+stored nothing.
+
+**What a write does whose record one event does not hold**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Several events in one transaction, each within the bounds (chosen)** | Every write the limits allow is stored in one step; the trail and the journal stay complete; the Bastion feed and the replay read event by event already; the item store cuts its entries for the same reason ([Q-STOR-805](storage.md#q-stor-805--a-version-too-large-for-one-entry-is-journaled-in-parts-that-the-replay-withholds-together)) | One large save is several rows of the audit log |
+| (b) 422, with the request for fewer changes a write | One event a write | A bound in bytes of an internal record is nothing a person can act on; a script would have to compute the split |
+| (c) A shortened event | Smallest | A claim left out of the journal is a name that reaches a remote member after a restore (Q-REPO-250); which claims went is what an auditor asks |
+| (d) A higher bound for this type | One line | A page of the audit log reads whole rows, and the bound is the backstop of every producer |
+
+**How the parts relate in the journal**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each entry is complete and applied alone (chosen)** | A journal that lost an object still narrows by the others | A reservation has to stand in the entry that adds its claim; the cut falls between claims only |
+| (b) A group, applied once it is whole ([Q-BAK-138](backup-and-restore.md#q-bak-138--the-replay-applies-an-entry-cut-into-parts-once-it-holds-every-part)) | The mechanism for an act cut into parts | It is for an act that must be applied whole; here one lost part would bring no claim back at all |
+
+**The owners of the reservations**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Complete, grouped by pattern, in both documents (chosen)** | Who was given or lost the right to start names under a prefix is in the trail in full; the record grows with what changed | The shape of the event's `reservations` and of the entry changes |
+| (b) Pairs of pattern and owner, capped, with the number left out | Smallest | The owners beyond the cap are in no record, and a cap by count does not bound the bytes |
+| (c) Pairs, complete | No new shape | Each pattern is repeated for each owner |
+
+| Question | Answer |
+|---|---|
+| How large a part is | At most 1,000 items a list and half of what the writer takes, counted on the marshalled document: the writer redacts and cleans the text it was handed. One claim with all its owners fits |
+| What an event says of the cut | `part` and `parts`, only where there is more than one; every part has the write's one `claimsVersion`. The change log gets one row a write |
+| What bounds the lists of the write | Their counts, before an entry is parsed: `claims` 1,000, `removeAuto` the automatic claims the repository holds, each once. `removeAuto` has no fixed bound: a replay may leave more automatic claims than a repository takes (Q-REPO-747), and the write that removes them must stay possible |
+
+**Choice:** (a) in each: several events, each with an entry applied alone, the owners complete and by pattern. The record of a change
+follows the change and does not bound it. **Applied in the spec:** R-REPO-023, R-REPO-061;
+[operations-and-observability.md](operations-and-observability.md) R-OPS-014, R-OPS-016; [bastion.md](bastion.md) R-BAS-015.
 
 ### Q-REPO-810 · A mounted secret is sent over https only
 

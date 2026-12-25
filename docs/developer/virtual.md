@@ -30,8 +30,9 @@ The member editor of the UI (R-UI-022, a tab of the repository screen) patches `
 | [validate_virtual.go](../../internal/repository/validate_virtual.go) | `AnyFormatMembers` (a format whose protocol is `/files/`, Q-REPO-543); the rules a document decides alone (`validateVirtual`: duplicates, a bare key or `upstream/<key>` and no other qualified name, not a key twice across the two projects, the deploy target among the members, pin-rule shape, no pin rule where `AnyFormatMembers`) and the warning `pattern_unscoped_only` (`warnUnscopedOnly`) |
 | [placeholder.go](../../internal/repository/placeholder.go) | members of the built-in project `upstream` (R-REPO-071, R-REPO-072): `MemberRef` (how a member is written), `Repository.Placeholder`, the sentences of a placeholder's 404 (`PlaceholderSentence`, `PlaceholderNotFound`) |
 | [pins.go](../../internal/repository/pins.go) | the set of claim and pin-rule patterns, by their literal (`patSet`), and the pin index of one virtual repository (`pinIndex.best`) |
-| [claims.go](../../internal/repository/claims.go) | `ClaimPattern` (the two admitted forms, specificity, overlap), the claim index (`claimIndex`), and the API service: `Service.Claims`, `Service.PutClaims`, the audit event |
-| [reservations.go](../../internal/repository/reservations.go) | A claim's reservation (R-AUTHZ-018 rule 1): its owners (`ClaimOwner`, `namespace_claim_owners`), their resolution through the caller's `OwnerResolver` (authz's `ResolveReservationOwner`) with each 422 at its owner's pointer, the difference of a replace (`diffReservations`), its event and journal parts, and the warnings `reservation_names_owned` and `reservations_inert`. The claim index does not hold reservations: the ownership check reads them in the writer's transaction |
+| [claims.go](../../internal/repository/claims.go) | `ClaimPattern` (the two admitted forms, specificity, overlap), the claim index (`claimIndex`), and the API service: `Service.Claims`, `Service.PutClaims` |
+| [claims_record.go](../../internal/repository/claims_record.go) | The record of a change of claims: `recordClaims`, the data of `repository.claims_changed` and its journal entry, and `cutClaims`, which cuts a change between two claims (`claimUnit`) into as many events as the bounds of one ask for (Q-REPO-5220) |
+| [reservations.go](../../internal/repository/reservations.go) | A claim's reservation (R-AUTHZ-018 rule 1): its owners (`ClaimOwner`, `namespace_claim_owners`), their resolution through the caller's `OwnerResolver` (authz's `ResolveReservationOwner`) with each 422 at its owner's pointer, the difference of a replace (`diffReservations`), and the warnings `reservation_names_owned` and `reservations_inert`. The claim index does not hold reservations: the ownership check reads them in the writer's transaction |
 | [journal_replay_reservations.go](../../internal/repository/journal_replay_reservations.go) | The replay of a reservation created and an owner removed (R-AUTHZ-031): only onto a claim that is no reservation in the restored database, only owners it holds |
 | [routing.go](../../internal/repository/routing.go) | `Routing`: `Route` (`routeAnyFormat` where `AnyFormatMembers`), `RemoteRefused`, `CoveredByOwnClaim`, `ClaimsFor`, `ExposureSet`, `AutoClaim` |
 | [claims_api.go](../../internal/api/v1/claims_api.go) | `GET` and `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` |
@@ -272,7 +273,7 @@ R-NPM-033 withhold every name any claim or pin rule covers).
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `manage` on the repository, `x-quader-if-match: required` | replaces the manual set; `removeAuto` lists automatic claims to drop; 428 without `If-Match` (the shared step), 412 with `currentEtag` when stale; the tag of either form with the owners is taken (`claimsPrecondition`) |
 
 `Service.PutClaims(ctx, caller, key, pre, in, guard)` runs in one transaction under `(4, 5)` and the row `FOR NO KEY UPDATE`
-(`LockRepositoryForClaims`, which a publish's key share does not hold back): compare `claims_version`, validate
+(`LockRepositoryForClaims`, which a publish's key share does not hold back): compare `claims_version`, count the two lists, validate
 (`invalid_pattern`, `invalid_value`, `out_of_range`, `not_applicable`), call `guard` when the request adds, keeps, narrows or removes a
 global claim, write, bump `claims_version`, record `repository.claims_changed` (with its journal entry) and notify `claims`. The handler passes
 `Server.globalClaimGuard`, which asks the request's access holder for `repositories:write-config` (Q-REPO-105). A write that changes
@@ -283,7 +284,8 @@ claim of another repository which is in effect together with it; its text does n
 
 A restore to a point before a claim or a pin rule would let the name fall through to a remote member again, so the changes that
 protect a name are copied into the revocation journal (R-REPO-061, R-REPO-023). `recordClaims` records
-`repository.claims_changed` with an entry on every claims change: `{repositoryId, key, source, added}`, where `added` holds the
+`repository.claims_changed` with an entry on every claims change, in several events when one would not hold it, each entry complete
+in itself: `{repositoryId, key, source, added, reserved, ownersRemoved}`, where `added` holds the
 claims that were created and those widened from `members` to `global` (`diffClaims` returns them as `journaled`, apart from the
 `added` of the event's details) and is empty for a removal or a narrowing. The auto claim of a first publish
 (`Routing.AutoClaim`) records it too, which is the case that matters most: a restore loses the package and its claim together.
