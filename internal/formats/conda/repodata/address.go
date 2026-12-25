@@ -6,19 +6,19 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The members in which an index or a shard names a place for its files (Q-CONDA-80): base_url of a classic index's info (CEP-15), url and
-// urls of a record, which mamba takes from 2.10.0 on, and url of a wheel in the section v3, which rattler takes.
+// urls of a record, which mamba takes from 2.10.0 on, and url of a wheel in the section v3, which rattler takes. An uploaded file brings
+// none of them into an index (condapkg.AddressMember).
 const (
 	keyURL  = "url"
 	keyURLs = "urls"
 	// maxAddressName is the longest spelling of such a name in JSON: every character of base_url as \uXXXX.
 	maxAddressName = 6 * len(keyBaseURL)
 )
-
-func addressName(s string) bool { return s == keyURL || s == keyURLs || s == keyBaseURL }
 
 // AddressError says that a document names a place of its own for its files: Member, by its exact name as a client reads it, has a value
 // other than "", null, [] or {}. A client would fetch from there and not from who served the document.
@@ -150,7 +150,7 @@ func (s *addressScan) endText(tail []byte) error {
 	if s.escaped {
 		name = unescape(name)
 	}
-	if addressName(name) {
+	if condapkg.AddressMember(name) {
 		s.member = name
 	}
 	return nil
@@ -233,7 +233,7 @@ func (s Shard) Address() error {
 			if err != nil {
 				return err
 			}
-			if sec.place == placeMember && addressName(m.File) {
+			if sec.place == placeMember && condapkg.AddressMember(m.File) {
 				err = addressValue(r, m.File)
 			} else {
 				err = walkMsgpack(r)
@@ -290,7 +290,7 @@ func walkMember(r *untrusted.MsgpackReader) error {
 	switch {
 	case err != nil:
 		return err
-	case addressName(name):
+	case condapkg.AddressMember(name):
 		return addressValue(r, name)
 	}
 	return walkMsgpack(r)

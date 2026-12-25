@@ -155,7 +155,7 @@ func (r *Reader) CheckAddresses() error {
 // addressIn reads the value of the member key for addresses; place and key say where it stands.
 func (r *Reader) addressIn(place, key string) error {
 	*r.address = addressScan{text: r.address.text[:0]}
-	if addressName(key) && place == placeMember {
+	if condapkg.AddressMember(key) && place == placeMember {
 		r.address.member, r.address.value = key, valueNext
 	}
 	return inPlace(r.scan(r.address.feed), place, key)

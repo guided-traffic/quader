@@ -303,14 +303,16 @@ Priority: **P2** · Covers: PKG-CONDA-010
 Status: **Built** (CONDA-4: the model, [record.go](../../../internal/formats/conda/condapkg/record.go), unit
 `TestR_CONDA_005_*`; CONDA-6: the row of `conda_records` written at the commit and the properties set on the file,
 [hooks.go](../../../internal/formats/conda/hooks.go); CONDA-11: the facts of `about.json` kept as the version's attributes,
-[about.go](../../../internal/formats/conda/condapkg/about.go), and the dependencies read from the records (R-CONDA-023)).
+[about.go](../../../internal/formats/conda/condapkg/about.go), and the dependencies read from the records (R-CONDA-023);
+SRF-CONDAPLACE-1: no address at any depth, [address.go](../../../internal/formats/conda/condapkg/address.go)).
 
 The record of a file is what the indexes list for it (CEP-36): the members of `index.json` as the file holds them (`name`, `version`,
 `build`, `build_number`, `depends`, `constrains`, `license`, `license_family`, `noarch`, `subdir`, `timestamp`, `track_features`,
 `features`, `python_site_packages_path` and every other member) but the ten that conda's indexer leaves out (`arch`, `platform`,
 `has_prefix`, `mtime` and six more, conda-index 0.13.0 [V-doc]), and Quader's own `md5`, `sha256` and `size` of the bytes it stored. A
-member `index.json` names for these three, or for `run_exports`, is replaced (Q-CONDA-27); `url`, `urls` and `fn`, which would name another
-address or file than Quader's, are left out (Q-CONDA-76).
+member `index.json` names for these three, or for `run_exports`, is replaced (Q-CONDA-27); `fn`, which would name another file than
+Quader's, is left out (Q-CONDA-76), and so are `base_url`, `url` and `urls`, which would name another address, at any depth and in
+`run_exports.json` too (Q-CONDA-4620).
 
 The record joins an index every client of the channel reads, so a file is refused (`400 conda_invalid_package`, with the member's place)
 when `index.json` or `run_exports.json` holds, at any depth, a text that is no UTF-8, half a surrogate pair or a member named twice, or
@@ -346,7 +348,8 @@ Acceptance criteria:
 
 - Unit (`conda/condapkg`): a record from an `index.json` with `md5` set by the file, replaced; `run_exports` in the stored and the shard's
   record and not in the classic one; the same bytes from members in another order; the stored record read back; a record above 64 KiB
-  refused; each of the three faults and each kind above refused with the member named; `url`, `urls`, `fn` and a typed `null` left out.
+  refused; each of the three faults and each kind above refused with the member named; `fn`, a typed `null` and an address at any depth left
+  out, in `run_exports.json` too (`TestR_CONDA_005_WhatARecordKeepsAndLeavesOut`, `TestR_CONDA_005_RunExportsNameNoAddress`).
 
 ### R-CONDA-006 · The sharded index
 Priority: **P2** · Covers: PKG-CONDA-009
@@ -2595,6 +2598,25 @@ made at the source already (`ItemsEvent.Replay`).
 
 **Choice:** (a). **Applied in the spec:** R-CONDA-008, R-CONDA-011.
 
+### Q-CONDA-4620 · What an uploaded package says of itself names no place for a file
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-CONDAPLACE-1) — selected from the options below; it stands until
+the owner objects. It widens Q-CONDA-76's rule for `url` and `urls`. Built: `withoutAddresses` and `AddressMember` of
+[address.go](../../../internal/formats/conda/condapkg/address.go); the check of a remote's indexes asks the same function
+([repodata/address.go](../../../internal/formats/conda/repodata/address.go)).
+
+Context: a record left out `url` and `urls` at its top alone. A remote refuses an index that names an address at any depth (Q-CONDA-80), so
+one package could take a whole channel from every remote of it. No record of the 36 public indexes counted holds such a name at any depth
+[V-live, 2026-12-24], nor does the `index.json` or `run_exports.json` of the nine packages of conda's own tools read for this [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) `base_url`, `url` and `urls`, by their exact names, are left out at any depth of `index.json` and `run_exports.json` (chosen) | One rule for what is written and what is read; no upload is refused | A member a publisher wrote is missing from the index; the file keeps it |
+| (b) The file is refused | The publisher learns of it | Refuses a package every client installs, for a member none of them needs |
+| (c) The member that holds one is left out whole | No value reaches a client changed | Loses what stands beside the address, a group of `extra_depends` for one |
+
+**Choice:** (a). **Applied in the spec:** R-CONDA-005; H-4103.
+
 ## What this does not cover
 
 
@@ -2769,8 +2791,8 @@ Component: the remote's classic index and shards (R-CONDA-012, R-CONDA-013, Q-CO
 with CONDA-7. The remote answers `502` with the reason, for a classic index whole, for a shard to every client that needs that name. A client
 that reads shards is not affected by the classic index. The build of R-CONDA-018 reads only what the remote stored, so it does not serve such
 a channel either. What makes it real: a channel served from a CDN that writes `base_url` into its classic index, a channel that offers
-wheels, or one uploaded package whose `index.json` holds a member of these names, `base_url` or one deeper in another member, which a
-channel's index passes on.
+wheels, or one on another server that passes on such a member of an uploaded package; a local repository of Quader's passes on none
+(Q-CONDA-4620).
 
 ### H-4106 · A version the upstream dropped is served by its file but listed in no index
 

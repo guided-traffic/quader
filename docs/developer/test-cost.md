@@ -6398,5 +6398,6 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/formats/conda/condapkg` | A case of `TestR_CONDA_004_ALargeInfoIsRead`: a file held again 65 MiB later | 0.05 s, 0.6 s with the race detector | 13 kB; the zeros are written in chunks | none measurable |
+| Unit, the same package | Two cases of `TestR_CONDA_005_WhatARecordKeepsAndLeavesOut`, `TestR_CONDA_005_RunExportsNameNoAddress` | under 0.01 s | strings, a file under 1 KB | none measurable |
 
 With 25 formats nothing grows.

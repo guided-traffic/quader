@@ -197,13 +197,19 @@ func TestR_CONDA_005_WhatTwoReadersReadDifferentlyIsRefused(t *testing.T) {
 	wantRefused(t, err, `"/weak/0"`)
 }
 
-// R-CONDA-005: a record names no address and no file name of the uploader's (url, urls, fn), and a typed member that is null, which
-// pixi's reader refuses, is left out; every other member is kept, whatever its kind. Each such record is one document to every reader.
+// R-CONDA-005: a record names no address, at any depth (base_url, url, urls; Q-CONDA-4620), and no file name of the uploader's (fn), and a
+// typed member that is null, which pixi's reader refuses, is left out; every other member is kept, whatever its kind. Each such record is
+// one document to every reader.
 // Microseconds; strings.
 func TestR_CONDA_005_WhatARecordKeepsAndLeavesOut(t *testing.T) {
 	digests := `"build_number":0,"md5":"9dd4e461268c8034f5c8564e155c67a6"`
 	for _, c := range []struct{ name, member, want string }{
 		{"another address and file name", `"url":"https://example.org/x.conda","urls":["https://example.org/x.conda"],"fn":"x.conda"`, digests},
+		{
+			"an address by its name in an escape, one below another member", `"b_note":{"a":[{"url":"https://example.org","b":1}],"ur\u006c":"x"},"base\u005furl":"/"`,
+			`"b_note":{"a":[{"b":1}]},"build":"0"`,
+		},
+		{"what is no address by its exact name", `"b_note":{"URL":"https://example.org","home":"url"}`, `"b_note":{"URL":"https://example.org","home":"url"}`},
 		{"null", `"depends":null,"constrains":null,"track_features":null,"purls":null,"flags":null,"extra_depends":null,"timestamp":null`, digests},
 		{
 			"the typed members", `"track_features":["a","b"], "timestamp":253370764799999, "purls":["pkg:pypi/a"], "flags":[], "extra_depends":{"x":["b >=1"]}`,
@@ -225,6 +231,17 @@ func TestR_CONDA_005_WhatARecordKeepsAndLeavesOut(t *testing.T) {
 				t.Errorf("%s: %v", c.name, err)
 			}
 		}
+	}
+}
+
+// R-CONDA-005 (Q-CONDA-4620): run_exports.json goes into the shard as index.json does, so it names no address either. Microseconds; a file
+// under 1 KB.
+func TestR_CONDA_005_RunExportsNameNoAddress(t *testing.T) {
+	info := infoOf(indexHello)
+	info[1].body = `{"url": ["https://example.org"], "weak": ["acme-hello >=1.0.0"]}`
+	p, err := read(t, condaOf(t, "acme-hello-1.0.0-py_0", info), helloConda, "noarch")
+	if err != nil || string(p.RunExports) != `{"weak":["acme-hello >=1.0.0"]}` {
+		t.Fatalf("%s, %v", p.RunExports, err)
 	}
 }
 

@@ -23,13 +23,8 @@ const (
 	memberRunExports = "run_exports"
 )
 
-// The members of a record that would send a client past Quader for the file or name another one: an index.json that names them has them
-// left out (Q-CONDA-76).
-const (
-	memberURL  = "url"
-	memberURLs = "urls"
-	memberFn   = "fn"
-)
+// memberFn would name another file than Quader's: an index.json that names it has it left out (Q-CONDA-76).
+const memberFn = "fn"
 
 // maxTimestamp is the last timestamp Quader takes, in milliseconds: the end of the year 9998. pixi reads none past 9999-12-30 [V-run].
 const maxTimestamp = 253370764800000 - 1
@@ -61,15 +56,16 @@ type Index struct {
 	Depends    []string
 	Constrains []string
 	License    string
-	// Members is every member of index.json, compacted, but md5, sha256, size and run_exports, which Quader writes, url, urls and fn,
-	// the members conda's indexer leaves out (arch, platform and eight more), and a typed member that is null.
+	// Members is every member of index.json, compacted, but md5, sha256, size and run_exports, which Quader writes, fn, the members
+	// conda's indexer leaves out (arch, platform and eight more), and a typed member that is null; and none of them names an address, at any
+	// depth (AddressMember).
 	Members map[string]json.RawMessage
 }
 
 // ParseIndex reads info/index.json within l's JSON bounds: name, version, build, build_number (an integer from 0) and subdir are
 // required and valid by R-CONDA-003; depends and constrains, when present, are lists of strings; license a string; noarch "python",
 // "generic", a boolean or null; the other members the clients' readers type are of their kind (checkKinds). Every other member is kept
-// as the file holds it, but those conda's indexer leaves out and url, urls and fn. A document two parsers read differently is refused
+// as the file holds it, but those conda's indexer leaves out, fn, and at any depth what names an address (AddressMember). A document two parsers read differently is refused
 // (untrusted.CompactJSON): its members go into the index every client of the channel reads. A refusal is 400 conda_invalid_package.
 func ParseIndex(data []byte, l untrusted.Limits) (Index, error) {
 	doc, err := compactObject(indexJSON, data, l)
@@ -80,7 +76,7 @@ func ParseIndex(data []byte, l untrusted.Limits) (Index, error) {
 	if err != nil {
 		return Index{}, invalid("info/index.json is not a JSON object")
 	}
-	for _, m := range []string{memberMD5, memberSHA256, memberSize, memberRunExports, memberURL, memberURLs, memberFn} {
+	for _, m := range []string{memberMD5, memberSHA256, memberSize, memberRunExports, memberFn} {
 		delete(members, m)
 	}
 	for m := range members {
@@ -98,7 +94,8 @@ func ParseIndex(data []byte, l untrusted.Limits) (Index, error) {
 	return ix, nil
 }
 
-// compactObject is the JSON object of the info file name, compacted, refused where two parsers read it differently.
+// compactObject is the JSON object of the info file name, compacted, refused where two parsers read it differently, without the members
+// that name an address.
 func compactObject(name string, data []byte, l untrusted.Limits) (json.RawMessage, error) {
 	doc, err := untrusted.CompactJSON(data, l)
 	if err != nil && json.Valid(data) {
@@ -110,7 +107,7 @@ func compactObject(name string, data []byte, l untrusted.Limits) (json.RawMessag
 	if err != nil || doc[0] != '{' {
 		return nil, invalid("%s is not a JSON object", name)
 	}
-	return doc, nil
+	return withoutAddresses(doc)
 }
 
 // checkKinds holds the optional members pixi's reader types to their kind, since one of another kind takes every record of its package's

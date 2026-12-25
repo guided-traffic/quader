@@ -19620,10 +19620,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-84 questions on [spec/formats/conda.md](spec/formats/conda.md).
+85 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 84 questions</summary>
+<summary>Q-CONDA: 85 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19711,6 +19711,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-87](spec/formats/conda.md#q-conda-87--a-remote-passes-on-what-its-channel-registers-as-detectors-and-quader-writes-none) | A remote passes on what its channel registers as detectors, and Quader writes none | Decided by the development agent on 2026-12-24 (package SRF-CONDADETECT-1) | (a) A remote passes it on, an index Quader writes has none | — |
 | [Q-CONDA-1590](spec/formats/conda.md#q-conda-1590--a-local-classic-index-is-sent-while-it-is-written-and-a-virtual-reads-a-local-members-rows) | A local classic index is sent while it is written, and a virtual reads a local member's rows | Decided by the development agent on 2026-12-25 | (a) in each. | — |
 | [Q-CONDA-1591](spec/formats/conda.md#q-conda-1591--a-name-whose-shard-quader-could-not-read-back-takes-no-further-build) | A name whose shard Quader could not read back takes no further build | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-CONDA-4620](spec/formats/conda.md#q-conda-4620--what-an-uploaded-package-says-of-itself-names-no-place-for-a-file) | What an uploaded package says of itself names no place for a file | Decided by the development agent on 2026-12-25 | (a) `base_url`, `url` and `urls`, by their exact names, are left out at any depth of `index.json` and `run_exports.json` | — |
 
 </details>
 
