@@ -584,7 +584,7 @@ export function upstreamAuthLabel(mode: string): string {
                 <ng-container i18n="@@upstream.hosts.add">Add host</ng-container>
               </button>
             </div>
-            @for (e of problems('/remote/extraHosts'); track $index) {
+            @if (listProblem('/remote/extraHosts'); as e) {
               <p class="field-error">{{ message(e) }}</p>
             }
             <!-- The well-known hosts of module sources, one click each, for a format that fetches them (formats/terraform.md R-TF-017,
@@ -910,7 +910,7 @@ export function upstreamAuthLabel(mode: string): string {
                     <ng-container i18n="@@upstream.headers.remove">Remove</ng-container><span class="visually-hidden">&ngsp;{{ h.name }}</span>
                   </button>
                 </div>
-                @for (e of headerProblems(i); track $index) {
+                @for (e of problems('/remote/headers/' + i); track $index) {
                   <p class="field-error">{{ message(e) }}</p>
                 }
               } @empty {
@@ -921,7 +921,7 @@ export function upstreamAuthLabel(mode: string): string {
                   <ng-container i18n="@@upstream.headers.add">Add header</ng-container>
                 </button>
               </div>
-              @for (e of problems('/remote/headers'); track $index) {
+              @if (listProblem('/remote/headers'); as e) {
                 <p class="field-error">{{ message(e) }}</p>
               }
             </div>
@@ -1429,9 +1429,9 @@ export class UpstreamSettings {
     this.set({ headers: [...this.upstream().headers, { name: '', value: '', sensitive: false, stored: false }] });
   }
 
-  /** The problems the server names at a header's name and value. */
-  protected headerProblems(i: number): readonly FieldProblem[] {
-    return [...this.problems(`/remote/headers/${i}/name`), ...this.problems(`/remote/headers/${i}/value`)];
+  /** The refusal of a list as a whole (too many entries); an entry's own stands at its row alone, said once (Q-UI-1149). */
+  protected listProblem(pointer: string): FieldProblem | undefined {
+    return this.fieldErrors().get(pointer);
   }
 
   protected chooseProxy(value: string): void {

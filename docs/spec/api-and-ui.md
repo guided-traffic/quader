@@ -8792,8 +8792,10 @@ Priority: **MVP** · Covers: UI-031, RMT-004
   the test again ([Q-UI-346](#q-ui-346--test-connection-names-a-token-service-that-is-not-allowed-and-offers-to-allow-it),
   [Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)).
 - Inside the group, the region **Upstream details** (a toggle with `aria-expanded`, closed by default) holds **Further hosts** (one
-  row per host pattern with a checkbox **Receives the credential**, **Add host**, **Remove**; it starts with the preset's hosts and
-  follows the preset until it is edited), **Metadata cache period in seconds** and **Negative cache period in seconds**, the checkbox
+  row per host pattern with a checkbox **Receives the credential**, **Add host**, **Remove**; a refused host's error stands under its row
+  alone, as a custom header's does, and under the button only a refusal of the list itself
+  ([Q-UI-1149](#q-ui-1149--an-upstream-registrys-entry-says-a-refusal-once-and-a-refusal-of-the-whole-entry-at-its-top)); it starts with
+  the preset's hosts and follows the preset until it is edited), **Metadata cache period in seconds** and **Negative cache period in seconds**, the checkbox
   **Start the download when a version is asked for** (`remote.downloadOnProbe`, checked by default, R-REPO-065,
   [Q-UI-766](#q-ui-766--the-switch-of-the-background-download-is-a-checkbox-of-the-upstream-details)) with the hint "A client that asks
   for one version without downloading it, such as for an image's manifest, starts its download in the background, charged to that

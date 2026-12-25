@@ -871,6 +871,30 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(control(r.root, 'f-remote-extraHosts-0').getAttribute('aria-invalid')).toBe('true');
     });
 
+    it('R-UI-044 a refused further host and a refused header are said once, at their row; a refusal of the list itself under the list', async () => {
+      const r = await section(OCI_FORMAT);
+      const group = (id: string): HTMLElement => r.root.querySelector<HTMLElement>(`#f-remote-${id}`)!;
+      const said = (id: string): string[] => [...group(id).querySelectorAll('.field-error')].map((e) => text(e));
+      for (const id of ['extraHosts', 'headers']) {
+        [...group(id).querySelectorAll<HTMLButtonElement>('button.btn-default')].at(-1)!.click();
+        await settle(r.fixture);
+      }
+      const refuse = async (...pointers: string[]): Promise<void> => {
+        r.fixture.componentRef.setInput('fieldErrors', new Map(pointers.map((pointer) => [pointer, { pointer, code: 'invalid_value', detail: '' }])));
+        await settle(r.fixture);
+      };
+      await refuse('/remote/extraHosts/0/pattern', '/remote/headers/0/name');
+      for (const [id, row] of [['extraHosts', '.host-row'], ['headers', '.header-row']] as const) {
+        expect(said(id)).toHaveLength(1);
+        expect(group(id).querySelector(row)!.nextElementSibling!.className).toBe('field-error');
+      }
+      await refuse('/remote/extraHosts', '/remote/headers');
+      for (const [id, row] of [['extraHosts', '.host-row'], ['headers', '.header-row']] as const) {
+        expect(said(id)).toHaveLength(1);
+        expect(group(id).querySelector(row)!.nextElementSibling!.className).not.toBe('field-error');
+      }
+    });
+
     it('R-UI-084 the periods show the defaults as values; an emptied one shows its default again once left; untouched defaults write nothing', async () => {
       const r = await section(NPM);
       const ttl = control(r.root, 'f-remote-cache-metadataTtlSeconds');
