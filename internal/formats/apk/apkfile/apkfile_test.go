@@ -230,6 +230,19 @@ func TestR_APK_003_AMemberIsReadBehindTheGuard(t *testing.T) {
 	}
 }
 
+// TestR_APK_003_NoFactComesFromTheDataMember: a .PKGINFO and a script among the data member's files change nothing of what is read.
+func TestR_APK_003_NoFactComesFromTheDataMember(t *testing.T) {
+	data := member(t, []entry{{"etc/a.conf", "a"}, {".PKGINFO", "pkgname = b\npkgdesc = data\n"}, {".post-install", "#!/bin/sh\n"}}, true)
+	control := member(t, []entry{{".PKGINFO", info("pkgdesc = control\ndatahash = " + hex.EncodeToString(sha256Of(data)) + "\n")}}, false)
+	p, err := Read(bytes.NewReader(slices.Concat(control, data)), limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Name != "a" || p.Description != "control" || len(p.Scripts) != 0 {
+		t.Errorf("name %q, description %q, scripts %v; want those of the control member", p.Name, p.Description, p.Scripts)
+	}
+}
+
 // TestR_APK_003_ABuiltPackageReadsItsFields: a package with every field of .PKGINFO R-APK-003 reads, scripts and comments among
 // them, and its identity is the SHA-1 of its control member.
 func TestR_APK_003_ABuiltPackageReadsItsFields(t *testing.T) {

@@ -6413,5 +6413,6 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formats/apk` | `TestR_APK_018_AMergedV2IndexHoldsNoLineLongerThanApkReads`; one case more in `TestR_APK_013_APackageNoIndexCanListIsRefused` | 0.01 s | a description of 130 KB in memory | none measurable |
 | Unit, `internal/formats/apk` | `TestR_APK_018_AMergedPackagesAdbPastItsFormatIsRefusedAlone`, `TestR_APK_018_ATooLargeMergedPackagesAdbIsRefusedByName` (Q-APK-4661); the bound is lowered for them | 0.04 s | two entries | none measurable |
 | Unit, `internal/formats/apk/apkindex` | `TestR_APK_007_EveryMemberIsHeldToTheTarRules` (Q-APK-4662) | 0.01 s | archives of a few KB | none measurable |
+| Unit, `internal/formats/apk/apkfile` | `TestR_APK_003_NoFactComesFromTheDataMember` (Q-APK-4663) | 0.01 s | one package of under 1 KB | none measurable |
 
 No integration case and no client. With 25 formats nothing grows: the files are apk's own.

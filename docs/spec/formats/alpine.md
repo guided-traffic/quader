@@ -203,6 +203,9 @@ A v2 `.apk` is read through the format's bounded reader (`untrusted`, R-ARCH-028
   its entry ([Q-ARCH-1600](../architecture.md#q-arch-1600--an-entry-of-a-tar-has-one-extension-header-of-a-kind)).
 - **The control member** is a tar of at most the descriptor's limits (1,000 entries, 64 MiB uncompressed, 100:1), holding `.PKGINFO` of
   at most 1 MiB and the install scripts, which are kept and never run.
+- **The data member** is held to `datahash` as a whole and not unpacked. Of its tar only the first header's name is looked at, so that a
+  signature or control member in its place is refused with a sentence that says so; no fact of the package comes from it
+  ([Q-APK-4663](#q-apk-4663--the-names-in-a-v2-packages-data-member-are-not-checked), H-5091).
 - **`.PKGINFO`**: lines `key = value`, `#` comments. Read: `pkgname`, `pkgver`, `pkgdesc`, `url`, `builddate`, `packager`, `size`, `arch`,
   `origin`, `commit`, `maintainer`, `license`, `depend` (each), `provides` (each), `install_if`, `replaces` (each), `provider_priority`,
   `triggers`, `datahash`. `pkgname`, `pkgver`, `arch` and `datahash` are required (a package without `datahash` is apk-tools 1's and
@@ -221,7 +224,8 @@ Acceptance criteria:
 
 - Unit (`internal/formats/apk/apkfile`, about 1 s with the fuzz corpus): Alpine's `libjpeg-9f-r0.apk` (1,268 bytes, committed) reads
   `C:Q13VUldBUyZjwWS1gQKnAhPvkOhZg=`, its `datahash` checked, its signature member named; a package with a changed data byte, with its
-  signature after the control member, with a 65 KiB signature or a control tar of 1,001 entries is refused; a fuzz target over the reader.
+  signature after the control member, with a 65 KiB signature or a control tar of 1,001 entries is refused; a control name in the data
+  member changes no fact of the package; a fuzz target over the reader.
 
 ### R-APK-004 · What is read of a v3 package
 Priority: **P2** · Covers: PKG-APK-001
@@ -2465,7 +2469,32 @@ did not say which rules of R-ARCH-028 it holds. Two were missing.
 **Choice:** (a). Alpine v3.25 `main` and `community` (28,645 entries), which end in zeros, and the index `apk index` wrote for the golden test
 are read as before.
 
+### Q-APK-4663 · The names in a v2 package's data member are not checked
+
+Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-APK-1, SRF-APKDIGEST-1) — selected from the options below; it stands
+until the owner objects. **Built:** `dataDigest` of [apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go), unchanged. R-APK-003. Opens
+H-5091.
+
+Context: Quader hashes the data member and looks at the name in its first header block. A `.PKGINFO`, an install script or a signature that
+stands later, or whose name an extension header gives, is not seen.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Written down; the look at the first header stays, for its sentence (chosen)** | Quader takes every fact from the control member, and `datahash`, which the signature covers, makes the data the publisher's own; no harm was found that follows from such a name | A package with a misleading data part is stored |
+| (b) Every header of the data member is read | Such a name is refused | Each upload, fill and signature check inflates the whole package, under bounds a large real package could cross, for no harm found |
+| (c) The first entry's name is read with its extension header | One spelling more is refused | Closes nothing: the next entry is as unread as before |
+
+**Choice:** (a).
+
 ## What this does not cover
+
+### H-5091 · The names in a v2 package's data member are not checked
+
+Component: the v2 package reader (R-APK-003, Q-APK-4663). Subject: v2 packages uploaded to a local or fetched by a remote. Live with APK-2 and
+APK-4. The data member is held to `datahash`, its tar is not read: a package whose data part names a second `.PKGINFO`, an install script or a
+signature, or has an entry two programs could name differently (Q-ARCH-1600), is stored and served. What Quader shows and lists comes from
+the control member alone. What makes it real: a program that takes a package's facts or scripts from its data part. What would end it:
+reading every header of the data member, within bounds of its own.
 
 ### H-5081 · The local members of a virtual directory together may pass what one index can hold
 

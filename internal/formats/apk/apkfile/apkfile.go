@@ -246,8 +246,9 @@ func readPkgInfo(tr *untrusted.GuardedTar, h *tar.Header, lim untrusted.Limits) 
 	return info, nil
 }
 
-// dataDigest hashes the rest of the file, the data part, after a look at its first tar header: it must be gzip and must not start
-// with a signature or a second control part.
+// dataDigest hashes the rest of the file, the data part. It must be gzip, and a signature or control member in its place is refused by the
+// name in its first header block, for a clearer sentence than the datahash's. The names after it are not read (formats/alpine.md
+// Q-APK-4663): no fact of the package comes from there.
 func dataDigest(m *Members) ([]byte, error) {
 	end, err := m.AtEnd()
 	if err != nil {
