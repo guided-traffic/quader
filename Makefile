@@ -216,7 +216,7 @@ web-lint: ## ESLint, the type check of web/e2e (the renders' answers against the
 	cd web && npm run lint
 
 .PHONY: web-test
-web-test: ## Angular unit tests, the R-UI-046 lint-rule tests and the tests of the render selection, the renders' egress check and the count of Vitest's workers in web/ (after web-ci; the workers follow the run's memory, WEB_TEST_MEMORY where a container cannot see it); .out/test-web.xml and .out/test-web-lint.xml (JUnit) for the coverage generator
+web-test: ## Angular unit tests, the R-UI-046 lint-rule tests and the tests of the render selection, the renders' egress check, the count of Vitest's workers and the report of a crashed build in web/ (after web-ci; the workers follow the run's memory, WEB_TEST_MEMORY where a container cannot see it); .out/test-web.xml and .out/test-web-lint.xml (JUnit) for the coverage generator
 	cd web && npm test && npm run test:lint
 
 .PHONY: web-i18n
@@ -642,7 +642,7 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	if [ "$$have" != "$(NODE_VERSION)" ]; then echo "node: running $$have, web/.nvmrc pins $(NODE_VERSION)"; fail=1; fi; \
 	have="$(GO_BUILD_IMAGE)"; want="docker.io/library/golang:$(GO_MOD_GO)-alpine"; \
 	if [ "$${have%@sha256:*}" != "$$want" ]; then echo "GO_BUILD_IMAGE: tools/versions.env pins $$have, the go line of go.mod wants $$want"; fail=1; fi; \
-	have="$(NODE_BUILD_IMAGE)"; want="docker.io/library/node:$(NODE_VERSION)-alpine"; \
+	have="$(NODE_BUILD_IMAGE)"; want="docker.io/library/node:$(NODE_VERSION)-trixie-slim"; \
 	if [ "$${have%@sha256:*}" != "$$want" ]; then echo "NODE_BUILD_IMAGE: tools/versions.env pins $$have, web/.nvmrc wants $$want"; fail=1; fi; \
 	want="$$(go list -m -f '{{.Version}}' github.com/sqlc-dev/sqlc)"; have="$$(go tool sqlc version)"; \
 	if [ "$$have" != "$$want" ]; then echo "sqlc: running $$have, go.mod pins $$want"; fail=1; fi; \

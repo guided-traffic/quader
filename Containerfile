@@ -2,8 +2,8 @@
 # The release image of quader (R-ARCH-003, R-HA-033): the Angular bundle embedded into a static
 # binary, on a distroless base that runs as UID 65532. Its stages:
 #
-#   web         the Angular builds (build:embed) on the Node.js of web/.nvmrc, into internal/webui/dist, internal/bastion/gui/dist
-#               and the documentation site's internal/manual/dist
+#   web         the Angular builds (build:embed) on the Node.js of web/.nvmrc and with the settings of the job web, which gates the
+#               release, into internal/webui/dist, internal/bastion/gui/dist and the documentation site's internal/manual/dist
 #   source      the module and the sources with the builds of web, on the Go of go.mod
 #   build       the Go binary, cross-compiled for TARGETOS/TARGETARCH on the build platform, so that no
 #               emulation is needed for the other architecture (CGO_ENABLED=0)
@@ -38,8 +38,8 @@
 # init container of the chart (R-HA-070, ADR-229).
 #
 # The build arguments come from the pins of tools/versions.env, which make image and build.yml read: NODE_BUILD_IMAGE,
-# GO_BUILD_IMAGE and RUNTIME_BASE_IMAGE, each a tag and a digest (Q-ARCH-1680). VERSION, COMMIT and DATE set the version line the
-# binary prints. No defaults on purpose: a missing build argument fails the build instead of picking a second copy of the pin.
+# GO_BUILD_IMAGE and RUNTIME_BASE_IMAGE, each a tag and a digest (Q-ARCH-1680; Node.js on glibc, Q-ARCH-5540). VERSION, COMMIT and DATE
+# set the version line the binary prints. No defaults on purpose: a missing build argument fails the build instead of picking a second copy of the pin.
 # UI_BUNDLE_MARK=1 (make image-marked) builds the second UI bundle of the upgrade test across two bundles
 # (R-HA-020, Q-HA-124): the same code under other hashed names. Release builds leave it empty.
 # GO_TAGS=e2etestkeys (make image-e2e, make image-marked) builds the image of the end-to-end legs, whose database task trusts the tests'
@@ -54,6 +54,9 @@ ARG DOCS_SEARCH_POSTGRES_IMAGE=docs-search-postgres-image-is-a-build-argument
 
 FROM --platform=$BUILDPLATFORM ${NODE_BUILD_IMAGE} AS web
 ARG UI_BUNDLE_MARK=
+# As the job web builds the same bundle (Q-ARCH-5540): CI=true keeps Angular's persistent build cache out of a layer nobody reads again,
+# and the pipeline's bound of the workers (release.yml) does not reach a build container by itself.
+ENV CI=true NG_BUILD_MAX_WORKERS=8
 WORKDIR /src
 # build:embed reads the target directories ../internal/webui/dist, ../internal/bastion/gui/dist and ../internal/manual/dist, which
 # hold the committed placeholders.

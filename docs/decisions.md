@@ -17664,10 +17664,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-495 questions on [spec/architecture.md](spec/architecture.md).
+496 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 495 questions</summary>
+<summary>Q-ARCH: 496 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18166,6 +18166,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1960](spec/architecture.md#q-arch-1960--the-item-store-holds-every-path-it-writes-to-the-rules-of-a-requests-own-path) | The item store holds every path it writes to the rules of a request's own path | Decided by the development agent on 2026-12-24 | (a) The item store checks each path it writes | — |
 | [Q-ARCH-2670](spec/architecture.md#q-arch-2670--one-writer-keeps-terminal-controls-out-of-what-the-administration-and-backup-commands-print) | One writer keeps terminal controls out of what the administration and backup commands print | Decided by the development agent on 2026-12-25 (package SRL-TERMINAL-1, finding SR-160) | (a), and (b) as well where a foreign name is printed, because a newline in it would forge a line ([Q-BAK-900](spec/backup-and-restore.md#q-bak-900--a-foreign-name-is-quoted-where-it-is-printed-and-a-manifest-names-only-the-files-a-backup-writes)). | — |
 | [Q-ARCH-4300](spec/architecture.md#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format) | What a tar reader streams is held to the ratio of the archive, in every format | Decided by the development agent on 2026-12-25 (package SRF-RATIO-2) | (a) The reader's rule: `Stream` holds the archive's ratio for every format, `PassBounds` sets bounds only | — |
+| [Q-ARCH-5540](spec/architecture.md#q-arch-5540--the-images-web-stage-builds-the-bundle-as-the-job-that-gates-the-release) | The image's web stage builds the bundle as the job that gates the release | Decided by the development agent on 2026-12-25 | (e). | — |
 
 </details>
 

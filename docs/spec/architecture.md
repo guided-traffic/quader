@@ -21268,7 +21268,7 @@ owner objects. Built: `GO_BUILD_IMAGE` and `NODE_BUILD_IMAGE` of [versions.env](
 
 Context: the stages that compile the release ran in `golang:<go.mod>-alpine` and `node:<web/.nvmrc>-alpine`, by tag. A publisher rebuilds
 such a tag, so two builds of one commit could take different toolchains, and nothing in the repository said which (SR-180). Every other
-image of the release was pinned by digest.
+image of the release was pinned by digest. The Node.js image is the slim Debian variant since [Q-ARCH-5540](#q-arch-5540--the-images-web-stage-builds-the-bundle-as-the-job-that-gates-the-release).
 
 | Option | For | Against |
 |---|---|---|
@@ -21407,6 +21407,49 @@ a link an upload refuses) and the three ClamAV databases, none refused for a rat
 **Applied in the spec:** R-ARCH-028; [formats/terraform.md](formats/terraform.md) R-TF-004;
 [malware-scanning.md](malware-scanning.md) R-MAL-033; [formats/ansible.md](formats/ansible.md) Q-ANS-176;
 [formats/pub.md](formats/pub.md) Q-PUB-64.
+
+### Q-ARCH-5540 · The image's web stage builds the bundle as the job that gates the release
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-NGBUILDSEGV-1) — selected from the options below; it stands until
+the owner objects. Built: `NODE_BUILD_IMAGE` of [versions.env](../../tools/versions.env), the stage `web` of the
+[Containerfile](../../Containerfile), `versions-check` of the [Makefile](../../Makefile),
+[build-crash.mjs](../../web/scripts/build-crash.mjs). Tests: `TestR_ARCH_003_TheImagesWebStageBuildsAsTheGatingJob` (unit),
+[build-crash.test.mjs](../../web/scripts/build-crash.test.mjs).
+
+Context: the image build of two releases ended while `ng build` ran, with `SIGSEGV` and no other word: v0.318.0 (2026-12-16, run
+49765131118) and v0.401.0 (2026-12-25, run 51805091263), of about 120 releases in between. The release then stands without its images and
+charts until the job is run again. The cause is not found. The job `web` of Test and Release builds the same bundle with the same script on
+every push and holds the release; no crash of it is recorded. The two builds differed:
+
+| | The job `web` | The stage `web` until 2026-12-25 |
+|---|---|---|
+| Node.js 26.14.0 | the official build for glibc | the Alpine image's build for musl |
+| The bundler's native modules | the `-gnu` packages of the lockfile | the `-musl` ones |
+| Angular's persistent build cache | off, because the job runs with `CI=true` | on: 11 MB written into a layer nobody reads again |
+| Workers | 8 (`NG_BUILD_MAX_WORKERS`) | as many as the node has cores, less one; at most 6 to transform and 8 to inline |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Repeat a build a signal ended, once | A release completes by itself | The crash stays and nobody sees it: a green job's log is not read, and a red run that turned green is what makes it a finding |
+| (b) The setting that avoids the crash | The right fix | The cause cannot be read from a log that holds the signal alone |
+| (c) The larger runner class | More memory | Nothing shows that memory ran out |
+| (d) Leave it, run the job again by hand | No work | It came twice in nine days |
+| **(e) One way to build the bundle, and a crash that says what it ran on (chosen)** | Removes every difference found, each for a reason of its own | Three changes at once: if the crash ends, which one ended it stays unknown |
+| (f) Build the images before the release is published | A crash holds the release back instead of leaving it half made | The version is known only while Semantic Release runs: a redesign of the release |
+| (g) Take the web layer from the gating job's build | The bundle is built once per commit | Another job's cache becomes part of the released image and its provenance |
+
+**Choice:** (e). **Rationale:** none of the differences is shown to be the cause, and none needs to be: the gate checked a bundle that one
+set of native binaries had built, and the release shipped another set's. That is one toolchain in two versions
+([Q-ARCH-218](#q-arch-218--nodejs-26-is-the-one-nodejs-of-the-repository)). `CI=true` instead of a switch of the cache alone takes the
+job's path through the bundler. The C library of the stage reaches no image: its output is files, and on the day of the change both
+variants built the same 1,000 files byte for byte (arm64).
+
+After a signal the script prints the seconds, Node.js and its C library, the processors and workers, the machine's memory and the cgroup's
+`memory.max`, `memory.peak`, `oom_kill`, `pids.max` and `pids.peak`, and exits 1 as before; nothing runs twice. `GO_BUILD_IMAGE` stays on
+Alpine: Go's toolchain is static and builds with `CGO_ENABLED=0`. The development agent would revisit this with the next crash's lines, and
+(f) with the first stable release.
+
+**Applied in the spec:** Q-ARCH-1680; [releasing.md](../developer/releasing.md#the-release-pipeline).
 
 ## What this does not cover
 

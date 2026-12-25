@@ -37,8 +37,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, sep } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bastionBundleFindings } from './bastion-bundle-rule.mjs';
+import { crashReport } from './build-crash.mjs';
 import { checkBudget } from './check-budget.mjs';
 import { checkHashed, isHashed } from './hashed.mjs';
 
@@ -75,12 +77,14 @@ if (mark === '1') {
 }
 
 // ng runs the workspace's own Angular CLI as the direct child, so a build the kernel ends (the OOM killer's SIGKILL in a container
-// with too little memory) is reported by its signal; through npx such a build ended with exit 1 and no word.
+// with too little memory) is reported by its signal, with what the build ran on (build-crash.mjs); through npx such a build ended with
+// exit 1 and no word. Each build runs once: a crash fails the job and is looked at.
 function ng(args) {
+  const started = performance.now();
   const r = spawnSync(join(root, 'node_modules', '.bin', 'ng'), args, { cwd: root, stdio: 'inherit' });
   if (r.status === 0) return;
   const how = r.error ? r.error.message : r.signal ? `the signal ${r.signal}` : `exit ${r.status}`;
-  fail(`ng ${args.join(' ')} ended with ${how}`);
+  fail(`ng ${args.join(' ')} ended with ${how}`, crashReport({ signal: r.signal, seconds: (performance.now() - started) / 1000 }));
 }
 
 function fail(message, lines = []) {

@@ -771,7 +771,7 @@
       "enabled": false
     },
     {
-      "description": "Node.js: web/.nvmrc, the image that builds the release's web stage (NODE_BUILD_IMAGE of tools/versions.env) and the clients image (E2E_CLIENTS_NODE_IMAGE), whose tags start with the .nvmrc version (make versions-check compares them), move together",
+      "description": "Node.js: web/.nvmrc, the image that builds the release's web stage (NODE_BUILD_IMAGE of tools/versions.env) and the clients image (E2E_CLIENTS_NODE_IMAGE), one image under two pins whose tags are the .nvmrc version on the slim Debian variant (make versions-check compares them), move together",
       "matchDepNames": [
         "node",
         "docker.io/library/node"

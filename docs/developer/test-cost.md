@@ -6352,3 +6352,15 @@ formats all of it stays the same: none of these tests knows a format's client.
 | Chart, `test/chart` | the readiness numbers in `TestChart` (R-HA-034) and one assertion more in `TestR_BAS_043_PodDisruptionBudgetAndSpreading` | nothing measurable: both read a render that was made already | none | nothing |
 
 No test waits for a kubelet. With 25 formats nothing grows.
+
+## 281. What the web stage of the image and the report of a crashed build add (SRF-NGBUILDSEGV-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`, 20 cores) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestR_ARCH_003_TheImagesWebStageBuildsAsTheGatingJob` | under 0.01 s | three files of the repository | nothing |
+| Script (`npm run test:lint`) | `build-crash.test.mjs`, five cases | 0.1 s | the readers' answers of bytes | nothing measurable |
+
+The stage `web` built in 124 s, as before (128 s); its base is Debian's slim variant, which is larger than Alpine's and which the npm clients'
+image pulls already. No end-to-end case. With 25 formats nothing grows.
