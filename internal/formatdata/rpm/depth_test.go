@@ -28,7 +28,7 @@ func row(t *testing.T, id int64, path, href, nevra, state string) q.RpmRerootRow
 	if err != nil {
 		t.Fatal(err)
 	}
-	return q.RpmRerootRowsRow{ItemID: id, Path: path, Nevra: nevra, State: state, PrimaryXml: e.Compress().Primary}
+	return q.RpmRerootRowsRow{ItemID: id, Path: path, Nevra: nevra, State: state, PrimaryXml: e.Primary}
 }
 
 // TestR_RPM_002_ADepthChangeIsChecked: a change of the folder depth moves every row, live and trashed, to its root at the new depth; it

@@ -179,7 +179,7 @@ func publishedWith(root string, at time.Time, attached []build.Attached, hrefs [
 			if err != nil {
 				return err
 			}
-			frames = append(frames, e.Compress())
+			frames = append(frames, e)
 		}
 		gen, err := build.Render(frames, attached, at)
 		if err != nil {

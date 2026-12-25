@@ -107,7 +107,7 @@ func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	local, err := build.Render([]build.Frames{e.Compress()}, nil, time.Unix(1, 0))
+	local, err := build.Render([]build.Frames{e}, nil, time.Unix(1, 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,8 +126,8 @@ func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 	}); err != nil || n != 1 {
 		t.Fatalf("a member with the longest values: %d packages, %v", n, err)
 	}
-	merged[repodata.Filelists].Add(e.Filelists)
-	merged[repodata.Other].Add(e.Other)
+	merged[repodata.Filelists].Add([]byte(unzstd(t, e.Filelists)))
+	merged[repodata.Other].Add([]byte(unzstd(t, e.Other)))
 	for _, c := range merged {
 		c.Flush()
 	}
@@ -161,7 +161,7 @@ func exposeFrames(t *testing.T, specs ...rpmtest.Spec) []build.Frames {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out = append(out, e.Compress())
+		out = append(out, e)
 	}
 	return out
 }

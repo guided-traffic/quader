@@ -94,11 +94,12 @@ func RelocatePrimary(frame []byte, href string) ([]byte, error) {
 	if end < 0 {
 		return nil, invalid("primary", "the location element is not closed")
 	}
-	w := &xmlw{}
-	w.raw(string(entry[:start]))
+	var out bytes.Buffer
+	w := &xmlw{out: &out}
+	out.Write(entry[:start])
 	w.raw(`<location href="`)
 	w.esc(utf8ish(href), true)
 	w.raw(`"/>` + "\n")
-	w.raw(string(entry[start+end+3:]))
-	return Frame(w.Bytes()), nil
+	out.Write(entry[start+end+3:])
+	return Frame(out.Bytes()), nil
 }

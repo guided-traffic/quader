@@ -50,7 +50,7 @@ func Build(pkgs []Package, attached []build.Attached, at time.Time, sign func(re
 		if err != nil {
 			return Root{}, err
 		}
-		frames = append(frames, e.Compress())
+		frames = append(frames, e)
 		out.Files[p.Href] = p.Body
 	}
 	g, err := build.Render(frames, attached, at)

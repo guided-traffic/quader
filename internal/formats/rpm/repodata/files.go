@@ -1,8 +1,11 @@
 package repodata
 
 import (
+	"bufio"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"hash"
 	"io"
@@ -62,9 +65,28 @@ type Frames struct {
 	Primary, Filelists, Other []byte
 }
 
-// Compress makes the frames of e.
-func (e Entries) Compress() Frames {
-	return Frames{Primary: Frame(e.Primary), Filelists: Frame(e.Filelists), Other: Frame(e.Other)}
+// entryWindow is the window of an entry's frame: what the encoder keeps of an entry it writes, and a reader of the frame allocates.
+const entryWindow = 2 << 20
+
+// entryEncoders are the encoders entries are written through. One allocates its window with the first entry above a block of 128 KiB.
+var entryEncoders = sync.Pool{New: func() any {
+	enc, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1), zstd.WithEncoderLevel(zstd.SpeedDefault), zstd.WithWindowSize(entryWindow))
+	if err != nil {
+		panic(err) // the options are constant
+	}
+	return enc
+}}
+
+// frameOf returns the frame of what write writes, compressed by enc as it is written.
+func frameOf(enc *zstd.Encoder, write func(*xmlw)) ([]byte, error) {
+	var frame bytes.Buffer
+	enc.Reset(&frame)
+	w := bufio.NewWriter(enc)
+	write(&xmlw{out: w})
+	if err := errors.Join(w.Flush(), enc.Close()); err != nil {
+		return nil, fmt.Errorf("repodata: an entry does not compress: %w", err)
+	}
+	return frame.Bytes(), nil
 }
 
 // Of returns the frame of kind k.
@@ -173,7 +195,8 @@ func RepoMD(revision int64, files []Data) []byte {
 		}
 		return files[i].Type < files[j].Type
 	})
-	w := &xmlw{}
+	var out bytes.Buffer
+	w := &xmlw{out: &out}
 	w.raw("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
 	w.raw(`<repomd xmlns="` + NSRepo + `" xmlns:rpm="` + NSRPM + "\">\n")
 	w.text(1, "revision", itoa(revision))
@@ -189,7 +212,7 @@ func RepoMD(revision int64, files []Data) []byte {
 		w.line(1, "</data>")
 	}
 	w.raw("</repomd>\n")
-	return w.Bytes()
+	return out.Bytes()
 }
 
 // chunkBytes is how much of a merged file a Chunker compresses into one frame.

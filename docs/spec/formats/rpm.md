@@ -290,7 +290,8 @@ For every root of a local or virtual repository Quader writes, as `createrepo_c`
 - **Content-addressed names.** Every file but `repomd.xml` and its `.asc` and `.key` carries its SHA-256 in its name, so a client that
   read `repomd.xml` fetches exactly the files it names, from any replica, while the retention of R-RPM-012 keeps them.
 - **Rendered once per package** (Q-RPM-6): at its upload a package's `primary`, `filelists` and `other` entries are rendered from its
-  header and stored, each as one zstd frame, with its row. A build writes each file as the frame of the file's head, the frames of its
+  header and stored, each as one zstd frame, with its row. They are written straight into their frames, so an entry is never held
+  uncompressed ([Q-RPM-1750](#q-rpm-1750--a-packages-entries-are-written-straight-into-their-frames)). A build writes each file as the frame of the file's head, the frames of its
   packages and the frame of its end, concatenated without decompressing anything.
 - **As `createrepo_c` 1.2.6 renders them**, with its rules of what is left out: a requirement of `rpmlib(…)`, of a file the package lists
   in `primary`, of what it provides itself or repeated, and of `libc.so.6` all but the highest; an entry whose epoch is no number. The
@@ -303,7 +304,7 @@ Acceptance criteria:
 
 - Unit (`rpm/repodata`): the entries rendered for the fixture packages equal, after canonical XML formatting, those `createrepo_c`
   1.2.6 wrote for them (goldens of a few KB in `testdata/`); a file of three packages' frames decompresses to the well-formed document
-  with `packages="3"`.
+  with `packages="3"`; rendering allocates less than one entry of a package whose escaped paths are far larger than its header.
 - Integration `rpmlocal`: a root's `repomd.xml` names `primary`, `filelists` and `other`, each fetched by its `location` matches its
   `checksum` and `size` and is served `immutable`; `primary` lists the root's packages with their `location href` relative to the root.
 - e2e `rpm`: every client of R-RPM-032 installs through repositories Quader built.
@@ -3204,8 +3205,8 @@ name of 64 KiB and a million names made some 64 GiB of paths out of a header of 
 | (b) 64 MiB (chosen) | Twice the largest package the header's bound lets in at usual path lengths | One constant more |
 | (c) No bound, the charge of Q-RPM-207 alone | No number | The signature check runs in a job without a request, where nothing is charged |
 
-**Choice:** (b), refused with `422` `rpm_malformed`. **Applied in the spec:** R-RPM-003. What the metadata's rendering makes of paths at
-the bound: [H-4795](#h-4795--rendering-a-packages-metadata-holds-its-paths-several-times).
+**Choice:** (b), refused with `422` `rpm_malformed`. **Applied in the spec:** R-RPM-003. The metadata's rendering holds
+none of it a second time ([Q-RPM-1750](#q-rpm-1750--a-packages-entries-are-written-straight-into-their-frames)).
 
 ### Q-RPM-207 · The reader of a package charges its header, its lists and its paths, until the request ends
 
@@ -3608,6 +3609,34 @@ which lies in no tree, does not; the four `.treeinfo` and `.discinfo` of Rocky L
 engine remembers a refusal only of a `502`, so each request of a refused path asks the upstream again and reads at most 256 KiB.
 **Applied in the spec:** R-RPM-014, R-RPM-016, Q-RPM-34, Q-RPM-54, Q-RPM-71.
 
+### Q-RPM-1750 · A package's entries are written straight into their frames
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-RPMREPO-1) — selected from the options below; it stands until the
+owner objects. **Built:** `Render` of [render.go](../../../internal/formats/rpm/repodata/render.go), `frameOf` of
+[files.go](../../../internal/formats/rpm/repodata/files.go), the lists of [deps.go](../../../internal/formats/rpm/repodata/deps.go); unit
+`TestR_RPM_005_AnEntryIsNeverHeldUncompressed`.
+
+Context: the three entries were built whole and then compressed. An escaped byte takes up to five, and each dependency was held twice
+more before it was written. Allocated by the renderer alone, measured once (2026-12-25, `darwin/arm64`) [V]:
+
+| Package | Before | With (a) |
+|---|---|---|
+| 128 files of 64 KiB below a `bin/` directory, every byte escaped: two entries of 40 MiB | 274 MiB | 6 MiB |
+| Five dependency lists of 1,000,000 entries | 4.9 GiB | 6 MiB |
+| 60,000 files at usual lengths | not measured | 7 MiB, a frame of 345 KB |
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each entry through a streaming encoder with a window of 2 MiB, each dependency made as it is written (chosen) | What rendering holds does not grow with the entries; below 128 KiB an entry's frame is the same, byte for byte | A larger entry's frame no longer states its content's size, as `createrepo_c`'s do not, and is about 1 % larger than at 8 MiB |
+| (b) The same with the encoder's own window of 8 MiB | The smallest frames | Four times the memory for each upload at a time and for each reader of the frame |
+| (c) A charge to the memory guard for the entries | No change of the renderer | An upload that is alone is not stopped by it; a real one is charged for what (a) does not hold |
+| (d) A smaller bound on the paths | One number | Refuses packages the header's bound lets in, and leaves the dependencies |
+
+**Choice:** (a). At 1 MiB the frame of the 60,000 files is 7 % larger than at 8 MiB. Still in memory, in the header's proportion: the sets
+of provided names, of the files of `primary` and of requirements seen, by which `createrepo_c`'s rules leave requirements out. dnf 4.7,
+dnf 4.20, dnf5 5.4.6 and zypper 1.14.102 read a root whose package of 20,000 files has such frames [V]. **Applied in the spec:**
+R-RPM-005, Q-RPM-206.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -3756,15 +3785,16 @@ them to the publication port in memory: about 15 MB for 10,000 packages and 150 
 Live since RPM-5. Not measured. What makes it real: a root of 100,000 packages on a replica with a tight memory limit; roots by release
 and architecture keep each small (H-4008).
 
-### H-4795 · Rendering a package's metadata holds its paths several times
+### H-5068 · An upload whose metadata Quader's own readers refuse is stored
 
-Component: the renderer (R-RPM-005), `Render` of [render.go](../../../internal/formats/rpm/repodata/render.go). Subject: an upload whose
-file list is near its bound of 64 MiB (Q-RPM-206). The entries of `primary` and `filelists` are built whole before they are compressed,
-and `&` takes five bytes in each: 62 MiB of such paths below a `bin/` directory, out of an upload of about 80 KB, make two entries of 309
-MiB and allocate 2 GiB on the way [V, measured once]; ordinary letters make 62 MiB each. Not charged to the memory guard, and a charge
-would not stop an upload that is alone. Live since RPM-4; before the bound it had no limit. A real package of 60,000 files allocates 19
-MiB. What makes it real: a caller with deploy on a local repository who means harm. What would end it: the entries written straight into
-their Zstandard frames, so that no entry is held uncompressed.
+Component: the upload (R-RPM-009) and the readers of a root's metadata (R-RPM-016). Subject: a package whose entry passes a bound of
+`DefaultLimits` of [stream.go](../../../internal/formats/rpm/repodata/stream.go): a run of text above 256 KiB, which a value within the
+header's 64 KiB reaches once escaped, or an entry above 64 MiB. The upload holds only the version, the architecture and the location to
+the readers (Q-RPM-209). The local repository lists the package; the build of the same root in every virtual repository above it fails
+with `member_invalid` and keeps the last good generation, and the package's version page and a change of the folder depth fail on an entry
+above 64 MiB. The readers' refusal was run [V], what follows from it read in the code. Live since RPM-4. What makes it real: a caller with
+deploy on a member who means harm; no package a build tool makes is known to come near. What would end it: an upload that reads its own
+entries back before it stores them.
 
 ### H-4018 · A remote's refused metadata are recorded but shown nowhere
 

@@ -5,10 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"io"
 	"testing"
-
-	"github.com/klauspost/compress/zstd"
 
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
@@ -62,21 +59,12 @@ func TestR_RPM_002_RelocatePrimary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	moved, err := repodata.RelocatePrimary(from.Compress().Primary, "el10/x86_64/a&b-1.0-1.noarch.rpm")
+	moved, err := repodata.RelocatePrimary(from.Primary, "el10/x86_64/a&b-1.0-1.noarch.rpm")
 	if err != nil {
 		t.Fatal(err)
 	}
-	zr, err := zstd.NewReader(bytes.NewReader(moved))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer zr.Close()
-	got, err := io.ReadAll(zr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, want.Primary) {
-		t.Fatalf("relocated entry:\n%s\nwant:\n%s", got, want.Primary)
+	if got, want := plain(t, moved), plain(t, want.Primary); got != want {
+		t.Fatalf("relocated entry:\n%s\nwant:\n%s", got, want)
 	}
 	if _, err := repodata.RelocatePrimary(repodata.Frame([]byte("<package/>")), "x.rpm"); !errors.Is(err, repodata.ErrInvalid) {
 		t.Fatalf("an entry without location: %v; want ErrInvalid", err)

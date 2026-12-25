@@ -1,6 +1,7 @@
 package repodata
 
 import (
+	"iter"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
@@ -13,90 +14,91 @@ type dep struct {
 	pre                          bool
 }
 
-// depList is one dependency element of primary with its entries.
+// depList is one dependency element of primary with its entries, made one at a time from the header's as they are ranged over.
 type depList struct {
 	element  string
 	requires bool
-	entries  []dep
+	entries  iter.Seq[dep]
 }
 
 // dependencies applies createrepo_c's rules to p's dependency lists and returns them in primary's order.
 func dependencies(p *rpmfile.Package) []depList {
-	files := make(map[string]bool, len(p.Files))
-	for _, f := range p.Files {
-		files[f.Path] = true
-	}
-	provided := map[string]bool{}
-	provides := convert(p.Provides, func(d rpmfile.Dependency) { provided[d.Name+flagString(d.Flags)+d.Version] = true })
 	return []depList{
-		{element: "rpm:provides", entries: provides},
-		{element: "rpm:requires", requires: true, entries: requires(p.Requires, files, provided)},
-		{element: "rpm:conflicts", entries: convert(p.Conflicts, nil)},
-		{element: "rpm:obsoletes", entries: convert(p.Obsoletes, nil)},
-		{element: "rpm:suggests", entries: convert(p.Suggests, nil)},
-		{element: "rpm:enhances", entries: convert(p.Enhances, nil)},
-		{element: "rpm:recommends", entries: convert(p.Recommends, nil)},
-		{element: "rpm:supplements", entries: convert(p.Supplements, nil)},
+		{element: "rpm:provides", entries: convert(p.Provides)},
+		{element: "rpm:requires", requires: true, entries: requires(p)},
+		{element: "rpm:conflicts", entries: convert(p.Conflicts)},
+		{element: "rpm:obsoletes", entries: convert(p.Obsoletes)},
+		{element: "rpm:suggests", entries: convert(p.Suggests)},
+		{element: "rpm:enhances", entries: convert(p.Enhances)},
+		{element: "rpm:recommends", entries: convert(p.Recommends)},
+		{element: "rpm:supplements", entries: convert(p.Supplements)},
 	}
 }
 
-// convert turns header entries into rpm:entry values, leaving out an entry whose epoch is no number as createrepo_c does; seen is
-// called for each entry kept.
-func convert(ds []rpmfile.Dependency, seen func(rpmfile.Dependency)) []dep {
-	var out []dep
-	for _, d := range ds {
-		e, ok := entryOf(d)
-		if !ok {
-			continue
+// convert turns header entries into rpm:entry values, leaving out an entry whose epoch is no number as createrepo_c does.
+func convert(ds []rpmfile.Dependency) iter.Seq[dep] {
+	return func(yield func(dep) bool) {
+		for _, d := range ds {
+			if e, ok := entryOf(d); ok && !yield(e) {
+				return
+			}
 		}
-		if seen != nil {
-			seen(d)
-		}
-		out = append(out, e)
 	}
-	return out
 }
 
 // requires applies the rules of requirements: no rpmlib(), no file the package holds in primary, nothing the package provides with
 // the same flags and version, no repetition of the requirement before it with the same flags, version and pre bit, and of libc.so.6
 // only the highest, last.
-func requires(ds []rpmfile.Dependency, files, provided map[string]bool) []dep {
+func requires(p *rpmfile.Package) iter.Seq[dep] {
 	type seenReq struct {
 		flags, version string
 		pre            bool
 	}
-	seen := map[string]seenReq{}
-	var out []dep
-	var libc *dep
-	for _, d := range ds {
-		flags := flagString(d.Flags)
-		if strings.HasPrefix(d.Name, "rpmlib(") ||
-			strings.HasPrefix(d.Name, "/") && files[d.Name] && primaryFile(d.Name) ||
-			provided[d.Name+flags+d.Version] {
-			continue
-		}
-		pre := d.Flags&(rpmfile.SensePreReq|rpmfile.SenseScriptPre|rpmfile.SensePostTrans|rpmfile.SensePreTrans|rpmfile.SenseScriptPost) != 0
-		if s, ok := seen[d.Name]; ok && s.flags == flags && s.version == d.Version && s.pre == pre {
-			continue
-		}
-		e, ok := entryOf(d)
-		if !ok {
-			continue
-		}
-		e.pre = pre
-		if strings.HasPrefix(e.name, "libc.so.6") {
-			if libc == nil || compareLibc(libc.name, e.name) == 2 {
-				libc = &e
+	files, provided := map[string]bool{}, map[string]bool{}
+	if len(p.Requires) > 0 {
+		for _, f := range p.Files {
+			if primaryFile(f.Path) {
+				files[f.Path] = true
 			}
-			continue
 		}
-		out = append(out, e)
-		seen[d.Name] = seenReq{flags: flags, version: d.Version, pre: pre}
+		for _, d := range p.Provides {
+			if _, ok := entryOf(d); ok {
+				provided[d.Name+flagString(d.Flags)+d.Version] = true
+			}
+		}
 	}
-	if libc != nil {
-		out = append(out, *libc)
+	return func(yield func(dep) bool) {
+		seen := map[string]seenReq{}
+		var libc *dep
+		for _, d := range p.Requires {
+			flags := flagString(d.Flags)
+			if strings.HasPrefix(d.Name, "rpmlib(") || strings.HasPrefix(d.Name, "/") && files[d.Name] || provided[d.Name+flags+d.Version] {
+				continue
+			}
+			pre := d.Flags&(rpmfile.SensePreReq|rpmfile.SenseScriptPre|rpmfile.SensePostTrans|rpmfile.SensePreTrans|rpmfile.SenseScriptPost) != 0
+			if s, ok := seen[d.Name]; ok && s.flags == flags && s.version == d.Version && s.pre == pre {
+				continue
+			}
+			e, ok := entryOf(d)
+			if !ok {
+				continue
+			}
+			e.pre = pre
+			if strings.HasPrefix(e.name, "libc.so.6") {
+				if libc == nil || compareLibc(libc.name, e.name) == 2 {
+					libc = &e
+				}
+				continue
+			}
+			if !yield(e) {
+				return
+			}
+			seen[d.Name] = seenReq{flags: flags, version: d.Version, pre: pre}
+		}
+		if libc != nil {
+			yield(*libc)
+		}
 	}
-	return out
 }
 
 // entryOf splits a dependency's version as createrepo_c's cr_str_to_evr: the epoch before the first colon when strtol reads all of
@@ -230,35 +232,38 @@ func libcVersion(s string) (string, libcShape) {
 	return inner[i:], sh
 }
 
+// writeDeps writes a dependency element: none for a list without entries, an empty one when no entry has a name.
 func writeDeps(w *xmlw, list depList) {
-	if len(list.entries) == 0 {
-		return
-	}
-	var kept []dep
-	for _, e := range list.entries {
-		if e.name != "" {
-			kept = append(kept, e)
+	some, opened := false, false
+	for e := range list.entries {
+		some = true
+		if e.name == "" {
+			continue
 		}
-	}
-	if len(kept) == 0 {
-		w.line(2, "<"+list.element+"/>")
-		return
-	}
-	w.line(2, "<"+list.element+">")
-	for _, e := range kept {
-		attrs := []string{"name", e.name}
+		if !opened {
+			w.line(2, "<"+list.element+">")
+			opened = true
+		}
+		w.indent(3)
+		w.raw("<rpm:entry")
+		w.attr("name", e.name)
 		if e.flags != "" {
-			attrs = append(attrs, "flags", e.flags)
-			for _, kv := range [][2]string{{"epoch", e.epoch}, {"ver", e.ver}, {"rel", e.rel}} {
+			w.attr("flags", e.flags)
+			for _, kv := range [...][2]string{{"epoch", e.epoch}, {"ver", e.ver}, {"rel", e.rel}} {
 				if kv[1] != "" {
-					attrs = append(attrs, kv[0], kv[1])
+					w.attr(kv[0], kv[1])
 				}
 			}
 		}
 		if list.requires && e.pre {
-			attrs = append(attrs, "pre", "1")
+			w.attr("pre", "1")
 		}
-		w.empty(3, "rpm:entry", attrs...)
+		w.raw("/>\n")
 	}
-	w.line(2, "</"+list.element+">")
+	switch {
+	case opened:
+		w.line(2, "</"+list.element+">")
+	case some:
+		w.line(2, "<"+list.element+"/>")
+	}
 }

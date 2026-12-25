@@ -22787,10 +22787,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-111 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+112 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 111 questions</summary>
+<summary>Q-RPM: 112 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22905,6 +22905,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-216](spec/formats/rpm.md#q-rpm-216--the-two-forms-of-primary-are-held-to-one-checksum-of-the-lists-text) | The two forms of `primary` are held to one checksum of the list's text | Decided by the development agent on 2026-12-24 | (a), (a) and (a). | — |
 | [Q-RPM-217](spec/formats/rpm.md#q-rpm-217--the-sqlite-form-of-a-list-is-passed-on-as-named-not-read) | The SQLite form of a list is passed on as named, not read | Decided by the development agent on 2026-12-24 | (a), (a) and (a). | — |
 | [Q-RPM-680](spec/formats/rpm.md#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is) | Of the other files of a tree a remote serves only what Quader has read as what it is | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-RPM-1750](spec/formats/rpm.md#q-rpm-1750--a-packages-entries-are-written-straight-into-their-frames) | A package's entries are written straight into their frames | Decided by the development agent on 2026-12-25 | (a) Each entry through a streaming encoder with a window of 2 MiB, each dependency made as it is written | — |
 
 </details>
 

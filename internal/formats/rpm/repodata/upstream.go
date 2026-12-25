@@ -1,6 +1,7 @@
 package repodata
 
 import (
+	"bytes"
 	"crypto/sha1" //nolint:gosec // an older upstream's checksums are SHA-1
 	"crypto/sha256"
 	"crypto/sha512"
@@ -245,9 +246,10 @@ func Relocate(raw []byte, span [2]int, href string) []byte {
 	if from < 0 || to <= from || to > len(raw) {
 		return raw
 	}
-	w := &xmlw{}
-	w.Grow(len(raw) + len(href))
-	w.Write(raw[:from])
+	var out bytes.Buffer
+	out.Grow(len(raw) + len(href))
+	w := &xmlw{out: &out}
+	out.Write(raw[:from])
 	w.raw(`<location href="`)
 	w.esc(href, true)
 	if raw[to-2] == '/' {
@@ -255,8 +257,8 @@ func Relocate(raw []byte, span [2]int, href string) []byte {
 	} else {
 		w.raw(`">`)
 	}
-	w.Write(raw[to:])
-	return w.Bytes()
+	out.Write(raw[to:])
+	return out.Bytes()
 }
 
 // ReadPrimary reads an upstream's decompressed primary element by element within lim and calls fn with each package, in the

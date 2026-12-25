@@ -49,7 +49,7 @@ func frames(t *testing.T) []repodata.Frames {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out = append(out, e.Compress())
+		out = append(out, e)
 	}
 	return out
 }
@@ -75,16 +75,22 @@ func build(t *testing.T, k repodata.Kind, fs []repodata.Frames) ([]byte, repodat
 	if d.Checksum != hex.EncodeToString(sum[:]) || d.Size != int64(file.Len()) || d.Location != "repodata/"+d.Checksum+"-"+k.Type()+".xml.zst" {
 		t.Errorf("the entry of %s does not describe the file: %+v", k.Type(), d)
 	}
-	dec, err := zstd.NewReader(bytes.NewReader(file.Bytes()))
+	return []byte(plain(t, file.Bytes())), d
+}
+
+// plain is what frames decompress to.
+func plain(t *testing.T, frames []byte) string {
+	t.Helper()
+	dec, err := zstd.NewReader(bytes.NewReader(frames))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer dec.Close()
-	plain, err := io.ReadAll(dec)
+	b, err := io.ReadAll(dec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return plain, d
+	return string(b)
 }
 
 // canonical writes an XML document as its tokens: elements with their attributes sorted, text without the white space between
@@ -155,7 +161,7 @@ func TestR_RPM_005_FramesConcatenateToOneDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fs = append(fs, e.Compress())
+	fs = append(fs, e)
 	for _, k := range []repodata.Kind{repodata.Primary, repodata.Filelists, repodata.Other} {
 		plain, _ := build(t, k, fs)
 		var doc struct {
@@ -212,7 +218,7 @@ func TestR_RPM_005_DependencyRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := string(e.Primary)
+	got := plain(t, e.Primary)
 	want := `    <rpm:provides>
       <rpm:entry name="x" flags="EQ" epoch="0" ver="1" rel="1"/>
     </rpm:provides>
@@ -242,15 +248,16 @@ func TestR_RPM_005_TextAndChangelogRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	primary, filelists, other := plain(t, e.Primary), plain(t, e.Filelists), plain(t, e.Other)
 	for _, want := range []string{
 		"<summary>a\uFFFDb</summary>", "<description>café x</description>", "<rpm:vendor>&lt;&amp;&gt;\"</rpm:vendor>",
 		`<file type="dir">/etc/x.d</file>`, `<file type="ghost">/etc/x.log</file>`,
 	} {
-		if !strings.Contains(string(e.Primary), want) {
-			t.Errorf("primary lacks %s:\n%s", want, e.Primary)
+		if !strings.Contains(primary, want) {
+			t.Errorf("primary lacks %s:\n%s", want, primary)
 		}
 	}
-	if strings.Contains(string(e.Primary), "/opt/x") || !strings.Contains(string(e.Filelists), "<file>/opt/x</file>") {
+	if strings.Contains(primary, "/opt/x") || !strings.Contains(filelists, "<file>/opt/x</file>") {
 		t.Error("/opt/x is not a primary file but one of filelists")
 	}
 	want := `  <changelog author="z" date="50">0</changelog>
@@ -258,8 +265,8 @@ func TestR_RPM_005_TextAndChangelogRules(t *testing.T) {
   <changelog author="b" date="101">2</changelog>
   <changelog author="c" date="102">3</changelog>
 `
-	if !strings.Contains(string(e.Other), want) {
-		t.Errorf("other:\n%s\nwant:\n%s", e.Other, want)
+	if !strings.Contains(other, want) {
+		t.Errorf("other:\n%s\nwant:\n%s", other, want)
 	}
 	for _, bad := range []*rpmfile.Package{
 		{Name: "x\x01", Version: "1", Release: "1", Arch: "noarch"},

@@ -6,11 +6,12 @@
 package repodata
 
 import (
-	"bytes"
-	"fmt"
+	"io"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/klauspost/compress/zstd"
 
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 )
@@ -36,32 +37,48 @@ type Facts struct {
 	Href string
 }
 
-// Entries are a package's three entries, uncompressed: each a package element and a line feed, as createrepo_c writes them.
-type Entries struct {
-	Primary, Filelists, Other []byte
-}
-
-// Render renders the entries of p as createrepo_c 1.2.6 does, with its rules for what the metadata leave out: a requirement of
+// Render renders the entries of p, each a package element and a line feed, as createrepo_c 1.2.6 does, with its rules for what the metadata leave out: a requirement of
 // rpmlib, of a file the package holds in primary or of what the package provides itself, a repeated requirement, and of libc.so.6
 // only the highest; in primary only the files of /etc/, of a bin/ directory and /usr/lib/sendmail; the newest ten changelog entries,
 // oldest first. A control character in a name, version, path or dependency is an *rpmfile.Error, as createrepo_c refuses the
 // package; in a descriptive field it becomes U+FFFD; a string that is not UTF-8 is read as Latin-1.
-func Render(p *rpmfile.Package, f Facts) (Entries, error) {
+//
+// Each entry is written straight into its frame and never held uncompressed: escaped paths take up to five times the header's (Q-RPM-1750).
+func Render(p *rpmfile.Package, f Facts) (Frames, error) {
 	if err := checkIdentifiers(p, f); err != nil {
-		return Entries{}, err
+		return Frames{}, err
 	}
 	deps := dependencies(p)
 	for _, list := range deps {
-		for _, d := range list.entries {
+		for d := range list.entries {
 			for _, s := range []string{d.name, d.epoch, d.ver, d.rel} {
 				if forbidden(s) {
-					return Entries{}, &rpmfile.Error{Part: "header", Rule: "a dependency holds a control character"}
+					return Frames{}, &rpmfile.Error{Part: "header", Rule: "a dependency holds a control character"}
 				}
 			}
 		}
 	}
 	epoch := strconv.FormatUint(uint64(p.Epoch), 10)
-	return Entries{Primary: primary(p, f, epoch, deps), Filelists: filelists(p, f, epoch), Other: other(p, f, epoch)}, nil
+	enc := entryEncoders.Get().(*zstd.Encoder) //nolint:forcetypeassert // the pool holds nothing else
+	defer func() {
+		enc.Reset(nil)
+		entryEncoders.Put(enc)
+	}()
+	var out Frames
+	for _, e := range []struct {
+		frame *[]byte
+		write func(*xmlw)
+	}{
+		{&out.Primary, func(w *xmlw) { primary(w, p, f, epoch, deps) }},
+		{&out.Filelists, func(w *xmlw) { filelists(w, p, f, epoch) }},
+		{&out.Other, func(w *xmlw) { other(w, p, f, epoch) }},
+	} {
+		var err error
+		if *e.frame, err = frameOf(enc, e.write); err != nil {
+			return Frames{}, err
+		}
+	}
+	return out, nil
 }
 
 func checkIdentifiers(p *rpmfile.Package, f Facts) error {
@@ -78,8 +95,7 @@ func checkIdentifiers(p *rpmfile.Package, f Facts) error {
 	return nil
 }
 
-func primary(p *rpmfile.Package, f Facts, epoch string, deps []depList) []byte {
-	w := &xmlw{}
+func primary(w *xmlw, p *rpmfile.Package, f Facts, epoch string, deps []depList) {
 	w.raw("<package type=\"rpm\">\n")
 	w.text(1, "name", p.Name)
 	w.text(1, "arch", p.Arch)
@@ -107,21 +123,17 @@ func primary(p *rpmfile.Package, f Facts, epoch string, deps []depList) []byte {
 	writeFiles(w, 2, p.Files, true)
 	w.line(1, "</format>")
 	w.raw("</package>\n")
-	return w.Bytes()
 }
 
-func filelists(p *rpmfile.Package, f Facts, epoch string) []byte {
-	w := &xmlw{}
+func filelists(w *xmlw, p *rpmfile.Package, f Facts, epoch string) {
 	w.open(0, "package", "pkgid", f.PkgID, "name", p.Name, "arch", p.Arch)
 	w.raw("\n")
 	w.empty(1, "version", "epoch", epoch, "ver", p.Version, "rel", p.Release)
 	writeFiles(w, 1, p.Files, false)
 	w.raw("</package>\n")
-	return w.Bytes()
 }
 
-func other(p *rpmfile.Package, f Facts, epoch string) []byte {
-	w := &xmlw{}
+func other(w *xmlw, p *rpmfile.Package, f Facts, epoch string) {
 	w.open(0, "package", "pkgid", f.PkgID, "name", p.Name, "arch", p.Arch)
 	w.raw("\n")
 	w.empty(1, "version", "epoch", epoch, "ver", p.Version, "rel", p.Release)
@@ -131,7 +143,6 @@ func other(p *rpmfile.Package, f Facts, epoch string) []byte {
 		w.raw("</changelog>\n")
 	}
 	w.raw("</package>\n")
-	return w.Bytes()
 }
 
 // changelog returns the entries oldest first, the author without trailing spaces, and a run of entries of one time made distinct
@@ -237,75 +248,93 @@ func utf8ish(s string) string {
 func itoa(n int64) string  { return strconv.FormatInt(n, 10) }
 func utoa(n uint64) string { return strconv.FormatUint(n, 10) }
 
-// xmlw writes the indented XML of one package element as libxml2 formats createrepo_c's nodes.
-type xmlw struct{ bytes.Buffer }
+// xmlw writes the indented XML of one package element as libxml2 formats createrepo_c's nodes, into a buffer or into a frame. A write
+// that fails is the writer's to keep: a bytes.Buffer has none, and frameOf asks its own.
+type xmlw struct {
+	out interface {
+		io.Writer
+		io.StringWriter
+	}
+}
 
-func (w *xmlw) raw(s string) { w.WriteString(s) }
+func (w *xmlw) raw(s string) { _, _ = w.out.WriteString(s) }
 
 func (w *xmlw) indent(depth int) {
 	for range depth {
-		w.WriteString("  ")
+		w.raw("  ")
 	}
 }
 
 func (w *xmlw) line(depth int, s string) {
 	w.indent(depth)
-	w.WriteString(s)
-	w.WriteByte('\n')
+	w.raw(s)
+	w.raw("\n")
 }
 
 func (w *xmlw) start(depth int, name string, attrs []string) {
 	w.indent(depth)
-	w.WriteByte('<')
-	w.WriteString(name)
+	w.raw("<")
+	w.raw(name)
 	for i := 0; i+1 < len(attrs); i += 2 {
-		w.WriteByte(' ')
-		w.WriteString(attrs[i])
-		w.WriteString(`="`)
-		w.esc(utf8ish(attrs[i+1]), true)
-		w.WriteByte('"')
+		w.attr(attrs[i], attrs[i+1])
 	}
+}
+
+func (w *xmlw) attr(name, value string) {
+	w.raw(" ")
+	w.raw(name)
+	w.raw(`="`)
+	w.esc(utf8ish(value), true)
+	w.raw(`"`)
 }
 
 // open writes a start tag.
 func (w *xmlw) open(depth int, name string, attrs ...string) {
 	w.start(depth, name, attrs)
-	w.WriteByte('>')
+	w.raw(">")
 }
 
 // empty writes an element without content.
 func (w *xmlw) empty(depth int, name string, attrs ...string) {
 	w.start(depth, name, attrs)
-	w.WriteString("/>\n")
+	w.raw("/>\n")
 }
 
 // text writes an element with text content, empty or not, on one line.
 func (w *xmlw) text(depth int, name, content string) {
 	w.open(depth, name)
 	w.esc(utf8ish(content), false)
-	fmt.Fprintf(w, "</%s>\n", name)
+	w.raw("</" + name + ">\n")
 }
 
 // esc writes s escaped as libxml2 escapes text, or an attribute's value when attr is set.
 func (w *xmlw) esc(s string, attr bool) {
+	from := 0
 	for i := 0; i < len(s); i++ {
+		var ref string
 		switch c := s[i]; {
 		case c == '&':
-			w.WriteString("&amp;")
+			ref = "&amp;"
 		case c == '<':
-			w.WriteString("&lt;")
+			ref = "&lt;"
 		case c == '>':
-			w.WriteString("&gt;")
+			ref = "&gt;"
 		case c == '\r':
-			w.WriteString("&#13;")
+			ref = "&#13;"
 		case attr && c == '"':
-			w.WriteString("&quot;")
+			ref = "&quot;"
 		case attr && c == '\n':
-			w.WriteString("&#10;")
+			ref = "&#10;"
 		case attr && c == '\t':
-			w.WriteString("&#9;")
+			ref = "&#9;"
 		default:
-			w.WriteByte(c)
+			continue
 		}
+		if from < i {
+			w.raw(s[from:i])
+		}
+		w.raw(ref)
+		from = i + 1
 	}
+	w.raw(s[from:])
 }

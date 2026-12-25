@@ -6000,3 +6000,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/formattest` | `TestR_CUR_003_AnAdapterThatBuildsQueriesNamesThem` | 0.1 s | the test format's fixture | nothing |
 
 No integration case and no client. A new format whose adapter builds queries names one or two requests in its fixture.
+
+## 256. What an upload's streamed metadata and a restore's plain output add (bundle BUNDLE-LAST-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm/repodata` | `TestR_RPM_005_AnEntryIsNeverHeldUncompressed` (formats/rpm.md Q-RPM-1750) | 0.05 s, 3 s with the race detector and coverage | a header in memory, 32 paths that share 64 KiB, 100,000 dependencies of one letter | 3 s in the job that runs `make test` |
+
+No integration and no end-to-end case. With 25 formats nothing grows.

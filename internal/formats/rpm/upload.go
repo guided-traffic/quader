@@ -241,11 +241,10 @@ func (f *Format) read(ctx context.Context, sp formats.Spooled, rp rpmPath, root,
 	in := &incoming{
 		pkg: pkg, rp: rp, root: root, name: pkg.Name, evr: evrOf(pkg), nevra: nevraOf(pkg), sha256: sp.Digests().SHA256, size: sp.Size(),
 	}
-	e, err := repodata.Render(pkg, repodata.Facts{PkgID: hex.EncodeToString(in.sha256), Size: in.size, FileTime: fileTime, Href: href})
+	in.frames, err = repodata.Render(pkg, repodata.Facts{PkgID: hex.EncodeToString(in.sha256), Size: in.size, FileTime: fileTime, Href: href})
 	if err != nil {
 		return nil, refusal(err)
 	}
-	in.frames = e.Compress()
 	return in, nil
 }
 
