@@ -1021,11 +1021,12 @@ export class MappingEditor implements HasUnsavedChanges {
     await this.loadSnippet();
   }
 
-  /** The number of the last question for a snippet: the answers can arrive in another order, and only the last question's counts. */
+  /** The number of the last question for a snippet: only its answer counts, however late, and the load shows until then (R-UI-217). */
   private snippetAsked = 0;
 
   private async loadSnippet(): Promise<void> {
     const asked = ++this.snippetAsked;
+    this.snippet.set(null);
     this.snippetError.set(null);
     try {
       const text = await this.api.snippet(
@@ -1039,7 +1040,6 @@ export class MappingEditor implements HasUnsavedChanges {
       if (asked === this.snippetAsked) this.snippet.set(text);
     } catch (e) {
       if (asked !== this.snippetAsked) return;
-      this.snippet.set(null);
       this.snippetError.set(asApiError(e));
     }
   }

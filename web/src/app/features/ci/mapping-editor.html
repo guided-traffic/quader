@@ -530,6 +530,8 @@
       <quader-select-field i18n-label="@@ci.editor.snippet-format" label="Package client" name="snippetFormat" [options]="formatOptions" [value]="snippetFormat()" (valueChange)="setFormat($event)" />
       @if (snippetError(); as e) {
         <quader-error-notice [error]="e" />
+      } @else if (snippet() === null) {
+        <quader-loading i18n="@@ci.editor.snippet-loading">Loading the CI snippet.</quader-loading>
       }
       @if (snippet(); as text) {
         <div class="snippet-head">

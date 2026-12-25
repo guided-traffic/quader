@@ -476,6 +476,31 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     expect(root.querySelector('#ci-m-snippet quader-error-notice')).toBeNull();
   });
 
+  it('R-UI-217 "CI snippet" shows the spinner while the snippet of a newly chosen client loads, never the text or the copy button of the client before', async () => {
+    const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com', mapping: 'team-a-release' } });
+    const answers: Partial<Record<string, () => void>> = {};
+    vi.spyOn(ci(get), 'snippet').mockImplementation(
+      (_issuer, _mapping, format) => new Promise((resolve) => (answers[format] = () => resolve(`${format}-line`))),
+    );
+    const card = (): HTMLElement => root.querySelector('#ci-m-snippet') as HTMLElement;
+    const loading = (): string[] => [...card().querySelectorAll('quader-loading')].map((l) => text(l));
+    buttonByText(root, 'CI snippet').click();
+    await settle(fixture);
+    expect(loading()).toEqual(['Loading the CI snippet.']);
+    answers['npm']!();
+    await settle(fixture);
+    expect(loading()).toEqual([]);
+    expect(card().querySelector('pre.snippet')!.textContent).toBe('npm-line');
+    type(card().querySelector('select') as HTMLSelectElement, 'terraform');
+    await settle(fixture);
+    expect(loading()).toEqual(['Loading the CI snippet.']);
+    expect(card().querySelector('pre.snippet, quader-copy-button')).toBeNull();
+    answers['terraform']!();
+    await settle(fixture);
+    expect(loading()).toEqual([]);
+    expect(card().querySelector('pre.snippet')!.textContent).toBe('terraform-line');
+  });
+
   it('R-UI-035 a stale replace opens the conflict dialog instead of overwriting', async () => {
     const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com', mapping: 'team-a-release' } });
     ci(get).mappings = ci(get).mappings.map((m) => ({ ...m, version: 2 }));
