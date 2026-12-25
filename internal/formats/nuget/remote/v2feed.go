@@ -62,9 +62,7 @@ func ReadV2Page(doc []byte, max int64, maxEntries int, lowerID string, origin *u
 }
 
 func readV2Page(plain []byte, maxEntries int, lowerID string, origin *url.URL, m *workmem.Meter) (*V2Page, error) {
-	// An entry's texts are copied twice, into the feed and into its catalog entry, and each property is a member of a map; the reader
-	// bounds the entries and their properties.
-	if err := m.Add(2*int64(len(plain)) + valueBytes*int64(bytes.Count(plain, []byte{'<'}))); err != nil {
+	if err := chargeFeed(plain, m); err != nil {
 		return nil, err
 	}
 	feed, err := odata.ReadFeed(plain, int64(len(plain)), maxEntries)
@@ -104,6 +102,31 @@ func readV2Page(plain []byte, maxEntries int, lowerID string, origin *url.URL, m
 		}
 	}
 	return p, nil
+}
+
+// chargeFeed charges what reading a feed holds: an entry's texts are copied twice, into the feed and into its catalog entry, and each
+// property is a member of a map; the reader bounds the entries and their properties.
+func chargeFeed(plain []byte, m *workmem.Meter) error {
+	return m.Add(2*int64(len(plain)) + valueBytes*int64(bytes.Count(plain, []byte{'<'})))
+}
+
+// V2Search reads one answer of an upstream's v2 search, of at most maxEntries entries, within what is left of the bytes: the answers one
+// page of a client is filled from are read within them together (Q-NUGET-3840). An answer that is no Atom feed, or exceeds a bound, is
+// the upstream's failure.
+func (b *Budget) V2Search(doc []byte, maxEntries int) (*odata.UpstreamFeed, error) {
+	plain, err := decode(doc, b.bytes, b.m)
+	if err != nil {
+		return nil, err
+	}
+	b.bytes -= int64(len(plain))
+	if err := chargeFeed(plain, b.m); err != nil {
+		return nil, err
+	}
+	feed, err := odata.ReadFeed(plain, int64(len(plain)), maxEntries)
+	if err != nil {
+		return nil, invalid("The upstream's NuGet v2 search answer cannot be read: " + shorten(err.Error()))
+	}
+	return feed, nil
 }
 
 // V2Entry is one entry of an upstream's v2 search as a remote reads it (R-NUGET-045): the version as the registration's conversion

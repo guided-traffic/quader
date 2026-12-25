@@ -133,8 +133,10 @@ func TestR_NUGET_045_AnIDThroughTheV2FeedOfARemoteOfAV3Upstream(t *testing.T) {
 type v2SearchUpstream struct {
 	ids     []string
 	pageCap int
-	mu      sync.Mutex
-	asked   []url.Values
+	// pad is the length of each entry's release notes, none for 0.
+	pad   int
+	mu    sync.Mutex
+	asked []url.Values
 }
 
 func (u *v2SearchUpstream) answer(_ context.Context, _ *formats.Request, q formats.Query) (*formats.QueryResult, error) {
@@ -155,7 +157,7 @@ func (u *v2SearchUpstream) answer(_ context.Context, _ *formats.Request, q forma
 		fmt.Fprintf(&b, `<entry><title type="text">%s</title><content type="application/zip" src="package/%s/1.0.0"/><m:properties>`+
 			`<d:Id>%s</d:Id><d:Version>1.0.0</d:Version><d:IsLatestVersion m:type="Edm.Boolean">true</d:IsLatestVersion>`+
 			`<d:DownloadCount m:type="Edm.Int32">7</d:DownloadCount><d:Published m:type="Edm.DateTime">2026-01-02T03:04:05</d:Published>`+
-			`<d:Description>%s from up</d:Description></m:properties></entry>`, id, id, id, id)
+			`<d:Description>%s from up</d:Description><d:ReleaseNotes>%s</d:ReleaseNotes></m:properties></entry>`, id, id, id, id, strings.Repeat("n", u.pad))
 	}
 	if end > skip && end < len(u.ids) {
 		b.WriteString(`<link rel="next" href="Search?$skiptoken='` + u.ids[end-1] + `'"/>`)
@@ -217,6 +219,33 @@ func TestR_NUGET_045_AV2SearchOfARemoteIsPassedThroughWithItsPagingHidden(t *tes
 	}
 	if asked := up.params(); len(asked) != maxV2SearchAsks || asked[0].Get("includePrerelease") != "true" || asked[0].Get("$filter") != "startswith(Id,'Acme')" {
 		t.Errorf("a Packages() query asked %v", asked)
+	}
+}
+
+// TestR_NUGET_045_ALargeV2SearchAnswerIsRead: the page of 6,000 entries PSResourceGet asks for is tens of MB at the PowerShell Gallery;
+// an answer of 9 MB is read and passed on, what it holds charged to the memory guard and given back, and a replica without room says so
+// instead of answering from what it holds. The size is what is tested: texts of 9 MB in memory, 0.1 s.
+func TestR_NUGET_045_ALargeV2SearchAnswerIsRead(t *testing.T) {
+	const entries = 90
+	up := &v2SearchUpstream{pageCap: entries, pad: 100 << 10}
+	for i := range entries {
+		up.ids = append(up.ids, fmt.Sprintf("Acme.P%d", i))
+	}
+	h, _ := v2SearchRemote(t, up, nil)
+	search := func(l *formattest.WorkLedger) *formattest.Response {
+		return get(t, h, http.MethodGet, "v2/Search()", withQuery("searchTerm='tag:az'&$top=6000&$inlinecount=allpages"),
+			func(r *http.Request) { *r = *r.WithContext(l.In(r.Context())) })
+	}
+	var guard formattest.WorkLedger
+	r := search(&guard)
+	if n := strings.Count(r.Body.String(), "<entry"); r.Code != http.StatusOK || n != entries {
+		t.Fatalf("an answer of 9 MB: %d with %d entries, want %d", r.Code, n, entries)
+	}
+	if guard.Charged < 2*entries*int64(up.pad) || guard.Held != 0 {
+		t.Errorf("%d bytes charged, %d still held", guard.Charged, guard.Held)
+	}
+	if r := search(&formattest.WorkLedger{Refuse: true}); r.Code != http.StatusServiceUnavailable {
+		t.Errorf("a replica without room: %d %.200s", r.Code, r.Body.String())
 	}
 }
 

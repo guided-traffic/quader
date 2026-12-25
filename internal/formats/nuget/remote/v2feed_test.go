@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // v2Entry is one entry of a v2 feed page as a gallery writes it; an empty id is Chocolatey's, which names the ID only in the title.
@@ -110,6 +112,35 @@ func TestR_NUGET_045_TheUpstreamsFeedIsReadWithinOneBudget(t *testing.T) {
 	}
 	if _, err := b.V2Page(page, "a", origin); errs.KindOf(err) != errs.UpstreamFailed {
 		t.Errorf("the second page past the budget: %v", err)
+	}
+}
+
+// TestR_NUGET_045_TheAnswersOfASearchAreReadWithinOneBudget: the answers one page of a v2 search is filled from count against one budget
+// of bytes; what they hold is charged and given back, a replica without room is told from an answer that is no feed. Microseconds, two
+// answers of under 1 KB.
+func TestR_NUGET_045_TheAnswersOfASearchAreReadWithinOneBudget(t *testing.T) {
+	answer := v2FeedOf("https://up.test/api/v2/", "", v2Entry("A", "", "1.0.0", "package/A/1.0.0", "2026-01-02T03:04:05", "", ""))
+	g := &guard{limit: 1 << 20}
+	ctx := workmem.With(context.Background(), g)
+	b := NewBudget(ctx, int64(2*len(answer)-1))
+	if f, err := b.V2Search(answer, 1); err != nil || len(f.Entries) != 1 {
+		t.Fatalf("%+v, %v", f, err)
+	}
+	if g.held < 2*int64(len(answer)) {
+		t.Errorf("%d bytes are charged for an answer of %d", g.held, len(answer))
+	}
+	if _, err := b.V2Search(answer, 1); !isCode(err, errs.CodeUpstreamItemTooLarge) {
+		t.Errorf("the second answer past the budget: %v", err)
+	}
+	if b.Release(); g.held != 0 {
+		t.Errorf("%d bytes stay charged", g.held)
+	}
+	if _, err := NewBudget(ctx, 1<<10).V2Search([]byte("<html/>"), 1); !isCode(err, errs.CodeNuGetInvalidUpstreamDocument) {
+		t.Errorf("no feed: %v", err)
+	}
+	full := workmem.With(context.Background(), &guard{})
+	if _, err := NewBudget(full, 1<<20).V2Search(answer, 1); !errors.Is(err, errNoRoom) {
+		t.Errorf("a replica without room: %v", err)
 	}
 }
 

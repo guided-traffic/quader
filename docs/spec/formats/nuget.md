@@ -3565,10 +3565,11 @@ the hint `nuget_service_index_expected`, whose message names both forms. No sett
   too, as a forwarded v3 hit carries the upstream's) and kept away as R-NUGET-016 keeps a v3 hit away. An upstream's `next` link or `$skiptoken` never reaches a
   client: the remote pages by its own `$skip`, and a page the upstream answers shorter than asked while it says more follow (its
   `m:count` or its `next` link) is asked again from where the upstream's entries ended, at most 8 requests for one page
-  ([Q-NUGET-240](#q-nuget-240--a-v2-search-page-asks-the-upstream-at-most-8-times), H-4205); a page without `$top` that stays short
+  ([Q-NUGET-240](#q-nuget-240--a-v2-search-page-asks-the-upstream-at-most-8-times), H-4205) and 64 MiB over them, inflated
+  ([Q-NUGET-3840](#q-nuget-3840--the-answers-a-v2-search-page-is-filled-from-are-read-within-64-mib-together)); a page without `$top` that stays short
   writes its next link from where it ended. `m:count` is the upstream's, less what the remote kept away; a remote whose caller reads row by row counts as
   R-NUGET-016 does. A search the withheld-query rule holds back, an upstream that fails or answers no feed, and a remote that may not
-  fill for the caller answer from what the remote holds.
+  fill for the caller answer from what the remote holds. A replica without memory for the answer says `503 server_busy`.
 
 **v2 through every remote** ([Q-NUGET-218](#q-nuget-218--every-remote-answers-both-protocols-whatever-its-upstream-speaks)):
 a remote answers R-NUGET-040's feed whatever its upstream speaks, from one model, the upstream's versions of the ID: an ID's versions,
@@ -3600,7 +3601,7 @@ them whatever the upstream speaks, from what the remote stores.
 |---|---|---|
 | The rows the screens read (R-NUGET-005) | the `.nuspec` of the cached `.nupkg`, written by its fill | the same |
 | The job `nuget-remote-describe` (R-NUGET-036) | queued by each fill, writes the deprecation the registration states | not queued: a v2 feed states no deprecation |
-| The tab Upstream (R-NUGET-035) | the version list, the registration, the search resource | the ID's feed and `Search()` (Q-NUGET-252 to Q-NUGET-255), an answer read within 8 MiB (H-4283) |
+| The tab Upstream (R-NUGET-035) | the version list, the registration, the search resource | the ID's feed and `Search()` (Q-NUGET-252 to Q-NUGET-255), an answer read within 8 MiB |
 | A screen's renewal (R-UI-213) | the registration index and the version list (Q-NUGET-215) | the feed's first page and each next page the remote stores; a feed of more pages read whole records every version the upstream offers ([Q-NUGET-257](#q-nuget-257--a-v2-remotes-screen-renews-every-page-of-the-feed-the-remote-stores)) |
 | The `.nuspec` (R-NUGET-008) | the upstream's, cached as an item of its own (Q-NUGET-54) | the entry of the cached `.nupkg`, read out of it and never stored; a version not cached is a 404 ([Q-NUGET-256](#q-nuget-256--a-v2-remote-answers-the-nuspec-of-a-cached-version-out-of-its-nupkg)) |
 
@@ -8796,6 +8797,28 @@ remote's upstream writes its whole answer and gains nothing. Tests:
 `TestR_NUGET_005_ACopyOfARemotesVersionIsHeldToTheFrameworkRuleOfAPush` (unit), and a step of
 `TestR_STOR_019_ANuGetVersionIsCopiedAndMovedAsAPushDecides` (integration).
 
+### Q-NUGET-3840 · The answers a v2 search page is filled from are read within 64 MiB together
+
+Status: **Decided by the development agent on 2026-12-25** (package GAP-49, which closed H-4283) — selected from the options below; it
+stands until the owner objects. Code: `maxV2SearchBytes` and `askV2Upstream` of
+[search_v2.go](../../../internal/formats/nuget/search_v2.go), `Budget.V2Search` of
+[v2feed.go](../../../internal/formats/nuget/remote/v2feed.go). Tests: `TestR_NUGET_045_ALargeV2SearchAnswerIsRead`,
+`TestR_NUGET_045_TheAnswersOfASearchAreReadWithinOneBudget`.
+
+Context: each of the at most 8 answers of a page was read within 8 MiB (Q-NUGET-90). PSResourceGet asks for 6,000 entries by tag, and the
+PowerShell Gallery answers in one page at about 6.9 KB an entry [V-live, 2026-12-19]: from some 1,200 entries on, `Find-PSResource -Tag`
+showed only what the remote held.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 64 MiB for a page over all its answers, charged to the memory guard (chosen) | A whole page of 6,000 entries, about 41 MB, fits; 8 answers of 8 MiB were 64 MiB before, so a page's worst case stays | A busy replica can refuse such a search with `503` |
+| (b) 32 MiB an answer | Smaller | About 4,800 entries: the popular tags still fail, and 8 answers are 256 MiB |
+| (c) Read as a stream, entry by entry | Holds only the entries kept | The engine holds the answer whole anyway (Q-ARCH-270), and the kept entries are most of it |
+
+**Choice:** (a). What an answer holds is charged before it is read and given back with the page (R-ARCH-005). An answer above
+`proxy.query_cache_bytes` (8 MiB) is not kept: the next search asks the upstream again. A v3 search keeps its 8 MiB (Q-NUGET-90): its
+pages are small. **Applied in the spec:** R-NUGET-045.
+
 ## What this does not cover
 
 ### H-2891 · A reader fix does not reach a remote's cached NuGet packages
@@ -8947,7 +8970,9 @@ minute's limit, and the 429 then answers every ID for an hour. Live from NV2-6 o
 switched on. An upstream's 429 reaches a client as `upstream_rate_limited` (503,
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-033); the upstream budget of
 [usage-and-limits.md](../usage-and-limits.md) R-LIM-022 can hold the remote's requests an hour below the limit when an administrator
-sets it; the preset sets none, and nothing of NuGet's own spreads the requests.
+sets it, which bounds the hour and not the minute; the preset sets none, as no remote has one by default
+([Q-LIM-16](../usage-and-limits.md#q-lim-16--a-ceiling-is-a-remote-repositorys-for-the-two-upstream-figures-and-none-is-set-by-default),
+the owner's), and nothing of NuGet's own spreads the requests.
 
 ### H-4200 · The community repository's moderation is not shown through Quader
 
@@ -8995,15 +9020,6 @@ with 40 entries and a `$skiptoken` next link, so a page of a Chocolatey remote h
 `$top=30` [V-run] and is not affected. Live from NV2-5 on; real for PSResourceGet against a remote of Chocolatey's repository, or of
 another upstream that pages its search, whose answer holds more than 320 entries; installing by name is not affected.
 
-### H-4283 · A v2 search answer of the PowerShell Gallery may be larger than a remote reads
-
-Stage: the search of a remote of a v2 upstream (R-NUGET-045, `v2UpstreamPage` of
-[search_v2.go](../../../internal/formats/nuget/search_v2.go)). Subject: the remote asks the upstream for as many entries as the client's
-page holds, 6,000 for PSResourceGet's search by tag, and reads at most `maxSearchAnswerBytes` (8 MiB) of the answer [V]. The PowerShell
-Gallery answered such a request with 1,725 entries in 11.9 MB, about 6.9 KB an entry [V-live, 2026-12-19, H-4205]; a larger answer fails the
-forwarded search, and the remote then answers from what it holds (`forwardV2Failed`) [I: read in the code, not run]. Live from NV2-5 on;
-real for `Find-PSResource -Tag` through a remote of the PowerShell Gallery whose answer holds more than about 1,200 entries. The
-Chocolatey community repository answers 40 entries a page and is not affected; installing by name is not affected.
 
 ### H-4266 · A guarded lookup of a v2 ID whose feed the remote holds in part answers nothing held
 

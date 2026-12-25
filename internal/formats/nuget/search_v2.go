@@ -47,6 +47,11 @@ const v2SearchPath = V2FeedSegment + "/Search()"
 // upstream's answer ended, and the bound keeps one client's page within the requests an upstream's limits allow (H-4205).
 const maxV2SearchAsks = 8
 
+// maxV2SearchBytes bounds what one page of a v2 search reads of its upstream's answers together, inflated (Q-NUGET-3840): PSResourceGet's
+// page of 6,000 entries is about 41 MB at the PowerShell Gallery's 6.9 KB an entry [V-live 2026-12-19]. An answer above
+// proxy.query_cache_bytes is asked for anew by the next request.
+const maxV2SearchBytes = 64 << 20
+
 // v2RemoteSearch answers a search of a remote repository addressed directly.
 func (f *Format) v2RemoteSearch(ctx context.Context, rq *formats.Request, q odata.Query) (v2Answer, error) {
 	s := searchSource{rq: rq, call: rq, ref: rq.RepoRef(), admits: patternsOf(rq.Repo), budget: newScanBudget(), page: q.Limit()}
@@ -122,7 +127,8 @@ func (f *Format) mayForwardV2(ctx context.Context, s searchSource, q odata.Query
 
 // forwardV2 asks the upstream and keeps what the caller may see of its answer. answered is false when the remote answers from what it
 // holds instead: it may not contact its upstream for this caller and holds no copy (formats.ErrOffline), or the upstream failed or
-// answered with something that is no feed; a failure is counted.
+// answered with something that is no feed; a failure is counted. A replica without memory for the answer refuses the request, which the
+// client repeats: an answer from what the remote holds would pass for the upstream's.
 func (f *Format) forwardV2(ctx context.Context, s searchSource, scope formats.ReadScope, q odata.Query) (v2Answer, bool, error) {
 	a, err := f.askV2Upstream(ctx, s, scope, q)
 	switch {
@@ -132,11 +138,17 @@ func (f *Format) forwardV2(ctx context.Context, s searchSource, scope formats.Re
 		return v2Answer{}, false, ctx.Err()
 	case errors.Is(err, formats.ErrOffline):
 		return v2Answer{}, false, nil
-	case isInternalFault(err):
+	case isInternalFault(err), isNoRoom(err):
 		return v2Answer{}, false, err
 	}
 	f.forwardV2Failed(s, err)
 	return v2Answer{}, false, nil
+}
+
+// isNoRoom reports the memory guard's refusal of what an answer holds (R-ARCH-005).
+func isNoRoom(err error) bool {
+	e, ok := errs.As(err)
+	return ok && e.Code == errs.CodeServerBusy
 }
 
 func (f *Format) forwardV2Failed(s searchSource, err error) {
@@ -153,6 +165,8 @@ func (f *Format) askV2Upstream(ctx context.Context, s searchSource, scope format
 	want := q.Limit()
 	k := f.v2Keeper(s, scope)
 	w := newV2Writer(s.rq)
+	budget := remote.NewBudget(ctx, maxV2SearchBytes)
+	defer budget.Release()
 	var (
 		a        v2Answer
 		consumed int
@@ -162,7 +176,7 @@ func (f *Format) askV2Upstream(ctx context.Context, s searchSource, scope format
 		more     bool
 	)
 	for ask := 0; ask < maxV2SearchAsks; ask++ {
-		feed, err := f.v2UpstreamPage(ctx, s, q, q.Skip+consumed, want-consumed)
+		feed, err := f.v2UpstreamPage(ctx, s, budget, q, q.Skip+consumed, want-consumed)
 		if err != nil {
 			return v2Answer{}, err
 		}
@@ -202,7 +216,7 @@ func (f *Format) askV2Upstream(ctx context.Context, s searchSource, scope format
 
 // v2UpstreamPage asks the upstream's Search() for top entries from skip on: the query as the parser read it, with the count asked
 // for and pre-releases included for a Packages() query, whose answer holds every listed version (R-NUGET-042).
-func (f *Format) v2UpstreamPage(ctx context.Context, s searchSource, q odata.Query, skip, top int) (*odata.UpstreamFeed, error) {
+func (f *Format) v2UpstreamPage(ctx context.Context, s searchSource, budget *remote.Budget, q odata.Query, skip, top int) (*odata.UpstreamFeed, error) {
 	asked := odata.Query{
 		Function: odata.Search, Filter: q.Filter, OrderBy: q.OrderBy, Skip: skip, Top: max(top, 0), HasTop: true, InlineCount: true,
 		SearchTerm: q.SearchTerm, Words: q.Words, Tags: q.Tags, IncludePrerelease: q.IncludePrerelease || q.Function == odata.Packages,
@@ -218,15 +232,7 @@ func (f *Format) v2UpstreamPage(ctx context.Context, s searchSource, q odata.Que
 	if err != nil {
 		return nil, err
 	}
-	plain, err := remote.Decode(res.Body, maxSearchAnswerBytes)
-	if err != nil {
-		return nil, err
-	}
-	feed, err := odata.ReadFeed(plain, maxSearchAnswerBytes, odata.MaxTop)
-	if err != nil {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's NuGet v2 search answer is no feed.", errs.WithCause(err))
-	}
-	return feed, nil
+	return budget.V2Search(res.Body, odata.MaxTop)
 }
 
 // v2Keeper decides on the entries of a forwarded answer for one caller.
