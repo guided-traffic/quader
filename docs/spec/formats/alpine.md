@@ -388,7 +388,8 @@ directory's previous pair of indexes or its new pair, never one of each. What ap
   directory's previous pair, so that it never goes backwards for a path (R-STOR-012) and apk's `If-Modified-Since` sees every new pair
   [V-doc] (Q-APK-33).
 - **A directory without a live package** loses both indexes and its row in the build after its last package left (R-APK-006).
-- **A build never reads a package file**: everything it lists comes from the data port's rows.
+- **A build never reads a package file**: everything it lists comes from the data port's rows. It reads, renders and publishes one directory
+  after the other, so it holds the packages of one (Q-APK-1593).
 - **A directory has a size** (Q-APK-1590): its live packages take no more than Quader's own readers take of one directory's index. An upload
   or a restore that would pass a bound is `409` `apk_directory_full` with the members `directory`, `list` (`v2`, `v3` or `decoded`) and `limit`,
   and changes nothing. Each package's row keeps what its entries take, the directory's row the sums, written in the pre-commit step that
@@ -2371,6 +2372,20 @@ the owner objects. **Built:** `readOwn` and `ownUnreadable` of [merge.go](../../
 
 **Choice:** (a). An upstream's file keeps the ratio. An own file that does not read is `500` with a sentence that names Quader and what helps
 (a reindex), never `upstream_error` (R-UI-299); the memory guard's refusal and the end of a request stay what they are.
+
+### Q-APK-1593 · A build reads one directory at a time
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-APKROOTSUM-1) — selected from the options below; it stands until
+the owner objects. **Built:** `due` and `read` of [build.go](../../../internal/formatdata/apk/build.go). R-APK-009.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Each due directory in a snapshot of its own, before it is rendered (chosen)** | A full build holds the packages of one directory, which its bounds hold; each directory was published in a transaction of its own already | One read more per directory |
+| (b) One snapshot of every due directory | One read | A full build holds the whole repository |
+| (c) A render that streams | The least memory | A tar header needs the member's size, a signature its digest, an ADB offset the whole block |
+
+**Choice:** (a). The keys are opened once, after the list of due directories is read; a directory is recorded as built for the change the list
+names, so a change of the keys in between is built again.
 
 ## What this does not cover
 

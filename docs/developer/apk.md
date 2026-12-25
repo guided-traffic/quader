@@ -62,7 +62,7 @@ sequenceDiagram
   participant I as items
   H->>D: pre-commit step: change_seq + 1, sums; past a bound 409
   H->>J: enqueue after index_delay
-  J->>D: due directories (REPEATABLE READ snapshot)
+  J->>D: due directories, then each in a REPEATABLE READ snapshot
   J->>C: Signers: primary, then next (opened in the port)
   J->>I: publish APKINDEX.tar.gz, Packages.adb
   J->>D: built_seq, generation, signed_by
@@ -72,7 +72,7 @@ sequenceDiagram
 |---|---|
 | [formatdata/apk/index.go](../../internal/formatdata/apk/index.go) | The raise of a change, `KeysChanged` (every directory, built at once), `Reindex`, `EnqueueFullBuilds` of a restore, the state of `GET …/index` (`Dirs`, `WaitDir`), `Keys` for `-/keys/`, `RegisterJobs` |
 | [formatdata/apk/bounds.go](../../internal/formatdata/apk/bounds.go) | `DirTakes`, the question before a write; `DirGains`, `DirsLose` and `count`, the sums in the pre-commit step and the refusal (Q-APK-1590, Q-APK-1591). The bounds and an entry's cost are [dirindex/bounds.go](../../internal/formats/apk/dirindex/bounds.go)'s, over `EntrySize` of `apkindex` and `adb`, which run the writers' own code: a change of what `Text` or `WriteIndex` writes of an entry is counted by itself, one of what a decoder spends is not |
-| [formatdata/apk/build.go](../../internal/formatdata/apk/build.go) | `Indexer.Build`: per due directory its live packages, `dirindex.Render` with the custody's signers as `repokeys.Opaque`, the publication of both files; a directory without packages loses its files and its row; no primary key fails the directory with `no_signing_key` |
+| [formatdata/apk/build.go](../../internal/formatdata/apk/build.go) | `Indexer.Build`: one due directory after the other (Q-APK-1593), its live packages, `dirindex.Render` with the custody's signers as `repokeys.Opaque`, the publication of both files; a directory without packages loses its files and its row; no primary key fails the directory with `no_signing_key` |
 | [wire_apk_index.go](../../internal/app/wire_apk_index.go) | The indexer's start and the index state service of R-API-090 |
 | [backup/fixup/apk.go](../../internal/backup/fixup/apk.go) | A restore rebuilds every directory |
 

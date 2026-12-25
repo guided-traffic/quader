@@ -35,17 +35,12 @@ type buildRepo struct {
 	name string
 }
 
-// dirInput is one directory of a build's snapshot with its live packages.
+// dirInput is what a build reads of one directory in one REPEATABLE READ transaction (R-APK-009): its row, its live packages and the
+// database's time.
 type dirInput struct {
 	row  q.ApkDueDirsRow
 	pkgs []rows.Package
 	hold indexjob.Hold
-}
-
-// snapshot is what a build reads in one REPEATABLE READ transaction (R-APK-009): the directories due, their live rows and the database's
-// time.
-type snapshot struct {
-	dirs []dirInput
 	now  time.Time
 }
 
@@ -56,8 +51,9 @@ func (x *Indexer) log() *slog.Logger {
 	return slog.New(slog.DiscardHandler)
 }
 
-// Build runs one build: the directories with changes (every directory when full) are rendered from their rows, signed with every
-// signing key and published, each in one transaction of its own. A directory that holds no live package loses its two indexes and its
+// Build runs one build: the directories with changes (every directory when full) are read, rendered from their rows, signed with every
+// signing key and published one after the other, each in one transaction of its own, so that a build holds the packages of one directory,
+// which its bounds hold (R-APK-009, Q-APK-1593). A directory that holds no live package loses its two indexes and its
 // row (R-APK-006). A directory whose build fails keeps its published pair and gets the state failed with the reason; the first failure is
 // returned so that the job is retried. A repository without a primary key publishes nothing and fails its directories with
 // no_signing_key, which a key change fixes by enqueueing a build again.
@@ -67,8 +63,8 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 	if err != nil || !ok {
 		return err
 	}
-	in, err := x.snapshot(ctx, repoID, args.Full)
-	if err != nil || len(in.dirs) == 0 {
+	due, err := x.due(ctx, repoID, args.Full)
+	if err != nil || len(due) == 0 {
 		if err == nil {
 			indexjob.Built(x.Observe, repo.ref.Class, indexbuild.OutcomeUnchanged, time.Now())
 		}
@@ -79,8 +75,8 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 		return err
 	}
 	if len(signers) == 0 {
-		for _, d := range in.dirs {
-			if err := x.Store.failDir(ctx, repoID, d.row.Dir, d.row.ChangeSeq, indexjob.ReasonNoSigningKey); err != nil {
+		for _, d := range due {
+			if err := x.Store.failDir(ctx, repoID, d.Dir, d.ChangeSeq, indexjob.ReasonNoSigningKey); err != nil {
 				return err
 			}
 		}
@@ -88,9 +84,19 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 		return nil
 	}
 	var first error
-	for _, d := range in.dirs {
+	for _, r := range due {
 		started := time.Now()
-		outcome, err := x.buildDir(ctx, repo, d, in.now, signers, fingerprints, args.Full)
+		d, ok, err := x.read(ctx, repoID, r.Dir, args.Full)
+		if err != nil {
+			return errors.Join(first, err)
+		}
+		if !ok {
+			continue // another build published it meanwhile, or dropped it
+		}
+		// The keys were opened after the list was read and before the directory was: the pair answers for the change the list names, so a
+		// change of the keys in between is built again.
+		d.row.ChangeSeq = min(d.row.ChangeSeq, r.ChangeSeq)
+		outcome, err := x.buildDir(ctx, repo, d, signers, fingerprints, args.Full)
 		indexjob.Built(x.Observe, repo.ref.Class, outcome, started)
 		if err == nil {
 			continue
@@ -121,11 +127,20 @@ func (x *Indexer) repo(ctx context.Context, repoID int64) (buildRepo, bool, erro
 	return buildRepo{ref: items.RepoRef{ID: repoID, Name: name, Class: rs[0].Class, Format: "apk"}, name: name.String()}, true, nil
 }
 
-// snapshot reads the directories a build is for and their live rows in one REPEATABLE READ snapshot and holds no transaction afterwards.
-func (x *Indexer) snapshot(ctx context.Context, repoID int64, full bool) (snapshot, error) {
-	var out snapshot
-	err := x.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		out = snapshot{}
+// due lists the directories a build is for, by name.
+func (x *Indexer) due(ctx context.Context, repoID int64, full bool) (due []q.ApkDueDirsRow, err error) {
+	err = x.Store.run(ctx, nil, func(qs *q.Queries) error {
+		due, err = qs.ApkDueDirs(ctx, q.ApkDueDirsParams{RepoID: repoID, Every: full})
+		return err
+	})
+	return due, err
+}
+
+// read reads a directory and its live rows in one REPEATABLE READ snapshot and holds no transaction afterwards; ok is false for a
+// directory that is due no more.
+func (x *Indexer) read(ctx context.Context, repoID int64, dir string, full bool) (d dirInput, ok bool, err error) {
+	err = x.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		d, ok = dirInput{}, false
 		if err := indexjob.Snapshot(ctx, tx); err != nil {
 			return err
 		}
@@ -137,30 +152,31 @@ func (x *Indexer) snapshot(ctx context.Context, repoID int64, full bool) (snapsh
 		if err != nil {
 			return err
 		}
-		due, err := qs.ApkDueDirs(ctx, q.ApkDueDirsParams{RepoID: repoID, Every: full})
+		arg := q.ApkDueDirsParams{RepoID: repoID, Every: full}
+		arg.Dir.String, arg.Dir.Valid = dir, true
+		due, err := qs.ApkDueDirs(ctx, arg)
 		if err != nil || len(due) == 0 {
 			return err
 		}
-		names := make([]string, len(due))
-		for i, d := range due {
-			names[i] = d.Dir
-		}
-		pkgs, err := qs.ApkDirPackages(ctx, q.ApkDirPackagesParams{RepoID: repoID, Dirs: names})
+		pkgs, err := qs.ApkDirPackages(ctx, q.ApkDirPackagesParams{RepoID: repoID, Dir: dir})
 		if err != nil {
 			return err
 		}
-		byDir := map[string][]rows.Package{}
-		for _, p := range pkgs {
-			byDir[p.Dir] = append(byDir[p.Dir], packageOf(p))
-		}
-		for _, d := range due {
-			out.dirs = append(out.dirs, dirInput{row: d, pkgs: byDir[d.Dir], hold: indexjob.Hold{Unit: d.Dir, Token: holds[d.Dir]}})
-		}
 		now, err := qs.ApkDatabaseNow(ctx)
-		out.now = time.UnixMicro(now).UTC()
-		return err
+		if err != nil {
+			return err
+		}
+		d = dirInput{
+			row: due[0], pkgs: make([]rows.Package, len(pkgs)), hold: indexjob.Hold{Unit: dir, Token: holds[dir]},
+			now: time.UnixMicro(now).UTC(),
+		}
+		for i, p := range pkgs {
+			d.pkgs[i] = packageOf(p)
+		}
+		ok = true
+		return nil
 	})
-	return out, err
+	return d, ok, err
 }
 
 func packageOf(r q.ApkDirPackagesRow) rows.Package {
@@ -184,7 +200,7 @@ func indexPaths(dir string) (v2, v3 string) {
 
 // buildDir renders, signs and publishes one directory, or drops it when it holds no live package. Nothing is held while it renders and
 // signs; the publication writes the blobs before its one transaction.
-func (x *Indexer) buildDir(ctx context.Context, repo buildRepo, d dirInput, now time.Time, signers []dirindex.Signer, fps []string, full bool) (string, error) {
+func (x *Indexer) buildDir(ctx context.Context, repo buildRepo, d dirInput, signers []dirindex.Signer, fps []string, full bool) (string, error) {
 	pub := x.publisher()
 	v2, v3 := indexPaths(d.row.Dir)
 	if len(d.pkgs) == 0 {
@@ -201,7 +217,7 @@ func (x *Indexer) buildDir(ctx context.Context, repo buildRepo, d dirInput, now 
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
-	at := modifiedAt(now, d.row.PublishedUs)
+	at := modifiedAt(d.now, d.row.PublishedUs)
 	files := []items.GeneratedFile{
 		indexjob.Generated(v2, ix.V2, dirindex.MediaV2, at),
 		indexjob.Generated(v3, ix.V3, dirindex.MediaV3, at),

@@ -175,7 +175,7 @@ func (s *Store) signers(ctx context.Context, repoID int64) ([]dirindex.Signer, [
 func (s *Store) DirPackages(ctx context.Context, repoID int64, dir string) ([]rows.Package, error) {
 	var out []rows.Package
 	err := s.run(ctx, nil, func(qs *q.Queries) error {
-		rs, err := qs.ApkDirPackages(ctx, q.ApkDirPackagesParams{RepoID: repoID, Dirs: []string{dir}})
+		rs, err := qs.ApkDirPackages(ctx, q.ApkDirPackagesParams{RepoID: repoID, Dir: dir})
 		out = make([]rows.Package, 0, len(rs))
 		for _, r := range rs {
 			out = append(out, packageOf(r))

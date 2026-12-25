@@ -130,13 +130,13 @@ const apkDirPackages = `-- name: ApkDirPackages :many
 SELECT dir, name, version, package_arch, format, identity, size, installed_size, description, url, license, origin, maintainer,
        commit, build_time, provider_priority, depends, provides, install_if, replaces
   FROM apk_packages
- WHERE repo_id = $1::bigint AND dir = ANY($2::text[]) AND state = 'live'
- ORDER BY dir, name, version
+ WHERE repo_id = $1::bigint AND dir = $2::text AND state = 'live'
+ ORDER BY name, version
 `
 
 type ApkDirPackagesParams struct {
 	RepoID int64
-	Dirs   []string
+	Dir    string
 }
 
 type ApkDirPackagesRow struct {
@@ -162,9 +162,9 @@ type ApkDirPackagesRow struct {
 	Replaces         []string
 }
 
-// The live packages of the directories a build lists, from their rows: a build reads no package file (R-APK-009).
+// The live packages of the directory a build lists, from their rows: a build reads no package file (R-APK-009).
 func (q *Queries) ApkDirPackages(ctx context.Context, arg ApkDirPackagesParams) ([]ApkDirPackagesRow, error) {
-	rows, err := q.db.Query(ctx, apkDirPackages, arg.RepoID, arg.Dirs)
+	rows, err := q.db.Query(ctx, apkDirPackages, arg.RepoID, arg.Dir)
 	if err != nil {
 		return nil, err
 	}
@@ -335,12 +335,14 @@ SELECT dir, change_seq, built_seq, generation,
        COALESCE((extract(epoch FROM dirty_since) * 1000000)::bigint, 0)::bigint AS dirty_us
   FROM apk_index_dirs
  WHERE repo_id = $1::bigint AND ($2::boolean OR change_seq > built_seq)
+   AND ($3::text IS NULL OR dir = $3::text)
  ORDER BY dir
 `
 
 type ApkDueDirsParams struct {
 	RepoID int64
 	Every  bool
+	Dir    pgtype.Text
 }
 
 type ApkDueDirsRow struct {
@@ -352,9 +354,9 @@ type ApkDueDirsRow struct {
 	DirtyUs     int64
 }
 
-// The directories a build reads: the ones with changes not yet built, or every directory of a full build.
+// The directories a build reads: the ones with changes not yet built, or every directory of a full build; the one dir names, when set.
 func (q *Queries) ApkDueDirs(ctx context.Context, arg ApkDueDirsParams) ([]ApkDueDirsRow, error) {
-	rows, err := q.db.Query(ctx, apkDueDirs, arg.RepoID, arg.Every)
+	rows, err := q.db.Query(ctx, apkDueDirs, arg.RepoID, arg.Every, arg.Dir)
 	if err != nil {
 		return nil, err
 	}

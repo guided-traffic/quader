@@ -50,21 +50,22 @@ UPDATE apk_index_dirs SET change_seq = change_seq + 1, dirty_since = COALESCE(di
 SELECT (extract(epoch FROM now()) * 1000000)::bigint;
 
 -- name: ApkDueDirs :many
--- The directories a build reads: the ones with changes not yet built, or every directory of a full build.
+-- The directories a build reads: the ones with changes not yet built, or every directory of a full build; the one dir names, when set.
 SELECT dir, change_seq, built_seq, generation,
        COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_us,
        COALESCE((extract(epoch FROM dirty_since) * 1000000)::bigint, 0)::bigint AS dirty_us
   FROM apk_index_dirs
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND (sqlc.arg(every)::boolean OR change_seq > built_seq)
+   AND (sqlc.narg(dir)::text IS NULL OR dir = sqlc.narg(dir)::text)
  ORDER BY dir;
 
 -- name: ApkDirPackages :many
--- The live packages of the directories a build lists, from their rows: a build reads no package file (R-APK-009).
+-- The live packages of the directory a build lists, from their rows: a build reads no package file (R-APK-009).
 SELECT dir, name, version, package_arch, format, identity, size, installed_size, description, url, license, origin, maintainer,
        commit, build_time, provider_priority, depends, provides, install_if, replaces
   FROM apk_packages
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = ANY(sqlc.arg(dirs)::text[]) AND state = 'live'
- ORDER BY dir, name, version;
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND state = 'live'
+ ORDER BY name, version;
 
 -- name: ApkApplyBuild :execrows
 -- Records a published pair of indexes while built_seq is still below the change_seq the build read and the generation is the one it

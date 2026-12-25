@@ -17574,10 +17574,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-77 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+78 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 77 questions</summary>
+<summary>Q-APK: 78 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17658,6 +17658,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-1590](spec/formats/alpine.md#q-apk-1590--a-local-directory-lists-no-more-than-quaders-readers-take-of-one-directorys-index) | A local directory lists no more than Quader's readers take of one directory's index | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-APK-1591](spec/formats/alpine.md#q-apk-1591--the-sums-of-a-directory-are-written-in-the-pre-commit-step-a-removal-recounts) | The sums of a directory are written in the pre-commit step, a removal recounts | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-APK-1592](spec/formats/alpine.md#q-apk-1592--quader-reads-an-index-it-wrote-itself-by-its-sizes-not-by-its-compression-ratio) | Quader reads an index it wrote itself by its sizes, not by its compression ratio | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-APK-1593](spec/formats/alpine.md#q-apk-1593--a-build-reads-one-directory-at-a-time) | A build reads one directory at a time | Decided by the development agent on 2026-12-25 | (a). | — |
 
 </details>
 
