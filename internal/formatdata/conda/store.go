@@ -6,6 +6,7 @@
 package conda
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -44,6 +45,8 @@ type Options struct {
 	Actor  func(ctx context.Context) audit.Actor
 	// Blobs reads a remote's stored indexes for the shadowing check (formats/conda.md R-CONDA-016); nil reads none.
 	Blobs BlobReader
+	// PageRows and PageBytes bound one page of a classic index's records (ClassicPage); 0 is the default of each.
+	PageRows, PageBytes int64
 }
 
 // BlobReader opens a stored blob whole, verified against its digest as it is read.
@@ -299,47 +302,35 @@ func (s *Store) Listing(ctx context.Context, repoID int64, subdir string) ([]row
 	return out, err
 }
 
-// ClassicRecords implements the port: the rows are read as they arrive, in one transaction, never all at once.
-func (s *Store) ClassicRecords(ctx context.Context, repoID int64, subdir string, begin func(rows.Revision) error, row func(*rows.Classic) error) error {
-	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
-		ptx, ok := postgres.Unwrap(tx)
-		if !ok {
-			return errForeignTx
-		}
-		rs, err := ptx.Query(ctx, q.CondaClassicRecordsSQL, repoID, subdir)
-		if err != nil {
-			return err
-		}
-		defer rs.Close()
-		begun := false
-		var r q.CondaClassicRecordsRow
-		var out rows.Classic
-		for rs.Next() {
-			if err := rs.Scan(&r.Revision, &r.ChangedAt, &r.Name, &r.File, &r.Record); err != nil {
-				return err
-			}
-			if !begun {
-				begun = true
-				if err := begin(rows.Revision{Revision: r.Revision, ChangedAt: r.ChangedAt.Time}); err != nil {
-					return err
-				}
-			}
-			if !r.File.Valid {
-				continue // a revision without a live record in the subdir
-			}
-			out = rows.Classic{Name: r.Name.String, File: r.File.String, JSON: r.Record}
-			if err := row(&out); err != nil {
-				return err
-			}
-		}
-		if err := rs.Err(); err != nil {
-			return err
-		}
-		if !begun {
-			return begin(rows.Revision{})
-		}
-		return nil
+// The default bounds of one page of a classic index's records: what a render holds of the rows at a time.
+const (
+	classicPageRows  = 1000
+	classicPageBytes = 1 << 20
+)
+
+// ClassicPage implements the port: one statement in a transaction of its own, which has ended when the page is returned.
+func (s *Store) ClassicPage(ctx context.Context, repoID int64, subdir string, conda bool, after string) (rows.ClassicPage, error) {
+	maxRows, maxBytes := cmp.Or(s.o.PageRows, classicPageRows), cmp.Or(s.o.PageBytes, classicPageBytes)
+	var rs []q.CondaClassicPageRow
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		rs, err = qs.CondaClassicPage(ctx, q.CondaClassicPageParams{
+			RepoID: repoID, Subdir: subdir, Conda: conda, After: after, MaxRows: maxRows, MaxBytes: maxBytes,
+		})
+		return err
 	})
+	if err != nil || len(rs) == 0 {
+		return rows.ClassicPage{}, err
+	}
+	out := rows.ClassicPage{Revision: rows.Revision{Revision: rs[0].Revision, ChangedAt: rs[0].ChangedAt.Time}}
+	if !rs[0].File.Valid {
+		return out, nil // a revision without a record after the name
+	}
+	out.Records = make([]rows.Classic, len(rs))
+	for i, r := range rs {
+		out.Records[i] = rows.Classic{Name: r.Name.String, File: r.File.String, JSON: r.Record}
+	}
+	out.More = int64(len(rs)) == maxRows || int64(len(rs)) < rs[0].Found
+	return out, nil
 }
 
 // StoredVersions implements the port.

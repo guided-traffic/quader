@@ -396,7 +396,8 @@ Priority: **P2** · Covers: PKG-CONDA-008, PKG-CONDA-015
 
 Status: **Built** (CONDA-5: the streaming writer and reader, [repodata.go](../../../internal/formats/conda/repodata/repodata.go),
 unit `TestR_CONDA_007_*`; CONDA-6: a local's classic index and its headers, [index.go](../../../internal/formats/conda/index.go); CONDA-7:
-a remote's, R-CONDA-013; CONDA-9: a virtual's and a filtered remote's, R-CONDA-018).
+a remote's, R-CONDA-013; CONDA-9: a virtual's and a filtered remote's, R-CONDA-018; SRF-CONDARENDER-1: a local's sent while it is
+written, [index_classic.go](../../../internal/formats/conda/index_classic.go)).
 
 Beside the shards, every class serves `<subdir>/repodata.json` and `<subdir>/repodata.json.zst` (CEP-36) for clients that read no shards:
 conda before 26.5.0, mamba and pixi with shards switched off, and tools that read the file.
@@ -416,7 +417,8 @@ conda before 26.5.0, mamba and pixi with shards switched off, and tools that rea
   passed over. conda-forge's noarch `repodata.json` of 2026-12-17 (202,459,665 bytes, 406,250 records, the largest 4,959 bytes compact)
   read in 1.5 s, measured once on one core of the development machine.
 - **Headers**: `Content-Type: application/json` (`application/zstd` for `.zst`), `Cache-Control: private, max-age=0, must-revalidate`, a
-  strong `ETag`, `304`, and `Last-Modified`.
+  strong `ETag`, `304`, and `Last-Modified`. An index a request does not hold whole (R-CONDA-010) has no length, and for a caller whose read
+  depends on the name no `ETag`.
 
 Acceptance criteria:
 
@@ -474,7 +476,9 @@ Priority: **P2** · Covers: PKG-CONDA-005, PKG-CONDA-006, PKG-CONDA-007, PKG-CON
 Status: **Built** (CONDA-6): [hooks.go](../../../internal/formats/conda/hooks.go), [index.go](../../../internal/formats/conda/index.go),
 [filter.go](../../../internal/formats/conda/filter.go), [handlers_local.go](../../../internal/formats/conda/handlers_local.go); integration
 `condalocal`, unit `TestR_CONDA_006_R_CONDA_010_*` and `TestR_CONDA_009_R_CONDA_010_*`. CONDA-9: R-REPO-016's reindex, `reindexLocal` of
-[build.go](../../../internal/formats/conda/build.go), unit `TestR_CONDA_018_AReindexWritesALocalRepositorysShardsAgain`.
+[build.go](../../../internal/formats/conda/build.go), unit `TestR_CONDA_018_AReindexWritesALocalRepositorysShardsAgain`. SRF-CONDARENDER-1:
+[index_classic.go](../../../internal/formats/conda/index_classic.go), unit `TestR_CONDA_010_*`, integration
+`TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds`.
 
 A local repository's indexes come from its rows at the request, as Helm's (Q-HELM-5, Q-ARCH-12 option d; Q-CONDA-7):
 
@@ -486,7 +490,14 @@ A local repository's indexes come from its rows at the request, as Helm's (Q-HEL
   `RenditionKey` of [host.go](../../../internal/formats/host.go) [V]) under the repository's revision (`conda_index_revisions.revision`,
   raised by every commit, removal and restore, as `helm_index_revisions` [V]).
 - **The classic index** is rendered from the records by the streaming writer and kept the same way, `.zst` compressed from it; a rendering
-  above an eighth of `cache.rendition_bytes` is not kept and is rendered again (H-4049).
+  above an eighth of `cache.rendition_bytes` is not kept and is rendered again (H-4049). The records are read a page at a time, and no
+  connection to the database is held while the client is written to. A request holds at most 32 MiB of an index, and of its compressed
+  form, charged to the replica's memory (Q-CONDA-1590). Past that the headers go out and the rest is sent while it is written:
+
+  | A caller who | `ETag`, `304` | Length |
+  |---|---|---|
+  | reads the whole repository | as below the bound: of the repository's revision | none |
+  | reads some of its names | none | none |
 - **After a publish has returned**, the next request on any replica sees the file (R-ARCH-012): there is no asynchronous index, no delay and
   nothing to recalculate. The catalogue's index workers, their pool and the recalculation of a local channel are not needed; R-REPO-016's
   reindex of a local repository writes every name's shard again from its records, a subdir per transaction under one raise of the
@@ -498,7 +509,10 @@ A local repository's indexes come from its rows at the request, as Helm's (Q-HEL
 Acceptance criteria:
 
 - Integration (`condalocal`): an upload, then the index on another request lists it; a delete drops it and the old shard is still served
-  by its hash; a caller who may read one name of two sees one name in the index and `404` for the other's shard.
+  by its hash; a caller who may read one name of two sees one name in the index and `404` for the other's shard; an index past a lowered
+  bound is sent whole, and the pages of its records list every file once.
+- Unit (`conda`): past a lowered bound the bytes are those below it, `.json` and `.zst`, with the validators of the table; what a render
+  and a virtual's merge hold does not grow with the number of files.
 
 ### R-CONDA-011 · Deleting a file
 Priority: **P2** · Covers: PKG-CONDA-004
@@ -819,7 +833,7 @@ sequenceDiagram
   keeps each name's records from its member, a remote's filtered by its rules (R-CONDA-015). It writes `repodata.json.zst` with an `info`
   that names no `base_url`. The build is stored as a blob named by a row of `conda_builds` with the fingerprint of the state it was
   built from, not as an item (Q-CONDA-55). A remote's own build has the remote as its one member.
-- **The merge** (Q-CONDA-30) reads each member's index twice, in resolution order: the first pass learns the member's names and writes its
+- **The merge** (Q-CONDA-30) reads a local member's records from its rows (below) and each other member's index twice, in resolution order: the first pass learns the member's names and writes its
   `.tar.bz2` records, the second writes its `.conda` records, so both sections are written without holding either. A name is the claiming
   member's, else the first member's whose subdir or `noarch` holds a record of it that the member delivers. The built index lists the
   records in the members' order, each as its member wrote it, compacted, a file name once. A record whose file name is no conda file name
@@ -828,6 +842,9 @@ sequenceDiagram
   names, so such a record would bring a name in from a member it does not come from, a version the rules refuse, or a file past Quader.
   The merge holds the names met and a 128-bit hash of each file name written, never a record, within 500,000 names and 2,000,000 records
   [I] (conda-forge's noarch: 24,416 and 406,250 [V-live]); a merge past either fails, and the old build stays served.
+- **A local member** is read from its rows, a section per pass, never as a document (Q-CONDA-1590): its records are its uploads', each held
+  to its file already, so they are written without the check above and count toward neither the 2,000,000 records nor `StreamBytes`. Its
+  names count toward the 500,000 (H-5082).
 - **When**: a request reads the remote members' classic indexes through their engines, then the fingerprint of the members' stored
   states (their revisions and stored indexes, settings, rules and the format's claims). A build of the same fingerprint is served. One
   of an older state is served too, and the next build is asked for, at least `conda.virtual_index_interval` after the last (default
@@ -847,7 +864,8 @@ Acceptance criteria:
   one member; after a publish the old build is served while the next waits for the interval; after the interval a request builds again;
   the remote's classic index under a rule is its build. Unit (`conda/repodata`): the streaming merge over three members of a few records,
   a name in `noarch` of the first, a claim, a member's rule, a file name twice, a record Quader cannot read; a record with `name` twice,
-  `Name` beside `name`, another `version`, `build`, `subdir` or `fn`, a `url`, `urls`. Unit (`conda`): the build's
+  `Name` beside `name`, another `version`, `build`, `subdir` or `fn`, a `url`, `urls`; a member read from its rows gives the bytes its
+  document gave. Unit (`conda`): the build's
   choice over a local and a remote member's stored indexes; a local repository's reindex.
 
 ### R-CONDA-019 · Virtual: uploads go to the deploy target
@@ -1119,6 +1137,8 @@ list of what a version declares and R-SIG-044's row (CONDA-11, made).
 - **A package file is read within bounds** (R-CONDA-004): `info/` within 2 GiB, 30 s and 50,000 entries in both forms, nothing of it kept
   but the names and three files of at most 1 MiB and 100:1 each; a `.conda`'s decoder has a window of at most 64 MiB, charged to the
   replica's memory; a `.tar.bz2` is read only until its `info/` ends. The content of a package is never unpacked by the format.
+- **An index a local repository writes is not held in proportion to the repository** (R-CONDA-010, R-CONDA-018): whoever may `deploy` makes
+  the repository large, and whoever may `read` then starts a render; what each holds is bounded and charged to the replica's memory.
 - **Credentials stay out of URLs**: the setup writes `.netrc` and pixi's credential store; conda's `/t/<token>/` path is no route, so a
   token never lands in an access log or a shell history through it (Q-CONDA-16).
 - **One document to every reader.** What an upload or an upstream writes into an index Quader builds is refused where two parsers would
@@ -2497,6 +2517,48 @@ Context: `virtual_package_detectors` names packages of the channel that a client
 repository it stands in, and whether to run a detector is asked by the client. Where Quader writes the index, a registration could name a
 package that a rule or the caller's read hides. **Applied in the spec:** R-CONDA-012, R-CONDA-013; H-5021.
 
+### Q-CONDA-1590 · A local classic index is sent while it is written, and a virtual reads a local member's rows
+
+Status: **Decided by the development agent on 2026-12-25** (package SRF-CONDARENDER-1) — selected from the options below; it stands until
+the owner objects. **Built:** [index_classic.go](../../../internal/formats/conda/index_classic.go) (`held`, `writeClassic`, `eachClassic`),
+`Rows` of [merge.go](../../../internal/formats/conda/repodata/merge.go), `ClassicPage` of
+[store.go](../../../internal/formatdata/conda/store.go).
+
+Context: the classic index of a local repository was rendered whole in memory, on every request once it was larger than the rendition cache
+keeps, and a virtual rendered each local member whole for every merge. conda-forge's linux-64 `repodata.json` is 483,915,216 bytes
+[V-live]; a local channel of that size held that per request.
+
+**What bounds the memory**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Send the index while it is written; merge a local member from its rows (chosen)** | The writer and the merge are streams already; the reader of its own rows holds nothing, so there is no size a publisher has to be held to | Past the bound a caller who reads some names gets no `ETag`: it would be the hash of a body already sent |
+| (b) Sums per subdir and a refused upload, as Q-RPM-4250 | One rule for both formats | It would guard a bound that nothing here needs |
+| (c) Charge the whole buffer to the replica's memory | Small | A large channel then waits or fails on every request |
+
+**What a request holds: 32 MiB**, the largest rendition the cache keeps by default, so an index below it is answered as before and no kept
+rendition is lost. That is about 67,000 files at the 498 bytes a record of conda-forge's noarch takes on average, about 33,000 at 1 KB
+[derived from the sizes of 2026-12-17 in R-CONDA-007]. The compressed form is held to the same bound on its own: an index past it whose
+`.zst` is below it keeps its length and its rendition. Such a `.zst` is compressed as a stream, so its bytes differ from one compressed
+whole, and `RenderVersion` rose.
+
+**How the rows are read**
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Pages of at most 1,000 records and about 1 MiB, each a statement of its own (chosen)** | No connection waits for a client (R-ARCH-019), and no statement of a request runs as long as its download | A commit between two pages gives an index of two revisions |
+| (b) One statement read while the client is written to | One snapshot | A slow client holds a connection, and the bound of a request's statement cuts a long answer |
+
+An index of two revisions lists each file once. It is sent with the validator of the first revision, which no later request finds current,
+and is not kept. A build's two passes read the rows at two moments as well: its fingerprint is of the first, so the next request asks for
+a new one (H-4045).
+
+**The bounds of a merge.** `MaxMergedRecords` and `StreamBytes` guard what the merge keeps of a document it does not trust; of a row it
+keeps nothing, so neither applies to a local member. The names are kept, so a local member's count toward `MaxMergedNames`, twenty times
+those of conda-forge's noarch. A count kept per subdir would tell the publisher; it needs a table and is not built (H-5082).
+
+**Choice:** (a) in each. **Applied in the spec:** R-CONDA-007, R-CONDA-010, R-CONDA-018; H-4049, H-5082.
+
 ## What this does not cover
 
 
@@ -2586,8 +2648,9 @@ click away.
 
 ### H-4049 · A local index above an eighth of the rendition budget is rendered on every request
 
-Component: R-CONDA-010. Subject: a local channel of tens of thousands of files read by clients without shards. Dormant until CONDA-6 lands.
-As Helm's (H-3303). What makes it real: a local channel of that size; the shard index of the same channel is small and kept.
+Component: R-CONDA-010. Subject: a local channel of tens of thousands of files read by clients without shards. Live with CONDA-6. As
+Helm's (H-3303). Such a request costs the time of the render, but holds at most 32 MiB of it (Q-CONDA-1590); a `.zst` below the bound is
+still kept. What makes it real: a local channel of that size; the shard index of the same channel is small and kept.
 
 ### H-4050 · A `.tar.bz2` whose `info/` lies at its end is read to the end at its store
 
@@ -2784,3 +2847,10 @@ Component: the indexes Quader writes (Q-CONDA-87). Subject: a client that suppor
 whose read depends on the name, a virtual or a local repository. Dormant: no channel looked at registers a detector. Such a client cannot
 satisfy a dependency on a virtual package that only a detector provides. What makes it real: the draft adopted, and a channel that uses it
 behind one of these indexes.
+
+### H-5082 · A local member's names count toward the names of one merge
+
+Component: the merge of a virtual (R-CONDA-018, Q-CONDA-1590). Subject: a virtual whose members hold more than 500,000 names in one subdir
+together. Live. Its classic index cannot be built: the last build stays served, a virtual never built answers `503` with the reason, and
+clients that read shards are not affected. No upload says so, and whoever may `deploy` to a local member can bring it about; deleting names
+nobody needs ends it. What makes it real: a local repository of hundreds of thousands of names; conda-forge's noarch has 24,416 [V-live].

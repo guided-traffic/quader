@@ -7,17 +7,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"iter"
 
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The bounds of one merge (R-CONDA-018, Q-CONDA-30): what a merge holds is the set of names it has met and the set of the file names
-// it wrote, as 128-bit hashes.
+// it wrote from a member's document, as 128-bit hashes.
 const (
 	// MaxMergedNames bounds the distinct package names of one merge: conda-forge's noarch has 24,416 [V-live].
 	MaxMergedNames = 500_000
-	// MaxMergedRecords bounds the records one merged index lists: conda-forge's noarch lists 406,250 [V-live].
+	// MaxMergedRecords bounds the records one merged index lists from its members' documents: conda-forge's noarch lists 406,250 [V-live].
+	// The records of a member's Rows are not counted: the merge holds nothing of them (Q-CONDA-1590).
 	MaxMergedRecords = 2_000_000
 )
 
@@ -27,14 +29,25 @@ var ErrMergeTooLarge = errors.New("repodata: the merged index would pass its bou
 // Member is one member of a merge, in resolution order.
 type Member struct {
 	// Open opens the member's classic index of the subdir, decompressed; the merge opens it twice and closes it each time. A nil
-	// Open is a member without an index of the subdir.
+	// Open is a member without an index of the subdir, or one with Rows.
 	Open func(ctx context.Context) (io.ReadCloser, error)
+	// Rows are the records of a member whose index this installation writes, in place of a document of them; nil for any other.
+	Rows *Rows
 	// Noarch are the names the member holds in noarch, when the merge is of a platform subdir: a name in a member's noarch keeps
 	// every later member's records of the name out (R-CONDA-017). Nil in a merge of noarch.
 	Noarch map[string]bool
 	// Keep decides whether a record is delivered (a remote's rules, R-CONDA-015); nil keeps every record. A name none of whose
 	// records a member keeps is not the member's.
 	Keep func(condapkg.FileName) bool
+}
+
+// Rows are a member's own records, read from where they are stored: a local repository of the installation (R-CONDA-018). They are
+// trusted as a document is not: each file name is one file, each record is of its file (recordIdentity), and nothing bounds their number.
+type Rows struct {
+	// Names are the names the member holds in the subdir. A record of a name it leaves out is not written.
+	Names iter.Seq[string]
+	// Read hands add the records of section t that keep lets pass, in the order they are written in.
+	Read func(ctx context.Context, t condapkg.Type, keep func(condapkg.FileName) bool, add func(Entry) error) error
 }
 
 // MergeStats counts what a merge wrote and left out.
@@ -56,11 +69,18 @@ type MergeStats struct {
 // The merge streams: the first pass over each member, in order, learns its names and writes its .tar.bz2 records, the second writes
 // its .conda records, so a member's index is read twice and never held; what the merge holds is a name's first member and the hashes
 // of the file names written, within MaxMergedNames and MaxMergedRecords. A member's index is read by [Reader] within l; its refusal or
-// failure ends the merge. The caller closes w.
+// failure ends the merge. A member's Rows are read once, a section per pass, and only their names are held. The caller closes w.
 func Merge(ctx context.Context, w *Writer, members []Member, claimed func(name string) (int, bool), l untrusted.Limits) (MergeStats, error) {
-	m := &merge{w: w, members: members, claimed: claimed, first: map[string]int{}, written: map[[16]byte]bool{}, l: l}
+	m := &merge{
+		w: w, members: members, claimed: claimed, first: map[string]int{}, written: map[[16]byte]bool{}, l: l,
+		maxNames: MaxMergedNames, maxRecords: MaxMergedRecords,
+	}
+	return m.run(ctx)
+}
+
+func (m *merge) run(ctx context.Context) (MergeStats, error) {
 	for _, t := range []condapkg.Type{condapkg.TarBz2, condapkg.Conda} {
-		for i := range members {
+		for i := range m.members {
 			if err := m.pass(ctx, i, t); err != nil {
 				return m.stats, err
 			}
@@ -77,13 +97,20 @@ type merge struct {
 	written map[[16]byte]bool
 	l       untrusted.Limits
 	stats   MergeStats
+	// maxNames and maxRecords are MaxMergedNames and MaxMergedRecords.
+	maxNames, maxRecords int
 }
 
 // pass reads member i's index once and writes its records of section t; the first pass also learns the member's names.
 func (m *merge) pass(ctx context.Context, i int, t condapkg.Type) error {
 	mb := m.members[i]
 	learn := t == condapkg.TarBz2
-	if mb.Open != nil {
+	switch {
+	case mb.Rows != nil:
+		if err := m.rows(ctx, i, t, learn); err != nil {
+			return err
+		}
+	case mb.Open != nil:
 		if err := m.read(ctx, i, t, learn); err != nil {
 			return err
 		}
@@ -96,6 +123,24 @@ func (m *merge) pass(ctx context.Context, i int, t condapkg.Type) error {
 		}
 	}
 	return nil
+}
+
+// rows writes the records of section t from member i's rows. They are not entered in written: a file name is one file of the member,
+// and its name comes whole from one member, so no other member can list it again.
+func (m *merge) rows(ctx context.Context, i int, t condapkg.Type, learn bool) error {
+	mb := m.members[i]
+	if learn {
+		for name := range mb.Rows.Names {
+			if err := m.meet(name, i); err != nil {
+				return err
+			}
+		}
+	}
+	keep := func(f condapkg.FileName) bool { return (mb.Keep == nil || mb.Keep(f)) && m.owner(f.Name) == i }
+	return mb.Rows.Read(ctx, t, keep, func(e Entry) error {
+		m.stats.Written++
+		return m.w.Add(t, e.File, e.Record)
+	})
 }
 
 func (m *merge) read(ctx context.Context, i int, t condapkg.Type, learn bool) error {
@@ -149,8 +194,8 @@ func (m *merge) entry(i int, t condapkg.Type, learn bool, e Entry) error {
 		m.stats.Duplicate++
 		return nil
 	}
-	if len(m.written) == MaxMergedRecords {
-		return fmt.Errorf("%w: more than %d records", ErrMergeTooLarge, MaxMergedRecords)
+	if len(m.written) == m.maxRecords {
+		return fmt.Errorf("%w: more than %d records", ErrMergeTooLarge, m.maxRecords)
 	}
 	m.written[key] = true
 	m.stats.Written++
@@ -162,8 +207,8 @@ func (m *merge) meet(name string, i int) error {
 	if _, ok := m.first[name]; ok {
 		return nil
 	}
-	if len(m.first) == MaxMergedNames {
-		return fmt.Errorf("%w: more than %d names", ErrMergeTooLarge, MaxMergedNames)
+	if len(m.first) == m.maxNames {
+		return fmt.Errorf("%w: more than %d names", ErrMergeTooLarge, m.maxNames)
 	}
 	m.first[name] = i
 	return nil
@@ -199,12 +244,15 @@ func recordIdentity(e Entry, f condapkg.FileName, subdir string) bool {
 	return true
 }
 
-// owner is the member a name comes from: the claiming member, else the first that holds it.
+// owner is the member a name comes from: the claiming member, else the first that holds it, -1 for a name no member was met with.
 func (m *merge) owner(name string) int {
 	if m.claimed != nil {
 		if c, ok := m.claimed(name); ok {
 			return c
 		}
 	}
-	return m.first[name]
+	if i, ok := m.first[name]; ok {
+		return i
+	}
+	return -1
 }

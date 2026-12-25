@@ -97,17 +97,29 @@ FROM conda_records
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND subdir = sqlc.arg(subdir)::text AND state = 'live'
 ORDER BY name, file;
 
--- name: CondaClassicRecords :many
--- The live records of a subdir with the revision they were read at, in one statement (R-CONDA-007): no row for a repository without a
--- revision; one row without a file for a subdir without a live record; else one row per file, every .tar.bz2 file before the first
--- .conda one and each group by file name byte for byte. Read as the rows arrive through CondaClassicRecordsSQL.
+-- name: CondaClassicPage :many
+-- One page of the live records of a subdir's section (conda: the .conda files, else the .tar.bz2 ones) after a file name, by file name byte
+-- for byte, with the revision they were read at, in one statement (R-CONDA-007): no row for a repository without a revision; one row
+-- without a file for a page without a record. A page ends at max_rows records, or with the record that takes it to max_bytes; found is
+-- how many records max_rows alone would have given it, so a page of fewer, or of max_rows, may have one after it.
 WITH rev AS (
     SELECT revision, changed_at FROM conda_index_revisions WHERE repo_id = sqlc.arg(repo_id)::bigint
+), candidates AS (
+    SELECT c.name, c.file, c.record
+    FROM conda_records c
+    WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.subdir = sqlc.arg(subdir)::text AND c.state = 'live'
+      AND c.file > sqlc.arg(after)::text AND (c.file LIKE '%.conda') = sqlc.arg(conda)::boolean
+    ORDER BY c.file
+    LIMIT sqlc.arg(max_rows)::bigint
+), sized AS (
+    SELECT name, file, record, count(*) OVER () AS found,
+           sum(octet_length(record)) OVER (ORDER BY file ROWS UNBOUNDED PRECEDING) - octet_length(record) AS before
+    FROM candidates
 )
-SELECT rev.revision, rev.changed_at, c.name, c.file, c.record
+SELECT rev.revision, rev.changed_at, s.name, s.file, s.record, COALESCE(s.found, 0)::bigint AS found
 FROM rev
-LEFT JOIN conda_records c ON c.repo_id = sqlc.arg(repo_id)::bigint AND c.subdir = sqlc.arg(subdir)::text AND c.state = 'live'
-ORDER BY c.file LIKE '%.conda', c.file;
+LEFT JOIN sized s ON s.before < sqlc.arg(max_bytes)::bigint
+ORDER BY s.file;
 
 -- name: CondaStoredVersions :many
 -- The versions of a package with a live file, the newest publish first.

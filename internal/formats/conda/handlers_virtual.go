@@ -1,7 +1,6 @@
 package conda
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -398,7 +397,7 @@ func (v *vview) classicMembers(ctx context.Context, rq *formats.Request, show fu
 	if err != nil {
 		return nil, err
 	}
-	return v.mergeMembers(ctx, st, show, func(m *vmember) (func(context.Context) (io.ReadCloser, error), error) {
+	return v.mergeMembers(st, show, func(m *vmember) (func(context.Context) (io.ReadCloser, error), error) {
 		var doc *formats.RemoteDocument
 		var zst bool
 		var err error
@@ -415,10 +414,10 @@ func (v *vview) classicMembers(ctx context.Context, rq *formats.Request, show fu
 	})
 }
 
-// mergeMembers are the members of the merge of the view's subdir, the request's and the build's: each member's classic index of it (a
-// local's rendered from its rows, a remote's as remote opens it) and what it keeps, the records of the names chosen from it that show lets
-// pass (nil: every name) and, of a remote, that its rules deliver.
-func (v *vview) mergeMembers(ctx context.Context, st Store, show func(int, string) bool,
+// mergeMembers are the members of the merge of the view's subdir, the request's and the build's: each member's records of it (a local's
+// from its rows, a remote's from the classic index remote opens) and what it keeps, the records of the names chosen from it that show
+// lets pass (nil: every name) and, of a remote, that its rules deliver.
+func (v *vview) mergeMembers(st Store, show func(int, string) bool,
 	remote func(m *vmember) (func(context.Context) (io.ReadCloser, error), error),
 ) ([]repodata.Member, error) {
 	out := make([]repodata.Member, len(v.ms))
@@ -436,13 +435,17 @@ func (v *vview) mergeMembers(ctx context.Context, st Store, show func(int, strin
 			}
 			continue
 		}
-		// Rendered once for both of the merge's reads; a platform subdir the member lists nothing in is no index.
-		r, err := renderRepodata(ctx, st, m.pm.Member.ID, v.subdir, nil)
-		if err != nil {
-			return nil, err
-		}
-		if r.found {
-			out[i].Open = func(context.Context) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(r.body)), nil }
+		out[i].Rows = &repodata.Rows{
+			Names: func(yield func(string) bool) {
+				for name, p := range v.c.picks {
+					if p.member == i && p.inSub && !yield(name) {
+						return
+					}
+				}
+			},
+			Read: func(ctx context.Context, t condapkg.Type, keep func(condapkg.FileName) bool, add func(repodata.Entry) error) error {
+				return eachClassic(ctx, st, m.pm.Member.ID, v.subdir, t, nil, keep, add)
+			},
 		}
 	}
 	return out, nil

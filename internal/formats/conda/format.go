@@ -14,7 +14,7 @@
 //
 // The leaves version, condapkg and repodata order a version, read a package file and write the indexes. This package holds the routes,
 // the publish, the storage hooks (hooks.go, delete.go) over the data port (store.go) that internal/formatdata/conda implements, the
-// indexes of a local repository (index.go), the caller's filter (filter.go), the remote class (remote.go, remote_fill.go,
+// indexes of a local repository (index.go, index_classic.go), the caller's filter (filter.go), the remote class (remote.go, remote_fill.go,
 // handlers_remote.go) and the virtual class (virtual.go, handlers_virtual.go).
 package conda
 
@@ -61,17 +61,31 @@ type Format struct {
 	pending *pendingFetches
 	// choices are the choices of the virtual repositories this replica served last (virtual.go).
 	choices *choiceCache
+	// bounds are the bounds of what the format holds of a local repository's indexes ([Format.SetBounds]).
+	bounds Bounds
 	// now is the clock the seven days of a replaced shard are counted on (shardsSince); a test sets it to its twin's.
 	now func() time.Time
 }
 
 var _ formats.Format = (*Format)(nil)
 
+// Bounds are the bounds of what a local repository's indexes hold in memory.
+type Bounds struct {
+	// HeldIndex is what a request holds at most of a classic index, and of its compressed form (index_classic.go).
+	HeldIndex int
+}
+
+// DefaultBounds are the bounds of [New].
+func DefaultBounds() Bounds { return Bounds{HeldIndex: heldIndexBytes} }
+
+// SetBounds replaces the bounds before the format serves, so that a test crosses them with a few bytes.
+func (f *Format) SetBounds(b Bounds) { f.bounds = b }
+
 // New creates the format.
 func New() *Format {
 	f := &Format{
 		indexes: newIndexCache(), classics: newClassicFiles(maxClassicIndexFiles, maxClassicFiles), relations: &relationsCache{}, pending: &pendingFetches{},
-		choices: &choiceCache{},
+		choices: &choiceCache{}, bounds: DefaultBounds(),
 	}
 	f.routes = f.buildRoutes()
 	f.now = time.Now

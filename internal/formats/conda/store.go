@@ -50,10 +50,10 @@ type Store interface {
 	ShardIndex(ctx context.Context, repoID int64, subdir string, begin func(rows.Revision) error, entry func(rows.ShardEntry) error) error
 	// Listing reads the live files of a subdir by name and file name: what the caller's filter decides.
 	Listing(ctx context.Context, repoID int64, subdir string) ([]rows.Listed, error)
-	// ClassicRecords reads the live records of a subdir with the revision they were read at, in one statement: begin with the revision,
-	// then row for each record as it arrives, every .tar.bz2 file before the first .conda one and each group by file name; row must not
-	// keep its argument.
-	ClassicRecords(ctx context.Context, repoID int64, subdir string, begin func(rows.Revision) error, row func(*rows.Classic) error) error
+	// ClassicPage reads the next live records of a section of a subdir after the file name after, "" for the first, by file name: the
+	// .conda files when conda, else the .tar.bz2 ones. A page is bounded in records and bytes, and no connection is held once it is
+	// returned, so an index is written to a client between its pages (R-CONDA-007).
+	ClassicPage(ctx context.Context, repoID int64, subdir string, conda bool, after string) (rows.ClassicPage, error)
 	// StoredVersions lists at most limit versions of a package that hold a live file, the newest publish first.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 	// PutVersionFacts writes in tx the rows of what a package version declares, read from the live records of its name and version in

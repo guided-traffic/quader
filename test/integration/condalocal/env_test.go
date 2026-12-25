@@ -21,7 +21,9 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/formats"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
+	"github.com/guided-traffic/quader/internal/formats/conda"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -46,6 +48,15 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
+	return newEnvWithin(t, conda.DefaultBounds())
+}
+
+// newEnvWithin is newEnv with lowered bounds of what the format holds of an index.
+func newEnvWithin(t *testing.T, b conda.Bounds) *env {
+	t.Helper()
+	f, _ := formats.Lookup(string(conda.ID))
+	f.(*conda.Format).SetBounds(b)
+	t.Cleanup(func() { f.(*conda.Format).SetBounds(conda.DefaultBounds()) }) // after the replica stopped: its cleanup is a later one
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "condalocal", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
 	e := &env{t: t, st: st}
 	alice, carol, dave, ops := st.User("alice"), st.User("carol"), st.User("dave"), st.User("ops")

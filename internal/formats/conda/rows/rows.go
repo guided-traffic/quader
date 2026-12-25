@@ -70,6 +70,15 @@ type Classic struct {
 	JSON       []byte
 }
 
+// ClassicPage is one page of the records of a subdir's section, by file name, with the revision it was read at (the zero Revision for a
+// repository that never stored a file).
+type ClassicPage struct {
+	Revision Revision
+	Records  []Classic
+	// More is whether the section may hold records after the last one here.
+	More bool
+}
+
 // Published is the event package.published of a publish (R-CONDA-008).
 type Published struct {
 	RepoKey string

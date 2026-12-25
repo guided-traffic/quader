@@ -119,47 +119,72 @@ func (q *Queries) CondaClaimsFingerprint(ctx context.Context) (string, error) {
 	return column_1, err
 }
 
-const condaClassicRecords = `-- name: CondaClassicRecords :many
+const condaClassicPage = `-- name: CondaClassicPage :many
 WITH rev AS (
-    SELECT revision, changed_at FROM conda_index_revisions WHERE repo_id = $1::bigint
+    SELECT revision, changed_at FROM conda_index_revisions WHERE repo_id = $2::bigint
+), candidates AS (
+    SELECT c.name, c.file, c.record
+    FROM conda_records c
+    WHERE c.repo_id = $2::bigint AND c.subdir = $3::text AND c.state = 'live'
+      AND c.file > $4::text AND (c.file LIKE '%.conda') = $5::boolean
+    ORDER BY c.file
+    LIMIT $6::bigint
+), sized AS (
+    SELECT name, file, record, count(*) OVER () AS found,
+           sum(octet_length(record)) OVER (ORDER BY file ROWS UNBOUNDED PRECEDING) - octet_length(record) AS before
+    FROM candidates
 )
-SELECT rev.revision, rev.changed_at, c.name, c.file, c.record
+SELECT rev.revision, rev.changed_at, s.name, s.file, s.record, COALESCE(s.found, 0)::bigint AS found
 FROM rev
-LEFT JOIN conda_records c ON c.repo_id = $1::bigint AND c.subdir = $2::text AND c.state = 'live'
-ORDER BY c.file LIKE '%.conda', c.file
+LEFT JOIN sized s ON s.before < $1::bigint
+ORDER BY s.file
 `
 
-type CondaClassicRecordsParams struct {
-	RepoID int64
-	Subdir string
+type CondaClassicPageParams struct {
+	MaxBytes int64
+	RepoID   int64
+	Subdir   string
+	After    string
+	Conda    bool
+	MaxRows  int64
 }
 
-type CondaClassicRecordsRow struct {
+type CondaClassicPageRow struct {
 	Revision  int64
 	ChangedAt pgtype.Timestamptz
 	Name      pgtype.Text
 	File      pgtype.Text
 	Record    []byte
+	Found     int64
 }
 
-// The live records of a subdir with the revision they were read at, in one statement (R-CONDA-007): no row for a repository without a
-// revision; one row without a file for a subdir without a live record; else one row per file, every .tar.bz2 file before the first
-// .conda one and each group by file name byte for byte. Read as the rows arrive through CondaClassicRecordsSQL.
-func (q *Queries) CondaClassicRecords(ctx context.Context, arg CondaClassicRecordsParams) ([]CondaClassicRecordsRow, error) {
-	rows, err := q.db.Query(ctx, condaClassicRecords, arg.RepoID, arg.Subdir)
+// One page of the live records of a subdir's section (conda: the .conda files, else the .tar.bz2 ones) after a file name, by file name byte
+// for byte, with the revision they were read at, in one statement (R-CONDA-007): no row for a repository without a revision; one row
+// without a file for a page without a record. A page ends at max_rows records, or with the record that takes it to max_bytes; found is
+// how many records max_rows alone would have given it, so a page of fewer, or of max_rows, may have one after it.
+func (q *Queries) CondaClassicPage(ctx context.Context, arg CondaClassicPageParams) ([]CondaClassicPageRow, error) {
+	rows, err := q.db.Query(ctx, condaClassicPage,
+		arg.MaxBytes,
+		arg.RepoID,
+		arg.Subdir,
+		arg.After,
+		arg.Conda,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CondaClassicRecordsRow{}
+	items := []CondaClassicPageRow{}
 	for rows.Next() {
-		var i CondaClassicRecordsRow
+		var i CondaClassicPageRow
 		if err := rows.Scan(
 			&i.Revision,
 			&i.ChangedAt,
 			&i.Name,
 			&i.File,
 			&i.Record,
+			&i.Found,
 		); err != nil {
 			return nil, err
 		}

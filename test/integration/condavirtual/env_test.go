@@ -19,6 +19,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -243,6 +244,12 @@ func names(ix repodata.ShardIndex) []string {
 // classicFiles are the file names a classic index lists, sorted.
 func classicFiles(t *testing.T, a testenv.Answer) []string {
 	t.Helper()
+	return slices.Sorted(maps.Keys(classicRecords(t, a)))
+}
+
+// classicRecords are the records of a classic index by file name.
+func classicRecords(t *testing.T, a testenv.Answer) map[string]string {
+	t.Helper()
 	var doc struct {
 		Packages      map[string]json.RawMessage `json:"packages"`
 		PackagesConda map[string]json.RawMessage `json:"packages.conda"`
@@ -250,13 +257,11 @@ func classicFiles(t *testing.T, a testenv.Answer) []string {
 	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &doc) != nil {
 		t.Fatalf("the classic index: %d %.300s", a.Status, a.Body)
 	}
-	var out []string
-	for f := range doc.Packages {
-		out = append(out, f)
+	out := map[string]string{}
+	for _, section := range []map[string]json.RawMessage{doc.Packages, doc.PackagesConda} {
+		for f, r := range section {
+			out[f] = string(r)
+		}
 	}
-	for f := range doc.PackagesConda {
-		out = append(out, f)
-	}
-	slices.Sort(out)
 	return out
 }

@@ -69,6 +69,9 @@ virtual repository builds its channel's index again from its members; a local on
 | **Files** | each file with its subdir, build, size and when it was published; MD5 and SHA-256 in its details, with a copy button |
 | **Details** | **Package** with the subdirs and the noarch kind, the homepage, documentation and source links; **depends** and **constrains**: what every file needs once, then what only some builds need, under their subdir and build; a virtual package such as `__glibc` is not linked |
 
+A client without shards reads a channel's whole list. Of a very large local channel, whoever may read only some of its packages downloads
+that list again each time; whoever may read all of them only after a change.
+
 A remote's file that its upstream's index does not list, such as one moved to a label, is stored without a record to check it against. It
 carries **Not checked**; a client that pinned its checksum checks it.
 

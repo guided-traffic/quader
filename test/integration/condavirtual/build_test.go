@@ -18,7 +18,8 @@ import (
 // job conda-index's build (R-CONDA-018), on one stack.
 //
 //   - Two concurrent first requests of the virtual repository's noarch/repodata.json wait for the build and answer the same bytes, which
-//     list each name from the member R-CONDA-017 takes it from; a revalidation with the build's ETag answers 304.
+//     list each name from the member R-CONDA-017 takes it from, a local member's records byte for byte as its own index lists them; a
+//     revalidation with the build's ETag answers 304.
 //   - A file published to the local member: the next request is answered with the old build, and the next build waits for
 //     conda.virtual_index_interval (H-4045).
 //   - Once the interval has passed (the build's time moved back), a request asks for the build at once and a later one lists the file.
@@ -57,6 +58,12 @@ func TestR_CONDA_018_TheBuiltClassicIndex(t *testing.T) {
 		slices.Sort(want)
 		if got := classicFiles(t, answers[0]); !slices.Equal(got, want) {
 			t.Errorf("the build lists %v, want %v", got, want)
+		}
+		own, built := classicRecords(t, e.get(local, "noarch/repodata.json")), classicRecords(t, answers[0])
+		for _, f := range []string{condatest.FileName(hello), condatest.FileName(tool)} {
+			if own[f] == "" || built[f] != own[f] {
+				t.Errorf("the build lists %s as\n%s\nits own repository as\n%s", f, built[f], own[f])
+			}
 		}
 		if n := e.st.Number(`SELECT count(*) FROM conda_builds b JOIN repositories r ON r.id = b.repo_id
 			WHERE r.key = $1 AND b.subdir = 'noarch' AND b.blob_sha256 IS NOT NULL`, all); n != 1 {

@@ -38,6 +38,8 @@ type twin struct {
 	blobs     map[[32]byte][]byte
 	requested int
 	onRequest func(repoID int64, subdir string) error
+	// beforePage, when set, runs before a page of a classic index's records is read, under the twin's lock.
+	beforePage func()
 	// versions are the package versions PutVersionFacts named, by id; attrs the attributes VersionAttributes answers, by id, which
 	// a test sets: the attributes themselves live in the host's package store.
 	versions map[int64]twinVersion
@@ -260,31 +262,26 @@ func (t *twin) Listing(_ context.Context, repoID int64, subdir string) ([]rows.L
 	return out, nil
 }
 
-func (t *twin) ClassicRecords(_ context.Context, repoID int64, subdir string, begin func(rows.Revision) error, row func(*rows.Classic) error) error {
+// twinPage is how many records a page of the twin holds: few, so that every index of a test is read in more than one.
+const twinPage = 2
+
+func (t *twin) ClassicPage(_ context.Context, repoID int64, subdir string, conda bool, after string) (rows.ClassicPage, error) {
 	t.mu.Lock()
-	rev := t.revs[repoID]
-	recs := t.live(repoID, subdir, func(rows.Record) bool { return true })
-	t.mu.Unlock()
-	// Every .tar.bz2 file before the first .conda one, each group by file name.
-	slices.SortStableFunc(recs, func(a, b rows.Record) int {
-		ac, bc := strings.HasSuffix(a.File, ".conda"), strings.HasSuffix(b.File, ".conda")
-		switch {
-		case ac == bc:
-			return 0
-		case ac:
-			return 1
-		}
-		return -1
-	})
-	if err := begin(rev); err != nil {
-		return err
+	defer t.mu.Unlock()
+	if t.beforePage != nil {
+		t.beforePage()
 	}
-	for _, r := range recs {
-		if err := row(&rows.Classic{Name: r.Name, File: r.File, JSON: r.JSON}); err != nil {
-			return err
+	out := rows.ClassicPage{Revision: t.revs[repoID]}
+	for _, r := range t.live(repoID, subdir, func(r rows.Record) bool {
+		return strings.HasSuffix(r.File, ".conda") == conda && r.File > after
+	}) {
+		if len(out.Records) == twinPage {
+			break
 		}
+		out.Records = append(out.Records, rows.Classic{Name: r.Name, File: r.File, JSON: r.JSON})
 	}
-	return nil
+	out.More = len(out.Records) == twinPage
+	return out, nil
 }
 
 func (t *twin) StoredVersions(_ context.Context, repoID int64, name string, limit int) ([]string, error) {

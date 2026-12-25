@@ -331,7 +331,7 @@ func virtualBuild(ctx context.Context, st Store, r BuildRepo, subdir string, sta
 		return nil, err
 	}
 	v.c = c
-	members, err := v.mergeMembers(ctx, st, nil, func(m *vmember) (func(context.Context) (io.ReadCloser, error), error) {
+	members, err := v.mergeMembers(st, nil, func(m *vmember) (func(context.Context) (io.ReadCloser, error), error) {
 		if m.classic == nil {
 			return nil, nil
 		}
