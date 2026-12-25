@@ -5755,6 +5755,7 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/v1`, `internal/bastion/engine` | `TestR_API_003_NoStringOfABodyHoldsANUL` (ten bodies refused, one accepted), `TestR_BAS_016_ADownloadEventHoldsTextTheMainInstallationTakes` in place of the test of `clipText` (api-and-ui.md Q-API-640) | under 0.01 s each | bodies below 100 bytes, two texts of 4 to 25 KiB | none measurable |
 | Unit, `internal/formats/pub` | `TestR_PUB_014_AListedVersionsPubspecStatesThatVersion`, 14 pubspecs (formats/pub.md Q-PUB-310) | under 0.01 s | documents of about 100 bytes | none measurable |
 | Unit, `internal/repository`, `internal/remotecuration/queue`, `internal/api/v1` | `TestR_CUR_003_ADeciderAnswersThatItCannotReadTheRules`, `TestR_CUR_027_AStepOfASyncWaitsForRulesItCannotRead`, `TestR_CUR_005_ADownloadIsNotStartedOnRulesNobodyRead`, `TestR_CUR_009_ALookupWithoutTheRulesAnswers503` (remote-curation.md Q-CUR-110) | under 0.01 s each | two versions at most, no payload | none measurable |
+| Unit, `internal/items`, `internal/formats/formattest` | `TestR_ARCH_005_TheStoreWritesNoPathARequestCouldNotName` (ten paths, six ways to write), `TestR_ARCH_005_TheHostStoresNoPathARequestCouldNotName` (architecture.md Q-ARCH-1960) | under 0.01 s each | paths of up to 4 KiB, bodies of one byte | none measurable |
 | Integration, `bastioniface` | two cursors more in `TestR_BAS_015_TheFeedNamesIDsOnlyAndAMalformedCursorIsRefused` | two requests, under 0.01 s | none | none measurable |
 
 With 25 formats nothing grows.

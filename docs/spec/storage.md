@@ -205,9 +205,10 @@ The tables below are the storage core. Other pages add tables and columns throug
 - Paths are stored without a leading slash, with `COLLATE "C"`, so that byte order defines listing
   order and a subtree is a plain index range (`path >= 'a/b/' AND path < 'a/b0'`).
 
-Path rules enforced on every write (protocol plug-ins may be stricter): valid UTF-8 in Unicode
-NFC; at most 1,024 bytes; segments separated by `/`, each 1–255 bytes; no empty, `.` or `..`
-segment; no control characters (U+0000–U+001F, U+007F), no bidirectional control ([architecture.md](architecture.md) R-ARCH-005) and no backslash. Violations answer `400`.
+Path rules, held by the item store on every file and folder it writes (protocol plug-ins may be stricter): those of a request's path
+([architecture.md](architecture.md) R-ARCH-005). Valid UTF-8, compared byte for byte and not normalised; at most 4,096 bytes; segments
+separated by `/`, each 1–255 bytes; no empty, `.` or `..` segment; no control character, no bidirectional control and no backslash.
+Violations answer `400 invalid_path`.
 
 <details>
 <summary>DDL sketch: core storage tables</summary>

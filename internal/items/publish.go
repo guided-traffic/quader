@@ -137,9 +137,10 @@ func checkPublication(files []GeneratedFile, remove []repository.Cleaned) error 
 	}
 	seen := make(map[string]bool, len(files)+len(remove))
 	for _, f := range files {
+		if err := checkFilePath(f.Path); err != nil {
+			return err
+		}
 		switch {
-		case f.Path.Path == "" || f.Path.Folder:
-			return errs.E(errs.Invalid, errs.CodeInvalidPath, "A generated file is published at a path that names a file.")
 		case (f.Body == nil && f.Spooled == nil) || f.Size < 0:
 			return errs.E(errs.Internal, errs.CodeInternal, "items: a generated file has no body")
 		case seen[f.Path.Path]:

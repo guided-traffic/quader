@@ -1137,7 +1137,11 @@ authorization declarations are looked up by the matched `http.Request.Pattern`
   segment is `.`, `..` or empty, or contains NUL, `\`, a control character or a bidirectional control
   (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069: they display a name in another order than its characters
   have, so `invoice<U+202E>fdp.exe` would list as `invoiceexe.pdf`) ([authorization.md](authorization.md)). ServeMux's own cleaning does not cover escaped dots
-  (`%2e%2e`), so Quader does not rely on it.
+  (`%2e%2e`), so Quader does not rely on it. A path above 4,096 bytes and a segment above 255 are refused as well.
+- **The same rules hold for every path that is written.** The item store asks `repository.CheckPath` for each file and folder it writes a
+  new row for, whoever built the path: a format from a body's name and version, a remote's fill, an index build. A path that breaks a
+  rule answers `400 invalid_path` before an object or a row is written; a removal is not held to it
+  ([Q-ARCH-1960](#q-arch-1960--the-item-store-holds-every-path-it-writes-to-the-rules-of-a-requests-own-path)).
 
 Middleware, outermost first:
 1. Panic recovery: `500` with code `internal`, and the stack goes to the log.
@@ -21316,6 +21320,28 @@ anything had checked the package (SR-302). No package of the lock file has such 
 | (b) The token only in the steps that need it | Shorter reach of the token | After (a) no foreign code runs before the release step, which holds the token anyway; only a real release could test it |
 
 **Choice:** (a).
+
+### Q-ARCH-1960 · The item store holds every path it writes to the rules of a request's own path
+
+Status: **Decided by the development agent on 2026-12-24** (package SRI-ITEMPATH-1, SR-305) — selected from the options below; it stands
+until the owner objects. Built: `checkFilePath` in [commit.go](../../internal/items/commit.go), asked by `Commit`, `CommitLinked`, `LinkIn`,
+their companions and `Publish`; `CreateFolder` asks `repository.CheckPath` itself.
+
+Context: R-ARCH-005's path rules held for a request's path, a mirror pass and a Hugging Face commit. A format that builds a file's path from
+a body relied on its own check of the name and the version. npm's took a name of 200 and a version of 66 characters: the publish answered
+`201`, and every request for the tarball `400`, because its file name is longer than 255 bytes.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The item store checks each path it writes (chosen) | One rule at the one place every new file passes; a new format has it without doing anything; one scan of at most 4 KB per file | A format that built such a path now refuses the upload |
+| (b) A path type only a constructor makes | The compiler finds every place | About 500 places in all formats and their tests change, each with an error that cannot happen |
+| (c) A documented gap | No code | The gap grows with every format |
+
+**Choice:** (a). A file that already stands under such a path stays removable: the removals of a publication, `Delete` and `RemoveIn` are not
+held to the rule. The conformance kit's host applies it to a commit, a link and a fill (`checkPaths`), so a format that builds such a path
+fails in its own unit tests. Nothing a request could name is refused. A copy and a move write their target paths past this check
+([H-5059](../security/repository-model.md#h-5059--a-copy-or-a-move-can-write-a-path-longer-than-a-request-may-name)); a restore brings
+back paths that were stored before. **Applied in the spec:** R-ARCH-005; [storage.md](storage.md) R-STOR-005.
 
 ## What this does not cover
 

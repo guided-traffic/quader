@@ -367,6 +367,9 @@ flowchart LR
     U[update of an UpstreamEvidence setting] -->|update tx| X[RemoteCacheDocumentsDrop] --> D
 ```
 
+**A path built from a body is checked before it is stored.** A format that makes a file's path from a name, a version or a document asks
+`formats.CheckPath` first and refuses it in its own words. The item store refuses it otherwise, with `400 invalid_path`.
+
 **One request, one transaction.** Everything one client request writes commits in one transaction (R-ARCH-009). A request that stores more than one file passes the lead to
 `Ingest().Commit` and the others as `Commit.Companions` (`formats.Companion`: its spool, path, media type, an own payload, and `Generated` for a file the format derived from the
 lead, such as a package's generated manifest; npm's provenance bundle is one, NuGet's `.nuspec` will be; a Terraform provider version is a lead zip with its other zips, its signed `SHA256SUMS` and the publisher's files as companions). The item store commits the blobs of all files with one link transaction
@@ -864,6 +867,7 @@ line was out (`ServeRequest` hands the route a writer that tells the host), for 
 - a transaction (`Write`, `Ingest().Commit`, `Remove`, `Restore`, `Seed`) is undone as a whole when its function or a `Before` hook fails: rows and notifications vanish;
   a commit sends the notifications and runs the `After` hooks;
 - `Claim` on a writer bound to no request (`Seed`) answers an internal error; `SetProperties` refuses a key outside the descriptor's `PropertyPrefix`;
+- a commit (its lead and its companions), a link and a fill at a path the item store refuses answer `400 invalid_path` ([Q-ARCH-1960](../spec/architecture.md#q-arch-1960--the-item-store-holds-every-path-it-writes-to-the-rules-of-a-requests-own-path));
 - `Ingest().Commit` of the same content at the same path is an identical commit that runs no hook; other content without `MayOverwrite` is refused, unless it is the content `MayReplace` names;
 - `HostOptions.Now` is the clock of the items, versions and revisions the host stores; unset, it is the wall clock;
 - `HostOptions.Endpoint` is the endpoint of every request the host builds; with `Rules`, `HostOptions.ExposureRules` are its exposure

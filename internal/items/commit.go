@@ -206,9 +206,10 @@ type CommitResult struct {
 // Commit makes no decision. The committer decided before and settles the
 // overwrite question in CommitSpec.MayOverwrite.
 func (s *Store) Commit(ctx context.Context, spec CommitSpec) (CommitResult, error) {
+	if err := checkFilePath(spec.Path); err != nil {
+		return CommitResult{}, err
+	}
 	switch {
-	case spec.Path.Path == "" || spec.Path.Folder:
-		return CommitResult{}, errs.E(errs.Invalid, errs.CodeInvalidPath, "A file is committed at a path that names a file.")
 	case spec.Spooled == nil:
 		return CommitResult{}, errs.E(errs.Internal, errs.CodeInternal, "items: no spooled body to commit")
 	case spec.Origin != OriginUpload && spec.Origin != OriginFill:
@@ -262,9 +263,10 @@ func (s *Store) Commit(ctx context.Context, spec CommitSpec) (CommitResult, erro
 // stand for it) and spec.Companions must be empty. The blob must be live: a digest that names nothing, or a blob being collected, is
 // errs.NotFound. The rest is Commit's: the item row, Extra, the storage hook, the audit row, and an identical file changes nothing.
 func (s *Store) CommitLinked(ctx context.Context, spec CommitSpec, d blob.Digests) (CommitResult, error) {
+	if err := checkFilePath(spec.Path); err != nil {
+		return CommitResult{}, err
+	}
 	switch {
-	case spec.Path.Path == "" || spec.Path.Folder:
-		return CommitResult{}, errs.E(errs.Invalid, errs.CodeInvalidPath, "A file is committed at a path that names a file.")
 	case len(spec.Companions) > 0:
 		return CommitResult{}, errs.E(errs.Internal, errs.CodeInternal, "items: a linked commit takes no companions")
 	case spec.Origin != OriginUpload && spec.Origin != OriginFill:
@@ -300,8 +302,8 @@ func (s *Store) CommitLinked(ctx context.Context, spec CommitSpec, d blob.Digest
 // hook that reads the content (the signatures' detector, signatures.md R-SIG-011) would find nothing. Without it, or
 // with a body of other digests, the digests alone stand for the content and a hook reads it from the object store.
 func (s *Store) LinkIn(ctx context.Context, tx meta.Tx, spec CommitSpec, d blob.Digests) (CommitResult, error) {
-	if spec.Path.Path == "" || spec.Path.Folder {
-		return CommitResult{}, errs.E(errs.Invalid, errs.CodeInvalidPath, "A file is committed at a path that names a file.")
+	if err := checkFilePath(spec.Path); err != nil {
+		return CommitResult{}, err
 	}
 	if spec.Spooled == nil || !spec.Spooled.Readable() || spec.Spooled.SHA256 != d.SHA256 || spec.Spooled.Size != d.Size {
 		spec.Spooled = &Spooled{Digests: d}
@@ -316,13 +318,23 @@ func (s *Store) LinkIn(ctx context.Context, tx meta.Tx, spec CommitSpec, d blob.
 	return out.result(), nil
 }
 
+// checkFilePath holds the path of a file the store writes to the rules of a request's own path (R-ARCH-005, repository.CheckPath), whoever
+// built it: a file under a path no request may name could never be fetched or deleted by it (Q-ARCH-1960).
+func checkFilePath(p repository.Cleaned) error {
+	if p.Path == "" || p.Folder {
+		return errs.E(errs.Invalid, errs.CodeInvalidPath, "A file is committed at a path that names a file.")
+	}
+	return repository.CheckPath(p.Path)
+}
+
 // checkCompanions refuses a companion the commit cannot take.
 func checkCompanions(spec CommitSpec) error {
 	seen := map[string]bool{spec.Path.Path: true}
 	for _, c := range spec.Companions {
+		if err := checkFilePath(c.Path); err != nil {
+			return err
+		}
 		switch {
-		case c.Path.Path == "" || c.Path.Folder:
-			return errs.E(errs.Invalid, errs.CodeInvalidPath, "A file is committed at a path that names a file.")
 		case c.Spooled == nil:
 			return errs.E(errs.Internal, errs.CodeInternal, "items: no spooled body to commit")
 		case seen[c.Path.Path]:
@@ -677,6 +689,9 @@ type FolderResult struct {
 func (s *Store) CreateFolder(ctx context.Context, spec FolderSpec) (FolderResult, error) {
 	if spec.Path == "" {
 		return FolderResult{}, errs.E(errs.Invalid, errs.CodeInvalidPath, "The repository root is neither a file nor a folder that can be created.")
+	}
+	if err := repository.CheckPath(spec.Path); err != nil {
+		return FolderResult{}, err
 	}
 	repo := RepoOf(spec.Repo)
 	path, parent, actor := spec.Path, ParentOf(spec.Path), actorID(spec.Actor)

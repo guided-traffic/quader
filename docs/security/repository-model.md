@@ -19,7 +19,9 @@ bytes that are not UTF-8, an empty, `.` or `..` segment, NUL, a backslash, any c
 bidirectional control, a path above 4096 bytes and a segment above 255. A path is a file or a folder, never both, which the items store enforces
 ([storage.md](../spec/storage.md) R-STOR-007). A path a mirror pass takes from its upstream's index passes the same rules
 (`repository.CheckPath`) before it is filled, and so does a name that a Hugging Face client sends in a body, a commit's file path or a new
-tag ([huggingface.md](huggingface.md#what-stands-between-the-bytes-and-a-stored-file)), before it is stored.
+tag ([huggingface.md](huggingface.md#what-stands-between-the-bytes-and-a-stored-file)), before it is stored. The item store asks the same
+rules for every file and folder it writes a new row for, so a format that builds a path from a body cannot store one that no request may name
+([Q-ARCH-1960](../spec/architecture.md#q-arch-1960--the-item-store-holds-every-path-it-writes-to-the-rules-of-a-requests-own-path)).
 The path that authorization, the include and exclude patterns, the item lookup and the object key derivation see is therefore one string, and none of them re-decodes it. The object key
 of a blob is derived from the content digest only ([blob-store.md](../developer/blob-store.md)); no path reaches it.
 
@@ -372,7 +374,7 @@ publish.
 
 A name whose display order differs from its bytes is not among them. The bidirectional controls (U+061C, U+200E, U+200F,
 U+202A to U+202E, U+2066 to U+2069, [internal/bidi](../../internal/bidi/bidi.go)) are refused in every path that is requested or
-stored, so `invoice<U+202E>fdp.exe` cannot list as `invoiceexe.pdf`; a download's `Content-Disposition` names the last segment of
+written by the item store, so `invoice<U+202E>fdp.exe` cannot list as `invoiceexe.pdf`; a download's `Content-Disposition` names the last segment of
 such a checked path. One listing can still show such a name: a remote Hugging Face model's, which repeats the upstream's file names.
 That file is neither served nor stored (Q-HF-184). Still admitted, because scripts and emoji need them or they reorder nothing: the
 joiners U+200C and U+200D, the zero-width space U+200B and the byte order mark U+FEFF, which can make two paths look alike.
@@ -420,3 +422,15 @@ Component: the shadowing check's `NameServer` of Debian and RPM (R-REPO-048, for
 |---|---|
 | Debian | the index in a compression the parse does not prefer, never parsed, or an index file without its suite's release document |
 | RPM | `primary_db` alone, or a `primary` at a name without a hash that no longer is the one `repomd.xml` names |
+
+### H-5059 · A copy or a move can write a path longer than a request may name
+
+Component: the copy and the move of a generic repository ([copy.go](../../internal/items/copy.go)). Subject: who may read the source and
+`deploy` on the target. Live. Derived from the code, not run.
+
+- The path in the request is held to the path rules. Each file's target is that path and the file's path below the source folder, and the
+  length of the two together is not checked.
+- A folder with paths of more than 2,048 bytes, copied to a target as long, stands above 4,096 bytes. No request can name such a file. It
+  goes with the folder it was copied into. A segment stays within 255 bytes, and no refused character comes in.
+- What would close it: the check of [Q-ARCH-1960](../spec/architecture.md#q-arch-1960--the-item-store-holds-every-path-it-writes-to-the-rules-of-a-requests-own-path)
+  where the copy plans its targets, as a refusal of the one file.

@@ -399,6 +399,26 @@ func TestR_ARCH_009_IngestAndItems(t *testing.T) {
 // TestR_ARCH_009_DeleteItemsOfThePackageWriter: the writer of a request removes the files
 // at the paths and a folder's subtree, OnItemsRemoved runs in the same transaction, a
 // failure plays the removal backwards, and a writer bound to no request removes nothing.
+// TestR_ARCH_005_TheHostStoresNoPathARequestCouldNotName: the Host refuses the paths the item store refuses (Q-ARCH-1960), so that a format
+// that builds one from a body fails in its own unit tests: a commit's lead and companion, a link and a fill. Unit, microseconds, bytes.
+func TestR_ARCH_005_TheHostStoresNoPathARequestCouldNotName(t *testing.T) {
+	ctx, h := context.Background(), newHost(t)
+	h.PutItem("pkg/a.bin", "application/octet-stream", []byte("a"))
+	sp := formattest.Spool([]byte("b"))
+	for _, p := range []string{"pkg/a\u202eb", "pkg//a", "pkg/../a", `pkg\a`, "pkg/" + strings.Repeat("a", 256), strings.Repeat("a/", 2048) + "a"} {
+		at := formats.Path{Path: p}
+		_, lead := h.Ingest().Commit(ctx, nil, sp, formats.Commit{Path: at})
+		_, companion := h.Ingest().Commit(ctx, nil, sp, formats.Commit{Path: formats.Path{Path: "pkg/b.bin"}, Companions: []formats.Companion{{Path: at, Spooled: sp}}})
+		_, link := h.Ingest().Link(ctx, nil, formats.SourceRef{Repo: h.Repo().Name, Path: "pkg/a.bin"}, formats.Commit{Path: at})
+		_, fill := h.Fill(ctx, at, "application/octet-stream", []byte("b"), nil)
+		for what, err := range map[string]error{"a commit": lead, "a companion": companion, "a link": link, "a fill": fill} {
+			if e, ok := errs.As(err); !ok || e.Code != errs.CodeInvalidPath {
+				t.Errorf("%s at %.20q: %v, want invalid_path", what, p, err)
+			}
+		}
+	}
+}
+
 func TestR_ARCH_009_DeleteItemsOfThePackageWriter(t *testing.T) {
 	ctx := context.Background()
 	h := newHost(t)

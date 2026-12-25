@@ -70,6 +70,24 @@ func mayWrite(rq *formats.Request) error {
 	return nil
 }
 
+// checkPaths refuses a commit whose lead or companion has a path the item store refuses (items.checkFilePath, R-ARCH-005): a path no
+// request may name. A format that builds such a path from a body refuses it itself, with its own message.
+func checkPaths(c formats.Commit) error {
+	paths := []formats.Path{c.Path}
+	for _, comp := range c.Companions {
+		paths = append(paths, comp.Path)
+	}
+	for _, p := range paths {
+		if p.Folder {
+			return errs.E(errs.Invalid, errs.CodeInvalidPath, "A file is committed at a path that names a file.")
+		}
+		if err := formats.CheckPath(p.Path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // mayCommit refuses a commit of a request with a path, the lead's or a companion's, that no allowed deploy decision of it covers: one on
 // the path, or on the package the format's Classify places the path in.
 func (h *Host) mayCommit(rq *formats.Request, c formats.Commit) error {

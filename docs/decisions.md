@@ -17646,10 +17646,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-492 questions on [spec/architecture.md](spec/architecture.md).
+493 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 492 questions</summary>
+<summary>Q-ARCH: 493 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18145,6 +18145,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1682](spec/architecture.md#q-arch-1682--a-job-that-publishes-takes-nothing-from-a-test-job-unchecked) | A job that publishes takes nothing from a test job unchecked | Decided by the development agent on 2026-12-24 | (a) The publishing job fills a cache of its own, and reads an artifact's files by name without unpacking it | — |
 | [Q-ARCH-1683](spec/architecture.md#q-arch-1683--the-release-tooling-is-installed-without-install-scripts) | The release tooling is installed without install scripts | Decided by the development agent on 2026-12-24 | (a) `npm ci --ignore-scripts`, in the release and in the job that tests the tooling | — |
 | [Q-ARCH-1710](spec/architecture.md#q-arch-1710--a-user-agent-is-cleaned-by-the-writer-of-its-row) | A User-Agent is cleaned by the writer of its row | Decided by the development agent on 2026-12-24 | (a) Each writer stores `storedtext.Cut`: valid UTF-8, cut by characters | — |
+| [Q-ARCH-1960](spec/architecture.md#q-arch-1960--the-item-store-holds-every-path-it-writes-to-the-rules-of-a-requests-own-path) | The item store holds every path it writes to the rules of a request's own path | Decided by the development agent on 2026-12-24 | (a) The item store checks each path it writes | — |
 
 </details>
 

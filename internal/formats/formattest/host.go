@@ -782,6 +782,9 @@ func (h *Host) FillHeld(ctx context.Context, p formats.Path, mediaType string, d
 			return formats.Committed{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The body differs from the announced digest.")
 		}
 	}
+	if err := checkPaths(formats.Commit{Path: p}); err != nil {
+		return formats.Committed{}, err
+	}
 	var out formats.Committed
 	err := h.transact(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
 		mt := tx.(*memTx)

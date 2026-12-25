@@ -16,6 +16,9 @@ R-STOR-018](../spec/storage.md), [R-ARCH-009, R-ARCH-014, R-ARCH-019](../spec/ar
 - **One commit, one order.** `Store.Commit` runs, in one PostgreSQL transaction that also holds the blob row's lock: the ancestor
   folders and the item row, then `CommitSpec.Extra`, then `Hooks.OnCommit`, then the audit row. Any step that fails rolls the
   others back, so no item is left without the committer's rows and no row without its item.
+- **A path the store writes is one a request could name.** `checkFilePath` holds the lead, every companion and every published file to
+  `repository.CheckPath` (R-ARCH-005) before anything is written, and `CreateFolder` its folder: `400 invalid_path`. Removals are not
+  held to it, so a file under such a path can go (Q-ARCH-1960).
 - **One request, one transaction, several files.** `CommitSpec.Companions` are the other files of the same write (a package's generated manifest, a provenance bundle):
   the blobs of all files commit with one link transaction (`blob.Store.CommitAll`), the lead's link, `Extra` and hook run first, then each companion's
   link, hook (`CommitEvent.Lead` names the lead) and audit row, in the order given. A companion takes the lead's origin, actor, `CreateOnly` and `MayOverwrite`,
@@ -132,12 +135,13 @@ _, err = store.Commit(ctx, items.CommitSpec{
 
 | Failing step | Item row | Ancestor folders | `Extra` rows | Hook rows | Audit row |
 |---|---|---|---|---|---|
+| the path rules (`checkFilePath`), before the blob is written | none | none | none | none | none |
 | the link step (path conflict, create-only, overwrite denied) | none | none | none | none | none |
 | `Extra` | rolled back | rolled back | rolled back | not run | not written |
 | `Hooks.OnCommit` | rolled back | rolled back | rolled back | rolled back | not written |
 | the audit insert | rolled back | rolled back | rolled back | rolled back | not written |
 
-The blob is already in the object store when the transaction starts; a rolled-back commit leaves it unreferenced and the garbage
+Except for the first row, the blob is already in the object store when the transaction starts; a rolled-back commit leaves it unreferenced and the garbage
 collection finds it ([blob-store.md](blob-store.md)). An identical commit (same content at the path) changes no row: `Extra` runs, the
 hook and the audit row do not.
 
@@ -259,6 +263,7 @@ target the repository holds only at its `Twin` (a model that is a list's child) 
 | Tier | Where | Proves |
 |---|---|---|
 | unit | [items_test.go](../../internal/items/items_test.go), [buffers_test.go](../../internal/items/buffers_test.go) | path helpers and subtree bounds, `RepoOf`, the origin names, no credentials in the upstream URL, the statistics buffer keeps what it could not write |
+| unit | [path_rule_test.go](../../internal/items/path_rule_test.go) | every way a file or a folder is written refuses the paths no request may name, before it begins; a removal takes them |
 | architecture | [archtest_test.go](../../internal/archtest/archtest_test.go) `TestModuleBans` | `items` imports no `authz`; `files` imports no `blob` and no `meta/postgres`; `rawfiles` and `edge` import no `api/v1` |
 | integration | [itempublish](../../test/integration/itempublish/publish_test.go) | the publication port: generated items, one transaction with the caller's rows, an identical file changes only `modified_at`, removals and swept folders, `ErrSuperseded` and an injected failure after the items were written roll back everything (the previous generation stays whole, the caller's row is gone), a body that fails while read publishes nothing, refusals, concurrent overlapping publications, 409 `generated_item` for a client's write and delete |
 | unit | [journal_test.go](../../internal/items/journal_test.go), [journal_parts_test.go](../../internal/items/journal_parts_test.go) | the entries' slices and bounds, a malformed entry skipped before a statement, a replay without an item store skipping the entries; a version cut into parts replayed whole through the replayer, an incomplete group skipped, a forged part kept out of the group |

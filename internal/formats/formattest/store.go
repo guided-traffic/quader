@@ -1061,6 +1061,9 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 		return formats.Committed{}, errs.E(errs.Internal, errs.CodeInternal, "The body was not spooled by this host.")
 	}
 	h := i.h
+	if err := checkPaths(c); err != nil {
+		return formats.Committed{}, err
+	}
 	if err := h.mayCommit(rq, c); err != nil {
 		return formats.Committed{}, err
 	}
