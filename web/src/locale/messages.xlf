@@ -15539,7 +15539,7 @@
     </unit>
     <unit id="ci.editor.managed-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1052</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1063</note>
       </notes>
       <segment>
         <source>Save the changes to <ph id="0" equiv="name" disp="stored.name"/>?</source>
@@ -15547,7 +15547,7 @@
     </unit>
     <unit id="ci.editor.managed-confirm">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1054</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1065</note>
       </notes>
       <segment>
         <source>Save mapping</source>
@@ -15555,7 +15555,7 @@
     </unit>
     <unit id="ci.editor.created">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1079</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1090</note>
       </notes>
       <segment>
         <source>Mapping created.</source>
@@ -15563,7 +15563,7 @@
     </unit>
     <unit id="ci.editor.saved">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:1113</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:1124</note>
       </notes>
       <segment>
         <source>Mapping saved.</source>

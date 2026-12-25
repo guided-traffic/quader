@@ -457,6 +457,25 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     await expectAccessible(root);
   });
 
+  it.each([
+    ['a text', (): Promise<string> => Promise.resolve('npm-line')],
+    ['a failure', (): Promise<string> => Promise.reject(new Error('late'))],
+  ])('R-UI-035 "CI snippet" keeps the chosen client when the answer for the client before arrives last: %s', async (_, late) => {
+    const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com', mapping: 'team-a-release' } });
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve)).then(late);
+    vi.spyOn(ci(get), 'snippet').mockImplementation((_issuer, _mapping, format) => (format === 'npm' ? held : Promise.resolve('terraform-line')));
+    buttonByText(root, 'CI snippet').click();
+    await settle(fixture);
+    type(root.querySelector('#ci-m-snippet select') as HTMLSelectElement, 'terraform');
+    await settle(fixture);
+    expect(root.querySelector('pre.snippet')!.textContent).toBe('terraform-line');
+    answer();
+    await settle(fixture);
+    expect(root.querySelector('pre.snippet')?.textContent).toBe('terraform-line');
+    expect(root.querySelector('#ci-m-snippet quader-error-notice')).toBeNull();
+  });
+
   it('R-UI-035 a stale replace opens the conflict dialog instead of overwriting', async () => {
     const { root, fixture, get } = await renderScreen(MappingEditor, { inputs: { issuer: 'gitlab-com', mapping: 'team-a-release' } });
     ci(get).mappings = ci(get).mappings.map((m) => ({ ...m, version: 2 }));
