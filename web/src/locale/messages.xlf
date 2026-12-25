@@ -2796,7 +2796,7 @@
         <note category="location">src/app/core/http/problem-messages.ts:124</note>
       </notes>
       <segment>
-        <source>The path is not valid: no empty, dot or double-dot segments, no backslash or control characters.</source>
+        <source>The path is not valid: it is too long, or it has an empty, dot or double-dot segment, a backslash or a control character.</source>
       </segment>
     </unit>
     <unit id="problem.path_conflict">

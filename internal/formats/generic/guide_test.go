@@ -286,8 +286,9 @@ func TestR_GENERIC_016_EveryCodeTheGuideNamesExists(t *testing.T) {
 // of the path rule and the defaults of the configuration.
 func TestR_GENERIC_016_TheGuideStatesTheLimits(t *testing.T) {
 	g := renderGuide(t, guideData(false, false, "generic-local"))
-	if repository.MaxPathBytes != 4096 || repository.MaxSegmentBytes != 255 ||
-		!strings.Contains(g["generic.local.what"], "at most 4096 bytes and a segment at most 255 bytes") {
+	what := fmt.Sprintf("at most %d bytes and a segment at most %d bytes", repository.MaxPathBytes, repository.MaxSegmentBytes)
+	refused := fmt.Sprintf("longer than %d bytes or has a segment longer than %d bytes", repository.MaxPathBytes, repository.MaxSegmentBytes)
+	if !strings.Contains(g["generic.local.what"], what) || !strings.Contains(g["generic.troubleshooting"], refused) {
 		t.Errorf("path limits %d and %d", repository.MaxPathBytes, repository.MaxSegmentBytes)
 	}
 	upload, _ := reflect.TypeFor[config.StorageUpload]().FieldByName("MaxSize")

@@ -14,6 +14,8 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -40,13 +42,22 @@ func (c *countingRunner) Read(ctx context.Context, fn func(q.DBTX) error) error 
 // 120,000 entries the caller may not read, one entry per page: a page costs a
 // bounded number of queries, and the cursor of a page that ends at the scan
 // limit does not name the hidden entry it ended on (R-STOR-017, R-AUTHZ-016).
+// On the same replica: a file at a path of the bound is stored, listed, linked,
+// trashed, restored and deleted, one byte more is refused (R-STOR-003), and a
+// level is paged in the order of its names.
 func TestR_STOR_017_AListingOfAMostlyHiddenFolder(t *testing.T) {
 	e := newEnv(t)
 	e.breakGlass()
-	r := e.newReplica("a", replicaOpts{})
+	ring := linkRing(t)
+	r := e.newReplica("a", replicaOpts{links: func(r *replica) *filelinks.Service {
+		return filelinks.New(filelinks.Options{Store: filelinks.NewPG(r.db, r.rec), Ring: ring})
+	}})
 	r.createRepository("generic-wide", nil)
+	r.createRepository("generic-long", nil)
 	reader := e.user("reader")
 	e.grant(r, "wide-pub", []string{"generic-wide"}, authz.PatternLists{Include: []string{"pub-*"}}, map[string][]string{"user:reader": {"read"}})
+	e.user("keeper")
+	e.grant(r, "long-keeper", []string{"generic-long"}, authz.PatternLists{}, map[string][]string{"user:keeper": {"read", "deploy", "delete"}})
 	rid := e.number("SELECT id FROM repositories WHERE key = 'generic-wide'")
 	e.exec(`INSERT INTO items (repo_id, path, parent_path, kind)
 		SELECT $1, 'h-' || lpad(g::text, 6, '0'), '', 'folder' FROM generate_series(1, 120000) g`, rid)
@@ -62,7 +73,7 @@ func TestR_STOR_017_AListingOfAMostlyHiddenFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "the grant taking effect", 10*time.Second, func() bool {
-		return r.get("reader", "/files/it/generic-wide/pub-1/").status == 200
+		return r.get("reader", "/files/it/generic-wide/pub-1/").status == 200 && r.get("keeper", "/files/it/generic-long/").status == 200
 	})
 	// The index of the request is taken once the grant is in effect.
 	caller := r.caller(authz.Subject{Kind: principal.KindUser, ID: reader.ID, Name: reader.Name}, "generic-wide")
@@ -93,6 +104,22 @@ func TestR_STOR_017_AListingOfAMostlyHiddenFolder(t *testing.T) {
 		if len(next.Items) != 1 || next.Items[0].Path != "pub-1" || next.Next != "pub-1" {
 			t.Fatalf("the traversal does not reach the visible entries: %+v next %q", next.Items, next.Next)
 		}
+	})
+	t.Run("R-STOR-017 a cursor that is no path below the folder is an invalid cursor", func(t *testing.T) {
+		for _, after := range []string{"pub-1", "h-000001x/a", "h-000001"} {
+			_, err := svcFiles.Children(context.Background(), caller, qr("generic-wide"), files.ChildrenQuery{Path: "pub-2", Limit: 1, After: after})
+			if e, ok := errs.As(err); !ok || e.Code != errs.CodeInvalidCursor {
+				t.Errorf("%q: %v", after, err)
+			}
+		}
+	})
+	t.Run("R-STOR-003 R-GENERIC-002 a path of the bound is stored and served whatever it holds, one byte more is refused", func(t *testing.T) {
+		e, r := e.at(t), r.at(t)
+		stepsOfTheLongestPath(t, e, r, "keeper", "generic-long")
+	})
+	t.Run("R-STOR-017 the pages of a level are in the byte order of the names", func(t *testing.T) {
+		r := r.at(t)
+		pagesOfALevel(t, r, "keeper", "generic-long")
 	})
 	t.Run("R-AUTHZ-016 a position that names no item of the repository is an invalid cursor", func(t *testing.T) {
 		e := e.at(t)

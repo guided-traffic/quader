@@ -31,9 +31,9 @@ type PathOptions struct {
 // It applies the rules of repository.CleanPath to the decoded path, so an item
 // path means the same in the items API as under /files/ (R-API-004,
 // R-GENERIC-002): empty segments, "." and "..", NUL, a backslash, control
-// characters, bidirectional controls, invalid UTF-8, more than 4096 bytes and a segment of more than
-// 255 bytes answer 400 invalid_path. The length is checked first, so an
-// oversized path costs no further work. It returns the path as it was given.
+// characters, bidirectional controls, invalid UTF-8, more than repository.MaxPathBytes and a segment of
+// more than 255 bytes answer 400 invalid_path. The length is checked first, so
+// an oversized path costs no further work. It returns the path as it was given.
 func CheckItemPath(p string, o PathOptions) (string, error) {
 	bad := func(why string) error {
 		return errs.E(errs.Invalid, codeInvalidPath, fmt.Sprintf("The path is not valid: %s.", why))
@@ -51,8 +51,8 @@ func CheckItemPath(p string, o PathOptions) (string, error) {
 			return "", bad("it has an empty segment")
 		}
 	}
-	if len(body) > repository.MaxPathBytes {
-		return "", bad("it is longer than 4096 bytes")
+	if err := repository.CheckPathLength(body); err != nil {
+		return "", err
 	}
 	if !utf8.ValidString(p) {
 		return "", bad("it is not valid UTF-8")

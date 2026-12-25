@@ -67,8 +67,8 @@ minute.
 
 ### H-2492 · The kept rows grow with the addresses asked for
 
-Component: the table `status_badge` (00170, 00354). Subject: the database's size. Live. Every pinned version anyone asks for of a public
-package, and every public file asked for, keeps a row of about 8 KB and its subject of up to 4,097 bytes until it names nothing public any
+Component: the table `status_badge` (00170, 00354, 00364). Subject: the database's size. Live. Every pinned version anyone asks for of a public
+package, and every public file asked for, keeps a row of about 8 KB and its subject of up to 2,049 bytes until it names nothing public any
 more; nothing evicts a row because no one asks for it. A name that names nothing keeps none, nor does a first request during read-only
 maintenance mode. Bounded by the public packages' versions and the public files. What makes it real: a
 caller that walks every version of a large public repository.

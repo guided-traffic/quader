@@ -99,9 +99,10 @@ implicitly from the paths of deployed files or explicitly (R-STOR-007).
   any control character (U+0000 to U+001F, U+007F) or a bidirectional control (R-ARCH-005) after decoding answers 400 `invalid_path`
   before authorization runs. A trailing `/` is not part of the path: it marks a folder (R-STOR-007,
   R-STOR-017) and `CleanPath` reports it separately.
-- Further limits of the generic format: a canonical path is at most 4096 bytes and a segment at most
-  255 bytes, both counted in UTF-8; longer values answer 400 `invalid_path`. The bytes must be
-  valid UTF-8. Paths are compared byte for byte: case matters, and Unicode is not normalised, so
+- A canonical path is at most 2,048 bytes and a segment at most 255 bytes, both counted in UTF-8, for every format
+  ([Q-GENERIC-53](#q-generic-53--a-path-has-at-most-2048-bytes-and-every-key-holds-it)). A longer path answers 400
+  `invalid_path` with its length ("the path is longer than 2048 bytes: it has 2311"); every path within the bound can be stored,
+  whatever it is made of. The bytes must be valid UTF-8. Paths are compared byte for byte: case matters, and Unicode is not normalised, so
   `Report.pdf` and `report.pdf` are two items.
 - A path names a file or a folder, never both: a deploy to a path below an existing file, or to a
   path that an existing folder occupies, answers 409 with the code `path_conflict` (the rule is
@@ -1292,7 +1293,8 @@ revisit this if the format selector in the UI needed to show unimplemented class
 
 ### Q-GENERIC-2 · Path limits of the generic format
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Superseded by [Q-GENERIC-53](#q-generic-53--a-path-has-at-most-2048-bytes-and-every-key-holds-it)** on 2026-12-24: 4,096
+bytes were never storable for a path that does not compress. The segment's 255 bytes and valid UTF-8 stand.
 
 R-ARCH-005 fixes which segments `CleanPath` refuses, and leaves the maximum length open for
 `/files/`. R-ARCH-010 fixes 4 KiB for format routes.
@@ -2050,6 +2052,31 @@ module. A deployer could prepare thousands of folders without one, and every loo
 
 **Choice:** (a). The spent budget is `404 not_found` with its own sentence, no new code. A listing that meets entries the caller may not
 read reads up to 100,000 rows for its page, as every listing does. **Applied in the spec:** R-GENERIC-012, Q-GENERIC-49.
+
+### Q-GENERIC-53 · A path has at most 2,048 bytes, and every key holds it
+
+Status: **Decided by the development agent** on 2026-12-24 (SRF-LONGPATH-1) — selected from the options below; it stands until the
+owner objects. Built: `repository.MaxPathBytes` of [path.go](../../../internal/repository/path.go), migration
+[00364_path_bound](../../../internal/meta/postgres/migrations/00364_path_bound.sql).
+
+Context: an index row of PostgreSQL holds 2,704 bytes. `items_children` held a folder's path twice, so an upload at a path of 1,341
+bytes that does not compress (random names, Chinese text) answered `500`, while the documented bound was 4,096. Every other key with a
+path in it gives up between 2,676 and 2,685 bytes. Measured on PostgreSQL 18.7 with 72 paths per key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 2,048 bytes; the children indexes hold the name in place of the path (chosen) | Every path within the bound fits every key, with about 630 bytes left for what stands beside it; three statements change; the children index is smaller (101 MB against 123 MB at 1,011,300 rows) | A path of 2,049 to 4,096 bytes that compresses was stored and is refused now |
+| (b) 4,096 bytes, every path table keyed by a SHA-256 with a second index over a prefix | No path is refused that was allowed | About 175 statements name the hash or the prefix, and one that is forgotten scans the table; the table grows by a third |
+| (c) 1,340 bytes, the schema as it was | No migration | An index that stores the folder twice sets the bound; Hugging Face's own path rule no longer fits |
+| (d) The children indexes repaired, 4,096 in the rule, a refusal where an index gives up | Nothing documented changes | Whether a path is taken depends on how well it compresses, which no client can check before |
+| (e) 2,560 bytes | 512 bytes more | About 120 bytes left beside a path in a key, of which one key uses 45 |
+| (f) Folders as rows of their own, an item keyed by its folder's ID and its name | No index bounds a path | Rewrites nearly every statement on the largest table; a subtree becomes a recursive read |
+
+**Choice:** (a). The question was which bound to make true, not whether to lower one that worked. The longest real path of about 7.3
+million measured (Debian packages, Go modules, source trees, an npm tree, models) has 304 bytes. The bound holds for every format, since
+all store their files in `items`, and for every request path below a repository (R-ARCH-005). **Applied in the spec:** R-GENERIC-002,
+[storage.md](../storage.md) R-STOR-003 and R-STOR-017, [architecture.md](../architecture.md) R-ARCH-005 and R-ARCH-010,
+[api-and-ui.md](../api-and-ui.md) R-API-004.
 
 ## What this does not cover
 

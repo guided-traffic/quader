@@ -4,13 +4,14 @@
 
 -- name: OCITagPage :many
 -- The tag items of an image name after a cursor path, in byte order (R-OCI-015). parent is "<name>/_tags", after_path "" or "<name>/_tags/<last>".
+-- The order and the cursor are the name's, which items_children holds (item_name, 00364).
 SELECT i.path
 FROM items i
 WHERE i.repo_id = sqlc.arg(repo_id)::bigint
   AND i.parent_path = sqlc.arg(parent)::text
   AND i.kind = 'file' AND i.trashed_at IS NULL
-  AND i.path > sqlc.arg(after_path)::text
-ORDER BY i.path
+  AND item_name(i.path, i.parent_path) > item_name(sqlc.arg(after_path)::text, sqlc.arg(parent)::text)
+ORDER BY item_name(i.path, i.parent_path)
 LIMIT sqlc.arg(max_rows)::int;
 
 -- name: OCIHoldsName :one

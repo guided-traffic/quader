@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"unicode"
@@ -10,10 +11,13 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// Limits of a canonical path (Q-GENERIC-2): the total and every segment, in
-// bytes of UTF-8.
+// Limits of a canonical path (R-GENERIC-002, Q-GENERIC-53): the total and every
+// segment, in bytes of UTF-8. An index row of the database holds 2,704 bytes, so
+// a path of the bound fits every key beside what the key holds besides it
+// (R-STOR-003). A migration that changes the bound changes the checks of the
+// tables with it.
 const (
-	MaxPathBytes    = 4096
+	MaxPathBytes    = 2048
 	MaxSegmentBytes = 255
 )
 
@@ -71,8 +75,8 @@ func CheckPath(dec string) error {
 	if !utf8.ValidString(dec) {
 		return invalidPath("the path is not valid UTF-8")
 	}
-	if len(dec) > MaxPathBytes {
-		return invalidPath("the path is longer than 4096 bytes")
+	if err := CheckPathLength(dec); err != nil {
+		return err
 	}
 	for _, r := range dec {
 		if r == '\\' || unicode.IsControl(r) {
@@ -94,6 +98,16 @@ func CheckPath(dec string) error {
 		}
 	}
 	return nil
+}
+
+// CheckPathLength answers 400 invalid_path for a decoded path of more than
+// MaxPathBytes. CheckPath asks it among its rules; the items API asks it before
+// any other work on a path.
+func CheckPathLength(dec string) error {
+	if len(dec) <= MaxPathBytes {
+		return nil
+	}
+	return invalidPath(fmt.Sprintf("the path is longer than %d bytes: it has %d", MaxPathBytes, len(dec)))
 }
 
 func invalidPath(detail string) error {

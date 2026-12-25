@@ -17,7 +17,7 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// rBadgeFiles is the public generic repository of the badges' long paths.
+// rBadgeFiles is the public generic repository of the badge's longest path.
 const rBadgeFiles = "badge-files"
 
 // R-API-087, R-VULN-055: a public package's status badge, as the anonymous caller reads it on the real chain. Its first request reads
@@ -25,7 +25,7 @@ const rBadgeFiles = "badge-files"
 // row, the next request reads that one row. An unknown name in a public repository and a package of a private one answer the same
 // bytes and tag, a presented token changes nothing, and the unknown name asked again within its refusal's minute costs no statement. A
 // public file has its badge, kept like any other, whatever the length of its path, and a row takes the longest subject there is. One npm
-// package of a few hundred bytes, two files of five bytes, the role all, about 3 s of which the job's run is most.
+// package of a few hundred bytes, one file of five bytes, the role all, about 3 s of which the job's run is most.
 func TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow(t *testing.T) {
 	e := newEnv(t)
 	e.st.Repository(rBadgeFiles, "local", "generic", `{}`)
@@ -81,29 +81,22 @@ func TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow(t *testing.T)
 		}
 	}
 
-	// The longest path there is, and one that does not compress, as long as the item store takes such a path with a margin.
-	longest := strings.Repeat("node_modules/some-package/src/", repository.MaxPathBytes/30+1)[:repository.MaxPathBytes-6] + "/f.txt"
+	// The longest path there is, of letters and digits, which no index compresses.
+	longest := lettersPath(repository.MaxPathBytes)
+	if a := e.st.Do(r, "PUT", "/files/it/"+rBadgeFiles+"/"+longest, e.tokAdmin, []byte("hello")); a.Status != 201 {
+		t.Fatalf("the upload at a path of %d bytes: %d %.300s", len(longest), a.Status, a.Body)
+	}
 	longestBadge := base + rBadgeFiles + "/badges/malware.svg?path=" + longest
-	var longestFirst testenv.Answer
-	for _, path := range []string{longest, lettersPath(1200)} {
-		if a := e.st.Do(r, "PUT", "/files/it/"+rBadgeFiles+"/"+path, e.tokAdmin, []byte("hello")); a.Status != 201 {
-			t.Fatalf("the upload at a path of %d bytes: %d %.300s", len(path), a.Status, a.Body)
-		}
-		address := base + rBadgeFiles + "/badges/malware.svg?path=" + path
-		a := e.st.Do(r, "GET", address, "", nil)
-		if a.Status != 200 || !bytes.Contains(a.Body, []byte(`aria-label="Malware scan: `)) || bytes.Equal(a.Body, unknown.Body) {
-			t.Fatalf("the badge of a file at a path of %d bytes: %d %.200s", len(path), a.Status, a.Body)
-		}
-		t.Logf("MEASURE the first request of a file at a path of %d bytes: %d statements", len(path), statements(a))
-		if again := e.st.Do(r, "GET", address, "", nil); again.Status != 200 || !bytes.Equal(again.Body, a.Body) || statements(again) != 0 {
-			t.Errorf("the second request of a file at a path of %d bytes: %d, %d statements", len(path), again.Status, statements(again))
-		}
-		if n := e.st.Number("SELECT count(*) FROM status_badge WHERE subject = $1", "/"+path); n != 1 {
-			t.Errorf("a file at a path of %d bytes keeps %d rows, not one", len(path), n)
-		}
-		if path == longest {
-			longestFirst = a
-		}
+	longestFirst := e.st.Do(r, "GET", longestBadge, "", nil)
+	if longestFirst.Status != 200 || !bytes.Contains(longestFirst.Body, []byte(`aria-label="Malware scan: `)) || bytes.Equal(longestFirst.Body, unknown.Body) {
+		t.Fatalf("the badge of a file at a path of %d bytes: %d %.200s", len(longest), longestFirst.Status, longestFirst.Body)
+	}
+	t.Logf("MEASURE the first request of a file at a path of %d bytes: %d statements", len(longest), statements(longestFirst))
+	if again := e.st.Do(r, "GET", longestBadge, "", nil); again.Status != 200 || !bytes.Equal(again.Body, longestFirst.Body) || statements(again) != 0 {
+		t.Errorf("the second request of a file at a path of %d bytes: %d, %d statements", len(longest), again.Status, statements(again))
+	}
+	if n := e.st.Number("SELECT count(*) FROM status_badge WHERE subject = $1", "/"+longest); n != 1 {
+		t.Errorf("a file at a path of %d bytes keeps %d rows, not one", len(longest), n)
 	}
 
 	// The job finds the kept row's states moved (its fingerprint stands for the states of a change), writes the row and notifies

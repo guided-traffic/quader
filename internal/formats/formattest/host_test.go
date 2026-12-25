@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 func newHost(t *testing.T) *formattest.Host {
@@ -405,7 +406,7 @@ func TestR_ARCH_005_TheHostStoresNoPathARequestCouldNotName(t *testing.T) {
 	ctx, h := context.Background(), newHost(t)
 	h.PutItem("pkg/a.bin", "application/octet-stream", []byte("a"))
 	sp := formattest.Spool([]byte("b"))
-	for _, p := range []string{"pkg/a\u202eb", "pkg//a", "pkg/../a", `pkg\a`, "pkg/" + strings.Repeat("a", 256), strings.Repeat("a/", 2048) + "a"} {
+	for _, p := range []string{"pkg/a\u202eb", "pkg//a", "pkg/../a", `pkg\a`, "pkg/" + strings.Repeat("a", 256), strings.Repeat("a/", repository.MaxPathBytes/2) + "a"} {
 		at := formats.Path{Path: p}
 		_, lead := h.Ingest().Commit(ctx, nil, sp, formats.Commit{Path: at})
 		_, companion := h.Ingest().Commit(ctx, nil, sp, formats.Commit{Path: formats.Path{Path: "pkg/b.bin"}, Companions: []formats.Companion{{Path: at, Spooled: sp}}})

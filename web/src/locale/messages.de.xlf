@@ -3137,8 +3137,8 @@
         <note category="location">src/app/core/http/problem-messages.ts:124</note>
       </notes>
       <segment>
-        <source>The path is not valid: no empty, dot or double-dot segments, no backslash or control characters.</source>
-        <target>Der Pfad ist nicht gültig: keine leeren Segmente, keine Segmente „.“ oder „..“, kein Backslash und keine Steuerzeichen.</target>
+        <source>The path is not valid: it is too long, or it has an empty, dot or double-dot segment, a backslash or a control character.</source>
+        <target>Der Pfad ist nicht gültig: Er ist zu lang oder enthält ein leeres Segment, ein Segment „.“ oder „..“, einen Backslash oder ein Steuerzeichen.</target>
       </segment>
     </unit>
     <unit id="problem.path_conflict">

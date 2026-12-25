@@ -1097,7 +1097,8 @@ IS NULL`. It serves `files=false` of the children listing ([storage.md](../spec/
 dialog's browse asks: `ListChildFoldersDirect` of [files.sql](../../internal/meta/postgres/queries/files.sql) writes `kind = 'folder'`
 out instead of switching a filter by a parameter, so that a prepared statement's generic plan still matches the partial index; with a
 parameter it would fall back to `items_children` and every file of the level. A file's write pays no entry. Measured on a stack of 4,500
-files in 320 folders: the custom and the generic plan both read `items_child_folders` alone (the comment of the statement).
+files in 320 folders: the custom and the generic plan both read `items_child_folders` alone (the comment of the statement). Since 00364
+the index holds the name in place of the path ([below](#a-path-of-2048-bytes-in-every-key-00364)).
 
 
 ## The global offline switch (00265)
@@ -2195,3 +2196,28 @@ decides whether two texts are the same ([Q-STOR-1381](../spec/storage.md#q-stor-
   the schema refuses an MD5 in either. PostgreSQL no longer inlines it: 7 to 9 µs a call in place of 2 (measured over 200,000 calls).
 
 Expand phase only.
+
+## A path of 2,048 bytes in every key (00364)
+
+[00364_path_bound](../../internal/meta/postgres/migrations/00364_path_bound.sql) makes the bound of a path true
+([Q-GENERIC-53](../spec/formats/generic.md#q-generic-53--a-path-has-at-most-2048-bytes-and-every-key-holds-it),
+[Q-STOR-870](../spec/storage.md#q-stor-870--the-upgrade-removes-a-file-at-a-path-over-the-bound-and-the-children-indexes-hold-the-name)).
+An index row holds 2,704 bytes, and what does not compress counts in full.
+
+| Object | What it is |
+|---|---|
+| `item_name(path, parent)` | The last segment of a path; `IMMUTABLE`, `COLLATE "C"` |
+| `items_children`, `items_child_folders` | `(repo_id, parent_path, item_name(path, parent_path))`, the conditions as before |
+| `items_path_check`, `file_link_path_check`, `index_holds_unit_check` | At most 2,048 bytes; the migration deletes longer rows first |
+| `status_badge_subject_check` | At most 2,049 bytes, a slash and a path (4,097 in 00354); longer rows go, the next request writes them again |
+
+- **A statement that pages through one folder** orders and continues by `item_name(i.path, i.parent_path)`, spelled as in the index
+  (`ListChildrenDirect`, `ListChildFoldersDirect`, `OCITagPage`). Ordered by `path` it is still right, but reads and sorts the folder:
+  5,044 buffers in place of 1,014 for a folder of 5,000 files. An equality on `parent_path` and a range over `path` need nothing.
+- **`items_live_path` stays the newest index that begins with `repo_id`** among the live rows' indexes. Without statistics the planner breaks a
+  tie by the newest, and every lookup of one path would run on another index until the first `ANALYZE`
+  (`TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps` holds it). A migration that adds such an index builds this one again.
+- **A new index with a path in its key** is found by `TestR_STOR_003_EveryKeyHoldsAPathOfTheBound`
+  ([pathkeys_test.go](../../test/integration/conventions/pathkeys_test.go)): every btree index with a text column named `path` or
+  `…_path` takes a random path of the bound. The test asks for the longest value of each other text column of the key (`besidePath`), and
+  for the reason of a path column with a shorter bound of its own (`shorterPath`). About 630 bytes are left beside a path.

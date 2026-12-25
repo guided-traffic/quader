@@ -205,8 +205,8 @@ FROM items i
 WHERE i.repo_id = $1::bigint
   AND i.parent_path = $2::text
   AND i.kind = 'file' AND i.trashed_at IS NULL
-  AND i.path > $3::text
-ORDER BY i.path
+  AND item_name(i.path, i.parent_path) > item_name($3::text, $2::text)
+ORDER BY item_name(i.path, i.parent_path)
 LIMIT $4::int
 `
 
@@ -221,6 +221,7 @@ type OCITagPageParams struct {
 // R-OCI-015 to R-OCI-019). The package is a domain package and imports no driver types, so a digest travels as bytea
 // and a time as text cast to timestamptz.
 // The tag items of an image name after a cursor path, in byte order (R-OCI-015). parent is "<name>/_tags", after_path "" or "<name>/_tags/<last>".
+// The order and the cursor are the name's, which items_children holds (item_name, 00364).
 func (q *Queries) OCITagPage(ctx context.Context, arg OCITagPageParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, oCITagPage,
 		arg.RepoID,

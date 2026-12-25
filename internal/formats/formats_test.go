@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // fake is a format whose parts a test sets. It embeds Base for the hooks and
@@ -913,7 +914,7 @@ func TestR_ARCH_005_MatchRoutes(t *testing.T) {
 		}
 	})
 	t.Run("R-ARCH-010 traversal never reaches a matcher", func(t *testing.T) {
-		for _, p := range []string{"..", "%2e%2e", "a/../b", "%2E%2e%2f", "a%00b", "a%01", "a//b", "a%5cb", strings.Repeat("a", 4097)} {
+		for _, p := range []string{"..", "%2e%2e", "a/../b", "%2E%2e%2f", "a%00b", "a%01", "a//b", "a%5cb", strings.Repeat("a/", repository.MaxPathBytes/2) + "b"} {
 			if r, _, err := MatchRoutes(routes, http.MethodGet, p); err == nil || r != nil {
 				t.Errorf("%q matched route %v", p, r)
 			}

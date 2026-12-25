@@ -5394,7 +5394,7 @@ A kept badge's row is keyed by the hash of its subject (api-and-ui.md Q-API-650,
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Integration, `querybudget` | in `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow`: two uploads and four badge requests, one row after the job, two rows of the longest subject through the store | 0.8 s, one request, 0.1 s | two files of five bytes, two subjects of 4,097 bytes | 0.9 s in the shard of `querybudget` |
+| Integration, `querybudget` | in `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow`: an upload and two badge requests, one row after the job, two rows of the longest subject through the store | 0.8 s, one request, 0.1 s | one file of five bytes, two subjects of 2,049 bytes | 0.9 s in the shard of `querybudget` |
 
 With 25 formats nothing grows: a row's key is the same for every format.
 
@@ -5755,7 +5755,7 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/v1`, `internal/bastion/engine` | `TestR_API_003_NoStringOfABodyHoldsANUL` (ten bodies refused, one accepted), `TestR_BAS_016_ADownloadEventHoldsTextTheMainInstallationTakes` in place of the test of `clipText` (api-and-ui.md Q-API-640) | under 0.01 s each | bodies below 100 bytes, two texts of 4 to 25 KiB | none measurable |
 | Unit, `internal/formats/pub` | `TestR_PUB_014_AListedVersionsPubspecStatesThatVersion`, 14 pubspecs (formats/pub.md Q-PUB-310) | under 0.01 s | documents of about 100 bytes | none measurable |
 | Unit, `internal/repository`, `internal/remotecuration/queue`, `internal/api/v1` | `TestR_CUR_003_ADeciderAnswersThatItCannotReadTheRules`, `TestR_CUR_027_AStepOfASyncWaitsForRulesItCannotRead`, `TestR_CUR_005_ADownloadIsNotStartedOnRulesNobodyRead`, `TestR_CUR_009_ALookupWithoutTheRulesAnswers503` (remote-curation.md Q-CUR-110) | under 0.01 s each | two versions at most, no payload | none measurable |
-| Unit, `internal/items`, `internal/formats/formattest` | `TestR_ARCH_005_TheStoreWritesNoPathARequestCouldNotName` (ten paths, six ways to write), `TestR_ARCH_005_TheHostStoresNoPathARequestCouldNotName` (architecture.md Q-ARCH-1960) | under 0.01 s each | paths of up to 4 KiB, bodies of one byte | none measurable |
+| Unit, `internal/items`, `internal/formats/formattest` | `TestR_ARCH_005_TheStoreWritesNoPathARequestCouldNotName` (ten paths, six ways to write), `TestR_ARCH_005_TheHostStoresNoPathARequestCouldNotName` (architecture.md Q-ARCH-1960) | under 0.01 s each | paths of up to 2 KiB, bodies of one byte | none measurable |
 | Integration, `bastioniface` | two cursors more in `TestR_BAS_015_TheFeedNamesIDsOnlyAndAMalformedCursorIsRefused` | two requests, under 0.01 s | none | none measurable |
 
 With 25 formats nothing grows.
@@ -6243,3 +6243,19 @@ Measured on the development machine (`darwin/arm64`) under load from other work 
 | Integration, `condavirtual` | a comparison in the build's test | as before | as before | nothing |
 
 No end-to-end case. With 25 formats nothing grows: the indexes are Conda's own. No index and no shard of real size is built.
+
+## 273. What a path of 2,048 bytes in every key adds (BUNDLE-LONGPATH-1, 2026-12-25)
+
+Every path within the bound is storable (generic.md Q-GENERIC-53, storage.md Q-STOR-870). Measured on the development machine
+(`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository`, `internal/api/v1` | the bound's cases of the path tests, `TestR_API_004_AnOverlongItemPathNamesTheBoundAndItsLength` | under 0.01 s | strings | none measurable |
+| Unit, `internal/items`, `internal/formatdata/deb` | the journal's entry at the bound and one byte over it | under 0.01 s | strings | none measurable |
+| Integration, `files` | three steps of `TestR_STOR_017_AListingOfAMostlyHiddenFolder`: the longest path through every operation, a level in pages, a cursor of another folder | 0.25 s, 0.27 s, 0.04 s | a few dozen requests, files of a few bytes | 0.6 s in the shard of `files` |
+| Integration, `conventions` | `TestR_STOR_003_EveryKeyHoldsAPathOfTheBound`: one insert per index that holds a path, about 28 today | 0.4 s | one path of 2 KiB each | 0.4 s in the shard of `conventions` |
+
+The kit's check 2 sends the same two inputs, half as long, and the badge's test one upload and two requests fewer. The plans, the migration
+over long rows, a registry client's tag pages and a Bastion's pages of long paths were run once; nothing of them is kept. With 25 formats
+nothing grows: a format that adds a table with a path adds one insert.

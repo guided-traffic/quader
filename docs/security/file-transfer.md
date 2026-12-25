@@ -75,7 +75,7 @@ The path is canonicalised by `repository.CleanPath` before any authorization (se
 [repository-model.md](repository-model.md)), and the paths that `net/http.ServeMux` would silently rewrite (`a//b`, `a/../b`)
 reach the handler through `Router.HandleUncleaned` and are refused with `400 invalid_path`, not redirected; so is an empty
 segment right after the key (`/files/<project>/<key>//x`). The `path` parameter of the items operations follows the same rules once
-decoded, the backslash and the 4096-byte and 255-byte limits included, and an oversized path is refused by its length before
+decoded, the backslash and the 2,048-byte and 255-byte limits included, and an oversized path is refused by its length before
 anything else looks at it (`CheckItemPath`). The patterns of a
 repository are routing rules for every caller: a deploy outside them is `403 not_admitted` for an administrator too, a read or a
 delete of such a path is a `404` through `/files/` while the management items operations still show it; their delete removes it

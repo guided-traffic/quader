@@ -53,7 +53,7 @@ Only files you could download are taken; release held ones first. Unreadable one
 
 ## With curl, wget or PowerShell
 
-Every file has an address below the files path, `<base URL>/files/<project>/<repository>/<path>`:
+Every file has the address `<base URL>/files/<project>/<repository>/<path>`. A path has at most 2,048 bytes, a name 255:
 
 | Method | On a file | On a folder (address ends with `/`) |
 |---|---|---|
@@ -92,12 +92,12 @@ quader_curl --fail --request PUT --header "Quader-Deploy-By-Checksum: ?1" --head
 |---|---|---|
 | 401 | `invalid_token` | The token is unknown, expired or revoked, or the variable is empty |
 | 403 | `forbidden`, `not_admitted` | The token lacks the permission, or the patterns refuse the path |
-| 404 | `not_found` | The file, repository or project does not exist, or you may not read it |
-| 409 | `conflict`, `checksum_mismatch`, `path_conflict` | Bytes differ from the `Repr-Digest` or a checksum file; a file where a folder is, or the other way round |
-| 413 | `payload_too_large` | Larger than the installation's or the repository's limit |
+| 404 | `not_found` | The file, repository or project is missing, or you may not read it |
+| 409 | `conflict`, `checksum_mismatch`, `path_conflict` | Bytes differ from the `Repr-Digest` or a checksum file; a file where a folder is, or the reverse |
+| 413 | `payload_too_large` | Over the installation's or repository's limit |
 | 422 | `reserved_property` | A property key below `quader.` or a format's namespace |
 
-The other codes are in [Error codes](../reference/error-codes.md).
+Other codes: [Error codes](../reference/error-codes.md).
 
 ## Publish a file only its address opens
 

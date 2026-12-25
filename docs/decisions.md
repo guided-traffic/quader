@@ -17561,7 +17561,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-639](spec/api-and-ui.md#q-api-639--the-verify-command-quotes-the-image-as-one-word) | The verify command quotes the image as one word | Decided by the development agent on 2026-12-24 (SR-090) | (a) Quote the prefix and the image as one shell word; the digest's placeholder stays outside | — |
 | [Q-API-640](spec/api-and-ui.md#q-api-640--a-search-text-holds-at-most-256-characters-in-every-list) | A search text holds at most 256 characters in every list | Decided by the development agent on 2026-12-24 (SR-205, SR-222, SR-249, SR-308) | (a) One rule where every list is read: the search texts `q` and `keyword` hold at most 256 characters, every filter is UTF-8 without a NUL | — |
 | [Q-API-650](spec/api-and-ui.md#q-api-650--a-badges-row-is-keyed-by-the-hash-of-its-subject) | A badge's row is keyed by the hash of its subject | Decided by the development agent on 2026-12-24 (package SRF-BADGEPATH-1) | (b) Key the row by the SHA-256 of its subject and raise the bound | — |
-| [Q-API-651](spec/api-and-ui.md#q-api-651--a-badges-row-takes-the-longest-subject-a-path-allows) | A badge's row takes the longest subject a path allows | Decided by the development agent on 2026-12-24 (package SRF-BADGEPATH-1) | (a) `/` and the path rule's 4,096 bytes, counted in bytes as the rule counts | — |
+| [Q-API-651](spec/api-and-ui.md#q-api-651--a-badges-row-takes-the-longest-subject-a-path-allows) | A badge's row takes the longest subject a path allows | Decided by the development agent on 2026-12-24 (package SRF-BADGEPATH-1) | (a) `/` and the path rule's bytes, counted as the rule counts: 4,096 in migration 00354, 2,048 since 00364 | — |
 | [Q-API-652](spec/api-and-ui.md#q-api-652--a-signing-key-names-who-created-promoted-and-retired-it-to-an-internal-caller) | A signing key names who created, promoted and retired it to an internal caller | Decided by the development agent on 2026-12-24 (SR-224) | (a) The three names to an internal caller at the main installation's own door | — |
 | [Q-API-1160](spec/api-and-ui.md#q-api-1160--a-file-leaves-as-it-is-stored-and-the-check-for-a-token-sees-across-writes) | A file leaves as it is stored, and the check for a token sees across writes | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-API-1240](spec/api-and-ui.md#q-api-1240--a-repeated-request-has-the-same-query-and-precondition-too) | A repeated request has the same query and precondition too | Decided by the development agent on 2026-12-24 | (a). | — |
@@ -20341,15 +20341,15 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GENERIC
 
-45 questions on [spec/formats/generic.md](spec/formats/generic.md).
+46 questions on [spec/formats/generic.md](spec/formats/generic.md).
 
 <details>
-<summary>Q-GENERIC: 45 questions</summary>
+<summary>Q-GENERIC: 46 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
 | [Q-GENERIC-1](spec/formats/generic.md#q-generic-1--the-format-is-generic-flat-paths-and-the-descriptor-lists-only-implemented-classes) | The format is `generic`, flat paths, and the descriptor lists only implemented classes | Decided by the development agent | (a) The descriptor lists the implemented classes | — |
-| [Q-GENERIC-2](spec/formats/generic.md#q-generic-2--path-limits-of-the-generic-format) | Path limits of the generic format | Decided by the development agent | (a) 4096 bytes per path, 255 bytes per segment, valid UTF-8 | — |
+| [Q-GENERIC-2](spec/formats/generic.md#q-generic-2--path-limits-of-the-generic-format) | Path limits of the generic format | Superseded by [Q-GENERIC-53](spec/formats/generic.md#q-generic-53--a-path-has-at-most-2048-bytes-and-every-key-holds-it) on 2026-12-24 | (a) 4096 bytes per path, 255 bytes per segment, valid UTF-8 | — |
 | [Q-GENERIC-3](spec/formats/generic.md#q-generic-3--a-path-is-a-file-or-a-folder-not-both) | A path is a file or a folder, not both | Decided by the development agent | (a) Refuse with 409 `path_conflict` | — |
 | [Q-GENERIC-4](spec/formats/generic.md#q-generic-4--paths-outside-the-include-and-exclude-patterns-answer-404-on-read) | Paths outside the include and exclude patterns answer 404 on read | Decided by the development agent | (a) 404 on `GET`, `HEAD`, `DELETE` of a path outside the patterns; 403 `not_admitted` on a deploy | — |
 | [Q-GENERIC-5](spec/formats/generic.md#q-generic-5--a-generic-virtual-repository-accepts-members-of-every-format) | A generic virtual repository accepts members of every format | Decided by the development agent | (a) Any format | — |
@@ -20393,6 +20393,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GENERIC-50](spec/formats/generic.md#q-generic-50--a-stated-digest-is-read-by-the-question-of-the-name-and-answered-by-a-head-alone) | A stated digest is read by the question of the name and answered by a `HEAD` alone | Decided by the development agent on 2026-12-14 | (a), answered as `Repr-Digest`, the one form Quader answers for a stored file, and never checked against the fill. | — |
 | [Q-GENERIC-51](spec/formats/generic.md#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest) | The question of a name follows the redirect to another host for the digest | Decided by the development agent on 2026-12-15 (the sweep plan, H-3600) | (a) The engine follows the redirect once more, as the `GET` would, with no credential, and hands the format that answer | — |
 | [Q-GENERIC-52](spec/formats/generic.md#q-generic-52--a-latest-version-lookup-makes-at-most-100-listings) | A latest-version lookup makes at most 100 listings | Decided by the development agent on 2026-12-24 (package SRL-SLOWREADS-1) | (a) One budget of 100 listings, pages of 1,000 entries, for the whole lookup: the pages of the version folders and of the folders it tries | — |
+| [Q-GENERIC-53](spec/formats/generic.md#q-generic-53--a-path-has-at-most-2048-bytes-and-every-key-holds-it) | A path has at most 2,048 bytes, and every key holds it | Decided by the development agent on 2026-12-24 (SRF-LONGPATH-1) | (a) 2,048 bytes; the children indexes hold the name in place of the path | — |
 
 </details>
 
@@ -23260,10 +23261,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-401 questions on [spec/storage.md](spec/storage.md).
+402 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 401 questions</summary>
+<summary>Q-STOR: 402 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23655,6 +23656,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-867](spec/storage.md#q-stor-867--a-queued-file-operation-is-one-job-per-request-and-caller) | A queued file operation is one job per request and caller | Decided by the development agent on 2026-12-24 | (a) The key is the kind and the SHA-256 of the whole request and the caller | — |
 | [Q-STOR-868](spec/storage.md#q-stor-868--what-lies-in-a-repository-the-caller-cannot-see-is-not-in-the-trash-can-for-it) | What lies in a repository the caller cannot see is not in the trash can for it | Decided by the development agent on 2026-12-24 | (a) A refused unit in a repository the caller cannot see is left out, as an unknown id is; the `404` of an unknown id when nothing is left | — |
 | [Q-STOR-869](spec/storage.md#q-stor-869--the-projects-take-turns-at-the-cleanups-waiting-places-slots-and-dispatch) | The projects take turns at the cleanup's waiting places, slots and dispatch | Decided by the development agent on 2026-12-24 | (a) `cleanup.queue_size` places per project; a free slot goes to the project with the fewest running runs, then to the oldest run; the dispatch reads the due rules in turns over the projects | — |
+| [Q-STOR-870](spec/storage.md#q-stor-870--the-upgrade-removes-a-file-at-a-path-over-the-bound-and-the-children-indexes-hold-the-name) | The upgrade removes a file at a path over the bound, and the children indexes hold the name | Decided by the development agent on 2026-12-24 (SRF-LONGPATH-1) | (a) in each table. | — |
 | [Q-STOR-872](spec/storage.md#q-stor-872--a-property-key-shows-every-character-it-holds-and-a-reserved-namespace-is-reserved-in-every-letter-case) | A property key shows every character it holds, and a reserved namespace is reserved in every letter case | Decided by the development agent on 2026-12-24 | (a) A key holds no character of the Unicode categories Cf, Zl and Zp, and a namespace is compared under simple case folding | — |
 | [Q-STOR-873](spec/storage.md#q-stor-873--a-repositorys-own-list-of-property-sets-does-not-name-the-sets-other-repositories) | A repository's own list of property sets does not name the sets' other repositories | Decided by the development agent on 2026-12-24 | (a) A representation of its own with name, description and definitions | — |
 | [Q-STOR-874](spec/storage.md#q-stor-874--who-downloaded-a-file-last-is-told-to-who-manages-the-file) | Who downloaded a file last is told to who manages the file | Decided by the development agent on 2026-12-24 | (a) The name goes to a holder of `manage` on the file or of `identities:read`; the count and the time to every reader | — |

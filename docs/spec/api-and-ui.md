@@ -249,7 +249,7 @@ Priority: **MVP** · Covers: API-001, ADMAPI-002
 - Item paths inside a repository are passed as the query parameter `path` on `/api/v1/` routes
   (`/api/v1/projects/{projectKey}/repositories/{repoKey}/items?path=…`, [storage.md](storage.md)) and as the path tail
   on `/files/{projectKey}/{repoKey}/{path}`. Both forms follow the same rules once decoded (no empty, `.` or
-  `..` segment, no NUL, backslash, control character or bidirectional control, at most 4096 bytes and 255 bytes per
+  `..` segment, no NUL, backslash, control character or bidirectional control, at most 2,048 bytes and 255 bytes per
   segment, [formats/generic.md](formats/generic.md) R-GENERIC-002); an empty segment right after
   the key (`/files/{projectKey}/{repoKey}//x`) is one too. A `%` in the project or repository segment of
   `/files/` is refused with 400 `invalid_path`, and `/files/{projectKey}` without a repository segment answers 404.
@@ -1101,7 +1101,7 @@ Priority: **MVP** · Covers: quader-only
   | A description, a warning's detail | 1,024 |
   | A pattern of packages or paths, a glob | 1,024 |
   | A URL | 2,048 |
-  | A path in a repository | 4,096 |
+  | A path in a repository | 2,048 |
   | Key material | the material's own bound: a CA bundle 64 KiB, a client certificate's bundle with its key 64 KiB (Q-API-556), OpenPGP certificates 256 KiB, one PEM key 16 KiB, a CI subject token 64 KiB |
 
   `TestR_API_017_every_request_string_is_bounded` walks every request body of the document and fails on a string member without one.
@@ -3325,7 +3325,7 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 - **What a request costs** ([Q-API-484](#q-api-484--a-badge-is-rendered-once-kept-in-a-row-and-in-each-replicas-memory)): nothing is
   rendered and, in the steady state, nothing is read. The decision is the request's index in memory; the kept pictures are the replica's
   cache (`status_badge`, 4,096 addresses, safety TTL 10 minutes), which the change area `status_badge` empties; after a change the next
-  request reads its address's one row of `status_badge` (migrations 00170 and 00354), keyed by the repository, the SHA-256 of the subject
+  request reads its address's one row of `status_badge` (migrations 00170, 00354 and 00364), keyed by the repository, the SHA-256 of the subject
   (the package's name, or `/` and a file's path) and the version, so a file has its badge whatever the length of its path
   ([Q-API-650](#q-api-650--a-badges-row-is-keyed-by-the-hash-of-its-subject)). An address's first request reads the package as the
   anonymous reads answer it (29 statements measured for an npm package, 5 for a generic file), keeps its three pictures in the row, and
@@ -3437,9 +3437,9 @@ Acceptance criteria:
   unchanged one not written, a failed read left.
 - Integration (area `querybudget`, [badge_test.go](../../test/integration/querybudget/badge_test.go),
   `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow`, about 5 s with the world's set-up, one npm package of a few hundred
-  bytes, two files of five bytes): the first request answers the picture, three more cost no statement, an unknown name and a private
+  bytes, one file of five bytes): the first request answers the picture, three more cost no statement, an unknown name and a private
   package with a token answer the same bytes and tag, the unknown name asked twice more costs no statement, and after the job rewrote
-  the row the next request reads one statement. The same holds for a public file at a path of 4,096 bytes and, but for the job, at one of 1,200 bytes that does not
+  the row the next request reads one statement. The same holds for a public file at a path of 2,048 bytes that does not
   compress: its badge, one row, no statement for the second request. Through the store alone, a subject of `/` and
   `repository.MaxPathBytes` bytes that do not compress is kept, read, rewritten and deleted, and one that differs in its last byte keeps
   its own row.
@@ -45263,7 +45263,7 @@ to the length of a request's header.
 | Option | For | Against |
 |---|---|---|
 | (a) The key is the SHA-256 of the repository's ID, the subject and the version, the two texts each behind its length (chosen) | The number of entries bounds the memory, whatever part of the address is long and for every format; no address is refused | One hash per request that passes the decision in memory; a long version still costs one row's read and one live read |
-| (b) An address over a length is **not found** | Saves those reads | No code knows a longest version, and paths up to 4,096 bytes are legal; at the documented lengths the cache still reaches tens of MB |
+| (b) An address over a length is **not found** | Saves those reads | No code knows a longest version, and long paths are legal (4,096 bytes then, 2,048 now); at the documented lengths the cache still reaches tens of MB |
 | (c) The entries are weighed by their bytes | An existing mechanism | A few long addresses push the other refusals out, and a walk of names costs its reads again |
 
 **Choice:** (a). A full cache of 16,384 refusals measured 3.3 MB. The pictures' cache keeps its addresses as text, since each names something
@@ -45276,7 +45276,7 @@ Status: **Decided by the development agent** on 2026-12-24 (package SRF-BADGEPAT
 the owner objects. Built: migration 00354 and [status_badges.sql](../../internal/meta/postgres/queries/status_badges.sql). Test:
 `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow` (integration `querybudget`).
 
-Context: the row's subject, `/` and a file's path, was bounded at 1,024 characters, while a path may have 4,096 bytes (R-API-004). The
+Context: the row's subject, `/` and a file's path, was bounded at 1,024 characters, while a path could have 4,096 bytes (2,048 since [Q-GENERIC-53](formats/generic.md#q-generic-53--a-path-has-at-most-2048-bytes-and-every-key-holds-it)). The
 badge of a public file with a longer path answered `500`, and since nothing was kept, every request of it read live [V].
 
 | Option | For | Against |
@@ -45292,11 +45292,11 @@ because the job reads the address from it. **Applied in the spec:** R-API-087.
 ### Q-API-651 · A badge's row takes the longest subject a path allows
 
 Status: **Decided by the development agent** on 2026-12-24 (package SRF-BADGEPATH-1) — selected from the options below; it stands until
-the owner objects. Built and tested with Q-API-650.
+the owner objects. Built and tested with Q-API-650; migration 00364 moved the check with the path's bound.
 
 | Option | For | Against |
 |---|---|---|
-| (a) `/` and the path rule's 4,096 bytes, counted in bytes as the rule counts (chosen) | One figure, the rule's own; the test writes a subject of `1 + repository.MaxPathBytes` bytes, so a path rule raised later fails a test and not a request | The number stands in SQL and in Go |
+| (a) `/` and the path rule's bytes, counted as the rule counts (chosen): 4,096 in migration 00354, 2,048 since 00364 | One figure, the rule's own; the test writes a subject of `1 + repository.MaxPathBytes` bytes, so a path rule raised later fails a test and not a request | The number stands in SQL and in Go |
 | (b) No bound | The row refuses nothing the item store names | Nothing of its own bounds a row's size |
 | (c) Keep 1,024 characters | Nothing to change | Is the fault |
 

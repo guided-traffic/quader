@@ -1142,7 +1142,8 @@ authorization declarations are looked up by the matched `http.Request.Pattern`
   segment is `.`, `..` or empty, or contains NUL, `\`, a control character or a bidirectional control
   (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069: they display a name in another order than its characters
   have, so `invoice<U+202E>fdp.exe` would list as `invoiceexe.pdf`) ([authorization.md](authorization.md)). ServeMux's own cleaning does not cover escaped dots
-  (`%2e%2e`), so Quader does not rely on it. A path above 4,096 bytes and a segment above 255 are refused as well.
+  (`%2e%2e`), so Quader does not rely on it. A path above 2,048 bytes and a segment above 255 are refused as well
+  ([formats/generic.md](formats/generic.md) R-GENERIC-002).
 - **The same rules hold for every path that is written.** The item store asks `repository.CheckPath` for each file and folder it writes a
   new row for, whoever built the path: a format from a body's name and version, a remote's fill, an index build. A path that breaks a
   rule answers `400 invalid_path` before an object or a row is written; a removal is not held to it
@@ -4482,7 +4483,7 @@ The conformance kit (`internal/formats/formattest`) is table-driven. Every forma
 own tests:
 1. Every route matches its documented examples through the format's own `Match`, and no other route
    matches them. The kit also runs what `Register` runs (`formats.Validate` and the catalog's rules).
-2. `Match` rejects `..`, `%2e%2e`, NUL, control characters and paths longer than 4 KiB. The kit runs its
+2. `Match` rejects `..`, `%2e%2e`, NUL, control characters and paths longer than `repository.MaxPathBytes` (2,048 bytes). The kit runs its
    traversal inputs, and every route example mutated with them, through `Match`; it runs them for a
    format without routes as well.
 3. `Classify` returns a kind for every route example. No `Content` path is `Metadata`. A format whose protocol paths
@@ -21347,7 +21348,7 @@ a body relied on its own check of the name and the version. npm's took a name of
 
 | Option | For | Against |
 |---|---|---|
-| (a) The item store checks each path it writes (chosen) | One rule at the one place every new file passes; a new format has it without doing anything; one scan of at most 4 KB per file | A format that built such a path now refuses the upload |
+| (a) The item store checks each path it writes (chosen) | One rule at the one place every new file passes; a new format has it without doing anything; one scan of at most 2 KB per file | A format that built such a path now refuses the upload |
 | (b) A path type only a constructor makes | The compiler finds every place | About 500 places in all formats and their tests change, each with an error that cannot happen |
 | (c) A documented gap | No code | The gap grows with every format |
 

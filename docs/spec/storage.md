@@ -206,9 +206,23 @@ The tables below are the storage core. Other pages add tables and columns throug
   order and a subtree is a plain index range (`path >= 'a/b/' AND path < 'a/b0'`).
 
 Path rules, held by the item store on every file and folder it writes (protocol plug-ins may be stricter): those of a request's path
-([architecture.md](architecture.md) R-ARCH-005). Valid UTF-8, compared byte for byte and not normalised; at most 4,096 bytes; segments
+([architecture.md](architecture.md) R-ARCH-005). Valid UTF-8, compared byte for byte and not normalised; at most 2,048 bytes; segments
 separated by `/`, each 1–255 bytes; no empty, `.` or `..` segment; no control character, no bidirectional control and no backslash.
 Violations answer `400 invalid_path`.
+
+```mermaid
+flowchart LR
+  R["a request's path"] --> C["repository.CleanPath"]
+  C --> S["item store:<br/>repository.CheckPath"]
+  F["a path a format built,<br/>a generated file"] --> S
+  S --> I["items: CHECK (octet_length(path) <= 2048)"]
+  C -- a rule is broken --> E["400 invalid_path"]
+  S -- a rule is broken --> E
+```
+
+- Every index whose key holds a path takes one of 2,048 bytes that does not compress, beside the longest values the code writes into the
+  key's other columns ([Q-STOR-870](#q-stor-870--the-upgrade-removes-a-file-at-a-path-over-the-bound-and-the-children-indexes-hold-the-name)).
+  `TestR_STOR_003_EveryKeyHoldsAPathOfTheBound` finds the indexes in the catalogue, so a new table is covered.
 
 <details>
 <summary>DDL sketch: core storage tables</summary>
@@ -276,7 +290,7 @@ CREATE UNIQUE INDEX package_versions_live ON package_versions (package_id, versi
 CREATE TABLE items (
     id                 bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     repo_id            bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
-    path               text COLLATE "C" NOT NULL,
+    path               text COLLATE "C" NOT NULL CHECK (octet_length(path) <= 2048), -- repository.MaxPathBytes
     parent_path        text COLLATE "C" NOT NULL,   -- '' for top-level entries
     kind               text NOT NULL CHECK (kind IN ('file', 'folder')),
     blob_sha256        bytea REFERENCES blobs (sha256),
@@ -302,7 +316,9 @@ CREATE TABLE items (
     CHECK ((kind = 'file') = (size IS NOT NULL))
 );
 CREATE UNIQUE INDEX items_live_path ON items (repo_id, path) WHERE trashed_at IS NULL;
-CREATE INDEX items_children ON items (repo_id, parent_path, path) WHERE trashed_at IS NULL;
+-- 00364: the name in place of the path, which begins with parent_path; item_name(path, parent) is the path's last segment
+CREATE INDEX items_children ON items (repo_id, parent_path, item_name(path, parent_path)) WHERE trashed_at IS NULL;
+CREATE INDEX items_child_folders ON items (repo_id, parent_path, item_name(path, parent_path)) WHERE kind = 'folder' AND trashed_at IS NULL;
 CREATE INDEX items_blob     ON items (blob_sha256);
 CREATE INDEX items_version  ON items (version_id);
 CREATE INDEX items_trash    ON items (repo_id, path) WHERE trashed_at IS NOT NULL; -- as items_live_path for the trash can (migration 00348, Q-STOR-860)
@@ -493,6 +509,8 @@ Acceptance criteria:
 - `quader migrate` on an empty database creates the tables; the migration test lists every
   foreign key to `blobs` with index and triggers present.
 - A property value of 2,400 four-byte characters can be stored and found by key and value.
+- A file at a path of exactly 2,048 random bytes is uploaded, read, listed, linked, trashed and restored; one byte more is
+  `400 invalid_path`.
 - Two items with paths `a/b` and `a/b0` in one repository: a subtree query for `a/b` returns only
   `a/b` and its descendants.
 - Deleting the only version of a package leaves its `packages` row in place with a higher
@@ -2643,7 +2661,8 @@ Priority: **P1** · Covers: ART-028, ART-042
 - `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/children?path=&recursive=false&maxDepth=&folders=true&cursor=&limit=`
   lists the untrashed children of a folder in byte order of their path, with cursor pagination
   (`limit` default 1,000, maximum 10,000). `recursive=true` walks the subtree, optionally bounded
-  by `maxDepth`: 0 (the default) is no bound, at most 2,048, the depth no path of 4,096 bytes exceeds; a larger value is a 422.
+  by `maxDepth`: 0 (the default) is no bound, at most 1,024, the depth no path of 2,048 bytes exceeds; a larger value is a 422.
+  A cursor that is neither one the listing gave nor a path below the listed folder answers `400 invalid_cursor`.
 - `files=false` lists the folders alone, also recursively; a level's folders are read by the partial index `items_child_folders`, never
   by skipping a page of files; `folders=false` lists the files alone; both false is a 422
   ([Q-STOR-780](#q-stor-780--a-listing-of-folders-alone-is-a-filter-of-the-children-listing); built: `FoldersOnly` of
@@ -15974,6 +15993,45 @@ older run started again. The same tie arises with three slots that three project
 **Choice:** (A). It narrows the start order of (a) and replaces nothing of it. It holds for every end of a run: completed, stopped, failed
 and a lost worker's.
 **Applied in the spec:** R-STOR-040.
+
+### Q-STOR-870 · The upgrade removes a file at a path over the bound, and the children indexes hold the name
+
+Status: **Decided by the development agent** on 2026-12-24 (SRF-LONGPATH-1) — selected from the options below; it stands until the
+owner objects. Built: migration [00364_path_bound](../../internal/meta/postgres/migrations/00364_path_bound.sql).
+
+Context: the bound of a path is 2,048 bytes ([Q-GENERIC-53](formats/generic.md#q-generic-53--a-path-has-at-most-2048-bytes-and-every-key-holds-it)).
+The routes and the item store refuse a longer one
+([Q-ARCH-1960](architecture.md#q-arch-1960--the-item-store-holds-every-path-it-writes-to-the-rules-of-a-requests-own-path)); the check of the
+table stands behind them.
+
+| A file stored at a longer path before | For | Against |
+|---|---|---|
+| (a) The migration deletes the row, live or trashed, and the links to the path, then adds the check (chosen) | The upgrade does not fail on data, and no row is left that no request can address | The file is gone; none is expected |
+| (b) A check that is not validated | No row is touched | The next change of such a row, its deletion included, fails with `500` |
+| (c) No check on `items` | Nothing is deleted | The table every format writes would be the one path table without a bound |
+| (d) The migration fails | Nothing is deleted silently | A replica does not start, for a file nobody can address |
+
+| The form of the children index | For | Against |
+|---|---|---|
+| (a) An expression, `item_name(path, parent_path)` (chosen) | No column; the planner matches it in custom and generic plans | The three statements that page one folder spell the expression |
+| (b) A stored generated column | Statements name a column | The largest table is rewritten and grows by 15 MB per half million rows |
+| (c) A hash of the folder's path and the name | The shortest key | A column to fill, for nothing once the bound is 2,048 |
+
+**Choice:** (a) in each table. Within one folder the byte order of the names is the byte order of the paths, so a listing returns what it
+returned. Measured at 1,011,300 rows with generic plans, a folder of 5,000 files:
+
+| Statement | Buffers, the path in the key | Buffers, the name in the key |
+|---|---|---|
+| A page of 1,000 entries from the middle | 1,016 | 1,014 |
+| The 50 folders of a level | 5 | 5 |
+| A statement that still orders by `path` | – | 5,044, and a sort |
+| 20,000 inserts | 181 ms | 184 ms |
+
+The migration builds `items_live_path` again after the children indexes. On a table without statistics both cost the lookup of one path the
+same and the planner takes the newest index; `items_children` no longer holds the path and would read the whole repository [V].
+
+A cursor outside the listed folder has no place among its names, so it is `400 invalid_cursor` for every listing.
+**Applied in the spec:** R-STOR-003, R-STOR-017.
 
 ### Q-STOR-872 · A property key shows every character it holds, and a reserved namespace is reserved in every letter case
 

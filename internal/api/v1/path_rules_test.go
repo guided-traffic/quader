@@ -4,18 +4,20 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
 func TestR_API_004_ItemPathsFollowTheCanonicalRules(t *testing.T) {
 	seg := strings.Repeat("s", repository.MaxSegmentBytes)
-	long := strings.TrimSuffix(strings.Repeat(seg+"/", repository.MaxPathBytes/len(seg)+2), "/")
+	bound := strings.Repeat("a/", repository.MaxPathBytes/2-1) + "bc"
 	for _, c := range []struct {
 		name, path string
 		ok         bool
 	}{
 		{"R-GENERIC-002 a backslash", `a\b`, false},
-		{"R-GENERIC-002 a path of more than 4096 bytes", long, false},
+		{"R-GENERIC-002 a path of the bound", bound, true},
+		{"R-GENERIC-002 one byte more", bound + "d", false},
 		{"R-GENERIC-002 a segment of more than 255 bytes", "a/" + seg + "s", false},
 		{"R-GENERIC-002 a segment of 255 bytes", "a/" + seg, true},
 		{"R-API-004 a path of 1 MiB is refused by its length", strings.Repeat("a", 1<<20), false},
@@ -31,5 +33,14 @@ func TestR_API_004_ItemPathsFollowTheCanonicalRules(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestR_API_004_AnOverlongItemPathNamesTheBoundAndItsLength: the management API refuses an overlong path with the sentence every other
+// route has (repository.CheckPathLength).
+func TestR_API_004_AnOverlongItemPathNamesTheBoundAndItsLength(t *testing.T) {
+	_, err := CheckItemPath(strings.Repeat("a/", 1155)+"b", PathOptions{})
+	if e, ok := errs.As(err); !ok || e.Detail != "the path is longer than 2048 bytes: it has 2311" {
+		t.Fatalf("%v", err)
 	}
 }

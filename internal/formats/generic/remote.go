@@ -85,8 +85,8 @@ func (remoteAdapter) PrepareFill(_ context.Context, _ formats.RemoteContext, _ f
 	return formats.Prepared{}, err
 }
 
-// maxNameBytes bounds a name: a path of at most 4 KiB, escaped.
-const maxNameBytes = 3 * 4096
+// maxNameBytes bounds a name: a path of a repository (repository.MaxPathBytes, which a format cannot import), escaped.
+const maxNameBytes = 3 * 2048
 
 // OnFill keeps the engine's order of fetches: the format records nothing of a name in the fill.
 func (remoteAdapter) OnFill(context.Context, formats.Tx, formats.FillEvent) (formats.FillDecision, error) {

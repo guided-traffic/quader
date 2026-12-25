@@ -4,7 +4,7 @@ Every address below `{{.RegistryURL}}` names a file or a folder:
 
 - Whoever uploads chooses the path. Folders arise from the paths of the files in them, and a path names a file or a folder, never both.
 - Paths are compared byte for byte: `Report.pdf` and `report.pdf` are two files.
-- A path holds at most 4096 bytes and a segment at most 255 bytes, in UTF-8. Empty, `.` and `..` segments, backslashes and control characters are refused.
+- A path holds at most 2048 bytes and a segment at most 255 bytes, in UTF-8. Empty, `.` and `..` segments, backslashes and control characters are refused.
 - The repository's include and exclude patterns can restrict the paths it takes. An upload outside them is refused (`403` `not_admitted`), and a file stored there before the patterns changed answers `404`.
 
 ### A file changes only with the overwrite permission

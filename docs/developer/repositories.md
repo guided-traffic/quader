@@ -283,7 +283,9 @@ coverage), is [How to add a format](formats.md#how-to-add-a-format).
 
 `CleanPath(escaped)` takes the repository-relative request path as received (still percent-encoded), decodes it exactly
 once and refuses with `400 invalid_path`: a malformed escape, invalid UTF-8, an empty, `.` or `..` segment, NUL, a
-backslash or any control character, more than 4096 bytes in total or 255 in a segment (Q-GENERIC-2). One trailing slash is
+backslash or any control character, more than `MaxPathBytes` (2,048) in total or 255 in a segment
+([Q-GENERIC-53](../spec/formats/generic.md#q-generic-53--a-path-has-at-most-2048-bytes-and-every-key-holds-it)). `CheckPath` holds the
+same rules for a decoded path no request named ([items.md](items.md)), `CheckPathLength` the total alone. One trailing slash is
 reported as `Folder`. Decoding first and splitting after means `%2e%2e` and `..%2f` are as dead as `..`.
 
 `CompilePattern(subject, p)` implements the syntax of R-AUTHZ-005 for both subjects. The package owns the matcher because

@@ -10559,7 +10559,7 @@ paths:
           description: A canonical path in the repository; it is decided on the package the format gives it.
           schema:
             type: string
-            maxLength: 4096
+            maxLength: 2048
         - name: namespace
           in: query
           description: A namespace of the repository's format (`acme`, `@acme`, `team/app`); a new name of it is what `publish` answers.
@@ -17150,12 +17150,12 @@ paths:
             default: false
         - name: maxDepth
           in: query
-          description: With `recursive`, the deepest level below the folder to list; 0 is no bound. At most 2048, the
-            depth no path of 4,096 bytes exceeds; a larger value is a 400.
+          description: With `recursive`, the deepest level below the folder to list; 0 is no bound. At most 1024, the
+            depth no path of 2,048 bytes exceeds; a larger value is a 400.
           schema:
             type: integer
             minimum: 0
-            maximum: 2048
+            maximum: 1024
             default: 0
         - name: folders
           in: query
@@ -20190,7 +20190,7 @@ paths:
             `path` with `package`, answers `422 validation_failed` naming `path`.
           schema:
             type: string
-            maxLength: 4097
+            maxLength: 2049
         - name: sha256
           in: query
           description: The SHA-256 of the file `path` names, in hexadecimal; the check of a download names it. Only with the path of a file.
@@ -20500,7 +20500,7 @@ paths:
           in: query
           schema:
             type: string
-            maxLength: 4096
+            maxLength: 2048
         - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
@@ -37956,7 +37956,7 @@ components:
           example: web/generic-staging
         path:
           type: string
-          maxLength: 4096
+          maxLength: 2048
           description: The canonical path of a file or folder, not the root.
           example: tools/widget/2.3
     ContentCopyInput:
@@ -43627,7 +43627,7 @@ components:
           description: The package name of an item, as the format spells it.
         path:
           type: string
-          maxLength: 4096
+          maxLength: 2048
           description: The canonical path of an item inside the repository.
         action:
           type: string
@@ -43857,7 +43857,7 @@ components:
           description: A package name, as the format spells it; the answer names it normalized.
         path:
           type: string
-          maxLength: 4096
+          maxLength: 2048
           description: A canonical path in the repository; it is decided on the package its format gives it.
         actions:
           type: array
@@ -46829,7 +46829,7 @@ components:
           description: Paths to check, the dimension of generic repositories.
           items:
             type: string
-            maxLength: 4096
+            maxLength: 2048
         rule:
           $ref: "#/components/schemas/ExposureRule"
     ExposureCheckVersion:
@@ -57824,7 +57824,7 @@ components:
       properties:
         path:
           type: string
-          maxLength: 4096
+          maxLength: 2048
           description: The canonical pool path of the stored package file.
         coordinates:
           type: array

@@ -357,7 +357,7 @@ func ensure(p Params) Params {
 // the path, else errs.NotFound, or errs.MethodNotAllowed with Allow when routes
 // accept the path for other methods. A path that is no canonical repository path
 // (an empty, "." or ".." segment, NUL, a backslash or a control character, more
-// than 4 KiB) never reaches a matcher: it is errs.Invalid with code invalid_path,
+// than repository.MaxPathBytes) never reaches a matcher: it is errs.Invalid with code invalid_path,
 // so the kit's traversal inputs fail in the format, not only in the dispatcher
 // that cleans the path first (R-ARCH-005, R-ARCH-010 check 2). HEAD is served by
 // the GET route.

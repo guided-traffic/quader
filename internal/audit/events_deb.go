@@ -19,7 +19,7 @@ const (
 
 const (
 	debSHA256   = `"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}`
-	debPath     = `"path":{"type":"string","maxLength":4096}`
+	debPath     = `"path":{"type":"string","maxLength":2048}` // repository.MaxPathBytes, which this package cannot import
 	debCoordSet = `{"type":"array","maxItems":1000,"items":{"type":"object","properties":{` +
 		`"distribution":{"type":"string","maxLength":64},"component":{"type":"string","maxLength":64}},` +
 		`"required":["distribution","component"],"additionalProperties":false}}`

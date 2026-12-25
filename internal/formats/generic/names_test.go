@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // chain builds the requests of a redirect chain as net/http leaves them on the last answer: each later request carries the answer that
@@ -142,12 +143,15 @@ func TestR_GENERIC_021_ANameIsAFileOfTheRepository(t *testing.T) {
 		_, err := ra.PrepareFill(context.Background(), formats.RemoteContext{}, formats.Path{Path: "latest/x"}, variant, bytes.NewReader([]byte(doc)), int64(len(doc)))
 		return err
 	}
+	if maxNameBytes != 3*repository.MaxPathBytes {
+		t.Errorf("a name has at most %d bytes, a path %d", maxNameBytes, repository.MaxPathBytes)
+	}
 	for _, ok := range []string{"download/v1/x", "download/v1/a%20b"} {
 		if err := prep(nameVariant, ok); err != nil {
 			t.Errorf("name %q: %v", ok, err)
 		}
 	}
-	for _, bad := range []string{"", "download/v1/", "../x", "a/%2e%2e/x", "a/x%00", strings.Repeat("a/", 4096)} {
+	for _, bad := range []string{"", "download/v1/", "../x", "a/%2e%2e/x", "a/x%00", strings.Repeat("a/", 3*repository.MaxPathBytes/2) + "bc"} {
 		if err := prep(nameVariant, bad); err == nil {
 			t.Errorf("name %q was accepted", bad)
 		}

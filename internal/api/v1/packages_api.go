@@ -1123,7 +1123,7 @@ func setupValues(p gen.GetClientSetupParams) (map[string]string, error) {
 
 // setupFile reads the path and the SHA-256 of a client setup for a format whose items are paths (formats/generic.md
 // R-GENERIC-017): the path is held to the path rules of /files/ (repository.CleanPath: no empty, "." or ".." segment, no control
-// character or backslash, the lengths of Q-GENERIC-2), a trailing slash makes it a folder, and "/" is the root. It is refused for
+// character or backslash, the lengths of Q-GENERIC-53), a trailing slash makes it a folder, and "/" is the root. It is refused for
 // a format whose items are named by packages, beside a package, and in the shape of a token. The SHA-256 is hexadecimal and names
 // a file. Without a path it answers nil.
 func setupFile(p gen.GetClientSetupParams, f formats.Format, pkg string) (*fileTarget, error) {

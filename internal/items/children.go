@@ -164,7 +164,8 @@ func (s *Store) Children(ctx context.Context, repo RepoRef, cq ChildrenQuery, vi
 }
 
 // cursorPath turns the cursor of a listing into the path to continue after: a
-// path as it is, a [hiddenPosition] through the item it names, which must be
+// path below the listed folder as it is, since a level's listing compares the
+// names below the folder and cannot place another, a [hiddenPosition] through the item it names, which must be
 // sealed for this repository and folder by a key of the ring and lie below the
 // listed folder. A forged or foreign position, one sealed by a key that left the
 // ring and one whose item was purged meanwhile answer 400 invalid_cursor, and
@@ -174,7 +175,8 @@ func (s *Store) cursorPath(ctx context.Context, rid int64, prefix, after string)
 		"The cursor is not valid for this request. Start the traversal again without a cursor.")
 	pos, ok := strings.CutPrefix(after, hiddenPosition)
 	if !ok {
-		if strings.IndexByte(after, 0) >= 0 { // no path holds one; PostgreSQL text cannot either
+		// No path holds a NUL; PostgreSQL text cannot either.
+		if strings.IndexByte(after, 0) >= 0 || after != "" && !strings.HasPrefix(after, prefix) {
 			return "", invalid
 		}
 		return after, nil
@@ -230,7 +232,7 @@ func (s *Store) childRows(ctx context.Context, rid int64, cq ChildrenQuery, afte
 			depth := int32(min(cq.MaxDepth, MaxListDepth)) //nolint:gosec // at most MaxListDepth
 			slashes = depth - 1
 			if cq.Path != "" {
-				slashes = int32(strings.Count(cq.Path, "/")) + depth //nolint:gosec // a path has at most 4096 bytes
+				slashes = int32(strings.Count(cq.Path, "/")) + depth //nolint:gosec // bounded by repository.MaxPathBytes
 			}
 		}
 		rows, err := qs.ListChildrenRecursive(ctx, q.ListChildrenRecursiveParams{

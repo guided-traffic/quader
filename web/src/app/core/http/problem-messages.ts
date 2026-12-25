@@ -121,7 +121,7 @@ export function describeProblem(error: ApiError): ProblemText {
     case 'unsupported_class':
       return known($localize`:@@problem.unsupported_class:This format does not support the chosen class.`);
     case 'invalid_path':
-      return known($localize`:@@problem.invalid_path:The path is not valid: no empty, dot or double-dot segments, no backslash or control characters.`);
+      return known($localize`:@@problem.invalid_path:The path is not valid: it is too long, or it has an empty, dot or double-dot segment, a backslash or a control character.`);
     case 'path_conflict':
       return known($localize`:@@problem.path_conflict:A file and a folder cannot share a path.`);
     case 'not_admitted':

@@ -51,7 +51,7 @@ func TestCleanPath(t *testing.T) {
 		"truncated escape":        "a%2",
 		"invalid UTF-8":           "a%FFb",
 		"segment of 256 bytes":    strings.Repeat("a", 256),
-		"path of 4097 bytes":      strings.Repeat(strings.Repeat("a", 100)+"/", 41),
+		"path over the bound":     strings.Repeat("a/", MaxPathBytes/2) + "b",
 		"only a dot":              ".",
 		"only dot-dot with slash": "../",
 	}
@@ -79,10 +79,11 @@ func TestCleanPath(t *testing.T) {
 			t.Fatalf("test path is %d bytes", len(long))
 		}
 		if _, err := CleanPath(long); err != nil {
-			t.Fatalf("4096-byte path: %v", err)
+			t.Fatalf("a path of the bound: %v", err)
 		}
-		if _, err := CleanPath(long + "c"); err == nil {
-			t.Fatal("4097-byte path accepted")
+		_, err := CleanPath(long + "c")
+		if e, ok := errs.As(err); !ok || e.Code != errs.CodeInvalidPath || e.Detail != "the path is longer than 2048 bytes: it has 2049" {
+			t.Fatalf("one byte more: %v", err)
 		}
 	})
 }

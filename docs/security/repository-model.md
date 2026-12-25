@@ -16,7 +16,7 @@ authorization runs (R-ARCH-005). The function decodes the percent-escapes exactl
 segments, so an escaped traversal (`%2e%2e`, `..%2f`, a doubly escaped dot that stays literal) cannot reach a
 comparison as anything but what it is after the one decode. It refuses, with `400 invalid_path`: a malformed escape,
 bytes that are not UTF-8, an empty, `.` or `..` segment, NUL, a backslash, any control character (C0, DEL and C1), a
-bidirectional control, a path above 4096 bytes and a segment above 255. A path is a file or a folder, never both, which the items store enforces
+bidirectional control, a path above 2,048 bytes and a segment above 255. A path is a file or a folder, never both, which the items store enforces
 ([storage.md](../spec/storage.md) R-STOR-007). A path a mirror pass takes from its upstream's index passes the same rules
 (`repository.CheckPath`) before it is filled, and so does a name that a Hugging Face client sends in a body, a commit's file path or a new
 tag ([huggingface.md](huggingface.md#what-stands-between-the-bytes-and-a-stored-file)), before it is stored. The item store asks the same

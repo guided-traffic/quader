@@ -101,7 +101,7 @@ func traversalInputs() []string {
 	return []string{
 		"..", "../x", "x/..", "a/../b", "%2e%2e", "%2E%2e%2f", "%2e%2e/x", "a/%2e%2e/b", "a/%2E%2e%2fb", "..%2f", "..%2F..%2F",
 		".", "a/./b", "a//b", `a\b`, "a%5Cb", "a%5cb", "a\x00b", "a%00b", "a\x01b", "a%01b", "a%1fb", "a%7fb", "a%zz", "a%", "%ff",
-		strings.Repeat("a", 4097), strings.Repeat("a/", 2100) + "b", strings.Repeat("a", 256),
+		strings.Repeat("a", repository.MaxPathBytes+1), strings.Repeat("a/", repository.MaxPathBytes/2) + "b", strings.Repeat("a", 256),
 	}
 }
 
@@ -109,7 +109,7 @@ func traversalInputs() []string {
 func mutate(ex string) []string {
 	return []string{
 		ex + "/..", "../" + ex, ex + "/%2e%2e", ex + "/%2E%2e%2f", "%2e%2e/" + ex, ex + "\x00", ex + "%00", ex + "\x01",
-		ex + "/./" + ex, strings.Repeat("a/", 2100) + ex, ex + "/" + strings.Repeat("a", 4097),
+		ex + "/./" + ex, strings.Repeat("a/", repository.MaxPathBytes/2) + ex, ex + "/" + strings.Repeat("a", repository.MaxPathBytes+1),
 	}
 }
 

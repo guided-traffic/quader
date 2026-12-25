@@ -19275,7 +19275,7 @@ negative entries of 64 KiB targets were 6.4 GiB in a pod of 2 GiB. A kept refusa
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Refuse a long target with `414` | A limit before the engine | Also limits the access log | Leaves the header values and the kept bodies open; a path may have 4,096 decoded bytes, 12,288 percent-encoded, so a limit below that refuses legal requests |
+| (a) Refuse a long target with `414` | A limit before the engine | Also limits the access log | Leaves the header values and the kept bodies open; a path may have 2,048 decoded bytes, 6,144 percent-encoded, so a limit below that refuses legal requests |
 | (b) Hash the key in the store and bound the values in bytes (chosen) | `lruCache` keeps the SHA-256 of the key it is given; answers and negative entries have a bound in bytes | Closes keys and values, refuses nothing, and a store added later has it too | One SHA-256 per lookup: 0.2 µs for a target of 150 bytes, 39 µs for 64 KiB (measured, Apple M1 Ultra) |
 
 **Choice:** (b). The shared store named the same records by the same hash already. The janitor also drops negative entries and the marks of

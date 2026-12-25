@@ -343,7 +343,7 @@ export class ExplainPage {
       },
       repository: text(this.repository, { max: 97 }),
       package: text(this.packageName, { max: 1024 }),
-      path: text(this.path, { max: 4096, open: () => this.advanced.set(true) }),
+      path: text(this.path, { max: 2048, open: () => this.advanced.set(true) }),
       endpoint: text(this.endpoint, { max: 63, open: () => this.advanced.set(true) }),
     },
     { values: () => requestOf(this.paramsOfFields()) ?? {} },

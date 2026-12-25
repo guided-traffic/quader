@@ -214,31 +214,34 @@ SELECT EXISTS (
 DELETE FROM items WHERE id = sqlc.arg(id)::bigint AND trashed_at IS NULL;
 
 -- name: ListChildrenDirect :many
--- The live children of a folder in path order, after a cursor. folders=false
+-- The live children of a folder in path order, after a cursor, which is "" or a
+-- path below the folder. Within one folder the order of the names is the order
+-- of the paths, and items_children holds the name (item_name, 00364): spelled
+-- otherwise, the statement reads and sorts the whole folder. folders=false
 -- leaves folders out. generated says that Quader wrote the file, which carries
 -- no malware state (malware-scanning.md R-MAL-001, R-MAL-039).
 SELECT i.id, i.path, i.kind, i.size, i.modified_at, i.blob_sha256, b.sha1 AS blob_sha1, i.generated
   FROM items i
   LEFT JOIN blobs b ON b.sha256 = i.blob_sha256
  WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.parent_path = sqlc.arg(path)::text AND i.trashed_at IS NULL
-   AND i.path > sqlc.arg(after)::text
+   AND item_name(i.path, i.parent_path) > item_name(sqlc.arg(after)::text, sqlc.arg(path)::text)
    AND (sqlc.arg(folders)::bool OR i.kind = 'file')
- ORDER BY i.path
+ ORDER BY item_name(i.path, i.parent_path)
  LIMIT sqlc.arg(row_limit)::int;
 
 -- name: ListChildFoldersDirect :many
 -- The live folders of a folder alone in path order, after a cursor (storage.md R-STOR-017, files=false, Q-STOR-780). Its own statement
 -- with the kind written out, so that a prepared statement's generic plan still matches the partial index items_child_folders: a
 -- parameter that switched the filter on would leave the planner of a generic plan items_children and every file of the level. Measured
--- (2026-12-14, 4,500 files in 320 folders, the root holding 1,000 files and 20 folders): both plans read items_child_folders alone (top node
--- Limit, cost 0.55..63.50 custom and 0.55..16.60 generic, 0.05 ms for the root's 20 folders).
+-- (2026-12-24, 1,011,300 rows, generic plans forced, a folder with 50 folders and 5,000 files): items_child_folders alone, 5 buffers. The
+-- cursor and the order are the name's, as in ListChildrenDirect.
 SELECT i.id, i.path, i.kind, i.size, i.modified_at, i.blob_sha256, b.sha1 AS blob_sha1, i.generated
   FROM items i
   LEFT JOIN blobs b ON b.sha256 = i.blob_sha256
  WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.parent_path = sqlc.arg(path)::text AND i.trashed_at IS NULL
    AND i.kind = 'folder'
-   AND i.path > sqlc.arg(after)::text
- ORDER BY i.path
+   AND item_name(i.path, i.parent_path) > item_name(sqlc.arg(after)::text, sqlc.arg(path)::text)
+ ORDER BY item_name(i.path, i.parent_path)
  LIMIT sqlc.arg(row_limit)::int;
 
 -- name: ListChildrenRecursive :many
