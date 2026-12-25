@@ -39,7 +39,7 @@ func TestR_REPO_065_AProbeThroughAVirtualRepositoryDownloadsAtTheMemberThatServe
 		"anonymous": map[string]any{"uncachedBytesPerHour": nil, "upstreamRequestsPerHour": nil},
 		"signedIn":  map[string]any{"uncachedBytesPerHour": nil, "upstreamRequestsPerHour": 1},
 	}, "If-Match", "*")
-	time.Sleep(1500 * time.Millisecond) // the change areas reach the replica's index
+	e.st.AwaitLimits(t)
 	reader := e.st.Text(`SELECT id::text FROM principal WHERE kind = 'user' AND name = 'reader'`)
 
 	img, err := e.stub.Image("acme/a", "1.0")
@@ -100,7 +100,7 @@ func TestR_REPO_065_AProbeThroughAVirtualRepositoryDownloadsAtTheMemberThatServe
 				AND figure = 'ceiling.signedIn' AND mode = 'enforce'`, reader) >= 1
 		})
 		limits()
-		time.Sleep(time.Second)
+		e.awaitDecision(rep, rProbeX, "limited") // counted at the member, where the download would run
 		if n := e.jobsOf(rProbeX); n != 0 {
 			t.Errorf("%d background downloads past the member's ceiling", n)
 		}

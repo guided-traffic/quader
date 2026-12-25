@@ -27,7 +27,7 @@ func TestR_REPO_065_TheVersionDocumentOfAVirtualRepositoryDownloadsTheTarballAtT
 		"Idempotency-Key", "alice-at-npm-all"); a.Status != http.StatusCreated {
 		t.Fatalf("the assignment at the virtual repository: %d %s", a.Status, a.Body)
 	}
-	time.Sleep(1500 * time.Millisecond) // the change area reaches the replica's index
+	r.st.AwaitLimits(t)
 	jobs := func() int64 {
 		return r.st.Number(`SELECT count(*) FROM remote_download WHERE origin = 'probe'`)
 	}

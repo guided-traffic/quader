@@ -124,7 +124,7 @@ func TestR_LIM_031_R_LIM_011_R_LIM_035_TheProfilesTheRulesAndTheirExplanation(t 
 		want(do("DELETE", profiles+"/partners", e.admin, nil), 409, "profile_in_use")
 	})
 
-	e.awaitIndex(t)
+	e.st.AwaitLimits(t)
 	t.Run("R-LIM-035 the explanation names the steps, the rule, the effective figures and where a figure came from", func(t *testing.T) {
 		a := do("GET", "/api/v1/limits/explain?subject=user/reader&repository="+testenv.DefaultProject+"/"+rFiles, e.admin, nil)
 		want(a, 200, "")

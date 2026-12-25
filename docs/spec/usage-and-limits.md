@@ -3662,8 +3662,8 @@ it compiled. The development agent would revisit it if the index ever loads from
 
 **Applied in the spec:** R-LIM-030 (the metric). Code: `Store.Snapshot` in [store.go](../../internal/limits/store/store.go)
 (`Snapshot.Epoch`), `limitsIndex.load` and `newLimitsIndexEpoch` in [wire_limits.go](../../internal/app/wire_limits.go); the waits
-`awaitLimitsIndex` in [limits_clients_env_test.go](../../test/e2e/limits_clients_env_test.go) and `awaitIndex` in
-[limits_test.go](../../test/integration/limits/limits_test.go).
+`awaitLimitsIndex` in [limits_clients_env_test.go](../../test/e2e/limits_clients_env_test.go) and `Stack.AwaitLimits` in
+[limiters.go](../../test/integration/testenv/limiters.go).
 
 ### Q-LIM-112 · A replica counts the rounds of its charge buffer
 

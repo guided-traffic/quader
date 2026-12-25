@@ -299,7 +299,7 @@ func TestR_LIM_037_TheUpstreamBudgetOfTheProbesCallerDecides(t *testing.T) {
 	}
 	// One upstream request an hour: the probe's own fetch of the tag takes it, the decision on the background download finds none.
 	put("/api/v1/limits/profiles/standard", map[string]any{"name": "Standard", "description": "test", "figures": map[string]any{"upstreamRequestsPerHour": 1}}, "")
-	time.Sleep(1500 * time.Millisecond) // the change area reaches the replica's index
+	e.st.AwaitLimits(t)
 	other, err := e.stub.Image("other/c", "1.0")
 	if err != nil {
 		t.Fatal(err)
@@ -321,7 +321,7 @@ func TestR_LIM_037_TheUpstreamBudgetOfTheProbesCallerDecides(t *testing.T) {
 		}
 		testenv.WaitFor(t, "the limit the decision met", 30*time.Second, func() bool { return events("enforce") >= 1 })
 		limits()
-		time.Sleep(time.Second)
+		e.awaitDecision(rep, rProbe, "limited")
 		for _, b := range blobsOf(other) {
 			if e.stub.Counts().BlobFetches(b) != 0 {
 				t.Errorf("a blob was fetched for a caller without upstream budget: %s", b)
@@ -335,7 +335,7 @@ func TestR_LIM_037_TheUpstreamBudgetOfTheProbesCallerDecides(t *testing.T) {
 	t.Run("audit: the download starts and would have been limited", func(t *testing.T) {
 		e := e.at(t)
 		put("/api/v1/limits/settings", map[string]any{"mode": "audit"}, "application/merge-patch+json")
-		time.Sleep(1500 * time.Millisecond)
+		e.st.AwaitLimits(t)
 		if a := e.get(rep, rProbe, "acme/a/manifests/1.1"); a.Status != http.StatusOK {
 			t.Fatalf("the probe in audit: %d %s", a.Status, a.Body)
 		}
@@ -345,6 +345,16 @@ func TestR_LIM_037_TheUpstreamBudgetOfTheProbesCallerDecides(t *testing.T) {
 		}
 		testenv.WaitFor(t, "the background download in audit", 60*time.Second, func() bool { return e.stored(rProbe, want...) == int64(len(want)) })
 		testenv.WaitFor(t, "the would_limit of the decision", 30*time.Second, func() bool { return events("audit") >= 1 })
+	})
+}
+
+// awaitDecision waits until the replica took a decision on a probe of the repository with the outcome (quader_remote_downloads_total,
+// R-CUR-019): a decision that ended so queued nothing, and nothing of it follows.
+func (e *renv) awaitDecision(rep *testenv.Replica, repo, outcome string) {
+	e.t.Helper()
+	series := `quader_remote_downloads_total{origin="probe",outcome="` + outcome + `",repo="` + testenv.DefaultProject + "/" + repo + `"}`
+	testenv.WaitFor(e.t, "the decision "+outcome+" on a probe of "+repo, 30*time.Second, func() bool {
+		return testenv.MetricValue(rep.Metrics(e.t), series) >= 1
 	})
 }
 
@@ -378,7 +388,7 @@ func TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers(t 
 		if a := e.st.Do(rep, http.MethodPut, path, e.admin, raw, "If-Match", "*"); a.Status != http.StatusOK {
 			t.Fatalf("the ceiling: %d %s", a.Status, a.Body)
 		}
-		time.Sleep(1500 * time.Millisecond) // the change area reaches the replica's index
+		e.st.AwaitLimits(t)
 	}
 	ceiling(1 << 30) // a ceiling of the signed-in callers that refuses nothing of the pull, so that its window counts
 	idx, err := e.stub.Image("library/alpine", "3.20")

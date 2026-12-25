@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The cluster limiters of R-ARCH-034 count in Valkey and, while it cannot be used, decide on a share of their budget per replica.
@@ -170,5 +171,25 @@ func (s *Stack) ExpectClusterLimits(tb testing.TB) func() {
 			tb.Errorf("the download limits refused %v requests before and %v after, a replica on its share: %v: the refusal the test saw "+
 				"was not decided on Valkey's count", before, after, share)
 		}
+	}
+}
+
+// AwaitLimits waits until every running replica of the stack decides with every change of the download limits made so far (a profile, a
+// rule, a ceiling, the mode): its quader_limits_index_epoch reaches the epoch of the area limits in the database (Q-LIM-111). A replica
+// that takes longer than a fixed sleep would still decide with the limits before the change.
+func (s *Stack) AwaitLimits(tb testing.TB) {
+	tb.Helper()
+	want := s.Number(`SELECT epoch FROM cluster_epoch WHERE area = 'limits'`)
+	for _, r := range s.Replicas() {
+		if r.stopped() {
+			continue
+		}
+		var got float64
+		WaitForExplained(tb, r.Name+" to decide with the changed limits", 30*time.Second, func() bool {
+			got = MetricValue(r.Metrics(tb), "quader_limits_index_epoch")
+			return got >= float64(want)
+		}, func() string {
+			return "quader_limits_index_epoch is " + strconv.FormatFloat(got, 'f', -1, 64) + ", the area's epoch " + strconv.FormatInt(want, 10)
+		})
 	}
 }

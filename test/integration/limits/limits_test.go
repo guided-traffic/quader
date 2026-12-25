@@ -109,27 +109,6 @@ func (e *env) setMode(t *testing.T, mode string) {
 	}
 }
 
-// awaitIndex waits until every replica of the stack decides with every change of the limits made so far: its
-// quader_limits_index_epoch reaches the epoch of the area limits in the database (Q-LIM-111). The bound is the change area's, a
-// few seconds (R-ARCH-018); a replica that misses it fails the test with what it reports.
-func (e *env) awaitIndex(t *testing.T) {
-	t.Helper()
-	want := e.st.Number(`SELECT epoch FROM cluster_epoch WHERE area = 'limits'`)
-	for _, r := range e.st.Replicas() {
-		deadline := time.Now().Add(10 * time.Second)
-		for {
-			got := testenv.MetricValue(r.Metrics(t), "quader_limits_index_epoch")
-			if got >= float64(want) {
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatalf("replica %s reports quader_limits_index_epoch %v after 10 s, want %d, the epoch of the area limits", r.Name, got, want)
-			}
-			time.Sleep(50 * time.Millisecond)
-		}
-	}
-}
-
 // awaitFlush waits until every replica of the stack ended two rounds of its charge buffer after the call (Q-LIM-112): a round that
 // began before a request may leave it out, the round after it has it, so what the requests before the call counted is in Valkey (or on
 // the replica's share while Valkey cannot be used) and the markers it passes are set. The bound is far above the 200 ms interval of
@@ -188,7 +167,7 @@ func TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses(t *testing.T) {
 	}
 	e.setMode(t, "audit")
 	e.setStandard(t, map[string]any{"requestsPerSecond": 2, "requestsBurst": 2, "cachedBytesPerHour": fileSize + 1})
-	e.awaitIndex(t)
+	e.st.AwaitLimits(t)
 	for i := range 6 {
 		if a := e.st.Do(e.r, "GET", e.filePath, e.reader, nil); a.Status != 200 {
 			t.Fatalf("audit, request %d: %d %s", i, a.Status, a.Body)
@@ -205,7 +184,7 @@ func TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses(t *testing.T) {
 	}
 	e.awaitRows(t, "a would_limit event of audit", `SELECT count(*) FROM usage_limit_event WHERE mode = 'audit' AND subject_ref = $1`, e.readerPrincipl)
 	e.setMode(t, "enforce")
-	e.awaitIndex(t)
+	e.st.AwaitLimits(t)
 	t.Run("R-API-016 in enforce package_write refuses the writes beyond its burst", func(t *testing.T) {
 		e := e.at(t)
 		cluster := e.st.ExpectClusterLimiter(t, "api_package_write")
