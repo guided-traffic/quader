@@ -166,7 +166,7 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		return nil, err
 	}
 	for _, d := range ds {
-		data, err := describeDetail(d, visible)
+		data, err := describeDetail(d, byID[d.VersionID].Repo.Class, visible)
 		if err != nil {
 			return nil, fmt.Errorf("npm: version %d: %w", d.VersionID, err)
 		}
@@ -177,12 +177,15 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 
 // describeDetail is the details of one version: its manifest's, or for a version without its row (a remote's whose describe job has not
 // run or failed, R-NPM-050) nothing but its content, which an identical tarball's copy elsewhere describes (ADR-805).
-func describeDetail(d rows.ViewDetail, visible func(string) bool) (formats.ViewData, error) {
+func describeDetail(d rows.ViewDetail, class formats.Class, visible func(string) bool) (formats.ViewData, error) {
 	if d.Undescribed {
 		return formats.ViewData{ContentKey: contentKey(d.TarballSHA256), Incomplete: true}, nil
 	}
 	data, err := describeManifest(d, visible)
 	data.ContentKey = contentKey(d.TarballSHA256)
+	if _, named := data.Metadata["publisher"]; named && class != formats.Remote {
+		data.OutsideMetadata = map[string]any{"publisher": nil} // an account of the installation (Q-NPM-1830); a remote's is the upstream's
+	}
 	return data, err
 }
 

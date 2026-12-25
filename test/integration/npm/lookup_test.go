@@ -3,6 +3,7 @@
 package npm
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -24,6 +26,10 @@ func lookupPath(repo, name, version string) string {
 // the member: a repository it may not see and a member it may not read answer 404.
 func TestR_NPM_039_TheLookupAnswersTheChecksumsOfAVersion(t *testing.T) {
 	r := newRemoteEnv(t, remoteOptions{})
+	partner := r.st.User("partner")
+	r.st.Exec("UPDATE app_user SET external = true WHERE principal_id = $1::uuid", partner.ID)
+	r.st.Policy("partners", []string{"read"}, []string{rLocal, rRemote, rAll}, partner)
+	tokP := r.st.Token(partner, scope.Default())
 	rep := r.start(1)[0]
 	apiRep := r.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
 	look := func(repo, name, version, token string) testenv.Answer {
@@ -89,6 +95,31 @@ func TestR_NPM_039_TheLookupAnswersTheChecksumsOfAVersion(t *testing.T) {
 		}
 		if n := r.upstreamDocs(up.Name); n != docs {
 			t.Errorf("the lookups asked the upstream %d times", n-docs)
+		}
+	})
+
+	// The merged document is cached for every caller, so the caller of the company asks first (Q-NPM-1830, Q-NPM-1832).
+	t.Run("who published is told to people of the company alone", func(t *testing.T) {
+		r := r.at(t)
+		for _, c := range []struct {
+			who, token string
+			told       bool
+		}{{"alice", r.tokA, true}, {"an external user", tokP, false}, {"alice again", r.tokA, true}} {
+			for what, a := range map[string]testenv.Answer{
+				"the package document":               r.view(rep, rLocal, "@acme%2fui", c.token),
+				"the version's document":             r.get(rep, rLocal, "@acme%2fui/1.2.0", c.token),
+				"the document read for a write":      r.view(rep, rLocal, "@acme%2fui?write=true", c.token),
+				"the virtual repository's document":  r.view(rep, rAll, "@acme%2fui", c.token),
+				"the virtual one's version document": r.get(rep, rAll, "@acme%2fui/1.2.0", c.token),
+				"the search":                         r.get(rep, rAll, "-/v1/search?text=ui", c.token),
+				"the lookup":                         look(rAll, p.Name, p.Version, c.token),
+			} {
+				if a.Status != http.StatusOK || !bytes.Contains(a.Body, []byte("1.2.0")) {
+					t.Errorf("%s as %s: %d %.200s", what, c.who, a.Status, a.Body)
+				} else if bytes.Contains(a.Body, []byte("alice")) != c.told || bytes.Contains(a.Body, []byte("_quader")) {
+					t.Errorf("%s as %s: names the publisher %v, want %v: %.600s", what, c.who, !c.told, c.told, a.Body)
+				}
+			}
 		}
 	})
 

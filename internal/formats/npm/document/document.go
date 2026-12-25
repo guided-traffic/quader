@@ -59,6 +59,9 @@ type Options struct {
 	// OmitReadme leaves readme and readmeFilename out of the full document: the README is wiki content, and the caller may not
 	// read the wiki of the repository (R-AUTHZ-034, Q-NPM-87).
 	OmitReadme bool
+	// OmitPublishers leaves _npmUser of every version and the maintainers out: they name accounts of the installation, and the caller is
+	// not told who uploaded (signatures.md Q-SIG-2240, Q-NPM-1830).
+	OmitPublishers bool
 	// Provenance is, per version, the predicate type of the provenance the attestations endpoint serves (signatures.md R-SIG-028,
 	// Q-SIG-103): the version's dist names it as npmjs.org does, at the endpoint below Registry, the registry URL of the serving
 	// repository ending in a slash. A version not in it names none.
@@ -115,8 +118,10 @@ func FullDocument(p *rows.LocalPackage, o Options) ([]byte, error) {
 	if err := w.value("time", timeMap(p, vs)); err != nil {
 		return nil, err
 	}
-	if err := w.value("maintainers", maintainers(vs)); err != nil {
-		return nil, err
+	if !o.OmitPublishers {
+		if err := w.value("maintainers", maintainers(vs)); err != nil {
+			return nil, err
+		}
 	}
 	latest := find(vs, p.Tags["latest"])
 	if latest != nil {
@@ -240,6 +245,9 @@ func prepare(p *rows.LocalPackage, o Options) ([]rendered, error) {
 		delete(m, "readme")
 		if o.OmitReadme {
 			delete(m, "readmeFilename")
+		}
+		if o.OmitPublishers {
+			delete(m, "_npmUser")
 		}
 		if pv, err := semver.Parse(v.Version); err == nil {
 			r.parsed, r.ok = pv, true

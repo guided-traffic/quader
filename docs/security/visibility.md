@@ -77,6 +77,7 @@ Who acted on something every reader sees is told by the same boundary, for the s
 | A released file, a release of the malware scan or of a signature gate | who released it; the written reason | [Q-MAL-179](../spec/malware-scanning.md#q-mal-179--who-released-a-file-and-why-is-told-to-an-internal-caller-only) |
 | An owner of a package name | who added it; the effective read and the permission explanation keep it, for `manage` and `policies:read` | [Q-AUTHZ-1142](../spec/authorization.md#q-authz-1142--who-added-an-owner-is-named-to-an-internal-caller) |
 | An uploaded file, its signatures and Quader's receipt in the answers, an earlier build of a Maven snapshot, an earlier image of an OCI tag, an Ansible import task | who uploaded it; a CI job's project, branch, commit, workflow and login | [Q-SIG-2240](../spec/signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file) |
+| A version of a local npm repository: its package document, directly and through a virtual repository, the search, the version's page and the lookup | who published it; the lookup answers `null`, everywhere else the member is left out | [Q-NPM-1830](../spec/formats/npm.md#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company) |
 | A file's malware check | the scanner's replica | [Q-MAL-131](../spec/malware-scanning.md#q-mal-131--the-replica-is-named-to-an-internal-caller-only) |
 
 A list's cursor names nothing of a row the caller is not shown, and a client cannot write one
@@ -84,9 +85,9 @@ A list's cursor names nothing of a row the caller is not shown, and a client can
 
 No role changes it: an external auditor or manager reads null for its own act too, and the audit log keeps the name.
 
-Three things still name an account to every reader. What a publisher signed: the identity in a signature's certificate can hold a pipeline's
-path. A Hugging Face model or dataset created without an organization: its name is `<account>/<name>`; create it under an organization to
-keep the account out. And a local npm repository's packages, whose publisher every reader sees ([H-5058](npm.md#h-5058--a-local-npm-repository-names-the-publishing-account-to-every-reader)).
+Two things still name an account to every reader. What a publisher signed: the identity in a signature's certificate can hold a pipeline's
+path. And a Hugging Face model or dataset created without an organization: its name is `<account>/<name>`; create it under an organization to
+keep the account out.
 
 While nothing is `public`, a caller without a credential is answered `401` for every project key, stored or not, before the project
 is read ([Q-AUTHZ-469](../spec/authorization.md#q-authz-469--no-project-key-is-told-to-a-caller-without-a-credential-while-nothing-is-public)).

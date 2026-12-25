@@ -32,7 +32,7 @@ type Lookup struct {
 	// Size is the tarball's length in bytes.
 	Size int64
 	// PublishedAt is the time the version was published (for a cached version the upstream's); PublishedBy the name its manifest's
-	// _npmUser carries, "" for none.
+	// _npmUser carries, "" for none and for a local version whose publisher the caller is not told.
 	PublishedAt time.Time
 	PublishedBy string
 }
@@ -79,6 +79,9 @@ func LookupVersion(ctx context.Context, rq *formats.Request, pkg, version string
 	for _, m := range kept {
 		for _, s := range stored {
 			if s.RepoID == m.ref.ID {
+				if m.ref.Class == formats.Local && !rq.Uploaders {
+					s.PublishedBy = "" // an account of the installation, told to some callers only (Q-NPM-1830)
+				}
 				return lookupOf(m.ref.Name, n, s), nil
 			}
 		}

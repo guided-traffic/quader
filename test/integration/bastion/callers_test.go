@@ -4,7 +4,9 @@ package bastion
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -13,16 +15,45 @@ import (
 )
 
 // atBastionHost reads from the main installation directly with the forwarded headers a Bastion sends
-// (R-BAS-017): the answer is what the Bastion should serve its caller, byte for byte.
+// (R-BAS-017): the answer is what the Bastion should serve its caller, byte for byte, but for the names servedAs
+// takes out: the read is a caller of the company, a Bastion's caller is not.
 func (w *world) atBastionHost(path, token string, hdr ...string) testenv.Answer {
 	w.t.Helper()
 	h := append([]string{"X-Forwarded-Host", baseHost, "X-Forwarded-Proto", "https", "X-Forwarded-Port", "443", "X-Forwarded-For", "203.0.113.99"}, hdr...)
 	return w.api("GET", path, token, nil, h...)
 }
 
+// servedAs says whether the body a Bastion served is the main installation's own: the same bytes, or, for an npm
+// package document, the same document without who published its local versions, which nobody is told through a
+// Bastion (Q-NPM-1830). A body that names the world's publisher is never the right one.
+func servedAs(got, main []byte) bool {
+	if bytes.Contains(got, []byte(`"sa:`)) {
+		return false
+	}
+	if bytes.Equal(got, main) {
+		return true
+	}
+	var g, m map[string]any
+	if json.Unmarshal(got, &g) != nil || json.Unmarshal(main, &m) != nil {
+		return false
+	}
+	versions, _ := m["versions"].(map[string]any)
+	if len(versions) == 0 {
+		return false
+	}
+	delete(m, "maintainers")
+	for _, v := range versions {
+		if manifest, ok := v.(map[string]any); ok {
+			delete(manifest, "_npmUser")
+			delete(manifest, "maintainers")
+		}
+	}
+	return reflect.DeepEqual(g, m)
+}
+
 // agree requires that the Bastion answers a read as the main installation answers the caller's own request:
-// the same status and, for a 200, the same bytes (a document is the one the main installation renders for the
-// Bastion's host).
+// the same status and, for a 200, the same body as servedAs compares it (a document is the one the main
+// installation renders for the Bastion's host).
 func agree(t *testing.T, w *world, r *replica, path string, c callOpts) reply {
 	t.Helper()
 	got := r.do(t, "GET", path, c)
@@ -37,15 +68,15 @@ func agree(t *testing.T, w *world, r *replica, path string, c callOpts) reply {
 		return got
 	}
 	// A refusal may be the Bastion's own problem detail (R-BAS-029); only what the main installation served is compared.
-	if want.Status == http.StatusOK && !bytes.Equal(got.Body, want.Body) {
+	if want.Status == http.StatusOK && !servedAs(got.Body, want.Body) {
 		t.Fatalf("%s: the body differs from the main installation's\nbastion: %.400s\nmain: %.400s", path, got.Body, want.Body)
 	}
 	return got
 }
 
 // TestR_BAS_021_R_BAS_023_R_BAS_024_EveryCallerIsAnsweredAsTheMainInstallationAnswers: $FULL, $PART, $NONE and
-// the anonymous caller, with the cache empty and warm, on npm and NuGet: the Bastion's status and bytes are the
-// main installation's, so a package $PART may not read is as missing as it is at the main installation.
+// the anonymous caller, with the cache empty and warm, on npm and NuGet: the Bastion's status and body are the
+// main installation's, but for the names of who published (Q-NPM-1830), so a package $PART may not read is as missing as it is at the main installation.
 func TestR_BAS_021_R_BAS_023_R_BAS_024_EveryCallerIsAnsweredAsTheMainInstallationAnswers(t *testing.T) {
 	w := newWorld(t, worldOptions{})
 	w.content()
@@ -152,9 +183,9 @@ func TestR_BAS_022_R_BAS_024_NegativeCacheOnlyForFullReaders(t *testing.T) {
 	}
 	// A package document $PART reads in full is marked shared (R-BAS-082, Q-BAS-244): a Bastion without answers per package keeps
 	// $PART's copy as the shared entry of the document and serves it to $FULL without forwarding the document again, and both get
-	// the main installation's bytes (kit check 21 holds the two renderings equal).
+	// the main installation's document (kit check 21 holds the two renderings equal).
 	doc := "/api/npm/" + npmLocal + "/" + escapeNPM("@acme/sdk")
-	if got, want := r.do(t, "GET", doc, part), w.atBastionHost(doc, part.token); got.Status != http.StatusOK || !bytes.Equal(got.Body, want.Body) {
+	if got, want := r.do(t, "GET", doc, part), w.atBastionHost(doc, part.token); got.Status != http.StatusOK || !servedAs(got.Body, want.Body) {
 		t.Fatalf("$PART's document: %d", got.Status)
 	}
 	filled := w.front.Mark()
@@ -162,7 +193,7 @@ func TestR_BAS_022_R_BAS_024_NegativeCacheOnlyForFullReaders(t *testing.T) {
 	if n := len(w.front.Forwards(filled, "/api/npm/"+npmLocal+"/@acme")); fullDoc.Status != http.StatusOK || n != 0 {
 		t.Fatalf("$FULL after $PART filled the shared entry: %d, %d forwards of the document", fullDoc.Status, n)
 	}
-	if want := w.atBastionHost(doc, full.token); !bytes.Equal(fullDoc.Body, want.Body) {
+	if want := w.atBastionHost(doc, full.token); !servedAs(fullDoc.Body, want.Body) {
 		t.Fatalf("the shared entry $PART filled differs from $FULL's document")
 	}
 	// $PART reads @acme/sdk in full through npm-local, so the markings give it a package answer (R-BAS-084): a second replayed `npm ci`

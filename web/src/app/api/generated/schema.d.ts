@@ -11839,7 +11839,7 @@ export interface paths {
          * Look up the checksums and the publisher of one version of an npm package
          * @description The build tool's lookup of one version (R-NPM-039, Q-NPM-104): the SHA-512 as npm writes it (`integrity`), the SHA-1
          *     (`shasum`) and the SHA-256 of the stored tarball, its size, the time it was published and the name its manifest's `_npmUser`
-         *     carries. A local repository answers what it holds, a remote what it has cached; neither asks an upstream, so a version a remote has
+         *     carries (of a version of a local repository to an internal caller only, Q-NPM-1830). A local repository answers what it holds, a remote what it has cached; neither asks an upstream, so a version a remote has
          *     not cached answers `404`. A virtual repository answers from the member it would serve the version's tarball from among those
          *     that store it (local members before remote ones, each in member order, as the caller may read them and as the members' delivery
          *     rules allow), and `repository` names that member, which may be a repository of the project `upstream` (R-REPO-071). Needs `read`
@@ -22158,7 +22158,7 @@ export interface components {
              *     - npm (formats/npm.md R-API-029, R-NPM-007, R-NPM-050): `distTags` (tag to version), `dependencies`, `devDependencies`,
              *       `peerDependencies`, `optionalDependencies` and `engines` (name to range), `bundleDependencies` and `optionalPeers`
              *       (names), `authors` (strings), `homepage`, `repositoryUrl` and `bugsUrl` (as the package declares them), `types`,
-             *       `publisher` (`_npmUser`), and what Quader read of the tarball: `fileCount`, `unpackedSize`, `hasInstallScript`.
+             *       `publisher` (`_npmUser`; absent for a version of a local repository and a caller who is not internal, Q-NPM-1830), and what Quader read of the tarball: `fileCount`, `unpackedSize`, `hasInstallScript`.
              *     - NuGet (formats/nuget.md Q-NUGET-48): `id` (the declared casing), `listed`, `title`, `summary`, `releaseNotes`,
              *       `copyright`, `language`, `minClientVersion`, `licenseUrl` (never NuGet's deprecation notice, none beside a licence
              *       file, Q-NUGET-196), `homepage` (the project URL), `repositoryUrl`, `authors`,
@@ -28806,7 +28806,7 @@ export interface components {
              * @description When the version was published; for a version a remote cached, the upstream's time.
              */
             publishedAt: string;
-            /** @description The name the version's `_npmUser` carries (for a local publish the publishing principal's name); `null` when it carries none. */
+            /** @description The name the version's `_npmUser` carries (for a local publish the publishing principal's name); `null` when it carries none, and for a version of a local repository and a caller who is not internal. */
             publishedBy: string | null;
         };
         /**

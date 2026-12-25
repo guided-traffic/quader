@@ -119,7 +119,7 @@ func (f *Format) virtualWriteDocument(ctx context.Context, rq *formats.Request, 
 		Name: n.String(), Basename: n.Package(),
 		TarballPrefix: remote.TarballPrefix(rq.Host.Links(rq).Registry(rq.Repo.Name), n.String()),
 		Rev:           Rev(trq.RepoRef().ID, formats.PackageID(p.PackageID), formats.RevSeq(p.RevSeq)), AbbreviatedTime: rep.cfg.AbbreviatedTime,
-		OmitReadme: !readme,
+		OmitReadme: !readme, OmitPublishers: !rq.Uploaders,
 	})
 	if err != nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))

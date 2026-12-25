@@ -218,7 +218,10 @@ publishes through the generic exchange as a pipeline step.
 - **Local repositories** store the `.sigstore` attachment of a publish (at most 256 KiB) as a file of the version and do not interpret it
   (R-NPM-007 step 3). It is served as a stored file through `/files/`, with the response headers of every served file
   ([file-transfer.md](file-transfer.md#content-isolation-r-arch-007)). The stored manifest carries no `dist.signatures` and no
-  `dist.attestations`, and `_npmUser` names the publishing principal (above). A client's own `dist.signatures` is dropped at the publish;
+  `dist.attestations`, and `_npmUser` names the publishing principal (above), which a document says to internal callers at the main
+  installation's own door only: everyone else gets it without `_npmUser` and `maintainers`, directly and through a virtual repository, with a
+  validator of its own ([names.go](../../internal/formats/npm/names.go),
+  [Q-NPM-1830](../spec/formats/npm.md#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company)). A client's own `dist.signatures` is dropped at the publish;
   the documents render only Quader's own registry signature of the version, made by the job `signing` in the worker with the
   installation's signing identity ([signatures.md](../spec/signatures.md) R-SIG-050; the key and who can use it:
   [artifact-signatures.md](artifact-signatures.md)).
@@ -446,12 +449,3 @@ Dist-tag moves are not journaled; what a restore reverts is H-51.
 - [H-300](data-and-secret-flow.md#h-300--the-advisory-providers-answer-is-trusted-as-it-is): the advisory provider's answer is trusted as it is.
 - [H-301](data-and-secret-flow.md#h-301--a-replica-holds-up-to-four-audit-bodies-in-memory): a replica holds up to four audit bodies in memory.
 - [H-302](data-and-secret-flow.md#h-302--pnpm-and-yarn-do-not-show-that-an-audit-was-partial): pnpm and Yarn do not show that an audit was partial.
-
-### H-5058 · A local npm repository names the publishing account to every reader
-
-Component: the package document (`_npmUser`, `maintainers`), the search's `publisher`, `publisher` in a version's metadata and `publishedBy` of
-`getNpmVersion`. Subject: the account that published a version of a local npm repository, a user, a service account or a CI mapping. Live
-wherever such a repository is read by someone who is not of the company: an anonymous visitor of a public one, an external user, a caller
-through a Bastion. Everywhere else only internal callers are shown who uploaded
-([Q-SIG-2240](../spec/signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file)). What makes it real: a public npm repository whose
-packages people publish with their own accounts. A publish from CI names the mapping instead.

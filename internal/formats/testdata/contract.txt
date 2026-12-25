@@ -744,6 +744,7 @@ formats.Request: field Repo *repository.Repository
 formats.Request: field Route *Route
 formats.Request: field SourceMaxBytes int64
 formats.Request: field Subject authz.Subject
+formats.Request: field Uploaders bool
 formats.Request: method Addressed() qname.Repo
 formats.Request: method Member(*repository.Repository) (*Request, error)
 formats.Request: method RepoRef() RepoRef

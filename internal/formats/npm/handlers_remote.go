@@ -89,6 +89,9 @@ func (f *Format) serveFull(ctx context.Context, rq *formats.Request, w http.Resp
 	if src.form == formFull || src.form == formVersion {
 		variant += "#wiki=" + src.wikiFp // the README is wiki content: the answer is part of the key and of the validator
 	}
+	if rq.Repo.Class == formats.Virtual && src.form != formAbbreviated {
+		variant += uploadersPart(rq) // who published a local member's version is told to some callers only (Q-NPM-1830)
+	}
 	settings := fmt.Sprintf("%d/%t/%s", rq.Repo.Version, rep.cfg.AbbreviatedTime, src.content)
 	// The key and the validator name what filters the document: the endpoint's exposure and a remote's delivery rules (R-NPM-049,
 	// R-CUR-003), so a change of either is never answered with a rendition filtered by the old ones.
@@ -414,11 +417,15 @@ func (f *Format) nonLocalDocumentOf(ctx context.Context, rq *formats.Request, w 
 // (versions, time, tags, latest among what is left, R-NPM-048, R-NPM-049, H-295) and
 // parsed again. Nothing exposed is the 404 of a missing package; nothing delivered of
 // what the endpoint exposes is the refusal of R-CUR-004. The endpoint filters first, so
-// a package it hides stays a 404 whatever the rules say.
+// a package it hides stays a 404 whatever the rules say. Before either, the names a
+// caller is not told leave a merged document (readablePublishers).
 func (f *Format) exposedDocument(ctx context.Context, rq *formats.Request, n name.Name, full []byte, prefix, rev string) (*remote.Parsed, error) {
 	p, err := remote.Parse(full)
 	if err != nil {
 		return nil, err
+	}
+	if err := readablePublishers(rq, p); err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
 	}
 	view, delivery := viewOf(rq), rulesViewOf(rq)
 	if view == nil && delivery == nil {

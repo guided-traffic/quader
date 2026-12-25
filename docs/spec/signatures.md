@@ -9390,10 +9390,10 @@ project path, branch, commit, workflow and login, to whoever may read the file, 
 | (b) Only people of the company (chosen) | Signed-in internal users, service accounts and private CI see "Uploaded by …"; anonymous visitors, external users, public CI and requests through a Bastion see "Uploaded" and the time. The receipt says for every reader only that it was an upload, by which kind of account, and when: one signed document cannot differ per reader | What a Bastion's pages do already. A publisher who wants to show provenance to the outside signs in CI | Changes what the signed receipt states and so narrows Q-SIG-11 and Q-SIG-12 |
 | (c) Hide on the pages and in the API, leave the receipt | Outside callers lose the names on the pages and in the API | Cheapest | Whoever fetches the receipt still reads the names |
 
-**Choice:** (b). npm's publisher is one fact in five places of its own; [npm.md](../security/npm.md) says what holds for it. **Applied in
-the spec:** R-SIG-010, R-SIG-035, R-SIG-051, R-SIG-055; [storage.md](storage.md) R-STOR-007, R-STOR-016; [api-and-ui.md](api-and-ui.md)
+**Choice:** (b). npm's publisher is one fact in five places of its own
+([Q-NPM-1830](formats/npm.md#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company)). **Applied in the spec:** R-SIG-010, R-SIG-035, R-SIG-051, R-SIG-055; [storage.md](storage.md) R-STOR-007, R-STOR-016; [api-and-ui.md](api-and-ui.md)
 R-API-058; [bastion.md](bastion.md) R-BAS-106; [formats/maven.md](formats/maven.md) R-MVN-009; [formats/oci.md](formats/oci.md) R-OCI-058;
-[formats/ansible.md](formats/ansible.md) R-ANS-009.
+[formats/ansible.md](formats/ansible.md) R-ANS-009; [formats/npm.md](formats/npm.md) R-NPM-010.
 
 ### Q-SIG-2241 · A service account counts as a person of the company
 
@@ -9528,8 +9528,8 @@ Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-1
 the owner objects.
 
 Context: two formats name accounts of this installation in a version's metadata: Maven, who deployed each earlier build of a snapshot
-(`earlierBuilds[].uploader`), and OCI, whose push replaced each earlier image of a tag (`earlier[].replacedBy`). npm's are Q-SIG-2240's
-exception.
+(`earlierBuilds[].uploader`), and OCI, whose push replaced each earlier image of a tag (`earlier[].replacedBy`). npm joined with the
+`publisher` of a local version (SRL-ORIGIN-2), whose form without the name is no member at all: a nil value leaves it out.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9537,7 +9537,7 @@ exception.
 | (b) Tell the format's adapter who asks | | No second copy of the member | The audience enters every format's view code |
 | (c) Drop the names for everyone | | Simplest | Internal users lose "Deployed by" and "Replaced by", which the owner's option keeps for them |
 
-**Choice:** (a). **Applied in the spec:** R-API-058; R-MVN-009; R-OCI-058.
+**Choice:** (a). **Applied in the spec:** R-API-058; R-MVN-009; R-OCI-058; [formats/npm.md](formats/npm.md) R-NPM-010.
 
 ### Q-SIG-2252 · `createdBy` of an Ansible import task is null for an outside caller
 

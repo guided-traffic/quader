@@ -281,6 +281,7 @@ internal/formats/npm/
 ├── mirror.go          the mirror's Lister on the remote adapter: methods, hosts, `names`, the cursor (R-REPO-051; mirror_feed.go, mirror_plan.go; see mirror.md)
 ├── handlers_remote.go serveFull (validator, rendition cache, derivation of the forms), remote documents and tarballs, exposedDocument
 ├── handlers_virtual.go the merged document, the tarball through the tiers, ?write=true from the deployment target
+├── names.go           who published, for the callers who are told: the variant's part and readablePublishers of a merged document
 ├── remote/            the checks of R-NPM-024 (Check, a stream), Parse, Full / Abbreviated / Version, Rewrite, URL; a leaf
 └── merge/             the per-version source rule, the tag strategies, time and top-level fields, conflicts; a leaf
 internal/formatdata/npm/remote.go   ApplyFill, TarballFacts
@@ -315,6 +316,7 @@ identical tarball (`describeDetail`, api-and-ui.md Q-UI-2413).
 | How is a virtual document built? | `Resolver.Metadata` plans (patterns, claims, pins, `read`, `MayFill`), collects `LocalDocument` and the engine's documents, calls `Merge`; a member the caller may not fill is `Restricted` and supplies cached versions only (R-AUTHZ-008). Tarball addresses are neutral in the cache and rewritten per response (Q-NPM-34) |
 | Where do writes go? | Write routes are `Classes: local`. The dispatcher sends every write kind of a virtual repository to its target; a remote repository's 405 becomes `npm_class_not_writable` in `WriteError` (Q-NPM-36). `?write=true` on a virtual repository reads the target's own document |
 | What does an exposure rule do here? | `exposedDocument` rewrites, filters with `filterDocument(viewOf(rq))` and parses again; dist-tags and `latest` come from the filtered document; a hidden version is 404 before any fetch (`hiddenVersion`) (R-NPM-048, H-295) |
+| Who is told who published? | `rq.Uploaders`, which the dispatcher and `npmRequest` set from `edge.InternalCaller` (Q-NPM-1830). A local rendering takes `OmitPublishers`; `merge.Do` notes the local members' versions in `_quaderLocalNames`, and `exposedDocument` takes the note out, with the names for everyone else, before the exposure filter counts the publishers (Q-NPM-1832); the variant of a full and a version form carries `#names=` |
 | Settings | `latestGuard` (local, default `true`), `serveRemovedVersions` (remote, default `true`, [Q-REPO-494](../spec/repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted)) and `audit` (every class from M4b, [Security audit](#security-audit)), `latestStrategy` (virtual, default `highest-member-latest`) and `distTagStrategy` (virtual, default `member-order`) are the `npm` member of the repository document; the repository service validates it against [settings.schema.json](../../internal/formats/npm/settings.schema.json) (a member of another class is refused), and `settingsOf` reads it from the stored document of the request's repository (Q-NPM-59). The repository wizard and edit form render the settings from the schema ([web-ui.md](web-ui.md#the-repository-settings-form-rendered-from-the-formats-schema)) |
 
 Metrics: `quader_npm_virtual_version_conflicts_total`, `quader_npm_removed_upstream_versions_total`, `quader_npm_stale_upstream_documents_total`,
@@ -442,7 +444,7 @@ The columns are written where `latest` is written ([decisions.md](../decisions.m
 `foldSearch`), and a remote's `ApplyFill` calls `setRemoteSearch` with the `rows.SearchSource` that `remote.Check` read from the
 document's top level and the `latest` version's `_npmUser`. `FillSearch` writes the local rows whose vector is still NULL; it is one of
 `quader migrate`'s text folds ([text_folds.go](../../internal/app/text_folds.go)). The statements read `package_versions` only through a
-live (untrashed) `latest`, and no item.
+live (untrashed) `latest`, and no item. `hits` takes the publisher and the maintainers off a local member's hit unless `rq.Uploaders`.
 
 A match whose `latest` the caller may not see (`admits` answers the package but not `sees` its `latest`) is answered by `newestSeen`:
 one `SearchVersions` per batch reads the live versions of a local member (`NPMSearchLocalVersions`) or the listed ones of a remote

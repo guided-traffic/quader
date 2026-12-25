@@ -21437,10 +21437,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-127 questions on [spec/formats/npm.md](spec/formats/npm.md).
+130 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 127 questions</summary>
+<summary>Q-NPM: 130 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21571,6 +21571,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-142](spec/formats/npm.md#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came) | An npm remote stores an upstream's tarball as it came | Decided by the development agent on 2026-12-24 | (a) Stored and served as it came, held to the announced digest alone; the job reads it afterwards; (a) Stored and served as it came, held to the announced digest alone; the job reads it afterwards; (a) Stored and served as it came, held to the announced digest alone; the job reads it afterwards | — |
 | [Q-NPM-180](spec/formats/npm.md#q-npm-180--a-key-of-an-upstreams-versions-that-is-no-canonical-version-is-not-listed) | A key of an upstream's versions that is no canonical version is not listed | Decided by the development agent on 2026-12-24 | (a) Such a version is read past at the fill and in every document, and the addresses escape the version all the same | — |
 | [Q-NPM-850](spec/formats/npm.md#q-npm-850--an-upstreams-package-document-is-read-by-its-members-exact-names-each-once) | An upstream's package document is read by its members' exact names, each once | Decided by the development agent on 2026-12-25 | (a) Exact names; a member that is read is named once, a top-level one of any name | — |
+| [Q-NPM-1830](spec/formats/npm.md#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company) | Who published a local version is shown only to people of the company | Decided by the development agent on 2026-12-25 | (a) Leave the members out for everyone else | — |
+| [Q-NPM-1831](spec/formats/npm.md#q-npm-1831--a-version-copied-from-a-remote-is-treated-as-any-version-of-the-local-repository) | A version copied from a remote is treated as any version of the local repository | Decided by the development agent on 2026-12-25 | (a) Leave it out as for every local version | — |
+| [Q-NPM-1832](spec/formats/npm.md#q-npm-1832--the-merged-document-notes-which-of-its-publishers-are-the-installations) | The merged document notes which of its publishers are the installation's | Decided by the development agent on 2026-12-25 | (a) The merge writes a private member that names the versions a local member supplied and whether `maintainers` is a local one's; every answer takes it out, and the names with it where the caller is not told them | — |
 
 </details>
 
@@ -23214,7 +23217,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-2200](spec/signatures.md#q-sig-2200--a-refresh-of-the-public-root-never-goes-back-behind-what-quader-verified) | A refresh of the public root never goes back behind what Quader verified | Decided by the development agent on 2026-12-23 | (a) Keep the newest verified root, the targets metadata and npm's role as three more rows of `signature_trust_roots`; start from the newest root known, refuse an older version than the kept one or the release's | — |
 | [Q-SIG-2201](spec/signatures.md#q-sig-2201--a-stored-identity-with-an-rsa-key-is-not-carried-over) | A stored identity with an RSA key is not carried over | Decided by the development agent on 2026-12-25 | (a) Nothing is built for such a row; the existing rules decide | [ADR-230](#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker) |
 | [Q-SIG-2202](spec/signatures.md#q-sig-2202--an-rsa-key-from-the-helm-values-the-charts-member-fails-the-render-a-secrets-key-is-refused-by-the-worker) | An RSA key from the Helm values: the chart's member fails the render, a Secret's key is refused by the worker | Decided by the development agent on 2026-12-25 | (a) `signing.identity.certManager.privateKey` has the one member `size`, 256 (the value) or 384; the key inside a Secret is refused by the worker's look at the files | [ADR-230](#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker) |
-| [Q-SIG-2240](spec/signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file) | Who is shown who uploaded a file | Decided by the owner on 2026-12-23: "Option b" | (b). npm's publisher is one fact in five places of its own; [npm.md](security/npm.md) says what holds for it. | — |
+| [Q-SIG-2240](spec/signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file) | Who is shown who uploaded a file | Decided by the owner on 2026-12-23: "Option b" | (b). npm's publisher is one fact in five places of its own ([Q-NPM-1830](spec/formats/npm.md#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company)). | — |
 | [Q-SIG-2241](spec/signatures.md#q-sig-2241--a-service-account-counts-as-a-person-of-the-company) | A service account counts as a person of the company | Decided by the development agent on 2026-12-25 | (a) Yes, as every internal subject | — |
 | [Q-SIG-2242](spec/signatures.md#q-sig-2242--private-ci-is-what-subjectinternal-calls-internal) | Private CI is what `Subject.Internal()` calls internal | Decided by the development agent on 2026-12-25 | (a) The CI rule of `Subject.Internal()` | — |
 | [Q-SIG-2243](spec/signatures.md#q-sig-2243--the-audience-test-is-edgeinternalcaller) | The audience test is `edge.InternalCaller` | Decided by the development agent on 2026-12-25 | (a) `edge.InternalCaller`, called by the management API's `internalCaller` | — |

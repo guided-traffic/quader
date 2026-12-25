@@ -217,6 +217,8 @@ func Do(parts []Part, o Options) (*Result, error) {
 			w.str(ReadmeMemberKey, lw.Member)
 		}
 	}
+	note, _ := json.Marshal(localNames(winner, versions, tags["latest"])) // strings and a boolean cannot fail
+	w.raw(LocalNamesKey, note)
 	res.Doc = w.bytes()
 	return &res, nil
 }
@@ -224,6 +226,29 @@ func Do(parts []Part, o Options) (*Result, error) {
 // ReadmeMemberKey is the private member of a merged document that names the member the README comes from. It is part of the
 // merged bytes the virtual engine caches and is removed from every response.
 const ReadmeMemberKey = "_quaderReadmeMember"
+
+// LocalNamesKey is the private member of a merged document that says which publishers in it are accounts of the installation
+// ([LocalNames]). Like ReadmeMemberKey it is part of the merged bytes the virtual engine caches for every caller, and is removed from
+// every response, with the names where the caller is not told them (Q-NPM-1832).
+const LocalNamesKey = "_quaderLocalNames"
+
+// LocalNames says where a merged document names an account of the installation: in the versions a local member supplied, and in
+// maintainers when a local member supplied the version latest points to.
+type LocalNames struct {
+	Versions    []string `json:"versions,omitempty"`
+	Maintainers bool     `json:"maintainers,omitempty"`
+}
+
+func localNames(winner map[string]*member, versions []string, latest string) LocalNames {
+	var out LocalNames
+	for _, v := range versions {
+		if winner[v].Tier == TierLocal {
+			out.Versions = append(out.Versions, v)
+			out.Maintainers = out.Maintainers || v == latest
+		}
+	}
+	return out
+}
 
 // topLevel are the members that come from the member the version latest points to
 // (R-NPM-030 item 4); readmeFilename belongs to the readme.

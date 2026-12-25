@@ -24076,7 +24076,7 @@ type NpmVersion struct {
 	// PublishedAt When the version was published; for a version a remote cached, the upstream's time.
 	PublishedAt time.Time `json:"publishedAt"`
 
-	// PublishedBy The name the version's `_npmUser` carries (for a local publish the publishing principal's name); `null` when it carries none.
+	// PublishedBy The name the version's `_npmUser` carries (for a local publish the publishing principal's name); `null` when it carries none, and for a version of a local repository and a caller who is not internal.
 	PublishedBy *string `json:"publishedBy"`
 
 	// Repository The repository that stores the version, `<projectKey>/<repoKey>`; for a virtual repository the member that answers.
@@ -25125,7 +25125,7 @@ type PackageVersion struct {
 	// - npm (formats/npm.md R-API-029, R-NPM-007, R-NPM-050): `distTags` (tag to version), `dependencies`, `devDependencies`,
 	//   `peerDependencies`, `optionalDependencies` and `engines` (name to range), `bundleDependencies` and `optionalPeers`
 	//   (names), `authors` (strings), `homepage`, `repositoryUrl` and `bugsUrl` (as the package declares them), `types`,
-	//   `publisher` (`_npmUser`), and what Quader read of the tarball: `fileCount`, `unpackedSize`, `hasInstallScript`.
+	//   `publisher` (`_npmUser`; absent for a version of a local repository and a caller who is not internal, Q-NPM-1830), and what Quader read of the tarball: `fileCount`, `unpackedSize`, `hasInstallScript`.
 	// - NuGet (formats/nuget.md Q-NUGET-48): `id` (the declared casing), `listed`, `title`, `summary`, `releaseNotes`,
 	//   `copyright`, `language`, `minClientVersion`, `licenseUrl` (never NuGet's deprecation notice, none beside a licence
 	//   file, Q-NUGET-196), `homepage` (the project URL), `repositoryUrl`, `authors`,
@@ -25213,7 +25213,7 @@ type PackageVersion struct {
 //   - npm (formats/npm.md R-API-029, R-NPM-007, R-NPM-050): `distTags` (tag to version), `dependencies`, `devDependencies`,
 //     `peerDependencies`, `optionalDependencies` and `engines` (name to range), `bundleDependencies` and `optionalPeers`
 //     (names), `authors` (strings), `homepage`, `repositoryUrl` and `bugsUrl` (as the package declares them), `types`,
-//     `publisher` (`_npmUser`), and what Quader read of the tarball: `fileCount`, `unpackedSize`, `hasInstallScript`.
+//     `publisher` (`_npmUser`; absent for a version of a local repository and a caller who is not internal, Q-NPM-1830), and what Quader read of the tarball: `fileCount`, `unpackedSize`, `hasInstallScript`.
 //   - NuGet (formats/nuget.md Q-NUGET-48): `id` (the declared casing), `listed`, `title`, `summary`, `releaseNotes`,
 //     `copyright`, `language`, `minClientVersion`, `licenseUrl` (never NuGet's deprecation notice, none beside a licence
 //     file, Q-NUGET-196), `homepage` (the project URL), `repositoryUrl`, `authors`,

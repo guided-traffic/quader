@@ -111,7 +111,7 @@ no version first, two strings two keys; the host's package writer stores it and 
 what is too large for a list, an OCI image's configuration and layers, and a README that is a file of the content (a Hugging Face card), flag included; members read from a file's content beyond the version's document are named in
 `ContentMetadata` with the files' paths in `ContentPaths`, and the core drops them for a caller who may not read every path, as it drops `WikiMetadata`,
 [formats/oci.md](../spec/formats/oci.md) Q-OCI-273; a member that names who uploaded a file is given again without the name in `OutsideMetadata`,
-which replaces it for a caller who is not internal, [signatures.md](../spec/signatures.md) Q-SIG-2251; `ContentKey` names a copy's content by a digest of its bytes (a Hugging Face commit, a crate's
+which replaces it for a caller who is not internal (nil leaves it out), [signatures.md](../spec/signatures.md) Q-SIG-2251; `ContentKey` names a copy's content by a digest of its bytes (a Hugging Face commit, a crate's
 `cksum`, an npm tarball's or an Ollama manifest's SHA-256) and `Incomplete` says that the copy lacks what its kind shows, so the core takes it
 from another copy of the same key, [api-and-ui.md](../spec/api-and-ui.md) R-API-029, Q-UI-2413), answers the two searches that need the format's
 data (`Find`) and names the stored versions it does not serve (`Withheld`). It runs no SQL: it reaches its tables through the data port the host hands it

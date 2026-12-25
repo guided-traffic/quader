@@ -431,6 +431,10 @@ type Request struct {
 	Escaped string
 	// Subject is who acts, and on which endpoint (Subject.Endpoint, Q-EP-20 (b)).
 	Subject authz.Subject
+	// Uploaders says that the answer may name the account that uploaded or published to a repository of this installation: the caller is
+	// internal and at the main installation's own door (signatures.md Q-SIG-2240). The zero value names nobody. What an upstream says of
+	// its own publishers is no such name. The dispatcher sets it.
+	Uploaders bool
 	// Index is the index the request began on; every decision of the request runs
 	// on it (R-AUTHZ-015).
 	Index *authz.Index

@@ -460,13 +460,18 @@ func (s *searchRun) hits(ctx context.Context, page []candidate) ([]shownHit, err
 	}
 	out := make([]shownHit, 0, len(page))
 	for _, c := range page {
+		h, ok := found[c.member][c.name]
 		if c.moved != nil {
-			out = append(out, shownHit{SearchHit: *c.moved, score: c.score, project: s.members[c.member].ref.Name.Project})
+			h, ok = *c.moved, true
+		}
+		if !ok || h.Version != c.version {
 			continue
 		}
-		if h, ok := found[c.member][c.name]; ok && h.Version == c.version {
-			out = append(out, shownHit{SearchHit: h, score: c.score, project: s.members[c.member].ref.Name.Project})
+		m := s.members[c.member]
+		if !m.remote && !s.rq.Uploaders {
+			h.Publisher, h.Maintainers = "", nil // accounts of the installation, told to some callers only (Q-NPM-1830)
 		}
+		out = append(out, shownHit{SearchHit: h, score: c.score, project: m.ref.Name.Project})
 	}
 	return out, nil
 }

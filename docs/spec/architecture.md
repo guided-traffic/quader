@@ -1903,6 +1903,7 @@ type Request struct {
 	Path     Path                   // canonical repository path (R-ARCH-005)
 	Escaped  string                 // the repository-relative path as received
 	Subject  authz.Subject          // who acts, and on which endpoint (Subject.Endpoint, Q-EP-20)
+	Uploaders bool                 // the answer may name the account that uploaded to a repository of the installation: an internal caller at its own door (signatures.md Q-SIG-2240, Q-NPM-1830)
 	Index    *authz.Index           // the index the request began on; every decision of the request runs on it
 	Endpoint EndpointFacts          // Name, Rules, CacheFill, ExposureFingerprint, Exposure, Bound, BoundRepo, HostRoot: derived from the listener's endpoint and the match
 	CacheView bool                 // the request addressed the cache view of a remote repository, "<key>~cache" (R-REPO-032)
@@ -3472,7 +3473,7 @@ type (
 		// core drops the members for a caller who may not read every path (R-API-058, formats/oci.md R-OCI-040, ADR-284)
 		ContentMetadata []string
 		ContentPaths    []string
-		OutsideMetadata map[string]any // members of Metadata that name who uploaded, without the name; each replaces its member for a caller who is not internal (signatures.md Q-SIG-2251)
+		OutsideMetadata map[string]any // members of Metadata that name who uploaded, without the name, nil for none; each replaces its member for a caller who is not internal (signatures.md Q-SIG-2251)
 		Metadata    map[string]any
 		Readme      string
 		ReadmeFile  string

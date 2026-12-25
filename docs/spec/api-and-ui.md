@@ -1888,7 +1888,8 @@ remain as their owners define them.)
   the blob's, computed at ingest for every file of every format, [storage.md](storage.md) R-STOR-002).
   The members of npm's `metadata` that the UI reads are `distTags`, `dependencies`, `devDependencies`,
   `peerDependencies`, `optionalDependencies`, `engines` (name to string), `bundleDependencies` and `optionalPeers` (names),
-  `authors`, `homepage`, `repositoryUrl`, `bugsUrl`, `deprecated`, `types`, `publisher` (`_npmUser`), and what Quader read of the
+  `authors`, `homepage`, `repositoryUrl`, `bugsUrl`, `deprecated`, `types`, `publisher` (`_npmUser`; a local
+  version's for internal callers only, [npm.md](formats/npm.md) Q-NPM-1830), and what Quader read of the
   tarball, `fileCount`, `unpackedSize` and `hasInstallScript` (R-NPM-007, R-UI-221); a member that does not apply is absent
   (Q-API-159). The OpenAPI document names every format's members.
   NuGet's `metadata` has `id` (the casing of this version's `.nuspec`), `listed`, `title`, `summary`, `releaseNotes`,
@@ -3604,7 +3605,8 @@ elsewhere; it is read into `Operation.Part`, as `x-quader-maintenance` is read i
   view adapter names the members and the paths (`ContentMetadata`, `ContentPaths`), and the API drops them; a list and a search carry no
   such member.
 - A member that names who uploaded a file (a Maven snapshot's `earlierBuilds`, an OCI tag's `earlier`) is given a second time without the
-  name (`OutsideMetadata`), and the API answers that one to a caller who is not internal at the main installation's own door
+  name (`OutsideMetadata`), or as none, which leaves it out (an npm version's `publisher`), and the API answers that one to a caller who is
+  not internal at the main installation's own door
   ([Q-SIG-2251](signatures.md#q-sig-2251--a-format-gives-a-member-that-names-who-uploaded-a-second-time-without-the-name)). Unit:
   `TestR_API_058_AMemberThatNamesWhoUploadedIsReplacedForAnOutsideCaller`.
 - Today's operations with `x-quader-part: wiki`: `getPackageVersionReadme`; the documentation operations of

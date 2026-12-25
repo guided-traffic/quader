@@ -587,7 +587,8 @@ Stored manifest = the request's version manifest with server-controlled fields r
 - removed: `_npmUser`, `_npmOperationalInternal`, `_rev`, `_revisions`, `_attachments`, every
   other `_`-prefixed key except `_id`, `_nodeVersion` and `_npmVersion`, and `dist.tarball`,
   `dist.signatures`, `dist.attestations`;
-- set by Quader: `_id` (`name@version`), `_npmUser` (`{"name": "<principal name>"}`, no e-mail),
+- set by Quader: `_id` (`name@version`), `_npmUser` (`{"name": "<principal name>"}`, no e-mail; served to internal callers only,
+  R-NPM-010),
   `dist.integrity`, `dist.shasum`, `dist.fileCount`, `dist.unpackedSize`, `hasInstallScript`
   (`preinstall`, `install` or `postinstall` present, or a top-level `binding.gyp`) and
   `_hasShrinkwrap` (top-level `npm-shrinkwrap.json`). `dist.tarball` is added when rendering;
@@ -751,7 +752,8 @@ Priority: **MVP** · Covers: PKG-NPM-057
   the plain read, except that a caller who may publish to the package (`deploy` on it, asked without an audit event) gets them
   whatever its wiki answer: it sends the document back, and a document without them would drop the README. A read-modify-write client (`npm deprecate`,
   `npm unpublish`) may send its read and its write to different replicas; both see the same
-  `packages.rev_seq`, because neither reads it from a replica's memory (INV-18).
+  `packages.rev_seq`, because neither reads it from a replica's memory (INV-18). The publishers follow R-NPM-010 too; what the client
+  sends back is never read for them.
 - Remote documents carry the upstream's `_rev` if any; virtual documents carry the synthetic `_rev`
   `0-<first 32 hex characters of the merge fingerprint of R-NPM-013>`, so every replica gives one merged document the
   same `_rev`. Neither can be written through. `rev_seq` starts at 1, so no local revision starts with `0-`: a write through a
@@ -818,6 +820,11 @@ Priority: **MVP** · Covers: PKG-NPM-025, PKG-NPM-029, FMT-011
   `maintainers` lists the distinct principal names that published the versions present, by name and
   without e-mail; it is informational (ownership is R-AUTHZ-018). The versions and the `time` map
   are in SemVer order, and no version object carries a `readme` (Q-NPM-31).
+- **Who published is told to people of the company alone** ([Q-NPM-1830](#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company),
+  [signatures.md](../signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file)). `_npmUser` of a local repository's versions and
+  `maintainers` MUST be present only for an internal caller at the main installation's own door; an anonymous visitor, an external user,
+  public CI and a request through a Bastion get the document without them, in the read for a write and in the single-version document
+  too. The rendition key and the `ETag` carry the answer. Unit: `TestR_NPM_010_ALocalVersionsPublisherIsForInternalCallersOnly`.
 - **A package leads with its README on the screens** (the owner, 2026-11-25,
   [R-UI-218](../api-and-ui.md#r-ui-218--a-package-leads-with-the-documentation-its-format-carries)): a package's name opens its newest
   version's page on the tab **README** (the version's `npm_versions.readme`); the head switches between the versions, and the table of
@@ -985,7 +992,7 @@ Priority: **MVP** · Covers: PKG-NPM-032
     no ETag of the old installation matches a restored document.
 - Package documents MUST carry `Vary: Accept, Accept-Encoding` and `Cache-Control: private,
   max-age=<npm.document_max_age>, must-revalidate`. They are always `private`: a merged document
-  depends on the caller's readable members (R-AUTHZ-009 rule 4), and a shared HTTP cache must
+  depends on the caller's readable members (R-AUTHZ-009 rule 4), a full one on who asks (the README and the publishers, R-NPM-010), and a shared HTTP cache must
   never hand one caller's view to another.
 - Tarballs MUST carry a strong `ETag` and `Cache-Control: private, max-age=31536000, immutable`.
   The ETag is the one of [storage.md](../storage.md) R-STOR-012, `"<sha256 hex>"`, the same on
@@ -1701,11 +1708,13 @@ Priority: **MVP** · Covers: PKG-NPM-038
   field the plug-in does not rewrite. pnpm's `trustPolicy` reads `_npmUser.trustedPublisher`,
   `_npmUser.approver` and `dist.attestations.provenance` together with `time`, and refuses a
   version whose trust evidence is weaker than that of earlier versions
-  ([pnpm source](https://github.com/pnpm/pnpm/blob/main/pnpm11/resolving/npm-resolver/src/trustChecks.ts));
+  ([pnpm's source at v11.0.0](https://github.com/pnpm/pnpm/blob/v11.0.0/resolving/npm-resolver/src/trustChecks.ts), which does not read
+  `approver` yet);
   dropping the fields would trip that policy, forging them would defeat it.
-- Local repositories never take these fields from clients (R-NPM-007).
+- Local repositories never take these fields from clients (R-NPM-007), and name the publisher of a version, a copied one included, to
+  internal callers only ([Q-NPM-1831](#q-npm-1831--a-version-copied-from-a-remote-is-treated-as-any-version-of-the-local-repository)).
 - Virtual repositories take all of them from the member whose version entry wins (R-NPM-030),
-  never combining two members within one version.
+  never combining two members within one version. An upstream's stay for every caller, a local member's `_npmUser` for internal callers.
 - Serving the keys and the attestations is built by [signatures.md](../signatures.md) R-SIG-028; see H-32. `npm audit
   signatures` keeps only the path of `dist.attestations.url` and resolves it against the registry URL (pacote 21.5.1
   `lib/registry.js`, verified again on 2026-11-21: `new URL(new URL(url).pathname, registry)`), so the rewritten URL's path
@@ -1934,7 +1943,10 @@ namespace claims of local members (R-REPO-023, decided without regard to the cal
    entry per version from its winning member.
 4. **Top-level fields** (`description`, `readme`, `keywords`, `license`, `repository`,
    `homepage`, `bugs`, `author`, `maintainers`) come from the member whose version `latest` points
-   to.
+   to. `_npmUser` of a version a local member supplies, and `maintainers` where it supplies `latest`, are served to internal callers
+   only; the merge is cached once and the answer leaves them out
+   ([Q-NPM-1832](#q-npm-1832--the-merged-document-notes-which-of-its-publishers-are-the-installations)). Unit:
+   `TestR_NPM_030_AMergedDocumentNamesNoPublisherOfALocalMemberOutside`.
 5. `_id` and `name` are the requested name; `_rev` is synthetic; `_attachments` and `users` are
    omitted.
 6. A version present in two members with different `integrity` increments
@@ -2250,6 +2262,8 @@ are [Q-NPM-99](#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-na
   (a further endpoint's `ui_base_url`, `server.base_url` by default, a Bastion's own host for its forward;
   [Q-NPM-116](#q-npm-116--a-search-links-a-package-at-its-page-of-the-web-interface)); an endpoint whose `ui_base_url` is empty
   leaves `npm` out, and `links` is `{}` ([endpoints.md](../endpoints.md) Q-EP-113).
+- A local repository's hit names its `publisher` and `maintainers` to internal callers only; for everyone else `publisher` is absent and
+  `maintainers` an empty list, which npm needs on every hit ([Q-NPM-1830](#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company)).
 - Qualifiers `scope:<scope>` and `keywords:<k1,k2>` MUST be honoured; other qualifiers are free
   text. The free words are prefixes, every one required; a text of qualifiers only lists every package they admit (Q-NPM-99). The
   question is read by the parser that built the vector, so a word it cuts (`00e3f8` is the number `00e3` and the word `f8`) is found by
@@ -2437,7 +2451,8 @@ checksums, a format operation of the management API (`getNpmVersion`):
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/npm/packages/{packageName}/versions/{version}` | 200 `{"repository": "web/npm-local", "name": "@acme/ui", "version": "1.2.0", "integrity": "sha512-…", "shasum": "…", "sha256": "…", "size": 48213, "publishedAt": "…", "publishedBy": "alice"}` | `read` on the package |
 
 - `packageName` is one path segment, percent-encoded (`@acme%2Fui`), as the other package operations take it.
-- The digests and the size are the stored tarball's; `publishedBy` is the name the manifest's `_npmUser` carries, `null` for none.
+- The digests and the size are the stored tarball's; `publishedBy` is the name the manifest's `_npmUser` carries, `null` for none
+  and, for a version of a local repository, for a caller who is not internal ([Q-NPM-1830](#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company)).
 - A virtual repository answers from the member it would serve the tarball from among those that store it, and `repository` names
   that member, which may be a repository of the project `upstream` (R-REPO-071).
 - A repository the caller may not see answers 404 as an unknown one, a version it may not read as one that does not exist; a
@@ -3055,7 +3070,7 @@ document and before compression:
   filter moves `latest`, a field the new `latest` does not carry is removed, and the README is the
   one that version's entry carries, else none
   ([Q-NPM-39](#q-npm-39--the-readme-when-the-filter-moves-latest)); `maintainers` lists only the
-  publishers of exposed versions, by name.
+  publishers of exposed versions, by name, and of those only the ones the caller is told (R-NPM-010).
 - **Other documents.** `GET -/package/{name}/dist-tags` returns the filtered tags. The
   single-version document (R-NPM-014, P1) answers 404 for a hidden version or a dropped tag, and a
   tag names the version of the filtered tags, so `{name}/latest` is the moved `latest`. Search
@@ -6628,6 +6643,69 @@ Each of the four lists has a bound of its own, 100,000 entries, counted before i
 unpublished. The top-level members have the same bound.
 
 **Applied in the spec:** R-NPM-024.
+
+### Q-NPM-1830 · Who published a local version is shown only to people of the company
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-2, SR-226) — selected from the options below; it stands
+until the owner objects.
+
+**Built:** `Request.Uploaders` of [route.go](../../../internal/formats/route.go), [names.go](../../../internal/formats/npm/names.go),
+`OmitPublishers` of [document.go](../../../internal/formats/npm/document/document.go), `hits` of
+[search.go](../../../internal/formats/npm/search.go), `LookupVersion` of [lookup.go](../../../internal/formats/npm/lookup.go),
+`describeDetail` of [view.go](../../../internal/formats/npm/view.go).
+
+Context: the owner's rule names who uploaded a file to people of the company alone
+([Q-SIG-2240](../signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file)). npm says it in five places: `_npmUser` and `maintainers` of
+the package document, the search's `publisher`, `publisher` of a version's metadata and `publishedBy` of `getNpmVersion`. npm 11.21.3
+reads `_npmUser` and `maintainers` where they are there, and needs `maintainers` as a list on every search hit [V, its installed source].
+pnpm's trust policy reads a missing `_npmUser` as no evidence, which is what a local version's says to it anyway: Quader never sets
+`trustedPublisher` or `approver` on one [V, pnpm v11.0.0].
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Leave the members out for everyone else (chosen) | An outside caller's document has no `_npmUser` and no `maintainers`; a hit has no `publisher` and an empty `maintainers`; `publishedBy` is null | Installing, viewing and the trust policy work as before; the pattern of the README (Q-NPM-87) | A second rendition of a full document that outside callers read; `npm owner ls` prints "no admin found" to them |
+| (b) A fixed name instead, such as "quader" | The members stay | A client that insisted on them would find them | None does, and the name is a false statement about who published |
+| (c) Leave them out for everyone | One document | No second rendition | People of the company lose what the owner's option keeps for them |
+
+**Choice:** (a). The host says it with the request (`Request.Uploaders`): the format cannot tell a caller at a Bastion by the subject alone.
+The validator and the rendition key carry the answer. The abbreviated document has neither member and stays one for everybody. What the
+publisher wrote into `package.json` itself, `author` and `contributors`, is the package's content and stays.
+**Applied in the spec:** R-NPM-009, R-NPM-010, R-NPM-013, R-NPM-014, R-NPM-037, R-NPM-039; [api-and-ui.md](../api-and-ui.md) R-API-058.
+
+### Q-NPM-1831 · A version copied from a remote is treated as any version of the local repository
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-2, SR-226) — selected from the options below; it stands
+until the owner objects.
+
+Context: a copy keeps the source's `_npmUser` (Q-NPM-97). Copied out of a remote it is the upstream's public publisher, copied out of a local
+repository an account of the installation, and the stored version does not say which.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Leave it out as for every local version (chosen) | An outside caller reads no publisher of a copied package | No account can slip through; one rule for a repository | An outside caller is not told a name the public registry shows |
+| (b) Record at the copy whose name it is | A copied version keeps the upstream's publisher for everybody | Exact | A column, a rule for a copy of a copy, for a name nobody outside needs to install the package |
+
+**Choice:** (a). **Applied in the spec:** R-NPM-010, R-NPM-027.
+
+### Q-NPM-1832 · The merged document notes which of its publishers are the installation's
+
+Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-2, SR-226) — selected from the options below; it stands
+until the owner objects.
+
+**Built:** `LocalNames` of [merge.go](../../../internal/formats/npm/merge/merge.go), `readablePublishers` of
+[names.go](../../../internal/formats/npm/names.go).
+
+Context: a virtual repository's merged document is cached once for all callers who read the same members (R-NPM-030). It holds the
+publishers of local versions beside those of an upstream, which stay (R-NPM-027).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The merge writes a private member that names the versions a local member supplied and whether `maintainers` is a local one's; every answer takes it out, and the names with it where the caller is not told them (chosen) | As the README's supplier is noted (Q-NPM-87) | One merge and one cached document; a remote's publishers stay | A private member of the cached bytes that every answer has to remove |
+| (b) Make the audience part of the merge's key | | No note | Every merge twice in memory, and the core's cache learns a word of npm's |
+| (c) Leave out every publisher of a virtual document | | Shortest | Drops an upstream's trust evidence, which pnpm's policy then refuses as a downgrade |
+
+**Choice:** (a). A merged document without a note that can be read names no publisher to an outside caller.
+**Applied in the spec:** R-NPM-030, R-NPM-048.
 
 ## What this does not cover
 

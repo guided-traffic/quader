@@ -2080,6 +2080,9 @@ func readableMetadata(ctx context.Context, sc Scope, repo qname.Repo, name, vers
 	out := make(map[string]any, len(data.Metadata)+1)
 	for k, v := range data.Metadata {
 		if o, replaced := outside[k]; replaced {
+			if o == nil {
+				continue
+			}
 			v = o
 		}
 		if !slices.Contains(drop, k) {

@@ -6044,7 +6044,7 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 No end-to-end case and no client. With 25 formats nothing grows.
 
-## 259. What naming the uploader to internal callers alone adds (SRL-ORIGIN-1, 2026-12-25)
+## 259. What naming the uploader to internal callers alone adds (SRL-ORIGIN-1 and SRL-ORIGIN-2, 2026-12-25)
 
 Measured on the development machine (`darwin/arm64`) [V].
 
@@ -6055,5 +6055,8 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/signing/statement`, `internal/signing/attest`, `internal/bastionmain/catalogue` | one golden file more, a table of recorded kinds in place of one case, adapted assertions | under 0.01 s | a statement of 1 KB | none measurable |
 | Unit, web | two cases of `maven-builds.spec.ts`, the words of a kind without a name | 0.15 s | none | none measurable |
 | Integration, `transfer`, `signing`, `mavenlocal` | assertions in three existing cases, one request more | milliseconds | none | nothing |
+| Unit, `internal/formats/npm`, `internal/api/dispatch` | an npm publisher in the documents, a merged document, the search, the lookup and the metadata: five tests; what the dispatcher tells a format: one | 0.03 s for the documents, under 0.01 s for the others | one tarball of bytes | none measurable |
+| Integration, `npm` | a step of `TestR_NPM_039_TheLookupAnswersTheChecksumsOfAVersion`: 21 reads as two users | 0.16 s | one package of a few hundred bytes that the test published | 0.2 s in the job `integration` |
+| Integration, `bastion` | two existing tests compare an npm document without who published it | none | none | nothing |
 
 No end-to-end case and no client. With 25 formats nothing grows.

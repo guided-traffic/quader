@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -192,6 +193,7 @@ type rig struct {
 	decider *fakeDecider
 	repos   *fakeRepos
 	reached []string
+	told    []bool // rq.Uploaders of each request reached
 	labels  []string
 	calls   hostCalls
 }
@@ -214,6 +216,7 @@ func newRig(t *testing.T) *rig {
 			view = " cache-view"
 		}
 		r.reached = append(r.reached, rq.Route.Name+" "+rq.Repo.Name.String()+" "+rq.Params.Get("package")+view)
+		r.told = append(r.told, rq.Uploaders)
 		w.WriteHeader(http.StatusNoContent)
 		return nil
 	}}
@@ -500,6 +503,33 @@ func factsOn(t *testing.T, d *Dispatcher, name, exposure string) formats.Endpoin
 		return caller.AnonymousPrincipal(), nil
 	})}.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v2/it/local/app/manifests/latest", nil))
 	return facts
+}
+
+// TestR_SIG_010_AFormatIsToldWhetherItMayNameWhoUploaded: the request a format gets says that the answer may name an account of the
+// installation for an internal caller at its own door alone (signatures.md Q-SIG-2240), and a request made for a member of a virtual
+// repository says the same. Unit tier, in memory.
+func TestR_SIG_010_AFormatIsToldWhetherItMayNameWhoUploaded(t *testing.T) {
+	inside := caller.WithPrincipal(context.Background(), caller.Principal{ID: "u-1", Name: "alice", Kind: caller.KindUser})
+	for name, c := range map[string]struct {
+		ctx  context.Context
+		want bool
+	}{
+		"a user of the company":              {inside, true},
+		"nobody":                             {context.Background(), false},
+		"a user of the company at a Bastion": {bastionmain.WithRecognition(inside, bastionmain.Recognition{Bastion: "partners", BastionID: "b-1"}), false},
+	} {
+		r := newRig(t)
+		req := httptest.NewRequest(http.MethodGet, "/api/probe/it/local/left-pad", nil).WithContext(c.ctx)
+		httpserver.Chain{Router: r.router}.Handler().ServeHTTP(httptest.NewRecorder(), req)
+		if len(r.told) != 1 || r.told[0] != c.want {
+			t.Errorf("%s: %v, want one request that says %v", name, r.told, c.want)
+		}
+	}
+	member := repository.Repository{Name: qr("local")}
+	virt := repository.Assemble(repository.Repository{Name: qr("virt"), Class: repository.Virtual}, []repository.Repository{member}, nil, 60)
+	if m, err := (&formats.Request{Repo: &virt, Uploaders: true}).Member(&member); err != nil || !m.Uploaders {
+		t.Errorf("the member's request: %+v, %v", m, err)
+	}
 }
 
 // TestR_EP_018_TheEndpointFactsCarryTheView: the view and the fingerprint a format

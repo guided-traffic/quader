@@ -1432,7 +1432,7 @@ func (h *Host) NewRequest(ctx context.Context, method, escapedPath string, body 
 	}
 	rq := &formats.Request{
 		Request: hr, Repo: h.repo, Route: route, Params: params, Path: clean, Escaped: escapedPath,
-		Subject: h.opts.Subject, Host: h, Log: slog.New(slog.DiscardHandler), Endpoint: h.opts.Endpoint,
+		Subject: h.opts.Subject, Uploaders: h.opts.Subject.Internal(), Host: h, Log: slog.New(slog.DiscardHandler), Endpoint: h.opts.Endpoint,
 	}
 	h.Begin(rq)
 	return rq, nil
@@ -1450,7 +1450,7 @@ func (h *Host) bareRequest(ctx context.Context, method, escapedPath string) *for
 	clean, _ := repository.CleanPath(escapedPath)
 	rq = &formats.Request{
 		Request: hr, Repo: h.repo, Route: &formats.Route{Name: "formattest"}, Path: clean, Escaped: escapedPath,
-		Subject: h.opts.Subject, Host: h, Log: slog.New(slog.DiscardHandler), Endpoint: h.opts.Endpoint,
+		Subject: h.opts.Subject, Uploaders: h.opts.Subject.Internal(), Host: h, Log: slog.New(slog.DiscardHandler), Endpoint: h.opts.Endpoint,
 	}
 	h.Begin(rq)
 	return rq

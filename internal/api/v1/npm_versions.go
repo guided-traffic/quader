@@ -70,7 +70,7 @@ func (s *Server) npmRequest(r *http.Request, key qname.Repo) (*formats.Request, 
 	return &formats.Request{
 		Request: r.WithContext(ctx), Repo: &repo,
 		Route:   &formats.Route{Name: "api.npm.version", Method: r.Method, Action: authz.Read, Kind: formats.Admin},
-		Subject: acc.Subject, Index: acc.Index(), Endpoint: formats.EndpointFacts{Name: acc.Subject.Endpoint},
+		Subject: acc.Subject, Uploaders: internalCaller(ctx), Index: acc.Index(), Endpoint: formats.EndpointFacts{Name: acc.Subject.Endpoint},
 		Host: host, Log: httpserver.Logger(ctx),
 	}, nil
 }

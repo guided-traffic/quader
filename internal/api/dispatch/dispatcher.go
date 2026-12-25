@@ -543,7 +543,7 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 	}
 	rq := &formats.Request{
 		Request: r, Repo: &repo, Route: route, Params: params, Path: cleaned, Escaped: rest,
-		Subject: acc.Subject, Index: acc.Index(), Endpoint: d.endpointFacts(r, acc, key, m.boundRepo),
+		Subject: acc.Subject, Uploaders: edge.InternalCaller(ctx), Index: acc.Index(), Endpoint: d.endpointFacts(r, acc, key, m.boundRepo),
 		Host: d.o.Host, Log: httpserver.Logger(ctx), CacheView: cacheView, SourceMaxBytes: bastionmain.SourceMaxBytes(ctx), Matrix: m.matrix,
 	}
 	defer d.o.Host.Begin(rq)()

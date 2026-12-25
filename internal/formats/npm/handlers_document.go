@@ -160,7 +160,8 @@ func (f *Format) serveRendering(ctx context.Context, rq *formats.Request, w http
 	wiki := true
 	if bearsReadme {
 		wiki = wikiReadableOf(ctx, rq, n)
-		rd.variant += "#wiki=" + wikiBit(wiki)
+		// Who published a version is told to some callers only (Q-NPM-1830): the same members, the same two documents.
+		rd.variant += "#wiki=" + wikiBit(wiki) + uploadersPart(rq)
 	}
 	repo := rq.RepoRef()
 	links := rq.Host.Links(rq)
@@ -299,7 +300,7 @@ func (f *Format) optionsOf(rq *formats.Request, rep *replica, n name.Name, links
 	return document.Options{
 		Name: n.String(), Basename: n.Package(), TarballPrefix: links.Path(n.String()+"/-") + "/",
 		Rev:             Rev(rq.RepoRef().ID, formats.PackageID(p.PackageID), formats.RevSeq(p.RevSeq)),
-		AbbreviatedTime: rep.cfg.AbbreviatedTime,
+		AbbreviatedTime: rep.cfg.AbbreviatedTime, OmitPublishers: !rq.Uploaders,
 	}
 }
 

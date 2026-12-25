@@ -55,16 +55,20 @@ func TestR_OCI_040_ContentGoesOnlyWhereItsDownloadWouldBeServed(t *testing.T) {
 }
 
 // TestR_API_058_AMemberThatNamesWhoUploadedIsReplacedForAnOutsideCaller: the format's other form of a member stands for a caller who is not
-// told who uploaded, which the scope that says nothing is; the other members stay, and the format's own map is not changed. Unit,
+// told who uploaded, which the scope that says nothing is, and a member without another form is left out; the other members stay, and the format's own map is not changed. Unit,
 // microseconds.
 func TestR_API_058_AMemberThatNamesWhoUploadedIsReplacedForAnOutsideCaller(t *testing.T) {
 	data := Data{
-		Metadata: map[string]any{"kind": "maven-artifact", "earlierBuilds": "by priya"}, OutsideMetadata: map[string]any{"earlierBuilds": "by nobody"},
+		Metadata:        map[string]any{"kind": "maven-artifact", "earlierBuilds": "by priya", "publisher": "priya"},
+		OutsideMetadata: map[string]any{"earlierBuilds": "by nobody", "publisher": nil},
 	}
 	for uploaders, want := range map[bool]string{false: "by nobody", true: "by priya"} {
 		md := readableMetadata(context.Background(), Scope{uploaders: uploaders}, qname.Repo{Project: "web", Key: "libs"}, "org.acme:lib", "1.0-SNAPSHOT", data, true)
-		if md["earlierBuilds"] != want || md["kind"] != "maven-artifact" || len(md) != 2 {
+		if md["earlierBuilds"] != want || md["kind"] != "maven-artifact" {
 			t.Errorf("told who uploaded: %v: %v, want earlierBuilds %q", uploaders, md, want)
+		}
+		if _, named := md["publisher"]; named != uploaders {
+			t.Errorf("told who uploaded: %v: %v, a member without a form for an outside caller is left out, not null", uploaders, md)
 		}
 	}
 	if data.Metadata["earlierBuilds"] != "by priya" {
