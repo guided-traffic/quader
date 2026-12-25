@@ -732,7 +732,8 @@ By the owner's product rules ("simple by default, details on demand", 2026-11-12
   line (R-HF-019); the heading and the breadcrumb name the commit by its name; the commit's hash, with its copy action, is a fact of the
   tab **Details**; the address keeps the hash. The tab **Files** lists the commit's files from its listing, each with path, size and
   whether it is stored, its digest (a large file's SHA-256, a small file's git blob ID) in the file's details; a file not stored is
-  listed, not linked. The page lists the first 1,000 files by path and says how many the listing names
+  listed, not linked. A path is shown without the bidirectional controls the upstream's listing may give it, so it reads in the order of
+  its characters (Q-HF-184; `shownPath` of model-files.ts). The page lists the first 1,000 files by path and says how many the listing names
   ([Q-HF-39](#q-hf-39--a-commits-page-lists-the-first-1000-files-of-its-listing)).
 - Both pages read only what the remote stored (the model infos, the refs and the listings): opening them sends no request upstream.
 - The page shows what it loads with the owner's spinner and reads itself again while a background download of the model runs
@@ -4100,7 +4101,7 @@ or a tag stores in a local repository is now held to that rule. The options are 
 
 | Option | For | Against |
 |---|---|---|
-| (a) Local writes only; a listing keeps R-HF-016's rule (chosen) | One odd file name of an upstream takes no whole model away; the file itself is neither served nor stored, since a request's path and a background fill keep the rule | Such a name can stand in a listing |
+| (a) Local writes only; a listing keeps R-HF-016's rule (chosen) | One odd file name of an upstream takes no whole model away; the file itself is neither served nor stored, since a request's path and a background fill keep the rule | Such a name can stand in a listing; the screen shows it without its bidirectional controls (R-HF-014) |
 | (b) Refuse the listing | One rule | A model becomes unreadable for one name with a left-to-right mark, which real file names hold |
 | (c) Leave the entry out | A readable model | A client is told a model is complete that is not |
 

@@ -382,8 +382,9 @@ publish.
 A name whose display order differs from its bytes is not among them. The bidirectional controls (U+061C, U+200E, U+200F,
 U+202A to U+202E, U+2066 to U+2069, [internal/bidi](../../internal/bidi/bidi.go)) are refused in every path that is requested or
 written by the item store, so `invoice<U+202E>fdp.exe` cannot list as `invoiceexe.pdf`; a download's `Content-Disposition` names the last segment of
-such a checked path. One listing can still show such a name: a remote Hugging Face model's, which repeats the upstream's file names.
-That file is neither served nor stored (Q-HF-184). Still admitted, because scripts and emoji need them or they reorder nothing: the
+such a checked path. One listing can still hold such a name: a remote Hugging Face model's, which repeats the upstream's file names. The
+screen shows it without the controls; the API and the listing a client reads keep it, and the file is neither served nor stored
+(Q-HF-184). Still admitted, because scripts and emoji need them or they reorder nothing: the
 joiners U+200C and U+200D, the zero-width space U+200B and the byte order mark U+FEFF, which can make two paths look alike.
 
 The other characters that are not displayed are admitted as well, in paths, display names, token descriptions and preset labels: the soft
@@ -396,7 +397,7 @@ refuses them all, because it is an identifier with reserved namespaces.
 |---|---|
 | Path of any format, item path of the API, path of a mirror pass, Debian `Filename` of an upstream index | refused |
 | File path of a Hugging Face commit, name of a new branch or tag | refused |
-| File name in the listing of a remote Hugging Face model | shown as the upstream sent it; the file is neither served nor stored |
+| File name in the listing of a remote Hugging Face model | taken out on the screen; the file is neither served nor stored |
 | npm name looked up, npm dependency name of a manifest | refused (the dependency is left out) |
 | Project display name, registry preset label, user display name set by an administrator, personal or service-account token description | refused |
 | Property key | refused, with every other character that is not displayed ([item-properties.md](item-properties.md#bounds)) |

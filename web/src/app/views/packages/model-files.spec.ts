@@ -33,6 +33,19 @@ describe('The files and the commit of a Hugging Face model (formats/huggingface.
     expect(files!.count).toBe(3);
   });
 
+  it('R-HF-014 a path is shown in the order of its characters: without the bidirectional controls its listing gives it, and matched as it is', () => {
+    const controls = [0x061c, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069].map((c) => String.fromCodePoint(c));
+    // Letters of a right-to-left script and the joiners of an emoji are no controls and stay.
+    const plain = 'docs/\u05d0\u05d1 \u{1f469}\u200d\u{1f4bb}.md';
+    const files = modelFiles(
+      { filePrefix: 'p/', files: [...controls.map((c) => `a${c}b.txt`), 'ab.txt', plain].map((path) => ({ path, sizeBytes: 1, digest: 'abc', digestKind: 'git-sha1' })) },
+      [stored('p/ab.txt')],
+    )!;
+    expect(files.rows.map((f) => f.shown)).toEqual([...controls.map(() => 'ab.txt'), 'ab.txt', plain]);
+    // The one file the remote stores is the one of that very path.
+    expect(files.rows.filter((f) => f.stored !== null).map((f) => f.path)).toEqual(['ab.txt']);
+  });
+
   it('R-HF-014 a version without a listing in its metadata has none: the page shows its stored files as every format does', () => {
     expect(modelFiles({}, [stored('a')])).toBeNull();
     expect(modelFiles(undefined, [])).toBeNull();

@@ -592,15 +592,15 @@
                       <th scope="row" class="wrap-name">
                         @if (f.stored && offersDownload(f.stored)) {
                           <a class="file-path" [href]="f.stored.contentUrl" download quaderDownload [attr.title]="downloadTitle" translate="no">{{
-                            f.path
+                            f.shown
                           }}</a>
                         } @else {
-                          <span class="file-path" translate="no">{{ f.path }}</span>
+                          <span class="file-path" translate="no">{{ f.shown }}</span>
                         }
                         <!-- The size under the path; the file's digest is a detail behind the checksums button (R-UI-283). -->
                         <span class="secondary file-size"
                           ><span [attr.title]="f.sizeBytes + ' B'">{{ size(f.sizeBytes) }}</span
-                          >&ngsp;<quader-hash-details [hashes]="[modelDigest(f)]" [label]="checksumsOf(f.path)"
+                          >&ngsp;<quader-hash-details [hashes]="[modelDigest(f)]" [label]="checksumsOf(f.shown)"
                         /></span>
                       </th>
                       <td>

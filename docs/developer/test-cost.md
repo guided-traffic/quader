@@ -6425,6 +6425,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 |---|---|---|---|---|
 | Unit, `internal/formats/huggingface` | `TestR_HF_007_AFillWhoseListingLeftTheCacheIsStillVerified` | under 0.01 s | two stored pages of one entry | nothing |
 | Unit, `internal/formats/huggingface` | two cases more in `TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged`; `TestR_REPO_079_ARefsCommitIsListedOnce` | under 0.01 s | a listing of 300 entries, four refs | nothing |
+| Vitest | one case of `model-files.spec.ts` (R-HF-014) | under 0.01 s | fourteen names | nothing |
 | Integration, `huggingfaceremote` | `TestR_HF_007_ADownloadOutlivesTheReplicasCaches` | 3.5 s | two files of a few hundred bytes, their upstream answers delayed by 0.3 s | 3.5 s in the area's shard |
 
 Measured once, no test: the commits of 10,000 refs are listed in 1.7 ms, 167 ms before.
