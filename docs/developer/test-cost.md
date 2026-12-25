@@ -5833,3 +5833,19 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 The time of a session's insert at 4,000 and 16,384 live sessions (Q-STOR-1420) and a push of a derived model by Ollama v0.40.22
 (Q-OCI-920) were measurements, run once; nothing of them is kept. With 25 formats nothing grows.
+
+## 245. What six small checks of signatures, keys, spool files, SQL and answers add (bundle INFO-1, 2026-12-25)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/go` | `TestR_GO_012_ALookupNeedsTheSignatureOfEveryKeyOfAKnownName` (formats/go.md Q-GO-860) | 0.01 s | one record, keys made in the test | none measurable |
+| Unit, `internal/auth/jws` | three keys more in `TestTheKeyRulesOfAJWKSet` (ci-federation.md Q-CI-770) | under 0.01 s | keys of about 1 KB, none generated at that size | none measurable |
+| Unit, `internal/blob` | one case of `TestTransfer`, two of `TestR_STOR_080_WritingToAnEncryptedConnection`: a spool file changed after the upload (storage.md Q-STOR-1380) | 0.02 s | 2 KiB to 130 KiB in memory | none measurable |
+| Unit, `internal/archtest`, `internal/packages` | one case of `TestSQLSourceRules`, `TestR_API_029_APackageNameHoldsNoControlCharacter` (ha-and-helm.md Q-HA-1100, Q-HA-1101) | under 0.01 s each | two sources of a few lines, eight names | none measurable |
+| Unit, `internal/httpserver`, `internal/api/v1` | five cases of `TestR_API_017_AnAnswerThatCarriesASecretIsNeverCompressed`, one of `TestR_API_017_TheAnswerStageReadsTheMarks` (api-and-ui.md Q-API-1160) | under 0.01 s each | 1 to 2 KiB each | none measurable |
+| Integration, `limits`, `postgres` | the suggestions of a project (two requests, two rows); two values with one MD5 and the definitions of two keys (storage.md Q-STOR-1381) | 0.01 s, 0.02 s | 144 bytes of values | none measurable |
+
+What the compare of the spool costs an upload and what a call of the audit key costs were measurements, run once; nothing of them is kept.
+With 25 formats nothing grows.
