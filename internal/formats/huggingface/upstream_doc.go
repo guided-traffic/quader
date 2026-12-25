@@ -38,6 +38,7 @@ const (
 	entryCost   = 256
 	hitCost     = 256
 	keywordCost = 32
+	childCost   = 64 // the name of a folder's child among those already answered
 	chargeStep  = 64 << 10
 )
 

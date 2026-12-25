@@ -1,8 +1,6 @@
 package huggingface
 
 import (
-	"slices"
-
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
@@ -34,9 +32,11 @@ func (remoteAdapter) ListedVersions(_ formats.Path, _ string, data any) (formats
 		}
 	case namedRefs:
 		id = d.id
+		seen := map[string]bool{}
 		for _, list := range [][]refEntry{d.refs.Branches, d.refs.Tags, d.refs.Converts} {
 			for _, e := range list {
-				if c, ok := CommitOf(e.TargetCommit); ok && !slices.Contains(commits, c) {
+				if c, ok := CommitOf(e.TargetCommit); ok && !seen[c] {
+					seen[c] = true
 					commits = append(commits, c)
 				}
 			}

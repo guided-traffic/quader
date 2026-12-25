@@ -215,7 +215,7 @@ func TestR_CUR_007_AHitsTagsAreReadAsFarAsAScreenShowsThem(t *testing.T) {
 }
 
 // TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged (Q-HF-189): each reader charges the memory guard for what it keeps, the upstream's
-// page while it arrives included, and gives all of it back; a charge the guard refuses is the reader's answer, 503 server_busy, and never a
+// page while it arrives and the answer of a tree included, and gives all of it back; a charge the guard refuses is the reader's answer, 503 server_busy, and never a
 // document called broken. Unit tier and in-memory host, some 50 ms, documents of up to 40 KB.
 func TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged(t *testing.T) {
 	const n = 300
@@ -240,14 +240,20 @@ func TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged(t *testing.T) {
 		return portsOf{m}
 	}
 	version := []formats.ViewVersion{{ID: 1, Package: testModel, Version: keptCommit}}
-	request := func(ctx context.Context, handler formats.HandlerFunc) error {
-		h := remoteHost(&formattest.MemRemote{Docs: docs}, formattest.HostOptions{}) // a host of its own: no listing is cached
-		rq, err := h.NewRequest(ctx, http.MethodGet, InfoPath(testModel), nil)
+	at := func(ctx context.Context, h *formattest.Host, query string, handler formats.HandlerFunc) error {
+		rq, err := h.NewRequest(ctx, http.MethodGet, InfoPath(testModel)+query, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		rq.Params = formats.Params{paramModel: testModel, paramRev: keptCommit}
 		return handler(ctx, rq, httptest.NewRecorder())
+	}
+	request := func(ctx context.Context, handler formats.HandlerFunc) error { // a host of its own: no listing is cached
+		return at(ctx, remoteHost(&formattest.MemRemote{Docs: docs}, formattest.HostOptions{}), "", handler)
+	}
+	warm := remoteHost(&formattest.MemRemote{Docs: docs}, formattest.HostOptions{})
+	if err := at(t.Context(), warm, "", Format{}.tree); err != nil { // its listing is cached: what is charged is the answer
+		t.Fatal(err)
 	}
 	for name, c := range map[string]struct {
 		least int64
@@ -268,9 +274,11 @@ func TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged(t *testing.T) {
 			_ = resp.Body.Close()
 			return err
 		}},
-		"the refs route": {n * refCost, func(ctx context.Context) error { return request(ctx, Format{}.refs) }},
-		"the tree":       {n * entryCost, func(ctx context.Context) error { return request(ctx, Format{}.tree) }},
-		"the info":       {int64(len(info)), func(ctx context.Context) error { return request(ctx, Format{}.modelInfo) }},
+		"the refs route":         {n * refCost, func(ctx context.Context) error { return request(ctx, Format{}.refs) }},
+		"the tree":               {n * entryCost, func(ctx context.Context) error { return request(ctx, Format{}.tree) }},
+		"the answer of a tree":   {int64(2 * len(tree)), func(ctx context.Context) error { return at(ctx, warm, "?recursive=true", Format{}.tree) }},
+		"the answer of a folder": {int64(2*len(tree)) + n*childCost, func(ctx context.Context) error { return at(ctx, warm, "", Format{}.tree) }},
+		"the info":               {int64(len(info)), func(ctx context.Context) error { return request(ctx, Format{}.modelInfo) }},
 		"the lookup": {n * refCost, func(ctx context.Context) error {
 			_, err := remoteAdapter{}.Package(ctx, cat, testModel, discover.VersionsRequest{Limit: 1})
 			return err
@@ -301,5 +309,17 @@ func TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged(t *testing.T) {
 		if e, ok := errs.As(c.read(l.In(context.Background()))); !ok || e.Kind != errs.Unavailable || e.Code != errs.CodeServerBusy {
 			t.Errorf("%s without room: %v, want server_busy", name, e)
 		}
+	}
+}
+
+// TestR_REPO_079_ARefsCommitIsListedOnce: a commit that several branches and tags name is one version of the model, in the order the refs
+// name the commits first. Unit tier, microseconds; four refs.
+func TestR_REPO_079_ARefsCommitIsListedOnce(t *testing.T) {
+	ref := func(commit string) []refEntry { return []refEntry{{TargetCommit: commit}} }
+	refs := refsDoc{Branches: ref(keptCommit), Tags: append(ref(otherCommit), ref(keptCommit)...), Converts: ref(otherCommit)}
+	got, ok := remoteAdapter{}.ListedVersions(formats.Path{Path: RefsPath(testModel)}, "", namedRefs{id: testModel, refs: refs})
+	if !ok || !got.Partial || len(got.Packages) != 1 || got.Packages[0].Name != testModel ||
+		!slices.Equal(got.Packages[0].Versions, []string{keptCommit, otherCommit}) {
+		t.Errorf("%+v, %v", got, ok)
 	}
 }

@@ -188,20 +188,12 @@ func convertPage(m *workmem.Meter, raw []byte, link []string, self *url.URL) ([]
 			if err != nil {
 				return err
 			}
-			b, err := json.Marshal(e)
-			if err != nil {
-				return unencoded(err)
-			}
-			if len(out)+len(b) > MaxDocumentBytes {
-				return upstreamBroken("a page of a listing larger than 16 MiB")
-			}
-			if err := m.Add(2 * int64(len(b)+1)); err != nil { // the text, and the copy it is moved from while it grows
+			if out, err = appendEntry(m, out, e); err != nil {
 				return err
 			}
-			if n > 1 {
-				out = append(out, ',')
+			if len(out) > MaxDocumentBytes {
+				return upstreamBroken("a page of a listing larger than 16 MiB")
 			}
-			out = append(out, b...)
 			return nil
 		})
 	})
@@ -211,8 +203,23 @@ func convertPage(m *workmem.Meter, raw []byte, link []string, self *url.URL) ([]
 	return append(out, end...), nil
 }
 
+// appendEntry appends e to the open JSON array at the end of out and charges m for its text.
+func appendEntry(m *workmem.Meter, out []byte, e Entry) ([]byte, error) {
+	b, err := json.Marshal(e)
+	if err != nil {
+		return out, unencoded(err)
+	}
+	if err := m.Add(2 * int64(len(b)+1)); err != nil { // the text, and the copy it is moved from while it grows
+		return out, err
+	}
+	if out[len(out)-1] != '[' {
+		out = append(out, ',')
+	}
+	return append(out, b...), nil
+}
+
 func unencoded(cause error) error {
-	return errs.E(errs.Internal, errs.CodeInternal, "huggingface: a page of a listing does not encode", errs.WithCause(cause))
+	return errs.E(errs.Internal, errs.CodeInternal, "huggingface: a listing does not encode", errs.WithCause(cause))
 }
 
 // tooManyListed is the refusal of a listing's entry past its bound.
@@ -439,53 +446,52 @@ func (l *Listing) isDir(path string) bool {
 	return false
 }
 
-// Tree is the answer of tree/{rev}[/{path}] (R-HF-005): every entry below path with recursive, else its direct children with the
-// directories derived from the deeper paths, in the upstream's order; ok is false for a path that is neither a file nor a directory.
-// A file's path answers its own entry.
-func (l *Listing) Tree(path string, recursive bool) ([]Entry, bool) {
-	if path != "" {
-		if e, ok := l.Find(path); ok && e.IsFile() {
-			return []Entry{e}, true
-		}
-		if !l.isDir(path) {
-			return nil, false
-		}
-	}
+// Tree hands keep the entries of the answer of tree/{rev}[/{path}] (R-HF-005): every entry below path with recursive, else its direct
+// children with the directories derived from the deeper paths, whose names m is charged for, in the upstream's order; found is false for
+// a path that is neither a file nor a directory. A file's path answers its own entry.
+func (l *Listing) Tree(m *workmem.Meter, path string, recursive bool, keep func(Entry) error) (found bool, err error) {
 	prefix := ""
 	if path != "" {
+		if e, ok := l.Find(path); ok && e.IsFile() {
+			return true, keep(e)
+		}
+		if !l.isDir(path) {
+			return false, nil
+		}
 		prefix = path + "/"
 	}
-	out := []Entry{}
 	seen := map[string]bool{}
 	for _, e := range l.Entries {
 		rest, ok := strings.CutPrefix(e.Path, prefix)
 		if !ok || rest == "" {
 			continue
 		}
-		if recursive {
-			out = append(out, e)
-			continue
+		if !recursive {
+			child, _, deeper := strings.Cut(rest, "/")
+			if seen[child] {
+				continue
+			}
+			if err := m.Add(childCost); err != nil {
+				return true, err
+			}
+			seen[child] = true
+			if deeper {
+				e = l.directory(prefix + child)
+			}
 		}
-		child, deeper := rest, false
-		if i := strings.IndexByte(rest, '/'); i >= 0 {
-			child, deeper = rest[:i], true
+		if err := keep(e); err != nil {
+			return true, err
 		}
-		p := prefix + child
-		if seen[p] {
-			continue
-		}
-		seen[p] = true
-		if !deeper {
-			out = append(out, e)
-			continue
-		}
-		dir := Entry{Type: entryDirectory, Path: p}
-		if d, ok := l.Find(p); ok {
-			dir = d
-		}
-		out = append(out, dir)
 	}
-	return out, true
+	return true, nil
+}
+
+// directory is the entry of a directory: the listing's, or one derived where it has none.
+func (l *Listing) directory(path string) Entry {
+	if d, ok := l.Find(path); ok {
+		return d
+	}
+	return Entry{Type: entryDirectory, Path: path}
 }
 
 // PathsInfo is the answer of paths-info (R-HF-005): the entries of the paths named, in their order, a directory derived where the
@@ -511,12 +517,3 @@ func (l *Listing) PathsInfo(paths []string) []Entry {
 // the replica's cache that the data port holds (the registered cache huggingface_listings), bounded by what its pages held, and every
 // HEAD of a file of the commit is answered from it without reading the pages again. It is also where the fill inspection of a git file
 // finds the oid the gate read: BeforeArtifact reads the listing on the replica that then fetches the file, before the fetch.
-
-// writeEntries renders entries as the Hub's JSON array.
-func writeEntries(entries []Entry) ([]byte, error) {
-	b, err := json.Marshal(entries)
-	if err != nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "huggingface: a listing does not encode", errs.WithCause(err))
-	}
-	return b, nil
-}

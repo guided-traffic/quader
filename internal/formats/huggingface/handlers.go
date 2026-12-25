@@ -328,15 +328,20 @@ func (f Format) tree(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	}
 	commit := l.Commit
 	recursive, _ := strconv.ParseBool(rq.URL.Query().Get("recursive"))
-	entries, ok := l.Tree(sub, recursive)
-	if !ok {
+	m := readMeter(ctx)
+	defer m.Release()
+	body := []byte{'['}
+	found, err := l.Tree(m, sub, recursive, func(e Entry) (err error) {
+		body, err = appendEntry(m, body, e)
+		return err
+	})
+	switch {
+	case err != nil:
+		return err
+	case !found:
 		return entryNotFound(commit, sub)
 	}
-	body, err := writeEntries(entries)
-	if err != nil {
-		return err
-	}
-	return writeDocument(rq, w, body, commit)
+	return writeDocument(rq, w, append(body, ']'), commit)
 }
 
 // maxPathsInfoForm bounds the body of a paths-info form.
@@ -360,11 +365,15 @@ func (f Format) pathsInfo(ctx context.Context, rq *formats.Request, w http.Respo
 	if err != nil {
 		return err
 	}
-	body, err := writeEntries(l.PathsInfo(paths))
-	if err != nil {
-		return err
+	m := readMeter(ctx)
+	defer m.Release()
+	body := []byte{'['}
+	for _, e := range l.PathsInfo(paths) {
+		if body, err = appendEntry(m, body, e); err != nil {
+			return err
+		}
 	}
-	return writeDocument(rq, w, body, l.Commit)
+	return writeDocument(rq, w, append(body, ']'), l.Commit)
 }
 
 // formPaths reads the paths of a paths-info form: form-encoded (paths=a&paths=b) or a JSON object {"paths": [...]}.

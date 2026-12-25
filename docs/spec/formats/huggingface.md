@@ -781,7 +781,8 @@ The upstream's documents are untrusted (R-ARCH-028):
 | A form of `paths-info`: paths | 1,000 | R-HF-005 |
 
 A bound an upstream document crosses answers 502 and stores nothing. A count is compared before the entry past it is decoded, a page is
-refused at its first bad entry, and what a reader keeps is charged to the replica's memory guard
+refused at its first bad entry, and what a reader keeps, and the answer of `tree` and `paths-info` while it is written, is charged to the
+replica's memory guard
 ([Q-HF-189](#q-hf-189--an-upstreams-document-is-counted-before-it-is-decoded-an-info-up-to-1000000-values)). The kit's
 crafted-input corpus adds: a listing with `..` in a path, a duplicate path, an `oid` of the wrong length, a negative size, a `sha` that is
 no commit, and a tree page whose `Link` points to another host (refused: pages are fetched only from the upstream's origin).
@@ -4220,7 +4221,8 @@ objects sent as a page cost 221 MB before its first entry was refused, and such 
 **Choice:** (a), fixed numbers without a setting. The refusal is a 502 with the bound's key, `upstream_document_values` or
 `upstream_list_entries` ([remote-curation.md](../remote-curation.md) R-CUR-034), so a failed download names Quader's bound and is not tried again. The search and
 the lookup of the tab **Upstream** read their lists the same way, and of the tags no more than a screen shows. What a reader keeps is
-charged (Q-ARCH-1566), the page while it arrives included; a merged listing is charged until it is in the replica's cache, whose budget
+charged (Q-ARCH-1566), the page while it arrives and the answer of `tree` and `paths-info` included (some 45 MB for 100,000 files, whose
+answer is 22.5 MB); a merged listing is charged until it is in the replica's cache, whose budget
 counts it then. The one read that charges nothing is the commit of a first file (R-HF-014): it holds the package's lock and must not wait.
 **Applied in the spec:** R-HF-004, R-HF-005, R-HF-016.
 
